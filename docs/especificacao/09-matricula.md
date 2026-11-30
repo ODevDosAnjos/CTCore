@@ -58,8 +58,17 @@ Transformar uma pessoa em aluno: modalidades, turma, plano, vencimento, termo e 
 - **RF-MAT-04.** Pedidos do portal: lista e ações Aprovar e Recusar (com motivo da lista e mensagem ao aluno). A lista abre só nos pedidos abertos e traz o prazo de cada um (30 dias; no encerramento, a modalidade é encerrada sozinha no 8º dia), as contagens por tipo e a turma e o plano atuais. Aprovar não pede confirmação: marca o pedido e abre o fluxo já preenchido numa janela sobre a lista; ao terminar ou desistir, a pessoa continua em Pedidos (RNF-52), e desistir não desfaz a aprovação. (Alterado em 20/11/2026.)
 - **RF-MAT-05.** Configurações › Organização › Termos: editor do termo de matrícula e do uso de imagem, versões e escolha de reaceite. No termo de matrícula, o editor insere os campos automáticos (RN-MAT-21) e mostra a prévia por unidade.
 
+- **RF-MAT-06.** Cadastro rápido de alunos em grade, para popular uma academia à mão na implantação. Em Pessoas › Alunos, "Cadastro rápido" abre uma tabela editável, uma linha por aluno.
+  - Colunas: nome, nascimento, telefone, e-mail, responsável (nome e telefone, só quando menor), modalidade, turma e plano (listas filtradas pela escolha anterior, RNF-49; plano opcional).
+  - Enter na última célula cria a linha seguinte; colar um bloco copiado de planilha preenche várias linhas e colunas.
+  - Cada linha é conferida na hora (o erro só aparece depois de sair do campo, RNF-50); possível duplicidade (mesmo nome e nascimento) é avisada.
+  - "Salvar N alunos" só libera sem erro e grava tudo ou nada (RNF-13). Limite de 200 linhas por vez.
+  - Cada aluno nasce com a matrícula na unidade escolhida no topo (uma unidade precisa estar escolhida, RNF-58), com o selo "Cadastro incompleto" (faltam CPF, endereço e aceite do termo) e com o convite do portal por link, sem e-mail automático.
+  - As ações sobre vários alunos já cadastrados são da barra de seleção das listas, não desta grade. (Decisão do dono de 28/11/2026.)
+
 ## Pronto quando
 
 - Concluir uma matrícula cria a cobrança do primeiro mês cheio e a taxa, se houver, numa transação só.
 - O portal não mostra nenhuma tela antes do aceite do termo.
 - Um pedido de troca de turma, de plano ou de nova modalidade nunca altera a matrícula sem ação da gestão; o de encerramento segue a RN-MAT-18.
+- O cadastro rápido grava tudo ou nada, recusa mais de 200 linhas e deixa cada aluno com o selo "Cadastro incompleto".

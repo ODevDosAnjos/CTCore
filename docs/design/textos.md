@@ -32,6 +32,11 @@ Decisão do dono de 20/11/2026 (RNF-55). Vale para todo texto que aparece para a
 | Reticências | … (um caractere) | ... |
 | Aspas | “ ” | " " |
 | Período sem aula lançado pela unidade | Recesso | Dia sem aula |
+| O que o aluno ou responsável paga à academia (conta da unidade; item de menu Financeiro › Mensalidades, antes "Cobranças e pagamentos") | Mensalidade | Assinatura |
+| O que a academia paga ao ctcore (conta da plataforma; Configurações › Assinatura) | Assinatura | Mensalidade, Plano do ctcore |
+| O que a academia paga a terceiros (aluguel, energia, professor) | Conta a pagar (Financeiro › Contas a pagar) | Despesa, Mensalidade |
+
+Fecha a pendência P10 (decisão do dono de 28/11/2026): "mensalidade" é sempre o que o aluno paga à academia; "assinatura" é sempre o que a academia paga ao ctcore. Cobrança avulsa continua "cobrança".
 
 ## Lista A · Maiúsculas
 
