@@ -187,3 +187,7 @@ Achados: nenhum.
 - **Decisões:** chave do aviso de edição do aluno `students.edit.saved`; `account.notifications.saved` reaproveitada; `PrivacyTab` falha vira `toast.error`. `ModalityDialog` é compartilhado com outras telas; os testes delas passam (ver rodada 1 e correção).
 - **Limitações:** a comparação visual dos casos da tela (incluindo o caso novo `administradores-aviso`) e a suíte inteira ficam para o job `visual` do CI. `e2e/minha-conta.spec.ts` falhou numa execução da rodada 1 e não se repetiu; o CI do PR vale como prova.
 - **Regressão:** não rodada na entrega (AGENTS, "Quem roda o quê"); a `dev` não avançou desde a verificação. A regressão completa vai para o CI do PR.
+
+### Correção da entrega (1) — causa: ambiente
+- CI do PR #807 (run 46505309022, head `5864e7b8`): `visual (2/2)` falhou em 1 caso (`ficha-aluno-historico 390 escuro`, 1156 px), que passou local nos 4 tamanhos e passou no rerun (instável, tentativa 1 de 2, sem referência regerada). O job `frontend` foi **cancelado pelo `timeout-minutes: 10`** em duas execuções (10m14s e 10m14s): a cobertura (`test:cov`) imprimiu o relatório completo e o job estourou o tempo depois dela. Nas últimas entregas o job levou 7m12s (#774) e 7m47s (#804); o item acrescenta testes e as execuções do CI variam.
+- Desvio registrado: `frontend` em `.github/workflows/ci.yml` passa de `timeout-minutes: 10` para `15` (como os jobs `visual` e `e2e`), para a regressão voltar a fechar. Uma linha; sem mudança de produto. Se o tempo continuar crescendo, abrir issue técnica para medir o `test:cov`.
