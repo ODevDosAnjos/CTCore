@@ -10,6 +10,8 @@ Versão 1.0 e Atualizações (decisão do dono, 25/11/2026; ordem e motivos em "
 
 Testes instáveis na frente (decisão do dono, 25/11/2026): as técnicas #683 (e2e de recuperar senha) e #724 (testes de tela instáveis sob carga) saíram da Dívida técnica e entram logo depois da #720, porque cada falha falsa no CI custa um ciclo de 10 a 14 min. Na mesma data, a regressão local passou a ser só da verificação e a conferência do visual passou a ser só do CI (`AGENTS.md`, "Quem roda o quê"); a #596, que pedia rodar os jobs do CI antes do push, ficou contrária a essa decisão e espera o dono fechar ou reescrever.
 
+Decisões de 28/11/2026 (#781): as issues #781 a #801 (melhorias de uso, regras novas e o módulo Contas a pagar) entram na ordem do marco do GitHub; as da Sprint 10.5 marcadas "fazer antes da #645, #651 ou #664" ficam antes delas. Mudaram de marco no GitHub e aqui: #125 e #126 (Sprint 13), #175 (Sprint 17), #135 a #138 e #142 (Sprint 18) e as #627, #631, #633 a #635, #639, #640, #655, #657, #658, #660 e #661 (Sprint 10.5). A P10 (vocabulário "mensalidade" e "assinatura") fechou em `docs/design/textos.md`.
+
 **Sprint 10.5 concluída** quando: (1) todas as issues abertas do marco "Sprint 10.5 · Identidade visual" estão feitas (moldura, componentes base, telas e regras de domínio, incluindo as partes da #646 e a #714), sem as do polimento nem a #664; (2) a #714 recalibrou o `visual:canvas` e removeu a regra temporária do AGENTS.md; (3) o `ci-gate` está verde na `dev`; (4) o dono revisou a sprint e fez o PR de `dev` para `main`.
 
 Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sprint anterior"), que a ordem já cobre; por isso a coluna fica "—". Exceção declarada no plano: #5 e #11 ficaram só com a parte que o agente faz sozinho; hospedagem e publicação são #192 e #193. Na Sprint 10.5, as issues #437 a #501 trazem na coluna as dependências entre itens do plano (as mesmas marcadas como "bloqueada por" no GitHub) e as linhas seguem a ordem de execução do plano `docs/auditoria/plano-de-issues.md`: Fase 1 (bugs, regras e itens técnicos, #437 a #449, com a #435 logo depois da #448), Fase 2 (componentes, na sequência #450, #452, #453, #434, #454, #455, #456, #457, #458, #459, #460, #451, #461, #462, #463, #464) e Fase 3 (telas por área, #465 a #501).
@@ -269,6 +271,11 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 769 | 636b · Campos automáticos no termo de matrícula (fecha a #636) | issue #769 (parte da #636) | Sprint 10.5 | #768 | agente | feito |
 | 636 | RN-MAT-21 · Termo de matrícula com os dados da unidade (CNPJ e endereço) (item-mãe: dividido em #768 e #769, P19; fecha na #769; sem construção própria) | issue #636 | Sprint 10.5 | #769 | agente | dividido |
 | 638 | RN-COB-17 · Uma chave por lembrete na aba Lembretes da unidade | issue #638 | Sprint 10.5 | — | agente | feito |
+| 781 | Especificação: decisões de 28/11/2026 (melhorias de uso e contas a pagar) | issue #781 | Sprint 10.5 | — | agente | feito |
+| 782 | RN-NOT-06/07 · Sino: contador igual à lista e leitura ao abrir a notificação | issue #782 | Sprint 10.5 | #781 | agente | a fazer |
+| 783 | RN-NOT-08 · Sino segue a unidade escolhida no topo | issue #783 | Sprint 10.5 | #782 | agente | a fazer |
+| 784 | RNF-58 · A unidade escolhida no topo vale em todas as telas e filtros | issue #784 | Sprint 10.5 | #781 | agente | a fazer |
+| 785 | RNF-60 · Padrão do sistema acima do canvas: vitrine, variantes e fim do visual:canvas | issue #785 | Sprint 10.5 | #781 | agente | a fazer |
 | 645 | RNF-44 · Movimento e retorno: avisos no canto, carregamento e transições (item-mãe: dividido em #774 a #778, P20; fecha na #778; sem construção própria) | issue #645 | Sprint 10.5 | #778 | agente | dividido |
 | 774 | 645a · Base de movimento e retorno: aviso no canto, barra, esqueleto e transições | issue #774 (parte da #645) | Sprint 10.5 | #624, #643 | agente | feito |
 | 804 | Teste visual: limite pequeno de pixels no lugar da tolerância zero | issue #804 | Sprint 10.5 | #774 | agente | feito |
@@ -280,15 +287,35 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 648 | RNF-47 · Motivos em lista com "Outro" em todo o sistema | issue #648 | Sprint 10.5 | — | agente | a fazer |
 | 649 | RNF-46 · Quem fez: sem "Decidido por", com "Criado por" nas listas e no histórico | issue #649 | Sprint 10.5 | — | agente | a fazer |
 | 650 | RNF-51 e 52 · Listas: filtros múltiplos, período, ordem, ações em "⋯", contraste e ficar na tela | issue #650 | Sprint 10.5 | #645 | agente | a fazer |
+| 786 | Moldura: barra de cima, menu do avatar, portal só com Avisos e sem rodapé | issue #786 | Sprint 10.5 | #650 | agente | a fazer |
+| 787 | RNF-57 · Retirar o "Em breve" de todas as telas | issue #787 | Sprint 10.5 | #786 | agente | a fazer |
+| 788 | RNF-59 · Tela, gaveta e janela: ficha do aluno e formulários longos como tela | issue #788 | Sprint 10.5 | #650, #786 | agente | a fazer |
 | 651 | RN-COB-01/02 · Vencimento único por unidade e geração mensal no dia 1º | issue #651 | Sprint 10.5 | — | agente | a fazer |
 | 652 | RF-COB-01 a 08 · Cobranças e pagamentos: ordem, criado por, painel, recibo e calendário | issue #652 | Sprint 10.5 | #646 a #650 | agente | a fazer |
 | 653 | RN-PLA-07 · Planos com nome gerado e tela só de planos | issue #653 | Sprint 10.5 | #647 | agente | a fazer |
 | 654 | RN-BEN-01 a 08 · Benefícios: sem benefício alto, editar em vez de substituir, cascata e limites | issue #654 | Sprint 10.5 | #647, #649 | agente | a fazer |
 | 656 | RN-TUR-01/02 · Turmas com nome gerado, variação e capacidade de 1 a 30 | issue #656 | Sprint 10.5 | #647 | agente | a fazer |
 | 659 | RF-MAT-01 · Nova matrícula: CPF automático, retomar etapa, faixa etária da turma e sem etapa de vencimento | issue #659 | Sprint 10.5 | #651, #647, #648, #649 | agente | a fazer |
+| 627 | Dados novos: redes da organização; fotos, horário, apresentação e Instagram da unidade | issue #627 | Sprint 10.5 | #748 | agente | a fazer |
+| 631 | RN-ACE-25 · Atividade recente em Minha conta › Segurança | issue #631 | Sprint 10.5 | #630 | agente | a fazer |
+| 633 | RF-MOD-01 a 03 · Modalidades e graduação mais claras: cartões, janela, editor de níveis e modalidades da unidade | issue #633 | Sprint 10.5 | #748 | agente | a fazer |
+| 634 | RF-ACE-09 · Tabela de permissões com selos em texto, por área e com o estado das chaves da unidade | issue #634 | Sprint 10.5 | #611, #748 | agente | a fazer |
+| 635 | RF-ORG-04 · Bloco "Vale para todas as unidades" nas abas da unidade | issue #635 | Sprint 10.5 | #748 | agente | a fazer |
+| 639 | RN-MAT-16a · Chaves dos pedidos pelo portal por unidade | issue #639 | Sprint 10.5 | #748 | agente | a fazer |
+| 640 | RF-ORG-10 · Configurações › Visão geral: quadros por unidade e por pessoa | issue #640 | Sprint 10.5 | #748, #627, #628, #638, #639 | agente | a fazer |
+| 658 | RF-COM-01/02 · Comunicados: tela única, destino por escopo, tipos novos, agendamento e imagem | issue #658 | Sprint 10.5 | #646, #647, #650 | agente | a fazer |
+| 655 | RF-AGE-01/04 · Agenda de domingo a sábado, filtros da unidade e aula avulsa | issue #655 | Sprint 10.5 | #647, #658 | agente | a fazer |
+| 657 | RN-AGE-09 · Feriados e recessos: feriados automáticos e aviso com 24 h | issue #657 | Sprint 10.5 | #648 | agente | a fazer |
+| 660 | RF-PRO-03 · Professor: graduação obrigatória, CPF e endereço opcionais e edição como a ficha | issue #660 | Sprint 10.5 | #647 | agente | a fazer |
+| 661 | RF-MAT-04 · Pedidos: aprovar sem sair da tela | issue #661 | Sprint 10.5 | #645, #648 | agente | a fazer |
 | 122 | RF-INI-01 · Início do Coordenador | issue #122 | Sprint 10.5 | — | agente | a fazer |
 | 123 | RF-INI-02 · Início do Administrador | issue #123 | Sprint 10.5 | — | agente | a fazer |
 | 124 | RF-INI-03 · Início do Professor | issue #124 | Sprint 10.5 | — | agente | a fazer |
+| 789 | Professor na moldura do portal, com abas próprias | issue #789 | Sprint 10.5 | #124, #786 | agente | a fazer |
+| 790 | RN-ACE-27 · Chave "Também faz gestão nesta unidade" no cadastro do professor | issue #790 | Sprint 10.5 | #789 | agente | a fazer |
+| 791 | RF-COM-02 · Destino do comunicado em cascata, com resumo de quem recebe | issue #791 | Sprint 10.5 | — | agente | a fazer |
+| 798 | RF-ORG-01 · Organização › aba Regras agrupada por tema | issue #798 | Sprint 10.5 | #781 | agente | a fazer |
+| 801 | RNF-59 · Ficha do professor e demais registros com abas como tela | issue #801 | Sprint 10.5 | #788 | agente | a fazer |
 | 664 | RNF-55 · Revisão de textos: maiúsculas, botões curtos, frases simples e vocabulário único | issue #664 | Sprint 10.5 | #643 a #661, #122 a #124 | agente | a fazer |
 | 96 | Porta de pagamento com o simulador: baixa, webhook e conciliação | issue #96 | Sprint 11 | — | agente | a fazer |
 | 97 | RF-PAG-01 · Configurações › Unidade › Pagamentos | issue #97 | Sprint 11 | — | agente | a fazer |
@@ -311,16 +338,32 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 119 | RF-LGP-03 · Pedidos de exclusão no "Precisa de atenção" | issue #119 | Sprint 13 | — | agente | a fazer |
 | 120 | RF-LGP-04 · Anonimizar aluno | issue #120 | Sprint 13 | — | agente | a fazer |
 | 121 | RF-ALU-05 · Ações de LGPD na ficha do aluno | issue #121 | Sprint 13 | — | agente | a fazer |
+| 125 | RF-BUS-01 · Busca global | issue #125 | Sprint 13 | — | agente | a fazer |
+| 126 | RF-BUS-02 · Busca vazia: telas e ações rápidas | issue #126 | Sprint 13 | — | agente | a fazer |
 | 127 | Pico de alunos, faturas e situações da assinatura no servidor | issue #127 | Sprint 14 | — | agente | a fazer |
 | 128 | RF-ASS-01 · Configurações › Assinatura | issue #128 | Sprint 14 | — | agente | a fazer |
 | 129 | RF-ASS-02 · Pagar fatura da assinatura | issue #129 | Sprint 14 | — | agente | a fazer |
 | 130 | RF-ASS-03 · Cancelar assinatura | issue #130 | Sprint 14 | — | agente | a fazer |
 | 131 | RF-ASS-04 · Faixa de situação da assinatura | issue #131 | Sprint 14 | — | agente | a fazer |
 | 132 | RF-ASS-05 · Modo somente leitura | issue #132 | Sprint 14 | — | agente | a fazer |
+| 792 | RF-CPG-01 · Contas a pagar no servidor | issue #792 | Sprint 15 | — | agente | a fazer |
+| 793 | RF-CPG-02 · Financeiro › Contas a pagar | issue #793 | Sprint 15 | #792, #650, #784 | agente | a fazer |
+| 794 | RF-CPG-03 · Financeiro › Resumo do mês | issue #794 | Sprint 15 | #792 | agente | a fazer |
+| 795 | Menu Financeiro com Mensalidades e Contas a pagar; Pedidos em Operação | issue #795 | Sprint 15 | #793, #794 | agente | a fazer |
 | 146 | RF-CAD-01 · Formulário de cadastro da organização | issue #146 | Sprint 16 | — | agente | a fazer |
 | 147 | RF-CAD-02 · Confirmação de telefone e e-mail | issue #147 | Sprint 16 | — | agente | a fazer |
 | 148 | RF-CAD-03 · Aceite e pagamento da primeira fatura | issue #148 | Sprint 16 | — | agente | a fazer |
 | 168 | Site da plataforma pré-renderizado | issue #168 | Sprint 16 | — | agente | a fazer |
+| 175 | RF-AJU-04 · Página Novidades | issue #175 | Sprint 17 | — | agente | a fazer |
+| 796 | RF-MAT-06 · Cadastro rápido de alunos em grade | issue #796 | Sprint 17 | — | agente | a fazer |
+| 797 | RF-AJU-06 · Sugestões da gestão | issue #797 | Sprint 17 | #175 | agente | a fazer |
+| 799 | Ações em lote nas listas: barra de seleção | issue #799 | Sprint 17 | — | agente | a fazer |
+| 135 | RF-PNL-01 · Painel da plataforma: Início | issue #135 | Sprint 18 | — | agente | a fazer |
+| 136 | RF-PNL-02 · Painel: lista de organizações | issue #136 | Sprint 18 | — | agente | a fazer |
+| 137 | RF-PNL-03 · Painel: detalhe da organização | issue #137 | Sprint 18 | — | agente | a fazer |
+| 138 | RF-PNL-04 · Painel: ações sobre a organização | issue #138 | Sprint 18 | — | agente | a fazer |
+| 142 | RF-PNL-08 · Painel: avisos e notas de versão | issue #142 | Sprint 18 | — | agente | a fazer |
+| 800 | Painel da plataforma: sugestões com troca de situação | issue #800 | Sprint 18 | — | agente | a fazer |
 | 176 | Conexão real de e-mail | issue #176 | Sprint 22 | — | pessoa (dono) | a fazer |
 | 179 | Desafio invisível (Turnstile) nos formulários | issue #179 | Sprint 22 | — | pessoa (dono) | a fazer |
 | 182 | Contas dos fornecedores, chaves e domínio | issue #182 | Sprint 22 | — | pessoa (dono) | a fazer |
@@ -334,12 +377,6 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 188 | Suíte ponta a ponta completa e teste de restauração | issue #188 | Sprint 24 | — | pessoa (dono) | a fazer |
 | 189 | Acompanhamento do primeiro ciclo e correções da piloto | issue #189 | Sprint 24 | — | pessoa (dono) | a fazer |
 | 191 | Checklist de lançamento | issue #191 | Sprint 25 | — | pessoa (dono) | a fazer |
-| 142 | RF-PNL-08 · Painel: avisos e notas de versão | issue #142 | Atualizações · Funcionalidades | — | agente | a fazer |
-| 175 | RF-AJU-04 · Página Novidades | issue #175 | Atualizações · Funcionalidades | — | agente | a fazer |
-| 135 | RF-PNL-01 · Painel da plataforma: Início | issue #135 | Atualizações · Funcionalidades | — | agente | a fazer |
-| 136 | RF-PNL-02 · Painel: lista de organizações | issue #136 | Atualizações · Funcionalidades | — | agente | a fazer |
-| 137 | RF-PNL-03 · Painel: detalhe da organização | issue #137 | Atualizações · Funcionalidades | — | agente | a fazer |
-| 138 | RF-PNL-04 · Painel: ações sobre a organização | issue #138 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 613 | Aviso aberto do portal: autor em duas linhas, como o canvas | issue #613 | Atualizações · Polimento | #496 | agente | a fazer |
 | 614 | Aviso aberto do portal: avatar do autor com o tom do canvas | issue #614 | Atualizações · Polimento | #496 | agente | a fazer |
 | 615 | Avisos do portal: pílulas de filtro e Fixado com o tom do canvas | issue #615 | Atualizações · Polimento | #496 | agente | a fazer |
@@ -370,18 +407,6 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 174 | RF-AJU-03 · Tour do primeiro acesso | issue #174 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 149 | RF-CAD-04 · Assistente de boas-vindas | issue #149 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 150 | RF-CAD-05 · Checklist "Primeiros passos" | issue #150 | Atualizações · Funcionalidades | — | agente | a fazer |
-| 627 | Dados novos: redes da organização; fotos, horário, apresentação e Instagram da unidade | issue #627 | Atualizações · Funcionalidades | #748 | agente | a fazer |
-| 633 | RF-MOD-01 a 03 · Modalidades e graduação mais claras: cartões, janela, editor de níveis e modalidades da unidade | issue #633 | Atualizações · Funcionalidades | #748 | agente | a fazer |
-| 634 | RF-ACE-09 · Tabela de permissões com selos em texto, por área e com o estado das chaves da unidade | issue #634 | Atualizações · Funcionalidades | #611, #748 | agente | a fazer |
-| 635 | RF-ORG-04 · Bloco "Vale para todas as unidades" nas abas da unidade | issue #635 | Atualizações · Funcionalidades | #748 | agente | a fazer |
-| 639 | RN-MAT-16a · Chaves dos pedidos pelo portal por unidade | issue #639 | Atualizações · Funcionalidades | #748 | agente | a fazer |
-| 640 | RF-ORG-10 · Configurações › Visão geral: quadros por unidade e por pessoa | issue #640 | Atualizações · Funcionalidades | #748, #627, #628, #638, #639 | agente | a fazer |
-| 658 | RF-COM-01/02 · Comunicados: tela única, destino por escopo, tipos novos, agendamento e imagem | issue #658 | Atualizações · Funcionalidades | #646, #647, #650 | agente | a fazer |
-| 655 | RF-AGE-01/04 · Agenda de domingo a sábado, filtros da unidade e aula avulsa | issue #655 | Atualizações · Funcionalidades | #647, #658 | agente | a fazer |
-| 657 | RN-AGE-09 · Feriados e recessos: feriados automáticos e aviso com 24 h | issue #657 | Atualizações · Funcionalidades | #648 | agente | a fazer |
-| 660 | RF-PRO-03 · Professor: graduação obrigatória, CPF e endereço opcionais e edição como a ficha | issue #660 | Atualizações · Funcionalidades | #647 | agente | a fazer |
-| 661 | RF-MAT-04 · Pedidos: aprovar sem sair da tela | issue #661 | Atualizações · Funcionalidades | #645, #648 | agente | a fazer |
-| 631 | RN-ACE-25 · Atividade recente em Minha conta › Segurança | issue #631 | Atualizações · Funcionalidades | #630 | agente | a fazer |
 | 101 | RF-PAG-05 · Pagamento por boleto | issue #101 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 103 | RF-PAG-07 · Débito automático no portal | issue #103 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 151 | Exportação CSV e pacote completo | issue #151 | Atualizações · Funcionalidades | — | agente | a fazer |
@@ -421,8 +446,6 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 114 | RF-AUD-01 · Configurações › Auditoria | issue #114 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 115 | RF-AUD-02 · Painel do registro de auditoria | issue #115 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 116 | RF-AUD-03 · Exportar auditoria em CSV | issue #116 | Atualizações · Funcionalidades | — | agente | a fazer |
-| 125 | RF-BUS-01 · Busca global | issue #125 | Atualizações · Funcionalidades | — | agente | a fazer |
-| 126 | RF-BUS-02 · Busca vazia: telas e ações rápidas | issue #126 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 335 | Limpar comprovantes de graduação de origem enviados e não usados | issue #335 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 375 | Editar comunicado agendado e limpar imagens de comunicado não usadas | issue #375 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 190 | Ajustes pedidos pela piloto e desconto fixo | issue #190 | Atualizações · Funcionalidades | — | pessoa (dono) | a fazer |
@@ -444,6 +467,9 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 701 | Técnica · Migrar ITs com limpeza por delete para truncate em cascata (medição da #690) | issue #701 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 702 | Técnica · S3FileStorageIT falha com Connection refused em execução local do verify | issue #702 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 736 | Teste instável: e2e portal-minhas-informacoes (portal reduzido a 1024 px) falha sob carga | issue #736 | Manutenção · Dívida técnica | — | agente | a fazer |
+| 749 | Teste instável: AgendaPage CA15 falha na suíte completa do front-end | issue #749 | Manutenção · Dívida técnica | — | agente | a fazer |
+| 771 | Técnica · Job frontend do CI estoura o limite de 10 minutos | issue #771 | Manutenção · Dívida técnica | — | agente | a fazer |
+| 805 | e2e recuperar-senha estoura 60 s em waitForResponse no CI | issue #805 | Manutenção · Dívida técnica | — | agente | a fazer |
 
 Situações: `a fazer`, `feito`, `bloqueado (P1)`. Item em andamento não é anotado aqui: é o que tem branch `item/<ID>-...` aberta.
 
@@ -460,7 +486,6 @@ Itens de pessoa (etiqueta `depende de você`, Sprints 22 a 25): o agente não co
 | P7 | Fatura de R$ 0: com cupom de 100%, a fatura zerada se confirma sozinha e a organização nasce sem pagamento; o uso do cupom conta nessa confirmação (RN-CAD-08). | Regra nova na #127 e na #148. | #127, #148 | — |
 | P8 | RN-ASS-18 diz "cortesia até o lançamento e depois 50% por 12 ciclos"; o dono decidiu cupom de 100% por 3 ciclos. | Atualizar `16-assinatura.md` antes da #127. | #127 | — |
 | P9 | Sem SMS na 1.0: o cadastro confirma só o e-mail (RF-CAD-02) e o aviso de 5 dias antes do bloqueio sai só por e-mail (RN-INA-03). | Nota em `18` e `12`; SMS volta com a #177 em Atualizações · Funcionalidades. | #111, #147 | — |
-| P10 | Vocabulário: "mensalidade" (aluno → academia, conta da unidade) e "assinatura" (academia → ctcore, conta da plataforma). | Fixar em `docs/design/textos.md` antes da #664. | #664 | — |
 | P14 | #747: a faixa do Administrador na aba Modalidades ainda cita "Configurações › Unidade" (`modalities.readOnlyBanner`, o mesmo texto do canvas), item que não existe no menu desde a #746. | Trocar para "Configurações › Unidades" no próximo item que mexer na aba Modalidades. | nenhum | O texto não é link; o caminho se acha pelo item Unidades. |
 | P15 | #747: a 390 px, ao abrir `/configuracoes/organizacao?aba=textos`, a aba ativa fica fora da parte visível da linha de abas: o `Tabs` base rola a linha, mas não leva a aba ativa à vista. | Ajuste no componente `Tabs` (rolar até a aba ativa), em item de componente base. | nenhum | A linha rola com o dedo e o conteúdo da aba aparece; a página não rola na horizontal. |
 

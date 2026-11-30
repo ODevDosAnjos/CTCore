@@ -57,7 +57,7 @@ O mapa completo de situação para tom fica num só lugar no código (ex.: `stat
 
 **Tipografia.** Títulos (h1 das páginas, títulos de janelas, números grandes): **Barlow Condensed** 600, caixa alta, `letter-spacing: 0.02em`. Página 38 px, janela 28 px (com `size`; sem `size`, 20 px), número de destaque 34 px. Texto: **IBM Plex Sans** 400/500/600, base 14 px, secundário 13 px, legendas 12 px. As fontes entram pelo pacote npm (`@fontsource`), não por link externo, para funcionar no app instalável e sem internet.
 
-**Forma.** Cantos: cartão 12 px, campo e botão 8 px, janela 16 px, etiqueta 999 px. Altura: campo e botão 40 px, botão pequeno 32 px, botão grande 48 px, etiqueta 22 px. Sombra só em janela, painel lateral e menu suspenso. Barra de rolagem: fina, sem setas, nos tokens acima, visível só com o ponteiro sobre o elemento que rola (`scrollbar-width: thin` e `scrollbar-color` em `index.css`); onde não há o que rolar não há barra. Espaçamento da página: 28 px no topo e 32 px nas laterais; 16 px no celular. Ícones: `lucide-react`, traço 2, 16 a 20 px.
+**Forma.** Cantos: cartão 12 px, campo e botão 8 px, janela 16 px, etiqueta 999 px. Altura: campo e botão 40 px, botão pequeno 32 px, botão grande 48 px, etiqueta 22 px. Sombra só em janela, gaveta e menu suspenso. Barra de rolagem: fina, sem setas, nos tokens acima, visível só com o ponteiro sobre o elemento que rola (`scrollbar-width: thin` e `scrollbar-color` em `index.css`); onde não há o que rolar não há barra. Espaçamento da página: 28 px no topo e 32 px nas laterais; 16 px no celular. Ícones: `lucide-react`, traço 2, 16 a 20 px.
 
 ## Componentes
 
@@ -76,14 +76,13 @@ Cada peça do canvas tem um componente em `frontend/src/components`. Tela nova u
 | Arquivo | `FileField` | botão "Escolher arquivo" e nome do arquivo (texto do pt-BR.json); o `input` real fica no DOM |
 | Código em 6 caixas | `CodeInput` | um campo real (`one-time-code`, numérico) com 6 caixas desenhadas; colar preenche tudo; usado por `CodeField` |
 | Tabela | `DataTable` | cabeçalho suave, linhas de 52 px, valores alinhados à direita |
-| Item de sprint futura (botão, aba, chave, link, item de menu) | `ComingSoon` | visível e desabilitado, com selo "Em breve" e dica; sem clique nem `href` |
 | Busca e filtro em pílula | `SearchBox`, `PillFilter` | busca de 40 px com lupa; filtro de 36 px "Rótulo Valor ⌄" com lista de uma escolha (`usePopover`), opção "todas" primeiro, `disabled`, destaque quando ativo; em `QueryPage`, a busca vira `SearchBox` só com `searchPlaceholder`; a prop `defaultFilters` (ex.: `{ status: "ACTIVE" }`) vale quando a URL não traz o filtro e o "Todos" da pílula grava `ALL` para não reaplicar o padrão; a opção da pílula aceita `dot` (ponto de cor) |
-| Abas e filtros rápidos | `Tabs`, `QuickFilters` | `Tabs` para painéis (`soon: true` na aba mostra "Em breve" e ela nunca fica ativa); `QuickFilters` são as abas em pílula com contagem que filtram a lista (`soon: true` mostra "Em breve") |
+| Abas e filtros rápidos | `Tabs`, `QuickFilters` | `Tabs` para painéis; `QuickFilters` são as abas em pílula com contagem que filtram a lista (aba que não funciona não aparece, RNF-57) |
 | Paginação | `CanvasPagination` | "1–25 de 131", "Por página" (32 px) e botões de ícone; opt-in na `QueryPage` por `canvasPagination` |
 | Filtros no celular | `FilterSheet` | a partir de 640 px os filtros ficam na linha; abaixo, botão "Filtros" e folha inferior com campos, "Ver N …" e "Limpar filtros"; `PillFilter` vira campo com seletor dentro da folha |
 | Lista em cartões no celular | `RowCard` | substitui a tabela abaixo de 640 px: `lead` (avatar), `title`, `meta`, `badge` (situação) e `action` ("Ver", sempre no fim, 44 px de toque); a `QueryPage` troca por `cardsBelow="sm"` (só uma das duas existe no DOM; o padrão `"md"` não muda); sem ordenação no celular |
 | Janela | `Modal` (`size="sm"` 540 px, `"md"` 600 px ou `"lg"` 760 px, usado em Novo professor; `subtitle` é a linha de apoio sob o título, usada em Ativar duas etapas), `ConfirmDialog` (`tone="danger"`: ação principal em `Button danger` e "Cancelar" fantasma; `subtitle`, `cancelLabel`, `confirmDisabled`, `children`; usado em Inativar professor e Revogar uso de imagem) | com `size`: título em caixa alta, corpo que rola e rodapé fixo "Cancelar (fantasma) | ação (cheia)"; sem `size`, o visual anterior. Resumo do que vai acontecer; confirmação digitada nas ações graves |
-| Painel lateral (ficha) | `SidePanel` | 680 px, abas no topo; segue nas telas ainda não migradas para a gaveta. A ficha do aluno (#466) usa `Modal headless`: sem faixa de título, cabeçalho próprio com avatar, nome, selos e ações; abaixo de 640 px é tela cheia com barra e seta de voltar |
+| Painel lateral (legado) | `SidePanel` | 680 px, abas no topo; em desuso desde 28/11/2026 (RNF-59): a ficha com abas vira tela com trilha (modelo Ficha) e a consulta rápida vira gaveta; segue só nas telas ainda não migradas (#788 e #801). A ficha do aluno (#466) usa `Modal headless`: sem faixa de título, cabeçalho próprio com avatar, nome, selos e ações; abaixo de 640 px é tela cheia com barra e seta de voltar |
 | Gaveta lateral | `Drawer` | 560 px à direita (tela cheia abaixo de 640 px), título em caixa alta com `eyebrow` e `badge`, corpo que rola e `footer` fixo de ações; foco preso, Esc fecha e o foco volta a quem abriu. Usada no Painel da turma; as demais telas trocam do `SidePanel` nas próprias issues |
 | Popover ancorado | `Popover` | 440 px sob o botão (canto de 14 px, sombra de menu), não modal: sem escurecer a tela; fecha com Esc (foco ao botão), clique fora e ao navegar (`children` recebe `close`); botão com `aria-expanded`; abaixo de 640 px ocupa a largura útil. Usado no sino das Notificações |
 | Aviso na página | `Banner` | tons `info`, `warn`, `danger`, `ok` |
@@ -100,7 +99,7 @@ Cada peça do canvas tem um componente em `frontend/src/components`. Tela nova u
 | Selo de situação | `Badge`, `StatusBadge` | tom pelo mapa único de situações |
 | Etapas do assistente | `Stepper` | |
 | Estados | `StateCard`, `LoadingState`, `EmptyState`, `ErrorState`, `ForbiddenState`, `BlockedState`, `LinkExpiredState` | `components/states`. `StateCard`: cartão (borda, canto e fundo dos tokens) com ícone sem círculo, título em caixa alta, texto, corpo livre e ações. Os quatro primeiros ganham o visual do canvas com `variant="card"` (opt-in; sem a prop, o visual antigo, até cada tela migrar; `QueryPage` usa `canvasStates`; nele o carregando vira `TableSkeleton` de `DataTable` (cabeçalho das colunas e 8 linhas) ou 6 cartões no celular, e a prop `header` põe o cabeçalho da tela acima da busca com os totais da lista): carregando com barras, vazio com ação sugerida, erro com "Tentar de novo" (`secondary` opcional) e sem permissão com cadeado e ação opcional. `BlockedState`: ícone de proibido, texto, corpo livre (ex.: `BlockerChecklist`) e ações ("Entendi"). `LinkExpiredState`: texto da validade, corpo livre (e-mail já preenchido) e ações ("Enviar um link novo", "Voltar para o login") |
-| Menu lateral, barra de cima, cabeçalho da página | `AppLayout`, `PageHeader` | menu lateral (248 px, 72 recolhido; ícone só em Início e nos grupos, seta `>` no grupo; subitens só com texto, recuados e com linha fina à esquerda; um grupo aberto por vez; recolhido, só os ícones dos grupos e, ao clicar num grupo, um painel flutuante ao lado com os subitens (Esc, clique fora e navegar fecham); itens de sprint futura desabilitados "Em breve") e barra de cima (trilha, unidade, busca, sino, tema, ajuda, divisória e conta, numa linha) são partes do `AppLayout`; celular: barra com marca, título, unidade, lupa e sino, abas embaixo e menu em tela cheia com seletor de unidade, tema, Minha conta e Sair |
+| Menu lateral, barra de cima, cabeçalho da página | `AppLayout`, `PageHeader` | menu lateral (248 px, 72 recolhido; ícone só em Início e nos grupos, seta `>` no grupo; subitens só com texto, recuados e com linha fina à esquerda; os grupos abrem um de cada vez; recolhido, só os ícones dos grupos e, ao clicar num grupo, um painel flutuante ao lado com os subitens (Esc, clique fora e navegar fecham); rodapé só com o botão de recolher; item que não funciona não aparece, RNF-57) e barra de cima (trilha, unidade, busca mais larga e centralizada quando existir, sino e avatar com o menu da conta: Minha conta, Trocar academia ou área, Tema, Ajuda, Novidades e Sair, numa linha) são partes do `AppLayout`; celular: barra com marca, título, unidade, lupa e sino, abas embaixo e menu em tela cheia com o mesmo conteúdo do menu do avatar |
 | Marca da gestão | `BrandMark` | logo (quadrado arredondado com a inicial, cor `brand`) e nome da organização em fonte de título maiúscula; `compact` mostra só o logo |
 | Menu da conta | `UserMenu` | avatar, nome, perfil e seta; abre com "Minha conta" e "Sair da conta"; Esc e clique fora fecham |
 | Seletor de unidade | `UnitMenu` | prédio, nome e seta; uma unidade é só rótulo; no desktop abre lista, no celular a folha de baixo com cartões; "Todas as unidades" traz "Só consulta" |
@@ -110,11 +109,29 @@ Cada peça do canvas tem um componente em `frontend/src/components`. Tela nova u
 
 ## Regras
 
-1. Toda tela nova ou alterada segue a tela do canvas citada na issue, nos dois temas e a partir de 360 px.
-2. O que aparece no canvas e é de uma sprint futura aparece **visível e desabilitado com "Em breve"** (`ComingSoon`, R3), sem backend; não se cria tela, dado ou regra que a issue não pede.
-3. O canvas mostra o visual; a regra vem da especificação e da issue. Se os dois divergirem, vale a especificação, e a diferença fica registrada no arquivo do item.
-4. Peça que o canvas usa e ainda não existe vira componente novo na pasta `components`, no mesmo PR, e entra na tabela acima.
+1. Toda tela nova ou alterada segue este documento, os modelos de tela abaixo e a vitrine de componentes, nos dois temas e a partir de 360 px. O canvas é só histórico (RNF-60, decisão 39 de `docs/auditoria/decisoes-canvas.md`).
+2. O que não funciona não aparece (RNF-57): nada de botão, aba, item de menu ou cartão visível e desabilitado. O previsto aparece só em Novidades › Em breve. Não se cria tela, dado ou regra que a issue não pede. (Reescrita em 28/11/2026: antes mandava mostrar o item desabilitado com selo; o componente `ComingSoon` foi retirado.)
+3. O visual vem deste documento; a regra vem da especificação e da issue. Se divergirem, vale a especificação, e a diferença fica registrada no arquivo do item.
+4. Peça que a tela usa e ainda não existe vira componente novo na pasta `components`, no mesmo PR, e entra na tabela acima.
 5. Texto de tela continua nos arquivos de tradução.
+
+## Modelos de tela
+
+Decisão do dono de 28/11/2026 (RNF-59). Cada conteúdo abre no modelo certo; nunca uma janela ou gaveta por cima de outra.
+
+| Modelo | Para quê | Estrutura |
+| --- | --- | --- |
+| Lista | Consulta de registros (alunos, mensalidades, contas a pagar) | cabeçalho com título e uma ação principal; busca, "Filtros" e "Colunas"; abas rápidas com contagem; tabela em superfície com contraste, com a linha inteira clicável e o nome como link; "⋯" na linha quando há mais de uma ação, a destrutiva por último em vermelho; rodapé fixo com a paginação única |
+| Ficha | Registro com abas (aluno, professor) | tela própria irmã da lista, com trilha ("Pessoas › Alunos › Nome"), cabeçalho do registro com selos e ações, abas no endereço (`?aba=`) |
+| Formulário | Formulário longo (editar dados pessoais, nova unidade, nova matrícula) | tela com trilha e campos em seções; "Salvar" e "Cancelar" fixos embaixo |
+| Gaveta | Consulta rápida de um bloco (uma cobrança, uma aula) | `Drawer` à direita, com ações no rodapé; tela cheia no celular |
+| Janela | Ação curta, até uns 5 campos (cancelar, pagar, confirmar) | `Modal` ou `ConfirmDialog`, com resumo do que vai acontecer |
+
+Ações: uma principal visível; as outras no menu "⋯"; a destrutiva por último, em vermelho. Nenhuma ação depende de passar o mouse: o que é clicável parece clicável (cursor, fundo ao passar, nome como link).
+
+## Variantes
+
+Componente base não recebe cor nem espaçamento da tela (RNF-60). Quando uma tela precisa de uma variação, ela vira uma variante do componente (propriedade `variant`, `tone` ou `size`) e entra na vitrine de componentes e na tabela acima; classe de cor, margem ou tamanho solto na tela é erro.
 
 ## Rotas e telas
 
@@ -122,9 +139,9 @@ Padrão da #675 e da #676 (RNF-43, RNF-27, RNF-56). Toda tela nova nasce nele; t
 
 1. **Moldura na rota-pai.** Menu, barra e abas do celular são montados uma vez pela rota-pai (`ManagementShell` na gestão, `PortalShell` no portal, escolhidas pelo `RoleShell`); a tela só devolve o conteúdo da área central e nunca importa a moldura. Só as telas de acesso usam o `AuthShell`.
 2. **Mapa único de rotas.** Todo endereço de tela com moldura é uma linha de `frontend/src/routes.ts` (`id`, `path`, área, permissão, item do menu); o `App.tsx`, o menu, a trilha, as abas do celular e os destinos das notificações saem dele, com `P("<id>")` e `hrefOf`. Endereço que mudou leva ao novo por `redirect`. Só as telas de acesso e públicas ficam fora do mapa.
-3. **Painel de registro é rota-filha.** O painel da turma, do professor, do aluno, da cobrança, da aula e semelhantes tem endereço próprio (`/alunos/:id`), renderizado pelo `<Outlet />` da lista (`parent` no mapa). Abrir e fechar não recria nem recarrega a lista; voltar fecha o painel e F5 o reabre. Janelas de ação (editar, desativar, novo) continuam estado interno.
+3. **Ficha com abas é tela irmã da lista, com trilha.** O registro com abas (aluno, professor, turma, comunicado e semelhantes) tem endereço próprio (`/alunos/:id`), é uma rota irmã da lista no mapa e abre como tela, com a trilha "Pessoas › Alunos › Nome"; clicar na lista, na trilha, volta a ela com página e filtros preservados (estão no endereço, regra 5). Não é painel nem janela sobre a lista. Consulta rápida de um bloco é gaveta e ação curta é janela, ambas estado interno da tela, e nunca abrem por cima de outra janela ou gaveta. (Reescrita em 28/11/2026, RNF-59: antes era painel rota-filha da lista com `<Outlet />`.)
 4. **Aba no endereço.** A aba ativa fica em `?aba=<id>` (gestão e portal); aba inválida ou ausente vale a primeira; F5 e o link mantêm a aba.
-5. **Consulta no endereço, pelo roteador.** Filtros, busca, página, ordem e tamanho ficam na query string e sobrevivem a abrir e fechar painel, voltar, avançar e F5, lidos e gravados com `useQueryParams`. Nunca `window.history` nem `window.location`, e nunca `<a href="/...">`: link interno é `Link`. CPF e telefone não vão para o endereço.
+5. **Consulta no endereço, pelo roteador.** Filtros, busca, página, ordem e tamanho ficam na query string e sobrevivem a abrir uma ficha e voltar pela trilha, a voltar, avançar e F5, lidos e gravados com `useQueryParams`. Nunca `window.history` nem `window.location`, e nunca `<a href="/...">`: link interno é `Link`. CPF e telefone não vão para o endereço.
 6. **Carregamento só na área central.** Trocar de rota troca só o conteúdo; o menu e a barra não piscam nem somem. O carregamento (`LoadingState`) fica dentro da tela, não na moldura.
 7. **Endereço inexistente e troca de vínculo.** Endereço fora do mapa mostra "página não encontrada" dentro da moldura, com botão para o Início; sem sessão, a tela de acesso. Trocar de vínculo leva ao Início do vínculo novo.
 
