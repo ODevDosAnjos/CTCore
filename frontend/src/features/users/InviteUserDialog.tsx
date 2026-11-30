@@ -67,7 +67,7 @@ export function InviteUserDialog({ open, price, onClose, onDone }: { open: boole
           <Button type="button" variant="ghost" onClick={close} disabled={busy}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" form={formId} disabled={busy}>
+          <Button type="submit" form={formId} loading={busy}>
             <Send aria-hidden="true" />
             {t("administrators.invite.send")}
           </Button>

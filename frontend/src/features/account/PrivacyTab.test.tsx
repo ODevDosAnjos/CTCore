@@ -7,6 +7,7 @@ import { SessionProvider } from "@/features/auth/SessionProvider";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { PrivacyTab } from "./PrivacyTab";
 
@@ -18,7 +19,7 @@ async function setup(portal = false) {
     <ThemeProvider>
       <MemoryRouter>
         <SessionProvider>
-          <PrivacyTab portal={portal} />
+          <ToastProvider><PrivacyTab portal={portal} /></ToastProvider>
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
@@ -51,7 +52,7 @@ describe("PrivacyTab: Baixar meus dados", () => {
     }));
     await setup();
     await userEvent.setup().click(button());
-    expect(screen.getByRole("button", { name: "Preparando o arquivo..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Preparando o arquivo/ })).toHaveAttribute("aria-busy", "true");
     release();
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0].name).toBe("meus-dados-ctcore.json");
@@ -60,13 +61,15 @@ describe("PrivacyTab: Baixar meus dados", () => {
     await waitFor(() => expect(button()).toBeEnabled());
   });
 
-  it("falha mostra o erro com Tentar de novo, que baixa", async () => {
+  it("falha mostra o aviso de erro e dá para baixar de novo", async () => {
     const user = userEvent.setup();
     server.use(http.get(URL_EXPORT, () => new HttpResponse(null, { status: 500 }), { once: true }));
     await setup();
     await user.click(button());
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não conseguimos preparar o arquivo");
+    await user.click(button());
     await waitFor(() => expect(saved).toHaveLength(1));
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Arquivo com os seus dados baixado.");
   });
 
   it("403 mostra sem permissão", async () => {
@@ -115,7 +118,7 @@ describe("PrivacyTab: Baixar meus dados", () => {
     const { container } = await setup();
     expect(await axeViolations(container)).toEqual([]);
     await userEvent.setup().click(button());
-    await screen.findByRole("button", { name: "Tentar de novo" });
+    await screen.findByRole("alert");
     expect(await axeViolations(container)).toEqual([]);
   });
 });

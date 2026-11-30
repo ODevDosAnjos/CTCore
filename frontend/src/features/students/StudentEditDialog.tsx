@@ -419,7 +419,7 @@ function Form({ footer, student, onClose, onSaved }: { footer: HTMLElement | nul
                 {t("common.cancel")}
               </Button>
             )}
-            <Button type="submit" form="student-edit-form" className="min-h-11" disabled={busy}>
+            <Button type="submit" form="student-edit-form" className="min-h-11" loading={busy}>
               {saved && photoFailed ? t(`${k}photoRetry`) : t(`${k}save`)}
             </Button>
           </>,

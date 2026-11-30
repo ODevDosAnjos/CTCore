@@ -11,6 +11,7 @@ import { ModalityDot } from "@/components/ui/modality-dot";
 import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { TeacherFilters } from "./TeacherFilters";
 import { TeacherFormDialog } from "./TeacherFormDialog";
@@ -112,6 +113,7 @@ const card = (t: TFunction, search: string) => (r: Teacher) => (
 function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const toast = useToast();
   const { search } = useLocation();
   const [creating, setCreating] = useState(false);
   const { permissions } = usePermissions();
@@ -145,7 +147,14 @@ function Content() {
         filterKeys={["modalityId", "unitId", "status"]}
         filters={(p) => <TeacherFilters {...p} />}
       />
-      <TeacherFormDialog open={creating} onClose={() => setCreating(false)} onSaved={(saved) => void navigate(`/professores/${saved.id}`)} />
+      <TeacherFormDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        onSaved={(saved) => {
+          toast.success(t("teachers.form.created"));
+          void navigate(`/professores/${saved.id}`);
+        }}
+      />
     </div>
   );
 }

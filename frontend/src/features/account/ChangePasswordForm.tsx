@@ -4,6 +4,7 @@ import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { PasswordFields } from "@/features/auth/PasswordFields";
 import { isStrongPassword } from "@/features/auth/PasswordRules";
 import { ApiError, api } from "@/lib/api";
@@ -11,6 +12,7 @@ import { ApiError, api } from "@/lib/api";
 // RF-ACE-04 / RN-ACE-20: a troca encerra as outras sessões; a tela avisa a lista para reler.
 export function ChangePasswordForm({ onChanged, onClose }: { onChanged: () => void; onClose: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -38,6 +40,7 @@ export function ChangePasswordForm({ onChanged, onClose }: { onChanged: () => vo
       setCurrent("");
       setPassword("");
       setConfirm("");
+      toast.success(t("account.password.changed"));
       onChanged();
       onClose();
     } catch (err) {
@@ -69,7 +72,7 @@ export function ChangePasswordForm({ onChanged, onClose }: { onChanged: () => vo
           <Button type="button" variant="ghost" onClick={onClose}>
             {t("account.password.cancel")}
           </Button>
-          <Button type="submit" form="change-password-form" disabled={sending || !valid}>
+          <Button type="submit" form="change-password-form" loading={sending} disabled={!valid}>
             {sending ? t("account.password.sending") : t("account.password.submit")}
           </Button>
         </>

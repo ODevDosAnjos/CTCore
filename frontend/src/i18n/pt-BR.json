@@ -546,6 +546,7 @@
       "TERM_PENDING": "Termo pendente"
     },
     "edit": {
+      "saved": "Dados do aluno salvos.",
       "button": "Editar dados",
       "title": "Editar dados pessoais",
       "save": "Salvar",
@@ -663,6 +664,7 @@
         "register": "Registrar graduação"
       },
       "enrollment": {
+        "toast": { "class": "Turma trocada.", "plan": "Plano trocado.", "transfer": "Aluno transferido.", "end": "Modalidade encerrada." },
         "limitLine": "Uma matrícula na organização · até 10 modalidades ativas",
         "add": "Adicionar modalidade",
         "primaryClass": "Turma principal",
@@ -955,6 +957,7 @@
       "newTitle": "Novo professor",
       "editTitle": "Editar professor",
       "saved": "Dados salvos.",
+      "created": "Professor criado.",
       "name": "Nome completo",
       "email": "E-mail",
       "emailHelp": "Recebe o convite de acesso (vale 7 dias)",
@@ -3709,6 +3712,7 @@
     "link": "Minha conta",
     "password": {
       "title": "Senha",
+      "changed": "Senha alterada. As outras sessões foram encerradas.",
       "current": "Senha atual",
       "currentWrong": "A senha atual está incorreta.",
       "submit": "Trocar senha",
@@ -3754,7 +3758,9 @@
       "disabling": "Desligando...",
       "codesLeft": "códigos de reserva: {{n}} de 10",
       "replace": "Trocar de aparelho",
-      "replaced": "Aparelho trocado. Use o app novo no próximo acesso."
+      "replaced": "Aparelho trocado. Use o app novo no próximo acesso.",
+      "enabledToast": "Duas etapas ligadas.",
+      "disabledToast": "Duas etapas desligadas."
     },
     "sessions": {
       "title": "Sessões ativas",
@@ -3766,6 +3772,8 @@
       "endAllTitle": "Encerrar as outras sessões?",
       "endAllSummary": "Todos os outros aparelhos vão precisar entrar de novo. Esta sessão continua.",
       "endFailed": "Não conseguimos encerrar a sessão. Tente de novo.",
+      "ended": "Sessão encerrada.",
+      "endedAll": "As outras sessões foram encerradas.",
       "empty": "Não há outras sessões ativas.",
       "device": "Aparelho",
       "place": "Local",
@@ -3823,6 +3831,8 @@
     "privacy": {
       "managementDownload": "Conta, vínculos, consentimentos e acessos num arquivo.",
       "preparing": "Preparando o arquivo...",
+      "downloaded": "Arquivo com os seus dados baixado.",
+      "downloadFailed": "Não conseguimos preparar o arquivo. Tente de novo.",
       "fileName": "meus-dados-ctcore.json"
     },
     "portal": {

@@ -7,13 +7,13 @@ import { useBelowSm } from "@/components/query/useBelowSm";
 import { RelativeDate } from "@/components/RelativeDate";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Avatar, Person } from "@/components/ui/avatar";
-import { Banner } from "@/components/ui/banner";
 import { useQueryParams } from "@/components/query/useQueryParams";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PillFilter } from "@/components/ui/pill-filter";
 import { SearchBox } from "@/components/ui/search-box";
+import { useToast } from "@/components/ui/toast";
 import { formatCurrency } from "@/lib/format";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { DeactivateUserDialog } from "./DeactivateUserDialog";
@@ -31,7 +31,8 @@ function Content() {
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState<StaffUser | null>(null);
   const [deactivating, setDeactivating] = useState<StaffUser | null>(null);
-  const [notice, setNotice] = useState<string>();
+  const toast = useToast();
+  const [resending, setResending] = useState<string>();
   // R7: busca e filtros no endereço, pelo roteador.
   const { get, set, clear } = useQueryParams();
   const q = get("q");
@@ -43,15 +44,18 @@ function Content() {
 
   const users = api.users;
   const done = (key: string) => () => {
-    setNotice(t(key));
+    toast.success(t(key));
     void api.refresh();
   };
   async function resend(u: StaffUser) {
+    setResending(u.linkId);
     try {
       await resendInvite(u.linkId);
-      setNotice(t("administrators.resendDone"));
+      toast.success(t("administrators.resendDone"));
     } catch {
-      setNotice(t("administrators.resendError"));
+      toast.error(t("administrators.resendError"));
+    } finally {
+      setResending(undefined);
     }
   }
 
@@ -76,7 +80,7 @@ function Content() {
     u.canManage && (
       <div className="flex flex-wrap gap-1">
         {u.status === "PENDING" && (
-          <Button variant="ghost" size="sm" onClick={() => void resend(u)}>
+          <Button variant="ghost" size="sm" loading={resending === u.linkId} onClick={() => void resend(u)}>
             {t("administrators.resend")}
             {sr(u)}
           </Button>
@@ -121,7 +125,6 @@ function Content() {
         }
       />
       <p className="text-sm text-muted-foreground">{t("administrators.total", { total: formatCurrency(total) })}</p>
-      {notice && <Banner tone="ok">{notice}</Banner>}
       {users.length === 0 ? (
         <EmptyState title={t("administrators.emptyTitle")} text={t("administrators.emptyText")} action={<Button onClick={() => setInviting(true)}>{t("administrators.invite.button")}</Button>} />
       ) : (

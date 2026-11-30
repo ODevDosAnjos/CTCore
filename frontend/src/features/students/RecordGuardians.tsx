@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { WhatsAppButton } from "@/components/whatsapp";
 import { Banner } from "@/components/ui/banner";
+import { useToast } from "@/components/ui/toast";
 import { StatusBadge } from "@/components/ui/badge";
 import { PersonRow } from "@/components/ui/person-row";
 import { api, ApiError } from "@/lib/api";
@@ -16,8 +17,8 @@ import type { StudentRecord, StudentRecordGuardian } from "./types";
 export function RecordGuardians({ record, onChanged, canManage = false }: { record: StudentRecord; onChanged: () => void; canManage?: boolean }) {
   const { t } = useTranslation();
   const k = "students.record.guardians.";
-  const [notice, setNotice] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const toast = useToast();
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [unlinking, setUnlinking] = useState<StudentRecordGuardian | null>(null);
   const [linking, setLinking] = useState(false);
   const base = `/students/${record.id}/guardians`;
@@ -25,31 +26,22 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
   const full = record.guardians.length >= 2;
   const other = unlinking ? record.guardians.find((g) => g.guardianId !== unlinking.guardianId) : undefined;
 
-  async function run(work: () => Promise<unknown>, done: string) {
-    setNotice(null);
-    setProblem(null);
+  async function run(work: () => Promise<unknown>, done: string, key = "") {
+    setBusyKey(key);
     try {
       await work();
-      setNotice(done);
+      toast.success(done);
       onChanged();
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "generic";
-      setProblem(t(`${k}errors.${code}`, { defaultValue: t(`${k}errors.generic`) }));
+      toast.error(t(`${k}errors.${code}`, { defaultValue: t(`${k}errors.generic`) }));
+    } finally {
+      setBusyKey(null);
     }
   }
 
   return (
     <div className="flex flex-col gap-3">
-      {notice && (
-        <p role="status" className="text-sm">
-          {notice}
-        </p>
-      )}
-      {problem && (
-        <Banner tone="danger">
-          {problem}
-        </Banner>
-      )}
       {record.minor && record.age != null && <Banner tone="info">{t(`${k}minorNotice`, { name: record.name.split(" ")[0], age: record.age })}</Banner>}
       {record.guardians.length === 0 ? (
         <p className="text-muted-foreground">{t(`${k}empty`)}</p>
@@ -69,12 +61,12 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
                 {canManage && (
                   <div className="flex flex-wrap gap-2">
                     {g.access === "PENDING" && (
-                      <Button variant="secondary" className="min-h-11" onClick={() => run(() => api(`${base}/${g.guardianId}/invite`, { method: "POST" }), t(`${k}resent`, { name: g.name }))}>
+                      <Button variant="secondary" className="min-h-11" loading={busyKey === `invite-${g.guardianId}`} onClick={() => run(() => api(`${base}/${g.guardianId}/invite`, { method: "POST" }), t(`${k}resent`, { name: g.name }), `invite-${g.guardianId}`)}>
                         {t(`${k}resend`)}
                       </Button>
                     )}
                     {!g.financial && (
-                      <Button variant="ghost" className="min-h-11" onClick={() => run(() => api(`${base}/${g.guardianId}`, { method: "PUT", body: { financial: true } }), t(`${k}madeFinancial`, { name: g.name }))}>
+                      <Button variant="ghost" className="min-h-11" loading={busyKey === `fin-${g.guardianId}`} onClick={() => run(() => api(`${base}/${g.guardianId}`, { method: "PUT", body: { financial: true } }), t(`${k}madeFinancial`, { name: g.name }), `fin-${g.guardianId}`)}>
                         {t(`${k}makeFinancial`)}
                       </Button>
                     )}
@@ -124,8 +116,7 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
         open={linking}
         onOpenChange={setLinking}
         onLinked={(name) => {
-          setProblem(null);
-          setNotice(t(`${k}linked`, { name }));
+          toast.success(t(`${k}linked`, { name }));
           onChanged();
         }}
       />

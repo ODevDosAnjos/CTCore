@@ -415,7 +415,7 @@ function Form({ options, teacher, footer, onClose, onSaved }: { options: Teacher
                 {t("common.cancel")}
               </Button>
             )}
-            <Button type="submit" form="teacher-form" className="min-h-11" disabled={busy || leaving.length > 0}>
+            <Button type="submit" form="teacher-form" className="min-h-11" loading={busy} disabled={leaving.length > 0}>
               {retrying ? (photoFailed ? t("teachers.form.photoRetry") : t("teachers.form.inviteRetry")) : invite ? t("teachers.form.saveInvite") : t("teachers.form.save")}
             </Button>
           </>,

@@ -374,7 +374,7 @@ export function StepStudent({
         <Button type="button" variant="outline" className="min-h-11" onClick={onCancel}>
           {t("common.cancel")}
         </Button>
-        <Button type="submit" className="min-h-11" disabled={busy || (missingGuardian && !existing)}>
+        <Button type="submit" className="min-h-11" loading={busy} disabled={missingGuardian && !existing}>
           {t("enrollmentWizard.continue")}
           <ArrowRight aria-hidden="true" />
         </Button>

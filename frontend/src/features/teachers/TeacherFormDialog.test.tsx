@@ -151,6 +151,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
 
     expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 2 })).toBeInTheDocument();
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Professor criado.");
     expect(sent).toEqual([
       {
         method: "POST",
@@ -284,7 +285,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
     expect(await within(dialog).findByText("O cadastro foi salvo, mas a foto não foi enviada.")).toBeInTheDocument();
     expect(sent).toHaveLength(2);
-    await user.click(within(dialog).getByRole("button", { name: "Tentar enviar a foto de novo" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Tentar enviar a foto de novo" }));
     expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 2 })).toBeInTheDocument();
     expect(sent).toHaveLength(2);
     expect(photoCalls).toBe(2);

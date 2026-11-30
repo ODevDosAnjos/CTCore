@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { SessionProvider } from "@/features/auth/SessionProvider";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { choiceRoutes, enrollmentOf, modalityRow } from "./enrollmentFixtures";
 import { RecordEnrollment } from "./RecordEnrollment";
@@ -19,7 +20,7 @@ const show = (enrollment: Result, canGrant = false, path = "/") =>
     <ThemeProvider>
       <SessionProvider>
         <MemoryRouter initialEntries={[path]}>
-          <RecordEnrollment studentId="s1" studentName="Aluno Teste" canGrant={canGrant} enrollment={enrollment} onChanged={() => {}} />
+          <ToastProvider><RecordEnrollment studentId="s1" studentName="Aluno Teste" canGrant={canGrant} enrollment={enrollment} onChanged={() => {}} /></ToastProvider>
         </MemoryRouter>
       </SessionProvider>
     </ThemeProvider>,
@@ -51,6 +52,21 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     expect(screen.getAllByRole("button", { name: "Conceder benefício" })).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Conceder benefício" }));
     expect(await screen.findByRole("dialog", { name: "Conceder benefício em Jiu-Jitsu" })).toBeInTheDocument();
+  });
+
+  it("CA1: encerrar a modalidade mostra o aviso de sucesso", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("/api/v1/students/s1/modalities/m1/end-preview", () => HttpResponse.json({ openCharges: [] })),
+      http.post("/api/v1/students/s1/modalities/m1/end", () => HttpResponse.json(enrollmentOf([modalityRow({ status: "ENDED", endedAt: "2026-02-01T12:00:00Z" })]))),
+    );
+    show(result("ready", enrollmentOf([modalityRow()])));
+    await user.click(screen.getByRole("button", { name: "Encerrar" }));
+    await screen.findByRole("dialog", { name: "Encerrar Jiu-Jitsu" });
+    await user.click(screen.getByRole("radio", { name: "Motivo financeiro" }));
+    await user.click(screen.getByRole("button", { name: "Encerrar modalidade" }));
+    expect(await screen.findByText("Modalidade encerrada.")).toBeInTheDocument();
+    expect(reload).toHaveBeenCalled();
   });
 
   it("sem matrícula mostra o estado vazio explicativo", () => {

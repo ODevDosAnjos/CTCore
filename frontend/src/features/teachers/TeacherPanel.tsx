@@ -4,10 +4,10 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useListTo } from "@/components/query/useListTo";
 import type { TFunction } from "i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { Banner } from "@/components/ui/banner";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
+import { useToast } from "@/components/ui/toast";
 import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { PersonAvatar } from "@/components/ui/person-row";
@@ -69,14 +69,18 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
   const [editing, setEditing] = useState(false);
   const { permissions } = usePermissions();
   const canWrite = !!permissions && permissions.TEACHERS !== "NONE";
-  const [notice, setNotice] = useState<string>();
+  const toast = useToast();
+  const [resending, setResending] = useState(false);
 
   async function resend() {
+    setResending(true);
     try {
       await resendTeacherInvite(teacher.id);
-      setNotice(t("teachers.panel.resendDone"));
+      toast.success(t("teachers.panel.resendDone"));
     } catch {
-      setNotice(t("teachers.panel.resendError"));
+      toast.error(t("teachers.panel.resendError"));
+    } finally {
+      setResending(false);
     }
   }
 
@@ -102,7 +106,7 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
         </Button>
       )}
       {teacher.access === "PENDING" && (
-        <Button variant="secondary" className="min-h-11" disabled={!canWrite} onClick={() => void resend()}>
+        <Button variant="secondary" className="min-h-11" loading={resending} disabled={!canWrite} onClick={() => void resend()}>
           {t("teachers.panel.resend")}
         </Button>
       )}
@@ -140,7 +144,6 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
       footer={footer}
     >
       <div className="flex flex-col gap-6">
-        {notice && <Banner tone="ok">{notice}</Banner>}
         <Section title={t("teachers.panel.graduations")}>
           {teacher.modalities.length === 0 ? (
             <p>{t("teachers.panel.none")}</p>
@@ -221,7 +224,7 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
           teacher={teacher}
           onClose={() => setEditing(false)}
           onSaved={() => {
-            setNotice(t("teachers.form.saved"));
+            toast.success(t("teachers.form.saved"));
             void onRefresh();
           }}
         />
@@ -229,7 +232,7 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
           teacher={deactivating ? teacher : null}
           onClose={() => setDeactivating(false)}
           onDone={() => {
-            setNotice(t("teachers.panel.deactivateDialog.done"));
+            toast.success(t("teachers.panel.deactivateDialog.done"));
             void onRefresh();
           }}
         />
@@ -237,7 +240,7 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
           teacher={removing ? teacher : null}
           onClose={() => setRemoving(false)}
           onDone={() => {
-            setNotice(t("teachers.panel.removeAccess.done"));
+            toast.success(t("teachers.panel.removeAccess.done"));
             void onRefresh();
           }}
         />
@@ -245,7 +248,7 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
           teacher={granting ? teacher : null}
           onClose={() => setGranting(false)}
           onDone={() => {
-            setNotice(t("teachers.panel.grant.done"));
+            toast.success(t("teachers.panel.grant.done"));
             void onRefresh();
           }}
         />

@@ -7,6 +7,7 @@ import { Banner } from "@/components/ui/banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { BackupCodesDialog } from "@/features/auth/BackupCodesDialog";
 import { CodeField } from "@/features/auth/CodeField";
 import { useSession } from "@/features/auth/SessionProvider";
@@ -22,16 +23,15 @@ export function TwoFactorSection({ portal = false }: { portal?: boolean }) {
   const { t } = useTranslation();
   const { state } = useSession();
   const reload = useReloadSession();
+  const toast = useToast();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [failed, setFailed] = useState(false);
-  const [replaced, setReplaced] = useState(false);
   if (state.status !== "ready") return null;
   const { enabled, required, enabledAt, backupCodesRemaining } = state.session.twoFactor;
 
   async function changed() {
     setDialog(null);
     setFailed(false);
-    setReplaced(false);
     try {
       await reload();
     } catch {
@@ -50,7 +50,6 @@ export function TwoFactorSection({ portal = false }: { portal?: boolean }) {
           </span>
         </div>
         {enabled && backupCodesRemaining !== undefined && <p className="text-sm text-muted-foreground">{t("account.twoFactor.codesLeft", { n: backupCodesRemaining })}</p>}
-        {replaced && <Banner tone="ok">{t("account.twoFactor.replaced")}</Banner>}
         {failed && <ErrorState onRetry={() => void changed()} />}
         <div className={portal ? "flex flex-col gap-2" : "flex flex-wrap gap-2"}>
           {!enabled && <Button variant={portal ? "secondary" : "primary"} onClick={() => setDialog("setup")}>{t(portal ? "account.twoFactor.enableShort" : "account.twoFactor.enable")}</Button>}
@@ -76,7 +75,10 @@ export function TwoFactorSection({ portal = false }: { portal?: boolean }) {
           open
           required={required}
           onClose={() => setDialog(null)}
-          onEnabled={() => void changed()}
+          onEnabled={() => {
+            toast.success(t("account.twoFactor.enabledToast"));
+            void changed();
+          }}
         />
       )}
       {dialog === "replace" && (
@@ -85,8 +87,8 @@ export function TwoFactorSection({ portal = false }: { portal?: boolean }) {
           replace
           onClose={() => setDialog(null)}
           onEnabled={() => {
+            toast.success(t("account.twoFactor.replaced"));
             void changed();
-            setReplaced(true); // depois de changed(), que limpa o aviso anterior
           }}
         />
       )}
@@ -97,7 +99,10 @@ export function TwoFactorSection({ portal = false }: { portal?: boolean }) {
       {dialog === "disable" && (
         <DisableDialog
           onClose={() => setDialog(null)}
-          onDisabled={() => void changed()}
+          onDisabled={() => {
+            toast.success(t("account.twoFactor.disabledToast"));
+            void changed();
+          }}
         />
       )}
     </Card>
@@ -166,7 +171,7 @@ function DisableDialog({
             <Button type="button" variant="ghost" onClick={onClose}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" form="disable-two-factor" disabled={sending}>
+            <Button type="submit" form="disable-two-factor" loading={sending}>
               {sending ? t("account.twoFactor.disabling") : t("account.twoFactor.disableSubmit")}
             </Button>
           </>

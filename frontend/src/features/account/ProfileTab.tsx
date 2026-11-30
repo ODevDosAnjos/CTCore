@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { PhoneField } from "@/components/fields/fields";
 import { Avatar } from "@/components/ui/avatar";
-import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { useSession, type SessionView } from "@/features/auth/SessionProvider";
 import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
@@ -13,48 +13,44 @@ import { api, ApiError } from "@/lib/api";
 
 const k = "account.profile.";
 
-type Notice = { tone: "ok" | "danger"; text: string };
-
-/** Envia uma mudança do perfil: a sessão devolvida atualiza o topo; os erros viram aviso (ou erro de campo). */
+/** Envia uma mudança do perfil: a sessão devolvida atualiza o topo; sucesso e erro de servidor viram aviso no canto, e o erro de nome fica no campo. */
 function useProfileSave() {
   const { t } = useTranslation();
   const { setSession, refresh } = useSession();
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice>();
+  const toast = useToast();
   const [nameError, setNameError] = useState<string>();
 
   async function run(path: string, method: string, body: unknown, done: string) {
     setBusy(true);
-    setNotice(undefined);
     setNameError(undefined);
     try {
       setSession(await api<SessionView>(path, { method, body }));
-      setNotice({ tone: "ok", text: t(`${k}${done}`) });
+      toast.success(t(`${k}${done}`));
     } catch (e) {
       const error = e instanceof ApiError ? e : undefined;
       if (error?.status === 401) return void refresh(); // sessão expirada: volta ao login
       const field = error?.status === 422 ? error.fields[0]?.field : undefined;
       if (field === "name") return setNameError(t(`${k}nameError`));
       const key = field === "phone" ? "phoneError" : field === "file" ? "photoRejected" : error?.status === 403 ? "forbidden" : "failed";
-      setNotice({ tone: "danger", text: t(`${k}${key}`) });
+      toast.error(t(`${k}${key}`));
     } finally {
       setBusy(false);
     }
   }
-  return { busy, notice, setNotice, nameError, run };
+  return { busy, toast, nameError, run };
 }
 
 function PhotoCard({ account }: { account: SessionView["account"] }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [cropping, setCropping] = useState<File | null>(null);
-  const { busy, notice, setNotice, run } = useProfileSave();
+  const { busy, toast, run } = useProfileSave();
 
   function pick(file: File | undefined) {
     if (!file) return;
     const problem = checkLogoFile(file);
-    if (problem) return setNotice({ tone: "danger", text: t(`${k}${problem === "type" ? "photoTypeError" : "photoSizeError"}`) });
-    setNotice(undefined);
+    if (problem) return toast.error(t(`${k}${problem === "type" ? "photoTypeError" : "photoSizeError"}`));
     setCropping(file);
   }
   function upload(photo: Blob) {
@@ -89,11 +85,6 @@ function PhotoCard({ account }: { account: SessionView["account"] }) {
           )}
         </div>
       </div>
-      {notice && (
-        <Banner tone={notice.tone} className="mt-3">
-          {notice.text}
-        </Banner>
-      )}
       {cropping && (
         <LogoCropDialog
           file={cropping}
@@ -113,7 +104,7 @@ function DataCard({ account }: { account: SessionView["account"] }) {
   const { t } = useTranslation();
   const [name, setName] = useState(account.name ?? "");
   const [phone, setPhone] = useState(account.phone ?? "");
-  const { busy, notice, nameError, run } = useProfileSave();
+  const { busy, nameError, run } = useProfileSave();
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -130,9 +121,8 @@ function DataCard({ account }: { account: SessionView["account"] }) {
           </Field>
           <PhoneField label={t(`${k}phone`)} initial={account.phone ?? ""} onChange={setPhone} autoComplete="tel" />
         </div>
-        {notice && <Banner tone={notice.tone}>{notice.text}</Banner>}
         <div className="flex justify-end">
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" loading={busy}>
             {t(`${k}${busy ? "saving" : "save"}`)}
           </Button>
         </div>

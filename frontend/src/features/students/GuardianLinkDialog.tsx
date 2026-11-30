@@ -104,7 +104,7 @@ export function GuardianLinkDialog({ studentId, open, onOpenChange, onLinked }: 
           <Button type="button" variant="outline" className="min-h-11" onClick={() => close(false)}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" className="min-h-11" disabled={busy}>
+          <Button type="submit" className="min-h-11" loading={busy}>
             {t("students.record.guardians.submit")}
           </Button>
         </div>

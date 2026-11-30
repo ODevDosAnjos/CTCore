@@ -218,7 +218,7 @@ export function ModalityDialog({
               {cancelLabel ?? t("common.back")}
             </Button>
             {!noSubmit && (
-              <Button type="submit" form={formId} variant={submitVariant} className="min-h-11" disabled={busy || !canSubmit}>
+              <Button type="submit" form={formId} variant={submitVariant} className="min-h-11" loading={busy} disabled={!canSubmit}>
                 {submitLabel}
               </Button>
             )}
@@ -245,7 +245,7 @@ export function ModalityDialog({
               <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" className="min-h-11" disabled={busy || !canSubmit}>
+              <Button type="submit" className="min-h-11" loading={busy} disabled={!canSubmit}>
                 {submitLabel}
               </Button>
             </div>

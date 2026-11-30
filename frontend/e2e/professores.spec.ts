@@ -40,6 +40,7 @@ test("@critical Coordenador dá acesso a um professor", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Enviar convite" }).click();
   await expect(page.getByRole("button", { name: "Reenviar convite" })).toBeVisible();
+  await expect(page.getByTestId("toast-live").getByText("Convite enviado.")).toBeVisible(); // o aviso fica no canto, dentro da moldura
 });
 
 // RF-PRO-03: o Coordenador abre Pessoas › Professores, cadastra um professor com unidade e modalidade e vê o painel do professor novo.
@@ -85,6 +86,7 @@ test("@critical Coordenador inativa um professor", async ({ page }) => {
   await dialog.getByRole("button", { name: "Inativar professor" }).click();
   await expect(page.getByRole("button", { name: "Inativar", exact: true })).toBeDisabled();
   await expect(page.getByRole("dialog", { name: "Inativar João Pereira" })).toHaveCount(0);
+  await expect(page.getByTestId("toast-live").getByText("Professor inativado.")).toBeVisible();
 });
 
 // #458 CA6: a 360 px a lista vira cartões e não há rolagem lateral.
@@ -134,7 +136,7 @@ test("@critical Coordenador remove o acesso de um professor", async ({ page }) =
   const dialog = page.getByRole("dialog", { name: "Remover o acesso de Ana Souza" });
   await expect(dialog.getByText(/Perde o acesso em:/)).toBeVisible();
   await dialog.getByRole("button", { name: "Remover acesso" }).click();
-  await expect(page.getByText("Acesso removido. O cadastro continua ativo.")).toBeVisible();
+  await expect(page.getByTestId("toast-live").getByText("Acesso removido. O cadastro continua ativo.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Dar acesso" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Remover acesso" })).toHaveCount(0);
 });

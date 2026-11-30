@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ComingSoon } from "@/components/ui/coming-soon";
 import { Switch } from "@/components/ui/switch";
@@ -69,12 +68,11 @@ export function NotificationsTab() {
         <ComingSoon variant="switch" label={t("account.notifications.welcome.label")} />
       </Card>
       <AlwaysSent />
-      {p.saveFailed && <Banner tone="danger">{t("account.notifications.saveFailed")}</Banner>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" disabled={!p.dirty || p.saving} onClick={p.discard}>
           {t("account.notifications.discard")}
         </Button>
-        <Button disabled={!p.dirty || p.saving} onClick={() => void p.save()}>
+        <Button loading={p.saving} disabled={!p.dirty} onClick={() => void p.save()}>
           {p.saving ? t("account.notifications.saving") : t("account.notifications.save")}
         </Button>
       </div>
