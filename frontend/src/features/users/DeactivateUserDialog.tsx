@@ -64,12 +64,12 @@ function Body({ user, onClose, onDone }: { user: StaffUser; onClose: () => void;
             {t("common.cancel")}
           </Button>
           {affected.length > 0 && coordinator && (
-            <Button type="button" className="min-h-11" onClick={() => void run(true)} disabled={busy}>
+            <Button type="button" className="min-h-11" onClick={() => void run(true)} loading={busy}>
               {t("administrators.lastAdmin.appoint")}
             </Button>
           )}
           {affected.length === 0 && (
-            <Button type="button" className="min-h-11" onClick={() => void run(false)} disabled={busy}>
+            <Button type="button" className="min-h-11" onClick={() => void run(false)} loading={busy}>
               {t("administrators.deactivate.confirm")}
             </Button>
           )}

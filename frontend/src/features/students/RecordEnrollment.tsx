@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/componen
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ComingSoon } from "@/components/ui/coming-soon";
+import { useToast } from "@/components/ui/toast";
 import { GrantBenefitDialog } from "@/features/benefits/GrantBenefitDialog";
 import { usePortalRequest } from "@/features/portal-requests/usePortalRequests";
 import { ChangeClassDialog } from "./ChangeClassDialog";
@@ -80,6 +81,7 @@ function ModalityCard({ row, onAction, canGrant }: { row: EnrollmentModality; on
 // RF-ALU-03 (R23): matrícula e modalidades do aluno, com as trocas por modalidade (só nas que a pessoa pode alterar). O servidor decide `canEdit`; a barreira é dele.
 export function RecordEnrollment({ studentId, studentName, enrollment, canGrant = false, onChanged }: { studentId: string; studentName: string; enrollment: ReturnType<typeof useEnrollment>; canGrant?: boolean; onChanged: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [picked, setAction] = useState<Action>();
   const [dismissed, setDismissed] = useState(false);
   const { status, data, reload } = enrollment;
@@ -102,6 +104,7 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
   // D6: "Adicionar modalidade" some para quem só lê; ex-aluno sempre pode recomeçar pelo assistente.
   const canAdd = data.status === "FORMER" || data.modalities.some((m) => m.status === "ACTIVE" && m.canEdit);
   const done = () => {
+    if (action && action.kind !== "benefit") toast.success(t(`students.record.enrollment.toast.${action.kind}`));
     reload();
     onChanged();
   };

@@ -147,6 +147,7 @@ describe("StudentEditDialog (RF-ALU-04, CA14, CA15)", () => {
     expect(await within(panel).findByText("Ana Souza Lima")).toBeInTheDocument();
     await waitFor(() => expect(listCalls).toBeGreaterThan(before));
     expect(await screen.findByRole("link", { name: "Abrir a ficha de Ana Souza Lima", hidden: true })).toBeInTheDocument();
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Dados do aluno salvos.");
   });
 
   it("valida no cliente: adulto exige CPF, e-mail e celular; o menor pode salvar sem eles; emergência é tudo ou nada", async () => {

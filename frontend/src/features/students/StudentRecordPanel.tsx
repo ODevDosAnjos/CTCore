@@ -13,6 +13,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ComingSoon } from "@/components/ui/coming-soon";
+import { useToast } from "@/components/ui/toast";
 import { OneOffChargeDialog } from "@/features/charges/OneOffChargeDialog";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { StudentFinancialTab, isOverdue } from "./StudentFinancialTab";
@@ -103,6 +104,7 @@ function Tabs({ tab, tabs, onChange }: { tab: Tab; tabs: readonly Tab[]; onChang
 
 function Body({ id, onChanged }: { id: string; onChanged?: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const { status, data, reload } = useStudentRecord(id);
   const { permissions, status: permStatus } = usePermissions();
   // R18: a ficha que chega com `?pedido=` abre na matrícula, onde a troca pedida abre preenchida.
@@ -152,6 +154,7 @@ function Body({ id, onChanged }: { id: string; onChanged?: () => void }) {
         open={editing}
         onClose={() => setEditing(false)}
         onSaved={() => {
+          toast.success(t("students.edit.saved"));
           reload();
           onChanged?.();
         }}

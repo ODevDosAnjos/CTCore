@@ -167,6 +167,7 @@ describe("AccountPage: senha (CA3)", () => {
     await user.type(within(dialog).getByLabelText("Senha atual"), "Atual12345");
     await user.click(within(dialog).getByRole("button", { name: "Trocar senha" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Senha alterada.");
   });
 
   it("senha conhecida vira erro no campo da senha nova; 429 vira aviso do formulário", async () => {
@@ -243,7 +244,7 @@ describe("AccountPage: e-mail (CA3)", () => {
     await user.clear(within(dialog).getByLabelText(/^Senha atual/));
     await user.type(within(dialog).getByLabelText(/^Senha atual/), "Atual12345");
     await user.click(send);
-    expect(await within(dialog).findByText(/novo@x\.com puder ser usado/)).toBeInTheDocument();
+    expect(await screen.findByText(/novo@x\.com puder ser usado/)).toBeInTheDocument();
     expect(within(dialog).getByText("Senha errada conta para a trava de 5 tentativas.")).toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/^Código do app autenticador/)).not.toBeInTheDocument();
     expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
@@ -273,7 +274,7 @@ describe("AccountPage: e-mail (CA3)", () => {
     await user.clear(within(dialog).getByLabelText(/^Código do app autenticador/));
     await user.type(within(dialog).getByLabelText(/^Código do app autenticador/), "123456");
     await user.click(within(dialog).getByRole("button", { name: "Enviar link de confirmação" }));
-    expect(await within(dialog).findByText(/novo@x\.com puder ser usado/)).toBeInTheDocument();
+    expect(await screen.findByText(/novo@x\.com puder ser usado/)).toBeInTheDocument();
   });
 });
 
@@ -432,7 +433,8 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
     expect(screen.getAllByRole("button", { name: /^Encerrar a sessão em/ })).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Encerrar a sessão em Safari em iOS" }));
     await waitFor(() => expect(screen.queryByText("Safari em iOS")).not.toBeInTheDocument());
-    expect(screen.getByText("Não há outras sessões ativas.")).toBeInTheDocument();
+    expect(await screen.findByText("Não há outras sessões ativas.")).toBeInTheDocument();
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Sessão encerrada.");
     expect(screen.queryByRole("button", { name: "Encerrar todas as outras" })).not.toBeInTheDocument();
   });
 

@@ -3,9 +3,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CARD_TITLE, Card } from "@/components/Card";
 import { useBelowSm } from "@/components/query/useBelowSm";
-import { ErrorState, ForbiddenState } from "@/components/states";
+import { ForbiddenState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { ComingSoon } from "@/components/ui/coming-soon";
+import { useToast } from "@/components/ui/toast";
 import { useSession } from "@/features/auth/SessionProvider";
 import { MenuList, SoonRow } from "@/features/portal/PortalMenuRows";
 import { ApiError, api } from "@/lib/api";
@@ -14,7 +15,8 @@ import { ApiError, api } from "@/lib/api";
 function DownloadData() {
   const { t } = useTranslation();
   const { refresh } = useSession();
-  const [phase, setPhase] = useState<"idle" | "preparing" | "failed" | "forbidden">("idle");
+  const toast = useToast();
+  const [phase, setPhase] = useState<"idle" | "preparing" | "forbidden">("idle");
 
   async function download() {
     setPhase("preparing");
@@ -27,17 +29,21 @@ function DownloadData() {
       a.click();
       URL.revokeObjectURL(url);
       setPhase("idle");
+      toast.success(t("account.privacy.downloaded"));
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
       if (status === 401) void refresh(); // sessão expirada: volta ao login
-      else setPhase(status === 403 ? "forbidden" : "failed");
+      else if (status === 403) setPhase("forbidden");
+      else {
+        setPhase("idle");
+        toast.error(t("account.privacy.downloadFailed"));
+      }
     }
   }
 
   if (phase === "forbidden") return <ForbiddenState />;
-  if (phase === "failed") return <ErrorState onRetry={() => void download()} />;
   return (
-    <Button variant="secondary" icon={<Download />} disabled={phase === "preparing"} onClick={() => void download()}>
+    <Button variant="secondary" icon={<Download />} loading={phase === "preparing"} onClick={() => void download()}>
       {t(phase === "preparing" ? "account.privacy.preparing" : "account.portal.download.title")}
     </Button>
   );

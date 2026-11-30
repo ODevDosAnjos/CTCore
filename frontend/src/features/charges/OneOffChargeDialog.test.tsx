@@ -55,7 +55,7 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     await fill(user);
     expect(submit).toBeEnabled();
     await user.click(submit);
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute("aria-busy", "true");
     await user.click(submit);
     release();
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));

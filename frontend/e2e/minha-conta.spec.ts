@@ -26,6 +26,7 @@ test("@critical troca de senha encerrando as outras sessões", async ({ page }) 
   await dialog.getByRole("button", { name: "Trocar senha" }).click();
 
   await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("toast-live").getByText(/Senha alterada/)).toBeVisible();
   await expect(page.getByText("Safari em iOS")).toHaveCount(0);
   await expect(page.getByText("Chrome em Windows")).toBeVisible();
   await expect(page.getByText("Este aparelho")).toBeVisible();
@@ -85,7 +86,7 @@ test("Perfil: salva nome e telefone, envia a foto, vê no topo e remove, também
   await main.getByRole("textbox", { name: /^Nome/ }).fill("Ana Fictícia");
   await main.getByRole("textbox", { name: "Telefone/WhatsApp" }).fill("21999990000");
   await main.getByRole("button", { name: "Salvar" }).click();
-  await expect(main.getByText("Dados salvos.")).toBeVisible();
+  await expect(page.getByText("Dados salvos.")).toBeVisible();
   await expect(top.getByText("Ana Fictícia")).toBeVisible();
 
   await main.getByLabel("Arquivo da foto").setInputFiles({
@@ -94,14 +95,14 @@ test("Perfil: salva nome e telefone, envia a foto, vê no topo e remove, também
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==", "base64"),
   });
   await page.getByRole("dialog", { name: "Cortar a foto" }).getByRole("button", { name: "Usar este corte" }).click();
-  await expect(main.getByText("Foto salva.")).toBeVisible();
+  await expect(page.getByText("Foto salva.")).toBeVisible();
   await expect(top.locator("img[src^='data:image/png']")).toBeVisible();
 
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")).toBeLessThanOrEqual(0);
 
   await main.getByRole("button", { name: "Remover foto" }).click();
-  await expect(main.getByText("Foto removida.")).toBeVisible();
+  await expect(page.getByText("Foto removida.")).toBeVisible();
   await expect(top.locator("img[src^='data:image/png']")).toHaveCount(0);
 });
 

@@ -272,7 +272,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 645 | RNF-44 · Movimento e retorno: avisos no canto, carregamento e transições (item-mãe: dividido em #774 a #778, P20; fecha na #778; sem construção própria) | issue #645 | Sprint 10.5 | #778 | agente | dividido |
 | 774 | 645a · Base de movimento e retorno: aviso no canto, barra, esqueleto e transições | issue #774 (parte da #645) | Sprint 10.5 | #624, #643 | agente | feito |
 | 804 | Teste visual: limite pequeno de pixels no lugar da tolerância zero | issue #804 | Sprint 10.5 | #774 | agente | feito |
-| 775 | 645b · Avisos em Pessoas | issue #775 (parte da #645) | Sprint 10.5 | #774 | agente | a fazer |
+| 775 | 645b · Avisos em Pessoas | issue #775 (parte da #645) | Sprint 10.5 | #774 | agente | feito |
 | 776 | 645c · Avisos em Operação | issue #776 (parte da #645) | Sprint 10.5 | #775 | agente | a fazer |
 | 777 | 645d · Avisos em Financeiro e pedidos | issue #777 (parte da #645) | Sprint 10.5 | #776 | agente | a fazer |
 | 778 | 645e · Avisos em Configurações, acesso e portal (fecha a #645) | issue #778 (parte da #645) | Sprint 10.5 | #777 | agente | a fazer |

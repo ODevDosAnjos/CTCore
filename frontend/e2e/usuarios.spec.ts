@@ -25,6 +25,6 @@ test("@critical Coordenador convida um Administrador e desativa outro", async ({
   await dialog.getByRole("button", { name: "Desativar" }).click();
   await expect(dialog.getByText("Estas unidades ficariam sem Administrador ativo:")).toBeVisible();
   await dialog.getByRole("button", { name: "Nomear a mim mesmo" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Administrador desativado." })).toBeVisible();
+  await expect(page.getByTestId("toast-live").getByText("Administrador desativado.")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Bruno" })).toHaveCount(0);
 });

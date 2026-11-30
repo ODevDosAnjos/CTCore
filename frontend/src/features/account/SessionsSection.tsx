@@ -7,9 +7,9 @@ import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { RelativeDate } from "@/components/RelativeDate";
 import { ErrorState, LoadingState } from "@/components/states";
-import { Banner } from "@/components/ui/banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { AccountSessionItem } from "./useAccount";
@@ -47,21 +47,27 @@ export function SessionsSection({
   const { t } = useTranslation();
   const narrow = useBelowSm();
   const [confirmAll, setConfirmAll] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const toast = useToast();
   const others = items.filter((s) => !s.current);
 
   async function end(id: string) {
-    setFailed(false);
     try {
       await api<void>(`/auth/sessions/${id}`, { method: "DELETE" });
+      toast.success(t("account.sessions.ended"));
     } catch {
-      setFailed(true);
+      toast.error(t("account.sessions.endFailed"));
     }
     reload();
   }
 
   async function endAll() {
-    await api<void>("/auth/sessions", { method: "DELETE" }); // se falhar, a janela segue aberta
+    try {
+      await api<void>("/auth/sessions", { method: "DELETE" });
+    } catch (e) {
+      toast.error(t("account.sessions.endFailed"));
+      throw e; // a janela segue aberta
+    }
+    toast.success(t("account.sessions.endedAll"));
     reload();
   }
 
@@ -93,11 +99,6 @@ export function SessionsSection({
         <ErrorState onRetry={reload} />
       ) : (
         <>
-          {failed && (
-            <Banner tone="danger" className="mb-2">
-              {t("account.sessions.endFailed")}
-            </Banner>
-          )}
           {narrow ? (
             <ul aria-label={t("account.sessions.list")} className="divide-y">
               {items.map((s) => (

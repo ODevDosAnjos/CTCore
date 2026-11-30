@@ -65,7 +65,7 @@ function Body({ teacher, choices, onClose, onDone }: { teacher: TeacherDetail; c
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose} disabled={busy}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" className="min-h-11" disabled={busy}>
+          <Button type="submit" className="min-h-11" loading={busy}>
             {t("teachers.panel.grant.send")}
           </Button>
         </div>

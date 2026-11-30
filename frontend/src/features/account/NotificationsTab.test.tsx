@@ -6,6 +6,7 @@ import { SessionProvider } from "@/features/auth/SessionProvider";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { NotificationsTab } from "./NotificationsTab";
 
@@ -28,7 +29,7 @@ function setup(role: "COORDINATOR" | "ADMINISTRATOR", over: Parameters<typeof se
     <ThemeProvider>
       <MemoryRouter>
         <SessionProvider>
-          <NotificationsTab />
+          <ToastProvider><NotificationsTab /></ToastProvider>
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
@@ -55,6 +56,7 @@ describe("NotificationsTab (CA10)", () => {
     await user.click(toggle);
     await user.click(save());
     await waitFor(() => expect(puts).toEqual([{ receiveAll: true }]));
+    expect(await screen.findByText("Preferências salvas.")).toBeInTheDocument();
     await waitFor(() => expect(save()).toBeDisabled());
     expect(toggle).toBeChecked();
   });
@@ -79,7 +81,7 @@ describe("NotificationsTab (CA10)", () => {
     const toggle = await screen.findByRole("switch", { name: "Receber tudo" });
     await user.click(toggle);
     await user.click(save());
-    expect(await screen.findByText(/Não foi possível salvar/)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Não foi possível salvar/);
     expect(toggle).toBeChecked();
     expect(save()).toBeEnabled();
   });

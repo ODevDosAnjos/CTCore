@@ -85,7 +85,7 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     expect(within(dialog).getByText("Com acesso")).toBeInTheDocument();
     expect(within(dialog).getAllByRole("button", { name: "Reenviar convite" })).toHaveLength(1);
     await user.click(within(dialog).getByRole("button", { name: "Reenviar convite" }));
-    expect(await within(dialog).findByText("Convite reenviado para Marta Souza.")).toBeInTheDocument();
+    expect(await screen.findByText("Convite reenviado para Marta Souza.")).toBeInTheDocument();
     expect(calls.at(-1)).toEqual({ url: "/api/v1/students/s1/guardians/g1/invite", method: "POST" });
   });
 
@@ -102,7 +102,7 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     );
     const { user, dialog } = await open();
     await user.click(within(dialog).getByRole("button", { name: "Tornar financeiro" }));
-    expect(await within(dialog).findByText("Paulo Souza agora é o responsável financeiro.")).toBeInTheDocument();
+    expect(await screen.findByText("Paulo Souza agora é o responsável financeiro.")).toBeInTheDocument();
     expect(sent).toEqual({ financial: true });
     await waitFor(() => expect(within(screen.getByRole("tabpanel")).getAllByText("Responsável financeiro")).toHaveLength(1));
   });
@@ -156,12 +156,12 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     await waitFor(() => expect(screen.queryByText("Marta Souza", { selector: "span" })).toBeNull());
   });
 
-  it("CA11: reenvio recusado (429) mostra o erro no painel", async () => {
+  it("CA11: reenvio recusado (429) mostra o erro no aviso (toast.error)", async () => {
     setup();
     server.use(http.post("/api/v1/students/:id/guardians/:gid/invite", () => HttpResponse.json({ code: "TOO_MANY_REQUESTS" }, { status: 429 })));
     const { user, dialog } = await open();
     await user.click(within(dialog).getByRole("button", { name: "Reenviar convite" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Muitos reenvios hoje");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Muitos reenvios hoje");
   });
 
   it("CA11: Vincular responsável com CPF inválido mostra o erro do campo e não envia", async () => {

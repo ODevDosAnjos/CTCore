@@ -88,6 +88,6 @@ test("Segurança: contagem de códigos de reserva e troca de aparelho, também a
   await dialog.getByLabel("Digite o código de 6 números que aparece no app").fill("123456");
   await dialog.getByRole("button", { name: "Confirmar" }).click();
   await expect(dialog).toBeHidden();
-  await expect(main.getByText("Aparelho trocado. Use o app novo no próximo acesso.")).toBeVisible();
+  await expect(page.getByText("Aparelho trocado. Use o app novo no próximo acesso.")).toBeVisible();
   await expect(main.getByText("códigos de reserva: 7 de 10")).toBeVisible();
 });

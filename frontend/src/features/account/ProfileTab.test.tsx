@@ -44,7 +44,6 @@ async function open(email = "a@b.c") {
 }
 
 const header = () => screen.getAllByRole("banner")[0];
-const card = (name: string) => within(screen.getByRole("region", { name }));
 const png = () => new File(["x"], "foto.png", { type: "image/png" });
 
 describe("ProfileTab (#763 CA6, CA7)", () => {
@@ -74,7 +73,7 @@ describe("ProfileTab (#763 CA6, CA7)", () => {
     await user.type(name, "Ana");
     await user.type(screen.getByRole("textbox", { name: "Telefone/WhatsApp" }), "123");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
-    expect(await card("Seus dados").findByText(/Confira o telefone/, { selector: "[role=alert] div" })).toBeInTheDocument();
+    expect(await screen.findByText(/Confira o telefone/, { selector: "[role=alert] p" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Telefone/WhatsApp" })).toHaveValue("(12) 3");
   });
 

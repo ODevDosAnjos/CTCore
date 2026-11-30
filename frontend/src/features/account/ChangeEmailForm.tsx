@@ -4,6 +4,7 @@ import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { CodeField } from "@/features/auth/CodeField";
 import { useSession } from "@/features/auth/SessionProvider";
@@ -15,6 +16,7 @@ const FORM = "change-email-form";
 export function ChangeEmailForm({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const { state } = useSession();
+  const toast = useToast();
   const session = state.status === "ready" ? state.session : undefined;
   const withCode = !!session?.twoFactor.enabled;
   const [email, setEmail] = useState("");
@@ -26,13 +28,11 @@ export function ChangeEmailForm({ onClose }: { onClose: () => void }) {
     code?: string;
     form?: string;
   }>({});
-  const [sentTo, setSentTo] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (sending) return;
-    setSentTo(null);
     if (!email.trim() || !password || (withCode && !code)) {
       setErrors({ form: t("account.email.required") });
       return;
@@ -48,7 +48,7 @@ export function ChangeEmailForm({ onClose }: { onClose: () => void }) {
           ...(withCode ? { code } : {}),
         },
       });
-      setSentTo(email.trim());
+      toast.success(t("account.email.sent", { email: email.trim() }));
       setEmail("");
       setPassword("");
       setCode("");
@@ -79,7 +79,7 @@ export function ChangeEmailForm({ onClose }: { onClose: () => void }) {
           <Button type="button" variant="ghost" onClick={onClose}>
             {t("account.email.cancel")}
           </Button>
-          <Button type="submit" form={FORM} disabled={sending}>
+          <Button type="submit" form={FORM} loading={sending}>
             {sending ? t("account.email.sending") : t("account.email.submit")}
           </Button>
         </>
@@ -95,11 +95,6 @@ export function ChangeEmailForm({ onClose }: { onClose: () => void }) {
         </Field>
         {withCode && <CodeField id="acc-email-code" kind="any" label={`${t("account.email.code")} *`} hint={t("account.email.codeHint")} value={code} onChange={setCode} error={errors.code} />}
         <SummaryBox label={t("account.email.summaryLabel")} items={[t("account.email.summary1"), t("account.email.summary2"), t("account.email.summary3"), t("account.email.summary4")]} />
-        {sentTo && (
-          <p role="status" className="text-sm">
-            {t("account.email.sent", { email: sentTo })}
-          </p>
-        )}
       </form>
     </Modal>
   );

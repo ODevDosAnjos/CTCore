@@ -186,7 +186,7 @@ describe("AdministratorsPage", () => {
     await u.click(within(dialog).getByRole("button", { name: "Enviar convite" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls).toEqual([{ method: "POST", path: "invite", body: { email: "fabio@alfa.test", name: "Fabio", unitIds: ["u2"] } }]);
-    expect(screen.getByRole("status")).toHaveTextContent("Convite enviado.");
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Convite enviado.");
     await screen.findByText("fabio@alfa.test");
     expect(within(card("Fabio")).getByText("Convite enviado")).toBeInTheDocument();
   });
@@ -213,6 +213,15 @@ describe("AdministratorsPage", () => {
     expect(calls).toEqual([{ method: "POST", path: "resend", body: undefined }]);
   });
 
+  it("CA5: falha ao reenviar o convite mostra o aviso de erro", async () => {
+    const u = userEvent.setup();
+    setup();
+    server.use(http.post("/api/v1/users/:id/resend", () => HttpResponse.json({ code: "TOO_MANY_REQUESTS" }, { status: 429 })));
+    await ready();
+    await u.click(within(card("Carla")).getByRole("button", { name: /Reenviar convite/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/reenviar/i);
+  });
+
   it("R7: alterar unidades envia a lista desejada", async () => {
     const u = userEvent.setup();
     setup();
@@ -224,7 +233,7 @@ describe("AdministratorsPage", () => {
     await u.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls).toEqual([{ method: "PUT", path: "units", body: { unitIds: ["u1", "u2"] } }]);
-    expect(screen.getByRole("status")).toHaveTextContent("Unidades atualizadas.");
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Unidades atualizadas.");
   });
 
   it("R7: sem nenhuma unidade o erro aparece e nada é enviado", async () => {
@@ -253,7 +262,7 @@ describe("AdministratorsPage", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls.map((c) => c.path)).toEqual(["deactivate", "appointment", "deactivate"]);
     expect(calls[1].body).toEqual({ unitIds: ["u1"] });
-    expect(screen.getByRole("status")).toHaveTextContent("Administrador desativado.");
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Administrador desativado.");
     await waitFor(() => expect(screen.queryByText("Bruno")).toBeNull());
   });
 
