@@ -272,7 +272,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 636 | RN-MAT-21 · Termo de matrícula com os dados da unidade (CNPJ e endereço) (item-mãe: dividido em #768 e #769, P19; fecha na #769; sem construção própria) | issue #636 | Sprint 10.5 | #769 | agente | dividido |
 | 638 | RN-COB-17 · Uma chave por lembrete na aba Lembretes da unidade | issue #638 | Sprint 10.5 | — | agente | feito |
 | 781 | Especificação: decisões de 28/11/2026 (melhorias de uso e contas a pagar) | issue #781 | Sprint 10.5 | — | agente | feito |
-| 782 | RN-NOT-06/07 · Sino: contador igual à lista e leitura ao abrir a notificação | issue #782 | Sprint 10.5 | #781 | agente | a fazer |
+| 782 | RN-NOT-06/07 · Sino: contador igual à lista e leitura ao abrir a notificação | issue #782 | Sprint 10.5 | #781 | agente | feito |
 | 783 | RN-NOT-08 · Sino segue a unidade escolhida no topo | issue #783 | Sprint 10.5 | #782 | agente | a fazer |
 | 784 | RNF-58 · A unidade escolhida no topo vale em todas as telas e filtros | issue #784 | Sprint 10.5 | #781 | agente | a fazer |
 | 785 | RNF-60 · Padrão do sistema acima do canvas: vitrine, variantes e fim do visual:canvas | issue #785 | Sprint 10.5 | #781 | agente | a fazer |

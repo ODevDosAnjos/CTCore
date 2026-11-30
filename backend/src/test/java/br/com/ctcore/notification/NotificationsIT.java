@@ -116,7 +116,7 @@ class NotificationsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA10, CA11, CA12: janela de 7 dias, filtro de não lidas, contador de qualquer data, read-all com auditoria e só nas do vínculo")
+    @DisplayName("CA10, CA11, CA12: janela de 30 dias com grupo OLDER, filtro de não lidas, contador de qualquer data, read-all com auditoria e só nas do vínculo")
     void listCountReadAll() throws Exception {
         var t = tenant();
         var admin = person(t, Role.ADMINISTRATOR, t.unitId());
@@ -128,13 +128,13 @@ class NotificationsIT extends OrganizationBase {
         insert(mate, t, "PAYMENT_RECEIVED", "0 seconds", false);
 
         var all = body(send(MockMvcRequestBuilders.get("/api/v1/notifications"), admin));
-        assertThat(all.get("items")).hasSize(5);
-        assertThat(all.get("items").findValuesAsText("group")).containsExactly("TODAY", "TODAY", "TODAY", "WEEK", "WEEK");
+        assertThat(all.get("items")).hasSize(6);
+        assertThat(all.get("items").findValuesAsText("group")).containsExactly("TODAY", "TODAY", "TODAY", "WEEK", "WEEK", "OLDER");
         assertThat(all.get("unreadCount").asInt()).isEqualTo(5);
         assertThat(all.get("items").get(0).get("params").get("studentName").asText()).isEqualTo("Aluno Sintético");
         assertThat(all.get("items").get(0).get("refType").asText()).isEqualTo("charge");
         var unread = body(send(MockMvcRequestBuilders.get("/api/v1/notifications?filter=unread"), admin));
-        assertThat(unread.get("items")).hasSize(4);
+        assertThat(unread.get("items")).hasSize(5);
         assertThat(send(MockMvcRequestBuilders.get("/api/v1/notifications?filter=outro"), admin).getStatus()).isEqualTo(400);
 
         assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications/unread-count"), admin)).get("count").asInt()).isEqualTo(5);
@@ -164,11 +164,84 @@ class NotificationsIT extends OrganizationBase {
 
         assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications/unread-count"), admin)).get("count").asInt()).isEqualTo(1);
         assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications?filter=unread"), admin)).get("unreadCount").asInt()).isEqualTo(1);
-        assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications"), admin)).get("items")).isEmpty();
+        assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications"), admin)).get("items")).hasSize(1); // 30 dias fora, 29 dentro
         assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications/unread-count"), mate)).get("count").asInt()).isEqualTo(1);
         assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications/unread-count"), outsider)).get("count").asInt()).isEqualTo(1);
         new NotificationRetentionJob(transactions, jdbc, java.time.Clock.systemUTC()).runOnce();
         assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications/unread-count"), admin)).get("count").asInt()).isEqualTo(1);
+    }
+
+    private int unreadItems(AccountPrincipal who) throws Exception {
+        return body(send(MockMvcRequestBuilders.get("/api/v1/notifications?filter=unread"), who)).get("items").size();
+    }
+
+    private int unreadCount(AccountPrincipal who) throws Exception {
+        return body(send(MockMvcRequestBuilders.get("/api/v1/notifications/unread-count"), who)).get("count").asInt();
+    }
+
+    @Test
+    @DisplayName("RN-NOT-06 CA1, CA3: a de 10 dias vem como OLDER e conta; a de 31 não aparece; lista, unreadCount e unread-count são iguais")
+    void windowAndCounterAgree() throws Exception {
+        var t = tenant();
+        var admin = person(t, Role.ADMINISTRATOR, t.unitId());
+        for (String age : new String[] {"1 day", "5 days", "10 days", "29 days"}) insert(admin, t, "PAYMENT_RECEIVED", age, false);
+        insert(admin, t, "PAYMENT_RECEIVED", "2 days", true);
+        insert(admin, t, "PAYMENT_RECEIVED", "31 days", false);
+
+        var all = body(send(MockMvcRequestBuilders.get("/api/v1/notifications"), admin));
+        assertThat(all.get("items").findValuesAsText("group")).containsExactly("WEEK", "WEEK", "WEEK", "OLDER", "OLDER");
+        assertThat(all.get("items")).hasSize(5);
+        assertThat(unreadItems(admin)).isEqualTo(4);
+        assertThat(all.get("unreadCount").asInt()).isEqualTo(4);
+        assertThat(unreadCount(admin)).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("RN-NOT-07 CA4, CA6: marcar uma lê só ela, baixa o contador em 1, repetir não muda nada e a auditoria grava uma vez sem texto")
+    void markOne() throws Exception {
+        var t = tenant();
+        var admin = person(t, Role.ADMINISTRATOR, t.unitId());
+        insert(admin, t, "PAYMENT_RECEIVED", "1 hour", false);
+        insert(admin, t, "EMAIL_PROBLEM", "2 hours", false);
+        var id = adminJdbc().queryForObject("select id from notification where link_id = ? and type = 'PAYMENT_RECEIVED'", UUID.class, admin.activeLinkId());
+        assertThat(unreadCount(admin)).isEqualTo(2);
+
+        var first = send(MockMvcRequestBuilders.post("/api/v1/notifications/" + id + "/read"), admin);
+        assertThat(first.getStatus()).isEqualTo(204);
+        assertThat(first.getContentAsString()).isEmpty();
+        assertThat(unreadCount(admin)).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select count(*) from notification where link_id = ? and read_at is not null", Integer.class, admin.activeLinkId())).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select read_at is not null from notification where id = ?", Boolean.class, id)).isTrue();
+
+        assertThat(send(MockMvcRequestBuilders.post("/api/v1/notifications/" + id + "/read"), admin).getStatus()).isEqualTo(204);
+        assertThat(unreadCount(admin)).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'notification.read'", Integer.class, t.orgId())).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'notification.read' and (after_data::text like '%Aluno%' or before_data::text like '%Aluno%')",
+                Integer.class, t.orgId())).isZero();
+    }
+
+    @Test
+    @DisplayName("RN-NOT-07 CA5: outro vínculo, outra organização, inexistente e de 31 dias dão 404 sem alterar nada; sem sessão 401; portal 403")
+    void markOneIsolation() throws Exception {
+        var a = tenant();
+        var b = tenant();
+        var adminA = person(a, Role.ADMINISTRATOR, a.unitId());
+        var mateA = person(a, Role.ADMINISTRATOR, a.unitId());
+        var adminB = person(b, Role.ADMINISTRATOR, b.unitId());
+        insert(adminA, a, "PAYMENT_RECEIVED", "1 hour", false);
+        insert(adminA, a, "EMAIL_PROBLEM", "31 days", false);
+        var fresh = adminJdbc().queryForObject("select id from notification where link_id = ? and type = 'PAYMENT_RECEIVED'", UUID.class, adminA.activeLinkId());
+        var old = adminJdbc().queryForObject("select id from notification where link_id = ? and type = 'EMAIL_PROBLEM'", UUID.class, adminA.activeLinkId());
+
+        for (var who : new AccountPrincipal[] {mateA, adminB}) {
+            assertThat(send(MockMvcRequestBuilders.post("/api/v1/notifications/" + fresh + "/read"), who).getStatus()).isEqualTo(404);
+        }
+        assertThat(send(MockMvcRequestBuilders.post("/api/v1/notifications/" + UUID.randomUUID() + "/read"), adminA).getStatus()).isEqualTo(404);
+        assertThat(send(MockMvcRequestBuilders.post("/api/v1/notifications/" + old + "/read"), adminA).getStatus()).isEqualTo(404);
+        assertThat(send(MockMvcRequestBuilders.post("/api/v1/notifications/" + fresh + "/read"), null).getStatus()).isEqualTo(401);
+        assertThat(send(MockMvcRequestBuilders.post("/api/v1/notifications/" + fresh + "/read"), person(a, Role.STUDENT)).getStatus()).isEqualTo(403);
+        assertThat(adminJdbc().queryForObject("select count(*) from notification where read_at is not null and organization_id = ?", Integer.class, a.orgId())).isZero();
+        assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'notification.read'", Integer.class, a.orgId())).isZero();
     }
 
     @Test

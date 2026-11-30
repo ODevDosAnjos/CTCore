@@ -43,8 +43,8 @@ class NotificationsTest {
         assertThat(Notifications.group(now.minusSeconds(3600), BRASILIA, now)).isEqualTo("TODAY");
         assertThat(Notifications.group(now.minusSeconds(3 * 86400), BRASILIA, now)).isEqualTo("WEEK");
         assertThat(Notifications.group(now.minusSeconds(6 * 86400), BRASILIA, now)).isEqualTo("WEEK");
-        assertThat(Notifications.group(now.minusSeconds(7 * 86400), BRASILIA, now)).isNull();
-        assertThat(Notifications.group(now.minusSeconds(9 * 86400), BRASILIA, now)).isNull();
+        assertThat(Notifications.group(now.minusSeconds(7 * 86400), BRASILIA, now)).isEqualTo("OLDER");
+        assertThat(Notifications.group(now.minusSeconds(9 * 86400), BRASILIA, now)).isEqualTo("OLDER");
         // 02h30Z de 25/10 = 23h30 de 24/10 em Brasília: ainda é 24/10 lá, embora já seja 25/10 na JVM (UTC).
         Instant lateNight = Instant.parse("2026-10-25T02:30:00Z");
         Instant sameLocalDay = Instant.parse("2026-10-24T15:00:00Z");

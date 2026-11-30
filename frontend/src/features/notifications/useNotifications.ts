@@ -16,7 +16,7 @@ export type NotificationType =
 export interface AppNotification {
   id: string;
   type: NotificationType;
-  group: "TODAY" | "WEEK";
+  group: "TODAY" | "WEEK" | "OLDER";
   createdAt: string;
   readAt: string | null;
   refType: string | null;
@@ -78,6 +78,16 @@ export function useNotificationPanel(open: boolean) {
     status,
     data: current?.data,
     retry: () => setTick((n) => n + 1),
+    // RN-NOT-07: marca só esta como lida, na hora na tela; a navegação não espera e a falha se corrige no próximo refresh do contador.
+    markRead: (id: string) => {
+      const now = new Date().toISOString();
+      setDone((d) =>
+        d?.data
+          ? { ...d, data: { items: d.data.items.map((n) => (n.id === id && n.readAt === null ? { ...n, readAt: now } : n)), unreadCount: Math.max(0, d.data.unreadCount - 1) } }
+          : d,
+      );
+      api(`/notifications/${id}/read`, { method: "POST" }).catch(() => undefined);
+    },
     // Erros sobem (ApiError) para a tela.
     readAll: async () => {
       await api<{ changed: number }>("/notifications/read-all", { method: "POST" });

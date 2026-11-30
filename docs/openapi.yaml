@@ -3204,10 +3204,11 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /notifications:
     get:
-      summary: Notificações do vínculo ativo, dos últimos 7 dias, com o contador de não lidas (RF-NOT-01, RN-NOT-01). Coordenador, Administrador e Professor.
+      summary: Notificações do vínculo ativo, dos últimos 30 dias, com o contador de não lidas (RF-NOT-01, RN-NOT-06). Coordenador, Administrador e Professor.
       description: |
-        Hoje e os 6 dias anteriores no fuso da unidade da notificação, do mais novo ao mais velho; `group` é `TODAY` ou `WEEK`. `filter=unread` só traz as
-        não lidas. `unreadCount` conta as não lidas de qualquer data. `params` traz só o necessário para o texto (nome, valor em centavos), nunca CPF,
+        Os últimos 30 dias (a janela da retenção, RN-NOT-05), do mais novo ao mais velho; `group` pela data local da unidade da notificação: `TODAY`,
+        `WEEK` (hoje e os 6 dias anteriores) ou `OLDER` (de 7 a 30 dias). `filter=unread` só traz as não lidas. `unreadCount` conta o mesmo conjunto
+        da lista: não lidas criadas há menos de 30 dias. `params` traz só o necessário para o texto (nome, valor em centavos), nunca CPF,
         e-mail ou telefone. O Professor recebe lista vazia (nenhum tipo atual é de turma). Aluno e Responsável: 403.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -3252,6 +3253,20 @@ paths:
                   changed: { type: integer, minimum: 0 }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /notifications/{id}/read:
+    post:
+      summary: Marca como lida só esta notificação do vínculo ativo (RN-NOT-07).
+      description: |
+        Responde 204, na primeira vez e ao repetir (idempotente). Id de outro vínculo, de outra organização, inexistente ou com mais de 30 dias: 404.
+        Grava `notification.read` na auditoria uma vez, sem texto de notificação.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Lida. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /notifications/preferences:
     get:
       summary: Preferência "receber tudo" do vínculo ativo (RN-NOT-03).
@@ -4625,7 +4640,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         type: { $ref: '#/components/schemas/NotificationType' }
-        group: { type: string, enum: [TODAY, WEEK] }
+        group: { type: string, enum: [TODAY, WEEK, OLDER] }
         createdAt: { type: string, format: date-time }
         readAt: { type: string, format: date-time, nullable: true }
         refType: { type: string, nullable: true, description: "Objeto de origem: charge, benefit, student, guardian, invite." }

@@ -2063,9 +2063,9 @@ const notificationAccess = () => {
 const notificationDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 const notificationGroup = (iso: string) => {
   const days = Math.round((Date.parse(notificationDay(new Date().toISOString())) - Date.parse(notificationDay(iso))) / 86_400_000);
-  return days <= 0 ? "TODAY" : days <= 6 ? "WEEK" : null;
+  return days <= 0 ? "TODAY" : days <= 6 ? "WEEK" : days < 30 ? "OLDER" : null;
 };
-const visibleNotifications = () => (activeRole() === "TEACHER" ? [] : mockNotifications);
+const visibleNotifications = () => (activeRole() === "TEACHER" ? [] : mockNotifications.filter((n) => notificationGroup(n.createdAt) !== null));
 const unreadNotifications = () => visibleNotifications().filter((n) => n.readAt === null).length;
 export const routes: Route[] = [
   {
@@ -2099,6 +2099,18 @@ export const routes: Route[] = [
       const now = new Date().toISOString();
       mockNotifications = mockNotifications.map((n) => (n.readAt === null ? { ...n, readAt: now } : n));
       return HttpResponse.json({ changed });
+    },
+  },
+  {
+    method: "post",
+    path: "/notifications/{id}/read",
+    resolver: ({ params }) => {
+      const denied = notificationAccess();
+      if (denied) return denied;
+      const found = visibleNotifications().find((n) => n.id === params.id);
+      if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (found.readAt === null) mockNotifications = mockNotifications.map((n) => (n.id === found.id ? { ...n, readAt: new Date().toISOString() } : n));
+      return new HttpResponse(null, { status: 204 });
     },
   },
   {

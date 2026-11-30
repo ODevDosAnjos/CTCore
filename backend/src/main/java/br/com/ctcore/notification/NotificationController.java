@@ -3,6 +3,10 @@ package br.com.ctcore.notification;
 import br.com.ctcore.identity.AccountPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** RF-NOT-01: o vínculo é sempre o ativo da sessão; não há rota de marcar uma nem de apagar (D5, D7). */
+/** RF-NOT-01: o vínculo é sempre o ativo da sessão; marca uma (RN-NOT-07) ou todas; não há rota de apagar (D5, D7). */
 @RestController
 @RequestMapping("/api/v1/notifications")
 class NotificationController {
@@ -35,6 +39,12 @@ class NotificationController {
     @PostMapping("/read-all")
     Map<String, Integer> readAll(@AuthenticationPrincipal AccountPrincipal who, HttpServletRequest request) {
         return Map.of("changed", notifications.readAll(who, request.getRemoteAddr()));
+    }
+
+    @PostMapping("/{id}/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void read(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
+        notifications.markRead(who, id, request.getRemoteAddr());
     }
 
     @GetMapping("/preferences")
