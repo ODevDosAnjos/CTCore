@@ -1,7 +1,7 @@
 # 774 — 645a · Base de movimento e retorno: aviso no canto, barra, esqueleto e transições
 
 Origem: issue #774 (Sprint 10.5), parte a da #645 (`specs/itens/645-movimento-e-retorno.md`, D1); RNF-44 e RNF-20 em `docs/especificacao/00-visao-geral.md`; decisão 33 de `docs/auditoria/decisoes-canvas.md`; padrão de rotas e telas (RNF-56). Branch: `item/774-base-de-movimento-e-retorno`.
-Tempos: especificar 8 min · construir 62 min (3 rodadas) · verificar 102 min (regressão 83 min) (6 rodadas) · entregar 8 min (3 rodadas) + ~5 min (4ª rodada, estimado)
+Tempos: especificar 8 min · construir 62 min (3 rodadas) · verificar 102 min (regressão 83 min) (6 rodadas) · entregar 8 min (3 rodadas) + ~5 min (4ª rodada, estimado) + sem medição (5ª a 7ª rodadas)
 
 ## 1. Objetivo
 
@@ -115,11 +115,15 @@ Achados:
 
 Base da parte a da #645: aviso no canto (`Toast`, 5 s, com relógio injetado nos testes), barra de progresso de rota (`RouteProgress`, 400 ms fixos) nas molduras `ManagementShell` e `PortalShell`, esqueleto (`Skeleton`) em `LoadingState` e `TableSkeleton`, `aria-disabled` e indicador no `Button` com `loading`, transições de 200 ms com bloco de reduzir movimento em `index.css`, README do design atualizado, caso visual `vitrine-avisos` e e2e `movimento-e-retorno`.
 
-Verificação: rodada 6 OK (estado `0a617ad08661042b907389560fe9aad54d943713`), a última; a árvore atual difere dela só neste arquivo. As rodadas 1 a 5 ficam registradas acima.
+Verificação: rodada 7 OK (estado `452d9ebb964717cf1fc3b9cf469aa49031982601`), a última; a árvore atual difere dela só neste arquivo. As rodadas 1 a 6 ficam registradas acima.
 Entrega 4: o commit leva as 36 referências PNG de `frontend/visual/referencias/` regeradas na correção (6) (a contagem do Git é 36; o texto da rodada 6 diz 22, erro de contagem, sem efeito na prova). Sem elas o CI do `e0036048` segue vermelho no visual.
 Regressão local da verificação: `npm run lint`, `typecheck`, `build`, `npm test` (3208 testes) e e2e do spec da tela passaram. A base `dev` não avançou desde a verificação, então não houve merge nem nova regressão.
 Decisões: D3 (barra por tempo fixo de 400 ms) aceita; a `role=status` não é fixa na região de avisos, para não quebrar os testes que buscam `status`/`alert` únicos.
 Limitações: sem tela de Toast no canvas, a comparação com o canvas não se aplica; o visual das referências `vitrine-*` e `vitrine-avisos-*` é conferido no job `visual` do CI. Sem `limiteCanvas`. Os avisos ainda não são disparados por telas reais (chega com #775 a #778). Achado de sugestão: aviso dentro de janela modal (Radix) pode ficar `aria-hidden`, a avaliar em #775 a #778.
+
+### Correção da entrega (7)
+- CI do PR #779 (run 46475802357) vermelho só no visual, caso `dia-sem-aula-novo` 390 claro: hover preso na referência antiga. Correção: a referência é regerada (diferença de 17 bytes no PNG); sem código de produto novo.
+- Prova local: rodada 7 (`npm run lint`, `typecheck`, `build`, `npm test` 3208 passaram; e2e `movimento-e-retorno comprovantes portal-barra recuperar-senha` 7 passaram). O visual só se prova no CI deste novo push.
 
 ### Correção da entrega (5)
 - CI do PR #779 (run 46095696563) com `visual (2/2)` vermelho depois da correção (4): causa apontada na rodada 5, a captura ainda pegava o mouse sobre o botão que abre a janela e a animação de entrada. Correção: `visual/telas.visual.ts` tira o mouse da tela quando há passos e aplica `animation: none` no print. Sem referência regerada e sem código de produto novo.
@@ -213,3 +217,22 @@ Instáveis: `recuperar-senha` estourou 60 s só no CI do run 46470421734; passou
 Achados:
 - sugestão, código, referências `visual/referencias/*` — diferenças de bytes pequenas (0 a 0,1%), coerentes com o hover preso removido; as imagens não foram abertas lado a lado; o job `visual` do CI é a prova.
 - sugestão, código, `playwright.config.ts` e `RouteProgress.tsx` — como nas rodadas 3 a 5.
+
+### Correção da entrega (7) — mais uma referência pelo mesmo efeito
+- CI do PR #779 (run 46475802357, head `35c80702`): `visual (2/2)` falhou em 1 caso, `dia-sem-aula-novo 390 claro` (projeto `visual-sem-raster-parcial`, 14 pixels); e2e, frontend e `visual (1/2)` passaram, e os 36 casos da correção 6 passaram. Reproduzido local no container (390 claro falha; os outros 3 tamanhos passam).
+- Causa: a mesma da correção 6 (mouse fora do botão que abre a janela, hover que estava preso na referência). Nenhum código de produto mudou.
+- Regerada só `frontend/visual/referencias/dia-sem-aula-novo-390-claro.png` (`--update-snapshots -g "dia-sem-aula-novo 390 claro"`); conferência sem `--update-snapshots`: 4 passaram.
+
+### Rodada 7 — OK — 2026-11-30, estado 452d9ebb964717cf1fc3b9cf469aa49031982601
+
+Mudou desde a rodada 6 (estado `0a617ad0`): só a referência `frontend/visual/referencias/dia-sem-aula-novo-390-claro.png` (correção da entrega 7) e este arquivo. Nenhum código de produto, teste nem configuração mudou; CA1 a CA7 e CA9 mantidos da rodada 6.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA7, CA9 | PASSOU | mantido da rodada 6; `npm test` 284 arquivos, 3208 testes passaram |
+| CA8 | PASSOU (visual no CI do PR) | e2e (7) passaram; visual: no CI do PR (run 46475802357 falhou só neste caso, hover preso na referência antiga) |
+
+Comandos: `npm run lint`, `typecheck`, `build` ok; `npm test` 3208 passaram; `npm run e2e -- movimento-e-retorno comprovantes portal-barra recuperar-senha` 7 passaram.
+Instáveis: nenhum nesta rodada.
+Achados:
+- sugestão, código, `visual/referencias/dia-sem-aula-novo-390-claro.png` — diferença de 17 bytes; imagem não aberta lado a lado; o job `visual` do CI é a prova.
