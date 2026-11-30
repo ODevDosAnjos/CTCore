@@ -12,7 +12,8 @@ export default defineConfig({
   // #528: no CI usa 2 workers (2 dos 4 vCPUs do runner; o resto fica para o Vite e o navegador). 3 workers não ganharam de 2 (D9). Fora do CI, o padrão do Playwright.
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
-  expect: { toHaveScreenshot: { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0, threshold: 0.05 } },
+  // issue 804: até 20 px de ruído passam (o maior medido sem mudança de produto foi 14 px); a menor mudança real medida foi 40 px.
+  expect: { toHaveScreenshot: { animations: "disabled", caret: "hide", maxDiffPixels: 20, threshold: 0.05 } },
   use: { baseURL: "http://localhost:5174", reducedMotion: "reduce", locale: "pt-BR", timezoneId: "America/Sao_Paulo", ...devices["Desktop Chrome"], channel: "chromium", launchOptions: { args: ["--lang=pt-BR"] } },
   // #564: com a raster parcial do Chromium, dia-sem-aula-novo às vezes guarda um resíduo num pixel junto do anel de foco. Só ele roda sem ela.
   // O launchOptions do projeto substitui o do `use` geral, por isso repete --lang. Outro caso com o mesmo sintoma entra nas duas expressões.
