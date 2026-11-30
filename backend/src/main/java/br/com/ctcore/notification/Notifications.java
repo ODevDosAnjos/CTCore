@@ -44,7 +44,7 @@ import org.springframework.stereotype.Service;
 public class Notifications {
     private static final Logger LOG = LoggerFactory.getLogger(Notifications.class);
     private static final Locale PT_BR = Locale.of("pt", "BR");
-    /** Hoje e os 6 dias anteriores. */
+    /** Hoje e os 6 dias anteriores formam o grupo WEEK; depois disso, OLDER (até a retenção). */
     static final int WINDOW_DAYS = 7;
 
     public record Item(UUID id, String type, String group, Instant createdAt, Instant readAt, String refType, UUID refId, Map<String, Object> params) {}
@@ -109,7 +109,7 @@ public class Notifications {
                 + "from account_link l where l.organization_id = :org and l.status = 'ACTIVE' and (" + who + ") on conflict do nothing returning link_id";
     }
 
-    /** R6: janela de 7 dias no fuso da unidade (D8); as não lidas contam de qualquer data. */
+    /** RN-NOT-06: janela de 30 dias (a mesma do contador); o grupo vem da data local da unidade (D8). */
     public Listing list(AccountPrincipal who, String filter) {
         requireManagement(who);
         boolean unreadOnly = switch (filter == null ? "all" : filter) {
@@ -123,10 +123,10 @@ public class Notifications {
             var rows = jdbc.sql("select n.id, n.type, n.created_at, n.read_at, n.ref_type, n.ref_id, n.params::text, "
                     + "coalesce((select u.timezone from unit u where u.organization_id = n.organization_id and u.id = n.unit_id), "
                     + "(select u.timezone from unit u where u.organization_id = n.organization_id order by u.short_name limit 1), 'America/Sao_Paulo') "
-                    + "from notification n where n.organization_id = :org and n.link_id = :link and n.created_at >= :since "
+                    + "from notification n where n.organization_id = :org and n.link_id = :link and n.created_at > :since "
                     + (unreadOnly ? "and n.read_at is null " : "") + "order by n.created_at desc, n.id")
                     .param("org", who.organizationId()).param("link", who.activeLinkId())
-                    .param("since", now.minusSeconds((WINDOW_DAYS + 1) * 86400L).atOffset(ZoneOffset.UTC))
+                    .param("since", expiry())
                     .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class).toInstant(),
                             rs.getObject(4, OffsetDateTime.class), rs.getString(5), rs.getObject(6, UUID.class), rs.getString(7), rs.getString(8)})
                     .list();
@@ -134,7 +134,6 @@ public class Notifications {
             for (Object[] r : rows) {
                 Instant created = (Instant) r[2];
                 String group = group(created, ZoneId.of((String) r[7]), now);
-                if (group == null) continue;
                 OffsetDateTime read = (OffsetDateTime) r[3];
                 items.add(new Item((UUID) r[0], (String) r[1], group, created, read == null ? null : read.toInstant(), (String) r[4], (UUID) r[5], params((String) r[6])));
             }
@@ -142,12 +141,12 @@ public class Notifications {
         });
     }
 
-    /** Grupo da notificação ({@code TODAY} ou {@code WEEK}) pela data local da unidade; fora da janela, {@code null}. */
+    /** Grupo da notificação ({@code TODAY}, {@code WEEK} ou {@code OLDER}) pela data local da unidade. */
     static String group(Instant createdAt, ZoneId zone, Instant now) {
         LocalDate today = LocalDate.ofInstant(now, zone);
         LocalDate day = LocalDate.ofInstant(createdAt, zone);
         if (!day.isBefore(today)) return "TODAY";
-        return day.isBefore(today.minusDays(WINDOW_DAYS - 1)) ? null : "WEEK";
+        return day.isBefore(today.minusDays(WINDOW_DAYS - 1)) ? "OLDER" : "WEEK";
     }
 
     private Map<String, Object> params(String text) {
@@ -166,7 +165,30 @@ public class Notifications {
     private long unread(AccountPrincipal who) {
         return jdbc.sql("select count(*) from notification where organization_id = :org and link_id = :link and read_at is null "
                 + "and created_at > :expiry").param("org", who.organizationId()).param("link", who.activeLinkId())
-                .param("expiry", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).minusDays(NotificationRetentionJob.RETENTION_DAYS)).query(Long.class).single();
+                .param("expiry", expiry()).query(Long.class).single();
+    }
+
+    /** RN-NOT-05/06: uma só definição da janela de 30 dias, usada pela lista, pelo contador e pela leitura. */
+    private OffsetDateTime expiry() {
+        return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).minusDays(NotificationRetentionJob.RETENTION_DAYS);
+    }
+
+    /** RN-NOT-07: marca só esta (do vínculo da sessão, dentro da janela); repetir não muda nada. 404 não revela se existe. */
+    public void markRead(AccountPrincipal who, UUID id, String ip) {
+        requireManagement(who);
+        transactions.execute(() -> {
+            var row = jdbc.sql("select read_at, type from notification where id = :id and organization_id = :org and link_id = :link and created_at > :expiry")
+                    .param("id", id).param("org", who.organizationId()).param("link", who.activeLinkId()).param("expiry", expiry())
+                    .query((rs, n) -> new Object[] {rs.getObject(1, OffsetDateTime.class), rs.getString(2)}).optional()
+                    .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            if (row[0] != null) return null;
+            int changed = jdbc.sql("update notification set read_at = :now where id = :id and organization_id = :org and link_id = :link and read_at is null")
+                    .param("now", OffsetDateTime.now(clock)).param("id", id).param("org", who.organizationId()).param("link", who.activeLinkId()).update();
+            if (changed > 0) {
+                audit.record(new AuditEntry(actor(who), "notification.read", "notification", id.toString(), null, null, Map.of("type", row[1]), null, ip));
+            }
+            return null;
+        });
     }
 
     /** R8: marca todas as do vínculo da sessão; devolve quantas mudaram. */

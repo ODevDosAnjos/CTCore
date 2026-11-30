@@ -13,7 +13,7 @@ import { useNotificationPanel, type AppNotification } from "./useNotifications";
 
 type Filter = "all" | "unread";
 
-function Row({ n, onNavigate }: { n: AppNotification; onNavigate: () => void }) {
+function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) {
   const { t } = useTranslation();
   const unread = n.readAt === null;
   const rel = relativeTime(n.createdAt);
@@ -28,7 +28,7 @@ function Row({ n, onNavigate }: { n: AppNotification; onNavigate: () => void }) 
     <li className="border-t first:border-t-0">
       <Link
         to={notificationTarget(n)}
-        onClick={onNavigate}
+        onClick={() => onOpen(n)}
         className={cn("flex min-h-11 gap-3 px-4 py-3 hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", unread && "bg-surface-soft")}
       >
         <span aria-hidden="true" className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", TONE_CLASS[tone])}>
@@ -71,6 +71,15 @@ export function NotificationPanel({ onClose, onBack, onUnread }: { onClose: () =
 
   const markAll = () => panel.readAll().then(() => setFailed(false), () => setFailed(true));
 
+  const open = (n: AppNotification) => {
+    if (n.readAt === null) {
+      panel.markRead(n.id);
+      // O painel fecha já: o sino baixa na hora, sem esperar o efeito nem os 60 s.
+      if (unreadCount !== undefined) onUnread(Math.max(0, unreadCount - 1));
+    }
+    onClose();
+  };
+
   let body;
   if (panel.status === "loading") body = <LoadingState />;
   else if (panel.status === "forbidden") body = <ForbiddenState />;
@@ -85,7 +94,7 @@ export function NotificationPanel({ onClose, onBack, onUnread }: { onClose: () =
             {t("notifications.allRead.title")}
           </p>
         )}
-        {(["TODAY", "WEEK"] as const).map((group) => {
+        {(["TODAY", "WEEK", "OLDER"] as const).map((group) => {
           const rows = shown.filter((n) => n.group === group);
           if (rows.length === 0) return null;
           return (
@@ -95,7 +104,7 @@ export function NotificationPanel({ onClose, onBack, onUnread }: { onClose: () =
               </h3>
               <ul>
                 {rows.map((n) => (
-                  <Row key={n.id} n={n} onNavigate={onClose} />
+                  <Row key={n.id} n={n} onOpen={open} />
                 ))}
               </ul>
             </section>

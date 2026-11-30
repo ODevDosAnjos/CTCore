@@ -22,7 +22,7 @@ const note = (id: string, type: AppNotification["type"], group: AppNotification[
   id,
   type,
   group,
-  createdAt: new Date(Date.now() - (group === "TODAY" ? 5 * 60_000 : 3 * 86_400_000)).toISOString(),
+  createdAt: new Date(Date.now() - (group === "TODAY" ? 5 * 60_000 : group === "WEEK" ? 3 * 86_400_000 : 9 * 86_400_000)).toISOString(),
   readAt: read ? "2026-10-24T10:00:00Z" : null,
   refType: type === "EMAIL_PROBLEM" ? "student" : "charge",
   refId: "00000000-0000-0000-0000-0000000000b1",
@@ -40,11 +40,13 @@ const initial = (): NotificationList => ({
 
 let data: NotificationList;
 let readAlls: number;
+let readOne: string[];
 let prefsCalls: number;
 
 function setup(role: string, over: { list?: () => Response | Promise<Response>; count?: () => Response | Promise<Response>; prefs?: boolean } = {}) {
   data = initial();
   readAlls = 0;
+  readOne = [];
   prefsCalls = 0;
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
@@ -57,6 +59,10 @@ function setup(role: string, over: { list?: () => Response | Promise<Response>; 
       const changed = data.unreadCount;
       data = { items: data.items.map((n) => ({ ...n, readAt: n.readAt ?? "2026-10-24T11:00:00Z" })), unreadCount: 0 };
       return HttpResponse.json({ changed });
+    }),
+    http.post("/api/v1/notifications/:id/read", ({ params }) => {
+      readOne.push(String(params.id));
+      return new HttpResponse(null, { status: 204 });
     }),
     http.get("/api/v1/notifications/preferences", () => {
       prefsCalls += 1;
@@ -134,6 +140,30 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     const panel = await openPanel(user);
     await user.click(await within(panel).findByRole("link", { name: /Pagamento recebido/ }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Notificações" })).not.toBeInTheDocument());
+  });
+
+  it("CA8: clicar numa não lida a marca (só ela) e baixa o contador do sino; numa já lida só navega, sem chamar a rota", async () => {
+    const user = userEvent.setup();
+    setup("ADMINISTRATOR", { count: () => HttpResponse.json({ count: 2 - readOne.length }) });
+    expect(await screen.findByRole("button", { name: "Notificações, 2 não lidas" })).toBeInTheDocument();
+    let panel = await openPanel(user);
+    await user.click(await within(panel).findByRole("link", { name: /Pagamento recebido/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Notificações" })).not.toBeInTheDocument());
+    expect(readOne).toEqual(["1"]);
+    expect(await screen.findByRole("button", { name: "Notificações, 1 não lidas" })).toBeInTheDocument();
+
+    panel = await openPanel(user);
+    await user.click(await within(panel).findByRole("link", { name: /Convite sem aceite/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Notificações" })).not.toBeInTheDocument());
+    expect(readOne).toEqual(["1"]);
+  });
+
+  it("CA9: a notificação de 9 dias aparece sob o título Anteriores", async () => {
+    const user = userEvent.setup();
+    setup("ADMINISTRATOR", { list: () => HttpResponse.json({ items: [...initial().items, note("5", "STUDENT_MAJORITY", "OLDER", false, { studentName: "Ana Prado" })], unreadCount: 3 }) });
+    const panel = await openPanel(user);
+    const heading = await within(panel).findByRole("heading", { name: "Anteriores" });
+    expect(within(heading.closest("section") as HTMLElement).getByText(/Ana Prado/)).toBeInTheDocument();
   });
 
   it("CA6: no celular o painel é tela cheia, o botão é Marcar lidas e Voltar fecha devolvendo o foco ao sino", async () => {

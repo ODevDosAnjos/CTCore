@@ -29,22 +29,34 @@ describe("notificações x OpenAPI (RF-NOT-01, CA18)", () => {
     }
   });
 
-  it("lista no formato do contrato: grupos, ordem do mais novo, janela de 7 dias e contador de qualquer data", async () => {
+  it("lista no formato do contrato: grupos, ordem do mais novo, janela de 30 dias e contador da mesma janela", async () => {
     await login("ana@exemplo.com");
     const body = await (await list()).json();
     expect(Object.keys(body).sort()).toEqual(required("NotificationList"));
-    expect(body.items).toHaveLength(4);
+    expect(body.items).toHaveLength(5);
     expect(Object.keys(body.items[0]).sort()).toEqual(required("Notification"));
-    expect(body.items.map((n: { group: string }) => n.group)).toEqual(["TODAY", "TODAY", "WEEK", "WEEK"]);
+    expect(body.items.map((n: { group: string }) => n.group)).toEqual(["TODAY", "TODAY", "WEEK", "WEEK", "OLDER"]);
     const dates = body.items.map((n: { createdAt: string }) => n.createdAt);
     expect([...dates].sort().reverse()).toEqual(dates);
     expect(body.items.every((n: { type: string }) => openapi.components.schemas.NotificationType.enum.includes(n.type))).toBe(true);
-    expect(body.unreadCount).toBe(4); // a de 9 dias atrás conta, embora não apareça
+    expect(body.unreadCount).toBe(4);
     const unread = await (await list("?filter=unread")).json();
-    expect(unread.items).toHaveLength(3);
+    expect(unread.items).toHaveLength(4);
     expect(unread.items.every((n: { readAt: unknown }) => n.readAt === null)).toBe(true);
     expect((await list("?filter=outro")).status).toBe(400);
     expect(declared("/notifications", "get")).toContain("400");
+  });
+
+  it("POST /{id}/read marca só aquela, é idempotente e dá 404 para id desconhecido (RN-NOT-07)", async () => {
+    await login("ana@exemplo.com");
+    const id = "00000000-0000-0000-0000-000000000a01";
+    const read = () => fetch(`/api/v1/notifications/${id}/read`, { method: "POST" });
+    expect((await read()).status).toBe(204);
+    expect(await (await fetch("/api/v1/notifications/unread-count")).json()).toEqual({ count: 3 });
+    expect((await read()).status).toBe(204);
+    expect(await (await fetch("/api/v1/notifications/unread-count")).json()).toEqual({ count: 3 });
+    expect((await fetch("/api/v1/notifications/00000000-0000-0000-0000-00000000ffff/read", { method: "POST" })).status).toBe(404);
+    expect(declared("/notifications/{id}/read", "post")).toEqual(expect.arrayContaining(["204", "401", "403", "404"]));
   });
 
   it("contador e read-all: marca, devolve quantas mudaram e repetir devolve 0", async () => {

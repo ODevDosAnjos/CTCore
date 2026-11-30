@@ -3916,7 +3916,8 @@
     },
     "groups": {
       "TODAY": "Hoje",
-      "WEEK": "Esta semana"
+      "WEEK": "Esta semana",
+      "OLDER": "Anteriores"
     },
     "markAll": "Marcar todas como lidas",
     "markAllShort": "Marcar lidas",
