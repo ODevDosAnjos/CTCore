@@ -724,13 +724,16 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       if (!p.seExistir || (await botao.count()) > 0) await botao.click({ force: p.papel === "radio" || p.papel === "checkbox" });
     }
   }
+  // o mouse fica sobre o botão que abriu a janela e o hover dele muda conforme a carga (CI): tira o mouse da tela
+  if (passos.length > 0) await page.mouse.move(0, 0);
   await assentar(page, perfil);
   if (aguardar) await expect(page.locator(aguardar).first()).toBeVisible();
   // animação infinita (ex.: o spinner do botão em carregamento) nunca termina: o Playwright já a congela no print, então só as finitas contam
   await page.waitForFunction(`[...document.images].every((i) => i.complete && i.naturalWidth > 0) && !document.getAnimations().some((a) => a.playState === "running" && a.effect.getComputedTiming().iterations !== Infinity)`);
   await page.evaluate("document.fonts.ready");
   // a barra de troca de tela (400 ms) não pode entrar no print: esperar ela sumir correu com a barra que ainda ia aparecer (CI), então ela fica escondida
-  await page.addStyleTag({ content: '[role="region"][aria-label="Carregando a tela"] { visibility: hidden !important; }' });
+  // o fade de abertura (0 s no reduzir movimento) deixa a camada promovida e o texto sai com outro antialiasing conforme a carga (CI): sem animação nenhuma o print é estável
+  await page.addStyleTag({ content: '[role="region"][aria-label="Carregando a tela"] { visibility: hidden !important; } *, *::before, *::after { animation: none !important; }' });
 }
 
 for (const caso of casos) {

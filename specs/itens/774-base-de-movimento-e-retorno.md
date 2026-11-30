@@ -1,7 +1,7 @@
 # 774 — 645a · Base de movimento e retorno: aviso no canto, barra, esqueleto e transições
 
 Origem: issue #774 (Sprint 10.5), parte a da #645 (`specs/itens/645-movimento-e-retorno.md`, D1); RNF-44 e RNF-20 em `docs/especificacao/00-visao-geral.md`; decisão 33 de `docs/auditoria/decisoes-canvas.md`; padrão de rotas e telas (RNF-56). Branch: `item/774-base-de-movimento-e-retorno`.
-Tempos: especificar 8 min · construir 62 min (3 rodadas) · verificar 72 min (regressão 63 min) (4 rodadas) · entregar 6 min (2 rodadas)
+Tempos: especificar 8 min · construir 62 min (3 rodadas) · verificar 90 min (regressão 73 min) (5 rodadas) · entregar 8 min (3 rodadas)
 
 ## 1. Objetivo
 
@@ -115,10 +115,14 @@ Achados:
 
 Base da parte a da #645: aviso no canto (`Toast`, 5 s, com relógio injetado nos testes), barra de progresso de rota (`RouteProgress`, 400 ms fixos) nas molduras `ManagementShell` e `PortalShell`, esqueleto (`Skeleton`) em `LoadingState` e `TableSkeleton`, `aria-disabled` e indicador no `Button` com `loading`, transições de 200 ms com bloco de reduzir movimento em `index.css`, README do design atualizado, caso visual `vitrine-avisos` e e2e `movimento-e-retorno`.
 
-Verificação: rodada 4 OK (estado `f3e412266eced507c62b8f54bfab526cd1ef698f`), a última; a árvore atual difere dela só neste arquivo. As rodadas 1 a 3 ficam registradas acima.
+Verificação: rodada 5 OK (estado `2bae20ea5773064f5e869bf64b5db21757dc87aa`), a última; a árvore atual difere dela só neste arquivo. As rodadas 1 a 4 ficam registradas acima.
 Regressão local da verificação: `npm run lint`, `typecheck`, `build`, `npm test` (3208 testes) e e2e do spec da tela passaram. A base `dev` não avançou desde a verificação, então não houve merge nem nova regressão.
 Decisões: D3 (barra por tempo fixo de 400 ms) aceita; a `role=status` não é fixa na região de avisos, para não quebrar os testes que buscam `status`/`alert` únicos.
 Limitações: sem tela de Toast no canvas, a comparação com o canvas não se aplica; o visual das referências `vitrine-*` e `vitrine-avisos-*` é conferido no job `visual` do CI. Sem `limiteCanvas`. Os avisos ainda não são disparados por telas reais (chega com #775 a #778). Achado de sugestão: aviso dentro de janela modal (Radix) pode ficar `aria-hidden`, a avaliar em #775 a #778.
+
+### Correção da entrega (5)
+- CI do PR #779 (run 46095696563) com `visual (2/2)` vermelho depois da correção (4): causa apontada na rodada 5, a captura ainda pegava o mouse sobre o botão que abre a janela e a animação de entrada. Correção: `visual/telas.visual.ts` tira o mouse da tela quando há passos e aplica `animation: none` no print. Sem referência regerada e sem código de produto novo.
+- Prova local: rodada 5 (`npm run lint`, `typecheck`, `build`, `npm test` e e2e `movimento-e-retorno comprovantes portal-barra`). O visual só se prova no CI deste novo push.
 
 ### Correção da entrega (4)
 - CI do PR #779 (head `5da78095`, run 46093086884) vermelho no visual (2/2) e no `ci-gate`: 8 casos `cobranca-{cancelar,registrar}` e `cobranca-painel 390 escuro`. Correção já verificada na rodada 4 (barra `RouteProgress` escondida no print; hover do botão de abertura de janela regerado nas 8 referências), sem código de produto novo.
@@ -172,3 +176,18 @@ Instáveis: nenhum nesta rodada.
 Achados:
 - sugestão, código, `visual/referencias/cobranca-{cancelar,registrar}-*.png` — 8 referências regeradas por efeito do item (hover do botão que abre a janela deixou de ficar preso); a diferença em bytes é pequena (cerca de 0,1% a 2,5%), coerente com a explicação, mas as imagens não foram abertas lado a lado nesta rodada; o job `visual` do CI é a prova.
 - sugestão, código, `playwright.config.ts` e `RouteProgress.tsx` — como na rodada 3 (reduzir movimento global; barra de 400 ms fixos).
+
+### Rodada 5 — OK — 2026-11-30, estado 2bae20ea5773064f5e869bf64b5db21757dc87aa
+
+Mudou desde a rodada 4 (estado `f3e41226`): só `frontend/visual/telas.visual.ts` (mouse tirado da tela quando há passos e `animation: none` no print) e este arquivo. Nenhum código de produto, teste unitário nem referência mudou; CA1 a CA7 e CA9 mantidos da rodada 4.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA7, CA9 | PASSOU | mantido da rodada 4; `npm test` 284 arquivos, 3208 testes passaram |
+| CA8 | PASSOU (visual no CI do PR) | e2e `comprovantes`, `portal-barra` e `movimento-e-retorno` (6) passaram; visual: no CI do PR (último run 46095696563 tinha `visual (2/2)` vermelho, que esta mudança tenta corrigir) |
+
+Comandos: `npm run lint`, `typecheck`, `build` ok; `npm test` 3208 passaram; `npm run e2e -- movimento-e-retorno comprovantes portal-barra` 6 passaram.
+Instáveis: nenhum nesta rodada.
+Achados:
+- sugestão, código, `visual/telas.visual.ts` — `animation: none` global no print e `mouse.move(0,0)` só se provam no CI (não rodado local, regra do AGENTS.md); se `visual (2/2)` seguir vermelho, abrir as imagens de diferença antes de nova tentativa.
+- sugestão, código, `playwright.config.ts` e `RouteProgress.tsx` — como nas rodadas 3 e 4.
