@@ -66,6 +66,12 @@ describe("UnitsPage", () => {
     await ready();
   });
 
+  it("RNF-58: com uma só unidade ao alcance (sem Todas) o Coordenador ainda vê a lista e Nova unidade", async () => {
+    setup("COORDINATOR", undefined, { allUnits: false, units: [{ id: "u1", name: "Tijuca", shortName: "t" }] });
+    await ready();
+    expect(screen.getByRole("link", { name: /Nova unidade/ })).toBeInTheDocument();
+  });
+
   it("CA1 / CA2 / CA3: sem subtítulo nem nota, tabela em cartão, selos, Abrir, Ver histórico em breve e botões vermelhos", async () => {
     setup("COORDINATOR");
     await ready();

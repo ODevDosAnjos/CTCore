@@ -1,7 +1,7 @@
 # 784 — RNF-58 · A unidade escolhida no topo vale em todas as telas e filtros
 
 Origem: issue #784 (Sprint 10.5); RNF-58 em `docs/especificacao/00-visao-geral.md`, RF-ORG-02 em `01-organizacao-e-isolamento.md`; decisão 37 de 28/11/2026 em `docs/auditoria/decisoes-canvas.md` (#781). Depois da #783 (feita), antes da #645. Branch: `item/784-unidade-do-topo-em-todas-as-telas`.
-Tempos: especificar 2 min · construir 24 min · verificar 35 min (regressão 30) (3 rodadas) · entregar 2 min
+Tempos: especificar 2 min · construir 28 min (1 correção) · verificar 50 min (regressão 44) (4 rodadas) · entregar 2 min
 
 ## 1. Objetivo
 
@@ -122,12 +122,34 @@ Achados:
 - sugestão, código, CA4 — teste por tela já ligada (Turmas, Mensalidades, Planos, Benefícios, Comunicados) segue ausente.
 - sugestão, processo — faltam capturas de 390 px de Agenda, Pedidos e Unidades e de Feriados; apoiado no visual e no `visual:canvas`.
 
+### Rodada 4 — OK — 2026-12-01, estado e10d18e14b52c19a2ea0c10a5866ec3e9fea3113
+
+Verificação da correção do CI (1ª correção real): `UnitsPage.tsx` só redireciona para a configuração da unidade escolhida quando `allUnits` (existe "Todas" no seletor); teste novo do Coordenador com uma só unidade.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA6 | PASSOU | `UnitsPage.test` (teste novo: Coordenador sem "Todas" vê a lista e "Nova unidade") dentro de `npm test`; diff `allUnits && topUnit` coerente com RN-ORG-04 |
+| CA7 | PASSOU | `npm run e2e -- unidades nova-unidade navegacao-sem-recarregar unidade-do-topo` → 6 passaram (as 3 que falharam no CI passam) |
+| CA1 a CA5, CA8 | PASSOU (mantido da rodada 3) | nenhum arquivo dessas telas mudou; `npm test` inteiro reconfere |
+
+Comandos: `npm run lint`, `typecheck`, `build` ok; `npm test` inteiro → 284 arquivos, 3226 testes verdes; e2e acima 6 passaram; `test:visual:docker -- -g "configuracoes-unidades|configuracoes-unidade-unica|moldura|alunos|ficha-aluno-historico" --workers=2` sem `--update-snapshots` → 50 passaram, 1 falhou (`ficha-aluno-historico 390 escuro`, 1156 pixels).
+Instáveis: `ficha-aluno-historico` 390 (claro/escuro): falha só em execução com outros casos (1156 pixels); isolado passou 2 de 2 execuções (4 casos cada). Tela não tocada pelo item; igual ao CI do PR #813. O `maestro` registra na issue de instabilidade aberta (#724).
+Achados:
+- sugestão, código, CA4 — teste por tela já ligada (Turmas, Mensalidades, Planos, Benefícios, Comunicados) segue ausente.
+- sugestão, processo — faltam capturas de 390 px de Agenda, Pedidos, Unidades e Feriados.
+
 ## Entrega
 
 O que muda: a unidade escolhida no seletor do topo (`useSelectedUnit`) passa a valer em todas as telas de lista e filtros do front. Com unidade escolhida, o filtro "Unidade" some e a lista traz só ela; em "Todas as unidades" o filtro aparece e a linha mostra a unidade. Configurações › Unidades abre direto a configuração da unidade escolhida. Trocar a unidade recarrega a lista sem recarregar a página e mantém os outros filtros. Sem mudança no back-end nem no contrato.
 
-Verificação: rodada 3 (OK, estado d711b9b0). `lint`, `typecheck`, `build` e `npm test` inteiro (284 arquivos, 3225 testes verdes); `npm run e2e -- unidade-do-topo` passou; visual docker dos casos das telas do item (83 passaram, 0 falharam, referências de moldura regeradas conferem); `visual:canvas --exige` com 164 comparadas e 0 reprovadas. Base `dev` sem commits novos no momento da entrega; regressão local não rodou de novo.
+Verificação: rodada 4 (OK, estado e10d18e). `lint`, `typecheck`, `build` e `npm test` inteiro (284 arquivos, 3226 testes verdes); e2e `unidades nova-unidade navegacao-sem-recarregar unidade-do-topo` 6 passaram; visual docker das telas do item 50 passaram e 1 falhou (`ficha-aluno-historico` 390 escuro, teste instável, ver "Correção da entrega"); referências de moldura regeradas na rodada 3 conferem; `visual:canvas --exige` com 164 comparadas e 0 reprovadas (rodada 3). Base `dev` sem commits novos (HEAD contém `origin/dev` b835ee8b).
 
 Decisões: D3 (Agenda e Feriados em "Todas" mantêm o seletor de unidade, porque a rota mostra uma unidade por vez), D4 (`?unitId=` nas listas é ignorado; o seletor do topo manda) e D5 (Coordenador com unidade escolhida cai na configuração dela), todas no arquivo do item.
 
 Limitações: sem teste novo por tela já ligada (Turmas, Mensalidades, Planos, Benefícios, Comunicados), desvio 1; capturas de 390 px de Agenda, Pedidos, Unidades e Feriados não foram feitas, a conferência dessas larguras se apoia no visual e no `visual:canvas`. As duas sugestões seguem registradas no arquivo.
+
+### Correção da entrega
+
+Falha do CI do PR #813 (run 46573167939): `e2e` com 3 falhas e `visual (2/2)` com 2. Causa da rodada: produto (e2e) e teste instável (visual).
+- e2e `unidades`, `nova-unidade`, `navegacao-sem-recarregar`: o Coordenador com uma só unidade ao alcance (sem "Todas", RN-ORG-04) tem essa unidade escolhida por padrão, então D5 o redirecionava sempre para a configuração dela e ele nunca chegava à lista nem a "Nova unidade". Corrigido: o redirecionamento só vale quando "Todas" existe no seletor (`allUnits`) — arquivos: `frontend/src/features/units/UnitsPage.tsx`, `UnitsPage.test.tsx` (teste novo do Coordenador com uma unidade) — prova: `vitest run src/features/units` → 151 verdes; `npm run e2e -- unidades nova-unidade navegacao-sem-recarregar unidade-do-topo` → 6 passaram; `lint` e `typecheck` ok.
+- visual `ficha-aluno-historico` 390 claro e escuro (1165 pixels): tela fora do item (nenhum arquivo da ficha mudou); `npm run test:visual:docker -- -g "ficha-aluno-historico" --workers=2` local, sem `--update-snapshots` → 4 passaram. Tratado como teste instável (AGENTS.md, Autonomia 5): rodar o CI de novo; referência não regerada.
