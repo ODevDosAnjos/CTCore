@@ -1,7 +1,7 @@
 # 778 — 645e · Avisos em Configurações, acesso e portal (fecha a #645)
 
 Origem: issue #778 (Sprint 10.5), parte e da #645 (`specs/itens/645-movimento-e-retorno.md`, D1); RNF-44 em `docs/especificacao/00-visao-geral.md`; decisão 33 de `docs/auditoria/decisoes-canvas.md`; padrão de rotas e telas (RNF-56). Base: `Toast` da #774 (`frontend/src/components/ui/toast.tsx`) e o padrão da #775, #776 e #777 (`specs/itens/777-avisos-em-financeiro-e-pedidos.md`). Branch: `item/778-avisos-em-configuracoes-acesso-e-portal`.
-Tempos: especificar 3 min · construir 36 min (2 rodadas) · verificar 36 min (regressão 32 min) (2 rodadas) · entregar 1 min
+Tempos: especificar 3 min · construir 41 min (3 rodadas) · verificar 46 min (regressão 40 min) (3 rodadas) · entregar 5 min
 
 ## 1. Objetivo
 
@@ -167,10 +167,25 @@ Achados: nenhum obrigatório. Sugestão (1): o seletor `[role="alert"]:has(> [da
 
 Muda: o aviso de sucesso e de erro das telas de Configurações (organização, termos, textos, faixas etárias, segurança de dados), Unidades (nova, configurações, desativação, modalidades), Acesso (login, convite, recuperar senha, 2FA, reautenticação, marca, coordenação de transferência) e do portal (contato, dados pessoais, preferências, termo, confirmação de modalidade, comprovante Pix, solicitações) passa para `Toast` (#774). Botões de envio ganham `loading`. Dado ou instrução continua na tela: erro de campo, bloqueio (`BlockedNotice`), conflito de edição, link enviado, resumo de convite e convite que falhou (R3 e R5).
 
-Verificação: rodada 2 OK (estado `a25922b4`). `npm run lint`, `typecheck`, `build` e `npm test` (284 arquivos, 3231 testes) verdes; e2e dos 9 specs (25 passaram); visual `-g "configuracoes|portal|login|recuperar"` 236 passaram sem `--update-snapshots`.
+Verificação: rodada 3 OK (estado `2f64205b`), após a correção do CI `e2e` em `comprovantes.spec.ts` (aviso cobrindo o "Depois" a 360 px). `npm run lint`, `typecheck`, `build` e `npm test` (284 arquivos, 3231 testes) verdes; e2e dos 9 specs (26 passaram, 1 instável); visual `-g "configuracoes|portal|login|recuperar"` 236 passaram sem `--update-snapshots` (rodada 2; a rodada 3 não mudou `src` nem o visual).
 
 Decisões: D4 (`PixProofDialog`): o "Comprovante enviado" dentro da janela vira aviso e a janela fecha. Desvios e casos visuais estão na seção Construção.
 
 Referências visuais: só novas (8 PNG de `configuracoes-faixas-aviso` e `portal-informacoes-aviso`); nenhuma existente foi regerada.
 
 Limitações: `build`, `test:cov` e a suíte visual inteira ficam para o CI, como manda "Quem roda o quê".
+
+### Correção da entrega
+- CI `e2e` falhou em `comprovantes.spec.ts` (gestão recusa e confirma comprovantes, claro e escuro, a 360 px) — causa: `produto` (aviso novo "Termo aceito." fica embaixo e cobre o botão "Depois" da janela de modalidade nova; o `dismissNewModality` engolia o timeout e a janela ficava aberta, escondendo o botão "Trocar organização ou área") — arquivos: `frontend/e2e/comprovantes.spec.ts` (`dismissNewModality` fecha o aviso antes de clicar) — prova: `npm run e2e -- comprovantes` → 2 passaram; `npm run lint` limpo. Local passava antes (tempo do aviso); o CI pegou o que o local não pegou: o aviso cobrindo o botão a 360 px.
+
+### Rodada 3 — OK — 2026-12-01, estado 2f64205b72d7be999887d07b6105374f25b9b0c3
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA11, CA13 | PASSOU | mantido da rodada 2; mudança desde então só em `e2e/comprovantes.spec.ts` (`dismissNewModality` fecha o aviso antes de clicar em "Depois"); lint, typecheck, build e `npm test` (284 arquivos, 3231 testes) verdes |
+| CA12 | PASSOU | mantido da rodada 2: nenhuma mudança em `src`, `visual/casos.ts` nem `telas.visual.ts` desde ela |
+| Correção da entrega (CI `e2e` em `comprovantes`) | PASSOU | `npm run e2e -- comprovantes ...` com os 9 specs do item: 26 passaram, 1 falhou (instável, abaixo); `comprovantes` passou nos dois temas a 360 px |
+
+Comandos: `npm run lint && npm run typecheck && npm run build` ok; `npm test` 3231 passaram; `npm run e2e -- comprovantes organizacao portal-finance unidades nova-unidade configuracao-unidade faixas-etarias duas-etapas portal-minhas-informacoes minha-conta` 26 passaram, 1 falhou; `npm run e2e -- portal-minhas-informacoes` 3 execuções, 6 passaram em cada.
+Instáveis: `portal-minhas-informacoes.spec.ts:75` (portal reduzido abre a aba só com dados...), falhou 1 de 4 execuções (na bateria de 10 specs); passou 3 de 3 sozinho e nas rodadas 1 e 2.
+Achados: nenhum obrigatório. Sugestão (1): o `.catch(() => {})` de `dismissNewModality` ainda engole falha; aceitável como está.

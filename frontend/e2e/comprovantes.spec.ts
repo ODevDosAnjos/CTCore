@@ -53,6 +53,8 @@ async function chooseLink(page: Page, name: RegExp) {
 
 // Janela da modalidade nova (#493) cobre a página.
 async function dismissNewModality(page: Page) {
+  // O aviso (#778) fica embaixo e cobre o "Depois" a 360 px: fecha antes de clicar.
+  await page.getByTestId("toast-live").getByRole("button", { name: "Fechar aviso" }).click({ timeout: 1000 }).catch(() => {});
   await page.getByRole("dialog", { name: "Nova modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {});
 }
 
