@@ -1,11 +1,13 @@
 # Design do ctcore
 
-O visual do sistema segue o **canvas de Design** (especificação 1.2). Esta pasta traz a referência para dentro do repositório, porque o canvas não fica acessível aos agentes.
+O padrão do sistema vale mais que o canvas (RNF-60, decisão 39 de `docs/auditoria/decisoes-canvas.md`). A referência viva é a **vitrine** `frontend/src/dev/Vitrine.tsx` (rota `/dev/vitrine`, só em desenvolvimento), que mostra cada componente base com suas variantes nos dois temas, mais este documento. O canvas de Design (especificação 1.2) foi o ponto de partida e fica em `docs/design/canvas/` **só como histórico**: não se compara tela com ele.
 
-- `canvas/`: o código de cada tela do canvas (`Tela.dc.html`), mais `indice.json` (arquivo, título, página, largura e altura de cada tela) e `ver.html` (abre uma tela no navegador).
+- Tela nova nasce de um **modelo de tela** (#788, #650) e segue a vitrine; peça ou variante nova entra na vitrine antes de ser usada.
+- Componente base não recebe classe de cor nem de espaçamento de quem o usa: variação vira variante do componente. `frontend/src/test/baseComponentClasses.test.ts` reprova o que fugir.
+- `canvas/`: o código de cada tela do canvas (`Tela.dc.html`), mais `indice.json` (arquivo, título, página, largura e altura de cada tela) e `ver.html` (abre uma tela no navegador). Histórico.
 - `prints/`: prints gerados das telas. Não vão para o Git.
 
-As telas do canvas são **referência visual**, não código para copiar. Usam estilo escrito no próprio elemento e dados fictícios da "Academia Leão". O código do sistema reproduz o visual com os tokens e componentes listados abaixo.
+As telas do canvas não são código para copiar. Usam estilo escrito no próprio elemento e dados fictícios da "Academia Leão". O código do sistema usa os tokens e componentes listados abaixo.
 
 ## Como ver uma tela
 

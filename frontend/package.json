@@ -15,7 +15,6 @@
     "e2e:full": "playwright test",
     "test:visual": "playwright test -c playwright.visual.config.ts",
     "test:visual:docker": "bash scripts/visual-docker.sh",
-    "visual:canvas": "node scripts/visual-canvas.mjs",
     "audit": "npm audit --audit-level=high"
   },
   "dependencies": {
