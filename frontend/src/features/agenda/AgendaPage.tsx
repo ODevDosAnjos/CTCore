@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { useSession } from "@/features/auth/SessionProvider";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
@@ -32,6 +33,7 @@ function useNarrow() {
 
 function Content() {
   const { t } = useTranslation();
+  const toast = useToast();
   const isNarrow = useNarrow();
   const [params, setParams] = useSearchParams();
   const today = todayIso();
@@ -122,6 +124,7 @@ function Content() {
       )}
       {creating && canCreate && (
         <NewLessonDialog unit={view!.unit!} modalities={view!.modalities} teachers={view!.teachers} onClose={() => setCreating(false)} onSaved={(created, notify) => {
+            toast.success(t("agenda.new.saved"));
             retry();
             // R10: "Avisar os alunos" abre o comunicado "Aviso geral" para a turma de visibilidade ou, sem ela, para a unidade.
             if (notify)

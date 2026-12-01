@@ -84,7 +84,7 @@ export function ReplaceBenefitDialog({
             <Button type="button" variant="ghost" className="min-h-11" onClick={onKeep}>
               {t(`${k}keep`)}
             </Button>
-            <Button type="button" className="min-h-11" disabled={busy} onClick={confirm}>
+            <Button type="button" className="min-h-11" loading={busy} onClick={confirm}>
               {t(`${k}submit`)}
             </Button>
           </>

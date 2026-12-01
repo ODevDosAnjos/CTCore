@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatTime } from "@/lib/format";
@@ -13,6 +14,7 @@ import { cancelAnnouncement } from "./useAnnouncements";
 // o 409 não tira a linha da lista, e o 404 recarrega (a linha já não existe).
 export function CancelAnnouncementDialog({ announcement, onClose, onDone }: { announcement: AnnouncementItem; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -22,6 +24,7 @@ export function CancelAnnouncementDialog({ announcement, onClose, onDone }: { an
     setError("");
     try {
       await cancelAnnouncement(announcement.id);
+      toast.success(t("announcements.cancel.done"));
       onDone();
       onClose();
     } catch (e) {
@@ -56,7 +59,7 @@ export function CancelAnnouncementDialog({ announcement, onClose, onDone }: { an
           <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
             {t("announcements.cancel.keep")}
           </Button>
-          <Button type="button" variant="danger" className="min-h-11" disabled={busy} onClick={confirm}>
+          <Button type="button" variant="danger" className="min-h-11" loading={busy} onClick={confirm}>
             {t("announcements.cancel.submit")}
           </Button>
         </>

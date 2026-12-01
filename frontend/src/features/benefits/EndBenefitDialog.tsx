@@ -5,6 +5,7 @@ import { Modal } from "@/components/Modal";
 import { ReasonField } from "@/components/ReasonField";
 import { EmptyState, ErrorState, ForbiddenState } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { ApiError } from "@/lib/api";
 import { monthLabel, previousMonthLabel, untilMonth, valueText } from "./benefitFormat";
@@ -16,13 +17,15 @@ type Outcome = "form" | "error" | "forbidden" | "gone";
 // RF-BEN-03: encerrar o benefício com motivo. O servidor decide (400 no campo, 403, 409 se já encerrado por outra pessoa); a barreira é dele.
 export function EndBenefitDialog({ benefit, onClose, onDone }: { benefit: BenefitRow; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const k = "benefits.end.";
   const formId = useId();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>("form");
   const [fieldError, setFieldError] = useState<string>();
-  const canSubmit = reason.trim().length >= 2 && !busy;
+  const valid = reason.trim().length >= 2;
+  const canSubmit = valid && !busy;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -31,6 +34,7 @@ export function EndBenefitDialog({ benefit, onClose, onDone }: { benefit: Benefi
     setFieldError(undefined);
     try {
       await endBenefit(benefit.id, reason.trim());
+      toast.success(t("benefits.ended"));
       onDone();
       onClose();
     } catch (err) {
@@ -62,7 +66,7 @@ export function EndBenefitDialog({ benefit, onClose, onDone }: { benefit: Benefi
             <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
               {t(`${k}back`)}
             </Button>
-            <Button type="submit" form={formId} variant="dangerSolid" className="min-h-11" disabled={!canSubmit}>
+            <Button type="submit" form={formId} variant="dangerSolid" className="min-h-11" disabled={!valid} loading={busy}>
               {t(`${k}submit`)}
             </Button>
           </>

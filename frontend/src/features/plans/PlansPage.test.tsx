@@ -234,6 +234,7 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02)", () => {
     await waitFor(() => expect(activated).toEqual(["p5"]));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(listCalls.length).toBeGreaterThan(before));
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Plano reativado.");
   });
 
   it("#676 CA5: o plano desativado abre em /planos/<id> sobre a lista; F5 reabre; fechar volta a /planos", async () => {

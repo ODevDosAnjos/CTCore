@@ -253,7 +253,8 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(screen.queryByLabelText("Data e hora do envio")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Enviar comunicado" }));
     expect(await screen.findByRole("heading", { name: "Comunicados", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText("Comunicado enviado.")).toBeInTheDocument();
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Comunicado enviado.");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(creates).toEqual([{ targetKind: "CLASS", classId: "k1", type: "GENERAL", title: "Recesso", body: "Sem aula na sexta.", channels: ["PORTAL", "EMAIL"] }]);
   });
 

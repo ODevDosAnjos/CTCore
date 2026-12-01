@@ -87,7 +87,7 @@ describe("OrganizationAnnouncementDialog (R17, CA15)", () => {
     await user.click(screen.getByRole("button", { name: "Enviar" }));
     expect(await screen.findByText("Comunicado enviado.")).toBeInTheDocument();
     expect(creates).toEqual([{ targetKind: "ORGANIZATION", type: "GENERAL", title: "Aviso geral", body: "Oi, pessoal!", channels: ["PORTAL", "EMAIL"] }]);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("trocar o tipo preenche o texto pronto; Agendar abre a janela de data e hora e envia sendAt", async () => {

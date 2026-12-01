@@ -391,7 +391,7 @@ function Editor({
         <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
           {t("common.cancel")}
         </Button>
-        <Button type="submit" className="min-h-11" disabled={busy}>
+        <Button type="submit" className="min-h-11" loading={busy}>
           {busy ? t("modalities.graduation.saving") : t("modalities.graduation.save")}
         </Button>
       </div>

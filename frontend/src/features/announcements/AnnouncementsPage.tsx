@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 import { ComingSoon } from "@/components/ui/coming-soon";
@@ -75,6 +76,7 @@ function Content() {
   const [cancelling, setCancelling] = useState<AnnouncementItem | null>(null);
   const [version, setVersion] = useState(0);
   const navigate = useNavigate();
+  const toast = useToast();
   const [query, setQuery] = useSearchParams();
   const orgOpen = query.get("novo") === "organizacao";
   // A contagem do dia é da unidade escolhida na barra; em "todas as unidades" não há contagem.
@@ -86,7 +88,7 @@ function Content() {
   const used = daily?.unit.used ?? 0;
   const full = used >= limit;
   // Confirmação vinda de /comunicados/novo (RF-COM-02): o estado da navegação traz o resultado e o link do grupo, se o WhatsApp foi escolhido.
-  const sent = (useLocation().state as { sent?: { status: "SENT" | "SCHEDULED"; groupLink?: string | null } } | null)?.sent;
+  const sent = (useLocation().state as { sent?: { groupLink?: string | null } } | null)?.sent;
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   const columns: Column<AnnouncementItem>[] = [
@@ -144,14 +146,11 @@ function Content() {
       <PageHeader title={t("announcements.title")} subtitle={subtitle} actions={narrow ? undefined : newButton} />
       {narrow && newButton}
       {full && unitName && <Banner tone="warn">{t("announcements.limitBanner", { unit: unitName, limit })}</Banner>}
-      {sent && (
-        <p role="status" className="flex flex-wrap items-center gap-3 rounded-md border p-3">
-          {t(sent.status === "SENT" ? "announcements.sentNotice" : "announcements.scheduledNotice")}
-          {sent.groupLink && (
-            <a className="underline" href={sent.groupLink} target="_blank" rel="noopener noreferrer">
-              {t("announcements.openGroup")}
-            </a>
-          )}
+      {sent?.groupLink && (
+        <p className="flex flex-wrap items-center gap-3 rounded-md border p-3">
+          <a className="underline" href={sent.groupLink} target="_blank" rel="noopener noreferrer">
+            {t("announcements.openGroup")}
+          </a>
         </p>
       )}
       <QueryPage
@@ -180,7 +179,8 @@ function Content() {
             )
           }
           onSent={(created) => {
-            navigate("/comunicados", { replace: true, state: { sent: { status: created.status } } });
+            toast.success(t(created.status === "SENT" ? "announcements.sentNotice" : "announcements.scheduledNotice"));
+            navigate("/comunicados", { replace: true });
             reload();
           }}
         />

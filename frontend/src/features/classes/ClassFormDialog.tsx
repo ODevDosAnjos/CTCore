@@ -359,7 +359,7 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
               <Button type="button" variant="ghost" className="min-h-11" onClick={onClose} disabled={busy}>
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" form={FORM_ID} className="min-h-11" disabled={busy}>
+              <Button type="submit" form={FORM_ID} className="min-h-11" loading={busy}>
                 {t("classes.form.save")}
               </Button>
             </div>

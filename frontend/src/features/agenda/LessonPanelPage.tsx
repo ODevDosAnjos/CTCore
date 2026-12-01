@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/componen
 import { Banner } from "@/components/ui/banner";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { Drawer } from "@/components/ui/drawer";
 import { AnnounceLessonDialog, type LessonNotice } from "@/features/announcements/AnnounceLessonDialog";
 import { ModalityDot } from "@/components/ui/modality-dot";
@@ -80,6 +81,11 @@ const noticeOf = (lesson: LessonDetail, over: Partial<LessonNotice> = {}): Lesso
 
 function Panel({ lesson, onChanged, onNotice }: { lesson: LessonDetail; onChanged: () => void; onNotice: (n: LessonNotice) => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
+  const saved = (key: string) => () => {
+    toast.success(t(key));
+    onChanged();
+  };
   const { search } = useLocation();
   const [dialog, setDialog] = useState<"edit" | "correct" | "cancel">();
   const group = safeLink(lesson.groupLink);
@@ -180,13 +186,13 @@ function Panel({ lesson, onChanged, onNotice }: { lesson: LessonDetail; onChange
           </section>
         )}
         <EditLessonDialog lesson={dialog === "edit" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={(info: EditSaved) => {
-            onChanged();
+            saved("agenda.edit.saved")();
             // R10: "Avisar a turma" abre o comunicado pronto depois de salvar.
             if (info.notify && lesson.class) onNotice(noticeOf(lesson, { cancelled: false, date: info.date, time: info.startsAt, type: info.teacherChanged ? "TEACHER_CHANGE" : info.timeChanged ? "SCHEDULE_CHANGE" : "GENERAL" }));
           }}
         />
-        <CorrectTeacherDialog lesson={dialog === "correct" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={onChanged} />
-        <CancelLessonDialog lesson={dialog === "cancel" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={onChanged} />
+        <CorrectTeacherDialog lesson={dialog === "correct" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={saved("agenda.correct.saved")} />
+        <CancelLessonDialog lesson={dialog === "cancel" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={saved("agenda.cancel.saved")} />
       </div>
     </DrawerShell>
   );

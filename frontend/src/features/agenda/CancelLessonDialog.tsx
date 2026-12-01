@@ -76,7 +76,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose} disabled={busy}>
             {t("agenda.cancel.keep")}
           </Button>
-          <Button type="submit" form={formId} variant="danger" className="min-h-11" disabled={busy}>
+          <Button type="submit" form={formId} variant="danger" className="min-h-11" loading={busy}>
             {busy ? t("agenda.cancel.sending") : t("agenda.cancel.confirm")}
           </Button>
         </>

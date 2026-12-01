@@ -11,6 +11,7 @@ import { Person } from "@/components/ui/avatar";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { scheduleText } from "./classText";
@@ -81,6 +82,7 @@ const card = (t: TFunction, search: string) => (r: TrainingClass) => (
 function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const toast = useToast();
   const { search } = useLocation();
   const narrow = useBelowSm();
   const [creating, setCreating] = useState(false);
@@ -128,7 +130,10 @@ function Content() {
           {t("classes.newButton")}
         </Button>
       )}
-      <ClassFormDialog open={creating} onClose={() => setCreating(false)} onSaved={(saved) => void navigate(`/turmas/${saved.id}`)} />
+      <ClassFormDialog open={creating} onClose={() => setCreating(false)} onSaved={(saved) => {
+        toast.success(t("classes.form.created"));
+        void navigate(`/turmas/${saved.id}`);
+      }} />
     </div>
   );
 }

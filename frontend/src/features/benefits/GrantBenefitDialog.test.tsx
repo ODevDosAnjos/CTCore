@@ -142,7 +142,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(screen.getByLabelText("Percentual")).toHaveValue("70");
     await user.click(grant());
     await user.click(within(await screen.findByRole("dialog", { name: "Substituir benefício?" })).getByRole("button", { name: "Substituir" }));
-    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(true));
     expect(granted).toHaveLength(1);
     expect(granted[0]).toMatchObject({ type: "PERCENT", value: 70, replaceExisting: true });
     expect(onClose).toHaveBeenCalled();

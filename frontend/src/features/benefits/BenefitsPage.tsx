@@ -6,6 +6,7 @@ import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { QuickFilters } from "@/components/ui/quick-filters";
@@ -30,6 +31,7 @@ const COUNT_KEY = { ACTIVE: "active", HIGH: "high", CLOSED: "closed" } as const;
 // RF-BEN-01, RF-BEN-02, RF-BEN-03: abas por situação, tabela de benefícios, "Conceder benefício" e "Encerrar". A barreira de dados é o servidor.
 function Content() {
   const { t } = useTranslation();
+  const toast = useToast();
   const narrow = useBelowSm();
   const { permissions } = usePermissions();
   const canGrant = !!permissions && permissions.BENEFITS !== "NONE";
@@ -129,7 +131,10 @@ function Content() {
         emptyAction={grantButton()}
       />
       {narrow && grantButton(true)}
-      {granting && <GrantBenefitDialog onClose={() => setGranting(false)} onDone={reload} />}
+      {granting && <GrantBenefitDialog onClose={() => setGranting(false)} onDone={(replaced) => {
+        toast.success(t(replaced ? "benefits.replaced" : "benefits.granted"));
+        reload();
+      }} />}
       {ending && <EndBenefitDialog benefit={ending} onClose={() => setEnding(undefined)} onDone={reload} />}
     </div>
   );

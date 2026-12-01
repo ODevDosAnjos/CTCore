@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
-import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { br, brShort, toIso, weekday } from "@/features/agenda/agendaDates";
@@ -33,7 +33,7 @@ function Content() {
   const [picked, setPicked] = useState("");
   const unitId = topUnit ?? picked;
   const [dialog, setDialog] = useState<Dialog>();
-  const [feedback, setFeedback] = useState<{ tone: "ok" | "danger"; text: string }>();
+  const toast = useToast();
   const { status, data, last, retry } = useNoClassDays(unitId);
   const options = data ?? last;
   const role = state.status === "ready" ? state.session.links.find((l) => l.id === state.session.activeLinkId)?.role : undefined;
@@ -55,10 +55,10 @@ function Content() {
     if (!options?.unit) return;
     try {
       await ignoreHoliday(unitId || options.unit.id, s.date);
-      setFeedback({ tone: "ok", text: t("noClassDays.ignoredDone") });
+      toast.success(t("noClassDays.ignoredDone"));
       retry();
     } catch {
-      setFeedback({ tone: "danger", text: t("noClassDays.ignoreFailed") });
+      toast.error(t("noClassDays.ignoreFailed"));
     }
   }
 
@@ -116,7 +116,6 @@ function Content() {
           </Select>
         </label>
       )}
-      {feedback && <Banner tone={feedback.tone}>{feedback.text}</Banner>}
       {status === "loading" && <LoadingState />}
       {status === "error" && <ErrorState onRetry={retry} />}
       {status === "ready" && data && (
@@ -293,10 +292,16 @@ function Content() {
           item={dialog.kind === "edit" ? dialog.item : undefined}
           suggestion={dialog.kind === "new" ? dialog.suggestion : undefined}
           onClose={() => setDialog(undefined)}
-          onSaved={retry}
+          onSaved={() => {
+            toast.success(t("noClassDays.saved"));
+            retry();
+          }}
         />
       )}
-      {dialog?.kind === "undo" && <UndoNoClassDayDialog item={dialog.item} period={period(dialog.item)} onClose={() => setDialog(undefined)} onDone={retry} />}
+      {dialog?.kind === "undo" && <UndoNoClassDayDialog item={dialog.item} period={period(dialog.item)} onClose={() => setDialog(undefined)} onDone={() => {
+        toast.success(t("noClassDays.undone"));
+        retry();
+      }} />}
     </div>
   );
 }

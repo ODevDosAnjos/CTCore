@@ -5,6 +5,7 @@ import { Modal } from "@/components/Modal";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ComingSoon } from "@/components/ui/coming-soon";
 import { DateField } from "@/components/ui/date-field";
@@ -157,6 +158,7 @@ function Form({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const toast = useToast();
   const { target } = notice;
   const vars = {
     turma: target.name,
@@ -247,8 +249,9 @@ function Form({
           ? safeLink(preview.whatsapp.groupLink)
           : null;
       onClose();
+      toast.success(t(created.status === "SENT" ? "announcements.sentNotice" : "announcements.scheduledNotice"));
       navigate("/comunicados", {
-        state: { sent: { status: created.status, groupLink: group } },
+        state: { sent: { groupLink: group } },
       });
     } catch (err) {
       const fields: Record<string, string> = {};
@@ -313,7 +316,7 @@ function Form({
       <Button
         type="button"
         className="min-h-11"
-        disabled={busy}
+        loading={busy}
         onClick={() => void submit(false)}
       >
         {busy
