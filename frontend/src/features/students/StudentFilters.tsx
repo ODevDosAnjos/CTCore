@@ -14,12 +14,14 @@ type Props = { get: (k: string) => string; set: (k: string, v: string) => void; 
   columnsMenu?: ReactNode;
   /** Ação ao lado de "Filtros" no celular ("Nova matrícula"). */
   trailing?: ReactNode;
+  /** Filtro "Unidade": só em "Todas as unidades" (RNF-58). */
+  showUnit?: boolean;
 };
 
 
 // Filtros de Pessoas › Alunos (RF-ALU-01): unidade de cadastro, faixa etária, selo (RF-ALU-02), modalidade, turma e nível; o nome é a busca da própria tela.
 // As abas mostram a contagem do servidor; abaixo de 640 px os filtros em pílula abrem numa folha.
-export function StudentFilters({ get, set, counts, total, clear, columnsMenu, trailing }: Props) {
+export function StudentFilters({ get, set, counts, total, clear, columnsMenu, trailing, showUnit }: Props) {
   const { t } = useTranslation();
   const narrow = useBelowSm();
   const { units, ageRanges, modalities, classes } = useStudentFilterOptions();
@@ -37,7 +39,7 @@ export function StudentFilters({ get, set, counts, total, clear, columnsMenu, tr
     set("status", next === "ACTIVE" || next === "FORMER" ? next : "");
     set("financial", next === "OVERDUE" ? "OVERDUE" : "");
   };
-  const active = ["unitId", "ageRangeId", "seal", "modalityId", "classId", "levelId"].filter((k) => get(k)).length;
+  const active = [...(showUnit ? ["unitId"] : []), "ageRangeId", "seal", "modalityId", "classId", "levelId"].filter((k) => get(k)).length;
   return (
     <>
       <QuickFilters
@@ -47,7 +49,7 @@ export function StudentFilters({ get, set, counts, total, clear, columnsMenu, tr
         options={[withCount("ACTIVE", counts?.active), withCount("OVERDUE", counts?.overdue), { ...withCount("BLOCKED"), soon: true }, withCount("FORMER", counts?.former)]}
       />
       <FilterSheet activeCount={active} resultsLabel={t("students.showResults", { count: total ?? 0 })} onClear={clear}>
-      <PillFilter label={t("students.filters.unit")} value={get("unitId")} onChange={(v) => set("unitId", v)} allLabel={allF} options={units} />
+      {showUnit && <PillFilter label={t("students.filters.unit")} value={get("unitId")} onChange={(v) => set("unitId", v)} allLabel={allF} options={units} />}
       <PillFilter label={t("students.filters.ageRange")} value={get("ageRangeId")} onChange={(v) => set("ageRangeId", v)} allLabel={allF} options={ageRanges} />
       <PillFilter label={t("students.filters.seal")} value={get("seal")} onChange={(v) => set("seal", v)} allLabel={allM} options={seals} />
       <PillFilter

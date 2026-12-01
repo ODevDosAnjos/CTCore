@@ -11,11 +11,11 @@ export interface FilterValues {
 }
 
 // RF-AGE-01: professor e modalidade em pílula; a unidade só aparece quando o alcance tem mais de uma. A legenda usa a mesma cor dos cartões (some no celular, R6).
-export function AgendaFilters({ options, values, onChange, noLegend }: { options?: AgendaData; values: FilterValues; onChange: (v: Partial<FilterValues>) => void; noLegend?: boolean }) {
+export function AgendaFilters({ options, values, onChange, noLegend, hideUnit }: { hideUnit?: boolean; options?: AgendaData; values: FilterValues; onChange: (v: Partial<FilterValues>) => void; noLegend?: boolean }) {
   const { t } = useTranslation();
   return (
     <>
-      {options && options.units.length > 1 && (
+      {options && !hideUnit && options.units.length > 1 && (
         <label className="flex items-center gap-2 text-sm">
           {t("agenda.filters.unit")}
           <Select className="h-9 min-h-0 w-auto" value={values.unitId || options.unit?.id || ""} onChange={(e) => onChange({ unitId: e.target.value, teacherId: "", modalityId: "" })}>

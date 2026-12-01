@@ -77,6 +77,24 @@ const ready = () => screen.findByRole("heading", { name: "Alunos", level: 1 });
 describe("StudentsPage", () => {
   beforeEach(() => localStorage.clear());
 
+  it("RNF-58 CA2, CA3: com unidade escolhida no topo a consulta leva a dela, ignora ?unitId= do endereço e não há filtro Unidade; em Todas há filtro e coluna", async () => {
+    localStorage.setItem("ctcore.unitScope.l1", "u2");
+    setup("COORDINATOR", undefined, "a", "/alunos?unitId=u1&modalityId=m1");
+    await screen.findByText("Ana Souza");
+    expect(calls.at(-1)!.get("unitId")).toBe("u2");
+    expect(calls.at(-1)!.get("modalityId")).toBe("m1");
+    expect(screen.queryByRole("button", { name: /^Unidade(?! ativa)/ })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Unidade" })).toBeNull();
+  });
+
+  it("RNF-58 CA8: em Todas as unidades a consulta não leva unitId e a coluna Unidade aparece", async () => {
+    setup();
+    await screen.findByText("Ana Souza");
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
+    expect(await screen.findByRole("columnheader", { name: "Unidade" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Unidade(?! ativa)/ })).toBeInTheDocument();
+  });
+
   it("#676 CA2, CA3, CA5: abrir e fechar a ficha mantém filtro e página, sem nova listagem; voltar fecha a ficha", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", undefined, "a", "/alunos?status=ACTIVE&pagina=2");

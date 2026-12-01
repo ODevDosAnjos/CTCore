@@ -9,7 +9,7 @@ import { QueryPage, type Page, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { SupportLink } from "@/features/auth/SupportContact";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { BlockCell, LastReminder, LateCell, OverdueCard, RowActions, Select, Student, Whatsapp, useOverdueReference, useReminderMessage } from "./OverdueRows";
@@ -26,7 +26,7 @@ function Content() {
   const narrow = useBelowSm();
   // A unidade vem da barra: "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
   const scope = useUnitScope();
-  const unitId = scope.selected && scope.selected !== ALL ? scope.selected : undefined;
+  const { unitId } = useSelectedUnit();
   // "Configurar" abre a aba Lembretes da unidade escolhida (ou da única ao alcance); sem uma, a lista de Unidades.
   const configId = unitId ?? (scope.units.length === 1 ? scope.units[0]?.id : undefined);
   const configHref = configId ? `${hrefOf("unitSettings", { id: configId })}?aba=reminders` : hrefOf("units");

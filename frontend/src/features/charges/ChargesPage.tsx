@@ -11,7 +11,7 @@ import { useQueryParams } from "@/components/query/useQueryParams";
 import { listSearch } from "@/components/query/useListTo";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ChargeRow } from "./types";
 import { ChargeCard, ChargeStudent, MethodCell, ReferenceCell, StatusCell, useReference } from "./ChargeCards";
@@ -37,8 +37,7 @@ function Content() {
   // RF-COB-07: "Nova cobrança" só para quem tem cobranças completo; o servidor segue sendo a barreira.
   const canCreate = usePermissions().permissions?.COLLECTIONS === "FULL";
   // A unidade vem da barra: "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
-  const scope = useUnitScope();
-  const unitId = scope.selected && scope.selected !== ALL ? scope.selected : undefined;
+  const { unitId } = useSelectedUnit();
   const fetchPage = useCallback((q: Query) => fetchCharges(q, unitId), [unitId]);
   const reload = () => setVersion((v) => v + 1);
   const open = (id: string) => void navigate({ pathname: `/cobrancas/${id}`, search: listSearch(search) });

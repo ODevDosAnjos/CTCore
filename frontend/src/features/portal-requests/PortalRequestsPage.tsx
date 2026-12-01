@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { PillFilter } from "@/components/ui/pill-filter";
 import { QuickFilters } from "@/components/ui/quick-filters";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { RefuseRequestDialog } from "./RefuseRequestDialog";
 import { requestDeadline, requestDetail } from "./RequestSummary";
@@ -94,7 +95,7 @@ const card = (t: TFunction, a: Actions) => (r: PortalRequest) => (
   />
 );
 
-function Filters({ get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }) {
+function Filters({ get, set, counts, showUnit }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number>; showUnit?: boolean }) {
   const { t } = useTranslation();
   const units = useReachableUnits();
   return (
@@ -107,7 +108,7 @@ function Filters({ get, set, counts }: { get: (k: string) => string; set: (k: st
           options={[{ key: "", label: t("portalRequests.filters.all"), count: counts?.total }, ...REQUEST_KINDS.map((k) => ({ key: k, label: t(`portalRequests.kinds.${k}`), count: counts?.[k] }))]}
         />
       </div>
-      <PillFilter label={t("portalRequests.filters.unit")} value={get("unitId")} onChange={(v) => set("unitId", v)} allLabel={t("query.allF")} options={units} />
+      {showUnit && <PillFilter label={t("portalRequests.filters.unit")} value={get("unitId")} onChange={(v) => set("unitId", v)} allLabel={t("query.allF")} options={units} />}
     </>
   );
 }
@@ -133,13 +134,14 @@ function Content() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [version, setVersion] = useState(0);
+  const { unitId, all: allUnits } = useSelectedUnit();
   // Nova identidade refaz a consulta depois de uma decisão, sem piscar a lista (o resultado anterior segue à vista).
   const fetchPage = useCallback(
     (q: Query) => {
       void version;
-      return fetchPortalRequests(q);
+      return fetchPortalRequests(q, unitId);
     },
-    [version],
+    [version, unitId],
   );
   // D6: sem janela; aprovar marca o pedido e já abre o fluxo.
   const approve = async (r: PortalRequest) => {
@@ -173,7 +175,7 @@ function Content() {
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         filterKeys={["kind", "unitId"]}
-        filters={(p) => <Filters {...p} />}
+        filters={(p) => <Filters {...p} showUnit={allUnits} />}
         texts={{ emptyTitle: t("portalRequests.emptyTitle"), emptyText: t("portalRequests.emptyText") }}
       />
       {failure && (

@@ -4,6 +4,7 @@ import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/componen
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/SessionProvider";
 import { usePermissions } from "@/features/permissions/usePermissions";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { Calendar, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Link, Outlet, useSearchParams } from "react-router";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
@@ -43,7 +44,9 @@ function Content() {
   const teacherView = state.status === "ready" && state.session.links.find((l) => l.id === state.session.activeLinkId)?.role === "TEACHER";
   const [filters, setFilters] = useState<FilterValues>({ unitId: "", teacherId: "", modalityId: "" });
   const days = weekDays(anchor);
-  const { status, data, last, retry } = useAgenda({ from: days[0], to: days[6], ...filters });
+  // Com unidade escolhida no topo (RNF-58) ela manda e o seletor da tela some; em "Todas" a tela segue uma unidade por vez (D3).
+  const { unitId: topUnit } = useSelectedUnit();
+  const { status, data, last, retry } = useAgenda({ from: days[0], to: days[6], ...filters, unitId: topUnit ?? filters.unitId });
   const view = data ?? last;
   const canCreate = !!permissions && permissions.AGENDA_EDIT !== "NONE" && !!view?.unit;
   const canNoClassDays = !!permissions && permissions.NO_CLASS_DAYS !== "NONE";
@@ -114,7 +117,7 @@ function Content() {
             </>
           )}
           <span className="grow" />
-          <AgendaFilters noLegend={isNarrow} options={view} values={filters} onChange={(v) => setFilters((f) => ({ ...f, ...v }))} />
+          <AgendaFilters hideUnit={!!topUnit} noLegend={isNarrow} options={view} values={filters} onChange={(v) => setFilters((f) => ({ ...f, ...v }))} />
         </div>
       )}
       {creating && canCreate && (

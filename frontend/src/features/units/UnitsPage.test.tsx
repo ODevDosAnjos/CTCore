@@ -33,11 +33,11 @@ const barra = unit({ id: "u2", name: "Barra", shortName: "academia-leao-barra", 
 const meier = unit({ id: "u3", name: "Méier", shortName: "academia-leao-meier", activeStudents: 0, administrators: [], active: false, deactivatedAt: "2026-06-30T15:00:00Z" });
 const three = [unit(), barra, meier];
 
-function setup(role: string, read: () => Response | Promise<Response> = () => HttpResponse.json(three)) {
+function setup(role: string, read: () => Response | Promise<Response> = () => HttpResponse.json(three), reach: { allUnits: boolean; units: { id: string; name: string; shortName: string }[] } = { allUnits: false, units: [] }) {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json(reach)),
     http.get("/api/v1/units", read),
   );
   return render(
@@ -54,6 +54,24 @@ function setup(role: string, read: () => Response | Promise<Response> = () => Ht
 const ready = () => screen.findByRole("heading", { name: "Unidades", level: 1 });
 
 describe("UnitsPage", () => {
+  it("RNF-58 CA6: com unidade escolhida no topo abre a configuração dela; em Todas, a lista", async () => {
+    const reach = { allUnits: true, units: [{ id: "u1", name: "Tijuca", shortName: "t" }, { id: "u2", name: "Barra", shortName: "b" }] };
+    localStorage.setItem("ctcore.unitScope.l1", "u2");
+    const { unmount } = setup("COORDINATOR", undefined, reach);
+    await screen.findByRole("heading", { level: 1, name: /Configurações da unidade|Barra/ });
+    expect(screen.queryByRole("heading", { name: "Unidades", level: 1 })).toBeNull();
+    unmount();
+    localStorage.setItem("ctcore.unitScope.l1", "all");
+    setup("COORDINATOR", undefined, reach);
+    await ready();
+  });
+
+  it("RNF-58: com uma só unidade ao alcance (sem Todas) o Coordenador ainda vê a lista e Nova unidade", async () => {
+    setup("COORDINATOR", undefined, { allUnits: false, units: [{ id: "u1", name: "Tijuca", shortName: "t" }] });
+    await ready();
+    expect(screen.getByRole("link", { name: /Nova unidade/ })).toBeInTheDocument();
+  });
+
   it("CA1 / CA2 / CA3: sem subtítulo nem nota, tabela em cartão, selos, Abrir, Ver histórico em breve e botões vermelhos", async () => {
     setup("COORDINATOR");
     await ready();

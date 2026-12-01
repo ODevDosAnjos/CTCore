@@ -13,6 +13,7 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { formatDate } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { DeactivateUnitDialog } from "./DeactivateUnitDialog";
+import { useSelectedUnit, useUnitScope } from "./UnitScopeProvider";
 import { MAX_UNITS, useUnits, type UnitSummary } from "./useUnits";
 
 const HEAD = "px-4 py-3 font-medium text-muted-foreground";
@@ -27,6 +28,8 @@ function Content() {
   const coordinator = session?.links.find((l) => l.id === session.activeLinkId)?.role === "COORDINATOR";
   const [deactivating, setDeactivating] = useState<UnitSummary | null>(null);
   const [notice, setNotice] = useState(false);
+  const { unitId: topUnit } = useSelectedUnit();
+  const { allUnits } = useUnitScope();
   const created = (useLocation().state as { created?: string } | null)?.created;
   if (api.status === "loading") return <LoadingState />;
   if (api.status === "forbidden") return <ForbiddenState />;
@@ -35,6 +38,9 @@ function Content() {
   const units = api.units;
   // Item 746 (D6): o Administrador de uma unidade só, e ativa, vai direto a ela, sem a lista no histórico.
   if (!coordinator && units.length === 1 && units[0].active) return <Navigate to={hrefOf("unitSettings", { id: units[0].id })} replace />;
+  // RF-ORG-02: com uma unidade escolhida no topo, abre direto a configuração dela; a lista é de "Todas as unidades".
+  // Sem "Todas" no seletor (uma só unidade ao alcance, RN-ORG-04) a lista é o único caminho para "Nova unidade": não redireciona.
+  if (allUnits && topUnit && units.some((u) => u.id === topUnit && u.active)) return <Navigate to={hrefOf("unitSettings", { id: topUnit })} replace />;
   const active = units.filter((u) => u.active);
   const sr = (u: UnitSummary) => <span className="sr-only"> {u.name}</span>;
   const full = coordinator && units.length >= MAX_UNITS;

@@ -12,7 +12,7 @@ import { ModalityDot } from "@/components/ui/modality-dot";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { scheduleText } from "./classText";
 import { ClassFilters } from "./ClassFilters";
 import { ClassFormDialog } from "./ClassFormDialog";
@@ -87,8 +87,7 @@ function Content() {
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.CLASSES_MANAGE !== "NONE";
   // A unidade vem da barra (D2): "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
-  const scope = useUnitScope();
-  const unitId = scope.selected && scope.selected !== ALL ? scope.selected : undefined;
+  const { unitId } = useSelectedUnit();
   const fetchPage = useCallback((q: Query) => fetchClasses(q, unitId), [unitId]);
   const header = () => {
     return (

@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { br, brShort, toIso, weekday } from "@/features/agenda/agendaDates";
 import { useSession } from "@/features/auth/SessionProvider";
 import { usePermissions } from "@/features/permissions/usePermissions";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { NoClassDayDialog } from "./NoClassDayDialog";
 import { UndoNoClassDayDialog } from "./UndoNoClassDayDialog";
 import { ignoreHoliday, useNoClassDays, type NoClassDayItem, type Suggestion } from "./useNoClassDays";
@@ -27,7 +28,10 @@ function Content() {
   const { state } = useSession();
   const { permissions } = usePermissions();
   const narrow = useBelowSm();
-  const [unitId, setUnitId] = useState("");
+  // Com unidade escolhida no topo (RNF-58) ela manda e o seletor da tela some; em "Todas" a tela segue uma unidade por vez (D3).
+  const { unitId: topUnit } = useSelectedUnit();
+  const [picked, setPicked] = useState("");
+  const unitId = topUnit ?? picked;
   const [dialog, setDialog] = useState<Dialog>();
   const [feedback, setFeedback] = useState<{ tone: "ok" | "danger"; text: string }>();
   const { status, data, last, retry } = useNoClassDays(unitId);
@@ -100,10 +104,10 @@ function Content() {
         title={t("noClassDays.title")}
         actions={!narrow && newButton}
       />
-      {options && options.units.length > 1 && (
+      {options && !topUnit && options.units.length > 1 && (
         <label className="flex max-w-xs flex-col gap-1 text-sm">
           {t("noClassDays.unit")}
-          <Select className="min-h-11" value={unitId || options.unit?.id || ""} onChange={(e) => setUnitId(e.target.value)}>
+          <Select className="min-h-11" value={unitId || options.unit?.id || ""} onChange={(e) => setPicked(e.target.value)}>
             {options.units.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name}

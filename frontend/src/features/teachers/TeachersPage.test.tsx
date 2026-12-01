@@ -75,6 +75,14 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
 const ready = () => screen.findByRole("heading", { name: "Professores", level: 1 });
 
 describe("TeachersPage", () => {
+  it("RNF-58 CA2, CA3: com unidade escolhida no topo a consulta leva a dela, ignora ?unitId= do endereço e não há filtro Unidade", async () => {
+    localStorage.setItem("ctcore.unitScope.l1", "u2");
+    setup("COORDINATOR", undefined, "/professores?unitId=u1");
+    await screen.findByText("Ana Souza");
+    expect(calls.at(-1)!.get("unitId")).toBe("u2");
+    expect(screen.queryByRole("button", { name: /^Unidade(?! ativa)/ })).toBeNull();
+  });
+
   it("#676 CA3, CA5: abrir e fechar o painel mantém o filtro, sem nova listagem; voltar fecha o painel e a lista continua", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", undefined, "/professores?status=INACTIVE");
