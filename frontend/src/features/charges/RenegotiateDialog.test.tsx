@@ -58,6 +58,16 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     expect(sent).toEqual([{ chargeIds: ["c1"], amountCents: 8000, firstDueOn: "2099-01-10", installments: 1, reason: "Acordo" }]);
   });
 
+  it("CA6: o novo valor não passa de R$ 100.000,00 (o dígito a mais não entra)", async () => {
+    setup();
+    const dialog = await open();
+    const user = userEvent.setup();
+    const value = dialog.getByLabelText(/Novo valor/);
+    await user.clear(value);
+    await user.type(value, "10000001");
+    expect(value).toHaveValue("R$ 10.000,00");
+  });
+
   it("CA10: com 3 parcelas e total de R$ 160,00 a prévia traz R$ 53,34, R$ 53,33 e R$ 53,33 mensais e o total é o da original", async () => {
     const { sent } = setup();
     const dialog = await open();

@@ -1920,7 +1920,7 @@
       "headRequired": "Escolha o professor titular.",
       "scheduleRequired": "Marque ao menos um dia com horário.",
       "scheduleOrder": "O término deve ser depois do início.",
-      "capacityInvalid": "Informe um número de 1 a 200.",
+      "capacityInvalid": "Informe um número de 1 a 30.",
       "linkInvalid": "Informe um link começando com http:// ou https://.",
       "conflict": "Já existe uma turma ativa com este nome na unidade.",
       "error": "Não foi possível salvar. Nada foi alterado. Tente de novo.",
@@ -3725,7 +3725,16 @@
     "cpfInvalid": "Confira o CPF: o número digitado não é válido.",
     "phoneInvalid": "Confira o telefone: informe o DDD e o número completo.",
     "dateInvalid": "Confira a data: ela precisa existir, no formato dd/mm/aaaa.",
-    "moneyInvalid": "Confira o valor digitado."
+    "moneyInvalid": "Confira o valor digitado.",
+    "moneyMax": "Até {{value}}",
+    "moneyMin": "A partir de {{value}}",
+    "percentRange": "Informe um valor de 1 a 100",
+    "numberRange": "De {{min}} a {{max}}",
+    "required": "Campo obrigatório",
+    "degreeNone": "Nenhum",
+    "degreeLabel": "{{n}}º grau",
+    "degreeDown": "Diminuir grau",
+    "degreeUp": "Aumentar grau"
   },
   "account": {
     "title": "Minha conta",

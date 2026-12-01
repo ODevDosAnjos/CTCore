@@ -131,6 +131,14 @@ test("@critical Coordenador conclui a nova matrícula em cinco etapas", async ({
   await page.getByLabel("Turma principal").selectOption({ label: "Jiu-Jitsu Adulto" });
   await expect(page.getByRole("alert").filter({ hasText: "fora da faixa" })).toHaveCount(0);
   await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
+  // Issue 647: o benefício respeita os limites (percentual até 100, desconto até o valor do plano) e sai sem deixar rastro.
+  await page.getByLabel("Benefício (opcional)").selectOption({ label: "Bolsa em porcentagem" });
+  await page.getByLabel(/Porcentagem/).fill("999");
+  await expect(page.getByLabel(/Porcentagem/)).toHaveValue("99");
+  await page.getByLabel("Benefício (opcional)").selectOption({ label: "Desconto em valor" });
+  await page.getByLabel("Valor do desconto").pressSequentially("20001");
+  await expect(page.getByLabel("Valor do desconto")).toHaveValue("R$ 20,00");
+  await page.getByLabel("Benefício (opcional)").selectOption({ label: "Nenhum" });
   await page.getByRole("button", { name: "Continuar" }).click();
 
   await expect(page.getByText(/Etapa 3 de 5/)).toBeVisible();

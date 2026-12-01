@@ -185,7 +185,7 @@ class BenefitGrantIT extends OrganizationBase {
         List<Map<String, Object>> bad = new ArrayList<>();
         List<String> fields = new ArrayList<>();
         for (Object[] v : new Object[][] {{"X", 10, "type"}, {"PERCENT", 0, "value"}, {"PERCENT", 101, "value"}, {"PERCENT", 10.5, "value"},
-                {"AMOUNT", 0, "value"}, {"AMOUNT", 100000000, "value"}}) {
+                {"AMOUNT", 0, "value"}, {"AMOUNT", 100000000, "value"}, {"AMOUNT", 15001, "value"}}) {
             bad.add(body(fx, (String) v[0], v[1]));
             fields.add((String) v[2]);
         }
@@ -224,8 +224,9 @@ class BenefitGrantIT extends OrganizationBase {
         var fx = enrolled(t, t.unitId(), "Ana", 15000);
         var c = coordinator(t);
         long[] expected = {10500, 10000, 0, 0};
+        // R$ 150,01 acima do plano é recusado (issue 647); R$ 150,00 é o desconto integral e vale.
         boolean[] high = {false, false, true, true};
-        Object[][] cases = {{"PERCENT", 30}, {"AMOUNT", 5000}, {"AMOUNT", 20000}, {"PERCENT", 100}};
+        Object[][] cases = {{"PERCENT", 30}, {"AMOUNT", 5000}, {"AMOUNT", 15000}, {"PERCENT", 100}};
         for (int i = 0; i < cases.length; i++) {
             var r = post("/preview", body(fx, (String) cases[i][0], cases[i][1]), c);
             assertThat(r.getStatus()).isEqualTo(200);
@@ -290,6 +291,10 @@ class BenefitGrantIT extends OrganizationBase {
         var replace = body(fxB, "AMOUNT", 100);
         replace.put("replaceExisting", true);
         assertThat(post("", replace, coordinator(a)).getStatus()).isEqualTo(404);
+        // Acima do plano de B: a regra do plano não revela o valor, segue 404 (issue 647).
+        var above = body(fxB, "AMOUNT", 20000);
+        assertThat(post("", above, coordinator(a)).getStatus()).isEqualTo(404);
+        assertThat(post("/preview", above, coordinator(a)).getStatus()).isEqualTo(404);
         assertThat(count("organization_id = ? and status = 'ACTIVE'", b.orgId())).isEqualTo(1);
         assertThat(count("organization_id = ?", b.orgId())).isEqualTo(1);
     }

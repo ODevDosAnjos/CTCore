@@ -1,9 +1,10 @@
 import { useState, type InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
 import { Field, Input } from "@/components/ui/field";
-import { formatCpf, formatDate, formatMoney, formatPhone, isValidCpf, isValidPhone, onlyDigits, parseDate, parseMoney, parsePastedMoney } from "./masks";
+import { LIMITS } from "@/lib/limits";
+import { clampDigits, formatCpf, formatDate, formatMoney, formatPhone, isValidCpf, isValidPhone, onlyDigits, parseDate, parseMoney, parsePastedMoney } from "./masks";
 
-type BaseProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange" | "type"> & {
+type BaseProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange" | "type" | "min" | "max"> & {
   label: string;
   /** Texto de erro próprio; o padrão vem de pt-BR.json. */
   errorText?: string;
@@ -95,24 +96,122 @@ export function PhoneField(p: Props<string>) {
   );
 }
 
-/** Entrega centavos inteiros, ou null se vazio. Digitado, cada dígito entra como centavo; colado, o texto é lido em reais. */
-export function MoneyField(p: Props<number | null>) {
+type ValueProps = BaseProps & {
+  initial?: number | null;
+  /** Valor controlado por quem usa (rascunho de formulário que pode ser trocado de fora); sem ele o campo guarda o próprio valor. */
+  value?: number | null;
+  /** Erro que vem de fora (servidor ou envio do formulário); vale mesmo antes de sair do campo. */
+  error?: string;
+  hint?: string;
+  onChange: (value: number | null) => void;
+};
+
+type ValueFieldProps = ValueProps & {
+  toDisplay: (v: number | null) => string;
+  fromText: (text: string) => number | null;
+  /** Texto colado que tem leitura própria: centavos (ou o que a máscara entende) ou null para seguir a digitação. */
+  fromPaste?: (pasted: string) => number | null;
+  /** Mensagem de erro do valor (já traduzida) ou undefined. `overflow`: o que foi colado passava do limite. */
+  check: (v: number | null, overflow: boolean) => string | undefined;
+  /** Passa do limite colado? Se sim, o valor anterior fica e o erro aparece ao sair do campo. */
+  exceeds?: (v: number) => boolean;
+  suffix?: string;
+};
+
+// Campo de valor ou número: o valor limpo fica aqui dentro e sai por `onChange`; erro só depois de sair do campo.
+function ValueField({ label, errorText, initial, value: controlled, error, hint, onChange, toDisplay, fromText, fromPaste, check, exceeds, suffix, ...rest }: ValueFieldProps) {
+  const [own, setValue] = useState<number | null>(initial ?? null);
+  const value = controlled === undefined ? own : controlled;
+  const [touched, setTouched] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+  const set = (v: number | null) => {
+    setValue(v);
+    setOverflow(false);
+    onChange(v);
+  };
+  const message = touched ? check(value, overflow) : undefined;
   return (
-    <MaskedField
+    <Field id={rest.id} label={label} required={rest.required} hint={hint} error={error ?? (message ? (errorText ?? message) : undefined)}>
+      {(control) => (
+        <Input
+          {...rest}
+          {...control}
+          type="text"
+          inputMode="numeric"
+          suffix={suffix}
+          value={toDisplay(value)}
+          onChange={(e) => set(fromText(e.target.value))}
+          onPaste={(e) => {
+            rest.onPaste?.(e);
+            const pasted = fromPaste?.(e.clipboardData.getData("text/plain")) ?? null;
+            if (pasted === null) return;
+            e.preventDefault();
+            if (exceeds?.(pasted)) setOverflow(true);
+            else set(pasted);
+          }}
+          onBlur={(e) => {
+            setTouched(true);
+            rest.onBlur?.(e);
+          }}
+        />
+      )}
+    </Field>
+  );
+}
+
+/** Entrega centavos inteiros, ou null se vazio. Digitado, cada dígito entra como centavo; colado, o texto é lido em reais. `max` e `min` (centavos) vêm do contexto: o que passaria de `max` não entra. */
+export function MoneyField({ max, min, ...p }: ValueProps & { max?: number; min?: number }) {
+  const { t } = useTranslation();
+  return (
+    <ValueField
       {...p}
-      format={(s) => formatMoney(parseMoney(s))}
-      fromPaste={(text) => {
-        const cents = parsePastedMoney(text);
-        return cents === null ? null : formatMoney(cents);
-      }}
-      toValue={parseMoney}
-      isValid={() => true}
-      errorKey="fields.moneyInvalid"
-      inputMode="numeric"
+      placeholder={p.placeholder ?? formatMoney(0)}
       toDisplay={formatMoney}
+      fromText={(s) => parseMoney(s, max)}
+      fromPaste={parsePastedMoney}
+      exceeds={(cents) => max !== undefined && cents > max}
+      check={(v, overflow) => {
+        if (overflow || (v !== null && max !== undefined && v > max)) return t("fields.moneyMax", { value: formatMoney(max ?? 0) });
+        if (v !== null && min !== undefined && v < min) return t("fields.moneyMin", { value: formatMoney(min) });
+        return undefined;
+      }}
     />
   );
 }
+
+/** Inteiro de 1 a 100 com "%" no campo; null enquanto vazio (e vazio acusa erro depois de sair). */
+export function PercentField(p: ValueProps) {
+  const { t } = useTranslation();
+  const { min, max } = LIMITS.percent;
+  return (
+    <ValueField
+      {...p}
+      suffix="%"
+      toDisplay={(v) => (v === null ? "" : String(v))}
+      fromText={(s) => digitsToNumber(clampDigits(s, max))}
+      check={(v) => (v === null || v < min || v > max ? t("fields.percentRange") : undefined)}
+    />
+  );
+}
+
+/** Inteiro de `min` a `max` do contexto, só dígitos; `suffix` é a unidade ("dias", "alunos"). */
+export function NumberField({ min, max, suffix, ...p }: ValueProps & { min: number; max: number; suffix?: string }) {
+  const { t } = useTranslation();
+  return (
+    <ValueField
+      {...p}
+      suffix={suffix}
+      toDisplay={(v) => (v === null ? "" : String(v))}
+      fromText={(s) => digitsToNumber(clampDigits(s, max))}
+      check={(v) => {
+        if (v === null) return p.required ? t("fields.required") : undefined;
+        return v < min || v > max ? t("fields.numberRange", { min, max }) : undefined;
+      }}
+    />
+  );
+}
+
+const digitsToNumber = (d: string) => (d ? Number(d) : null);
 
 /** Entrega aaaa-mm-dd quando a data existe; "" enquanto incompleta ou inexistente. */
 export function DateField(p: Props<string>) {

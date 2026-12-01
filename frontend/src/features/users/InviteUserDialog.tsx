@@ -1,3 +1,4 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Send } from "lucide-react";
@@ -22,7 +23,7 @@ export function InviteUserDialog({ open, price, onClose, onDone }: { open: boole
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [unitIds, setUnitIds] = useState<string[]>([]);
-  const [errors, setErrors] = useState<Errors>({});
+  const [serverErrors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
   function close() {
@@ -30,16 +31,26 @@ export function InviteUserDialog({ open, price, onClose, onDone }: { open: boole
     setName("");
     setUnitIds([]);
     setErrors({});
+    form.reset();
     onClose();
   }
 
-  async function submit() {
+  function validate(): Errors {
     const found: Errors = {};
     if (!EMAIL.test(email.trim())) found.email = t("administrators.invite.emailInvalid");
     if (!name.trim()) found.name = t("administrators.invite.nameRequired");
     if (unitIds.length === 0) found.units = t("administrators.invite.unitsRequired");
-    setErrors(found);
-    if (Object.keys(found).length) return;
+    return found;
+  }
+
+  // Erro de campo só depois de tentar enviar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Errors = { ...serverErrors, ...form.visible };
+
+  async function submit() {
+    setErrors({});
+    const invalid = form.touchAll();
+    if (invalid) return;
     setBusy(true);
     try {
       await inviteUser({ email: email.trim(), name: name.trim(), unitIds });

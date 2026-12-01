@@ -207,10 +207,21 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const next = screen.getByRole("button", { name: "Continuar" });
     expect(next).toBeEnabled();
     await choose(user, "Graduação de origem", "Azul");
-    expect(next).toBeDisabled();
+    // CA13 (RNF-50): o comprovante pendente só é acusado ao tentar avançar
+    expect(screen.queryByText("Envie o comprovante para continuar.")).toBeNull();
+    expect(next).toBeEnabled();
+    await user.click(next);
     expect(screen.getByText("Envie o comprovante para continuar.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeInTheDocument();
+    expect(screen.queryByText("Etapa 3 de 5")).toBeNull();
+    const grupo = screen.getByRole("group", { name: "Grau" });
+    expect(within(grupo).getByText("Nenhum")).toBeInTheDocument();
+    for (let i = 0; i < 5; i++) await user.click(within(grupo).getByRole("button", { name: "Aumentar grau" }));
+    expect(within(grupo).getByText("4º grau")).toBeInTheDocument();
+    expect(within(grupo).getByRole("button", { name: "Aumentar grau" })).toBeDisabled();
     await user.upload(screen.getByLabelText("Comprovante da graduação (obrigatório)"), new File(["x"], "faixa.pdf", { type: "application/pdf" }));
     expect(await screen.findByText("Comprovante enviado: faixa.pdf")).toBeInTheDocument();
+    expect(screen.queryByText("Envie o comprovante para continuar.")).toBeNull();
     expect(next).toBeEnabled();
   });
 

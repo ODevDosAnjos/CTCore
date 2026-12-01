@@ -1,3 +1,4 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
@@ -45,7 +46,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const [to, setTo] = useState(lesson.endsAt);
   const [teacherId, setTeacherId] = useState(lesson.teacher.id);
   const [notify, setNotify] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const teachers = options.teachers.some((x) => x.id === lesson.teacher.id) ? options.teachers : [lesson.teacher, ...options.teachers];
   const following = scope === "FOLLOWING";
@@ -58,12 +59,21 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     ...(teacherId !== lesson.teacher.id ? [t("agenda.edit.substitution")] : []),
   ];
 
-  async function submit() {
+  function validate(): Record<string, string> {
     const found: Record<string, string> = {};
     if (!date) found.date = t("agenda.edit.dateRequired");
     if (!from || !to || to <= from) found.endsAt = t("agenda.edit.timeOrder");
-    setErrors(found);
-    if (Object.keys(found).length) return;
+    return found;
+  }
+
+  // Erro de campo só depois de tentar enviar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Record<string, string> = { ...serverErrors, ...form.visible };
+
+  async function submit() {
+    setErrors({});
+    const invalid = form.touchAll();
+    if (invalid) return;
     setBusy(true);
     try {
       await editLesson(lesson.id, { scope, date, startsAt: from, endsAt: to, teacherId });

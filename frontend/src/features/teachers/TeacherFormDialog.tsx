@@ -1,3 +1,4 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -25,6 +26,7 @@ import {
 } from "./useTeachers";
 import { Select, Input, Textarea } from "@/components/ui/field";
 import { Banner } from "@/components/ui/banner";
+import { DegreeCounter } from "@/components/ui/degree-counter";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const BIO_MAX = 300;
@@ -90,7 +92,7 @@ function Form({ options, teacher, footer, onClose, onSaved }: { options: Teacher
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [photoNotice, setPhotoNotice] = useState<string>();
-  const [errors, setErrors] = useState<Errors>({});
+  const [serverErrors, setErrors] = useState<Errors>({});
   const [blocking, setBlocking] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   // Cadastro já salvo, mas foto ou convite pendentes: cada passo pode ser repetido sem salvar de novo (D1).
@@ -123,6 +125,10 @@ function Form({ options, teacher, footer, onClose, onSaved }: { options: Teacher
     setPhotoNotice(undefined);
     setCropping(file);
   }
+
+  // Erro de campo só depois de tentar salvar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Errors = { ...serverErrors, ...form.visible };
 
   function validate(): Errors {
     const found: Errors = {};
@@ -185,9 +191,8 @@ function Form({ options, teacher, footer, onClose, onSaved }: { options: Teacher
 
   async function submit() {
     if (!saved) {
-      const found = validate();
-      setErrors(found);
-      if (Object.keys(found).length) return;
+      setErrors({});
+      if (form.touchAll()) return;
     }
     setBusy(true);
     try {
@@ -283,16 +288,12 @@ function Form({ options, teacher, footer, onClose, onSaved }: { options: Teacher
                     </Select>
                   </label>
                   {level && level.maxDegree > 0 && (
-                    <label className="flex flex-col gap-1 text-sm">
-                      {t("teachers.form.degree", { name: o.name })}
-                      <Select className="min-h-11" value={sel.degree} onChange={(e) => setPicked((p) => ({ ...p, [o.id]: { ...p[o.id], degree: e.target.value } }))}>
-                        {Array.from({ length: level.maxDegree + 1 }, (_, d) => (
-                          <option key={d} value={d}>
-                            {d}
-                          </option>
-                        ))}
-                      </Select>
-                    </label>
+                    <DegreeCounter
+                      label={t("teachers.form.degree", { name: o.name })}
+                      value={Number(sel.degree) || 0}
+                      max={level.maxDegree}
+                      onChange={(n) => setPicked((p) => ({ ...p, [o.id]: { ...p[o.id], degree: String(n) } }))}
+                    />
                   )}
                 </fieldset>
               );

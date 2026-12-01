@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { Card, Section } from "@/components/Card";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -29,6 +29,8 @@ import { CodeInput } from "@/components/ui/code-input";
 import { DateField } from "@/components/ui/date-field";
 import { FileField } from "@/components/ui/file-field";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { MoneyField, NumberField, PercentField } from "@/components/fields/fields";
+import { DegreeCounter } from "@/components/ui/degree-counter";
 import { PageHeader } from "@/components/ui/page-header";
 import { PillFilter } from "@/components/ui/pill-filter";
 import { QuickFilters } from "@/components/ui/quick-filters";
@@ -57,6 +59,38 @@ const COLUMNS = [
   { key: "nome", label: "Nome", sortable: true, render: (r: (typeof ROWS)[number]) => r.nome },
   { key: "valor", label: "Valor", numeric: true, render: (r: (typeof ROWS)[number]) => r.valor },
 ];
+
+/** Campos de valor e número em quatro estados; o de erro sai e volta ao campo uma vez para o erro aparecer (só depois de usar). */
+function ValueFields({ theme }: { theme: string }) {
+  const errors = useRef<HTMLDivElement>(null);
+  const [degree, setDegree] = useState(2);
+  useEffect(() => {
+    errors.current?.querySelectorAll("input").forEach((i) => {
+      i.focus();
+      i.blur();
+    });
+  }, []);
+  const noop = () => {};
+  return (
+    <Section heading="h2" title={`Campos de valor e número (${theme})`}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <MoneyField label="Valor vazio" onChange={noop} />
+        <PercentField label="Percentual preenchido" initial={20} onChange={noop} />
+        <NumberField label="Capacidade" min={1} max={30} suffix="alunos" initial={12} onChange={noop} />
+        <DegreeCounter label="Grau" value={degree} max={4} onChange={setDegree} />
+        <div ref={errors} className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
+          <MoneyField label="Valor com erro" max={5000} initial={9000} onChange={noop} />
+          <PercentField label="Percentual com erro" onChange={noop} />
+          <NumberField label="Número com erro" min={1} max={30} initial={0} onChange={noop} />
+        </div>
+        <MoneyField label="Valor desabilitado" initial={15000} disabled onChange={noop} />
+        <PercentField label="Percentual desabilitado" initial={10} disabled onChange={noop} />
+        <NumberField label="Número desabilitado" min={0} max={10} initial={3} disabled onChange={noop} />
+        <DegreeCounter label="Grau desabilitado" value={1} max={4} onChange={noop} disabled />
+      </div>
+    </Section>
+  );
+}
 
 function Pieces({ theme, first }: { theme: string; first: boolean }) {
   const [on, setOn] = useState(true);
@@ -147,6 +181,7 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
           </div>
         </div>
       </Section>
+      <ValueFields theme={theme} />
       <Section heading="h2" title={`Tabela, abas e filtros (${theme})`}>
         <div className="flex flex-wrap items-center gap-2">
           <SearchBox className="min-w-48 flex-1" aria-label="Busca" placeholder="Nome, CPF, e-mail ou telefone" value={search} onChange={setSearch} />

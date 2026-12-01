@@ -19,6 +19,11 @@ describe("CA25: tabela Componentes de docs/design/README.md", () => {
     expect(missing).toEqual([]);
   });
 
+  it("CA15: cita os campos de valor e número, o contador de grau e o hook de erro", () => {
+    const readme = readFileSync(join(root, "docs", "design", "README.md"), "utf8");
+    for (const nome of ["MoneyField", "PercentField", "NumberField", "DegreeCounter", "useFormErrors"]) expect(readme).toContain(`\`${nome}\``);
+  });
+
   it("CA2: cita a vitrine como referência viva e o canvas como histórico", () => {
     const readme = readFileSync(join(root, "docs", "design", "README.md"), "utf8");
     expect(readme).toContain("frontend/src/dev/Vitrine.tsx");

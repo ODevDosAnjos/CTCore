@@ -318,7 +318,9 @@ public class EnrollmentConclusion {
             long planCents = (Long) plan[1], monthly = planCents;
             if (m.benefit() != null) {
                 String type = BenefitWrite.type(m.benefit().type());
-                monthly = Benefits.monthlyValueCents(type, BenefitWrite.value(type, m.benefit().value()), planCents);
+                long benefitValue = BenefitWrite.value(type, m.benefit().value());
+                BenefitWrite.withinPlan(type, benefitValue, planCents);
+                monthly = Benefits.monthlyValueCents(type, benefitValue, planCents);
             }
             modalities.add(new ModalitySummary(m.unitId(), m.modalityId(), m.planId(), (String) plan[0], planCents, planCents - monthly, monthly));
             monthlyByUnit.merge(m.unitId(), monthly, Long::sum);

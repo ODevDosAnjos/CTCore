@@ -71,6 +71,20 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  it("CA13: o erro do Estado some na hora ao escolher o Estado, sem novo envio", async () => {
+    const user = userEvent.setup();
+    capture();
+    await setup({ ...adult, state: "" });
+    expect(screen.queryByText("Campo obrigatório.")).toBeNull(); // antes de tentar avançar não acusa
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    const estado = screen.getByLabelText("Estado");
+    expect(estado).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getAllByText("Campo obrigatório.")).toHaveLength(1);
+    await user.selectOptions(estado, "SP");
+    expect(screen.queryByText("Campo obrigatório.")).toBeNull();
+    expect(estado).not.toHaveAttribute("aria-invalid");
+  });
+
   it("CA4: tudo certo cadastra com referral e contato de emergência completo", async () => {
     const user = userEvent.setup();
     capture();

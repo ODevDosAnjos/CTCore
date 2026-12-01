@@ -231,7 +231,7 @@ class TrainingClassWriteIT extends OrganizationBase {
             b.put("schedule", List.of(slot(1, range[0], range[1])));
             assertField(post(b, who), 400, "schedule");
         }
-        for (int cap : new int[] {0, 201}) {
+        for (int cap : new int[] {0, 31, 201}) {
             b = valid(t, "ok5");
             b.put("capacity", cap);
             assertField(post(b, who), 400, "capacity");
@@ -254,8 +254,8 @@ class TrainingClassWriteIT extends OrganizationBase {
         var r = post(b, who);
         assertThat(r.getStatus()).isEqualTo(201);
         assertThat(body(r).get("groupLink").isNull()).isTrue();
-        b = valid(t, "Capacidade 200");
-        b.put("capacity", 200);
+        b = valid(t, "Capacidade 30");
+        b.put("capacity", 30);
         assertThat(post(b, who).getStatus()).isEqualTo(201);
         b = valid(t, "Sem capacidade");
         assertThat(body(post(b, who)).get("capacity").isNull()).isTrue();

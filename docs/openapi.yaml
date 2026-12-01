@@ -1876,7 +1876,7 @@ paths:
       description: |
         Nasce `ACTIVE` na `unitId` informada. `name` de 2 a 80 (único entre turmas ativas da unidade, sem caixa nem acento; repetido dá 409 com
         o campo `name`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um horário (um por dia de 1 a 7, `HH:mm`,
-        término depois do início); `capacity` opcional de 1 a 200 e nunca bloqueia; `headTeacherId` obrigatório; titular e auxiliares são
+        término depois do início); `capacity` opcional de 1 a 30 e nunca bloqueia (turma antiga acima de 30 segue válida até ser editada); `headTeacherId` obrigatório; titular e auxiliares são
         professores ativos da unidade que ensinam a modalidade da turma (RN-TUR-05; outro: 400 em `headTeacherId` ou `assistantIds`); `groupLink` opcional, `http` ou `https`, até 300. O Administrador só cria em unidade dele (outra: 403).
         Grava `class.created`, sem o link do grupo. Sem presença nem frequência (RN-TUR-06).
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -4966,7 +4966,7 @@ components:
         head: { $ref: '#/components/schemas/ClassRef' }
         assistants: { type: array, items: { $ref: '#/components/schemas/ClassRef' } }
         activeStudents: { type: integer, minimum: 0 }
-        capacity: { type: integer, minimum: 1, maximum: 200, nullable: true }
+        capacity: { type: integer, minimum: 1, maximum: 30, nullable: true }
         overCapacity: { type: boolean, description: Verdadeiro quando `activeStudents` passa de `capacity`; só avisa. }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
     Agenda:
@@ -5210,7 +5210,7 @@ components:
               weekday: { type: integer, minimum: 1, maximum: 7 }
               startsAt: { type: string, example: '19:00' }
               endsAt: { type: string, example: '20:00' }
-        capacity: { type: integer, minimum: 1, maximum: 200, nullable: true }
+        capacity: { type: integer, minimum: 1, maximum: 30, nullable: true }
         headTeacherId: { type: string, format: uuid }
         assistantIds: { type: array, items: { type: string, format: uuid } }
         groupLink: { type: string, nullable: true, maxLength: 300, description: '`http` ou `https`; vazio vira nulo.' }
@@ -5348,7 +5348,7 @@ components:
         studentId: { type: string, format: uuid }
         modalityRowId: { type: string, format: uuid, description: Id da modalidade da matrícula (`ModalityView.id`). }
         type: { type: string, enum: [PERCENT, AMOUNT] }
-        value: { type: integer, format: int64, description: 'Percentual inteiro de 1 a 100 em PERCENT; centavos de 1 a 99999999 em AMOUNT.' }
+        value: { type: integer, format: int64, description: 'Percentual inteiro de 1 a 100 em PERCENT; centavos de 1 a 99999999 em AMOUNT, nunca acima do valor do plano da modalidade (R$ 150,00 num plano de R$ 150,00 vale; R$ 150,01 dá 400 em `value`).' }
     BenefitInput:
       allOf:
         - $ref: '#/components/schemas/BenefitPreviewInput'
@@ -6037,7 +6037,7 @@ components:
       required: [chargeIds, firstDueOn, installments, reason]
       properties:
         chargeIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
-        amountCents: { type: integer, format: int64, nullable: true, description: Só difere da soma das originais com uma única original. }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 10000000, nullable: true, description: Só difere da soma das originais com uma única original; o teto é o da cobrança avulsa (acima dá 400 em `amountCents`). }
         firstDueOn: { type: string, format: date }
         installments: { type: integer, minimum: 1, maximum: 6 }
         reason: { type: string, minLength: 1, maxLength: 200 }
@@ -6450,7 +6450,7 @@ components:
       required: [type, value, reason, decidedBy]
       properties:
         type: { type: string, enum: [PERCENT, AMOUNT] }
-        value: { type: integer, description: Percentual de 1 a 100 ou centavos. }
+        value: { type: integer, description: 'Percentual de 1 a 100 ou centavos (em AMOUNT, até o valor do plano escolhido; acima dá 400 em `value`).' }
         reason: { type: string }
         decidedBy: { type: string }
         validUntil: { type: string, format: date, nullable: true }

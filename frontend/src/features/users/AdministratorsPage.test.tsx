@@ -180,6 +180,7 @@ describe("AdministratorsPage", () => {
     expect(within(dialog).getByText("Escolha ao menos uma unidade.")).toBeInTheDocument();
     expect(calls).toEqual([]);
     await u.type(within(dialog).getByLabelText(/^Nome/), "Fabio");
+    expect(within(dialog).queryByText("Informe o nome.")).toBeNull(); // CA14: o erro some ao corrigir, sem novo envio
     await u.clear(within(dialog).getByLabelText(/^E-mail/));
     await u.type(within(dialog).getByLabelText(/^E-mail/), "fabio@alfa.test");
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));

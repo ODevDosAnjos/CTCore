@@ -1,3 +1,4 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
@@ -51,7 +52,7 @@ export function NoClassDayDialog({
   const [classIds, setClassIds] = useState<string[]>(item?.classes.map((c) => c.id) ?? []);
   const [mode, setMode] = useState<NoticeMode>(item?.notice.mode ?? "NONE");
   const [sendAt, setSendAt] = useState(localInput(item?.notice.sendAt ?? null));
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const formId = useId();
   const endDate = endsOn || startsOn;
@@ -69,7 +70,7 @@ export function NoClassDayDialog({
     }
   }
 
-  async function submit() {
+  function validate(): Record<string, string> {
     const found: Record<string, string> = {};
     if (unitIds.length === 0) found.unitIds = t("noClassDays.dialog.unitsRequired");
     if (!startsOn) found.startsOn = t("noClassDays.dialog.dateRequired");
@@ -77,8 +78,17 @@ export function NoClassDayDialog({
     if (!reason.trim() || reason.trim().length > 120) found.reason = t("noClassDays.dialog.reasonRequired");
     if (single && onlySome && classIds.length === 0) found.classIds = t("noClassDays.dialog.classesRequired");
     if (mode === "SCHEDULED" && (!sendAt || Number.isNaN(new Date(sendAt).getTime()))) found.notice = t("noClassDays.dialog.sendAtRequired");
-    setErrors(found);
-    if (Object.keys(found).length) return;
+    return found;
+  }
+
+  // Erro de campo só depois de tentar enviar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Record<string, string> = { ...serverErrors, ...form.visible };
+
+  async function submit() {
+    setErrors({});
+    const invalid = form.touchAll();
+    if (invalid) return;
     const body = {
       unitIds,
       startsOn,

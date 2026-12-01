@@ -1,3 +1,4 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
@@ -29,7 +30,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const [text, setText] = useState("");
   const [email, setEmail] = useState(false);
   const [whatsapp, setWhatsapp] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const hasGroup = !!lesson.groupLink;
   const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
@@ -38,12 +39,21 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     ...(lesson.class ? [t("agenda.cancel.students", { count: lesson.activeStudents })] : []),
   ].join(" · ");
 
-  async function submit() {
+  function validate(): Record<string, string> {
     const found: Record<string, string> = {};
     if (!reason) found.reason = t("agenda.cancel.reasonRequired");
     if (reason === "OTHER" && !text.trim()) found.reasonText = t("agenda.cancel.textRequired");
-    setErrors(found);
-    if (Object.keys(found).length || !reason) return;
+    return found;
+  }
+
+  // Erro de campo só depois de tentar enviar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Record<string, string> = { ...serverErrors, ...form.visible };
+
+  async function submit() {
+    setErrors({});
+    const invalid = form.touchAll();
+    if (invalid || !reason) return;
     setBusy(true);
     try {
       // D4: a decisão das experimentais fica "Em breve" até a Sprint 18; hoje trialClasses vale 0.

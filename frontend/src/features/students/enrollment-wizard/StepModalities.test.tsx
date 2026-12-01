@@ -68,6 +68,20 @@ describe("etapa 2: cartão da modalidade (CA10 a CA12)", () => {
     expect(clean(screen.getByText(/^Mensalidade:/).textContent)).toBe("Mensalidade: R$ 200,00");
   });
 
+  it("CA6 e CA7: porcentagem não passa de 100 e o desconto em valor não passa do valor do plano", async () => {
+    const { user, pick } = await open();
+    await pick("Benefício (opcional)", "Bolsa em porcentagem");
+    await user.type(screen.getByLabelText(/Porcentagem/), "999");
+    expect(screen.getByLabelText(/Porcentagem/)).toHaveValue("99");
+    await pick("Benefício (opcional)", "Desconto em valor");
+    const valor = screen.getByLabelText("Valor do desconto");
+    await user.type(valor, "20001");
+    expect(valor).toHaveValue("R$ 20,00");
+    await user.clear(valor);
+    await user.type(valor, "20000");
+    expect(valor).toHaveValue("R$ 200,00");
+  });
+
   it("remover tira o cartão", async () => {
     const { user } = await open();
     await user.click(screen.getByRole("button", { name: "Remover" }));

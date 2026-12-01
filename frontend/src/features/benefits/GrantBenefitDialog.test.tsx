@@ -117,6 +117,25 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(await screen.findByText("Esta modalidade não vai gerar mensalidade. O aluno segue Ativo.")).toBeInTheDocument();
   });
 
+  it("CA6, CA7: percentual não passa de 100 e o desconto em reais não passa do valor do plano (Integral vale)", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.type(screen.getByLabelText("Percentual"), "999");
+    expect(screen.getByLabelText("Percentual")).toHaveValue("99");
+    await user.click(screen.getByRole("radio", { name: /Desconto em reais/ }));
+    const valor = screen.getByLabelText("Valor");
+    // o valor do plano vem da prévia da modalidade; até ela chegar não há limite
+    await waitFor(async () => {
+      await user.clear(valor);
+      await user.type(valor, "15001");
+      expect(valor).toHaveValue("R$ 15,00");
+    });
+    await user.clear(valor);
+    await user.type(valor, "15000");
+    expect(valor).toHaveValue("R$ 150,00");
+    expect(await screen.findByText("Benefício: desconto de R$ 150,00")).toBeInTheDocument();
+  });
+
   it("CA9: com benefício ativo avisa antes do valor; Conceder abre a confirmação sem gravar", async () => {
     const user = userEvent.setup();
     setup(previewOf({ current, replaces: true, newMonthlyValueCents: 4500 }));

@@ -100,6 +100,12 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     expect(submit).toBeDisabled();
     await user.clear(value);
     await user.type(value, "10000001");
+    expect(value).toHaveValue("R$ 10.000,00"); // o dígito que passa de R$ 100.000,00 não entra (issue 647)
+    await user.clear(value);
+    await user.paste("R$ 100.001");
+    expect(value).toHaveValue("");
+    await user.tab();
+    expect(screen.getByText("Até R$ 100.000,00")).toBeInTheDocument();
     expect(submit).toBeDisabled();
     await user.clear(value);
     await user.type(value, "10000000");

@@ -21,7 +21,7 @@ export interface Choice {
 export const useClassChoices = (unitId: string | null, modalityId: string) => useResource<{ items: ClassChoice[] }>(unitId ? `/classes?unitId=${unitId}&modalityId=${modalityId}&status=ACTIVE&size=100` : null);
 export const usePlanChoices = (unitId: string | null, modalityId: string) => useResource<{ items: PlanChoice[] }>(unitId ? `/plans?unitId=${unitId}&modalityId=${modalityId}&status=ACTIVE&size=100` : null);
 
-export function PickSelect({ label, value, onChange, options, error, blank, required }: { label: string; value: string; onChange: (v: string) => void; options: Choice[]; error?: string; blank?: string; required?: boolean }) {
+export function PickSelect({ label, value, onChange, options, error, blank, required, disabled }: { label: string; value: string; onChange: (v: string) => void; options: Choice[]; error?: string; blank?: string; required?: boolean; disabled?: boolean }) {
   const { t } = useTranslation();
   const id = useId();
   return (
@@ -37,6 +37,7 @@ export function PickSelect({ label, value, onChange, options, error, blank, requ
       <Select
         id={id}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-erro` : undefined}
