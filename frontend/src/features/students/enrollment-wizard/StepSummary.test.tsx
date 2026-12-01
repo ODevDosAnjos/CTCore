@@ -19,7 +19,7 @@ const draft = {
   modalityId: MODALITY,
   primaryClassId: CLASS,
   planId: "p",
-  benefit: { on: true, type: "PERCENT" as const, percent: "10", amount: null, reason: "irmão", decidedBy: "Coord", validUntil: "" },
+  benefit: { on: true, type: "PERCENT" as const, percent: "10", amount: null, reason: { code: "OTHER", text: "irmão" }, decidedBy: "Coord", validUntil: "" },
 };
 const detail = {
   birthDate: "2016-05-22",
@@ -38,7 +38,7 @@ function stub(exempt = true, fees: { pix: number; creditCard: number } | undefin
     http.post("/api/v1/students/:id/enrollment/preview", () =>
       HttpResponse.json({
         modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 1500, monthlyCents: 13500 }],
-        units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: exempt ? 0 : 8000, feeExempt: exempt, feeExemptReason: exempt ? "bolsa" : null, firstChargeCents: 13500, secondDueOn: "2026-11-10", suggestedSecondDueOn: "2026-11-10" }],
+        units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: exempt ? 0 : 8000, feeExempt: exempt, feeExemptReason: exempt ? "OTHER" : null, feeExemptReasonText: exempt ? "bolsa" : null, firstChargeCents: 13500, secondDueOn: "2026-11-10", suggestedSecondDueOn: "2026-11-10" }],
         openDebt: { count: 1, totalCents: 25000 },
       }),
     ),
@@ -50,7 +50,7 @@ function open(props: Partial<Parameters<typeof StepSummary>[0]> = {}) {
   const onInvalid = vi.fn<(e: ApiError) => void>();
   render(
     <ThemeProvider>
-      <StepSummary studentId="s1" name="Theo Andrade" detail={detail} request={buildRequest([draft], { [UNIT]: { dueDay: "10", feeExempt: false, feeExemptReason: "", secondDueOn: "" } })} modalities={[draft]} payNow={false} onPayNow={onPayNow} onInvalid={onInvalid} {...props} />
+      <StepSummary studentId="s1" name="Theo Andrade" detail={detail} request={buildRequest([draft], { [UNIT]: { dueDay: "10", feeExempt: false, feeExemptReason: { code: "", text: "" }, secondDueOn: "" } })} modalities={[draft]} payNow={false} onPayNow={onPayNow} onInvalid={onInvalid} {...props} />
     </ThemeProvider>,
   );
   return { onPayNow, onInvalid };

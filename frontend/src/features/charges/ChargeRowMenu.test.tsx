@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -67,7 +68,7 @@ describe("ChargeRowMenu (D6, CA17)", () => {
     await openMenu(user);
     await user.click(screen.getByRole("menuitem", { name: "Cancelar cobrança" }));
     const dialog = await screen.findByRole("dialog", { name: "Cancelar cobrança" });
-    await user.type(within(dialog).getByRole("textbox", { name: /Motivo/ }), "Duplicada");
+    await pickReason(user, within(dialog), "OTHER", "Duplicada");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
   });

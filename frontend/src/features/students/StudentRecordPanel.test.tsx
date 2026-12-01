@@ -53,7 +53,7 @@ function setup(path = "/alunos", opts: { record?: () => Response | Promise<Respo
   chargeCalls = 0;
   puts = [];
   record = baseRecord();
-  history = [{ action: "student.created", at: "2026-01-10T15:00:00Z", actor: "Ana Coordenadora", actorProfile: "COORDINATOR", reason: null }];
+  history = [{ action: "student.created", at: "2026-01-10T15:00:00Z", actor: "Ana Coordenadora", actorProfile: "COORDINATOR", reason: null, reasonText: null }];
   posts = [];
   const mutate = (kind: string) => async ({ request }: { request: Request }) => {
     const body = request.method === "POST" && request.headers.get("content-type") ? await request.json().catch(() => undefined) : request.method === "PUT" ? await request.json() : undefined;
@@ -385,8 +385,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     history = [];
     setup("/alunos/s1");
     history = [
-      { action: "student.guardian_unlinked", at: "2026-01-11T02:30:00Z", actor: "Ana Coordenadora", actorProfile: "COORDINATOR", reason: "saiu da família" },
-      { action: "student.nova_acao", at: "2026-01-10T15:00:00Z", actor: null, actorProfile: null, reason: null },
+      { action: "student.guardian_unlinked", at: "2026-01-11T02:30:00Z", actor: "Ana Coordenadora", actorProfile: "COORDINATOR", reason: null, reasonText: "saiu da família" },
+      { action: "student.nova_acao", at: "2026-01-10T15:00:00Z", actor: null, actorProfile: null, reason: null, reasonText: null },
     ];
     const dialog = await panel();
     await within(dialog).findByText("Marta Souza");

@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -433,11 +434,11 @@ describe("LessonPanelPage", () => {
       await user.selectOptions(within(dialog).getByLabelText("Professor que deu a aula"), "t2");
       await user.click(within(dialog).getByRole("button", { name: "Salvar correção" }));
       expect(await within(dialog).findByText("Informe o motivo da correção.")).toBeInTheDocument();
-      await user.type(within(dialog).getByLabelText(/Motivo/), "Troca registrada");
+      await pickReason(user, within(dialog), "OTHER", "Troca registrada");
       await user.click(within(dialog).getByRole("button", { name: "Salvar correção" }));
       expect((await screen.findAllByText("Substituição")).length).toBeGreaterThan(0);
       expect(sent).toEqual([
-        { scope: "THIS", date: "2026-03-10", startsAt: "19:00", endsAt: "20:00", teacherId: "t2", reason: "Troca registrada" },
+        { scope: "THIS", date: "2026-03-10", startsAt: "19:00", endsAt: "20:00", teacherId: "t2", reason: "OTHER", reasonText: "Troca registrada" },
       ]);
     });
 
@@ -453,10 +454,10 @@ describe("LessonPanelPage", () => {
       expect(within(dialog).getByRole("checkbox", { name: "Portal" })).toBeDisabled();
       await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
       expect(await within(dialog).findByText("Escolha o motivo.")).toBeInTheDocument();
-      await user.click(within(dialog).getByRole("radio", { name: "Outro" }));
+      await pickReason(user, within(dialog), "OTHER");
       await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
-      expect(await within(dialog).findByText(/Informe o motivo, em até 200/)).toBeInTheDocument();
-      await user.type(within(dialog).getByLabelText(/Escreva o motivo/), "Chuva forte");
+      expect(await within(dialog).findByText("Descreva o motivo em 3 a 200 caracteres.")).toBeInTheDocument();
+      await user.type(within(dialog).getByLabelText(/Descreva o motivo/), "Chuva forte");
       await user.click(within(dialog).getByRole("checkbox", { name: "E-mail" }));
       await user.click(within(dialog).getByRole("checkbox", { name: "WhatsApp" }));
       await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
@@ -486,7 +487,7 @@ describe("LessonPanelPage", () => {
       await user.click(screen.getByRole("button", { name: "Cancelar aula" }));
       const dialog = await screen.findByRole("dialog", { name: "Cancelar aula" });
       expect(within(dialog).queryByRole("checkbox", { name: /WhatsApp/ })).toBeNull();
-      await user.click(within(dialog).getByRole("radio", { name: "Feriado" }));
+      await pickReason(user, within(dialog), "HOLIDAY");
       await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
       expect(await within(dialog).findByText(/já concluída ou cancelada/)).toBeInTheDocument();
       await user.click(within(dialog).getAllByRole("button", { name: "Voltar" }).at(-1)!);

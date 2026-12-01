@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -24,7 +25,8 @@ const current: BenefitRow = {
   modality: { id: "mod1", name: "Jiu-Jitsu" },
   type: "PERCENT",
   value: 50,
-  reason: "Atleta da equipe kids",
+  reason: null,
+  reasonText: "Atleta da equipe kids",
   decidedBy: "Mestre",
   grantedBy: "Gestora",
   validUntil: "2026-12-31",
@@ -72,7 +74,7 @@ function setup(preview: Record<string, unknown> = previewOf(), post?: () => Resp
 const fill = async (user: ReturnType<typeof userEvent.setup>, percent = "70") => {
   await user.type(screen.getByLabelText("Percentual"), percent);
   await user.selectOptions(await screen.findByRole("combobox", { name: /^Decidido por/ }), "Carla Mendes");
-  await user.type(screen.getByLabelText(/^Motivo/), "Atleta da equipe");
+  await pickReason(user, screen, "OTHER", "Atleta da equipe");
 };
 const grant = () => screen.getByRole("button", { name: "Conceder benefício" });
 
@@ -97,7 +99,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(screen.queryByText(/já tem/)).toBeNull();
     await user.click(grant());
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(granted).toEqual([{ studentId: "s1", modalityRowId: "m1", type: "PERCENT", value: 70, reason: "Atleta da equipe", decidedBy: "Carla Mendes", validUntil: null, replaceExisting: false }]);
+    expect(granted).toEqual([{ studentId: "s1", modalityRowId: "m1", type: "PERCENT", value: 70, reason: "OTHER", reasonText: "Atleta da equipe", decidedBy: "Carla Mendes", validUntil: null, replaceExisting: false }]);
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -179,11 +181,11 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
 
   it("CA7: mostra o erro do servidor no campo e não fecha", async () => {
     const user = userEvent.setup();
-    setup(previewOf(), () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "reason", message: "de 2 a 200 caracteres" }] }, { status: 400 }));
+    setup(previewOf(), () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "reason", message: "motivo inválido" }] }, { status: 400 }));
     await fill(user);
     await screen.findByText("Nova mensalidade: R$ 45,00");
     await user.click(grant());
-    expect(await screen.findByText("de 2 a 200 caracteres")).toBeInTheDocument();
+    expect(await screen.findByText("motivo inválido")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -192,7 +194,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     setup();
     expect(grant()).toBeDisabled();
     server.use(http.post("/api/v1/benefits/preview", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
-    await user.type(screen.getByLabelText(/^Motivo/), "Atleta");
+    await pickReason(user, screen, "OTHER", "Atleta");
     await user.type(screen.getByLabelText("Percentual"), "70");
     expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
     expect(grant()).toBeDisabled();
@@ -254,7 +256,7 @@ describe("Decidido por e desconto de professor (RN-BEN-08, RN-PRO-08)", () => {
     await waitFor(() => expect(within(decided).getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha quem decidiu", "Carla Mendes", "Marcos Leão"]));
     await user.type(screen.getByLabelText("Percentual"), "70");
     await user.selectOptions(decided, "Marcos Leão");
-    await user.type(screen.getByLabelText(/^Motivo/), "Atleta");
+    await pickReason(user, screen, "OTHER", "Atleta");
     await user.selectOptions(await screen.findByLabelText("Desconto de professor (opcional)"), "t1");
     await screen.findByText("Nova mensalidade: R$ 45,00");
     await user.click(grant());

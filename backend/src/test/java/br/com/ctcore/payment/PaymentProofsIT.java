@@ -312,7 +312,7 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         assertThat(count("select count(*) from audit_log where action = 'payment.registered' and entity_id = ?", done.payment().id().toString())).isEqualTo(1);
 
         assertThat(code(() -> as(admin, () -> proofs.confirm(admin, sent.id(), true, IP)))).isEqualTo(ErrorCode.PROOF_NOT_PENDING);
-        assertThat(code(() -> as(admin, () -> proofs.refuse(admin, sent.id(), "tarde demais", IP)))).isEqualTo(ErrorCode.PROOF_NOT_PENDING);
+        assertThat(code(() -> as(admin, () -> proofs.refuse(admin, sent.id(), "WRONG_VALUE", null, IP)))).isEqualTo(ErrorCode.PROOF_NOT_PENDING);
         assertThat(count("select count(*) from payment")).isEqualTo(1);
         assertThat(count("select count(*) from audit_log where action = 'payment_proof.confirmed' and entity_id = ?", sent.id().toString())).isEqualTo(1);
         assertThat(count("select count(*) from notification where type = 'PAYMENT_RECEIVED'")).isEqualTo(1);
@@ -327,7 +327,7 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         var sent = send(f, png(500));
         var outside = manager(t, Role.ADMINISTRATOR, unitB);
         assertThat(code(() -> as(outside, () -> proofs.confirm(outside, sent.id(), false, IP)))).isEqualTo(ErrorCode.NOT_FOUND);
-        assertThat(code(() -> as(outside, () -> proofs.refuse(outside, sent.id(), "motivo", IP)))).isEqualTo(ErrorCode.NOT_FOUND);
+        assertThat(code(() -> as(outside, () -> proofs.refuse(outside, sent.id(), "WRONG_VALUE", null, IP)))).isEqualTo(ErrorCode.NOT_FOUND);
         assertThat(count("select count(*) from payment_proof where status = 'PENDING'")).isEqualTo(1);
 
         var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
@@ -346,15 +346,16 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         var sent = send(f, png(500));
         var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
 
-        for (String bad : new String[] {null, "", "  ab ", "x".repeat(201)}) {
-            assertThatThrownBy(() -> as(admin, () -> proofs.refuse(admin, sent.id(), bad, IP))).isInstanceOf(ApiValidationException.class);
+        for (String[] bad : new String[][] {{null, null}, {"", null}, {"NOPE", null}, {"OTHER", null}, {"OTHER", "  ab "}, {"OTHER", "x".repeat(201)}}) {
+            assertThatThrownBy(() -> as(admin, () -> proofs.refuse(admin, sent.id(), bad[0], bad[1], IP))).isInstanceOf(ApiValidationException.class);
         }
         assertThat(count("select count(*) from payment_proof where status = 'PENDING'")).isEqualTo(1);
 
-        var refused = as(admin, () -> proofs.refuse(admin, sent.id(), "Valor diferente do combinado", IP));
+        var refused = as(admin, () -> proofs.refuse(admin, sent.id(), "OTHER", "Valor diferente do combinado", IP));
 
         assertThat(refused.status()).isEqualTo("REFUSED");
-        assertThat(refused.refusalReason()).isEqualTo("Valor diferente do combinado");
+        assertThat(refused.refusalReason()).isEqualTo("OTHER");
+        assertThat(refused.refusalReasonText()).isEqualTo("Valor diferente do combinado");
         assertThat(chargeStatus(f.charge())).isEqualTo("OPEN");
         var mail = adminJdbc().queryForMap("select to_email from email_message where template = 'PROOF_REFUSED'");
         assertThat(mail.get("to_email")).isEqualTo("doze@portal.example");
@@ -362,7 +363,7 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         // CA11: e-mail que falha não desfaz a recusa.
         var again = send(f, png(500));
         doThrow(new IllegalStateException("smtp")).when(email).sendText(any(), anyString(), eq(EmailTemplate.PROOF_REFUSED), anyString(), anyString());
-        assertThat(as(admin, () -> proofs.refuse(admin, again.id(), "Sem comprovação", IP)).status()).isEqualTo("REFUSED");
+        assertThat(as(admin, () -> proofs.refuse(admin, again.id(), "NOT_RECEIVED", null, IP)).status()).isEqualTo("REFUSED");
         assertThat(chargeStatus(f.charge())).isEqualTo("OPEN");
         assertThat(count("select count(*) from audit_log where action = 'payment_proof.refused' and entity_id = ?", sent.id().toString())).isEqualTo(1);
         assertThat(count("select count(*) from payment")).isZero();
@@ -377,12 +378,12 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
 
         var first = send(f, png(500));
         adminJdbc().update("update payment_proof set sent_at = sent_at - interval '4 days' where id = ?", first.id());
-        as(admin, () -> proofs.refuse(admin, first.id(), "Ilegível", IP));
+        as(admin, () -> proofs.refuse(admin, first.id(), "UNREADABLE", null, IP));
         assertThat(count("select block_pause_days from charge where id = ?", f.charge())).isEqualTo(4);
 
         var second = send(f, png(500));
         adminJdbc().update("update payment_proof set sent_at = sent_at - interval '2 days' where id = ?", second.id());
-        as(admin, () -> proofs.refuse(admin, second.id(), "Ilegível de novo", IP));
+        as(admin, () -> proofs.refuse(admin, second.id(), "UNREADABLE", null, IP));
         assertThat(count("select block_pause_days from charge where id = ?", f.charge())).isEqualTo(6);
         assertThat(count("select count(*) from audit_log where action = 'payment_proof.refused' and entity_id in (?, ?) and after_data::text like '%pausedDays%'", first.id().toString(), second.id().toString())).isEqualTo(2);
     }

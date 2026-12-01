@@ -13,6 +13,7 @@ import br.com.ctcore.identity.InviteService;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
+import br.com.ctcore.reason.Reasons;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -31,7 +32,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class StudentGuardians {
     /** Corpo de um responsável; {@code financial} e {@code reason} só valem em ligar e trocar. */
-    public record Input(String name, String cpf, String email, String phone, Boolean financial, String reason) {}
+    public record Input(String name, String cpf, String email, String phone, Boolean financial, String reason, String reasonText) {}
 
     record Clean(String name, String cpf, String email, String phone, boolean financial) {}
 
@@ -95,11 +96,6 @@ public class StudentGuardians {
         return out;
     }
 
-    static String reason(String raw) {
-        String r = raw == null ? "" : raw.strip();
-        if (r.length() < 3 || r.length() > 200) throw new ApiValidationException("reason", "de 3 a 200 caracteres");
-        return r;
-    }
 
     public void send(List<Mail> mails) {
         for (Mail m : mails) {
@@ -108,7 +104,7 @@ public class StudentGuardians {
     }
 
     /** Dentro da transação da organização, com a linha do aluno já travada. Liga o responsável e devolve o e-mail de convite, se houver. */
-    Mail attach(AccountPrincipal who, UUID studentId, Clean g, String reason, String ip) {
+    Mail attach(AccountPrincipal who, UUID studentId, Clean g, Reasons.Clean reason, String ip) {
         UUID org = who.organizationId();
         if (count(org, studentId) >= 2) throw new ApiStatusException(ErrorCode.GUARDIAN_LIMIT);
         try {
@@ -145,7 +141,7 @@ public class StudentGuardians {
             }
             jdbc.sql("insert into student_guardian (organization_id, student_id, guardian_id, financial) values (:org, :s, :g, :f)")
                     .param("org", org).param("s", studentId).param("g", guardianId).param("f", g.financial()).update();
-            audit.record(new AuditEntry(actor(who), "student.guardian_linked", "student", studentId.toString(), null, null,
+            audit.record(AuditEntry.coded(actor(who), "student.guardian_linked", "student", studentId.toString(), null, null,
                     Map.of("guardianId", guardianId.toString(), "financial", g.financial()), reason, ip));
             return issued == null || issued.code() == null ? null : new Mail(g.email(), issued.code());
         } catch (DuplicateKeyException e) {
@@ -168,7 +164,7 @@ public class StudentGuardians {
 
     public Students.Detail link(AccountPrincipal who, UUID studentId, Input body, String ip) {
         students.requireAccess(who);
-        String reason = reason(body == null ? null : body.reason());
+        Reasons.Clean reason = Reasons.validate(Reasons.Context.LINK_GUARDIAN, body == null ? null : body.reason(), body == null ? null : body.reasonText());
         List<Mail> mails = new ArrayList<>();
         Students.Detail detail = transactions.execute(() -> {
             lock(who, studentId);
@@ -208,9 +204,9 @@ public class StudentGuardians {
         }
     }
 
-    public Students.Detail unlink(AccountPrincipal who, UUID studentId, UUID guardianId, String rawReason, String ip) {
+    public Students.Detail unlink(AccountPrincipal who, UUID studentId, UUID guardianId, String rawReason, String reasonText, String ip) {
         students.requireAccess(who);
-        String reason = reason(rawReason);
+        Reasons.Clean reason = Reasons.validate(Reasons.Context.UNLINK_GUARDIAN, rawReason, reasonText);
         String[] notify = new String[1];
         Students.Detail detail = transactions.execute(() -> {
             Students.Detail d = lock(who, studentId);
@@ -231,7 +227,7 @@ public class StudentGuardians {
             int left = jdbc.sql("select count(*) from student_guardian where organization_id = :org and guardian_id = :g").param("org", who.organizationId())
                     .param("g", guardianId).query(Integer.class).single();
             if (left == 0) endAccess(who.organizationId(), accountId, studentId);
-            audit.record(new AuditEntry(actor(who), "student.guardian_unlinked", "student", studentId.toString(), null, null,
+            audit.record(AuditEntry.coded(actor(who), "student.guardian_unlinked", "student", studentId.toString(), null, null,
                     Map.of("guardianId", guardianId.toString()), reason, ip));
             return students.detail(who, studentId);
         });

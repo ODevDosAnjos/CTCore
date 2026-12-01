@@ -15,7 +15,7 @@ import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { NoClassDayDialog } from "./NoClassDayDialog";
 import { UndoNoClassDayDialog } from "./UndoNoClassDayDialog";
-import { ignoreHoliday, useNoClassDays, type NoClassDayItem, type Suggestion } from "./useNoClassDays";
+import { dayReason, ignoreHoliday, useNoClassDays, type NoClassDayItem, type Suggestion } from "./useNoClassDays";
 
 type Dialog = { kind: "new"; suggestion?: Suggestion } | { kind: "edit"; item: NoClassDayItem } | { kind: "undo"; item: NoClassDayItem };
 
@@ -67,17 +67,17 @@ function Content() {
     <>
       {canNotify && d.notice.status === "NOT_NOTIFIED" && (
         <Button variant="secondary" className="min-h-11" asChild>
-          <Link aria-label={t("noClassDays.list.notifyLabel", { reason: d.reason })} to={`/comunicados/novo?${new URLSearchParams({ type: "NO_CLASS_DAY", unitId: d.unit.id, startsOn: d.startsOn, endsOn: d.endsOn, reason: d.reason, noClassDayId: d.id })}`}>
+          <Link aria-label={t("noClassDays.list.notifyLabel", { reason: dayReason(t, d) })} to={`/comunicados/novo?${new URLSearchParams({ type: "NO_CLASS_DAY", unitId: d.unit.id, startsOn: d.startsOn, endsOn: d.endsOn, reason: dayReason(t, d), noClassDayId: d.id })}`}>
             {t("noClassDays.list.notify")}
           </Link>
         </Button>
       )}
       {canManage && d.canEdit && (
         <>
-          <Button variant="secondary" className="min-h-11" aria-label={t("noClassDays.list.editLabel", { reason: d.reason })} onClick={() => setDialog({ kind: "edit", item: d })}>
+          <Button variant="secondary" className="min-h-11" aria-label={t("noClassDays.list.editLabel", { reason: dayReason(t, d) })} onClick={() => setDialog({ kind: "edit", item: d })}>
             {t("noClassDays.list.edit")}
           </Button>
-          <Button variant="ghost" size="icon" className="min-h-11" aria-label={t("noClassDays.list.undoLabel", { reason: d.reason })} onClick={() => setDialog({ kind: "undo", item: d })}>
+          <Button variant="ghost" size="icon" className="min-h-11" aria-label={t("noClassDays.list.undoLabel", { reason: dayReason(t, d) })} onClick={() => setDialog({ kind: "undo", item: d })}>
             <Undo2 aria-hidden="true" />
           </Button>
         </>
@@ -230,7 +230,7 @@ function Content() {
                     <li key={d.id} className="flex flex-col gap-2 rounded-card border bg-card p-3">
                       <div className="min-w-0">
                         <p className="break-words font-medium">
-                          {shortPeriod(d)} · {d.reason}
+                          {shortPeriod(d)} · {dayReason(t, d)}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {t("noClassDays.list.cancelled", { count: d.cancelledLessons })} · {noticeLine(d)}
@@ -261,7 +261,7 @@ function Content() {
                       {data.days.map((d) => (
                         <tr key={d.id} className="border-t border-divider">
                           <td className={`${td} whitespace-nowrap`}>{period(d)}</td>
-                          <td className={`${td} break-words`}>{d.reason}</td>
+                          <td className={`${td} break-words`}>{dayReason(t, d)}</td>
                           <td className={`${td} break-words`}>{d.allClasses ? t("noClassDays.list.allClasses") : d.classes.map((c) => c.name).join(", ")}</td>
                           <td className={td}>{origin(d)}</td>
                           <td className={td}>

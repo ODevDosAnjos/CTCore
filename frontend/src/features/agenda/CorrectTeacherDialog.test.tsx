@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -44,17 +45,17 @@ describe("CorrectTeacherDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Salvar correção" }));
     expect(await within(dialog).findByText("Informe o motivo da correção.")).toBeInTheDocument();
     expect(sent).toEqual([]);
-    await user.type(within(dialog).getByLabelText(/Motivo/), "Troca registrada");
+    await pickReason(user, within(dialog), "OTHER", "Troca registrada");
     await user.click(within(dialog).getByRole("button", { name: "Salvar correção" }));
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(sent).toEqual([{ scope: "THIS", date: "2026-03-10", startsAt: "19:00", endsAt: "20:00", teacherId: "t2", reason: "Troca registrada" }]);
+    expect(sent).toEqual([{ scope: "THIS", date: "2026-03-10", startsAt: "19:00", endsAt: "20:00", teacherId: "t2", reason: "OTHER", reasonText: "Troca registrada" }]);
   });
 
   it("CA7: fora dos 30 dias o servidor devolve 409 e a janela mostra a mensagem", async () => {
     const user = userEvent.setup();
     const { dialog, onSaved } = open({ put: 409 });
     await ready();
-    await user.type(within(dialog).getByLabelText(/Motivo/), "Troca");
+    await pickReason(user, within(dialog), "OTHER", "Troca");
     await user.click(within(dialog).getByRole("button", { name: "Salvar correção" }));
     expect(await within(dialog).findByText(/últimos 30 dias. Nada foi alterado/)).toBeInTheDocument();
     expect(onSaved).not.toHaveBeenCalled();

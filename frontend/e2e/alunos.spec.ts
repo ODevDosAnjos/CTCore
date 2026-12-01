@@ -112,7 +112,8 @@ test("Cancelar cobrança a 360 px sem rolagem lateral", async ({ page }) => {
   await page.getByRole("button", { name: /^Abrir cobrança de Aluno Adulto/ }).first().click();
   await page.getByRole("button", { name: "Cancelar cobrança" }).click();
   const dialog = page.getByRole("dialog", { name: "Cancelar cobrança" });
-  await expect(dialog.getByLabel("Motivo")).toBeVisible();
+  await dialog.getByLabel("Motivo *", { exact: true }).selectOption("OTHER");
+  await expect(dialog.getByLabel("Descreva o motivo")).toBeVisible();
   expect(await noOverflow(page)).toBe(true);
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
@@ -124,8 +125,8 @@ test("Encerrar modalidade a 360 px sem rolagem lateral", async ({ page }) => {
   await page.getByRole("tab", { name: "Matrícula" }).click();
   await page.getByRole("button", { name: "Encerrar" }).first().click();
   const dialog = page.getByRole("dialog", { name: /^Encerrar / });
-  await dialog.getByRole("radio", { name: "Horário" }).check({ force: true });
-  await dialog.getByRole("combobox").first().selectOption("cancel");
+  await dialog.getByLabel("Motivo *", { exact: true }).selectOption("SCHEDULE");
+  await dialog.getByRole("combobox").nth(1).selectOption("cancel");
   await expect(dialog.getByLabel("Motivo do cancelamento")).toBeVisible();
   expect(await noOverflow(page)).toBe(true);
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);

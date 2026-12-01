@@ -97,7 +97,7 @@ test.describe("comprovantes em conferência a 360 px", () => {
 
       await page.getByRole("button", { name: /^Recusar comprovante de/ }).click();
       const refuse = page.getByRole("dialog", { name: "Recusar comprovante" });
-      await refuse.getByLabel(/Motivo da recusa/).fill("O valor do Pix não confere.");
+      await refuse.getByLabel(/Motivo da recusa/).selectOption("WRONG_VALUE");
       expect(await violations(page)).toEqual([]);
       await refuse.getByRole("button", { name: "Recusar comprovante" }).click();
       await expect(refuse).toHaveCount(0);

@@ -1,3 +1,4 @@
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NumberField } from "@/components/fields/fields";
@@ -18,7 +19,7 @@ export function TransferDialog({ studentId, enrollment, row, onClose, onDone }: 
   const [others, setOthers] = useState<string[]>([]);
   const [plan, setPlan] = useState("");
   const [day, setDay] = useState("");
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const classes = useClassChoices(unit || null, row.modality.id);
   const plans = usePlanChoices(unit || null, row.modality.id);
   // Só informam o resumo e os dias: se falharem, a janela segue (o dia vira campo numérico e a linha da mensalidade sai).
@@ -36,7 +37,6 @@ export function TransferDialog({ studentId, enrollment, row, onClose, onDone }: 
     setPlan("");
     setDay("");
   };
-  const text = reason.trim();
   const planOptions = plans.data?.items ?? [];
   const from = current.data?.items.find((p) => p.id === row.plan.id)?.valueCents;
   const to = planOptions.find((p) => p.id === plan)?.valueCents;
@@ -61,7 +61,7 @@ export function TransferDialog({ studentId, enrollment, row, onClose, onDone }: 
       retry={retry}
       cancelLabel={t("common.cancel")}
       submitLabel={t(`${k}transfer.submit`)}
-      canSubmit={!!unit && !!primary && !!plan && (inherited !== undefined || !!day) && text.length >= 3}
+      canSubmit={!!unit && !!primary && !!plan && (inherited !== undefined || !!day) && reasonValid(reason)}
       summary={summary}
       reason={{ label: t(`${k}reasonLabel`), value: reason, onChange: setReason }}
       work={() =>
@@ -71,7 +71,7 @@ export function TransferDialog({ studentId, enrollment, row, onClose, onDone }: 
           otherClassIds: others.filter((id) => id !== primary),
           planId: plan,
           ...(inherited === undefined ? { dueDay: Number(day) } : {}),
-          reason: text,
+          ...reasonBody(reason),
         })
       }
       onClose={onClose}

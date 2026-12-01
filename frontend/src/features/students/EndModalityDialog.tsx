@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ReasonField } from "@/components/ReasonField";
-import { ChoiceCards } from "@/components/ui/choice-cards";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { Select, Textarea } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
@@ -9,10 +9,9 @@ import { useBelowSm } from "@/components/query/useBelowSm";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { chargeMonth, chargeName } from "./modalityDialogSummary";
 import { combine, ModalityDialog } from "./ModalityPickers";
-import type { ChargeDecision, EndReason, EnrollmentModality } from "./types";
+import type { ChargeDecision, EnrollmentModality } from "./types";
 import { endModality, useEndPreview } from "./useStudentRecord";
 
-const REASONS: EndReason[] = ["CITY_CHANGE", "FINANCIAL", "SCHEDULE", "INJURY", "DISSATISFACTION", "OTHER"];
 
 type Props = {
   studentId: string;
@@ -31,17 +30,17 @@ export function EndModalityDialog({ studentId, studentName, row, others = [], on
   const noteId = useId();
   const narrow = useBelowSm();
   const preview = useEndPreview(studentId, row.id);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const [note, setNote] = useState("");
   const [canceled, setCanceled] = useState<Record<string, boolean>>({});
-  const [cancelReason, setCancelReason] = useState("");
+  const [cancelReason, setCancelReason] = useState(EMPTY_REASON);
   const { state, retry } = combine(preview);
   const all = preview.data?.openCharges ?? [];
   // RN-MAT-18 (D6): com pedido de encerramento aberto, o servidor cancela as cobranças com vencimento depois dele; a janela só as mostra.
   const automatic = all.filter((c) => c.afterRequest);
   const charges = all.filter((c) => !c.afterRequest);
   const anyCancel = charges.some((c) => canceled[c.id]);
-  const decisions: ChargeDecision[] = charges.map((c) => (canceled[c.id] ? { chargeId: c.id, action: "CANCEL", reason: cancelReason.trim() } : { chargeId: c.id, action: "KEEP" }));
+  const decisions: ChargeDecision[] = charges.map((c) => (canceled[c.id] ? { chargeId: c.id, action: "CANCEL", ...reasonBody(cancelReason) } : { chargeId: c.id, action: "KEEP" }));
   const first = studentName.split(" ")[0];
   const describe = (list: typeof all) => list.map((c) => `${chargeMonth(t, c.referenceMonth, c.dueOn)} (${formatCurrency(c.amountCents)})`).join(", ");
   const nameOf = (c: (typeof all)[number]) => chargeName(t, row.modality.name, c);
@@ -65,17 +64,14 @@ export function EndModalityDialog({ studentId, studentName, row, others = [], on
       state={state}
       retry={retry}
       submitLabel={t(`${k}submit`)}
-      canSubmit={!!reason && (!anyCancel || !!cancelReason.trim())}
-      work={() => endModality(studentId, row.id, { reason, note: note.trim() || undefined, ...(decisions.length ? { charges: decisions } : {}) })}
+      canSubmit={reasonValid(reason) && (!anyCancel || reasonValid(cancelReason))}
+      work={() => endModality(studentId, row.id, { reason: reason.code, ...reasonBody(reason), note: note.trim() || undefined, ...(decisions.length ? { charges: decisions } : {}) })}
       onClose={onClose}
       onDone={onDone}
     >
       {(errors) => (
         <>
-          <div>
-            <ChoiceCards legend={t(`${k}reason`)} required columns={2} value={reason} onChange={setReason} options={REASONS.map((r) => ({ value: r, label: t(`${k}reasons.${r}`) }))} />
-            {errors.reason && <p className="text-sm text-danger-foreground">{errors.reason}</p>}
-          </div>
+          <ReasonSelect context="END_MODALITY" label={t(`${k}reason`)} value={reason} onChange={setReason} error={errors.reason} textError={errors.reasonText} />
           <div>
             <label htmlFor={noteId} className="block text-sm font-medium">
               {t(`${k}note`)}
@@ -153,7 +149,7 @@ export function EndModalityDialog({ studentId, studentName, row, others = [], on
               </div>
             ))}
           </div>
-          {anyCancel && <ReasonField label={t(`${k}cancelReason`)} value={cancelReason} onChange={setCancelReason} />}
+          {anyCancel && <ReasonSelect context="CANCEL_CHARGE" label={t(`${k}cancelReason`)} value={cancelReason} onChange={setCancelReason} />}
           <SummaryBox label={t(`${k}summary.label`)} items={summary} />
         </>
       )}

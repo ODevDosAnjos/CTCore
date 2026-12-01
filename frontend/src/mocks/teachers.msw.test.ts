@@ -208,17 +208,17 @@ describe("inativar professor x OpenAPI (RF-PRO-04, CA10)", () => {
     });
     // Corpo: motivo de 3 a 200 e troca só por professor ativo da unidade que ensina a modalidade; nada muda no 400.
     expect((await post(`${JOAO}/deactivate`)).status).toBe(400);
-    expect((await post(`${JOAO}/deactivate`, { reason: "ab" })).status).toBe(400);
-    expect((await post(`${JOAO}/deactivate`, { reason: "x".repeat(201) })).status).toBe(400);
-    const bad = await post(`${JOAO}/deactivate`, { reason: "Mudou de cidade", replacements: [{ classId: preview.headClasses[0].id, teacherId: ANA }] });
+    expect((await post(`${JOAO}/deactivate`, { reason: "NOPE" })).status).toBe(400);
+    expect((await post(`${JOAO}/deactivate`, { reason: "OTHER", reasonText: "x".repeat(201) })).status).toBe(400);
+    const bad = await post(`${JOAO}/deactivate`, { reason: "RESIGNED", replacements: [{ classId: preview.headClasses[0].id, teacherId: ANA }] });
     expect(bad.status).toBe(400);
     expect((await bad.json()).fields[0].field).toBe("replacements");
     expect((await (await fetch(`/api/v1/teachers/${JOAO}`)).json()).status).toBe("ACTIVE");
     await post(`${JOAO}/access`);
-    const done = await post(`${JOAO}/deactivate`, { reason: "Mudou de cidade" });
+    const done = await post(`${JOAO}/deactivate`, { reason: "RESIGNED" });
     expect(done.status).toBe(200);
     expect(await done.json()).toMatchObject({ status: "INACTIVE", access: "ENDED" });
-    expect((await post(`${JOAO}/deactivate`, { reason: "Mudou de cidade" })).status).toBe(409);
+    expect((await post(`${JOAO}/deactivate`, { reason: "RESIGNED" })).status).toBe(409);
     expect((await (await fetch(`/api/v1/teachers/${JOAO}/deactivation`)).json()).canDeactivate).toBe(false);
     expect((await post("00000000-0000-0000-0000-0000000009ff/deactivate")).status).toBe(404);
   });
@@ -226,10 +226,10 @@ describe("inativar professor x OpenAPI (RF-PRO-04, CA10)", () => {
   it("Administrador só inativa quem tem só a unidade dele (403 e canDeactivate falso senão); Professor 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await (await fetch(`/api/v1/teachers/${JOAO}/deactivation`)).json()).canDeactivate).toBe(false);
-    expect((await post(`${JOAO}/deactivate`, { reason: "Mudou de cidade" })).status).toBe(403);
-    expect((await post(`${ANA}/deactivate`, { reason: "Mudou de cidade" })).status).toBe(200);
+    expect((await post(`${JOAO}/deactivate`, { reason: "RESIGNED" })).status).toBe(403);
+    expect((await post(`${ANA}/deactivate`, { reason: "RESIGNED" })).status).toBe(200);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
-    expect((await post(`${JOAO}/deactivate`, { reason: "Mudou de cidade" })).status).toBe(403);
+    expect((await post(`${JOAO}/deactivate`, { reason: "RESIGNED" })).status).toBe(403);
     expect((await fetch(`/api/v1/teachers/${JOAO}/deactivation`)).status).toBe(403);
   });
 });

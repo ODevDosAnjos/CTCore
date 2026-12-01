@@ -1246,7 +1246,7 @@ paths:
     post:
       summary: Cancela uma cobrança em aberto, de qualquer valor e idade (RN-COB-10). Coordenador e Administrador da unidade.
       description: |
-        `reason` é obrigatório, sem espaços nas pontas e de até 200 caracteres (400 no campo `reason`). A cobrança passa a `CANCELED` com motivo, quem
+        `reason` é um código da lista de cancelar cobrança (ENTERED_BY_MISTAKE, NOT_OWED, AGREEMENT, DUPLICATE ou OTHER; 400 no campo `reason`); `reasonText` (3 a 200, sem espaços nas pontas) só vale e é obrigatório com `OTHER` (400 em `reasonText`), nos demais é ignorado e não é gravado. A cobrança passa a `CANCELED` com motivo, quem
         cancelou e quando. Paga, estornada, renegociada ou em conferência: 409 e nada muda. Já cancelada: 200 sem efeito e sem nova auditoria. Duas chamadas
         simultâneas travam a linha: uma efetiva, a outra repete sem efeito. Grava `charge.canceled` na auditoria.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -1271,7 +1271,7 @@ paths:
         As cobranças de `chargeIds` (uma ou mais, em aberto, do mesmo aluno e da mesma unidade, sem repetir) viram `RENEGOTIATED` com o motivo e nascem
         `installments` (1 a 6) cobranças do tipo `INSTALLMENT`, mensais a partir de `firstDueOn` (dia mantido, limitado ao último dia do mês), que somam
         exatamente o total; o resto dos centavos vai para a primeira. `amountCents` só pode diferir da soma das originais quando há uma só original. Total maior
-        que zero e ao menos 1 centavo por parcela; `firstDueOn` não anterior a hoje no fuso da unidade; `reason` como no cancelamento. Violação: 400 com o campo e
+        que zero e ao menos 1 centavo por parcela; `firstDueOn` não anterior a hoje no fuso da unidade; `reason` da lista de renegociar (FINANCIAL_DIFFICULTY, INSTALLMENT_AGREEMENT, VALUE_CORRECTION, DUE_DATE_CHANGE ou OTHER) e `reasonText` como no cancelamento; as originais e as parcelas novas guardam o mesmo código. Violação: 400 com o campo e
         nada muda. Cobrança de outra organização ou de unidade fora do alcance: 404. Alguma não está em aberto: 409. Tudo ou nada, com as linhas travadas.
         Grava `charge.renegotiated` na auditoria.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -1704,7 +1704,7 @@ paths:
     post:
       summary: Cancela a aula (RF-AGE-03). Coordenador, Administrador e Professor com `AGENDA_EDIT`.
       description: |
-        Só aula agendada ou em andamento (concluída ou já cancelada: 409). `reason` é um dos quatro códigos; `reasonText` (até 200) é obrigatório
+        Só aula agendada ou em andamento (concluída ou já cancelada: 409). `reason` é um dos quatro códigos (TEACHER_UNAVAILABLE, HOLIDAY, ACADEMY_EVENT ou OTHER); `reasonText` (3 a 200) é obrigatório
         só em `OTHER` e ignorado nos demais. `channels` escolhe os canais do comunicado (o portal é sempre incluído); o envio é da Sprint 09, aqui
         só vão para a auditoria. Com aula experimental marcada e sem `trialDecision`, 422 em `trialDecision`. Grava `lesson.cancelled`.
         Cancela só a aula do id.
@@ -1747,7 +1747,7 @@ paths:
     post:
       summary: Lança dia ou período sem aula, um por unidade (RF-AGE-05). Coordenador (várias unidades) e Administrador (uma).
       description: |
-        Tudo ou nada. `reason` de 1 a 120 caracteres; `startsOn` hoje ou depois no fuso de cada unidade; `endsOn` não antes de `startsOn`; período de
+        Tudo ou nada. `reason` é um código de recesso e dia sem aula (YEAR_END_BREAK, VACATION, EVENT, MAINTENANCE, LOCAL_HOLIDAY ou OTHER) e `reasonText` (3 a 200) só com `OTHER`; `startsOn` hoje ou depois no fuso de cada unidade; `endsOn` não antes de `startsOn`; período de
         até 90 dias; `holiday` verdadeiro dá origem `HOLIDAY`, senão `COORDINATOR` ou `UNIT`. `classIds` vazio vale para todas as turmas; com
         turmas, só uma unidade e turmas ativas dela (422 em `classIds`; turma de outra organização: 404). `notice.mode` `SCHEDULED` exige `sendAt`
         futuro e antes do início do dia (400 em `notice`); nada é enviado nesta entrega. Cancela as aulas da unidade no período que ainda não
@@ -2224,10 +2224,10 @@ paths:
       summary: Inativa o professor (RF-PRO-04, RN-PRO-05). Coordenador e Administrador.
       description: |
         Muda a situação para `INACTIVE`, encerra o vínculo de Professor na organização (convite pendente é cancelado) e as sessões que
-        dependiam dele; a conta e o cadastro continuam. O corpo traz `reason` (obrigatório, 3 a 200 caracteres, só na auditoria) e `replacements`
+        dependiam dele; a conta e o cadastro continuam. O corpo traz `reason` (obrigatório, um código de RESIGNED, DISMISSED, CONTRACT_ENDED, LEAVE ou OTHER, com `reasonText` de 3 a 200 só no OTHER; só na auditoria) e `replacements`
         (opcional): para cada item, a turma tem o titular trocado por `teacherId` (ativo, da unidade da turma, que ensina a modalidade) e deixa de
         ser "turma sem professor ativo"; as turmas sem item ficam sem titular (RN-PRO-05). O professor sai das turmas em que era auxiliar. Tudo na
-        mesma transação. `reason` ausente ou fora de 3 a 200: 400 em `reason`; `teacherId` inválido: 400 em `replacements`; `classId` que não é
+        mesma transação. `reason` ausente ou fora da lista: 400 em `reason`; `reasonText` fora de 3 a 200 com OTHER: 400 em `reasonText`; `teacherId` inválido: 400 em `replacements`; `classId` que não é
         turma ativa dele como titular (ou é de outra organização): 400 em `replacements`, sem revelar a existência. O Coordenador inativa qualquer
         professor; o Administrador só quem tem todas as unidades entre as dele (senão 403). Professor já inativo: 409. Grava `teacher.deactivated`
         (com o motivo e as turmas afetadas) e `class.updated` por turma trocada, sem e-mail nem telefone.
@@ -2392,7 +2392,7 @@ paths:
       summary: Concede o benefício a uma modalidade da matrícula (RF-BEN-02). Coordenador e Administrador.
       description: |
         Grava o benefício `ACTIVE` na modalidade ativa do aluno. `type` `PERCENT` (inteiro de 1 a 100) ou `AMOUNT` (centavos inteiros de 1 a 99999999);
-        `reason` de 2 a 200 e `decidedBy` de 2 a 80 caracteres; `validUntil` nulo ou de hoje em diante no fuso da unidade. O lançador é a conta da
+        `reason` é um código de conceder benefício (ATHLETE_SCHOLARSHIP, ACADEMY_TEACHER, FAMILY, PARTNERSHIP, FINANCIAL_SITUATION, PROMOTION ou OTHER) e `reasonText` (3 a 200) só com `OTHER`; `decidedBy` de 2 a 80 caracteres; `validUntil` nulo ou de hoje em diante no fuso da unidade. O lançador é a conta da
         sessão (campos extras são ignorados). Havendo benefício ativo na modalidade, só com `replaceExisting` verdadeiro: o atual é encerrado
         ("Substituído por novo benefício") na mesma transação; senão 409 e nada muda. Grava `benefit.granted` (e `benefit.ended`). O Administrador
         só concede em unidade dele (senão 403); aluno ou modalidade inexistente, encerrada, de outro aluno ou de outra organização: 404.
@@ -2414,7 +2414,7 @@ paths:
     post:
       summary: Encerra o benefício (RF-BEN-03). Coordenador e Administrador.
       description: |
-        Define `status` `ENDED` com `ended_at` agora e `end_reason` o motivo (`reason` de 2 a 200 caracteres); só a linha do benefício muda e o
+        Define `status` `ENDED` com `ended_at` agora e `end_reason` o motivo (`reason` é AGREED_TERM_ENDED, CONDITION_CHANGED ou OTHER, com `reasonText` de 3 a 200 só no OTHER); só a linha do benefício muda e o
         encerramento vale a partir da próxima cobrança gerada. Benefício vencido pode ser encerrado; já encerrado: 409. Grava `benefit.ended`.
         O Administrador só encerra em unidade dele (senão 403); inexistente ou de outra organização: 404. Dois pedidos simultâneos: um 200 e um 409.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -2868,7 +2868,7 @@ paths:
       description: |
         Vale na hora: a leitura seguinte já mostra a turma nova. Os outros horários enviados substituem os anteriores. As turmas seguem as regras da
         matrícula (ativas, da unidade e da modalidade da linha, outros horários diferentes da principal; 422). O Administrador só altera modalidade da
-        sua unidade (403 nas demais, RN-ALU-07). Modalidade encerrada, de outro aluno ou de outra organização, 404. Grava `student.class_changed` com o `reason` quando vem (3 a 200 caracteres, senão 400).
+        sua unidade (403 nas demais, RN-ALU-07). Modalidade encerrada, de outro aluno ou de outra organização, 404. Grava `student.class_changed` com o motivo quando vem (código de SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED ou OTHER, mais `reasonText` de 3 a 200 só no OTHER; senão 400).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2893,7 +2893,7 @@ paths:
       description: |
         O plano novo fica em `nextPlan` e vale a partir da próxima cobrança gerada; `plan` não muda até lá. Trocar de novo antes substitui o
         agendamento; pedir o plano atual limpa o agendamento; pedir o plano atual sem agendamento, 422. O plano deve ser ativo, da unidade e da
-        modalidade da linha (422). Administrador só na sua unidade (403). Grava `student.plan_changed` com o `reason` quando vem (3 a 200 caracteres, senão 400).
+        modalidade da linha (422). Administrador só na sua unidade (403). Grava `student.plan_changed` com o motivo quando vem (código de SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED ou OTHER, mais `reasonText` de 3 a 200 só no OTHER; senão 400).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2984,7 +2984,7 @@ paths:
         benefício e mensalidade. Por unidade: dia de vencimento, data da primeira cobrança (hoje no fuso da unidade, com 5 dias de tolerância), taxa de
         matrícula (0 se a unidade não cobra, se o aluno já teve modalidade ali sem ser retorno, ou se isentada), total da primeira cobrança e data
         da segunda cobrança (sugerida ou a escolhida). Exige `STUDENT_MANAGE` em cada unidade (403); aluno, unidade, turma ou plano de outra
-        organização, 404. Isenção sem motivo de 3 a 200 caracteres ou em unidade sem taxa, 422 `feeExemptReason`; segunda cobrança fora de 15 a 60 dias
+        organização, 404. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`; segunda cobrança fora de 15 a 60 dias
         da matrícula, 422 `secondDueOn`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -3108,7 +3108,7 @@ paths:
       summary: Liga um responsável ao aluno (RN-RSP-02, RN-RSP-06). Coordenador e Administrador.
       description: |
         Corpo com os dados do responsável, `financial` (opcional; o primeiro responsável é sempre o financeiro; `true` passa o financeiro
-        ao novo) e `reason` obrigatório (3 a 200 caracteres). Terceiro responsável: 409 `GUARDIAN_LIMIT`; o mesmo responsável já ligado,
+        ao novo) e `reason` obrigatório (GUARDIAN_ADDED, GUARDIAN_REPLACED, DATA_CORRECTION ou OTHER, com `reasonText` de 3 a 200 só no OTHER). Terceiro responsável: 409 `GUARDIAN_LIMIT`; o mesmo responsável já ligado,
         409; CPF e e-mail em conflito com outro cadastro, 409 `GUARDIAN_CONFLICT`. Grava `student.guardian_linked` com o motivo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -3156,7 +3156,7 @@ paths:
     post:
       summary: Desliga o responsável do aluno (RN-RSP-05). Coordenador e Administrador.
       description: |
-        `reason` obrigatório (3 a 200 caracteres), só na auditoria (`student.guardian_unlinked`). Último responsável de aluno menor:
+        `reason` obrigatório (GUARDIAN_REMOVED, ADDED_BY_MISTAKE, NO_LONGER_RESPONSIBLE ou OTHER, com `reasonText` de 3 a 200 só no OTHER), só na auditoria (`student.guardian_unlinked`). Último responsável de aluno menor:
         409 `MINOR_NEEDS_GUARDIAN`. Desligar o financeiro havendo outro passa o financeiro ao que fica. O desligado recebe e-mail neutro,
         sem nome do aluno nem motivo; sem aluno nenhum na organização, o vínculo `GUARDIAN` termina e o convite pendente é cancelado.
         O aluno e o histórico nunca são excluídos.
@@ -3172,7 +3172,8 @@ paths:
               type: object
               required: [reason]
               properties:
-                reason: { type: string, minLength: 3, maxLength: 200 }
+                reason: { type: string, enum: [GUARDIAN_REMOVED, ADDED_BY_MISTAKE, NO_LONGER_RESPONSIBLE, OTHER] }
+                reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
       responses:
         '200':
           description: Aluno com os responsáveis atualizados.
@@ -3889,9 +3890,9 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
   /portal-requests/{id}/refuse:
     post:
-      summary: Recusa o pedido com mensagem ao aluno (RF-MAT-04). Coordenador e Administrador.
+      summary: Recusa o pedido com o motivo da lista (RF-MAT-04). Coordenador e Administrador.
       description: |
-        `message` obrigatória, de 3 a 500 caracteres (senão 400 e o pedido segue aberto); o pedido fica `REFUSED` e a mensagem vai por e-mail à conta que pediu. Recusar o
+        `reason` é um código da lista de recusa (NOT_ELIGIBLE, HAS_OVERDUE, NO_VACANCY, SCHEDULE_CONFLICT ou OTHER; senão 400 em `reason` e o pedido segue aberto) e `reasonText` (3 a 200) é obrigatório só com `OTHER`; o pedido fica `REFUSED` e o rótulo do motivo (ou o texto do `OTHER`) vai por e-mail à conta que pediu. Recusar o
         encerramento devolve a modalidade a Ativa (sem "Encerramento solicitado"). Pedido já decidido ou expirado: 409 `REQUEST_NOT_OPEN`. Grava `portal_request.refused`
         sem o texto livre.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -3899,7 +3900,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/PortalRequestDecision' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/PortalRequestRefuseInput' } } }
       responses:
         '200':
           description: Pedido recusado.
@@ -4015,7 +4016,7 @@ paths:
     post:
       summary: Recusa o comprovante com motivo (RN-COB-13). Coordenador e Administrador.
       description: |
-        `reason` obrigatório, de 3 a 200 caracteres (senão 400 e o comprovante segue pendente). O comprovante fica `REFUSED`, a cobrança volta a `OPEN` e os dias em conferência
+        `reason` obrigatório, um código de UNREADABLE, WRONG_VALUE, WRONG_CHARGE, NOT_RECEIVED ou OTHER (com `reasonText` de 3 a 200 só no OTHER; senão 400 e o comprovante segue pendente). O comprovante fica `REFUSED`, a cobrança volta a `OPEN` e os dias em conferência
         (data local da unidade) somam em `block_pause_days`, adiando o bloqueio (RN-INA-02); o motivo vai por e-mail à conta que enviou. Comprovante já decidido: 409
         `PROOF_NOT_PENDING`. Fora do alcance ou de outra organização: 404. Grava `payment_proof.refused`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -4804,7 +4805,8 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, maxLength: 200 }
+        reason: { type: string, enum: [ENTERED_BY_MISTAKE, NOT_OWED, AGREEMENT, DUPLICATE, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: Obrigatório em `OTHER`; ignorado nos demais. }
         referenceMonth: { type: string, format: date, description: 'Mês que a tela mostrou; se o ponteiro já andou, 409.' }
     NextChargeCanceled:
       type: object
@@ -5049,13 +5051,14 @@ components:
         startsAt: { type: string, example: '19:00' }
         endsAt: { type: string, example: '20:00' }
         teacherId: { type: string, format: uuid }
-        reason: { type: string, maxLength: 200, description: Obrigatório para aula concluída. }
+        reason: { type: string, enum: [WRONG_TEACHER_RECORDED, SUBSTITUTE_NOT_RECORDED, OTHER], description: Obrigatório para aula concluída (de 3 a 200 em `reasonText` com OTHER) }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     LessonCancelInput:
       type: object
       required: [reason]
       properties:
         reason: { type: string, enum: [TEACHER_UNAVAILABLE, HOLIDAY, ACADEMY_EVENT, OTHER] }
-        reasonText: { type: string, maxLength: 200, description: Obrigatório em `OTHER`; ignorado nos demais. }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
         channels: { type: array, items: { type: string, enum: [EMAIL, WHATSAPP] } }
         trialDecision: { type: string, enum: [REBOOK, CANCEL_TRIALS], description: Obrigatório se a aula tem experimental marcada. }
     NoClassDay:
@@ -5078,7 +5081,8 @@ components:
         unitIds: { type: array, items: { type: string, format: uuid }, description: Uma unidade (Administrador) ou várias (Coordenador). Ignorado na edição. }
         startsOn: { type: string, format: date }
         endsOn: { type: string, format: date }
-        reason: { type: string, minLength: 1, maxLength: 120 }
+        reason: { type: string, enum: [YEAR_END_BREAK, VACATION, EVENT, MAINTENANCE, LOCAL_HOLIDAY, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
         holiday: { type: boolean, description: Verdadeiro ao confirmar feriado sugerido; origem `HOLIDAY`. }
         classIds: { type: array, items: { type: string, format: uuid }, description: Vazio ou ausente = todas as turmas. }
         notice: { $ref: '#/components/schemas/NoClassDayNoticeInput' }
@@ -5092,13 +5096,14 @@ components:
         sentAt: { type: string, format: date-time, nullable: true, description: Instante do envio do comunicado do dia; nulo antes do envio. }
     NoClassDayItem:
       type: object
-      required: [id, unit, startsOn, endsOn, reason, origin, allClasses, classes, notice, cancelledLessons, canEdit, unitsInBatch]
+      required: [id, unit, startsOn, endsOn, reason, reasonText, origin, allClasses, classes, notice, cancelledLessons, canEdit, unitsInBatch]
       properties:
         id: { type: string, format: uuid }
         unit: { $ref: '#/components/schemas/ClassRef' }
         startsOn: { type: string, format: date }
         endsOn: { type: string, format: date }
-        reason: { type: string }
+        reason: { type: string, nullable: true, description: "Código do motivo; nulo em dia antigo (texto livre, só em `reasonText`)." }
+        reasonText: { type: string, nullable: true, description: "Texto do `OTHER` (ou o texto antigo); nulo nos demais." }
         origin: { type: string, enum: [HOLIDAY, COORDINATOR, UNIT] }
         allClasses: { type: boolean }
         classes: { type: array, items: { $ref: '#/components/schemas/ClassRef' }, description: Vazio quando `allClasses`. }
@@ -5324,7 +5329,7 @@ components:
                   changedBy: { type: string, nullable: true }
     BenefitRow:
       type: object
-      required: [id, student, unit, modality, type, value, reason, decidedBy, grantedBy, validUntil, status, high, monthlyValueCents, planValueCents, nextChargeMonth]
+      required: [id, student, unit, modality, type, value, reason, reasonText, decidedBy, grantedBy, validUntil, status, high, monthlyValueCents, planValueCents, nextChargeMonth]
       properties:
         id: { type: string, format: uuid }
         student: { $ref: '#/components/schemas/ClassRef' }
@@ -5332,7 +5337,8 @@ components:
         modality: { $ref: '#/components/schemas/ClassRef' }
         type: { type: string, enum: [PERCENT, AMOUNT] }
         value: { type: integer, format: int64, description: 'Percentual inteiro de 1 a 100 em PERCENT; centavos em AMOUNT.' }
-        reason: { type: string }
+        reason: { type: string, nullable: true, description: "Código do motivo; nulo em benefício antigo (texto livre, só em `reasonText`)." }
+        reasonText: { type: string, nullable: true, description: "Texto do `OTHER` (ou o texto antigo); nulo nos demais." }
         decidedBy: { type: string }
         grantedBy: { type: string, nullable: true, description: Nome da conta que lançou. }
         validUntil: { type: string, format: date, nullable: true, description: Nulo é sem prazo; vale até o fim do dia. }
@@ -5355,7 +5361,8 @@ components:
         - type: object
           required: [reason, decidedBy]
           properties:
-            reason: { type: string, minLength: 2, maxLength: 200 }
+            reason: { type: string, enum: [ATHLETE_SCHOLARSHIP, ACADEMY_TEACHER, FAMILY, PARTNERSHIP, FINANCIAL_SITUATION, PROMOTION, OTHER] }
+            reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
             decidedBy: { type: string, minLength: 2, maxLength: 80 }
             validUntil: { type: string, format: date, nullable: true, description: 'Nulo é sem prazo; senão hoje ou depois, no fuso da unidade.' }
             replaceExisting: { type: boolean, description: 'Confirma encerrar o benefício ativo da modalidade (D3). Sem isso, havendo ativo, 409.' }
@@ -5364,7 +5371,8 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, minLength: 2, maxLength: 200 }
+        reason: { type: string, enum: [AGREED_TERM_ENDED, CONDITION_CHANGED, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     BenefitPreview:
       type: object
       required: [plan, current, newMonthlyValueCents, effectiveFrom, replaces, high]
@@ -5454,7 +5462,8 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, minLength: 3, maxLength: 200 }
+        reason: { type: string, enum: [RESIGNED, DISMISSED, CONTRACT_ENDED, LEAVE, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
         replacements:
           type: array
           items:
@@ -5847,7 +5856,8 @@ components:
         email: { type: string, format: email }
         phone: { type: string, description: Celular com DDD. }
         financial: { type: boolean, description: "Em `POST /students`, exatamente um dos dois; em ligar, opcional." }
-        reason: { type: string, minLength: 3, maxLength: 200, description: Obrigatório ao ligar pela rota de responsáveis; vai para a auditoria. }
+        reason: { type: string, enum: [GUARDIAN_ADDED, GUARDIAN_REPLACED, DATA_CORRECTION, OTHER], description: Obrigatório ao ligar pela rota de responsáveis; vai para a auditoria }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     StudentInput:
       type: object
       required: [registeredUnitId, name, birthDate, postalCode, street, number, district, city, state]
@@ -6031,7 +6041,8 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, minLength: 1, maxLength: 200, description: Sem espaços nas pontas. }
+        reason: { type: string, enum: [ENTERED_BY_MISTAKE, NOT_OWED, AGREEMENT, DUPLICATE, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`, sem espaços nas pontas; ignorado nos demais." }
     ChargeRenegotiateInput:
       type: object
       required: [chargeIds, firstDueOn, installments, reason]
@@ -6040,7 +6051,8 @@ components:
         amountCents: { type: integer, format: int64, minimum: 1, maximum: 10000000, nullable: true, description: Só difere da soma das originais com uma única original; o teto é o da cobrança avulsa (acima dá 400 em `amountCents`). }
         firstDueOn: { type: string, format: date }
         installments: { type: integer, minimum: 1, maximum: 6 }
-        reason: { type: string, minLength: 1, maxLength: 200 }
+        reason: { type: string, enum: [FINANCIAL_DIFFICULTY, INSTALLMENT_AGREEMENT, VALUE_CORRECTION, DUE_DATE_CHANGE, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: Obrigatório em `OTHER`; ignorado nos demais. }
     ChargeRef:
       type: object
       required: [id, type, referenceMonth, dueOn, amountCents, status]
@@ -6249,7 +6261,7 @@ components:
               result: { type: string, enum: [SENT, NO_ADDRESS, EMAIL_PROBLEM, NOT_OPEN, RECENT] }
     ChargeDetail:
       type: object
-      required: [charge, createdOn, toleranceDays, composition, payer, origin, replacedBy, reason, canceledAt, canceledBy, payments, reminders, actions]
+      required: [charge, createdOn, toleranceDays, composition, payer, origin, replacedBy, reason, reasonText, canceledAt, canceledBy, payments, reminders, actions]
       properties:
         charge: { $ref: '#/components/schemas/ChargeRow' }
         createdOn: { type: string, format: date, description: "Data em que a cobrança foi gerada, no fuso da unidade." }
@@ -6273,7 +6285,8 @@ components:
             email: { type: string, nullable: true, description: "E-mail do pagador (aluno ou responsável); null se não cadastrado." }
         origin: { allOf: [{ $ref: '#/components/schemas/ChargeRef' }], nullable: true, description: A cobrança que esta substituiu. }
         replacedBy: { type: array, items: { $ref: '#/components/schemas/ChargeRef' }, description: "As cobranças que substituíram esta, quando renegociada." }
-        reason: { type: string, nullable: true, description: Motivo do cancelamento ou da renegociação. }
+        reason: { type: string, nullable: true, description: "Código do motivo do cancelamento ou da renegociação; nulo em cobrança antiga (texto livre, só em `reasonText`)." }
+        reasonText: { type: string, nullable: true, description: "Texto do `OTHER` (ou o texto antigo); nulo nos demais." }
         canceledAt: { type: string, format: date-time, nullable: true }
         canceledBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
         payments:
@@ -6363,13 +6376,15 @@ components:
       properties:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid }, description: Substitui os outros horários; vazio ou ausente remove todos. }
-        reason: { type: string, minLength: 3, maxLength: 200, nullable: true, description: Motivo da troca; vai só para a auditoria (não volta em resposta). Vazio vira ausente. }
+        reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     EnrollmentPlanChange:
       type: object
       required: [planId]
       properties:
         planId: { type: string, format: uuid }
-        reason: { type: string, minLength: 3, maxLength: 200, nullable: true, description: Motivo da troca; vai só para a auditoria (não volta em resposta). Vazio vira ausente. }
+        reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     EnrollmentTransfer:
       type: object
       required: [unitId, primaryClassId, planId]
@@ -6379,12 +6394,14 @@ components:
         otherClassIds: { type: array, items: { type: string, format: uuid } }
         planId: { type: string, format: uuid }
         dueDay: { type: integer, minimum: 1, maximum: 28, nullable: true, description: Obrigatório se o aluno não tem outra modalidade ativa na unidade nova; senão herda o dia. }
-        reason: { type: string, minLength: 3, maxLength: 200, nullable: true, description: Motivo da troca; vai só para a auditoria (não volta em resposta). Vazio vira ausente. }
+        reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     ModalityEndInput:
       type: object
       required: [reason]
       properties:
         reason: { type: string, enum: [CITY_CHANGE, FINANCIAL, SCHEDULE, INJURY, DISSATISFACTION, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
         note: { type: string, maxLength: 500, nullable: true, description: "Texto livre, sem espaços nas pontas; vazia vira ausente. Não vai para a auditoria." }
         charges:
           type: array
@@ -6395,7 +6412,8 @@ components:
             properties:
               chargeId: { type: string, format: uuid }
               action: { type: string, enum: [KEEP, CANCEL] }
-              reason: { type: string, maxLength: 200, nullable: true, description: Obrigatório no CANCEL. }
+              reason: { type: string, enum: [ENTERED_BY_MISTAKE, NOT_OWED, AGREEMENT, DUPLICATE, OTHER], nullable: true, description: Obrigatório no CANCEL }
+              reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     EndPreview:
       type: object
       required: [openCharges]
@@ -6451,7 +6469,8 @@ components:
       properties:
         type: { type: string, enum: [PERCENT, AMOUNT] }
         value: { type: integer, description: 'Percentual de 1 a 100 ou centavos (em AMOUNT, até o valor do plano escolhido; acima dá 400 em `value`).' }
-        reason: { type: string }
+        reason: { type: string, enum: [ATHLETE_SCHOLARSHIP, ACADEMY_TEACHER, FAMILY, PARTNERSHIP, FINANCIAL_SITUATION, PROMOTION, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
         decidedBy: { type: string }
         validUntil: { type: string, format: date, nullable: true }
         teacherId: { type: string, format: uuid, nullable: true }
@@ -6481,7 +6500,8 @@ components:
       properties:
         unitId: { type: string, format: uuid }
         feeExempt: { type: boolean, nullable: true }
-        feeExemptReason: { type: string, nullable: true }
+        feeExemptReason: { type: string, enum: [PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY, OTHER], nullable: true }
+        feeExemptReasonText: { type: string, minLength: 3, maxLength: 200, nullable: true, description: "Obrigatório em `OTHER`; ignorado nos demais." }
         secondDueOn: { type: string, format: date, nullable: true }
     EnrollmentConclusionRequest:
       type: object
@@ -6502,7 +6522,7 @@ components:
         monthlyCents: { type: integer, format: int64 }
     EnrollmentPreviewUnit:
       type: object
-      required: [unitId, unitName, dueDay, firstDueOn, toleranceDays, feeCents, feeExempt, feeExemptReason, firstChargeCents, secondDueOn, suggestedSecondDueOn]
+      required: [unitId, unitName, dueDay, firstDueOn, toleranceDays, feeCents, feeExempt, feeExemptReason, feeExemptReasonText, firstChargeCents, secondDueOn, suggestedSecondDueOn]
       properties:
         unitId: { type: string, format: uuid }
         unitName: { type: string }
@@ -6512,6 +6532,7 @@ components:
         feeCents: { type: integer, format: int64, description: "Taxa a cobrar, já sem a isenção." }
         feeExempt: { type: boolean }
         feeExemptReason: { type: string, nullable: true }
+        feeExemptReasonText: { type: string, nullable: true }
         firstChargeCents: { type: integer, format: int64 }
         secondDueOn: { type: string, format: date }
         suggestedSecondDueOn: { type: string, format: date }
@@ -6680,13 +6701,14 @@ components:
               emailProblem: { type: boolean }
     StudentHistoryEntry:
       type: object
-      required: [action, at, actor, actorProfile, reason]
+      required: [action, at, actor, actorProfile, reason, reasonText]
       properties:
         action: { type: string, description: 'Código da ação, ex.: student.created.' }
         at: { type: string, format: date-time }
         actor: { type: string, nullable: true }
         actorProfile: { type: string, nullable: true }
         reason: { type: string, nullable: true }
+        reasonText: { type: string, nullable: true, description: "Texto do `OTHER` (ou o texto antigo); nulo nos demais." }
     StudentHistoryList:
       allOf:
         - $ref: '#/components/schemas/Page'
@@ -7278,7 +7300,8 @@ components:
         targetPlanId: { type: string, format: uuid }
         targetUnitId: { type: string, format: uuid }
         targetModalityId: { type: string, format: uuid }
-        reason: { type: string, enum: [CITY_CHANGE, FINANCIAL, SCHEDULE, INJURY, DISSATISFACTION, OTHER], description: Motivo do encerramento (RN-MAT-17). }
+        reason: { type: string, enum: [CITY_CHANGE, FINANCIAL, SCHEDULE, INJURY, DISSATISFACTION, OTHER], description: Motivo do encerramento (RN-MAT-17) }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
         note: { type: string, maxLength: 500, description: "Mensagem opcional do aluno; texto puro, nunca vai para auditoria nem notificação." }
     PortalRequest:
       type: object
@@ -7301,8 +7324,10 @@ components:
         targetUnitId: { type: string, nullable: true, format: uuid }
         targetUnit: { type: string, nullable: true }
         reason: { type: string, nullable: true }
+        reasonText: { type: string, nullable: true }
         note: { type: string, nullable: true }
-        response: { type: string, nullable: true, description: Mensagem da gestão ao decidir. }
+        response: { type: string, nullable: true, description: "Mensagem da gestão ao aprovar; ao recusar, o texto do `OTHER` (ou o texto antigo)." }
+        responseCode: { type: string, nullable: true, description: "Código do motivo da recusa; nulo nos demais e em recusa antiga." }
         createdAt: { type: string, format: date-time }
         decidedAt: { type: string, nullable: true, format: date-time }
         expiresAt: { type: string, format: date, description: "Data em que o pedido expira, na data da unidade: criação + 30 dias (+ 8 dias no encerramento, quando a modalidade é encerrada sozinha)." }
@@ -7344,7 +7369,7 @@ components:
         sentAt: { type: string, format: date-time }
     PaymentProof:
       type: object
-      required: [id, chargeId, studentId, studentName, studentPhotoUrl, unitId, unit, reference, amountCents, dueOn, sentAt, status, contentType, imageUrl, refusalReason, decidedAt, unitPixKey]
+      required: [id, chargeId, studentId, studentName, studentPhotoUrl, unitId, unit, reference, amountCents, dueOn, sentAt, status, contentType, imageUrl, refusalReason, refusalReasonText, decidedAt, unitPixKey]
       properties:
         id: { type: string, format: uuid }
         chargeId: { type: string, format: uuid }
@@ -7361,6 +7386,7 @@ components:
         contentType: { type: string }
         imageUrl: { type: string, nullable: true, description: URL assinada e temporária; nula se o arquivo não está no armazenamento. }
         refusalReason: { type: string, nullable: true }
+        refusalReasonText: { type: string, nullable: true }
         decidedAt: { type: string, nullable: true, format: date-time }
         unitPixKey: { type: string, nullable: true, description: Chave Pix cadastrada da unidade (só na gestão). }
     PaymentProofList:
@@ -7377,7 +7403,8 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, minLength: 3, maxLength: 200 }
+        reason: { type: string, enum: [UNREADABLE, WRONG_VALUE, WRONG_CHARGE, NOT_RECEIVED, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     PaymentProofConfirmed:
       type: object
       required: [proof, payment]
@@ -7443,10 +7470,16 @@ components:
       properties:
         modalities: { type: array, items: { $ref: '#/components/schemas/PortalRequestModality' } }
         offers: { type: array, items: { $ref: '#/components/schemas/PortalRequestOffer' }, description: "Unidade e modalidade ofertadas que o aluno ainda não tem ativa." }
+    PortalRequestRefuseInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, enum: [NOT_ELIGIBLE, HAS_OVERDUE, NO_VACANCY, SCHEDULE_CONFLICT, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     PortalRequestDecision:
       type: object
       properties:
-        message: { type: string, maxLength: 500, description: "Mensagem ao aluno. Obrigatória (3 a 500 caracteres) ao recusar; opcional ao aprovar." }
+        message: { type: string, maxLength: 500, description: "Mensagem opcional ao aluno ao aprovar." }
   responses:
     BadRequest:
       description: Dados inválidos (VALIDATION_ERROR) ou requisição ilegível (MALFORMED_REQUEST).

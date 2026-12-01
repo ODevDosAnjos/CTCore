@@ -82,7 +82,7 @@ test("@critical Coordenador inativa um professor", async ({ page }) => {
 
   await page.getByRole("button", { name: "Inativar" }).click();
   const dialog = page.getByRole("dialog", { name: "Inativar João Pereira" });
-  await dialog.getByLabel("Motivo *").fill("Saiu da academia");
+  await dialog.getByLabel("Motivo *").selectOption("RESIGNED");
   await dialog.getByRole("button", { name: "Inativar professor" }).click();
   await expect(page.getByRole("button", { name: "Inativar", exact: true })).toBeDisabled();
   await expect(page.getByRole("dialog", { name: "Inativar João Pereira" })).toHaveCount(0);

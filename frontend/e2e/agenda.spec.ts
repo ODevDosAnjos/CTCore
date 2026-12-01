@@ -48,7 +48,7 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await page.getByRole("link", { name: /Jiu-Jitsu Adulto/ }).last().click();
   await page.getByRole("button", { name: "Cancelar aula" }).click();
   const cancel = page.getByRole("dialog", { name: "Cancelar aula" });
-  await cancel.getByRole("radio", { name: "Feriado" }).check();
+  await cancel.getByLabel("Motivo *", { exact: true }).selectOption("HOLIDAY");
   await cancel.getByRole("button", { name: "Cancelar aula" }).click();
   await expect(page.getByText("Aviso pronto")).toBeVisible();
   await expect(page.getByText("Cancelada").first()).toBeVisible();

@@ -116,7 +116,7 @@ export const casos: Caso[] = [
   { nome: "cobrancas-previa", rota: "/cobrancas/previa", perfil: admin },
   { nome: "pedidos", rota: "/pedidos", perfil: ana },
   { nome: "pedido-recusar", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Recusar" }] }, // #471: primeira linha (troca de turma)
-  { nome: "pedidos-aviso", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Recusar" }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  { nome: "pedidos-aviso", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Recusar" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "pedido-trocar-turma", rota: "/alunos/00000000-0000-0000-0000-000000000701?pedido=00000000-0000-0000-0000-00000000f0c1", perfil: ana, aguardar: '[role="dialog"]' },
   // Comunicados (#491): lista, formulário, janelas de cancelar e da organização inteira, faixa do limite e os dois de celular (390 px)
   { nome: "comunicados", rota: "/comunicados", perfil: ana, comunicadosCanvas: "lista" },
@@ -219,16 +219,16 @@ export const casos: Caso[] = [
   { nome: "aula-editar-seguintes", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-02-19:00", perfil: ana, passos: [{ clicar: "Editar" }, { clicar: "Esta e as seguintes", papel: "radio" }] },
   { nome: "aula-corrigir", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-10-28-19:00", perfil: ana, passos: [{ clicar: "Corrigir professor" }] },
   { nome: "aula-avisar-turma", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000602-2026-10-29-18:00", perfil: ana, feriadoHoje: true, passos: [{ clicar: "Avisar turma" }] },
-  { nome: "dia-sem-aula-novo", rota: "/dias-sem-aula", perfil: ana, dias: true, passos: [{ clicar: "Novo dia sem aula" }, { preencher: ["De *", "2026-12-24"] }, { preencher: ["Até (opcional)", "2027-01-03"] }, { preencher: ["Motivo *", "Recesso de fim de ano"] }] },
+  { nome: "dia-sem-aula-novo", rota: "/dias-sem-aula", perfil: ana, dias: true, passos: [{ clicar: "Novo dia sem aula" }, { preencher: ["De *", "2026-12-24"] }, { preencher: ["Até (opcional)", "2027-01-03"] }, { escolher: ["Motivo *", "Recesso de fim de ano"] }] },
   // Planos, alunos, matrícula, benefícios e termos (#421). Janelas abrem pelos passos.
   // Sem caso: trocar turma/plano, transferir, encerrar e passos da matrícula (id gerado ou fluxo longo no MSW); GM* são as mesmas telas a 390 px (D1).
   { nome: "plano-novo", rota: "/planos", perfil: ana, passos: [{ clicar: "Novo plano" }] },
   { nome: "plano-editar", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Adulto 3x" }, { preencher: ["Novo valor *", "19500"] }], aguardar: "#plan-form" }, // #480: com valor novo, como no canvas, para mostrar o aviso e as escolhas do reajuste
   { nome: "plano-desativar", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Adulto livre" }, { clicar: "Desativar plano" }] },
   { nome: "plano-desativado", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Adulto 2x \\(antigo\\)" }], aguardar: "#plan-history-title" },
-  { nome: "beneficio-conceder", rota: "/beneficios", perfil: ana, beneficios: "davi", passos: [{ clicar: "Conceder benefício" }, ...escolhaDavi, { preencher: ["Percentual", "70"] }, { escolher: ["Decidido por *", "Marcos Leão"] }, { preencher: ["Validade", "2026-12-31"] }, { preencher: ["Motivo *", "Atleta da equipe kids · campeão estadual"] }] },
-  { nome: "beneficio-substituir", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Conceder benefício" }, { preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Marina" ] }, { clicar: "Marina Teixeira" }, { escolher: ["Modalidade", "Jiu-Jitsu"] }, { preencher: ["Percentual", "50"] }, { escolher: ["Decidido por *", "Ana"] }, { preencher: ["Motivo *", "Auxilia na turma Kids"] }, { clicar: "Conceder benefício" }] },
-  { nome: "beneficio-encerrar", rota: "/beneficios", perfil: ana, beneficios: "lista", passos: [{ clicar: "Encerrar o benefício de Marina Teixeira" }, { preencher: ["Motivo *", "Indicações não se matricularam"] }] },
+  { nome: "beneficio-conceder", rota: "/beneficios", perfil: ana, beneficios: "davi", passos: [{ clicar: "Conceder benefício" }, ...escolhaDavi, { preencher: ["Percentual", "70"] }, { escolher: ["Decidido por *", "Marcos Leão"] }, { preencher: ["Validade", "2026-12-31"] }, { escolher: ["Motivo *", "Bolsa atleta"] }] },
+  { nome: "beneficio-substituir", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Conceder benefício" }, { preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Marina" ] }, { clicar: "Marina Teixeira" }, { escolher: ["Modalidade", "Jiu-Jitsu"] }, { preencher: ["Percentual", "50"] }, { escolher: ["Decidido por *", "Ana"] }, { escolher: ["Motivo *", "Professor da academia"] }, { clicar: "Conceder benefício" }] },
+  { nome: "beneficio-encerrar", rota: "/beneficios", perfil: ana, beneficios: "lista", passos: [{ clicar: "Encerrar o benefício de Marina Teixeira" }, { escolher: ["Motivo *", "Mudança de condição"] }] },
   // Cobranças, comunicação, notificações e pedidos (#422). Janelas abrem pelos passos.
   // Sem caso: recusar pedido e recusar comprovante (o MSW não tem pedido nem comprovante em aberto), recibo público (o MSW começa sem recibo, o código nasce no pagamento), painel da cobrança, registrar pagamento, cancelar, alterar vencimento e renegociar (id gerado ou fluxo longo), lembrete (seleção em lote) e imagem do comprovante; GM* são as mesmas telas a 390 px (D1).
   { nome: "cobranca-avulsa", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Nova cobrança" }] },

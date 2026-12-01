@@ -1,3 +1,4 @@
+import { reasonLabel } from "@/features/reasons/reasonLabel";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 
@@ -12,7 +13,8 @@ export interface NoClassDayItem {
   unit: Choice;
   startsOn: string;
   endsOn: string;
-  reason: string;
+  reason: string | null;
+  reasonText: string | null;
   origin: "HOLIDAY" | "COORDINATOR" | "UNIT";
   allClasses: boolean;
   classes: Choice[];
@@ -43,6 +45,7 @@ export interface NoClassDayInput {
   startsOn: string;
   endsOn: string;
   reason: string;
+  reasonText?: string;
   holiday?: boolean;
   classIds?: string[];
   notice: { mode: NoticeMode; sendAt?: string };
@@ -120,3 +123,6 @@ export function usePreview(unitIds: string[], startsOn: string, endsOn: string, 
     retry: () => setTick((n) => n + 1),
   };
 }
+
+/** O motivo que as telas mostram: o rótulo do código, o texto do "Outro" ou o texto antigo. */
+export const dayReason = (t: (key: string) => string, d: Pick<NoClassDayItem, "reason" | "reasonText">) => reasonLabel(t, d.reason, d.reasonText);

@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 class PaymentProofController {
     record ConfirmBody(Boolean sendReceipt) {}
 
-    record RefuseBody(String reason) {}
+    record RefuseBody(String reason, String reasonText) {}
 
     private final PaymentProofs proofs;
 
@@ -48,6 +48,6 @@ class PaymentProofController {
     @PostMapping("/{id}/refuse")
     PaymentProofs.Proof refuse(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody(required = false) RefuseBody body,
             HttpServletRequest request) {
-        return proofs.refuse(who, id, body == null ? null : body.reason(), request.getRemoteAddr());
+        return proofs.refuse(who, id, body == null ? null : body.reason(), body == null ? null : body.reasonText(), request.getRemoteAddr());
     }
 }

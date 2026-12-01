@@ -1,3 +1,4 @@
+import { reasonLabel } from "@/features/reasons/reasonLabel";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { DataTable, type Column } from "@/components/query/DataTable";
@@ -14,7 +15,7 @@ import { formatDate } from "@/lib/format";
 // Nota sob a situação (R5, D11): prazo do aberto e resposta da academia no recusado; aprovado, expirado e encerrado só a situação.
 function note(t: TFunction, r: PortalRequest): string | null {
   if (r.status === "OPEN") return requestDeadline(t, r);
-  if (r.status === "REFUSED" && r.response) return t("portalOwn.notes.response", { response: r.response });
+  if (r.status === "REFUSED" && (r.response || r.responseCode)) return t("portalOwn.notes.response", { response: reasonLabel(t, r.responseCode, r.response) });
   return null;
 }
 

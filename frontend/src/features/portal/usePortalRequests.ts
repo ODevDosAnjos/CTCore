@@ -47,6 +47,7 @@ export interface NewRequest {
   targetUnitId?: string;
   targetModalityId?: string;
   reason?: string;
+  reasonText?: string;
   note?: string;
 }
 

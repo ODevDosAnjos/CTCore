@@ -3,6 +3,8 @@ import { isStrongPassword } from "@/features/auth/PasswordRules";
 import { isValidCpf, isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits } from "@/components/fields/masks";
 import { nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { mockPermissions } from "./permissions";
+import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
+import type { ReasonContext } from "@/features/reasons/reasons";
 import { comEstadoForcado } from "./cenarios/estado";
 import { alunosCenario } from "./cenarios/alunos";
 import { cobrancasCenario } from "./cenarios/cobrancas";
@@ -517,7 +519,8 @@ const benefitRow = ({ planIndex, student, ...b }: (typeof mockBenefits)[number])
     modality: modalityCatalog[plan.modalityIndex],
     type: b.type,
     value: b.value,
-    reason: b.reason,
+    reason: null as string | null,
+    reasonText: b.reason as string | null,
     decidedBy: b.decidedBy,
     grantedBy: "Gestora Fictícia",
     validUntil: b.validUntil,
@@ -532,9 +535,9 @@ export type MockBenefit = Omit<ReturnType<typeof benefitRow>, "planValueCents"> 
 const initialBenefits = (): MockBenefit[] => mockBenefits.map((b) => ({ ...benefitRow(b), rowId: null }));
 let benefitRows = initialBenefits();
 const publicBenefit = (b: MockBenefit) => {
-  const { id, student, unit, modality, type, value, reason, decidedBy, grantedBy, validUntil, status, high, monthlyValueCents } = b;
+  const { id, student, unit, modality, type, value, reason, reasonText, decidedBy, grantedBy, validUntil, status, high, monthlyValueCents } = b;
   // RF-BEN-03: o mês a partir do qual o encerramento vale segue a regra da prévia (vencimento no dia 5 nos dados fictícios).
-  return { id, student, unit, modality, type, value, reason, decidedBy, grantedBy, validUntil, status, high, monthlyValueCents, planValueCents: b.planValueCents ?? 0, nextChargeMonth: benefitEffectiveFrom(5) };
+  return { id, student, unit, modality, type, value, reason, reasonText, decidedBy, grantedBy, validUntil, status, high, monthlyValueCents, planValueCents: b.planValueCents ?? 0, nextChargeMonth: benefitEffectiveFrom(5) };
 };
 const visibleBenefits = (role: string | undefined) =>
   benefitRows.filter((b) => role === "COORDINATOR" || b.unit.id === ADMIN_UNIT).map(publicBenefit);
@@ -795,7 +798,7 @@ const lessonEdits = new Map<string, LessonEdit>();
 export type MockAdhoc = { id: string; unitId: string; title: string; modalityId: string; date: string; startsAt: string; endsAt: string; teacherId: string; visibilityClassId: string | null };
 let mockAdhoc: MockAdhoc[] = [];
 // RF-AGE-05: dias sem aula lançados no simulado. As aulas deles não têm linha própria: nascem canceladas pelo dia que as cobre (como o gerador do servidor).
-type MockDay = { id: string; unitId: string; startsOn: string; endsOn: string; reason: string; origin: "HOLIDAY" | "COORDINATOR" | "UNIT"; classIds: string[]; noticeMode: string; noticeAt: string | null; batchId?: string; sentAt?: string };
+type MockDay = { id: string; unitId: string; startsOn: string; endsOn: string; reason: string; reasonCode?: string; reasonText?: string | null; origin: "HOLIDAY" | "COORDINATOR" | "UNIT"; classIds: string[]; noticeMode: string; noticeAt: string | null; batchId?: string; sentAt?: string };
 // RF-AGE-05 (#474): feriados que a unidade ignorou ("Ignorar" não tem desfazer na tela).
 let mockIgnoredHolidays: { unitId: string; date: string }[] = [];
 let mockNoClassDays: MockDay[] = [];
@@ -976,7 +979,8 @@ const dayItem = (d: MockDay, today: string) => ({
   unit: { id: d.unitId, name: units.find((u) => u.id === d.unitId)!.name },
   startsOn: d.startsOn,
   endsOn: d.endsOn,
-  reason: d.reason,
+  reason: d.reasonCode ?? null,
+  reasonText: d.reasonCode ? (d.reasonCode === "OTHER" ? d.reasonText ?? null : null) : d.reason,
   origin: d.origin,
   allClasses: d.classIds.length === 0,
   classes: d.classIds.map((id) => mockClasses.find((c) => c.id === id)!).map((c) => ({ id: c.id, name: c.name })),
@@ -1122,17 +1126,17 @@ const enrollmentView = (studentId: string) => {
     })),
   };
 };
-type ModalityBody = { unitId?: string; modalityId?: string; primaryClassId?: string; otherClassIds?: string[] | null; planId?: string; dueDay?: number | null; reason?: string | null };
+type ModalityBody = { unitId?: string; modalityId?: string; primaryClassId?: string; otherClassIds?: string[] | null; planId?: string; dueDay?: number | null; reason?: string | null; reasonText?: string | null };
 // RF-MAT-01 (#67): nova matrícula em etapas. Prévia sem gravar, conclusão que só grava depois de validar tudo, e o comprovante da graduação de origem.
 type ConclusionBody = {
-  modalities?: (ModalityBody & { benefit?: { type?: string; value?: number; reason?: string; decidedBy?: string; validUntil?: string | null } | null; origin?: { levelId?: string; degree?: number; achievedOn?: string | null; proofKey?: string | null } | null })[];
-  units?: { unitId?: string; feeExempt?: boolean | null; feeExemptReason?: string | null; secondDueOn?: string | null }[];
+  modalities?: (ModalityBody & { benefit?: { type?: string; value?: number; reason?: string; reasonText?: string; decidedBy?: string; validUntil?: string | null } | null; origin?: { levelId?: string; degree?: number; achievedOn?: string | null; proofKey?: string | null } | null })[];
+  units?: { unitId?: string; feeExempt?: boolean | null; feeExemptReason?: string | null; feeExemptReasonText?: string | null; secondDueOn?: string | null }[];
 };
 const mockProofs = new Map<string, string>();
 const mockStartedUnits: { studentId: string; unitId: string; feeCents: number; feeExemptReason: string | null; secondDueOn: string }[] = [];
 // RN-COB-12, RN-MAT-05 (#71): cobranças, pagamentos e recibos em memória (o simulado paga só no balcão, uma cobrança por vez).
 // RF-COB-02 (#73): cancelar e renegociar acrescentam as situações CANCELED e RENEGOTIATED, a parcela (INSTALLMENT) e os campos do painel.
-export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED"; description: string; reason?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; modalityName?: string };
+export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; modalityName?: string };
 let mockCharges: MockCharge[] = [];
 export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; feeCents?: number; observation?: string | null; by?: { id: string; name: string } };
 let mockReceipts: MockReceipt[] = [];
@@ -1158,16 +1162,6 @@ const chargeRowView = (c: MockCharge, today: string) => {
     daysLate: chargeSituation(c, today) === "OVERDUE" ? Math.round((Date.parse(today) - Date.parse(c.dueOn)) / 86_400_000) : null,
   };
 };
-// RF-COB-02 (#73): motivo obrigatório, sem espaços nas pontas, até 200; devolve a mensagem de erro ou null.
-const reasonError = (raw: unknown) => {
-  const r = typeof raw === "string" ? raw.trim() : "";
-  return !r ? "obrigatório" : r.length > 200 ? "até 200 caracteres" : null;
-};
-// #468 (D5): motivo opcional das trocas da matrícula; vazio vale como ausente, senão 3 a 200 caracteres (como o servidor).
-const optionalReasonError = (raw: unknown) => {
-  const r = typeof raw === "string" ? raw.trim() : "";
-  return r && (r.length < 3 || r.length > 200) ? "de 3 a 200 caracteres" : null;
-};
 const conflict = () => error(409, "CONFLICT", "A cobrança mudou. Atualize e confira a situação.");
 // Cobrança ao alcance de quem chama: 401/403 pelo perfil, 404 fora da unidade do Administrador.
 const chargeFor = (id: string) => {
@@ -1189,16 +1183,18 @@ const chargeDetail = (c: MockCharge) => {
     payer: { id: student.id, name: student.name, kind: "STUDENT", email: student.email ?? null },
     origin: origin ? refOf(origin) : null,
     replacedBy: c.status === "RENEGOTIATED" ? mockCharges.filter((x) => x.renegotiationId === c.renegotiationId && x.originId).map(refOf) : [],
-    reason: c.reason ?? null, canceledAt: c.canceledAt ?? null, canceledBy: c.canceledAt ? { id: session.account.id, name: session.account.name } : null,
+    reason: c.reason ?? null, reasonText: c.reasonText ?? null, canceledAt: c.canceledAt ?? null, canceledBy: c.canceledAt ? { id: session.account.id, name: session.account.name } : null,
     payments: receipt
       ? [{ id: receipt.code, amountCents: receipt.amountCents, method: receipt.method ?? "CASH", origin: "MANAGEMENT", paidAt: receipt.paidAt, registeredBy: { id: session.account.id, name: session.account.name }, observation: receipt.observation ?? null, status: "CONFIRMED", receipt: { number: receipt.number, code: receipt.code } }]
       : [],
     reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, sendReminder: open, refund: false },
   };
 };
-const cancelMock = (c: MockCharge, reason: string) => {
+const cancelMock = (c: MockCharge, body: { reason?: unknown; reasonText?: unknown }) => {
   c.status = "CANCELED";
-  c.reason = reason;
+  const why = reasonStored(body.reason, body.reasonText);
+  c.reason = why.reason ?? undefined;
+  c.reasonText = why.reasonText ?? undefined;
   c.canceledAt = new Date().toISOString();
 };
 const chargeView = (c: MockCharge) => ({ id: c.id, type: c.type, unitId: c.unitId, referenceMonth: c.referenceMonth, dueOn: c.dueOn, toleranceDays: c.toleranceDays, amountCents: c.amountCents });
@@ -1298,14 +1294,14 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
     const standard = settings.enrollmentFeeEnabled && (returning || !handled) ? settings.enrollmentFeeCents : 0;
     const ask = body.units?.find((u) => u.unitId === unitId);
     let fee = standard;
-    let reason: string | null = null;
+    let reason: { reason: string | null; reasonText: string | null } | null = null;
     if (ask?.feeExempt) {
-      const text = (ask.feeExemptReason ?? "").trim();
-      if (text.length < 3 || text.length > 200) return rule("feeExemptReason", "de 3 a 200 caracteres");
+      const bad = reasonCheck("FEE_EXEMPT", ask.feeExemptReason, ask.feeExemptReasonText, { codeField: "feeExemptReason", textField: "feeExemptReasonText" });
+      if (bad) return rule(bad.field, bad.message);
       if (!settings.enrollmentFeeEnabled) return rule("feeExemptReason", "a unidade não cobra taxa de matrícula");
       if (standard > 0) {
         fee = 0;
-        reason = text;
+        reason = reasonStored(ask.feeExemptReason, ask.feeExemptReasonText);
       }
     }
     const suggested = suggestSecond(today, dueDay);
@@ -1315,7 +1311,7 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
       if (second < plusDays(today, 15) || second > plusDays(today, 60)) return rule("secondDueOn", "entre 15 e 60 dias da matrícula");
     }
     summaries.push({
-      unitId, unitName: units.find((u) => u.id === unitId)?.name ?? "", dueDay, firstDueOn: today, toleranceDays: 5, feeCents: fee, feeExempt: reason !== null, feeExemptReason: reason,
+      unitId, unitName: units.find((u) => u.id === unitId)?.name ?? "", dueDay, firstDueOn: today, toleranceDays: 5, feeCents: fee, feeExempt: reason !== null, feeExemptReason: reason?.reason ?? null, feeExemptReasonText: reason?.reasonText ?? null,
       firstChargeCents: (monthlyByUnit.get(unitId) ?? 0) + fee, secondDueOn: second, suggestedSecondDueOn: suggested,
     });
   }
@@ -1387,9 +1383,9 @@ function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Respons
   return rows;
 }
 // Histórico do aluno (RF-ALU-03), em memória: o servidor lê a auditoria; aqui as rotas de responsável acrescentam a linha.
-let studentLog: Record<string, { action: string; at: string; actor: string | null; actorProfile: string | null; reason: string | null }[]> = {};
-const logStudent = (id: string, action: string, reason: string | null) => {
-  (studentLog[id] ??= []).push({ action, at: new Date().toISOString(), actor: "Ana Coordenadora", actorProfile: activeRole() ?? null, reason });
+let studentLog: Record<string, { action: string; at: string; actor: string | null; actorProfile: string | null; reason: string | null; reasonText: string | null }[]> = {};
+const logStudent = (id: string, action: string, reason: string | null, reasonText: string | null = null) => {
+  (studentLog[id] ??= []).push({ action, at: new Date().toISOString(), actor: "Ana Coordenadora", actorProfile: activeRole() ?? null, reason, reasonText });
 };
 const guardianCpfs: Record<string, string> = { "00000000-0000-0000-0000-000000000801": "98765432100" };
 const studentError = (status: number, code: string, existing?: StudentDetail) =>
@@ -1426,7 +1422,6 @@ const teacherUnitsOf = (studentId: string) => {
 };
 const teacherKeyIn = (unitId: string, key: "studentRecord" | "studentContacts") => unitDetail(unitId).settings.teacherPermissions[key];
 const hasActiveModality = (studentId: string) => enrollmentStatus(studentId) === "ACTIVE";
-const END_REASONS = ["CITY_CHANGE", "FINANCIAL", "SCHEDULE", "INJURY", "DISSATISFACTION", "OTHER"];
 // Modalidade ativa do aluno que quem chama pode alterar: Administrador só a da sua unidade (403), modalidade inexistente ou encerrada, 404.
 const modalityRowFor = (studentId: string, rowId: string) => {
   const found = studentFor(studentId);
@@ -1451,7 +1446,7 @@ const checkClasses = (unitId: string, modalityId: string, primaryId: string, oth
 // Pedidos do portal (#86), em memória. Pedido nunca muda a matrícula; só o de encerramento marca a modalidade ("Encerramento solicitado") até encerrar ou recusar.
 export type MockPortalRequest = {
   id: string; kind: string; status: string; studentId: string; unitId: string; modalityRowId: string | null; targetClassId: string | null; targetPlanId: string | null;
-  targetModalityId: string | null; targetUnitId: string | null; reason: string | null; note: string | null; response: string | null; createdAt: string; decidedAt: string | null;
+  targetModalityId: string | null; targetUnitId: string | null; reason: string | null; reasonText?: string | null; note: string | null; response: string | null; responseCode?: string | null; createdAt: string; decidedAt: string | null;
 };
 let mockPortalRequests: MockPortalRequest[] = [];
 const REQUEST_KINDS = ["CLASS_CHANGE", "NEW_MODALITY", "PLAN_CHANGE", "CLOSURE"];
@@ -1470,7 +1465,7 @@ const requestView = (r: MockPortalRequest) => {
     unit: units.find((u) => u.id === r.unitId)?.name ?? "", modalityRowId: r.modalityRowId, modality: modalityCatalog.find((m) => m.id === modalityId)?.name ?? null,
     targetClassId: r.targetClassId, targetClass: mockClasses.find((c) => c.id === r.targetClassId)?.name ?? null, targetPlanId: r.targetPlanId,
     targetPlan: mockPlans.find((p) => p.id === r.targetPlanId)?.name ?? null, targetModalityId: r.targetModalityId, targetUnitId: r.targetUnitId,
-    targetUnit: units.find((u) => u.id === r.targetUnitId)?.name ?? null, reason: r.reason, note: r.note, response: r.response, createdAt: r.createdAt, decidedAt: r.decidedAt,
+    targetUnit: units.find((u) => u.id === r.targetUnitId)?.name ?? null, reason: r.reason, reasonText: r.reasonText ?? null, note: r.note, response: r.response, responseCode: r.responseCode ?? null, createdAt: r.createdAt, decidedAt: r.decidedAt,
     expiresAt: requestExpiry(r), currentClass: mockClasses.find((c) => c.id === row?.primaryClassId)?.name ?? null, currentPlan: mockPlans.find((p) => p.id === row?.planId)?.name ?? null,
   };
 };
@@ -1498,7 +1493,7 @@ const requestFor = (id: string) => {
   return mockPortalRequests.find((r) => r.id === id && (activeRole() === "COORDINATOR" || r.unitId === ADMIN_UNIT)) ?? error(404, "NOT_FOUND", "Não encontrado.");
 };
 // Comprovantes de Pix na chave (#87), em memória. Enviar põe a cobrança em conferência; recusar a devolve a aberta; confirmar paga no meio PIX_KEY.
-export type MockPaymentProof = { id: string; chargeId: string; studentId: string; unitId: string; sentAt: string; status: "PENDING" | "CONFIRMED" | "REFUSED"; contentType: string; refusalReason: string | null; decidedAt: string | null };
+export type MockPaymentProof = { id: string; chargeId: string; studentId: string; unitId: string; sentAt: string; status: "PENDING" | "CONFIRMED" | "REFUSED"; contentType: string; refusalReason: string | null; refusalReasonText?: string | null; decidedAt: string | null };
 let mockProofsSent: MockPaymentProof[] = [];
 const PROOF_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const chargeReference = (c: MockCharge) => {
@@ -1510,7 +1505,7 @@ const proofView = (p: MockPaymentProof) => {
   const student = mockStudents.find((s) => s.id === p.studentId)!;
   return {
     id: p.id, chargeId: p.chargeId, studentId: p.studentId, studentName: student.name, studentPhotoUrl: student.photoUrl, unitId: p.unitId, unit: units.find((u) => u.id === p.unitId)?.name ?? "",
-    reference: chargeReference(c), amountCents: c.amountCents, dueOn: c.dueOn, sentAt: p.sentAt, status: p.status, contentType: p.contentType, imageUrl: MOCK_LOGO, refusalReason: p.refusalReason, decidedAt: p.decidedAt, unitPixKey: unitPixKey(p.unitId) ?? null,
+    reference: chargeReference(c), amountCents: c.amountCents, dueOn: c.dueOn, sentAt: p.sentAt, status: p.status, contentType: p.contentType, imageUrl: MOCK_LOGO, refusalReason: p.refusalReason, refusalReasonText: p.refusalReasonText ?? null, decidedAt: p.decidedAt, unitPixKey: unitPixKey(p.unitId) ?? null,
   };
 };
 // Portal: só Aluno e Responsável, termo em dia; cobrança de aluno fora da conta é 404.
@@ -1888,7 +1883,7 @@ const sealsOf = (s: StudentDetail): StudentSeal[] => {
   return SEALS.filter((seal) => (seal === "INCOMPLETE_REGISTRATION" ? !hasCpf || !email : seal === "EMAIL_PROBLEM" ? problem : seal === "BIRTHDAY_TODAY" ? birthday : seal === "SCHOLARSHIP" ? scholarship : seal === "TERM_PENDING" ? termPending(s.id) : isNew));
 };
 // RF-BEN-02: validação e alvo da concessão (mesma ordem do servidor: 401/403, 400, 404, 403 fora do alcance, 400 de validade).
-type BenefitBody = { studentId?: string; modalityRowId?: string; type?: string; value?: unknown; reason?: string; decidedBy?: string; validUntil?: string | null; replaceExisting?: boolean; teacherId?: string };
+type BenefitBody = { studentId?: string; modalityRowId?: string; type?: string; value?: unknown; reason?: string; reasonText?: string; decidedBy?: string; validUntil?: string | null; replaceExisting?: boolean; teacherId?: string };
 const benefitDiscount = (type: string, value: number, planCents: number) => (type === "PERCENT" ? Math.floor((planCents * value + 50) / 100) : value);
 const benefitEffectiveFrom = (dueDay: number) => {
   const limit = new Date();
@@ -1903,9 +1898,10 @@ const benefitTarget = async (body: BenefitBody, full: boolean) => {
   if (type !== "PERCENT" && type !== "AMOUNT") return planBad("type", "PERCENT ou AMOUNT");
   const value = body.value;
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > (type === "PERCENT" ? 100 : 99_999_999)) return planBad("value", type === "PERCENT" ? "inteiro de 1 a 100" : "inteiro de 1 a 99999999 centavos");
-  const reason = (body.reason ?? "").trim();
+  const why = reasonStored(body.reason, body.reasonText);
   const decidedBy = (body.decidedBy ?? "").trim();
-  if (full && (reason.length < 2 || reason.length > 200)) return planBad("reason", "de 2 a 200 caracteres");
+  const badReason = full ? reasonCheck("GRANT_BENEFIT", body.reason, body.reasonText) : null;
+  if (badReason) return planBad(badReason.field, badReason.message);
   if (full && (decidedBy.length < 2 || decidedBy.length > 80)) return planBad("decidedBy", "de 2 a 80 caracteres");
   const found = modalityRowFor(body.studentId ?? "", body.modalityRowId ?? "");
   if (found instanceof Response) return found;
@@ -1913,7 +1909,7 @@ const benefitTarget = async (body: BenefitBody, full: boolean) => {
   if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
   if (type === "AMOUNT" && value > plan.valueCents) return planBad("value", "até o valor do plano");
   if (full && body.validUntil && body.validUntil < new Date().toISOString().slice(0, 10)) return planBad("validUntil", "de hoje em diante");
-  return { student: found.student, row: found.row, plan, type, value, reason, decidedBy };
+  return { student: found.student, row: found.row, plan, type, value, why, decidedBy };
 };
 const ageOf = (birth: string) => {
   const b = new Date(birth);
@@ -1940,7 +1936,10 @@ const isMinor = (birthDate: string) => {
   limit.setFullYear(limit.getFullYear() + 18);
   return limit.getTime() > Date.now();
 };
-const studentReason = (reason: unknown) => (typeof reason === "string" && reason.trim().length >= 3 && reason.trim().length <= 200 ? null : studentBad("reason", "de 3 a 200 caracteres"));
+const studentReason = (context: ReasonContext, body: { reason?: unknown; reasonText?: unknown }) => {
+  const bad = reasonCheck(context, body.reason, body.reasonText);
+  return bad ? studentBad(bad.field, bad.message) : null;
+};
 // Valida o responsável e o devolve como linha; CPF e e-mail de outro responsável dão 409 GUARDIAN_CONFLICT.
 const guardianRow = (g: Partial<StudentGuardianInput> | undefined, financial: boolean): StudentGuardianRow | Response => {
   const name = g?.name?.trim() ?? "";
@@ -3228,7 +3227,7 @@ export const routes: Route[] = [
       const unit = units.find((u) => u.id === t.row.unitId);
       const row: MockBenefit = {
         id: crypto.randomUUID(), rowId: t.row.id, student: { id: t.student.id, name: t.student.name }, unit: { id: t.row.unitId, name: unit?.name ?? "" },
-        modality: modalityCatalog.find((c) => c.id === t.row.modalityId) ?? modalityCatalog[0], type: t.type, value: t.value, reason: t.reason, decidedBy: t.decidedBy,
+        modality: modalityCatalog.find((c) => c.id === t.row.modalityId) ?? modalityCatalog[0], type: t.type, value: t.value, reason: t.why.reason, reasonText: t.why.reasonText, decidedBy: t.decidedBy,
         grantedBy: session.account.name, validUntil: body.validUntil ?? null, status: "ACTIVE", teacherId: body.teacherId, planValueCents: t.plan.valueCents,
         high: t.type === "PERCENT" ? t.value > 50 : t.value * 2 > t.plan.valueCents, monthlyValueCents: Math.max(0, t.plan.valueCents - benefitDiscount(t.type, t.value, t.plan.valueCents)),
       };
@@ -3243,8 +3242,9 @@ export const routes: Route[] = [
     resolver: async ({ params, request }) => {
       const denied = planAccess();
       if (denied) return denied;
-      const reason = (((await request.json().catch(() => ({}))) as { reason?: string }).reason ?? "").trim();
-      if (reason.length < 2 || reason.length > 200) return planBad("reason", "de 2 a 200 caracteres");
+      const endBody = ((await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string }) ?? {};
+      const badEnd = reasonCheck("END_BENEFIT", endBody.reason, endBody.reasonText);
+      if (badEnd) return planBad(badEnd.field, badEnd.message);
       const found = benefitRows.find((b) => b.id === params.id);
       if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
       if (activeRole() !== "COORDINATOR" && found.unit.id !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
@@ -3614,7 +3614,7 @@ export const routes: Route[] = [
       if (found instanceof Response) return found;
       const { detail } = found;
       if (!detail.canEdit) return detail.status === "CANCELLED" || detail.status === "COMPLETED" ? error(409, "CONFLICT", "Não é possível editar a aula.") : error(403, "FORBIDDEN", "Sem permissão.");
-      const b = (await request.json().catch(() => ({}))) as { scope?: string; date?: string; startsAt?: string; endsAt?: string; teacherId?: string; reason?: string };
+      const b = (await request.json().catch(() => ({}))) as { scope?: string; date?: string; startsAt?: string; endsAt?: string; teacherId?: string; reason?: string; reasonText?: string };
       if (!found.klass && b.scope === "FOLLOWING") return classBad("scope", "aula avulsa: use THIS");
       const time = /^([01]\d|2[0-3]):[0-5]\d$/;
       if (b.scope !== "THIS" && b.scope !== "FOLLOWING") return classBad("scope", "use THIS ou FOLLOWING");
@@ -3626,6 +3626,8 @@ export const routes: Route[] = [
         if (b.date !== detail.date || b.startsAt !== detail.startsAt || b.endsAt !== detail.endsAt) return classBad("date", "aula concluída: só o professor pode ser corrigido");
         if (!b.reason?.trim()) return classBad("reason", "obrigatório para aula concluída");
       } else if (b.date < found.today) return classBad("date", "o novo início não pode ficar no passado");
+      const badCorrection = reasonCheck("CORRECT_TEACHER", b.reason, b.reasonText, { optional: true });
+      if (badCorrection) return classBad(badCorrection.field, badCorrection.message);
       const teacher = mockTeachers.find((x) => x.id === b.teacherId && x.status === "ACTIVE");
       if (!teacher) return error(422, "UNPROCESSABLE", "Os dados estão corretos, mas a regra não permite esta operação.", [{ field: "teacherId", message: "escolha um professor ativo que ensine a modalidade da turma" }]);
       lessonEdits.set(detail.id, { ...lessonEdits.get(detail.id), date: b.date, startsAt: b.startsAt, endsAt: b.endsAt, teacherId: teacher.id, substitute: found.klass ? teacher.id !== classRow(found.klass).head.id : false });
@@ -3642,9 +3644,9 @@ export const routes: Route[] = [
       const { detail } = found;
       if (!detail.canCancel) return detail.status === "SCHEDULED" || detail.status === "IN_PROGRESS" ? error(403, "FORBIDDEN", "Sem permissão.") : error(409, "CONFLICT", "Não é possível cancelar a aula.");
       const b = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string; channels?: string[]; trialDecision?: string };
-      if (!b.reason || !["TEACHER_UNAVAILABLE", "HOLIDAY", "ACADEMY_EVENT", "OTHER"].includes(b.reason)) return classBad("reason", "motivo inválido");
-      const text = b.reason === "OTHER" ? (b.reasonText ?? "").trim() : null;
-      if (text !== null && (text.length < 1 || text.length > 200)) return classBad("reasonText", "de 1 a 200 caracteres");
+      const badCancel = reasonCheck("CANCEL_LESSON", b.reason, b.reasonText);
+      if (badCancel) return classBad(badCancel.field, badCancel.message);
+      const text = reasonStored(b.reason, b.reasonText).reasonText;
       if ((b.channels ?? []).some((c) => c !== "EMAIL" && c !== "WHATSAPP")) return classBad("channels", "use EMAIL ou WHATSAPP");
       lessonEdits.set(detail.id, { ...lessonEdits.get(detail.id), cancelCode: b.reason, cancelText: text });
       return HttpResponse.json((lessonView(detail.id) as { detail: object }).detail);
@@ -3712,7 +3714,9 @@ export const routes: Route[] = [
         unitId,
         startsOn: b.startsOn!,
         endsOn: b.endsOn!,
-        reason: (b.reason ?? "").trim(),
+        reason: reasonDisplay(b.reason, b.reasonText),
+        reasonCode: b.reason,
+        reasonText: reasonStored(b.reason, b.reasonText).reasonText,
         origin: b.holiday ? "HOLIDAY" : activeRole() === "COORDINATOR" ? "COORDINATOR" : "UNIT",
         classIds: plan.classIds,
         noticeMode: mode,
@@ -3756,7 +3760,9 @@ export const routes: Route[] = [
       Object.assign(found, {
         startsOn: b.startsOn!,
         endsOn: b.endsOn!,
-        reason: (b.reason ?? "").trim(),
+        reason: reasonDisplay(b.reason, b.reasonText),
+        reasonCode: b.reason,
+        reasonText: reasonStored(b.reason, b.reasonText).reasonText,
         classIds: plan.classIds,
         noticeMode: mode,
         noticeAt: mode === "SCHEDULED" ? new Date(b.notice!.sendAt!).toISOString() : null,
@@ -3968,9 +3974,9 @@ export const routes: Route[] = [
       if (!teacherInReach(found)) return error(403, "FORBIDDEN", "Sem permissão.");
       if (found.status === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       // Corpo validado antes de gravar: motivo de 3 a 200 e, por troca, turma ativa dele como titular e novo titular ativo da unidade que ensina a modalidade.
-      const body = (await request.json().catch(() => ({}))) as { reason?: string; replacements?: { classId?: string; teacherId?: string }[] };
-      const reason = (body.reason ?? "").trim();
-      if (reason.length < 3 || reason.length > 200) return teacherBad("reason", "de 3 a 200 caracteres");
+      const body = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string; replacements?: { classId?: string; teacherId?: string }[] };
+      const badDeactivation = reasonCheck("DEACTIVATE_TEACHER", body.reason, body.reasonText);
+      if (badDeactivation) return teacherBad(badDeactivation.field, badDeactivation.message);
       const swaps: [MockClass, string][] = [];
       for (const r of body.replacements ?? []) {
         const klass = mockClasses.find((c) => c.id === r.classId && c.status === "ACTIVE" && c.head === found.id);
@@ -4355,7 +4361,7 @@ export const routes: Route[] = [
           const value = m.benefit.value!;
           benefitRows.push({
             id: crypto.randomUUID(), rowId: added[i].id, student: { id: found.id, name: found.name }, unit: { id: m.unitId!, name: units.find((u) => u.id === m.unitId)?.name ?? "" },
-            modality: modalityCatalog.find((c) => c.id === m.modalityId) ?? modalityCatalog[0], type, value, reason: m.benefit.reason ?? "", decidedBy: m.benefit.decidedBy ?? "",
+            modality: modalityCatalog.find((c) => c.id === m.modalityId) ?? modalityCatalog[0], type, value, reason: m.benefit.reason ?? null, reasonText: reasonStored(m.benefit.reason, m.benefit.reasonText).reasonText, decidedBy: m.benefit.decidedBy ?? "",
             grantedBy: session.account.name, validUntil: m.benefit.validUntil ?? null, status: "ACTIVE", high: type === "PERCENT" ? value > 50 : value * 2 > plan.valueCents,
             monthlyValueCents: Math.max(0, plan.valueCents - benefitDiscount(type, value, plan.valueCents)), planValueCents: plan.valueCents,
           });
@@ -4363,7 +4369,7 @@ export const routes: Route[] = [
       });
       for (const u of summary.units) {
         mockStartedUnits.push({ studentId: found.id, unitId: u.unitId, feeCents: u.feeCents, feeExemptReason: u.feeExemptReason, secondDueOn: u.secondDueOn });
-        if (u.feeExempt) logStudent(found.id, "enrollment.fee_exempted", u.feeExemptReason);
+        if (u.feeExempt) logStudent(found.id, "enrollment.fee_exempted", u.feeExemptReason, u.feeExemptReasonText);
       }
       const inviteStatus = found.minor ? "MINOR" : found.email ? "SENT" : "NO_EMAIL";
       // R18, R19: mensalidade por modalidade (valor zero não gera) e taxa quando a unidade cobra; vencimento hoje, 5 dias de tolerância.
@@ -4556,10 +4562,10 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const c = chargeFor(params.id as string);
       if (c instanceof Response) return c;
-      const reason = ((await request.json().catch(() => ({}))) as { reason?: string }).reason;
-      const bad = reasonError(reason);
-      if (bad) return studentBad("reason", bad);
-      if (c.status === "OPEN") cancelMock(c, reason!.trim());
+      const body = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string };
+      const bad = reasonCheck("CANCEL_CHARGE", body.reason, body.reasonText);
+      if (bad) return studentBad(bad.field, bad.message);
+      if (c.status === "OPEN") cancelMock(c, body);
       else if (c.status !== "CANCELED") return conflict();
       return HttpResponse.json(chargeDetail(c));
     },
@@ -4571,9 +4577,9 @@ export const routes: Route[] = [
     resolver: async ({ request }) => {
       const denied = studentAccess();
       if (denied) return denied;
-      const b = ((await request.json().catch(() => ({}))) as { chargeIds?: string[]; amountCents?: number | null; firstDueOn?: string; installments?: number; reason?: string }) ?? {};
-      const badReason = reasonError(b.reason);
-      if (badReason) return studentBad("reason", badReason);
+      const b = ((await request.json().catch(() => ({}))) as { chargeIds?: string[]; amountCents?: number | null; firstDueOn?: string; installments?: number; reason?: string; reasonText?: string }) ?? {};
+      const badReason = reasonCheck("RENEGOTIATE", b.reason, b.reasonText);
+      if (badReason) return studentBad(badReason.field, badReason.message);
       const ids = b.chargeIds ?? [];
       if (ids.length === 0 || new Set(ids).size !== ids.length) return studentBad("chargeIds", "uma ou mais cobranças, sem repetir");
       const n = b.installments ?? 0;
@@ -4605,7 +4611,7 @@ export const routes: Route[] = [
           amountCents: i === 0 ? total - base * (n - 1) : base, status: "OPEN", description: "", originId: head.id, renegotiationId: group,
         };
       });
-      for (const c of originals) Object.assign(c, { status: "RENEGOTIATED", reason: b.reason!.trim(), renegotiationId: group });
+      for (const c of originals) Object.assign(c, { status: "RENEGOTIATED", reason: b.reason, reasonText: reasonStored(b.reason, b.reasonText).reasonText ?? undefined, renegotiationId: group });
       mockCharges.push(...made);
       const today = isoDay(new Date());
       return HttpResponse.json(made.map((c) => chargeRowView(c, today)), { status: 201 });
@@ -4765,15 +4771,15 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = nextChargeFor(params.id as string, params.modalityRowId as string);
       if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as { reason?: unknown; referenceMonth?: string }) ?? {};
-      const bad = reasonError(body.reason);
-      if (bad) return studentBad("reason", bad);
+      const body = ((await request.json().catch(() => ({}))) as { reason?: unknown; reasonText?: unknown; referenceMonth?: string }) ?? {};
+      const bad = reasonCheck("CANCEL_CHARGE", body.reason, body.reasonText);
+      if (bad) return studentBad(bad.field, bad.message);
       if (body.referenceMonth && body.referenceMonth !== found.ref) return conflict();
       const c: MockCharge = {
         id: crypto.randomUUID(), type: "MONTHLY", studentId: params.id as string, unitId: found.row.unitId, modalityRowId: found.row.id, referenceMonth: found.ref,
         dueOn: nextDueOf(found.row, found.ref), toleranceDays: 0, amountCents: rowMonthly(found.row).amount, status: "OPEN", description: "",
       };
-      cancelMock(c, (body.reason as string).trim());
+      cancelMock(c, body);
       mockCharges.push(c);
       return HttpResponse.json({ chargeId: c.id, referenceMonth: found.ref });
     },
@@ -4877,15 +4883,16 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = modalityRowFor(params.id as string, params.modalityRowId as string);
       if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as { primaryClassId?: string; otherClassIds?: string[] | null; reason?: string | null }) ?? {};
+      const body = ((await request.json().catch(() => ({}))) as { primaryClassId?: string; otherClassIds?: string[] | null; reason?: string | null; reasonText?: string | null }) ?? {};
       if (!body.primaryClassId) return studentBad("primaryClassId", "obrigatório");
-      if (optionalReasonError(body.reason)) return studentBad("reason", optionalReasonError(body.reason)!);
+      const badReason = reasonCheck("CHANGE_ENROLLMENT", body.reason, body.reasonText, { optional: true });
+      if (badReason) return studentBad(badReason.field, badReason.message);
       const m = found.row;
       const check = checkClasses(m.unitId, m.modalityId, body.primaryClassId, body.otherClassIds ?? []);
       if (check) return check;
       m.primaryClassId = body.primaryClassId;
       m.otherClassIds = [...new Set(body.otherClassIds ?? [])];
-      logStudent(found.student.id, "student.class_changed", body.reason?.trim() || null);
+      logStudent(found.student.id, "student.class_changed", body.reason?.trim() || null, reasonStored(body.reason, body.reasonText).reasonText);
       return HttpResponse.json(enrollmentView(found.student.id));
     },
   },
@@ -4896,9 +4903,10 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = modalityRowFor(params.id as string, params.modalityRowId as string);
       if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as { planId?: string; reason?: string | null }) ?? {};
+      const body = ((await request.json().catch(() => ({}))) as { planId?: string; reason?: string | null; reasonText?: string | null }) ?? {};
       if (!body.planId) return studentBad("planId", "obrigatório");
-      if (optionalReasonError(body.reason)) return studentBad("reason", optionalReasonError(body.reason)!);
+      const badReason = reasonCheck("CHANGE_ENROLLMENT", body.reason, body.reasonText, { optional: true });
+      if (badReason) return studentBad(badReason.field, badReason.message);
       const m = found.row;
       const current = body.planId === m.planId;
       if (current && !m.nextPlanId) return rule("planId", "já é o plano atual");
@@ -4906,7 +4914,7 @@ export const routes: Route[] = [
       if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
       if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
       m.nextPlanId = current ? null : body.planId;
-      logStudent(found.student.id, "student.plan_changed", body.reason?.trim() || null);
+      logStudent(found.student.id, "student.plan_changed", body.reason?.trim() || null, reasonStored(body.reason, body.reasonText).reasonText);
       return HttpResponse.json(enrollmentView(found.student.id));
     },
   },
@@ -4919,7 +4927,8 @@ export const routes: Route[] = [
       if (found instanceof Response) return found;
       const body = ((await request.json().catch(() => ({}))) as ModalityBody) ?? {};
       for (const k of ["unitId", "primaryClassId", "planId"] as const) if (!body[k]) return studentBad(k, "obrigatório");
-      if (optionalReasonError(body.reason)) return studentBad("reason", optionalReasonError(body.reason)!);
+      const badReason = reasonCheck("CHANGE_ENROLLMENT", body.reason, body.reasonText, { optional: true });
+      if (badReason) return studentBad(badReason.field, badReason.message);
       const m = found.row;
       if (!units.some((u) => u.id === body.unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
       if (activeRole() !== "COORDINATOR" && body.unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
@@ -4941,7 +4950,7 @@ export const routes: Route[] = [
       m.planId = body.planId!;
       m.nextPlanId = null;
       m.dueDay = inherited ?? body.dueDay!;
-      logStudent(found.student.id, "student.modality_transferred", body.reason?.trim() || null);
+      logStudent(found.student.id, "student.modality_transferred", body.reason?.trim() || null, reasonStored(body.reason, body.reasonText).reasonText);
       return HttpResponse.json(enrollmentView(found.student.id));
     },
   },
@@ -4952,8 +4961,9 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = modalityRowFor(params.id as string, params.modalityRowId as string);
       if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as { reason?: string; note?: string | null; charges?: { chargeId: string; action: string; reason?: string }[] }) ?? {};
-      if (!body.reason || !END_REASONS.includes(body.reason)) return studentBad("reason", "um dos motivos da lista");
+      const body = ((await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string; note?: string | null; charges?: { chargeId: string; action: string; reason?: string; reasonText?: string }[] }) ?? {};
+      const badEnd = reasonCheck("END_MODALITY", body.reason, body.reasonText);
+      if (badEnd) return studentBad(badEnd.field, badEnd.message);
       if ((body.note ?? "").trim().length > 500) return studentBad("note", "até 500 caracteres");
       // RN-MAT-17 (#73): decisão por cobrança em aberto da modalidade; tudo ou nada.
       const decisions = body.charges ?? [];
@@ -4961,12 +4971,12 @@ export const routes: Route[] = [
       for (const [i, d] of decisions.entries()) {
         if (!open(d.chargeId) || decisions.findIndex((x) => x.chargeId === d.chargeId) !== i) return studentBad(`charges[${i}].chargeId`, "cobrança em aberto desta modalidade");
         if (!["KEEP", "CANCEL"].includes(d.action)) return studentBad(`charges[${i}].action`, "KEEP ou CANCEL");
-        const bad = d.action === "CANCEL" ? reasonError(d.reason) : null;
-        if (bad) return studentBad(`charges[${i}].reason`, bad);
+        const bad = d.action === "CANCEL" ? reasonCheck("CANCEL_CHARGE", d.reason, d.reasonText, { codeField: `charges[${i}].reason`, textField: `charges[${i}].reasonText` }) : null;
+        if (bad) return studentBad(bad.field, bad.message);
       }
       // RN-MAT-18 (#86): com pedido de encerramento aberto, as cobranças com vencimento depois dele saem canceladas, sem escolha.
-      for (const c of mockCharges) if (c.modalityRowId === found.row.id && c.status === "OPEN" && afterClosure(found.row.id, c.dueOn)) cancelMock(c, "Encerramento solicitado pelo aluno");
-      for (const d of decisions) if (d.action === "CANCEL" && open(d.chargeId)) cancelMock(open(d.chargeId)!, d.reason!.trim());
+      for (const c of mockCharges) if (c.modalityRowId === found.row.id && c.status === "OPEN" && afterClosure(found.row.id, c.dueOn)) cancelMock(c, { reason: "OTHER", reasonText: "Encerramento solicitado pelo aluno" });
+      for (const d of decisions) if (d.action === "CANCEL" && open(d.chargeId)) cancelMock(open(d.chargeId)!, d);
       for (const r of mockPortalRequests) if (r.kind === "CLOSURE" && r.status === "OPEN" && r.modalityRowId === found.row.id) Object.assign(r, { status: "CLOSED", decidedAt: new Date().toISOString() });
       found.row.status = "ENDED";
       found.row.endedAt = new Date().toISOString();
@@ -5106,7 +5116,7 @@ export const routes: Route[] = [
       const size = Number(p.get("size") ?? 25);
       if (!Number.isInteger(page) || page < 1) return studentBad("page", "deve ser 1 ou maior");
       if (![25, 50, 100].includes(size)) return studentBad("size", "deve ser 25, 50 ou 100");
-      const all = [{ action: "student.created", at: "2026-01-10T12:00:00Z", actor: "Ana Coordenadora", actorProfile: "COORDINATOR", reason: null }, ...(studentLog[s.id] ?? [])].reverse();
+      const all = [{ action: "student.created", at: "2026-01-10T12:00:00Z", actor: "Ana Coordenadora", actorProfile: "COORDINATOR", reason: null, reasonText: null }, ...(studentLog[s.id] ?? [])].reverse();
       return HttpResponse.json({ items: all.slice((page - 1) * size, page * size), page, size, total: all.length });
     },
   },
@@ -5118,7 +5128,7 @@ export const routes: Route[] = [
       const found = studentFor(params.id as string);
       if (found instanceof Response) return found;
       const body = ((await request.json().catch(() => ({}))) as Partial<StudentGuardianInput>) ?? {};
-      const badReason = studentReason(body.reason);
+      const badReason = studentReason("LINK_GUARDIAN", body);
       if (badReason) return badReason;
       if (found.guardians.length >= 2) return error(409, "GUARDIAN_LIMIT", "Um aluno tem no máximo dois responsáveis.");
       const row = guardianRow(body, found.guardians.length === 0 || body.financial === true);
@@ -5126,7 +5136,7 @@ export const routes: Route[] = [
       if (found.guardians.some((g) => g.guardianId === row.guardianId)) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       const others = row.financial ? found.guardians.map((g) => ({ ...g, financial: false })) : found.guardians;
       found.guardians = sortedGuardians([...others, row]);
-      logStudent(found.id, "student.guardian_linked", body.reason?.trim() ?? null);
+      logStudent(found.id, "student.guardian_linked", body.reason?.trim() ?? null, reasonStored(body.reason, body.reasonText).reasonText);
       return HttpResponse.json(found);
     },
   },
@@ -5152,15 +5162,15 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = studentFor(params.id as string);
       if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as { reason?: string }) ?? {};
-      const badReason = studentReason(body.reason);
+      const body = ((await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string }) ?? {};
+      const badReason = studentReason("UNLINK_GUARDIAN", body);
       if (badReason) return badReason;
       const leaving = found.guardians.find((g) => g.guardianId === params.guardianId);
       if (!leaving) return error(404, "NOT_FOUND", "Não encontrado.");
       if (found.minor && found.guardians.length === 1) return error(409, "MINOR_NEEDS_GUARDIAN", "Aluno menor de 18 anos precisa de ao menos um responsável.");
       const left = found.guardians.filter((g) => g.guardianId !== params.guardianId);
       found.guardians = left.map((g) => ({ ...g, financial: leaving.financial ? true : g.financial }));
-      logStudent(found.id, "student.guardian_unlinked", body.reason?.trim() ?? null);
+      logStudent(found.id, "student.guardian_unlinked", body.reason?.trim() ?? null, reasonStored(body.reason, body.reasonText).reasonText);
       return HttpResponse.json(found);
     },
   },
@@ -5545,8 +5555,10 @@ export const routes: Route[] = [
         draft.targetUnitId = b.targetUnitId!;
         draft.targetModalityId = b.targetModalityId;
       } else {
-        if (!b.reason || !END_REASONS.includes(b.reason)) return studentBad("reason", "um dos motivos da lista");
-        draft.reason = b.reason;
+        const badClosure = reasonCheck("END_MODALITY", b.reason, b.reasonText);
+        if (badClosure) return studentBad(badClosure.field, badClosure.message);
+        draft.reason = b.reason!;
+        draft.reasonText = reasonStored(b.reason, b.reasonText).reasonText;
       }
       const same = (r: MockPortalRequest) =>
         r.status === "OPEN" && r.studentId === student.id && r.kind === kind && (kind === "NEW_MODALITY" ? r.targetUnitId === draft.targetUnitId && r.targetModalityId === draft.targetModalityId : r.modalityRowId === draft.modalityRowId);
@@ -5607,10 +5619,11 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = requestFor(params.id as string);
       if (found instanceof Response) return found;
-      const message = (((await request.json().catch(() => ({}))) as { message?: string }) ?? {}).message?.trim() ?? "";
-      if (message.length < 3 || message.length > 500) return studentBad("message", "de 3 a 500 caracteres");
+      const refusal = ((await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string }) ?? {};
+      const badRefusal = reasonCheck("REFUSE_REQUEST", refusal.reason, refusal.reasonText);
+      if (badRefusal) return studentBad(badRefusal.field, badRefusal.message);
       if (found.status !== "OPEN") return error(409, "REQUEST_NOT_OPEN", "O pedido já foi decidido.");
-      Object.assign(found, { status: "REFUSED", response: message, decidedAt: new Date().toISOString() });
+      Object.assign(found, { status: "REFUSED", responseCode: refusal.reason, response: reasonStored(refusal.reason, refusal.reasonText).reasonText, decidedAt: new Date().toISOString() });
       return HttpResponse.json(requestView(found));
     },
   },
@@ -5708,11 +5721,12 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = proofFor(params.id as string);
       if (found instanceof Response) return found;
-      const reason = (((await request.json().catch(() => ({}))) as { reason?: string }) ?? {}).reason?.trim() ?? "";
-      if (reason.length < 3 || reason.length > 200) return studentBad("reason", "de 3 a 200 caracteres");
+      const refusal = ((await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string }) ?? {};
+      const badRefusal = reasonCheck("REFUSE_PROOF", refusal.reason, refusal.reasonText);
+      if (badRefusal) return studentBad(badRefusal.field, badRefusal.message);
       if (found.status !== "PENDING") return error(409, "PROOF_NOT_PENDING", "O comprovante já foi decidido.");
       mockCharges.find((c) => c.id === found.chargeId)!.status = "OPEN";
-      Object.assign(found, { status: "REFUSED", refusalReason: reason, decidedAt: new Date().toISOString() });
+      Object.assign(found, { status: "REFUSED", refusalReason: refusal.reason, refusalReasonText: reasonStored(refusal.reason, refusal.reasonText).reasonText, decidedAt: new Date().toISOString() });
       return HttpResponse.json(proofView(found));
     },
   },

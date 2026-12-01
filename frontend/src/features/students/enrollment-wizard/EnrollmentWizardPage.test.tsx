@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -254,7 +255,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(await screen.findByText(/cobra R\$ 50,00\. Isenção pede motivo\./)).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: "Isentar a taxa de matrícula" }));
     expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
-    await user.type(screen.getByLabelText(/Motivo da isenção/), "bolsa da turma");
+    await pickReason(user, screen, "OTHER", "bolsa da turma", /Motivo da isenção/);
     expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
   });
 

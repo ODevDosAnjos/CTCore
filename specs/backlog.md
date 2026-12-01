@@ -284,7 +284,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 777 | 645d · Avisos em Financeiro e pedidos | issue #777 (parte da #645) | Sprint 10.5 | #776 | agente | feito |
 | 778 | 645e · Avisos em Configurações, acesso e portal (fecha a #645) | issue #778 (parte da #645) | Sprint 10.5 | #777 | agente | feito |
 | 647 | RNF-48 a 50 · Campos de valor e número, campos dependentes e validação | issue #647 | Sprint 10.5 | — | agente | feito |
-| 648 | RNF-47 · Motivos em lista com "Outro" em todo o sistema | issue #648 | Sprint 10.5 | — | agente | a fazer |
+| 648 | RNF-47 · Motivos em lista com "Outro" em todo o sistema | issue #648 | Sprint 10.5 | — | agente | feito |
 | 649 | RNF-46 · Quem fez: sem "Decidido por", com "Criado por" nas listas e no histórico | issue #649 | Sprint 10.5 | — | agente | a fazer |
 | 650 | RNF-51 e 52 · Listas: filtros múltiplos, período, ordem, ações em "⋯", contraste e ficar na tela | issue #650 | Sprint 10.5 | #645 | agente | a fazer |
 | 786 | Moldura: barra de cima, menu do avatar, portal só com Avisos e sem rodapé | issue #786 | Sprint 10.5 | #650 | agente | a fazer |

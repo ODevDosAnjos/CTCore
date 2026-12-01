@@ -1,3 +1,5 @@
+import { pickReason } from "@/test/reason";
+import { reasonValid } from "@/features/reasons/reasons";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -24,7 +26,7 @@ function stub({ fee = 8000, preview }: { fee?: number; preview?: (body: Conclusi
       const exempt = Boolean(body.units[0].feeExempt);
       return HttpResponse.json({
         modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Livre", planCents: 15000, discountCents: 1500, monthlyCents: 13500 }],
-        units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: exempt ? 0 : fee, feeExempt: exempt, feeExemptReason: exempt ? "bolsa" : null, firstChargeCents: exempt ? 13500 : 13500 + fee, secondDueOn: "2026-11-10", suggestedSecondDueOn: "2026-11-10" }],
+        units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: exempt ? 0 : fee, feeExempt: exempt, feeExemptReason: exempt ? "OTHER" : null, feeExemptReasonText: exempt ? "bolsa" : null, firstChargeCents: exempt ? 13500 : 13500 + fee, secondDueOn: "2026-11-10", suggestedSecondDueOn: "2026-11-10" }],
         openDebt: { count: 0, totalCents: 0 },
       });
     }),
@@ -32,14 +34,14 @@ function stub({ fee = 8000, preview }: { fee?: number; preview?: (body: Conclusi
 }
 
 function Host({ inherited }: { inherited?: number }) {
-  const [drafts, setDrafts] = useState<Record<string, UnitDraft>>({ [UNIT]: { dueDay: inherited ? String(inherited) : "", feeExempt: false, feeExemptReason: "", secondDueOn: "" } });
+  const [drafts, setDrafts] = useState<Record<string, UnitDraft>>({ [UNIT]: { dueDay: inherited ? String(inherited) : "", feeExempt: false, feeExemptReason: { code: "", text: "" }, secondDueOn: "" } });
   const d = drafts[UNIT];
   return (
     <ThemeProvider>
       <StepBilling
         studentId="s1"
         request={buildRequest([mod], drafts)}
-        ready={Boolean(d.dueDay) && (!d.feeExempt || d.feeExemptReason.trim().length >= 3)}
+        ready={Boolean(d.dueDay) && (!d.feeExempt || reasonValid(d.feeExemptReason))}
         units={[{ id: UNIT, name: "Tijuca" }]}
         drafts={drafts}
         inherited={inherited ? { [UNIT]: inherited } : {}}
@@ -61,7 +63,7 @@ describe("etapa 3: vencimento e primeira cobrança (CA13 a CA15)", () => {
     expect(screen.getByText("O primeiro mês é sempre cheio e vence no dia da matrícula, com 5 dias de tolerância.")).toBeInTheDocument();
     expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 215,00");
     await user.click(screen.getByRole("switch", { name: "Isentar a taxa de matrícula" }));
-    await user.type(screen.getByLabelText("Motivo da isenção"), "bolsa");
+    await pickReason(user, screen, "OTHER", "bolsa", /Motivo da isenção/);
     expect(await screen.findByText("Isenta")).toBeInTheDocument();
     expect(clean(screen.getByText(/R\$ 80,00/, { selector: "del" }).textContent)).toBe("R$ 80,00");
     await waitFor(() => expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 135,00"));

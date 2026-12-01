@@ -8,4 +8,4 @@ export async function fetchPendingProofs(unitId?: string): Promise<PaymentProof[
 }
 
 export const confirmProof = (id: string, sendReceipt: boolean) => api<PaymentProofConfirmed>(`/payment-proofs/${id}/confirm`, { method: "POST", body: { sendReceipt } });
-export const refuseProof = (id: string, reason: string) => api<PaymentProof>(`/payment-proofs/${id}/refuse`, { method: "POST", body: { reason } });
+export const refuseProof = (id: string, reason: { reason?: string; reasonText?: string }) => api<PaymentProof>(`/payment-proofs/${id}/refuse`, { method: "POST", body: reason });

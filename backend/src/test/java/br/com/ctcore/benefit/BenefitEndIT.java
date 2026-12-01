@@ -81,7 +81,7 @@ class BenefitEndIT extends OrganizationBase {
         m.put("modalityRowId", fx.row());
         m.put("type", "PERCENT");
         m.put("value", 30);
-        m.put("reason", "Bolsa social");
+        m.put("reason", "FAMILY");
         m.put("decidedBy", "Mestre Silva");
         if (teacherId != null) m.put("teacherId", teacherId);
         var r = post("", m, c);
@@ -90,7 +90,11 @@ class BenefitEndIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse end(UUID id, String reason, AccountPrincipal who) throws Exception {
-        return post("/" + id + "/end", Map.of("reason", reason == null ? "" : reason), who);
+        var m = new LinkedHashMap<String, Object>();
+        String[] p = (reason == null ? "" : reason).split("[|]", 2);
+        m.put("reason", p[0]);
+        if (p.length == 2) m.put("reasonText", p[1]);
+        return post("/" + id + "/end", m, who);
     }
 
     private int audits(Tenant t, String action) {
@@ -109,18 +113,18 @@ class BenefitEndIT extends OrganizationBase {
         var c = account(t, Role.COORDINATOR);
         UUID id = grant(fx, c, null);
         String before = adminJdbc().queryForObject("select em::text from enrollment_modality em where id = ?", String.class, fx.row());
-        var r = end(id, "Mudou de situação", c);
+        var r = end(id, "CONDITION_CHANGED", c);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         JsonNode row = json.readTree(r.getContentAsString());
         assertThat(row.get("status").asText()).isEqualTo("ENDED");
-        assertThat(adminJdbc().queryForObject("select end_reason from benefit where id = ? and ended_at is not null", String.class, id)).isEqualTo("Mudou de situação");
+        assertThat(adminJdbc().queryForObject("select end_reason_code from benefit where id = ? and ended_at is not null", String.class, id)).isEqualTo("CONDITION_CHANGED");
         assertThat(adminJdbc().queryForObject("select em::text from enrollment_modality em where id = ?", String.class, fx.row())).isEqualTo(before);
         assertThat(audits(t, "benefit.ended")).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select unit_id from audit_log where organization_id = ? and action = 'benefit.ended'", UUID.class, t.orgId())).isEqualTo(t.unitId());
         assertThat(adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'benefit.ended'", String.class, t.orgId()))
-                .contains("ENDED", "Mudou de situação");
+                .contains("ENDED", "CONDITION_CHANGED");
         grant(fx, c, null);
-        assertThat(end(id, "Outra vez", c).getStatus()).as("CA3").isEqualTo(409);
+        assertThat(end(id, "AGREED_TERM_ENDED", c).getStatus()).as("CA3").isEqualTo(409);
     }
 
     @Test
@@ -130,7 +134,7 @@ class BenefitEndIT extends OrganizationBase {
         var fx = enrolled(t, t.unitId(), "Ana");
         var c = account(t, Role.COORDINATOR);
         UUID id = grant(fx, c, null);
-        for (String bad : new String[] {"", " ", "x", "x".repeat(201)}) {
+        for (String bad : new String[] {"", " ", "NOPE", "Mudou", "OTHER", "OTHER|ab", "OTHER|" + "x".repeat(201)}) {
             var r = end(id, bad, c);
             assertThat(r.getStatus()).as(bad).isEqualTo(400);
             assertThat(r.getContentAsString()).contains("reason");
@@ -138,9 +142,9 @@ class BenefitEndIT extends OrganizationBase {
         assertThat(post("/" + id + "/end", null, c).getStatus()).isEqualTo(400);
         assertThat(status(id)).isEqualTo("ACTIVE");
         assertThat(audits(t, "benefit.ended")).isZero();
-        assertThat(end(id, "ab", c).getStatus()).isEqualTo(200);
+        assertThat(end(id, "OTHER|abc", c).getStatus()).isEqualTo(200);
         UUID second = grant(fx, c, null);
-        assertThat(end(second, "y".repeat(200), c).getStatus()).isEqualTo(200);
+        assertThat(end(second, "OTHER|" + "y".repeat(200), c).getStatus()).isEqualTo(200);
     }
 
     @Test
@@ -151,7 +155,7 @@ class BenefitEndIT extends OrganizationBase {
         var c = account(t, Role.COORDINATOR);
         UUID id = grant(fx, c, null);
         adminJdbc().update("update benefit set valid_until = current_date - 5 where id = ?", id);
-        assertThat(end(id, "Vencido", c).getStatus()).isEqualTo(200);
+        assertThat(end(id, "AGREED_TERM_ENDED", c).getStatus()).isEqualTo(200);
         assertThat(status(id)).isEqualTo("ENDED");
     }
 
@@ -165,18 +169,18 @@ class BenefitEndIT extends OrganizationBase {
         var c = account(t, Role.COORDINATOR);
         UUID idMine = grant(mine, c, null), idForeign = grant(foreign, c, null);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
-            assertThat(end(idMine, "Motivo", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
+            assertThat(end(idMine, "AGREED_TERM_ENDED", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }
-        assertThat(end(idMine, "Motivo", null).getStatus()).isEqualTo(401);
+        assertThat(end(idMine, "AGREED_TERM_ENDED", null).getStatus()).isEqualTo(401);
         var admin = account(t, Role.ADMINISTRATOR);
-        assertThat(end(idForeign, "Motivo", admin).getStatus()).isEqualTo(403);
-        assertThat(end(UUID.randomUUID(), "Motivo", c).getStatus()).isEqualTo(404);
+        assertThat(end(idForeign, "AGREED_TERM_ENDED", admin).getStatus()).isEqualTo(403);
+        assertThat(end(UUID.randomUUID(), "AGREED_TERM_ENDED", c).getStatus()).isEqualTo(404);
         var b = tenant();
-        assertThat(end(idMine, "Motivo", account(b, Role.COORDINATOR)).getStatus()).isEqualTo(404);
+        assertThat(end(idMine, "AGREED_TERM_ENDED", account(b, Role.COORDINATOR)).getStatus()).isEqualTo(404);
         assertThat(status(idMine)).isEqualTo("ACTIVE");
         assertThat(status(idForeign)).isEqualTo("ACTIVE");
         assertThat(audits(t, "benefit.ended")).isZero();
-        assertThat(end(idMine, "Motivo", admin).getStatus()).isEqualTo(200);
+        assertThat(end(idMine, "AGREED_TERM_ENDED", admin).getStatus()).isEqualTo(200);
     }
 
     @Test
@@ -192,7 +196,7 @@ class BenefitEndIT extends OrganizationBase {
         for (int i = 0; i < 2; i++) {
             results.add(pool.submit(() -> {
                 go.await();
-                return end(id, "Motivo", c).getStatus();
+                return end(id, "AGREED_TERM_ENDED", c).getStatus();
             }));
         }
         go.countDown();
@@ -213,7 +217,7 @@ class BenefitEndIT extends OrganizationBase {
         var b = tenant();
         var foreignTeacher = enrolled(b, b.unitId(), "Zé").teacher();
         Map<String, Object> m = new LinkedHashMap<>(Map.of("studentId", fx.student(), "modalityRowId", fx.row(), "type", "PERCENT", "value", 30,
-                "reason", "Bolsa", "decidedBy", "Mestre Silva", "teacherId", foreignTeacher));
+                "reason", "FAMILY", "decidedBy", "Mestre Silva", "teacherId", foreignTeacher));
         assertThat(post("", m, c).getStatus()).isEqualTo(404);
         adminJdbc().update("update teacher set status = 'INACTIVE' where id = ?", fx.teacher());
         m.put("teacherId", fx.teacher());
@@ -223,7 +227,7 @@ class BenefitEndIT extends OrganizationBase {
         UUID teacherBenefit = grant(fx, c, fx.teacher());
         UUID plainBenefit = grant(plain, c, null);
         assertThat(adminJdbc().queryForObject("select teacher_id from benefit where id = ?", UUID.class, teacherBenefit)).isEqualTo(fx.teacher());
-        var r = call(MockMvcRequestBuilders.post("/api/v1/teachers/" + fx.teacher() + "/deactivate").contentType("application/json").content("{\"reason\":\"Saída da academia\"}"), c).getResponse();
+        var r = call(MockMvcRequestBuilders.post("/api/v1/teachers/" + fx.teacher() + "/deactivate").contentType("application/json").content("{\"reason\":\"RESIGNED\"}"), c).getResponse();
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         assertThat(status(teacherBenefit)).isEqualTo("ENDED");
         assertThat(adminJdbc().queryForObject("select end_reason from benefit where id = ?", String.class, teacherBenefit)).isEqualTo("Professor inativado");

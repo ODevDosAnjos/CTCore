@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MoneyField, PercentField } from "@/components/fields/fields";
 import { formatMoney } from "@/components/fields/masks";
-import { ReasonField } from "@/components/ReasonField";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
+import { reasonLabel } from "@/features/reasons/reasonLabel";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { ChoiceCards } from "@/components/ui/choice-cards";
@@ -46,7 +48,7 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
   const [type, setType] = useState<BenefitType>("PERCENT");
   const [percent, setPercent] = useState<number | null>(null);
   const [amount, setAmount] = useState<number | null>(null);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const [decidedBy, setDecidedBy] = useState("");
   const [validUntil, setValidUntil] = useState("");
   const [teacherId, setTeacherId] = useState("");
@@ -61,7 +63,7 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
   // O desconto em reais nunca passa do valor do plano; ele vem da prévia que só pergunta pela modalidade.
   const planCents = check.status === "ready" ? check.data.plan.valueCents : undefined;
   const modalities = (enrollment.data?.modalities ?? []).filter((m) => m.status === "ACTIVE" && m.canEdit);
-  const canSubmit = preview.status === "ready" && reason.trim().length >= 2 && decidedBy.trim().length >= 2;
+  const canSubmit = preview.status === "ready" && reasonValid(reason) && decidedBy.trim().length >= 2;
   const who = [account, ...(teachers.data?.items ?? []).map((x) => x.name)].filter((n, i, all) => n && all.indexOf(n) === i);
   const studentName = fixed?.studentName ?? students.data?.items.find((s) => s.id === studentId)?.name ?? "";
   const modalityRow = modalities.find((m) => m.id === rowId);
@@ -71,7 +73,8 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
     modalityRowId: rowId,
     type,
     value: value!,
-    reason: reason.trim(),
+    reason: reason.code,
+    ...reasonBody(reason),
     decidedBy: decidedBy.trim(),
     validUntil: validUntil || null,
     ...(teacherId ? { teacherId } : {}),
@@ -201,7 +204,7 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
                 )}
               </Field>
             )}
-            <ReasonField label={t(`${k}reason`)} value={reason} onChange={setReason} error={errors.reason} rows={1} />
+            <ReasonSelect context="GRANT_BENEFIT" label={t(`${k}reason`)} value={reason} onChange={setReason} error={errors.reason} textError={errors.reasonText} />
             {preview.status === "loading" && <LoadingState />}
             {preview.status === "forbidden" && <ForbiddenState />}
             {preview.status === "error" && <ErrorState onRetry={preview.reload} />}
@@ -226,7 +229,7 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
           student={studentName}
           modality={modalityName}
           current={preview.data.current}
-          next={{ type, value: value!, reason: reason.trim(), validUntil: validUntil || null }}
+          next={{ type, value: value!, reason: reasonLabel(t, reason.code, reason.code === "OTHER" ? reason.text.trim() : null), validUntil: validUntil || null }}
           newMonthlyCents={preview.data.newMonthlyValueCents}
           onConfirm={() => grantBenefit({ ...body(), replaceExisting: true })}
           onKeep={() => setConfirming(false)}

@@ -43,7 +43,7 @@ public class StudentRecords {
             Students.RangeRef ageRange, List<StudentSeal> seals, Contact contact, String cpf, Address address, Emergency emergency,
             List<Guardian> guardians) {}
 
-    public record HistoryEntry(String action, OffsetDateTime at, String actor, String actorProfile, String reason) {}
+    public record HistoryEntry(String action, OffsetDateTime at, String actor, String actorProfile, String reason, String reasonText) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -135,11 +135,11 @@ public class StudentRecords {
             String from = " from audit_log a left join account c on c.id = a.actor_id where a.organization_id = :org "
                     + "and a.entity_type = 'student' and a.entity_id = :id";
             long total = jdbc.sql("select count(*)" + from).param("org", who.organizationId()).param("id", id.toString()).query(Long.class).single();
-            var items = jdbc.sql("select a.action, a.occurred_at, coalesce(nullif(btrim(c.name), ''), c.email), a.actor_profile, a.reason" + from
+            var items = jdbc.sql("select a.action, a.occurred_at, coalesce(nullif(btrim(c.name), ''), c.email), a.actor_profile, a.reason_code, a.reason" + from
                     + " order by a.occurred_at desc, a.id desc limit :limit offset :offset")
                     .param("org", who.organizationId()).param("id", id.toString()).param("limit", page.size()).param("offset", page.offset())
                     .query((rs, n) -> new HistoryEntry(rs.getString(1), rs.getObject(2, OffsetDateTime.class), rs.getString(3), rs.getString(4),
-                            rs.getString(5))).list();
+                            rs.getString(5), rs.getString(6))).list();
             return PageResponse.of(items, page, total);
         });
     }

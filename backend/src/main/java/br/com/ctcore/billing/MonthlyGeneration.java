@@ -12,6 +12,7 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
+import br.com.ctcore.reason.Reasons;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -67,7 +68,7 @@ public class MonthlyGeneration {
     public record Adjusted(LocalDate dueOn, LocalDate referenceMonth) {}
 
     /** {@code referenceMonth} é opcional: o mês que a tela mostrou; se o ponteiro já andou, 409 (duas chamadas não cancelam dois meses). */
-    public record CancelNext(String reason, String referenceMonth) {}
+    public record CancelNext(String reason, String reasonText, String referenceMonth) {}
 
     public record Canceled(UUID chargeId, LocalDate referenceMonth) {}
 
@@ -331,7 +332,7 @@ public class MonthlyGeneration {
     /** RN-COB-02, RN-COB-10 (D4): grava a mensalidade do mês como cancelada, com motivo, e avança o ponteiro. */
     public Canceled cancelNext(AccountPrincipal who, UUID studentId, UUID rowId, CancelNext in, ChargeActions actions, String ip) {
         if (permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
-        String reason = ChargeActions.reason(in == null ? null : in.reason());
+        Reasons.Clean reason = Reasons.validate(Reasons.Context.CANCEL_CHARGE, in == null ? null : in.reason(), in == null ? null : in.reasonText());
         LocalDate wanted = null;
         if (in.referenceMonth() != null) {
             try {
@@ -350,7 +351,7 @@ public class MonthlyGeneration {
             if (created.isEmpty()) throw new ApiStatusException(ErrorCode.CONFLICT);
             UUID chargeId = created.get(0).id();
             actions.cancelLocked(who, chargeId, reason, ip);
-            audit.record(new AuditEntry(actor(who), "charge.generation_adjusted", "enrollment_modality", rowId.toString(), next.unit(), Map.of(),
+            audit.record(AuditEntry.coded(actor(who), "charge.generation_adjusted", "enrollment_modality", rowId.toString(), next.unit(), Map.of(),
                     Map.of("action", "CANCELED", "referenceMonth", ref.toString(), "chargeId", chargeId.toString()), reason, ip));
             return new Canceled(chargeId, ref);
         });

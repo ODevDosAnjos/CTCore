@@ -315,10 +315,10 @@ class EnrollmentChangesIT extends OrganizationBase {
         ObjectNode planBody = json.createObjectNode().put("planId", p2.toString());
         ObjectNode moveBody = json.createObjectNode().put("unitId", b.toString()).put("primaryClassId", there.klass().toString()).put("planId", there.plan().toString()).put("dueDay", 10);
 
-        for (String bad : new String[] {"ab", "x".repeat(201)}) {
+        for (String[] bad : new String[][] {{"NOPE", null}, {"OTHER", null}, {"OTHER", "ab"}, {"OTHER", "x".repeat(201)}}) {
             for (Object[] c : new Object[][] {{HttpMethod.PUT, "/class", klassBody}, {HttpMethod.PUT, "/plan", planBody}, {HttpMethod.POST, "/transfer", moveBody}}) {
-                var r = send((HttpMethod) c[0], path + c[1], ((ObjectNode) c[2]).deepCopy().put("reason", bad), gestor);
-                assertThat(r.getStatus()).as(c[1] + " " + bad.length()).isEqualTo(400);
+                var r = send((HttpMethod) c[0], path + c[1], ((ObjectNode) c[2]).deepCopy().put("reason", bad[0]).put("reasonText", bad[1]), gestor);
+                assertThat(r.getStatus()).as(c[1] + " " + bad[0] + bad[1]).isEqualTo(400);
                 assertThat(r.getContentAsString()).contains("reason");
             }
         }
@@ -327,20 +327,20 @@ class EnrollmentChangesIT extends OrganizationBase {
 
         // Outra organização: 404 e nenhuma auditoria.
         AccountPrincipal foreign = coordinator(other);
-        assertThat(send(HttpMethod.PUT, path + "/class", klassBody.deepCopy().put("reason", "Motivo válido"), foreign).getStatus()).isEqualTo(404);
+        assertThat(send(HttpMethod.PUT, path + "/class", klassBody.deepCopy().put("reason", "STUDENT_REQUEST"), foreign).getStatus()).isEqualTo(404);
 
-        ok(send(HttpMethod.PUT, path + "/class", klassBody.deepCopy().put("reason", "  Mudou de horário  "), gestor), 200);
-        ok(send(HttpMethod.PUT, path + "/plan", planBody.deepCopy().put("reason", "Pediu o plano livre"), gestor), 200);
-        ok(send(HttpMethod.POST, path + "/transfer", moveBody.deepCopy().put("reason", "Mudou de bairro"), gestor), 200);
-        for (String[] e : new String[][] {{"student.class_changed", "Mudou de horário"}, {"student.plan_changed", "Pediu o plano livre"}, {"student.modality_transferred", "Mudou de bairro"}}) {
-            assertThat(adminJdbc().queryForObject("select reason from audit_log where organization_id = ? and action = ?", String.class, t.orgId(), e[0])).as(e[0]).isEqualTo(e[1]);
+        ok(send(HttpMethod.PUT, path + "/class", klassBody.deepCopy().put("reason", "SCHEDULE_CHANGE"), gestor), 200);
+        ok(send(HttpMethod.PUT, path + "/plan", planBody.deepCopy().put("reason", "OTHER").put("reasonText", "Pediu o plano livre"), gestor), 200);
+        ok(send(HttpMethod.POST, path + "/transfer", moveBody.deepCopy().put("reason", "MOVED"), gestor), 200);
+        for (String[] e : new String[][] {{"student.class_changed", "SCHEDULE_CHANGE"}, {"student.plan_changed", "OTHER"}, {"student.modality_transferred", "MOVED"}}) {
+            assertThat(adminJdbc().queryForObject("select reason_code from audit_log where organization_id = ? and action = ?", String.class, t.orgId(), e[0])).as(e[0]).isEqualTo(e[1]);
         }
         assertThat(audits(other, "student.class_changed")).isZero();
 
         // Sem motivo a ação segue como antes (pedido do portal e chamadas antigas), com reason nulo.
         UUID z = klass(t, b, bjj, "Turma Z", "ACTIVE");
         ok(send(HttpMethod.PUT, path + "/class", json.createObjectNode().put("primaryClassId", z.toString()), gestor), 200);
-        assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'student.class_changed' and reason is null", t.orgId())).isEqualTo(1);
+        assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'student.class_changed' and reason_code is null", t.orgId())).isEqualTo(1);
     }
 
     private record OffsetStarted(String startedAt, UUID enrollmentId) {}

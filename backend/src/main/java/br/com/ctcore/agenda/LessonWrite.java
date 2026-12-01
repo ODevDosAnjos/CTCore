@@ -12,6 +12,9 @@ import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
+import br.com.ctcore.reason.Reasons.Context;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -43,15 +46,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class LessonWrite {
     private static final Pattern TIME = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
-    private static final Set<String> REASONS = Set.of("TEACHER_UNAVAILABLE", "HOLIDAY", "ACADEMY_EVENT", "OTHER");
     private static final Set<String> CHANNELS = Set.of("EMAIL", "WHATSAPP");
     private static final Set<String> TRIAL_DECISIONS = Set.of("REBOOK", "CANCEL_TRIALS");
 
-    public record EditInput(String scope, String date, String startsAt, String endsAt, UUID teacherId, String reason) {}
+    public record EditInput(String scope, String date, String startsAt, String endsAt, UUID teacherId, String reason, String reasonText) {}
 
     public record CancelInput(String reason, String reasonText, List<String> channels, String trialDecision) {}
 
-    private record Edit(boolean following, LocalDate date, LocalTime start, LocalTime end, UUID teacherId, String reason) {}
+    private record Edit(boolean following, LocalDate date, LocalTime start, LocalTime end, UUID teacherId, Clean reason) {}
 
     /** keepSubstitute: aula seguinte que já tem substituto gravado (RN-AGE-04) mantém o professor e a marca de substituição. */
     private record Row(UUID id, LocalDate date, LocalTime start, LocalTime end, boolean keepSubstitute) {}
@@ -99,9 +101,7 @@ public class LessonWrite {
         LocalTime end = time("endsAt", in.endsAt());
         if (!end.isAfter(start)) throw new ApiValidationException("endsAt", "o término precisa ser depois do início");
         if (in.teacherId() == null) throw new ApiValidationException("teacherId", "obrigatório");
-        String reason = in.reason() == null || in.reason().isBlank() ? null : in.reason().strip();
-        if (reason != null && reason.length() > 200) throw new ApiValidationException("reason", "até 200 caracteres");
-        return new Edit("FOLLOWING".equals(in.scope()), date, start, end, in.teacherId(), reason);
+        return new Edit("FOLLOWING".equals(in.scope()), date, start, end, in.teacherId(), Reasons.optional(Context.CORRECT_TEACHER, in.reason(), in.reasonText()));
     }
 
     /** Dentro da transação: 403 sem AGENDA_EDIT; 409 se o estado da aula não permite. */
@@ -238,7 +238,7 @@ public class LessonWrite {
             Map<String, Object> next = snapshot(e.date().toString(), e.start().toString(), e.end().toString(), e.teacherId(), substitute);
             next.put("scope", e.following() ? "FOLLOWING" : "THIS");
             next.put("lessons", rows.size());
-            audit.record(new AuditEntry(actor(who), "lesson.updated", "lesson", id.toString(), before.unit().id(), old, next, e.reason(), ip));
+            audit.record(AuditEntry.coded(actor(who), "lesson.updated", "lesson", id.toString(), before.unit().id(), old, next, e.reason(), ip));
             return agenda.load(who, id, false).detail();
         });
     }
@@ -273,12 +273,8 @@ public class LessonWrite {
     }
 
     public Agenda.LessonDetail cancel(AccountPrincipal who, UUID id, CancelInput in, String ip) {
-        if (in == null || in.reason() == null || !REASONS.contains(in.reason())) throw new ApiValidationException("reason", "motivo inválido");
-        String text = null;
-        if ("OTHER".equals(in.reason())) {
-            text = in.reasonText() == null ? "" : in.reasonText().strip();
-            if (text.isEmpty() || text.length() > 200) throw new ApiValidationException("reasonText", "de 1 a 200 caracteres");
-        }
+        Clean why = Reasons.validate(Context.CANCEL_LESSON, in == null ? null : in.reason(), in == null ? null : in.reasonText());
+        String text = why.text();
         Set<String> channels = new LinkedHashSet<>();
         for (String c : in.channels() == null ? List.<String>of() : in.channels()) {
             if (c == null || !CHANNELS.contains(c)) throw new ApiValidationException("channels", "use EMAIL ou WHATSAPP");
@@ -303,7 +299,7 @@ public class LessonWrite {
             all.addAll(channels);
             next.put("channels", all);
             if (in.trialDecision() != null) next.put("trialDecision", in.trialDecision());
-            audit.record(new AuditEntry(actor(who), "lesson.cancelled", "lesson", id.toString(), l.detail().unit().id(), old, next, in.reason(), ip));
+            audit.record(AuditEntry.coded(actor(who), "lesson.cancelled", "lesson", id.toString(), l.detail().unit().id(), old, next, why, ip));
             return agenda.load(who, id, false).detail();
         });
     }

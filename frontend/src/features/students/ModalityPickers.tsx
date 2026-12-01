@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
-import { ReasonField } from "@/components/ReasonField";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import type { ReasonContext, ReasonValue } from "@/features/reasons/reasons";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/banner";
@@ -162,7 +163,7 @@ export function ModalityDialog({
   /** Bloco "Resumo" (setas), depois do corpo e antes do motivo. */
   summary?: string[];
   /** Campo "Motivo" ao fim do corpo; `optional` tira o asterisco. */
-  reason?: { label: string; value: string; onChange: (v: string) => void; optional?: boolean; max?: number; field?: string };
+  reason?: { label: string; value: ReasonValue; onChange: (v: ReasonValue) => void; optional?: boolean; context?: ReasonContext };
   /** Texto do botão que fecha no rodapé (com `size`); o padrão é "Voltar". */
   cancelLabel?: string;
   fullOnMobile?: boolean;
@@ -240,7 +241,7 @@ export function ModalityDialog({
           )}
           {children(errors)}
           {summary && summary.length > 0 && <SummaryBox label={t("students.record.enrollment.summaryLabel")} items={summary} />}
-          {reason && <ReasonField label={reason.label} value={reason.value} onChange={reason.onChange} optional={reason.optional} max={reason.max} error={errors[reason.field ?? "reason"]} />}
+          {reason && <ReasonSelect context={reason.context ?? "CHANGE_ENROLLMENT"} label={reason.label} value={reason.value} onChange={reason.onChange} optional={reason.optional} error={errors.reason} textError={errors.reasonText} />}
           {!size && (
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>

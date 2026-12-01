@@ -13,6 +13,9 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.plan.Plans;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
+import br.com.ctcore.reason.Reasons.Context;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -39,10 +42,10 @@ public class BenefitWrite {
     static final int CHARGE_LEAD_DAYS = 10;
     static final String REPLACED = "Substituído por novo benefício";
 
-    public record Input(UUID studentId, UUID modalityRowId, String type, BigDecimal value, String reason, String decidedBy, LocalDate validUntil,
+    public record Input(UUID studentId, UUID modalityRowId, String type, BigDecimal value, String reason, String reasonText, String decidedBy, LocalDate validUntil,
             Boolean replaceExisting, UUID teacherId) {}
 
-    public record EndInput(String reason) {}
+    public record EndInput(String reason, String reasonText) {}
 
     public record PreviewInput(UUID studentId, UUID modalityRowId, String type, BigDecimal value) {}
 
@@ -156,7 +159,7 @@ public class BenefitWrite {
         if (in == null) throw new ApiValidationException("type", "obrigatório");
         String type = type(in.type());
         long value = value(type, in.value());
-        String reason = text("reason", in.reason(), 2, 200);
+        Clean why = Reasons.validate(Context.GRANT_BENEFIT, in.reason(), in.reasonText());
         String decidedBy = text("decidedBy", in.decidedBy(), 2, 80);
         Object[] notice = new Object[2];
         Benefits.Row granted = transactions.execute(() -> {
@@ -177,7 +180,7 @@ public class BenefitWrite {
                     throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("replaceExisting", "a modalidade já tem um benefício ativo")));
                 }
                 Benefits.Row old = current.get();
-                jdbc.sql("update benefit set status = 'ENDED', ended_at = :now, end_reason = :why where organization_id = :org and id = :id")
+                jdbc.sql("update benefit set status = 'ENDED', ended_at = :now, end_reason = :why, end_reason_code = 'OTHER' where organization_id = :org and id = :id")
                         .param("now", OffsetDateTime.now(clock)).param("why", REPLACED).param("org", org).param("id", old.id()).update();
                 Map<String, Object> before = new LinkedHashMap<>(), after = new LinkedHashMap<>();
                 before.put("status", "ACTIVE");
@@ -187,9 +190,9 @@ public class BenefitWrite {
                 audit.record(new AuditEntry(actor(who), "benefit.ended", "benefit", old.id().toString(), t.unitId(), before, after, null, ip));
             }
             jdbc.sql("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, "
-                    + "granted_by_account_id, valid_until, status, teacher_id) values (:id, :org, :row, :student, :unit, :type, :value, :reason, :by, :granted, :until, 'ACTIVE', :teacher)")
+                    + "granted_by_account_id, valid_until, status, teacher_id, reason_code) values (:id, :org, :row, :student, :unit, :type, :value, :reason, :by, :granted, :until, 'ACTIVE', :teacher, :code)")
                     .param("id", id).param("org", org).param("row", in.modalityRowId()).param("student", in.studentId()).param("unit", t.unitId())
-                    .param("type", type).param("value", value).param("reason", reason).param("by", decidedBy).param("granted", who.accountId())
+                    .param("type", type).param("value", value).param("reason", why.text()).param("code", why.code()).param("by", decidedBy).param("granted", who.accountId())
                     .param("until", in.validUntil()).param("teacher", in.teacherId()).update();
             Map<String, Object> after = new LinkedHashMap<>();
             after.put("studentId", in.studentId().toString());
@@ -197,9 +200,9 @@ public class BenefitWrite {
             after.put("type", type);
             after.put("value", value);
             after.put("validUntil", in.validUntil() == null ? null : in.validUntil().toString());
-            after.put("reason", reason);
+            after.put("reasonCode", why.code());
             after.put("decidedBy", decidedBy);
-            audit.record(new AuditEntry(actor(who), "benefit.granted", "benefit", id.toString(), t.unitId(), null, after, null, ip));
+            audit.record(AuditEntry.coded(actor(who), "benefit.granted", "benefit", id.toString(), t.unitId(), null, after, why, ip));
             if (high(type, value, t.planCents())) {
                 notice[0] = t.unitId();
                 notice[1] = jdbc.sql("select name from student where id = :id").param("id", in.studentId()).query(String.class).single();
@@ -217,13 +220,13 @@ public class BenefitWrite {
     /** RF-BEN-03: encerra o benefício (vencido também); vale a partir da próxima cobrança gerada (Sprint 08). */
     public Benefits.Row end(AccountPrincipal who, UUID id, EndInput in, String ip) {
         plans.requireAccess(who);
-        String reason = text("reason", in == null ? null : in.reason(), 2, 200);
+        Clean why = Reasons.validate(Context.END_BENEFIT, in == null ? null : in.reason(), in == null ? null : in.reasonText());
         return transactions.execute(() -> {
             UUID org = who.organizationId();
             UUID unit = jdbc.sql("select unit_id from benefit where organization_id = :org and id = :id for update").param("org", org).param("id", id)
                     .query(UUID.class).optional().orElseThrow(BenefitWrite::missing);
             if (who.role() == Role.ADMINISTRATOR && (who.units() == null || !who.units().contains(unit))) throw new AccessDeniedException("Unit out of reach");
-            endLocked(who, id, unit, reason, ip);
+            endLocked(who, id, unit, why, ip);
             return benefits.find(org, id).orElseThrow();
         });
     }
@@ -232,7 +235,7 @@ public class BenefitWrite {
     public void endTeacherBenefits(AccountPrincipal who, UUID teacherId, String ip) {
         for (var b : jdbc.sql("select id, unit_id from benefit where organization_id = :org and teacher_id = :t and status = 'ACTIVE' order by id for update")
                 .param("org", who.organizationId()).param("t", teacherId).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class))).list()) {
-            endLocked(who, b.getKey(), b.getValue(), "Professor inativado", ip);
+            endLocked(who, b.getKey(), b.getValue(), system("Professor inativado"), ip);
         }
     }
 
@@ -245,20 +248,24 @@ public class BenefitWrite {
     public void endModalityBenefits(UUID org, AuditActor actor, UUID modalityRowId, String ip) {
         for (var b : jdbc.sql("select id, unit_id from benefit where organization_id = :org and enrollment_modality_id = :row and status = 'ACTIVE' order by id for update")
                 .param("org", org).param("row", modalityRowId).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class))).list()) {
-            endLocked(org, actor, b.getKey(), b.getValue(), "Modalidade encerrada", ip);
+            endLocked(org, actor, b.getKey(), b.getValue(), system("Modalidade encerrada"), ip);
         }
     }
 
-    private void endLocked(AccountPrincipal who, UUID id, UUID unit, String reason, String ip) {
+    private static Clean system(String text) {
+        return new Clean(Reasons.OTHER, text);
+    }
+
+    private void endLocked(AccountPrincipal who, UUID id, UUID unit, Clean reason, String ip) {
         endLocked(who.organizationId(), actor(who), id, unit, reason, ip);
     }
 
-    private void endLocked(UUID org, AuditActor actor, UUID id, UUID unit, String reason, String ip) {
-        int n = jdbc.sql("update benefit set status = 'ENDED', ended_at = :now, end_reason = :why where organization_id = :org and id = :id and status = 'ACTIVE'")
-                .param("now", OffsetDateTime.now(clock)).param("why", reason).param("org", org).param("id", id).update();
+    private void endLocked(UUID org, AuditActor actor, UUID id, UUID unit, Clean reason, String ip) {
+        int n = jdbc.sql("update benefit set status = 'ENDED', ended_at = :now, end_reason = :why, end_reason_code = :code where organization_id = :org and id = :id and status = 'ACTIVE'")
+                .param("now", OffsetDateTime.now(clock)).param("why", reason.text()).param("code", reason.code()).param("org", org).param("id", id).update();
         if (n == 0) throw new ApiStatusException(ErrorCode.CONFLICT);
-        audit.record(new AuditEntry(actor, "benefit.ended", "benefit", id.toString(), unit, Map.of("status", "ACTIVE"),
-                Map.of("status", "ENDED", "endReason", reason), null, ip));
+        audit.record(AuditEntry.coded(actor, "benefit.ended", "benefit", id.toString(), unit, Map.of("status", "ACTIVE"),
+                Map.of("status", "ENDED", "endReason", reason.code()), reason, ip));
     }
 
     private static AuditActor actor(AccountPrincipal who) {

@@ -3,7 +3,7 @@ import { useResource } from "@/features/students/useStudentRecord";
 import type { ChargeDetail, ChargeList, ChargeRow, ReminderResult, RenegotiateInput } from "./types";
 
 export const useChargeDetail = (id: string) => useResource<ChargeDetail>(`/charges/${id}`);
-export const cancelCharge = (id: string, reason: string) => api<ChargeDetail>(`/charges/${id}/cancel`, { method: "POST", body: { reason } });
+export const cancelCharge = (id: string, reason: { reason?: string; reasonText?: string }) => api<ChargeDetail>(`/charges/${id}/cancel`, { method: "POST", body: reason });
 export const renegotiateCharges = (body: RenegotiateInput) => api<ChargeRow[]>("/charges/renegotiate", { method: "POST", body });
 // Cobranças de um aluno (aba Financeiro e selo da ficha); `enabled` falso não faz pedido (Professor, D6).
 export const useStudentCharges = (studentId: string, enabled: boolean) => useResource<ChargeList>(enabled ? `/charges?studentId=${studentId}&size=100` : null);

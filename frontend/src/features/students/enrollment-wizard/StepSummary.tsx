@@ -1,3 +1,4 @@
+import { reasonLabel } from "@/features/reasons/reasonLabel";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatMoney } from "@/components/fields/masks";
@@ -80,7 +81,7 @@ function ModalityCard({
     ? t(`${k}benefitValue`, {
         value:
           b.type === "PERCENT" ? `${b.percent}%` : formatMoney(b.amount ?? 0),
-        reason: b.reason.trim(),
+        reason: reasonLabel(t, b.reason.code, b.reason.code === "OTHER" ? b.reason.text.trim() : null),
       })
     : undefined;
   const level = graduation.data?.levels.find(

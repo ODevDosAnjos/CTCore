@@ -16,7 +16,8 @@ export interface BenefitRow {
   modality: Choice;
   type: "PERCENT" | "AMOUNT";
   value: number;
-  reason: string;
+  reason: string | null;
+  reasonText: string | null;
   decidedBy: string;
   grantedBy: string | null;
   validUntil: string | null;

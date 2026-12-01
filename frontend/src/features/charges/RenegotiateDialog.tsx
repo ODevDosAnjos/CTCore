@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { LIMITS } from "@/lib/limits";
 import { MoneyField } from "@/components/fields/fields";
 import { Modal } from "@/components/Modal";
-import { ReasonField } from "@/components/ReasonField";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export function RenegotiateDialog({ charge, onClose, onDone }: { charge: ChargeR
   const [firstDueOn, setFirstDueOn] = useState("");
   const [installments, setInstallments] = useState(1);
   const [how, setHow] = useState<"single" | "split">("single");
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Failure>(NO_FAILURE);
@@ -57,7 +58,7 @@ export function RenegotiateDialog({ charge, onClose, onDone }: { charge: ChargeR
   const missing = {
     firstDueOn: !firstDueOn ? t(`${k}errors.firstDueOn`) : past ? t(`${k}errors.past`) : undefined,
     amount: !amount || amount < installments ? t(`${k}errors.amount`) : undefined,
-    reason: !reason.trim() ? t(`${k}errors.reason`) : undefined,
+    reason: !reasonValid(reason) ? t(`${k}errors.reason`) : undefined,
   };
   const valid = !missing.firstDueOn && !missing.amount && !missing.reason;
   const rows = amount && firstDueOn ? previewInstallments(amount, installments, firstDueOn) : [];
@@ -71,7 +72,7 @@ export function RenegotiateDialog({ charge, onClose, onDone }: { charge: ChargeR
     setBusy(true);
     setErr(NO_FAILURE);
     try {
-      await renegotiateCharges({ chargeIds: [charge.id], ...(amount !== original ? { amountCents: amount! } : {}), firstDueOn, installments, reason: reason.trim() });
+      await renegotiateCharges({ chargeIds: [charge.id], ...(amount !== original ? { amountCents: amount! } : {}), firstDueOn, installments, reason: reason.code, ...reasonBody(reason) });
       toast.success(t(`${k}done`));
       onDone();
       onClose();
@@ -207,7 +208,7 @@ export function RenegotiateDialog({ charge, onClose, onDone }: { charge: ChargeR
           </div>
         )}
 
-        <ReasonField rows={1} label={t("charges.actions.reason")} value={reason} onChange={setReason} error={(tried && missing.reason) || err.fields.reason || undefined} />
+        <ReasonSelect context="RENEGOTIATE" label={t("charges.actions.reason")} value={reason} onChange={setReason} textError={err.fields.reasonText} error={(tried && missing.reason) || err.fields.reason || undefined} />
         <SummaryBox
           label={t(`${k}summary`)}
           items={[t(`${k}summaryOriginal`), t(`${k}summaryBlock`, { modality }), t(`${k}summaryPortal`, { name: first })]}

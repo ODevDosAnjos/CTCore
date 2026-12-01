@@ -78,6 +78,7 @@ export interface ChargeDetail {
   origin: ChargeRef | null;
   replacedBy: ChargeRef[];
   reason: string | null;
+  reasonText: string | null;
   canceledAt: string | null;
   canceledBy: { id: string; name: string | null } | null;
   payments: ChargePayment[];
@@ -90,6 +91,7 @@ export interface RenegotiateInput {
   firstDueOn: string;
   installments: number;
   reason: string;
+  reasonText?: string;
 }
 
 // Espelha GenerationPreview do OpenAPI (RF-COB-03). `adjustable`: só a próxima mensalidade de cada modalidade aceita troca de vencimento e cancelamento.

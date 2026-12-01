@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -70,7 +71,7 @@ async function fillLink(user: ReturnType<typeof userEvent.setup>, cpf: string) {
   await type(user, "CPF", cpf);
   await type(user, "E-mail", "paulo@alfa.test");
   await type(user, "Celular", "21987654321");
-  await type(user, "Motivo", "novo responsável");
+  await pickReason(user, screen, "OTHER", "novo responsável");
 }
 
 describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
@@ -113,7 +114,7 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     const { user, dialog } = await open();
     await user.click(within(dialog).getByRole("button", { name: "Desligar" }));
     const confirm = await screen.findByRole("dialog", { name: "Desligar responsável" });
-    await user.type(within(confirm).getByLabelText(/Motivo/), "saiu da família");
+    await pickReason(user, within(confirm), "OTHER", "saiu da família");
     await user.click(within(confirm).getByRole("button", { name: "Desligar" }));
     expect(await screen.findByText(/precisa de ao menos um responsável/)).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Ficha do aluno" })).toBeInTheDocument();
@@ -149,10 +150,10 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     expect(within(confirm).getByText(/Paulo Souza, o outro responsável, passa a ser o responsável financeiro/)).toBeInTheDocument();
     expect(within(confirm).getByText("Ana não fica sem responsável.")).toBeInTheDocument();
     expect(within(confirm).getByRole("button", { name: "Desligar" })).toBeDisabled();
-    await user.type(within(confirm).getByLabelText(/Motivo/), "mudou de cidade");
+    await pickReason(user, within(confirm), "OTHER", "mudou de cidade");
     await user.click(within(confirm).getByRole("button", { name: "Desligar" }));
     expect(await screen.findByText("Marta Souza foi desligado.")).toBeInTheDocument();
-    expect(sent).toEqual({ reason: "mudou de cidade" });
+    expect(sent).toEqual({ reason: "OTHER", reasonText: "mudou de cidade" });
     await waitFor(() => expect(screen.queryByText("Marta Souza", { selector: "span" })).toBeNull());
   });
 
@@ -191,7 +192,7 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     await fillLink(user, "52998224725");
     await user.click(screen.getByRole("button", { name: "Vincular" }));
     expect(await screen.findByText("Paulo Souza foi vinculado ao aluno.")).toBeInTheDocument();
-    expect(sent).toMatchObject({ name: "Paulo Souza", cpf: "52998224725", email: "paulo@alfa.test", phone: "21987654321", financial: false, reason: "novo responsável" });
+    expect(sent).toMatchObject({ name: "Paulo Souza", cpf: "52998224725", email: "paulo@alfa.test", phone: "21987654321", financial: false, reason: "OTHER", reasonText: "novo responsável" });
     expect(await screen.findByText("Paulo Souza", { selector: "span" })).toBeInTheDocument();
   });
 

@@ -62,12 +62,12 @@ class ChargePanelIT extends ChargeActionsBase {
         UUID original = open(t, s, 10000);
         adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", guardian, original);
         String first = LocalDate.now().plusDays(3).toString();
-        JsonNode created = ok(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(original), null, first, 2, "Dificuldade"), admin), 201);
+        JsonNode created = ok(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(original), null, first, 2, "OTHER|Dificuldade"), admin), 201);
         UUID parcela = UUID.fromString(created.get(0).get("id").asText());
 
         JsonNode o = ok(send(HttpMethod.GET, "/charges/" + original, null, admin), 200);
         assertThat(o.get("charge").get("status").asText()).isEqualTo("RENEGOTIATED");
-        assertThat(o.get("reason").asText()).isEqualTo("Dificuldade");
+        assertThat(o.get("reasonText").asText()).isEqualTo("Dificuldade");
         assertThat(o.get("replacedBy")).hasSize(2);
         assertThat(o.get("replacedBy").get(0).get("status").asText()).isEqualTo("OPEN");
         assertThat(o.get("payer").get("kind").asText()).isEqualTo("GUARDIAN");
@@ -87,11 +87,11 @@ class ChargePanelIT extends ChargeActionsBase {
         UUID s = student(t), other = student(t);
         UUID id = open(t, s, 5000);
         open(t, other, 7000);
-        send(HttpMethod.POST, "/charges/" + id + "/cancel", "{\"reason\":\"Mudou\"}", admin);
+        send(HttpMethod.POST, "/charges/" + id + "/cancel", "{\"reason\":\"OTHER\",\"reasonText\":\"Mudou\"}", admin);
         JsonNode d = ok(send(HttpMethod.GET, "/charges/" + id, null, admin), 200);
         assertThat(d.get("canceledBy").get("name").asText()).isEqualTo("Gestora Sintética");
         assertThat(d.get("canceledAt").isNull()).isFalse();
-        assertThat(d.get("reason").asText()).isEqualTo("Mudou");
+        assertThat(d.get("reasonText").asText()).isEqualTo("Mudou");
 
         JsonNode list = ok(send(HttpMethod.GET, "/charges?studentId=" + s, null, admin), 200);
         assertThat(list.get("items")).hasSize(1);

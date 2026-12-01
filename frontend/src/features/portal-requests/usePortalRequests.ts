@@ -14,7 +14,7 @@ export async function fetchPortalRequests(q: Query, unitId?: string): Promise<Pa
 
 // Aprovar só marca o pedido (D4); a matrícula muda quando a gestão conclui o fluxo. Recusar exige mensagem.
 export const approveRequest = (id: string, message: string) => api<PortalRequest>(`/portal-requests/${id}/approve`, { method: "POST", body: message ? { message } : {} });
-export const refuseRequest = (id: string, message: string) => api<PortalRequest>(`/portal-requests/${id}/refuse`, { method: "POST", body: { message } });
+export const refuseRequest = (id: string, reason: { reason?: string; reasonText?: string }) => api<PortalRequest>(`/portal-requests/${id}/refuse`, { method: "POST", body: reason });
 
 // Pedido de um aluno, para a ficha abrir a troca já preenchida (R18). Falha deixa `undefined` e a ficha segue sem preencher.
 export function usePortalRequest(id: string | null) {

@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 class PortalRequestAdminController {
     record DecisionBody(String message) {}
 
+    record RefuseBody(String reason, String reasonText) {}
+
     private final PortalRequests requests;
 
     PortalRequestAdminController(PortalRequests requests) {
@@ -44,8 +46,8 @@ class PortalRequestAdminController {
     }
 
     @PostMapping("/{id}/refuse")
-    PortalRequests.Request refuse(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody(required = false) DecisionBody body,
+    PortalRequests.Request refuse(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody(required = false) RefuseBody body,
             HttpServletRequest request) {
-        return requests.refuse(who, id, body == null ? null : body.message(), request.getRemoteAddr());
+        return requests.refuse(who, id, body == null ? null : body.reason(), body == null ? null : body.reasonText(), request.getRemoteAddr());
     }
 }

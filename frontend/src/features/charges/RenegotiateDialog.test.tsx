@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -51,11 +52,11 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     await user.clear(value);
     await user.type(value, "8000");
     fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/), { target: { value: "2099-01-10" } });
-    await user.type(dialog.getByRole("textbox", { name: /Motivo/ }), "Acordo");
+    await pickReason(user, dialog, "OTHER", "Acordo");
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Cobrança renegociada.");
-    expect(sent).toEqual([{ chargeIds: ["c1"], amountCents: 8000, firstDueOn: "2099-01-10", installments: 1, reason: "Acordo" }]);
+    expect(sent).toEqual([{ chargeIds: ["c1"], amountCents: 8000, firstDueOn: "2099-01-10", installments: 1, reason: "OTHER", reasonText: "Acordo" }]);
   });
 
   it("CA6: o novo valor não passa de R$ 100.000,00 (o dígito a mais não entra)", async () => {
@@ -75,7 +76,7 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     await user.selectOptions(dialog.getByLabelText("Parcelas"), "3");
     expect(dialog.queryByLabelText(/Novo valor/)).toBeNull();
     fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/), { target: { value: "2099-01-31" } });
-    await user.type(dialog.getByRole("textbox", { name: /Motivo/ }), "Acordo");
+    await pickReason(user, dialog, "OTHER", "Acordo");
     const table = within(dialog.getByRole("table", { name: "Prévia das parcelas" }));
     const rows = table.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell").map((c) => c.textContent));
     expect(rows).toEqual([
@@ -85,7 +86,7 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     ]);
     await user.click(dialog.getByRole("button", { name: "Renegociar" }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toEqual({ chargeIds: ["c1"], firstDueOn: "2099-01-31", installments: 3, reason: "Acordo" });
+    expect(sent[0]).toEqual({ chargeIds: ["c1"], firstDueOn: "2099-01-31", installments: 3, reason: "OTHER", reasonText: "Acordo" });
   });
 
   it("CA11: o resumo cita a modalidade e o primeiro nome do aluno", async () => {
@@ -114,7 +115,7 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     const dialog = await open();
     const user = userEvent.setup();
     fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/), { target: { value: "2099-01-10" } });
-    await user.type(dialog.getByRole("textbox", { name: /Motivo/ }), "Acordo");
+    await pickReason(user, dialog, "OTHER", "Acordo");
     await user.click(dialog.getByRole("button", { name: "Renegociar" }));
     expect(await dialog.findByText("não pode ser anterior a hoje")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
@@ -134,7 +135,7 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
       expect(within(dialog.getByLabelText("Parcelas")).getAllByRole("option").map((o) => o.textContent)).toEqual(["2x de R$ 80,00", "3x de R$ 53,33", "4x de R$ 40,00", "5x de R$ 32,00", "6x de R$ 26,66"]);
       await user.selectOptions(dialog.getByLabelText("Parcelas"), "3");
       fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/), { target: { value: "2099-01-10" } });
-      await user.type(dialog.getByRole("textbox", { name: /Motivo/ }), "Acordo");
+      await pickReason(user, dialog, "OTHER", "Acordo");
       await user.click(dialog.getByRole("button", { name: "Renegociar" }));
       await waitFor(() => expect(sent).toHaveLength(1));
       expect(sent[0]).toMatchObject({ installments: 3 });

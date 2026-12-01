@@ -95,9 +95,9 @@ public class NoClassDayWrite {
             Map<UUID, UnitCtx> created = new LinkedHashMap<>();
             for (UnitCtx u : p.units()) {
                 UUID id = UUID.randomUUID();
-                jdbc.sql("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason, origin, notice_status, notice_mode, notice_at, created_by, batch_id) "
-                        + "values (:id, :org, :unit, :s, :e, :reason, :origin, :status, :mode, :at, :by, :batch)").param("id", id).param("org", org)
-                        .param("unit", u.id()).param("s", p.start()).param("e", p.end()).param("reason", p.reason()).param("origin", origin)
+                jdbc.sql("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason, reason_code, origin, notice_status, notice_mode, notice_at, created_by, batch_id) "
+                        + "values (:id, :org, :unit, :s, :e, :reason, :code, :origin, :status, :mode, :at, :by, :batch)").param("id", id).param("org", org)
+                        .param("unit", u.id()).param("s", p.start()).param("e", p.end()).param("reason", p.reason()).param("code", p.why().code()).param("origin", origin)
                         .param("status", noticeStatus(p.mode())).param("mode", p.mode()).param("at", at(p.sendAt())).param("by", who.accountId()).param("batch", batch).update();
                 saveClasses(org, id, p.classIds());
                 int cancelled = cancel(org, id, origin, p.reason(), days.affected(org, u, p.start(), p.end(), p.classIds()));
@@ -105,13 +105,13 @@ public class NoClassDayWrite {
                 Map<String, Object> next = new LinkedHashMap<>();
                 next.put("startsOn", p.start().toString());
                 next.put("endsOn", p.end().toString());
-                next.put("reason", p.reason());
+                next.put("reasonCode", p.why().code());
                 next.put("origin", origin);
                 next.put("classIds", p.classIds().stream().map(UUID::toString).toList());
                 next.put("noticeMode", p.mode());
                 next.put("noticeAt", p.sendAt() == null ? null : p.sendAt().toString());
                 next.put("cancelledLessons", cancelled);
-                audit.record(new AuditEntry(actor(who), "no_class_day.created", "no_class_day", id.toString(), u.id(), null, next, null, ip));
+                audit.record(AuditEntry.coded(actor(who), "no_class_day.created", "no_class_day", id.toString(), u.id(), null, next, p.why(), ip));
                 created.put(id, u);
             }
             // depois do laço: unitsInBatch conta os dias do lançamento, que só existem todos ao fim
@@ -182,8 +182,8 @@ public class NoClassDayWrite {
             String mode = sent ? s.mode() : p.mode();
             Instant sendAt = sent ? s.noticeAt() : p.sendAt();
             int released = release(org, id);
-            jdbc.sql("update no_class_day set starts_on = :s, ends_on = :e, reason = :reason, notice_mode = :mode, notice_at = :at, notice_status = :status "
-                    + "where id = :id and organization_id = :org").param("s", p.start()).param("e", p.end()).param("reason", p.reason()).param("mode", mode)
+            jdbc.sql("update no_class_day set starts_on = :s, ends_on = :e, reason = :reason, reason_code = :code, notice_mode = :mode, notice_at = :at, notice_status = :status "
+                    + "where id = :id and organization_id = :org").param("s", p.start()).param("e", p.end()).param("reason", p.reason()).param("code", p.why().code()).param("mode", mode)
                     .param("at", at(sendAt)).param("status", sent ? s.status() : noticeStatus(mode)).param("id", id).param("org", org).update();
             jdbc.sql("delete from no_class_day_class where no_class_day_id = :id and organization_id = :org").param("id", id).param("org", org).update();
             saveClasses(org, id, p.classIds());
@@ -193,7 +193,7 @@ public class NoClassDayWrite {
             Map<String, Object> next = days.snapshot(after);
             next.put("releasedLessons", released);
             next.put("cancelledLessons", cancelled);
-            audit.record(new AuditEntry(actor(who), "no_class_day.updated", "no_class_day", id.toString(), u.id(), days.snapshot(before), next, null, ip));
+            audit.record(AuditEntry.coded(actor(who), "no_class_day.updated", "no_class_day", id.toString(), u.id(), days.snapshot(before), next, p.why(), ip));
             return after;
         });
     }

@@ -1,3 +1,4 @@
+import type { ReasonValue } from "@/features/reasons/reasons";
 import type { Enrollment, EnrollmentStatus } from "../types";
 
 // Espelha EnrollmentConclusionRequest, EnrollmentPreview, EnrollmentConcluded e OriginProofStored do OpenAPI (RF-MAT-01, #67). Valores em centavos.
@@ -5,6 +6,7 @@ export interface BenefitInput {
   type: "PERCENT" | "AMOUNT";
   value: number;
   reason: string;
+  reasonText?: string;
   decidedBy: string;
   validUntil?: string | null;
 }
@@ -28,6 +30,7 @@ export interface ConclusionUnit {
   unitId: string;
   feeExempt?: boolean;
   feeExemptReason?: string | null;
+  feeExemptReasonText?: string | null;
   secondDueOn?: string | null;
 }
 export interface ConclusionRequest {
@@ -52,6 +55,7 @@ export interface PreviewUnit {
   feeCents: number;
   feeExempt: boolean;
   feeExemptReason: string | null;
+  feeExemptReasonText: string | null;
   firstChargeCents: number;
   secondDueOn: string;
   suggestedSecondDueOn: string;
@@ -89,7 +93,7 @@ export interface BenefitDraft {
   type: "PERCENT" | "AMOUNT";
   percent: string;
   amount: number | null;
-  reason: string;
+  reason: ReasonValue;
   decidedBy: string;
   validUntil: string;
 }
@@ -115,7 +119,7 @@ export interface ModalityDraft {
 export interface UnitDraft {
   dueDay: string;
   feeExempt: boolean;
-  feeExemptReason: string;
+  feeExemptReason: ReasonValue;
   secondDueOn: string;
 }
 export interface WizardStudent {

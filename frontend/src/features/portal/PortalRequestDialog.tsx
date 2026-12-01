@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Banner } from "@/components/ui/banner";
 import { ChoiceCards } from "@/components/ui/choice-cards";
-import { ReasonField } from "@/components/ReasonField";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { CHAR_COUNTER_FIELD, CharCounter } from "@/components/CharCounter";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { useToast } from "@/components/ui/toast";
 import { ModalityDialog, PickSelect, ReadOnlyField } from "@/features/students/ModalityPickers";
@@ -11,7 +13,6 @@ import type { PortalRequestKind } from "@/features/portal-requests/types";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { createRequest, type ModalityOption, type OfferOption } from "./usePortalRequests";
 
-const REASONS = ["CITY_CHANGE", "FINANCIAL", "SCHEDULE", "INJURY", "DISSATISFACTION", "OTHER"];
 const DAY = 86_400_000;
 const k = "portalOwn.dialog.";
 
@@ -26,6 +27,8 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, onClo
   const [pick, setPick] = useState("");
   const [unit, setUnit] = useState("");
   const [note, setNote] = useState("");
+  const [why, setWhy] = useState(EMPTY_REASON);
+  const noteId = useId();
   const [now] = useState(() => Date.now());
   const mod = modalities.find((m) => m.modalityRowId === rowId);
   const own = kind !== "NEW_MODALITY";
@@ -37,7 +40,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, onClo
 
   const work = () => {
     if (kind === "NEW_MODALITY") return createRequest(studentId, { kind, targetUnitId: unit, targetModalityId: pick, note: note.trim() || undefined });
-    const target = { CLASS_CHANGE: { targetClassId: pick }, PLAN_CHANGE: { targetPlanId: pick }, CLOSURE: { reason: pick } }[kind];
+    const target = { CLASS_CHANGE: { targetClassId: pick }, PLAN_CHANGE: { targetPlanId: pick }, CLOSURE: reasonBody(why) }[kind];
     return createRequest(studentId, { kind, modalityRowId: rowId, ...target, note: kind === "PLAN_CHANGE" ? undefined : note.trim() || undefined });
   };
 
@@ -46,7 +49,25 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, onClo
   ) : (
     <PickSelect label={t(`${k}modality`)} value={rowId} onChange={(v) => { setRowId(v); setPick(""); }} options={modalities.map((m) => ({ id: m.modalityRowId, name: chosen(m) }))} required />
   );
-  const message = (error?: string) => <ReasonField label={t(`${k}note`)} value={note} onChange={setNote} optional max={500} error={error} note={kind === "CLASS_CHANGE" ? t(`${k}CLASS_CHANGE.help`) : undefined} />;
+  // Observação opcional do aluno (não é motivo): mesmo campo com contador de antes, só sem o asterisco.
+  const message = (error?: string) => (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={noteId} className="text-sm font-medium">
+        {kind === "CLOSURE" ? t(`${k}CLOSURE.more`) : t(`${k}note`)}
+      </label>
+      <CharCounter id={noteId} value={note} max={500} onChange={setNote} rows={3} aria-invalid={error ? true : undefined} aria-describedby={[error && `${noteId}-erro`, kind === "CLASS_CHANGE" && `${noteId}-nota`].filter(Boolean).join(" ") || undefined} className={CHAR_COUNTER_FIELD} />
+      {kind === "CLASS_CHANGE" && (
+        <p id={`${noteId}-nota`} className="text-xs text-muted-foreground">
+          {t(`${k}CLASS_CHANGE.help`)}
+        </p>
+      )}
+      {error && (
+        <p id={`${noteId}-erro`} className="text-sm text-danger-foreground">
+          {error}
+        </p>
+      )}
+    </div>
+  );
 
   let body: (errors: Record<string, string>) => ReactNode;
   let ready = !!pick && (own ? !!mod : !!unit);
@@ -111,6 +132,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, onClo
       </>
     );
   } else {
+    ready = reasonValid(why) && !!mod;
     const others = [...new Set(modalities.filter((m) => m.modalityRowId !== rowId).map((m) => m.modality))];
     summary = mod
       ? [
@@ -123,8 +145,8 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, onClo
     body = (e) => (
       <>
         {modalityField}
-        <PickSelect label={t(`${k}CLOSURE.field`)} value={pick} onChange={setPick} required options={REASONS.map((r) => ({ id: r, name: t(`students.record.enrollment.end.reasons.${r}`) }))} error={e.reason} />
-        <ReasonField label={t(`${k}CLOSURE.more`)} value={note} onChange={setNote} optional max={500} error={e.note} />
+        <ReasonSelect context="END_MODALITY" label={t(`${k}CLOSURE.field`)} value={why} onChange={setWhy} error={e.reason} textError={e.reasonText} />
+        {message(e.note)}
       </>
     );
   }

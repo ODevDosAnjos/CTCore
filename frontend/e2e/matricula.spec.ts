@@ -79,7 +79,7 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   await pick(transfer.getByLabel(/^Turma principal na/), "Jiu-Jitsu Leste");
   await pick(transfer.getByLabel(/^Plano na/), "Jiu-Jitsu Leste Mensal");
   await transfer.getByText("Dia 10", { exact: true }).click();
-  await transfer.getByLabel(/^Motivo/).fill("Mudou de bairro");
+  await transfer.getByLabel(/^Motivo/).selectOption("MOVED");
   await transfer.getByRole("button", { name: "Transferir" }).click();
   await expect(transfer).toHaveCount(0);
   await expect(panel.getByText("Unidade Leste")).toBeVisible();

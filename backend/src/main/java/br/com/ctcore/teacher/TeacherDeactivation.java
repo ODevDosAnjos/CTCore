@@ -5,6 +5,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.benefit.BenefitWrite;
 import br.com.ctcore.audit.AuditEntry;
+import br.com.ctcore.reason.Reasons;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.InviteRules.Inviter;
@@ -37,7 +38,7 @@ public class TeacherDeactivation {
     /** RN-PRO-05: novo titular de uma turma do professor inativado. */
     public record Replacement(UUID classId, UUID teacherId) {}
 
-    public record Request(String reason, List<Replacement> replacements) {}
+    public record Request(String reason, String reasonText, List<Replacement> replacements) {}
 
     private final TrainingClassWrite classWrite;
     private final JdbcClient jdbc;
@@ -82,8 +83,7 @@ public class TeacherDeactivation {
 
     public Teachers.Detail deactivate(AccountPrincipal who, UUID id, Request request, String ip) {
         teachers.requireAccess(who);
-        String reason = request == null || request.reason() == null ? "" : request.reason().strip();
-        if (reason.length() < 3 || reason.length() > 200) throw new ApiValidationException("reason", "de 3 a 200 caracteres");
+        Reasons.Clean reason = Reasons.validate(Reasons.Context.DEACTIVATE_TEACHER, request == null ? null : request.reason(), request == null ? null : request.reasonText());
         List<Replacement> replacements = request.replacements() == null ? List.of() : request.replacements();
         Inviter inviter = new Inviter(who.accountId(), who.role(), who.units());
         // O fim das sessões audita em outras organizações e por isso roda depois do commit desta.
@@ -115,11 +115,11 @@ public class TeacherDeactivation {
             }
             jdbc.sql("update teacher set status = 'INACTIVE' where id = :id").param("id", id).update();
             benefitWrite.endTeacherBenefits(who, id, ip);
-            audit.record(new AuditEntry(actor(who), "teacher.deactivated", "teacher", id.toString(), null,
-                    Map.of("status", "ACTIVE"), Map.of("status", "INACTIVE", "reason", reason, "classesWithoutHead", heads.size() - replaced.size(),
+            audit.record(AuditEntry.coded(actor(who), "teacher.deactivated", "teacher", id.toString(), null,
+                    Map.of("status", "ACTIVE"), Map.of("status", "INACTIVE", "reasonCode", reason.code(), "classesWithoutHead", heads.size() - replaced.size(),
                             "replacedClassIds", replaced.stream().map(UUID::toString).toList(),
                             "assistantClassIds", assistants.stream().map(a -> a.id().toString()).toList(),
-                            "accessEnded", !t.access().equals("NONE") && !t.access().equals("ENDED")), null, ip));
+                            "accessEnded", !t.access().equals("NONE") && !t.access().equals("ENDED")), reason, ip));
             return new Result(teachers.detail(who, id), ended);
         });
         if (r.ended() != null) links.sessionsAfter(actor(who), r.ended());

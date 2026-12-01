@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { CHAR_COUNTER_FIELD, CharCounter } from "@/components/CharCounter";
+import { ReasonSelect } from "@/components/ReasonSelect";
 import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { formatCurrency } from "@/lib/format";
-import { FieldError, NO_FAILURE, failureOf, type Failure } from "./CancelChargeDialog";
+import { NO_FAILURE, failureOf, type Failure } from "./CancelChargeDialog";
 import type { PreviewLine } from "./types";
 import { cancelNext } from "./useChargePreview";
 
@@ -14,21 +15,21 @@ import { cancelNext } from "./useChargePreview";
 export function CancelNextDialog({ line, onClose, onDone }: { line: PreviewLine; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Failure>(NO_FAILURE);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!reason.trim()) {
-      setErr({ fields: { reason: t("confirm.reasonMissing") }, form: "" });
+    if (!reasonValid(reason)) {
+      setErr({ fields: { reason: t("reasons.required") }, form: "" });
       return;
     }
     setBusy(true);
     setErr(NO_FAILURE);
     try {
-      await cancelNext(line.studentId, line.modalityRowId, reason.trim(), line.referenceMonth);
+      await cancelNext(line.studentId, line.modalityRowId, reasonBody(reason), line.referenceMonth);
       toast.success(t("charges.preview.cancel.done"));
       onDone();
       onClose();
@@ -47,11 +48,7 @@ export function CancelNextDialog({ line, onClose, onDone }: { line: PreviewLine;
         {err.form && (
           <Banner tone="danger">{err.form}</Banner>
         )}
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          {t("charges.actions.reason")}
-          <CharCounter value={reason} max={200} onChange={setReason} aria-required="true" aria-invalid={err.fields.reason ? true : undefined} className={CHAR_COUNTER_FIELD} />
-        </label>
-        <FieldError message={err.fields.reason} />
+        <ReasonSelect context="CANCEL_CHARGE" label={t("charges.actions.reason")} value={reason} onChange={setReason} error={err.fields.reason} textError={err.fields.reasonText} />
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("common.cancel")}

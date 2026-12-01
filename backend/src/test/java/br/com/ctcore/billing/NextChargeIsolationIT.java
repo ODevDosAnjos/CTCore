@@ -39,7 +39,7 @@ class NextChargeIsolationIT extends OrganizationBase {
         String base = "/api/v1/students/" + student + "/modalities/" + row + "/next-charge";
         return new int[] {
                 call(MockMvcRequestBuilders.patch(base).contentType("application/json").content("{\"dueOn\":\"" + REF.withDayOfMonth(28) + "\"}"), who).getResponse().getStatus(),
-                call(MockMvcRequestBuilders.post(base + "/cancel").contentType("application/json").content("{\"reason\":\"x\"}"), who).getResponse().getStatus()};
+                call(MockMvcRequestBuilders.post(base + "/cancel").contentType("application/json").content("{\"reason\":\"DUPLICATE\"}"), who).getResponse().getStatus()};
     }
 
     @Test

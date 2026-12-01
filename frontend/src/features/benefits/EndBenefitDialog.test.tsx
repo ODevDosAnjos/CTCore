@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -16,7 +17,8 @@ const benefit: BenefitRow = {
   modality: { id: "m1", name: "Jiu-Jitsu" },
   type: "AMOUNT",
   value: 3000,
-  reason: "Indicou 2 alunos",
+  reason: null,
+  reasonText: "Indicou 2 alunos",
   decidedBy: "Carla Mendes",
   grantedBy: "Gestora",
   validUntil: "2026-11-30",
@@ -42,7 +44,7 @@ function setup(end: () => Response) {
   );
 }
 const send = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.type(screen.getByLabelText(/^Motivo/), "Mudou de cidade");
+  await pickReason(user, screen, "OTHER", "Mudou de cidade");
   await user.click(screen.getByRole("button", { name: "Encerrar benefício" }));
 };
 
@@ -63,9 +65,9 @@ describe("janela Encerrar benefício (RF-BEN-03, CA10, CA11)", () => {
 
   it("mostra o erro do servidor no campo e não fecha", async () => {
     const user = userEvent.setup();
-    setup(() => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "reason", message: "de 2 a 200 caracteres" }] }, { status: 400 }));
+    setup(() => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "reason", message: "motivo inválido" }] }, { status: 400 }));
     await send(user);
-    expect(await screen.findByText("de 2 a 200 caracteres")).toBeInTheDocument();
+    expect(await screen.findByText("motivo inválido")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 

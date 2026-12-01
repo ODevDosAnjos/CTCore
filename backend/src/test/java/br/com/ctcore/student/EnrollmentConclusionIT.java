@@ -178,7 +178,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var o = offer(t, t.unitId(), 0);
         var s = adult(t);
         var b = body(modality(o, 10));
-        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "Bolsa").put("decidedBy", "Mestre");
+        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "FAMILY").put("decidedBy", "Mestre");
         var r = ok(post(s, "preview", b, coordinator(t)), 200);
         assertThat(r.at("/modalities/0/planCents").asLong()).isEqualTo(20000);
         assertThat(r.at("/modalities/0/monthlyCents").asLong()).isEqualTo(18000);
@@ -203,11 +203,12 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var exempt = body(modality(o, 10));
         unitAsk(exempt, t.unitId()).put("feeExempt", true);
         rejected(post(s, "preview", exempt, c), 422, "feeExemptReason");
-        ((ObjectNode) exempt.get("units").get(0)).put("feeExemptReason", "bolsa da turma");
+        ((ObjectNode) exempt.get("units").get(0)).put("feeExemptReason", "OTHER").put("feeExemptReasonText", "bolsa da turma");
         var r = ok(post(s, "conclude", exempt, c), 201);
         assertThat(r.at("/summary/units/0/feeCents").asLong()).isZero();
-        assertThat(r.at("/summary/units/0/feeExemptReason").asText()).isEqualTo("bolsa da turma");
-        assertThat(count("select count(*) from enrollment_start where fee_cents = 0 and fee_exempt_reason = 'bolsa da turma'")).isEqualTo(1);
+        assertThat(r.at("/summary/units/0/feeExemptReason").asText()).isEqualTo("OTHER");
+        assertThat(r.at("/summary/units/0/feeExemptReasonText").asText()).isEqualTo("bolsa da turma");
+        assertThat(count("select count(*) from enrollment_start where fee_cents = 0 and fee_exempt_reason_code = 'OTHER' and fee_exempt_reason = 'bolsa da turma'")).isEqualTo(1);
         assertThat(audits(t, "enrollment.fee_exempted")).isEqualTo(1);
         // ex-aluno: a taxa volta (RN-MAT-19); aluno ativo com modalidade nova na mesma unidade não paga de novo
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now()");
@@ -281,7 +282,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var c = coordinator(t);
         var s = adult(t);
         var b = body(modality(o, 10));
-        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "Bolsa").put("decidedBy", "Mestre");
+        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "FAMILY").put("decidedBy", "Mestre");
         var r = ok(post(s, "conclude", b, c), 201);
         assertThat(r.at("/enrollment/status").asText()).isEqualTo("ACTIVE");
         assertThat(r.get("termPending").asBoolean()).isTrue();
@@ -511,7 +512,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     private ObjectNode benefit(ObjectNode modality, String type, int value) {
-        modality.putObject("benefit").put("type", type).put("value", value).put("reason", "Bolsa").put("decidedBy", "Mestre");
+        modality.putObject("benefit").put("type", type).put("value", value).put("reason", "FAMILY").put("decidedBy", "Mestre");
         return modality;
     }
 
@@ -553,7 +554,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
 
         // isenção: nenhuma taxa; bolsa de 100%: nenhuma mensalidade
         var exempt = body(benefit(modality(o, 10), "PERCENT", 100));
-        unitAsk(exempt, t.unitId()).put("feeExempt", true).put("feeExemptReason", "bolsa da turma");
+        unitAsk(exempt, t.unitId()).put("feeExempt", true).put("feeExemptReason", "OTHER").put("feeExemptReasonText", "bolsa da turma");
         var s2 = adult(t);
         var r2 = ok(post(s2, "conclude", exempt, c), 201);
         assertThat(r2.get("charges")).isEmpty();

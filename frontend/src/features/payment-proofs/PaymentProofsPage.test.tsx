@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -21,7 +22,7 @@ const session = (role: string): SessionView => ({
 const IMAGE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==";
 const proof = (over: Partial<PaymentProof> = {}): PaymentProof => ({
   id: "p1", chargeId: "c1", studentId: "s1", studentName: "Ana Souza", studentPhotoUrl: null, unitId: "u1", unit: "Centro", reference: "Jiu-Jitsu · 03/2026", amountCents: 12000,
-  dueOn: "2026-03-05", sentAt: "2026-03-06T15:00:00Z", status: "PENDING", contentType: "image/png", imageUrl: IMAGE, refusalReason: null, decidedAt: null, unitPixKey: "12.345.678/0002-90", ...over,
+  dueOn: "2026-03-05", sentAt: "2026-03-06T15:00:00Z", status: "PENDING", contentType: "image/png", imageUrl: IMAGE, refusalReason: null, refusalReasonText: null, decidedAt: null, unitPixKey: "12.345.678/0002-90", ...over,
 });
 const two = [
   proof(),
@@ -124,11 +125,11 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Recusar comprovante" });
     const submit = within(dialog).getByRole("button", { name: "Recusar comprovante" });
     expect(submit).toBeDisabled();
-    await user.type(within(dialog).getByLabelText(/Motivo da recusa/), "ab");
+    await pickReason(user, within(dialog), "OTHER", "ab", /Motivo da recusa/);
     expect(submit).toBeDisabled();
-    await user.type(within(dialog).getByLabelText(/Motivo da recusa/), "c  ");
+    await user.type(within(dialog).getByLabelText(/Descreva o motivo/), "c  ");
     await user.click(submit);
-    await waitFor(() => expect(posts).toEqual([{ url: "/api/v1/payment-proofs/p1/refuse", body: { reason: "abc" } }]));
+    await waitFor(() => expect(posts).toEqual([{ url: "/api/v1/payment-proofs/p1/refuse", body: { reason: "OTHER", reasonText: "abc" } }]));
   });
 
   it("CA9: erro do servidor na decisão aparece na janela e nada fecha", async () => {
@@ -176,7 +177,7 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     // Recusa a outra: pede o motivo e, sendo a última, a janela fecha.
     await user.click(within(still).getByRole("button", { name: "Recusar Muay Thai · out/2026" }));
     const refuse = await screen.findByRole("dialog", { name: "Recusar comprovante" });
-    await user.type(within(refuse).getByLabelText(/Motivo da recusa/), "Valor diferente");
+    await pickReason(user, within(refuse), "WRONG_VALUE", undefined, /Motivo da recusa/);
     await user.click(within(refuse).getByRole("button", { name: "Recusar comprovante" }));
     await waitFor(() => expect(posts.map((x) => x.url)).toEqual(["/api/v1/payment-proofs/g1/confirm", "/api/v1/payment-proofs/g2/refuse"]));
     expect(await screen.findByText("Comprovante recusado.")).toBeInTheDocument();

@@ -14,6 +14,7 @@ import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog
 import { receiptStaffPdfUrl } from "@/features/payments/usePayment";
 import { RenegotiateDialog } from "./RenegotiateDialog";
 import { SendReminderDialog } from "./SendReminderDialog";
+import { reasonLabel } from "@/features/reasons/reasonLabel";
 import type { ChargeDetail, ChargeRef, ChargeReminder } from "./types";
 import { useChargeDetail } from "./useChargeActions";
 
@@ -70,7 +71,7 @@ function reminderKind(t: (k: string, o?: Record<string, unknown>) => string, r: 
 function Body({ d }: { d: ChargeDetail }) {
   const { t } = useTranslation();
   const { charge, composition } = d;
-  const h = d.origin || d.replacedBy.length > 0 || d.reason || d.canceledAt;
+  const h = d.origin || d.replacedBy.length > 0 || d.reason || d.reasonText || d.canceledAt;
   return (
     <div className="flex flex-col gap-6">
       {charge.status === "IN_REVIEW" && (
@@ -115,7 +116,7 @@ function Body({ d }: { d: ChargeDetail }) {
                 <Refs refs={d.replacedBy} />
               </>
             )}
-            {d.reason && <p className="break-words text-sm">{t("charges.panel.reason", { reason: d.reason })}</p>}
+            {(d.reason || d.reasonText) && <p className="break-words text-sm">{t("charges.panel.reason", { reason: reasonLabel(t, d.reason, d.reasonText) })}</p>}
             {d.canceledAt && <p className="text-sm">{t("charges.panel.canceled", { at: formatDateTime(d.canceledAt), by: d.canceledBy?.name ?? t("format.empty") })}</p>}
           </div>
         </Block>

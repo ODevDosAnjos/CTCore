@@ -3,7 +3,7 @@ import type { PaymentProof } from "./types";
 
 const proof = (over: Partial<PaymentProof>): PaymentProof => ({
   id: "p", chargeId: "c", studentId: "s1", studentName: "Lucas Almeida", studentPhotoUrl: null, unitId: "u", unit: "Barra", reference: "Jiu-Jitsu · 10/2026", amountCents: 19000,
-  dueOn: "2026-10-10", sentAt: "2026-10-08T11:12:00Z", status: "PENDING", contentType: "image/png", imageUrl: null, refusalReason: null, decidedAt: null, unitPixKey: null, ...over,
+  dueOn: "2026-10-10", sentAt: "2026-10-08T11:12:00Z", status: "PENDING", contentType: "image/png", imageUrl: null, refusalReason: null, refusalReasonText: null, decidedAt: null, unitPixKey: null, ...over,
 });
 
 describe("groupProofs (RN-COB-14, D7)", () => {

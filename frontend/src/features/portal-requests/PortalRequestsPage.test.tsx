@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -39,8 +40,10 @@ const request = (over: Partial<PortalRequest>): PortalRequest => ({
   targetUnitId: null,
   targetUnit: null,
   reason: null,
+  reasonText: null,
   note: "Troco por causa do trabalho",
   response: null,
+  responseCode: null,
   createdAt: "2026-10-20T15:00:00Z",
   decidedAt: null,
   expiresAt: DAYS(29),
@@ -50,7 +53,7 @@ const request = (over: Partial<PortalRequest>): PortalRequest => ({
 });
 const all = [
   request({}),
-  request({ id: "r2", kind: "CLOSURE", targetClassId: null, targetClass: null, reason: "SCHEDULE", note: null, studentName: "Aluno Menor Fictício", studentId: "s2", expiresAt: DAYS(7) }),
+  request({ id: "r2", kind: "CLOSURE", targetClassId: null, targetClass: null, reason: "SCHEDULE", reasonText: null, note: null, studentName: "Aluno Menor Fictício", studentId: "s2", expiresAt: DAYS(7) }),
 ];
 const counts = { total: 4, CLASS_CHANGE: 1, NEW_MODALITY: 1, PLAN_CHANGE: 1, CLOSURE: 1 };
 
@@ -159,35 +162,33 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
   });
 
-  it("CA19: Recusar abre a janela, exige mensagem de 3 caracteres e some o pedido da lista aberta", async () => {
+  it("CA19: Recusar abre a janela, exige o motivo da lista (Outro, 3 caracteres) e some o pedido da lista aberta", async () => {
     const user = userEvent.setup();
     setup();
     await user.click((await screen.findAllByRole("button", { name: "Recusar pedido de Aluno Adulto Fictício" }))[0]);
     const dialog = await screen.findByRole("dialog", { name: "Recusar pedido" });
     const submit = within(dialog).getByRole("button", { name: "Recusar pedido" });
-    expect(submit).toBeEnabled();
-    await user.clear(within(dialog).getByLabelText(/^Mensagem para a Aluno/));
     expect(submit).toBeDisabled();
-    await user.type(within(dialog).getByLabelText(/^Mensagem para a Aluno/), "ab");
+    await pickReason(user, within(dialog), "OTHER", "ab");
     expect(submit).toBeDisabled();
-    await user.type(within(dialog).getByLabelText(/^Mensagem para a Aluno/), "c");
+    await user.type(within(dialog).getByLabelText(/Descreva o motivo/), "c");
     server.use(http.get("/api/v1/portal-requests", () => HttpResponse.json({ items: [all[1]], page: 1, size: 25, total: 1 })));
     await user.click(submit);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(decisions).toEqual([{ url: expect.stringContaining("/portal-requests/r1/refuse"), body: { message: "abc" } }]);
+    expect(decisions).toEqual([{ url: expect.stringContaining("/portal-requests/r1/refuse"), body: { reason: "OTHER", reasonText: "abc" } }]);
     expect(await screen.findByText("Pedido recusado.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Troco por causa do trabalho")).toBeNull());
   });
 
-  it("CA6: a janela traz resumo, texto sugerido e contador; o encerramento tem título, subtítulo e botões próprios", async () => {
+  it("CA6: a janela traz resumo e a lista de motivos; o encerramento tem título, subtítulo e botões próprios", async () => {
     const user = userEvent.setup();
     setup();
     await user.click((await screen.findAllByRole("button", { name: "Recusar pedido de Aluno Adulto Fictício" }))[0]);
     let dialog = await screen.findByRole("dialog", { name: "Recusar pedido" });
     expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
     expect(within(dialog).getByText("O pedido fica Recusado.")).toBeInTheDocument();
-    expect((within(dialog).getByLabelText(/^Mensagem para a Aluno/) as HTMLTextAreaElement).value).toMatch(/^Olá, Aluno! /);
-    expect(within(dialog).getByText(/^\d+\/500$/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("option", { name: "Sem vaga" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("textbox")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     await user.click(screen.getAllByRole("button", { name: "Recusar pedido de Aluno Menor Fictício" })[0]);
     dialog = await screen.findByRole("dialog", { name: "Recusar encerramento" });
@@ -195,7 +196,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     expect(within(dialog).getByText("Judô volta a ficar Ativa.")).toBeInTheDocument();
     expect(within(dialog).getByText("Aluno recebe a sua mensagem por e-mail e no portal.")).toBeInTheDocument();
     expect(within(dialog).getAllByRole("button", { name: "Voltar" }).at(-1)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Recusar e enviar mensagem" })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: "Recusar e enviar mensagem" })).toBeDisabled();
   });
 
   it("CA7: Aprovar não abre janela, chama approve sem corpo e leva à ficha do aluno", async () => {

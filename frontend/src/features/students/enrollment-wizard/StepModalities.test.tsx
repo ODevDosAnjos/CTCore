@@ -59,7 +59,7 @@ describe("etapa 2: cartão da modalidade (CA10 a CA12)", () => {
     await pick("Benefício (opcional)", "Bolsa em porcentagem");
     await user.type(screen.getByLabelText(/Porcentagem/), "10");
     expect(clean(screen.getByText(/^Mensalidade:/).textContent)).toBe("Mensalidade: R$ 200,00 − 10% = R$ 180,00");
-    expect(screen.getByLabelText("Motivo")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Motivo" })).toBeInTheDocument();
     expect(screen.getByLabelText("Decidido por")).toBeInTheDocument();
     await pick("Benefício (opcional)", "Desconto em valor");
     await user.type(screen.getByLabelText("Valor do desconto"), "2000");

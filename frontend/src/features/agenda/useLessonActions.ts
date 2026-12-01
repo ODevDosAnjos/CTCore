@@ -12,6 +12,7 @@ export interface LessonEditInput {
   endsAt: string;
   teacherId: string;
   reason?: string;
+  reasonText?: string;
 }
 
 export interface LessonCancelInput {

@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -26,7 +27,8 @@ const benefit = (over: Partial<BenefitRow>): BenefitRow => ({
   modality: jiu,
   type: "PERCENT",
   value: 50,
-  reason: "Atleta da equipe kids",
+  reason: null,
+  reasonText: "Atleta da equipe kids",
   decidedBy: "Marcos Leão",
   grantedBy: "Carla Mendes",
   validUntil: "2026-12-31",
@@ -39,9 +41,9 @@ const benefit = (over: Partial<BenefitRow>): BenefitRow => ({
 });
 const all = [
   benefit({}),
-  benefit({ id: "b2", student: { id: "s2", name: "Pedro Henrique Dias" }, value: 100, high: true, reason: "Professor auxiliar", validUntil: null, monthlyValueCents: 0 }),
-  benefit({ id: "b4", student: { id: "s4", name: "Marina Teixeira" }, type: "AMOUNT", value: 3000, reason: "Indicou 2 alunos", decidedBy: "Carla Mendes", validUntil: "2026-11-30", monthlyValueCents: 15000 }),
-  benefit({ id: "b5", student: { id: "s5", name: "Olívia Ramos" }, modality: muay, value: 60, high: true, reason: "Campanha de retorno", validUntil: "2026-09-30", status: "EXPIRED" }),
+  benefit({ id: "b2", student: { id: "s2", name: "Pedro Henrique Dias" }, value: 100, high: true, reason: null, reasonText: "Professor auxiliar", validUntil: null, monthlyValueCents: 0 }),
+  benefit({ id: "b4", student: { id: "s4", name: "Marina Teixeira" }, type: "AMOUNT", value: 3000, reason: null, reasonText: "Indicou 2 alunos", decidedBy: "Carla Mendes", validUntil: "2026-11-30", monthlyValueCents: 15000 }),
+  benefit({ id: "b5", student: { id: "s5", name: "Olívia Ramos" }, modality: muay, value: 60, high: true, reason: null, reasonText: "Campanha de retorno", validUntil: "2026-09-30", status: "EXPIRED" }),
 ];
 const counts = { active: 14, high: 2, closed: 9 };
 
@@ -160,10 +162,10 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     await screen.findByText("Davi Nogueira");
     expect(screen.getAllByRole("button", { name: /^Encerrar o benefício de / })).toHaveLength(3);
     await user.click(screen.getByRole("button", { name: "Encerrar o benefício de Davi Nogueira" }));
-    await user.type(await screen.findByLabelText(/^Motivo/), "Mudou de cidade");
+    await pickReason(user, screen, "OTHER", "Mudou de cidade");
     const before = calls.length;
     await user.click(screen.getByRole("button", { name: "Encerrar benefício" }));
-    await waitFor(() => expect(posted).toEqual([{ reason: "Mudou de cidade" }]));
+    await waitFor(() => expect(posted).toEqual([{ reason: "OTHER", reasonText: "Mudou de cidade" }]));
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
   });
 

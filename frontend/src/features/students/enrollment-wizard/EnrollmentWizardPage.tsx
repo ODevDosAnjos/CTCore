@@ -1,3 +1,4 @@
+import { EMPTY_REASON, reasonValid } from "@/features/reasons/reasons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
@@ -24,8 +25,8 @@ import { emptyStudentDraft, type EnrollmentConcluded, type ModalityDraft, type U
 import { PageHeader } from "@/components/ui/page-header";
 
 const STEPS = ["student", "modalities", "billing", "summary", "done"] as const;
-const BILLING_FIELDS = new Set(["dueDay", "feeExemptReason", "secondDueOn", "units"]);
-const emptyUnit = (): UnitDraft => ({ dueDay: "", feeExempt: false, feeExemptReason: "", secondDueOn: "" });
+const BILLING_FIELDS = new Set(["dueDay", "feeExemptReason", "feeExemptReasonText", "secondDueOn", "units"]);
+const emptyUnit = (): UnitDraft => ({ dueDay: "", feeExempt: false, feeExemptReason: EMPTY_REASON, secondDueOn: "" });
 
 function Wizard() {
   const { t } = useTranslation();
@@ -75,7 +76,7 @@ function Wizard() {
   const valid = [
     true,
     modalities.length > 0 && modalities.every(modalityFilled),
-    unitIds.every((id) => Boolean(full[id].dueDay) && (!full[id].feeExempt || full[id].feeExemptReason.trim().length >= 3)),
+    unitIds.every((id) => Boolean(full[id].dueDay) && (!full[id].feeExempt || reasonValid(full[id].feeExemptReason))),
     true,
     true,
   ];

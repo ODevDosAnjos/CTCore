@@ -43,7 +43,8 @@ import { BlockerChecklist } from "@/components/ui/blocker-checklist";
 import { MemoryRouter, useInRouterContext } from "react-router";
 import { WindowSteps } from "@/components/ui/window-steps";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
-import { ReasonField } from "@/components/ReasonField";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { EMPTY_REASON } from "@/features/reasons/reasons";
 import { Switch } from "@/components/ui/switch";
 import { Tabs } from "@/components/ui/tabs";
 
@@ -95,7 +96,7 @@ function ValueFields({ theme }: { theme: string }) {
 function Pieces({ theme, first }: { theme: string; first: boolean }) {
   const [on, setOn] = useState(true);
   const [choice, setChoice] = useState("a");
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const [code, setCode] = useState("48");
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -177,7 +178,7 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
             <RadioCard name="plano" label="Anual" />
             <ChoiceCards legend="Motivo" required columns={2} value={choice} onChange={setChoice} options={[{ value: "a", label: "Horário" }, { value: "b", label: "Lesão" }]} />
             <SegmentedChoice label="Cobrança" value={choice === "a" ? "keep" : "cancel"} onChange={(v) => setChoice(v === "keep" ? "a" : "b")} options={[{ value: "keep", label: "Manter" }, { value: "cancel", label: "Cancelar" }]} />
-            <ReasonField label="Motivo do cancelamento" value={reason} onChange={setReason} note="Fica na auditoria" />
+            <ReasonSelect context="CANCEL_CHARGE" label="Motivo do cancelamento" value={reason} onChange={setReason} note="Fica na auditoria" />
           </div>
         </div>
       </Section>

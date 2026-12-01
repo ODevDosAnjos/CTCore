@@ -1,6 +1,6 @@
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Textarea } from "@/components/ui/field";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { useToast } from "@/components/ui/toast";
 import { ModalityDialog } from "@/features/students/ModalityPickers";
 import { formatCurrency } from "@/lib/format";
@@ -49,17 +49,16 @@ export function ConfirmProofDialog({ proof, onClose, onDone }: Props) {
 export function RefuseProofDialog({ proof, onClose, onDone }: Props) {
   const { t } = useTranslation();
   const toast = useToast();
-  const id = useId();
-  const [reason, setReason] = useState("");
-  const trimmed = reason.trim();
+  const [reason, setReason] = useState(EMPTY_REASON);
   return (
     <ModalityDialog
       title={t("paymentProofs.refuse.title")}
       effect={t("paymentProofs.refuse.effect")}
       state="ready"
       submitLabel={t("paymentProofs.refuse.submit")}
-      canSubmit={trimmed.length >= 3}
-      work={() => refuseProof(proof.id, trimmed)}
+      canSubmit={reasonValid(reason)}
+      reason={{ label: t("paymentProofs.refuse.reason"), value: reason, onChange: setReason, context: "REFUSE_PROOF" }}
+      work={() => refuseProof(proof.id, reasonBody(reason))}
       onClose={onClose}
       onDone={() => {
         toast.success(t("paymentProofs.refuse.done"));
@@ -67,30 +66,7 @@ export function RefuseProofDialog({ proof, onClose, onDone }: Props) {
       }}
       errorPrefix="paymentProofs.errors."
     >
-      {(errors) => (
-        <>
-          <p className="break-words text-sm font-medium">{t("paymentProofs.confirm.who", { student: proof.studentName, reference: proof.reference, amount: formatCurrency(proof.amountCents) })}</p>
-          <div>
-            <label htmlFor={id} className="block text-sm font-medium">
-              {t("paymentProofs.refuse.reason")}
-            </label>
-            <Textarea
-              id={id}
-              rows={3}
-              maxLength={200}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              aria-invalid={errors.reason ? true : undefined}
-              aria-describedby={errors.reason ? `${id}-erro` : undefined}
-            />
-            {errors.reason && (
-              <p id={`${id}-erro`} className="text-sm text-danger-foreground">
-                {errors.reason}
-              </p>
-            )}
-          </div>
-        </>
-      )}
+      {() => <p className="break-words text-sm font-medium">{t("paymentProofs.confirm.who", { student: proof.studentName, reference: proof.reference, amount: formatCurrency(proof.amountCents) })}</p>}
     </ModalityDialog>
   );
 }

@@ -15,6 +15,9 @@ import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
+import br.com.ctcore.reason.Reasons.Context;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -66,7 +69,7 @@ public class PaymentProofs {
     public record Sent(UUID id, UUID chargeId, String status, Instant sentAt) {}
 
     public record Proof(UUID id, UUID chargeId, UUID studentId, String studentName, String studentPhotoUrl, UUID unitId, String unit, String reference, long amountCents,
-            LocalDate dueOn, Instant sentAt, String status, String contentType, String imageUrl, String refusalReason, Instant decidedAt,
+            LocalDate dueOn, Instant sentAt, String status, String contentType, String imageUrl, String refusalReason, String refusalReasonText, Instant decidedAt,
             String unitPixKey) {}
 
     public record ProofList(List<Proof> items, int page, int size, long total) {}
@@ -74,7 +77,7 @@ public class PaymentProofs {
     public record Confirmed(Proof proof, Payments.Registered payment) {}
 
     private static final String SELECT = "select p.id, p.charge_id, s.id, s.name, s.photo, u.id, u.name, coalesce(c.description, nullif(concat_ws(' · ', md.name, to_char(c.reference_month, 'MM/YYYY')), ''), 'cobrança'), "
-            + "c.amount_cents, c.due_on, p.sent_at, p.status, p.content_type, p.file_key, p.refusal_reason, p.decided_at, us.pix_key "
+            + "c.amount_cents, c.due_on, p.sent_at, p.status, p.content_type, p.file_key, p.refusal_reason_code, p.refusal_reason, p.decided_at, us.pix_key "
             + "from payment_proof p join charge c on c.organization_id = p.organization_id and c.id = p.charge_id "
             + "join student s on s.organization_id = p.organization_id and s.id = p.student_id "
             + "join unit u on u.organization_id = p.organization_id and u.id = p.unit_id "
@@ -238,11 +241,11 @@ public class PaymentProofs {
         } catch (FileStorage.NotFound e) {
             LOG.warn("Payment proof file is missing from storage");
         }
-        OffsetDateTime decided = rs.getObject(16, OffsetDateTime.class);
+        OffsetDateTime decided = rs.getObject(17, OffsetDateTime.class);
         return new Proof(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getString(4), students.photoUrl(rs.getString(5)),
                 rs.getObject(6, UUID.class), rs.getString(7), rs.getString(8), rs.getLong(9), rs.getObject(10, LocalDate.class), rs.getObject(11, OffsetDateTime.class).toInstant(),
-                rs.getString(12), rs.getString(13), image, rs.getString(15), decided == null ? null : decided.toInstant(),
-                rs.getString(17));
+                rs.getString(12), rs.getString(13), image, rs.getString(15), rs.getString(16), decided == null ? null : decided.toInstant(),
+                rs.getString(18));
     }
 
     /** Pendentes, do mais antigo ao mais novo; Administrador vê o alcance dele e Coordenador todas as unidades. */
@@ -314,10 +317,9 @@ public class PaymentProofs {
 
     private record Refusal(Proof proof, String to) {}
 
-    public Proof refuse(AccountPrincipal who, UUID id, String reason, String ip) {
+    public Proof refuse(AccountPrincipal who, UUID id, String reason, String reasonText, String ip) {
         requireManager(who);
-        String text = reason == null ? "" : reason.strip();
-        if (text.length() < 3 || text.length() > 200) throw new ApiValidationException("reason", "de 3 a 200 caracteres");
+        Clean why = Reasons.validate(Context.REFUSE_PROOF, reason, reasonText);
         Refusal done = transactions.execute(() -> {
             Proof proof = pending(who, id);
             OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
@@ -330,15 +332,15 @@ public class PaymentProofs {
                     .query(Integer.class).single();
             jdbc.sql("update charge set status = 'OPEN', block_pause_days = block_pause_days + :days where id = :id").param("days", days)
                     .param("id", proof.chargeId()).update();
-            jdbc.sql("update payment_proof set status = 'REFUSED', decided_at = :now, decided_by_account_id = :by, refusal_reason = :reason where id = :id")
-                    .param("now", now).param("by", who.accountId()).param("reason", text).param("id", id).update();
-            audit.record(new AuditEntry(actor(who), "payment_proof.refused", "payment_proof", id.toString(), proof.unitId(), Map.of("status", "PENDING"),
-                    Map.of("chargeId", proof.chargeId().toString(), "chargeStatus", "OPEN", "status", "REFUSED", "pausedDays", days), text, ip));
+            jdbc.sql("update payment_proof set status = 'REFUSED', decided_at = :now, decided_by_account_id = :by, refusal_reason = :reason, refusal_reason_code = :code where id = :id")
+                    .param("now", now).param("by", who.accountId()).param("reason", why.text()).param("code", why.code()).param("id", id).update();
+            audit.record(AuditEntry.coded(actor(who), "payment_proof.refused", "payment_proof", id.toString(), proof.unitId(), Map.of("status", "PENDING"),
+                    Map.of("chargeId", proof.chargeId().toString(), "chargeStatus", "OPEN", "status", "REFUSED", "pausedDays", days), why, ip));
             String to = jdbc.sql("select a.email from payment_proof p join account a on a.id = p.sent_by_account_id where p.id = :id").param("id", id)
                     .query(String.class).optional().orElse(null);
             return new Refusal(one(who, id), to);
         });
-        mailRefused(who.organizationId(), done.to(), done.proof().reference(), text);
+        mailRefused(who.organizationId(), done.to(), done.proof().reference(), why.display());
         return done.proof();
     }
 

@@ -206,7 +206,8 @@ class StudentRecordIT extends OrganizationBase {
         JsonNode h = ok(get("/" + id + "/history", c));
         assertThat(h.get("total").asLong()).isEqualTo(3);
         assertThat(h.get("items").get(0).get("action").asText()).isEqualTo("student.guardian_unlinked");
-        assertThat(h.get("items").get(0).get("reason").asText()).isEqualTo("saiu");
+        assertThat(h.get("items").get(0).get("reason").isNull()).isTrue();
+        assertThat(h.get("items").get(0).get("reasonText").asText()).isEqualTo("saiu");
         assertThat(h.get("items").get(0).get("actorProfile").asText()).isEqualTo("COORDINATOR");
         assertThat(h.get("items").get(2).get("action").asText()).isEqualTo("student.created");
         assertThat(h.toString()).doesNotContain("before").doesNotContain("after").doesNotContain("segredo");

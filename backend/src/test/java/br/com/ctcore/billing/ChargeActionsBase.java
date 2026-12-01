@@ -77,7 +77,14 @@ public abstract class ChargeActionsBase extends OrganizationBase {
 
     protected static String renegotiation(Object ids, Object amount, String first, int installments, String reason) {
         return "{\"chargeIds\":" + ids + (amount == null ? "" : ",\"amountCents\":" + amount) + (first == null ? "" : ",\"firstDueOn\":\"" + first + "\"")
-                + ",\"installments\":" + installments + (reason == null ? "" : ",\"reason\":\"" + reason + "\"") + "}";
+                + ",\"installments\":" + installments + reasonJson(reason) + "}";
+    }
+
+    /** "CODE" or "OTHER|texto" (the text of OTHER). */
+    private static String reasonJson(String reason) {
+        if (reason == null) return "";
+        String[] p = reason.split("[|]", 2);
+        return ",\"reason\":\"" + p[0] + "\"" + (p.length == 2 ? ",\"reasonText\":\"" + p[1] + "\"" : "");
     }
 
     protected static String ids(UUID... ids) {

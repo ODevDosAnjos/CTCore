@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -44,7 +45,7 @@ describe("janela Encerrar modalidade (RF-MAT-03, CA9, CA10)", () => {
     expect(screen.getByText("Nenhuma cobrança em aberto")).toBeInTheDocument();
     const submit = screen.getByRole("button", { name: "Encerrar modalidade" });
     expect(submit).toBeDisabled();
-    await user.click(screen.getByRole("radio", { name: "Motivo financeiro" }));
+    await pickReason(user, screen, "FINANCIAL", undefined, /^Motivo$/);
     await user.type(screen.getByLabelText("Observação (opcional)"), "  Sem tempo  ");
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -75,26 +76,26 @@ describe("janela Encerrar modalidade (RF-MAT-03, CA9, CA10)", () => {
     const groups = await screen.findAllByRole("radiogroup", { name: /Jiu-Jitsu · (mar|abr)\/2026/ });
     expect(groups).toHaveLength(2);
     expect(screen.getAllByRole("radio", { name: "Manter", checked: true })).toHaveLength(2);
-    expect(screen.queryByRole("textbox", { name: /Motivo do cancelamento/ })).toBeNull();
-    await user.click(screen.getByRole("radio", { name: "Motivo financeiro" }));
+    expect(screen.queryByRole("combobox", { name: /Motivo do cancelamento/ })).toBeNull();
+    await pickReason(user, screen, "FINANCIAL", undefined, /^Motivo$/);
     await user.click(within(groups[0]).getByText("Cancelar"));
     expect(screen.getByText(/Mantida: abr\/2026 \(R\$ 150,00\)/)).toBeInTheDocument();
     expect(screen.getByText(/Cancelada: mar\/2026 \(R\$ 150,00\)/)).toBeInTheDocument();
     const submit = screen.getByRole("button", { name: "Encerrar modalidade" });
     expect(submit).toBeDisabled();
-    await user.type(screen.getByRole("textbox", { name: /Motivo do cancelamento/ }), " Mudou de cidade ");
+    await pickReason(user, screen, "OTHER", " Mudou de cidade ", /^Motivo do cancelamento$/);
     expect(submit).toBeEnabled();
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(bodies).toEqual([
-      { reason: "FINANCIAL", charges: [{ chargeId: "c1", action: "CANCEL", reason: "Mudou de cidade" }, { chargeId: "c2", action: "KEEP" }] },
+      { reason: "FINANCIAL", charges: [{ chargeId: "c1", action: "CANCEL", reason: "OTHER", reasonText: "Mudou de cidade" }, { chargeId: "c2", action: "KEEP" }] },
     ]);
   });
 
   it("mostra o 400 do servidor no campo e não fecha", async () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "note", message: "até 500 caracteres" }] }, { status: 400 }));
-    await user.click(await screen.findByRole("radio", { name: "Outro" }));
+    await pickReason(user, screen, "CITY_CHANGE", undefined, /^Motivo$/);
     await user.click(screen.getByRole("button", { name: "Encerrar modalidade" }));
     expect(await screen.findByText("até 500 caracteres")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
@@ -103,7 +104,7 @@ describe("janela Encerrar modalidade (RF-MAT-03, CA9, CA10)", () => {
   it("404 na confirmação avisa que a modalidade não existe mais", async () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 }));
-    await user.click(await screen.findByRole("radio", { name: "Outro" }));
+    await pickReason(user, screen, "CITY_CHANGE", undefined, /^Motivo$/);
     await user.click(screen.getByRole("button", { name: "Encerrar modalidade" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("já foi encerrada");
   });
@@ -114,17 +115,17 @@ describe("janela Encerrar modalidade (RF-MAT-03, CA9, CA10)", () => {
     expect(await screen.findByText(/cobranças com vencimento depois do pedido são canceladas/)).toBeInTheDocument();
     expect(screen.getByText(/será cancelada/)).toBeInTheDocument();
     expect(screen.getAllByRole("radio", { name: "Manter" })).toHaveLength(1);
-    await user.click(screen.getByRole("radio", { name: "Outro" }));
+    await pickReason(user, screen, "CITY_CHANGE", undefined, /^Motivo$/);
     await user.click(screen.getByRole("button", { name: "Encerrar modalidade" }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(bodies).toEqual([{ reason: "OTHER", charges: [{ chargeId: "c1", action: "KEEP" }] }]);
+    expect(bodies).toEqual([{ reason: "CITY_CHANGE", charges: [{ chargeId: "c1", action: "KEEP" }] }]);
   });
 
   it("falha na consulta pede nova tentativa e 403 mostra sem permissão", async () => {
     const user = userEvent.setup();
     setup(undefined, http.get("/api/v1/students/s1/modalities/m1/end-preview", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }), { once: true }));
     await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByRole("radio", { name: "Outro" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "Outro" })).toBeInTheDocument();
   });
 
   it("sem permissão na consulta mostra o estado próprio", async () => {
@@ -139,7 +140,7 @@ describe("janela Encerrar modalidade (RF-MAT-03, CA9, CA10)", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     setup();
-    await screen.findByRole("radio", { name: "Outro" });
+    await screen.findByRole("option", { name: "Outro" });
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });
@@ -153,9 +154,9 @@ describe("Encerrar modalidade no celular (CA1, CA3)", () => {
     setup(undefined, preview([open("c1", "2026-03-05")]));
     const select = await screen.findByRole("combobox", { name: /Jiu-Jitsu · mar\/2026/ });
     expect(screen.queryByRole("table")).toBeNull();
-    await user.click(screen.getByRole("radio", { name: "Outro" }));
+    await pickReason(user, screen, "CITY_CHANGE", undefined, /^Motivo$/);
     await user.selectOptions(select, "Cancelar");
-    expect(screen.getByRole("textbox", { name: /Motivo do cancelamento/ })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /Motivo do cancelamento/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Encerrar modalidade" })).toHaveClass("bg-destructive");
   });

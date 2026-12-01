@@ -36,17 +36,13 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
   const current = loaded?.tick === tick ? loaded : undefined;
   const preview = current?.preview;
 
-  async function confirm(reason: string) {
+  async function confirm(reason: string, reasonText?: string) {
     setForm(undefined);
-    if (reason.length < 3 || reason.length > 200) {
-      setForm(t("teachers.panel.deactivateDialog.reasonInvalid"));
-      throw new Error("reason");
-    }
     const replacements = Object.entries(heads)
       .filter(([, teacherId]) => teacherId)
       .map(([classId, teacherId]) => ({ classId, teacherId }));
     try {
-      await deactivateTeacher(teacher.id, { reason, replacements });
+      await deactivateTeacher(teacher.id, { reason, ...(reasonText ? { reasonText } : {}), replacements });
     } catch (e) {
       setForm(t(`teachers.panel.deactivateDialog.errors.${e instanceof ApiError && KNOWN.includes(e.code) ? e.code : "generic"}`));
       throw e; // a janela segue aberta
@@ -61,6 +57,7 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
       tone="danger"
       scrim="canvas"
       reason="required"
+      reasonContext="DEACTIVATE_TEACHER"
       size="md"
       reasonLabel={t("teachers.panel.deactivateDialog.reason")}
       title={t("teachers.panel.deactivateDialog.title", { name: teacher.name })}
