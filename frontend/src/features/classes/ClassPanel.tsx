@@ -5,10 +5,10 @@ import { useListTo } from "@/components/query/useListTo";
 import type { TFunction } from "i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { useBelowSm } from "@/components/query/useBelowSm";
-import { Banner } from "@/components/ui/banner";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
+import { useToast } from "@/components/ui/toast";
 import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { PersonRow } from "@/components/ui/person-row";
 import { usePermissions } from "@/features/permissions/usePermissions";
@@ -82,7 +82,7 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
   const narrow = useBelowSm();
   const [deactivating, setDeactivating] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [notice, setNotice] = useState<string>();
+  const toast = useToast();
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.CLASSES_MANAGE !== "NONE";
   const group = safeLink(klass.groupLink);
@@ -146,7 +146,6 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
       footer={footer}
     >
       <div className="flex flex-col gap-6">
-        {notice && <Banner tone="ok">{notice}</Banner>}
         <Section title={t("classes.panel.nextClass")}>
           <p>{klass.nextClass ? nextClassText(t, klass.nextClass) : t("classes.panel.noNext")}</p>
         </Section>
@@ -197,12 +196,15 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
         </Section>
       </div>
     </DrawerShell>
-    <ClassFormDialog open={editing} klass={klass} onClose={() => setEditing(false)} onSaved={() => void onRefresh()} />
+    <ClassFormDialog open={editing} klass={klass} onClose={() => setEditing(false)} onSaved={() => {
+      toast.success(t("classes.form.saved"));
+      void onRefresh();
+    }} />
     <DeactivateClassDialog
       klass={deactivating ? klass : null}
       onClose={() => setDeactivating(false)}
       onDone={() => {
-        setNotice(t("classes.panel.deactivateDialog.done"));
+        toast.success(t("classes.panel.deactivateDialog.done"));
         void onRefresh();
       }}
     />

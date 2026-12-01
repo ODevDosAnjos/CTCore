@@ -189,6 +189,7 @@ export const casos: Caso[] = [
   { nome: "administradores-desativar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Desativar Carla Mendes" }] },
   { nome: "administradores-convidar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Convidar" }, { preencher: ["Nome *", "Fernanda Rocha"] }, { preencher: ["E-mail *", "fernanda@academialeao.example"] }, { clicar: "Tijuca", papel: "checkbox" }] },
   { nome: "administradores-aviso", rota: "/administradores", perfil: ana, passos: [{ clicar: "Reenviar convite" }] }, // #775: o aviso de sucesso aberto depois de reenviar o convite de Carla (lista do MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  { nome: "modalidades-aviso", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Ativar Capoeira" }] }, // #776: o aviso de sucesso aberto depois de ativar Capoeira; sem canvas do aviso, o Toast está em docs/design/README.md
   // Modalidades, faixas, professores, turmas, agenda e dias sem aula (#420). Janelas abrem pelos passos.
   // Sem caso: painel da aula, editar, cancelar e corrigir aula (o id da aula é gerado pelo MSW, sem rota fixa); GM* são as mesmas telas a 390 px (D1).
   { nome: "configuracoes-modalidades-administrador", rota: "/configuracoes/organizacao?aba=modalidades", perfil: admin, modalidadesCanvas: "administrador" },

@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
+import { ToastProvider } from "@/components/ui/toast";
 import { axeViolations } from "@/test/axe";
 import { PlanInspectDrawer } from "./PlanInspectDrawer";
 import type { PlanDetail, PlanRow } from "./usePlans";
@@ -38,7 +39,11 @@ function setup(opts: { get?: () => Response; activate?: () => Response; showOthe
       return opts.activate ? opts.activate() : HttpResponse.json({ ...plan, status: "ACTIVE" });
     }),
   );
-  render(<PlanInspectDrawer id="p5" showOtherUnits={opts.showOtherUnits ?? true} onClose={onClose} onDone={onDone} />);
+  render(
+    <ToastProvider>
+      <PlanInspectDrawer id="p5" showOtherUnits={opts.showOtherUnits ?? true} onClose={onClose} onDone={onDone} />
+    </ToastProvider>,
+  );
   return { activated, onClose, onDone };
 }
 
@@ -73,6 +78,7 @@ describe("PlanInspectDrawer (RN-PLA-06)", () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(activated).toEqual(["p5"]);
     expect(onClose).toHaveBeenCalled();
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Plano reativado.");
   });
 
   it("CA12: 409 mostra o conflito na gaveta e nada fecha", async () => {

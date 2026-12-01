@@ -148,7 +148,7 @@ describe("ModalitiesTab", () => {
     await user.click(within(block("Disponíveis para ativar")).getByRole("button", { name: /Ativar\s*Judô/ }));
     await waitFor(() => expect(names("Suas modalidades")).toEqual(["Boxe", "Judô"]));
     expect(names("Disponíveis para ativar")).toEqual(["Jiu-Jitsu"]);
-    expect(screen.getByRole("status")).toHaveTextContent("Judô ativada.");
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Judô ativada.");
   });
 
   it("CA4: o Administrador vê a faixa e a tabela só de consulta, sem os botões do Coordenador", async () => {
@@ -241,6 +241,16 @@ describe("ModalitiesTab", () => {
     expect(dialog).toHaveTextContent("1 aluno com Boxe ativo");
   });
 
+  it("CA5 (776): falha ao ativar mostra o erro no aviso e o cartão fica onde estava", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR");
+    server.use(http.put("/api/v1/modalities/:id/activation", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
+    await ready();
+    await user.click(within(block("Disponíveis para ativar")).getByRole("button", { name: /Ativars*Judô/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível alterar Judô.");
+    expect(names("Suas modalidades")).toEqual(["Boxe"]);
+  });
+
   it("CA2: sem impedimento desativa direto, move o cartão e avisa", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
@@ -248,7 +258,7 @@ describe("ModalitiesTab", () => {
     await ready();
     await user.click(within(block("Suas modalidades")).getByRole("button", { name: /Desativar\s*Judô/ }));
     await waitFor(() => expect(names("Disponíveis para ativar")).toEqual(["Judô"]));
-    expect(screen.getByRole("status")).toHaveTextContent("Judô desativada.");
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Judô desativada.");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

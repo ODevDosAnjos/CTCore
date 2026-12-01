@@ -8,6 +8,7 @@ import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { Drawer } from "@/components/ui/drawer";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { ApiError } from "@/lib/api";
@@ -32,6 +33,7 @@ export function PlanInspectDrawer({
   onDone: () => void;
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const loaded = usePlanDetail(id);
   const plan = loaded.detail;
   const [error, setError] = useState<string>();
@@ -56,6 +58,7 @@ export function PlanInspectDrawer({
       return;
     }
     setBusy(false);
+    toast.success(t("plans.actions.activated"));
     onClose();
     onDone();
   }
@@ -82,7 +85,8 @@ export function PlanInspectDrawer({
         <Button
           type="button"
           className="min-h-11"
-          disabled={busy || loaded.status !== "ready"}
+          disabled={loaded.status !== "ready"}
+          loading={busy}
           onClick={() => void reactivate()}
         >
           {t(`${k}reactivate`)}

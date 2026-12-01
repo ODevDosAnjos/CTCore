@@ -6,6 +6,7 @@ import { ComingSoon } from "@/components/ui/coming-soon";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { useBelowMd } from "@/components/query/useBelowSm";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { DateField } from "@/components/ui/date-field";
 import { FileField } from "@/components/ui/file-field";
 import { RadioCard } from "@/components/ui/radio-card";
@@ -80,6 +81,7 @@ function initialTarget(targets: AnnouncementTargets, p: URLSearchParams) {
 function Form({ targets, templates }: { targets: AnnouncementTargets; templates: AnnouncementTemplates }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const toast = useToast();
   const narrow = useBelowMd();
   const [params] = useSearchParams();
   const [target, setTarget] = useState(() => initialTarget(targets, params));
@@ -224,7 +226,8 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
     try {
       const created = await createAnnouncement(draft);
       const group = preview?.status === "ready" && whatsapp && preview.data.whatsapp?.mode === "GROUP" ? safeLink(preview.data.whatsapp.groupLink) : null;
-      navigate("/comunicados", { state: { sent: { status: created.status, groupLink: group } } });
+      toast.success(t(created.status === "SENT" ? "announcements.sentNotice" : "announcements.scheduledNotice"));
+      navigate("/comunicados", { state: { sent: { groupLink: group } } });
     } catch (err) {
       const fields: Record<string, string> = {};
       let top = "";
@@ -346,7 +349,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
             <Clock aria-hidden />
             {t("announcements.new.scheduleShort")}
           </Button>
-          <Button type="submit" className="min-h-11 flex-1" disabled={!targetPart || busy || uploading}>
+          <Button type="submit" className="min-h-11 flex-1" disabled={!targetPart || uploading} loading={busy}>
             <Send aria-hidden />
             {busy ? t("announcements.new.sending") : t("announcements.new.sendShort")}
           </Button>
@@ -393,7 +396,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
           body={body}
           actions={
             <>
-              <Button type="submit" className="min-h-11" disabled={!targetPart || busy || uploading || (scheduled && !sendAt)}>
+              <Button type="submit" className="min-h-11" disabled={!targetPart || uploading || (scheduled && !sendAt)} loading={busy}>
                 <Send aria-hidden />
                 {busy ? t("announcements.new.sending") : t(scheduled ? "announcements.new.scheduleSend" : "announcements.new.send")}
               </Button>

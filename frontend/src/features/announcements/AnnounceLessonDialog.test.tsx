@@ -6,6 +6,7 @@ import "@/i18n";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { AnnounceLessonDialog, type LessonNotice } from "./AnnounceLessonDialog";
 import type { AnnouncementDraft } from "./types";
@@ -52,7 +53,9 @@ function open(n: LessonNotice | null = notice(), create?: () => Response) {
   render(
     <ThemeProvider>
       <MemoryRouter initialEntries={["/agenda"]}>
-        <AnnounceLessonDialog notice={n} onClose={onClose} />
+        <ToastProvider>
+          <AnnounceLessonDialog notice={n} onClose={onClose} />
+        </ToastProvider>
         <Where />
       </MemoryRouter>
     </ThemeProvider>,

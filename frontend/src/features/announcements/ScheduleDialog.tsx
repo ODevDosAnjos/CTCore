@@ -30,7 +30,7 @@ export function ScheduleDialog({ error, busy, onConfirm, onClose }: { error?: st
           <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
             {t("announcements.new.scheduleBack")}
           </Button>
-          <Button type="button" className="min-h-11" disabled={busy} onClick={confirm}>
+          <Button type="button" className="min-h-11" loading={busy} onClick={confirm}>
             {t("announcements.new.scheduleConfirm")}
           </Button>
         </>

@@ -38,7 +38,7 @@ export function UndoNoClassDayDialog({ item, period, onClose, onDone }: { item: 
           <Button variant="secondary" className="min-h-11" onClick={onClose} disabled={busy}>
             {t("common.cancel")}
           </Button>
-          <Button variant="dangerSolid" className="min-h-11" onClick={() => void confirm()} disabled={busy}>
+          <Button variant="dangerSolid" className="min-h-11" onClick={() => void confirm()} loading={busy}>
             {t("noClassDays.undoDialog.confirm")}
           </Button>
         </>

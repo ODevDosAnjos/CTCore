@@ -141,7 +141,7 @@ function Body({ data, onClose, onSent, onOther }: { data: Loaded; onClose: () =>
 
   const summary = p ? [t("announcements.new.org.summary", { count: p.recipients, units: data.targets.units.length === 2 ? t("announcements.new.org.two") : data.targets.units.length, email: p.email })] : [];
   if (org) summary.push(t("announcements.new.org.limit", { used: org.used, limit: org.limit }));
-  const off = busy || full || !title.trim() || !body.trim();
+  const invalid = full || !title.trim() || !body.trim();
   return (
     <Modal
       open
@@ -154,11 +154,11 @@ function Body({ data, onClose, onSent, onOther }: { data: Loaded; onClose: () =>
           <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
             {t("announcements.new.org.cancel")}
           </Button>
-          <Button type="button" variant="secondary" className="min-h-11" disabled={off} onClick={() => setScheduling(true)}>
+          <Button type="button" variant="secondary" className="min-h-11" disabled={busy || invalid} onClick={() => setScheduling(true)}>
             <Clock aria-hidden />
             {t("announcements.new.org.schedule")}
           </Button>
-          <Button type="submit" form="org-announcement" className="min-h-11" disabled={off}>
+          <Button type="submit" form="org-announcement" className="min-h-11" disabled={invalid} loading={busy}>
             <Send aria-hidden />
             {t("announcements.new.org.send")}
           </Button>

@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { EndBenefitDialog } from "./EndBenefitDialog";
 import type { BenefitRow } from "./useBenefits";
@@ -34,7 +35,9 @@ function setup(end: () => Response) {
   server.use(http.post("/api/v1/benefits/b1/end", end));
   return render(
     <ThemeProvider>
-      <EndBenefitDialog benefit={benefit} onClose={onClose} onDone={onDone} />
+      <ToastProvider>
+        <EndBenefitDialog benefit={benefit} onClose={onClose} onDone={onDone} />
+      </ToastProvider>
     </ThemeProvider>,
   );
 }
@@ -55,6 +58,7 @@ describe("janela Encerrar benefício (RF-BEN-03, CA10, CA11)", () => {
     await send(user);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onDone).toHaveBeenCalled();
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Benefício encerrado.");
   });
 
   it("mostra o erro do servidor no campo e não fecha", async () => {

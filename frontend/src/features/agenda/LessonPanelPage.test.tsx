@@ -316,6 +316,7 @@ describe("LessonPanelPage", () => {
       await user.click(within(dialog).getByRole("button", { name: "Salvar aula" }));
       expect((await screen.findAllByText("Substituição")).length).toBeGreaterThan(0);
       expect(screen.queryByRole("dialog", { name: "Editar aula" })).toBeNull();
+      expect(screen.getByTestId("toast-live")).toHaveTextContent("Aula salva.");
       expect(sent).toEqual([
         { scope: "FOLLOWING", date: "2026-03-10", startsAt: "18:30", endsAt: "20:00", teacherId: "t2" },
       ]);
@@ -460,6 +461,7 @@ describe("LessonPanelPage", () => {
       await user.click(within(dialog).getByRole("checkbox", { name: "WhatsApp" }));
       await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
       expect(await screen.findByText("Aviso pronto")).toBeInTheDocument();
+      expect(screen.getByTestId("toast-live")).toHaveTextContent("Aula cancelada.");
       expect(sent).toEqual([{ reason: "OTHER", reasonText: "Chuva forte", channels: ["EMAIL", "WHATSAPP"] }]);
       expect(screen.getAllByText("Cancelada").length).toBeGreaterThan(0);
       expect(

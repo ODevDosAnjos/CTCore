@@ -165,6 +165,19 @@ describe("NoClassDaysPage", () => {
     expect(await screen.findByText("Feriado ignorado nesta unidade.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Natal")).toBeNull());
     expect(writes()[0]).toMatchObject({ method: "POST", body: { unitId: "u1", date: addDays(todayIso(), 60) } });
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Feriado ignorado nesta unidade.");
+  });
+
+  it("CA3 (776): Ignorar com a API falhando mostra o erro no aviso e mantém a sugestão", async () => {
+    const user = userEvent.setup();
+    setup({
+      list: () => HttpResponse.json(view({ days: [], suggestions: [{ code: "CHRISTMAS", date: addDays(todayIso(), 60), affectedLessons: 0, dayId: null }] })),
+    });
+    server.use(http.post("/api/v1/no-class-days/ignored-holidays", () => new HttpResponse(null, { status: 500 })));
+    await ready();
+    await user.click(await screen.findByRole("button", { name: `Ignorar Natal, ${br(addDays(todayIso(), 60))}` }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível ignorar o feriado. Tente de novo.");
+    expect(screen.getByText("Natal")).toBeInTheDocument();
   });
 
   it("CA1, CA5: a 360 px o botão vai ao pé em largura total e as sugestões e lançados são cartões", async () => {

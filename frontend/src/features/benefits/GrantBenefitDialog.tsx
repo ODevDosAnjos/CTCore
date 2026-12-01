@@ -35,7 +35,7 @@ export function useStudentModalities(query: string, studentId: string) {
 
 // RF-BEN-02: conceder benefício a uma modalidade da matrícula. O resumo (mensalidade, mês, aviso de substituição) vem do servidor; a barreira é dele.
 // RN-BEN-08: com benefício ativo na modalidade, "Conceder" abre antes a confirmação "Substituir benefício?" (atual e novo).
-export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTarget; onClose: () => void; onDone: () => void }) {
+export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTarget; onClose: () => void; onDone: (replaced?: boolean) => void }) {
   const { t } = useTranslation();
   const k = "benefits.grant.";
   const { state } = useSession();
@@ -235,7 +235,7 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
           onConfirm={() => grantBenefit({ ...body(), replaceExisting: true })}
           onKeep={() => setConfirming(false)}
           onDone={() => {
-            onDone();
+            onDone(true);
             onClose();
           }}
         />

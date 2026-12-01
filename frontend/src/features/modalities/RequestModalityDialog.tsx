@@ -143,7 +143,7 @@ export function RequestModalityDialog({
           <Button type="button" variant="outline" onClick={close}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" loading={busy}>
             {busy
               ? t("modalities.dialog.sending")
               : t("modalities.dialog.send")}

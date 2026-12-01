@@ -11,6 +11,7 @@ import {
 import { Banner } from "@/components/ui/banner";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { ApiError } from "@/lib/api";
 import { DeactivateModalityDialog, type Blocker } from "./DeactivateModalityDialog";
@@ -159,23 +160,16 @@ export function ModalitiesTab() {
   const [asking, setAsking] = useState(false);
   const [grading, setGrading] = useState<Modality | null>(null);
   const [blocker, setBlocker] = useState<Blocker | null>(null);
-  const [message, setMessage] = useState<{
-    kind: "status" | "alert";
-    text: string;
-  }>();
+  const toast = useToast();
   if (api.status === "loading") return <LoadingState />;
   if (api.status === "forbidden") return <ForbiddenState />;
   if (!api.items) return <ErrorState onRetry={api.retry} />;
   const items = api.items;
 
   async function toggle(m: Modality) {
-    setMessage(undefined);
     try {
       await api.setActive(m.id, !m.active);
-      setMessage({
-        kind: "status",
-        text: t(m.active ? "modalities.deactivated" : "modalities.activated", { name: m.name }),
-      });
+      toast.success(t(m.active ? "modalities.deactivated" : "modalities.activated", { name: m.name }));
     } catch (e) {
       if (e instanceof ApiError && e.code === "MODALITY_IN_USE") {
         const count = (name: string) => Number(e.fields.find((f) => f.field === name)?.message ?? "0");
@@ -186,7 +180,7 @@ export function ModalitiesTab() {
         });
         return;
       }
-      setMessage({ kind: "alert", text: t("modalities.changeError", { name: m.name }) });
+      toast.error(t("modalities.changeError", { name: m.name }));
     }
   }
 
@@ -201,7 +195,6 @@ export function ModalitiesTab() {
           </Button>
         </div>
       )}
-      {message && <Banner tone={message.kind === "alert" ? "danger" : "ok"}>{message.text}</Banner>}
       {items.length === 0 ? (
         <EmptyState
           title={t("modalities.emptyTitle")}
@@ -212,10 +205,7 @@ export function ModalitiesTab() {
           <Section title={t("modalities.mine")}>
             <Own
               items={items.filter((m) => m.active)}
-              onGraduation={(m) => {
-                setMessage(undefined);
-                setGrading(m);
-              }}
+              onGraduation={setGrading}
               onDeactivate={toggle}
             />
           </Section>
@@ -228,10 +218,7 @@ export function ModalitiesTab() {
           <Banner tone="info">{t("modalities.readOnlyBanner")}</Banner>
           <ReadOnlyTable
             items={items}
-            onGraduation={(m) => {
-              setMessage(undefined);
-              setGrading(m);
-            }}
+            onGraduation={setGrading}
           />
         </>
       )}
@@ -241,10 +228,7 @@ export function ModalitiesTab() {
         onSaved={(id, saved) => {
           api.setGraduationEnabled(id, saved.enabled, saved.levels.length);
           setGrading(null);
-          setMessage({
-            kind: "status",
-            text: t("modalities.graduation.saved"),
-          });
+          toast.success(t("modalities.graduation.saved"));
         }}
       />
       <DeactivateModalityDialog blocker={blocker} onClose={() => setBlocker(null)} />
@@ -253,7 +237,7 @@ export function ModalitiesTab() {
         onClose={() => setAsking(false)}
         onSend={async (name, note) => {
           await api.sendRequest(name, note);
-          setMessage({ kind: "status", text: t("modalities.dialog.sent") });
+          toast.success(t("modalities.dialog.sent"));
         }}
       />
     </div>

@@ -1172,6 +1172,7 @@
       "emptyText": "A unidade precisa oferecer ao menos uma modalidade e ter ao menos um professor ativo.",
       "save": "Criar aula",
       "saving": "Criando...",
+      "saved": "Aula criada.",
       "errors": {
         "403": "Você não tem permissão para criar esta aula. Nada foi gravado.",
         "404": "A unidade ou a turma não existe ou não está mais disponível para você. Nada foi gravado.",
@@ -1227,6 +1228,7 @@
       "timeOrder": "Informe início e término, com o término depois do início.",
       "save": "Salvar aula",
       "saveFollowing": "Salvar {{count}} aulas",
+      "saved": "Aula salva.",
       "saving": "Salvando...",
       "errors": {
         "403": "Você não tem permissão para editar esta aula. Nada foi alterado.",
@@ -1248,6 +1250,7 @@
       "summaryAudit": "A correção vai para a auditoria com o valor antes e depois.",
       "note": "Correção só para aulas concluídas nos últimos 30 dias, pelo Administrador ou pelo Coordenador.",
       "save": "Salvar correção",
+      "saved": "Correção salva.",
       "saving": "Salvando...",
       "errors": {
         "403": "Você não tem permissão para corrigir esta aula. Nada foi alterado.",
@@ -1281,6 +1284,7 @@
       "keep": "Voltar",
       "confirm": "Cancelar aula",
       "sending": "Cancelando...",
+      "saved": "Aula cancelada.",
       "errors": {
         "403": "Você não tem permissão para cancelar esta aula. Nada foi alterado.",
         "404": "A aula não existe ou não está mais disponível para você. Nada foi alterado.",
@@ -1361,6 +1365,8 @@
     "new": "Novo dia sem aula",
     "ignoredDone": "Feriado ignorado nesta unidade.",
     "ignoreFailed": "Não foi possível ignorar o feriado. Tente de novo.",
+    "undone": "Dia sem aula desfeito.",
+    "saved": "Dia sem aula salvo.",
     "weekdays": {
       "1": "segunda",
       "2": "terça",
@@ -1543,7 +1549,8 @@
     },
     "actions": {
       "failed": "Não foi possível concluir. Nada foi alterado. Tente de novo.",
-      "activateConflict": "Já existe um plano ativo com este nome na unidade e modalidade. Nada foi alterado."
+      "activateConflict": "Já existe um plano ativo com este nome na unidade e modalidade. Nada foi alterado.",
+      "activated": "Plano reativado."
     },
     "form": {
       "newTitle": "Novo plano",
@@ -1589,6 +1596,8 @@
       "required": "Campo obrigatório",
       "save": "Salvar plano",
       "create": "Criar plano",
+      "saved": "Plano salvo.",
+      "created": "Plano criado.",
       "deactivate": "Desativar plano",
       "conflict": "Já existe um plano ativo com este nome na unidade e modalidade. Nada foi alterado.",
       "error": "Não foi possível salvar. Nada foi alterado. Tente de novo."
@@ -1606,6 +1615,7 @@
         "reactivate": "Você reativa quando quiser, se não houver outro plano ativo com o mesmo nome."
       },
       "confirm": "Desativar plano",
+      "done": "Plano desativado.",
       "errors": {
         "FORBIDDEN": "Você não tem permissão para isto. Nada foi alterado.",
         "generic": "Não foi possível desativar. Nada foi alterado. Tente de novo."
@@ -1633,6 +1643,9 @@
   },
   "benefits": {
     "title": "Benefícios",
+    "granted": "Benefício concedido.",
+    "replaced": "Benefício substituído.",
+    "ended": "Benefício encerrado.",
     "tabsLabel": "Situação dos benefícios",
     "search": "Buscar por nome",
     "views": { "ACTIVE": "Ativos", "HIGH": "Benefícios altos", "CLOSED": "Encerrados" },
@@ -1869,6 +1882,8 @@
     "form": {
       "newTitle": "Nova turma",
       "editTitle": "Editar turma",
+      "created": "Turma criada.",
+      "saved": "Turma salva.",
       "name": "Nome da turma",
       "unit": "Unidade",
       "modality": "Modalidade",
@@ -3466,6 +3481,7 @@
       "summaryTargetNone": "{{target}}",
       "submit": "Cancelar comunicado",
       "keep": "Voltar",
+      "done": "Comunicado cancelado.",
       "sent": "Este comunicado já foi enviado e não pode ser cancelado. Nada foi alterado.",
       "gone": "Este comunicado não existe mais. A lista foi atualizada.",
       "forbidden": "Você não pode cancelar este comunicado.",

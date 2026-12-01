@@ -207,6 +207,7 @@ describe("ClassPanel (RF-TUR-02)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Desativar turma" }));
     await waitFor(() => expect(deactivated).toBe(1));
     expect(await screen.findByText("Turma desativada.")).toBeInTheDocument();
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Turma desativada.");
     expect(within(screen.getAllByRole("dialog")[0]).getByText("Desativada")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Desativar" })).toBeDisabled();
   });

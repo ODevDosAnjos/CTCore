@@ -11,6 +11,7 @@ import { useBelowSm } from "@/components/query/useBelowSm";
 import { ErrorState, ForbiddenState } from "@/components/states";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { PageHeader } from "@/components/ui/page-header";
 import { usePermissions } from "@/features/permissions/usePermissions";
@@ -44,6 +45,7 @@ function SummaryCard({ icon, label, value, action }: { icon: ReactNode; label: s
 // A barreira de dados é o servidor (403 vira "sem permissão" no resumo e na tabela).
 function Content() {
   const { t } = useTranslation();
+  const toast = useToast();
   const narrow = useBelowSm();
   const navigate = useNavigate();
   const { search } = useLocation();
@@ -222,13 +224,19 @@ function Content() {
         open={editing !== null}
         plan={editing && editing !== "new" ? editing : undefined}
         onClose={() => setEditing(null)}
-        onSaved={reload}
+        onSaved={() => {
+          toast.success(t(editing === "new" ? "plans.form.created" : "plans.form.saved"));
+          reload();
+        }}
         onDeactivate={(p) => {
           setEditing(null);
           setDeactivating(p);
         }}
       />
-      <DeactivatePlanDialog plan={deactivating} onClose={() => setDeactivating(null)} onDone={reload} />
+      <DeactivatePlanDialog plan={deactivating} onClose={() => setDeactivating(null)} onDone={() => {
+        toast.success(t("plans.deactivateDialog.done"));
+        reload();
+      }} />
       <Outlet context={{ reload, showOtherUnits: crossUnit } satisfies PlansOutlet} />
     </div>
   );
