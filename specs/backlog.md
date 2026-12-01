@@ -273,7 +273,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 638 | RN-COB-17 · Uma chave por lembrete na aba Lembretes da unidade | issue #638 | Sprint 10.5 | — | agente | feito |
 | 781 | Especificação: decisões de 28/11/2026 (melhorias de uso e contas a pagar) | issue #781 | Sprint 10.5 | — | agente | feito |
 | 782 | RN-NOT-06/07 · Sino: contador igual à lista e leitura ao abrir a notificação | issue #782 | Sprint 10.5 | #781 | agente | feito |
-| 783 | RN-NOT-08 · Sino segue a unidade escolhida no topo | issue #783 | Sprint 10.5 | #782 | agente | a fazer |
+| 783 | RN-NOT-08 · Sino segue a unidade escolhida no topo | issue #783 | Sprint 10.5 | #782 | agente | feito |
 | 784 | RNF-58 · A unidade escolhida no topo vale em todas as telas e filtros | issue #784 | Sprint 10.5 | #781 | agente | a fazer |
 | 785 | RNF-60 · Padrão do sistema acima do canvas: vitrine, variantes e fim do visual:canvas | issue #785 | Sprint 10.5 | #781 | agente | a fazer |
 | 645 | RNF-44 · Movimento e retorno: avisos no canto, carregamento e transições (item-mãe: dividido em #774 a #778, P20; fecha na #778; sem construção própria) | issue #645 | Sprint 10.5 | #778 | agente | dividido |

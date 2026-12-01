@@ -97,4 +97,25 @@ describe("notificações x OpenAPI (RF-NOT-01, CA18)", () => {
     expect((await fetch("/api/v1/notifications/read-all", { method: "POST" })).status).toBe(403);
     expect(declared("/notifications", "get")).toContain("403");
   });
+
+  it("unitId filtra lista e contador (a unidade e as da organização), traz unitName e recusa 404 e 403 (RN-NOT-08)", async () => {
+    const centro = "00000000-0000-0000-0000-000000000021";
+    const norte = "00000000-0000-0000-0000-000000000022";
+    await login("ana@exemplo.com");
+    const all = await (await list()).json();
+    expect(all.items.map((n: { unitName: string | null }) => n.unitName)).toEqual(["Unidade Centro", "Unidade Norte", "Unidade Centro", null, "Unidade Norte"]);
+    const inNorte = await (await list(`?unitId=${norte}`)).json();
+    expect(inNorte.items.map((n: { id: string }) => n.id.slice(-3))).toEqual(["a02", "a04", "a05"]);
+    expect(inNorte.unreadCount).toBe(3);
+    expect(await (await fetch(`/api/v1/notifications/unread-count?unitId=${norte}`)).json()).toEqual({ count: 3 });
+    expect(await (await fetch(`/api/v1/notifications/unread-count?unitId=${centro}`)).json()).toEqual({ count: 2 });
+    expect((await list("?unitId=00000000-0000-0000-0000-00000000ffff")).status).toBe(404);
+    expect((await fetch("/api/v1/notifications/unread-count?unitId=00000000-0000-0000-0000-00000000ffff")).status).toBe(404);
+    await login("varios@exemplo.com", ADMIN_LINK);
+    expect((await list(`?unitId=${norte}`)).status).toBe(403);
+    expect((await fetch(`/api/v1/notifications/unread-count?unitId=${norte}`)).status).toBe(403);
+    expect((await list(`?unitId=${centro}`)).status).toBe(200);
+    expect(declared("/notifications", "get")).toEqual(expect.arrayContaining(["403", "404"]));
+    expect(declared("/notifications/unread-count", "get")).toEqual(expect.arrayContaining(["400", "403", "404"]));
+  });
 });

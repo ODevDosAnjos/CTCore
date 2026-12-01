@@ -72,6 +72,20 @@ class NotificationsIT extends OrganizationBase {
                 UUID.randomUUID(), t.orgId(), who.activeLinkId(), t.unitId(), type, UUID.randomUUID(), "{\"studentName\":\"Aluno Sintético\"}", age);
     }
 
+    private void insertIn(AccountPrincipal who, Tenant t, UUID unit, String type, String age, boolean read) {
+        adminJdbc().update("insert into notification (id, organization_id, link_id, unit_id, type, ref_type, ref_id, params, created_at, read_at) "
+                + "values (?, ?, ?, ?, ?, 'charge', ?, cast(? as jsonb), now() - cast(? as interval), " + (read ? "now()" : "null") + ")",
+                UUID.randomUUID(), t.orgId(), who.activeLinkId(), unit, type, UUID.randomUUID(), "{\"studentName\":\"Aluno Sintético\"}", age);
+    }
+
+    private JsonNode get(String url, AccountPrincipal who) throws Exception {
+        return body(send(MockMvcRequestBuilders.get(url), who));
+    }
+
+    private int status(String url, AccountPrincipal who) throws Exception {
+        return send(MockMvcRequestBuilders.get(url), who).getStatus();
+    }
+
     private MockHttpServletResponse send(MockHttpServletRequestBuilder request, AccountPrincipal who) throws Exception {
         return call(request, who).getResponse();
     }
@@ -332,5 +346,71 @@ class NotificationsIT extends OrganizationBase {
         notifications.publish(t.orgId(), null, NotificationType.MP_DISCONNECTED, "organization", again, Map.of());
         notifications.publish(t.orgId(), null, NotificationType.MP_DISCONNECTED, "organization", again, Map.of());
         assertThat(adminJdbc().queryForObject("select count(*) from email_message where organization_id = ? and template = 'NOTIFICATION_URGENT'", Integer.class, t.orgId())).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("CA1, CA2, CA5: com unidade, lista e contador trazem a dela e as da organização; sem unidade, todas; itens trazem unitId e unitName")
+    void unitFilter() throws Exception {
+        var t = tenant();
+        UUID b = secondUnit(t);
+        var coord = person(t, Role.COORDINATOR);
+        insertIn(coord, t, t.unitId(), "PAYMENT_RECEIVED", "1 hour", false);
+        insertIn(coord, t, b, "EMAIL_PROBLEM", "2 hours", false);
+        insertIn(coord, t, b, "STUDENT_MAJORITY", "3 hours", true);
+        insertIn(coord, t, null, "PAYMENT_RECEIVED", "4 hours", false);
+
+        var all = get("/api/v1/notifications", coord);
+        assertThat(all.get("items")).hasSize(4);
+        assertThat(all.get("unreadCount").asInt()).isEqualTo(3);
+        assertThat(get("/api/v1/notifications/unread-count", coord).get("count").asInt()).isEqualTo(3);
+
+        var inB = get("/api/v1/notifications?unitId=" + b, coord);
+        assertThat(inB.get("items")).hasSize(3);
+        assertThat(inB.get("unreadCount").asInt()).isEqualTo(2);
+        assertThat(get("/api/v1/notifications/unread-count?unitId=" + b, coord).get("count").asInt()).isEqualTo(2);
+        assertThat(get("/api/v1/notifications?unitId=" + b + "&filter=unread", coord).get("items")).hasSize(2);
+        assertThat(get("/api/v1/notifications?unitId=" + b, coord).get("items").findValuesAsText("unitName")).contains("Unidade B", "Unidade B").doesNotContain("Unidade A");
+
+        var inA = get("/api/v1/notifications?unitId=" + t.unitId(), coord);
+        assertThat(inA.get("items")).hasSize(2);
+        assertThat(inA.get("unreadCount").asInt()).isEqualTo(2);
+        assertThat(get("/api/v1/notifications/unread-count?unitId=" + t.unitId(), coord).get("count").asInt()).isEqualTo(2);
+        assertThat(get("/api/v1/notifications?unitId=" + t.unitId() + "&filter=unread", coord).get("items")).hasSize(2);
+
+        var org = all.get("items").get(3);
+        assertThat(org.get("unitId").isNull()).isTrue();
+        assertThat(org.get("unitName").isNull()).isTrue();
+        assertThat(all.get("items").get(0).get("unitId").asText()).isEqualTo(t.unitId().toString());
+        assertThat(all.get("items").get(0).get("unitName").isNull()).isFalse();
+    }
+
+    @Test
+    @DisplayName("CA3, CA4: unidade fora do alcance 403, de outra organização ou inexistente 404, malformada 400; filtro nunca traz de outro vínculo nem organização")
+    void unitScopeRefused() throws Exception {
+        var t = tenant();
+        var other = tenant();
+        UUID b = secondUnit(t);
+        var admin = person(t, Role.ADMINISTRATOR, t.unitId());
+        var coord = person(t, Role.COORDINATOR);
+        var mate = person(t, Role.ADMINISTRATOR, t.unitId());
+        var outsider = person(other, Role.ADMINISTRATOR, other.unitId());
+        insertIn(admin, t, t.unitId(), "PAYMENT_RECEIVED", "1 hour", false);
+        insertIn(mate, t, t.unitId(), "PAYMENT_RECEIVED", "1 hour", false);
+        insertIn(outsider, other, other.unitId(), "PAYMENT_RECEIVED", "1 hour", false);
+
+        for (String route : new String[] {"/api/v1/notifications", "/api/v1/notifications/unread-count"}) {
+            assertThat(status(route + "?unitId=" + b, admin)).as(route).isEqualTo(403);
+            assertThat(status(route + "?unitId=" + t.unitId(), admin)).as(route).isEqualTo(200);
+            assertThat(status(route + "?unitId=" + b, coord)).as(route).isEqualTo(200);
+            assertThat(status(route + "?unitId=" + other.unitId(), coord)).as(route).isEqualTo(404);
+            assertThat(status(route + "?unitId=" + other.unitId(), admin)).as(route).isEqualTo(404);
+            assertThat(status(route + "?unitId=" + UUID.randomUUID(), admin)).as(route).isEqualTo(404);
+            assertThat(status(route + "?unitId=nao-e-uuid", admin)).as(route).isEqualTo(400);
+            assertThat(status(route + "?unitId=" + t.unitId(), person(t, Role.STUDENT))).as(route).isEqualTo(403);
+            assertThat(status(route + "?unitId=" + t.unitId(), null)).as(route).isEqualTo(401);
+        }
+        assertThat(get("/api/v1/notifications?unitId=" + t.unitId(), admin).get("items")).hasSize(1);
+        assertThat(get("/api/v1/notifications/unread-count?unitId=" + t.unitId(), admin).get("count").asInt()).isEqualTo(1);
+        assertThat(get("/api/v1/notifications?unitId=" + other.unitId(), outsider).get("items")).hasSize(1);
     }
 }

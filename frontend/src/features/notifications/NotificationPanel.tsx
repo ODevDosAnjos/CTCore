@@ -13,7 +13,7 @@ import { useNotificationPanel, type AppNotification } from "./useNotifications";
 
 type Filter = "all" | "unread";
 
-function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) {
+function Row({ n, onOpen, showUnit }: { n: AppNotification; onOpen: (n: AppNotification) => void; showUnit: boolean }) {
   const { t } = useTranslation();
   const unread = n.readAt === null;
   const rel = relativeTime(n.createdAt);
@@ -40,6 +40,12 @@ function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) =
           <time className="text-xs text-muted-foreground" dateTime={n.createdAt} title={formatDateTime(n.createdAt)}>
             {t(`notifications.time.${rel.key}`, { count: rel.count })}
           </time>
+          {showUnit && n.unitName && (
+            <span className="text-xs text-muted-foreground">
+              <span className="sr-only">{t("notifications.unitLabel")}: </span>
+              {n.unitName}
+            </span>
+          )}
         </span>
         {unread && (
           <>
@@ -54,10 +60,22 @@ function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) =
 
 // RF-NOT-01: painel do sino. A barreira de permissão é do servidor (403 vira o estado sem permissão).
 // Montado só com o popover aberto: abrir busca de novo.
-export function NotificationPanel({ onClose, onBack, onUnread }: { onClose: () => void; onBack: () => void; onUnread: (count: number) => void }) {
+export function NotificationPanel({
+  onClose,
+  onBack,
+  onUnread,
+  unitId,
+  showUnit,
+}: {
+  onClose: () => void;
+  onBack: () => void;
+  onUnread: (count: number) => void;
+  unitId?: string;
+  showUnit: boolean;
+}) {
   const { t } = useTranslation();
   const phone = useBelowSm();
-  const panel = useNotificationPanel(true);
+  const panel = useNotificationPanel(true, unitId);
   const [filter, setFilter] = useState<Filter>("all");
   const [failed, setFailed] = useState(false);
   const unreadCount = panel.data?.unreadCount;
@@ -104,7 +122,7 @@ export function NotificationPanel({ onClose, onBack, onUnread }: { onClose: () =
               </h3>
               <ul>
                 {rows.map((n) => (
-                  <Row key={n.id} n={n} onOpen={open} />
+                  <Row key={n.id} n={n} onOpen={open} showUnit={showUnit} />
                 ))}
               </ul>
             </section>

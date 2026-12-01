@@ -3213,6 +3213,7 @@ paths:
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: filter, in: query, required: false, schema: { type: string, enum: [all, unread], default: all } }
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid }, description: "Unidade escolhida no topo (RN-NOT-08). Com ela, entram as notificações da unidade e as da organização (sem unidade); sem ela, todas as do vínculo. Fora do alcance do vínculo: 403; de outra organização ou inexistente: 404." }
       responses:
         '200':
           description: Notificações e contador.
@@ -3220,10 +3221,13 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /notifications/unread-count:
     get:
-      summary: Só o contador de não lidas do vínculo ativo (RN-NOT-01), barato para a barra superior.
+      summary: Só o contador de não lidas do vínculo ativo (RN-NOT-01), barato para a barra superior. Com `unitId` (RN-NOT-08), conta o mesmo conjunto da lista.
       security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid }, description: "Unidade escolhida no topo (RN-NOT-08). Com ela, entram as notificações da unidade e as da organização (sem unidade); sem ela, todas as do vínculo. Fora do alcance do vínculo: 403; de outra organização ou inexistente: 404." }
       responses:
         '200':
           description: Contador.
@@ -3234,8 +3238,10 @@ paths:
                 required: [count]
                 properties:
                   count: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /notifications/read-all:
     post:
       summary: Marca como lidas todas as notificações do vínculo ativo (RF-NOT-01).
@@ -4636,7 +4642,7 @@ components:
       enum: [PAYMENT_RECEIVED, HIGH_BENEFIT, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF]
     Notification:
       type: object
-      required: [id, type, group, createdAt, readAt, refType, refId, params]
+      required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]
       properties:
         id: { type: string, format: uuid }
         type: { $ref: '#/components/schemas/NotificationType' }
@@ -4646,6 +4652,8 @@ components:
         refType: { type: string, nullable: true, description: "Objeto de origem: charge, benefit, student, guardian, invite." }
         refId: { type: string, format: uuid, nullable: true }
         params: { type: object, additionalProperties: true, description: "Valores para o texto (studentName, personName, amountCents)." }
+        unitId: { type: string, format: uuid, nullable: true, description: "Unidade da notificação; nulo na da organização." }
+        unitName: { type: string, nullable: true, description: "Nome da unidade; nulo na da organização." }
     NotificationList:
       type: object
       required: [items, unreadCount]

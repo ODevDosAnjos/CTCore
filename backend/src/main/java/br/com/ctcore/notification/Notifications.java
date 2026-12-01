@@ -47,7 +47,8 @@ public class Notifications {
     /** Hoje e os 6 dias anteriores formam o grupo WEEK; depois disso, OLDER (até a retenção). */
     static final int WINDOW_DAYS = 7;
 
-    public record Item(UUID id, String type, String group, Instant createdAt, Instant readAt, String refType, UUID refId, Map<String, Object> params) {}
+    public record Item(UUID id, String type, String group, Instant createdAt, Instant readAt, String refType, UUID refId, Map<String, Object> params,
+            UUID unitId, String unitName) {}
 
     public record Listing(List<Item> items, long unreadCount) {}
 
@@ -110,7 +111,7 @@ public class Notifications {
     }
 
     /** RN-NOT-06: janela de 30 dias (a mesma do contador); o grupo vem da data local da unidade (D8). */
-    public Listing list(AccountPrincipal who, String filter) {
+    public Listing list(AccountPrincipal who, String filter, UUID unitId) {
         requireManagement(who);
         boolean unreadOnly = switch (filter == null ? "all" : filter) {
             case "all" -> false;
@@ -119,25 +120,27 @@ public class Notifications {
         };
         Instant now = clock.instant();
         return transactions.execute(() -> {
+            requireUnit(who, unitId);
             // ponytail: unit não guarda a data de criação; "a unidade mais antiga" (D8) vira a primeira por nome. Troca se a unit ganhar created_at.
             var rows = jdbc.sql("select n.id, n.type, n.created_at, n.read_at, n.ref_type, n.ref_id, n.params::text, "
                     + "coalesce((select u.timezone from unit u where u.organization_id = n.organization_id and u.id = n.unit_id), "
-                    + "(select u.timezone from unit u where u.organization_id = n.organization_id order by u.short_name limit 1), 'America/Sao_Paulo') "
-                    + "from notification n where n.organization_id = :org and n.link_id = :link and n.created_at > :since "
+                    + "(select u.timezone from unit u where u.organization_id = n.organization_id order by u.short_name limit 1), 'America/Sao_Paulo'), n.unit_id, "
+                    + "(select u.name from unit u where u.organization_id = n.organization_id and u.id = n.unit_id) "
+                    + "from notification n where n.organization_id = :org and n.link_id = :link and n.created_at > :since " + UNIT_FILTER
                     + (unreadOnly ? "and n.read_at is null " : "") + "order by n.created_at desc, n.id")
                     .param("org", who.organizationId()).param("link", who.activeLinkId())
-                    .param("since", expiry())
+                    .param("since", expiry()).param("unit", unitId, java.sql.Types.OTHER)
                     .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class).toInstant(),
-                            rs.getObject(4, OffsetDateTime.class), rs.getString(5), rs.getObject(6, UUID.class), rs.getString(7), rs.getString(8)})
+                            rs.getObject(4, OffsetDateTime.class), rs.getString(5), rs.getObject(6, UUID.class), rs.getString(7), rs.getString(8), rs.getObject(9, UUID.class), rs.getString(10)})
                     .list();
             List<Item> items = new ArrayList<>();
             for (Object[] r : rows) {
                 Instant created = (Instant) r[2];
                 String group = group(created, ZoneId.of((String) r[7]), now);
                 OffsetDateTime read = (OffsetDateTime) r[3];
-                items.add(new Item((UUID) r[0], (String) r[1], group, created, read == null ? null : read.toInstant(), (String) r[4], (UUID) r[5], params((String) r[6])));
+                items.add(new Item((UUID) r[0], (String) r[1], group, created, read == null ? null : read.toInstant(), (String) r[4], (UUID) r[5], params((String) r[6]), (UUID) r[8], (String) r[9]));
             }
-            return new Listing(items, unread(who));
+            return new Listing(items, unread(who, unitId));
         });
     }
 
@@ -157,15 +160,30 @@ public class Notifications {
         }
     }
 
-    public long unreadCount(AccountPrincipal who) {
+    public long unreadCount(AccountPrincipal who, UUID unitId) {
         requireManagement(who);
-        return transactions.execute(() -> unread(who));
+        return transactions.execute(() -> {
+            requireUnit(who, unitId);
+            return unread(who, unitId);
+        });
     }
 
-    private long unread(AccountPrincipal who) {
-        return jdbc.sql("select count(*) from notification where organization_id = :org and link_id = :link and read_at is null "
-                + "and created_at > :expiry").param("org", who.organizationId()).param("link", who.activeLinkId())
-                .param("expiry", expiry()).query(Long.class).single();
+    private long unread(AccountPrincipal who, UUID unitId) {
+        return jdbc.sql("select count(*) from notification n where n.organization_id = :org and n.link_id = :link and n.read_at is null "
+                + "and n.created_at > :since " + UNIT_FILTER).param("org", who.organizationId()).param("link", who.activeLinkId())
+                .param("since", expiry()).param("unit", unitId, java.sql.Types.OTHER).query(Long.class).single();
+    }
+
+    /** RN-NOT-08: com unidade, a dela e as da organização (sem unidade); a lista e o contador usam o mesmo trecho. */
+    private static final String UNIT_FILTER = "and (cast(:unit as uuid) is null or n.unit_id = cast(:unit as uuid) or n.unit_id is null) ";
+
+    /** RN-NOT-08: 404 para unidade que não é da organização (não revela existência), depois 403 se fora do alcance do vínculo. */
+    private void requireUnit(AccountPrincipal who, UUID unitId) {
+        if (unitId == null) return;
+        boolean exists = jdbc.sql("select 1 from unit where organization_id = :org and id = :id").param("org", who.organizationId()).param("id", unitId)
+                .query(Integer.class).optional().isPresent();
+        if (!exists) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+        if (who.role() != Role.COORDINATOR && (who.units() == null || !who.units().contains(unitId))) throw new AccessDeniedException("Permission denied");
     }
 
     /** RN-NOT-05/06: uma só definição da janela de 30 dias, usada pela lista, pelo contador e pela leitura. */
