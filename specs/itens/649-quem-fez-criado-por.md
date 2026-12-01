@@ -1,7 +1,7 @@
 # 649 — RNF-46 · Quem fez: sem "Decidido por", com "Criado por" nas listas e no histórico
 
 Origem: issue #649 (Sprint 10.5, autor `ODevDosAnjos`), RNF-46 em `docs/especificacao/00-visao-geral.md` (linha 234), RF-BEN-01 (07), RF-MAT-01 (09) e decisões 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/649-quem-fez-criado-por`.
-Tempos: especificar 5 min · construir 62 min · entregar 1 min
+Tempos: especificar 5 min · construir 62 min + 6 min (correção, 2 rodadas) · verificar 6 min (regressão 2) (2 rodadas) · entregar 3 min (correção, 2 rodadas)
 
 ## 1. Objetivo
 
@@ -111,6 +111,12 @@ Referências visuais: `beneficios` (1440 claro e escuro), `beneficio-conceder` (
 Não é do item: nada fora do escopo encontrado.
 Pendência do item: `BenefitWrite.text(...)` ficou sem uso em produção (só o `BenefitWriteTest` o chama); mantido para não mexer em teste fora do escopo.
 
+### Correção da entrega
+- Falha do CI no PR 825. (a) `visual (2/2)`: `dia-sem-aula-novo` 1440 claro e escuro diferiram (a janela abre sobre a lista de Dias sem aula, que agora tem "Criado por"; o `-g dias-sem-aula` da verificação não casa com esse nome) — arquivos: `frontend/visual/referencias/dia-sem-aula-novo-1440-claro.png` e `...-1440-escuro.png` regerados, só a tela do item — prova: `npm run test:visual:docker -- -g "dia-sem-aula-novo" --workers=2` sem `--update-snapshots` → 4 passaram. (b) `frontend` (`test:cov`): `PortalRequestsPage.test.tsx` "RNF-58 CA2" falhou (`expected null to be 'u2'`); o item não toca `portal-requests` e o teste passou 2 de 2 vezes local (15 testes): teste instável, só no CI; o CI do novo push vale como prova.
+- Registro de rodada 1 da entrega: visual = `produto` (caso fora do `-g` da verificação); PortalRequests = `teste instável`.
+- CI pegou o que o local não pegou: caso visual `dia-sem-aula-novo`.
+Referências visuais (correção): `dia-sem-aula-novo` (1440 claro e escuro).
+
 ## Verificação
 
 ### Rodada 1 — OK — 2026-12-01, estado 8679ca6a8375f72d2ca341d4b7a21ba4b12be6d5
@@ -141,8 +147,21 @@ Achados:
 
 O que muda: some "Decidido por" em benefícios e entra "Lançado por" na coluna de benefícios e no histórico; cobranças ganham "Criado por" na lista, no cartão e no painel (com "Cancelado por" e "Renegociado por" no histórico); recebimentos mostram "Criado por" ou "Sistema" quando o pagamento não tem conta; dias sem aula e aula avulsa mostram quem criou. A migração `V68__who_did_it.sql` acrescenta o campo que falta; o contrato em `docs/openapi.yaml` e os mocks MSW batem com ele. Toda ação grava quem a fez na auditoria (`actor_id` igual à conta; sistema fica nulo).
 
-Verificação: rodada 1 `OK` (estado `8679ca6a`). Regressão local da verificação: `mvnw test` 179 testes ok; 16 ITs correlatos 131 testes ok; `npm run lint`, `typecheck`, `build` e `npm test` (3259 testes) ok; e2e (pagamento, no-class-days, agenda, matricula) 13 ok; visual sem `--update-snapshots` nos casos das telas do item: 104 ok. Referências visuais regeradas só das telas do item (lista no arquivo acima, em "Referências visuais").
+Verificação: rodada 2 `OK` (estado `8899d4d8`); a regressão completa ficou na rodada 1 (estado `8679ca6a`), e a rodada 2 mudou só as duas referências de `dia-sem-aula-novo` e o arquivo do item. Regressão local da verificação (rodada 1): `mvnw test` 179 testes ok; 16 ITs correlatos 131 testes ok; `npm run lint`, `typecheck`, `build` e `npm test` (3259 testes) ok; e2e (pagamento, no-class-days, agenda, matricula) 13 ok; visual sem `--update-snapshots` nos casos das telas do item: 104 ok. Referências visuais regeradas só das telas do item (lista no arquivo acima, em "Referências visuais").
 
 Decisões: `createdBy` é opcional nos tipos TypeScript para não mexer em dezenas de fixtures; o OpenAPI o declara obrigatório e anulável. A base (`dev`) está no mesmo commit de `origin/dev` (`9c906a84`): sem merge e sem regressão nova aqui.
 
 Limitações: `BenefitWrite.text(...)` ficou sem uso em produção (pendência registrada); fixtures de teste que ainda passam `decidedBy` são campo morto (sugestão da verificação); o texto de recebimentos no OpenAPI ainda cita "lançador" em prosa, sem efeito no contrato.
+
+### Rodada 2 — OK — 2026-12-01, estado 8899d4d8266d176c337748fed4a659c1dd2f982e
+
+Mudança desde a rodada 1 (estado 8679ca6a): só as duas referências `dia-sem-aula-novo-1440-claro/escuro.png` (e o arquivo do item); nenhum código mudou. Critérios CA1 a CA13: mantidos da rodada 1 (PASSOU), CA13 reconferido no que a mudança toca.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA12 | PASSOU | mantido da rodada 1 (código idêntico) |
+| CA13 | PASSOU | visual `-g "dia-sem-aula\|dias-sem-aula" --workers=2` sem `--update-snapshots`: 8 passaram (inclui `dia-sem-aula-novo` 1440 e 390, claro e escuro) |
+
+Comandos: `npm run test:visual:docker -- -g "dia-sem-aula|dias-sem-aula" --workers=2` → 8 ok; `npx vitest run src/features/portal-requests --maxWorkers=2` x3 → 15 testes ok em cada.
+Instáveis: `PortalRequestsPage.test.tsx` "RNF-58 CA2" (falhou só no CI do PR 825; 0 falhas em 3 execuções locais; fora do item, a `maestro` registra na issue de instabilidade aberta).
+Achados: nenhum obrigatório; as 2 sugestões da rodada 1 seguem valendo.
