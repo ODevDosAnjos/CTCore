@@ -455,6 +455,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 698 | Técnica · Migrar ITs de billing, plan, notification, mail, agenda, communication e storage para Clock fixo (medição da #693) | issue #698 | Manutenção · Dívida técnica | #699 | agente | a fazer |
 | 706 | Técnica · Teste TextModelsIT.audit instável: medir e estabilizar | issue #706 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 707 | Técnica · Teste visual instável em configuracoes-unidade-professor (1440 escuro): medir e estabilizar | issue #707 | Manutenção · Dívida técnica | — | agente | a fazer |
+| 810 | Técnica · Teste chargePreview.msw 'trocar vencimento' falha no último dia do mês (lê a data atual) | issue #810 | Manutenção · Dívida técnica | — | agente | feito |
 | 725 | Técnica: ajuste do processo, kit e AGENTS.md (junta #535, #557 e #620) | issue #725 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 407 | Suíte test:cov do front estoura 20 s em vários arquivos com paralelismo padrão: medir e estabilizar | issue #407 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 413 | Teste SimulatedMessagingTest.infoLogHasTypeAndIdButNotTheText instável: o UUID sorteado do log pode conter o número do cartão usado como isca | issue #413 | Manutenção · Dívida técnica | — | agente | a fazer |

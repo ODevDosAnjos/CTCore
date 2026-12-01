@@ -22,6 +22,12 @@ const next = `/students/${MINOR}/modalities`;
 const today = () => new Date().toISOString().slice(0, 10);
 const endOfMonth = (ref: string) => new Date(Date.UTC(Number(ref.slice(0, 4)), Number(ref.slice(5, 7)), 0)).toISOString().slice(0, 10);
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-06-10T15:00:00Z"));
+});
+afterEach(() => vi.useRealTimers());
+
 describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74)", () => {
   it("o contrato declara as rotas e os códigos", () => {
     expect(Object.keys(openapi.paths["/students/{id}/modalities/{modalityRowId}/next-charge"].patch.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "422"]));
