@@ -18,7 +18,7 @@ test("@critical Cancelamento de aula com aviso à turma", async ({ page }) => {
   await page.getByRole("link", { name: /Jiu-Jitsu Adulto/ }).last().click();
   await page.getByRole("button", { name: "Cancelar aula" }).click();
   const cancel = page.getByRole("dialog", { name: "Cancelar aula" });
-  await cancel.getByRole("radio", { name: "Feriado" }).check();
+  await cancel.getByLabel("Motivo *", { exact: true }).selectOption("HOLIDAY");
   await cancel.getByRole("button", { name: "Cancelar aula" }).click();
   await expect(page.getByText("Aviso pronto")).toBeVisible();
 

@@ -1,7 +1,7 @@
 # 648 — RNF-47 · Motivos em lista com "Outro" em todo o sistema
 
 Origem: issue #648 (Sprint 10.5, autor `ODevDosAnjos`), RNF-47 em `docs/especificacao/00-visao-geral.md` (linha 235), regras que citam o motivo da lista (RN-COB-09, RN-COB-10, RN-CPG-05, RF-MAT-01) e decisões 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/648-motivos-em-lista-com-outro`.
-Tempos: especificar 8 min · construir 95 min (retomada: código já existia; conferido e provado) · verificar 25 min (regressão 20 min) · entregar 3 min (1 rodada)
+Tempos: especificar 8 min · construir 97 min (retomada: código já existia; conferido e provado; correção da entrega, 1 rodada) · verificar 31 min (regressão 22 min; 2 rodadas) · entregar 3 min (1 rodada)
 
 ## 1. Objetivo
 
@@ -129,3 +129,23 @@ Achados:
 - Verificado: Verificação rodada 1 `OK` (estado a836296fc1d5c1179258b63dc5157db94f9c5c12). Back-end `mvnw test` 179 ok e 144 testes dos ITs do item ok; front `npm test` 3256 ok, lint, typecheck e build ok; e2e de 6 specs (25 de 25 na repetição) e visual de 16 casos (64 ok sem `--update-snapshots`).
 - Instável, fora do item: `e2e/agenda.spec.ts` "Coordenador abre a Agenda (2026-11-25)" falhou 1 de 3 sob carga paralela; passou 2 de 2 isolado. Registrado como comentário na #736 (instabilidade do e2e sob carga, aberta).
 - Limitações: as telas de relatório ainda não existem (D7 do item); estorno, inativação, pular etapa e corrigir graduação saem deste item (RNF-57).
+- CI do PR #824 (run 46739361906, commit 75d1ac49), job `e2e` falhou: `e2e/comunicados.spec.ts:8` "Cancelamento de aula com aviso à turma", timeout de 60000 ms; primeira linha do erro: `waiting for getByRole('dialog', { name: 'Cancelar aula' }).getByRole('radio', { name: 'Feriado' })`. Repetiu no retry #1. Causa: este item trocou os motivos do diálogo "Cancelar aula" de radio para option (`ReasonSelect`) e a spec não foi atualizada. Falha do próprio item: volta para `construir --corrigir`. A spec não estava entre as 6 rodadas locais da verificação.
+- Instável, CI do mesmo run: `e2e/estado-no-endereco.spec.ts:108` "Professores: filtro, painel, voltar e F5" falhou na 1ª tentativa e passou no retry #1 (`expect(listings.n).toBe(0)` em "fechar o painel não refaz a listagem"). Não é do item por si; fica para a issue de instabilidade do e2e.
+
+### Correção da entrega
+- CI `e2e/comunicados.spec.ts:8` falhava porque o diálogo "Cancelar aula" trocou radio por lista (`ReasonSelect`); causa: produto (spec não atualizada; não estava entre as 6 specs da regressão local). Corrigido na spec para `getByLabel("Motivo *", { exact: true }).selectOption("HOLIDAY")`, como em `agenda.spec.ts` — arquivos: `frontend/e2e/comunicados.spec.ts` — prova: `npm run e2e:full -- comunicados.spec.ts estado-no-endereco.spec.ts` → 6 passed (inclui o de professores que falhou 1x no CI e passou no retry).
+- Varredura das demais specs por diálogos de motivo: só `alunos`, `comprovantes` e `portal-pedidos` os usam, já verdes na verificação.
+- CI pegou o que o local não pegou: spec `comunicados` não estava entre as specs rodadas.
+
+### Rodada 2 — OK — 2026-12-01, estado 7f258827d47ac3147db8a37b43dbf3f02c43fcc6
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA15, CA17 | PASSOU (mantido da rodada 1) | `git diff --stat a836296f 7f258827`: só `frontend/e2e/comunicados.spec.ts`, `specs/backlog.md` e este arquivo; nenhum código de produto nem teste do item mudou |
+| CA16 | PASSOU | e2e `comunicados`, `estado-no-endereco`, `agenda`, `matricula`, `pagamento` (e `portal-agenda` por dependência): 19 passed, inclui `comunicados:8` que falhava no CI |
+| Achado da entrega (CI `comunicados.spec.ts:8`) | corrigido | spec usa `getByLabel("Motivo *", { exact: true }).selectOption("HOLIDAY")`; varredura: `radio` restante em `matricula`/`pagamento` não é de motivo |
+
+Comandos: `npm run lint` ok; `npm run typecheck` ok; `npm run e2e:full -- comunicados estado-no-endereco matricula pagamento agenda --workers=2` 19 passed. Backend, `npm test`, build e visual não reexecutados: sem mudança de código de produto desde a rodada 1 (OK, regressão completa); o CI do PR confere.
+Instáveis: `estado-no-endereco:108` (Professores) falhou 1x no CI e passou no retry; nesta rodada passou; segue para a issue de instabilidade do e2e.
+Achados:
+- nenhum obrigatório
