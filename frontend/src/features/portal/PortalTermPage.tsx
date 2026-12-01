@@ -12,6 +12,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ComingSoon } from "@/components/ui/coming-soon";
+import { useToast } from "@/components/ui/toast";
 import { LogoutButton } from "@/features/auth/LogoutButton";
 import { useSession } from "@/features/auth/SessionProvider";
 import { ApiError } from "@/lib/api";
@@ -62,6 +63,7 @@ function TermBlock({
   onAccept: (imageUse: boolean) => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const titleId = useId();
   const [read, setRead] = useState(false);
   const [image, setImage] = useState(false);
@@ -72,6 +74,7 @@ function TermBlock({
     setMessage(undefined);
     try {
       await onAccept(image);
+      toast.success(t("portalTerm.accepted"));
     } catch {
       setMessage(t("portalTerm.errors.generic"));
       setBusy(false);
@@ -120,8 +123,8 @@ function TermBlock({
       )}
       <div className="flex items-center justify-between gap-2">
         <LogoutButton label={t("portalTerm.leave")} />
-        <Button className="min-h-11" disabled={!read || busy} onClick={submit}>
-          {busy ? t("portalTerm.saving") : t("portalTerm.submit")}
+        <Button className="min-h-11" loading={busy} disabled={!read} onClick={submit}>
+          {t("portalTerm.submit")}
         </Button>
       </div>
     </section>

@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ApiError } from "@/lib/api";
 import { hrefOf } from "@/routes";
-import { Banner } from "@/components/ui/banner";
 import { BlockedNotice } from "@/components/ui/blocked-notice";
+import { useToast } from "@/components/ui/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/Card";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -26,6 +26,7 @@ function refusedClasses(err: unknown): Failure["classes"] {
 // RF-MOD-03: modalidades que a unidade oferece. Cada caixa grava na hora, fora do formulário e do "Salvar" da tela.
 export function UnitModalitiesSection({ unitId, unitName }: { unitId: string; unitName: string }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const api = useUnitModalities(unitId);
   const [failed, setFailed] = useState<Failure>();
 
@@ -60,7 +61,14 @@ export function UnitModalitiesSection({ unitId, unitName }: { unitId: string; un
                 disabled={!canManage}
                 onChange={(e) => {
                   setFailed(undefined);
-                  api.setOffered(m.id, e.target.checked).catch((err) => setFailed({ name: m.name, classes: refusedClasses(err) }));
+                  api
+                    .setOffered(m.id, e.target.checked)
+                    .then(() => toast.success(t("unitModalities.saved")))
+                    .catch((err) => {
+                      const classes = refusedClasses(err);
+                      if (classes.length > 0) setFailed({ name: m.name, classes });
+                      else toast.error(t("unitModalities.changeError", { name: m.name }));
+                    });
                 }}
               />
               <div className="min-w-0">
@@ -74,8 +82,7 @@ export function UnitModalitiesSection({ unitId, unitName }: { unitId: string; un
             </li>
           ))}
         </ul>
-        {failed &&
-          (failed.classes.length > 0 ? (
+        {failed && (
             <BlockedNotice
               className="mt-3"
               title={t("unitModalities.inUseTitle", { name: failed.name, unit: unitName })}
@@ -83,11 +90,7 @@ export function UnitModalitiesSection({ unitId, unitName }: { unitId: string; un
             >
               <p className="text-muted-foreground">{t("unitModalities.inUseGuidance")}</p>
             </BlockedNotice>
-          ) : (
-            <Banner tone="danger" className="mt-3">
-              {t("unitModalities.changeError", { name: failed.name })}
-            </Banner>
-          ))}
+        )}
         {!canManage && <p className="mt-2 text-sm text-muted-foreground">{t("unitModalities.readOnly")}</p>}
       </>
     );

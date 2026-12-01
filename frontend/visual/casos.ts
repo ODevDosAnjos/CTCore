@@ -87,6 +87,7 @@ export const casos: Caso[] = [
   { nome: "portal-financeiro", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }] },
   { nome: "portal-pix-chave", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Enviar comprovante de Pix" }], aguardar: "[role=dialog] button[aria-label='Copiar chave'], [role=dialog] button:has-text('Copiar chave')" },
   { nome: "portal-informacoes", rota: "/portal/minhas-informacoes", perfil: aluno, informacoesCanvas: true },
+  { nome: "portal-informacoes-aviso", rota: "/portal/minhas-informacoes", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Preferências de e-mail", seExistir: true }, { clicar: "Comunicados da academia", papel: "switch" }] }, // #778: o aviso de sucesso aberto depois de desligar os comunicados por e-mail (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "portal-carteirinha", rota: "/portal/carteirinha", perfil: aluno },
   { nome: "portal-carteirinha-filhos", rota: "/portal/carteirinha", perfil: familia },
   { nome: "portal-pedidos", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "lista" },
@@ -126,6 +127,7 @@ export const casos: Caso[] = [
   { nome: "comunicados-celular", rota: "/comunicados", perfil: ana, comunicadosCanvas: "curta" },
   { nome: "comunicados-novo-celular", rota: "/comunicados/novo?classId=00000000-0000-0000-0000-000000000c93&type=GENERAL", perfil: ana, comunicadosCanvas: "novo-celular" },
   { nome: "configuracoes-organizacao", rota: "/configuracoes/organizacao", perfil: ana, organizacaoCanvas: true },
+  { nome: "configuracoes-faixas-aviso", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }, { preencher: ["Nome da faixa", "Master"] }, { preencher: ["Idade mínima", "50"] }, { clicar: "Salvar" }] }, // #778: o aviso de sucesso aberto depois de salvar uma faixa etária (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "configuracoes-unidades", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "lista" },
   { nome: "configuracoes", rota: "/configuracoes", perfil: admin }, // GMConfig e GMConfigUnidade são de 360 px: a comparação é feita à mão (D5 da #435)
   { nome: "configuracoes-unidade", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada" },

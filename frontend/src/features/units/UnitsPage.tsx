@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useLocation } from "react-router";
+import { Link, Navigate } from "react-router";
 import { Card } from "@/components/Card";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { ComingSoon } from "@/components/ui/coming-soon";
@@ -27,10 +26,8 @@ function Content() {
   // RF-ORG-02: criar e desativar são só do Coordenador (a barreira é o servidor).
   const coordinator = session?.links.find((l) => l.id === session.activeLinkId)?.role === "COORDINATOR";
   const [deactivating, setDeactivating] = useState<UnitSummary | null>(null);
-  const [notice, setNotice] = useState(false);
   const { unitId: topUnit } = useSelectedUnit();
   const { allUnits } = useUnitScope();
-  const created = (useLocation().state as { created?: string } | null)?.created;
   if (api.status === "loading") return <LoadingState />;
   if (api.status === "forbidden") return <ForbiddenState />;
   if (!api.units) return <ErrorState onRetry={api.retry} />;
@@ -70,8 +67,6 @@ function Content() {
           {t("units.limitReached")}
         </p>
       )}
-      {created && <Banner tone="ok">{t("units.new.created", { name: created })}</Banner>}
-      {notice && <Banner tone="ok">{t("units.deactivate.done")}</Banner>}
       {units.length === 0 ? (
         <EmptyState title={t("units.emptyTitle")} text={t("units.emptyText")} />
       ) : (
@@ -160,7 +155,6 @@ function Content() {
         onlyActive={active.length === 1}
         onClose={() => setDeactivating(null)}
         onDone={() => {
-          setNotice(true);
           void api.refresh();
         }}
       />

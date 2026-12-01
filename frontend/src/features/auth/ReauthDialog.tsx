@@ -95,7 +95,7 @@ export function ReauthDialog({
           </Field>
           {withCode && <CodeField id="reauth-code" kind="any" label={t("reauth.code")} value={code} onChange={setCode} error={errors.code} />}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={sending}>
+            <Button type="submit" loading={sending}>
               {sending ? t("reauth.sending") : t("reauth.submit")}
             </Button>
             <Button type="button" variant="ghost" onClick={close}>

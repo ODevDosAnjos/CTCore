@@ -5,6 +5,7 @@ import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { ComingSoon } from "@/components/ui/coming-soon";
 import { Switch } from "@/components/ui/switch";
 import { useMyRequests } from "./usePortalRequests";
@@ -14,16 +15,16 @@ import { setEmailAnnouncements, setPortalImageUse, type PortalInfoData } from ".
 // RF-POR-07, RN-COM-13: comunicados por e-mail (vale para a conta na organização).
 export function PortalPreferences({ initial }: { initial: boolean }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [on, setOn] = useState(initial);
-  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   async function change(next: boolean) {
     setBusy(true);
-    setFailed(false);
     try {
       setOn((await setEmailAnnouncements(next)).announcements);
+      toast.success(t("portalInfo.preferences.saved"));
     } catch {
-      setFailed(true);
+      toast.error(t("portalInfo.preferences.failed"));
     } finally {
       setBusy(false);
     }
@@ -37,11 +38,6 @@ export function PortalPreferences({ initial }: { initial: boolean }) {
         </div>
         <Switch checked={on} disabled={busy} label={t("portalInfo.preferences.emailAnnouncements")} onCheckedChange={(next) => void change(next)} />
       </div>
-      {failed && (
-        <p role="alert" className="text-sm text-danger-foreground">
-          {t("portalInfo.preferences.failed")}
-        </p>
-      )}
     </Card>
   );
 }
@@ -50,18 +46,18 @@ export function PortalPreferences({ initial }: { initial: boolean }) {
 export function PortalTermsAccepted({ studentId, terms, onChanged }: { studentId: string; terms: PortalInfoData["terms"]; onChanged: () => void }) {
   const { t } = useTranslation();
   const k = "portalInfo.terms.";
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const { enrollment, imageUse } = terms;
   async function toggle() {
     setBusy(true);
-    setFailed(false);
     try {
       await setPortalImageUse(studentId, !imageUse.granted);
+      toast.success(t(`${k}${imageUse.granted ? "revoked" : "granted"}`));
       onChanged();
     } catch {
-      setFailed(true);
+      toast.error(t(`${k}failed`));
     } finally {
       setBusy(false);
     }
@@ -86,11 +82,6 @@ export function PortalTermsAccepted({ studentId, terms, onChanged }: { studentId
           </Button>
         </li>
       </ul>
-      {failed && (
-        <p role="alert" className="text-sm text-danger-foreground">
-          {t(`${k}failed`)}
-        </p>
-      )}
       <ConfirmDialog
         open={confirming}
         tone="danger"

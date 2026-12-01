@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Outlet, Route, Routes } from "react-router";
+import { ToastProvider } from "@/components/ui/toast";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { AreaUnavailablePage } from "@/features/auth/AreaUnavailablePage";
@@ -132,6 +133,15 @@ const screens: Record<string, ReactNode> = {
   permissionsTableLegacy: <LegacyUnitRedirect to="permissionsTable" />,
 };
 
+// O aviso (RNF-44) do termo do portal, que fica fora das molduras, precisa sobreviver à ida ao Início: o provedor mora acima das duas.
+function ToastLayout() {
+  return (
+    <ToastProvider>
+      <Outlet />
+    </ToastProvider>
+  );
+}
+
 // Uma <Route> por rota da gestão; a rota com `parent` entra dentro da mãe (que tem um <Outlet />). Cada uma passa pelo guarda do mapa (D1).
 function managementRoutes(parent?: string): ReactNode[] {
   return routes
@@ -167,6 +177,7 @@ export function App() {
       <Route path="/recibo/:codigo" element={<PublicReceiptPage />} />
       <Route element={<RequireSession />}>
         <Route element={<RequireTwoFactor />}>
+          <Route element={<ToastLayout />}>
           <Route path={TWO_FACTOR_REQUIRED_PATH} element={<TwoFactorRequiredPage />} />
           <Route path="/portal/termo" element={<PortalTermPage />} />
           <Route element={<RoleShell />}>
@@ -184,6 +195,7 @@ export function App() {
             <Route path={P("portalFinance")} element={portal("portalFinance", <PortalFinancePage />)} />
             <Route path={P("portalInfo")} element={portal("portalInfo", <PortalInfoPage />)} />
             <Route path="*" element={<NotFoundPage />} />
+          </Route>
           </Route>
         </Route>
       </Route>

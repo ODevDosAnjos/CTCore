@@ -6,6 +6,7 @@ import { BlockerChecklist } from "@/components/ui/blocker-checklist";
 import { Button } from "@/components/ui/button";
 import { ComingSoon } from "@/components/ui/coming-soon";
 import { Field, Input } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { ReauthDialog } from "@/features/auth/ReauthDialog";
 import { ApiError, api } from "@/lib/api";
 import type { UnitSummary } from "./useUnits";
@@ -26,6 +27,7 @@ const WORD = "DESATIVAR";
 // RN-ORG-11: a única unidade ativa só recebe a explicação; as demais mostram o que impede, pedem DESATIVAR e a senha (RN-ACE-21).
 export function DeactivateUnitDialog({ unit, onlyActive, onClose, onDone }: { unit: UnitSummary | null; onlyActive: boolean; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [tick, setTick] = useState(0);
   const [loaded, setLoaded] = useState<Loaded>();
   const [word, setWord] = useState("");
@@ -83,6 +85,7 @@ export function DeactivateUnitDialog({ unit, onlyActive, onClose, onDone }: { un
       } else setPhase(status === 403 ? "forbidden" : "failed");
       return;
     }
+    toast.success(t("units.deactivate.done"));
     close();
     onDone();
   }
@@ -127,7 +130,7 @@ export function DeactivateUnitDialog({ unit, onlyActive, onClose, onDone }: { un
               <Button type="button" variant="ghost" className="min-h-11" onClick={close} disabled={phase === "sending"}>
                 {t("common.close")}
               </Button>
-              <Button type="submit" form="deactivate-unit-form" variant="danger" className="min-h-11" disabled={!ready || phase === "sending"}>
+              <Button type="submit" form="deactivate-unit-form" variant="danger" className="min-h-11" loading={phase === "sending"} disabled={!ready}>
                 {t("units.deactivate.confirm")}
               </Button>
             </>

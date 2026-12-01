@@ -134,7 +134,7 @@ export function LoginPage() {
             </Link>
           </p>
           <Turnstile onToken={setToken} resetKey={resetKey} />
-          <Button type="submit" size="lg" className="w-full" disabled={sending || lockedUntil !== null}>
+          <Button type="submit" size="lg" className="w-full" loading={sending} disabled={lockedUntil !== null}>
             {sending ? t("auth.sending") : t("auth.submit")}
           </Button>
           {lockedUntil !== null && (

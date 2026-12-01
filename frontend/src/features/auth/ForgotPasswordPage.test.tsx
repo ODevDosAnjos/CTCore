@@ -89,8 +89,8 @@ describe("ForgotPasswordPage", () => {
     open();
     await user.type(await screen.findByLabelText("E-mail"), "a@exemplo.com");
     await user.click(send());
-    const botao = await screen.findByRole("button", { name: "Enviando..." });
-    expect(botao).toBeDisabled();
+    const botao = await screen.findByRole("button", { name: /Enviando.../ });
+    expect(botao).toHaveAttribute("aria-busy", "true");
     await user.click(botao);
     release();
     const retry = await screen.findByRole("button", { name: "Tentar de novo" });

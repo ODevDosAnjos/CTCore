@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useToast } from "@/components/ui/toast";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
@@ -18,6 +19,7 @@ export function ShortNameDialog({
   onSave: (id: string, shortName: string) => Promise<unknown>;
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -37,6 +39,7 @@ export function ShortNameDialog({
     setError(undefined);
     try {
       await onSave(unit.id, value);
+      toast.success(t("units.dialog.done"));
       close();
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
@@ -76,8 +79,8 @@ export function ShortNameDialog({
           <Button type="button" variant="secondary" onClick={close}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" disabled={busy || value === "" || formatBad}>
-            {busy ? t("units.dialog.saving") : t("units.dialog.confirm")}
+          <Button type="submit" loading={busy} disabled={value === "" || formatBad}>
+            {t("units.dialog.confirm")}
           </Button>
         </div>
       </form>

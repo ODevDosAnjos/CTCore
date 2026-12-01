@@ -234,8 +234,8 @@ describe("LoginPage", () => {
     open("/entrar");
     await fill(user);
     await submit(user);
-    const botao = await screen.findByRole("button", { name: "Entrando..." });
-    expect(botao).toBeDisabled();
+    const botao = await screen.findByRole("button", { name: /Entrando.../ });
+    expect(botao).toHaveAttribute("aria-busy", "true");
     await user.click(botao);
     release();
     await screen.findByRole("alert");

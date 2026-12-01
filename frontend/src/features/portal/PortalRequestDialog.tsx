@@ -4,6 +4,7 @@ import { Banner } from "@/components/ui/banner";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { ReasonField } from "@/components/ReasonField";
 import { SummaryBox } from "@/components/ui/summary-box";
+import { useToast } from "@/components/ui/toast";
 import { ModalityDialog, PickSelect, ReadOnlyField } from "@/features/students/ModalityPickers";
 import { scheduleText } from "@/features/students/modalityDialogSummary";
 import type { PortalRequestKind } from "@/features/portal-requests/types";
@@ -20,6 +21,7 @@ type Props = { studentId: string; kind: PortalRequestKind; modalities: ModalityO
 // Com mais de uma modalidade ativa, "Modalidade" é seletor (R9); com encerramento aberto na modalidade, troca de turma e de plano viram só o aviso (RN-MAT-18).
 export function PortalRequestDialog({ studentId, kind, modalities, offers, onClose, onDone }: Props) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [rowId, setRowId] = useState(modalities.length === 1 ? modalities[0].modalityRowId : "");
   const [pick, setPick] = useState("");
   const [unit, setUnit] = useState("");
@@ -141,7 +143,10 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, onClo
       canSubmit={ready}
       work={work}
       onClose={onClose}
-      onDone={onDone}
+      onDone={() => {
+        toast.success(t("portalOwn.done"));
+        onDone();
+      }}
       errorPrefix="portalOwn.errors."
     >
       {(errors) => (

@@ -187,8 +187,8 @@ describe("InvitePage", () => {
     open("/convite/valido");
     await fillNew(user);
     await user.click(submitBtn());
-    const botao = await screen.findByRole("button", { name: "Entrando..." });
-    expect(botao).toBeDisabled();
+    const botao = await screen.findByRole("button", { name: /Entrando.../ });
+    expect(botao).toHaveAttribute("aria-busy", "true");
     await user.click(botao);
     release();
     const retry = await screen.findByRole("button", { name: "Tentar de novo" });

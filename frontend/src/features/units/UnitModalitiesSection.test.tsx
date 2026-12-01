@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { UnitModalitiesSection } from "./UnitModalitiesSection";
 
@@ -15,7 +16,9 @@ const item = (id: string, name: string, offered: boolean, graduationEnabled = tr
 const ui = (unitId: string, unitName = "Tijuca") => (
   <ThemeProvider>
     <MemoryRouter>
-      <UnitModalitiesSection unitId={unitId} unitName={unitName} />
+      <ToastProvider>
+        <UnitModalitiesSection unitId={unitId} unitName={unitName} />
+      </ToastProvider>
     </MemoryRouter>
   </ThemeProvider>
 );

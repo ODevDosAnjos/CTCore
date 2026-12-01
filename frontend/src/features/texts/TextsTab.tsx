@@ -5,6 +5,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import { ApiError } from "@/lib/api";
@@ -20,11 +21,11 @@ type Api = ReturnType<typeof useTexts>;
 
 function Editor({ model, canManage, api }: { model: TextModel; canManage: boolean; api: Api }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const inUse = model.custom ?? model.platform;
   const [subject, setSubject] = useState(inUse.subject);
   const [body, setBody] = useState(inUse.body);
   const [errors, setErrors] = useState<Partial<Record<Field | "top", string>>>({});
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const last = useRef<Field>("body");
@@ -55,10 +56,9 @@ function Editor({ model, canManage, api }: { model: TextModel; canManage: boolea
   async function save() {
     setBusy(true);
     setErrors({});
-    setMessage("");
     try {
       await api.save(model.key, { subject: subject.trim(), body: body.trim() });
-      setMessage(t("texts.saved"));
+      toast.success(t("texts.saved"));
     } catch (e) {
       const next: Partial<Record<Field | "top", string>> = {};
       if (e instanceof ApiError && e.status === 400) {
@@ -85,7 +85,7 @@ function Editor({ model, canManage, api }: { model: TextModel; canManage: boolea
     setSubject(model.platform.subject);
     setBody(model.platform.body);
     setErrors({});
-    setMessage(t("texts.resetDone"));
+    toast.success(t("texts.resetDone"));
   }
 
   return (
@@ -111,7 +111,6 @@ function Editor({ model, canManage, api }: { model: TextModel; canManage: boolea
           </div>
           {model.key === "WELCOME" && <p className="text-sm text-muted-foreground">{t("texts.welcomeNote")}</p>}
           {!canManage && <p className="text-sm text-muted-foreground">{t("texts.editor.readOnly")}</p>}
-          {message && <p role="status" className="text-sm">{message}</p>}
           {errors.top && <Banner tone="danger">{errors.top}</Banner>}
           <div>
             <label htmlFor="texts-subject" className="text-xs font-medium text-muted-foreground">
@@ -183,7 +182,7 @@ function Editor({ model, canManage, api }: { model: TextModel; canManage: boolea
               </>
             )}
           </p>
-          <Button type="submit" className="min-h-11" disabled={!canManage || busy || !changed}>
+          <Button type="submit" className="min-h-11" loading={busy} disabled={!canManage || !changed}>
             {t("texts.save")}
           </Button>
         </div>

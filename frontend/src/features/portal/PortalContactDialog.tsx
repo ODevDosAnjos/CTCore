@@ -5,6 +5,7 @@ import { PhoneField } from "@/components/fields/fields";
 import { formatCep, isValidPhone, onlyDigits } from "@/components/fields/masks";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
 import { savePortalContact, type InfoPersonal } from "./usePortalInfo";
@@ -15,6 +16,7 @@ type Errors = Record<string, string>;
 // RN-ALU-11, RN-ALU-03: só telefone, endereço e contato de emergência; as mesmas regras do cadastro, conferidas de novo no servidor (422 por campo).
 export function PortalContactDialog({ studentId, personal, onClose, onSaved }: { studentId: string; personal: InfoPersonal; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const k = "portalInfo.contact.";
   const { address: a, emergency: e } = personal;
   const [phone, setPhone] = useState(onlyDigits(personal.phone ?? ""));
@@ -61,6 +63,7 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
         emergencyRelationship: emergencyRelationship.trim() || null,
         emergencyPhone: emergencyPhone || null,
       });
+      toast.success(t(`${k}saved`));
       onSaved();
       onClose();
     } catch (err) {
@@ -84,8 +87,8 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
           <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
             {t(`${k}cancel`)}
           </Button>
-          <Button type="submit" form="portal-contact-form" disabled={busy}>
-            {busy ? t(`${k}saving`) : t(`${k}save`)}
+          <Button type="submit" form="portal-contact-form" loading={busy}>
+            {t(`${k}save`)}
           </Button>
         </>
       }
