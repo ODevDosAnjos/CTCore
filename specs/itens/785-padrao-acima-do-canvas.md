@@ -1,7 +1,7 @@
 # 785 — RNF-60 · Padrão do sistema acima do canvas: vitrine, variantes e fim do visual:canvas
 
 Origem: issue #785 (Sprint 10.5, etiqueta `técnica` e `front-end`; autor `ODevDosAnjos`; "fazer antes da #645"). Branch: `item/785-padrao-acima-do-canvas`.
-Tempos: especificar 2 min · construir 22 min · verificar 11 min (regressão 8; 1 rodada) · entregar 3 min
+Tempos: especificar 2 min · construir 27 min (1 correção) · verificar 14 min (regressão 10; 2 rodadas) · entregar 3 min
 
 ## 1. Objetivo
 
@@ -83,6 +83,12 @@ Desvios: as 47 entradas da lista são por arquivo e componente (o rascunho do pl
 Referências visuais: nenhuma regerada (nenhuma tela mudou).
 Não é do item: pasta `.capturas/` (capturas de itens antigos) aparece como não rastreada porque saiu do `.gitignore` por pedido do item; não foi tocada nem entra no commit do item.
 
+### Correção da entrega
+
+- CI do PR #818 falhou em `e2e` e `visual (1/2)`.
+- Visual: os 8 casos `vitrine` e `vitrine-avisos` reprovaram porque a vitrine ganhou `BlockedNotice`, `Skeleton`, `PersonAvatar` e subtítulo (mudança pedida pelo item, T1; "Telas que este item pode mudar: nenhuma" estava errado, a vitrine é tela do item). Causa: `especificação`. Referências regeradas só desses 8 casos (`npm run test:visual:docker -- --update-snapshots -g "vitrine"`); conferência sem `--update-snapshots` → 9 passaram. Referências visuais: `frontend/visual/referencias/vitrine-{1440,390}-{claro,escuro}.png` e `vitrine-avisos-{1440,390}-{claro,escuro}.png`.
+- E2E `estado-no-endereco.spec.ts:108` (Professores, "fechar o painel não refaz a listagem", recebido 1): o item não toca em professores nem em listagens (só `dev/Vitrine`, testes e docs); a `dev` está verde; local `npm run e2e -- e2e/estado-no-endereco.spec.ts` → 4 passaram. Causa: `teste instável` (falhou no CI e no retry, passa local). Nenhum código alterado; o CI do novo push vale como prova (se repetir, issue `técnica`).
+
 ## Verificação
 
 ### Rodada 1 — OK — 2026-12-01, estado 4b8ce363ef7b525c98220045c127f2f0bb9313aa
@@ -103,10 +109,25 @@ Instáveis: nenhum.
 Achados:
 - sugestão, código, `.capturas/` — pasta de itens antigos sai do `.gitignore` por pedido do item, mas não aparece no `git status` (ignorada por outra regra local); conferir antes do commit que não entra.
 
+### Rodada 2 — OK — 2026-12-01, estado 0faefc5fdc8ad3fbd05bae769408e66eb379265d
+
+Mudança desde a rodada 1 (estado 4b8ce363): só as 8 referências `vitrine-*` e `vitrine-avisos-*` regeradas e este arquivo; nenhum código tocado. CA1 a CA7: mantidos da rodada 1 (código inalterado).
+
+| Achado da correção | Status | Evidência |
+|---|---|---|
+| Visual `vitrine` e `vitrine-avisos` (8 casos) | PASSOU | `npm run test:visual:docker -- -g "vitrine" --workers=2`, sem `--update-snapshots` → 9 passaram (8 casos mais `css /dev/vitrine depois /alunos`) |
+| e2e `estado-no-endereco.spec.ts:108` | PASSOU (local) | `npm run e2e -- e2e/estado-no-endereco.spec.ts` → 4 passaram; item não toca professores; o CI do novo push vale como prova |
+
+Comandos (em `frontend/`): `npm run lint` e `npm run typecheck` limpos; `vitest run src/dev src/test/baseComponentClasses.test.ts src/components/design-readme.test.ts visual` → 4 arquivos, 184 passaram.
+Não rodou: suíte visual inteira e e2e inteiro (só do CI do PR).
+Instáveis: `estado-no-endereco.spec.ts:108` falhou no CI e no retry, passa local (já registrado na correção da entrega como `teste instável`); se repetir no CI do novo push, issue `técnica`.
+Achados: nenhum.
+
 ## Entrega
 
 - O que muda: a vitrine (`/dev/vitrine`) passa a mostrar todas as peças base (`BlockedNotice`, `Skeleton` e `PersonAvatar` entraram), com teste que reprova peça nova sem entrada; `baseComponentClasses.test.ts` reprova cor ou espaçamento passado a componente base fora da pasta dele, com a lista de exceções (47 entradas, todas apontando a #817); o `visual:canvas`, o `comparar.mjs`, os campos `canvas`/`limiteCanvas`/`semCaso` e as capturas saem do repositório, do CI e do `AGENTS.md`; o `docs/design/README.md` passa a tratar o canvas como histórico e a vitrine como padrão; regra R7 no `AGENTS.md`.
-- Como foi verificado: rodada 1 `OK` (estado 4b8ce363), CA1 a CA7 passaram; `npm run lint`, `npm run typecheck`, `npm run build` e `npm test` na verificação; `bash infra/scripts/changed-areas.test.sh` ok. Nenhuma referência visual regerada e nenhuma tela mudou.
+- Como foi verificado: rodada 2 `OK` (estado 0faefc5f), CA1 a CA7 passaram; `npm run lint`, `npm run typecheck`, `npm run build` e `npm test` na verificação; `bash infra/scripts/changed-areas.test.sh` ok. Referências `vitrine-*` e `vitrine-avisos-*` (8 PNGs) regeradas na rodada 2 (o CI do primeiro push as reprovou por causa das peças novas da vitrine); nenhuma tela mudou.
+- CI do primeiro push (run 46581412984): `visual (1/2)` e `e2e` falharam; o visual é o que a rodada 2 corrige; o e2e `estado-no-endereco.spec.ts:108` é o `teste instável` já registrado acima.
 - Decisões que quem lê precisa saber: D1 (teste cobre cor e espaçamento, não tamanho e posição), D2 (os 61 usos atuais viram exceções com a #817, em vez de conversão neste item), D8 (autonomias 3 e 4 do `AGENTS.md` saíram e as seguintes foram renumeradas).
 - Limitações: o `actionlint` do `ci.yml` não rodou localmente (sem imagem); vale o CI do PR. O teste de classes não vê `className` montado por `cn()` ou variável (D5).
 - Base `dev` em 92715dac, sem avanço desde o início: regressão local não rodou aqui (a da verificação vale).
