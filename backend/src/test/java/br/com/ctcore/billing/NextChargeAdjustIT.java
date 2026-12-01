@@ -138,13 +138,13 @@ class NextChargeAdjustIT extends OrganizationBase {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID row = modality(t);
-        for (String bad : new String[] {"{\"reason\":\"\"}", "{\"reason\":\"   \"}", "{\"reason\":\"" + "a".repeat(201) + "\"}", "{}", "{\"reason\":\"x\",\"referenceMonth\":\"zz\"}"}) {
+        for (String bad : new String[] {"{\"reason\":\"\"}", "{\"reason\":\"OTHER\",\"reasonText\":\"   \"}", "{\"reason\":\"OTHER\",\"reasonText\":\"" + "a".repeat(201) + "\"}", "{}", "{\"reason\":\"HOLIDAY\"}", "{\"reason\":\"DUPLICATE\",\"referenceMonth\":\"zz\"}"}) {
             assertThat(cancel(row, bad, admin).getStatus()).as(bad).isEqualTo(400);
         }
         assertThat(charges(row)).isZero();
         assertThat(audits(t, "charge.canceled")).isZero();
 
-        var ok = cancel(row, "{\"reason\":\" Aluno viajando \"}", admin);
+        var ok = cancel(row, "{\"reason\":\"OTHER\",\"reasonText\":\" Aluno viajando \"}", admin);
         assertThat(ok.getStatus()).isEqualTo(200);
         assertThat(json.readTree(ok.getContentAsString()).get("referenceMonth").asText()).isEqualTo(REF.toString());
         var charge = adminJdbc().queryForMap("select status, reason, reference_month, canceled_by_account_id from charge where enrollment_modality_id = ?", row);
@@ -167,7 +167,7 @@ class NextChargeAdjustIT extends OrganizationBase {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID row = modality(t);
-        String body = "{\"reason\":\"Aluno viajando\",\"referenceMonth\":\"" + REF + "\"}";
+        String body = "{\"reason\":\"DUPLICATE\",\"referenceMonth\":\"" + REF + "\"}";
         var pool = Executors.newFixedThreadPool(2);
         try {
             List<Callable<Integer>> calls = List.of(() -> cancel(row, body, admin).getStatus(), () -> cancel(row, body, admin).getStatus());
@@ -187,7 +187,7 @@ class NextChargeAdjustIT extends OrganizationBase {
     void notGenerating() throws Exception {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
-        String due = "{\"dueOn\":\"" + REF.withDayOfMonth(28) + "\"}", why = "{\"reason\":\"x\"}";
+        String due = "{\"dueOn\":\"" + REF.withDayOfMonth(28) + "\"}", why = "{\"reason\":\"DUPLICATE\"}";
         UUID free = modality(t);
         BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(free), free, "PERCENT", 100, null, "ACTIVE");
         UUID ended = modality(t);
@@ -213,7 +213,7 @@ class NextChargeAdjustIT extends OrganizationBase {
         var t = tenant();
         var other = tenant();
         UUID row = modality(t);
-        String due = "{\"dueOn\":\"" + REF.withDayOfMonth(28) + "\"}", why = "{\"reason\":\"x\"}";
+        String due = "{\"dueOn\":\"" + REF.withDayOfMonth(28) + "\"}", why = "{\"reason\":\"DUPLICATE\"}";
         assertThat(change(row, due, null).getStatus()).isEqualTo(401);
         assertThat(cancel(row, why, null).getStatus()).isEqualTo(401);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {

@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { EMPTY_REASON, OTHER, reasonValid, type ReasonContext, type ReasonValue } from "@/features/reasons/reasons";
 import { Modal } from "./Modal";
 
 // Confirmação (RNF-26): resumo, motivo (nenhum, opcional ou obrigatório) e texto digitado opcional (D4).
@@ -16,6 +18,7 @@ export function ConfirmDialog({
   summaryLabel,
   reason = "none",
   reasonLabel,
+  reasonContext,
   typedText,
   confirmLabel,
   onConfirm,
@@ -36,9 +39,11 @@ export function ConfirmDialog({
   reason?: "none" | "optional" | "required";
   /** Rótulo do campo de motivo, quando o canvas pede outro texto (ex.: "Motivo *"). */
   reasonLabel?: string;
+  /** RNF-47: o motivo vem da lista deste contexto (com "Outro"); `onConfirm` recebe o código e, no "Outro", o texto. */
+  reasonContext?: ReasonContext;
   typedText?: string;
   confirmLabel?: string;
-  onConfirm: (reason: string) => void | Promise<void>;
+  onConfirm: (reason: string, reasonText?: string) => void | Promise<void>;
   /** "danger": ação principal em vermelho e "Cancelar" fantasma (canvas). Sem ele, o visual de sempre. */
   tone?: "danger";
   /** Repassado à Modal (janela do canvas: título em caixa alta e rodapé fixo). */
@@ -53,16 +58,18 @@ export function ConfirmDialog({
   const { t } = useTranslation();
   const [motivo, setMotivo] = useState("");
   const [digitado, setDigitado] = useState("");
+  const [lista, setLista] = useState<ReasonValue>(EMPTY_REASON);
   const [busy, setBusy] = useState(false);
   const sent = useRef(false);
 
-  const reasonOk = reason !== "required" || motivo.trim() !== "";
+  const reasonOk = reasonContext ? reasonValid(lista, reason !== "required") : reason !== "required" || motivo.trim() !== "";
   const typedOk = typedText === undefined || digitado === typedText;
   const missing = !reasonOk ? t("confirm.reasonMissing") : !typedOk ? t("confirm.typeMismatch") : "";
 
   function reset() {
     setMotivo("");
     setDigitado("");
+    setLista(EMPTY_REASON);
   }
 
   async function confirm() {
@@ -70,7 +77,7 @@ export function ConfirmDialog({
     sent.current = true;
     setBusy(true);
     try {
-      await onConfirm(motivo.trim());
+      await (reasonContext ? onConfirm(lista.code, lista.code === OTHER ? lista.text.trim() : undefined) : onConfirm(motivo.trim()));
       reset();
       onOpenChange(false);
     } catch {
@@ -110,7 +117,8 @@ export function ConfirmDialog({
         <p>{summary}</p>
         {summaryItems && <SummaryBox items={summaryItems} label={summaryLabel} />}
         {children}
-        {reason !== "none" && (
+        {reason !== "none" && reasonContext && <ReasonSelect context={reasonContext} label={reasonLabel ?? t("confirm.reasonLabel")} value={lista} onChange={setLista} optional={reason === "optional"} />}
+        {reason !== "none" && !reasonContext && (
           <Field label={reasonLabel ?? t("confirm.reasonLabel")}>
             {(c) => <Textarea {...c} aria-required={reason === "required" || undefined} value={motivo} onChange={(e) => setMotivo(e.target.value)} />}
           </Field>

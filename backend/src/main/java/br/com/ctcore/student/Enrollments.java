@@ -13,6 +13,9 @@ import br.com.ctcore.billing.Charges;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.permission.Access;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
+import br.com.ctcore.reason.Reasons.Context;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import java.time.Clock;
@@ -257,16 +260,12 @@ public class Enrollments {
         }
     }
 
-    public record ClassInput(UUID primaryClassId, List<UUID> otherClassIds, String reason) {}
+    public record ClassInput(UUID primaryClassId, List<UUID> otherClassIds, String reason, String reasonText) {}
 
-    public record PlanInput(UUID planId, String reason) {}
+    public record PlanInput(UUID planId, String reason, String reasonText) {}
 
-    public record TransferInput(UUID unitId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId, Integer dueDay, String reason) {}
+    public record TransferInput(UUID unitId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId, Integer dueDay, String reason, String reasonText) {}
 
-    /** D5 (#468): motivo opcional das trocas; vazio vira ausente, senão 3 a 200 caracteres. Vai só para a auditoria. */
-    private static String optionalReason(String raw) {
-        return raw == null || raw.isBlank() ? null : StudentGuardians.reason(raw);
-    }
 
     private record Row(UUID unitId, UUID modalityId, UUID primaryClassId, UUID planId, UUID nextPlanId, int dueDay) {}
 
@@ -308,7 +307,7 @@ public class Enrollments {
     /** RN-MAT-15 (R9): troca a turma principal e os outros horários; vale na hora. */
     public Enrollment changeClass(AccountPrincipal who, UUID studentId, UUID rowId, ClassInput in, String ip) {
         if (in == null || in.primaryClassId() == null) throw new ApiValidationException("primaryClassId", "obrigatório");
-        String reason = optionalReason(in.reason());
+        Clean reason = Reasons.optional(Context.CHANGE_ENROLLMENT, in.reason(), in.reasonText());
         return transactions.execute(() -> {
             Row row = lockRow(who, studentId, rowId);
             UUID org = who.organizationId();
@@ -323,7 +322,7 @@ public class Enrollments {
             jdbc.sql("update enrollment_modality set primary_class_id = :c where organization_id = :org and id = :id").param("c", in.primaryClassId())
                     .param("org", org).param("id", rowId).update();
             replaceOthers(org, rowId, others);
-            audit.record(new AuditEntry(actor(who), "student.class_changed", "student", studentId.toString(), row.unitId(), before, after, reason, ip));
+            audit.record(AuditEntry.coded(actor(who), "student.class_changed", "student", studentId.toString(), row.unitId(), before, after, reason, ip));
             return read(who, studentId);
         });
     }
@@ -331,7 +330,7 @@ public class Enrollments {
     /** RN-MAT-15, D10 (R10): guarda o plano novo em next_plan_id (vale na próxima cobrança); pedir o plano atual limpa o agendamento. */
     public Enrollment changePlan(AccountPrincipal who, UUID studentId, UUID rowId, PlanInput in, String ip) {
         if (in == null || in.planId() == null) throw new ApiValidationException("planId", "obrigatório");
-        String reason = optionalReason(in.reason());
+        Clean reason = Reasons.optional(Context.CHANGE_ENROLLMENT, in.reason(), in.reasonText());
         return transactions.execute(() -> {
             Row row = lockRow(who, studentId, rowId);
             UUID org = who.organizationId();
@@ -348,7 +347,7 @@ public class Enrollments {
             after.put("nextPlanId", next == null ? null : next.toString());
             jdbc.sql("update enrollment_modality set next_plan_id = :n where organization_id = :org and id = :id").param("n", next).param("org", org)
                     .param("id", rowId).update();
-            audit.record(new AuditEntry(actor(who), "student.plan_changed", "student", studentId.toString(), row.unitId(), before, after, reason, ip));
+            audit.record(AuditEntry.coded(actor(who), "student.plan_changed", "student", studentId.toString(), row.unitId(), before, after, reason, ip));
             return read(who, studentId);
         });
     }
@@ -359,7 +358,7 @@ public class Enrollments {
         if (in.primaryClassId() == null) throw new ApiValidationException("primaryClassId", "obrigatório");
         if (in.planId() == null) throw new ApiValidationException("planId", "obrigatório");
         if (in.dueDay() != null && (in.dueDay() < 1 || in.dueDay() > 28)) throw new ApiValidationException("dueDay", "de 1 a 28");
-        String reason = optionalReason(in.reason());
+        Clean reason = Reasons.optional(Context.CHANGE_ENROLLMENT, in.reason(), in.reasonText());
         return transactions.execute(() -> {
             Row row = lockRow(who, studentId, rowId);
             UUID org = who.organizationId();
@@ -387,42 +386,40 @@ public class Enrollments {
                     + "where organization_id = :org and id = :id").param("u", in.unitId()).param("c", in.primaryClassId()).param("p", in.planId())
                     .param("d", r.dueDay).param("org", org).param("id", rowId).update();
             replaceOthers(org, rowId, r.others);
-            audit.record(new AuditEntry(actor(who), "student.modality_transferred", "student", studentId.toString(), in.unitId(), before, after, reason, ip));
+            audit.record(AuditEntry.coded(actor(who), "student.modality_transferred", "student", studentId.toString(), in.unitId(), before, after, reason, ip));
             return read(who, studentId);
         });
     }
 
     /** R11: {@code action} KEEP ou CANCEL; o motivo é obrigatório só no CANCEL. */
-    public record ChargeDecision(UUID chargeId, String action, String reason) {}
+    public record ChargeDecision(UUID chargeId, String action, String reason, String reasonText) {}
 
-    public record EndInput(String reason, String note, List<ChargeDecision> charges) {}
+    public record EndInput(String reason, String reasonText, String note, List<ChargeDecision> charges) {}
 
     /** RN-MAT-17: cobranças em aberto da modalidade. */
     public record EndPreview(List<Charges.OpenCharge> openCharges) {}
 
-    private static final Set<String> END_REASONS = Set.of("CITY_CHANGE", "FINANCIAL", "SCHEDULE", "INJURY", "DISSATISFACTION", "OTHER");
 
     /** Motivo fixo das cobranças com vencimento depois do pedido de encerramento (RN-MAT-18, D6). */
-    static final String AFTER_REQUEST_REASON = "Vencimento depois do pedido de encerramento";
+    static final Clean AFTER_REQUEST_REASON = new Clean(Reasons.OTHER, "Vencimento depois do pedido de encerramento");
 
     /** RN-MAT-17, RN-BEN-01 (R1 a R5, R8): encerra a modalidade ativa, libera a vaga e encerra o benefício dela; a linha fica. */
     public Enrollment end(AccountPrincipal who, UUID studentId, UUID rowId, EndInput in, String ip) {
-        String reason = in == null || in.reason() == null ? "" : in.reason();
-        if (!END_REASONS.contains(reason)) throw new ApiValidationException("reason", "um dos motivos da lista");
+        Clean reason = Reasons.validate(Context.END_MODALITY, in == null ? null : in.reason(), in == null ? null : in.reasonText());
         String note = in.note() == null ? null : in.note().strip();
         if (note != null && note.length() > 500) throw new ApiValidationException("note", "até 500 caracteres");
         String savedNote = note == null || note.isEmpty() ? null : note;
         return transactions.execute(() -> {
             Row row = lockRow(who, studentId, rowId);
             UUID org = who.organizationId();
-            Map<UUID, String> cancels = new LinkedHashMap<>();
+            Map<UUID, Clean> cancels = new LinkedHashMap<>();
             if (in.charges() != null) {
                 var open = charges.openOfModality(org, rowId).stream().map(Charges.OpenCharge::id).collect(java.util.stream.Collectors.toSet());
                 for (ChargeDecision d : in.charges()) {
                     if (d == null || d.chargeId() == null || !open.contains(d.chargeId()) || cancels.containsKey(d.chargeId()) || !Set.of("KEEP", "CANCEL").contains(d.action())) {
                         throw new ApiValidationException("charges", "cobrança em aberto desta modalidade, uma vez, com ação KEEP ou CANCEL");
                     }
-                    cancels.put(d.chargeId(), "CANCEL".equals(d.action()) ? ChargeActions.reason(d.reason()) : null);
+                    cancels.put(d.chargeId(), "CANCEL".equals(d.action()) ? Reasons.validate(Context.CANCEL_CHARGE, d.reason(), d.reasonText()) : null);
                 }
             }
             endLocked(org, actor(who), studentId, rowId, row.unitId(), reason, savedNote, cancels, OffsetDateTime.now(clock), ip);
@@ -434,17 +431,17 @@ public class Enrollments {
      * Dentro da transação, com o aluno travado: encerra a modalidade em {@code endedAt}. Havendo pedido de encerramento aberto, as cobranças em aberto com
      * vencimento depois dele são canceladas (a decisão da gestão não vale para elas) e o pedido passa a Encerrado. Devolve o pedido fechado, ou {@code null}.
      */
-    PortalRequests.Saved endLocked(UUID org, AuditActor actor, UUID studentId, UUID rowId, UUID unitId, String reason, String note, Map<UUID, String> decisions,
+    PortalRequests.Saved endLocked(UUID org, AuditActor actor, UUID studentId, UUID rowId, UUID unitId, Clean reason, String note, Map<UUID, Clean> decisions,
             OffsetDateTime endedAt, String ip) {
         UUID closing = requests.openClosure(org, rowId);
-        Map<UUID, String> cancels = new LinkedHashMap<>(decisions);
+        Map<UUID, Clean> cancels = new LinkedHashMap<>(decisions);
         if (closing != null) {
             for (Charges.OpenCharge c : charges.openOfModality(org, rowId)) {
                 if (c.afterRequest()) cancels.put(c.id(), AFTER_REQUEST_REASON);
             }
         }
-        jdbc.sql("update enrollment_modality set status = 'ENDED', ended_at = :now, end_reason = :why, end_note = :note where organization_id = :org and id = :id")
-                .param("now", endedAt).param("why", reason).param("note", note).param("org", org).param("id", rowId).update();
+        jdbc.sql("update enrollment_modality set status = 'ENDED', ended_at = :now, end_reason = :why, end_reason_text = :text, end_note = :note where organization_id = :org and id = :id")
+                .param("now", endedAt).param("why", reason.code()).param("text", reason.text()).param("note", note).param("org", org).param("id", rowId).update();
         benefitWrite.endModalityBenefits(org, actor, rowId, ip);
         cancels.forEach((id, why) -> {
             if (why != null) chargeActions.cancelLocked(org, actor, id, why, ip);
@@ -454,9 +451,9 @@ public class Enrollments {
         before.put("status", "ACTIVE");
         after.put("modalityRowId", rowId.toString());
         after.put("status", "ENDED");
-        after.put("reason", reason);
+        after.put("reason", reason.code());
         after.put("hasNote", note != null);
-        audit.record(new AuditEntry(actor, "student.modality_ended", "student", studentId.toString(), unitId, before, after, null, ip));
+        audit.record(AuditEntry.coded(actor, "student.modality_ended", "student", studentId.toString(), unitId, before, after, reason, ip));
         return closing == null ? null : requests.finish(org, closing, "CLOSED", actor, "portal_request.closed", ip);
     }
 

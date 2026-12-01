@@ -20,19 +20,19 @@ describe("encerrar benefício x OpenAPI (RF-BEN-03, CA12)", () => {
   });
 
   it("sem sessão 401; Professor 403", async () => {
-    expect((await send("POST", `/benefits/${ANA}/end`, { reason: "Motivo" })).status).toBe(401);
+    expect((await send("POST", `/benefits/${ANA}/end`, { reason: "CONDITION_CHANGED" })).status).toBe(401);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
-    expect((await send("POST", `/benefits/${ANA}/end`, { reason: "Motivo" })).status).toBe(403);
+    expect((await send("POST", `/benefits/${ANA}/end`, { reason: "CONDITION_CHANGED" })).status).toBe(403);
   });
 
   it("400 no motivo, 404, 200 e depois 409", async () => {
     await login("ana@exemplo.com");
-    for (const reason of ["", "x", "x".repeat(201)]) expect((await send("POST", `/benefits/${ANA}/end`, { reason })).status).toBe(400);
-    expect((await send("POST", "/benefits/00000000-0000-0000-0000-00000000ffff/end", { reason: "Motivo" })).status).toBe(404);
-    const ok = await send("POST", `/benefits/${ANA}/end`, { reason: "Mudou de situação" });
+    for (const body of [{ reason: "" }, { reason: "x" }, { reason: "OTHER" }, { reason: "OTHER", reasonText: "ab" }, { reason: "OTHER", reasonText: "x".repeat(201) }]) expect((await send("POST", `/benefits/${ANA}/end`, body)).status).toBe(400);
+    expect((await send("POST", "/benefits/00000000-0000-0000-0000-00000000ffff/end", { reason: "CONDITION_CHANGED" })).status).toBe(404);
+    const ok = await send("POST", `/benefits/${ANA}/end`, { reason: "OTHER", reasonText: "Mudou de situação" });
     expect(ok.status).toBe(200);
     expect((await ok.json()).status).toBe("ENDED");
-    expect((await send("POST", `/benefits/${ANA}/end`, { reason: "Outra vez" })).status).toBe(409);
-    expect((await send("POST", `/benefits/${ENDED}/end`, { reason: "Motivo" })).status).toBe(409);
+    expect((await send("POST", `/benefits/${ANA}/end`, { reason: "AGREED_TERM_ENDED" })).status).toBe(409);
+    expect((await send("POST", `/benefits/${ENDED}/end`, { reason: "CONDITION_CHANGED" })).status).toBe(409);
   });
 });

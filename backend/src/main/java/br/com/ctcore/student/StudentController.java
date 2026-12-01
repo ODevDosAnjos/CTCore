@@ -40,7 +40,7 @@ class StudentController {
 
     record FinancialBody(Boolean financial) {}
 
-    record ReasonBody(String reason) {}
+    record ReasonBody(String reason, String reasonText) {}
 
     StudentController(Students students, StudentRegistration registration, StudentGuardians guardians, StudentRecords records,
             StudentEdit edit, Enrollments enrollments, StudentSimple simple, EnrollmentConclusion conclusion, OriginProof originProof) {
@@ -206,7 +206,7 @@ class StudentController {
     @PostMapping("/{id}/guardians/{guardianId}/unlink")
     Students.Detail unlink(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID guardianId,
             @RequestBody ReasonBody body, HttpServletRequest request) {
-        return guardians.unlink(who, id, guardianId, body == null ? null : body.reason(), request.getRemoteAddr());
+        return guardians.unlink(who, id, guardianId, body == null ? null : body.reason(), body == null ? null : body.reasonText(), request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/guardians/{guardianId}/invite")

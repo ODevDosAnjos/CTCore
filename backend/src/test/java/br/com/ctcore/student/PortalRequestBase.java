@@ -74,7 +74,7 @@ abstract class PortalRequestBase extends PortalTermBase {
     }
 
     String closure(Setup s, String reason) {
-        return "{\"kind\":\"CLOSURE\",\"modalityRowId\":\"" + s.row() + "\",\"reason\":\"" + reason + "\"}";
+        return "{\"kind\":\"CLOSURE\",\"modalityRowId\":\"" + s.row() + "\",\"reason\":\"" + reason + "\"" + ("OTHER".equals(reason) ? ",\"reasonText\":\"Outro motivo\"" : "") + "}";
     }
 
     MockHttpServletResponse manage(String method, String path, AccountPrincipal who, String body) throws Exception {

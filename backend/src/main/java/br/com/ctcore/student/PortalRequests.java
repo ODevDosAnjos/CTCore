@@ -14,6 +14,9 @@ import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
+import br.com.ctcore.reason.Reasons.Context;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
 import java.time.Instant;
@@ -45,13 +48,13 @@ public class PortalRequests {
     private static final Locale PT_BR = Locale.of("pt", "BR");
     static final Set<String> KINDS = Set.of("CLASS_CHANGE", "NEW_MODALITY", "PLAN_CHANGE", "CLOSURE");
     private static final Set<String> STATUSES = Set.of("OPEN", "APPROVED", "REFUSED", "EXPIRED", "CLOSED");
-    private static final Set<String> REASONS = Set.of("CITY_CHANGE", "FINANCIAL", "SCHEDULE", "INJURY", "DISSATISFACTION", "OTHER");
 
-    public record Input(String kind, UUID modalityRowId, UUID targetClassId, UUID targetPlanId, UUID targetUnitId, UUID targetModalityId, String reason, String note) {}
+
+    public record Input(String kind, UUID modalityRowId, UUID targetClassId, UUID targetPlanId, UUID targetUnitId, UUID targetModalityId, String reason, String reasonText, String note) {}
 
     public record Request(UUID id, String kind, String status, UUID studentId, String studentName, UUID unitId, String unit, UUID modalityRowId, String modality,
-            UUID targetClassId, String targetClass, UUID targetPlanId, String targetPlan, UUID targetModalityId, UUID targetUnitId, String targetUnit, String reason,
-            String note, String response, Instant createdAt, Instant decidedAt, LocalDate expiresAt, String currentClass, String currentPlan) {}
+            UUID targetClassId, String targetClass, UUID targetPlanId, String targetPlan, UUID targetModalityId, UUID targetUnitId, String targetUnit, String reason, String reasonText,
+            String note, String response, String responseCode, Instant createdAt, Instant decidedAt, LocalDate expiresAt, String currentClass, String currentPlan) {}
 
     public record Choice(UUID id, String name) {}
 
@@ -81,7 +84,7 @@ public class PortalRequests {
     record Saved(Request request, String requesterEmail) {}
 
     private static final String SELECT = "select r.id, r.kind, r.status, r.student_id, s.name, r.unit_id, u.name, r.enrollment_modality_id, md.name, r.target_class_id, tc.name, "
-            + "r.target_plan_id, tp.name, r.target_modality_id, r.target_unit_id, tu.name, r.reason, r.note, r.response, r.created_at, r.decided_at, "
+            + "r.target_plan_id, tp.name, r.target_modality_id, r.target_unit_id, tu.name, r.reason, r.reason_text, r.note, r.response, r.response_code, r.created_at, r.decided_at, "
             + "(r.created_at at time zone u.timezone)::date + case when r.kind = 'CLOSURE' then " + PortalRequestJob.CLOSE_DAYS + " else " + PortalRequestJob.EXPIRE_DAYS
             + " end, cc.name, cp.name "
             + "from portal_request r join student s on s.organization_id = r.organization_id and s.id = r.student_id "
@@ -187,7 +190,7 @@ public class PortalRequests {
             terms.acceptable(who, studentId, true);
             UUID id = UUID.randomUUID();
             UUID unitId, rowId = null, classId = null, planId = null, targetUnit = null, targetModality = null;
-            String reason = null;
+            Clean closing = null;
             switch (in.kind()) {
                 case "NEW_MODALITY" -> {
                     if (in.targetUnitId() == null) throw new ApiValidationException("targetUnitId", "obrigatório");
@@ -228,20 +231,19 @@ public class PortalRequests {
                             requireNoClosure(rowId);
                         }
                         default -> {
-                            if (in.reason() == null || !REASONS.contains(in.reason())) throw new ApiValidationException("reason", "inválido");
-                            reason = in.reason();
+                            closing = Reasons.validate(Context.END_MODALITY, in.reason(), in.reasonText());
                         }
                     }
                 }
             }
             int inserted = jdbc.sql("insert into portal_request (id, organization_id, student_id, unit_id, kind, enrollment_modality_id, target_class_id, target_plan_id, "
-                    + "target_modality_id, target_unit_id, reason, note, requested_by_account_id, ip) "
-                    + "select cast(:id as uuid), cast(:org as uuid), cast(:s as uuid), cast(:unit as uuid), cast(:kind as text), cast(:row as uuid), cast(:class as uuid), cast(:plan as uuid), cast(:tm as uuid), cast(:tu as uuid), cast(:reason as text), cast(:note as text), cast(:acc as uuid), cast(:ip as text) "
+                    + "target_modality_id, target_unit_id, reason, reason_text, note, requested_by_account_id, ip) "
+                    + "select cast(:id as uuid), cast(:org as uuid), cast(:s as uuid), cast(:unit as uuid), cast(:kind as text), cast(:row as uuid), cast(:class as uuid), cast(:plan as uuid), cast(:tm as uuid), cast(:tu as uuid), cast(:reason as text), cast(:rt as text), cast(:note as text), cast(:acc as uuid), cast(:ip as text) "
                     + "where not exists (select 1 from portal_request where status = 'OPEN' and kind = :kind and (enrollment_modality_id = :row "
                     + "or (kind = 'NEW_MODALITY' and student_id = :s and target_unit_id = :tu and target_modality_id = :tm))) on conflict do nothing")
                     .param("id", id).param("org", org).param("s", studentId).param("unit", unitId).param("kind", in.kind()).param("row", rowId, java.sql.Types.OTHER)
                     .param("class", classId, java.sql.Types.OTHER).param("plan", planId, java.sql.Types.OTHER).param("tm", targetModality, java.sql.Types.OTHER)
-                    .param("tu", targetUnit, java.sql.Types.OTHER).param("reason", reason).param("note", note).param("acc", who.accountId()).param("ip", ip).update();
+                    .param("tu", targetUnit, java.sql.Types.OTHER).param("reason", closing == null ? null : closing.code()).param("rt", closing == null ? null : closing.text()).param("note", note).param("acc", who.accountId()).param("ip", ip).update();
             if (inserted == 0) throw new ApiStatusException(ErrorCode.REQUEST_ALREADY_OPEN);
             Request saved = one(org, id);
             record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "portal_request.created", saved, ip);
@@ -314,14 +316,12 @@ public class PortalRequests {
 
     /** Aprovar (troca de turma, nova modalidade e troca de plano): só marca o pedido; a matrícula muda quando a gestão conclui o fluxo (D4). */
     public Request approve(AccountPrincipal who, UUID id, String response, String ip) {
-        return decide(who, id, "APPROVED", optional(response), ip);
+        return decide(who, id, "APPROVED", optional(response), null, ip);
     }
 
-    /** Recusar exige a mensagem ao aluno (3 a 500 caracteres); no encerramento a modalidade volta a Ativa. */
-    public Request refuse(AccountPrincipal who, UUID id, String response, String ip) {
-        String text = response == null ? "" : response.strip();
-        if (text.length() < 3 || text.length() > 500) throw new ApiValidationException("response", "de 3 a 500 caracteres");
-        return decide(who, id, "REFUSED", text, ip);
+    /** Recusar exige o motivo da lista (RNF-47, D4); no encerramento a modalidade volta a Ativa. */
+    public Request refuse(AccountPrincipal who, UUID id, String reason, String reasonText, String ip) {
+        return decide(who, id, "REFUSED", null, Reasons.validate(Context.REFUSE_REQUEST, reason, reasonText), ip);
     }
 
     private static String optional(String response) {
@@ -330,7 +330,7 @@ public class PortalRequests {
         return text.isEmpty() ? null : text;
     }
 
-    private Request decide(AccountPrincipal who, UUID id, String status, String response, String ip) {
+    private Request decide(AccountPrincipal who, UUID id, String status, String message, Clean why, String ip) {
         students.requireAccess(who);
         Saved saved = transactions.execute(() -> {
             Request found = visible(who, id);
@@ -343,11 +343,11 @@ public class PortalRequests {
             if ("APPROVED".equals(status) && "CLOSURE".equals(found.kind())) {
                 throw new ApiValidationException("kind", "o pedido de encerramento não tem aprovação; encerre a modalidade ou recuse");
             }
-            jdbc.sql("update portal_request set status = :status, response = :response, decided_at = :now, decided_by_account_id = :acc where organization_id = :org and id = :id")
-                    .param("status", status).param("response", response).param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+            jdbc.sql("update portal_request set status = :status, response = :response, response_code = :code, decided_at = :now, decided_by_account_id = :acc where organization_id = :org and id = :id")
+                    .param("status", status).param("response", why == null ? message : why.text()).param("code", why == null ? null : why.code()).param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
                     .param("acc", who.accountId()).param("org", who.organizationId()).param("id", id).update();
             Request after = one(who.organizationId(), id);
-            record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "APPROVED".equals(status) ? "portal_request.approved" : "portal_request.refused", after, ip);
+            record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "APPROVED".equals(status) ? "portal_request.approved" : "portal_request.refused", after, why, ip);
             return new Saved(after, requesterEmail(who.organizationId(), id));
         });
         mail(who.organizationId(), saved);
@@ -363,7 +363,8 @@ public class PortalRequests {
         try {
             String prefix = "mail.portal-request." + r.status();
             String body = messages.getMessage(prefix + ".body", new Object[] {messages.getMessage("portal-request.kind." + r.kind(), null, PT_BR)}, PT_BR);
-            if (r.response() != null) body += "\n\n" + messages.getMessage("mail.portal-request.response", new Object[] {r.response()}, PT_BR);
+            String said = r.responseCode() == null ? r.response() : new Clean(r.responseCode(), r.response()).display();
+            if (said != null) body += "\n\n" + messages.getMessage("mail.portal-request.response", new Object[] {said}, PT_BR);
             email.sendText(org, saved.requesterEmail(), EmailTemplate.PORTAL_REQUEST, messages.getMessage(prefix + ".subject", null, PT_BR), body);
         } catch (RuntimeException e) {
             LOG.warn("portal request e-mail not sent status={} cause={}", r.status(), e.getClass().getSimpleName());
@@ -372,11 +373,15 @@ public class PortalRequests {
 
     /** Dentro da transação da organização: auditoria sem o texto livre (ação, aluno, tipo e situação). */
     void record(AuditActor actor, String action, Request r, String ip) {
+        record(actor, action, r, null, ip);
+    }
+
+    void record(AuditActor actor, String action, Request r, Clean why, String ip) {
         var after = new LinkedHashMap<String, Object>();
         after.put("studentId", r.studentId());
         after.put("kind", r.kind());
         after.put("status", r.status());
-        audit.record(new AuditEntry(actor, action, "portal_request", r.id().toString(), r.unitId(), Map.of(), after, null, ip));
+        audit.record(AuditEntry.coded(actor, action, "portal_request", r.id().toString(), r.unitId(), Map.of(), after, why, ip));
     }
 
     /** Dentro da transação: o pedido de encerramento aberto da modalidade, travado, ou {@code null}. */
@@ -448,11 +453,11 @@ public class PortalRequests {
     }
 
     private static Request map(java.sql.ResultSet rs) throws java.sql.SQLException {
-        OffsetDateTime decided = rs.getObject(21, OffsetDateTime.class);
+        OffsetDateTime decided = rs.getObject(23, OffsetDateTime.class);
         return new Request(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, UUID.class), rs.getString(5), rs.getObject(6, UUID.class),
                 rs.getString(7), rs.getObject(8, UUID.class), rs.getString(9), rs.getObject(10, UUID.class), rs.getString(11), rs.getObject(12, UUID.class),
-                rs.getString(13), rs.getObject(14, UUID.class), rs.getObject(15, UUID.class), rs.getString(16), rs.getString(17), rs.getString(18), rs.getString(19),
-                rs.getObject(20, OffsetDateTime.class).toInstant(), decided == null ? null : decided.toInstant(),
-                rs.getObject(22, LocalDate.class), rs.getString(23), rs.getString(24));
+                rs.getString(13), rs.getObject(14, UUID.class), rs.getObject(15, UUID.class), rs.getString(16), rs.getString(17), rs.getString(18), rs.getString(19), rs.getString(20), rs.getString(21),
+                rs.getObject(22, OffsetDateTime.class).toInstant(), decided == null ? null : decided.toInstant(),
+                rs.getObject(24, LocalDate.class), rs.getString(25), rs.getString(26));
     }
 }

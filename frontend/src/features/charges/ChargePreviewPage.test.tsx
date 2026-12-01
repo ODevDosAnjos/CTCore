@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -246,12 +247,12 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
     await user.click(screen.getByRole("button", { name: "Cancelar mensalidade de Aluno 3" }));
     const dialog = await screen.findByRole("dialog", { name: "Cancelar mensalidade" });
     await user.click(within(dialog).getByRole("button", { name: "Cancelar mensalidade" }));
-    expect(await within(dialog).findByText("Informe o motivo para continuar.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Escolha o motivo.")).toBeInTheDocument();
     expect(writes).toHaveLength(0);
-    await user.type(within(dialog).getByLabelText(/^Motivo/), "  Aluno viajando ");
+    await pickReason(user, within(dialog), "OTHER", "  Aluno viajando ");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar mensalidade" }));
     await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0]).toMatchObject({ method: "POST", body: { reason: "Aluno viajando", referenceMonth: "2099-12-01" } });
+    expect(writes[0]).toMatchObject({ method: "POST", body: { reason: "OTHER", reasonText: "Aluno viajando", referenceMonth: "2099-12-01" } });
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Mensalidade cancelada.");
   });
@@ -264,7 +265,7 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
     await openAll(user);
     await user.click(screen.getByRole("button", { name: "Cancelar mensalidade de Aluno 1" }));
     const dialog = await screen.findByRole("dialog", { name: "Cancelar mensalidade" });
-    await user.type(within(dialog).getByLabelText(/^Motivo/), "x");
+    await pickReason(user, within(dialog), "OTHER", "xyz");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar mensalidade" }));
     expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
@@ -330,7 +331,7 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
     );
     await user.click(screen.getByRole("button", { name: "Cancelar mensalidade de Aluno 3" }));
     dialog = await screen.findByRole("dialog", { name: "Cancelar mensalidade" });
-    await user.type(within(dialog).getByLabelText(/^Motivo/), "Viagem");
+    await pickReason(user, within(dialog), "OTHER", "Viagem");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar mensalidade" }));
     await waitFor(() => expect(writes).toHaveLength(1));
     fireEvent.submit(dialog.querySelector("form")!);

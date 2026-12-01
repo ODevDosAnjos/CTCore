@@ -118,7 +118,7 @@ class PortalRequestClosureIT extends PortalRequestBase {
         assertThat(ended.getStatus()).as(ended.getContentAsString()).isEqualTo(200);
 
         assertThat(status(later)).isEqualTo("CANCELED");
-        assertThat(adminJdbc().queryForObject("select reason from charge where id = ?", String.class, later)).isEqualTo(Enrollments.AFTER_REQUEST_REASON);
+        assertThat(adminJdbc().queryForObject("select reason from charge where id = ?", String.class, later)).isEqualTo(Enrollments.AFTER_REQUEST_REASON.text());
         assertThat(status(earlier)).isEqualTo("OPEN");
         assertThat(adminJdbc().queryForObject("select status from portal_request where id = ?::uuid", String.class, requestId)).isEqualTo("CLOSED");
         assertThat(adminJdbc().queryForObject("select decided_by_account_id from portal_request where id = ?::uuid", UUID.class, requestId)).isEqualTo(coordinator.accountId());

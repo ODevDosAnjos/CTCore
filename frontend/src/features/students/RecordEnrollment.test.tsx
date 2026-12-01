@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
@@ -63,7 +64,7 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     show(result("ready", enrollmentOf([modalityRow()])));
     await user.click(screen.getByRole("button", { name: "Encerrar" }));
     await screen.findByRole("dialog", { name: "Encerrar Jiu-Jitsu" });
-    await user.click(screen.getByRole("radio", { name: "Motivo financeiro" }));
+    await pickReason(user, screen, "FINANCIAL", undefined, /^Motivo$/);
     await user.click(screen.getByRole("button", { name: "Encerrar modalidade" }));
     expect(await screen.findByText("Modalidade encerrada.")).toBeInTheDocument();
     expect(reload).toHaveBeenCalled();

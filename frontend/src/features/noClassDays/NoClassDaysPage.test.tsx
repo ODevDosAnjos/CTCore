@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -26,7 +27,8 @@ const day = (over: Partial<NoClassDayItem> = {}): NoClassDayItem => ({
   unit: { id: "u1", name: "Centro" },
   startsOn: addDays(todayIso(), 5),
   endsOn: addDays(todayIso(), 6),
-  reason: "Recesso de verão",
+  reason: null,
+  reasonText: "Recesso de verão",
   origin: "COORDINATOR",
   allClasses: true,
   classes: [],
@@ -123,8 +125,8 @@ describe("NoClassDaysPage", () => {
   });
 
   it("CA4: selos Enviado e Agendado, origem com unidades, Avisar só sem aviso, ícone de desfazer com nome", async () => {
-    const sent = day({ id: "d2", reason: "Reforma", origin: "COORDINATOR", unitsInBatch: 2, notice: { mode: "NOW", sendAt: null, status: "SENT", sentAt: "2026-01-02T12:00:00Z" } });
-    const sched = day({ id: "d3", reason: "Obra", origin: "HOLIDAY", notice: { mode: "SCHEDULED", sendAt: "2026-03-05T15:00:00Z", status: "SCHEDULED", sentAt: null } });
+    const sent = day({ id: "d2", reason: null, reasonText: "Reforma", origin: "COORDINATOR", unitsInBatch: 2, notice: { mode: "NOW", sendAt: null, status: "SENT", sentAt: "2026-01-02T12:00:00Z" } });
+    const sched = day({ id: "d3", reason: null, reasonText: "Obra", origin: "HOLIDAY", notice: { mode: "SCHEDULED", sendAt: "2026-03-05T15:00:00Z", status: "SCHEDULED", sentAt: null } });
     setup({ list: () => HttpResponse.json(view({ days: [day(), sent, sched] })) });
     await ready();
     expect(await screen.findByText("Enviado")).toBeInTheDocument();
@@ -137,7 +139,7 @@ describe("NoClassDaysPage", () => {
 
   it("CA3: Ignorar chama a rota, mostra o aviso e a sugestão some; confirmado mostra Desfazer", async () => {
     const user = userEvent.setup();
-    const d = day({ id: "dx", startsOn: addDays(todayIso(), 30), endsOn: addDays(todayIso(), 30), reason: "Tiradentes", origin: "HOLIDAY" });
+    const d = day({ id: "dx", startsOn: addDays(todayIso(), 30), endsOn: addDays(todayIso(), 30), reason: null, reasonText: "Tiradentes", origin: "HOLIDAY" });
     let ignored = false;
     setup({
       list: () =>
@@ -199,8 +201,8 @@ describe("NoClassDaysPage", () => {
     await ready();
     await user.click(await screen.findByRole("button", { name: `Confirmar Tiradentes, ${br(addDays(todayIso(), 30))}` }));
     const dialog = await screen.findByRole("dialog", { name: "Novo dia sem aula" });
-    expect(within(dialog).getByLabelText(/^De/)).toHaveValue(addDays(todayIso(), 30));
-    expect(within(dialog).getByLabelText(/^Motivo/)).toHaveValue("Tiradentes");
+    expect(within(dialog).getByLabelText("De *")).toHaveValue(addDays(todayIso(), 30));
+    expect(within(dialog).getByLabelText(/Descreva o motivo/)).toHaveValue("Tiradentes");
     expect(within(dialog).queryByText("A mensalidade não muda.")).toBeNull();
     await user.click(within(dialog).getByRole("radio", { name: "Agendar" }));
     await user.click(within(dialog).getByRole("button", { name: "Lançar dia sem aula" }));
@@ -210,7 +212,7 @@ describe("NoClassDaysPage", () => {
     const before = calls.filter((c) => c.method === "GET" && c.url.pathname.endsWith("/no-class-days")).length;
     await user.click(within(dialog).getByRole("button", { name: "Lançar dia sem aula" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(writes()[0].body).toMatchObject({ unitIds: ["u1"], startsOn: addDays(todayIso(), 30), endsOn: addDays(todayIso(), 30), reason: "Tiradentes", holiday: true, classIds: [], notice: { mode: "NOW" } });
+    expect(writes()[0].body).toMatchObject({ unitIds: ["u1"], startsOn: addDays(todayIso(), 30), endsOn: addDays(todayIso(), 30), reason: "OTHER", reasonText: "Tiradentes", holiday: true, classIds: [], notice: { mode: "NOW" } });
     await waitFor(() => expect(calls.filter((c) => c.method === "GET" && c.url.pathname.endsWith("/no-class-days")).length).toBeGreaterThan(before));
   });
 
@@ -220,7 +222,7 @@ describe("NoClassDaysPage", () => {
     await ready();
     await user.click(await screen.findByRole("button", { name: "Novo dia sem aula" }));
     const dialog = await screen.findByRole("dialog", { name: "Novo dia sem aula" });
-    await user.type(within(dialog).getByLabelText(/^Motivo/), "Evento da academia");
+    await pickReason(user, within(dialog), "OTHER", "Evento da academia");
     expect(await within(dialog).findByText(/^2 aulas ficam canceladas, de \d\d\/\d\d a \d\d\/\d\d\.$/)).toBeInTheDocument();
     expect(within(dialog).getByText("Nenhuma aula experimental marcada no período.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("radio", { name: "Só algumas turmas" }));
@@ -264,7 +266,7 @@ describe("NoClassDaysPage", () => {
     const dialog = await screen.findByRole("dialog", { name: "Novo dia sem aula" });
     await user.click(within(dialog).getByRole("button", { name: "Norte" }));
     expect(within(dialog).getByText("Para limitar a turmas, escolha uma só unidade.")).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText(/^Motivo/), "Recesso");
+    await pickReason(user, within(dialog), "OTHER", "Recesso");
     await user.click(within(dialog).getByRole("button", { name: "Lançar dia sem aula" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect((writes()[0].body as { unitIds: string[] }).unitIds).toEqual(["u1", "u2"]);
@@ -281,7 +283,7 @@ describe("NoClassDaysPage", () => {
   });
 
   it("CA26 (#82): Avisar abre o comunicado do dia ainda não avisado, com a unidade, o período e o motivo; o dia enviado não oferece o botão", async () => {
-    const sent = day({ id: "d2", reason: "Reforma", notice: { mode: "NOW", sendAt: null, status: "SENT", sentAt: "2026-01-02T10:00:00Z" } });
+    const sent = day({ id: "d2", reason: null, reasonText: "Reforma", notice: { mode: "NOW", sendAt: null, status: "SENT", sentAt: "2026-01-02T10:00:00Z" } });
     setup({ list: () => HttpResponse.json(view({ days: [day(), sent] })) });
     await ready();
     const link = await screen.findByRole("link", { name: /^Avisar/ });
@@ -297,13 +299,13 @@ describe("NoClassDaysPage", () => {
     await ready();
     await user.click(await screen.findByRole("button", { name: "Editar Recesso de verão" }));
     const edit = await screen.findByRole("dialog", { name: "Editar dia sem aula" });
-    const reason = within(edit).getByLabelText(/^Motivo/);
+    const reason = within(edit).getByLabelText(/Descreva o motivo/);
     expect(reason).toHaveValue("Recesso de verão");
     await user.clear(reason);
     await user.type(reason, "Reforma");
     await user.click(within(edit).getByRole("button", { name: "Salvar alterações" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(writes()[0]).toMatchObject({ method: "PUT", body: { reason: "Reforma", unitIds: ["u1"] } });
+    expect(writes()[0]).toMatchObject({ method: "PUT", body: { reason: "OTHER", reasonText: "Reforma", unitIds: ["u1"] } });
     expect(writes()[0].url.pathname).toBe("/api/v1/no-class-days/d1");
 
     await user.click(await screen.findByRole("button", { name: "Desfazer Recesso de verão" }));
@@ -336,7 +338,7 @@ describe("NoClassDaysPage", () => {
     await ready();
     await user.click(await screen.findByRole("button", { name: "Novo dia sem aula" }));
     const dialog = await screen.findByRole("dialog", { name: "Novo dia sem aula" });
-    await user.type(within(dialog).getByLabelText(/^Motivo/), "Recesso");
+    await pickReason(user, within(dialog), "OTHER", "Recesso");
     await user.click(within(dialog).getByRole("button", { name: "Lançar dia sem aula" }));
     expect(await within(dialog).findByText(text)).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -348,7 +350,7 @@ describe("NoClassDaysPage", () => {
     await ready();
     await user.click(await screen.findByRole("button", { name: "Novo dia sem aula" }));
     const dialog = await screen.findByRole("dialog", { name: "Novo dia sem aula" });
-    await user.type(within(dialog).getByLabelText(/^Motivo/), "Recesso");
+    await pickReason(user, within(dialog), "OTHER", "Recesso");
     await user.click(within(dialog).getByRole("button", { name: "Lançar dia sem aula" }));
     expect(await within(dialog).findByText("escolha turmas ativas da unidade")).toBeInTheDocument();
   });

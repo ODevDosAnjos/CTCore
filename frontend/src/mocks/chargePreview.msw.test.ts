@@ -73,11 +73,11 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74)",
     const rowId = await enroll();
     const ref = (await preview()).days[0].lines[0].referenceMonth as string;
     const path = `${next}/${rowId}/next-charge/cancel`;
-    expect((await send("POST", path, { reason: "   " })).status).toBe(400);
-    expect((await send("POST", path, { reason: "x".repeat(201) })).status).toBe(400);
-    expect((await send("POST", path, { reason: "Viagem", referenceMonth: "1999-01-01" })).status).toBe(409);
-    expect((await send("POST", `${next}/00000000-0000-0000-0000-00000000dead/next-charge/cancel`, { reason: "Viagem" })).status).toBe(404);
-    const ok = await send("POST", path, { reason: " Aluno viajando ", referenceMonth: ref });
+    expect((await send("POST", path, { reason: "OTHER", reasonText: "   " })).status).toBe(400);
+    expect((await send("POST", path, { reason: "NOPE" })).status).toBe(400);
+    expect((await send("POST", path, { reason: "DUPLICATE", referenceMonth: "1999-01-01" })).status).toBe(409);
+    expect((await send("POST", `${next}/00000000-0000-0000-0000-00000000dead/next-charge/cancel`, { reason: "DUPLICATE" })).status).toBe(404);
+    const ok = await send("POST", path, { reason: "OTHER", reasonText: " Aluno viajando ", referenceMonth: ref });
     expect(ok.status).toBe(200);
     expect(Object.keys(await ok.json()).sort()).toEqual([...openapi.components.schemas.NextChargeCanceled.required].sort());
     expect((await preview()).days.flatMap((d: { lines: { referenceMonth: string }[] }) => d.lines).every((l: { referenceMonth: string }) => l.referenceMonth !== ref)).toBe(true);
@@ -90,7 +90,7 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74)",
     expect(p.skipped).toHaveLength(1);
     expect(p.skipped[0]).toMatchObject({ reason: "FULL_BENEFIT", studentId: MINOR });
     expect((await send("PATCH", `${next}/${rowId}/next-charge`, { dueOn: endOfMonth(p.skipped[0].referenceMonth) })).status).toBe(422);
-    expect((await send("POST", `${next}/${rowId}/next-charge/cancel`, { reason: "Viagem" })).status).toBe(422);
+    expect((await send("POST", `${next}/${rowId}/next-charge/cancel`, { reason: "DUPLICATE" })).status).toBe(422);
   });
 
   it("Administrador vê a própria unidade e recebe prévia vazia de outra", async () => {

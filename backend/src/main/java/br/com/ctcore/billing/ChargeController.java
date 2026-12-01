@@ -65,11 +65,11 @@ class ChargeController {
         return actions.detail(who, id);
     }
 
-    public record CancelInput(String reason) {}
+    public record CancelInput(String reason, String reasonText) {}
 
     @PostMapping("/api/v1/charges/{id}/cancel")
     ChargeActions.Detail cancel(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody CancelInput input, HttpServletRequest request) {
-        return actions.cancel(who, id, input.reason(), request.getRemoteAddr());
+        return actions.cancel(who, id, input.reason(), input.reasonText(), request.getRemoteAddr());
     }
 
     @PostMapping("/api/v1/charges/renegotiate")

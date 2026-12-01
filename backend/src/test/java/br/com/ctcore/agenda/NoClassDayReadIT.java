@@ -43,7 +43,8 @@ class NoClassDayReadIT extends NoClassDayBase {
         assertThat(v.get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
         assertThat(v.get("days")).hasSize(1);
         JsonNode d = v.get("days").get(0);
-        assertThat(d.get("reason").asText()).isEqualTo("Feriado confirmado");
+        assertThat(d.get("reason").isNull()).isTrue();
+        assertThat(d.get("reasonText").asText()).isEqualTo("Feriado confirmado");
         assertThat(d.get("origin").asText()).isEqualTo("UNIT");
         assertThat(d.get("allClasses").asBoolean()).isTrue();
         assertThat(d.get("notice").get("status").asText()).isEqualTo("NOT_NOTIFIED");

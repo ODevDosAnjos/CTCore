@@ -71,7 +71,7 @@ class AgendaLessonCancelIT extends AgendaBase {
         String audit = adminJdbc().queryForObject("select after_data::text from audit_log where action = 'lesson.cancelled' and entity_id = ?",
                 String.class, other.toString());
         assertThat(audit).contains("PORTAL", "EMAIL", "OTHER").doesNotContain("WHATSAPP");
-        assertThat(adminJdbc().queryForObject("select reason from audit_log where action = 'lesson.cancelled' and entity_id = ?", String.class,
+        assertThat(adminJdbc().queryForObject("select reason_code from audit_log where action = 'lesson.cancelled' and entity_id = ?", String.class,
                 other.toString())).isEqualTo("OTHER");
 
         var list = call(MockMvcRequestBuilders.get("/api/v1/agenda?from=" + TODAY.plusDays(20) + "&to=" + TODAY.plusDays(20)), coord).getResponse();

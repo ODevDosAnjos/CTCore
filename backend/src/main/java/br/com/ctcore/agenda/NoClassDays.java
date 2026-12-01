@@ -7,6 +7,9 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
+import br.com.ctcore.reason.Reasons.Context;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -40,16 +43,15 @@ import org.springframework.stereotype.Service;
 @Service
 public class NoClassDays {
     static final int MAX_DAYS = 90;
-    static final int MAX_REASON = 120;
     private static final Set<String> MODES = Set.of("NONE", "NOW", "SCHEDULED");
 
     public record NoticeInput(String mode, String sendAt) {}
 
-    public record Input(List<UUID> unitIds, String startsOn, String endsOn, String reason, Boolean holiday, List<UUID> classIds, NoticeInput notice) {}
+    public record Input(List<UUID> unitIds, String startsOn, String endsOn, String reason, String reasonText, Boolean holiday, List<UUID> classIds, NoticeInput notice) {}
 
     public record Notice(String mode, String sendAt, String status, String sentAt) {}
 
-    public record Item(UUID id, Ref unit, String startsOn, String endsOn, String reason, String origin, boolean allClasses, List<Ref> classes,
+    public record Item(UUID id, Ref unit, String startsOn, String endsOn, String reason, String reasonText, String origin, boolean allClasses, List<Ref> classes,
             Notice notice, int cancelledLessons, boolean canEdit, int unitsInBatch) {}
 
     public record Suggestion(String code, String date, int affectedLessons, UUID dayId) {}
@@ -68,7 +70,7 @@ public class NoClassDays {
         }
     }
 
-    record Plan(List<UnitCtx> units, LocalDate start, LocalDate end, String reason, boolean holiday, List<UUID> classIds, String mode,
+    record Plan(List<UnitCtx> units, LocalDate start, LocalDate end, String reason, Clean why, boolean holiday, List<UUID> classIds, String mode,
             Instant sendAt) {}
 
     private final JdbcClient jdbc;
@@ -131,8 +133,8 @@ public class NoClassDays {
         LocalDate end = date("endsOn", in.endsOn());
         if (end.isBefore(start)) throw new ApiValidationException("endsOn", "não pode ser anterior a startsOn");
         if (ChronoUnit.DAYS.between(start, end) + 1 > MAX_DAYS) throw new ApiValidationException("endsOn", "período de no máximo " + MAX_DAYS + " dias");
-        String reason = in.reason() == null ? "" : in.reason().strip();
-        if (full && (reason.isEmpty() || reason.length() > MAX_REASON)) throw new ApiValidationException("reason", "de 1 a " + MAX_REASON + " caracteres");
+        Clean why = full ? Reasons.validate(Context.NO_CLASS_DAY, in.reason(), in.reasonText()) : null;
+        String reason = why == null ? "" : why.display();
         String mode = "NONE";
         Instant sendAt = null;
         if (full && in.notice() != null) {
@@ -166,7 +168,7 @@ public class NoClassDays {
                 if (!row.equals(units.get(0).id() + "|ACTIVE")) throw unprocessable("classIds", "escolha turmas ativas da unidade");
             }
         }
-        return new Plan(units, start, end, reason, Boolean.TRUE.equals(in.holiday()), classIds, mode, sendAt);
+        return new Plan(units, start, end, reason, why, Boolean.TRUE.equals(in.holiday()), classIds, mode, sendAt);
     }
 
     /** RN-AGE-10: aulas da unidade no período, de turma escolhida (ou todas), que não terminaram e não estão canceladas. */
@@ -244,7 +246,7 @@ public class NoClassDays {
     /** Dentro da transação. {@code extra} é fixo no código; só os valores vêm de parâmetros ligados. */
     List<Item> items(AccountPrincipal who, UnitCtx u, String extra, Map<String, Object> params, LocalDate today) {
         UUID org = who.organizationId();
-        return jdbc.sql("select d.id, d.starts_on, d.ends_on, d.reason, d.origin, d.notice_mode, d.notice_at, d.notice_status, "
+        return jdbc.sql("select d.id, d.starts_on, d.ends_on, d.reason_code, d.reason, d.origin, d.notice_mode, d.notice_at, d.notice_status, "
                 + "(select count(*) from lesson l where l.no_class_day_id = d.id and l.cancelled), "
                 + "(select max(a.sent_at) from announcement a where a.organization_id = d.organization_id and a.no_class_day_id = d.id), "
                 + "(case when d.batch_id is null then 1 else (select count(*) from no_class_day b where b.organization_id = d.organization_id and b.batch_id = d.batch_id) end) "
@@ -255,12 +257,13 @@ public class NoClassDays {
                     List<Ref> classes = jdbc.sql("select c.id, c.name from no_class_day_class x join training_class c on c.id = x.class_id "
                             + "and c.organization_id = x.organization_id where x.no_class_day_id = :id and x.organization_id = :org order by c.name_key, c.id")
                             .param("id", id).param("org", org).query((r, i) -> new Ref(r.getObject(1, UUID.class), r.getString(2))).list();
-                    OffsetDateTime at = rs.getObject(7, OffsetDateTime.class);
-                    OffsetDateTime sent = rs.getObject(10, OffsetDateTime.class);
-                    return new Item(id, u.ref(), start.toString(), rs.getObject(3, LocalDate.class).toString(), rs.getString(4), rs.getString(5),
-                            classes.isEmpty(), classes, new Notice(rs.getString(6), at == null ? null : at.toInstant().toString(), status(rs.getString(8)),
+                    OffsetDateTime at = rs.getObject(8, OffsetDateTime.class);
+                    OffsetDateTime sent = rs.getObject(11, OffsetDateTime.class);
+                    String code = rs.getString(4);
+                    return new Item(id, u.ref(), start.toString(), rs.getObject(3, LocalDate.class).toString(), code, code == null || Reasons.OTHER.equals(code) ? rs.getString(5) : null, rs.getString(6),
+                            classes.isEmpty(), classes, new Notice(rs.getString(7), at == null ? null : at.toInstant().toString(), status(rs.getString(9)),
                                     sent == null ? null : sent.toInstant().toString()),
-                            rs.getInt(9), start.isAfter(today), rs.getInt(11));
+                            rs.getInt(10), start.isAfter(today), rs.getInt(12));
                 }).list();
     }
 
@@ -268,7 +271,7 @@ public class NoClassDays {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("startsOn", d.startsOn());
         m.put("endsOn", d.endsOn());
-        m.put("reason", d.reason());
+        m.put("reasonCode", d.reason());
         m.put("origin", d.origin());
         m.put("classIds", d.classes().stream().map(c -> c.id().toString()).toList());
         m.put("noticeMode", d.notice().mode());

@@ -12,7 +12,7 @@ const login = async (email: string, linkId?: string) => {
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
 };
 const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1/no-class-days${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
-const day = (over: Record<string, unknown> = {}) => ({ unitIds: [UNIT], startsOn: addDays(todayIso(), 3), endsOn: addDays(todayIso(), 3), reason: "Recesso", notice: { mode: "NONE" }, ...over });
+const day = (over: Record<string, unknown> = {}) => ({ unitIds: [UNIT], startsOn: addDays(todayIso(), 3), endsOn: addDays(todayIso(), 3), reason: "VACATION", notice: { mode: "NONE" }, ...over });
 const keys = (o: object) => Object.keys(o).sort();
 
 describe("no-class-days x OpenAPI (RF-AGE-05, CA18)", () => {
@@ -102,7 +102,7 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18)", () => {
     expect(created.cancelledLessons).toBe(lessons.length);
     expect(created.origin).toBe("COORDINATOR");
     const agenda = await (await fetch(`/api/v1/agenda?from=${start}&to=${end}&unitId=${UNIT}`)).json();
-    expect(agenda.noClassDays.some((d: { reason: string }) => d.reason === "Recesso")).toBe(true);
+    expect(agenda.noClassDays.some((d: { reason: string }) => d.reason === "Férias")).toBe(true);
     expect(agenda.lessons.filter((l: { status: string }) => l.status === "CANCELLED")).toHaveLength(lessons.length);
     expect(JSON.stringify(created)).not.toMatch(/espera|presen|frequ/i);
   });
@@ -111,7 +111,8 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18)", () => {
     await login("ana@exemplo.com");
     const cases: [Record<string, unknown>, string][] = [
       [{ reason: " " }, "reason"],
-      [{ reason: "x".repeat(121) }, "reason"],
+      [{ reason: "OTHER", reasonText: "x".repeat(201) }, "reasonText"],
+      [{ reason: "NOPE" }, "reason"],
       [{ startsOn: "2026-13-40" }, "startsOn"],
       [{ endsOn: addDays(todayIso(), 1) }, "endsOn"],
       [{ startsOn: addDays(todayIso(), -1) }, "startsOn"],
@@ -147,10 +148,10 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18)", () => {
     await login("ana@exemplo.com");
     const [made] = await (await send("POST", "", day())).json();
     const classId = "00000000-0000-0000-0000-000000000601";
-    const edited = await send("PUT", `/${made.id}`, day({ reason: "Outro", classIds: [classId], startsOn: addDays(todayIso(), 5), endsOn: addDays(todayIso(), 5) }));
+    const edited = await send("PUT", `/${made.id}`, day({ reason: "MAINTENANCE", classIds: [classId], startsOn: addDays(todayIso(), 5), endsOn: addDays(todayIso(), 5) }));
     expect(edited.status).toBe(200);
     const item = await edited.json();
-    expect(item.reason).toBe("Outro");
+    expect(item.reason).toBe("MAINTENANCE");
     expect(item.allClasses).toBe(false);
     expect(item.classes).toEqual([{ id: classId, name: "Jiu-Jitsu Adulto" }]);
     expect((await send("PUT", `/${made.id}`, day({ reason: "" }))).status).toBe(400);

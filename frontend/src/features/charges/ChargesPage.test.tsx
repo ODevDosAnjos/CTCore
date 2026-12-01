@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -273,7 +274,7 @@ describe("ChargesPage (RF-COB-01)", () => {
     await user.click(screen.getByRole("button", { name: "Ações da cobrança de Ana Souza: Jiu-Jitsu · 03/2026" }));
     await user.click(screen.getByRole("menuitem", { name: "Cancelar cobrança" }));
     const dialog = await screen.findByRole("dialog", { name: "Cancelar cobrança" });
-    await user.type(within(dialog).getByRole("textbox", { name: /Motivo/ }), "Duplicada");
+    await pickReason(user, within(dialog), "OTHER", "Duplicada");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));

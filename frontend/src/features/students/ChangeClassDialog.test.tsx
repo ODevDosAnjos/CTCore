@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -39,9 +40,9 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
     await user.selectOptions(await screen.findByLabelText("Nova turma principal"), "k3");
     const submit = screen.getByRole("button", { name: "Trocar turma" });
     expect(submit).toBeEnabled();
-    await user.type(screen.getByLabelText("Motivo (opcional)"), "ab");
+    await pickReason(user, screen, "OTHER", "ab");
     expect(submit).toBeDisabled();
-    await user.clear(screen.getByLabelText("Motivo (opcional)"));
+    await user.selectOptions(screen.getByLabelText("Motivo (opcional)"), "");
     await user.click(submit);
     await waitFor(() => expect(bodies).toEqual([{ primaryClassId: "k3", otherClassIds: ["k2"] }]));
   });
@@ -60,10 +61,10 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
     await user.selectOptions(screen.getByLabelText("Nova turma principal"), "k3");
     await user.click(screen.getByRole("checkbox", { name: "Turma Manhã" }));
     await user.click(screen.getByRole("checkbox", { name: "Turma Noite" }));
-    await user.type(screen.getByLabelText("Motivo (opcional)"), "Mudou o horário de trabalho");
+    await pickReason(user, screen, "OTHER", "Mudou o horário de trabalho");
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(bodies).toEqual([{ primaryClassId: "k3", otherClassIds: ["k1"], reason: "Mudou o horário de trabalho" }]);
+    expect(bodies).toEqual([{ primaryClassId: "k3", otherClassIds: ["k1"], reason: "OTHER", reasonText: "Mudou o horário de trabalho" }]);
     expect(onClose).toHaveBeenCalled();
   });
 

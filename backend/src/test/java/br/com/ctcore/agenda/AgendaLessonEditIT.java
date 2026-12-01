@@ -261,10 +261,10 @@ class AgendaLessonEditIT extends AgendaBase {
         var noReason = body("THIS", TODAY.minusDays(5), "19:00", "20:00", beto);
         assertThat(put(recent, noReason, admin).getStatus()).isEqualTo(400);
         assertThat(field(put(recent, body("THIS", TODAY.minusDays(4), "19:00", "20:00", beto), admin))).isEqualTo("date");
-        noReason.put("reason", "Troca registrada");
+        noReason.put("reason", "WRONG_TEACHER_RECORDED");
         assertThat(ok(put(recent, noReason, admin)).get("teacher").get("name").asText()).isEqualTo("Beto");
         var oldBody = body("THIS", TODAY.minusDays(40), "19:00", "20:00", beto);
-        oldBody.put("reason", "x");
+        oldBody.put("reason", "SUBSTITUTE_NOT_RECORDED");
         assertThat(put(old, oldBody, admin).getStatus()).isEqualTo(409);
         adminJdbc().update(NO_AGENDA_EDIT, t.unitId());
         assertThat(put(mine, body("THIS", TODAY.plusDays(3), "18:00", "19:00", ana), me).getStatus()).isEqualTo(403);

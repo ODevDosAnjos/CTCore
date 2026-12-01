@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -60,10 +61,10 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
     expect(screen.getByText(/Mensalidade passa de R\$ 180,00 para R\$ 220,00 a partir de [a-z]{3}\/\d{4}\./)).toBeInTheDocument();
     expect(screen.getByText(/continua devida na Centro\./)).toBeInTheDocument();
     expect(screen.getByText("O administrador da Norte é avisado.")).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/Motivo/), "Mudou de bairro");
+    await pickReason(user, screen, "OTHER", "Mudou de bairro");
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(bodies).toEqual([{ unitId: "u2", primaryClassId: "k3", otherClassIds: [], planId: "p2", dueDay: 10, reason: "Mudou de bairro" }]);
+    expect(bodies).toEqual([{ unitId: "u2", primaryClassId: "k3", otherClassIds: [], planId: "p2", dueDay: 10, reason: "OTHER", reasonText: "Mudou de bairro" }]);
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -73,9 +74,9 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
     await fill(user);
     expect(screen.getByText("O vencimento será o dia 15, o mesmo das outras modalidades do aluno nesta unidade.")).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Dia 10" })).toBeNull();
-    await user.type(screen.getByLabelText(/Motivo/), "Mudou de bairro");
+    await pickReason(user, screen, "OTHER", "Mudou de bairro");
     await user.click(screen.getByRole("button", { name: "Transferir" }));
-    await waitFor(() => expect(bodies).toEqual([{ unitId: "u2", primaryClassId: "k3", otherClassIds: [], planId: "p2", reason: "Mudou de bairro" }]));
+    await waitFor(() => expect(bodies).toEqual([{ unitId: "u2", primaryClassId: "k3", otherClassIds: [], planId: "p2", reason: "OTHER", reasonText: "Mudou de bairro" }]));
   });
 
   it("avisa das cobranças e mostra o 422 do servidor no campo", async () => {
@@ -84,7 +85,7 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
     expect(await screen.findByText(/Cobranças já geradas ficam na unidade de origem/)).toBeInTheDocument();
     await fill(user);
     await user.click(await screen.findByRole("radio", { name: "Dia 15" }));
-    await user.type(screen.getByLabelText(/Motivo/), "Mudou de bairro");
+    await pickReason(user, screen, "OTHER", "Mudou de bairro");
     await user.click(screen.getByRole("button", { name: "Transferir" }));
     expect(await screen.findByText("dia não permitido")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
@@ -100,7 +101,7 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
     expect(dia).toHaveValue("2"); // o dígito que passa de 28 não entra
     await user.clear(dia);
     await user.type(dia, "10");
-    await user.type(screen.getByLabelText(/Motivo/), "Mudou de bairro");
+    await pickReason(user, screen, "OTHER", "Mudou de bairro");
     expect(screen.getByRole("button", { name: "Transferir" })).toBeEnabled();
   });
 

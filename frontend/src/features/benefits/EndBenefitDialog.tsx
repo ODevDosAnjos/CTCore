@@ -2,7 +2,8 @@ import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { formatMoney } from "@/components/fields/masks";
 import { Modal } from "@/components/Modal";
-import { ReasonField } from "@/components/ReasonField";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { EmptyState, ErrorState, ForbiddenState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -20,11 +21,11 @@ export function EndBenefitDialog({ benefit, onClose, onDone }: { benefit: Benefi
   const toast = useToast();
   const k = "benefits.end.";
   const formId = useId();
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>("form");
   const [fieldError, setFieldError] = useState<string>();
-  const valid = reason.trim().length >= 2;
+  const valid = reasonValid(reason);
   const canSubmit = valid && !busy;
 
   async function submit(e: FormEvent) {
@@ -33,7 +34,7 @@ export function EndBenefitDialog({ benefit, onClose, onDone }: { benefit: Benefi
     setBusy(true);
     setFieldError(undefined);
     try {
-      await endBenefit(benefit.id, reason.trim());
+      await endBenefit(benefit.id, reasonBody(reason));
       toast.success(t("benefits.ended"));
       onDone();
       onClose();
@@ -79,12 +80,12 @@ export function EndBenefitDialog({ benefit, onClose, onDone }: { benefit: Benefi
       {outcome === "form" && (
         <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-3">
           <SummaryBox label={t(`${k}block`)} items={[summary]} />
-          <ReasonField
+          <ReasonSelect
+            context="END_BENEFIT"
             label={t(`${k}reason`)}
             value={reason}
             onChange={setReason}
             error={fieldError}
-            rows={1}
             note={t(`${k}note`, { next: monthLabel(benefit.nextChargeMonth), value: formatMoney(benefit.planValueCents), previous: previousMonthLabel(benefit.nextChargeMonth) })}
           />
         </form>

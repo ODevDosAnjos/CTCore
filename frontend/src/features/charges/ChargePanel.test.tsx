@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -26,7 +27,7 @@ const row = (over: Partial<ChargeRow> = {}): ChargeRow => ({
 const detail = (over: Partial<ChargeDetail> = {}): ChargeDetail => ({
   charge: row(), createdOn: "2026-02-20", toleranceDays: 5,
   composition: { plan: { id: "p1", name: "Plano Mensal" }, planCents: 15000, benefitType: "PERCENT", benefitCents: 3000, amountCents: 12000 },
-  payer: { id: "s1", name: "Ana Souza", kind: "STUDENT", email: "ana@example.test" }, origin: null, replacedBy: [], reason: null, canceledAt: null, canceledBy: null, payments: [], reminders: [],
+  payer: { id: "s1", name: "Ana Souza", kind: "STUDENT", email: "ana@example.test" }, origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, payments: [], reminders: [],
   actions: { cancel: true, renegotiate: true, registerPayment: false, sendReminder: false, refund: false }, ...over,
 });
 const paidDetail = detail({
@@ -164,7 +165,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     const ref = { id: "n1", type: "INSTALLMENT" as const, referenceMonth: "2026-03-01", dueOn: "2026-04-05", amountCents: 6000, status: "OPEN" as const };
     setup({
       detail: () =>
-        HttpResponse.json(detail({ charge: row({ status: "RENEGOTIATED" }), replacedBy: [ref], origin: { ...ref, id: "o0", type: "MONTHLY" }, reason: "Acordo", canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Bia" }, actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false } })),
+        HttpResponse.json(detail({ charge: row({ status: "RENEGOTIATED" }), replacedBy: [ref], origin: { ...ref, id: "o0", type: "MONTHLY" }, reason: null, reasonText: "Acordo", canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Bia" }, actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false } })),
     });
     const panel = await openPanel();
     expect(await within(panel).findByText("Substituída por:")).toBeInTheDocument();
@@ -214,12 +215,12 @@ describe("ChargePanel (RF-COB-02)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Cancelar cobrança" });
     const confirm = within(dialog).getByRole("button", { name: "Cancelar cobrança" });
     expect(confirm).toBeDisabled();
-    await user.type(within(dialog).getByRole("textbox", { name: /Motivo/ }), "  Mudou de cidade ");
+    await pickReason(user, within(dialog), "OTHER", "  Mudou de cidade ");
     expect(within(dialog).getByText("18/200")).toBeInTheDocument();
     const before = listCalls;
     await user.click(confirm);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cancelar cobrança" })).toBeNull());
-    expect(posts).toEqual([{ url: "/api/v1/charges/c1/cancel", body: { reason: "Mudou de cidade" } }]);
+    expect(posts).toEqual([{ url: "/api/v1/charges/c1/cancel", body: { reason: "OTHER", reasonText: "Mudou de cidade" } }]);
     await waitFor(() => expect(listCalls).toBeGreaterThan(before));
   });
 
@@ -232,7 +233,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(dialog).getByText("Cobrança")).toHaveClass("uppercase");
     expect(within(dialog).getByText(/vence \d{2}\/\d{2}\/\d{4}/)).toBeInTheDocument();
     expect(within(dialog).getByText(/A cobrança sai do portal do aluno/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("textbox", { name: "Motivo" })).toHaveAttribute("aria-required", "true");
+    expect(within(dialog).getByRole("combobox", { name: "Motivo" })).toHaveAttribute("aria-required", "true");
     await user.click(within(dialog).getByRole("button", { name: "Voltar" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cancelar cobrança" })).toBeNull());
     expect(posts).toEqual([]);
@@ -254,13 +255,13 @@ describe("ChargePanel (RF-COB-02)", () => {
   it("CA16: o 400 aparece junto do campo e o 409 mostra a mensagem de cobrança já alterada; a janela segue aberta", async () => {
     const user = userEvent.setup();
     let status = 400;
-    setup({ post: () => HttpResponse.json(status === 400 ? { code: "VALIDATION_ERROR", fields: [{ field: "reason", message: "até 200 caracteres" }] } : { code: "CONFLICT", fields: [] }, { status }) });
+    setup({ post: () => HttpResponse.json(status === 400 ? { code: "VALIDATION_ERROR", fields: [{ field: "reasonText", message: "de 3 a 200 caracteres" }] } : { code: "CONFLICT", fields: [] }, { status }) });
     const panel = await openPanel(user);
     await user.click(await within(panel).findByRole("button", { name: "Cancelar cobrança" }));
     const dialog = await screen.findByRole("dialog", { name: "Cancelar cobrança" });
-    await user.type(within(dialog).getByRole("textbox", { name: /Motivo/ }), "x");
+    await pickReason(user, within(dialog), "OTHER", "xyz");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
-    expect(await within(dialog).findByText("até 200 caracteres")).toBeInTheDocument();
+    expect(await within(dialog).findByText("de 3 a 200 caracteres")).toBeInTheDocument();
     status = 409;
     await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("já foi alterada por outra pessoa");

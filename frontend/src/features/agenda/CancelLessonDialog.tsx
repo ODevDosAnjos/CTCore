@@ -2,12 +2,12 @@ import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { EMPTY_REASON, reasonValid } from "@/features/reasons/reasons";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ComingSoon } from "@/components/ui/coming-soon";
-import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
 import { br, weekday } from "./agendaDates";
 import { LessonSummaryCard } from "./LessonSummaryCard";
@@ -15,7 +15,6 @@ import type { LessonDetail } from "./useLesson";
 import { lessonName } from "./LessonCard";
 import { cancelLesson, type CancelCode } from "./useLessonActions";
 
-const CODES: CancelCode[] = ["TEACHER_UNAVAILABLE", "HOLIDAY", "ACADEMY_EVENT", "OTHER"];
 
 // RF-AGE-03: cancelar com motivo e canais do comunicado. Cancelar não envia comunicado (RN-AGE-05); o aviso sai por "Avisar turma". O servidor reconfere.
 export function CancelLessonDialog({ lesson, onClose, onSaved }: { lesson: LessonDetail | null; onClose: () => void; onSaved: () => void }) {
@@ -26,8 +25,7 @@ export function CancelLessonDialog({ lesson, onClose, onSaved }: { lesson: Lesso
 function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
   const formId = useId();
-  const [reason, setReason] = useState<CancelCode | "">("");
-  const [text, setText] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const [email, setEmail] = useState(false);
   const [whatsapp, setWhatsapp] = useState(false);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
@@ -41,8 +39,8 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
-    if (!reason) found.reason = t("agenda.cancel.reasonRequired");
-    if (reason === "OTHER" && !text.trim()) found.reasonText = t("agenda.cancel.textRequired");
+    if (!reason.code) found.reason = t("agenda.cancel.reasonRequired");
+    if (reason.code && !reasonValid(reason)) found.reasonText = t("reasons.textError");
     return found;
   }
 
@@ -53,13 +51,13 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   async function submit() {
     setErrors({});
     const invalid = form.touchAll();
-    if (invalid || !reason) return;
+    if (invalid || !reasonValid(reason)) return;
     setBusy(true);
     try {
       // D4: a decisão das experimentais fica "Em breve" até a Sprint 18; hoje trialClasses vale 0.
       await cancelLesson(lesson.id, {
-        reason,
-        ...(reason === "OTHER" ? { reasonText: text.trim() } : {}),
+        reason: reason.code as CancelCode,
+        ...(reason.code === "OTHER" ? { reasonText: reason.text.trim() } : {}),
         channels: [...(email ? (["EMAIL"] as const) : []), ...(whatsapp && hasGroup ? (["WHATSAPP"] as const) : [])],
       });
       onClose();
@@ -113,18 +111,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
             </div>
           </>
         )}
-        <div className="flex flex-col gap-1">
-          <ChoiceCards
-            legend={t("agenda.cancel.reason")}
-            required
-            columns={1}
-            value={reason}
-            onChange={(v) => setReason(v as CancelCode)}
-            options={CODES.map((c) => ({ value: c, label: t(`agenda.cancelReasons.${c}`) }))}
-          />
-          {errors.reason && <p className="text-sm text-danger-foreground">{errors.reason}</p>}
-        </div>
-        {reason === "OTHER" && <Text label={t("agenda.cancel.text")} value={text} onChange={setText} error={errors.reasonText} maxLength={200} autoComplete="off" required />}
+        <ReasonSelect context="CANCEL_LESSON" label={t("agenda.cancel.reason")} value={reason} onChange={setReason} error={errors.reason} textError={errors.reasonText} />
         <fieldset className="flex flex-col">
           <legend className="mb-1 text-sm font-medium">{t("agenda.cancel.channels")}</legend>
           <div className="flex flex-wrap gap-x-4">

@@ -80,7 +80,7 @@ class BenefitGrantIT extends OrganizationBase {
         m.put("modalityRowId", fx.row());
         m.put("type", type);
         m.put("value", value);
-        m.put("reason", "Bolsa social");
+        m.put("reason", "FAMILY");
         m.put("decidedBy", "Mestre Silva");
         return m;
     }
@@ -171,7 +171,7 @@ class BenefitGrantIT extends OrganizationBase {
         assertThat(audits(t, "benefit.ended")).isEqualTo(2);
         String audit = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'benefit.granted' and after_data->>'type' = 'PERCENT' limit 1",
                 String.class, t.orgId());
-        assertThat(audit).contains("Bolsa social", "Mestre Silva", "PERCENT").doesNotContain("cpf");
+        assertThat(audit).contains("FAMILY", "Mestre Silva", "PERCENT").doesNotContain("cpf");
         assertThat(adminJdbc().queryForObject("select unit_id from audit_log where organization_id = ? and action = 'benefit.ended' limit 1", UUID.class, t.orgId()))
                 .isEqualTo(t.unitId());
     }
@@ -190,13 +190,14 @@ class BenefitGrantIT extends OrganizationBase {
             fields.add((String) v[2]);
         }
         var noReason = body(fx, "PERCENT", 10);
-        noReason.put("reason", " ");
+        noReason.put("reason", "");
         bad.add(noReason);
         fields.add("reason");
         var longReason = body(fx, "PERCENT", 10);
-        longReason.put("reason", "x".repeat(201));
+        longReason.put("reason", "OTHER");
+        longReason.put("reasonText", "x".repeat(201));
         bad.add(longReason);
-        fields.add("reason");
+        fields.add("reasonText");
         var shortBy = body(fx, "PERCENT", 10);
         shortBy.put("decidedBy", "M");
         bad.add(shortBy);

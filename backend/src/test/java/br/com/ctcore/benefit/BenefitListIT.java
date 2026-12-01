@@ -115,7 +115,8 @@ class BenefitListIT extends OrganizationBase {
         var first = all.get("items").get(0);
         assertThat(first.get("type").asText()).isEqualTo("AMOUNT");
         assertThat(first.get("value").asLong()).isEqualTo(7500);
-        assertThat(first.get("reason").asText()).isEqualTo("Motivo");
+        assertThat(first.get("reason").isNull()).isTrue();
+        assertThat(first.get("reasonText").asText()).isEqualTo("Motivo");
         assertThat(first.get("decidedBy").asText()).isEqualTo("Mestre");
         assertThat(first.get("grantedBy").asText()).isEqualTo("Gestora Sintética");
         assertThat(first.get("validUntil").isNull()).isTrue();

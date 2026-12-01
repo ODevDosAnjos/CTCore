@@ -1,3 +1,4 @@
+import { ReasonSelect } from "@/components/ReasonSelect";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatMoney } from "@/components/fields/masks";
@@ -7,7 +8,6 @@ import { DateField } from "@/components/ui/date-field";
 import { Field } from "@/components/ui/field";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { Switch } from "@/components/ui/switch";
-import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { useResource } from "../useStudentRecord";
@@ -28,7 +28,7 @@ export interface UnitInfo {
 
 const ALL_DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
 const WAIT_MS = 300;
-const BILLING_KEYS = ["dueDay", "feeExemptReason", "secondDueOn"];
+const BILLING_KEYS = ["dueDay", "feeExemptReason", "feeExemptReasonText", "secondDueOn"];
 
 export const useUnitInfo = (unitId: string) => useResource<UnitInfo>(`/units/${unitId}`);
 
@@ -146,7 +146,7 @@ function UnitBlock({
             label={t(`${k}exempt`)}
             description={t(`${k}feeHelp`, { unit: name, value: formatMoney(settings.enrollmentFeeCents) })}
           />
-          {draft.feeExempt && <Text label={t(`${k}exemptReason`)} value={draft.feeExemptReason} onChange={(v) => set({ feeExemptReason: v })} maxLength={200} help={t(`${k}exemptReasonHelp`)} error={errors.feeExemptReason} />}
+          {draft.feeExempt && <ReasonSelect context="FEE_EXEMPT" label={t(`${k}exemptReason`)} value={draft.feeExemptReason} onChange={(v) => set({ feeExemptReason: v })} note={t(`${k}exemptReasonHelp`)} error={errors.feeExemptReason} textError={errors.feeExemptReasonText} />}
         </div>
       )}
       <div className="flex flex-col gap-3 rounded-lg border p-4">

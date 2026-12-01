@@ -151,7 +151,7 @@ export interface DeactivationPreview {
   canDeactivate: boolean;
 }
 export const fetchDeactivationPreview = (id: string) => api<DeactivationPreview>(`/teachers/${id}/deactivation`);
-export const deactivateTeacher = (id: string, body: { reason: string; replacements?: { classId: string; teacherId: string }[] }) => api<TeacherDetail>(`/teachers/${id}/deactivate`, { method: "POST", body });
+export const deactivateTeacher = (id: string, body: { reason: string; reasonText?: string; replacements?: { classId: string; teacherId: string }[] }) => api<TeacherDetail>(`/teachers/${id}/deactivate`, { method: "POST", body });
 
 // Espelha o resumo de GET /teachers/{id}/access-removal (RN-PRO-02): unidades que perdem o acesso, as que ficam e se o acesso acaba.
 export interface AccessRemoval {

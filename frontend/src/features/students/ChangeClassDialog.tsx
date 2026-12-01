@@ -4,6 +4,7 @@ import { Banner } from "@/components/ui/banner";
 import { formatDate } from "@/lib/format";
 import { changeClass } from "./useStudentRecord";
 import { classLabel } from "./modalityDialogSummary";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { combine, ModalityDialog, OtherClasses, PickSelect, ReadOnlyField, useClassChoices } from "./ModalityPickers";
 import type { EnrollmentModality } from "./types";
 
@@ -15,10 +16,9 @@ export function ChangeClassDialog({ studentId, row, initial, request, onClose, o
   const classes = useClassChoices(row.unit.id, row.modality.id);
   const [primary, setPrimary] = useState(initial ?? "");
   const [others, setOthers] = useState(row.otherClasses.map((c) => c.id).filter((id) => id !== initial));
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const { state, retry } = combine(classes);
   const options = classes.data?.items ?? [];
-  const text = reason.trim();
   return (
     <ModalityDialog
       size="sm"
@@ -28,10 +28,10 @@ export function ChangeClassDialog({ studentId, row, initial, request, onClose, o
       retry={retry}
       cancelLabel={request ? t(`${k}class.giveUp`) : t("common.cancel")}
       submitLabel={t(request ? `${k}class.confirm` : `${k}class.submit`)}
-      canSubmit={!!primary && primary !== row.primaryClass.id && (!text || text.length >= 3)}
+      canSubmit={!!primary && primary !== row.primaryClass.id && reasonValid(reason, true)}
       summary={[t(`${k}class.summary.now`), t(`${k}class.summary.same`)]}
       reason={{ label: t(`${k}reasonOptional`), value: reason, onChange: setReason, optional: true }}
-      work={() => changeClass(studentId, row.id, { primaryClassId: primary, otherClassIds: others.filter((id) => id !== primary), ...(text ? { reason: text } : {}) })}
+      work={() => changeClass(studentId, row.id, { primaryClassId: primary, otherClassIds: others.filter((id) => id !== primary), ...reasonBody(reason) })}
       onClose={onClose}
       onDone={onDone}
     >

@@ -12,10 +12,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { DateField } from "@/components/ui/date-field";
 import { Field } from "@/components/ui/field";
-import { ReasonField } from "@/components/ReasonField";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { OTHER, reasonBody, reasonValid, type ReasonValue } from "@/features/reasons/reasons";
 
 const MODES: NoticeMode[] = ["NOW", "SCHEDULED", "NONE"];
-const FIELDS = ["unitIds", "startsOn", "endsOn", "reason", "classIds", "notice"];
+const FIELDS = ["unitIds", "startsOn", "endsOn", "reason", "reasonText", "classIds", "notice"];
 
 // ISO do servidor (UTC) para o valor de <Input type="datetime-local"> no fuso do navegador.
 const localInput = (iso: string | null) => {
@@ -47,7 +48,7 @@ export function NoClassDayDialog({
   const [unitIds, setUnitIds] = useState<string[]>([item?.unit.id ?? unit.id]);
   const [startsOn, setStartsOn] = useState(item?.startsOn ?? suggestion?.date ?? todayIso());
   const [endsOn, setEndsOn] = useState(item && item.endsOn !== item.startsOn ? item.endsOn : "");
-  const [reason, setReason] = useState(item?.reason ?? (suggestion ? t(`noClassDays.holidays.${suggestion.code}`) : ""));
+  const [reason, setReason] = useState<ReasonValue>(item ? { code: item.reason ?? OTHER, text: item.reasonText ?? "" } : { code: suggestion ? OTHER : "", text: suggestion ? t(`noClassDays.holidays.${suggestion.code}`) : "" });
   const [onlySome, setOnlySome] = useState(!!item && !item.allClasses);
   const [classIds, setClassIds] = useState<string[]>(item?.classes.map((c) => c.id) ?? []);
   const [mode, setMode] = useState<NoticeMode>(item?.notice.mode ?? "NONE");
@@ -75,7 +76,8 @@ export function NoClassDayDialog({
     if (unitIds.length === 0) found.unitIds = t("noClassDays.dialog.unitsRequired");
     if (!startsOn) found.startsOn = t("noClassDays.dialog.dateRequired");
     if (endsOn && endsOn < startsOn) found.endsOn = t("noClassDays.dialog.endRequired");
-    if (!reason.trim() || reason.trim().length > 120) found.reason = t("noClassDays.dialog.reasonRequired");
+    if (!reason.code) found.reason = t("noClassDays.dialog.reasonRequired");
+    else if (!reasonValid(reason)) found.reasonText = t("reasons.textError");
     if (single && onlySome && classIds.length === 0) found.classIds = t("noClassDays.dialog.classesRequired");
     if (mode === "SCHEDULED" && (!sendAt || Number.isNaN(new Date(sendAt).getTime()))) found.notice = t("noClassDays.dialog.sendAtRequired");
     return found;
@@ -93,7 +95,8 @@ export function NoClassDayDialog({
       unitIds,
       startsOn,
       endsOn: endDate,
-      reason: reason.trim(),
+      reason: reason.code,
+      ...reasonBody(reason),
       ...(suggestion || item?.origin === "HOLIDAY" ? { holiday: true } : {}),
       classIds: chosenClasses,
       notice: { mode, ...(mode === "SCHEDULED" ? { sendAt: new Date(sendAt).toISOString() } : {}) },
@@ -159,7 +162,7 @@ export function NoClassDayDialog({
             {(c) => <DateField {...c} className="min-h-11" value={endsOn} min={startsOn || undefined} onChange={(e) => setEndsOn(e.target.value)} />}
           </Field>
         </div>
-        <ReasonField rows={1} label={t("noClassDays.dialog.reason")} value={reason} onChange={setReason} max={120} error={errors.reason} />
+        <ReasonSelect context="NO_CLASS_DAY" label={t("noClassDays.dialog.reason")} value={reason} onChange={setReason} error={errors.reason} textError={errors.reasonText} />
         <div className="flex flex-col gap-2">
           {single ? (
             <>

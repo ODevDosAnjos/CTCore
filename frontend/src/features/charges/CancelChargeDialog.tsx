@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
-import { ReasonField } from "@/components/ReasonField";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { SummaryBox } from "@/components/ui/summary-box";
@@ -27,17 +28,17 @@ export function CancelChargeDialog({ charge, onClose, onDone }: { charge: Charge
   const { t } = useTranslation();
   const toast = useToast();
   const formId = useId();
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Failure>(NO_FAILURE);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || !reason.trim()) return;
+    if (busy || !reasonValid(reason)) return;
     setBusy(true);
     setErr(NO_FAILURE);
     try {
-      await cancelCharge(charge.id, reason.trim());
+      await cancelCharge(charge.id, reasonBody(reason));
       toast.success(t("charges.actions.cancelDone"));
       onDone();
       onClose();
@@ -63,7 +64,7 @@ export function CancelChargeDialog({ charge, onClose, onDone }: { charge: Charge
           <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
             {t("common.back")}
           </Button>
-          <Button type="submit" form={formId} variant="dangerSolid" className="min-h-11" loading={busy} disabled={!reason.trim()}>
+          <Button type="submit" form={formId} variant="dangerSolid" className="min-h-11" loading={busy} disabled={!reasonValid(reason)}>
             {t("charges.cancel.submit")}
           </Button>
         </>
@@ -72,7 +73,7 @@ export function CancelChargeDialog({ charge, onClose, onDone }: { charge: Charge
       <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-3">
         {err.form && <Banner tone="danger">{err.form}</Banner>}
         <SummaryBox label={t("charges.cancel.block")} items={[line]} />
-        <ReasonField label={t("charges.actions.reason")} value={reason} onChange={setReason} note={t("charges.cancel.note")} error={err.fields.reason} />
+        <ReasonSelect context="CANCEL_CHARGE" label={t("charges.actions.reason")} value={reason} onChange={setReason} note={t("charges.cancel.note")} error={err.fields.reason} textError={err.fields.reasonText} />
       </form>
     </Modal>
   );

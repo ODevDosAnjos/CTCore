@@ -1,3 +1,4 @@
+import { reasonLabel } from "@/features/reasons/reasonLabel";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -72,7 +73,7 @@ function Content() {
         </span>
       ),
     },
-    { key: "reason", label: t("benefits.columns.reason"), render: (r) => <span className="break-words">{r.reason}</span> },
+    { key: "reason", label: t("benefits.columns.reason"), render: (r) => <span className="break-words">{reasonLabel(t, r.reason, r.reasonText)}</span> },
     { key: "decidedBy", label: t("benefits.columns.decidedBy"), render: (r) => r.decidedBy },
     { key: "validUntil", label: t("benefits.columns.validUntil"), render: (r) => validity(t, r) },
     { key: "status", label: t("benefits.columns.status"), render: status },

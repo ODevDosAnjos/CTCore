@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -51,10 +52,10 @@ describe("janela Trocar plano (R10, R25, CA34)", () => {
     expect(screen.getByText("Plano atual: Plano Mensal · R$ 180,00")).toBeInTheDocument();
     expect(screen.getByText("Novo plano: Plano Trimestral · R$ 220,00")).toBeInTheDocument();
     expect(screen.getByText(/Vale a partir da próxima cobrança gerada: [a-z]{3}\/\d{4}\. A cobrança de [a-z]{3}\/\d{4} já gerada não muda\./)).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/Motivo/), "Quer treinar também de manhã");
+    await pickReason(user, screen, "OTHER", "Quer treinar também de manhã");
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(bodies).toEqual([{ planId: "p2", reason: "Quer treinar também de manhã" }]);
+    expect(bodies).toEqual([{ planId: "p2", reason: "OTHER", reasonText: "Quer treinar também de manhã" }]);
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -63,16 +64,16 @@ describe("janela Trocar plano (R10, R25, CA34)", () => {
     setup(modalityRow({ nextPlan: { id: "p2", name: "Plano Trimestral" } }));
     expect(await screen.findByRole("radio", { name: /Plano Trimestral/ })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: /Plano Mensal/ }));
-    await user.type(screen.getByLabelText(/Motivo/), "Voltou ao plano antigo");
+    await pickReason(user, screen, "OTHER", "Voltou ao plano antigo");
     await user.click(screen.getByRole("button", { name: "Trocar plano" }));
-    await waitFor(() => expect(bodies).toEqual([{ planId: "p1", reason: "Voltou ao plano antigo" }]));
+    await waitFor(() => expect(bodies).toEqual([{ planId: "p1", reason: "OTHER", reasonText: "Voltou ao plano antigo" }]));
   });
 
   it("mostra o 422 do servidor no campo", async () => {
     const user = userEvent.setup();
     setup(modalityRow(), () => HttpResponse.json({ code: "UNPROCESSABLE", fields: [{ field: "planId", message: "plano inativo" }] }, { status: 422 }));
     await user.click(await screen.findByRole("radio", { name: /Plano Trimestral/ }));
-    await user.type(screen.getByLabelText(/Motivo/), "Motivo qualquer");
+    await pickReason(user, screen, "OTHER", "Motivo qualquer");
     await user.click(screen.getByRole("button", { name: "Trocar plano" }));
     expect(await screen.findByText("plano inativo")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();

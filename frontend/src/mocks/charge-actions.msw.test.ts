@@ -26,7 +26,7 @@ async function charges() {
   return { rowId, ids: [...body.charges, ...more].map((c: { id: string }) => c.id) as string[] };
 }
 const detail = async (id: string) => (await send("GET", `/charges/${id}`)).json();
-const reneg = (chargeIds: string[], over: Record<string, unknown> = {}) => send("POST", "/charges/renegotiate", { chargeIds, firstDueOn: "2099-01-31", installments: 3, reason: "Acordo", ...over });
+const reneg = (chargeIds: string[], over: Record<string, unknown> = {}) => send("POST", "/charges/renegotiate", { chargeIds, firstDueOn: "2099-01-31", installments: 3, reason: "OTHER", reasonText: "Acordo", ...over });
 
 describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () => {
   it("o contrato declara as três rotas com 400/401/403/404/409, studentId e a decisão do encerramento", () => {
@@ -40,10 +40,10 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
   it("sem sessão 401; Professor 403; cobrança que não existe 404; os corpos inválidos dão 400", async () => {
     expect((await send("GET", `/charges/${MISSING}`)).status).toBe(401);
     await login("varios@exemplo.com", TEACHER_LINK);
-    for (const [m, p] of [["GET", `/charges/${MISSING}`], ["POST", `/charges/${MISSING}/cancel`], ["POST", "/charges/renegotiate"]]) expect((await send(m, p, m === "GET" ? undefined : { reason: "x" })).status).toBe(403);
+    for (const [m, p] of [["GET", `/charges/${MISSING}`], ["POST", `/charges/${MISSING}/cancel`], ["POST", "/charges/renegotiate"]]) expect((await send(m, p, m === "GET" ? undefined : { reason: "DUPLICATE" })).status).toBe(403);
     await login("ana@exemplo.com");
     expect((await send("GET", `/charges/${MISSING}`)).status).toBe(404);
-    expect((await send("POST", `/charges/${MISSING}/cancel`, { reason: "x" })).status).toBe(404);
+    expect((await send("POST", `/charges/${MISSING}/cancel`, { reason: "DUPLICATE" })).status).toBe(404);
     expect((await reneg([MISSING])).status).toBe(404);
     await login("varios@exemplo.com", ADMIN_LINK);
     expect((await send("GET", `/charges/${MISSING}`)).status).toBe(404);
@@ -56,18 +56,18 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
     expect(Object.keys(panel).sort()).toEqual([...openapi.components.schemas.ChargeDetail.required].sort());
     expect(Object.keys(panel.charge).sort()).toEqual([...openapi.components.schemas.ChargeRow.required].sort());
     expect(panel).toMatchObject({ payments: [], reminders: [], origin: null, replacedBy: [], actions: { cancel: true, renegotiate: true, registerPayment: true, sendReminder: true, refund: false } });
-    for (const bad of [undefined, "   ", "x".repeat(201)]) {
-      const res = await send("POST", `/charges/${ids[0]}/cancel`, { reason: bad });
+    for (const [bad, expected] of [[{}, "reason"], [{ reason: "HOLIDAY" }, "reason"], [{ reason: "OTHER", reasonText: "   " }, "reasonText"], [{ reason: "OTHER", reasonText: "x".repeat(201) }, "reasonText"], [{ reason: "OTHER" }, "reasonText"]] as const) {
+      const res = await send("POST", `/charges/${ids[0]}/cancel`, bad);
       expect(res.status).toBe(400);
-      expect((await res.json()).fields[0].field).toBe("reason");
+      expect((await res.json()).fields[0].field).toBe(expected);
     }
-    const ok = await send("POST", `/charges/${ids[0]}/cancel`, { reason: "x".repeat(200) });
+    const ok = await send("POST", `/charges/${ids[0]}/cancel`, { reason: "OTHER", reasonText: "x".repeat(200) });
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toMatchObject({ charge: { status: "CANCELED" }, reason: "x".repeat(200), actions: { cancel: false, renegotiate: false } });
-    expect((await send("POST", `/charges/${ids[0]}/cancel`, { reason: "de novo" })).status).toBe(200);
-    expect((await detail(ids[0])).reason).toBe("x".repeat(200));
+    expect(await ok.json()).toMatchObject({ charge: { status: "CANCELED" }, reason: "OTHER", reasonText: "x".repeat(200), actions: { cancel: false, renegotiate: false } });
+    expect((await send("POST", `/charges/${ids[0]}/cancel`, { reason: "AGREEMENT" })).status).toBe(200);
+    expect((await detail(ids[0])).reasonText).toBe("x".repeat(200));
     expect((await send("POST", `/charges/${ids[1]}/payments`, { method: "CASH" })).status).toBe(201);
-    expect((await send("POST", `/charges/${ids[1]}/cancel`, { reason: "x" })).status).toBe(409);
+    expect((await send("POST", `/charges/${ids[1]}/cancel`, { reason: "DUPLICATE" })).status).toBe(409);
     expect((await reneg([ids[1]])).status).toBe(409);
     const paid = await detail(ids[1]);
     expect(paid.payments[0]).toMatchObject({ method: "CASH", origin: "MANAGEMENT", status: "CONFIRMED", receipt: { number: 1 } });
@@ -86,10 +86,10 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
     expect(made.every((c: { type: string; status: string }) => c.type === "INSTALLMENT" && c.status === "PENDING")).toBe(true);
     expect(Object.keys(made[0]).sort()).toEqual([...openapi.components.schemas.ChargeRow.required].sort());
     const original = await detail(ids[0]);
-    expect(original).toMatchObject({ charge: { status: "RENEGOTIATED" }, reason: "Acordo", actions: { cancel: false } });
+    expect(original).toMatchObject({ charge: { status: "RENEGOTIATED" }, reason: "OTHER", reasonText: "Acordo", actions: { cancel: false } });
     expect(original.replacedBy.map((r: { id: string }) => r.id)).toEqual(made.map((c: { id: string }) => c.id));
     expect((await detail(made[1].id)).origin).toMatchObject({ id: ids[0], status: "RENEGOTIATED" });
-    expect((await send("POST", `/charges/${ids[0]}/cancel`, { reason: "x" })).status).toBe(409);
+    expect((await send("POST", `/charges/${ids[0]}/cancel`, { reason: "DUPLICATE" })).status).toBe(409);
     expect((await reneg([ids[0]])).status).toBe(409);
   });
 
@@ -111,7 +111,7 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
     expect(openapi.components.schemas.ChargeRenegotiateInput.properties.amountCents.maximum).toBe(10_000_000);
     expect(await field(await reneg([]))).toBe("chargeIds");
     expect(await field(await reneg([ids[0], ids[0]]))).toBe("chargeIds");
-    expect(await field(await reneg([ids[0]], { reason: " " }))).toBe("reason");
+    expect(await field(await reneg([ids[0]], { reason: "HOLIDAY" }))).toBe("reason");
     expect((await detail(ids[0])).charge.status).not.toBe("RENEGOTIATED");
     const sum = await reneg([ids[0], ids[1]], { installments: 2 });
     expect(sum.status).toBe(201);
@@ -137,7 +137,7 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
     expect((await end([{ chargeId: ids[0], action: "X" }])).status).toBe(400);
     expect((await end([{ chargeId: ids[0], action: "KEEP" }, { chargeId: ids[0], action: "KEEP" }])).status).toBe(400);
     expect((await detail(ids[0])).charge.status).not.toBe("CANCELED");
-    expect((await end([{ chargeId: ids[0], action: "CANCEL", reason: "Mudou de cidade" }, { chargeId: ids[1], action: "KEEP" }])).status).toBe(200);
+    expect((await end([{ chargeId: ids[0], action: "CANCEL", reason: "DUPLICATE" }, { chargeId: ids[1], action: "KEEP" }])).status).toBe(200);
     expect((await detail(ids[0])).charge.status).toBe("CANCELED");
     expect((await detail(ids[1])).charge.status).not.toBe("CANCELED");
     expect((await detail(ids[2])).charge.status).not.toBe("CANCELED");

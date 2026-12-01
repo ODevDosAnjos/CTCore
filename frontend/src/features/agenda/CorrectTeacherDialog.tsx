@@ -2,7 +2,8 @@ import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
-import { ReasonField } from "@/components/ReasonField";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const formId = useId();
   const options = useUnitTeachers(lesson.unit.id, lesson.date);
   const [teacherId, setTeacherId] = useState(lesson.teacher.id);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const teachers = options.teachers.some((x) => x.id === lesson.teacher.id) ? options.teachers : [lesson.teacher, ...options.teachers];
@@ -33,7 +34,8 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
-    if (!reason.trim()) found.reason = t("agenda.correct.reasonRequired");
+    if (!reason.code) found.reason = t("agenda.correct.reasonRequired");
+    else if (!reasonValid(reason)) found.reasonText = t("reasons.textError");
     return found;
   }
 
@@ -47,7 +49,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     if (invalid) return;
     setBusy(true);
     try {
-      await editLesson(lesson.id, { scope: "THIS", date: lesson.date, startsAt: lesson.startsAt, endsAt: lesson.endsAt, teacherId, reason: reason.trim() });
+      await editLesson(lesson.id, { scope: "THIS", date: lesson.date, startsAt: lesson.startsAt, endsAt: lesson.endsAt, teacherId, ...reasonBody(reason) });
       onClose();
       onSaved();
     } catch (e) {
@@ -106,7 +108,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
               </Select>
             )}
           </Field>
-          <ReasonField label={t("agenda.correct.reason")} value={reason} onChange={setReason} error={errors.reason} />
+          <ReasonSelect context="CORRECT_TEACHER" label={t("agenda.correct.reason")} value={reason} onChange={setReason} error={errors.reason} textError={errors.reasonText} />
           <SummaryBox label={t("agenda.correct.summaryLabel")} items={[t("agenda.correct.summaryDate"), t("agenda.correct.summarySubstitution"), t("agenda.correct.summaryAudit")]} />
           <p className="text-xs text-muted-foreground">{t("agenda.correct.note")}</p>
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}

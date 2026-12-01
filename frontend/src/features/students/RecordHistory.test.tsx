@@ -5,7 +5,7 @@ import { server } from "@/mocks/server";
 import { RecordHistory } from "./RecordHistory";
 
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
-const entry = (action: string, at: string, actor: string | null = "Carla Mendes", reason: string | null = null) => ({ action, at, actor, actorProfile: actor ? "ADMINISTRATOR" : null, reason });
+const entry = (action: string, at: string, actor: string | null = "Carla Mendes", reason: string | null = null) => ({ action, at, actor, actorProfile: actor ? "ADMINISTRATOR" : null, reason: null, reasonText: reason });
 
 function serve(items: unknown[] | Response) {
   server.use(http.get("/api/v1/students/:id/history", () => (items instanceof Response ? items : HttpResponse.json({ items, page: 1, size: 100, total: items.length }))));

@@ -55,6 +55,7 @@ export interface StudentGuardianInput {
   phone: string;
   financial?: boolean;
   reason?: string;
+  reasonText?: string;
 }
 
 export interface StudentInput {
@@ -157,6 +158,7 @@ export interface StudentHistoryEntry {
   actor: string | null;
   actorProfile: string | null;
   reason: string | null;
+  reasonText: string | null;
 }
 
 // Corpo de PUT /students/{id} (RF-ALU-04): os dados pessoais de StudentInput, sem unidade de cadastro nem responsáveis.
@@ -219,6 +221,7 @@ export interface ChargeDecision {
   chargeId: string;
   action: "KEEP" | "CANCEL";
   reason?: string;
+  reasonText?: string;
 }
 export interface EndPreview {
   openCharges: OpenCharge[];

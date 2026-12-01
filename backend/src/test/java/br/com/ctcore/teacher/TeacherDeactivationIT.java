@@ -86,7 +86,7 @@ class TeacherDeactivationIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse deactivate(UUID id, AccountPrincipal who) throws Exception {
-        return deactivate(id, who, "{\"reason\":\"Saída da academia\"}");
+        return deactivate(id, who, "{\"reason\":\"RESIGNED\"}");
     }
 
     private MockHttpServletResponse deactivate(UUID id, AccountPrincipal who, String content) throws Exception {
@@ -299,7 +299,7 @@ class TeacherDeactivationIT extends OrganizationBase {
         assertThat(p.get("headClasses").get(0).get("candidates").get(0).get("id").asText()).isEqualTo(rafael.toString());
         assertThat(p.get("assistantClasses").findValuesAsText("name")).containsExactly("JJ Noite");
 
-        var r = deactivate(thiago, coordinator, replacements("Mudou de cidade", a, rafael));
+        var r = deactivate(thiago, coordinator, replacements("DISMISSED", a, rafael));
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         assertThat(status(thiago)).isEqualTo("INACTIVE");
         assertThat(head(a)).isEqualTo(rafael);
@@ -307,7 +307,7 @@ class TeacherDeactivationIT extends OrganizationBase {
         assertThat(adminJdbc().queryForObject("select count(*) from training_class_assistant where class_id = ?", Integer.class, c)).isZero();
         var log = audit(t, "teacher.deactivated");
         assertThat(log).hasSize(1);
-        assertThat(log.get(0)).contains("Mudou de cidade", a.toString()).doesNotContain("11999990000").doesNotContain("@synthetic");
+        assertThat(log.get(0)).contains("DISMISSED", a.toString()).doesNotContain("11999990000").doesNotContain("@synthetic");
         assertThat(audit(t, "class.updated")).hasSize(1);
     }
 
@@ -335,7 +335,7 @@ class TeacherDeactivationIT extends OrganizationBase {
         var c = who(t, Role.COORDINATOR);
 
         assertThat(deactivate(thiago, c, null).getStatus()).isEqualTo(400);
-        for (String reason : new String[] {"", "ab", "x".repeat(201)}) {
+        for (String reason : new String[] {"", "ab", "Pediu", "x".repeat(201)}) {
             var r = deactivate(thiago, c, "{\"reason\":\"" + reason + "\"}");
             assertThat(r.getStatus()).as(reason.length() + "").isEqualTo(400);
             assertThat(r.getContentAsString()).contains("reason");
@@ -344,14 +344,14 @@ class TeacherDeactivationIT extends OrganizationBase {
         UUID[][] bad = {{a, inactive}, {a, elsewhere}, {a, judoOnly}, {a, thiago}, {notHis, rafael}, {foreignClass, rafael}, {a, foreignTeacher},
                 {a, UUID.randomUUID()}, {UUID.randomUUID(), rafael}};
         for (UUID[] pair : bad) {
-            var r = deactivate(thiago, c, replacements("Motivo válido", b, rafael, pair[0], pair[1]));
+            var r = deactivate(thiago, c, replacements("RESIGNED", b, rafael, pair[0], pair[1]));
             assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(400);
             assertThat(r.getContentAsString()).contains("replacements");
             assertThat(status(thiago)).isEqualTo("ACTIVE");
             assertThat(head(b)).isEqualTo(thiago);
             assertThat(head(a)).isEqualTo(thiago);
         }
-        assertThat(deactivate(thiago, c, replacements("Motivo válido", a, rafael, a, rafael)).getStatus()).isEqualTo(400);
+        assertThat(deactivate(thiago, c, replacements("RESIGNED", a, rafael, a, rafael)).getStatus()).isEqualTo(400);
         assertThat(adminJdbc().queryForObject("select count(*) from training_class_assistant where class_id = ?", Integer.class, notHis)).isEqualTo(1);
         assertThat(audit(t, "teacher.deactivated")).isEmpty();
         assertThat(head(foreignClass)).isEqualTo(foreignTeacher);

@@ -100,7 +100,7 @@ test.describe("pedidos do portal a 360 px", () => {
 
       await page.getByRole("button", { name: /^Recusar pedido de/ }).last().click();
       const refuse = page.getByRole("dialog", { name: "Recusar encerramento" });
-      await refuse.getByLabel(/^Mensagem para a/).fill("Vamos conversar antes de encerrar.");
+      await refuse.getByLabel("Motivo da recusa *", { exact: true }).selectOption("NO_VACANCY");
       expect(await violations(page)).toEqual([]);
       await refuse.getByRole("button", { name: "Recusar e enviar mensagem" }).click();
       await expect(refuse).toHaveCount(0);

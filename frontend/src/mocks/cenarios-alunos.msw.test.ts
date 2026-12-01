@@ -49,7 +49,7 @@ describe("responsáveis (#449, CA5)", () => {
     const other = (await get(`/students/${ID.heitor}`)).guardians.find((g: { financial: boolean }) => !g.financial);
     const res = await fetch(`/api/v1/students/${ID.heitor}/guardians/${other.guardianId}`, { method: "PUT", headers: json, body: JSON.stringify({ financial: true }) });
     expect(res.status).toBe(200);
-    const third = await fetch(`/api/v1/students/${ID.heitor}/guardians`, { method: "POST", headers: json, body: JSON.stringify({ name: "Terceiro Fictício", cpf: "44455566619", email: "terceiro@alfa.test", phone: "21900009999", reason: "Novo responsável" }) });
+    const third = await fetch(`/api/v1/students/${ID.heitor}/guardians`, { method: "POST", headers: json, body: JSON.stringify({ name: "Terceiro Fictício", cpf: "44455566619", email: "terceiro@alfa.test", phone: "21900009999", reason: "GUARDIAN_ADDED" }) });
     expect(third.status).toBe(409);
     expect((await third.json()).code).toBe("GUARDIAN_LIMIT");
   });

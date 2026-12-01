@@ -5,7 +5,7 @@ import { EXCECOES } from "./baseComponentClasses.excecoes";
 // RNF-60: componente base não leva classe de cor nem de espaçamento de quem o usa; isso é variante dele.
 // Limite (D5): só `className` literal ou `{`...`}` direto no JSX; o que é montado por cn() ou variável não é visto.
 const SRC = join(process.cwd(), "src");
-const FORA_DA_BASE = ["Card", "Section", "Modal", "ConfirmDialog", "SidePanel", "Stepper", "ReasonField"];
+const FORA_DA_BASE = ["Card", "Section", "Modal", "ConfirmDialog", "SidePanel", "Stepper", "ReasonSelect"];
 
 const TEXTO_NAO_COR = /^(?:left|right|center|start|end|justify|wrap|nowrap|balance|pretty|ellipsis|clip|xs|sm|base|lg|\d?xl|\[\d.*)$/;
 const BORDA_NAO_COR = /^(?:[trblxyse]?(?:-?\d+)?|solid|dashed|dotted|double|none|collapse|separate|spacing.*|\[\d.*)$/;

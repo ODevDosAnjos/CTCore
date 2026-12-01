@@ -1,3 +1,4 @@
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChoiceCards } from "@/components/ui/choice-cards";
@@ -16,12 +17,11 @@ export function ChangePlanDialog({ studentId, row, initial, onClose, onDone }: {
   const k = "students.record.enrollment.";
   const plans = usePlanChoices(row.unit.id, row.modality.id);
   const [plan, setPlan] = useState(initial ?? row.nextPlan?.id ?? row.plan.id);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
   const { state, retry } = combine(plans);
   const options = plans.data?.items ?? [];
   // O plano atual sem agendamento não muda nada (o servidor recusa com 422).
   const changes = !!plan && (plan !== row.plan.id || !!row.nextPlan);
-  const text = reason.trim();
   const chosen = options.find((p) => p.id === plan);
   const summary =
     plan !== row.plan.id
@@ -39,10 +39,10 @@ export function ChangePlanDialog({ studentId, row, initial, onClose, onDone }: {
       retry={retry}
       cancelLabel={t("common.cancel")}
       submitLabel={t(`${k}plan.submit`)}
-      canSubmit={changes && text.length >= 3}
+      canSubmit={changes && reasonValid(reason)}
       summary={summary}
       reason={{ label: t(`${k}reasonLabel`), value: reason, onChange: setReason }}
-      work={() => changePlan(studentId, row.id, plan, text)}
+      work={() => changePlan(studentId, row.id, plan, reasonBody(reason))}
       onClose={onClose}
       onDone={onDone}
     >

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
-import { deleteDay, type NoClassDayItem } from "./useNoClassDays";
+import { dayReason, deleteDay, type NoClassDayItem } from "./useNoClassDays";
 import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -45,7 +45,7 @@ export function UndoNoClassDayDialog({ item, period, onClose, onDone }: { item: 
       }
     >
       <div className="flex flex-col gap-3">
-        <p>{t("noClassDays.undoDialog.summary", { period, reason: item.reason })}</p>
+        <p>{t("noClassDays.undoDialog.summary", { period, reason: dayReason(t, item) })}</p>
         <Checkbox label={t("noClassDays.undoDialog.notify")} checked={notify} onChange={(e) => setNotify(e.target.checked)} />
         {error && <Banner tone="danger">{error}</Banner>}
       </div>

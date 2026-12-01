@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -42,19 +43,21 @@ describe("CancelChargeDialog (RN-COB-10)", () => {
     const confirm = dialog.getByRole("button", { name: "Cancelar cobrança" });
     expect(confirm).toBeDisabled();
     const user = userEvent.setup();
-    await user.type(dialog.getByRole("textbox", { name: /Motivo/ }), "  Trocado por outro tamanho ");
+    await pickReason(user, dialog, "OTHER", "  Trocado por outro tamanho ");
     expect(confirm).toBeEnabled();
     await user.click(confirm);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Cobrança cancelada.");
-    expect(sent).toEqual([{ reason: "Trocado por outro tamanho" }]);
+    expect(sent).toEqual([{ reason: "OTHER", reasonText: "Trocado por outro tamanho" }]);
     expect(onClose).toHaveBeenCalled();
   });
 
   it("CA6: o motivo para nos 200 caracteres", async () => {
     setup();
-    const reason = within(await screen.findByRole("dialog", { name: "Cancelar cobrança" })).getByRole("textbox", { name: /Motivo/ });
+    const dialog = within(await screen.findByRole("dialog", { name: "Cancelar cobrança" }));
     const user = userEvent.setup();
+    await pickReason(user, dialog, "OTHER");
+    const reason = dialog.getByRole("textbox", { name: /Descreva o motivo/ });
     await user.click(reason);
     await user.paste("x".repeat(250));
     expect((reason as HTMLTextAreaElement).value).toHaveLength(200);
@@ -64,7 +67,7 @@ describe("CancelChargeDialog (RN-COB-10)", () => {
     const { onClose } = setup(409);
     const dialog = within(await screen.findByRole("dialog", { name: "Cancelar cobrança" }));
     const user = userEvent.setup();
-    await user.type(dialog.getByRole("textbox", { name: /Motivo/ }), "x");
+    await pickReason(user, dialog, "OTHER", "xyz");
     await user.click(dialog.getByRole("button", { name: "Cancelar cobrança" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent("já foi alterada por outra pessoa");
     expect(onClose).not.toHaveBeenCalled();

@@ -18,7 +18,7 @@ const session = (role: string): SessionView => ({
 });
 const done: PortalRequest = {
   id: "r1", kind: "PLAN_CHANGE", status: "REFUSED", studentId: "s1", studentName: "Aluno", unitId: "u1", unit: "Centro", modalityRowId: "m1", modality: "Judô", targetClassId: null, targetClass: null,
-  targetPlanId: "p2", targetPlan: "Judô Livre", targetModalityId: null, targetUnitId: null, targetUnit: null, reason: null, note: null, response: "Fale com a recepção.", createdAt: "2026-10-20T15:00:00Z", decidedAt: "2026-10-21T15:00:00Z", expiresAt: "2026-11-19", currentClass: "Judô Manhã", currentPlan: "Judô 2x",
+  targetPlanId: "p2", targetPlan: "Judô Livre", targetModalityId: null, targetUnitId: null, targetUnit: null, reason: null, reasonText: null, note: null, responseCode: null, response: "Fale com a recepção.", createdAt: "2026-10-20T15:00:00Z", decidedAt: "2026-10-21T15:00:00Z", expiresAt: "2026-11-19", currentClass: "Judô Manhã", currentPlan: "Judô 2x",
 };
 const open: PortalRequest = { ...done, id: "r2", kind: "CLASS_CHANGE", status: "OPEN", response: null, decidedAt: null, targetClass: "Judô Noite", expiresAt: "2099-01-01" };
 const approved: PortalRequest = { ...done, id: "r3", kind: "NEW_MODALITY", status: "APPROVED", response: null, modality: "Boxe", targetUnit: "Centro", createdAt: "2026-10-10T15:00:00Z" };

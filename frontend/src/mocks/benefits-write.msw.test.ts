@@ -20,7 +20,7 @@ const enroll = async () => {
   const r = await (await send("POST", `/students/${ADULT}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JUDO, primaryClassId: JUDO_CLASS, planId: JUDO_PLAN, dueDay: 5 }] })).json();
   return r.modalities[0].id as string;
 };
-const body = (row: string, over: Record<string, unknown> = {}) => ({ studentId: ADULT, modalityRowId: row, type: "PERCENT", value: 30, reason: "Bolsa social", decidedBy: "Mestre", ...over });
+const body = (row: string, over: Record<string, unknown> = {}) => ({ studentId: ADULT, modalityRowId: row, type: "PERCENT", value: 30, reason: "FAMILY", decidedBy: "Mestre", ...over });
 
 describe("conceder benefício x OpenAPI (RF-BEN-02, CA15)", () => {
   it("o contrato declara as rotas, os esquemas e o selo Bolsista", () => {
@@ -100,6 +100,7 @@ describe("conceder benefício x OpenAPI (RF-BEN-02, CA15)", () => {
     expect(await field({ value: 10.5 })).toBe("value");
     expect(await field({ type: "AMOUNT", value: 100_000_000 })).toBe("value");
     expect(await field({ reason: " " })).toBe("reason");
+    expect(await field({ reason: "OTHER", reasonText: "ab" })).toBe("reasonText");
     expect(await field({ decidedBy: "M" })).toBe("decidedBy");
     expect(await field({ validUntil: "2000-01-01" })).toBe("validUntil");
     expect((await send("POST", "/benefits", body(row, { studentId: "00000000-0000-0000-0000-00000000ffff" }))).status).toBe(404);

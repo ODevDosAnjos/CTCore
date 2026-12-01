@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -261,7 +262,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     await loaded(dialog);
     expect(within(dialog).queryByText(/ficam? sem titular/)).toBeNull();
     expect(within(dialog).getByText(/O acesso dele é desligado agora/)).toBeInTheDocument();
-    await user.type(within(dialog).getByRole("textbox", { name: /Motivo/ }), "Mudou de cidade");
+    await pickReason(user, within(dialog), "RESIGNED");
     await user.click(within(dialog).getByRole("button", { name: "Inativar professor" }));
     expect(await screen.findByText("Professor inativado.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Inativar Ana Souza" })).toBeNull());
@@ -295,10 +296,10 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     await user.click(within(again).getByRole("button", { name: "Inativar professor" }));
     expect(deactivated).toBe(0);
     await user.selectOptions(within(again).getByLabelText("Novo titular de Jiu-Jitsu Noite"), "Rafael Duarte");
-    await user.type(within(again).getByRole("textbox", { name: "Motivo *" }), "Mudou de cidade");
+    await pickReason(user, within(again), "RESIGNED");
     await user.click(within(again).getByRole("button", { name: "Inativar professor" }));
     await waitFor(() => expect(deactivated).toBe(1));
-    expect(body).toEqual({ reason: "Mudou de cidade", replacements: [{ classId: "c1", teacherId: "t2" }] });
+    expect(body).toEqual({ reason: "RESIGNED", replacements: [{ classId: "c1", teacherId: "t2" }] });
   });
 
   it("CA9: Administrador fora do alcance vê o aviso e não confirma", async () => {
@@ -326,7 +327,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     await user.click(within(failed).getByRole("button", { name: "Tentar de novo" }));
     await loaded(failed);
     server.use(http.post("/api/v1/teachers/t1/deactivate", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
-    await user.type(within(failed).getByRole("textbox", { name: /Motivo/ }), "Mudou de cidade");
+    await pickReason(user, within(failed), "RESIGNED");
     await user.click(within(failed).getByRole("button", { name: "Inativar professor" }));
     expect(await within(failed).findByText("Este professor já está inativo.")).toBeInTheDocument();
     server.use(http.post("/api/v1/teachers/t1/deactivate", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));

@@ -1,3 +1,4 @@
+import { reasonLabel } from "@/features/reasons/reasonLabel";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatMoney } from "@/components/fields/masks";
@@ -98,7 +99,7 @@ export function ReplaceBenefitDialog({
           <p className="text-sm text-muted-foreground">{t(`${k}subtitle`, { student, modality })}</p>
           <p className="text-sm">{t(`${k}text`, { student: first, modality })}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {card(t(`${k}current`), current)}
+            {card(t(`${k}current`), { ...current, reason: reasonLabel(t, current.reason, current.reasonText) })}
             {card(t(`${k}next`), next)}
           </div>
           <SummaryBox

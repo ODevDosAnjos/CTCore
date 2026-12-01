@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/format";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { ModalityDialog } from "@/features/students/ModalityPickers";
 import { refuseRequest } from "./usePortalRequests";
 import { requestDetail } from "./RequestSummary";
@@ -16,7 +17,7 @@ export function RefuseRequestDialog({ request, onClose, onDone }: Props) {
   const k = "portalRequests.refuse.";
   const closure = request.kind === "CLOSURE";
   const first = request.studentName.split(" ")[0];
-  const [message, setMessage] = useState(() => t(`${k}suggested.${request.kind}`, { student: first }));
+  const [reason, setReason] = useState(EMPTY_REASON);
   const decided = useRef<PortalRequest>(null);
   const modality = request.modality ?? "";
   const summary = closure
@@ -32,11 +33,11 @@ export function RefuseRequestDialog({ request, onClose, onDone }: Props) {
       effect={closure ? t(`${k}closureSubtitle`, { student: request.studentName, modality, date: formatDate(request.createdAt).slice(0, 5), expires: request.expiresAt.slice(8, 10) + "/" + request.expiresAt.slice(5, 7) }) : undefined}
       state="ready"
       submitLabel={t(closure ? `${k}closureSubmit` : `${k}submit`)}
-      canSubmit={message.trim().length >= 3}
+      canSubmit={reasonValid(reason)}
       summary={summary}
-      reason={{ label: t(`${k}message`, { student: first }), value: message, onChange: setMessage, max: 500, field: "message" }}
+      reason={{ label: t(`${k}reason`), value: reason, onChange: setReason, context: "REFUSE_REQUEST" }}
       work={async () => {
-        decided.current = await refuseRequest(request.id, message.trim());
+        decided.current = await refuseRequest(request.id, reasonBody(reason));
       }}
       onClose={onClose}
       onDone={() => {

@@ -161,9 +161,9 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
     expect((await repeated.json()).code).toBe("REQUEST_NOT_OPEN");
 
     expect((await send("POST", `/portal-requests/${second.id}/refuse`, {})).status).toBe(400);
-    expect((await send("POST", `/portal-requests/${second.id}/refuse`, { message: "ok" })).status).toBe(400);
+    expect((await send("POST", `/portal-requests/${second.id}/refuse`, { reason: "OTHER", reasonText: "ok" })).status).toBe(400);
     expect((await (await send("GET", `/portal-requests/${second.id}`)).json()).status).toBe("OPEN");
-    expect(await (await send("POST", `/portal-requests/${second.id}/refuse`, { message: "Sem vaga no plano" })).json()).toMatchObject({ status: "REFUSED", response: "Sem vaga no plano" });
+    expect(await (await send("POST", `/portal-requests/${second.id}/refuse`, { reason: "NO_VACANCY" })).json()).toMatchObject({ status: "REFUSED", responseCode: "NO_VACANCY" });
     expect((await (await send("GET", "/portal-requests")).json()).items).toEqual([]);
     expect((await (await send("GET", "/portal-requests?status=ALL")).json()).items).toHaveLength(2);
     expect((await send("GET", "/portal-requests/00000000-0000-0000-0000-0000000009ff")).status).toBe(404);

@@ -65,8 +65,8 @@ class ProofBlockDateIT extends ChargeActionsBase {
         assertThat(manual.get("results").get(0).get("result").asText()).isEqualTo("NOT_OPEN");
         assertThat(history(review)).isZero();
 
-        assertThat(send(HttpMethod.POST, "/charges/" + review + "/cancel", "{\"reason\":\"Engano\"}", admin).getStatus()).isEqualTo(409);
-        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(review), null, today().plusDays(10).toString(), 1, "Acordo"), admin).getStatus()).isEqualTo(409);
+        assertThat(send(HttpMethod.POST, "/charges/" + review + "/cancel", "{\"reason\":\"DUPLICATE\"}", admin).getStatus()).isEqualTo(409);
+        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(review), null, today().plusDays(10).toString(), 1, "INSTALLMENT_AGREEMENT"), admin).getStatus()).isEqualTo(409);
         assertThat(send(HttpMethod.POST, "/charges/" + review + "/payments", "{\"method\":\"CASH\"}", admin).getStatus()).isEqualTo(409);
         assertThat(status(review)).isEqualTo("IN_REVIEW");
     }

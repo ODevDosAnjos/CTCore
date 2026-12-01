@@ -1,3 +1,4 @@
+import { reasonLabel } from "@/features/reasons/reasonLabel";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CanvasPagination } from "@/components/query/Pagination";
@@ -48,7 +49,7 @@ export function RecordHistory({ id }: { id: string }) {
       render: (e) => (
         <>
           <span className="break-words">{label(e.action)}</span>
-          {e.reason && <span className="block break-words text-xs text-muted-foreground">{t(`${k}reason`, { reason: e.reason })}</span>}
+          {(e.reason || e.reasonText) && <span className="block break-words text-xs text-muted-foreground">{t(`${k}reason`, { reason: reasonLabel(t, e.reason, e.reasonText) })}</span>}
         </>
       ),
     },

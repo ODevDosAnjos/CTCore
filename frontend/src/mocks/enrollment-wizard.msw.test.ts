@@ -46,7 +46,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
 
   it("a prévia devolve o formato do contrato, a segunda cobrança sugerida e não grava nada", async () => {
     await login("ana@exemplo.com");
-    const res = await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj({ benefit: { type: "PERCENT", value: 10, reason: "Bolsa", decidedBy: "Mestre" } })], units: [{ unitId: CENTRO }] });
+    const res = await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj({ benefit: { type: "PERCENT", value: 10, reason: "FAMILY", decidedBy: "Mestre" } })], units: [{ unitId: CENTRO }] });
     expect(res.status).toBe(200);
     const preview = await res.json();
     expect(Object.keys(preview).sort()).toEqual([...openapi.components.schemas.EnrollmentPreview.required].sort());
@@ -68,7 +68,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
 
   it("conclui no formato do contrato, deixa o aluno ativo, guarda o benefício e a segunda chamada dá 409", async () => {
     await login("ana@exemplo.com");
-    const body = { modalities: [bjj({ benefit: { type: "PERCENT", value: 10, reason: "Bolsa", decidedBy: "Mestre" } })], units: [{ unitId: CENTRO }] };
+    const body = { modalities: [bjj({ benefit: { type: "PERCENT", value: 10, reason: "FAMILY", decidedBy: "Mestre" } })], units: [{ unitId: CENTRO }] };
     const done = await send("POST", `/students/${MINOR}/enrollment/conclude`, body);
     expect(done.status).toBe(201);
     const result = await done.json();
