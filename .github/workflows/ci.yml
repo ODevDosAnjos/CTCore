@@ -167,16 +167,6 @@ jobs:
           name: visual-diff-${{ strategy.job-index }}
           path: frontend/test-results
           if-no-files-found: ignore
-      # comparação sistema x canvas (#435): só relatório; para exigir, acrescente --exige (npm run visual:canvas -- --exige)
-      - name: Comparar com o canvas (relatório)
-        run: npm run visual:canvas
-        continue-on-error: true
-      - uses: actions/upload-artifact@v7.0.2
-        if: always()
-        with:
-          name: canvas-resultado-${{ strategy.job-index }}
-          path: docs/design/prints/lado-a-lado
-          if-no-files-found: ignore
 
   security:
     runs-on: ubuntu-latest

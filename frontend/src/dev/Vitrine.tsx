@@ -16,7 +16,9 @@ import { BlockedState, EmptyState, ErrorState, ForbiddenState, LinkExpiredState,
 import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { Avatar, Person } from "@/components/ui/avatar";
-import { PersonRow } from "@/components/ui/person-row";
+import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
+import { BlockedNotice } from "@/components/ui/blocked-notice";
+import { Skeleton } from "@/components/ui/skeleton";
 import { WhatsAppButton } from "@/components/whatsapp/WhatsAppButton";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
@@ -106,8 +108,11 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
           <ModalityDot name="Jiu-jitsu" />
           <GraduationBelt name="Preta" color="#111111" secondaryColor="#c00000" degree={2} label="Faixa preta · 2 graus" />
           <Person name="Bruno Lima" secondary="Faixa azul" />
+          <PersonAvatar name="Diego Alves" size="lg" />
           <PersonRow name="Carla Dias" secondary="12 anos · Centro" badges={<span className="rounded-md border px-2 py-0.5 text-sm">Novo</span>} action={<WhatsAppButton phone="11999990000" />} />
         </div>
+        <Skeleton className="mt-3 h-4 w-48" />
+        <BlockedNotice className="mt-3" title="Não dá para desmarcar" lines={["Cobrança em aberto", "Turma ativa"]} />
         <SummaryBox className="mt-3" label="Resumo" items={["Cancela a cobrança", "Avisa o aluno"]} />
         <WindowSteps className="mt-3" steps={["Dados", "Revisão", "Pronto"]} current={2} />
         <MaybeRouter>
@@ -251,7 +256,7 @@ export default function Vitrine() {
   return (
     <ToastProvider>
     <main data-vitrine className="min-h-screen bg-background p-4 text-foreground">
-      <PageHeader title="Vitrine" subtitle="Peças do canvas nos dois temas (só desenvolvimento)" />
+      <PageHeader title="Vitrine" subtitle="Peças do padrão do sistema nos dois temas (só desenvolvimento)" />
       {[
         ["Tema claro", ""],
         ["Tema escuro", "dark"],

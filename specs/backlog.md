@@ -275,7 +275,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 782 | RN-NOT-06/07 · Sino: contador igual à lista e leitura ao abrir a notificação | issue #782 | Sprint 10.5 | #781 | agente | feito |
 | 783 | RN-NOT-08 · Sino segue a unidade escolhida no topo | issue #783 | Sprint 10.5 | #782 | agente | feito |
 | 784 | RNF-58 · A unidade escolhida no topo vale em todas as telas e filtros | issue #784 | Sprint 10.5 | #781 | agente | feito |
-| 785 | RNF-60 · Padrão do sistema acima do canvas: vitrine, variantes e fim do visual:canvas | issue #785 | Sprint 10.5 | #781 | agente | a fazer |
+| 785 | RNF-60 · Padrão do sistema acima do canvas: vitrine, variantes e fim do visual:canvas | issue #785 | Sprint 10.5 | #781 | agente | feito |
 | 645 | RNF-44 · Movimento e retorno: avisos no canto, carregamento e transições (item-mãe: dividido em #774 a #778, P20; fecha na #778; sem construção própria) | issue #645 | Sprint 10.5 | #778 | agente | dividido |
 | 774 | 645a · Base de movimento e retorno: aviso no canto, barra, esqueleto e transições | issue #774 (parte da #645) | Sprint 10.5 | #624, #643 | agente | feito |
 | 804 | Teste visual: limite pequeno de pixels no lugar da tolerância zero | issue #804 | Sprint 10.5 | #774 | agente | feito |
