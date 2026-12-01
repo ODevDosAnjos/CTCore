@@ -9,6 +9,7 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { DateField } from "@/components/ui/date-field";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
+import { useToast } from "@/components/ui/toast";
 import { useSession } from "@/features/auth/SessionProvider";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -43,6 +44,7 @@ export function RegisterPaymentDialog({
   onPaid: (p: PaymentReceipt) => void;
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const k = "payments.dialog.";
   const formId = useId();
   const { state } = useSession();
@@ -71,6 +73,7 @@ export function RegisterPaymentDialog({
         ...(observation.trim() ? { observation: observation.trim() } : {}),
       });
       setPaid(done);
+      toast.success(t(`${k}done`));
       onPaid(done);
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
@@ -108,8 +111,8 @@ export function RegisterPaymentDialog({
             <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" form={formId} className="min-h-11" disabled={busy}>
-              {t(busy ? `${k}sending` : `${k}confirm`)}
+            <Button type="submit" form={formId} className="min-h-11" loading={busy}>
+              {t(`${k}confirm`)}
             </Button>
           </>
         )
@@ -117,7 +120,6 @@ export function RegisterPaymentDialog({
     >
       {paid ? (
         <div className="flex flex-col gap-3">
-          <p role="status">{t(`${k}done`)}</p>
           <p>{t(`${k}receiptNumber`, { number: paid.receipt.number })}</p>
           <p>{t(`${k}receiptCode`, { code: paid.receipt.code })}</p>
           {paid.receiptEmail && paid.receiptEmail !== "NOT_REQUESTED" && <p>{t(`${k}email.${paid.receiptEmail}`)}</p>}

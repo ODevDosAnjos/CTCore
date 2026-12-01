@@ -99,7 +99,8 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     await user.click(await within(dialog).findByRole("button", { name: /Registrar pagamento: Jiu-Jitsu · 03\/2026/ }));
     const pay = await screen.findByRole("dialog", { name: "Registrar pagamento" });
     await user.click(within(pay).getByRole("button", { name: "Registrar pagamento" }));
-    await within(pay).findByRole("status");
+    expect(await within(pay).findByText("Recibo número 7")).toBeInTheDocument();
+    expect(within(screen.getByTestId("toast-live")).getByText("Pagamento registrado.")).toBeInTheDocument();
     await user.click(within(pay).getAllByRole("button", { name: "Fechar" }).at(-1)!);
     await waitFor(() => expect(queries).toHaveLength(2));
   });

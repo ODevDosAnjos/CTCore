@@ -2863,6 +2863,7 @@
     "creation": {
       "open": "Nova cobrança",
       "title": "Nova cobrança avulsa",
+      "done": "Cobrança criada.",
       "search": "Buscar aluno pelo nome (mínimo 2 letras)",
       "searchPlaceholder": "Buscar aluno pelo nome",
       "change": "Trocar o aluno {{name}}",
@@ -3220,6 +3221,7 @@
       },
       "changeDue": {
         "title": "Trocar vencimento",
+        "done": "Vencimento alterado.",
         "open": "Trocar vencimento de {{student}}",
         "summary": "{{student}} · {{modality}}",
         "effect": "Vale só para esta mensalidade, até {{max}}. A seguinte volta ao dia de vencimento do aluno.",
@@ -3228,6 +3230,7 @@
       },
       "cancel": {
         "title": "Cancelar mensalidade",
+        "done": "Mensalidade cancelada.",
         "open": "Cancelar mensalidade de {{student}}",
         "summary": "{{student}} · {{modality}} · {{amount}}",
         "effect": "A mensalidade do mês fica cancelada e não será gerada. O motivo fica na auditoria.",
@@ -3242,6 +3245,7 @@
       "reason": "Motivo",
       "conflict": "Esta cobrança já foi alterada por outra pessoa. Atualize o painel e confira a situação.",
       "gone": "Esta cobrança não existe mais ou não está ao seu alcance.",
+      "cancelDone": "Cobrança cancelada.",
       "error": "Não foi possível concluir. Nada foi alterado. Tente de novo."
     },
     "cancel": {
@@ -3254,6 +3258,7 @@
     },
     "renegotiate": {
       "title": "Renegociar",
+      "done": "Cobrança renegociada.",
       "effect": "Divida a cobrança em aberto em até 6 parcelas mensais, ou mude o valor e o vencimento dela.",
       "chosen": "Cobrança escolhida",
       "original": "{{student}} · {{reference}}",
@@ -3573,6 +3578,7 @@
   },
   "portalRequests": {
     "title": "Pedidos",
+    "approved": "Pedido aprovado.",
     "emptyTitle": "Nenhum pedido",
     "emptyText": "Quando um aluno fizer um pedido pelo portal, ele aparece aqui.",
     "kinds": {
@@ -3617,6 +3623,7 @@
     },
     "refuse": {
       "title": "Recusar pedido",
+      "done": "Pedido recusado.",
       "closureTitle": "Recusar encerramento",
       "closureSubtitle": "{{student}} · {{modality}} · pedido de {{date}} · encerra sozinho em {{expires}}",
       "who": "{{student}} · {{kind}}",
@@ -4063,6 +4070,7 @@
     },
     "refuse": {
       "title": "Recusar comprovante",
+      "done": "Comprovante recusado.",
       "effect": "A cobrança volta a aberta, o prazo de bloqueio segue de onde parou e o aluno recebe o motivo por e-mail.",
       "reason": "Motivo da recusa (3 a 200 caracteres)",
       "submit": "Recusar comprovante"

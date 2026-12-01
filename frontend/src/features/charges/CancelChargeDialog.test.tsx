@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { CancelChargeDialog } from "./CancelChargeDialog";
 import type { ChargeRow } from "./types";
@@ -25,8 +26,10 @@ function setup(status = 200) {
   );
   render(
     <ThemeProvider>
+<ToastProvider>
       <CancelChargeDialog charge={row} onClose={onClose} onDone={onDone} />
-    </ThemeProvider>,
+    </ToastProvider>
+</ThemeProvider>,
   );
   return { sent, onDone, onClose };
 }
@@ -43,6 +46,7 @@ describe("CancelChargeDialog (RN-COB-10)", () => {
     expect(confirm).toBeEnabled();
     await user.click(confirm);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Cobrança cancelada.");
     expect(sent).toEqual([{ reason: "Trocado por outro tamanho" }]);
     expect(onClose).toHaveBeenCalled();
   });
@@ -71,8 +75,10 @@ describe("CancelChargeDialog (RN-COB-10)", () => {
       setDevicePrefersDark(dark);
       const { unmount } = render(
         <ThemeProvider>
+<ToastProvider>
           <CancelChargeDialog charge={row} onClose={() => {}} onDone={() => {}} />
-        </ThemeProvider>,
+        </ToastProvider>
+</ThemeProvider>,
       );
       await screen.findByRole("dialog", { name: "Cancelar cobrança" });
       expect(await axeViolations(document.body)).toEqual([]);

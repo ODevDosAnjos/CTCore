@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { SessionProvider } from "@/features/auth/SessionProvider";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { ChargeRowMenu } from "./ChargeRowMenu";
 import type { ChargeRow } from "./types";
@@ -21,10 +22,12 @@ const setup = (over: Partial<ChargeRow> = {}) => {
   server.use(http.get("/api/v1/auth/session", () => HttpResponse.json({ account: { id: "a", email: "x@x.com", name: "Carla Mendes" }, links: [], twoFactor: { enabled: false, required: false } })));
   return render(
     <ThemeProvider>
+<ToastProvider>
       <SessionProvider>
         <ChargeRowMenu row={row(over)} label="Ações da cobrança de Ana Souza" onOpen={onOpen} onDone={onDone} />
       </SessionProvider>
-    </ThemeProvider>,
+    </ToastProvider>
+</ThemeProvider>,
   );
 };
 const openMenu = async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Ações da cobrança de Ana Souza" }));

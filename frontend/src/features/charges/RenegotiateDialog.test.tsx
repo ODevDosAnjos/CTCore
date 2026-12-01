@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { RenegotiateDialog, previewInstallments } from "./RenegotiateDialog";
 import type { ChargeRow } from "./types";
@@ -25,8 +26,10 @@ function setup(over: Partial<ChargeRow> = {}, status = 201, body: Record<string,
   );
   render(
     <ThemeProvider>
+<ToastProvider>
       <RenegotiateDialog charge={row(over)} onClose={onClose} onDone={onDone} />
-    </ThemeProvider>,
+    </ToastProvider>
+</ThemeProvider>,
   );
   return { sent, onDone, onClose };
 }
@@ -51,6 +54,7 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     await user.type(dialog.getByRole("textbox", { name: /Motivo/ }), "Acordo");
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Cobrança renegociada.");
     expect(sent).toEqual([{ chargeIds: ["c1"], amountCents: 8000, firstDueOn: "2099-01-10", installments: 1, reason: "Acordo" }]);
   });
 
@@ -142,8 +146,10 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
       setDevicePrefersDark(dark);
       const { unmount } = render(
         <ThemeProvider>
+<ToastProvider>
           <RenegotiateDialog charge={row()} onClose={() => {}} onDone={() => {}} />
-        </ThemeProvider>,
+        </ToastProvider>
+</ThemeProvider>,
       );
       await screen.findByRole("dialog", { name: "Renegociar" });
       expect(await axeViolations(document.body)).toEqual([]);

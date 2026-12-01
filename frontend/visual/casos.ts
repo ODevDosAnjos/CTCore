@@ -115,6 +115,7 @@ export const casos: Caso[] = [
   { nome: "cobrancas-previa", rota: "/cobrancas/previa", perfil: admin },
   { nome: "pedidos", rota: "/pedidos", perfil: ana },
   { nome: "pedido-recusar", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Recusar" }] }, // #471: primeira linha (troca de turma)
+  { nome: "pedidos-aviso", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Recusar" }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "pedido-trocar-turma", rota: "/alunos/00000000-0000-0000-0000-000000000701?pedido=00000000-0000-0000-0000-00000000f0c1", perfil: ana, aguardar: '[role="dialog"]' },
   // Comunicados (#491): lista, formulário, janelas de cancelar e da organização inteira, faixa do limite e os dois de celular (390 px)
   { nome: "comunicados", rota: "/comunicados", perfil: ana, comunicadosCanvas: "lista" },
