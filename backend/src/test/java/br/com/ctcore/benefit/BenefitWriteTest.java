@@ -47,6 +47,14 @@ class BenefitWriteTest {
     }
 
     @Test
+    @DisplayName("Issue 647: desconto em reais vai até o valor do plano; percentual não depende do plano")
+    void withinPlan() {
+        BenefitWrite.withinPlan("AMOUNT", 15000, 15000);
+        BenefitWrite.withinPlan("PERCENT", 100, 15000);
+        assertThatThrownBy(() -> BenefitWrite.withinPlan("AMOUNT", 15001, 15000)).isInstanceOf(ApiValidationException.class);
+    }
+
+    @Test
     @DisplayName("CA3: tipo, valor e textos inválidos; limites aceitos")
     void validation() {
         assertThatThrownBy(() -> BenefitWrite.type("DESCONTO")).isInstanceOf(ApiValidationException.class);

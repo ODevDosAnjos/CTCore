@@ -95,7 +95,11 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
     setup();
     server.use(http.get("/api/v1/units/u2", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
     await fill(user);
-    await user.type(await screen.findByLabelText("Dia de vencimento (1 a 28)"), "10");
+    const dia = await screen.findByLabelText("Dia de vencimento (1 a 28)");
+    await user.type(dia, "29");
+    expect(dia).toHaveValue("2"); // o dígito que passa de 28 não entra
+    await user.clear(dia);
+    await user.type(dia, "10");
     await user.type(screen.getByLabelText(/Motivo/), "Mudou de bairro");
     expect(screen.getByRole("button", { name: "Transferir" })).toBeEnabled();
   });

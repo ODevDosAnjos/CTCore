@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LIMITS } from "@/lib/limits";
 import { MoneyField } from "@/components/fields/fields";
 import { DateField } from "@/components/ui/date-field";
 import { Field, Input } from "@/components/ui/field";
@@ -88,7 +89,7 @@ export function OneOffChargeDialog({ onClose, onDone, student }: { onClose: () =
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <MoneyField label={t(`${k}amount`)} required placeholder={t(`${k}amountPlaceholder`)} onChange={setAmount} />
+              <MoneyField label={t(`${k}amount`)} required max={LIMITS.chargeCents} placeholder={t(`${k}amountPlaceholder`)} onChange={setAmount} />
               {errors.amountCents && <p className="text-xs text-danger-foreground">{errors.amountCents}</p>}
             </div>
             <Field label={t(`${k}dueOn`)} required error={errors.dueOn}>

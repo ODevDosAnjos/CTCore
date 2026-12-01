@@ -1,3 +1,4 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
@@ -25,16 +26,25 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const options = useUnitTeachers(lesson.unit.id, lesson.date);
   const [teacherId, setTeacherId] = useState(lesson.teacher.id);
   const [reason, setReason] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const teachers = options.teachers.some((x) => x.id === lesson.teacher.id) ? options.teachers : [lesson.teacher, ...options.teachers];
   const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
 
-  async function submit() {
+  function validate(): Record<string, string> {
     const found: Record<string, string> = {};
     if (!reason.trim()) found.reason = t("agenda.correct.reasonRequired");
-    setErrors(found);
-    if (Object.keys(found).length) return;
+    return found;
+  }
+
+  // Erro de campo só depois de tentar enviar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Record<string, string> = { ...serverErrors, ...form.visible };
+
+  async function submit() {
+    setErrors({});
+    const invalid = form.touchAll();
+    if (invalid) return;
     setBusy(true);
     try {
       await editLesson(lesson.id, { scope: "THIS", date: lesson.date, startsAt: lesson.startsAt, endsAt: lesson.endsAt, teacherId, reason: reason.trim() });

@@ -66,8 +66,16 @@ export function Field({
 const CONTROL =
   "[color-scheme:light] dark:[color-scheme:dark] w-full rounded-md border border-input bg-card px-3 text-sm text-foreground placeholder:text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-danger-foreground disabled:opacity-50";
 
-export function Input({ className, ...rest }: React.ComponentProps<"input">) {
-  return <input {...rest} className={cn(CONTROL, "h-10", className)} />;
+/** `suffix` põe a unidade ("%", "dias") dentro do campo, à direita. */
+export function Input({ className, suffix, ...rest }: React.ComponentProps<"input"> & { suffix?: string }) {
+  const control = <input {...rest} className={cn(CONTROL, "h-10", suffix && "pr-14", className)} />;
+  if (!suffix) return control;
+  return (
+    <span className="relative block">
+      {control}
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{suffix}</span>
+    </span>
+  );
 }
 
 export function Select({ className, ...rest }: React.ComponentProps<"select">) {

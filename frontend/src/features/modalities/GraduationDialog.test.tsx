@@ -267,6 +267,20 @@ describe("GraduationDialog", () => {
     expect(puts).toEqual([]);
   });
 
+  it("CA6: grau máximo vai de 0 a 10 e idade de 0 a 120; o dígito a mais não entra", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR");
+    const { dialog } = await open();
+    const grau = await within(dialog).findByLabelText("Grau máximo do nível 1");
+    await user.clear(grau);
+    await user.type(grau, "11");
+    expect(grau).toHaveValue("1");
+    const idade = within(dialog).getByLabelText("Idade máxima do nível 1");
+    await user.clear(idade);
+    await user.type(idade, "121");
+    expect(idade).toHaveValue("12");
+  });
+
   it("CA6: título em caixa alta por CSS, interruptores com descrição, texto do padrão só no Jiu-Jitsu, tabela com alça e 'Voltar ao padrão' em breve", async () => {
     setup("COORDINATOR");
     const { dialog } = await open();

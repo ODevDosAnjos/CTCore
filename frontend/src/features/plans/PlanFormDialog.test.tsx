@@ -110,7 +110,9 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     const modality = await d.findByLabelText(/^Modalidade/);
     expect(d.queryByLabelText("Valor atual")).toBeNull();
     expect(d.queryByText(/Última alteração|Ainda sem alterações/)).toBeNull();
+    expect(modality).toBeDisabled(); // CA10: a modalidade só abre depois da unidade
     await user.selectOptions(d.getByLabelText(/^Unidade/), "u2");
+    expect(modality).toBeEnabled();
     expect(within(modality).getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha", "Judô"]);
     await user.selectOptions(d.getByLabelText(/^Unidade/), "u1");
     await user.type(d.getByLabelText(/^Nome/), "A");
@@ -121,7 +123,9 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     expect(sent).toEqual([]);
 
     await user.selectOptions(modality, "m2");
+    expect(d.queryByText("Escolha a modalidade.")).toBeNull(); // CA14: o erro some ao corrigir, sem novo envio
     await user.type(d.getByLabelText(/^Nome/), "bc");
+    expect(d.queryByText("Informe um nome de 2 a 60 caracteres.")).toBeNull();
     await user.type(d.getByLabelText(/^Valor mensal/), "123450");
     await user.selectOptions(d.getByLabelText("Frequência"), "3");
     await user.click(d.getByRole("switch", { name: "Vale também nas outras unidades" }));
@@ -130,6 +134,17 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(sent).toEqual([{ method: "POST", url: "/plans", body: { name: "Abc", valueCents: 123450, weeklyFrequency: 3, validOtherUnits: true, unitId: "u1", modalityId: "m2" } }]);
     await waitFor(() => expect(listCalls).toBeGreaterThan(before));
+  });
+
+  it("CA6: o valor mensal não passa de R$ 999.999,99", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText("Mensal 2x");
+    await user.click((await screen.findAllByRole("button", { name: "Novo plano" }))[0]);
+    const d = within(await dialog());
+    const value = d.getByLabelText(/^Valor mensal/);
+    await user.type(value, "999999999");
+    expect(value).toHaveValue("R$ 999.999,99");
   });
 
   it("CA9: 400 do servidor mostra o erro no campo e a janela continua aberta", async () => {

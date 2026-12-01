@@ -143,7 +143,10 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
     expect(within(dialog).getByText("Escolha o nível de cada modalidade marcada.")).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByLabelText("Nível em Jiu-Jitsu"), "Azul");
-    await user.selectOptions(within(dialog).getByLabelText("Grau em Jiu-Jitsu"), "2");
+    const grau = within(dialog).getByRole("group", { name: "Grau em Jiu-Jitsu" });
+    expect(within(grau).getByText("Nenhum")).toBeInTheDocument();
+    await user.click(within(grau).getByRole("button", { name: "Aumentar grau" }));
+    await user.click(within(grau).getByRole("button", { name: "Aumentar grau" }));
     await user.click(within(dialog).getByRole("switch", { name: "Aceita aparecer no diretório de academias" }));
     await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
     expect(within(dialog).getByText("Marque que o professor autorizou para aparecer no diretório.")).toBeInTheDocument();
@@ -231,7 +234,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     expect(within(dialog).getByRole("checkbox", { name: "Centro" })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: "Norte" })).not.toBeChecked();
     expect(within(dialog).getByLabelText("Nível em Jiu-Jitsu")).toHaveValue("l2");
-    expect(within(dialog).getByLabelText("Grau em Jiu-Jitsu")).toHaveValue("3");
+    expect(within(within(dialog).getByRole("group", { name: "Grau em Jiu-Jitsu" })).getByText("3º grau")).toBeInTheDocument();
     expect(within(dialog).getByText("AS")).toBeInTheDocument();
     expect(within(dialog).getByText("12 de 300")).toBeInTheDocument();
     await user.clear(name);

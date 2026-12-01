@@ -238,14 +238,14 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await openTab(user, "Lembretes");
     expect(screen.getByRole("switch", { name: "5 dias depois" })).toBeChecked();
     expect(screen.getByRole("switch", { name: "No dia do vencimento" })).not.toBeChecked();
-    expect(screen.getByLabelText("Dias depois no 1º lembrete")).toHaveValue(5);
+    expect(screen.getByLabelText("Dias depois no 1º lembrete")).toHaveValue("5");
   });
 
   it.each([
     ["Dias antes do vencimento", "", "Informe um número de 1 a 30."],
-    ["Dias antes do vencimento", "31", "Informe um número de 1 a 30."],
+    ["Dias antes do vencimento", "0", "Informe um número de 1 a 30."], // o campo só aceita dígitos até o limite: 31 vira 3
     ["Dias depois no 1º lembrete", "0", "Informe um número de 1 a 60."],
-    ["Dias depois no 2º lembrete", "61", "Informe um número de 1 a 60."],
+    ["Dias depois no 2º lembrete", "0", "Informe um número de 1 a 60."],
     ["Dias depois no 2º lembrete", "3", "Use um dia diferente do 1º lembrete depois."],
   ])("#638 CA8: %s com '%s' mostra a mensagem, marca a aba e não envia", async (label, value, message) => {
     setup("COORDINATOR", { path: `/configuracoes/unidades/${A}?aba=reminders` });

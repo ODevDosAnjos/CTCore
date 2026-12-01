@@ -1,7 +1,9 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Link2, Plus, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { NumberField } from "@/components/fields/fields";
 import { LastChange } from "@/components/LastChange";
 import { Modal } from "@/components/Modal";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -11,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Input, Select } from "@/components/ui/field";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
+import { LIMITS } from "@/lib/limits";
 import { createClass, updateClass, useClassOptions, type ClassDetail, type ClassInput, type ClassOptions } from "./useClasses";
 
 type FieldName = "unit" | "name" | "modality" | "ageRange" | "schedule" | "capacity" | "head" | "assistants" | "link" | "form";
@@ -70,7 +73,7 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
   const [query, setQuery] = useState("");
   const [link, setLink] = useState(klass?.groupLink ?? "");
   const [notify, setNotify] = useState(true);
-  const [errors, setErrors] = useState<Errors>(
+  const [serverErrors, setErrors] = useState<Errors>(
     headGone && klass
       ? { head: t(headCannotTeach ? "classes.form.headCannotTeach" : "classes.form.headGone", { name: klass.head.name, modality: klass.modality.name, unit: klass.unit.name }) }
       : {},
@@ -105,6 +108,10 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
   const freeDays = DAYS.filter((d) => !rows.some((r) => r.weekday === d));
   const addRow = () => freeDays.length && setRows((all) => [...all, { key: ++rowKey, weekday: freeDays[0], from: "19:00", to: "20:00" }]);
 
+  // Erro de campo só depois de tentar salvar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Errors = { ...serverErrors, ...form.visible };
+
   function validate(): Errors {
     const found: Errors = {};
     const n = name.trim();
@@ -116,15 +123,14 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
     if (schedule.length === 0) found.schedule = t("classes.form.scheduleRequired");
     else if (schedule.some((s) => !s.startsAt || !s.endsAt || s.endsAt <= s.startsAt)) found.schedule = t("classes.form.scheduleOrder");
     const cap = capacity.trim();
-    if (cap && !(/^\d+$/.test(cap) && Number(cap) >= 1 && Number(cap) <= 200)) found.capacity = t("classes.form.capacityInvalid");
+    if (cap && !(/^\d+$/.test(cap) && Number(cap) >= 1 && Number(cap) <= LIMITS.capacity.max)) found.capacity = t("classes.form.capacityInvalid");
     if (link.trim() && !/^https?:\/\/\S+$/.test(link.trim())) found.link = t("classes.form.linkInvalid");
     return found;
   }
 
   async function submit() {
-    const found = validate();
-    setErrors(found);
-    if (Object.keys(found).length) return;
+    setErrors({});
+    if (form.touchAll()) return;
     const input: ClassInput = {
       name: name.trim(),
       modalityId,
@@ -192,7 +198,7 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
               klass ? (
                 <Input {...c} value={klass.modality.name} readOnly />
               ) : (
-                <Select {...c} className="min-h-11" value={modalityId} onChange={(e) => pickModality(e.target.value)}>
+                <Select {...c} className="min-h-11" disabled={!unitId} value={modalityId} onChange={(e) => pickModality(e.target.value)}>
                   <option value="">{t("classes.form.choose")}</option>
                   {(unit?.modalities ?? []).map((m) => (
                     <option key={m.id} value={m.id}>
@@ -285,9 +291,15 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
         )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {!compact && (
-            <Field label={t("classes.form.capacity")} error={errors.capacity} hint={t("classes.form.capacityHelp")}>
-              {(c) => <Input {...c} type="number" inputMode="numeric" value={capacity} onChange={(e) => setCapacity(e.target.value)} />}
-            </Field>
+            <NumberField
+              label={t("classes.form.capacity")}
+              min={LIMITS.capacity.min}
+              max={LIMITS.capacity.max}
+              value={capacity === "" ? null : Number(capacity)}
+              error={errors.capacity}
+              hint={t("classes.form.capacityHelp")}
+              onChange={(v) => setCapacity(v === null ? "" : String(v))}
+            />
           )}
           <Field label={t("classes.form.head")} error={errors.head} hint={t("classes.form.teachersHelp")}>
             {(c) => (

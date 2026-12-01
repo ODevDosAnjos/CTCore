@@ -1,10 +1,11 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MoneyField } from "@/components/fields/fields";
+import { MoneyField, PercentField } from "@/components/fields/fields";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/banner";
+import { DegreeCounter } from "@/components/ui/degree-counter";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
@@ -29,7 +30,7 @@ const PROOF_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"]
 const MAX_PROOF = 5 * 1024 * 1024;
 
 // Bloco da graduação de origem (RN-GRA-09, RN-MAT-09): só aparece em modalidade com graduação ligada; o comprovante é enviado antes (D8).
-function OriginBlock({ studentId, draft, graduation, onChange }: { studentId: string; draft: ModalityDraft; graduation: Graduation; onChange: (m: ModalityDraft) => void }) {
+function OriginBlock({ studentId, draft, graduation, showProof, onChange }: { studentId: string; draft: ModalityDraft; graduation: Graduation; showProof: boolean; onChange: (m: ModalityDraft) => void }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.origin.";
   const [busy, setBusy] = useState(false);
@@ -68,13 +69,7 @@ function OriginBlock({ studentId, draft, graduation, onChange }: { studentId: st
       {o.on && (
         <>
           <p className="text-xs text-muted-foreground">{t("enrollmentWizard.modalities.originHint")}</p>
-          <PickSelect
-            label={t(`${k}degree`)}
-            blank="0"
-            value={o.degree}
-            onChange={(v) => setOrigin({ degree: v })}
-            options={Array.from({ length: (level?.maxDegree ?? 0) + 1 }, (_, i) => ({ id: String(i), name: String(i) }))}
-          />
+          <DegreeCounter label={t(`${k}degree`)} value={Number(o.degree) || 0} max={level?.maxDegree ?? 0} onChange={(n) => setOrigin({ degree: String(n) })} />
           <Text label={t(`${k}achievedOn`)} type="date" value={o.achievedOn} onChange={(v) => setOrigin({ achievedOn: v })} />
           <div>
             <label className="block text-sm font-medium" htmlFor={`proof-${draft.key}`}>
@@ -82,7 +77,7 @@ function OriginBlock({ studentId, draft, graduation, onChange }: { studentId: st
             </label>
             <input id={`proof-${draft.key}`} type="file" accept={PROOF_TYPES.join(",")} className="min-h-11 w-full" disabled={busy} onChange={(e) => void send(e.target.files?.[0])} />
             {o.proofName && <p className="text-sm">{t(`${k}proofSent`, { name: o.proofName })}</p>}
-            {graduation.requireOriginProof && !o.proofKey && <p className="text-sm text-muted-foreground">{t(`${k}proofNeeded`)}</p>}
+            {showProof && graduation.requireOriginProof && !o.proofKey && <p role="alert" className="text-sm text-danger-foreground">{t(`${k}proofNeeded`)}</p>}
             {error && (
               <Banner tone="danger">
                 {error}
@@ -95,7 +90,7 @@ function OriginBlock({ studentId, draft, graduation, onChange }: { studentId: st
   );
 }
 
-function BenefitBlock({ draft, onChange }: { draft: ModalityDraft; onChange: (m: ModalityDraft) => void }) {
+function BenefitBlock({ draft, planCents, onChange }: { draft: ModalityDraft; planCents?: number; onChange: (m: ModalityDraft) => void }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.benefit.";
   const b = draft.benefit;
@@ -115,9 +110,9 @@ function BenefitBlock({ draft, onChange }: { draft: ModalityDraft; onChange: (m:
       {b.on && (
         <>
           {b.type === "PERCENT" ? (
-            <Text label={t(`${k}percentValue`)} value={b.percent} inputMode="numeric" onChange={(v) => set({ percent: v })} />
+            <PercentField label={t(`${k}percentValue`)} initial={b.percent ? Number(b.percent) : null} onChange={(v) => set({ percent: v === null ? "" : String(v) })} />
           ) : (
-            <MoneyField label={t(`${k}amountValue`)} onChange={(v) => set({ amount: v })} />
+            <MoneyField label={t(`${k}amountValue`)} initial={b.amount} max={planCents} onChange={(v) => set({ amount: v })} />
           )}
           <Text label={t(`${k}reason`)} value={b.reason} onChange={(v) => set({ reason: v })} maxLength={200} />
           <Text label={t(`${k}decidedBy`)} value={b.decidedBy} onChange={(v) => set({ decidedBy: v })} maxLength={80} />
@@ -135,6 +130,7 @@ function ModalityCard({
   units,
   taken,
   errors,
+  showProof,
   onChange,
   onRemove,
 }: {
@@ -144,6 +140,7 @@ function ModalityCard({
   units: Choice[];
   taken: Set<string>;
   errors: Record<string, string>;
+  showProof: boolean;
   onChange: (m: ModalityDraft) => void;
   onRemove: () => void;
 }) {
@@ -203,11 +200,11 @@ function ModalityCard({
       {hasPlans && (
         <div className="grid gap-3 sm:grid-cols-2">
           <PickSelect label={t(`${k}plan`)} value={draft.planId} onChange={(v) => set({ planId: v })} options={plans.data!.items} error={errors.planId} />
-          <BenefitBlock draft={draft} onChange={onChange} />
+          <BenefitBlock draft={draft} planCents={plan?.valueCents} onChange={onChange} />
         </div>
       )}
       {draft.modalityId && graduation.status === "ready" && graduation.data?.enabled && (
-        <OriginBlock studentId={studentId} draft={draft} graduation={graduation.data} onChange={onChange} />
+        <OriginBlock studentId={studentId} draft={draft} graduation={graduation.data} showProof={showProof} onChange={onChange} />
       )}
       {plan?.valueCents !== undefined && <p className="text-sm font-medium">{monthlyText(t, plan.valueCents, draft.benefit)}</p>}
     </li>
@@ -221,6 +218,7 @@ export function StepModalities({
   takenModalityIds,
   modalities,
   errors,
+  showProof = false,
   onChange,
 }: {
   studentId: string;
@@ -228,6 +226,7 @@ export function StepModalities({
   takenModalityIds: Set<string>;
   modalities: ModalityDraft[];
   errors: Record<string, string>;
+  showProof?: boolean;
   onChange: (m: ModalityDraft[]) => void;
 }) {
   const { t } = useTranslation();
@@ -257,6 +256,7 @@ export function StepModalities({
             units={units.data!.units}
             taken={new Set([...taken].filter((id) => id !== m.modalityId))}
             errors={errors}
+            showProof={showProof}
             onChange={(next) => onChange(modalities.map((x) => (x.key === m.key ? next : x)))}
             onRemove={() => onChange(modalities.filter((x) => x.key !== m.key))}
           />

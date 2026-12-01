@@ -156,13 +156,22 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
     await user.clear(within(dialog).getByLabelText("Término de Segunda-feira"));
     await user.type(within(dialog).getByLabelText("Término de Segunda-feira"), "18:00");
-    await user.type(within(dialog).getByLabelText("Capacidade"), "0");
+    const capacidade = within(dialog).getByLabelText("Capacidade");
+    await user.type(capacidade, "31");
+    expect(capacidade).toHaveValue("3"); // o dígito que passa de 30 não entra
+    await user.clear(capacidade);
+    await user.type(capacidade, "0");
     await user.type(within(dialog).getByLabelText("Link do grupo de WhatsApp (opcional)"), "javascript:alert(1)");
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     expect(within(dialog).getByText("O término deve ser depois do início.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Informe um número de 1 a 200.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Informe um número de 1 a 30.")).toBeInTheDocument();
     expect(within(dialog).getByText("Informe um link começando com http:// ou https://.")).toBeInTheDocument();
     expect(sent).toEqual([]);
+    // CA14: o erro some ao corrigir, sem novo envio
+    const link = within(dialog).getByLabelText("Link do grupo de WhatsApp (opcional)");
+    await user.clear(link);
+    await user.type(link, "https://chat.example.com/x");
+    expect(within(dialog).queryByText("Informe um link começando com http:// ou https://.")).toBeNull();
   });
 
   it("erro 400 aparece no campo e 409 de nome aparece no campo nome", async () => {
@@ -205,7 +214,7 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     expect(within(dialog).getByLabelText("Modalidade")).toHaveAttribute("readonly");
     expect(within(dialog).queryByText("A unidade não muda depois de criada.")).toBeNull();
     expect(within(dialog).getByLabelText("Faixa etária")).toHaveValue("r1");
-    expect(within(dialog).getByLabelText("Capacidade")).toHaveValue(30);
+    expect(within(dialog).getByLabelText("Capacidade")).toHaveValue("30");
     expect(within(dialog).getByLabelText("Professor titular")).toHaveValue("t1");
     expect(within(dialog).getByRole("button", { name: "Remover João Lima" })).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Link do grupo de WhatsApp (opcional)")).toHaveValue("https://chat.example.com/grupo");

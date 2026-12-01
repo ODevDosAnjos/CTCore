@@ -11,10 +11,12 @@ import {
   type GraduationUpdate,
 } from "./useGraduation";
 import { Input } from "@/components/ui/field";
+import { NumberField } from "@/components/fields/fields";
 import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ComingSoon } from "@/components/ui/coming-soon";
 import { SwitchRow } from "@/features/units/SwitchRow";
+import { LIMITS } from "@/lib/limits";
 
 // Cor inicial de um nível novo: o token neutro do tema; o valor final é a cor que a pessoa escolhe.
 const neutralColor = () => getComputedStyle(document.documentElement).getPropertyValue("--subtle").trim();
@@ -278,41 +280,44 @@ function Editor({
                       {err(nameField, `level-name-error-${r.key}`)}
                     </td>
                     <td className="px-2 py-2">
-                      <Input
-                        id={`level-degree-${r.key}`}
-                        aria-label={t("modalities.graduation.maxDegree", { n })}
-                        type="number"
-                        min={0}
-                        max={10}
-                        className={`${input} w-16`}
-                        value={r.maxDegree}
-                        onChange={(e) => patch(i, { maxDegree: e.target.value })}
-                      />
+                      <div className="[&_label]:sr-only">
+                        <NumberField
+                          id={`level-degree-${r.key}`}
+                          label={t("modalities.graduation.maxDegree", { n })}
+                          min={LIMITS.maxDegree.min}
+                          max={LIMITS.maxDegree.max}
+                          className={`${input} w-16`}
+                          value={r.maxDegree === "" ? null : Number(r.maxDegree)}
+                          onChange={(v) => patch(i, { maxDegree: v === null ? "" : String(v) })}
+                        />
+                      </div>
                       {err(`levels[${i}].maxDegree`, `level-degree-error-${r.key}`)}
                     </td>
                     <td className="px-2 py-2">
                       <div className="flex items-center gap-1">
-                        <Input
-                          id={`level-min-${r.key}`}
-                          aria-label={t("modalities.graduation.minAge", { n })}
-                          type="number"
-                          min={0}
-                          max={120}
-                          className={`${input} w-16`}
-                          value={r.minAge}
-                          onChange={(e) => patch(i, { minAge: e.target.value })}
-                        />
+                        <div className="[&_label]:sr-only">
+                          <NumberField
+                            id={`level-min-${r.key}`}
+                            label={t("modalities.graduation.minAge", { n })}
+                            min={LIMITS.age.min}
+                            max={LIMITS.age.max}
+                            className={`${input} w-16`}
+                            value={r.minAge === "" ? null : Number(r.minAge)}
+                            onChange={(v) => patch(i, { minAge: v === null ? "" : String(v) })}
+                          />
+                        </div>
                         <span aria-hidden>–</span>
-                        <Input
-                          id={`level-max-${r.key}`}
-                          aria-label={t("modalities.graduation.maxAge", { n })}
-                          type="number"
-                          min={0}
-                          max={120}
-                          className={`${input} w-16`}
-                          value={r.maxAge}
-                          onChange={(e) => patch(i, { maxAge: e.target.value })}
-                        />
+                        <div className="[&_label]:sr-only">
+                          <NumberField
+                            id={`level-max-${r.key}`}
+                            label={t("modalities.graduation.maxAge", { n })}
+                            min={LIMITS.age.min}
+                            max={LIMITS.age.max}
+                            className={`${input} w-16`}
+                            value={r.maxAge === "" ? null : Number(r.maxAge)}
+                            onChange={(v) => patch(i, { maxAge: v === null ? "" : String(v) })}
+                          />
+                        </div>
                       </div>
                       {err(`levels[${i}].minAge`, `level-min-error-${r.key}`)}
                       {err(`levels[${i}].maxAge`, `level-max-error-${r.key}`)}

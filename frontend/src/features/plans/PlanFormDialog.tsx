@@ -1,5 +1,7 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LIMITS } from "@/lib/limits";
 import { MoneyField } from "@/components/fields/fields";
 import { formatMoney } from "@/components/fields/masks";
 import { LastChange } from "@/components/LastChange";
@@ -74,12 +76,16 @@ function Form({
   const [other, setOther] = useState(plan?.validOtherUnits ?? false);
   const [unpaid, setUnpaid] = useState<"KEEP" | "ADJUST">("KEEP");
   const [paidDifference, setPaidDifference] = useState(false);
-  const [errors, setErrors] = useState<Errors>({});
+  const [serverErrors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
   const validCents = cents !== null && cents >= 1 && cents <= 99_999_999;
   const valueChanged = !!plan && validCents && cents !== plan.valueCents;
   const impact = usePlanImpact(plan?.id, valueChanged ? cents : null);
+
+  // Erro de campo só depois de tentar salvar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Errors = { ...serverErrors, ...form.visible };
 
   function validate(): Errors {
     const found: Errors = {};
@@ -92,9 +98,9 @@ function Form({
   }
 
   async function submit() {
-    const found = validate();
-    setErrors(found);
-    if (Object.keys(found).length || cents === null) return;
+    setErrors({});
+    const invalid = form.touchAll();
+    if (invalid || cents === null) return;
     const input: PlanInput = {
       name: name.trim(),
       valueCents: cents,
@@ -180,7 +186,7 @@ function Form({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t(`${k}valueCurrent`)}>{(c) => <Input {...c} disabled value={formatMoney(plan.valueCents)} readOnly />}</Field>
               <div className="flex flex-col gap-1">
-                <MoneyField label={t(`${k}valueNew`)} required initial={plan.valueCents} onChange={setCents} />
+                <MoneyField label={t(`${k}valueNew`)} required initial={plan.valueCents} max={LIMITS.planCents} onChange={setCents} />
                 {errors.value && <p className="text-xs text-danger-foreground">{errors.value}</p>}
               </div>
             </div>
@@ -209,7 +215,7 @@ function Form({
               </Field>
               <Field label={t(`${k}modality`)} required error={errors.modality} hint={unit && unit.modalities.length === 0 ? t(`${k}noModalities`) : undefined}>
                 {(c) => (
-                  <Select {...c} value={modalityId} onChange={(e) => setModalityId(e.target.value)}>
+                  <Select {...c} disabled={!unitId} value={modalityId} onChange={(e) => setModalityId(e.target.value)}>
                     <option value="">{t(`${k}choose`)}</option>
                     {(unit?.modalities ?? []).map((m) => (
                       <option key={m.id} value={m.id}>
@@ -225,7 +231,7 @@ function Form({
               {frequencySelect}
             </div>
             <div className="flex flex-col gap-1">
-              <MoneyField label={t(`${k}valueNewCreate`)} required onChange={setCents} />
+              <MoneyField label={t(`${k}valueNewCreate`)} required max={LIMITS.planCents} onChange={setCents} />
               {errors.value && <p className="text-xs text-danger-foreground">{errors.value}</p>}
             </div>
           </>

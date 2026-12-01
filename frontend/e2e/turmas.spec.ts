@@ -68,6 +68,10 @@ test("@critical Coordenador cria uma turma", async ({ page }) => {
   await dialog.getByLabel("Nome da turma").fill("Muay Thai Noite");
   await dialog.getByLabel("Modalidade").selectOption({ label: "Judô" });
   await dialog.getByLabel("Professor titular").selectOption({ label: "João Pereira" });
+  // Issue 647: a capacidade vai de 1 a 30; o dígito que passa não entra.
+  await dialog.getByLabel("Capacidade").pressSequentially("31");
+  await expect(dialog.getByLabel("Capacidade")).toHaveValue("3");
+  await dialog.getByLabel("Capacidade").fill("25");
   await dialog.getByRole("button", { name: "Adicionar horário" }).click();
   await dialog.getByLabel("Dia do horário de Segunda-feira").selectOption({ label: "Sexta-feira" });
   await dialog.getByRole("button", { name: "Salvar turma" }).click();

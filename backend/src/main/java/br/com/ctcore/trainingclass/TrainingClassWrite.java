@@ -85,7 +85,7 @@ public class TrainingClassWrite {
         if (name.length() < 2 || name.length() > 80) throw new ApiValidationException("name", "de 2 a 80 caracteres");
         if (in.modalityId() == null) throw new ApiValidationException("modalityId", "obrigatório");
         if (in.headTeacherId() == null) throw new ApiValidationException("headTeacherId", "obrigatório");
-        if (in.capacity() != null && (in.capacity() < 1 || in.capacity() > 200)) throw new ApiValidationException("capacity", "de 1 a 200");
+        if (in.capacity() != null && (in.capacity() < 1 || in.capacity() > 30)) throw new ApiValidationException("capacity", "de 1 a 30");
         List<TrainingClasses.Slot> schedule = slots(in.schedule());
         Set<UUID> assistants = new LinkedHashSet<>();
         for (UUID a : in.assistantIds() == null ? List.<UUID>of() : in.assistantIds()) {

@@ -228,6 +228,7 @@ public class ChargeActions {
             if (in.amountCents() != null && found.size() > 1 && in.amountCents() != sum) throw new ApiValidationException("amountCents", "só muda com uma cobrança");
             long total = in.amountCents() == null ? sum : in.amountCents();
             if (total <= 0) throw new ApiValidationException("amountCents", "maior que zero");
+            if (total > OneOffCharges.MAX_CENTS) throw new ApiValidationException("amountCents", "até " + OneOffCharges.MAX_CENTS + " centavos");
             if (total < n) throw new ApiValidationException("installments", "ao menos 1 centavo por parcela");
             String zone = jdbc.sql("select timezone from unit where id = :id").param("id", head.unit()).query(String.class).single();
             if (first.isBefore(LocalDate.now(clock.withZone(ZoneId.of(zone))))) throw new ApiValidationException("firstDueOn", "não pode ser anterior a hoje");

@@ -1019,7 +1019,7 @@ const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): 
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const slots = b.schedule ?? [];
   if (slots.length === 0 || new Set(slots.map((s) => s.weekday)).size !== slots.length || slots.some((s) => !Number.isInteger(s.weekday) || s.weekday! < 1 || s.weekday! > 7 || !time.test(s.startsAt ?? "") || !time.test(s.endsAt ?? "") || s.endsAt! <= s.startsAt!)) return classBad("schedule");
-  if (b.capacity != null && (!Number.isInteger(b.capacity) || b.capacity < 1 || b.capacity > 200)) return classBad("capacity", "de 1 a 200");
+  if (b.capacity != null && (!Number.isInteger(b.capacity) || b.capacity < 1 || b.capacity > 30)) return classBad("capacity", "de 1 a 30");
   const link = (b.groupLink ?? "").trim() === "" ? undefined : b.groupLink!;
   if (link !== undefined && (link.length > 300 || link !== link.trim() || !/^https?:\/\/\S+$/.test(link))) return classBad("groupLink", "http ou https");
   // RN-TUR-05: ativo, da unidade e que ensina a modalidade da turma.
@@ -1272,6 +1272,7 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
       const { type, value } = m.benefit;
       if (type !== "PERCENT" && type !== "AMOUNT") return studentBad("type", "PERCENT ou AMOUNT");
       if (!Number.isInteger(value) || value! < 1 || (type === "PERCENT" && value! > 100)) return studentBad("value", "valor inválido");
+      if (type === "AMOUNT" && value! > plan.valueCents) return studentBad("value", "até o valor do plano");
       monthly = Math.max(0, plan.valueCents - benefitDiscount(type, value!, plan.valueCents));
     }
     modalities.push({ unitId: m.unitId!, modalityId: m.modalityId!, planId: plan.id, planName: plan.name, planCents: plan.valueCents, discountCents: plan.valueCents - monthly, monthlyCents: monthly });
@@ -1910,6 +1911,7 @@ const benefitTarget = async (body: BenefitBody, full: boolean) => {
   if (found instanceof Response) return found;
   const plan = mockPlans.find((p) => p.id === found.row.planId);
   if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
+  if (type === "AMOUNT" && value > plan.valueCents) return planBad("value", "até o valor do plano");
   if (full && body.validUntil && body.validUntil < new Date().toISOString().slice(0, 10)) return planBad("validUntil", "de hoje em diante");
   return { student: found.student, row: found.row, plan, type, value, reason, decidedBy };
 };
@@ -4588,6 +4590,7 @@ export const routes: Route[] = [
       const sum = originals.reduce((t, c) => t + c.amountCents, 0);
       const total = b.amountCents ?? sum;
       if (total !== sum && originals.length > 1) return studentBad("amountCents", "só pode mudar com uma única cobrança");
+      if (total > 10_000_000) return studentBad("amountCents", "até 10000000 centavos");
       if (total <= 0 || total < n) return studentBad("amountCents", "ao menos 1 centavo por parcela");
       const head = [...originals].sort((a, c) => a.dueOn.localeCompare(c.dueOn))[0];
       const group = crypto.randomUUID();

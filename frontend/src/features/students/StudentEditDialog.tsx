@@ -1,3 +1,4 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -107,12 +108,16 @@ function Form({ footer, student, onClose, onSaved }: { footer: HTMLElement | nul
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [photoNotice, setPhotoNotice] = useState<string>();
-  const [errors, setErrors] = useState<Errors>({});
+  const [serverErrors, setErrors] = useState<Errors>({});
   const [existing, setExisting] = useState<Existing>();
   const [busy, setBusy] = useState(false);
   // Dados já salvos, mas foto pendente: o envio da foto pode ser repetido sem salvar de novo (D6).
   const [saved, setSaved] = useState<StudentDetail>();
   const [photoFailed, setPhotoFailed] = useState(false);
+
+  // Erro de campo só depois de tentar salvar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Errors = { ...serverErrors, ...form.visible };
 
   function validate(): Errors {
     const found: Errors = {};
@@ -184,10 +189,9 @@ function Form({ footer, student, onClose, onSaved }: { footer: HTMLElement | nul
 
   async function submit(confirmDuplicate = false) {
     if (!saved) {
-      const found = validate();
-      setErrors(found);
+      setErrors({});
       setExisting(undefined);
-      if (Object.keys(found).length) return;
+      if (form.touchAll()) return;
     }
     setBusy(true);
     try {

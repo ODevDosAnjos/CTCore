@@ -14,7 +14,7 @@ import { AssistantSummary } from "./AssistantSummary";
 import { ageOf } from "./enrollmentFormat";
 import { FooterBar } from "./FooterBar";
 import { concludeEnrollment } from "./api";
-import { buildRequest, modalityReady, newModality } from "./request";
+import { buildRequest, modalityFilled, newModality, proofMissing } from "./request";
 import { StepBilling } from "./StepBilling";
 import { StepDone } from "./StepDone";
 import { StepModalities } from "./StepModalities";
@@ -40,6 +40,7 @@ function Wizard() {
   const [modalities, setModalities] = useState<ModalityDraft[]>(() => [{ ...newModality(), unitId: params.get("unidade") ?? "", modalityId: params.get("modalidade") ?? "" }]); // R18: o pedido de nova modalidade chega com unidade e modalidade
   const [drafts, setDrafts] = useState<Record<string, UnitDraft>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [tried, setTried] = useState(false); // tentou avançar com o comprovante pendente
   const [busy, setBusy] = useState(false);
   const [network, setNetwork] = useState(false);
   const [result, setResult] = useState<EnrollmentConcluded>();
@@ -73,7 +74,7 @@ function Wizard() {
 
   const valid = [
     true,
-    modalities.length > 0 && modalities.every(modalityReady),
+    modalities.length > 0 && modalities.every(modalityFilled),
     unitIds.every((id) => Boolean(full[id].dueDay) && (!full[id].feeExempt || full[id].feeExemptReason.trim().length >= 3)),
     true,
     true,
@@ -104,6 +105,7 @@ function Wizard() {
 
   const go = (n: number) => {
     setErrors({});
+    setTried(false);
     setStep(n);
   };
 
@@ -142,6 +144,7 @@ function Wizard() {
           takenModalityIds={new Set(active.map((m) => m.modality.id))}
           modalities={modalities}
           errors={errors}
+          showProof={tried}
           onChange={setModalities}
         />
       )}
@@ -186,7 +189,7 @@ function Wizard() {
               {t("common.back")}
             </Button>
             {step < 3 ? (
-              <Button type="button" className="min-h-11" disabled={!valid[step]} onClick={() => go(step + 1)}>
+              <Button type="button" className="min-h-11" disabled={!valid[step]} onClick={() => (step === 1 && modalities.some(proofMissing) ? setTried(true) : go(step + 1))}>
                 {t("enrollmentWizard.continue")}
                 <ArrowRight aria-hidden="true" />
               </Button>

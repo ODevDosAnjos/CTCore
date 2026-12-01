@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { LIMITS } from "@/lib/limits";
 import { MoneyField } from "@/components/fields/fields";
 import { Modal } from "@/components/Modal";
 import { ReasonField } from "@/components/ReasonField";
@@ -170,7 +171,7 @@ export function RenegotiateDialog({ charge, onClose, onDone }: { charge: ChargeR
         </div>
         {installments === 1 && (
           <div>
-            <MoneyField label={t(`${k}newValue`)} initial={total ?? original} onChange={setTotal} required />
+            <MoneyField label={t(`${k}newValue`)} initial={total ?? original} max={LIMITS.chargeCents} onChange={setTotal} required />
             {tried && missing.amount && <p className="text-xs text-danger-foreground">{missing.amount}</p>}
           </div>
         )}

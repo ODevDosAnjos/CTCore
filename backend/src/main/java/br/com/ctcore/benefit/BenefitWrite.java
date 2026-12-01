@@ -98,6 +98,11 @@ public class BenefitWrite {
         return raw.longValueExact();
     }
 
+    /** Issue 647: desconto em reais nunca passa do valor do plano (o valor do plano é o desconto integral). */
+    public static void withinPlan(String type, long value, long planCents) {
+        if (type.equals("AMOUNT") && value > planCents) throw new ApiValidationException("value", "até o valor do plano");
+    }
+
     static String text(String field, String raw, int min, int max) {
         String t = raw == null ? "" : raw.strip();
         if (t.length() < min || t.length() > max) throw new ApiValidationException(field, "de " + min + " a " + max + " caracteres");
@@ -137,6 +142,7 @@ public class BenefitWrite {
         long value = value(type, in.value());
         return transactions.execute(() -> {
             Target t = target(who, in.studentId(), in.modalityRowId(), false);
+            withinPlan(type, value, t.planCents());
             var current = benefits.findActive(who.organizationId(), in.modalityRowId());
             return new Preview(new PlanRef(t.planId(), t.planName(), t.planCents()), current.orElse(null),
                     Benefits.monthlyValueCents(type, value, t.planCents()), effectiveFrom(today(t.zone()), t.dueDay()).toString(), current.isPresent(),
@@ -156,6 +162,7 @@ public class BenefitWrite {
         Benefits.Row granted = transactions.execute(() -> {
             UUID org = who.organizationId();
             Target t = target(who, in.studentId(), in.modalityRowId(), true);
+            withinPlan(type, value, t.planCents());
             if (in.validUntil() != null && in.validUntil().isBefore(today(t.zone()))) {
                 throw new ApiValidationException("validUntil", "de hoje em diante");
             }

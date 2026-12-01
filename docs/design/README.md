@@ -74,6 +74,9 @@ Cada peça do canvas tem um componente em `frontend/src/components`. Tela nova u
 | Número de destaque | `Stat` | rótulo, valor, nota com tom |
 | Campo com rótulo, dica e erro | `Field` + `Input`, `Select`, `Textarea` | contador de caracteres no `Textarea` |
 | Caixa, opção e chave | `Checkbox`, `RadioCard`, `Switch` | `RadioCard` é a opção em cartão das janelas; `Switch` aceita `description` |
+| Valor, percentual e número | `MoneyField`, `PercentField`, `NumberField` | só dígitos (digitar, colar e apagar); o limite vem do contexto (`max`, `min`) e o que passaria dele não entra; `MoneyField` mostra "R$ 0,00" no vazio; `PercentField` é inteiro de 1 a 100 com "%" no campo; `NumberField` aceita `suffix` ("dias", "alunos"); erro ("Até R$ x", "De 1 a 30") só depois de sair do campo. Limites iguais aos do servidor em `frontend/src/lib/limits.ts` |
+| Grau de uma pessoa | `DegreeCounter` | "−" e "+" com o valor ao centro, de "Nenhum" ao grau máximo do nível; trocar o nível limita o grau; botões desabilitados nos extremos |
+| Erro de campo só depois de usar | `useFormErrors` | `error(nome)` só mostra para o campo que perdeu o foco (`touch`) ou depois de `touchAll()` (que leva o foco ao primeiro erro); o erro some quando o valor fica válido; campo opcional ou que depende de outra escolha não acusa antes de ser usado (RNF-50) |
 | Data | `DateField` | sobre o campo nativo (`date` ou `datetime-local`); o "dd/mm/aaaa" vem do navegador e o ícone acompanha o tema |
 | Arquivo | `FileField` | botão "Escolher arquivo" e nome do arquivo (texto do pt-BR.json); o `input` real fica no DOM |
 | Código em 6 caixas | `CodeInput` | um campo real (`one-time-code`, numérico) com 6 caixas desenhadas; colar preenche tudo; usado por `CodeField` |

@@ -11,11 +11,14 @@ export const benefitValue = (b: ModalityDraft["benefit"]): number | null => {
   return /^\d{1,3}$/.test(b.percent) && n >= 1 && n <= 100 ? n : null;
 };
 
-// Rascunho completo da modalidade (etapa 2); o servidor reconfere tudo.
-export const modalityReady = (m: ModalityDraft): boolean =>
+// Rascunho da modalidade preenchido (etapa 2), sem contar o comprovante; o servidor reconfere tudo.
+export const modalityFilled = (m: ModalityDraft): boolean =>
   Boolean(m.unitId && m.modalityId && m.primaryClassId && m.planId) &&
   (!m.benefit.on || (benefitValue(m.benefit) !== null && m.benefit.reason.trim().length >= 2 && m.benefit.decidedBy.trim().length >= 2)) &&
-  (!m.origin.on || (Boolean(m.origin.levelId) && (!m.origin.proofRequired || Boolean(m.origin.proofKey))));
+  (!m.origin.on || Boolean(m.origin.levelId));
+
+// Comprovante da graduação de origem exigido e ainda não enviado: só acusa ao tentar avançar (RNF-50).
+export const proofMissing = (m: ModalityDraft): boolean => m.origin.on && m.origin.proofRequired && !m.origin.proofKey;
 
 // Monta o pedido da prévia e da conclusão: um dia de vencimento por unidade, a taxa e a segunda cobrança só quando preenchidos.
 export function buildRequest(modalities: ModalityDraft[], drafts: Drafts): ConclusionRequest {

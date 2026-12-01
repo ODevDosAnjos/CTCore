@@ -2,6 +2,7 @@ import { useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowRight } from "lucide-react";
 import { CpfField, PhoneField } from "@/components/fields/fields";
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { isValidCpf, isValidPhone, onlyDigits } from "@/components/fields/masks";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Avatar } from "@/components/ui/avatar";
@@ -58,7 +59,7 @@ export function StepStudent({
   const [searched, setSearched] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<"error" | "forbidden" | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [possible, setPossible] = useState<StudentRef>();
   const [formError, setFormError] = useState<string>();
   const [photoNotice, setPhotoNotice] = useState<string>();
@@ -74,6 +75,10 @@ export function StepStudent({
   const setGuardian = (i: number, patch: Partial<StudentDraft["guardians"][number]>) =>
     onDraft((p) => ({ ...p, guardians: p.guardians.map((g, j) => (j === i ? { ...g, ...patch } : g)) }));
   const makeFinancial = (i: number) => onDraft((p) => ({ ...p, guardians: p.guardians.map((g, j) => ({ ...g, financial: j === i })) }));
+
+  // Erro de campo só depois de tentar avançar, e some assim que o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors = { ...serverErrors, ...form.visible };
 
   function validate() {
     const e: Record<string, string> = {};
@@ -140,9 +145,8 @@ export function StepStudent({
     setFormError(undefined);
     try {
       if (isValidCpf(draft.cpf) && searched !== draft.cpf && (await lookup()) !== "new") return;
-      const found = validate();
-      setErrors(found);
-      if (Object.keys(found).length > 0) return;
+      setErrors({});
+      if (form.touchAll()) return;
       setPossible(undefined);
       const body: StudentInput = {
         registeredUnitId: draft.unitId,

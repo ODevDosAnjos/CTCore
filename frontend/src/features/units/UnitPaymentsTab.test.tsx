@@ -23,6 +23,20 @@ describe("UnitPaymentsTab (R4)", () => {
     expect(draft()).toMatchObject({ enrollmentFeeEnabled: true, enrollmentFeeCents: 15000 });
   });
 
+  it("CA6: a taxa por meio não passa de R$ 1.000,00 e a de matrícula de R$ 1.000.000,00", async () => {
+    const user = userEvent.setup();
+    renderTab(tab(true));
+    const dinheiro = screen.getByLabelText("Dinheiro");
+    await user.clear(dinheiro);
+    await user.type(dinheiro, "1000001");
+    expect(dinheiro).toHaveValue("R$ 1.000,00");
+    await user.click(screen.getByRole("switch", { name: "Cobrar taxa de matrícula" }));
+    const taxa = screen.getByLabelText("Valor da taxa");
+    await user.clear(taxa);
+    await user.type(taxa, "1000000001");
+    expect(taxa).toHaveValue("R$ 1.000.000,00");
+  });
+
   it("CA9: desconectado mostra Desconectado, Reconectar desabilitado com Em breve e as quatro consequências", () => {
     renderTab(tab(false));
     expect(screen.getByText("Desconectado")).toBeInTheDocument();

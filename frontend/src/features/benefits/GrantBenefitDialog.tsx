@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MoneyField } from "@/components/fields/fields";
+import { MoneyField, PercentField } from "@/components/fields/fields";
 import { formatMoney } from "@/components/fields/masks";
 import { ReasonField } from "@/components/ReasonField";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { DateField } from "@/components/ui/date-field";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { StudentSearch } from "@/features/charges/StudentSearch";
 import { todayIso } from "@/features/charges/ChangeDueDialog";
@@ -44,7 +44,7 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
   const [studentId, setStudentId] = useState(fixed?.studentId ?? "");
   const [rowId, setRowId] = useState(fixed?.modalityRowId ?? "");
   const [type, setType] = useState<BenefitType>("PERCENT");
-  const [percent, setPercent] = useState("");
+  const [percent, setPercent] = useState<number | null>(null);
   const [amount, setAmount] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   const [decidedBy, setDecidedBy] = useState("");
@@ -54,10 +54,12 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
   const teachers = useResource<{ items: { id: string; name: string }[] }>("/teachers?status=ACTIVE&size=100&sort=name,asc");
   const { students, enrollment } = useStudentModalities(query, fixed ? "" : studentId);
 
-  const value = type === "PERCENT" ? (/^\d{1,3}$/.test(percent) && Number(percent) >= 1 && Number(percent) <= 100 ? Number(percent) : null) : amount;
+  const value = type === "PERCENT" ? (percent !== null && percent >= 1 ? percent : null) : amount;
   const preview = useBenefitPreview(studentId, rowId, type, value);
   // O aviso de substituição aparece ao escolher a modalidade, antes de digitar o valor (a prévia com 1% só diz se há benefício ativo).
   const check = useBenefitPreview(studentId, rowId, "PERCENT", rowId ? 1 : null);
+  // O desconto em reais nunca passa do valor do plano; ele vem da prévia que só pergunta pela modalidade.
+  const planCents = check.status === "ready" ? check.data.plan.valueCents : undefined;
   const modalities = (enrollment.data?.modalities ?? []).filter((m) => m.status === "ACTIVE" && m.canEdit);
   const canSubmit = preview.status === "ready" && reason.trim().length >= 2 && decidedBy.trim().length >= 2;
   const who = [account, ...(teachers.data?.items ?? []).map((x) => x.name)].filter((n, i, all) => n && all.indexOf(n) === i);
@@ -159,19 +161,13 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
             />
             <div className="grid gap-4 sm:grid-cols-3">
               {type === "PERCENT" ? (
-                <Field label={t(`${k}percent`)} error={errors.value}>
-                  {(c) => (
-                    <span className="relative flex items-center">
-                      <Input {...c} inputMode="numeric" className="pr-8" value={percent} onChange={(e) => setPercent(e.target.value.replace(/\D/g, "").slice(0, 3))} />
-                      <span aria-hidden className="pointer-events-none absolute right-3 text-sm text-muted-foreground">
-                        %
-                      </span>
-                    </span>
-                  )}
-                </Field>
+                <div>
+                  <PercentField label={t(`${k}percent`)} initial={percent} onChange={setPercent} />
+                  {errors.value && <p className="text-xs text-danger-foreground">{errors.value}</p>}
+                </div>
               ) : (
                 <div>
-                  <MoneyField key="amount" label={t(`${k}amount`)} initial={amount ?? undefined} onChange={setAmount} />
+                  <MoneyField key="amount" label={t(`${k}amount`)} initial={amount ?? undefined} max={planCents} onChange={setAmount} />
                   {errors.value && <p className="text-xs text-danger-foreground">{errors.value}</p>}
                 </div>
               )}

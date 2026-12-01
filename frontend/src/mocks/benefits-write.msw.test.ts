@@ -40,7 +40,7 @@ describe("conceder benefício x OpenAPI (RF-BEN-02, CA15)", () => {
   it("preview: 30%, R$ 50, R$ 200 e 100% sobre R$ 150; não grava", async () => {
     await login("ana@exemplo.com");
     const row = await enroll();
-    const cases: [string, number, number, boolean][] = [["PERCENT", 30, 10500, false], ["AMOUNT", 5000, 10000, false], ["AMOUNT", 20000, 0, true], ["PERCENT", 100, 0, true]];
+    const cases: [string, number, number, boolean][] = [["PERCENT", 30, 10500, false], ["AMOUNT", 5000, 10000, false], ["AMOUNT", 15000, 0, true], ["PERCENT", 100, 0, true]];
     for (const [type, value, monthly, high] of cases) {
       const p = await (await send("POST", "/benefits/preview", body(row, { type, value }))).json();
       expect(Object.keys(p).sort()).toEqual([...openapi.components.schemas.BenefitPreview.required].sort());
@@ -48,6 +48,17 @@ describe("conceder benefício x OpenAPI (RF-BEN-02, CA15)", () => {
       expect(p.effectiveFrom).toMatch(/^\d{4}-\d{2}$/);
     }
     expect((await (await send("GET", "/benefits")).json()).total).toBe(5);
+  });
+
+  it("desconto em reais acima do valor do plano é recusado (400 em value); o valor do plano inteiro vale (issue 647)", async () => {
+    await login("ana@exemplo.com");
+    const row = await enroll();
+    for (const path of ["/benefits/preview", "/benefits"]) {
+      const bad = await send("POST", path, body(row, { type: "AMOUNT", value: 15001 }));
+      expect(bad.status).toBe(400);
+      expect((await bad.json()).fields[0].field).toBe("value");
+    }
+    expect((await send("POST", "/benefits", body(row, { type: "AMOUNT", value: 15000 }))).status).toBe(201);
   });
 
   it("concede (201 no formato da lista), 409 sem confirmação, substitui com replaceExisting e dá o selo Bolsista", async () => {

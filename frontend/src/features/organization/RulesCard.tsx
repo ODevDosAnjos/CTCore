@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
-import { Field, Input } from "@/components/ui/field";
+import { NumberField } from "@/components/fields/fields";
 import { RadioCard } from "@/components/ui/radio-card";
-import type { NumericRule, RulesDraft } from "./rulesDraft";
+import { RANGES, type NumericRule, type RulesDraft } from "./rulesDraft";
 import type { CrossUnitTraining } from "./useOrganization";
 
 const CROSS: CrossUnitTraining[] = ["allowed", "denied", "plan"];
@@ -11,16 +11,18 @@ type Errors = Partial<Record<NumericRule | "crossUnitTraining", string>>;
 function NumberRule({ rule, unit, hint, draft, set, canEdit, error }: { rule: NumericRule; unit: "days" | "months"; hint?: boolean; draft: RulesDraft; set: (key: NumericRule, value: string) => void; canEdit: boolean; error?: string }) {
   const { t } = useTranslation();
   return (
-    <Field label={t(`organization.rules.${rule}`)} hint={hint && !error ? t(`organization.rules.${rule}Hint`) : undefined} error={error}>
-      {(c) => (
-        <span className="relative flex items-center">
-          <Input {...c} inputMode="numeric" autoComplete="off" disabled={!canEdit} value={draft[rule]} onChange={(e) => set(rule, e.target.value.trim())} className="pr-16" />
-          <span aria-hidden="true" className="pointer-events-none absolute right-3 text-[13px] text-muted-foreground">
-            {t(`organization.rules.${unit}`)}
-          </span>
-        </span>
-      )}
-    </Field>
+    <NumberField
+      label={t(`organization.rules.${rule}`)}
+      hint={hint && !error ? t(`organization.rules.${rule}Hint`) : undefined}
+      error={error}
+      min={RANGES[rule][0]}
+      max={RANGES[rule][1]}
+      suffix={t(`organization.rules.${unit}`)}
+      autoComplete="off"
+      disabled={!canEdit}
+      value={draft[rule] === "" ? null : Number(draft[rule])}
+      onChange={(v) => set(rule, v === null ? "" : String(v))}
+    />
   );
 }
 

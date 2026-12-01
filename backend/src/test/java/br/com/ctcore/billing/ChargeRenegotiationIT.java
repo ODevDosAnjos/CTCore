@@ -133,6 +133,7 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         bad(renegotiation(ids(a), null, null, 2, "x"), admin, "firstDueOn");
         bad(renegotiation(ids(a), null, today().minusDays(1).toString(), 2, "x"), admin, "firstDueOn");
         bad(renegotiation(ids(a), 0, first, 1, "x"), admin, "amountCents");
+        bad(renegotiation(ids(a), 10_000_001, first, 1, "x"), admin, "amountCents"); // teto da cobrança avulsa (issue 647)
         bad(renegotiation(ids(a), 2, first, 3, "x"), admin, "installments");
         bad(renegotiation("[]", null, first, 2, "x"), admin, "chargeIds");
         bad(renegotiation("[null]", null, first, 2, "x"), admin, "chargeIds");

@@ -158,10 +158,12 @@ describe("janela de turma x OpenAPI (RF-TUR-03, CA14)", () => {
     expect(created.status).toBe(201);
     expect(await created.json()).toMatchObject({ name: "Muay Thai Noite", status: "ACTIVE", capacity: 10, groupLink: "https://x.example.com/g" });
     expect(names(await (await list()).json())).toContain("Muay Thai Noite");
+    expect((await send("POST", "/classes", ok({ modalityId, name: "Limite 30", capacity: 30 }))).status).toBe(201);
+    expect(openapi.components.schemas.ClassInput.properties.capacity.maximum).toBe(30);
     const dup = await send("POST", "/classes", ok({ modalityId, name: "muay thai NOITE" }));
     expect(dup.status).toBe(409);
     expect((await dup.json()).fields[0].field).toBe("name");
-    for (const [over, field] of [[{ name: "A" }, "name"], [{ schedule: [] }, "schedule"], [{ capacity: 0 }, "capacity"], [{ groupLink: "javascript:x" }, "groupLink"], [{ headTeacherId: undefined }, "headTeacherId"], [{ headTeacherId: "00000000-0000-0000-0000-000000000503" }, "headTeacherId"]] as const) {
+    for (const [over, field] of [[{ name: "A" }, "name"], [{ schedule: [] }, "schedule"], [{ capacity: 0 }, "capacity"], [{ capacity: 31 }, "capacity"], [{ groupLink: "javascript:x" }, "groupLink"], [{ headTeacherId: undefined }, "headTeacherId"], [{ headTeacherId: "00000000-0000-0000-0000-000000000503" }, "headTeacherId"]] as const) {
       const bad = await send("POST", "/classes", ok({ modalityId, name: "Outra", ...over }));
       expect(bad.status).toBe(400);
       expect((await bad.json()).fields[0].field).toBe(field);

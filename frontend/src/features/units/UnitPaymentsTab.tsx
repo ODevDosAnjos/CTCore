@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CreditCard, Eye, OctagonAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { LIMITS } from "@/lib/limits";
 import { Card } from "@/components/Card";
 import { MoneyField } from "@/components/fields/fields";
 import { formatCpfCnpj, onlyDigits } from "@/components/fields/masks";
@@ -40,7 +41,7 @@ export function UnitPaymentsTab({ d, set, problems, errors, connected }: TabProp
   const setFee = (k: FeeKey) => (v: number | null) => set("fees")({ ...d.fees, [k]: v });
   const money = (k: FeeKey) => (
     <div className="[&_label]:sr-only">
-      <MoneyField label={t(`unitSettings.fees.${k}`)} initial={d.fees[k]} onChange={setFee(k)} />
+      <MoneyField label={t(`unitSettings.fees.${k}`)} initial={d.fees[k]} max={LIMITS.paymentFeeCents} onChange={setFee(k)} />
       <Err text={errors[`settings.feesCents.${k}`]} />
     </div>
   );
@@ -112,7 +113,7 @@ export function UnitPaymentsTab({ d, set, problems, errors, connected }: TabProp
         <div className="grid gap-3 sm:grid-cols-2">
           {COUNTER.map((k) => (
             <div key={k}>
-              <MoneyField label={t(`unitSettings.fees.${k}`)} initial={d.fees[k]} onChange={setFee(k)} />
+              <MoneyField label={t(`unitSettings.fees.${k}`)} initial={d.fees[k]} max={LIMITS.paymentFeeCents} onChange={setFee(k)} />
               <Err text={errors[`settings.feesCents.${k}`]} />
             </div>
           ))}
@@ -172,7 +173,7 @@ export function UnitPaymentsTab({ d, set, problems, errors, connected }: TabProp
           </fieldset>
           <SwitchRow label={t("unitSettings.enrollmentFee")} description={t("unitSettings.enrollmentFeeHelp")} checked={d.enrollmentFeeEnabled} onChange={set("enrollmentFeeEnabled")} />
           <div>
-            <MoneyField label={t("unitSettings.enrollmentFeeValue")} initial={d.enrollmentFeeCents} onChange={set("enrollmentFeeCents")} disabled={!d.enrollmentFeeEnabled} />
+            <MoneyField label={t("unitSettings.enrollmentFeeValue")} initial={d.enrollmentFeeCents} max={LIMITS.enrollmentFeeCents} onChange={set("enrollmentFeeCents")} disabled={!d.enrollmentFeeEnabled} />
             <Err text={errors["settings.enrollmentFeeCents"]} />
           </div>
         </div>

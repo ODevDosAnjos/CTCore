@@ -1,3 +1,4 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
@@ -32,12 +33,12 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
   const [onlyClass, setOnlyClass] = useState(false);
   const [classId, setClassId] = useState("");
   const [notify, setNotify] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const formId = useId();
   const empty = modalities.length === 0 || teachers.length === 0;
 
-  async function submit() {
+  function validate(): Record<string, string> {
     const found: Record<string, string> = {};
     if (!title.trim()) found.title = t("agenda.new.titleRequired");
     if (!modalityId) found.modalityId = t("agenda.new.modalityRequired");
@@ -45,8 +46,17 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
     if (!date) found.date = t("agenda.edit.dateRequired");
     if (!from || !to || to <= from) found.endsAt = t("agenda.edit.timeOrder");
     if (onlyClass && !classId) found.visibilityClassId = t("agenda.new.classRequired");
-    setErrors(found);
-    if (Object.keys(found).length) return;
+    return found;
+  }
+
+  // Erro de campo só depois de tentar enviar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Record<string, string> = { ...serverErrors, ...form.visible };
+
+  async function submit() {
+    setErrors({});
+    const invalid = form.touchAll();
+    if (invalid) return;
     setBusy(true);
     try {
       const created = await createLesson({ unitId: unit.id, title: title.trim(), modalityId, date, startsAt: from, endsAt: to, teacherId, ...(onlyClass ? { visibilityClassId: classId } : {}) });

@@ -107,6 +107,8 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
     expect(await field(await reneg([ids[0]], { firstDueOn: "2099-02-30" }))).toBe("firstDueOn");
     expect(await field(await reneg([ids[0]], { amountCents: 0 }))).toBe("amountCents");
     expect(await field(await reneg([ids[0]], { amountCents: 2 }))).toBe("amountCents");
+    expect(await field(await reneg([ids[0]], { amountCents: 10_000_001, installments: 1 }))).toBe("amountCents"); // teto da cobrança avulsa (issue 647)
+    expect(openapi.components.schemas.ChargeRenegotiateInput.properties.amountCents.maximum).toBe(10_000_000);
     expect(await field(await reneg([]))).toBe("chargeIds");
     expect(await field(await reneg([ids[0], ids[0]]))).toBe("chargeIds");
     expect(await field(await reneg([ids[0]], { reason: " " }))).toBe("reason");

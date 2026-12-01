@@ -1,3 +1,4 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useState } from "react";
 import { Select } from "@/components/ui/field";
 import { useTranslation } from "react-i18next";
@@ -30,10 +31,10 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
   const [emergencyName, setEmergencyName] = useState(e.name ?? "");
   const [emergencyRelationship, setEmergencyRelationship] = useState(e.relationship ?? "");
   const [emergencyPhone, setEmergencyPhone] = useState(onlyDigits(e.phone ?? ""));
-  const [errors, setErrors] = useState<Errors>({});
+  const [serverErrors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
-  async function submit() {
+  function validate(): Errors {
     const found: Errors = {};
     const need = (field: string, value: string) => !value.trim() && (found[field] = t(`${k}required`));
     need("street", street);
@@ -46,8 +47,17 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
     if (emergencyPhone && !isValidPhone(emergencyPhone)) found.emergencyPhone = t("fields.phoneInvalid");
     const filled = [emergencyName.trim(), emergencyRelationship.trim(), emergencyPhone].filter(Boolean).length;
     if (filled > 0 && filled < 3) found.emergencyName = t(`${k}emergencyAll`);
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    return found;
+  }
+
+  // Erro de campo só depois de tentar enviar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Errors = { ...serverErrors, ...form.visible };
+
+  async function submit() {
+    setErrors({});
+    const invalid = form.touchAll();
+    if (invalid) return;
     setBusy(true);
     try {
       await savePortalContact(studentId, {

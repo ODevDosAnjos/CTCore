@@ -477,13 +477,17 @@ describe("OrganizationSettingsPage: canvas, regras e Coordenação (R1, R5 a R8)
     setup("COORDINATOR", full);
     await ready();
     const days = screen.getByLabelText("Prazo para bloquear por atraso");
-    for (const bad of ["14", "91", "", "1,5"]) {
+    for (const bad of ["14", "91", ""]) {
       await user.clear(days);
       if (bad) await user.type(days, bad);
       expect(days).toHaveAttribute("aria-invalid", "true");
       expect(screen.getByText("Use um número inteiro de 15 a 90.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
     }
+    await user.clear(days);
+    await user.type(days, "1,5"); // só dígitos: vira 15, que vale
+    expect(days).toHaveValue("15");
+    expect(days).not.toHaveAttribute("aria-invalid");
     await user.clear(days);
     await user.type(days, "30");
     const months = screen.getByLabelText("Acesso de ex-aluno ao histórico");

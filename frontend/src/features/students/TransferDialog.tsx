@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { NumberField } from "@/components/fields/fields";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
-import { Text } from "@/features/units/Text";
 import { formatCurrency } from "@/lib/format";
 import { transferModality, useResource } from "./useStudentRecord";
 import { classLabel, monthLabel } from "./modalityDialogSummary";
@@ -104,7 +104,7 @@ export function TransferDialog({ studentId, enrollment, row, onClose, onDone }: 
                   {errors.dueDay && <p className="text-sm text-danger-foreground">{errors.dueDay}</p>}
                 </div>
               ) : (
-                <Text label={t(`${k}transfer.dueDayNumber`)} type="number" min={1} max={28} inputMode="numeric" value={day} onChange={setDay} error={errors.dueDay} />
+                <NumberField label={t(`${k}transfer.dueDayNumber`)} min={1} max={28} value={day === "" ? null : Number(day)} onChange={(v) => setDay(v === null ? "" : String(v))} error={errors.dueDay} />
               )}
             </>
           )}

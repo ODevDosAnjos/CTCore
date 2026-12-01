@@ -6,10 +6,11 @@ import { Banner } from "@/components/ui/banner";
 import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ComingSoon } from "@/components/ui/coming-soon";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Select } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { hrefOf } from "@/routes";
+import { NumberField } from "@/components/fields/fields";
 import { Err, Text } from "./Text";
 import { REMINDER_MAX, isReminderDay, type ReminderDayKey, type TabProps } from "./unitDraft";
 import { SwitchRow } from "./SwitchRow";
@@ -46,25 +47,18 @@ export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
                   <p className="text-sm font-medium">{title(key)}</p>
                   <p className="text-xs text-muted-foreground">{t(`unitSettings.reminderHelp.${key}`)}</p>
                   {key !== "due" && (
-                    <Field
-                      className="mt-2"
-                      label={t(`unitSettings.reminderDaysLabel.${key}`)}
-                      error={problems[`reminders.${key}`] ?? errors[`settings.reminders.${key}.days`]}
-                    >
-                      {(control) => (
-                        <Input
-                          {...control}
-                          type="number"
-                          inputMode="numeric"
-                          min={1}
-                          max={REMINDER_MAX[key]}
-                          className="w-24"
-                          value={d.reminders[key].days}
-                          disabled={!d.remindersEnabled}
-                          onChange={(event) => setDays(key, event.target.value)}
-                        />
-                      )}
-                    </Field>
+                    <div className="mt-2">
+                      <NumberField
+                        label={t(`unitSettings.reminderDaysLabel.${key}`)}
+                        min={1}
+                        max={REMINDER_MAX[key]}
+                        className="w-24"
+                        value={d.reminders[key].days === "" ? null : Number(d.reminders[key].days)}
+                        disabled={!d.remindersEnabled}
+                        error={problems[`reminders.${key}`] ?? errors[`settings.reminders.${key}.days`]}
+                        onChange={(v) => setDays(key, v === null ? "" : String(v))}
+                      />
+                    </div>
                   )}
                 </div>
                 <div className="flex items-center gap-4">

@@ -516,6 +516,16 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("Issue 647: desconto em reais acima do valor do plano é recusado na conclusão; o valor do plano inteiro vale")
+    void amountBenefitUpToPlan() throws Exception {
+        var t = tenant();
+        var o = offer(t, t.unitId(), 0);
+        var c = coordinator(t);
+        rejected(post(adult(t), "conclude", body(benefit(modality(o, 10), "AMOUNT", 20001)), c), 400, "value");
+        ok(post(adult(t), "conclude", body(benefit(modality(o, 10), "AMOUNT", 20000)), c), 201);
+    }
+
+    @Test
     @DisplayName("CA18, CA19, CA23: a conclusão cria a mensalidade cheia e a taxa, devolve charges e audita sem dados pessoais; isenção e bolsa de 100% não cobram")
     void firstCharges() throws Exception {
         var t = tenant();
