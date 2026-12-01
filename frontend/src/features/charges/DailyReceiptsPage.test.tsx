@@ -102,7 +102,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     expect(screen.queryByRole("button", { name: "Próximo dia" })).toBeNull();
   });
 
-  it("CA4, CA5, CA6: por meio com cartão somado, taxa e Total; por quem lançou com o portal; sem lista nem cartões de total", async () => {
+  it("CA4, CA5, CA6: por meio com cartão somado, taxa e Total; por quem criou com o sistema; sem lista nem cartões de total", async () => {
     setup();
     await ready();
     await screen.findByText("Total");
@@ -112,7 +112,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     expect(within(byMethod).getByText("Cartão pelo portal").closest("tr")).toHaveTextContent(/2.*110,00.*2,30/);
     expect(within(byMethod).getByText("Dinheiro").closest("tr")).toHaveTextContent(/2.*182,00.*—/);
     expect(within(byMethod).getByText("Total").closest("tr")).toHaveTextContent(/6.*410,00.*6,29/);
-    expect(within(byRegistrar).getByText("Portal (aluno pagou)").closest("tr")).toHaveTextContent(/4.*228,00/);
+    expect(within(byRegistrar).getByText("Sistema").closest("tr")).toHaveTextContent(/4.*228,00/);
     expect(within(byRegistrar).getByText("Ana Admin").closest("tr")).toHaveTextContent(/2.*182,00/);
     expect(screen.queryByText("Pagamentos do dia")).toBeNull();
     expect(screen.queryByText("Total recebido")).toBeNull();
@@ -154,7 +154,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     await ready();
     await screen.findByText("Total");
     expect(screen.queryAllByRole("table")).toHaveLength(0);
-    expect(await screen.findByText("Portal (aluno pagou)")).toBeInTheDocument();
+    expect(await screen.findByText("Sistema")).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);
   });
 });

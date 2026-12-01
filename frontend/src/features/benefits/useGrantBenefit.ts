@@ -21,7 +21,6 @@ export interface GrantBody {
   value: number;
   reason: string;
   reasonText?: string;
-  decidedBy: string;
   validUntil: string | null;
   replaceExisting: boolean;
   teacherId?: string;

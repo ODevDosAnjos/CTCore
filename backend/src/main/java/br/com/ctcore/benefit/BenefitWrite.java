@@ -42,7 +42,7 @@ public class BenefitWrite {
     static final int CHARGE_LEAD_DAYS = 10;
     static final String REPLACED = "Substituído por novo benefício";
 
-    public record Input(UUID studentId, UUID modalityRowId, String type, BigDecimal value, String reason, String reasonText, String decidedBy, LocalDate validUntil,
+    public record Input(UUID studentId, UUID modalityRowId, String type, BigDecimal value, String reason, String reasonText, LocalDate validUntil,
             Boolean replaceExisting, UUID teacherId) {}
 
     public record EndInput(String reason, String reasonText) {}
@@ -160,7 +160,6 @@ public class BenefitWrite {
         String type = type(in.type());
         long value = value(type, in.value());
         Clean why = Reasons.validate(Context.GRANT_BENEFIT, in.reason(), in.reasonText());
-        String decidedBy = text("decidedBy", in.decidedBy(), 2, 80);
         Object[] notice = new Object[2];
         Benefits.Row granted = transactions.execute(() -> {
             UUID org = who.organizationId();
@@ -189,10 +188,10 @@ public class BenefitWrite {
                 after.put("replacedBy", id.toString());
                 audit.record(new AuditEntry(actor(who), "benefit.ended", "benefit", old.id().toString(), t.unitId(), before, after, null, ip));
             }
-            jdbc.sql("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, "
-                    + "granted_by_account_id, valid_until, status, teacher_id, reason_code) values (:id, :org, :row, :student, :unit, :type, :value, :reason, :by, :granted, :until, 'ACTIVE', :teacher, :code)")
+            jdbc.sql("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, "
+                    + "granted_by_account_id, valid_until, status, teacher_id, reason_code) values (:id, :org, :row, :student, :unit, :type, :value, :reason, :granted, :until, 'ACTIVE', :teacher, :code)")
                     .param("id", id).param("org", org).param("row", in.modalityRowId()).param("student", in.studentId()).param("unit", t.unitId())
-                    .param("type", type).param("value", value).param("reason", why.text()).param("code", why.code()).param("by", decidedBy).param("granted", who.accountId())
+                    .param("type", type).param("value", value).param("reason", why.text()).param("code", why.code()).param("granted", who.accountId())
                     .param("until", in.validUntil()).param("teacher", in.teacherId()).update();
             Map<String, Object> after = new LinkedHashMap<>();
             after.put("studentId", in.studentId().toString());
@@ -201,7 +200,6 @@ public class BenefitWrite {
             after.put("value", value);
             after.put("validUntil", in.validUntil() == null ? null : in.validUntil().toString());
             after.put("reasonCode", why.code());
-            after.put("decidedBy", decidedBy);
             audit.record(AuditEntry.coded(actor(who), "benefit.granted", "benefit", id.toString(), t.unitId(), null, after, why, ip));
             if (high(type, value, t.planCents())) {
                 notice[0] = t.unitId();

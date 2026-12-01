@@ -27,7 +27,6 @@ const current: BenefitRow = {
   value: 50,
   reason: null,
   reasonText: "Atleta da equipe kids",
-  decidedBy: "Mestre",
   grantedBy: "Gestora",
   validUntil: "2026-12-31",
   status: "ACTIVE",
@@ -73,13 +72,12 @@ function setup(preview: Record<string, unknown> = previewOf(), post?: () => Resp
 
 const fill = async (user: ReturnType<typeof userEvent.setup>, percent = "70") => {
   await user.type(screen.getByLabelText("Percentual"), percent);
-  await user.selectOptions(await screen.findByRole("combobox", { name: /^Decidido por/ }), "Carla Mendes");
   await pickReason(user, screen, "OTHER", "Atleta da equipe");
 };
 const grant = () => screen.getByRole("button", { name: "Conceder benefício" });
 
 describe("janela Conceder benefício (RF-BEN-02)", () => {
-  it("CA7, CA8: campos do canvas, rodapé Lançado por e resumo com mês, aviso acima de 50%; confirma sem substituição", async () => {
+  it("CA1, CA7, CA8: campos do canvas, sem Decidido por nem Lançado por, e resumo com mês, aviso acima de 50%; confirma sem substituição", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = screen.getByRole("dialog", { name: "Conceder benefício em Jiu-Jitsu" });
@@ -88,7 +86,8 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(within(dialog).getByText("Percentual de 1 a 100%")).toBeInTheDocument();
     expect(within(dialog).getByText("Nunca deixa abaixo de zero")).toBeInTheDocument();
     expect(within(dialog).getByText("%")).toBeInTheDocument();
-    expect(await within(dialog).findByText("Lançado por Carla Mendes")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Lançado por/)).toBeNull();
+    expect(within(dialog).queryByRole("combobox", { name: /Decidido por/ })).toBeNull();
     expect(grant()).toBeDisabled();
     await fill(user);
     expect(await screen.findByText("Plano: Kids 2x · R$ 150,00")).toBeInTheDocument();
@@ -99,7 +98,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(screen.queryByText(/já tem/)).toBeNull();
     await user.click(grant());
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(granted).toEqual([{ studentId: "s1", modalityRowId: "m1", type: "PERCENT", value: 70, reason: "OTHER", reasonText: "Atleta da equipe", decidedBy: "Carla Mendes", validUntil: null, replaceExisting: false }]);
+    expect(granted).toEqual([{ studentId: "s1", modalityRowId: "m1", type: "PERCENT", value: 70, reason: "OTHER", reasonText: "Atleta da equipe", validUntil: null, replaceExisting: false }]);
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -247,27 +246,25 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
   });
 });
 
-describe("Decidido por e desconto de professor (RN-BEN-08, RN-PRO-08)", () => {
-  it("CA12: Decidido por lista a conta e os professores; o texto segue em decidedBy; o professor opcional envia teacherId", async () => {
+describe("Desconto de professor (RN-BEN-08, RN-PRO-08)", () => {
+  it("CA12: o professor opcional envia teacherId e o corpo não leva decidedBy", async () => {
     const user = userEvent.setup();
     server.use(http.get("/api/v1/teachers", () => HttpResponse.json({ items: [{ id: "t1", name: "Marcos Leão" }], page: 1, size: 100, total: 1 })));
     setup();
-    const decided = await screen.findByRole("combobox", { name: /^Decidido por/ });
-    await waitFor(() => expect(within(decided).getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha quem decidiu", "Carla Mendes", "Marcos Leão"]));
     await user.type(screen.getByLabelText("Percentual"), "70");
-    await user.selectOptions(decided, "Marcos Leão");
     await pickReason(user, screen, "OTHER", "Atleta");
     await user.selectOptions(await screen.findByLabelText("Desconto de professor (opcional)"), "t1");
     await screen.findByText("Nova mensalidade: R$ 45,00");
     await user.click(grant());
     await waitFor(() => expect(granted).toHaveLength(1));
-    expect(granted[0]).toMatchObject({ decidedBy: "Marcos Leão", teacherId: "t1" });
+    expect(granted[0]).toMatchObject({ teacherId: "t1" });
+    expect(granted[0]).not.toHaveProperty("decidedBy");
   });
 
   it("CA12: sem professores o campo opcional não existe", async () => {
     server.use(http.get("/api/v1/teachers", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })));
     setup();
-    await screen.findByRole("combobox", { name: /^Decidido por/ });
+    await screen.findByLabelText("Percentual");
     await waitFor(() => expect(screen.queryByLabelText("Desconto de professor (opcional)")).toBeNull());
   });
 });

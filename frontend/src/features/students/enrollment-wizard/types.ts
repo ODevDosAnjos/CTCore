@@ -7,7 +7,6 @@ export interface BenefitInput {
   value: number;
   reason: string;
   reasonText?: string;
-  decidedBy: string;
   validUntil?: string | null;
 }
 export interface OriginInput {
@@ -94,7 +93,6 @@ export interface BenefitDraft {
   percent: string;
   amount: number | null;
   reason: ReasonValue;
-  decidedBy: string;
   validUntil: string;
 }
 export interface OriginDraft {

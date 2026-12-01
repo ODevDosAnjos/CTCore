@@ -160,9 +160,9 @@ public class LessonWrite {
             }
             UUID id = UUID.randomUUID();
             jdbc.sql("insert into lesson (id, organization_id, unit_id, class_id, lesson_date, starts_at, ends_at, teacher_id, substitute, title, "
-                    + "modality_id, visibility_class_id) values (:id, :org, :unit, null, :date, :start, :end, :teacher, false, :title, :m, :v)")
+                    + "modality_id, visibility_class_id, created_by_account_id) values (:id, :org, :unit, null, :date, :start, :end, :teacher, false, :title, :m, :v, :by)")
                     .param("id", id).param("org", org).param("unit", in.unitId()).param("date", date).param("start", start).param("end", end)
-                    .param("teacher", in.teacherId()).param("title", title).param("m", in.modalityId()).param("v", in.visibilityClassId()).update();
+                    .param("teacher", in.teacherId()).param("title", title).param("m", in.modalityId()).param("v", in.visibilityClassId()).param("by", who.accountId()).update();
             Map<String, Object> next = new LinkedHashMap<>();
             next.put("unitId", in.unitId().toString());
             next.put("title", title);

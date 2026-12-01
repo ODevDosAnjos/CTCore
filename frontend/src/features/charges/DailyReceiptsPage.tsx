@@ -105,7 +105,7 @@ function Summary({ data }: { data: DailyReceipts }) {
         rows={registrarRows(data.byRegistrar)}
         narrow={narrow}
         name={(r) => r.id ?? "portal"}
-        cells={(r) => [r.name ?? t("charges.daily.portal"), r.count, r.count === 0 ? "—" : formatCurrency(r.totalCents)]}
+        cells={(r) => [r.name ?? t("format.system"), r.count, r.count === 0 ? "—" : formatCurrency(r.totalCents)]}
       />
     </div>
   );

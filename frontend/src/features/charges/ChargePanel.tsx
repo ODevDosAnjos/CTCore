@@ -71,7 +71,7 @@ function reminderKind(t: (k: string, o?: Record<string, unknown>) => string, r: 
 function Body({ d }: { d: ChargeDetail }) {
   const { t } = useTranslation();
   const { charge, composition } = d;
-  const h = d.origin || d.replacedBy.length > 0 || d.reason || d.reasonText || d.canceledAt;
+  const h = d.origin || d.replacedBy.length > 0 || d.reason || d.reasonText || d.canceledAt || d.renegotiatedAt;
   return (
     <div className="flex flex-col gap-6">
       {charge.status === "IN_REVIEW" && (
@@ -99,6 +99,7 @@ function Body({ d }: { d: ChargeDetail }) {
           </tr>
         </Table>
         <p className="text-xs text-muted-foreground">{t("charges.panel.compositionNote", { due: formatDate(charge.dueOn), created: formatDate(d.createdOn) })}</p>
+        <p className="text-xs text-muted-foreground">{t("charges.createdBy", { name: charge.createdBy?.name ?? t("format.system") })}</p>
       </Block>
 
       {h && (
@@ -117,6 +118,7 @@ function Body({ d }: { d: ChargeDetail }) {
               </>
             )}
             {(d.reason || d.reasonText) && <p className="break-words text-sm">{t("charges.panel.reason", { reason: reasonLabel(t, d.reason, d.reasonText) })}</p>}
+            {d.renegotiatedAt && <p className="text-sm">{t("charges.panel.renegotiated", { at: formatDateTime(d.renegotiatedAt), by: d.renegotiatedBy?.name ?? t("format.empty") })}</p>}
             {d.canceledAt && <p className="text-sm">{t("charges.panel.canceled", { at: formatDateTime(d.canceledAt), by: d.canceledBy?.name ?? t("format.empty") })}</p>}
           </div>
         </Block>
@@ -136,7 +138,7 @@ function Body({ d }: { d: ChargeDetail }) {
                 <td className={`${TD} break-words`}>
                   {t(`payments.method.${p.method}`)}
                   {p.observation && <span className="text-muted-foreground"> · {p.observation}</span>}
-                  <span className="block text-xs text-muted-foreground">{t("charges.panel.registeredBy", { name: p.registeredBy?.name ?? t(`charges.panel.origins.${p.origin}`) })}</span>
+                  <span className="block text-xs text-muted-foreground">{t("charges.createdBy", { name: p.registeredBy?.name ?? t("format.system") })}</span>
                   {p.status === "REFUNDED" && <span className="block text-xs">{t("charges.status.REFUNDED")}</span>}
                 </td>
                 <td className={`${TD} text-right tabular-nums`}>{formatCurrency(p.amountCents)}</td>

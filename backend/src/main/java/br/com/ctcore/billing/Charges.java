@@ -41,7 +41,7 @@ public class Charges {
 
     /** {@code daysLate}: dias entre o vencimento e hoje (data do fuso da unidade); nulo fora de OVERDUE. */
     public record Row(UUID id, StudentRef student, Named unit, String type, Named modality, LocalDate referenceMonth, String description, long amountCents,
-            LocalDate dueOn, String status, PaymentRef payment, Integer daysLate) {}
+            LocalDate dueOn, String status, PaymentRef payment, Integer daysLate, Named createdBy) {}
 
     public record Counts(long overdue, long dueToday, long inReview, long paidMonth, long all) {}
 
@@ -88,7 +88,7 @@ public class Charges {
             + "join student s on s.organization_id = c.organization_id and s.id = c.student_id "
             + "left join payment p on p.organization_id = c.organization_id and p.charge_id = c.id and p.status = 'CONFIRMED' "
             + "left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id "
-            + "left join modality md on md.id = em.modality_id ";
+            + "left join modality md on md.id = em.modality_id left join account cb on cb.id = c.created_by_account_id ";
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -192,7 +192,7 @@ public class Charges {
     }
 
     static final String COLUMNS = "c.id, s.id, s.name, s.photo, u.id, u.name, c.type, md.id, md.name, c.reference_month, c.description, c.amount_cents, c.due_on, "
-            + SITUATION + ", p.method, p.paid_at, p.amount_cents, (case when " + SITUATION + " = 'OVERDUE' then " + today("u") + " - c.due_on end)";
+            + SITUATION + ", p.method, p.paid_at, p.amount_cents, (case when " + SITUATION + " = 'OVERDUE' then " + today("u") + " - c.due_on end), cb.id, cb.name";
 
     private Row map(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         UUID modality = rs.getObject(8, UUID.class);
@@ -200,7 +200,8 @@ public class Charges {
         return new Row(rs.getObject(1, UUID.class), new StudentRef(rs.getObject(2, UUID.class), rs.getString(3), students.photoUrl(rs.getString(4))),
                 new Named(rs.getObject(5, UUID.class), rs.getString(6)), rs.getString(7), modality == null ? null : new Named(modality, rs.getString(9)),
                 rs.getObject(10, LocalDate.class), rs.getString(11), rs.getLong(12), rs.getObject(13, LocalDate.class), rs.getString(14),
-                method == null ? null : new PaymentRef(method, rs.getObject(16, OffsetDateTime.class), rs.getLong(17)), rs.getObject(18, Integer.class));
+                method == null ? null : new PaymentRef(method, rs.getObject(16, OffsetDateTime.class), rs.getLong(17)), rs.getObject(18, Integer.class),
+                rs.getObject(19, UUID.class) == null ? null : new Named(rs.getObject(19, UUID.class), rs.getString(20)));
     }
 
     /** A linha da lista de uma cobrança (situação calculada hoje); chamar dentro da transação da organização. */

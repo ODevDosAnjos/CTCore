@@ -19,7 +19,6 @@ const benefit: BenefitRow = {
   value: 3000,
   reason: null,
   reasonText: "Indicou 2 alunos",
-  decidedBy: "Carla Mendes",
   grantedBy: "Gestora",
   validUntil: "2026-11-30",
   status: "ACTIVE",

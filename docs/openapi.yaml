@@ -2392,7 +2392,7 @@ paths:
       summary: Concede o benefício a uma modalidade da matrícula (RF-BEN-02). Coordenador e Administrador.
       description: |
         Grava o benefício `ACTIVE` na modalidade ativa do aluno. `type` `PERCENT` (inteiro de 1 a 100) ou `AMOUNT` (centavos inteiros de 1 a 99999999);
-        `reason` é um código de conceder benefício (ATHLETE_SCHOLARSHIP, ACADEMY_TEACHER, FAMILY, PARTNERSHIP, FINANCIAL_SITUATION, PROMOTION ou OTHER) e `reasonText` (3 a 200) só com `OTHER`; `decidedBy` de 2 a 80 caracteres; `validUntil` nulo ou de hoje em diante no fuso da unidade. O lançador é a conta da
+        `reason` é um código de conceder benefício (ATHLETE_SCHOLARSHIP, ACADEMY_TEACHER, FAMILY, PARTNERSHIP, FINANCIAL_SITUATION, PROMOTION ou OTHER) e `reasonText` (3 a 200) só com `OTHER`; `validUntil` nulo ou de hoje em diante no fuso da unidade. O lançador é a conta da
         sessão (campos extras são ignorados). Havendo benefício ativo na modalidade, só com `replaceExisting` verdadeiro: o atual é encerrado
         ("Substituído por novo benefício") na mesma transação; senão 409 e nada muda. Grava `benefit.granted` (e `benefit.ended`). O Administrador
         só concede em unidade dele (senão 403); aluno ou modalidade inexistente, encerrada, de outro aluno ou de outra organização: 404.
@@ -5004,7 +5004,7 @@ components:
         trialClasses: { type: integer, minimum: 0, description: Aulas experimentais marcadas; 0 até a Sprint 18. }
     LessonDetail:
       type: object
-      required: [id, date, startsAt, endsAt, status, cancelReason, cancelReasonCode, class, title, visibilityClass, unit, modality, teacher, head, substitute, activeStudents, trialClasses, groupLink, canEdit, canCancel, canViewClass, followingEdited, followingCount, followingUntil]
+      required: [id, date, startsAt, endsAt, status, cancelReason, cancelReasonCode, class, title, visibilityClass, unit, modality, teacher, head, substitute, activeStudents, trialClasses, groupLink, canEdit, canCancel, canViewClass, followingEdited, followingCount, followingUntil, createdBy]
       properties:
         id: { type: string, format: uuid }
         date: { type: string, format: date }
@@ -5030,6 +5030,7 @@ components:
         followingEdited: { type: integer, minimum: 0, description: "Aulas seguintes da turma, ainda agendadas, alteradas à mão ou com substituto gravado, que editar \"esta e as seguintes\" (RN-AGE-04) atingiria: data e horário mudam, e as com substituto mantêm o substituto; 0 na aula avulsa." }
         followingCount: { type: integer, minimum: 0, description: "Aulas da turma ainda não iniciadas e não canceladas que editar \"esta e as seguintes\" gravaria, contando a atual (mesmo corte de `followingEdited`); 0 na aula avulsa." }
         followingUntil: { type: string, format: date, nullable: true, description: "Data da última dessas aulas (a da própria aula, se não há seguintes); nula na aula avulsa." }
+        createdBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, description: "Conta que criou a aula avulsa (RNF-46); nulo na aula gerada da turma e na aula avulsa antiga (a tela escreve 'Sistema')." }
     LessonCreateInput:
       type: object
       required: [unitId, title, modalityId, date, startsAt, endsAt, teacherId]
@@ -5096,7 +5097,7 @@ components:
         sentAt: { type: string, format: date-time, nullable: true, description: Instante do envio do comunicado do dia; nulo antes do envio. }
     NoClassDayItem:
       type: object
-      required: [id, unit, startsOn, endsOn, reason, reasonText, origin, allClasses, classes, notice, cancelledLessons, canEdit, unitsInBatch]
+      required: [id, unit, startsOn, endsOn, reason, reasonText, origin, allClasses, classes, notice, cancelledLessons, canEdit, unitsInBatch, createdBy]
       properties:
         id: { type: string, format: uuid }
         unit: { $ref: '#/components/schemas/ClassRef' }
@@ -5111,6 +5112,7 @@ components:
         cancelledLessons: { type: integer }
         canEdit: { type: boolean, description: Dica; verdadeiro só se o início é depois de hoje. }
         unitsInBatch: { type: integer, minimum: 1, description: Quantas unidades receberam o mesmo lançamento (1 para dia antigo ou de uma unidade). }
+        createdBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, description: "Conta que lançou o dia (RNF-46); nulo no dia gerado pelo sistema (a tela escreve 'Sistema')." }
     NoClassDaySuggestion:
       type: object
       required: [code, date, affectedLessons, dayId]
@@ -5329,7 +5331,7 @@ components:
                   changedBy: { type: string, nullable: true }
     BenefitRow:
       type: object
-      required: [id, student, unit, modality, type, value, reason, reasonText, decidedBy, grantedBy, validUntil, status, high, monthlyValueCents, planValueCents, nextChargeMonth]
+      required: [id, student, unit, modality, type, value, reason, reasonText, grantedBy, validUntil, status, high, monthlyValueCents, planValueCents, nextChargeMonth]
       properties:
         id: { type: string, format: uuid }
         student: { $ref: '#/components/schemas/ClassRef' }
@@ -5339,7 +5341,6 @@ components:
         value: { type: integer, format: int64, description: 'Percentual inteiro de 1 a 100 em PERCENT; centavos em AMOUNT.' }
         reason: { type: string, nullable: true, description: "Código do motivo; nulo em benefício antigo (texto livre, só em `reasonText`)." }
         reasonText: { type: string, nullable: true, description: "Texto do `OTHER` (ou o texto antigo); nulo nos demais." }
-        decidedBy: { type: string }
         grantedBy: { type: string, nullable: true, description: Nome da conta que lançou. }
         validUntil: { type: string, format: date, nullable: true, description: Nulo é sem prazo; vale até o fim do dia. }
         status: { type: string, enum: [ACTIVE, EXPIRED, ENDED] }
@@ -5359,11 +5360,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/BenefitPreviewInput'
         - type: object
-          required: [reason, decidedBy]
+          required: [reason]
           properties:
             reason: { type: string, enum: [ATHLETE_SCHOLARSHIP, ACADEMY_TEACHER, FAMILY, PARTNERSHIP, FINANCIAL_SITUATION, PROMOTION, OTHER] }
             reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
-            decidedBy: { type: string, minLength: 2, maxLength: 80 }
             validUntil: { type: string, format: date, nullable: true, description: 'Nulo é sem prazo; senão hoje ou depois, no fuso da unidade.' }
             replaceExisting: { type: boolean, description: 'Confirma encerrar o benefício ativo da modalidade (D3). Sem isso, havendo ativo, 409.' }
             teacherId: { type: string, format: uuid, nullable: true, description: 'Marca o benefício como desconto de professor (RN-PRO-08); professor ativo da organização, senão 404. Inativar o professor encerra o benefício.' }
@@ -6009,7 +6009,7 @@ components:
       description: Situação calculada na leitura pela data do fuso da unidade (RF-COB-01).
     ChargeRow:
       type: object
-      required: [id, student, unit, type, modality, referenceMonth, description, amountCents, dueOn, status, payment, daysLate]
+      required: [id, student, unit, type, modality, referenceMonth, description, amountCents, dueOn, status, payment, daysLate, createdBy]
       properties:
         id: { type: string, format: uuid }
         student:
@@ -6028,6 +6028,7 @@ components:
         dueOn: { type: string, format: date }
         status: { $ref: '#/components/schemas/ChargeSituation' }
         daysLate: { type: integer, nullable: true, minimum: 1, description: Dias entre o vencimento e hoje (data do fuso da unidade); nulo fora de OVERDUE. }
+        createdBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, description: "Conta que criou a cobrança (avulsa, renegociação, antecipação; RNF-46); nulo na gerada pelo sistema (a tela escreve 'Sistema')." }
         payment:
           type: object
           nullable: true
@@ -6261,7 +6262,7 @@ components:
               result: { type: string, enum: [SENT, NO_ADDRESS, EMAIL_PROBLEM, NOT_OPEN, RECENT] }
     ChargeDetail:
       type: object
-      required: [charge, createdOn, toleranceDays, composition, payer, origin, replacedBy, reason, reasonText, canceledAt, canceledBy, payments, reminders, actions]
+      required: [charge, createdOn, toleranceDays, composition, payer, origin, replacedBy, reason, reasonText, canceledAt, canceledBy, renegotiatedBy, renegotiatedAt, payments, reminders, actions]
       properties:
         charge: { $ref: '#/components/schemas/ChargeRow' }
         createdOn: { type: string, format: date, description: "Data em que a cobrança foi gerada, no fuso da unidade." }
@@ -6289,6 +6290,8 @@ components:
         reasonText: { type: string, nullable: true, description: "Texto do `OTHER` (ou o texto antigo); nulo nos demais." }
         canceledAt: { type: string, format: date-time, nullable: true }
         canceledBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+        renegotiatedBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, description: Conta que renegociou a cobrança original (RNF-46); nulo se não foi renegociada. }
+        renegotiatedAt: { type: string, format: date-time, nullable: true }
         payments:
           type: array
           items:
@@ -6465,13 +6468,12 @@ components:
         modalities: { type: array, items: { $ref: '#/components/schemas/EnrollmentModality' } }
     EnrollmentBenefitInput:
       type: object
-      required: [type, value, reason, decidedBy]
+      required: [type, value, reason]
       properties:
         type: { type: string, enum: [PERCENT, AMOUNT] }
         value: { type: integer, description: 'Percentual de 1 a 100 ou centavos (em AMOUNT, até o valor do plano escolhido; acima dá 400 em `value`).' }
         reason: { type: string, enum: [ATHLETE_SCHOLARSHIP, ACADEMY_TEACHER, FAMILY, PARTNERSHIP, FINANCIAL_SITUATION, PROMOTION, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
-        decidedBy: { type: string }
         validUntil: { type: string, format: date, nullable: true }
         teacherId: { type: string, format: uuid, nullable: true }
     EnrollmentOriginInput:

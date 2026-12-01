@@ -130,8 +130,8 @@ class PlanSummaryIT extends OrganizationBase {
             adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, t.orgId(), student);
             adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, due_day, status, started_at) "
                     + "values (?, ?, ?, ?, ?, ?, ?, ?, 5, 'ACTIVE', now())", row, t.orgId(), enrollment, student, unit, modality, klass, plan);
-            adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, valid_until, status, ended_at) "
-                    + "values (gen_random_uuid(), ?, ?, ?, ?, ?, ?, 'Motivo', 'Mestre', ?, " + s[2] + ", ?, case when ? = 'ENDED' then now() end)",
+            adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, valid_until, status, ended_at) "
+                    + "values (gen_random_uuid(), ?, ?, ?, ?, ?, ?, 'Motivo', ?, " + s[2] + ", ?, case when ? = 'ENDED' then now() end)",
                     t.orgId(), row, student, unit, s[0], Long.parseLong(s[1]), account, s[3], s[3]);
         }
         var coord = body(get("", who(t, Role.COORDINATOR))).get("benefits");

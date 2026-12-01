@@ -22,6 +22,8 @@ export interface NoClassDayItem {
   cancelledLessons: number;
   canEdit: boolean;
   unitsInBatch: number;
+  /** Conta que lançou o dia; nulo quando o sistema o gerou (a tela escreve "Sistema"). */
+  createdBy?: Choice | null;
 }
 
 export type NoticeMode = "NONE" | "NOW" | "SCHEDULED";

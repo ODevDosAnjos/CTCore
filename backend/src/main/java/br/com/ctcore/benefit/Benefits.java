@@ -26,7 +26,7 @@ import org.springframework.stereotype.Service;
 public class Benefits {
     public record Ref(UUID id, String name) {}
 
-    public record Row(UUID id, Ref student, Ref unit, Ref modality, String type, long value, String reason, String reasonText, String decidedBy, String grantedBy,
+    public record Row(UUID id, Ref student, Ref unit, Ref modality, String type, long value, String reason, String reasonText, String grantedBy,
             LocalDate validUntil, String status, boolean high, long monthlyValueCents, long planValueCents, String nextChargeMonth) {}
 
     public record Counts(long active, long high, long closed) {}
@@ -44,7 +44,7 @@ public class Benefits {
             + "join unit u on u.id = b.unit_id";
     private static final String FULL_FROM = FROM_SQL + " join student s on s.id = b.student_id join modality m on m.id = em.modality_id "
             + "join account a on a.id = b.granted_by_account_id";
-    private static final String SELECT = "select b.id, s.id, s.name, u.id, u.name, m.id, m.name, b.type, b.value, b.reason_code, b.reason, b.decided_by, a.name, b.valid_until, "
+    private static final String SELECT = "select b.id, s.id, s.name, u.id, u.name, m.id, m.name, b.type, b.value, b.reason_code, b.reason, a.name, b.valid_until, "
             + STATUS_SQL + ", " + HIGH_SQL + ", p.value_cents, em.due_day, (now() at time zone u.timezone)::date";
 
     private final JdbcClient jdbc;
@@ -124,9 +124,9 @@ public class Benefits {
     private static Row mapRow(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         return new Row(rs.getObject(1, UUID.class), new Ref(rs.getObject(2, UUID.class), rs.getString(3)),
                 new Ref(rs.getObject(4, UUID.class), rs.getString(5)), new Ref(rs.getObject(6, UUID.class), rs.getString(7)),
-                rs.getString(8), rs.getLong(9), rs.getString(10), rs.getString(11), rs.getString(12), rs.getString(13), rs.getObject(14, LocalDate.class),
-                rs.getString(15), rs.getBoolean(16), monthlyValueCents(rs.getString(8), rs.getLong(9), rs.getLong(17)), rs.getLong(17),
-                BenefitWrite.effectiveFrom(rs.getObject(19, LocalDate.class), rs.getInt(18)).toString());
+                rs.getString(8), rs.getLong(9), rs.getString(10), rs.getString(11), rs.getString(12), rs.getObject(13, LocalDate.class),
+                rs.getString(14), rs.getBoolean(15), monthlyValueCents(rs.getString(8), rs.getLong(9), rs.getLong(16)), rs.getLong(16),
+                BenefitWrite.effectiveFrom(rs.getObject(18, LocalDate.class), rs.getInt(17)).toString());
     }
 
     private static String enumValue(String field, String raw, Set<String> allowed) {

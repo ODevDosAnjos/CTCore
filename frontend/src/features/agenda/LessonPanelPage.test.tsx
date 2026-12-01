@@ -184,6 +184,24 @@ describe("LessonPanelPage", () => {
     expect(screen.queryByRole("button", { name: "Cancelar aula" })).toBeNull();
   });
 
+  it("CA9 (649): aula avulsa mostra Criado por com a conta", async () => {
+    setup({ lesson: detail({ class: null, title: "Seminário", createdBy: { id: "a1", name: "Ana Coord" } }) });
+    await screen.findByRole("heading", { name: "Seminário", level: 2 });
+    expect(within(screen.getByRole("dialog")).getByText("Criado por").nextElementSibling).toHaveTextContent("Ana Coord");
+  });
+
+  it("CA9 (649): aula avulsa sem conta mostra Sistema", async () => {
+    setup({ lesson: detail({ class: null, title: "Seminário", createdBy: null }) });
+    await screen.findByRole("heading", { name: "Seminário", level: 2 });
+    expect(within(screen.getByRole("dialog")).getByText("Criado por").nextElementSibling).toHaveTextContent("Sistema");
+  });
+
+  it("CA9 (649): a aula da turma não mostra Criado por", async () => {
+    setup();
+    await ready();
+    expect(screen.queryByText("Criado por")).toBeNull();
+  });
+
   it("CA6: Professor não vê Ver turma; link de grupo inseguro ou ausente não vira link", async () => {
     setup({
       role: "TEACHER",

@@ -63,8 +63,13 @@ class NoClassDayWriteIT extends NoClassDayBase {
     void origin() throws Exception {
         var s = setup();
         var t = s.t();
-        assertThat(body(post(body(TODAY.plusDays(2).toString(), TODAY.plusDays(2).toString(), "VACATION", t.unitId()), who(t, Role.COORDINATOR)), 201).get(0)
-                .get("origin").asText()).isEqualTo("COORDINATOR");
+        var coord = who(t, Role.COORDINATOR);
+        var first = body(post(body(TODAY.plusDays(2).toString(), TODAY.plusDays(2).toString(), "VACATION", t.unitId()), coord), 201).get(0);
+        assertThat(first.get("origin").asText()).isEqualTo("COORDINATOR");
+        // RNF-46: quem lançou é a conta da sessão, a mesma da auditoria.
+        assertThat(first.get("createdBy").get("id").asText()).isEqualTo(coord.accountId().toString());
+        assertThat(adminJdbc().queryForObject("select actor_id from audit_log where action = 'no_class_day.created' and entity_id = ?", UUID.class, first.get("id").asText()))
+                .isEqualTo(coord.accountId());
         assertThat(body(post(body(TODAY.plusDays(5).toString(), TODAY.plusDays(5).toString(), "VACATION", t.unitId()), admin(t, t.unitId())), 201).get(0)
                 .get("origin").asText()).isEqualTo("UNIT");
     }

@@ -124,8 +124,8 @@ class EnrollmentEndIT extends OrganizationBase {
     }
 
     private void benefit(UUID row, UUID account) {
-        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, status) "
-                + "select ?, em.organization_id, em.id, em.student_id, em.unit_id, 'PERCENT', 10, 'Motivo', 'Mestre', ?, 'ACTIVE' from enrollment_modality em where em.id = ?",
+        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, status) "
+                + "select ?, em.organization_id, em.id, em.student_id, em.unit_id, 'PERCENT', 10, 'Motivo', ?, 'ACTIVE' from enrollment_modality em where em.id = ?",
                 UUID.randomUUID(), account, row);
     }
 

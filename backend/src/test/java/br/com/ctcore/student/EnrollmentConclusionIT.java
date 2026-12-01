@@ -178,7 +178,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var o = offer(t, t.unitId(), 0);
         var s = adult(t);
         var b = body(modality(o, 10));
-        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "FAMILY").put("decidedBy", "Mestre");
+        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "FAMILY");
         var r = ok(post(s, "preview", b, coordinator(t)), 200);
         assertThat(r.at("/modalities/0/planCents").asLong()).isEqualTo(20000);
         assertThat(r.at("/modalities/0/monthlyCents").asLong()).isEqualTo(18000);
@@ -282,7 +282,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var c = coordinator(t);
         var s = adult(t);
         var b = body(modality(o, 10));
-        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "FAMILY").put("decidedBy", "Mestre");
+        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "FAMILY");
         var r = ok(post(s, "conclude", b, c), 201);
         assertThat(r.at("/enrollment/status").asText()).isEqualTo("ACTIVE");
         assertThat(r.get("termPending").asBoolean()).isTrue();
@@ -512,7 +512,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     private ObjectNode benefit(ObjectNode modality, String type, int value) {
-        modality.putObject("benefit").put("type", type).put("value", value).put("reason", "FAMILY").put("decidedBy", "Mestre");
+        modality.putObject("benefit").put("type", type).put("value", value).put("reason", "FAMILY");
         return modality;
     }
 

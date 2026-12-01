@@ -71,8 +71,8 @@ class PortalInfoIT extends PortalTermBase {
     }
 
     private void benefit(Tenant t, UUID student, UUID row, String type, long value, String validUntil, String status) {
-        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, valid_until, status, ended_at) "
-                + "values (?, ?, ?, ?, ?, ?, ?, 'Motivo de teste', 'Decisão', ?, ?::date, ?, case when ? = 'ENDED' then now() end)",
+        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, valid_until, status, ended_at) "
+                + "values (?, ?, ?, ?, ?, ?, ?, 'Motivo de teste', ?, ?::date, ?, case when ? = 'ENDED' then now() end)",
                 UUID.randomUUID(), t.orgId(), row, student, t.unitId(), type, value, author(), validUntil, status, status);
     }
 

@@ -52,7 +52,7 @@ public class NoClassDays {
     public record Notice(String mode, String sendAt, String status, String sentAt) {}
 
     public record Item(UUID id, Ref unit, String startsOn, String endsOn, String reason, String reasonText, String origin, boolean allClasses, List<Ref> classes,
-            Notice notice, int cancelledLessons, boolean canEdit, int unitsInBatch) {}
+            Notice notice, int cancelledLessons, boolean canEdit, int unitsInBatch, Ref createdBy) {}
 
     public record Suggestion(String code, String date, int affectedLessons, UUID dayId) {}
 
@@ -249,8 +249,8 @@ public class NoClassDays {
         return jdbc.sql("select d.id, d.starts_on, d.ends_on, d.reason_code, d.reason, d.origin, d.notice_mode, d.notice_at, d.notice_status, "
                 + "(select count(*) from lesson l where l.no_class_day_id = d.id and l.cancelled), "
                 + "(select max(a.sent_at) from announcement a where a.organization_id = d.organization_id and a.no_class_day_id = d.id), "
-                + "(case when d.batch_id is null then 1 else (select count(*) from no_class_day b where b.organization_id = d.organization_id and b.batch_id = d.batch_id) end) "
-                + "from no_class_day d where d.organization_id = :org and d.unit_id = :unit " + extra + " order by d.starts_on, d.id")
+                + "(case when d.batch_id is null then 1 else (select count(*) from no_class_day b where b.organization_id = d.organization_id and b.batch_id = d.batch_id) end), cb.id, cb.name "
+                + "from no_class_day d left join account cb on cb.id = d.created_by where d.organization_id = :org and d.unit_id = :unit " + extra + " order by d.starts_on, d.id")
                 .param("org", org).param("unit", u.id()).params(params).query((rs, n) -> {
                     UUID id = rs.getObject(1, UUID.class);
                     LocalDate start = rs.getObject(2, LocalDate.class);
@@ -263,7 +263,8 @@ public class NoClassDays {
                     return new Item(id, u.ref(), start.toString(), rs.getObject(3, LocalDate.class).toString(), code, code == null || Reasons.OTHER.equals(code) ? rs.getString(5) : null, rs.getString(6),
                             classes.isEmpty(), classes, new Notice(rs.getString(7), at == null ? null : at.toInstant().toString(), status(rs.getString(9)),
                                     sent == null ? null : sent.toInstant().toString()),
-                            rs.getInt(10), start.isAfter(today), rs.getInt(12));
+                            rs.getInt(10), start.isAfter(today), rs.getInt(12),
+                            rs.getObject(13, UUID.class) == null ? null : new Ref(rs.getObject(13, UUID.class), rs.getString(14)));
                 }).list();
     }
 

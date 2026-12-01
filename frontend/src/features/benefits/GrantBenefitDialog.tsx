@@ -13,7 +13,6 @@ import { Field, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { StudentSearch } from "@/features/charges/StudentSearch";
 import { todayIso } from "@/features/charges/ChangeDueDialog";
-import { useSession } from "@/features/auth/SessionProvider";
 import { ModalityDialog, ReadOnlyField } from "@/features/students/ModalityPickers";
 import { useResource } from "@/features/students/useStudentRecord";
 import type { Enrollment, StudentList } from "@/features/students/types";
@@ -40,8 +39,6 @@ export function useStudentModalities(query: string, studentId: string) {
 export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTarget; onClose: () => void; onDone: (replaced?: boolean) => void }) {
   const { t } = useTranslation();
   const k = "benefits.grant.";
-  const { state } = useSession();
-  const account = state.status === "ready" ? (state.session.account.name ?? "") : "";
   const [query, setQuery] = useState("");
   const [studentId, setStudentId] = useState(fixed?.studentId ?? "");
   const [rowId, setRowId] = useState(fixed?.modalityRowId ?? "");
@@ -49,7 +46,6 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
   const [percent, setPercent] = useState<number | null>(null);
   const [amount, setAmount] = useState<number | null>(null);
   const [reason, setReason] = useState(EMPTY_REASON);
-  const [decidedBy, setDecidedBy] = useState("");
   const [validUntil, setValidUntil] = useState("");
   const [teacherId, setTeacherId] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -63,8 +59,7 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
   // O desconto em reais nunca passa do valor do plano; ele vem da prévia que só pergunta pela modalidade.
   const planCents = check.status === "ready" ? check.data.plan.valueCents : undefined;
   const modalities = (enrollment.data?.modalities ?? []).filter((m) => m.status === "ACTIVE" && m.canEdit);
-  const canSubmit = preview.status === "ready" && reasonValid(reason) && decidedBy.trim().length >= 2;
-  const who = [account, ...(teachers.data?.items ?? []).map((x) => x.name)].filter((n, i, all) => n && all.indexOf(n) === i);
+  const canSubmit = preview.status === "ready" && reasonValid(reason);
   const studentName = fixed?.studentName ?? students.data?.items.find((s) => s.id === studentId)?.name ?? "";
   const modalityRow = modalities.find((m) => m.id === rowId);
   const modalityName = fixed?.modalityName ?? modalityRow?.modality.name ?? "";
@@ -75,7 +70,6 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
     value: value!,
     reason: reason.code,
     ...reasonBody(reason),
-    decidedBy: decidedBy.trim(),
     validUntil: validUntil || null,
     ...(teacherId ? { teacherId } : {}),
   });
@@ -93,7 +87,6 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
         submitLabel={t(`${k}submit`)}
         canSubmit={canSubmit}
         errorPrefix={`${k}errors.`}
-        footerNote={account ? t(`${k}by`, { name: account }) : undefined}
         beforeSubmit={() => {
           if (!preview.data?.replaces) return false;
           setConfirming(true);
@@ -162,7 +155,7 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
                 { value: "AMOUNT", label: t(`${k}typeAmount`), description: t(`${k}typeAmountHint`) },
               ]}
             />
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               {type === "PERCENT" ? (
                 <div>
                   <PercentField label={t(`${k}percent`)} initial={percent} onChange={setPercent} />
@@ -176,18 +169,6 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
               )}
               <Field label={t(`${k}validUntil`)} error={errors.validUntil}>
                 {(c) => <DateField {...c} iconLeft min={todayIso()} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />}
-              </Field>
-              <Field label={t(`${k}decidedBy`)} required error={errors.decidedBy}>
-                {(c) => (
-                  <Select {...c} value={decidedBy} onChange={(e) => setDecidedBy(e.target.value)}>
-                    <option value="">{t(`${k}decidedByChoose`)}</option>
-                    {who.map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </Select>
-                )}
               </Field>
             </div>
             {teachers.status === "ready" && (teachers.data?.items.length ?? 0) > 0 && (

@@ -116,7 +116,6 @@ function BenefitBlock({ draft, planCents, onChange }: { draft: ModalityDraft; pl
             <MoneyField label={t(`${k}amountValue`)} initial={b.amount} max={planCents} onChange={(v) => set({ amount: v })} />
           )}
           <ReasonSelect context="GRANT_BENEFIT" label={t(`${k}reason`)} value={b.reason} onChange={(v) => set({ reason: v })} />
-          <Text label={t(`${k}decidedBy`)} value={b.decidedBy} onChange={(v) => set({ decidedBy: v })} maxLength={80} />
           <Text label={t(`${k}validUntil`)} type="date" value={b.validUntil} onChange={(v) => set({ validUntil: v })} />
         </>
       )}

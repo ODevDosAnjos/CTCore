@@ -81,7 +81,6 @@ class BenefitGrantIT extends OrganizationBase {
         m.put("type", type);
         m.put("value", value);
         m.put("reason", "FAMILY");
-        m.put("decidedBy", "Mestre Silva");
         return m;
     }
 
@@ -117,6 +116,10 @@ class BenefitGrantIT extends OrganizationBase {
         var row = read(r);
         assertThat(row.get("status").asText()).isEqualTo("ACTIVE");
         assertThat(row.get("grantedBy").asText()).isEqualTo("Gestora Sintética");
+        assertThat(row.has("decidedBy")).isFalse();
+        // RNF-46: o responsável é a conta da sessão, também na auditoria, que não leva mais "decidedBy".
+        assertThat(adminJdbc().queryForObject("select actor_id from audit_log where action = 'benefit.granted' and entity_id = ?", UUID.class, row.get("id").asText())).isEqualTo(c.accountId());
+        assertThat(adminJdbc().queryForObject("select after_data::text from audit_log where action = 'benefit.granted' and entity_id = ?", String.class, row.get("id").asText())).doesNotContain("decidedBy");
         assertThat(row.get("monthlyValueCents").asLong()).isZero();
         assertThat(row.get("high").asBoolean()).isTrue();
         assertThat(adminJdbc().queryForObject("select organization_id from benefit where id = ?", UUID.class, UUID.fromString(row.get("id").asText()))).isEqualTo(t.orgId());
@@ -171,7 +174,7 @@ class BenefitGrantIT extends OrganizationBase {
         assertThat(audits(t, "benefit.ended")).isEqualTo(2);
         String audit = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'benefit.granted' and after_data->>'type' = 'PERCENT' limit 1",
                 String.class, t.orgId());
-        assertThat(audit).contains("FAMILY", "Mestre Silva", "PERCENT").doesNotContain("cpf");
+        assertThat(audit).contains("FAMILY", "PERCENT").doesNotContain("cpf", "decidedBy");
         assertThat(adminJdbc().queryForObject("select unit_id from audit_log where organization_id = ? and action = 'benefit.ended' limit 1", UUID.class, t.orgId()))
                 .isEqualTo(t.unitId());
     }
@@ -198,10 +201,6 @@ class BenefitGrantIT extends OrganizationBase {
         longReason.put("reasonText", "x".repeat(201));
         bad.add(longReason);
         fields.add("reasonText");
-        var shortBy = body(fx, "PERCENT", 10);
-        shortBy.put("decidedBy", "M");
-        bad.add(shortBy);
-        fields.add("decidedBy");
         var yesterday = body(fx, "PERCENT", 10);
         yesterday.put("validUntil", LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusDays(2).toString());
         bad.add(yesterday);

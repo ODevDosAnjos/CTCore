@@ -45,8 +45,8 @@ public final class BillingFixtures {
     public static UUID benefit(JdbcTemplate db, UUID org, UUID unit, UUID student, UUID row, String type, long value, String validUntil, String status) {
         UUID id = UUID.randomUUID(), account = UUID.randomUUID();
         db.update("insert into account (id, email, name, status) values (?, ?, 'Concedente', 'ACTIVE')", account, "gen-" + account + "@example.com");
-        db.update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, valid_until, status, ended_at) "
-                + "values (?, ?, ?, ?, ?, ?, ?, 'Motivo', 'Diretor', ?, ?::date, ?, case when ? = 'ENDED' then now() end)", id, org, row, student, unit, type, value, account, validUntil, status, status);
+        db.update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, valid_until, status, ended_at) "
+                + "values (?, ?, ?, ?, ?, ?, ?, 'Motivo', ?, ?::date, ?, case when ? = 'ENDED' then now() end)", id, org, row, student, unit, type, value, account, validUntil, status, status);
         return id;
     }
 

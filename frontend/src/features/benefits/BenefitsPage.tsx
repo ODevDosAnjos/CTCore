@@ -74,7 +74,7 @@ function Content() {
       ),
     },
     { key: "reason", label: t("benefits.columns.reason"), render: (r) => <span className="break-words">{reasonLabel(t, r.reason, r.reasonText)}</span> },
-    { key: "decidedBy", label: t("benefits.columns.decidedBy"), render: (r) => r.decidedBy },
+    { key: "grantedBy", label: t("benefits.columns.grantedBy"), render: (r) => r.grantedBy ?? "—" },
     { key: "validUntil", label: t("benefits.columns.validUntil"), render: (r) => validity(t, r) },
     { key: "status", label: t("benefits.columns.status"), render: status },
     ...(canGrant ? [{ key: "actions", label: t("benefits.columns.actions"), hideLabel: true, render: endButton }] : []),

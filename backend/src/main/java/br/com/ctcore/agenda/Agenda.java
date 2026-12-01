@@ -50,7 +50,7 @@ public class Agenda {
     public record LessonDetail(UUID id, String date, String startsAt, String endsAt, Status status, String cancelReason, String cancelReasonCode,
             @JsonProperty("class") Ref trainingClass, String title, Ref visibilityClass, Ref unit, Ref modality, Ref teacher, Ref head,
             boolean substitute, int activeStudents, int trialClasses, String groupLink, boolean canEdit, boolean canCancel, boolean canViewClass,
-            int followingEdited, int followingCount, String followingUntil) {}
+            int followingEdited, int followingCount, String followingUntil, Ref createdBy) {}
 
     public record NoClassDay(String startsOn, String endsOn, String reason) {}
 
@@ -231,9 +231,10 @@ public class Agenda {
         LessonRow r = jdbc.sql("select l.id, l.lesson_date, l.starts_at, l.ends_at, l.cancelled, l.cancel_reason, c.id, c.name, m.id, m.name, t.id, t.name, "
                 + "l.substitute, u.id, u.name, u.timezone, c.group_link, h.id, h.name, "
                 + "(c.head_teacher_id = :me or exists (select 1 from training_class_assistant a where a.class_id = c.id and a.teacher_id = :me "
-                + "and a.organization_id = :org)), l.teacher_id = :me, l.cancel_reason_code, l.title, v.id, v.name "
+                + "and a.organization_id = :org)), l.teacher_id = :me, l.cancel_reason_code, l.title, v.id, v.name, cb.id, cb.name "
                 + "from lesson l left join training_class c on c.id = l.class_id and c.organization_id = l.organization_id "
                 + "left join training_class v on v.id = l.visibility_class_id and v.organization_id = l.organization_id "
+                + "left join account cb on cb.id = l.created_by_account_id "
                 + "join modality m on m.id = coalesce(l.modality_id, c.modality_id) join teacher t on t.id = l.teacher_id and t.organization_id = l.organization_id "
                 + "left join teacher h on h.id = c.head_teacher_id and h.organization_id = l.organization_id "
                 + "join unit u on u.id = l.unit_id and u.organization_id = l.organization_id "
@@ -248,7 +249,7 @@ public class Agenda {
                             rs.getString(6), rs.getString(22), ref(rs, 7, 8), rs.getString(23), ref(rs, 24, 25),
                             new Ref(rs.getObject(14, UUID.class), rs.getString(15)), new Ref(rs.getObject(9, UUID.class), rs.getString(10)),
                             new Ref(rs.getObject(11, UUID.class), rs.getString(12)),
-                            sub && rs.getObject(18, UUID.class) != null ? new Ref(rs.getObject(18, UUID.class), rs.getString(19)) : null, sub, 0, 0, rs.getString(17), false, false, false, 0, 0, null);
+                            sub && rs.getObject(18, UUID.class) != null ? new Ref(rs.getObject(18, UUID.class), rs.getString(19)) : null, sub, 0, 0, rs.getString(17), false, false, false, 0, 0, null, ref(rs, 26, 27));
                     return new LessonRow(d, rs.getBoolean(20), rs.getBoolean(21), ZoneId.of(rs.getString(16)), day.atTime(s), day.atTime(e),
                             rs.getBoolean(5), rs.getObject(18, UUID.class));
                 }).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
@@ -271,7 +272,7 @@ public class Agenda {
         LessonDetail out = new LessonDetail(d.id(), d.date(), d.startsAt(), d.endsAt(), st, cancelled ? d.cancelReason() : null,
                 cancelled ? d.cancelReasonCode() : null, d.trainingClass(), d.title(), d.visibilityClass(), d.unit(), d.modality(), d.teacher(), d.head(), d.substitute(),
                 adhoc ? 0 : classes.activeStudentsOf(d.trainingClass().id()), trialClasses(d.id()), d.groupLink(), can.edit(), can.cancel(), viewClass, adhoc ? 0 : followingEdited(d.trainingClass().id(), LocalDate.parse(d.date()), local),
-                adhoc ? 0 : following.size() + 1, adhoc ? null : following.isEmpty() ? d.date() : following.get(following.size() - 1).toString());
+                adhoc ? 0 : following.size() + 1, adhoc ? null : following.isEmpty() ? d.date() : following.get(following.size() - 1).toString(), adhoc ? d.createdBy() : null);
         return new Loaded(out, can, editPermission, mine, r.zone(), r.start(), r.end(), r.headId());
     }
 

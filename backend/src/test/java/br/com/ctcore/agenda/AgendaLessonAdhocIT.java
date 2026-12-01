@@ -36,6 +36,14 @@ class AgendaLessonAdhocIT extends AgendaBase {
         adminJdbc().execute("alter table audit_log enable trigger user");
     }
 
+    /** A aula avulsa grava a autora (FK para account): o principal sintético ganha a conta. */
+    @Override
+    protected AccountPrincipal who(Tenant t, Role role) {
+        AccountPrincipal p = super.who(t, role);
+        adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Autora Sintética', 'ACTIVE')", p.accountId(), "adhoc-" + p.accountId() + "@example.com");
+        return p;
+    }
+
     private Map<String, Object> body(Tenant t, UUID modality, UUID teacher) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("unitId", t.unitId().toString());
@@ -102,6 +110,10 @@ class AgendaLessonAdhocIT extends AgendaBase {
         assertThat(d.get("activeStudents").asInt()).isZero();
         assertThat(d.get("followingCount").asInt()).isZero(); // RF-AGE-02: avulsa não tem seguintes
         assertThat(d.get("followingUntil").isNull()).isTrue();
+        // RNF-46: a aula avulsa guarda a conta da sessão, a mesma da auditoria.
+        assertThat(d.get("createdBy").get("id").asText()).isEqualTo(coord.accountId().toString());
+        assertThat(adminJdbc().queryForObject("select actor_id from audit_log where action = 'lesson.created' and entity_id = ?", UUID.class, d.get("id").asText()))
+                .isEqualTo(coord.accountId());
         String after = adminJdbc().queryForObject("select after_data::text from audit_log where action = 'lesson.created' and entity_id = ?", String.class,
                 d.get("id").asText());
         assertThat(after).contains(judo.toString(), ana.toString(), "10:00");

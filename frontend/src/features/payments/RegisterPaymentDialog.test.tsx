@@ -36,7 +36,7 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
     }
   });
 
-  it("CA7/CA8: bloco da cobrança, quatro meios em cartões, valor desabilitado, e-mail do pagador e quem está lançando", async () => {
+  it("CA7/CA8: bloco da cobrança, quatro meios em cartões, valor desabilitado, e-mail do pagador, sem Lançado por", async () => {
     setup();
     const dialog = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
     expect(dialog.getByText("Marina Teixeira · Jiu-Jitsu · 10/2026 · vence 10/10/2026")).toBeInTheDocument();
@@ -46,7 +46,7 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
     expect(dialog.getByLabelText("Valor")).toBeDisabled();
     expect(dialog.getByText("Igual ao da cobrança: não existe pagamento parcial")).toBeInTheDocument();
     expect(dialog.getByText("Para marina.teixeira@email.example · recibo da Tijuca")).toBeInTheDocument();
-    expect(await dialog.findByText("Lançado por Carla Mendes")).toBeInTheDocument();
+    expect(dialog.queryByText(/Lançado por/)).toBeNull();
   });
 
   it("CA8: sem e-mail cadastrado a caixa fica desmarcada e desabilitada e o recibo não é pedido", async () => {
