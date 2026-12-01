@@ -5,6 +5,7 @@ import { ReasonField } from "@/components/ReasonField";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { SummaryBox } from "@/components/ui/summary-box";
+import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ChargeRow } from "./types";
@@ -24,6 +25,7 @@ export function failureOf(err: unknown, t: (k: string) => string): Failure {
 // RN-COB-10: cancela a cobrança em aberto com motivo obrigatório (até 200).
 export function CancelChargeDialog({ charge, onClose, onDone }: { charge: ChargeRow; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const formId = useId();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,6 +38,7 @@ export function CancelChargeDialog({ charge, onClose, onDone }: { charge: Charge
     setErr(NO_FAILURE);
     try {
       await cancelCharge(charge.id, reason.trim());
+      toast.success(t("charges.actions.cancelDone"));
       onDone();
       onClose();
     } catch (x) {
@@ -60,7 +63,7 @@ export function CancelChargeDialog({ charge, onClose, onDone }: { charge: Charge
           <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
             {t("common.back")}
           </Button>
-          <Button type="submit" form={formId} variant="dangerSolid" className="min-h-11" disabled={busy || !reason.trim()}>
+          <Button type="submit" form={formId} variant="dangerSolid" className="min-h-11" loading={busy} disabled={!reason.trim()}>
             {t("charges.cancel.submit")}
           </Button>
         </>

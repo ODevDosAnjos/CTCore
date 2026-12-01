@@ -4,6 +4,7 @@ import { CHAR_COUNTER_FIELD, CharCounter } from "@/components/CharCounter";
 import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { formatCurrency } from "@/lib/format";
 import { FieldError, NO_FAILURE, failureOf, type Failure } from "./CancelChargeDialog";
 import type { PreviewLine } from "./types";
@@ -12,6 +13,7 @@ import { cancelNext } from "./useChargePreview";
 // RN-COB-02, RN-COB-10: cancela a mensalidade do mês antes de gerar; motivo obrigatório (até 200). Envia o mês mostrado para duas pessoas não cancelarem dois meses.
 export function CancelNextDialog({ line, onClose, onDone }: { line: PreviewLine; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Failure>(NO_FAILURE);
@@ -27,6 +29,7 @@ export function CancelNextDialog({ line, onClose, onDone }: { line: PreviewLine;
     setErr(NO_FAILURE);
     try {
       await cancelNext(line.studentId, line.modalityRowId, reason.trim(), line.referenceMonth);
+      toast.success(t("charges.preview.cancel.done"));
       onDone();
       onClose();
     } catch (x) {
@@ -53,7 +56,7 @@ export function CancelNextDialog({ line, onClose, onDone }: { line: PreviewLine;
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" className="min-h-11" disabled={busy}>
+          <Button type="submit" className="min-h-11" loading={busy}>
             {t("charges.preview.cancel.submit")}
           </Button>
         </div>

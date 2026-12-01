@@ -233,6 +233,7 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
     expect(writes[0]).toMatchObject({ method: "PATCH", body: { dueOn: "2099-12-20" } });
     expect(writes[0].url).toContain("/students/s1/modalities/r1/next-charge");
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Vencimento alterado.");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -252,6 +253,7 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toMatchObject({ method: "POST", body: { reason: "Aluno viajando", referenceMonth: "2099-12-01" } });
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Mensalidade cancelada.");
   });
 
   it("falha do servidor na janela mostra a mensagem e mantém a janela aberta", async () => {

@@ -175,6 +175,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     await user.click(submit);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(decisions).toEqual([{ url: expect.stringContaining("/portal-requests/r1/refuse"), body: { message: "abc" } }]);
+    expect(await screen.findByText("Pedido recusado.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Troco por causa do trabalho")).toBeNull());
   });
 
@@ -204,6 +205,18 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     await waitFor(() => expect(decisions).toEqual([{ url: expect.stringContaining("/portal-requests/r1/approve"), body: {} }]));
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Pedidos", level: 1 })).toBeNull());
+    expect(await screen.findByText("Pedido aprovado.")).toBeInTheDocument();
+  });
+
+  it("CA5: falha de aprovar mostra o aviso de erro, sem texto solto, e a lista recarrega", async () => {
+    const user = userEvent.setup();
+    setup();
+    server.use(http.post("/api/v1/portal-requests/:id/approve", () => HttpResponse.json({ code: "REQUEST_NOT_OPEN" }, { status: 409 })));
+    await user.click((await screen.findAllByRole("button", { name: "Aprovar pedido de Aluno Adulto Fictício" }))[0]);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Este pedido já foi decidido. Atualize a lista.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    await waitFor(() => expect(calls.length).toBeGreaterThan(1));
   });
 
   it("CA19: vazio, erro com nova tentativa e sem permissão", async () => {

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/format";
 import { ModalityDialog } from "@/features/students/ModalityPickers";
 import { refuseRequest } from "./usePortalRequests";
@@ -11,6 +12,7 @@ type Props = { request: PortalRequest; onClose: () => void; onDone: (decided: Po
 // RF-MAT-04: recusar exige a mensagem ao aluno (3 a 500 caracteres); o texto sugerido já vem preenchido e é editável.
 export function RefuseRequestDialog({ request, onClose, onDone }: Props) {
   const { t } = useTranslation();
+  const toast = useToast();
   const k = "portalRequests.refuse.";
   const closure = request.kind === "CLOSURE";
   const first = request.studentName.split(" ")[0];
@@ -37,7 +39,10 @@ export function RefuseRequestDialog({ request, onClose, onDone }: Props) {
         decided.current = await refuseRequest(request.id, message.trim());
       }}
       onClose={onClose}
-      onDone={() => onDone(decided.current!)}
+      onDone={() => {
+        toast.success(t(`${k}done`));
+        onDone(decided.current!);
+      }}
       errorPrefix="portalRequests.errors."
     >
       {() => null}

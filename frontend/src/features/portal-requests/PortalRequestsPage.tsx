@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { PillFilter } from "@/components/ui/pill-filter";
 import { QuickFilters } from "@/components/ui/quick-filters";
+import { useToast } from "@/components/ui/toast";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { RefuseRequestDialog } from "./RefuseRequestDialog";
@@ -25,7 +26,7 @@ export function flowOf(r: PortalRequest): string {
   return `/alunos/${r.studentId}?pedido=${r.id}`;
 }
 
-type Actions = { onApprove: (r: PortalRequest) => void; onRefuse: (r: PortalRequest) => void; busy: boolean };
+type Actions = { onApprove: (r: PortalRequest) => void; onRefuse: (r: PortalRequest) => void; busy?: string };
 
 function RowActions({ r, onApprove, onRefuse, busy }: { r: PortalRequest } & Actions) {
   const { t } = useTranslation();
@@ -39,7 +40,7 @@ function RowActions({ r, onApprove, onRefuse, busy }: { r: PortalRequest } & Act
           </Link>
         </Button>
       ) : (
-        <Button className="min-h-11" disabled={busy} aria-label={t("portalRequests.actions.approveFor", { student: r.studentName })} onClick={() => onApprove(r)}>
+        <Button className="min-h-11" loading={busy === r.id} disabled={!!busy && busy !== r.id} aria-label={t("portalRequests.actions.approveFor", { student: r.studentName })} onClick={() => onApprove(r)}>
           {t("portalRequests.actions.approve")}
         </Button>
       )}
@@ -131,8 +132,8 @@ function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [refusing, setRefusing] = useState<PortalRequest>();
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const toast = useToast();
+  const [busy, setBusy] = useState<string>();
   const [version, setVersion] = useState(0);
   const { unitId, all: allUnits } = useSelectedUnit();
   // Nova identidade refaz a consulta depois de uma decisão, sem piscar a lista (o resultado anterior segue à vista).
@@ -145,16 +146,17 @@ function Content() {
   );
   // D6: sem janela; aprovar marca o pedido e já abre o fluxo.
   const approve = async (r: PortalRequest) => {
-    setBusy(true);
-    setFailure(undefined);
+    setBusy(r.id);
     try {
-      void navigate(flowOf(await approveRequest(r.id, "")));
+      const approved = await approveRequest(r.id, "");
+      toast.success(t("portalRequests.approved"));
+      void navigate(flowOf(approved));
     } catch (e) {
       const status = (e as { status?: number }).status;
-      setFailure(t(`portalRequests.errors.${status === 403 || status === 404 || status === 409 ? status : "generic"}`));
+      toast.error(t(`portalRequests.errors.${status === 403 || status === 404 || status === 409 ? status : "generic"}`));
       setVersion((n) => n + 1);
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
   };
   const actions: Actions = { onApprove: (r) => void approve(r), onRefuse: setRefusing, busy };
@@ -178,11 +180,6 @@ function Content() {
         filters={(p) => <Filters {...p} showUnit={allUnits} />}
         texts={{ emptyTitle: t("portalRequests.emptyTitle"), emptyText: t("portalRequests.emptyText") }}
       />
-      {failure && (
-        <p role="alert" className="text-sm text-danger-foreground">
-          {failure}
-        </p>
-      )}
       {refusing && <RefuseRequestDialog request={refusing} onClose={() => setRefusing(undefined)} onDone={() => setVersion((n) => n + 1)} />}
     </div>
   );

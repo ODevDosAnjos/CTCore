@@ -5,6 +5,7 @@ import { SessionProvider } from "@/features/auth/SessionProvider";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { RegisterPaymentDialog } from "./RegisterPaymentDialog";
 
@@ -15,10 +16,12 @@ function setup(props: Partial<Parameters<typeof RegisterPaymentDialog>[0]> = {})
   server.use(http.get("/api/v1/auth/session", () => HttpResponse.json(session)));
   return render(
     <ThemeProvider>
+<ToastProvider>
       <SessionProvider>
         <RegisterPaymentDialog chargeId="c1" charge={charge} amountCents={5000} payerEmail="marina.teixeira@email.example" onClose={() => {}} onPaid={() => {}} {...props} />
       </SessionProvider>
-    </ThemeProvider>,
+    </ToastProvider>
+</ThemeProvider>,
   );
 }
 
@@ -62,6 +65,8 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
     expect(dialog.getByText(/sem e-mail cadastrado/)).toBeInTheDocument();
     await userEvent.setup().click(dialog.getByRole("button", { name: "Registrar pagamento" }));
     await dialog.findByText("Recibo número 3");
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Pagamento registrado.");
+    expect(dialog.queryByRole("status")).toBeNull();
     expect(body).toMatchObject({ method: "CASH", amountCents: 5000, sendReceipt: false });
   });
 

@@ -10,6 +10,7 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { DateField } from "@/components/ui/date-field";
 import { Field, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
+import { useToast } from "@/components/ui/toast";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { failureOf, NO_FAILURE, type Failure } from "./CancelChargeDialog";
 import { todayIso } from "./ChangeDueDialog";
@@ -36,6 +37,7 @@ export function previewInstallments(total: number, n: number, first: string) {
 // RN-COB-09: renegocia uma cobrança em aberto: novo valor e vencimento (1 parcela) ou dividida em 2 a 6 parcelas mensais do mesmo total.
 export function RenegotiateDialog({ charge, onClose, onDone }: { charge: ChargeRow; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const k = "charges.renegotiate.";
   const formId = useId();
   const narrow = useBelowSm();
@@ -69,6 +71,7 @@ export function RenegotiateDialog({ charge, onClose, onDone }: { charge: ChargeR
     setErr(NO_FAILURE);
     try {
       await renegotiateCharges({ chargeIds: [charge.id], ...(amount !== original ? { amountCents: amount! } : {}), firstDueOn, installments, reason: reason.trim() });
+      toast.success(t(`${k}done`));
       onDone();
       onClose();
     } catch (x) {
@@ -91,7 +94,7 @@ export function RenegotiateDialog({ charge, onClose, onDone }: { charge: ChargeR
           <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" form={formId} className="min-h-11" disabled={busy || !valid}>
+          <Button type="submit" form={formId} className="min-h-11" loading={busy} disabled={!valid}>
             {t(`${k}submit`)}
           </Button>
         </>

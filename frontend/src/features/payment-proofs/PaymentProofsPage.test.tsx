@@ -8,6 +8,7 @@ import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { PaymentProof } from "./types";
 
@@ -43,6 +44,7 @@ function setup(list?: () => Response | Promise<Response>, role = "COORDINATOR") 
   window.history.replaceState(null, "", "/cobrancas/conferencia");
   const decide = async ({ request }: { request: Request }) => {
     posts.push({ url: new URL(request.url).pathname, body: await request.json() });
+    if (request.url.endsWith("/confirm")) return HttpResponse.json({ proof: proof(), payment: { id: "pay1", receipt: { number: 5, code: "ABC" }, receiptEmail: "SENT" } });
     return HttpResponse.json(proof());
   };
   server.use(
@@ -57,12 +59,14 @@ function setup(list?: () => Response | Promise<Response>, role = "COORDINATOR") 
   );
   return render(
     <ThemeProvider>
+<ToastProvider>
       <MemoryRouter initialEntries={["/cobrancas/conferencia"]}>
         <SessionProvider>
           <App />
         </SessionProvider>
       </MemoryRouter>
-    </ThemeProvider>,
+    </ToastProvider>
+</ThemeProvider>,
   );
 }
 
@@ -109,6 +113,7 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     await user.click(box);
     await user.click(within(dialog).getByRole("button", { name: "Confirmar pagamento" }));
     await waitFor(() => expect(posts).toEqual([{ url: "/api/v1/payment-proofs/p1/confirm", body: { sendReceipt: false } }]));
+    expect(await screen.findByText("Pagamento registrado. Recibo 5.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -174,6 +179,7 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     await user.type(within(refuse).getByLabelText(/Motivo da recusa/), "Valor diferente");
     await user.click(within(refuse).getByRole("button", { name: "Recusar comprovante" }));
     await waitFor(() => expect(posts.map((x) => x.url)).toEqual(["/api/v1/payment-proofs/g1/confirm", "/api/v1/payment-proofs/g2/refuse"]));
+    expect(await screen.findByText("Comprovante recusado.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 

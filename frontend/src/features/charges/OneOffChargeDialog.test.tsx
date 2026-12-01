@@ -6,6 +6,7 @@ import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { gate } from "@/test/gate";
 import { setDevicePrefersDark } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { OneOffChargeDialog } from "./OneOffChargeDialog";
 
@@ -30,8 +31,10 @@ function setup(opts: { post?: () => Response | Promise<Response>; modalities?: R
   );
   return render(
     <ThemeProvider>
+<ToastProvider>
       <OneOffChargeDialog onClose={onClose} onDone={onDone} />
-    </ThemeProvider>,
+    </ToastProvider>
+</ThemeProvider>,
   );
 }
 
@@ -59,6 +62,7 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     await user.click(submit);
     release();
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Cobrança criada.");
     expect(onClose).toHaveBeenCalled();
     expect(sent).toHaveLength(1);
     expect(sent[0].studentId).toBe("s1");
@@ -71,8 +75,10 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     cleanup();
     render(
       <ThemeProvider>
+<ToastProvider>
         <OneOffChargeDialog student={{ id: "s1", name: "Maria Lima" }} onClose={onClose} onDone={onDone} />
-      </ThemeProvider>,
+      </ToastProvider>
+</ThemeProvider>,
     );
     expect(screen.getByText("Maria Lima")).toBeInTheDocument();
     expect(screen.queryByLabelText("Buscar aluno pelo nome (mínimo 2 letras)")).toBeNull();

@@ -4,6 +4,7 @@ import { MoneyField } from "@/components/fields/fields";
 import { DateField } from "@/components/ui/date-field";
 import { Field, Input } from "@/components/ui/field";
 import { PersonRow } from "@/components/ui/person-row";
+import { useToast } from "@/components/ui/toast";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { useStudentModalities } from "@/features/benefits/GrantBenefitDialog";
 import { ModalityDialog, PickSelect } from "@/features/students/ModalityPickers";
@@ -17,6 +18,7 @@ const MAX_CENTS = 10_000_000;
 // `student`: aluno já escolhido (ficha); esconde a busca.
 export function OneOffChargeDialog({ onClose, onDone, student }: { onClose: () => void; onDone: () => void; student?: { id: string; name: string } }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const k = "charges.creation.";
   const requestId = useRef(crypto.randomUUID());
   const [query, setQuery] = useState("");
@@ -42,7 +44,10 @@ export function OneOffChargeDialog({ onClose, onDone, student }: { onClose: () =
       errorPrefix={`${k}errors.`}
       work={() => createOneOff(studentId, { requestId: requestId.current, unitId, description: description.trim(), amountCents: amount!, dueOn })}
       onClose={onClose}
-      onDone={onDone}
+      onDone={() => {
+        toast.success(t(`${k}done`));
+        onDone();
+      }}
     >
       {(errors) => (
         <>
