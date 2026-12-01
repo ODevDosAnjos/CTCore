@@ -2045,14 +2045,14 @@ const announcementTarget = (b: AnnouncementBody) => {
   }
 };
 // Notificações (RF-NOT-01, #84), em memória: uma lista do vínculo ativo. Professor recebe lista vazia; Aluno e Responsável, 403; só o Coordenador muda "receber tudo".
-type MockNotification = { id: string; type: string; createdAt: string; readAt: string | null; refType: string; refId: string; params: Record<string, unknown> };
+type MockNotification = { id: string; unitId: string | null; type: string; createdAt: string; readAt: string | null; refType: string; refId: string; params: Record<string, unknown> };
 const notificationAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const initialNotifications = (): MockNotification[] => [
-  { id: "00000000-0000-0000-0000-000000000a01", type: "PAYMENT_RECEIVED", createdAt: notificationAgo(1), readAt: null, refType: "charge", refId: "00000000-0000-0000-0000-000000000b01", params: { studentName: "Maria Souza", amountCents: 15000 } },
-  { id: "00000000-0000-0000-0000-000000000a02", type: "HIGH_BENEFIT", createdAt: notificationAgo(2), readAt: null, refType: "benefit", refId: "00000000-0000-0000-0000-000000000b02", params: { studentName: "João Lima", studentId: "00000000-0000-0000-0000-000000000b05" } },
-  { id: "00000000-0000-0000-0000-000000000a03", type: "EMAIL_PROBLEM", createdAt: notificationAgo(3 * 1440), readAt: new Date().toISOString(), refType: "student", refId: "00000000-0000-0000-0000-000000000b03", params: {} },
-  { id: "00000000-0000-0000-0000-000000000a04", type: "INVITE_PENDING", createdAt: notificationAgo(4 * 1440), readAt: null, refType: "invite", refId: "00000000-0000-0000-0000-000000000b04", params: { personName: "Paula Reis" } },
-  { id: "00000000-0000-0000-0000-000000000a05", type: "STUDENT_MAJORITY", createdAt: notificationAgo(9 * 1440), readAt: null, refType: "student", refId: "00000000-0000-0000-0000-000000000b06", params: { studentName: "Ana Prado" } },
+  { id: "00000000-0000-0000-0000-000000000a01", unitId: ADMIN_UNIT, type: "PAYMENT_RECEIVED", createdAt: notificationAgo(1), readAt: null, refType: "charge", refId: "00000000-0000-0000-0000-000000000b01", params: { studentName: "Maria Souza", amountCents: 15000 } },
+  { id: "00000000-0000-0000-0000-000000000a02", unitId: UNIT_NORTE, type: "HIGH_BENEFIT", createdAt: notificationAgo(2), readAt: null, refType: "benefit", refId: "00000000-0000-0000-0000-000000000b02", params: { studentName: "João Lima", studentId: "00000000-0000-0000-0000-000000000b05" } },
+  { id: "00000000-0000-0000-0000-000000000a03", unitId: ADMIN_UNIT, type: "EMAIL_PROBLEM", createdAt: notificationAgo(3 * 1440), readAt: new Date().toISOString(), refType: "student", refId: "00000000-0000-0000-0000-000000000b03", params: {} },
+  { id: "00000000-0000-0000-0000-000000000a04", unitId: null, type: "INVITE_PENDING", createdAt: notificationAgo(4 * 1440), readAt: null, refType: "invite", refId: "00000000-0000-0000-0000-000000000b04", params: { personName: "Paula Reis" } },
+  { id: "00000000-0000-0000-0000-000000000a05", unitId: UNIT_NORTE, type: "STUDENT_MAJORITY", createdAt: notificationAgo(9 * 1440), readAt: null, refType: "student", refId: "00000000-0000-0000-0000-000000000b06", params: { studentName: "Ana Prado" } },
 ];
 let mockNotifications = initialNotifications();
 let notificationReceiveAll = false;
@@ -2065,8 +2065,16 @@ const notificationGroup = (iso: string) => {
   const days = Math.round((Date.parse(notificationDay(new Date().toISOString())) - Date.parse(notificationDay(iso))) / 86_400_000);
   return days <= 0 ? "TODAY" : days <= 6 ? "WEEK" : days < 30 ? "OLDER" : null;
 };
-const visibleNotifications = () => (activeRole() === "TEACHER" ? [] : mockNotifications.filter((n) => notificationGroup(n.createdAt) !== null));
-const unreadNotifications = () => visibleNotifications().filter((n) => n.readAt === null).length;
+// RN-NOT-08: com unidade, a dela e as da organização (sem unidade). 404 antes de 403, como no servidor.
+const notificationUnit = (request: Request) => {
+  const unitId = new URL(request.url).searchParams.get("unitId");
+  if (unitId === null) return { unitId: null, denied: null };
+  if (!units.some((u) => u.id === unitId)) return { unitId, denied: error(404, "NOT_FOUND", "Não encontrado.") };
+  return { unitId, denied: activeRole() !== "COORDINATOR" && unitId !== ADMIN_UNIT ? error(403, "FORBIDDEN", "Sem permissão.") : null };
+};
+const visibleNotifications = (unitId: string | null = null) =>
+  activeRole() === "TEACHER" ? [] : mockNotifications.filter((n) => notificationGroup(n.createdAt) !== null && (unitId === null || n.unitId === null || n.unitId === unitId));
+const unreadNotifications = (unitId: string | null = null) => visibleNotifications(unitId).filter((n) => n.readAt === null).length;
 export const routes: Route[] = [
   {
     method: "get",
@@ -2076,18 +2084,23 @@ export const routes: Route[] = [
       if (denied) return denied;
       const filter = new URL(request.url).searchParams.get("filter") ?? "all";
       if (filter !== "all" && filter !== "unread") return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "filter", message: "all ou unread" }]);
-      const items = visibleNotifications()
+      const { unitId, denied: unitDenied } = notificationUnit(request);
+      if (unitDenied) return unitDenied;
+      const items = visibleNotifications(unitId)
         .filter((n) => filter === "all" || n.readAt === null)
-        .map((n) => ({ ...n, group: notificationGroup(n.createdAt) }))
+        .map((n) => ({ ...n, group: notificationGroup(n.createdAt), unitName: units.find((u) => u.id === n.unitId)?.name ?? null }))
         .filter((n) => n.group !== null)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return HttpResponse.json({ items, unreadCount: unreadNotifications() });
+      return HttpResponse.json({ items, unreadCount: unreadNotifications(unitId) });
     },
   },
   {
     method: "get",
     path: "/notifications/unread-count",
-    resolver: () => notificationAccess() ?? HttpResponse.json({ count: unreadNotifications() }),
+    resolver: ({ request }) => {
+      const { unitId, denied: unitDenied } = notificationUnit(request);
+      return notificationAccess() ?? unitDenied ?? HttpResponse.json({ count: unreadNotifications(unitId) });
+    },
   },
   {
     method: "post",
@@ -5638,7 +5651,7 @@ export const routes: Route[] = [
       const proof: MockPaymentProof = { id: crypto.randomUUID(), chargeId: c.id, studentId: c.studentId, unitId: c.unitId, sentAt: new Date().toISOString(), status: "PENDING", contentType: part[1], refusalReason: null, decidedAt: null };
       mockProofsSent.push(proof);
       c.status = "IN_REVIEW";
-      mockNotifications.unshift({ id: crypto.randomUUID(), type: "PAYMENT_PROOF", createdAt: proof.sentAt, readAt: null, refType: "payment_proof", refId: proof.id, params: { studentName: mockStudents.find((s) => s.id === c.studentId)?.name ?? "", amountCents: c.amountCents } });
+      mockNotifications.unshift({ id: crypto.randomUUID(), unitId: c.unitId, type: "PAYMENT_PROOF", createdAt: proof.sentAt, readAt: null, refType: "payment_proof", refId: proof.id, params: { studentName: mockStudents.find((s) => s.id === c.studentId)?.name ?? "", amountCents: c.amountCents } });
       return HttpResponse.json({ id: proof.id, chargeId: c.id, status: "PENDING", sentAt: proof.sentAt }, { status: 201 });
     },
   },

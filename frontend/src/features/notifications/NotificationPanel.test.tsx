@@ -27,6 +27,8 @@ const note = (id: string, type: AppNotification["type"], group: AppNotification[
   refType: type === "EMAIL_PROBLEM" ? "student" : "charge",
   refId: "00000000-0000-0000-0000-0000000000b1",
   params,
+  unitId: null,
+  unitName: null,
 });
 const initial = (): NotificationList => ({
   items: [
@@ -254,5 +256,47 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     const panel = await openPanel(user);
     await within(panel).findByRole("heading", { name: "Hoje" });
     expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it("CA7, CA8 (#783, RN-NOT-08): o sino segue a unidade do topo; só em Todas as unidades os itens mostram o nome da unidade", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR");
+    const A = "00000000-0000-0000-0000-0000000000a1";
+    const B = "00000000-0000-0000-0000-0000000000b1";
+    const asked: string[] = [];
+    const inUnit = (n: AppNotification, unitId: string | null, unitName: string | null): AppNotification => ({ ...n, unitId, unitName });
+    const listFor = (unitId: string | null): NotificationList => {
+      const items = [inUnit(data.items[0], A, "Unidade A"), inUnit(data.items[2], B, "Unidade B"), inUnit(data.items[3], null, null)].filter(
+        (n) => unitId === null || n.unitId === null || n.unitId === unitId,
+      );
+      return { items, unreadCount: items.filter((n) => n.readAt === null).length };
+    };
+    server.use(
+      http.get("/api/v1/units/reachable", () =>
+        HttpResponse.json({ allUnits: true, units: [{ id: A, name: "Unidade A", shortName: "a" }, { id: B, name: "Unidade B", shortName: "b" }] }),
+      ),
+      http.get("/api/v1/notifications/unread-count", ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json({ count: listFor(new URL(request.url).searchParams.get("unitId")).unreadCount });
+      }),
+      http.get("/api/v1/notifications", ({ request }) => HttpResponse.json(listFor(new URL(request.url).searchParams.get("unitId")))),
+    );
+    // Começa em Todas as unidades: sem unitId e com o nome da unidade só nos itens que têm unidade.
+    await waitFor(() => expect(asked.at(-1)).toBe(""));
+    let panel = await openPanel(user);
+    const unitA = await within(panel).findByRole("link", { name: /Pagamento recebido/ });
+    expect(unitA).toHaveTextContent("Unidade: Unidade A");
+    expect(within(panel).getByRole("link", { name: /E-mail com problema/ })).toHaveTextContent("Unidade: Unidade B");
+    expect(within(panel).getByRole("link", { name: /Convite sem aceite/ })).not.toHaveTextContent("Unidade");
+    await user.keyboard("{Escape}");
+    // Trocar a unidade busca o contador de novo com unitId; o nome da unidade sai dos itens.
+    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/ }))[0]);
+    await user.click(screen.getByRole("button", { name: "Unidade B" }));
+    await waitFor(() => expect(asked.at(-1)).toBe(`?unitId=${B}`));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Notificações, 1 não lidas/ })).toBeInTheDocument());
+    panel = await openPanel(user);
+    expect(await within(panel).findByRole("link", { name: /E-mail com problema/ })).toBeInTheDocument();
+    expect(within(panel).queryByRole("link", { name: /Pagamento recebido/ })).not.toBeInTheDocument();
+    expect(within(panel).queryByText(/Unidade B/)).not.toBeInTheDocument();
   });
 });

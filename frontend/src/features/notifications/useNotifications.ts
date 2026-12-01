@@ -22,6 +22,8 @@ export interface AppNotification {
   refType: string | null;
   refId: string | null;
   params: Record<string, unknown>;
+  unitId: string | null;
+  unitName: string | null;
 }
 export interface NotificationList {
   items: AppNotification[];
@@ -35,16 +37,19 @@ export interface NotificationPreferences {
 /** D6: o contador é consultado a cada 60 s. */
 export const POLL_MS = 60_000;
 
+// RN-NOT-08: a unidade escolhida no topo vai na consulta; sem ela ("Todas as unidades"), todas as do vínculo.
+const withUnit = (path: string, unitId?: string) => (unitId ? `${path}?${new URLSearchParams({ unitId })}` : path);
+
 // Contador do sino. 403 (perfil sem sino) esconde o sino; qualquer outra falha só deixa o contador como estava.
-export function useUnreadCount() {
+export function useUnreadCount(unitId?: string) {
   const [count, setCount] = useState(0);
   const [forbidden, setForbidden] = useState(false);
   const refresh = useCallback(() => {
-    api<{ count: number }>("/notifications/unread-count").then(
+    api<{ count: number }>(withUnit("/notifications/unread-count", unitId)).then(
       (v) => setCount(v.count),
       (e) => e instanceof ApiError && e.status === 403 && setForbidden(true),
     );
-  }, []);
+  }, [unitId]);
   useEffect(() => {
     refresh();
     const timer = setInterval(refresh, POLL_MS);
@@ -56,21 +61,21 @@ export function useUnreadCount() {
 type Loaded = { tick: number; data?: NotificationList; forbidden?: boolean };
 
 // Painel: lista do vínculo ativo. Só consulta com o painel aberto.
-export function useNotificationPanel(open: boolean) {
+export function useNotificationPanel(open: boolean, unitId?: string) {
   const [tick, setTick] = useState(0);
   const [done, setDone] = useState<Loaded>();
 
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    api<NotificationList>("/notifications").then(
+    api<NotificationList>(withUnit("/notifications", unitId)).then(
       (data) => alive && setDone({ tick, data }),
       (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
     );
     return () => {
       alive = false;
     };
-  }, [open, tick]);
+  }, [open, tick, unitId]);
 
   const current = done?.tick === tick ? done : undefined;
   const status = !current ? "loading" : current.data ? "ready" : current.forbidden ? "forbidden" : "error";
