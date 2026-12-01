@@ -513,7 +513,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     });
     await user.type(screen.getByLabelText("Nome"), "!");
     await user.click(save());
-    await screen.findByRole("status");
+    await screen.findByText("Salvo");
     server.events.removeAllListeners();
     expect(puts.map((p) => p.id)).toEqual([B]);
     expect(version).toBe("0");

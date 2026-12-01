@@ -117,8 +117,8 @@ export function AgeRangeDialog({
           <Button type="button" variant="outline" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" form={formId} disabled={busy}>
-            {busy ? t("ageRanges.dialog.saving") : t("ageRanges.dialog.save")}
+          <Button type="submit" form={formId} loading={busy}>
+            {t("ageRanges.dialog.save")}
           </Button>
         </>
       }

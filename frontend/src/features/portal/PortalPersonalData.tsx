@@ -6,6 +6,7 @@ import { formatPhone, isValidPhone } from "@/components/fields/masks";
 import { CARD_TITLE, Card } from "@/components/Card";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
 import { formatDate } from "@/lib/format";
@@ -17,20 +18,20 @@ const phone = (raw: string | null) => (raw ? (isValidPhone(raw) ? formatPhone(ra
 // RF-POR-07, RN-ALU-11: bloco "Foto" (avatar, trocar e remover) e "Carteirinha"; a foto o aluno ou responsável edita.
 export function PortalPhoto({ studentId, personal, onChanged, compact = false }: { studentId: string; personal: InfoPersonal; onChanged: () => void; compact?: boolean }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const k = "portalInfo.personal.";
   const fileInput = useRef<HTMLInputElement>(null);
   const [cropping, setCropping] = useState<File | null>(null);
-  const [notice, setNotice] = useState<string>();
   const [busy, setBusy] = useState(false);
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true);
-    setNotice(undefined);
     try {
       await action();
+      toast.success(t(`${k}${done}`));
       onChanged();
     } catch {
-      setNotice(t(`${k}photoFailed`));
+      toast.error(t(`${k}photoFailed`));
     } finally {
       setBusy(false);
     }
@@ -38,8 +39,7 @@ export function PortalPhoto({ studentId, personal, onChanged, compact = false }:
   function pick(file: File | undefined) {
     if (!file) return;
     const problem = checkLogoFile(file);
-    if (problem) return setNotice(t(problem === "type" ? `${k}photoTypeError` : `${k}photoSizeError`));
-    setNotice(undefined);
+    if (problem) return toast.error(t(problem === "type" ? `${k}photoTypeError` : `${k}photoSizeError`));
     setCropping(file);
   }
   const card = (
@@ -79,17 +79,12 @@ export function PortalPhoto({ studentId, personal, onChanged, compact = false }:
                   {personal.photoUrl ? t(`${k}photoReplace`) : t(`${k}photoChoose`)}
                 </Button>
                 {personal.photoUrl && (
-                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void run(() => removePortalPhoto(studentId))}>
+                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void run(() => removePortalPhoto(studentId), "photoRemoved")}>
                     {t(`${k}photoRemove`)}
                   </Button>
                 )}
               </div>
             </>
-          )}
-          {notice && (
-            <p role="alert" className="text-sm text-danger-foreground">
-              {notice}
-            </p>
           )}
         </div>
         {!compact && card}
@@ -101,7 +96,7 @@ export function PortalPhoto({ studentId, personal, onChanged, compact = false }:
           onCancel={() => setCropping(null)}
           onConfirm={async (blob) => {
             setCropping(null);
-            await run(() => uploadPortalPhoto(studentId, blob));
+            await run(() => uploadPortalPhoto(studentId, blob), "photoUpdated");
           }}
         />
       )}

@@ -21,7 +21,12 @@ export function useToast(): Api {
 
 let seq = 0;
 
+// Um só provedor por árvore: se já há um acima (App.tsx), o das molduras só repassa os filhos.
 export function ToastProvider({ children }: { children: ReactNode }) {
+  return useContext(ToastContext) ? <>{children}</> : <ToastHost>{children}</ToastHost>;
+}
+
+function ToastHost({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [items, setItems] = useState<Item[]>([]);
   const close = useCallback((id: number) => setItems((l) => l.filter((i) => i.id !== id)), []);

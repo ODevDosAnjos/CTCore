@@ -183,7 +183,7 @@ export function InvitePage() {
             labels={{ password: t("invite.password"), confirm: t("invite.confirm") }}
           />
         )}
-        <Button type="submit" size="lg" className="w-full" disabled={sending || !valid}>
+        <Button type="submit" size="lg" className="w-full" loading={sending} disabled={!valid}>
           {sending ? t("invite.sending") : t(existing ? "invite.submitExisting" : "invite.submit")}
         </Button>
         {existing && (

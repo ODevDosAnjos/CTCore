@@ -64,7 +64,7 @@ export function ResetLinkRequest({ submitLabel }: { submitLabel: string }) {
       </Field>
       <Turnstile onToken={setToken} resetKey={0} />
       {done && <Banner tone="info">{t("forgot.sent")}</Banner>}
-      <Button type="submit" size="lg" className="w-full" disabled={sending}>
+      <Button type="submit" size="lg" className="w-full" loading={sending}>
         {sending ? t("forgot.sending") : submitLabel}
       </Button>
       <p className="text-center text-sm">

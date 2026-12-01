@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { AgeRangeDialog } from "./AgeRangeDialog";
 import { useAgeRanges, type AgeRange } from "./useAgeRanges";
 
@@ -18,17 +19,16 @@ type Editing = { n: number; target: AgeRange | null };
 // RF-MOD-04: Coordenador altera; Administrador só consulta (canManage). A barreira de dados é o servidor.
 export function AgeRangesTab() {
   const { t } = useTranslation();
+  const toast = useToast();
   const api = useAgeRanges();
   const narrow = useBelowSm();
   const [editing, setEditing] = useState<Editing>();
   const [removing, setRemoving] = useState<AgeRange>();
-  const [message, setMessage] = useState<{ kind: "status" | "alert"; text: string }>();
   if (api.status === "loading") return <LoadingState />;
   if (api.status === "forbidden") return <ForbiddenState />;
   if (!api.items) return <ErrorState onRetry={api.retry} />;
 
   const open = (target: AgeRange | null) => {
-    setMessage(undefined);
     setEditing({ n: Date.now(), target });
   };
   const ages = (r: AgeRange) =>
@@ -63,7 +63,6 @@ export function AgeRangesTab() {
   return (
     <div className="flex flex-col gap-4">
       {api.items.length > 0 && create && <div className="flex justify-end">{create}</div>}
-      {message && <Banner tone={message.kind === "alert" ? "danger" : "ok"}>{message.text}</Banner>}
       {api.items.length === 0 ? (
         <EmptyState title={t("ageRanges.emptyTitle")} text={t("ageRanges.emptyText")} action={create || undefined} />
       ) : narrow ? (
@@ -106,7 +105,7 @@ export function AgeRangesTab() {
           onClose={() => setEditing(undefined)}
           onSave={async (input) => {
             await (editing.target ? api.update(editing.target.id, input) : api.create(input));
-            setMessage({ kind: "status", text: t("ageRanges.saved") });
+            toast.success(t("ageRanges.saved"));
           }}
         />
       )}
@@ -120,9 +119,9 @@ export function AgeRangesTab() {
           if (!removing) return;
           try {
             await api.remove(removing.id);
-            setMessage({ kind: "status", text: t("ageRanges.deleted", { name: removing.name }) });
+            toast.success(t("ageRanges.deleted", { name: removing.name }));
           } catch {
-            setMessage({ kind: "alert", text: t("ageRanges.deleteError", { name: removing.name }) });
+            toast.error(t("ageRanges.deleteError", { name: removing.name }));
           }
         }}
       />

@@ -7,6 +7,7 @@ import { isValidPhone, onlyDigits } from "@/components/fields/masks";
 import { PhoneField } from "@/components/fields/fields";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { ComingSoon } from "@/components/ui/coming-soon";
 import { Field, Input } from "@/components/ui/field";
@@ -279,7 +280,7 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
               {t("common.back")}
             </Button>
           )}
-          <Button type="submit" disabled={!valid[step] || busy}>
+          <Button type="submit" loading={busy && last} disabled={!valid[step] || busy}>
             {last ? t("units.new.finish") : t("units.new.continue")}
             {!last && <ArrowRight aria-hidden />}
           </Button>
@@ -324,6 +325,8 @@ function Content({ children }: { children: ReactNode }) {
 // RF-ORG-03: assistente de nova unidade. Só o Coordenador (a rota já nega os demais; a barreira de dados é o servidor).
 export function NewUnitPage() {
   const navigate = useNavigate();
+  const toast = useToast();
+  const { t } = useTranslation();
   const scope = useUnitScope();
   const [forbidden, setForbidden] = useState(false);
   const [done, setDone] = useState<Done>();
@@ -331,10 +334,10 @@ export function NewUnitPage() {
     scope.retry(); // a unidade nova entra no seletor do topo
     // Convite ou modalidade que falhou fica na tela com o aviso; nos demais casos volta à lista, que já traz a unidade nova.
     if (d.result.invite === "FAILED" || d.modalitiesFailed) setDone(d);
-    else
-      void navigate("/configuracoes/unidades", {
-        state: { created: d.result.unit.name },
-      });
+    else {
+      toast.success(t("units.new.created", { name: d.result.unit.name }));
+      void navigate("/configuracoes/unidades");
+    }
   }
   return (
     <Content>{forbidden ? <ForbiddenState /> : done ? <Created done={done} /> : <Wizard onDone={finished} onForbidden={() => setForbidden(true)} />}</Content>

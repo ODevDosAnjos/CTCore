@@ -249,6 +249,16 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     expect(grad.textContent).not.toMatch(/progress/i);
   });
 
+  it("preferências: falha ao gravar mostra o aviso de erro e mantém a chave (RNF-44)", async () => {
+    serve(info());
+    server.use(http.put("/api/v1/auth/email-preferences", () => new HttpResponse(null, { status: 500 })));
+    setup();
+    const user = userEvent.setup();
+    const toggle = await screen.findByRole("switch", { name: "Comunicados da academia" });
+    await user.click(toggle);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar a preferência. Tente de novo.");
+  });
+
   it("preferências e termos: desligar o e-mail grava; revogar o uso de imagem grava e relê", async () => {
     let prefs: unknown;
     let image: unknown;
@@ -320,7 +330,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    it("API com erro: mostra a mensagem do cartão e fecha a janela", async () => {
+    it("API com erro: mostra o aviso de erro e fecha a janela", async () => {
       const calls: unknown[] = [];
       serve(info());
       server.use(putImage(calls, 500));
@@ -328,7 +338,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       const user = userEvent.setup();
       await user.click(await screen.findByRole("button", { name: "Revogar" }));
       await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Revogar" }));
-      expect(await within(card("Termos")).findByText("Não foi possível salvar. Tente de novo.")).toBeInTheDocument();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar. Tente de novo.");
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(calls).toHaveLength(1);
     });

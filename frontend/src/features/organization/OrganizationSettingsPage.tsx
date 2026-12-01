@@ -8,6 +8,7 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
 import { useTabParam } from "@/components/ui/useTabParam";
 import { AgeRangesTab } from "@/features/age-ranges/AgeRangesTab";
 import { useSession } from "@/features/auth/SessionProvider";
@@ -22,19 +23,14 @@ import { RANGES, invalidRules, sameRules, toDraft, toRules, type NumericRule, ty
 import { RulesCard } from "./RulesCard";
 import { useOrganization, type OrganizationView } from "./useOrganization";
 
-type Notice = { kind: "ok" | "error"; text: string };
 type Api = ReturnType<typeof useOrganization>;
-
-function NoticeText({ notice }: { notice?: Notice }) {
-  if (!notice) return null;
-  return <Banner tone={notice.kind === "ok" ? "ok" : "danger"}>{notice.text}</Banner>;
-}
 
 const holderText = (view: OrganizationView) => (view.holderDocument ? formatCpfCnpj(view.holderDocument) : "");
 
 // Um só formulário (D5): nome, titular e regras salvam juntos pelo rodapé; a logo envia e remove na hora.
 function OrganizationForm({ view, api, canEdit, onTransferred }: { view: OrganizationView; api: Api; canEdit: boolean; onTransferred: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const { save, adopt } = api;
   // Depois da janela de conflito o foco volta ao primeiro campo: Salvar já está desabilitado (a tela não tem mais o que salvar).
   const nameInput = useRef<HTMLInputElement>(null);
@@ -46,7 +42,6 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
   const [rules, setRules] = useState<RulesDraft>(toDraft(view.rules));
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState<Notice>();
 
   const nameError = name.trim() === "" ? t("organization.nameRequired") : name.trim().length > 120 ? t("organization.nameTooLong") : undefined;
   const holderBad = holder !== "" && !isValidCpfOrCnpj(holder);
@@ -71,20 +66,18 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
     setHolderTouched(false);
     setRules(toDraft(view.rules));
     setErrors({});
-    setNotice(undefined);
   }
 
   // Devolve false quando outra pessoa salvou antes (409): a janela de conflito abre e a edição fica como está (RNF-15).
   async function submit(version?: number): Promise<boolean> {
     setBusy(true);
     setErrors({});
-    setNotice(undefined);
     try {
       await save(
         { name: name.trim(), holderName: holderName.trim() || null, holderDocument: holder === "" ? null : onlyDigits(holder), rules: toRules(rules) },
         version,
       );
-      setNotice({ kind: "ok", text: t("organization.saved") });
+      toast.success(t("organization.saved"));
     } catch (e) {
       if (e instanceof ApiError && e.code === "EDIT_CONFLICT") {
         conflict.open();
@@ -92,7 +85,7 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
       }
       const fields = e instanceof ApiError ? e.fields : [];
       setErrors(Object.fromEntries(fields.map((f) => [f.field, f.message])));
-      setNotice({ kind: "error", text: t("organization.saveError") });
+      toast.error(t("organization.saveError"));
     } finally {
       setBusy(false);
     }
@@ -126,7 +119,6 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
     setHolderTouched(false);
     setRules(toDraft(current.rules));
     setErrors({});
-    setNotice(undefined);
     adopt(current);
     conflict.close();
   }
@@ -161,14 +153,13 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
         <RulesCard draft={rules} onChange={setRules} canEdit={canEdit} errors={ruleErrors} />
       </div>
       <CoordinationCard coordinator={view.coordinator} canTransfer={canEdit} onDone={onTransferred} />
-      <NoticeText notice={notice} />
       {canEdit && (
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" disabled={!dirty || busy} onClick={discard}>
             {t("organization.discard")}
           </Button>
-          <Button type="submit" disabled={!dirty || blocked}>
-            {busy ? t("organization.saving") : t("organization.save")}
+          <Button type="submit" loading={busy} disabled={!dirty || blocked}>
+            {t("organization.save")}
           </Button>
         </div>
       )}
@@ -192,7 +183,7 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
 function GeneralTab({ canEdit }: { canEdit: boolean }) {
   const { t } = useTranslation();
   const api = useOrganization();
-  const [notice, setNotice] = useState<Notice>();
+  const toast = useToast();
   if (api.status === "loading") return <LoadingState />;
   if (api.status === "forbidden") return <ForbiddenState />;
   if (!api.view) return <ErrorState onRetry={api.retry} />;
@@ -202,8 +193,7 @@ function GeneralTab({ canEdit }: { canEdit: boolean }) {
         <LastChange value={api.view.lastChange} />
       </div>
       {!canEdit && <Banner tone="info">{t("organization.readOnly")}</Banner>}
-      <OrganizationForm view={api.view} api={api} canEdit={canEdit} onTransferred={() => setNotice({ kind: "ok", text: t("organization.transfer.done") })} />
-      <NoticeText notice={notice} />
+      <OrganizationForm view={api.view} api={api} canEdit={canEdit} onTransferred={() => toast.success(t("organization.transfer.done"))} />
     </div>
   );
 }

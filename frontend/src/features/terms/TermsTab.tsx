@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { ComingSoon } from "@/components/ui/coming-soon";
 import { Tabs } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
 import { useTabParam } from "@/components/ui/useTabParam";
 import { Field, Select, Textarea } from "@/components/ui/field";
 import { ApiError } from "@/lib/api";
@@ -89,9 +90,10 @@ function Preview({ text, units }: { text: string; units: TermsUnitPreview[] }) {
 function TermEditor({ kind }: { kind: TermsKind }) {
   const { t } = useTranslation();
   const api = useTerms(kind);
+  const toast = useToast();
   const [text, setText] = useState<string>();
   const [reaccept, setReaccept] = useState<boolean>();
-  const [message, setMessage] = useState<{ kind: "status" | "alert"; text: string }>();
+  const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
   const editorRef = useRef<HTMLTextAreaElement>(null);
   if (api.status === "loading") return <LoadingState />;
@@ -122,12 +124,12 @@ function TermEditor({ kind }: { kind: TermsKind }) {
       await api.publish({ body, reaccept });
       setText(undefined);
       setReaccept(undefined);
-      setMessage({ kind: "status", text: t("terms.published") });
+      toast.success(t("terms.published"));
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       const badField = e instanceof ApiError && e.fields.some((f) => /campo automático|sem fecho/.test(f.message));
       const key = status === 409 ? "conflict" : badField ? "fields" : status === 400 ? "invalid" : "generic";
-      setMessage({ kind: "alert", text: t(`terms.errors.${key}`) });
+      setMessage(t(`terms.errors.${key}`));
       if (status === 409) api.retry();
     } finally {
       setBusy(false);
@@ -144,7 +146,7 @@ function TermEditor({ kind }: { kind: TermsKind }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {message && <Banner tone={message.kind === "alert" ? "danger" : "ok"}>{message.text}</Banner>}
+      {message && <Banner tone="danger">{message}</Banner>}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
         <div className="flex min-w-0 flex-col gap-4">
           {canManage ? (
@@ -185,7 +187,7 @@ function TermEditor({ kind }: { kind: TermsKind }) {
                 {line}
                 <div className="flex flex-wrap items-center gap-2">
                   <ComingSoon variant="button" label={t("terms.draft")} />
-                  <Button type="submit" disabled={busy || !changed || reaccept === undefined}>
+                  <Button type="submit" loading={busy} disabled={!changed || reaccept === undefined}>
                     {t("terms.publish", { version: next })}
                   </Button>
                 </div>

@@ -219,8 +219,8 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
             <Button type="button" variant="ghost" onClick={close} disabled={sending}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" form={FORM_ID} variant="dangerSolid" disabled={!ready || sending}>
-              {sending ? t("organization.transfer.sending") : t("organization.transfer.submit")}
+            <Button type="submit" form={FORM_ID} variant="dangerSolid" loading={sending} disabled={!ready}>
+              {t("organization.transfer.submit")}
             </Button>
           </>
         ) : undefined

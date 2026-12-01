@@ -82,7 +82,7 @@ export function TwoFactorStep({
             onComplete={(v) => void submit(v)}
             error={error}
           />
-          <Button type="submit" size="lg" className="w-full" disabled={sending}>
+          <Button type="submit" size="lg" className="w-full" loading={sending}>
             {sending ? t("twoFactor.login.sending") : t("twoFactor.login.submit")}
           </Button>
           <button type="button" className="text-sm font-medium underline" onClick={swap}>

@@ -9,6 +9,7 @@ import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
 import { useTabParam } from "@/components/ui/useTabParam";
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
@@ -35,6 +36,7 @@ const tabOfServerField = (field: string): TabId => {
 
 function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useUnitDetail> }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const { save, adopt } = api;
   const saveButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -47,7 +49,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   const wantsFocus = useRef(false); // Enter com erro: o foco vai ao primeiro campo inválido quando a aba abrir
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
   const set = <K extends keyof Draft>(k: K) => (v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
 
   const lat = coordinate(d.latitude);
@@ -91,13 +92,12 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   async function submit(version?: number): Promise<boolean> {
     setBusy(true);
     setErrors({});
-    setNotice(undefined);
     try {
       const saved = await save(toBody(d, base), version);
       const next = toDraft(saved);
       setBase(next);
       setD(next);
-      setNotice({ ok: true, text: t("unitSettings.saved") });
+      toast.success(t("unitSettings.saved"));
     } catch (e) {
       if (e instanceof ApiError && e.code === "EDIT_CONFLICT") {
         conflict.open();
@@ -107,7 +107,7 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
       setErrors(Object.fromEntries(fields.map((f) => [f.field, f.message])));
       const first = fields.map((f) => tabOfServerField(f.field)).sort((a, b) => TABS.indexOf(a) - TABS.indexOf(b))[0];
       if (first) setTab(first);
-      setNotice({ ok: false, text: t("unitSettings.saveError") });
+      toast.error(t("unitSettings.saveError"));
     } finally {
       setBusy(false);
     }
@@ -117,7 +117,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   function discard() {
     setD(base);
     setErrors({});
-    setNotice(undefined);
     setNonce((n) => n + 1);
   }
 
@@ -173,7 +172,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
     setBase(next);
     setD(next);
     setErrors({});
-    setNotice(undefined);
     adopt(current);
     setNonce((n) => n + 1);
     conflict.close();
@@ -213,16 +211,11 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
       >
         <Tabs label={t("unitSettings.tabsLabel")} tabs={tabs} value={tab} onValueChange={setTab} />
         <div className="sticky bottom-14 z-20 -mx-4 flex flex-wrap items-center justify-end gap-3 border-t bg-background px-4 py-3 md:bottom-0">
-          {notice && (
-            <p role={notice.ok ? "status" : "alert"} className={notice.ok ? "mr-auto text-sm text-ok-foreground" : "mr-auto text-sm text-danger-foreground"}>
-              {notice.text}
-            </p>
-          )}
           <Button type="button" variant="ghost" disabled={!dirty || busy} onClick={discard}>
             {t("unitSettings.discard")}
           </Button>
-          <Button ref={saveButton} type="submit" disabled={blocked || !dirty || busy}>
-            {busy ? t("unitSettings.saving") : t("unitSettings.save")}
+          <Button ref={saveButton} type="submit" loading={busy} disabled={blocked || !dirty}>
+            {t("unitSettings.save")}
           </Button>
         </div>
       </form>

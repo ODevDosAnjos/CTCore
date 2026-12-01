@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { ModalityConfirmations } from "./ModalityConfirmations";
 import { server } from "@/mocks/server";
+import { ToastProvider } from "@/components/ui/toast";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 
@@ -18,7 +19,7 @@ describe("ModalityConfirmations (RN-MAT-13, CA9)", () => {
         return HttpResponse.json({ modalityRowId: "m1", studentId: "s1", planId: "p1", planValueCents: 15000 }, { status: 201 });
       }),
     );
-    render(<ModalityConfirmations />);
+    render(<ToastProvider><ModalityConfirmations /></ToastProvider>);
     const dialog = await screen.findByRole("dialog", { name: "Nova modalidade" });
     expect(within(dialog).queryByText("Não bloqueia o portal e não tem prazo.")).not.toBeInTheDocument();
     expect(within(dialog).getByRole("columnheader", { name: "Mensalidade" })).toBeInTheDocument();
@@ -37,7 +38,7 @@ describe("ModalityConfirmations (RN-MAT-13, CA9)", () => {
       http.get("/api/v1/portal/modality-confirmations", () => HttpResponse.json([item])),
       http.post("/api/v1/portal/modality-confirmations/:id", () => new HttpResponse(null, { status: 500 })),
     );
-    render(<ModalityConfirmations />);
+    render(<ToastProvider><ModalityConfirmations /></ToastProvider>);
     await userEvent.click(await screen.findByRole("checkbox", { name: "Confirmo o plano e o valor" }));
     await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Nada foi alterado");
@@ -53,11 +54,11 @@ describe("ModalityConfirmations (RN-MAT-13, CA9)", () => {
         return new HttpResponse(null, { status: 201 });
       }),
     );
-    const first = render(<ModalityConfirmations />);
+    const first = render(<ToastProvider><ModalityConfirmations /></ToastProvider>);
     await userEvent.click(await screen.findByRole("button", { name: "Depois" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     first.unmount();
-    render(<ModalityConfirmations />);
+    render(<ToastProvider><ModalityConfirmations /></ToastProvider>);
     await screen.findByRole("dialog");
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -66,8 +67,8 @@ describe("ModalityConfirmations (RN-MAT-13, CA9)", () => {
 
   it("sem pendência não abre", async () => {
     server.use(http.get("/api/v1/portal/modality-confirmations", () => HttpResponse.json([])));
-    const { container } = render(<ModalityConfirmations />);
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    const { container } = render(<ToastProvider><ModalityConfirmations /></ToastProvider>);
+    await waitFor(() => expect(container.children).toHaveLength(1)); // só o aviso do provedor
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
@@ -77,7 +78,7 @@ describe("ModalityConfirmations: falha da busca (RF-POR-08, CA6)", () => {
     setDevicePrefersDark(dark);
     let fail = true;
     server.use(http.get("/api/v1/portal/modality-confirmations", () => (fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([item]))));
-    const { container } = render(<ModalityConfirmations />);
+    const { container } = render(<ToastProvider><ModalityConfirmations /></ToastProvider>);
     const retry = await screen.findByRole("button", { name: "Tentar de novo" });
     expect(await axeViolations(container)).toEqual([]);
     fail = false;

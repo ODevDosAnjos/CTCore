@@ -6,6 +6,7 @@ import { SessionProvider } from "@/features/auth/SessionProvider";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { PortalHomePage } from "./PortalHomePage";
 import type { HomeBelt, HomeCharge, HomeLesson, PortalHomeData } from "./usePortalHome";
@@ -43,7 +44,9 @@ const view = () => {
     <ThemeProvider>
       <MemoryRouter>
         <SessionProvider>
-          <PortalHomePage />
+          <ToastProvider>
+            <PortalHomePage />
+          </ToastProvider>
           <Where />
         </SessionProvider>
       </MemoryRouter>

@@ -3,15 +3,13 @@ import { Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { initials } from "@/components/ui/avatar";
 import { Field, Input } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { LogoCropDialog } from "./LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "./logoFile";
 import type { OrganizationView } from "./useOrganization";
-
-type Notice = { kind: "ok" | "error"; text: string };
 
 // RF-ORG-01: cartão "Marca" do canvas: nome, titular, logo (miniatura, trocar e remover) e a nota da marca (sem cor: RNF-22).
 // Nome e titular são do formulário da tela (rodapé Descartar/Salvar); a logo envia e remove na hora (D5).
@@ -49,19 +47,18 @@ export function BrandCard({
   removeLogo: () => Promise<unknown>;
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [cropping, setCropping] = useState<File | null>(null);
   const [removing, setRemoving] = useState(false);
-  const [notice, setNotice] = useState<Notice>();
 
   function pick(file: File | undefined) {
     if (!file) return;
     const problem = checkLogoFile(file);
     if (problem) {
-      setNotice({ kind: "error", text: t(problem === "type" ? "organization.logoTypeError" : "organization.logoSizeError") });
+      toast.error(t(problem === "type" ? "organization.logoTypeError" : "organization.logoSizeError"));
       return;
     }
-    setNotice(undefined);
     setCropping(file);
   }
 
@@ -121,7 +118,6 @@ export function BrandCard({
               <span className="text-xs text-muted-foreground">{t("organization.logoHint")}</span>
             </div>
           </div>
-          {notice && <Banner tone={notice.kind === "ok" ? "ok" : "danger"}>{notice.text}</Banner>}
         </div>
       </div>
       {cropping && (
@@ -131,7 +127,7 @@ export function BrandCard({
           onConfirm={async (logo) => {
             await uploadLogo(logo);
             setCropping(null);
-            setNotice({ kind: "ok", text: t("organization.logoUpdated") });
+            toast.success(t("organization.logoUpdated"));
           }}
         />
       )}
@@ -144,9 +140,9 @@ export function BrandCard({
         onConfirm={async () => {
           try {
             await removeLogo();
-            setNotice({ kind: "ok", text: t("organization.logoRemoved") });
+            toast.success(t("organization.logoRemoved"));
           } catch (e) {
-            setNotice({ kind: "error", text: t("organization.logoError") });
+            toast.error(t("organization.logoError"));
             throw e;
           }
         }}

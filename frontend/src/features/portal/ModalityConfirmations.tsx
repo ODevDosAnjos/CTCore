@@ -4,6 +4,7 @@ import { Card } from "@/components/Card";
 import { ErrorState } from "@/components/states";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { api } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
@@ -22,8 +23,9 @@ interface Item {
 // RN-MAT-13: confirmação curta (plano e valor) da modalidade nova. Não bloqueia nada: janela que abre sozinha, "Depois" fecha até recarregar; sem pendência, não aparece.
 export function ModalityConfirmations() {
   const { t } = useTranslation();
+  const toast = useToast();
   const [items, setItems] = useState<Item[]>([]);
-  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [tick, setTick] = useState(0);
   const [dismissed, setDismissed] = useState(false);
@@ -43,13 +45,16 @@ export function ModalityConfirmations() {
     };
   }, [tick]);
   const confirm = async (item: Item) => {
-    setFailed(false);
+    setBusy(true);
     try {
       await api(`/portal/modality-confirmations/${item.modalityRowId}`, { method: "POST" });
       setAgreed(false);
       setItems((all) => all.filter((i) => i.modalityRowId !== item.modalityRowId));
+      toast.success(t("portalConfirm.done"));
     } catch {
-      setFailed(true);
+      toast.error(t("portalConfirm.error"));
+    } finally {
+      setBusy(false);
     }
   };
   if (loadFailed)
@@ -73,7 +78,7 @@ export function ModalityConfirmations() {
           <Button variant="outline" className="min-h-11" onClick={() => setDismissed(true)}>
             {t("portalConfirm.later")}
           </Button>
-          <Button className="min-h-11" disabled={!agreed} onClick={() => confirm(item)}>
+          <Button className="min-h-11" loading={busy} disabled={!agreed} onClick={() => confirm(item)}>
             {t("portalConfirm.confirm")}
           </Button>
         </>
@@ -97,11 +102,6 @@ export function ModalityConfirmations() {
         </tbody>
       </table>
       <Checkbox className="mt-3" label={t("portalConfirm.agree")} checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-      {failed && (
-        <p role="alert" className="mt-2 text-sm text-danger-foreground">
-          {t("portalConfirm.error")}
-        </p>
-      )}
     </Modal>
   );
 }

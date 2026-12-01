@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/componen
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { FileField } from "@/components/ui/file-field";
+import { useToast } from "@/components/ui/toast";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { ApiError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -18,13 +19,13 @@ type Props = { chargeIds: string[]; onClose: () => void; onSent?: () => void; /*
 // Abaixo de 640 px é página cheia (canvas PortalMPixChave).
 export function PixProofDialog({ chargeIds, onClose, onSent, description }: Props) {
   const { t } = useTranslation();
+  const toast = useToast();
   const narrow = useBelowSm();
   const formId = useId();
   const fileId = useId();
   const { state, reload } = usePixInstructions(chargeIds);
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
   const [fieldError, setFieldError] = useState<string>();
   const [formError, setFormError] = useState<string>();
   const [copy, setCopy] = useState<"copied" | "failed">();
@@ -47,8 +48,9 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
     setFormError(undefined);
     try {
       await sendProof(chargeIds, file);
-      setSent(true);
+      toast.success(t("pixProof.done"));
       onSent?.();
+      onClose();
     } catch (err) {
       const failure = err instanceof ApiError ? err : null;
       const onFile = failure?.fields.find((f) => f.field === "file");
@@ -60,9 +62,9 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
   }
 
   const footer =
-    data && !sent ? (
+    data ? (
       narrow ? (
-        <Button type="submit" form={formId} className="min-h-11 w-full" disabled={busy || !file}>
+        <Button type="submit" form={formId} className="min-h-11 w-full" loading={busy} disabled={!file}>
           {t("pixProof.submit")}
         </Button>
       ) : (
@@ -70,7 +72,7 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" form={formId} className="min-h-11" disabled={busy || !file}>
+          <Button type="submit" form={formId} className="min-h-11" loading={busy} disabled={!file}>
             {t("pixProof.submit")}
           </Button>
         </>
@@ -86,17 +88,7 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
       {state.status === "noKey" && <EmptyState title={t("pixProof.noKeyTitle")} text={t("pixProof.noKeyText")} />}
       {state.status === "badSelection" && <EmptyState title={t("pixProof.badSelectionTitle")} text={t("pixProof.badSelectionText")} />}
       {state.status === "notPayable" && <EmptyState title={t("pixProof.notPayableTitle")} text={t("pixProof.notPayableText")} />}
-      {data && sent && (
-        <div className="flex flex-col gap-3">
-          <p role="status">{t("pixProof.done")}</p>
-          <div className="flex justify-end">
-            <Button type="button" className="min-h-11" onClick={onClose}>
-              {t("common.close")}
-            </Button>
-          </div>
-        </div>
-      )}
-      {data && !sent && (
+      {data && (
         <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-4">
           {!narrow && <Banner tone="warn">{t("pixProof.offline", { unit: data.unit })}</Banner>}
           {formError && (

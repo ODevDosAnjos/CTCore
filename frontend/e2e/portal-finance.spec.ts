@@ -52,8 +52,8 @@ test.describe("financeiro do portal a 360 px", () => {
       expect(await violations(page)).toEqual([]);
       await dialog.getByLabel(/Comprovante \(JPG/).setInputFiles({ name: "comprovante.png", mimeType: "image/png", buffer: Buffer.from("comprovante") });
       await dialog.getByRole("button", { name: "Enviar comprovante" }).click();
-      await expect(dialog.getByText("Comprovante enviado. A cobrança ficou em conferência.")).toBeVisible();
-      await dialog.getByRole("button", { name: "Fechar", exact: true }).last().click();
+      await expect(page.getByText("Comprovante enviado. A cobrança ficou em conferência.")).toBeVisible();
+      await expect(dialog).toBeHidden();
       await expect(open.getByText("Em conferência")).toHaveCount(2);
       await expect(open.getByRole("button", { name: /^Pagar R\$/ })).toHaveCount(0);
 

@@ -193,7 +193,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     expect(dialog.getAllByRole("listitem")).toHaveLength(2);
     await user.upload(dialog.getByLabelText(/Comprovante \(JPG/), new File(["x"], "comprovante.png", { type: "image/png" }));
     await user.click(dialog.getByRole("button", { name: "Enviar comprovante" }));
-    expect(await dialog.findByText("Comprovante enviado. A cobrança ficou em conferência.")).toBeInTheDocument();
+    expect(await screen.findByText("Comprovante enviado. A cobrança ficou em conferência.")).toBeInTheDocument();
     expect(send.calls).toEqual([[["c1", "c2"], expect.any(File)]]);
     await waitFor(() => expect(reads).toBe(2));
   });

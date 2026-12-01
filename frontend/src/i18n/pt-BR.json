@@ -294,7 +294,6 @@
     "holderInvalid": "Confira o número: o CPF ou CNPJ digitado não é válido.",
     "brandTitle": "Marca",
     "save": "Salvar alterações",
-    "saving": "Salvando...",
     "discard": "Descartar",
     "saved": "Dados salvos.",
     "saveError": "Não foi possível salvar. Confira os campos e tente de novo.",
@@ -366,7 +365,6 @@
       "password": "Sua senha",
       "code": "Código de duas etapas",
       "submit": "Transferir coordenação",
-      "sending": "Transferindo...",
       "done": "Coordenação transferida.",
       "emailInvalid": "Escolha um Administrador ativo da organização.",
       "confirmationInvalid": "Digite TRANSFERIR para confirmar.",
@@ -2110,8 +2108,7 @@
       "maxInvalid": "A idade máxima vai da mínima até 120.",
       "taken": "Já existe uma faixa com este nome.",
       "error": "Não foi possível salvar a faixa. Nada foi alterado. Tente de novo.",
-      "save": "Salvar",
-      "saving": "Salvando..."
+      "save": "Salvar"
     }
   },
   "modalities": {
@@ -2321,7 +2318,7 @@
       "conflict": "Este nome curto não está disponível. Escolha outro.",
       "error": "Não foi possível ajustar o nome curto. Tente de novo.",
       "confirm": "Ajustar",
-      "saving": "Ajustando..."
+      "done": "Nome curto ajustado."
     }
   },
   "unitModalities": {
@@ -2334,6 +2331,7 @@
     "emptyText": "Ative modalidades na organização para escolher quais esta unidade oferece.",
     "emptyLink": "Ir para Configurações › Modalidades",
     "readOnly": "Você pode ver as modalidades, mas não alterá-las.",
+    "saved": "Modalidades da unidade atualizadas.",
     "changeError": "Não foi possível alterar {{name}}. Nada foi alterado. Tente de novo.",
     "inUseTitle": "{{name}} não pode sair da {{unit}}",
     "inUseClass": "Turma ativa: {{name}} ({{students}})",
@@ -2518,7 +2516,6 @@
     },
     "discard": "Descartar",
     "save": "Salvar alterações",
-    "saving": "Salvando...",
     "saved": "Salvo",
     "saveError": "Não foi possível salvar. Confira os campos e tente de novo."
   },
@@ -4013,7 +4010,7 @@
     "imageUse": "Autorizo o uso de imagem de {{name}} (opcional)",
     "imageUseHint": "Você pode revogar depois em Minhas informações.",
     "submit": "Aceitar e continuar",
-    "saving": "Salvando...",
+    "accepted": "Termo aceito.",
     "emptyTitle": "Nenhum termo para aceitar",
     "emptyText": "Você está em dia com os termos.",
     "emptyAction": "Ir para o início",
@@ -4154,6 +4151,7 @@
   },
   "portalOwn": {
     "label": "Minhas informações",
+    "done": "Pedido enviado.",
     "title": "Pedidos",
     "back": "Voltar",
     "student": "Aluno",
@@ -4270,6 +4268,7 @@
     "agree": "Confirmo o plano e o valor",
     "confirm": "Confirmar",
     "later": "Depois",
+    "done": "Modalidade confirmada.",
     "error": "Não conseguimos confirmar. Nada foi alterado; tente de novo."
   },
   "portalFinance": {
@@ -4566,6 +4565,8 @@
       "photoTypeError": "Use uma imagem PNG, JPG ou WebP.",
       "photoSizeError": "A foto precisa ter até 5 MB.",
       "photoFailed": "Não foi possível salvar a foto. Tente de novo.",
+      "photoUpdated": "Foto atualizada.",
+      "photoRemoved": "Foto removida.",
       "cropTitle": "Cortar a foto",
       "cropHint": "Arraste a imagem ou use os controles para escolher o quadrado.",
       "cropPreview": "Prévia do corte da foto",
@@ -4593,8 +4594,8 @@
       "postalCodeInvalid": "O CEP tem 8 dígitos.",
       "invalid": "Confira este campo.",
       "failed": "Não foi possível salvar. Tente de novo.",
+      "saved": "Dados de contato salvos.",
       "save": "Salvar",
-      "saving": "Salvando...",
       "cancel": "Cancelar",
       "address": "Endereço",
       "note": "Nome, CPF e nascimento só a academia altera. Para trocar o e-mail, use Minha conta.",
@@ -4644,6 +4645,7 @@
     "preferences": {
       "title": "Preferências de e-mail",
       "emailAnnouncements": "Comunicados da academia",
+      "saved": "Preferência salva.",
       "note": "Cobranças, lembretes, recibos e avisos de aula sempre chegam",
       "failed": "Não foi possível salvar a preferência. Tente de novo."
     },
@@ -4664,6 +4666,8 @@
       "revokeItem2": "Nada mais muda na sua matrícula nem no portal.",
       "revokeItem3": "Você pode autorizar de novo quando quiser.",
       "revokeConfirm": "Revogar",
+      "granted": "Uso de imagem autorizado.",
+      "revoked": "Uso de imagem revogado.",
       "failed": "Não foi possível salvar. Tente de novo.",
       "view": "Ver"
     },

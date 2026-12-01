@@ -5,6 +5,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { LastChange, type LastChangeValue } from "@/components/LastChange";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
+import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { useTabParam } from "@/components/ui/useTabParam";
@@ -19,11 +20,12 @@ const PATH = "/organization/admin-two-factor";
 // RN-ACE-24: uma opção só, gravada na hora (D6). Ligar pede confirmação, porque desconecta pessoas; desligar grava direto (D7).
 function TwoFactorTab() {
   const { t } = useTranslation();
+  const toast = useToast();
   const [tick, setTick] = useState(0);
   const [done, setDone] = useState<Loaded>();
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<"on" | "off" | "error">();
+  const [notice, setNotice] = useState<"error">();
 
   useEffect(() => {
     let alive = true;
@@ -47,9 +49,11 @@ function TwoFactorTab() {
     setNotice(undefined);
     try {
       setDone({ tick, policy: await api<Policy>(PATH, { method: "PUT", body: { required: value } }) });
-      setNotice(value ? "on" : "off");
+      toast.success(t(`dataSecurity.twoFactor.saved.${value ? "on" : "off"}`));
     } catch (e) {
-      setNotice("error");
+      // Com a janela de confirmação aberta (ligar) o erro fica nela; sem janela (desligar) vira aviso.
+      if (value) setNotice("error");
+      else toast.error(t("dataSecurity.twoFactor.saveFailed"));
       throw e; // mantém a janela de confirmação aberta
     } finally {
       setSaving(false);
@@ -75,8 +79,6 @@ function TwoFactorTab() {
           <LastChange value={lastChange} />
         </div>
       </Card>
-      {!confirming && failure}
-      {(notice === "on" || notice === "off") && <Banner tone="ok">{t(`dataSecurity.twoFactor.saved.${notice}`)}</Banner>}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}

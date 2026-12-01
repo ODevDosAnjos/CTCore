@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
+import { ToastProvider } from "@/components/ui/toast";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -24,7 +25,9 @@ const pixGet = (res: () => Response) => server.use(http.get("/api/v1/portal/char
 const view = (onClose = () => {}, onSent?: () => void) =>
   render(
     <ThemeProvider>
-      <PixProofDialog chargeIds={["c1"]} onClose={onClose} onSent={onSent} />
+      <ToastProvider>
+        <PixProofDialog chargeIds={["c1"]} onClose={onClose} onSent={onSent} />
+      </ToastProvider>
     </ThemeProvider>,
   );
 const png = () => new File(["x"], "comprovante.png", { type: "image/png" });
@@ -38,9 +41,10 @@ describe("PixProofDialog (RF-COB-05)", () => {
   it("CA16: mostra a chave, o valor e a unidade, copia a chave e envia o arquivo; no sucesso avisa da conferência", async () => {
     pixGet(() => HttpResponse.json(instructions));
     const onSent = vi.fn();
+    const onClose = vi.fn();
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
-    view(() => {}, onSent);
+    view(onClose, onSent);
     const dialog = within(await screen.findByRole("dialog", { name: "Pix na chave com comprovante" }));
     expect(await dialog.findByText("pix@alfa.test")).toBeInTheDocument();
     expect(dialog.getByText(/120,00/)).toBeInTheDocument();
@@ -57,7 +61,8 @@ describe("PixProofDialog (RF-COB-05)", () => {
     expect(submit).toBeDisabled();
     await user.upload(dialog.getByLabelText(/Comprovante \(JPG/), png());
     await user.click(submit);
-    expect(await dialog.findByText("Comprovante enviado. A cobrança ficou em conferência.")).toBeInTheDocument();
+    expect(await screen.findByText("Comprovante enviado. A cobrança ficou em conferência.")).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
     expect(send.calls).toEqual([[["c1"], expect.any(File)]]);
     expect(onSent).toHaveBeenCalledOnce();
   });
@@ -102,7 +107,9 @@ describe("PixProofDialog (RF-COB-05)", () => {
     server.use(http.get("/api/v1/portal/charges/pix-instructions", () => HttpResponse.json({ code: "UNPROCESSABLE", message: "m", fields: [{ field: "ids", message: "mesma unidade" }], traceId: "t" }, { status: 422 })));
     render(
       <ThemeProvider>
-        <PixProofDialog chargeIds={["c1", "c2"]} onClose={() => {}} />
+        <ToastProvider>
+          <PixProofDialog chargeIds={["c1", "c2"]} onClose={() => {}} />
+        </ToastProvider>
       </ThemeProvider>,
     );
     expect(await screen.findByText("Estas cobranças não podem ser pagas juntas")).toBeInTheDocument();
@@ -123,7 +130,9 @@ describe("PixProofDialog (RF-COB-05)", () => {
       const user = userEvent.setup();
       render(
         <ThemeProvider>
-          <PixProofDialog chargeIds={["c1"]} onClose={onClose} description="Muay Thai · out/2026 e Jiu-Jitsu · out/2026" />
+          <ToastProvider>
+            <PixProofDialog chargeIds={["c1"]} onClose={onClose} description="Muay Thai · out/2026 e Jiu-Jitsu · out/2026" />
+          </ToastProvider>
         </ThemeProvider>,
       );
       const dialog = within(await screen.findByRole("dialog", { name: "Pix na chave da unidade" }));

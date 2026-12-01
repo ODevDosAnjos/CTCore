@@ -1,5 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import { BrandCard } from "./BrandCard";
 import type { OrganizationView } from "./useOrganization";
 
@@ -13,8 +15,9 @@ const view: OrganizationView = {
   rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" },
   coordinator: null,
 };
-const show = (v: OrganizationView, canEdit = true) =>
+const show = (v: OrganizationView, canEdit = true, removeLogo = vi.fn()) =>
   render(
+    <ToastProvider>
     <BrandCard
       view={v}
       canEdit={canEdit}
@@ -26,11 +29,19 @@ const show = (v: OrganizationView, canEdit = true) =>
       onHolder={vi.fn()}
       onHolderBlur={vi.fn()}
       uploadLogo={vi.fn()}
-      removeLogo={vi.fn()}
-    />,
+      removeLogo={removeLogo}
+    />
+    </ToastProvider>,
   );
 
 describe("BrandCard (R2)", () => {
+  it("falha ao remover a logo mostra o aviso de erro (RNF-44)", async () => {
+    show({ ...view, logoUrl: "https://x.example/l.png" }, true, vi.fn().mockRejectedValue(new Error("x")));
+    await userEvent.click(screen.getByRole("button", { name: "Remover logo" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remover logo" }));
+    expect(await within(await screen.findByRole("alert")).findByText("Não foi possível atualizar a logo. Tente de novo.")).toBeInTheDocument();
+  });
+
   it("CA2: sem logo mostra as iniciais e Enviar logo, sem Remover, com a nota do tamanho", () => {
     show(view);
     expect(screen.getByText("AL")).toBeInTheDocument();
