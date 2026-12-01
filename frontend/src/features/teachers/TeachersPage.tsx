@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
 import { RowCard } from "@/components/query/RowCard";
-import { QueryPage } from "@/components/query/QueryPage";
+import { QueryPage, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { ModalityDot } from "@/components/ui/modality-dot";
@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { usePermissions } from "@/features/permissions/usePermissions";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { TeacherFilters } from "./TeacherFilters";
 import { TeacherFormDialog } from "./TeacherFormDialog";
 import { fetchTeachers, type Teacher } from "./useTeachers";
@@ -115,6 +116,9 @@ function Content() {
   const navigate = useNavigate();
   const toast = useToast();
   const { search } = useLocation();
+  // A unidade vem do seletor do topo (RNF-58); a identidade de fetchPage muda só quando ela muda.
+  const { unitId, all: allUnits } = useSelectedUnit();
+  const fetchPage = useCallback((q: Query) => fetchTeachers(q, unitId), [unitId]);
   const [creating, setCreating] = useState(false);
   const { permissions } = usePermissions();
   const canWrite = !!permissions && permissions.TEACHERS !== "NONE";
@@ -142,10 +146,10 @@ function Content() {
         columns={columns(t, search)}
         cardsBelow="sm"
         cards={card(t, search)}
-        fetchPage={fetchTeachers}
+        fetchPage={fetchPage}
         rowKey={(r) => r.id}
         filterKeys={["modalityId", "unitId", "status"]}
-        filters={(p) => <TeacherFilters {...p} />}
+        filters={(p) => <TeacherFilters {...p} showUnit={allUnits} />}
       />
       <TeacherFormDialog
         open={creating}

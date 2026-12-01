@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
+import { UnitScopeProvider, useSelectedUnit } from "./UnitScopeProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
@@ -121,5 +122,39 @@ describe("seletor de unidade (RF-ORG-05)", () => {
     const { container } = setup("COORDINATOR", two(true));
     await switcher();
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("useSelectedUnit (RNF-58)", () => {
+  function Probe() {
+    const { unitId, all } = useSelectedUnit();
+    return <p>{JSON.stringify({ unitId, all })}</p>;
+  }
+  const mount = () => {
+    server.use(
+      http.get("/api/v1/auth/session", () => HttpResponse.json({ account: { id: "a", email: "x@x.com", name: "X" }, links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role: "COORDINATOR", unitIds: [] }], activeLinkId: "l1", twoFactor: { enabled: false, required: false } })),
+      http.get("/api/v1/units/reachable", two(true)),
+    );
+    render(
+      <MemoryRouter>
+        <SessionProvider>
+          <UnitScopeProvider>
+            <Probe />
+          </UnitScopeProvider>
+        </SessionProvider>
+      </MemoryRouter>,
+    );
+  };
+
+  it("CA1: com unidade escolhida devolve { unitId, all: false }; em Todas, { all: true }", async () => {
+    localStorage.setItem(KEY, B);
+    mount();
+    expect(await screen.findByText(JSON.stringify({ unitId: B, all: false }))).toBeInTheDocument();
+  });
+
+  it("CA1: em Todas devolve { all: true }", async () => {
+    localStorage.setItem(KEY, "all");
+    mount();
+    expect(await screen.findByText(JSON.stringify({ all: true }))).toBeInTheDocument();
   });
 });

@@ -7,7 +7,7 @@ import { Person } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SupportLink } from "@/features/auth/SupportContact";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatCurrency } from "@/lib/format";
 import { groupProofs, type ProofGroup } from "./groupProofs";
 import { ConfirmProofDialog, RefuseProofDialog } from "./ProofDialogs";
@@ -24,7 +24,7 @@ function Content() {
   const narrow = useBelowSm();
   const day = useSentDay();
   const scope = useUnitScope();
-  const unitId = scope.selected && scope.selected !== ALL ? scope.selected : undefined;
+  const { unitId } = useSelectedUnit();
   const [version, setVersion] = useState(0);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [decision, setDecision] = useState<Decision>();

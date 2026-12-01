@@ -11,7 +11,7 @@ import { QueryPage } from "@/components/query/QueryPage";
 import { RowCard } from "@/components/query/RowCard";
 import type { Column } from "@/components/query/DataTable";
 import { useBelowMd } from "@/components/query/useBelowSm";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatDate, formatTime } from "@/lib/format";
 import { AnnouncementFilters } from "./AnnouncementFilters";
 import { CancelAnnouncementDialog } from "./CancelAnnouncementDialog";
@@ -79,7 +79,7 @@ function Content() {
   const orgOpen = query.get("novo") === "organizacao";
   // A contagem do dia é da unidade escolhida na barra; em "todas as unidades" não há contagem.
   const scope = useUnitScope();
-  const unitId = scope.selected && scope.selected !== ALL ? scope.selected : undefined;
+  const { unitId } = useSelectedUnit();
   const unitName = scope.units.find((u) => u.id === unitId)?.name;
   const daily = useDailyLimit(unitId, version);
   const limit = daily?.unit.limit ?? DEFAULT_LIMIT;

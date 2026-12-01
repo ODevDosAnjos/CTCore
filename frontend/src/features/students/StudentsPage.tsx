@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Columns3 } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router";
 import type { TFunction } from "i18next";
 import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
-import { QueryPage } from "@/components/query/QueryPage";
+import { QueryPage, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { useSession } from "@/features/auth/SessionProvider";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import type { StudentRow } from "./types";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
@@ -102,11 +103,14 @@ const studentCard = (t: TFunction, search: string) => (r: StudentRow) => (
 function Content({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
   const { visible, toggle } = useStudentColumns(accountId);
+  // A unidade vem do seletor do topo (RNF-58); a identidade de fetchPage muda só quando ela muda.
+  const { unitId, all: allUnits } = useSelectedUnit();
+  const fetchPage = useCallback((q: Query) => fetchStudents(q, unitId), [unitId]);
   const { search } = useLocation();
   const [version, setVersion] = useState(0);
   const narrow = useBelowSm();
   const all = allColumns(t, search);
-  const columns = [all.name, ...visible.map((c) => all[c])];
+  const columns = [all.name, ...visible.filter((c) => c !== "unit" || allUnits).map((c) => all[c])];
   const header = () => {
     return (
       <PageHeader
@@ -155,10 +159,10 @@ function Content({ accountId }: { accountId: string }) {
         cardsBelow="sm"
         key={version}
         columns={columns}
-        fetchPage={fetchStudents}
+        fetchPage={fetchPage}
         rowKey={(r) => r.id}
         filterKeys={["unitId", "ageRangeId", "seal", "modalityId", "classId", "levelId", "status", "financial"]}
-        filters={(p) => <StudentFilters {...p} columnsMenu={columnsMenu} trailing={<NewEnrollmentLink className="ml-auto" />} />}
+        filters={(p) => <StudentFilters {...p} showUnit={allUnits} columnsMenu={columnsMenu} trailing={<NewEnrollmentLink className="ml-auto" />} />}
       />
       <Outlet context={{ reload: () => setVersion((v) => v + 1) } satisfies StudentsOutlet} />
     </div>

@@ -63,7 +63,7 @@ function setup(opts: { role?: string; width?: number; list?: () => Response | Pr
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
     http.get("/api/v1/classes", () => (opts.classes === false ? HttpResponse.json({ items: [] }) : HttpResponse.json({ items: [{ id: "c1", name: "Jiu-Jitsu Adulto" }, { id: "c2", name: "Judô Infantil" }] }))),
     http.get("/api/v1/no-class-days/preview", async ({ request }) => {
       await record(request);
@@ -371,6 +371,14 @@ describe("NoClassDaysPage", () => {
     setup({ list: () => HttpResponse.json(view({ units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }] })) });
     await user.selectOptions(await screen.findByLabelText("Unidade"), "u2");
     await waitFor(() => expect(calls.at(-1)!.url.searchParams.get("unitId")).toBe("u2"));
+  });
+
+  it("RNF-58 CA5: com unidade escolhida no topo a consulta leva a dela e o seletor de unidade some", async () => {
+    localStorage.setItem("ctcore.unitScope.l1", "u2");
+    setup({ list: () => HttpResponse.json(view({ units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }] })) });
+    await ready();
+    await waitFor(() => expect(calls.at(-1)!.url.searchParams.get("unitId")).toBe("u2"));
+    expect(screen.queryByLabelText("Unidade")).toBeNull();
   });
 
   it("CA19: o arquivo de tradução da tela não menciona lista de espera, presença nem frequência", () => {

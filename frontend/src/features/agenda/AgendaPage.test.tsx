@@ -69,7 +69,7 @@ function setup(opts: { role?: string; width?: number; body?: () => Response | Pr
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
     http.get("/api/v1/agenda", ({ request }) => {
       calls.push(new URL(request.url).searchParams);
       return opts.body ? opts.body() : HttpResponse.json(opts.view ?? data());
@@ -203,6 +203,14 @@ describe("AgendaPage", () => {
     await user.selectOptions(await screen.findByLabelText("Unidade"), "u2");
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
     expect(calls.at(-1)!.get("teacherId")).toBeNull();
+  });
+
+  it("RNF-58 CA5: com unidade escolhida no topo a consulta leva a dela e o seletor de unidade some", async () => {
+    localStorage.setItem("ctcore.unitScope.l1", "u2");
+    setup({ view: data({ units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }] }) });
+    await ready();
+    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
+    expect(screen.queryByLabelText("Unidade")).toBeNull();
   });
 
   it("CA14: a 360 px mostra só o dia, setas cruzam a semana, Hoje volta ao dia atual e dia sem aulas mostra o vazio", async () => {

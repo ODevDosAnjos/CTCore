@@ -71,7 +71,7 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>) 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
     http.get("/api/v1/portal-requests", ({ request: req }) => {
       calls.push(new URL(req.url).searchParams);
       return list ? list() : HttpResponse.json({ items: all, page: 1, size: 25, total: all.length, counts });
@@ -93,6 +93,14 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>) 
 const ready = () => screen.findByRole("heading", { name: "Pedidos", level: 1 });
 
 describe("PortalRequestsPage (RF-MAT-04)", () => {
+  it("RNF-58 CA2: com unidade escolhida no topo a consulta leva a dela e não há filtro Unidade", async () => {
+    localStorage.setItem("ctcore.unitScope.l1", "u2");
+    setup();
+    await screen.findAllByText("Aluno Adulto Fictício");
+    expect(calls.at(-1)!.get("unitId")).toBe("u2");
+    expect(screen.queryByRole("button", { name: /^Unidade(?! ativa)/ })).toBeNull();
+  });
+
   it("CA1, CA3, CA4, CA5: cabeçalho, abas, colunas, detalhe, prazo e ações", async () => {
     setup();
     await ready();
@@ -146,7 +154,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     await user.click(screen.getByRole("button", { name: "Encerramento, 1" }));
     await waitFor(() => expect(calls.at(-1)!.get("kind")).toBe("CLOSURE"));
     expect(screen.getByRole("button", { name: "Todos, 4" })).toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: /^Unidade/ }));
+    await user.click(await screen.findByRole("button", { name: /^Unidade(?! ativa)/ }));
     await user.click(await screen.findByRole("option", { name: "Centro" }));
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
   });
