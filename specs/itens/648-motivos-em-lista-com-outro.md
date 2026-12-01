@@ -1,7 +1,7 @@
 # 648 — RNF-47 · Motivos em lista com "Outro" em todo o sistema
 
 Origem: issue #648 (Sprint 10.5, autor `ODevDosAnjos`), RNF-47 em `docs/especificacao/00-visao-geral.md` (linha 235), regras que citam o motivo da lista (RN-COB-09, RN-COB-10, RN-CPG-05, RF-MAT-01) e decisões 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/648-motivos-em-lista-com-outro`.
-Tempos: especificar 8 min · construir 97 min (retomada: código já existia; conferido e provado; correção da entrega, 1 rodada) · verificar 31 min (regressão 22 min; 2 rodadas) · entregar 3 min (1 rodada)
+Tempos: especificar 8 min · construir 101 min (retomada: código já existia; conferido e provado; correção da entrega, 2 rodadas) · verificar 36 min (regressão 27 min; 3 rodadas) · entregar 3 min (1 rodada) + 1 min (rodada 2, correção da entrega; tempo até o push)
 
 ## 1. Objetivo
 
@@ -126,7 +126,7 @@ Achados:
 ## Entrega
 
 - O que muda: todo campo de motivo das telas e rotas existentes vira lista do contexto com "Outro" (texto de 3 a 200 caracteres só no "Outro"). O servidor guarda o código do motivo; auditoria, painel da cobrança, histórico do aluno e e-mails mostram o motivo escolhido. Catálogo `reason/Reasons.java`, migração `V67__reason_codes.sql`, componente `ReasonSelect` no front; `ReasonField` removido.
-- Verificado: Verificação rodada 1 `OK` (estado a836296fc1d5c1179258b63dc5157db94f9c5c12). Back-end `mvnw test` 179 ok e 144 testes dos ITs do item ok; front `npm test` 3256 ok, lint, typecheck e build ok; e2e de 6 specs (25 de 25 na repetição) e visual de 16 casos (64 ok sem `--update-snapshots`).
+- Verificado: Verificação rodada 1 `OK` (estado a836296fc1d5c1179258b63dc5157db94f9c5c12). Back-end `mvnw test` 179 ok e 144 testes dos ITs do item ok; front `npm test` 3256 ok, lint, typecheck e build ok; e2e de 6 specs (25 de 25 na repetição) e visual de 16 casos (64 ok sem `--update-snapshots`). Depois, correções da entrega (e2e `comunicados` e referências de `vitrine` e `aula-corrigir`), verificadas nas rodadas 2 e 3 (`OK`, estado 95c37452b361e4b04dc08b05343cb916a4eb2f45). Código de produto igual ao da rodada 1.
 - Instável, fora do item: `e2e/agenda.spec.ts` "Coordenador abre a Agenda (2026-11-25)" falhou 1 de 3 sob carga paralela; passou 2 de 2 isolado. Registrado como comentário na #736 (instabilidade do e2e sob carga, aberta).
 - Limitações: as telas de relatório ainda não existem (D7 do item); estorno, inativação, pular etapa e corrigir graduação saem deste item (RNF-57).
 - CI do PR #824 (run 46739361906, commit 75d1ac49), job `e2e` falhou: `e2e/comunicados.spec.ts:8` "Cancelamento de aula com aviso à turma", timeout de 60000 ms; primeira linha do erro: `waiting for getByRole('dialog', { name: 'Cancelar aula' }).getByRole('radio', { name: 'Feriado' })`. Repetiu no retry #1. Causa: este item trocou os motivos do diálogo "Cancelar aula" de radio para option (`ReasonSelect`) e a spec não foi atualizada. Falha do próprio item: volta para `construir --corrigir`. A spec não estava entre as 6 rodadas locais da verificação.
@@ -147,5 +147,24 @@ Achados:
 
 Comandos: `npm run lint` ok; `npm run typecheck` ok; `npm run e2e:full -- comunicados estado-no-endereco matricula pagamento agenda --workers=2` 19 passed. Backend, `npm test`, build e visual não reexecutados: sem mudança de código de produto desde a rodada 1 (OK, regressão completa); o CI do PR confere.
 Instáveis: `estado-no-endereco:108` (Professores) falhou 1x no CI e passou no retry; nesta rodada passou; segue para a issue de instabilidade do e2e.
+Achados:
+- nenhum obrigatório
+
+### Correção da entrega (2)
+- CI do PR #824 (run 46742052418), jobs `visual (1/2)` e `visual (2/2)` falharam: `vitrine` (4 casos: altura 11650 esperada, 11533 recebida; a vitrine ganhou o `ReasonSelect`) e `aula-corrigir` (4 casos; `CorrectTeacherDialog` agora usa `ReasonSelect`). Causa: produto (referências das duas telas mexidas pelo item não foram regeradas; `aula-corrigir` e `vitrine` ficaram fora da lista dos 16 casos). Telas do próprio item, sem violar "Escopo das telas".
+- Regeradas: `npm run test:visual:docker -- --update-snapshots -g "vitrine|aula-corrigir" --workers=2` → 13 passed; conferência sem `--update-snapshots` → 13 passed. Só mudaram 8 imagens.
+- Referências visuais: `frontend/visual/referencias/` de vitrine-{1440,390}-{claro,escuro} e aula-corrigir-{1440,390}-{claro,escuro}.
+- CI pegou o que o local não pegou: casos visuais `vitrine` e `aula-corrigir` fora da lista de casos da verificação.
+
+### Rodada 3 — OK — 2026-12-01, estado 95c37452b361e4b04dc08b05343cb916a4eb2f45
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA15, CA17 | PASSOU (mantido da rodada 2) | `git diff --stat 7f258827 95c37452`: só 8 PNGs de `frontend/visual/referencias` e este arquivo; nenhum código de produto nem teste mudou |
+| CA16 (visual) | PASSOU | `npm run test:visual:docker -- -g "vitrine\|aula-corrigir" --workers=2` sem `--update-snapshots`: 13 passed |
+| Achado da entrega 2 (CI `visual`, vitrine e aula-corrigir) | corrigido | 8 referências regeradas só das duas telas do item (`vitrine-{1440,390}-{claro,escuro}`, `aula-corrigir-{1440,390}-{claro,escuro}`); escopo respeitado |
+
+Comandos: `npm run lint` ok; `npm run typecheck` ok; visual 13 passed. Backend, `npm test`, build e e2e não reexecutados: sem mudança de código desde a rodada 2 (regressão completa da rodada 1 vale); o CI do PR confere.
+Instáveis: nenhum nesta rodada.
 Achados:
 - nenhum obrigatório
