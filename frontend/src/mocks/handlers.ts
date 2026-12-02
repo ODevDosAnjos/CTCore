@@ -503,11 +503,11 @@ const planRow = ({ modalityIndex, unitName, unitId, ...x }: MockPlan) => ({
 });
 // RF-BEN-01: benefícios fictícios (RN-BEN-06: alto = bolsa acima de 50% ou desconto acima de metade do plano); três na unidade do Administrador.
 const mockBenefits = [
-  { id: "00000000-0000-0000-0000-000000000701", student: "Ana Souza", planIndex: 0, type: "PERCENT", value: 30, reason: "Aluno de projeto social", decidedBy: "Mestre Fictício", validUntil: null as string | null, status: "ACTIVE" },
-  { id: "00000000-0000-0000-0000-000000000702", student: "Bruno Lima", planIndex: 1, type: "AMOUNT", value: 12000, reason: "Situação financeira da família", decidedBy: "Direção Fictícia", validUntil: null, status: "ACTIVE" },
-  { id: "00000000-0000-0000-0000-000000000703", student: "Carla Dias", planIndex: 2, type: "PERCENT", value: 20, reason: "Promoção de matrícula", decidedBy: "Direção Fictícia", validUntil: "2026-01-31", status: "EXPIRED" },
-  { id: "00000000-0000-0000-0000-000000000704", student: "Davi Rocha", planIndex: 2, type: "PERCENT", value: 60, reason: "Atleta da equipe", decidedBy: "Mestre Fictício", validUntil: null, status: "ACTIVE" },
-  { id: "00000000-0000-0000-0000-000000000705", student: "Eva Melo", planIndex: 0, type: "PERCENT", value: 10, reason: "Convênio encerrado", decidedBy: "Direção Fictícia", validUntil: null, status: "ENDED" },
+  { id: "00000000-0000-0000-0000-000000000701", student: "Ana Souza", planIndex: 0, type: "PERCENT", value: 30, reason: "Aluno de projeto social", validUntil: null as string | null, status: "ACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000702", student: "Bruno Lima", planIndex: 1, type: "AMOUNT", value: 12000, reason: "Situação financeira da família", validUntil: null, status: "ACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000703", student: "Carla Dias", planIndex: 2, type: "PERCENT", value: 20, reason: "Promoção de matrícula", validUntil: "2026-01-31", status: "EXPIRED" },
+  { id: "00000000-0000-0000-0000-000000000704", student: "Davi Rocha", planIndex: 2, type: "PERCENT", value: 60, reason: "Atleta da equipe", validUntil: null, status: "ACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000705", student: "Eva Melo", planIndex: 0, type: "PERCENT", value: 10, reason: "Convênio encerrado", validUntil: null, status: "ENDED" },
 ];
 const benefitRow = ({ planIndex, student, ...b }: (typeof mockBenefits)[number]) => {
   const plan = initialPlans()[planIndex];
@@ -521,7 +521,6 @@ const benefitRow = ({ planIndex, student, ...b }: (typeof mockBenefits)[number])
     value: b.value,
     reason: null as string | null,
     reasonText: b.reason as string | null,
-    decidedBy: b.decidedBy,
     grantedBy: "Gestora Fictícia",
     validUntil: b.validUntil,
     status: b.status,
@@ -535,9 +534,9 @@ export type MockBenefit = Omit<ReturnType<typeof benefitRow>, "planValueCents"> 
 const initialBenefits = (): MockBenefit[] => mockBenefits.map((b) => ({ ...benefitRow(b), rowId: null }));
 let benefitRows = initialBenefits();
 const publicBenefit = (b: MockBenefit) => {
-  const { id, student, unit, modality, type, value, reason, reasonText, decidedBy, grantedBy, validUntil, status, high, monthlyValueCents } = b;
+  const { id, student, unit, modality, type, value, reason, reasonText, grantedBy, validUntil, status, high, monthlyValueCents } = b;
   // RF-BEN-03: o mês a partir do qual o encerramento vale segue a regra da prévia (vencimento no dia 5 nos dados fictícios).
-  return { id, student, unit, modality, type, value, reason, reasonText, decidedBy, grantedBy, validUntil, status, high, monthlyValueCents, planValueCents: b.planValueCents ?? 0, nextChargeMonth: benefitEffectiveFrom(5) };
+  return { id, student, unit, modality, type, value, reason, reasonText, grantedBy, validUntil, status, high, monthlyValueCents, planValueCents: b.planValueCents ?? 0, nextChargeMonth: benefitEffectiveFrom(5) };
 };
 const visibleBenefits = (role: string | undefined) =>
   benefitRows.filter((b) => role === "COORDINATOR" || b.unit.id === ADMIN_UNIT).map(publicBenefit);
@@ -795,10 +794,10 @@ const classDetail = (c: MockClass) => ({
 type LessonEdit = { date?: string; startsAt?: string; endsAt?: string; teacherId?: string; substitute?: boolean; cancelCode?: string; cancelText?: string | null };
 const lessonEdits = new Map<string, LessonEdit>();
 // RF-AGE-04: aulas avulsas criadas no simulado (têm linha própria, ao contrário das aulas de turma).
-export type MockAdhoc = { id: string; unitId: string; title: string; modalityId: string; date: string; startsAt: string; endsAt: string; teacherId: string; visibilityClassId: string | null };
+export type MockAdhoc = { id: string; unitId: string; title: string; modalityId: string; date: string; startsAt: string; endsAt: string; teacherId: string; visibilityClassId: string | null; createdBy?: { id: string; name: string } | null };
 let mockAdhoc: MockAdhoc[] = [];
 // RF-AGE-05: dias sem aula lançados no simulado. As aulas deles não têm linha própria: nascem canceladas pelo dia que as cobre (como o gerador do servidor).
-type MockDay = { id: string; unitId: string; startsOn: string; endsOn: string; reason: string; reasonCode?: string; reasonText?: string | null; origin: "HOLIDAY" | "COORDINATOR" | "UNIT"; classIds: string[]; noticeMode: string; noticeAt: string | null; batchId?: string; sentAt?: string };
+type MockDay = { id: string; unitId: string; startsOn: string; endsOn: string; reason: string; reasonCode?: string; reasonText?: string | null; origin: "HOLIDAY" | "COORDINATOR" | "UNIT"; classIds: string[]; noticeMode: string; noticeAt: string | null; batchId?: string; sentAt?: string; createdBy?: { id: string; name: string } | null };
 // RF-AGE-05 (#474): feriados que a unidade ignorou ("Ignorar" não tem desfazer na tela).
 let mockIgnoredHolidays: { unitId: string; date: string }[] = [];
 let mockNoClassDays: MockDay[] = [];
@@ -911,6 +910,7 @@ const lessonView = (id: string) => {
       followingEdited: 0,
       followingCount: 0,
       followingUntil: null,
+      createdBy: adhoc.createdBy ?? null,
     };
     return { detail, klass: null, today };
   }
@@ -943,6 +943,7 @@ const lessonView = (id: string) => {
     followingEdited: [...lessonEdits.entries()].filter(([key, e]) => key.startsWith(`${c.id}-`) && !e.cancelCode && key.slice(c.id.length + 1, c.id.length + 11) > m[2]).length,
     followingCount: following.length + 1,
     followingUntil: following.length ? following[following.length - 1] : m[2],
+    createdBy: null,
   };
   return { detail, klass: c, today };
 };
@@ -988,6 +989,7 @@ const dayItem = (d: MockDay, today: string) => ({
   cancelledLessons: dayLessons(d.unitId, d.startsOn, d.endsOn, d.classIds, today).length,
   canEdit: d.startsOn > today,
   unitsInBatch: d.batchId ? mockNoClassDays.filter((x) => x.batchId === d.batchId).length : 1,
+  createdBy: d.createdBy ?? null,
 });
 // Valida como o servidor (400, 404 de unidade, 422/404 de turma) e devolve as unidades já resolvidas ou a resposta de erro.
 const dayPlan = (b: DayBody, unitIds: string[], full: boolean) => {
@@ -1129,14 +1131,14 @@ const enrollmentView = (studentId: string) => {
 type ModalityBody = { unitId?: string; modalityId?: string; primaryClassId?: string; otherClassIds?: string[] | null; planId?: string; dueDay?: number | null; reason?: string | null; reasonText?: string | null };
 // RF-MAT-01 (#67): nova matrícula em etapas. Prévia sem gravar, conclusão que só grava depois de validar tudo, e o comprovante da graduação de origem.
 type ConclusionBody = {
-  modalities?: (ModalityBody & { benefit?: { type?: string; value?: number; reason?: string; reasonText?: string; decidedBy?: string; validUntil?: string | null } | null; origin?: { levelId?: string; degree?: number; achievedOn?: string | null; proofKey?: string | null } | null })[];
+  modalities?: (ModalityBody & { benefit?: { type?: string; value?: number; reason?: string; reasonText?: string; validUntil?: string | null } | null; origin?: { levelId?: string; degree?: number; achievedOn?: string | null; proofKey?: string | null } | null })[];
   units?: { unitId?: string; feeExempt?: boolean | null; feeExemptReason?: string | null; feeExemptReasonText?: string | null; secondDueOn?: string | null }[];
 };
 const mockProofs = new Map<string, string>();
 const mockStartedUnits: { studentId: string; unitId: string; feeCents: number; feeExemptReason: string | null; secondDueOn: string }[] = [];
 // RN-COB-12, RN-MAT-05 (#71): cobranças, pagamentos e recibos em memória (o simulado paga só no balcão, uma cobrança por vez).
 // RF-COB-02 (#73): cancelar e renegociar acrescentam as situações CANCELED e RENEGOTIATED, a parcela (INSTALLMENT) e os campos do painel.
-export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; modalityName?: string };
+export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
 let mockCharges: MockCharge[] = [];
 export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; feeCents?: number; observation?: string | null; by?: { id: string; name: string } };
 let mockReceipts: MockReceipt[] = [];
@@ -1160,6 +1162,7 @@ const chargeRowView = (c: MockCharge, today: string) => {
     referenceMonth: c.referenceMonth, description: c.description, amountCents: c.amountCents, dueOn: c.dueOn, status: chargeSituation(c, today),
     payment: receipt ? { method: receipt.method ?? "CASH", paidAt: receipt.paidAt, amountCents: receipt.amountCents } : null,
     daysLate: chargeSituation(c, today) === "OVERDUE" ? Math.round((Date.parse(today) - Date.parse(c.dueOn)) / 86_400_000) : null,
+    createdBy: c.createdBy ?? null,
   };
 };
 const conflict = () => error(409, "CONFLICT", "A cobrança mudou. Atualize e confira a situação.");
@@ -1184,6 +1187,7 @@ const chargeDetail = (c: MockCharge) => {
     origin: origin ? refOf(origin) : null,
     replacedBy: c.status === "RENEGOTIATED" ? mockCharges.filter((x) => x.renegotiationId === c.renegotiationId && x.originId).map(refOf) : [],
     reason: c.reason ?? null, reasonText: c.reasonText ?? null, canceledAt: c.canceledAt ?? null, canceledBy: c.canceledAt ? { id: session.account.id, name: session.account.name } : null,
+    renegotiatedBy: c.renegotiatedBy ?? null, renegotiatedAt: c.renegotiatedAt ?? null,
     payments: receipt
       ? [{ id: receipt.code, amountCents: receipt.amountCents, method: receipt.method ?? "CASH", origin: "MANAGEMENT", paidAt: receipt.paidAt, registeredBy: { id: session.account.id, name: session.account.name }, observation: receipt.observation ?? null, status: "CONFIRMED", receipt: { number: receipt.number, code: receipt.code } }]
       : [],
@@ -1883,7 +1887,7 @@ const sealsOf = (s: StudentDetail): StudentSeal[] => {
   return SEALS.filter((seal) => (seal === "INCOMPLETE_REGISTRATION" ? !hasCpf || !email : seal === "EMAIL_PROBLEM" ? problem : seal === "BIRTHDAY_TODAY" ? birthday : seal === "SCHOLARSHIP" ? scholarship : seal === "TERM_PENDING" ? termPending(s.id) : isNew));
 };
 // RF-BEN-02: validação e alvo da concessão (mesma ordem do servidor: 401/403, 400, 404, 403 fora do alcance, 400 de validade).
-type BenefitBody = { studentId?: string; modalityRowId?: string; type?: string; value?: unknown; reason?: string; reasonText?: string; decidedBy?: string; validUntil?: string | null; replaceExisting?: boolean; teacherId?: string };
+type BenefitBody = { studentId?: string; modalityRowId?: string; type?: string; value?: unknown; reason?: string; reasonText?: string; validUntil?: string | null; replaceExisting?: boolean; teacherId?: string };
 const benefitDiscount = (type: string, value: number, planCents: number) => (type === "PERCENT" ? Math.floor((planCents * value + 50) / 100) : value);
 const benefitEffectiveFrom = (dueDay: number) => {
   const limit = new Date();
@@ -1899,17 +1903,15 @@ const benefitTarget = async (body: BenefitBody, full: boolean) => {
   const value = body.value;
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > (type === "PERCENT" ? 100 : 99_999_999)) return planBad("value", type === "PERCENT" ? "inteiro de 1 a 100" : "inteiro de 1 a 99999999 centavos");
   const why = reasonStored(body.reason, body.reasonText);
-  const decidedBy = (body.decidedBy ?? "").trim();
   const badReason = full ? reasonCheck("GRANT_BENEFIT", body.reason, body.reasonText) : null;
   if (badReason) return planBad(badReason.field, badReason.message);
-  if (full && (decidedBy.length < 2 || decidedBy.length > 80)) return planBad("decidedBy", "de 2 a 80 caracteres");
   const found = modalityRowFor(body.studentId ?? "", body.modalityRowId ?? "");
   if (found instanceof Response) return found;
   const plan = mockPlans.find((p) => p.id === found.row.planId);
   if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
   if (type === "AMOUNT" && value > plan.valueCents) return planBad("value", "até o valor do plano");
   if (full && body.validUntil && body.validUntil < new Date().toISOString().slice(0, 10)) return planBad("validUntil", "de hoje em diante");
-  return { student: found.student, row: found.row, plan, type, value, why, decidedBy };
+  return { student: found.student, row: found.row, plan, type, value, why };
 };
 const ageOf = (birth: string) => {
   const b = new Date(birth);
@@ -3227,7 +3229,7 @@ export const routes: Route[] = [
       const unit = units.find((u) => u.id === t.row.unitId);
       const row: MockBenefit = {
         id: crypto.randomUUID(), rowId: t.row.id, student: { id: t.student.id, name: t.student.name }, unit: { id: t.row.unitId, name: unit?.name ?? "" },
-        modality: modalityCatalog.find((c) => c.id === t.row.modalityId) ?? modalityCatalog[0], type: t.type, value: t.value, reason: t.why.reason, reasonText: t.why.reasonText, decidedBy: t.decidedBy,
+        modality: modalityCatalog.find((c) => c.id === t.row.modalityId) ?? modalityCatalog[0], type: t.type, value: t.value, reason: t.why.reason, reasonText: t.why.reasonText,
         grantedBy: session.account.name, validUntil: body.validUntil ?? null, status: "ACTIVE", teacherId: body.teacherId, planValueCents: t.plan.valueCents,
         high: t.type === "PERCENT" ? t.value > 50 : t.value * 2 > t.plan.valueCents, monthlyValueCents: Math.max(0, t.plan.valueCents - benefitDiscount(t.type, t.value, t.plan.valueCents)),
       };
@@ -3600,7 +3602,7 @@ export const routes: Route[] = [
         if (!k) return error(404, "NOT_FOUND", "Não encontrado.");
         if (k.status !== "ACTIVE" || k.unitId !== unit.id) return unprocessable("visibilityClassId", "escolha uma turma ativa da unidade");
       }
-      const made: MockAdhoc = { id: crypto.randomUUID(), unitId: unit.id, title, modalityId: b.modalityId, date: b.date, startsAt: b.startsAt, endsAt: b.endsAt, teacherId: teacher.id, visibilityClassId: b.visibilityClassId ?? null };
+      const made: MockAdhoc = { id: crypto.randomUUID(), unitId: unit.id, title, modalityId: b.modalityId, date: b.date, startsAt: b.startsAt, endsAt: b.endsAt, teacherId: teacher.id, visibilityClassId: b.visibilityClassId ?? null, createdBy: { id: session.account.id, name: session.account.name } };
       mockAdhoc = [...mockAdhoc, made];
       return HttpResponse.json((lessonView(made.id) as { detail: object }).detail, { status: 201 });
     },
@@ -3721,6 +3723,7 @@ export const routes: Route[] = [
         classIds: plan.classIds,
         noticeMode: mode,
         noticeAt: mode === "SCHEDULED" ? new Date(b.notice!.sendAt!).toISOString() : null,
+        createdBy: { id: session.account.id, name: session.account.name },
       }));
       mockNoClassDays = [...mockNoClassDays, ...made];
       return HttpResponse.json(made.map((d) => dayItem(d, plan.today)), { status: 201 });
@@ -4361,7 +4364,7 @@ export const routes: Route[] = [
           const value = m.benefit.value!;
           benefitRows.push({
             id: crypto.randomUUID(), rowId: added[i].id, student: { id: found.id, name: found.name }, unit: { id: m.unitId!, name: units.find((u) => u.id === m.unitId)?.name ?? "" },
-            modality: modalityCatalog.find((c) => c.id === m.modalityId) ?? modalityCatalog[0], type, value, reason: m.benefit.reason ?? null, reasonText: reasonStored(m.benefit.reason, m.benefit.reasonText).reasonText, decidedBy: m.benefit.decidedBy ?? "",
+            modality: modalityCatalog.find((c) => c.id === m.modalityId) ?? modalityCatalog[0], type, value, reason: m.benefit.reason ?? null, reasonText: reasonStored(m.benefit.reason, m.benefit.reasonText).reasonText,
             grantedBy: session.account.name, validUntil: m.benefit.validUntil ?? null, status: "ACTIVE", high: type === "PERCENT" ? value > 50 : value * 2 > plan.valueCents,
             monthlyValueCents: Math.max(0, plan.valueCents - benefitDiscount(type, value, plan.valueCents)), planValueCents: plan.valueCents,
           });
@@ -4608,10 +4611,10 @@ export const routes: Route[] = [
         return {
           id: crypto.randomUUID(), type: "INSTALLMENT", studentId: head.studentId, unitId: head.unitId, modalityRowId: head.modalityRowId, referenceMonth: head.referenceMonth,
           dueOn: `${month.getUTCFullYear()}-${String(month.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`, toleranceDays: 0,
-          amountCents: i === 0 ? total - base * (n - 1) : base, status: "OPEN", description: "", originId: head.id, renegotiationId: group,
+          amountCents: i === 0 ? total - base * (n - 1) : base, status: "OPEN", description: "", originId: head.id, renegotiationId: group, createdBy: { id: session.account.id, name: session.account.name },
         };
       });
-      for (const c of originals) Object.assign(c, { status: "RENEGOTIATED", reason: b.reason, reasonText: reasonStored(b.reason, b.reasonText).reasonText ?? undefined, renegotiationId: group });
+      for (const c of originals) Object.assign(c, { status: "RENEGOTIATED", reason: b.reason, reasonText: reasonStored(b.reason, b.reasonText).reasonText ?? undefined, renegotiationId: group, renegotiatedBy: { id: session.account.id, name: session.account.name }, renegotiatedAt: new Date().toISOString() });
       mockCharges.push(...made);
       const today = isoDay(new Date());
       return HttpResponse.json(made.map((c) => chargeRowView(c, today)), { status: 201 });
@@ -4821,7 +4824,7 @@ export const routes: Route[] = [
       const last = mockCharges.filter((c) => c.modalityRowId === row.id).map((c) => c.referenceMonth!).sort().pop() ?? firstOfMonth(isoDay(new Date()));
       const made: MockCharge[] = Array.from({ length: count! }, (_, i) => {
         const ref = isoDay(new Date(Date.UTC(Number(last.slice(0, 4)), Number(last.slice(5, 7)) + i, 1)));
-        return { id: crypto.randomUUID(), type: "MONTHLY", studentId: found.id, unitId: row.unitId, modalityRowId: row.id, referenceMonth: ref, dueOn: `${ref.slice(0, 8)}${String(row.dueDay).padStart(2, "0")}`, toleranceDays: 0, amountCents: plan.valueCents, status: "OPEN", description: "" };
+        return { id: crypto.randomUUID(), type: "MONTHLY", studentId: found.id, unitId: row.unitId, modalityRowId: row.id, referenceMonth: ref, dueOn: `${ref.slice(0, 8)}${String(row.dueDay).padStart(2, "0")}`, toleranceDays: 0, amountCents: plan.valueCents, status: "OPEN", description: "", createdBy: { id: session.account.id, name: session.account.name } };
       });
       mockCharges.push(...made);
       return HttpResponse.json(made.map((c) => ({ ...chargeView(c), modalityRowId: row.id })), { status: 201 });
@@ -4853,7 +4856,7 @@ export const routes: Route[] = [
       }
       if (!(mockEnrollments[found.id]?.modalities ?? []).some((m) => m.unitId === b.unitId) || (found.minor && !found.guardians.some((g) => g.financial)))
         return error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.");
-      const c: MockCharge = { id: b.requestId ?? crypto.randomUUID(), type: "ONE_OFF", studentId: found.id, unitId: b.unitId, modalityRowId: null, referenceMonth: null, dueOn, toleranceDays: 0, amountCents: amount as number, status: "OPEN", description };
+      const c: MockCharge = { id: b.requestId ?? crypto.randomUUID(), type: "ONE_OFF", studentId: found.id, unitId: b.unitId, modalityRowId: null, referenceMonth: null, dueOn, toleranceDays: 0, amountCents: amount as number, status: "OPEN", description, createdBy: { id: session.account.id, name: session.account.name } };
       mockCharges.push(c);
       return HttpResponse.json(chargeRowView(c, isoDay(new Date())), { status: 201 });
     },

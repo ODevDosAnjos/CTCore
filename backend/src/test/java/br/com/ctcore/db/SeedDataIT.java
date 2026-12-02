@@ -419,7 +419,7 @@ public class SeedDataIT extends PostgresIT {
         // Nada que aparece na tela diz "Fictício".
         assertThat(count("select count(*) from (select name t from organization union all select name from unit union all select name from account union all select name from student "
                 + "union all select name from guardian union all select name from teacher union all select name from plan union all select name from training_class "
-                + "union all select title || body from announcement union all select body from terms_version union all select decided_by from benefit "
+                + "union all select title || body from announcement union all select body from terms_version "
                 + "union all select reason from no_class_day union all select params::text from notification union all select coalesce(description, '') from charge "
                 + "union all select coalesce(note, '') || coalesce(response, '') from portal_request) x where t ~* 'fict[ií]ci'")).isZero();
         // Rio de Janeiro e Niterói, CEP do RJ, DDD 21, endereços variados.

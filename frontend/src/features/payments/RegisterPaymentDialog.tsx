@@ -10,7 +10,6 @@ import { DateField } from "@/components/ui/date-field";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { useToast } from "@/components/ui/toast";
-import { useSession } from "@/features/auth/SessionProvider";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { PAYMENT_METHODS, receiptStaffPdfUrl, registerPayment, type PaymentMethod, type PaymentReceipt } from "./usePayment";
@@ -47,8 +46,6 @@ export function RegisterPaymentDialog({
   const toast = useToast();
   const k = "payments.dialog.";
   const formId = useId();
-  const { state } = useSession();
-  const who = state.status === "ready" ? state.session.account.name : undefined;
   const today = localDay(new Date());
   const noEmail = payerEmail === null;
   const [method, setMethod] = useState<PaymentMethod>("CASH");
@@ -107,7 +104,6 @@ export function RegisterPaymentDialog({
           </>
         ) : (
           <>
-            {who && <span className="mr-auto self-center text-sm text-muted-foreground">{t(`${k}by`, { name: who })}</span>}
             <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
               {t("common.cancel")}
             </Button>

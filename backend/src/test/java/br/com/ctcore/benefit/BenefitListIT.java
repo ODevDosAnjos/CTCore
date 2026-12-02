@@ -87,8 +87,8 @@ class BenefitListIT extends OrganizationBase {
     /** Benefício direto no banco; {@code validUntil} é uma expressão SQL ou nulo. */
     private UUID benefit(Tenant t, UUID row, String type, long value, String validUntil, String status) {
         UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, "
-                + "valid_until, status, ended_at) select ?, em.organization_id, em.id, em.student_id, em.unit_id, ?, ?, 'Motivo', 'Mestre', ?, "
+        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, "
+                + "valid_until, status, ended_at) select ?, em.organization_id, em.id, em.student_id, em.unit_id, ?, ?, 'Motivo', ?, "
                 + (validUntil == null ? "null" : validUntil) + ", ?, case when ? = 'ENDED' then now() end from enrollment_modality em where em.id = ?",
                 id, type, value, account(), status, status, row);
         return id;
@@ -117,7 +117,6 @@ class BenefitListIT extends OrganizationBase {
         assertThat(first.get("value").asLong()).isEqualTo(7500);
         assertThat(first.get("reason").isNull()).isTrue();
         assertThat(first.get("reasonText").asText()).isEqualTo("Motivo");
-        assertThat(first.get("decidedBy").asText()).isEqualTo("Mestre");
         assertThat(first.get("grantedBy").asText()).isEqualTo("Gestora Sintética");
         assertThat(first.get("validUntil").isNull()).isTrue();
         assertThat(first.get("status").asText()).isEqualTo("ACTIVE");

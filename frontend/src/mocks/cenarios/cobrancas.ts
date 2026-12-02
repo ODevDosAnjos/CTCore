@@ -103,7 +103,7 @@ export function cobrancasCenario(ctx: CobrancasCtx, alunos: ReturnType<typeof al
   const judoRow = alunos.enrollments[ID.isadora].modalities[0];
   const benefits = [{
     id: "00000000-0000-0000-0000-000000000b01", student: { id: ID.isadora, name: nameOf(ID.isadora) }, unit: { id: centro, name: "Unidade Centro" }, modality: { id: judoRow.modalityId, name: "Judô" },
-    type: "PERCENT", value: 100, reason: "Bolsa integral do projeto social", decidedBy: "Direção Fictícia", grantedBy: "Gestora Fictícia", validUntil: null, status: "ACTIVE", high: true, monthlyValueCents: 0, rowId: judoRow.id,
+    type: "PERCENT", value: 100, reason: "Bolsa integral do projeto social", grantedBy: "Gestora Fictícia", validUntil: null, status: "ACTIVE", high: true, monthlyValueCents: 0, rowId: judoRow.id,
   }] as unknown as MockBenefit[];
 
   return { charges, receipts, reminders, proofs, benefits };

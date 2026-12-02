@@ -1323,6 +1323,7 @@
     "panel": {
       "back": "Voltar à agenda",
       "whenLine": "{{day}}, {{date}} · {{from}}–{{to}} · {{unit}}",
+      "createdBy": "Criado por",
       "head": "Titular da turma",
       "reason": "Motivo:",
       "visibility": "Quem vê no portal",
@@ -1411,6 +1412,8 @@
       "reason": "Motivo",
       "classes": "Turmas",
       "origin": "Origem",
+      "createdBy": "Criado por",
+      "createdByLine": "Criado por {{name}}",
       "notice": "Aviso",
       "actions": "Ações",
       "period": "{{from}} a {{to}}",
@@ -1679,12 +1682,9 @@
       "percent": "Percentual",
       "amount": "Valor",
       "validUntil": "Validade",
-      "decidedBy": "Decidido por",
-      "decidedByChoose": "Escolha quem decidiu",
       "reason": "Motivo",
       "teacher": "Desconto de professor (opcional)",
       "noTeacher": "Não é desconto de professor",
-      "by": "Lançado por {{name}}",
       "cancel": "Cancelar",
       "submit": "Conceder benefício",
       "errors": {
@@ -1754,7 +1754,7 @@
       "type": "Tipo",
       "value": "Valor",
       "reason": "Motivo",
-      "decidedBy": "Decidido por",
+      "grantedBy": "Lançado por",
       "validUntil": "Validade",
       "status": "Situação",
       "actions": "Ações"
@@ -2815,7 +2815,6 @@
         "percentValue": "Porcentagem (1 a 100)",
         "amountValue": "Valor do desconto",
         "reason": "Motivo",
-        "decidedBy": "Decidido por",
         "validUntil": "Válido até (opcional)"
       },
       "origin": {
@@ -2986,6 +2985,7 @@
     "late_other": "{{count}} dias",
     "dueLate": "venceu {{date}} · {{days}}",
     "dueOn": "vencimento {{date}}",
+    "createdBy": "Criado por {{name}}",
     "seeOverdue": "Ver atrasados",
     "errorTitle": "Não foi possível carregar as cobranças",
     "errorText": "A conexão caiu no meio do caminho. Nada foi alterado. Se continuar, fale com o suporte.",
@@ -3006,6 +3006,7 @@
       "dueOn": "Vencimento",
       "status": "Situação",
       "method": "Meio",
+      "createdBy": "Criado por",
       "actions": "Ações"
     },
     "quick": {
@@ -3070,15 +3071,10 @@
       "replacedBy": "Substituída por:",
       "ref": "{{type}} · {{amount}} · vence em {{due}} · {{status}}",
       "reason": "Motivo: {{reason}}",
-      "canceled": "Cancelada em {{at}} por {{by}}",
+      "canceled": "Cancelado por {{by}} em {{at}}",
+      "renegotiated": "Renegociado por {{by}} em {{at}}",
       "payments": "Pagamentos",
       "noPayments": "Nenhum pagamento registrado",
-      "registeredBy": "Lançado por {{name}}",
-      "origins": {
-        "MANAGEMENT": "gestão",
-        "PORTAL": "portal do aluno",
-        "AUTO_DEBIT": "débito automático"
-      },
       "when": "Quando",
       "method": "Meio",
       "receiptColumn": "Recibo",
@@ -3208,11 +3204,10 @@
       "pickUnit": "Escolha uma unidade",
       "pickUnitText": "Os recebimentos são do dia de uma unidade. Escolha uma na lista acima.",
       "empty": "Nenhum recebimento neste dia",
-      "emptyText": "Quando houver pagamentos confirmados no dia, eles aparecem aqui por meio e por quem lançou.",
+      "emptyText": "Quando houver pagamentos confirmados no dia, eles aparecem aqui por meio e por quem criou.",
       "byMethod": "Por meio",
-      "byRegistrar": "Por quem lançou",
+      "byRegistrar": "Por quem criou",
       "totalRow": "Total",
-      "portal": "Portal (aluno pagou)",
       "method": {
         "PIX_MP": "Pix pelo portal",
         "CARD": "Cartão pelo portal",
@@ -3224,7 +3219,7 @@
       },
       "columns": {
         "method": "Meio",
-        "registrar": "Lançado por",
+        "registrar": "Criado por",
         "count": "Pagamentos",
         "amount": "Valor",
         "fee": "Taxa repassada"
@@ -3607,7 +3602,6 @@
         "TRANSFER": "Transferência"
       },
       "amountHint": "Igual ao da cobrança: não existe pagamento parcial",
-      "by": "Lançado por {{name}}",
       "receiptTo": "Para {{email}}",
       "receiptToPayer": "Para o e-mail cadastrado do pagador",
       "receiptOf": "recibo da {{unit}}",
@@ -4039,6 +4033,7 @@
   },
   "format": {
     "empty": "—",
+    "system": "Sistema",
     "today": "hoje",
     "yesterday": "ontem",
     "daysAgo": "há {{days}} dias"

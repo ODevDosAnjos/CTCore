@@ -215,7 +215,6 @@ Total: 1198 textos.
 | `benefits.grant.modalityChoose` | Escolha o aluno primeiro | Escolha o Aluno Primeiro |
 | `benefits.grant.noModalityTitle` | Sem modalidade ativa | Sem Modalidade Ativa |
 | `benefits.grant.typeAmount` | Desconto em reais | Desconto em Reais |
-| `benefits.grant.decidedByChoose` | Escolha quem decidiu | Escolha Quem Decidiu |
 | `benefits.grant.teacher` | Desconto de professor (opcional) | Desconto de Professor (Opcional) |
 | `benefits.grant.submit` | Conceder benefício | Conceder Benefício |
 | `benefits.grant.summary.percent` | Benefício: bolsa de {{value}}% | Benefício: Bolsa de {{value}}% |
@@ -317,7 +316,6 @@ Total: 1198 textos.
 | `charges.daily.empty` | Nenhum recebimento neste dia | Nenhum Recebimento Neste Dia |
 | `charges.daily.byMethod` | Por meio | Por Meio |
 | `charges.daily.byRegistrar` | Por quem lançou | Por Quem Lançou |
-| `charges.daily.portal` | Portal (aluno pagou) | Portal (Aluno Pagou) |
 | `charges.daily.method.PIX_MP` | Pix pelo portal | Pix pelo Portal |
 | `charges.daily.method.CARD` | Cartão pelo portal | Cartão pelo Portal |
 | `charges.daily.method.CARD_MACHINE` | Cartão na maquininha | Cartão na Maquininha |

@@ -22,6 +22,8 @@ export interface ChargeRow {
   payment: { method: PaymentMethod; paidAt: string; amountCents: number } | null;
   /** Dias de atraso (data do fuso da unidade); nulo fora de OVERDUE. */
   daysLate: number | null;
+  /** Conta que criou a cobrança; nulo quando o sistema a gerou (a tela escreve "Sistema"). */
+  createdBy?: { id: string; name: string | null } | null;
 }
 
 export interface ChargeList {
@@ -81,6 +83,8 @@ export interface ChargeDetail {
   reasonText: string | null;
   canceledAt: string | null;
   canceledBy: { id: string; name: string | null } | null;
+  renegotiatedBy: { id: string; name: string | null } | null;
+  renegotiatedAt: string | null;
   payments: ChargePayment[];
   reminders: ChargeReminder[];
   actions: { cancel: boolean; renegotiate: boolean; registerPayment: boolean; sendReminder: boolean; refund: boolean };

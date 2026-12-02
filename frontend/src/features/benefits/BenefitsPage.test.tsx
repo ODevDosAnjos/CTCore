@@ -29,7 +29,6 @@ const benefit = (over: Partial<BenefitRow>): BenefitRow => ({
   value: 50,
   reason: null,
   reasonText: "Atleta da equipe kids",
-  decidedBy: "Marcos Leão",
   grantedBy: "Carla Mendes",
   validUntil: "2026-12-31",
   status: "ACTIVE",
@@ -42,7 +41,7 @@ const benefit = (over: Partial<BenefitRow>): BenefitRow => ({
 const all = [
   benefit({}),
   benefit({ id: "b2", student: { id: "s2", name: "Pedro Henrique Dias" }, value: 100, high: true, reason: null, reasonText: "Professor auxiliar", validUntil: null, monthlyValueCents: 0 }),
-  benefit({ id: "b4", student: { id: "s4", name: "Marina Teixeira" }, type: "AMOUNT", value: 3000, reason: null, reasonText: "Indicou 2 alunos", decidedBy: "Carla Mendes", validUntil: "2026-11-30", monthlyValueCents: 15000 }),
+  benefit({ id: "b4", student: { id: "s4", name: "Marina Teixeira" }, type: "AMOUNT", value: 3000, reason: null, reasonText: "Indicou 2 alunos", validUntil: "2026-11-30", monthlyValueCents: 15000 }),
   benefit({ id: "b5", student: { id: "s5", name: "Olívia Ramos" }, modality: muay, value: 60, high: true, reason: null, reasonText: "Campanha de retorno", validUntil: "2026-09-30", status: "EXPIRED" }),
 ];
 const counts = { active: 14, high: 2, closed: 9 };
@@ -132,7 +131,7 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     expect(davi.getByText("Bolsa")).toBeInTheDocument();
     expect(davi.getByText("50%")).toBeInTheDocument();
     expect(davi.getByText("Atleta da equipe kids")).toBeInTheDocument();
-    expect(davi.getByText("Marcos Leão")).toBeInTheDocument();
+    expect(davi.getByText("Carla Mendes")).toBeInTheDocument();
     expect(davi.getByText("até 12/2026")).toBeInTheDocument();
     expect(davi.getByText("Ativa")).toBeInTheDocument();
     expect(table.getByText("DN")).toBeInTheDocument();

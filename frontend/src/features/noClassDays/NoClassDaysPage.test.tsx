@@ -36,6 +36,7 @@ const day = (over: Partial<NoClassDayItem> = {}): NoClassDayItem => ({
   cancelledLessons: 2,
   canEdit: true,
   unitsInBatch: 1,
+  createdBy: { id: "a1", name: "Ana Coord" },
   ...over,
 });
 const view = (over: Partial<NoClassDayList> = {}): NoClassDayList => ({
@@ -121,6 +122,8 @@ describe("NoClassDaysPage", () => {
     expect(within(row).getByText("Recesso de verão")).toBeInTheDocument();
     expect(within(row).getByText("Todas")).toBeInTheDocument();
     expect(within(row).getByText("Coordenador")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Criado por" })).toBeInTheDocument();
+    expect(within(row).getByText("Ana Coord")).toBeInTheDocument();
     expect(within(row).getByText("Ainda não avisado")).toBeInTheDocument();
   });
 

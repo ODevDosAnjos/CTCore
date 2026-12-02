@@ -18,7 +18,6 @@ export interface BenefitRow {
   value: number;
   reason: string | null;
   reasonText: string | null;
-  decidedBy: string;
   grantedBy: string | null;
   validUntil: string | null;
   status: "ACTIVE" | "EXPIRED" | "ENDED";

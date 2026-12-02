@@ -82,7 +82,6 @@ class BenefitEndIT extends OrganizationBase {
         m.put("type", "PERCENT");
         m.put("value", 30);
         m.put("reason", "FAMILY");
-        m.put("decidedBy", "Mestre Silva");
         if (teacherId != null) m.put("teacherId", teacherId);
         var r = post("", m, c);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
@@ -217,7 +216,7 @@ class BenefitEndIT extends OrganizationBase {
         var b = tenant();
         var foreignTeacher = enrolled(b, b.unitId(), "Zé").teacher();
         Map<String, Object> m = new LinkedHashMap<>(Map.of("studentId", fx.student(), "modalityRowId", fx.row(), "type", "PERCENT", "value", 30,
-                "reason", "FAMILY", "decidedBy", "Mestre Silva", "teacherId", foreignTeacher));
+                "reason", "FAMILY", "teacherId", foreignTeacher));
         assertThat(post("", m, c).getStatus()).isEqualTo(404);
         adminJdbc().update("update teacher set status = 'INACTIVE' where id = ?", fx.teacher());
         m.put("teacherId", fx.teacher());

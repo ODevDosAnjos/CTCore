@@ -13,6 +13,8 @@ export interface LessonDetail extends AgendaLesson {
   followingEdited: number;
   followingCount: number;
   followingUntil: string | null;
+  /** Conta que criou a aula avulsa; nulo na aula da turma e na avulsa sem conta (a tela escreve "Sistema"). */
+  createdBy?: AgendaLesson["teacher"] | null;
 }
 
 type Done = {

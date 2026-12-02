@@ -155,6 +155,7 @@ function Panel({ lesson, onChanged, onNotice }: { lesson: LessonDetail; onChange
         </Block>
         {lesson.substitute && lesson.head && <Block label={t("agenda.panel.head")}>{lesson.head.name}</Block>}
         {!lesson.class && <Block label={t("agenda.panel.visibility")}>{lesson.visibilityClass?.name ?? t("agenda.panel.visibilityAll")}</Block>}
+        {!lesson.class && <Block label={t("agenda.panel.createdBy")}>{lesson.createdBy?.name ?? t("format.system")}</Block>}
         {lesson.class && (
           <>
             <Block label={t("agenda.panel.students")}>{t("agenda.panel.activeCount", { count: lesson.activeStudents })}</Block>

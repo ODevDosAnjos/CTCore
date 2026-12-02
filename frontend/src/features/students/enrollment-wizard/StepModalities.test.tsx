@@ -53,14 +53,14 @@ describe("etapa 2: cartão da modalidade (CA10 a CA12)", () => {
     expect(await screen.findByText("Turma acima da capacidade com esta matrícula: 26 de 25. Você pode seguir; a capacidade só avisa.")).toBeInTheDocument();
   });
 
-  it("CA11 e CA12: benefício em porcentagem e em valor recalculam a mensalidade e pedem motivo e decisor", async () => {
+  it("CA11 e CA12: benefício em porcentagem e em valor recalculam a mensalidade e pedem motivo, sem Decidido por", async () => {
     const { user, pick } = await open();
     expect(clean((await screen.findByText(/^Mensalidade:/)).textContent)).toBe("Mensalidade: R$ 200,00");
     await pick("Benefício (opcional)", "Bolsa em porcentagem");
     await user.type(screen.getByLabelText(/Porcentagem/), "10");
     expect(clean(screen.getByText(/^Mensalidade:/).textContent)).toBe("Mensalidade: R$ 200,00 − 10% = R$ 180,00");
     expect(screen.getByRole("combobox", { name: "Motivo" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Decidido por")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Decidido por")).toBeNull();
     await pick("Benefício (opcional)", "Desconto em valor");
     await user.type(screen.getByLabelText("Valor do desconto"), "2000");
     expect(clean(screen.getByText(/^Mensalidade:/).textContent)).toBe("Mensalidade: R$ 200,00 − R$ 20,00 = R$ 180,00");

@@ -34,6 +34,7 @@ const charge = (over: Partial<ChargeRow> = {}): ChargeRow => ({
   status: "OVERDUE",
   payment: null,
   daysLate: 25,
+  createdBy: { id: "a1", name: "Bia Admin" },
   ...over,
 });
 const paid = charge({
@@ -41,6 +42,7 @@ const paid = charge({
   student: { id: "s2", name: "João Pereira", photoUrl: "https://files.example/foto.png" },
   status: "PAID",
   daysLate: null,
+  createdBy: null,
   payment: { method: "PIX_MP", paidAt: "2026-03-04T15:00:00Z", amountCents: 18090 },
 });
 const fee = charge({ id: "c3", student: { id: "s3", name: "Maria Lima", photoUrl: null }, type: "ENROLLMENT_FEE", modality: null, referenceMonth: null, description: "Taxa de matrícula", status: "PENDING", daysLate: null });
@@ -94,12 +96,15 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(within(row).getByText("Em atraso")).toBeInTheDocument();
     expect(within(row).getByText("25 dias")).toBeInTheDocument();
     expect(within(row).getByText("—")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Criado por" })).toBeInTheDocument();
+    expect(within(row).getByText("Bia Admin")).toBeInTheDocument();
     expect(within(row).queryByText("Centro")).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Unidade" })).toBeNull();
     const other = tableRow("João Pereira");
     expect(within(other).getByText("Paga")).toBeInTheDocument();
     expect(within(other).getByText(/^Pix · .*180,90/)).toBeInTheDocument();
     expect(within(other).queryByText(/dias?$/)).toBeNull();
+    expect(within(other).getByText("Sistema")).toBeInTheDocument();
     expect(document.querySelector("img[src='https://files.example/foto.png']")).not.toBeNull();
     expect(within(tableRow("Maria Lima")).getAllByText("Taxa de matrícula")).toHaveLength(2);
     expect(calls.at(-1)!.get("sort")).toBe("dueOn,desc");

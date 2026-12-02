@@ -81,6 +81,7 @@ function Content() {
     { key: "dueOn", label: t("charges.columns.dueOn"), sortable: true, render: (r) => formatDate(r.dueOn) },
     { key: "status", label: t("charges.columns.status"), render: (r) => <StatusCell row={r} /> },
     { key: "method", label: t("charges.columns.method"), render: (r) => <MethodCell row={r} /> },
+    { key: "createdBy", label: t("charges.columns.createdBy"), render: (r) => r.createdBy?.name ?? t("format.system") },
     {
       key: "actions",
       label: t("charges.columns.actions"),

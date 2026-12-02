@@ -27,7 +27,7 @@ const row = (over: Partial<ChargeRow> = {}): ChargeRow => ({
 const detail = (over: Partial<ChargeDetail> = {}): ChargeDetail => ({
   charge: row(), createdOn: "2026-02-20", toleranceDays: 5,
   composition: { plan: { id: "p1", name: "Plano Mensal" }, planCents: 15000, benefitType: "PERCENT", benefitCents: 3000, amountCents: 12000 },
-  payer: { id: "s1", name: "Ana Souza", kind: "STUDENT", email: "ana@example.test" }, origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, payments: [], reminders: [],
+  payer: { id: "s1", name: "Ana Souza", kind: "STUDENT", email: "ana@example.test" }, origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, renegotiatedBy: null, renegotiatedAt: null, payments: [], reminders: [],
   actions: { cancel: true, renegotiate: true, registerPayment: false, sendReminder: false, refund: false }, ...over,
 });
 const paidDetail = detail({
@@ -154,7 +154,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     const panel = await openPanel();
     const line = within(await within(panel).findByRole("row", { name: /Dinheiro/ }));
     expect(line.getByText("R$ 120,00")).toBeInTheDocument();
-    expect(line.getByText("Lançado por Bia Admin")).toBeInTheDocument();
+    expect(line.getByText("Criado por Bia Admin")).toBeInTheDocument();
     expect(line.getByText(/No balcão/)).toBeInTheDocument();
     expect(line.getByRole("link", { name: "Nº 0007" })).toHaveAttribute("href", "/api/v1/receipts/ABC123/pdf");
     expect(within(panel).queryByRole("button", { name: "Cancelar cobrança" })).toBeNull();
@@ -165,14 +165,16 @@ describe("ChargePanel (RF-COB-02)", () => {
     const ref = { id: "n1", type: "INSTALLMENT" as const, referenceMonth: "2026-03-01", dueOn: "2026-04-05", amountCents: 6000, status: "OPEN" as const };
     setup({
       detail: () =>
-        HttpResponse.json(detail({ charge: row({ status: "RENEGOTIATED" }), replacedBy: [ref], origin: { ...ref, id: "o0", type: "MONTHLY" }, reason: null, reasonText: "Acordo", canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Bia" }, actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false } })),
+        HttpResponse.json(detail({ charge: row({ status: "RENEGOTIATED" }), replacedBy: [ref], origin: { ...ref, id: "o0", type: "MONTHLY" }, reason: null, reasonText: "Acordo", canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Bia" }, renegotiatedBy: { id: "c", name: "Carla" }, renegotiatedAt: "2026-03-09T15:00:00Z", actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false } })),
     });
     const panel = await openPanel();
     expect(await within(panel).findByText("Substituída por:")).toBeInTheDocument();
     expect(within(panel).getByText("Substitui a cobrança:")).toBeInTheDocument();
     expect(within(panel).getByText("Parcela · R$ 60,00 · vence em 05/04/2026 · Em aberto")).toBeInTheDocument();
     expect(within(panel).getByText("Motivo: Acordo")).toBeInTheDocument();
-    expect(within(panel).getByText(/Cancelada em 10\/03\/2026 12h00 por Bia/)).toBeInTheDocument();
+    expect(within(panel).getByText(/Cancelado por Bia em 10\/03\/2026 12h00/)).toBeInTheDocument();
+    expect(within(panel).getByText("Renegociado por Carla em 09/03/2026 12h00")).toBeInTheDocument();
+    expect(within(panel).getByText("Criado por Sistema")).toBeInTheDocument();
   });
 
   it("CA20: erro 500 pede nova tentativa, 403 mostra sem permissão e 404 mostra não encontrada", async () => {
@@ -309,7 +311,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(dialog.getByLabelText("Valor")).toBeDisabled();
     expect(dialog.getByLabelText("Enviar recibo por e-mail")).toBeChecked();
     expect(dialog.getByText(/Para ana@example.test · recibo da Centro/)).toBeInTheDocument();
-    expect(dialog.getByText("Lançado por X")).toBeInTheDocument();
+    expect(dialog.queryByText(/Lançado por/)).toBeNull();
     await user.click(dialog.getByRole("radio", { name: "Pix na chave da unidade" }));
     await user.type(dialog.getByLabelText("Observação (opcional)"), "No balcão");
     expect(dialog.getByText("9 de 200 caracteres")).toBeInTheDocument();

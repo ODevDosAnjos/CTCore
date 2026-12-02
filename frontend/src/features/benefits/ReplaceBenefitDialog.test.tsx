@@ -16,7 +16,6 @@ const current: BenefitRow = {
   value: 3000,
   reason: null,
   reasonText: "Indicação de amigo",
-  decidedBy: "Mestre",
   grantedBy: "Gestora",
   validUntil: "2026-12-31",
   status: "ACTIVE",

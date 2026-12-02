@@ -235,6 +235,7 @@ function Content() {
                         <p className="text-xs text-muted-foreground">
                           {t("noClassDays.list.cancelled", { count: d.cancelledLessons })} · {noticeLine(d)}
                         </p>
+                        <p className="text-xs text-muted-foreground">{t("noClassDays.list.createdByLine", { name: d.createdBy?.name ?? t("format.system") })}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {actions(d)}
@@ -251,6 +252,7 @@ function Content() {
                         <th scope="col" className={th}>{t("noClassDays.list.reason")}</th>
                         <th scope="col" className={th}>{t("noClassDays.list.classes")}</th>
                         <th scope="col" className={th}>{t("noClassDays.list.origin")}</th>
+                        <th scope="col" className={th}>{t("noClassDays.list.createdBy")}</th>
                         <th scope="col" className={th}>{t("noClassDays.list.notice")}</th>
                         <th scope="col" className={th}>
                           <span className="sr-only">{t("noClassDays.list.actions")}</span>
@@ -264,6 +266,7 @@ function Content() {
                           <td className={`${td} break-words`}>{dayReason(t, d)}</td>
                           <td className={`${td} break-words`}>{d.allClasses ? t("noClassDays.list.allClasses") : d.classes.map((c) => c.name).join(", ")}</td>
                           <td className={td}>{origin(d)}</td>
+                          <td className={`${td} break-words`}>{d.createdBy?.name ?? t("format.system")}</td>
                           <td className={td}>
                             <Badge tone={noticeTone(d)}>{noticeText(d)}</Badge>
                           </td>

@@ -87,6 +87,7 @@ export function ChargeCard({ row, onOpen }: { row: ChargeRow; onOpen: (id: strin
       meta={
         <>
           <span>{reference(row)}</span>
+          <span>{t("charges.createdBy", { name: row.createdBy?.name ?? t("format.system") })}</span>
           <span className="mt-1 flex flex-wrap items-center gap-2">
             <StatusBadge status={row.status} />
             <span>{row.daysLate !== null ? t("charges.dueLate", { date: day, days: t("charges.late", { count: row.daysLate }) }) : t("charges.dueOn", { date: day })}</span>
