@@ -85,7 +85,7 @@ class StudentReachIT extends OrganizationBase {
     private List<String> names(String query, AccountPrincipal who) throws Exception {
         MockHttpServletResponse r = get(query, who);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
-        return java.util.stream.StreamSupport.stream(json.readTree(r.getContentAsString()).get("items").spliterator(), false).map(i -> i.get("name").asText()).toList();
+        return java.util.stream.StreamSupport.stream(json.readTree(r.getContentAsString()).get("items").spliterator(), false).map(i -> i.get("name").asText()).sorted().toList(); // a ordem padrão é a criação (D3)
     }
 
     @Test

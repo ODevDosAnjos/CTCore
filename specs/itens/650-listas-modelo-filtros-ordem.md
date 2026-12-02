@@ -1,7 +1,7 @@
 # 650 — RNF-51 e 52 · Listas: filtros múltiplos, período, ordem, ações em "⋯", contraste e ficar na tela
 
 Origem: issue #650 (Sprint 10.5, autor `ODevDosAnjos`, com as alterações de 28/11/2026), RNF-51, RNF-52, RNF-59 e RNF-60 em `docs/especificacao/00-visao-geral.md`, RF-COB-01, RF-COM-01, RF-AGE-05, RF-ORG-02 e decisões 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Absorve a #567 (tabela base). Branch: `item/650-listas-modelo-filtros-ordem`.
-Tempos: especificar 3 min · construir 158 min (etapa 1: 51; etapa 2: 37; etapa 3: 70) · verificar 64 min (regressão 59; 2 rodadas) · correção 3 min (1 rodada) · entregar 10 min (estimado: o início da fase não foi anotado)
+Tempos: especificar 3 min · construir 158 min (etapa 1: 51; etapa 2: 37; etapa 3: 70) · verificar 72 min (regressão 66; 3 rodadas) · correção 3 min (1 rodada) · entregar 13 min (2 rodadas; estimado, o início não foi anotado: 10 da entrega inicial e 3 da correção do CI, que começou às 03:47)
 
 ## 1. Objetivo
 
@@ -243,3 +243,20 @@ Achados: o obrigatório da rodada 1 está corrigido. Sugestões da rodada 1 mant
 - Instáveis: nenhum visto.
 - Fora do escopo, com issue existente: ações da barra de seleção (#799); exportar CSV (#151).
 - Fecha a #567 (tabela base, junto com a #650).
+
+### Correção da entrega
+- CI do PR #827 reprovou em `backend` (4 testes) e `visual` (7 casos). Causa: produto (o CI pegou o que o local não pegou: ITs de Alunos que esperavam ordem por nome, não alterados nem rodados pela construção; e referências que a construção não regerou: vitrine, `notificacoes 1440`, `ficha-aluno-historico 390 claro`).
+- `StudentSealsIT` (`emailProblemAndOrder`, `filter`, `newSeal`) e `StudentReachIT.reach` — arquivos: `StudentSealsIT.java`, `StudentReachIT.java` (o helper `names` ordena por nome; o que se confere é quem aparece, a ordem padrão agora é a criação, D3) — prova: `mvnw verify -Dit.test='StudentSealsIT,StudentReachIT' -Djacoco.skip=true` → verde.
+- Visual — `vitrine` (4 casos; a seção "Modelo de Lista" da T4 mudou a página), `notificacoes 1440 claro e escuro` (a lista de Alunos atrás do painel; exceção 2 do "Escopo das telas"), `ficha-aluno-historico 390 claro` (instável já anotado, abas) regerados com `npm run test:visual:docker -- --update-snapshots -g "<casos>" --workers=2`; conferidos sem o flag: 12 de 12.
+Referências visuais: `vitrine-{1440,390}-{claro,escuro}`, `notificacoes-1440-{claro,escuro}`, `ficha-aluno-historico-390-claro`.
+CI pegou o que o local não pegou: ITs de Alunos com ordem por nome e referências da vitrine e de notificações.
+
+### Rodada 3 — OK — 2026-12-02, estado e393d812009aee85702e7234ecbf6a73038901b4
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA17 | PASSOU | mantido da rodada 2 (desde o commit fb1eae02 só mudaram `StudentSealsIT`, `StudentReachIT`, 7 PNG de referência e o arquivo do item; nenhum código de produto) |
+
+Comandos: `git diff --stat fb1eae02 <estado>` → 10 arquivos, só os acima; `mvnw verify -Dit.test='StudentSealsIT,StudentReachIT' -Djacoco.skip=true` → 11 de 11 (2 + 9); `npm run test:visual:docker -- -g "vitrine|notificacoes|ficha-aluno-historico" --workers=2` (sem `--update-snapshots`) → 25 de 25. Lint, typecheck, build e testes unitários não repetidos: sem mudança de código de produto nem do front. Não rodou local (só CI): `mvnw verify` completo, `test:cov`, `e2e` inteiro, suíte visual inteira.
+Instáveis: nenhum visto (`ficha-aluno-historico 390 claro` passou).
+Achados: nenhum obrigatório. Os ajustes só passam a ordenar por nome nos helpers de teste (a ordem padrão agora é a criação, D3), sem enfraquecer a conferência de quem aparece. Sugestões da rodada 1 mantidas.
