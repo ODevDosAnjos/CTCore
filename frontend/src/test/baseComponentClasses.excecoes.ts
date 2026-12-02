@@ -10,7 +10,6 @@ export interface Excecao {
 const MOTIVO = "espaçamento ou cor ao lado do vizinho; vira variante do componente ou gap do pai";
 
 export const EXCECOES: Excecao[] = [
-  { arquivo: "components/layout/Topbar.tsx", componente: "Button", classes: ["gap-2","lg:px-3","max-md:bg-transparent","max-md:border-transparent","md:px-3","px-0","text-muted-foreground"], motivo: MOTIVO, issue: "817" },
   { arquivo: "components/query/Pagination.tsx", componente: "Select", classes: ["py-0","text-foreground"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/account/SessionsSection.tsx", componente: "Button", classes: ["mt-3"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/age-ranges/AgeRangeDialog.tsx", componente: "Button", classes: ["mr-auto"], motivo: MOTIVO, issue: "817" },

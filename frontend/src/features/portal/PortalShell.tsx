@@ -1,30 +1,29 @@
 import { useRef } from "react";
-import { Bell, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet } from "react-router";
 import { RouteProgress } from "@/components/layout/RouteProgress";
 import { ToastProvider } from "@/components/ui/toast";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { ChooseLinkTrigger } from "@/features/auth/ChooseLinkTrigger";
-import { LogoutButton } from "@/features/auth/LogoutButton";
+import { useHasManyLinks } from "@/features/auth/ChooseLinkTrigger";
+import { LogoutError } from "@/features/auth/LogoutButton";
+import { useLogout } from "@/features/auth/useLogout";
 import { useSession } from "@/features/auth/SessionProvider";
 import { useAccountPhoto } from "@/features/account/useAccount";
-import { ThemeToggle } from "@/theme/ThemeToggle";
+import { UserMenu } from "@/components/layout/UserMenu";
 import { useFocusOnRoute } from "@/components/layout/useFocusOnRoute";
 import { OrgMark } from "./OrgMark";
-import { PortalAccount } from "./PortalAccount";
-import { PortalFooter } from "./PortalFooter";
 import { PortalTabs } from "./PortalTabs";
 import { PortalShellContext, useLoadPortalShell } from "./usePortalShell";
 
-const barButton = "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground";
-
-// RF-POR-01, RNF-43: moldura única do portal, rota-pai montada uma vez (a leitura e o relógio são dela; só a área central troca) (barra escura com a marca, abas e sino; abas embaixo no celular). Agenda e Avisos somem no portal reduzido (RN-POR-08).
+// RF-POR-01, RNF-43: moldura única do portal, rota-pai montada uma vez (a leitura e o relógio são dela; só a área central troca) (barra escura com a marca, abas e menu da conta; abas embaixo no celular; o contador de avisos fica só na aba Avisos). Agenda e Avisos somem no portal reduzido (RN-POR-08).
 export function PortalShell() {
   const { t } = useTranslation();
   const { state } = useSession();
   const shell = useLoadPortalShell();
   const photo = useAccountPhoto();
+  const out = useLogout();
+  const many = useHasManyLinks();
   const main = useRef<HTMLElement>(null);
   useFocusOnRoute(main);
   const session = state.status === "ready" ? state.session : undefined;
@@ -32,7 +31,6 @@ export function PortalShell() {
   const data = shell.data;
   const reduced = data?.reduced ?? false;
   const count = data?.unreadAnnouncements ?? 0;
-  const shown = count > 99 ? "99+" : String(count);
   const name = session?.account.name || session?.account.email;
   const roleName = role ? t(`chooseLink.roles.${role}`) : "";
   const roleLabel = reduced ? t("portalShell.inactive", { role: roleName }) : roleName;
@@ -60,27 +58,7 @@ export function PortalShell() {
           </Link>
           <PortalTabs reduced={reduced} count={count} variant="bar" />
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <ThemeToggle className={barButton + " hidden md:inline-flex"} />
-            {!reduced && data && (
-              <Link
-                to="/portal/avisos"
-                aria-label={count > 0 ? t("portalShell.bell.withCount", { count: shown }) : t("portalShell.bell.label")}
-                className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-md hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Bell aria-hidden="true" className="size-5" />
-                {count > 0 && (
-                  <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-brand px-1 text-center text-xs font-semibold text-brand-foreground">
-                    {shown}
-                  </span>
-                )}
-              </Link>
-            )}
-            <span aria-hidden="true" className="hidden h-6 w-px bg-sidebar-foreground/30 md:block" />
-            {name && role && <PortalAccount name={name} roleLabel={roleLabel} {...photo} />}
-            <span className="hidden items-center gap-2 md:flex">
-              <LogoutButton iconOnly className={barButton} />
-              <ChooseLinkTrigger />
-            </span>
+            {name && role && <UserMenu bar name={name} roleLabel={roleLabel} onLogout={out.logout} switchLink={many} {...photo} />}
           </div>
         </div>
       </header>
@@ -91,14 +69,11 @@ export function PortalShell() {
           {t("portalShell.reduced")}
         </p>
       )}
-      <main id="conteudo" ref={main} tabIndex={-1} className="mx-auto w-full max-w-280 flex-1 px-4 pb-6 pt-6 focus:outline-none">
+      <main id="conteudo" ref={main} tabIndex={-1} className="mx-auto w-full max-w-280 flex-1 px-4 pb-20 pt-6 focus:outline-none md:pb-6">
         {shell.status === "loading" ? <LoadingState /> : shell.status === "forbidden" ? <ForbiddenState /> : shell.status === "error" ? <ErrorState onRetry={shell.retry} /> : <Outlet />}
       </main>
-      <div className="mx-auto w-full max-w-280 px-4 pb-4 empty:hidden md:hidden">
-        <ChooseLinkTrigger />
-      </div>
-      <PortalFooter organization={orgName} unit={data?.unit} />
       <PortalTabs reduced={reduced} count={count} variant="bottom" />
+      {out.failed && <LogoutError onRetry={out.logout} />}
     </div>
     </ToastProvider>
     </PortalShellContext.Provider>

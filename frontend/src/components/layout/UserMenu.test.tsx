@@ -1,13 +1,16 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
+import { ThemeProvider } from "@/theme/ThemeProvider";
 import { UserMenu } from "./UserMenu";
 
-const setup = (onLogout?: () => void) =>
+const setup = (onLogout?: () => void, switchLink?: boolean) =>
   render(
-    <MemoryRouter>
-      <UserMenu name="Ana Souza" roleLabel="Coordenador" onLogout={onLogout} />
-    </MemoryRouter>,
+    <ThemeProvider>
+      <MemoryRouter>
+        <UserMenu name="Ana Souza" roleLabel="Coordenador" onLogout={onLogout} switchLink={switchLink} />
+      </MemoryRouter>
+    </ThemeProvider>,
   );
 
 describe("UserMenu", () => {
@@ -28,9 +31,11 @@ describe("UserMenu", () => {
   it("#763 CA6: com foto o avatar mostra a imagem; se ela falha, voltam as iniciais e avisa", () => {
     const onPhotoError = vi.fn();
     const menu = (url: string) => (
-      <MemoryRouter>
-        <UserMenu name="Ana Souza" photoUrl={url} onPhotoError={onPhotoError} />
-      </MemoryRouter>
+      <ThemeProvider>
+        <MemoryRouter>
+          <UserMenu name="Ana Souza" photoUrl={url} onPhotoError={onPhotoError} />
+        </MemoryRouter>
+      </ThemeProvider>
     );
     const { container, rerender } = render(menu("https://arquivos.test/a.png"));
     const img = container.querySelector("img")!;
@@ -56,5 +61,26 @@ describe("UserMenu", () => {
     await user.click(botao);
     await user.click(document.body);
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("issue 786 CA1: Tema alterna e o rótulo reflete o estado; sem Ajuda nem Novidades", async () => {
+    const user = userEvent.setup();
+    setup(() => {});
+    await user.click(screen.getByRole("button", { name: /Ana Souza/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Usar tema escuro" }));
+    expect(document.documentElement).toHaveClass("dark");
+    expect(screen.getByRole("menuitem", { name: "Usar tema claro" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Ajuda|Novidades/ })).toBeNull();
+  });
+
+  it("issue 786 CA1: Trocar academia ou área só aparece com mais de um vínculo", async () => {
+    const user = userEvent.setup();
+    const { unmount } = setup(() => {}, false);
+    await user.click(screen.getByRole("button", { name: /Ana Souza/ }));
+    expect(screen.queryByRole("menuitem", { name: "Trocar academia ou área" })).toBeNull();
+    unmount();
+    setup(() => {}, true);
+    await user.click(screen.getByRole("button", { name: /Ana Souza/ }));
+    expect(screen.getByRole("menuitem", { name: "Trocar academia ou área" })).toBeInTheDocument();
   });
 });

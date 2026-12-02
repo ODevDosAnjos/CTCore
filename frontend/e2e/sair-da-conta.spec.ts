@@ -42,9 +42,9 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 360, height: 740 });
     await login(page, "familia@exemplo.com");
-    // #455: no celular a barra não tem o botão; a saída fica no fim de Minha conta.
-    await page.getByRole("link", { name: /Minha conta/ }).click();
-    const out = page.getByRole("button", { name: "Sair da conta" });
+    // #786: no portal a saída fica no menu do avatar, também no celular.
+    await page.getByRole("button", { name: /Menu da conta/ }).click();
+    const out = page.getByRole("menuitem", { name: "Sair da conta" });
     await expect(out).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
     expect(await violations(page)).toEqual([]);
@@ -65,7 +65,7 @@ test("@critical gestão no celular: sair pelo menu em tela cheia", async ({ page
   await expect(page).toHaveURL(/\/entrar$/);
 });
 
-// #454: moldura da gestão sem violação do axe (inclusive o botão "Buscar"), sem rolagem horizontal, a 360 e a 1440 px, nos dois temas.
+// #454: moldura da gestão sem violação do axe (sem botão desabilitado), sem rolagem horizontal, a 360 e a 1440 px, nos dois temas.
 for (const scheme of ["light", "dark"] as const) {
   for (const width of [360, 1440]) {
     for (const path of ["/alunos", "/agenda"]) {
@@ -74,7 +74,7 @@ for (const scheme of ["light", "dark"] as const) {
         await page.setViewportSize({ width, height: 800 });
         await login(page, "ana@exemplo.com", path);
         await expect(page.getByRole("main")).toBeVisible();
-        await expect(page.getByRole("button", { name: /^Buscar/ })).toBeDisabled();
+        await expect(page.getByRole("button", { name: /^Buscar|^Ajuda/ })).toHaveCount(0); // nada desabilitado na moldura (#786)
         expect(await noOverflow(page)).toBe(true);
         expect(await violations(page)).toEqual([]);
       });
@@ -82,7 +82,7 @@ for (const scheme of ["light", "dark"] as const) {
   }
 }
 
-// #455: moldura do portal e das telas de acesso sem violação do axe nem rolagem horizontal, a 360 e a 1440 px, nos dois temas; no desktop a saída é o ícone da barra.
+// #455: moldura do portal e das telas de acesso sem violação do axe nem rolagem horizontal, a 360 e a 1440 px, nos dois temas; a saída e o tema ficam no menu do avatar.
 for (const scheme of ["light", "dark"] as const) {
   for (const width of [360, 1440]) {
     test(`@critical moldura do portal e do acesso: axe e sem rolagem horizontal (${width} px, ${scheme})`, async ({ page }) => {
@@ -97,8 +97,8 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
       if (width === 1440) {
-        await expect(page.getByRole("banner").getByRole("button", { name: "Sair da conta" })).toBeVisible();
-        await expect(page.getByRole("banner").getByRole("link", { name: /Minha conta/ })).toContainText("Aluno");
+        await expect(page.getByRole("banner").getByRole("button", { name: "Sair da conta" })).toHaveCount(0);
+        await expect(page.getByRole("banner").getByRole("button", { name: /Menu da conta/ })).toContainText("Aluno");
       }
     });
   }

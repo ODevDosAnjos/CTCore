@@ -35,7 +35,7 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 1024, height: 768 
       test(`@critical aluno vê fixado e não lido, abre pela lista e por ?aviso=, o sino cai e passa no axe (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await acceptTerm(page);
-        await expect(page.getByRole("link", { name: "Avisos, 3 não lidos" })).toBeVisible();
+        await expect(page.getByRole("link", { name: /^Avisos 3 não lidos$/ })).toBeVisible();
         await page.getByRole("link", { name: /Ver todos/ }).click();
         await expect(page.getByRole("heading", { name: "Avisos", level: 1 })).toBeVisible();
 
@@ -59,17 +59,17 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 1024, height: 768 
         await page.getByRole("button", { name: /^(Voltar aos avisos|Avisos)$/ }).click();
         await expect(page.getByRole("list", { name: "Lista de avisos" })).toBeVisible();
         await expect(page).not.toHaveURL(/aviso=/);
-        await expect(page.getByRole("link", { name: "Avisos, 2 não lidos" })).toBeVisible();
+        await expect(page.getByRole("link", { name: /^Avisos 2 não lidos$/ })).toBeVisible();
 
         await goTo(page, `/portal/avisos?aviso=${EXAM}`);
         await expect(page.getByRole("heading", { name: "Exame de faixa em dezembro", level: 1 })).toBeVisible();
-        await expect(page.getByRole("link", { name: "Avisos, 1 não lido" })).toBeVisible();
+        await expect(page.getByRole("link", { name: /^Avisos 1 não lidos?$/ })).toBeVisible();
       });
 
       test(`@critical responsável filtra, troca de aluno, marca todos como lidos e passa no axe (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await login(page, "familia@exemplo.com");
-        await page.getByRole("link", { name: "Avisos, 4 não lidos" }).click();
+        await page.getByRole("link", { name: /^Avisos 4 não lidos$/ }).click();
         const list = page.getByRole("list", { name: "Lista de avisos" });
         await expect(list.getByRole("listitem")).toHaveCount(3);
 

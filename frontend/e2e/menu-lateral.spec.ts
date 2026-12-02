@@ -56,7 +56,7 @@ test("@critical rolagem: menu mais baixo que a lista rola com barra fina e o rod
   expect(await nav.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   await expect(nav).toHaveCSS("scrollbar-width", "thin");
   await expect(page.getByRole("button", { name: "Recolher menu" })).toBeInViewport();
-  await expect(page.getByRole("button", { name: "Ajuda", exact: true })).toBeInViewport();
+  await expect(page.getByText("feito com ctcore")).toHaveCount(0); // o rodapé só tem o botão de recolher (#786)
 });
 
 test("@critical rolagem: Minha conta não mostra barra vertical na linha de abas", async ({ page }) => {

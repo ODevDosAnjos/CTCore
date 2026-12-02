@@ -111,7 +111,8 @@ test("@critical troca de vínculo leva ao Início do vínculo novo e lê as perm
   const base = reads.n;
   await abre(page, "/turmas");
   await expect(page).toHaveURL((u) => u.pathname === "/turmas");
-  await page.getByRole("button", { name: "Trocar organização ou área" }).click();
+  await page.getByRole("button", { name: /Menu da conta/ }).click();
+  await page.getByRole("menuitem", { name: "Trocar academia ou área" }).click();
   await page.getByRole("button", { name: /Academia Beta Gestão/ }).click();
   await expect(page).toHaveURL((u) => u.pathname === "/");
   await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();

@@ -15,7 +15,6 @@ export function AppLayout({
   groups,
   activeId,
   mobileActiveId = activeId,
-  headerExtra,
   unit,
   bell,
   userMenu,
@@ -25,13 +24,13 @@ export function AppLayout({
   trail,
   tabs = [],
   onLogout,
+  switchLink,
   children,
 }: {
   groups: NavGroup[];
   activeId: string;
   /** Item marcado no celular (cabeçalho e abas); no "sem acesso" fica o Início, como no canvas (D7). */
   mobileActiveId?: string;
-  headerExtra?: ReactNode;
   unit?: TopbarProps["unit"];
   bell?: ReactNode;
   userMenu?: ReactNode;
@@ -41,13 +40,15 @@ export function AppLayout({
   trail?: string;
   tabs?: NavTab[];
   onLogout?: () => void;
+  /** Mais de um vínculo: o menu do celular traz "Trocar academia ou área". */
+  switchLink?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const [collapsed, toggle] = useSidebarCollapsed();
   const main = useRef<HTMLElement>(null);
   useFocusOnRoute(main);
-  const side = { groups, activeId, org, roleLabel, badges, onLogout, unitSlot: unit?.("mobile") };
+  const side = { groups, activeId, org, roleLabel, badges, onLogout, switchLink, unitSlot: unit?.("mobile") };
   return (
     <div className="min-h-screen md:flex">
       <a
@@ -64,9 +65,7 @@ export function AppLayout({
         <Sidebar {...side} collapsed={collapsed} onToggle={toggle} />
       </aside>
       <div className="min-w-0 flex-1">
-        <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} unit={unit} bell={bell} userMenu={userMenu} trail={trail}>
-          {headerExtra}
-        </Topbar>
+        <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} unit={unit} bell={bell} userMenu={userMenu} trail={trail} />
         <main id="conteudo" ref={main} tabIndex={-1} className="px-4 py-6 pb-20 focus:outline-none md:pb-6">
           {children}
         </main>

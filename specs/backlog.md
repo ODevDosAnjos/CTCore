@@ -287,7 +287,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 648 | RNF-47 · Motivos em lista com "Outro" em todo o sistema | issue #648 | Sprint 10.5 | — | agente | feito |
 | 649 | RNF-46 · Quem fez: sem "Decidido por", com "Criado por" nas listas e no histórico | issue #649 | Sprint 10.5 | — | agente | feito |
 | 650 | RNF-51 e 52 · Listas: filtros múltiplos, período, ordem, ações em "⋯", contraste e ficar na tela | issue #650 | Sprint 10.5 | #645 | agente | feito |
-| 786 | Moldura: barra de cima, menu do avatar, portal só com Avisos e sem rodapé | issue #786 | Sprint 10.5 | #650 | agente | a fazer |
+| 786 | Moldura: barra de cima, menu do avatar, portal só com Avisos e sem rodapé | issue #786 | Sprint 10.5 | #650 | agente | feito |
 | 787 | RNF-57 · Retirar o "Em breve" de todas as telas | issue #787 | Sprint 10.5 | #786 | agente | a fazer |
 | 788 | RNF-59 · Tela, gaveta e janela: ficha do aluno e formulários longos como tela | issue #788 | Sprint 10.5 | #650, #786 | agente | a fazer |
 | 651 | RN-COB-01/02 · Vencimento único por unidade e geração mensal no dia 1º | issue #651 | Sprint 10.5 | — | agente | a fazer |

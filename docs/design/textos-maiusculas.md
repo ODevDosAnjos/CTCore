@@ -365,7 +365,7 @@ Total: 1198 textos.
 | `chooseLink.lastToday` | Último acesso hoje às {{time}} | Último Acesso Hoje às {{time}} |
 | `chooseLink.lastOn` | Último acesso em {{date}} | Último Acesso em {{date}} |
 | `chooseLink.remember` | Lembrar esta escolha neste aparelho | Lembrar Esta Escolha Neste Aparelho |
-| `chooseLink.trigger` | Trocar organização ou área | Trocar Organização ou Área |
+| `chooseLink.trigger` | Trocar academia ou área | Trocar Organização ou Área |
 | `chooseLink.retry` | Tentar de novo | Tentar de Novo |
 
 ## `classes`

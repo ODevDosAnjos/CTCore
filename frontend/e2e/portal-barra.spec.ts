@@ -22,7 +22,7 @@ test.describe("barra do portal a 360 px", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
   for (const scheme of ["light", "dark"] as const) {
-    test(`@critical abas fixas embaixo, sino com contador e axe (${scheme})`, async ({ page }) => {
+    test(`@critical abas fixas embaixo, contador só na aba Avisos, menu do avatar e axe (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await login(page, "termo@exemplo.com");
       await expect(page.getByRole("heading", { name: "Termo de matrícula", level: 1 })).toBeVisible();
@@ -35,7 +35,11 @@ test.describe("barra do portal a 360 px", () => {
       const box = (await nav.boundingBox())!;
       expect(Math.round(box.y + box.height)).toBe(740);
       expect(await noOverflow(page)).toBe(true);
-      await expect(page.getByRole("link", { name: "Avisos, 3 não lidos" })).toHaveAttribute("href", "/portal/avisos");
+      await expect(page.getByRole("link", { name: /^Avisos 3 não lidos$/ })).toHaveAttribute("href", "/portal/avisos");
+      await expect(page.getByRole("banner").getByRole("link", { name: /^Avisos/ })).toHaveCount(0); // sem sino na barra (#786)
+      await page.getByRole("button", { name: /Menu da conta/ }).click();
+      for (const name of ["Minha conta", /^Usar tema/, "Sair da conta"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
+      await page.keyboard.press("Escape");
 
       await nav.getByRole("link", { name: "Financeiro" }).click();
       await expect(page.getByRole("heading", { name: "Financeiro", level: 1 })).toBeVisible();
@@ -45,7 +49,7 @@ test.describe("barra do portal a 360 px", () => {
     });
   }
 
-  test("@critical portal reduzido: sem Agenda, Avisos e sino, e o endereço de Avisos leva ao Financeiro", async ({ page }) => {
+  test("@critical portal reduzido: sem Agenda e Avisos, e o endereço de Avisos leva ao Financeiro", async ({ page }) => {
     await login(page, "reduzido@exemplo.com");
     await expect(page.getByRole("heading", { name: /^Olá/, level: 1 })).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Portal" });

@@ -46,12 +46,8 @@ for (const [area, email, conteudo] of [
 ] as const) {
   test(`Minha conta (${area}): as quatro abas dentro da moldura, F5 e 360 px`, async ({ page }) => {
     await login(page, email);
-    if (area === "gestão") {
-      await page.getByRole("button", { name: /Menu da conta/ }).click();
-      await page.getByRole("menuitem", { name: "Minha conta" }).click();
-    } else {
-      await page.getByRole("banner").getByRole("link", { name: /Minha conta/ }).click();
-    }
+    await page.getByRole("button", { name: /Menu da conta/ }).click();
+    await page.getByRole("menuitem", { name: "Minha conta" }).click();
     const main = page.getByRole("main");
     await expect(main.getByRole("tab")).toHaveText(ABAS.map(([, nome]) => nome));
     for (const [i, [id, nome]] of ABAS.entries()) {

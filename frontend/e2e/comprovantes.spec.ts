@@ -44,9 +44,19 @@ async function call(page: Page, method: string, path: string, body?: unknown, ex
 
 async function chooseLink(page: Page, name: RegExp) {
   const modal = page.getByRole("heading", { name: "Onde você quer entrar?" });
-  const swap = page.getByRole("button", { name: "Trocar organização ou área" });
-  await modal.or(swap).first().waitFor(); // o estado que vier primeiro, sem esperar 3 s pelo diálogo que não vem
-  if (!(await modal.isVisible())) await swap.click();
+  const avatar = page.getByRole("button", { name: /Menu da conta/ });
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  await modal.or(avatar).or(menu).first().waitFor(); // o estado que vier primeiro, sem esperar 3 s pelo diálogo que não vem
+  if (!(await modal.isVisible())) {
+    // "Trocar academia ou área" só existe no menu do avatar; a gestão a 360 px não tem avatar na barra e usa o menu em tela cheia.
+    if (await avatar.isVisible()) {
+      await avatar.click();
+      await page.getByRole("menuitem", { name: "Trocar academia ou área" }).click();
+    } else {
+      await menu.click();
+      await page.getByRole("dialog").getByRole("button", { name: "Trocar academia ou área" }).click();
+    }
+  }
   await page.getByRole("button", { name }).click();
   await expect(modal).toBeHidden();
 }

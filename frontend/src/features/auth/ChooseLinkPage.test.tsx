@@ -26,6 +26,12 @@ const links = [
 ];
 const account = { id: "a", email: "x@x.com", name: "X" };
 const off = { enabled: false, required: false };
+// A troca fica no menu do avatar da moldura (RF-ACE-10).
+const avatar = () => screen.findByRole("button", { name: /Menu da conta/ });
+const openSwitch = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await avatar());
+  await user.click(screen.getByRole("menuitem", { name: "Trocar academia ou área" }));
+};
 let view: SessionView;
 let puts: unknown[];
 
@@ -100,12 +106,12 @@ describe("ChooseLink", () => {
   });
 
   it("CA2: com um vínculo o modal não abre e não há gatilho", async () => {
+    const user = userEvent.setup();
     setup({ links: [links[0]], activeLinkId: "l1" });
     await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
     expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Trocar organização ou área" }),
-    ).not.toBeInTheDocument();
+    await user.click(await avatar());
+    expect(screen.queryByRole("menuitem", { name: "Trocar academia ou área" })).not.toBeInTheDocument();
   });
 
   it("CA3: escolher chama o PUT, atualiza a sessão, fecha e fica na página", async () => {
@@ -123,19 +129,16 @@ describe("ChooseLink", () => {
     expect(
       await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Trocar organização ou área" }),
-    ).toBeInTheDocument();
+    await user.click(await avatar());
+    expect(screen.getByRole("menuitem", { name: "Trocar academia ou área" })).toBeInTheDocument();
   });
 
   it("CA5: o gatilho reabre com o vínculo atual marcado; Esc fecha sem API e devolve o foco; escolher outro troca", async () => {
     const user = userEvent.setup();
     setup({ activeLinkId: "l1" });
-    const trigger = await screen.findByRole("button", {
-      name: "Trocar organização ou área",
-    });
+    const trigger = await avatar();
     expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument();
-    await user.click(trigger);
+    await openSwitch(user);
     expect(
       screen.getByRole("button", { name: /Alfa Gestão · Administrador/ }),
     ).toHaveAttribute("aria-current", "true");
@@ -146,7 +149,7 @@ describe("ChooseLink", () => {
     expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument();
     await waitFor(() => expect(trigger).toHaveFocus());
     expect(puts).toEqual([]);
-    await user.click(trigger);
+    await openSwitch(user);
     await user.click(
       screen.getByRole("button", { name: /Beta Gestão · Professor/ }),
     );
@@ -159,9 +162,9 @@ describe("ChooseLink", () => {
   it("#675 CA8: trocar de vínculo em /turmas leva ao Início do vínculo novo, com menu e permissões lidos de novo", async () => {
     const user = userEvent.setup();
     setup({ activeLinkId: "l1" }, undefined, "/turmas");
-    const trigger = await screen.findByRole("button", { name: "Trocar organização ou área" });
+    await avatar();
     await waitFor(() => expect(permissionReads).toBe(1));
-    await user.click(trigger);
+    await openSwitch(user);
     await user.click(screen.getByRole("button", { name: /Beta Gestão · Professor/ }));
     expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
     expect(permissionReads).toBe(2);
@@ -256,9 +259,7 @@ describe("ChooseLink", () => {
     const user = userEvent.setup();
     window.innerWidth = 360;
     setup({ activeLinkId: "l1" }, () => new Promise<Response>(() => {}));
-    await user.click(
-      await screen.findByRole("button", { name: "Trocar organização ou área" }),
-    );
+    await openSwitch(user);
     expect(await axeViolations(document.body)).toEqual([]);
     await user.click(screen.getByRole("button", { name: /Alfa Portal/ }));
     await screen.findByRole("status");
@@ -274,9 +275,7 @@ describe("ChooseLink", () => {
       ],
       activeLinkId: "c1",
     });
-    await user.click(
-      await screen.findByRole("button", { name: "Trocar organização ou área" }),
-    );
+    await openSwitch(user);
     const coordinator = screen.getByRole("button", {
       name: /Alfa Gestão · Coordenador/,
     });
@@ -287,9 +286,7 @@ describe("ChooseLink", () => {
     expect(administrator).not.toHaveAttribute("aria-current");
     await user.click(administrator);
     await waitFor(() => expect(puts).toEqual([{ linkId: "a1" }]));
-    await user.click(
-      await screen.findByRole("button", { name: "Trocar organização ou área" }),
-    );
+    await openSwitch(user);
     await user.click(
       screen.getByRole("button", { name: /Alfa Gestão · Coordenador/ }),
     );

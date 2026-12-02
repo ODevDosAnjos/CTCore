@@ -9,6 +9,8 @@ import { Popover } from "@/components/ui/popover";
 import { Stepper } from "@/components/Stepper";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { UnitMenu } from "@/components/layout/UnitMenu";
+import { UserMenu } from "@/components/layout/UserMenu";
+import { ThemeProvider } from "@/theme/ThemeProvider";
 import { DataTable } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { FilterMenu, csv } from "@/components/query/FilterMenu";
@@ -259,6 +261,15 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
           <BrandMark org="Academia Leão" />
           <UnitMenu status="ready" units={[{ id: "a", name: "Tijuca" }, { id: "b", name: "Barra" }]} allUnits selected="a" onSelect={noop} onRetry={noop} />
         </div>
+        {/* Menu do avatar (RF-ACE-10): o mesmo na gestão e no portal; clique no avatar abre Minha conta, Trocar academia ou área, Tema e Sair. */}
+        <ThemeProvider>
+          <div className="mt-4 flex flex-wrap items-start gap-4">
+            <UserMenu name="Ana Souza" roleLabel="Coordenador" onLogout={noop} switchLink />
+            <div className="rounded-card bg-sidebar p-2 text-sidebar-foreground">
+              <UserMenu bar name="Ana Souza" roleLabel="Aluno" onLogout={noop} switchLink />
+            </div>
+          </div>
+        </ThemeProvider>
       </Section>
       <Section heading="h2" title={`Janelas (${theme})`}>
         <div className="flex flex-wrap gap-2">
