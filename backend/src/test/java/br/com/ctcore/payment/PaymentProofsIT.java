@@ -269,8 +269,13 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         assertThat(mine.items().get(0).amountCents()).isEqualTo(15000);
         var coordinator = manager(t, Role.COORDINATOR, t.unitId());
         assertThat(as(coordinator, () -> proofs.list(coordinator, null, page)).total()).isEqualTo(3);
-        assertThat(as(coordinator, () -> proofs.list(coordinator, unitB, page)).items()).extracting(PaymentProofs.Proof::id).containsExactly(sentB.id());
-        assertThat(as(admin, () -> proofs.list(admin, unitB, page)).items()).isEmpty();
+        assertThat(as(coordinator, () -> proofs.list(coordinator, java.util.List.of(unitB), page)).items()).extracting(PaymentProofs.Proof::id).containsExactly(sentB.id());
+        assertThat(as(admin, () -> proofs.list(admin, java.util.List.of(unitB), page)).items()).isEmpty();
+        // RNF-51: várias unidades (OU); a de fora do alcance do Administrador some, sem erro; mais de 50 valores é 400
+        assertThat(as(coordinator, () -> proofs.list(coordinator, java.util.List.of(unitB, t.unitId()), page)).total()).isEqualTo(3);
+        assertThat(as(admin, () -> proofs.list(admin, java.util.List.of(unitB, t.unitId()), page)).total()).isEqualTo(2);
+        var many = java.util.stream.Stream.generate(UUID::randomUUID).limit(51).toList();
+        assertThatThrownBy(() -> as(coordinator, () -> proofs.list(coordinator, many, page))).isInstanceOf(br.com.ctcore.api.error.ApiValidationException.class);
         // Arquivo que sumiu do armazenamento (ex.: o seed): a lista segue, sem imagem.
         adminJdbc().update("update payment_proof set file_key = 'missing-gone.png' where id = ?", first.id());
         assertThat(as(admin, () -> proofs.list(admin, null, page)).items().get(0).imageUrl()).isNull();

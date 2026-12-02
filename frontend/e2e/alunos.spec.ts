@@ -35,8 +35,9 @@ test("@critical Coordenador filtra alunos por selo", async ({ page }) => {
   await open(page, "/alunos");
   await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
 
-  await page.getByRole("search").getByRole("button", { name: /^Selos/ }).click();
-  await page.getByRole("listbox", { name: "Selos" }).getByRole("option", { name: "Cadastro incompleto" }).click();
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  await page.getByRole("group", { name: "Selos" }).getByRole("checkbox", { name: "Cadastro incompleto" }).click();
+  await page.keyboard.press("Escape");
   await expect(page.getByText("Aluno Menor Fictício")).toHaveCount(0);
   await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
   await expect(page.getByRole("table").getByText("Cadastro incompleto", { exact: true })).toBeVisible();
@@ -140,4 +141,28 @@ test("Erro ao carregar a lista a 360 px sem rolagem lateral", async ({ page, msw
   await open(page, "/alunos");
   await expect(page.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
   expect(await noOverflow(page)).toBe(true);
+});
+
+// RNF-51: os filtros aceitam vários valores no endereço, o botão conta os ativos e Limpar zera tudo; a tabela fica em cartão dentro da moldura, com rodapé fixo.
+test("@critical Coordenador combina faixas etárias no endereço e limpa os filtros", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await open(page, "/alunos");
+  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
+  await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Resultados" })).toBeVisible();
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  const faixa = page.getByRole("group", { name: "Faixa etária" });
+  await faixa.getByRole("checkbox", { name: "Adulto" }).click();
+  await expect(page).toHaveURL(/ageRangeId=[^&,%]+$/);
+  await faixa.getByRole("checkbox", { name: "Infantil" }).click();
+  await expect(page).toHaveURL(/ageRangeId=[^&]+%2C[^&]+/);
+  await expect(page.getByRole("button", { name: "Filtros 1" })).toBeVisible();
+  await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
+  await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  await expect(page).not.toHaveURL(/ageRangeId/);
 });

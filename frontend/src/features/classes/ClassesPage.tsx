@@ -5,7 +5,8 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { RowCard } from "@/components/query/RowCard";
-import { QueryPage, type Query } from "@/components/query/QueryPage";
+import { ListPage } from "@/components/query/ListPage";
+import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { Person } from "@/components/ui/avatar";
 import { ModalityDot } from "@/components/ui/modality-dot";
@@ -15,7 +16,7 @@ import { useToast } from "@/components/ui/toast";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { scheduleText } from "./classText";
-import { ClassFilters } from "./ClassFilters";
+import { ClassTabs, useClassSections } from "./ClassFilters";
 import { ClassFormDialog } from "./ClassFormDialog";
 import { fetchClasses, type TrainingClass } from "./useClasses";
 import { PageHeader } from "@/components/ui/page-header";
@@ -85,6 +86,7 @@ function Content() {
   const toast = useToast();
   const { search } = useLocation();
   const narrow = useBelowSm();
+  const sections = useClassSections();
   const [creating, setCreating] = useState(false);
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.CLASSES_MANAGE !== "NONE";
@@ -109,20 +111,18 @@ function Content() {
   };
   return (
     <div className="flex flex-col gap-4">
-      <QueryPage
+      <ListPage
         header={header}
         searchPlaceholder={t("classes.search")}
-        canvasPagination
-        canvasStates
         columns={columns(t, search)}
-        cardsBelow="sm"
         cards={card(t, search)}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         onRowClick={(r) => void navigate({ pathname: `/turmas/${r.id}`, search })}
         rowClassName={(r) => (r.status === "INACTIVE" ? "opacity-60" : undefined)}
         filterKeys={["modalityId", "teacherId", "ageRangeId", "weekday", "status"]}
-        filters={(p) => <ClassFilters {...p} />}
+        sections={sections}
+        tabs={(p) => <ClassTabs get={p.get} set={p.set} counts={p.counts} />}
       />
       {canManage && narrow && (
         <Button className="w-full min-h-11" onClick={() => setCreating(true)}>

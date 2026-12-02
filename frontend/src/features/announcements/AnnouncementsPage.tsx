@@ -6,15 +6,16 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
-import { ComingSoon } from "@/components/ui/coming-soon";
+
 import { PageHeader } from "@/components/ui/page-header";
-import { QueryPage } from "@/components/query/QueryPage";
+import { ListPage } from "@/components/query/ListPage";
+import { RowMenu } from "@/components/query/RowMenu";
 import { RowCard } from "@/components/query/RowCard";
 import type { Column } from "@/components/query/DataTable";
 import { useBelowMd } from "@/components/query/useBelowSm";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatDate, formatTime } from "@/lib/format";
-import { AnnouncementFilters } from "./AnnouncementFilters";
+import { useAnnouncementSections } from "./AnnouncementFilters";
 import { CancelAnnouncementDialog } from "./CancelAnnouncementDialog";
 import { OrganizationAnnouncementDialog } from "./OrganizationAnnouncementDialog";
 import type { AnnouncementItem } from "./types";
@@ -38,13 +39,18 @@ function useCells() {
   };
 }
 
-function CancelButton({ row, onCancel }: { row: AnnouncementItem; onCancel: (a: AnnouncementItem) => void }) {
+// RNF-51: no agendado, "Editar" (em breve) e "Cancelar" (vermelho, por último) ficam no menu "⋯"; o enviado não tem ação.
+function RowActions({ row, onCancel }: { row: AnnouncementItem; onCancel: (a: AnnouncementItem) => void }) {
   const { t } = useTranslation();
   if (row.status !== "SCHEDULED") return null;
   return (
-    <Button type="button" variant="ghost" size="sm" className="underline" aria-label={t("announcements.cancel.actionFor", { title: row.title })} onClick={() => onCancel(row)}>
-      {t("announcements.cancel.action")}
-    </Button>
+    <RowMenu
+      label={t("announcements.menuLabel", { title: row.title })}
+      actions={[
+        { key: "edit", label: t("announcements.edit"), soon: true, onSelect: () => undefined },
+        { key: "cancel", label: t("announcements.cancel.action"), danger: true, onSelect: () => onCancel(row) },
+      ]}
+    />
   );
 }
 
@@ -64,7 +70,7 @@ function Card({ row, onCancel }: { row: AnnouncementItem; onCancel: (a: Announce
         </span>
       }
       meta={<span>{line.join(" · ")}</span>}
-      action={<CancelButton row={row} onCancel={onCancel} />}
+      action={<RowActions row={row} onCancel={onCancel} />}
     />
   );
 }
@@ -73,6 +79,7 @@ function Content() {
   const { t } = useTranslation();
   const cells = useCells();
   const narrow = useBelowMd();
+  const sections = useAnnouncementSections();
   const [cancelling, setCancelling] = useState<AnnouncementItem | null>(null);
   const [version, setVersion] = useState(0);
   const navigate = useNavigate();
@@ -110,16 +117,11 @@ function Content() {
     {
       key: "status",
       label: t("announcements.columns.status"),
-      render: (a) => (
-        <span className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={a.status} label={t(`announcements.status.${a.status}`)} />
-          <CancelButton row={a} onCancel={setCancelling} />
-          {a.status === "SCHEDULED" && <ComingSoon variant="link" label={t("announcements.edit")} />}
-        </span>
-      ),
+      render: (a) => <StatusBadge status={a.status} label={t(`announcements.status.${a.status}`)} />,
     },
     { key: "recipients", label: t("announcements.columns.recipients"), render: cells.recipients },
     { key: "reads", label: t("announcements.columns.reads"), render: cells.reads },
+    { key: "actions", label: t("announcements.columns.actions"), hideLabel: true, render: (a) => <RowActions row={a} onCancel={setCancelling} /> },
   ];
 
   const reason = t("announcements.limitReason", { limit });
@@ -153,19 +155,20 @@ function Content() {
           </a>
         </p>
       )}
-      <QueryPage
+      <ListPage
         key={version}
         columns={columns}
         fetchPage={fetchAnnouncements}
         rowKey={(a) => a.id}
-        search={false}
         pagerOnlyIfNeeded
-        tableCard
         filterKeys={["from", "to", "classId", "type"]}
-        filters={({ get, set }) => <AnnouncementFilters get={get} set={set} />}
+        search={false}
+        sections={sections}
+        period
         emptyAction={emptyAction}
         texts={{ emptyTitle: t("announcements.emptyTitle"), emptyText: t("announcements.emptyText"), noResultTitle: t("announcements.noResultTitle"), noResultText: t("announcements.noResultText") }}
-        cards={(a) => <Card row={a} onCancel={setCancelling} />}      />
+        cards={(a) => <Card row={a} onCancel={setCancelling} />}
+      />
       {orgOpen && (
         <OrganizationAnnouncementDialog
           unitId={unitId}

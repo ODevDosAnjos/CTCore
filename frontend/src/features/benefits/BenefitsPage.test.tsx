@@ -1,6 +1,7 @@
 import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { check, openFilters } from "@/test/filters";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
@@ -111,15 +112,14 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Davi Nogueira");
-    expect(screen.getByRole("button", { name: /^Tipo/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Filtros/ })).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Unidade:/ })).toBeNull();
     expect(screen.queryByPlaceholderText("Aluno")).toBeNull();
-    await user.click(screen.getByRole("button", { name: /^Modalidade/ }));
-    await user.click(await screen.findByRole("option", { name: "Muay Thai" }));
+    const dialog = await openFilters(user);
+    await check(user, dialog, "Modalidade", "Muay Thai");
     await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m2"));
-    await user.click(screen.getByRole("button", { name: /^Tipo/ }));
-    await user.click(await screen.findByRole("option", { name: "Desconto" }));
+    await check(user, dialog, "Tipo", "Desconto");
     await waitFor(() => expect(calls.at(-1)!.get("type")).toBe("AMOUNT"));
   });
 

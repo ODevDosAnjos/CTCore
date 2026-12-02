@@ -10,6 +10,7 @@ import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import { check, openFilters, options, rowAction } from "@/test/filters";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { requestDeadline, requestDetail, requestSummary } from "./RequestSummary";
 import type { PortalRequest } from "./types";
@@ -101,7 +102,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     setup();
     await screen.findAllByText("Aluno Adulto Fictício");
     expect(calls.at(-1)!.get("unitId")).toBe("u2");
-    expect(screen.queryByRole("button", { name: /^Unidade(?! ativa)/ })).toBeNull();
+    expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: "Unidade" })).toBeNull();
   });
 
   it("CA1, CA3, CA4, CA5: cabeçalho, abas, colunas, detalhe, prazo e ações", async () => {
@@ -122,12 +123,12 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     expect(within(row).getByText("20/10/2026")).toBeInTheDocument();
     expect(within(row).getByText("expira em 29 dias")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: "Aluno Adulto Fictício" })).toHaveAttribute("href", "/alunos/s1");
-    expect(within(row).getByRole("button", { name: "Aprovar pedido de Aluno Adulto Fictício" })).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Ações do pedido de Aluno Adulto Fictício" })).toBeInTheDocument();
     const closure = screen.getAllByText("Aluno Menor Fictício")[0].closest("tr")!;
     expect(within(closure).getByText(/^Judô · motivo: horário · encerra sozinho em \d\d\/\d\d se ninguém agir$/)).toBeInTheDocument();
     expect(within(closure).getByText("faltam 6 dias")).toBeInTheDocument();
     expect(within(closure).queryByRole("button", { name: /^Aprovar/ })).toBeNull();
-    expect(within(closure).getByRole("link", { name: "Ver ficha de Aluno Menor Fictício" })).toHaveAttribute("href", "/alunos/s2");
+    expect(within(closure).getByRole("button", { name: "Ações do pedido de Aluno Menor Fictício" })).toBeInTheDocument();
     expect(screen.queryByText("Pedidos sem resposta expiram em 30 dias e o aluno é avisado. Ao recusar, você escreve a mensagem que o aluno vai ver.")).toBeNull();
     expect(calls.at(-1)!.get("status")).toBeNull();
     expect(screen.queryByLabelText("Situação")).toBeNull();
@@ -157,15 +158,16 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     await user.click(screen.getByRole("button", { name: "Encerramento, 1" }));
     await waitFor(() => expect(calls.at(-1)!.get("kind")).toBe("CLOSURE"));
     expect(screen.getByRole("button", { name: "Todos, 4" })).toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: /^Unidade(?! ativa)/ }));
-    await user.click(await screen.findByRole("option", { name: "Centro" }));
+    const dialog = await openFilters(user, /^Filtros/);
+    await waitFor(() => expect(options(dialog, "Unidade")).toContain("Centro"));
+    await check(user, dialog, "Unidade", "Centro");
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
   });
 
   it("CA19: Recusar abre a janela, exige o motivo da lista (Outro, 3 caracteres) e some o pedido da lista aberta", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click((await screen.findAllByRole("button", { name: "Recusar pedido de Aluno Adulto Fictício" }))[0]);
+    await rowAction(user, undefined, "Ações do pedido de Aluno Adulto Fictício", "Recusar");
     const dialog = await screen.findByRole("dialog", { name: "Recusar pedido" });
     const submit = within(dialog).getByRole("button", { name: "Recusar pedido" });
     expect(submit).toBeDisabled();
@@ -183,14 +185,14 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
   it("CA6: a janela traz resumo e a lista de motivos; o encerramento tem título, subtítulo e botões próprios", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click((await screen.findAllByRole("button", { name: "Recusar pedido de Aluno Adulto Fictício" }))[0]);
+    await rowAction(user, undefined, "Ações do pedido de Aluno Adulto Fictício", "Recusar");
     let dialog = await screen.findByRole("dialog", { name: "Recusar pedido" });
     expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
     expect(within(dialog).getByText("O pedido fica Recusado.")).toBeInTheDocument();
     expect(within(dialog).getByRole("option", { name: "Sem vaga" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
-    await user.click(screen.getAllByRole("button", { name: "Recusar pedido de Aluno Menor Fictício" })[0]);
+    await rowAction(user, undefined, "Ações do pedido de Aluno Menor Fictício", "Recusar");
     dialog = await screen.findByRole("dialog", { name: "Recusar encerramento" });
     expect(within(dialog).getByText(/^Aluno Menor Fictício · Judô · pedido de \d\d\/\d\d · encerra sozinho em \d\d\/\d\d$/)).toBeInTheDocument();
     expect(within(dialog).getByText("Judô volta a ficar Ativa.")).toBeInTheDocument();
@@ -199,21 +201,23 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     expect(within(dialog).getByRole("button", { name: "Recusar e enviar mensagem" })).toBeDisabled();
   });
 
-  it("CA7: Aprovar não abre janela, chama approve sem corpo e leva à ficha do aluno", async () => {
+  it("CA7: Aprovar chama approve sem corpo, fica na lista com o aviso e oferece o fluxo numa janela", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click((await screen.findAllByRole("button", { name: "Aprovar pedido de Aluno Adulto Fictício" }))[0]);
+    await rowAction(user, undefined, "Ações do pedido de Aluno Adulto Fictício", "Aprovar");
     await waitFor(() => expect(decisions).toEqual([{ url: expect.stringContaining("/portal-requests/r1/approve"), body: {} }]));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect(screen.queryByRole("heading", { name: "Pedidos", level: 1 })).toBeNull());
     expect(await screen.findByText("Pedido aprovado.")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Pedido aprovado" });
+    expect(screen.getByRole("heading", { name: "Pedidos", level: 1, hidden: true })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Abrir o fluxo" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Pedidos", level: 1 })).toBeNull());
   });
 
   it("CA5: falha de aprovar mostra o aviso de erro, sem texto solto, e a lista recarrega", async () => {
     const user = userEvent.setup();
     setup();
     server.use(http.post("/api/v1/portal-requests/:id/approve", () => HttpResponse.json({ code: "REQUEST_NOT_OPEN" }, { status: 409 })));
-    await user.click((await screen.findAllByRole("button", { name: "Aprovar pedido de Aluno Adulto Fictício" }))[0]);
+    await rowAction(user, undefined, "Ações do pedido de Aluno Adulto Fictício", "Aprovar");
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Este pedido já foi decidido. Atualize a lista.");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
@@ -257,7 +261,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     setup();
-    await userEvent.setup().click((await screen.findAllByRole("button", { name: "Recusar pedido de Aluno Adulto Fictício" }))[0]);
+    await rowAction(userEvent.setup(), undefined, "Ações do pedido de Aluno Adulto Fictício", "Recusar");
     const dialog = await screen.findByRole("dialog", { name: "Recusar pedido" });
     expect(await axeViolations(dialog)).toEqual([]);
   });

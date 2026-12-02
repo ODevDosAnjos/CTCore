@@ -62,7 +62,7 @@ class PlanListIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-PLA-02: CA1, CA3: lista ordenada por modalidade e nome, com campos do contrato, frequência nula e sem presença; size inválido 400")
+    @DisplayName("RN-PLA-02: CA1, CA3: lista do mais recente ao mais antigo, com campos do contrato, frequência nula e sem presença; size inválido 400")
     void list() throws Exception {
         var t = tenant();
         plan(t, t.unitId(), "Judô", "Mensal", 20000, 2, "ACTIVE");
@@ -105,6 +105,27 @@ class PlanListIT extends OrganizationBase {
         assertThat(names(body(get("?q=judo&modalityId=" + modality("Boxe"), c)))).isEmpty();
         assertThat(names(body(get("?q=%25", c)))).isEmpty();
         assertThat(get("?status=XYZ", c).getStatus()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("RNF-51: filtros múltiplos por modalidade e unidade (OU no filtro, E entre filtros), 50 valores e fora do alcance")
+    void multiFilters() throws Exception {
+        var t = tenant();
+        UUID second = unit(t, "Zona Sul");
+        plan(t, t.unitId(), "Judô", "Judô Mensal", 20000, 2, "ACTIVE");
+        plan(t, second, "Boxe", "Boxe Anual", 15000, 3, "ACTIVE");
+        plan(t, t.unitId(), "Boxe", "Boxe Mensal", 30000, null, "ACTIVE");
+        var c = who(t, Role.COORDINATOR);
+        String both = modality("Judô") + "," + modality("Boxe");
+        assertThat(names(body(get("?modalityId=" + both, c)))).containsExactly("Boxe Mensal", "Boxe Anual", "Judô Mensal");
+        assertThat(names(body(get("?modalityId=" + both + "&unitId=" + t.unitId() + "," + second, c)))).containsExactly("Boxe Mensal", "Boxe Anual", "Judô Mensal");
+        assertThat(names(body(get("?modalityId=" + both + "&unitId=" + second, c)))).containsExactly("Boxe Anual");
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        assertThat(get("?unitId=" + many, c).getStatus()).isEqualTo(400);
+        var admin = who(t, Role.ADMINISTRATOR);
+        assertThat(names(body(get("?unitId=" + second + "," + t.unitId(), admin)))).containsExactly("Boxe Mensal", "Judô Mensal");
+        assertThat(names(body(get("?unitId=" + second, admin)))).isEmpty();
+        assertThat(names(body(get("?unitId=" + UUID.randomUUID() + "," + t.unitId(), who(tenant(), Role.COORDINATOR))))).isEmpty();
     }
 
     @Test

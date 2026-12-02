@@ -101,6 +101,7 @@ class StudentSealsIT extends OrganizationBase {
     private List<String> names(JsonNode b) {
         List<String> out = new ArrayList<>();
         b.get("items").forEach(i -> out.add(i.get("name").asText()));
+        java.util.Collections.sort(out); // a ordem padrão é a criação (D3); estes testes conferem quem aparece
         return out;
     }
 

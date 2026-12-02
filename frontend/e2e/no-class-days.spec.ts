@@ -22,7 +22,7 @@ test("@critical Coordenador confirma um feriado sugerido e a Agenda mostra Sem a
   await expect(nav.getByRole("link", { name: "Dias sem aula" })).toBeVisible();
   await open(page, "/dias-sem-aula"); // o link recarrega a página e a sessão simulada se perderia
   await expect(page.getByRole("heading", { name: "Dias sem aula", level: 1 })).toBeVisible();
-  await expect(page.getByText("Nenhum dia sem aula")).toBeVisible();
+  await expect(page.getByText("Nenhum dia sem aula")).toHaveCount(0); // RNF-51: com feriado sugerido a tela não está vazia
 
   const items = await page.getByRole("button", { name: /^Confirmar .+, \d{2}\/\d{2}\/\d{4}$/ }).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
   const label = items.find((l) => {

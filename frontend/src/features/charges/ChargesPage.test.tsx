@@ -10,7 +10,6 @@ import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { gate } from "@/test/gate";
-import { pickPill } from "@/test/pill";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { enrollmentOf, modalityRow } from "@/features/students/enrollmentFixtures";
 import { SITUATIONS, type ChargeRow } from "./types";
@@ -107,7 +106,8 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(within(other).getByText("Sistema")).toBeInTheDocument();
     expect(document.querySelector("img[src='https://files.example/foto.png']")).not.toBeNull();
     expect(within(tableRow("Maria Lima")).getAllByText("Taxa de matrícula")).toHaveLength(2);
-    expect(calls.at(-1)!.get("sort")).toBe("dueOn,desc");
+    // RNF-51: sem ordem escolhida a rota usa a criação, a mais recente primeiro.
+    expect(calls.at(-1)!.get("sort")).toBe("createdAt,desc");
     expect(calls.at(-1)!.get("size")).toBe("25");
   });
 
@@ -156,7 +156,7 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(screen.getByRole("link", { name: "Falar com o suporte" }).getAttribute("href")).toMatch(/^mailto:/);
     expect(screen.getByRole("heading", { name: "Cobranças", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Todas, 128" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Período/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Filtros/ })).toBeInTheDocument();
     fail = false;
     await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect((await screen.findAllByText("Ana Souza")).length).toBeGreaterThan(0);
@@ -198,6 +198,11 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(screen.getByText("1 de 30 cobranças")).toBeInTheDocument();
     expect(screen.getByText(/^R\$.*3\.600,00$/)).toBeInTheDocument();
     expect(screen.getByText(/^Pago R\$.*180,90 · Em aberto R\$.*3\.419,10$/)).toBeInTheDocument();
+    // RNF-51 (R11): os totais são a última linha da tabela, sob as colunas (a soma sob Valor, Pago e Em aberto à direita), em formato brasileiro.
+    const foot = within(screen.getByRole("table")).getAllByRole("row").at(-1)!;
+    expect(foot.closest("tfoot")).not.toBeNull();
+    expect(within(foot).getByText(/^R\$.*3\.600,00$/)).toHaveClass("text-right");
+    expect(within(foot).getByText(/Pago R\$.*180,90/)).toHaveClass("text-right");
     expect(screen.getByText("26–30 de 30")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Vence hoje, 2" }));
     await waitFor(() => expect(calls.at(-1)!.get("quick")).toBe("DUE_TODAY"));
@@ -206,31 +211,31 @@ describe("ChargesPage (RF-COB-01)", () => {
     await waitFor(() => expect(calls.at(-1)!.get("quick")).toBeNull());
   });
 
-  it("CA5 (R4): período do mês, situação, tipo, modalidade e turma combinam na consulta; sem seletor de unidade nem campo de data; a busca guarda q", async () => {
+  it("CA5 (R4): período, situação, tipo, modalidade e turma (vários valores) combinam na consulta; sem seletor de unidade; a busca guarda q", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-15T15:00:00Z"));
     try {
       const user = userEvent.setup();
       setup();
       await screen.findAllByText("Ana Souza");
-      expect(within(screen.getByRole("search")).queryByRole("button", { name: /^Unidade/ })).toBeNull();
-      expect(screen.queryByLabelText("Vencimento de")).toBeNull();
-      expect(document.querySelector("input[type='date']")).toBeNull();
-      await pickPill(user, "Período", "Outubro/2026");
-      await pickPill(user, "Situação", "Paga");
-      await pickPill(user, "Tipo", "Mensalidade");
-      await waitFor(() => expect(screen.getByRole("button", { name: /^Modalidade/ })).toBeEnabled());
-      await waitFor(async () => {
-        await pickPill(user, "Modalidade", "Jiu-Jitsu");
-      });
-      await waitFor(async () => {
-        await pickPill(user, "Turma", "Turma Noite");
-      });
+      await user.click(screen.getByRole("button", { name: /^Filtros/ }));
+      const dialog = screen.getByRole("dialog", { name: "Filtros" });
+      const check = (group: string, option: string) => user.click(within(within(dialog).getByRole("group", { name: group })).getByRole("checkbox", { name: option }));
+      expect(within(dialog).queryByRole("group", { name: "Unidade" })).toBeNull();
+      await user.click(within(dialog).getByRole("button", { name: "7 dias" }));
+      await check("Situação", "Paga");
+      await check("Situação", "Em atraso");
+      await check("Tipo", "Mensalidade");
+      await waitFor(() => expect(within(within(dialog).getByRole("group", { name: "Modalidade" })).queryAllByRole("checkbox").length).toBeGreaterThan(0));
+      await check("Modalidade", "Jiu-Jitsu");
+      await waitFor(() => expect(within(within(dialog).getByRole("group", { name: "Turma" })).queryAllByRole("checkbox").length).toBeGreaterThan(0));
+      await check("Turma", "Turma Noite");
+      await user.keyboard("{Escape}");
       await user.type(screen.getByRole("searchbox", { name: "Buscar" }), "ana");
       await waitFor(() => expect(calls.at(-1)!.get("q")).toBe("ana"));
       const p = calls.at(-1)!;
       expect(Object.fromEntries(["from", "to", "status", "type", "unitId", "modalityId", "classId", "period"].map((k) => [k, p.get(k)]))).toEqual({
-        from: "2026-10-01", to: "2026-10-31", status: "PAID", type: "MONTHLY", unitId: null, modalityId: "m1", classId: "k1", period: null,
+        from: "2026-10-09", to: "2026-10-15", status: "PAID,OVERDUE", type: "MONTHLY", unitId: null, modalityId: "m1", classId: "k1", period: null,
       });
     } finally {
       vi.useRealTimers();
@@ -326,7 +331,6 @@ describe("ChargesPage · celular (R7)", () => {
       expect(within(card).getByText(/120,00/)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Todas, 128" })).toBeInTheDocument();
       expect(screen.queryByRole("searchbox")).toBeNull();
-      expect(screen.queryByRole("button", { name: /^Período/ })).toBeNull();
       expect(screen.queryByRole("link", { name: "Prévia da geração" })).toBeNull();
       const create = screen.getAllByRole("button", { name: "Nova cobrança" });
       expect(create).toHaveLength(1);
@@ -334,8 +338,8 @@ describe("ChargesPage · celular (R7)", () => {
       await user.click(screen.getByRole("button", { name: "Filtros" }));
       const sheet = await screen.findByRole("dialog", { name: "Filtros" });
       expect(within(sheet).getByRole("searchbox")).toBeInTheDocument();
-      expect(within(sheet).getByLabelText("Período")).toBeInTheDocument();
-      expect(within(sheet).getByLabelText("Situação")).toBeInTheDocument();
+      expect(within(sheet).getByText("Período")).toBeInTheDocument();
+      expect(within(sheet).getByRole("group", { name: "Situação" })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -349,7 +353,7 @@ describe("ChargesPage · celular (R7)", () => {
     await user.click(screen.getByRole("button", { name: "Filtros" }));
     const sheet = await screen.findByRole("dialog", { name: "Filtros" });
     await user.type(within(sheet).getByRole("searchbox"), "ana");
-    await user.selectOptions(within(sheet).getByLabelText("Situação"), "PAID");
+    await user.click(within(within(sheet).getByRole("group", { name: "Situação" })).getByRole("checkbox", { name: "Paga" }));
     await waitFor(() => expect(calls.at(-1)!.get("q")).toBe("ana"));
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("PAID"));
   });

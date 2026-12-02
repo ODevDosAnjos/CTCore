@@ -5,7 +5,8 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ComingSoon } from "@/components/ui/coming-soon";
 import { PageHeader } from "@/components/ui/page-header";
-import { QueryPage, type Page, type Query } from "@/components/query/QueryPage";
+import { ListPage } from "@/components/query/ListPage";
+import { type Page, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { SupportLink } from "@/features/auth/SupportContact";
@@ -114,18 +115,15 @@ function Content() {
 
   return (
     <div className="flex flex-col gap-4">
-      <QueryPage
+      <ListPage
         key={version}
         header={header}
         search={false}
-        canvasPagination
-        canvasStates
         errorTitle={t("charges.errorTitle")}
         errorText={t("charges.errorText")}
         errorSecondary={<SupportLink />}
         texts={{ emptyTitle: t("charges.overdue.emptyTitle"), emptyText: t("charges.overdue.emptyText") }}
         columns={columns}
-        cardsBelow="sm"
         cards={(r) => <OverdueCard row={r} checked={selected.has(r.id)} onToggle={toggle} onDone={reload} />}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}

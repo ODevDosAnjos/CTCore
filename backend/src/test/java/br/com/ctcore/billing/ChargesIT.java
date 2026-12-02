@@ -265,6 +265,22 @@ class ChargesIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("RNF-51 (R3, R4): vários status e tipos (OU), período maior que 366 dias e mais de 50 valores são 400")
+    void multiFilters() {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID ana = student(t, t.unitId(), "Ana");
+        charge(t, t.unitId(), ana, "a", "ONE_OFF", "2026-10-03", 0, 100, "OPEN", null, null);
+        charge(t, t.unitId(), ana, "b", "MONTHLY", "2026-10-02", 0, 100, "OPEN", null, null);
+        charge(t, t.unitId(), ana, "c", "INSTALLMENT", "2026-10-01", 0, 100, "OPEN", null, null);
+        assertThat(descriptions(list(c, new Charges.Filter(null, null, null, null, null, null, List.of("ONE_OFF", "MONTHLY"), null, null, null)))).containsExactlyInAnyOrder("a", "b");
+        assertThat(descriptions(list(c, new Charges.Filter(null, List.of(t.unitId()), null, "2026-10-02", "2026-10-03", null, null, null, null, null)))).containsExactlyInAnyOrder("a", "b");
+        assertThatThrownBy(() -> list(c, new Charges.Filter(null, null, null, "2024-01-01", "2026-10-03", null, null, null, null, null))).isInstanceOf(ApiValidationException.class);
+        List<String> many = java.util.Collections.nCopies(51, "MONTHLY");
+        assertThatThrownBy(() -> list(c, new Charges.Filter(null, null, null, null, null, null, many, null, null, null))).isInstanceOf(ApiValidationException.class);
+    }
+
+    @Test
     @DisplayName("CA10: totais somam tudo o que está filtrado em qualquer página; as contagens ignoram os outros filtros e mudam com a unidade")
     void countsAndTotals() {
         Tenant t = tenant();
@@ -297,10 +313,12 @@ class ChargesIT extends OrganizationBase {
         charge(t, t.unitId(), abel, "b", "ONE_OFF", "2026-10-02", 0, 200, "OPEN", null, null);
         for (int i = 0; i < 25; i++) charge(t, t.unitId(), zed, "x" + i, "ONE_OFF", "2026-09-01", 0, 50, "OPEN", null, null);
 
-        assertThat(descriptions(list(c, none())).subList(0, 3)).containsExactly("a", "b", "z");
+        assertThat(descriptions(list(c, none(), PageRequest.of(null, null, "dueOn,desc", Charges.SORT_FIELDS))).subList(0, 3)).containsExactly("a", "b", "z");
+        // D3: sem ordem escolhida vem a cobrança criada por último, no topo.
+        assertThat(descriptions(list(c, none())).get(0)).isEqualTo("x24");
         assertThat(descriptions(list(c, none(), PageRequest.of(null, 50, "amount,asc", Charges.SORT_FIELDS))).get(25)).isEqualTo("z");
         assertThat(descriptions(list(c, none(), PageRequest.of(null, null, "student,asc", Charges.SORT_FIELDS))).subList(0, 2)).containsExactlyInAnyOrder("a", "b");
-        var second = list(c, none(), PageRequest.of(2, 25, null, Charges.SORT_FIELDS));
+        var second = list(c, none(), PageRequest.of(2, 25, "dueOn,desc", Charges.SORT_FIELDS));
         assertThat(second.items()).hasSize(3);
         assertThat(second.total()).isEqualTo(28);
     }

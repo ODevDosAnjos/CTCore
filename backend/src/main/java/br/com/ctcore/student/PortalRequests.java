@@ -3,6 +3,7 @@ package br.com.ctcore.student;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
@@ -256,12 +257,17 @@ public class PortalRequests {
     // ---- gestão ----
 
     /** Lista da gestão: por padrão os abertos; do mais antigo ao mais novo; Administrador só vê as unidades do seu alcance (RN-ALU-07). */
-    public RequestList list(AccountPrincipal who, String status, String kind, UUID unitId, PageRequest page) {
+    public RequestList list(AccountPrincipal who, String status, List<String> kinds, List<UUID> unitIds, String from, String to, PageRequest page) {
         students.requireAccess(who);
+        List<String> kind = MultiFilter.of("kind", kinds);
+        List<UUID> wantedUnits = MultiFilter.of("unitId", unitIds);
+        LocalDate[] period = MultiFilter.period(from, to);
         if (status != null && !status.equals("ALL") && !STATUSES.contains(status)) throw new ApiValidationException("status", "inválido");
-        if (kind != null && !KINDS.contains(kind)) throw new ApiValidationException("kind", "inválido");
+        if (kind != null && !KINDS.containsAll(kind)) throw new ApiValidationException("kind", "inválido");
         Set<UUID> reach = reach(who);
-        if (reach != null && (reach.isEmpty() || unitId != null && !reach.contains(unitId))) return new RequestList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0));
+        // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
+        List<UUID> unitId = reach == null ? wantedUnits : MultiFilter.within(wantedUnits, reach);
+        if (reach != null && (reach.isEmpty() || unitId != null && unitId.isEmpty())) return new RequestList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0));
         return transactions.execute(() -> {
             StringBuilder where = new StringBuilder("where r.organization_id = :org");
             Map<String, Object> params = new HashMap<>();
@@ -271,31 +277,40 @@ public class PortalRequests {
                 params.put("status", status == null ? "OPEN" : status);
             }
             if (kind != null) {
-                where.append(" and r.kind = :kind");
+                where.append(" and r.kind in (:kind)");
                 params.put("kind", kind);
             }
             if (unitId != null) {
-                where.append(" and r.unit_id = :unit");
+                where.append(" and r.unit_id in (:unit)");
                 params.put("unit", unitId);
             }
             if (reach != null) {
                 where.append(" and r.unit_id in (:reach)");
                 params.put("reach", reach);
             }
+            // D9: o período do pedido é a criação, no fuso da unidade.
+            if (period[0] != null) {
+                where.append(" and (r.created_at at time zone (select u.timezone from unit u where u.id = r.unit_id))::date >= :from");
+                params.put("from", period[0]);
+            }
+            if (period[1] != null) {
+                where.append(" and (r.created_at at time zone (select u.timezone from unit u where u.id = r.unit_id))::date <= :to");
+                params.put("to", period[1]);
+            }
             long total = jdbc.sql("select count(*) from portal_request r " + where).params(params).query(Long.class).single();
-            List<Request> items = jdbc.sql(SELECT + where + " order by r.created_at, r.id limit :limit offset :offset").params(params)
+            List<Request> items = jdbc.sql(SELECT + where + " order by r.created_at" + (status == null || "OPEN".equals(status) ? "" : " desc") + ", r.id limit :limit offset :offset").params(params)
                     .param("limit", page.size()).param("offset", page.offset()).query((rs, n) -> map(rs)).list();
             return new RequestList(items, page.page(), page.size(), total, counts(who, unitId, reach));
         });
     }
 
     /** Dentro da transação: só abertos, com o alcance e a unidade da lista, sem {@code kind} nem {@code status}. */
-    private Counts counts(AccountPrincipal who, UUID unitId, Set<UUID> reach) {
+    private Counts counts(AccountPrincipal who, List<UUID> unitId, Set<UUID> reach) {
         StringBuilder where = new StringBuilder("where organization_id = :org and status = 'OPEN'");
         Map<String, Object> params = new HashMap<>();
         params.put("org", who.organizationId());
         if (unitId != null) {
-            where.append(" and unit_id = :unit");
+            where.append(" and unit_id in (:unit)");
             params.put("unit", unitId);
         }
         if (reach != null) {

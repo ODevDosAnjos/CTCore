@@ -30,7 +30,7 @@ class AgendaController {
     @GetMapping
     Agenda.View get(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String from,
             @RequestParam(required = false) String to, @RequestParam(required = false) UUID unitId,
-            @RequestParam(required = false) UUID teacherId, @RequestParam(required = false) UUID modalityId) {
+            @RequestParam(required = false) java.util.List<UUID> teacherId, @RequestParam(required = false) java.util.List<UUID> modalityId) {
         return agenda.view(who, new Agenda.Filter(from, to, unitId, teacherId, modalityId));
     }
 

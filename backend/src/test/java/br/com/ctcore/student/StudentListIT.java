@@ -46,7 +46,7 @@ class StudentListIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse get(String query, AccountPrincipal who) throws Exception {
-        return call(MockMvcRequestBuilders.get("/api/v1/students" + query), who).getResponse();
+        return call(MockMvcRequestBuilders.get("/api/v1/students" + (query.contains("sort=") ? query : query + (query.isEmpty() ? "?" : "&") + "sort=name")), who).getResponse();
     }
 
     private JsonNode body(MockHttpServletResponse r) throws Exception {
@@ -165,6 +165,32 @@ class StudentListIT extends OrganizationBase {
         assertThat(names(body(get("?q=maria&unitId=" + other, c)))).isEmpty();
         assertThat(get("?ageRangeId=" + UUID.randomUUID(), c).getStatus()).isEqualTo(404);
         for (String bad : new String[] {"?unitId=x", "?ageRangeId=x"}) assertThat(get(bad, c).getStatus()).as(bad).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("RNF-51 (R3, R4, R5): várias faixas e unidades (OU), período por cadastro, mais de 50 valores 400, ordem padrão pela criação")
+    void multiFilters() throws Exception {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID other = unit(t, "Zona Sul");
+        student(t, t.unitId(), "João Silva", today().minusYears(30));
+        student(t, other, "Joana Souza", today().minusYears(10));
+        student(t, other, "Pedro", today().minusYears(15));
+        String both = range(t, "Infantil") + "," + range(t, "Adulto");
+        assertThat(names(body(get("?ageRangeId=" + both, c)))).containsExactly("Joana Souza", "João Silva");
+        assertThat(names(body(get("?ageRangeId=" + both + "&unitId=" + other, c)))).containsExactly("Joana Souza");
+        assertThat(names(body(get("?unitId=" + other + "," + t.unitId(), c)))).hasSize(3);
+        // D3: sem ordem, o último cadastrado vem primeiro
+        assertThat(names(body(call(MockMvcRequestBuilders.get("/api/v1/students"), c).getResponse()))).containsExactly("Pedro", "Joana Souza", "João Silva");
+        // R4: período pelo cadastro, no fuso da unidade
+        String d = today().toString();
+        assertThat(names(body(get("?from=" + d + "&to=" + d, c)))).hasSize(3);
+        assertThat(names(body(get("?from=" + today().plusDays(1), c)))).isEmpty();
+        for (String bad : new String[] {"?from=2026-10-10&to=2026-10-01", "?from=2025-01-01&to=2026-12-31", "?from=x"}) assertThat(get(bad, c).getStatus()).as(bad).isEqualTo(400);
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        assertThat(get("?unitId=" + many, c).getStatus()).isEqualTo(400);
+        // outra organização: 404, nunca dado de fora
+        assertThat(get("?unitId=" + tenant().unitId() + "," + other, c).getStatus()).isEqualTo(404);
     }
 
     @Test

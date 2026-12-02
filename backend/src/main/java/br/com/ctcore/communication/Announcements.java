@@ -3,6 +3,7 @@ package br.com.ctcore.communication;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
@@ -54,9 +55,9 @@ public class Announcements {
 
     public record AnnouncementList(List<Item> items, int page, int size, long total) {}
 
-    public record Filter(String from, String to, UUID classId, String type, UUID unitId) {}
+    public record Filter(String from, String to, List<UUID> classId, List<String> type, List<UUID> unitId) {}
 
-    public static final Set<String> SORT_FIELDS = Set.of("date", "title", "type");
+    public static final Set<String> SORT_FIELDS = Set.of("date", "title", "type", "createdAt");
     static final Set<String> TYPES = Set.of("CANCELED_CLASS", "TEACHER_CHANGE", "SCHEDULE_CHANGE", "NO_CLASS_DAY", "GENERAL");
     /** S1: o "todas as unidades" não tem unidade; vale o fuso padrão da V3. */
     private static final String ZONE = "coalesce(u.timezone, 'America/Sao_Paulo')";
@@ -102,21 +103,28 @@ public class Announcements {
 
     public AnnouncementList list(AccountPrincipal who, Filter f, PageRequest page) {
         requireAnnouncements(who);
-        LocalDate from = date("from", f.from()), to = date("to", f.to());
-        if (from != null && to != null && to.isBefore(from)) throw new ApiValidationException("to", "não pode ser anterior a from");
-        if (f.type() != null && !TYPES.contains(f.type())) throw new ApiValidationException("type", "tipo de comunicado inválido");
+        LocalDate[] period = MultiFilter.period(f.from(), f.to());
+        LocalDate from = period[0], to = period[1];
+        List<UUID> classIds = MultiFilter.of("classId", f.classId()), unitIds = MultiFilter.of("unitId", f.unitId());
+        List<String> types = MultiFilter.of("type", f.type());
+        if (types != null && !TYPES.containsAll(types)) throw new ApiValidationException("type", "tipo de comunicado inválido");
         return transactions.execute(() -> {
             UUID org = who.organizationId();
-            if (f.unitId() != null) {
-                jdbc.sql("select 1 from unit where organization_id = :org and id = :id").param("org", org).param("id", f.unitId()).query(Integer.class).optional()
-                        .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            if (unitIds != null) {
+                for (UUID id : unitIds) {
+                    jdbc.sql("select 1 from unit where organization_id = :org and id = :id").param("org", org).param("id", id).query(Integer.class).optional()
+                            .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+                }
             }
             Map<String, Object> params = new HashMap<>();
             params.put("org", org);
             StringBuilder where = new StringBuilder("a.organization_id = :org");
+            List<UUID> units = unitIds;
             if (who.role() == Role.ADMINISTRATOR) {
                 Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-                if (reach.isEmpty() || f.unitId() != null && !reach.contains(f.unitId())) return new AnnouncementList(List.of(), page.page(), page.size(), 0);
+                // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
+                units = MultiFilter.within(unitIds, reach);
+                if (reach.isEmpty() || units != null && units.isEmpty()) return new AnnouncementList(List.of(), page.page(), page.size(), 0);
                 where.append(" and a.unit_id in (:reach)");
                 params.put("reach", reach);
             } else if (who.role() == Role.TEACHER) {
@@ -124,17 +132,17 @@ public class Announcements {
                         + "and ac.announcement_id = a.id and ac.class_id in (" + AnnouncementTargets.TEACHER_CLASSES + ")))");
                 params.put("acc", who.accountId());
             }
-            if (f.unitId() != null) {
-                where.append(" and a.unit_id = :unit");
-                params.put("unit", f.unitId());
+            if (units != null) {
+                where.append(" and a.unit_id in (:unit)");
+                params.put("unit", units);
             }
-            if (f.classId() != null) {
-                where.append(" and (a.class_id = :class or exists (select 1 from announcement_class ac where ac.organization_id = a.organization_id and ac.announcement_id = a.id and ac.class_id = :class))");
-                params.put("class", f.classId());
+            if (classIds != null) {
+                where.append(" and (a.class_id in (:class) or exists (select 1 from announcement_class ac where ac.organization_id = a.organization_id and ac.announcement_id = a.id and ac.class_id in (:class)))");
+                params.put("class", classIds);
             }
-            if (f.type() != null) {
-                where.append(" and a.type = :type");
-                params.put("type", f.type());
+            if (types != null) {
+                where.append(" and a.type in (:type)");
+                params.put("type", types);
             }
             if (from != null) {
                 where.append(" and (coalesce(a.sent_at, a.scheduled_for) at time zone " + ZONE + ")::date >= :from");
@@ -146,12 +154,13 @@ public class Announcements {
             }
             String from_ = JOINS + where;
             long total = jdbc.sql("select count(*)" + from_).params(params).query(Long.class).single();
-            var sort = page.sort() == null ? new PageRequest.Sort("date", true) : page.sort();
+            var sort = page.sort() == null ? new PageRequest.Sort("createdAt", true) : page.sort();
             String direction = sort.desc() ? " desc" : " asc";
             String order = switch (sort.field()) {
                 case "title" -> "lower(a.title)" + direction;
                 case "type" -> "a.type" + direction;
-                default -> "coalesce(a.sent_at, a.scheduled_for)" + direction;
+                case "date" -> "coalesce(a.sent_at, a.scheduled_for)" + direction;
+                default -> "a.created_at" + direction;
             };
             params.put("limit", page.size());
             params.put("offset", page.offset());

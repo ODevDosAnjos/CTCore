@@ -24,7 +24,7 @@ test("@critical configurações das unidades: Coordenador abre pela lista e ajus
   await expect(page.getByRole("cell", { name: "Unidade Centro", exact: true })).toBeVisible();
   await expect(page.getByText("Desativada em 30/06/2026")).toBeVisible();
 
-  await page.getByRole("link", { name: /Abrir\s*Unidade Centro/ }).click();
+  await page.getByRole("row").filter({ hasText: "Unidade Centro" }).getByRole("link", { name: "Unidade Centro" }).click();
   // RNF-56: a unidade tem endereço próprio e abre dentro da moldura.
   await expect(page).toHaveURL(/\/configuracoes\/unidades\/[\w-]+$/);
   await expect(page.getByRole("heading", { name: "Unidade Centro", level: 1 })).toBeVisible();
@@ -58,7 +58,7 @@ test("Unidades e a configuração da unidade a 360 px sem rolagem lateral", asyn
   await open(page, "/configuracoes/unidades");
   await expect(page.getByRole("heading", { name: "Unidades", level: 1 })).toBeVisible();
   expect(await fits()).toBe(true);
-  await page.getByRole("link", { name: /Abrir\s*Unidade Centro/ }).click();
+  await page.getByRole("link", { name: "Unidade Centro", exact: true }).click();
   await expect(page.getByLabel("Nome", { exact: true })).toBeVisible();
   expect(await fits()).toBe(true);
 });
@@ -70,7 +70,8 @@ test("Desativar unidade a 360 px sem rolagem lateral", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
   await page.evaluate(`fetch("/api/v1/units", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Unidade Barra" }) })`);
   await open(page, "/configuracoes/unidades");
-  await page.getByRole("button", { name: "Desativar a Unidade Centro…" }).click();
+  await page.getByRole("button", { name: "Ações de Unidade Centro" }).click();
+  await page.getByRole("menuitem", { name: "Desativar" }).click();
   const dialog = page.getByRole("dialog", { name: "Desativar a Unidade Centro" });
   await expect(dialog.getByText("O que impede agora")).toBeVisible();
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);

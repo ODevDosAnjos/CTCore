@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pencil, Plus } from "lucide-react";
 import { LastChange } from "@/components/LastChange";
-import { DataTable, type Column } from "@/components/query/DataTable";
+import type { Column } from "@/components/query/DataTable";
+import { ListPage } from "@/components/query/ListPage";
+import type { Query } from "@/components/query/QueryPage";
 import { RowCard } from "@/components/query/RowCard";
-import { useBelowSm } from "@/components/query/useBelowSm";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
@@ -21,9 +22,11 @@ export function AgeRangesTab() {
   const { t } = useTranslation();
   const toast = useToast();
   const api = useAgeRanges();
-  const narrow = useBelowSm();
   const [editing, setEditing] = useState<Editing>();
   const [removing, setRemoving] = useState<AgeRange>();
+  const items = api.items;
+  // A lista é pequena e vem inteira; a página é fatiada aqui.
+  const fetchPage = useCallback(async (q: Query) => ({ rows: (items ?? []).slice((q.pagina - 1) * q.tamanho, q.pagina * q.tamanho), total: (items ?? []).length }), [items]);
   if (api.status === "loading") return <LoadingState />;
   if (api.status === "forbidden") return <ForbiddenState />;
   if (!api.items) return <ErrorState onRetry={api.retry} />;
@@ -65,27 +68,26 @@ export function AgeRangesTab() {
       {api.items.length > 0 && create && <div className="flex justify-end">{create}</div>}
       {api.items.length === 0 ? (
         <EmptyState title={t("ageRanges.emptyTitle")} text={t("ageRanges.emptyText")} action={create || undefined} />
-      ) : narrow ? (
-        <ul className="flex flex-col divide-y rounded-card border bg-card px-4">
-          {api.items.map((r) => (
-            <li key={r.id} className="py-3">
-              <RowCard
-                title={r.name}
-                meta={
-                  <>
-                    <span>{ages(r)}</span>
-                    <span>{usedIn(r)}</span>
-                  </>
-                }
-                action={pencil(r)}
-              />
-            </li>
-          ))}
-        </ul>
       ) : (
-        <div className="overflow-hidden rounded-card border bg-card [&_th]:normal-case">
-          <DataTable columns={columns} rows={api.items} rowKey={(r) => r.id} order="" onOrder={() => undefined} />
-        </div>
+        <ListPage
+          search={false}
+          columns={columns}
+          cards={(r) => (
+            <RowCard
+              title={r.name}
+              meta={
+                <>
+                  <span>{ages(r)}</span>
+                  <span>{usedIn(r)}</span>
+                </>
+              }
+              action={pencil(r)}
+            />
+          )}
+          fetchPage={fetchPage}
+          rowKey={(r) => r.id}
+          onRowClick={api.canManage ? open : undefined}
+        />
       )}
       <Banner tone="info">{t("ageRanges.competitionNote")}</Banner>
       <LastChange value={api.lastChange} />

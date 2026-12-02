@@ -3,6 +3,7 @@ package br.com.ctcore.teacher;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.api.page.PageResponse;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -35,7 +36,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class Teachers {
     private static final Logger LOG = LoggerFactory.getLogger(Teachers.class);
-    static final Set<String> SORT = Set.of("name");
+    static final Set<String> SORT = Set.of("name", "createdAt");
     private static final Set<String> STATUSES = Set.of("ACTIVE", "INACTIVE");
     /** Turmas ativas em que o professor é titular ou auxiliar (ponto único da contagem). */
     private static final String CLASS_COUNT = "(select count(*) from training_class c where c.organization_id = t.organization_id and c.status = 'ACTIVE' "
@@ -86,13 +87,16 @@ public class Teachers {
         this.storage = storage;
     }
 
-    public TeacherList list(AccountPrincipal who, String q, UUID modalityId, UUID unitId, String status, PageRequest page) {
+    public TeacherList list(AccountPrincipal who, String q, List<UUID> modalityIds, List<UUID> unitIds, String status, PageRequest page) {
         requireAccess(who);
+        List<UUID> modalityId = MultiFilter.of("modalityId", modalityIds), unitId = MultiFilter.of("unitId", unitIds);
         String st = status == null || status.isBlank() ? null : status.strip().toUpperCase(Locale.ROOT);
         if (st != null && !STATUSES.contains(st)) throw new ApiValidationException("status", "valor inválido");
         boolean admin = who.role() == Role.ADMINISTRATOR;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-        if (admin && (reach.isEmpty() || unitId != null && !reach.contains(unitId))) {
+        // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
+        if (admin) unitId = MultiFilter.within(unitId, reach);
+        if (admin && (reach.isEmpty() || unitId != null && unitId.isEmpty())) {
             return new TeacherList(List.of(), page.page(), page.size(), 0, new Counts(0, 0));
         }
 
@@ -101,7 +105,7 @@ public class Teachers {
         Map<String, Object> params = new HashMap<>();
         params.put("org", who.organizationId());
         if (unitId != null) {
-            scope.append(" and exists (select 1 from teacher_unit tu where tu.teacher_id = t.id and tu.unit_id = :unit)");
+            scope.append(" and exists (select 1 from teacher_unit tu where tu.teacher_id = t.id and tu.unit_id in (:unit))");
             params.put("unit", unitId);
         }
         if (admin) {
@@ -114,14 +118,17 @@ public class Teachers {
             params.put("q", "%" + Modalities.normalize(q).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
         }
         if (modalityId != null) {
-            where.append(" and exists (select 1 from teacher_modality tm where tm.teacher_id = t.id and tm.modality_id = :modality)");
+            where.append(" and exists (select 1 from teacher_modality tm where tm.teacher_id = t.id and tm.modality_id in (:modality))");
             params.put("modality", modalityId);
         }
         if (st != null) {
             where.append(" and t.status = :status");
             params.put("status", st);
         }
-        String order = page.sort() != null && page.sort().desc() ? "t.name_key desc, t.name desc, t.id desc" : "t.name_key, t.name, t.id";
+        // D3: a ordem padrão é a criação, mais recente primeiro; "name" ordena pelo nome. O id desempata.
+        var sort = page.sort() == null ? new PageRequest.Sort("createdAt", true) : page.sort();
+        String dir = sort.desc() ? " desc" : " asc";
+        String order = ("name".equals(sort.field()) ? "t.name_key" + dir + ", t.name" + dir : "t.created_at" + dir) + ", t.id" + dir;
 
         Loaded loaded = transactions.execute(() -> {
             long total = jdbc.sql("select count(*) from teacher t where " + where).params(params).query(Long.class).single();

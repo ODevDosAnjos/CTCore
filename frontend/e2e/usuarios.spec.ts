@@ -20,7 +20,8 @@ test("@critical Coordenador convida um Administrador e desativa outro", async ({
   const fabio = page.getByRole("row").filter({ hasText: "fabio@exemplo.com" });
   await expect(fabio.getByText("Convite enviado")).toBeVisible();
 
-  await page.getByRole("row").filter({ hasText: "Bruno" }).getByRole("button", { name: /Desativar/ }).click();
+  await page.getByRole("row").filter({ hasText: "Bruno" }).getByRole("button", { name: /^Ações de/ }).click();
+  await page.getByRole("menuitem", { name: "Desativar" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Desativar" }).click();
   await expect(dialog.getByText("Estas unidades ficariam sem Administrador ativo:")).toBeVisible();

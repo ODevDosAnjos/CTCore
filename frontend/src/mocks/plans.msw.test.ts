@@ -50,13 +50,13 @@ describe("tabela de planos x OpenAPI (RF-PLA-02, CA8)", () => {
     expect(Object.keys(openapi.paths["/plans"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
   });
 
-  it("Coordenador: formato do contrato, ordem por modalidade e nome, filtros e 400", async () => {
+  it("Coordenador: formato do contrato, do mais recente ao mais antigo, filtros e 400", async () => {
     await login("ana@exemplo.com");
     const data = await (await list()).json();
     expect(data).toMatchObject({ page: 1, size: 25, total: 4 });
     for (const row of data.items) expect(Object.keys(row).sort()).toEqual([...openapi.components.schemas.PlanRow.required].sort());
-    expect(data.items.map((r: { name: string }) => r.name)).toEqual(["Boxe 3x", "Jiu-Jitsu Livre", "Judô Antigo", "Judô Mensal"]);
-    expect(data.items[1].weeklyFrequency).toBeNull();
+    expect(data.items.map((r: { name: string }) => r.name)).toEqual(["Judô Antigo", "Boxe 3x", "Jiu-Jitsu Livre", "Judô Mensal"]);
+    expect(data.items[2].weeklyFrequency).toBeNull();
     const judo = await (await list(`?q=JUDO&status=ACTIVE`)).json();
     expect(judo.items.map((r: { name: string }) => r.name)).toEqual(["Judô Mensal"]);
     expect((await list("?status=XYZ")).status).toBe(400);

@@ -139,6 +139,38 @@ class TrainingClassIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("RNF-51: filtros múltiplos, dias da semana em lista, ordem pela criação e fora do alcance")
+    void multiFilters() throws Exception {
+        var t = tenant();
+        UUID second = unit(t, "Zona Sul");
+        UUID ana = teacher(t, "Ana", t.unitId());
+        UUID kids = ageRange(t, "Infantil");
+        UUID jj = modality("Jiu-Jitsu"), judo = modality("Judô");
+        UUID a = klass(t, t.unitId(), "Alfa", jj, null, null, ana, "ACTIVE");
+        UUID b = klass(t, second, "Beta", judo, kids, null, ana, "ACTIVE");
+        UUID z = klass(t, t.unitId(), "Zeta", judo, null, null, ana, "ACTIVE");
+        slot(t, a, 1, "18:00", "19:00");
+        slot(t, a, 3, "18:00", "19:00");
+        slot(t, b, 3, "10:00", "11:00");
+        slot(t, z, 5, "10:00", "11:00");
+        var c = who(t, Role.COORDINATOR);
+        // D3: sem ordem, a última criada vem primeiro
+        assertThat(names(body(get("", c)).get("items"))).containsExactly("Zeta", "Beta", "Alfa");
+        assertThat(names(body(get("?modalityId=" + jj + "," + judo, c)).get("items"))).containsExactly("Zeta", "Beta", "Alfa");
+        // turma com dois dos dias escolhidos aparece uma vez
+        assertThat(names(body(get("?weekday=1,3", c)).get("items"))).containsExactly("Beta", "Alfa");
+        assertThat(names(body(get("?weekday=1,3&unitId=" + second + "," + t.unitId() + "&modalityId=" + judo, c)).get("items"))).containsExactly("Beta");
+        assertThat(names(body(get("?ageRangeId=" + kids + "," + UUID.randomUUID(), c)).get("items"))).containsExactly("Beta");
+        assertThat(get("?weekday=1,9", c).getStatus()).isEqualTo(400);
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        assertThat(get("?teacherId=" + many, c).getStatus()).isEqualTo(400);
+        var admin = who(t, Role.ADMINISTRATOR);
+        assertThat(names(body(get("?unitId=" + second + "," + t.unitId(), admin)).get("items"))).containsExactly("Zeta", "Alfa");
+        assertThat(body(get("?unitId=" + second, admin)).get("items")).isEmpty();
+        assertThat(body(get("?unitId=" + t.unitId(), who(tenant(), Role.COORDINATOR))).get("items")).isEmpty();
+    }
+
+    @Test
     @DisplayName("CA2: filtros q, modalidade, professor (titular e auxiliar), faixa, dia, unidade e situação, sozinhos e combinados; valores inválidos 400")
     void filters() throws Exception {
         var t = tenant();
@@ -159,7 +191,7 @@ class TrainingClassIT extends OrganizationBase {
         assertThat(body(get("?q=_", c)).get("total").asInt()).isZero();
         assertThat(names(body(get("?modalityId=" + jj, c)).get("items"))).containsExactly("Avançado 100%");
         assertThat(names(body(get("?teacherId=" + ana, c)).get("items"))).containsExactly("Avançado 100%");
-        assertThat(names(body(get("?teacherId=" + beto, c)).get("items"))).containsExactly("Avançado 100%", "Pequenos");
+        assertThat(names(body(get("?teacherId=" + beto, c)).get("items"))).containsExactly("Pequenos", "Avançado 100%");
         assertThat(names(body(get("?ageRangeId=" + kids, c)).get("items"))).containsExactly("Pequenos");
         assertThat(names(body(get("?weekday=2", c)).get("items"))).containsExactly("Avançado 100%");
         assertThat(names(body(get("?weekday=5", c)).get("items"))).containsExactly("Pequenos");

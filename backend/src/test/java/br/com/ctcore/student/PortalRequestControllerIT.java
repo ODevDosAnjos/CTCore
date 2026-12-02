@@ -67,6 +67,16 @@ class PortalRequestControllerIT extends PortalRequestBase {
         assertThat(body(manage("GET", "?status=REFUSED", coordinator, null)).get("items")).isEmpty();
         assertThat(manage("GET", "?status=XX", coordinator, null).getStatus()).isEqualTo(400);
         assertThat(manage("GET", "?kind=XX", coordinator, null).getStatus()).isEqualTo(400);
+        // RNF-51: tipo e unidade em lista (OU), período pela criação, fila do mais antigo e 50 valores
+        assertThat(body(manage("GET", "?kind=CLOSURE,PLAN_CHANGE", coordinator, null)).get("items")).hasSize(2);
+        assertThat(body(manage("GET", "?kind=CLOSURE,PLAN_CHANGE,CLASS_CHANGE&unitId=" + w.unitB() + "," + w.t().unitId(), coordinator, null)).get("items")).hasSize(3);
+        assertThat(body(manage("GET", "?unitId=" + w.unitB() + "," + w.t().unitId(), adminA, null)).get("items")).hasSize(1);
+        String today = adminJdbc().queryForObject("select (now() at time zone 'America/Sao_Paulo')::date", String.class);
+        assertThat(body(manage("GET", "?from=" + today + "&to=" + today, coordinator, null)).get("items")).hasSize(3);
+        assertThat(body(manage("GET", "?from=" + java.time.LocalDate.parse(today).plusDays(1), coordinator, null)).get("items")).isEmpty();
+        assertThat(manage("GET", "?from=2026-10-10&to=2026-10-01", coordinator, null).getStatus()).isEqualTo(400);
+        assertThat(manage("GET", "?unitId=" + String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList()), coordinator, null).getStatus())
+                .isEqualTo(400);
 
         assertThat(manage("GET", "", who(w.t(), Role.TEACHER), null).getStatus()).isEqualTo(403);
         assertThat(manage("GET", "/" + w.openId(), who(w.t(), Role.TEACHER), null).getStatus()).isEqualTo(403);

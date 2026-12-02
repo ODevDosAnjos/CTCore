@@ -3,6 +3,7 @@ package br.com.ctcore.billing;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -16,7 +17,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,16 +51,22 @@ public class Charges {
     public record ChargeList(List<Row> items, int page, int size, long total, Counts counts, Totals totals) {}
 
     /** R5: filtros; {@code from} e {@code to} chegam como texto para a data inválida virar 400 com o nome do campo. */
-    public record Filter(String q, UUID unitId, String quick, String from, String to, String status, String type, UUID modalityId, UUID classId, UUID studentId) {
+    public record Filter(String q, List<UUID> unitId, String quick, String from, String to, List<String> status, List<String> type, List<UUID> modalityId,
+            List<UUID> classId, UUID studentId) {
+        /** Um valor por filtro (uso interno e testes). */
         public Filter(String q, UUID unitId, String quick, String from, String to, String status, String type, UUID modalityId, UUID classId) {
-            this(q, unitId, quick, from, to, status, type, modalityId, classId, null);
+            this(q, one(unitId), quick, from, to, one(status), one(type), one(modalityId), one(classId), null);
+        }
+
+        private static <T> List<T> one(T v) {
+            return v == null ? null : List.of(v);
         }
     }
 
     private static final Set<String> QUICK = Set.of("OVERDUE", "DUE_TODAY", "IN_REVIEW", "PAID_MONTH");
     private static final Set<String> STATUSES = Set.of("PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW", "PAID", "PAID_LATE", "CANCELED", "RENEGOTIATED", "REFUNDED");
     private static final Set<String> TYPES = Set.of("MONTHLY", "ENROLLMENT_FEE", "ONE_OFF", "INSTALLMENT", "READJUSTMENT_DIFF");
-    private static final Map<String, String> SORTS = Map.of("dueOn", "c.due_on", "amount", "c.amount_cents", "student", "s.name_key");
+    private static final Map<String, String> SORTS = Map.of("dueOn", "c.due_on", "amount", "c.amount_cents", "student", "s.name_key", "createdAt", "c.created_at");
     public static final Set<String> SORT_FIELDS = SORTS.keySet();
 
     /** RN-INA-02, D5: data de bloqueio = vencimento + prazo da organização (alias {@code os}) + dias que a cobrança passou em conferência. Aliases {@code c} e {@code os}. */
@@ -107,22 +113,24 @@ public class Charges {
     public ChargeList list(AccountPrincipal who, Filter f, PageRequest page) {
         if (who == null || who.role() == null || permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
         if (f.quick() != null && !QUICK.contains(f.quick())) throw new ApiValidationException("quick", "inválido");
-        if (f.status() != null && !STATUSES.contains(f.status())) throw new ApiValidationException("status", "inválido");
-        if (f.type() != null && !TYPES.contains(f.type())) throw new ApiValidationException("type", "inválido");
-        LocalDate from = date("from", f.from()), to = date("to", f.to());
-        if (from != null && to != null && from.isAfter(to)) throw new ApiValidationException("from", "depois de to");
+        List<String> statuses = MultiFilter.of("status", f.status()), types = MultiFilter.of("type", f.type());
+        List<UUID> unitIds = MultiFilter.of("unitId", f.unitId()), modalityIds = MultiFilter.of("modalityId", f.modalityId()), classIds = MultiFilter.of("classId", f.classId());
+        if (statuses != null && !STATUSES.containsAll(statuses)) throw new ApiValidationException("status", "inválido");
+        if (types != null && !TYPES.containsAll(types)) throw new ApiValidationException("type", "inválido");
+        LocalDate[] period = MultiFilter.period(f.from(), f.to());
+        LocalDate from = period[0], to = period[1];
         return transactions.execute(() -> {
             UUID org = who.organizationId();
-            if (f.unitId() != null) exists("unit", org, f.unitId());
-            if (f.modalityId() != null) {
-                jdbc.sql("select 1 from organization_modality where organization_id = :org and modality_id = :id").param("org", org).param("id", f.modalityId())
-                        .query(Integer.class).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            if (unitIds != null) unitIds.forEach(id -> exists("unit", org, id));
+            if (modalityIds != null) {
+                modalityIds.forEach(id -> jdbc.sql("select 1 from organization_modality where organization_id = :org and modality_id = :id").param("org", org).param("id", id)
+                        .query(Integer.class).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND)));
             }
-            if (f.classId() != null) exists("training_class", org, f.classId());
+            if (classIds != null) classIds.forEach(id -> exists("training_class", org, id));
             if (f.studentId() != null) exists("student", org, f.studentId());
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-            if (admin && (reach.isEmpty() || f.unitId() != null && !reach.contains(f.unitId()))) {
+            if (admin && (reach.isEmpty() || unitIds != null && !reach.containsAll(unitIds))) {
                 return new ChargeList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0), new Totals(0, 0, 0, 0));
             }
             Map<String, Object> params = new HashMap<>();
@@ -133,9 +141,9 @@ public class Charges {
                 scope.append(" and c.unit_id in (:reach)");
                 params.put("reach", reach);
             }
-            if (f.unitId() != null) {
-                scope.append(" and c.unit_id = :unit");
-                params.put("unit", f.unitId());
+            if (unitIds != null) {
+                scope.append(" and c.unit_id in (:unit)");
+                params.put("unit", unitIds);
             }
             // D4: as contagens dos atalhos valem só para o alcance e a unidade.
             Counts counts = jdbc.sql("select count(*) filter (where " + SITUATION + " = 'OVERDUE'), count(*) filter (where " + SITUATION + " = 'DUE_TODAY'), "
@@ -156,33 +164,33 @@ public class Charges {
                 where.append(" and c.due_on <= :to");
                 params.put("to", to);
             }
-            if (f.status() != null) {
-                where.append(" and ").append(SITUATION).append(" = :status");
-                params.put("status", f.status());
+            if (statuses != null) {
+                where.append(" and ").append(SITUATION).append(" in (:status)");
+                params.put("status", statuses);
             }
-            if (f.type() != null) {
-                where.append(" and c.type = :type");
-                params.put("type", f.type());
+            if (types != null) {
+                where.append(" and c.type in (:type)");
+                params.put("type", types);
             }
-            if (f.modalityId() != null) {
-                where.append(" and em.modality_id = :modality");
-                params.put("modality", f.modalityId());
+            if (modalityIds != null) {
+                where.append(" and em.modality_id in (:modality)");
+                params.put("modality", modalityIds);
             }
             if (f.studentId() != null) {
                 where.append(" and c.student_id = :student");
                 params.put("student", f.studentId());
             }
-            if (f.classId() != null) {
-                where.append(" and (em.primary_class_id = :class or exists (select 1 from enrollment_modality_class o where o.organization_id = em.organization_id "
-                        + "and o.modality_row_id = em.id and o.class_id = :class))");
-                params.put("class", f.classId());
+            if (classIds != null) {
+                where.append(" and (em.primary_class_id in (:class) or exists (select 1 from enrollment_modality_class o where o.organization_id = em.organization_id "
+                        + "and o.modality_row_id = em.id and o.class_id in (:class)))");
+                params.put("class", classIds);
             }
 
             Totals totals = jdbc.sql("select count(*), coalesce(sum(c.amount_cents), 0), "
                     + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " in ('PAID', 'PAID_LATE')), 0), "
                     + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " in ('PENDING', 'DUE_TODAY', 'OVERDUE', 'IN_REVIEW')), 0)" + FROM + "where " + where)
                     .params(params).query((rs, n) -> new Totals(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4))).single();
-            var sort = page.sort() == null ? new PageRequest.Sort("dueOn", true) : page.sort();
+            var sort = page.sort() == null ? new PageRequest.Sort("createdAt", true) : page.sort();
             params.put("limit", page.size());
             params.put("offset", page.offset());
             List<Row> rows = jdbc.sql("select " + COLUMNS + FROM + "where " + where + " order by " + SORTS.get(sort.field()) + (sort.desc() ? " desc" : " asc")
@@ -235,15 +243,6 @@ public class Charges {
             case "IN_REVIEW" -> "c.status = 'IN_REVIEW'";
             default -> PAID_MONTH;
         };
-    }
-
-    private static LocalDate date(String field, String value) {
-        if (value == null) return null;
-        try {
-            return LocalDate.parse(value);
-        } catch (DateTimeParseException e) {
-            throw new ApiValidationException(field, "data inválida");
-        }
     }
 
     private void exists(String table, UUID org, UUID id) {

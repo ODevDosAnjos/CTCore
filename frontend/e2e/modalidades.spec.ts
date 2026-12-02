@@ -23,7 +23,7 @@ test("@critical Coordenador ativa uma modalidade e pede uma nova", async ({ page
   const mine = page.locator("section", { has: page.getByRole("heading", { name: "Suas modalidades" }) });
   const available = page.locator("section", { has: page.getByRole("heading", { name: "Disponíveis para ativar" }) });
   await available.getByRole("button", { name: /Ativar\s*Jiu-Jitsu/ }).click();
-  await expect(mine.getByRole("button", { name: /Desativar\s*Jiu-Jitsu/ })).toBeVisible();
+  await expect(mine.getByRole("button", { name: "Ações de Jiu-Jitsu" })).toBeVisible();
 
   await page.getByRole("button", { name: "Não achei minha modalidade" }).click();
   await page.getByLabel("Nome da modalidade").fill("Sambo");
@@ -43,14 +43,16 @@ test("@critical Coordenador liga a graduação do Jiu-Jitsu e edita um nível", 
 
   const available = page.locator("section", { has: page.getByRole("heading", { name: "Disponíveis para ativar" }) });
   await available.getByRole("button", { name: /Ativar\s*Jiu-Jitsu/ }).click();
-  await page.getByRole("button", { name: /Graduação\s*Jiu-Jitsu/ }).click();
+  await page.getByRole("button", { name: "Ações de Jiu-Jitsu" }).click();
+  await page.getByRole("menuitem", { name: "Graduação" }).click();
   const dialog = page.getByRole("dialog", { name: "Graduação · Jiu-Jitsu" });
   await dialog.getByRole("switch", { name: "Graduação ligada" }).check();
   await dialog.getByLabel("Nome do nível 2").fill("Azul royal");
   await dialog.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("Sistema de graduação salvo")).toBeVisible();
 
-  await page.getByRole("button", { name: /Graduação\s*Jiu-Jitsu/ }).click();
+  await page.getByRole("button", { name: "Ações de Jiu-Jitsu" }).click();
+  await page.getByRole("menuitem", { name: "Graduação" }).click();
   const reopened = page.getByRole("dialog", { name: "Graduação · Jiu-Jitsu" });
   await expect(reopened.getByLabel("Nome do nível 2")).toHaveValue("Azul royal");
   await expect(reopened.getByRole("switch", { name: "Graduação ligada" })).toBeChecked();

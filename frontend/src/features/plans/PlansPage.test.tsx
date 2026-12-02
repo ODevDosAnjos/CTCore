@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { check, openFilters } from "@/test/filters";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter, useLocation } from "react-router";
 import { App } from "@/App";
@@ -138,8 +139,7 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02)", () => {
     expect(screen.queryByRole("button", { name: /^Situação/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Unidade:/ })).toBeNull();
     expect(screen.queryByText(/A frequência é só informativa/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: /^Modalidade/ }));
-    await user.click(await screen.findByRole("option", { name: "Muay Thai" }));
+    await check(user, await openFilters(user), "Modalidade", "Muay Thai");
     await waitFor(() => expect(listCalls.at(-1)!.get("modalityId")).toBe("m2"));
     await waitFor(() => expect(screen.queryByText("Adulto 3x")).toBeNull());
     expect(screen.getByText("Adulto 2x")).toBeInTheDocument();

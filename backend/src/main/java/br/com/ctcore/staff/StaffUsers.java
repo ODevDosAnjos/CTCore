@@ -4,6 +4,7 @@ import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
@@ -91,9 +92,11 @@ public class StaffUsers {
 
     // ---- reading
 
-    public List<Row> list(AccountPrincipal who, String status) {
+    public List<Row> list(AccountPrincipal who, List<String> status) {
         manager(who);
-        List<String> statuses = status == null || status.isBlank() ? OPEN : List.of(status.strip().toUpperCase(Locale.ROOT));
+        // R3: vários valores (OU); sem valor, as situações abertas. A ordem fica por nome: o vínculo não tem data de criação (D3).
+        List<String> given = MultiFilter.of("status", status);
+        List<String> statuses = given == null ? OPEN : given.stream().map(s -> s.strip().toUpperCase(Locale.ROOT)).toList();
         if (!ALL.containsAll(statuses)) throw new ApiValidationException("status", "valor inválido");
         return transactions.execute(() -> load(who, null, statuses).stream().map(Found::row).toList());
     }

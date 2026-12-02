@@ -3,6 +3,7 @@ package br.com.ctcore.plan;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.api.page.PageResponse;
 import br.com.ctcore.benefit.Benefits;
@@ -41,7 +42,7 @@ public class Plans {
 
     public record Ref(UUID id, String name) {}
 
-    public record Filter(String q, UUID modalityId, UUID unitId, String status) {}
+    public record Filter(String q, List<UUID> modalityId, List<UUID> unitId, String status) {}
 
     public record Row(UUID id, Ref unit, Ref modality, String name, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
             int studentsUsing, String status) {}
@@ -88,7 +89,17 @@ public class Plans {
         return unitId == null ? null : Set.of(unitId);
     }
 
-    /** RF-PLA-02: tabela de planos, por modalidade e nome. */
+    /** Várias unidades (R3): as de fora do alcance do Administrador somem; nulo = todas as unidades. */
+    public Set<UUID> reach(AccountPrincipal who, List<UUID> unitIds) {
+        List<UUID> wanted = MultiFilter.of("unitId", unitIds);
+        if (who.role() == Role.ADMINISTRATOR) {
+            Set<UUID> own = who.units() == null ? Set.of() : who.units();
+            return wanted == null ? own : new java.util.HashSet<>(MultiFilter.within(wanted, own));
+        }
+        return wanted == null ? null : new java.util.HashSet<>(wanted);
+    }
+
+    /** RF-PLA-02: tabela de planos, do mais recente para o mais antigo (D3). */
     public PageResponse<Row> list(AccountPrincipal who, Filter f, PageRequest page) {
         requireAccess(who);
         String st = f.status() == null || f.status().isBlank() ? null : f.status().strip().toUpperCase(Locale.ROOT);
@@ -103,9 +114,10 @@ public class Plans {
             where.append(" and p.name_key like :q escape '\\'");
             params.put("q", "%" + Modalities.normalize(f.q()).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
         }
-        if (f.modalityId() != null) {
-            where.append(" and p.modality_id = :modality");
-            params.put("modality", f.modalityId());
+        List<UUID> modalities = MultiFilter.of("modalityId", f.modalityId());
+        if (modalities != null) {
+            where.append(" and p.modality_id in (:modality)");
+            params.put("modality", modalities);
         }
         if (reach != null) {
             where.append(" and p.unit_id in (:reach)");
@@ -119,7 +131,7 @@ public class Plans {
             long total = jdbc.sql("select count(*) from plan p where " + where).params(params).query(Long.class).single();
             List<Row> rows = jdbc.sql("select p.id, u.id, u.name, m.id, m.name, p.name, p.value_cents, p.weekly_frequency, p.valid_other_units, p.status "
                     + "from plan p join unit u on u.id = p.unit_id join modality m on m.id = p.modality_id where " + where
-                    + " order by m.name, p.name_key, p.id limit :limit offset :offset")
+                    + " order by p.created_at desc, p.id desc limit :limit offset :offset")
                     .params(params).param("limit", page.size()).param("offset", page.offset())
                     .query((rs, n) -> new Row(rs.getObject(1, UUID.class), new Ref(rs.getObject(2, UUID.class), rs.getString(3)),
                             new Ref(rs.getObject(4, UUID.class), rs.getString(5)), rs.getString(6), rs.getLong(7), (Integer) rs.getObject(8),

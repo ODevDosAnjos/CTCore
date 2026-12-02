@@ -11,7 +11,11 @@ import { BrandMark } from "@/components/layout/BrandMark";
 import { UnitMenu } from "@/components/layout/UnitMenu";
 import { DataTable } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
-import { CanvasPagination } from "@/components/query/Pagination";
+import { FilterMenu, csv } from "@/components/query/FilterMenu";
+import { ListFooter } from "@/components/query/ListFooter";
+import { PeriodFilter } from "@/components/query/PeriodFilter";
+import { RowMenu } from "@/components/query/RowMenu";
+import { SelectionBar } from "@/components/query/SelectionBar";
 import { BlockedState, EmptyState, ErrorState, ForbiddenState, LinkExpiredState, LoadingState } from "@/components/states";
 import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { ModalityDot } from "@/components/ui/modality-dot";
@@ -102,6 +106,8 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
   const [search, setSearch] = useState("");
   const [pill, setPill] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  const [multi, setMulti] = useState("bjj");
+  const [period, setPeriod] = useState<[string, string]>(["", ""]);
   const [modal, setModal] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [panel, setPanel] = useState(false);
@@ -206,7 +212,6 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
             />
           </li>
         </ul>
-        {first && <CanvasPagination page={1} pages={6} total={131} size={25} onPage={noop} onSize={noop} />}
         <Tabs
           label="Exemplo"
           tabs={[
@@ -221,6 +226,33 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
             { id: "2", title: `Dois ${theme}`, valid: true, content: <p>Segunda</p> },
           ]}
         />
+      </Section>
+      <Section heading="h2" title={`Modelo de Lista (${theme})`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchBox className="min-w-48 flex-1" aria-label={`Busca da lista ${theme}`} placeholder="Nome, CPF, e-mail ou telefone" value={search} onChange={setSearch} />
+          <FilterMenu
+            sections={[{ key: "modalityId", label: "Modalidade", options: [{ id: "bjj", name: "Jiu-Jitsu" }, { id: "judo", name: "Judô" }] }]}
+            get={() => multi}
+            set={(_k, v) => setMulti(v)}
+            clear={() => { setMulti(""); setPeriod(["", ""]); }}
+            extraActive={period[0] ? 1 : 0}
+            extra={<PeriodFilter from={period[0]} to={period[1]} onChange={(a, b) => setPeriod([a, b])} />}
+          />
+          <span className="sr-only">{csv(multi).length}</span>
+        </div>
+        <div className="overflow-hidden rounded-card border bg-card">
+          <DataTable
+            list
+            columns={[...COLUMNS, { key: "acoes", label: "Ações", hideLabel: true, render: (r: (typeof ROWS)[number]) => <RowMenu label={`Ações de ${r.nome}`} actions={[{ key: "edit", label: "Editar", onSelect: noop }, { key: "cancel", label: "Cancelar", danger: true, onSelect: noop }]} /> }]}
+            rows={ROWS}
+            rowKey={(r) => r.id}
+            order="nome"
+            onOrder={noop}
+            onRowClick={noop}
+          />
+        </div>
+        <SelectionBar count={selected.length} />
+        {first && <ListFooter page={1} pages={6} total={131} size={25} onPage={noop} onSize={noop} />}
       </Section>
       <Section heading="h2" title={`Moldura da gestão (${theme})`}>
         <div className="flex flex-wrap items-center gap-4">

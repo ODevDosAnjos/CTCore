@@ -3,6 +3,7 @@ package br.com.ctcore.billing;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
@@ -48,7 +49,7 @@ public class OverdueCharges {
 
     public record OverdueList(List<Item> items, int page, int size, long total, long totalCents) {}
 
-    public record Filter(String q, UUID unitId) {}
+    public record Filter(String q, List<UUID> unitId) {}
 
     public record ReminderRequest(List<UUID> chargeIds) {}
 
@@ -86,15 +87,20 @@ public class OverdueCharges {
 
     public OverdueList list(AccountPrincipal who, Filter f, PageRequest page) {
         requireCollections(who);
+        List<UUID> wanted = MultiFilter.of("unitId", f.unitId());
         return transactions.execute(() -> {
             UUID org = who.organizationId();
-            if (f.unitId() != null) {
-                jdbc.sql("select 1 from unit where organization_id = :org and id = :id").param("org", org).param("id", f.unitId()).query(Integer.class).optional()
-                        .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            if (wanted != null) {
+                for (UUID id : wanted) {
+                    jdbc.sql("select 1 from unit where organization_id = :org and id = :id").param("org", org).param("id", id).query(Integer.class).optional()
+                            .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+                }
             }
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-            if (admin && (reach.isEmpty() || f.unitId() != null && !reach.contains(f.unitId()))) return new OverdueList(List.of(), page.page(), page.size(), 0, 0);
+            // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
+            List<UUID> units = admin ? MultiFilter.within(wanted, reach) : wanted;
+            if (admin && (reach.isEmpty() || units != null && units.isEmpty())) return new OverdueList(List.of(), page.page(), page.size(), 0, 0);
             Map<String, Object> params = new HashMap<>();
             params.put("org", org);
             params.put("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
@@ -103,9 +109,9 @@ public class OverdueCharges {
                 where.append(" and c.unit_id in (:reach)");
                 params.put("reach", reach);
             }
-            if (f.unitId() != null) {
-                where.append(" and c.unit_id = :unit");
-                params.put("unit", f.unitId());
+            if (units != null) {
+                where.append(" and c.unit_id in (:unit)");
+                params.put("unit", units);
             }
             if (f.q() != null && !f.q().isBlank()) {
                 where.append(" and s.name_key like :q escape '\\'");

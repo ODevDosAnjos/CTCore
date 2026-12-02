@@ -146,9 +146,27 @@ describe("lista de alunos x OpenAPI (RF-ALU-01, CA11)", () => {
     expect((await send("GET", "/students?ageRangeId=00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
   });
 
+  it("RNF-51: vários valores por filtro (OU), período, ordem padrão pela criação e contrato em lista", async () => {
+    for (const name of ["unitId", "ageRangeId", "modalityId", "classId"]) {
+      expect(openapi.paths["/students"].get.parameters.find((p: { name: string }) => p.name === name)).toMatchObject({ style: "form", explode: false, schema: { type: "array", maxItems: 50 } });
+    }
+    await login("ana@exemplo.com");
+    const names = async (qs: string) => ((await (await send("GET", `/students${qs}`)).json()).items as { name: string }[]).map((s) => s.name);
+    expect(await names("")).toEqual(["Aluno Menor Fictício", "Aluno Adulto Fictício"]);
+    expect(await names("?sort=name,desc")).toEqual(["Aluno Menor Fictício", "Aluno Adulto Fictício"]);
+    expect(await names(`?unitId=${CENTRO},${NORTE}`)).toHaveLength(2);
+    const ids = ((await (await send("GET", "/students")).json()) as { items: { ageRange: { id: string } }[] }).items.map((s) => s.ageRange.id);
+    expect(await names(`?ageRangeId=${ids.join(",")}`)).toHaveLength(2);
+    expect(await names("?from=2026-01-10&to=2026-01-10")).toHaveLength(2);
+    expect(await names("?from=2026-02-01")).toEqual([]);
+    expect((await send("GET", "/students?from=2026-02-01&to=2026-01-01")).status).toBe(400);
+    expect((await send("GET", "/students?from=2025-01-01&to=2026-12-31")).status).toBe(400);
+    expect((await send("GET", `/students?unitId=${Array.from({ length: 51 }, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`).join(",")}`)).status).toBe(400);
+  });
+
   it("lista no formato do servidor, ordenada por nome, sem dado pessoal, e filtra por nome, unidade e faixa", async () => {
     await login("ana@exemplo.com");
-    const all = await (await send("GET", "/students")).json();
+    const all = await (await send("GET", "/students?sort=name")).json();
     expect(all).toMatchObject({ page: 1, size: 25, total: 2 });
     expect(all.items.map((s: { name: string }) => s.name)).toEqual(["Aluno Adulto Fictício", "Aluno Menor Fictício"]);
     for (const row of all.items) {
@@ -168,7 +186,7 @@ describe("lista de alunos x OpenAPI (RF-ALU-01, CA11)", () => {
 
   it("selos (RF-ALU-02): adulto sem e-mail é incompleto, menor com financeiro completo não tem selo, aniversariante de hoje, filtro e 400", async () => {
     await login("ana@exemplo.com");
-    const rows = async (qs = "") => (await (await send("GET", `/students${qs}`)).json()).items as { name: string; seals: string[] }[];
+    const rows = async (qs = "") => (await (await send("GET", `/students${qs || "?sort=name"}`)).json()).items as { name: string; seals: string[] }[];
     expect(openapi.paths["/students"].get.parameters.some((p: { name: string }) => p.name === "seal")).toBe(true);
     expect(openapi.components.schemas.StudentSeal.enum).toEqual(["INCOMPLETE_REGISTRATION", "EMAIL_PROBLEM", "BIRTHDAY_TODAY", "NEW", "SCHOLARSHIP", "TERM_PENDING"]);
     expect((await rows()).map((r) => r.seals)).toEqual([["INCOMPLETE_REGISTRATION"], []]);

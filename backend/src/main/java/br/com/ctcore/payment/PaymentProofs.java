@@ -4,6 +4,7 @@ import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
@@ -249,12 +250,15 @@ public class PaymentProofs {
     }
 
     /** Pendentes, do mais antigo ao mais novo; Administrador vê o alcance dele e Coordenador todas as unidades. */
-    public ProofList list(AccountPrincipal who, UUID unitId, PageRequest page) {
+    public ProofList list(AccountPrincipal who, List<UUID> unitIds, PageRequest page) {
         requireManager(who);
+        List<UUID> wanted = MultiFilter.of("unitId", unitIds);
         return transactions.execute(() -> {
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-            if (admin && (reach.isEmpty() || unitId != null && !reach.contains(unitId))) return new ProofList(List.of(), page.page(), page.size(), 0);
+            // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
+            List<UUID> unitId = admin ? MultiFilter.within(wanted, reach) : wanted;
+            if (admin && (reach.isEmpty() || unitId != null && unitId.isEmpty())) return new ProofList(List.of(), page.page(), page.size(), 0);
             Map<String, Object> params = new HashMap<>();
             params.put("org", who.organizationId());
             StringBuilder where = new StringBuilder("where p.organization_id = :org and p.status = 'PENDING'");
@@ -263,7 +267,7 @@ public class PaymentProofs {
                 params.put("reach", reach);
             }
             if (unitId != null) {
-                where.append(" and p.unit_id = :unit");
+                where.append(" and p.unit_id in (:unit)");
                 params.put("unit", unitId);
             }
             long total = jdbc.sql("select count(*) from payment_proof p " + where).params(params).query(Long.class).single();

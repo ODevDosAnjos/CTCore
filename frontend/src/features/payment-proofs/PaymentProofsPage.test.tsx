@@ -90,7 +90,8 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     expect(box.getByText("pausado enquanto estiver em conferência")).toBeInTheDocument();
     expect(box.getByText("Confira no extrato do banco da Centro se o valor entrou antes de confirmar.")).toBeInTheDocument();
     expect(box.getByRole("button", { name: "Confirmar comprovante de Ana Souza" })).toHaveTextContent("Confirmar pagamento");
-    const waiting = screen.getByRole("region", { name: "Também aguardando" });
+    expect(screen.getByRole("heading", { name: "Também aguardando" })).toBeInTheDocument();
+    const waiting = screen.getByRole("table");
     expect(within(waiting).getByText("João Pereira")).toBeInTheDocument();
     expect(within(waiting).getByText("Kimono")).toBeInTheDocument();
     expect(within(waiting).getByText("07/03")).toBeInTheDocument();

@@ -49,7 +49,7 @@ class StudentListEnrollmentIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse get(String query, AccountPrincipal who) throws Exception {
-        return call(MockMvcRequestBuilders.get("/api/v1/students" + query), who).getResponse();
+        return call(MockMvcRequestBuilders.get("/api/v1/students" + (query.contains("sort=") ? query : query + (query.isEmpty() ? "?" : "&") + "sort=name")), who).getResponse();
     }
 
     private JsonNode body(String query, AccountPrincipal who) throws Exception {

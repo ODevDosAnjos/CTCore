@@ -95,6 +95,10 @@ class AgendaIT extends AgendaBase {
         assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&modalityId=" + jiu, coord))).containsExactly(first.toString());
         assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&modalityId=" + jiu + "&teacherId=" + ana, coord))).isEmpty();
         assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&modalityId=" + UUID.randomUUID(), coord))).isEmpty();
+        // RNF-51: professor e modalidade em lista (OU); valor desconhecido junto de um conhecido não tira o conhecido
+        assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&modalityId=" + jiu + "," + UUID.randomUUID(), coord))).containsExactly(first.toString());
+        assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&teacherId=" + ana + "," + UUID.randomUUID() + "&modalityId=" + jiu + "," + UUID.randomUUID(), coord))).isEmpty();
+        assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&teacherId=" + ana + "," + UUID.randomUUID(), coord))).containsExactly(second.toString(), later.toString());
 
         String body = get(range(TODAY, TODAY.plusDays(10)), coord).getContentAsString().toLowerCase();
         assertThat(body).doesNotContain("espera", "waitlist", "presen", "attendance", "frequen");

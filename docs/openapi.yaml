@@ -1025,17 +1025,17 @@ paths:
         responsável conta como a do aluno menor, uma vez; 0 no agendado). Alcance: o Coordenador vê os da organização; o Administrador, os das unidades dele (nunca o de
         "todas as unidades"); o Professor, os que enviou e os destinados às suas turmas. Sem a permissão de comunicados: 403. Filtros opcionais e combináveis: `from` e `to`
         (data na unidade, inclusivos; `to` antes de `from`: 400), `classId`, `type` (um dos cinco tipos; outro valor: 400) e `unitId` (de outra organização: 404; do
-        Administrador fora do alcance: lista vazia). `sort` por `date`, `title` ou `type`; padrão `date,desc`. Só lê; não audita.
+        Administrador fora do alcance: lista vazia). `sort` por `createdAt`, `date`, `title` ou `type`; padrão `createdAt,desc` (criação, mais recente primeiro; RNF-51). `from` e `to` valem no máximo 366 dias. `classId`, `type` e `unitId` aceitam até 50 valores (OU entre eles). Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: from, in: query, required: false, schema: { type: string, format: date } }
         - { name: to, in: query, required: false, schema: { type: string, format: date } }
-        - { name: classId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: type, in: query, required: false, schema: { $ref: '#/components/schemas/AnnouncementType' } }
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: classId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: type, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/AnnouncementType' } } }
+        - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `date`, `title` ou `type`; desempate por id.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `createdAt`, `date`, `title` ou `type`; desempate por id.", schema: { type: string } }
       responses:
         '200':
           description: Página de comunicados.
@@ -1191,7 +1191,7 @@ paths:
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, description: Nome do aluno (sem acento nem caixa)., schema: { type: string } }
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string } }
@@ -1323,22 +1323,22 @@ paths:
         `quick` é o atalho (`PAID_MONTH`: pagamentos confirmados no mês corrente do fuso da unidade). Os filtros combinam (E); cobrança sem modalidade
         (taxa, avulsa) não passa pelo filtro de modalidade nem de turma. `modalityId`, `classId` ou `unitId` inexistente na organização: 404; valor inválido,
         `from` depois de `to` ou `sort` fora de `dueOn`, `amount`, `student`: 400. `counts` vale para o alcance e a unidade escolhida, sem os demais filtros;
-        `totals` soma tudo o que está filtrado, não só a página. Padrão `sort=dueOn,desc`. Só lê; não audita.
+        `totals` soma tudo o que está filtrado, não só a página. Padrão `sort=createdAt,desc` (criação, mais recente primeiro; RNF-51); `from` e `to` (intervalo de até 366 dias) filtram o vencimento. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, description: Nome do aluno (sem acento nem caixa)., schema: { type: string } }
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: quick, in: query, required: false, schema: { type: string, enum: [OVERDUE, DUE_TODAY, IN_REVIEW, PAID_MONTH] } }
         - { name: from, in: query, required: false, description: Vencimento a partir de., schema: { type: string, format: date } }
         - { name: to, in: query, required: false, description: Vencimento até., schema: { type: string, format: date } }
-        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/ChargeSituation' } }
-        - { name: type, in: query, required: false, schema: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF] } }
-        - { name: modalityId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: classId, in: query, required: false, description: Turma principal ou outro horário da matrícula., schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/ChargeSituation' } } }
+        - { name: type, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF] } } }
+        - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: classId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400). Turma principal ou outro horário da matrícula.", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: studentId, in: query, required: false, description: "Cobranças de um aluno (aba Financeiro da ficha); aluno inexistente na organização: 404.", schema: { type: string, format: uuid } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `dueOn`, `amount` ou `student`; desempate por id.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `createdAt`, `dueOn`, `amount` ou `student`; desempate por id.", schema: { type: string } }
       responses:
         '200':
           description: Página de cobranças.
@@ -1622,8 +1622,8 @@ paths:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
         - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: teacherId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: modalityId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: teacherId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
       responses:
         '200':
           description: Agenda do período.
@@ -1848,22 +1848,22 @@ paths:
     get:
       summary: Lista paginada de turmas da organização do vínculo ativo (RF-TUR-01). Coordenador e Administrador.
       description: |
-        Ordenada por nome e depois id (`sort=name`). O Coordenador vê todas as unidades; o Administrador, as dele (`unitId` fora do alcance
-        devolve lista vazia). Professor, Aluno e Responsável recebem 403. Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e
+        Ordenada pela criação, mais recente primeiro (RNF-51); `sort=name` ordena pelo nome; o id desempata. O Coordenador vê todas as unidades; o Administrador, as dele (`unitId` fora do alcance
+        some do resultado, sem erro). Professor, Aluno e Responsável recebem 403. Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e
         maiúsculas; `teacherId` casa titular e auxiliar; `weekday` vai de 1 (segunda) a 7 (domingo); os filtros combinam (E).
         `activeStudents` conta alunos distintos com modalidade ativa na turma, principal ou outro horário; `overCapacity` só avisa (RN-TUR-02). A resposta não traz link do grupo nem contato. `counts.active` e `counts.inactive` trazem as turmas ativas e desativadas do alcance e da unidade escolhida, sem os demais filtros.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
-        - { name: modalityId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: teacherId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: ageRangeId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: weekday, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 7 } }
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: teacherId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: ageRangeId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: weekday, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: integer, minimum: 1, maximum: 7 } } }
+        - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, INACTIVE] } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: Só `name`., schema: { type: string, enum: [name] } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `name` ou `createdAt`; desempate por id. Padrão: `createdAt,desc`.", schema: { type: string } }
       responses:
         '200':
           description: Página de turmas.
@@ -1972,20 +1972,20 @@ paths:
     get:
       summary: Lista paginada de professores da organização do vínculo ativo (RF-PRO-01). Coordenador e Administrador.
       description: |
-        Ordenada por nome e depois id (`sort=name`). O Coordenador vê todos; o Administrador vê os professores com ao menos uma das suas
-        unidades (e todas as unidades deles); `unitId` fora do alcance dele devolve lista vazia. Professor, Aluno e Responsável recebem 403.
+        Ordenada pela criação, mais recente primeiro (RNF-51); `sort=name` ordena pelo nome; o id desempata. O Coordenador vê todos; o Administrador vê os professores com ao menos uma das suas
+        unidades (e todas as unidades deles); `unitId` fora do alcance dele some do resultado (lista vazia se nenhuma estiver no alcance); `modalityId` e `unitId` aceitam até 50 valores, o professor que casa com mais de um aparece uma vez. Professor, Aluno e Responsável recebem 403.
         Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e maiúsculas; os filtros combinam (E). `classCount` conta as turmas ativas em que é titular ou auxiliar.
         `photoUrl` é uma URL temporária assinada. A resposta nunca traz telefone nem e-mail (RN-PRO-04). `counts` traz os professores ativos e os ativos
         com acesso `ACTIVE` para o alcance de quem chama e a unidade escolhida, sem os demais filtros.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
-        - { name: modalityId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, INACTIVE] } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: Só `name`., schema: { type: string, enum: [name] } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `name` ou `createdAt`; desempate por id. Padrão: `createdAt,desc`.", schema: { type: string } }
       responses:
         '200':
           description: Página de professores.
@@ -2259,7 +2259,7 @@ paths:
         Administrador do próprio Coordenador. Sem token, hash nem IP. Sem paginação (até 200).
       security: [{ sessionCookie: [] }]
       parameters:
-        - { name: status, in: query, required: false, schema: { type: string, enum: [PENDING, ACTIVE, ENDED] } }
+        - { name: status, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, enum: [PENDING, ACTIVE, ENDED] } } }
       responses:
         '200':
           description: Equipe, em ordem de nome.
@@ -2364,7 +2364,7 @@ paths:
     get:
       summary: Tabela de benefícios da organização do vínculo ativo (RF-BEN-01). Coordenador e Administrador.
       description: |
-        Ordenada por nome do aluno e modalidade. O Coordenador vê todas as unidades; o Administrador, as das matrículas dele (`unitId` fora do
+        Ordenada pela criação (início do benefício), mais recente primeiro (RNF-51); o id desempata. O Coordenador vê todas as unidades; o Administrador, as das matrículas dele (`unitId` fora do
         alcance devolve lista vazia). Professor, Aluno e Responsável recebem 403. `status` é calculado: `EXPIRED` quando ativo com validade anterior
         a hoje no fuso da unidade. `high` (RN-BEN-06): bolsa acima de 50% ou desconto acima de metade do plano. `value` é percentual inteiro (1 a 100)
         em `PERCENT` e centavos em `AMOUNT`; `monthlyValueCents` nunca é negativo (RN-BEN-07). `q` ignora acento e maiúsculas; os filtros combinam (E).
@@ -2375,10 +2375,12 @@ paths:
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
         - { name: type, in: query, required: false, schema: { type: string, enum: [PERCENT, AMOUNT] } }
-        - { name: modalityId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, EXPIRED, ENDED, CLOSED], description: '`CLOSED` junta encerrados e vencidos.' } }
         - { name: high, in: query, required: false, schema: { type: boolean } }
+        - { name: from, in: query, required: false, description: "Início a partir de (data no fuso da unidade); fim antes do início ou intervalo maior que 366 dias, 400.", schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: "Início até.", schema: { type: string, format: date } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
       responses:
@@ -2455,15 +2457,15 @@ paths:
     get:
       summary: Tabela de planos da organização do vínculo ativo (RF-PLA-02). Coordenador e Administrador.
       description: |
-        Ordenada por modalidade e nome. O Coordenador vê todas as unidades; o Administrador, as dele (`unitId` fora do alcance devolve lista
+        Ordenada pela criação, mais recente primeiro (RNF-51); o id desempata. O Coordenador vê todas as unidades; o Administrador, as dele (`unitId` fora do alcance devolve lista
         vazia). Professor, Aluno e Responsável recebem 403. Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e maiúsculas; os filtros
         combinam (E). `valueCents` em centavos inteiros; `weeklyFrequency` nulo é livre e só informa (RN-PLA-02). `studentsUsing` vale 0 até a
         Sprint 07. Só leitura: não grava auditoria.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
-        - { name: modalityId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, INACTIVE] } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
@@ -2614,7 +2616,7 @@ paths:
     get:
       summary: Lista paginada de alunos da organização do vínculo ativo (RF-ALU-01). Coordenador e Administrador.
       description: |
-        Ordenada por nome (sem acento nem caixa) e depois id (`sort=name`). O Coordenador vê todos; o Administrador só os alunos
+        Ordenada pela criação, mais recente primeiro (RNF-51); `sort=name` ordena pelo nome (sem acento nem caixa); o id desempata. O Coordenador vê todos; o Administrador só os alunos
         dentro das suas unidades (RN-ALU-07: o aluno com modalidade, ativa ou encerrada, numa unidade do alcance; sem nenhuma, a unidade de cadastro); `unitId` fora do alcance dele devolve lista vazia; `unitId` ou `classId` que não existe na organização, 404. A linha traz `status` e as `modalities` ativas (RF-ALU-01); `counts` traz as contagens de `status=ACTIVE` e `status=FORMER`. Professor, Aluno e
         Responsável recebem 403. `q` ignora acento e maiúsculas; `ageRangeId` devolve quem tem hoje idade dentro da faixa (`minAge` até `maxAge`,
         sem teto quando nulo); faixa de outra organização, 404. Os filtros combinam (E). `ageRange` da linha é a faixa de maior `minAge` que cobre a
@@ -2623,17 +2625,19 @@ paths:
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: ageRangeId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: ageRangeId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: seal, in: query, required: false, schema: { $ref: '#/components/schemas/StudentSeal' } }
-        - { name: modalityId, in: query, required: false, schema: { type: string, format: uuid }, description: Quem tem esta modalidade ativa. }
-        - { name: classId, in: query, required: false, schema: { type: string, format: uuid }, description: "Quem tem a turma como principal ou outro horário numa modalidade ativa; turma inexistente ou de outra organização dá 404." }
+        - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400). Quem tem alguma destas modalidades ativas.", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: classId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400). Quem tem a turma como principal ou outro horário numa modalidade ativa; turma inexistente ou de outra organização dá 404.", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: levelId, in: query, required: false, schema: { type: string, format: uuid }, description: Nível de graduação; aceito e sem resultado até a graduação. }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, FORMER] }, description: Filtro rápido Ativos ou Ex-alunos. }
         - { name: financial, in: query, required: false, schema: { type: string, enum: [OVERDUE] }, description: "Filtro rápido Em atraso (cobrança aberta vencida mais a tolerância); outro valor, 400." }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: Só `name`., schema: { type: string, enum: [name] } }
+        - { name: from, in: query, required: false, description: "Cadastro a partir de (data no fuso da unidade de cadastro); fim antes do início ou intervalo maior que 366 dias, 400.", schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: Cadastro até., schema: { type: string, format: date } }
+        - { name: sort, in: query, required: false, description: "`name` (ou `name,asc|desc`) ou `createdAt,asc|desc`. Padrão: criação, mais recente primeiro; o id desempata.", schema: { type: string } }
       responses:
         '200':
           description: Página de alunos.
@@ -3836,13 +3840,15 @@ paths:
     get:
       summary: Lista de pedidos do portal da gestão (RF-MAT-04). Coordenador e Administrador.
       description: |
-        Por padrão os abertos (`status=OPEN`; `ALL` traz todos), do mais antigo ao mais novo. O Coordenador vê todas as unidades; o Administrador só as do seu alcance
+        Por padrão os abertos (`status=OPEN`; `ALL` traz todos), do mais antigo ao mais novo (fila de conferência, RNF-51); as demais situações, do mais novo ao mais antigo. O Coordenador vê todas as unidades; o Administrador só as do seu alcance
         (RN-ALU-07), e `unitId` fora dele devolve lista vazia. `counts` traz os abertos por tipo no mesmo alcance e unidade, sem `kind`. Professor, Aluno e Responsável: 403. Valor inválido de `status` ou `kind`: 400.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, APPROVED, REFUSED, EXPIRED, CLOSED, ALL], default: OPEN } }
-        - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/PortalRequestKind' } }
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: kind, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/PortalRequestKind' } } }
+        - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: from, in: query, required: false, description: "Criação a partir de (data no fuso da unidade); fim antes do início ou intervalo maior que 366 dias, 400.", schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: "Criação até.", schema: { type: string, format: date } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
       responses:
@@ -3968,7 +3974,7 @@ paths:
         Responsável: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
       responses:

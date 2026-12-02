@@ -19,14 +19,14 @@ describe("tabela de benefícios x OpenAPI (RF-BEN-01, CA12)", () => {
     expect(get.parameters.map((p: { name?: string }) => p.name).filter(Boolean)).toEqual(expect.arrayContaining(["q", "type", "modalityId", "unitId", "status", "high"]));
   });
 
-  it("Coordenador: itens no formato do contrato, ordenados pelo aluno; filtros combinam; valores inválidos dão 400", async () => {
+  it("Coordenador: itens no formato do contrato, do mais recente ao mais antigo; filtros combinam; valores inválidos dão 400", async () => {
     await login("ana@exemplo.com");
     const data = await (await benefits()).json();
     const required = openapi.components.schemas.BenefitRow.required as string[];
     expect(data.total).toBe(5);
     for (const item of data.items) expect(Object.keys(item).sort()).toEqual([...required].sort());
-    expect(names(data)).toEqual(["Ana Souza", "Bruno Lima", "Carla Dias", "Davi Rocha", "Eva Melo"]);
-    expect(names(await (await benefits("?high=true")).json())).toEqual(["Bruno Lima", "Davi Rocha"]);
+    expect(names(data)).toEqual(["Eva Melo", "Davi Rocha", "Carla Dias", "Bruno Lima", "Ana Souza"]);
+    expect(names(await (await benefits("?high=true")).json())).toEqual(["Davi Rocha", "Bruno Lima"]);
     expect((await (await benefits("?status=EXPIRED&type=PERCENT")).json()).total).toBe(1);
     expect((await (await benefits("?q=bruno")).json()).items[0].monthlyValueCents).toBe(8000);
     expect((await benefits("?type=X")).status).toBe(400);
@@ -36,7 +36,7 @@ describe("tabela de benefícios x OpenAPI (RF-BEN-01, CA12)", () => {
 
   it("RF-BEN-01 (#481): CLOSED junta encerrado e vencido; counts ignora status e high; linhas trazem planValueCents e nextChargeMonth", async () => {
     await login("ana@exemplo.com");
-    expect(names(await (await benefits("?status=CLOSED")).json())).toEqual(["Carla Dias", "Eva Melo"]);
+    expect(names(await (await benefits("?status=CLOSED")).json())).toEqual(["Eva Melo", "Carla Dias"]);
     const data = await (await benefits("?status=CLOSED&high=true")).json();
     expect(data.counts).toEqual({ active: 3, high: 2, closed: 2 });
     expect((await (await benefits("?q=bruno")).json()).counts).toEqual({ active: 1, high: 1, closed: 0 });

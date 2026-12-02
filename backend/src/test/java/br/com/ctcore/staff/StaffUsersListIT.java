@@ -90,5 +90,8 @@ class StaffUsersListIT extends StaffBase {
         assertThat(names(body(call(list(""), coordinator)))).containsExactly("Ativa");
         assertThat(names(body(call(list("?status=ENDED"), coordinator)))).containsExactly("Saiu");
         assertThat(call(list("?status=XYZ"), coordinator).getStatus()).isEqualTo(400);
+        // RNF-51: situações em lista (OU); a ordem fica por nome (o vínculo não tem data de criação)
+        assertThat(names(body(call(list("?status=ACTIVE,ENDED"), coordinator)))).containsExactly("Ativa", "Saiu");
+        assertThat(call(list("?status=ACTIVE,XYZ"), coordinator).getStatus()).isEqualTo(400);
     }
 }

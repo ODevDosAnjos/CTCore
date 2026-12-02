@@ -3,7 +3,7 @@
 // D4 (#419): passos antes do print, para chegar a janelas e estados. `preencher`: [rótulo exato, valor]; `clicar`: início do nome do botão.
 // seExistir: o botão só aparece em parte das larguras (ex.: "Filtros" abaixo de 640 px)
 // escolher: [rótulo exato do select, trecho do texto da opção] (select não aceita `fill`); papel "radio" marca o seletor segmentado (#469)
-export type Passo = { preencher: [string, string] } | { escolher: [string, string] } | { clicar: string, seExistir?: boolean, papel?: "tab" | "radio" | "checkbox" | "switch" };
+export type Passo = { preencher: [string, string] } | { escolher: [string, string] } | { clicar: string, seExistir?: boolean, papel?: "tab" | "radio" | "checkbox" | "switch" | "menuitem" };
 export type Caso = {
   nome: string;
   rota: string;
@@ -115,13 +115,13 @@ export const casos: Caso[] = [
   { nome: "cobrancas-recebimentos", rota: "/cobrancas/recebimentos", perfil: admin },
   { nome: "cobrancas-previa", rota: "/cobrancas/previa", perfil: admin },
   { nome: "pedidos", rota: "/pedidos", perfil: ana },
-  { nome: "pedido-recusar", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Recusar" }] }, // #471: primeira linha (troca de turma)
-  { nome: "pedidos-aviso", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Recusar" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  { nome: "pedido-recusar", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }] }, // #471: primeira linha (troca de turma)
+  { nome: "pedidos-aviso", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "pedido-trocar-turma", rota: "/alunos/00000000-0000-0000-0000-000000000701?pedido=00000000-0000-0000-0000-00000000f0c1", perfil: ana, aguardar: '[role="dialog"]' },
   // Comunicados (#491): lista, formulário, janelas de cancelar e da organização inteira, faixa do limite e os dois de celular (390 px)
   { nome: "comunicados", rota: "/comunicados", perfil: ana, comunicadosCanvas: "lista" },
   { nome: "comunicados-novo", rota: "/comunicados/novo?classId=00000000-0000-0000-0000-000000000c91&type=CANCELED_CLASS&date=2026-10-15&time=19:00", perfil: ana, comunicadosCanvas: "novo" },
-  { nome: "comunicados-cancelar", rota: "/comunicados", perfil: ana, comunicadosCanvas: "curta", passos: [{ clicar: "Cancelar" }], aguardar: "[role=dialog]" },
+  { nome: "comunicados-cancelar", rota: "/comunicados", perfil: ana, comunicadosCanvas: "curta", passos: [{ clicar: "Ações do comunicado" }, { clicar: "Cancelar", papel: "menuitem" }], aguardar: "[role=dialog]" },
   { nome: "comunicados-limite", rota: "/comunicados", perfil: ana, comunicadosCanvas: "limite" },
   { nome: "comunicados-organizacao", rota: "/comunicados?novo=organizacao", perfil: ana, comunicadosCanvas: "organizacao", aguardar: "form#org-announcement" },
   { nome: "comunicados-celular", rota: "/comunicados", perfil: ana, comunicadosCanvas: "curta" },
@@ -185,20 +185,20 @@ export const casos: Caso[] = [
   { nome: "conta-aluno-privacidade", rota: "/conta?aba=privacidade", perfil: aluno },
   { nome: "configuracoes-transferir-coordenacao", rota: "/configuracoes/organizacao", perfil: "duas@exemplo.com", organizacaoCanvas: true, passos: [{ clicar: "Transferir coordenação" }, { escolher: ["Novo Coordenador", "Carla Mendes"] }, { preencher: ["Sua senha", "segredo123"] }] },
   { nome: "configuracoes-unidade-nova", rota: "/configuracoes/unidades/nova", perfil: ana },
-  { nome: "configuracoes-unidade-desativar", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "lista", passos: [{ clicar: "Desativar a Barra" }] },
-  { nome: "configuracoes-unidade-unica", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "unica", passos: [{ clicar: "Desativar a Academia" }] },
+  { nome: "configuracoes-unidade-desativar", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "lista", passos: [{ clicar: "Ações de Barra" }, { clicar: "Desativar", papel: "menuitem" }] },
+  { nome: "configuracoes-unidade-unica", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "unica", passos: [{ clicar: "Ações de Academia" }, { clicar: "Desativar", papel: "menuitem" }] },
   { nome: "configuracoes-unidade-professor", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Permissões do Professor", papel: "tab" }], fullPage: true },
-  { nome: "administradores-alterar-unidades", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Alterar unidades Carla Mendes" }, { clicar: "Tijuca", papel: "checkbox" }] },
-  { nome: "administradores-desativar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Desativar Carla Mendes" }] },
+  { nome: "administradores-alterar-unidades", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Ações de Carla Mendes" }, { clicar: "Alterar unidades", papel: "menuitem" }, { clicar: "Tijuca", papel: "checkbox" }] },
+  { nome: "administradores-desativar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Ações de Carla Mendes" }, { clicar: "Desativar", papel: "menuitem" }] },
   { nome: "administradores-convidar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Convidar" }, { preencher: ["Nome *", "Fernanda Rocha"] }, { preencher: ["E-mail *", "fernanda@academialeao.example"] }, { clicar: "Tijuca", papel: "checkbox" }] },
-  { nome: "administradores-aviso", rota: "/administradores", perfil: ana, passos: [{ clicar: "Reenviar convite" }] }, // #775: o aviso de sucesso aberto depois de reenviar o convite de Carla (lista do MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  { nome: "administradores-aviso", rota: "/administradores", perfil: ana, passos: [{ clicar: "Ações de Carla" }, { clicar: "Reenviar convite", papel: "menuitem" }] }, // #775: o aviso de sucesso aberto depois de reenviar o convite de Carla (lista do MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "modalidades-aviso", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Ativar Capoeira" }] }, // #776: o aviso de sucesso aberto depois de ativar Capoeira; sem canvas do aviso, o Toast está em docs/design/README.md
   // Modalidades, faixas, professores, turmas, agenda e dias sem aula (#420). Janelas abrem pelos passos.
   // Sem caso: painel da aula, editar, cancelar e corrigir aula (o id da aula é gerado pelo MSW, sem rota fixa); GM* são as mesmas telas a 390 px (D1).
   { nome: "configuracoes-modalidades-administrador", rota: "/configuracoes/organizacao?aba=modalidades", perfil: admin, modalidadesCanvas: "administrador" },
-  { nome: "configuracoes-modalidade-desativar", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "desativar", passos: [{ clicar: "Desativar Muay Thai" }] },
+  { nome: "configuracoes-modalidade-desativar", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "desativar", passos: [{ clicar: "Ações de Muay Thai" }, { clicar: "Desativar", papel: "menuitem" }] },
   { nome: "configuracoes-unidade-modalidades-recusa", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", modalidadesCanvas: "recusa", passos: [{ clicar: "Muay Thai", papel: "checkbox" }] },
-  { nome: "configuracoes-modalidades-graduacao", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação Jiu-Jitsu" }] },
+  { nome: "configuracoes-modalidades-graduacao", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Ações de Jiu-Jitsu" }, { clicar: "Graduação", papel: "menuitem" }] },
   { nome: "configuracoes-modalidades-pedido", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Não achei minha modalidade" }] }, // D7: o canvas não desenha esta janela; o caso só guarda a referência do teste visual
   { nome: "configuracoes-faixa-nova", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }] }, // #486: o canvas ConfigFaixas não desenha esta janela (só a lista), como na modalidades-pedido; o caso só guarda a referência do teste visual
   { nome: "professor-novo", rota: "/professores", perfil: ana, passos: [{ clicar: "Novo professor" }] },

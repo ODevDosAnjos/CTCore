@@ -98,14 +98,17 @@ test.describe("pedidos do portal a 360 px", () => {
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
 
-      await page.getByRole("button", { name: /^Recusar pedido de/ }).last().click();
+      await page.getByRole("button", { name: /^Ações do pedido de/ }).last().click();
+      await page.getByRole("menuitem", { name: "Recusar" }).click();
       const refuse = page.getByRole("dialog", { name: "Recusar encerramento" });
       await refuse.getByLabel("Motivo da recusa *", { exact: true }).selectOption("NO_VACANCY");
       expect(await violations(page)).toEqual([]);
       await refuse.getByRole("button", { name: "Recusar e enviar mensagem" }).click();
       await expect(refuse).toHaveCount(0);
 
-      await page.getByRole("button", { name: /^Aprovar pedido de/ }).click();
+      await page.getByRole("button", { name: /^Ações do pedido de/ }).click();
+      await page.getByRole("menuitem", { name: "Aprovar" }).click();
+      await page.getByRole("dialog", { name: "Pedido aprovado" }).getByRole("button", { name: "Abrir o fluxo" }).click();
       await expect(page).toHaveURL(new RegExp(`/alunos/${ALUNO_ADULTO}\\?pedido=`));
       const change = page.getByRole("dialog", { name: /Trocar turma/ });
       await expect(change.getByLabel("Nova turma principal")).toHaveValue(/.+/);

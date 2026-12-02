@@ -173,6 +173,13 @@ describe("NoClassDaysPage", () => {
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Feriado ignorado nesta unidade.");
   });
 
+  it("650 CA10: com feriado sugerido e sem dia lançado, o vazio \"Nenhum dia sem aula\" não aparece; sem nada, aparece", async () => {
+    setup({ list: () => HttpResponse.json(view({ days: [], suggestions: [{ code: "CHRISTMAS", date: addDays(todayIso(), 60), affectedLessons: 0, dayId: null }] })) });
+    await ready();
+    expect(await screen.findByText("Natal")).toBeInTheDocument();
+    expect(screen.queryByText("Nenhum dia sem aula")).toBeNull();
+  });
+
   it("CA3 (776): Ignorar com a API falhando mostra o erro no aviso e mantém a sugestão", async () => {
     const user = userEvent.setup();
     setup({

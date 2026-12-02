@@ -1,6 +1,5 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expectPillOptions, pickPill } from "@/test/pill";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
@@ -74,6 +73,15 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
 
 const ready = () => screen.findByRole("heading", { name: "Alunos", level: 1 });
 
+// RNF-51: os filtros ficam no botão "Filtros", cada um um grupo de caixas de escolha múltipla.
+async function openFilters(user: ReturnType<typeof userEvent.setup>, name: RegExp | string = /^Filtros/) {
+  await user.click(screen.getByRole("button", { name }));
+  return screen.getByRole("dialog", { name: "Filtros" });
+}
+const check = (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, group: string, option: string) =>
+  user.click(within(within(dialog).getByRole("group", { name: group })).getByRole("checkbox", { name: option }));
+const options = (dialog: HTMLElement, group: string) => within(within(dialog).getByRole("group", { name: group })).queryAllByRole("checkbox").map((c) => c.closest("label")!.textContent);
+
 describe("StudentsPage", () => {
   beforeEach(() => localStorage.clear());
 
@@ -83,7 +91,7 @@ describe("StudentsPage", () => {
     await screen.findByText("Ana Souza");
     expect(calls.at(-1)!.get("unitId")).toBe("u2");
     expect(calls.at(-1)!.get("modalityId")).toBe("m1");
-    expect(screen.queryByRole("button", { name: /^Unidade(?! ativa)/ })).toBeNull();
+    expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: "Unidade" })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Unidade" })).toBeNull();
   });
 
@@ -92,7 +100,7 @@ describe("StudentsPage", () => {
     await screen.findByText("Ana Souza");
     expect(calls.at(-1)!.has("unitId")).toBe(false);
     expect(await screen.findByRole("columnheader", { name: "Unidade" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: /^Unidade(?! ativa)/ })).toBeInTheDocument();
+    expect(within(await openFilters(userEvent.setup())).getByRole("group", { name: "Unidade" })).toBeInTheDocument();
   });
 
   it("#676 CA2, CA3, CA5: abrir e fechar a ficha mantém filtro e página, sem nova listagem; voltar fecha a ficha", async () => {
@@ -129,7 +137,8 @@ describe("StudentsPage", () => {
     expect(within(other).getAllByText("—")).toHaveLength(3);
     expect(calls.at(-1)!.get("page")).toBe("1");
     expect(calls.at(-1)!.get("size")).toBe("25");
-    expect(calls.at(-1)!.get("sort")).toBe("name");
+    // RNF-51: sem ordem escolhida a rota usa a criação, a mais recente primeiro.
+    expect(calls.at(-1)!.get("sort")).toBeNull();
   });
 
   it("CA9: foto aparece quando há URL", async () => {
@@ -139,16 +148,19 @@ describe("StudentsPage", () => {
     expect(screen.queryByText("AS")).toBeNull();
   });
 
-  it("CA9: filtros de unidade e faixa e a busca refazem a consulta e combinam", async () => {
+  it("CA9: filtros de unidade e faixa (vários valores) e a busca refazem a consulta e combinam", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Ana Souza");
-    await expectPillOptions(user, "Unidade", ["Todas", "Centro", "Norte"]);
-    await user.click(screen.getByRole("option", { name: "Norte" }));
+    const dialog = await openFilters(user);
+    await waitFor(() => expect(options(dialog, "Unidade")).toEqual(["Centro", "Norte"]));
+    await check(user, dialog, "Unidade", "Norte");
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
-    await expectPillOptions(user, "Faixa etária", ["Todas", "Infantil", "Adulto"]);
-    await user.click(screen.getByRole("option", { name: "Adulto" }));
-    await waitFor(() => expect(calls.at(-1)!.get("ageRangeId")).toBe("r2"));
+    await waitFor(() => expect(options(dialog, "Faixa etária")).toEqual(["Infantil", "Adulto"]));
+    await check(user, dialog, "Faixa etária", "Adulto");
+    await check(user, dialog, "Faixa etária", "Infantil");
+    await waitFor(() => expect(calls.at(-1)!.get("ageRangeId")).toBe("r2,r1"));
+    await user.keyboard("{Escape}");
     await user.type(screen.getByRole("searchbox", { name: "Buscar" }), "joao");
     await waitFor(() => expect(calls.at(-1)!.get("q")).toBe("joao"));
     expect(calls.at(-1)!.get("unitId")).toBe("u2");
@@ -164,18 +176,21 @@ describe("StudentsPage", () => {
     expect(badges("Cadastro incompleto")).toHaveLength(1);
     expect(badges("Aniversário hoje")).toHaveLength(1);
     expect(badges("E-mail com problema")).toHaveLength(0);
-    await expectPillOptions(user, "Selos", ["Todos", "Cadastro incompleto", "E-mail com problema", "Aniversário hoje", "Novo", "Bolsista", "Termo pendente"]);
-    await user.click(screen.getByRole("option", { name: "E-mail com problema" }));
+    const dialog = await openFilters(user);
+    expect(options(dialog, "Selos")).toEqual(["Cadastro incompleto", "E-mail com problema", "Aniversário hoje", "Novo", "Bolsista", "Termo pendente"]);
+    await check(user, dialog, "Selos", "E-mail com problema");
     await waitFor(() => expect(calls.at(-1)!.get("seal")).toBe("EMAIL_PROBLEM"));
-    await user.click(await screen.findByRole("button", { name: "Limpar filtros" }));
+    await user.click(within(dialog).getByRole("button", { name: "Limpar filtros" }));
     await waitFor(() => expect(calls.at(-1)!.get("seal")).toBeNull());
   });
 
-  it("CA3 (#446): /alunos?classId=k1 consulta com classId e mostra a turma selecionada", async () => {
+  it("CA3 (#446): /alunos?classId=k1 consulta com classId e mostra a turma marcada em Filtros", async () => {
+    const user = userEvent.setup();
     setup("COORDINATOR", undefined, "a", "/alunos?classId=k1");
     await screen.findByText("Ana Souza");
     await waitFor(() => expect(calls.at(-1)!.get("classId")).toBe("k1"));
-    expect(screen.getByRole("button", { name: /^Turma/ })).toHaveTextContent("Turma Noite");
+    const dialog = await openFilters(user, "Filtros 1");
+    await waitFor(() => expect(within(within(dialog).getByRole("group", { name: "Turma" })).getByRole("checkbox", { name: "Turma Noite" })).toBeChecked());
   });
 
   it("CA27: a linha mostra todas as modalidades ativas com unidade e turma principal e a situação; sem matrícula, traço e Sem matrícula", async () => {
@@ -194,33 +209,33 @@ describe("StudentsPage", () => {
     setup("COORDINATOR", () => HttpResponse.json({ items: [student({ seals: ["NEW"] })], page: 1, size: 25, total: 1, counts: { active: 1, former: 0 } }));
     await screen.findByText("Ana Souza");
     expect(screen.getAllByText("Novo").length).toBeGreaterThan(0);
-    await pickPill(user, "Selos", "Novo");
+    await check(user, await openFilters(user), "Selos", "Novo");
     await waitFor(() => expect(calls.at(-1)!.get("seal")).toBe("NEW"));
   });
 
-  it("CA28: filtros de modalidade, turma e nível refazem a consulta e combinam; o nível só abre com a modalidade e vem da graduação dela", async () => {
+  it("CA28: filtros de modalidade, turma e nível refazem a consulta e combinam; o nível só abre com uma modalidade e vem da graduação dela", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Ana Souza");
-    await expectPillOptions(user, "Modalidade", ["Todas", "Jiu-Jitsu", "Judô"]);
-    await user.keyboard("{Escape}");
-    await expectPillOptions(user, "Turma", ["Todas", "Turma Noite", "Turma Manhã"]);
-    await user.keyboard("{Escape}");
-    expect(screen.getByRole("button", { name: /^Nível/ })).toBeDisabled();
-    await pickPill(user, "Modalidade", "Jiu-Jitsu");
+    const dialog = await openFilters(user);
+    await waitFor(() => expect(options(dialog, "Modalidade")).toEqual(["Jiu-Jitsu", "Judô"]));
+    expect(options(dialog, "Turma")).toEqual(["Turma Noite", "Turma Manhã"]);
+    expect(within(dialog).getByRole("group", { name: "Nível" })).toBeDisabled();
+    await check(user, dialog, "Modalidade", "Jiu-Jitsu");
     await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
-    await waitFor(() => expect(screen.getByRole("button", { name: /^Nível/ })).toBeEnabled());
-    await expectPillOptions(user, "Nível", ["Todos", "Azul"]);
-    await user.click(screen.getByRole("option", { name: "Azul" }));
+    await waitFor(() => expect(within(dialog).getByRole("group", { name: "Nível" })).toBeEnabled());
+    await waitFor(() => expect(options(dialog, "Nível")).toEqual(["Azul"]));
+    await check(user, dialog, "Nível", "Azul");
     await waitFor(() => expect(calls.at(-1)!.get("levelId")).toBe("l1"));
-    await pickPill(user, "Turma", "Turma Noite");
+    await check(user, dialog, "Turma", "Turma Noite");
     await waitFor(() => expect(calls.at(-1)!.get("classId")).toBe("k1"));
     expect(calls.at(-1)!.get("modalityId")).toBe("m1");
     expect(calls.at(-1)!.get("levelId")).toBe("l1");
-    // Trocar a modalidade limpa o nível.
-    await pickPill(user, "Modalidade", "Judô");
-    await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m3"));
+    // RNF-51: mais de uma modalidade vale como OU, e o nível (que depende de uma só) volta a "todos".
+    await check(user, dialog, "Modalidade", "Judô");
+    await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1,m3"));
     expect(calls.at(-1)!.get("levelId")).toBeNull();
+    expect(within(dialog).getByRole("group", { name: "Nível" })).toBeDisabled();
   });
 
   it("CA20: a coluna Situação financeira mostra Em atraso e Em dia e o atalho Em atraso (N) filtra e se desliga", async () => {
@@ -476,22 +491,19 @@ describe("StudentsPage", () => {
     }
   });
 
-  it("CA6/CA8: abaixo de 640 px os filtros abrem na folha com campos, Ver N alunos e Limpar filtros", async () => {
+  it("CA6/CA8: abaixo de 640 px os filtros abrem numa folha com os mesmos campos e Limpar filtros", async () => {
     setDeviceNarrow(true);
     try {
       const user = userEvent.setup();
       setup("COORDINATOR", undefined, "a", "/alunos?modalityId=m1&classId=k1");
       await screen.findByText("Ana Souza");
-      expect(screen.queryByRole("button", { name: /^Modalidade/ })).toBeNull();
-      await user.click(screen.getByRole("button", { name: "Filtros 2" }));
-      const dialog = screen.getByRole("dialog", { name: "Filtros" });
-      expect(within(dialog).getByRole("button", { name: "Ver 2 alunos" })).toBeInTheDocument();
-      expect(within(dialog).getByRole("combobox", { name: "Nível" })).toBeEnabled();
-      await user.selectOptions(within(dialog).getByRole("combobox", { name: "Modalidade" }), "m3");
-      await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m3"));
+      const dialog = await openFilters(user, "Filtros 2");
+      expect(within(dialog).getByRole("group", { name: "Nível" })).toBeEnabled();
+      await check(user, dialog, "Modalidade", "Judô");
+      await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1,m3"));
       await user.click(within(dialog).getByRole("button", { name: "Limpar filtros" }));
       await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBeNull());
-      expect(within(dialog).getByRole("combobox", { name: "Nível" })).toBeDisabled();
+      expect(within(dialog).getByRole("group", { name: "Nível" })).toBeDisabled();
     } finally {
       setDeviceNarrow(false);
     }

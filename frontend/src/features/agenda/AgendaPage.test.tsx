@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { check, openFilters } from "@/test/filters";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
@@ -184,17 +185,17 @@ describe("AgendaPage", () => {
     expect(screen.getByText("2 a 8 de novembro de 2026")).toBeInTheDocument();
   });
 
-  it("CA4: escolher a modalidade refaz a consulta e a pílula mostra o nome; filtro de professor refaz a consulta", async () => {
+  it("CA4: escolher professor e modalidades (várias) refaz a consulta e o botão conta os filtros", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Substituição");
-    await user.click(screen.getByRole("button", { name: /Professor/ }));
-    await user.click(await screen.findByRole("option", { name: "Ana Souza" }));
+    const dialog = await openFilters(user);
+    await check(user, dialog, "Professor", "Ana Souza");
     await waitFor(() => expect(calls.at(-1)!.get("teacherId")).toBe("t1"));
-    await user.click(screen.getByRole("button", { name: /Modalidade/ }));
-    await user.click(await screen.findByRole("option", { name: "Judô" }));
-    await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m2"));
-    expect(screen.getByRole("button", { name: "Modalidade Judô" })).toBeInTheDocument();
+    await check(user, dialog, "Modalidade", "Judô");
+    await check(user, dialog, "Modalidade", "Jiu-Jitsu");
+    await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m2,m1"));
+    expect(screen.getByRole("button", { name: "Filtros 2" })).toBeInTheDocument();
   });
 
   it("CA13: com mais de uma unidade aparece o seletor e escolher refaz a consulta sem os filtros antigos", async () => {
@@ -265,8 +266,7 @@ describe("AgendaPage", () => {
     expect(within(card).getByText("Ana Souza · 12 alunos")).toBeInTheDocument();
     expect(within(card).getByText("1 experimental")).toBeInTheDocument();
     expect(screen.getByText(/^1 aula · Centro$/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Professor/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Modalidade/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Filtros/ })).toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Próximo dia" }));
     expect(await screen.findByText(/sem aula · Feriado local/)).toBeInTheDocument();
@@ -291,7 +291,7 @@ describe("AgendaPage", () => {
     const a = (await screen.findByText("Jiu-Jitsu Adulto")).closest("li")!;
     expect(within(a).getByText("Centro · 8 alunos · 2 experimentais")).toBeInTheDocument();
     expect(within(screen.getByText("Boxe").closest("li")!).getByText("Substituição")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Professor Todos/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Filtros/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Hoje" })).toBeNull();
     expect(screen.getByRole("button", { name: "Dia anterior" })).toBeInTheDocument();
   });

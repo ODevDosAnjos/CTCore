@@ -1,16 +1,25 @@
 import { useTranslation } from "react-i18next";
-import { PillFilter } from "@/components/ui/pill-filter";
-import { useBenefitModalities } from "./useBenefits";
+import type { FilterSection } from "@/components/query/FilterMenu";
+import { QuickFilters } from "@/components/ui/quick-filters";
+import { BENEFIT_VIEWS, useBenefitModalities } from "./useBenefits";
 
-// Filtros de Financeiro › Benefícios (RF-BEN-01): tipo e modalidade, em pílula; a situação são as abas e a unidade vem da barra.
-export function BenefitFilters({ get, set }: { get: (k: string) => string; set: (k: string, v: string) => void }) {
+const COUNT_KEY = { ACTIVE: "active", HIGH: "high", CLOSED: "closed" } as const;
+
+// Filtros de Financeiro › Benefícios (RF-BEN-01, RNF-51): tipo e modalidade aceitam vários valores; a situação são as abas e a unidade vem da barra.
+export function useBenefitSections(): FilterSection[] {
   const { t } = useTranslation();
   const modalities = useBenefitModalities();
-  const types = ["PERCENT", "AMOUNT"].map((s) => ({ id: s, name: t(`benefits.types.${s}`) }));
+  return [
+    { key: "type", label: t("benefits.filters.type"), options: ["PERCENT", "AMOUNT"].map((s) => ({ id: s, name: t(`benefits.types.${s}`) })) },
+    { key: "modalityId", label: t("benefits.filters.modality"), options: modalities },
+  ];
+}
+
+export function BenefitTabs({ get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }) {
+  const { t } = useTranslation();
   return (
-    <>
-      <PillFilter label={t("benefits.filters.type")} value={get("type")} onChange={(v) => set("type", v)} allLabel={t("benefits.filters.allTypes")} options={types} />
-      <PillFilter label={t("benefits.filters.modality")} value={get("modalityId")} onChange={(v) => set("modalityId", v)} allLabel={t("benefits.filters.allModalities")} options={modalities} />
-    </>
+    <nav aria-label={t("benefits.tabsLabel")} className="order-first w-full">
+      <QuickFilters value={get("view")} onChange={(k) => set("view", k)} options={BENEFIT_VIEWS.map((v) => ({ key: v, label: t(`benefits.views.${v}`), count: counts?.[COUNT_KEY[v]] }))} />
+    </nav>
   );
 }

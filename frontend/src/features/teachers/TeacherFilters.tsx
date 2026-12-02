@@ -1,23 +1,31 @@
 import { useTranslation } from "react-i18next";
+import type { FilterSection } from "@/components/query/FilterMenu";
+import { QuickFilters } from "@/components/ui/quick-filters";
 import { ALL_STATUS, useTeacherFilterOptions } from "./useTeachers";
-import { PillFilter } from "@/components/ui/pill-filter";
 
-type Props = { get: (k: string) => string; set: (k: string, v: string) => void; showUnit?: boolean };
-
-
-// Filtros de Pessoas › Professores (RF-PRO-01): modalidade, unidade e situação; o nome é a busca da própria tela.
-export function TeacherFilters({ get, set, showUnit }: Props) {
+// Filtros de Pessoas › Professores (RF-PRO-01, RNF-51): modalidade e unidade aceitam vários valores; a situação são as abas (a tela abre em Ativos);
+// o nome é a busca da própria tela. A unidade só aparece em "Todas as unidades" (RNF-58).
+export function useTeacherSections(showUnit: boolean): FilterSection[] {
   const { t } = useTranslation();
   const { modalities, units } = useTeacherFilterOptions();
-  const statuses = [
-    { id: "ACTIVE", name: t("teachers.filters.statusActive") },
-    { id: "INACTIVE", name: t("teachers.filters.statusInactive") },
+  return [
+    { key: "modalityId", label: t("teachers.filters.modality"), options: modalities },
+    ...(showUnit ? [{ key: "unitId", label: t("teachers.filters.unit"), options: units }] : []),
   ];
+}
+
+export function TeacherTabs({ get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }) {
+  const { t } = useTranslation();
   return (
-    <>
-      <PillFilter label={t("teachers.filters.modality")} value={get("modalityId")} onChange={(v) => set("modalityId", v)} allLabel={t("query.allF")} options={modalities.map((m) => ({ ...m, dot: true }))} />
-      {showUnit && <PillFilter label={t("teachers.filters.unit")} value={get("unitId")} onChange={(v) => set("unitId", v)} allLabel={t("query.allF")} options={units} />}
-      <PillFilter label={t("teachers.filters.status")} value={get("status")} onChange={(v) => set("status", v || ALL_STATUS)} allLabel={t("query.allM")} options={statuses} />
-    </>
+    <QuickFilters
+      className="order-first w-full"
+      value={get("status")}
+      onChange={(k) => set("status", k)}
+      options={[
+        { key: "ACTIVE", label: t("teachers.filters.statusActive"), count: counts?.active },
+        { key: "INACTIVE", label: t("teachers.filters.statusInactive") },
+        { key: ALL_STATUS, label: t("teachers.filters.statusAll") },
+      ]}
+    />
   );
 }

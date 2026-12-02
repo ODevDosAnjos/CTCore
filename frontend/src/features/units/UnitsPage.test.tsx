@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { rowAction } from "@/test/filters";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
@@ -51,7 +52,11 @@ function setup(role: string, read: () => Response | Promise<Response> = () => Ht
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Unidades", level: 1 });
+const ready = async () => {
+  const heading = await screen.findByRole("heading", { name: "Unidades", level: 1 });
+  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  return heading;
+};
 
 describe("UnitsPage", () => {
   it("RNF-58 CA6: com unidade escolhida no topo abre a configuração dela; em Todas, a lista", async () => {
@@ -76,13 +81,14 @@ describe("UnitsPage", () => {
     setup("COORDINATOR");
     await ready();
     expect(screen.queryByText(/^2 ativas · até 10 unidades e 200 usuários por organização · unidades não mudam o preço$/)).not.toBeInTheDocument();
-    const table = screen.getByRole("table", { name: "Unidades da organização" });
+    const table = screen.getByRole("table");
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Unidade", "Cidade", "Alunos ativos", "Administradores", "Situação", "Nome curto", "Ações"]);
     const rowOf = (name: string) => within(table).getAllByRole("row").find((r) => r.querySelector("td")?.textContent === name)!;
     const tijuca = rowOf("Tijuca");
     expect(within(tijuca).getByText("Rio de Janeiro/RJ")).toBeInTheDocument();
     expect(within(tijuca).getByText("Ativa")).toBeInTheDocument();
-    expect(within(tijuca).getByRole("link", { name: /Abrir/ })).toHaveAttribute("href", "/configuracoes/unidades/u1");
+    expect(within(tijuca).getByRole("link", { name: "Tijuca" })).toHaveAttribute("href", "/configuracoes/unidades/u1");
+    expect(within(tijuca).queryByRole("link", { name: /Abrir/ })).toBeNull();
     expect(within(rowOf("Barra")).getByText("Carla Mendes, Diego Alves")).toBeInTheDocument();
     const meierRow = rowOf("Méier");
     expect(within(meierRow).getByText("Desativada em 30/06/2026")).toBeInTheDocument();
@@ -90,10 +96,9 @@ describe("UnitsPage", () => {
     expect(within(meierRow).getByRole("button", { name: "Ver histórico" })).toHaveAttribute("aria-disabled", "true");
     expect(within(meierRow).getByText("Em breve")).toBeInTheDocument();
     expect(within(table).queryByRole("button", { name: /Configurar|Desativar a|Ajustar nome curto/ })).toBeNull();
+    expect(within(tijuca).getByRole("button", { name: "Ações de Tijuca" })).toBeInTheDocument();
+    expect(within(meierRow).queryByRole("button", { name: /^Ações de/ })).toBeNull();
     expect(screen.queryByText("O nome curto aparece nos links públicos (ctcore.com.br/aula/academia-leao-tijuca). É único na plataforma e pode ser ajustado uma vez; o antigo redireciona.")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Desativar a Tijuca…" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Desativar a Barra…" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Desativar a Méier…" })).toBeNull();
     expect(screen.getByRole("link", { name: "Nova unidade" })).toHaveAttribute("href", "/configuracoes/unidades/nova");
   });
 
@@ -102,7 +107,7 @@ describe("UnitsPage", () => {
     setup("COORDINATOR", () => HttpResponse.json([unit()]));
     await ready();
     expect(screen.queryByText("1 unidade ativa")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Desativar a Tijuca…" }));
+    await rowAction(user, undefined, "Ações de Tijuca", "Desativar");
     const dialog = await screen.findByRole("dialog", { name: "A única unidade ativa não pode ser desativada" });
     expect(within(dialog).getByText(/cancele a assinatura em Configurações › Assinatura/)).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Ir para a assinatura" })).toHaveAttribute("aria-disabled", "true");
@@ -131,7 +136,7 @@ describe("UnitsPage", () => {
   ])("#746 CA6: o Administrador com %s vê a lista, com Abrir e sem Nova unidade nem Desativar", async (_n, list) => {
     setup("ADMINISTRATOR", () => HttpResponse.json(list));
     await ready();
-    expect(screen.getByRole("link", { name: /Abrir.*Tijuca/ })).toHaveAttribute("href", "/configuracoes/unidades/u1");
+    expect(screen.getByRole("link", { name: "Tijuca" })).toHaveAttribute("href", "/configuracoes/unidades/u1");
     expect(screen.queryByRole("link", { name: "Nova unidade" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Nova unidade|Desativar a/ })).toBeNull();
   });
@@ -167,7 +172,7 @@ describe("UnitsPage", () => {
     const { container } = setup("COORDINATOR");
     await ready();
     expect(await axeViolations(container)).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Desativar a Barra…" }));
+    await rowAction(user, undefined, "Ações de Barra", "Desativar");
     await screen.findByRole("dialog");
     expect(await axeViolations(document.body)).toEqual([]);
   });

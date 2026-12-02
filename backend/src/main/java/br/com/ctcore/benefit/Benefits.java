@@ -1,6 +1,7 @@
 package br.com.ctcore.benefit;
 
 import br.com.ctcore.api.error.ApiValidationException;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -33,7 +34,7 @@ public class Benefits {
 
     public record BenefitList(List<Row> items, int page, int size, long total, Counts counts) {}
 
-    public record Filter(String q, String type, UUID modalityId, UUID unitId, String status, Boolean high) {}
+    public record Filter(String q, String type, List<UUID> modalityId, List<UUID> unitId, String status, Boolean high, String from, String to) {}
 
     /** Situação calculada: encerrado, vencido (validade anterior a hoje no fuso da unidade) ou ativo. */
     public static final String STATUS_SQL = "case when b.status = 'ENDED' then 'ENDED' when b.valid_until is not null "
@@ -67,6 +68,8 @@ public class Benefits {
         plans.requireAccess(who);
         String type = enumValue("type", f.type(), Set.of("PERCENT", "AMOUNT"));
         String status = enumValue("status", f.status(), Set.of("ACTIVE", "EXPIRED", "ENDED", "CLOSED"));
+        LocalDate[] period = MultiFilter.period(f.from(), f.to());
+        List<UUID> modalities = MultiFilter.of("modalityId", f.modalityId());
         Set<UUID> reach = plans.reach(who, f.unitId());
         if (reach != null && reach.isEmpty()) return new BenefitList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0));
 
@@ -81,9 +84,18 @@ public class Benefits {
             where.append(" and b.type = :type");
             params.put("type", type);
         }
-        if (f.modalityId() != null) {
-            where.append(" and em.modality_id = :modality");
-            params.put("modality", f.modalityId());
+        if (modalities != null) {
+            where.append(" and em.modality_id in (:modality)");
+            params.put("modality", modalities);
+        }
+        // D9: o período do benefício é o início (a concessão), no fuso da unidade.
+        if (period[0] != null) {
+            where.append(" and (b.created_at at time zone u.timezone)::date >= :from");
+            params.put("from", period[0]);
+        }
+        if (period[1] != null) {
+            where.append(" and (b.created_at at time zone u.timezone)::date <= :to");
+            params.put("to", period[1]);
         }
         if (reach != null) {
             where.append(" and b.unit_id in (:reach)");
@@ -103,7 +115,7 @@ public class Benefits {
                     + " = 'ACTIVE' and " + HIGH_SQL + "), count(*) filter (where " + STATUS_SQL + " <> 'ACTIVE') from " + FULL_FROM + " where " + base)
                     .params(params).query((rs, n) -> new Counts(rs.getLong(1), rs.getLong(2), rs.getLong(3))).single();
             long total = jdbc.sql("select count(*) from " + FULL_FROM + " where " + where).params(params).query(Long.class).single();
-            List<Row> rows = jdbc.sql(SELECT + " from " + FULL_FROM + " where " + where + " order by s.name_key, m.name, b.id limit :limit offset :offset")
+            List<Row> rows = jdbc.sql(SELECT + " from " + FULL_FROM + " where " + where + " order by b.created_at desc, b.id desc limit :limit offset :offset")
                     .params(params).param("limit", page.size()).param("offset", page.offset()).query(Benefits::mapRow).list();
             return new BenefitList(rows, page.page(), page.size(), total, counts);
         });

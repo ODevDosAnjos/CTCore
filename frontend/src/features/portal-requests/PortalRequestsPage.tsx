@@ -2,15 +2,17 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import type { Column } from "@/components/query/DataTable";
-import { QueryPage, type Query } from "@/components/query/QueryPage";
+import { ListPage } from "@/components/query/ListPage";
+import type { FilterSection } from "@/components/query/FilterMenu";
+import { type Query } from "@/components/query/QueryPage";
 import { RowCard } from "@/components/query/RowCard";
+import { RowMenu } from "@/components/query/RowMenu";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { ComingSoon } from "@/components/ui/coming-soon";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
-import { PillFilter } from "@/components/ui/pill-filter";
 import { QuickFilters } from "@/components/ui/quick-filters";
 import { useToast } from "@/components/ui/toast";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
@@ -20,34 +22,28 @@ import { requestDeadline, requestDetail } from "./RequestSummary";
 import { REQUEST_KINDS, type PortalRequest } from "./types";
 import { approveRequest, fetchPortalRequests, useReachableUnits } from "./usePortalRequests";
 
-// D6: Aprovar marca o pedido e leva ao fluxo da gestão já preenchido; a matrícula só muda quando a gestão conclui o fluxo.
+// D6: Aprovar marca o pedido e oferece o fluxo da gestão já preenchido; a matrícula só muda quando a gestão conclui o fluxo.
 export function flowOf(r: PortalRequest): string {
   if (r.kind === "NEW_MODALITY") return `/alunos/nova-matricula?aluno=${r.studentId}&unidade=${r.targetUnitId}&modalidade=${r.targetModalityId}`;
   return `/alunos/${r.studentId}?pedido=${r.id}`;
 }
 
-type Actions = { onApprove: (r: PortalRequest) => void; onRefuse: (r: PortalRequest) => void; busy?: string };
+type Actions = { onApprove: (r: PortalRequest) => void; onRefuse: (r: PortalRequest) => void; onOpenRecord: (r: PortalRequest) => void };
 
-function RowActions({ r, onApprove, onRefuse, busy }: { r: PortalRequest } & Actions) {
+// RNF-51: Aprovar (ou Abrir ficha, no encerramento) e Recusar (vermelho, por último) ficam no menu "⋯" da linha aberta.
+function RowActions({ r, onApprove, onRefuse, onOpenRecord }: { r: PortalRequest } & Actions) {
   const { t } = useTranslation();
   if (r.status !== "OPEN") return null;
   return (
-    <span className="flex flex-wrap gap-2">
-      {r.kind === "CLOSURE" ? (
-        <Button asChild variant="outline" className="min-h-11">
-          <Link to={`/alunos/${r.studentId}`} aria-label={t("portalRequests.actions.openRecordFor", { student: r.studentName })}>
-            {t("portalRequests.actions.openRecord")}
-          </Link>
-        </Button>
-      ) : (
-        <Button className="min-h-11" loading={busy === r.id} disabled={!!busy && busy !== r.id} aria-label={t("portalRequests.actions.approveFor", { student: r.studentName })} onClick={() => onApprove(r)}>
-          {t("portalRequests.actions.approve")}
-        </Button>
-      )}
-      <Button variant="outline" className="min-h-11" aria-label={t("portalRequests.actions.refuseFor", { student: r.studentName })} onClick={() => onRefuse(r)}>
-        {t("portalRequests.actions.refuse")}
-      </Button>
-    </span>
+    <RowMenu
+      label={t("portalRequests.actions.menuLabel", { student: r.studentName })}
+      actions={[
+        r.kind === "CLOSURE"
+          ? { key: "record", label: t("portalRequests.actions.openRecord"), onSelect: () => onOpenRecord(r) }
+          : { key: "approve", label: t("portalRequests.actions.approve"), onSelect: () => onApprove(r) },
+        { key: "refuse", label: t("portalRequests.actions.refuse"), danger: true, onSelect: () => onRefuse(r) },
+      ]}
+    />
   );
 }
 
@@ -72,7 +68,7 @@ const columns = (t: TFunction, a: Actions): Column<PortalRequest>[] => [
   { key: "detail", label: t("portalRequests.columns.detail"), render: (r) => requestDetail(t, r) },
   { key: "date", label: t("portalRequests.columns.date"), render: (r) => formatDate(r.createdAt) },
   { key: "deadline", label: t("portalRequests.columns.deadline"), render: (r) => requestDeadline(t, r) },
-  { key: "actions", label: t("portalRequests.columns.actions"), render: (r) => <RowActions r={r} {...a} /> },
+  { key: "actions", label: t("portalRequests.columns.actions"), hideLabel: true, render: (r) => <RowActions r={r} {...a} /> },
 ];
 
 const card = (t: TFunction, a: Actions) => (r: PortalRequest) => (
@@ -96,22 +92,24 @@ const card = (t: TFunction, a: Actions) => (r: PortalRequest) => (
   />
 );
 
-function Filters({ get, set, counts, showUnit }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number>; showUnit?: boolean }) {
+function KindTabs({ get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }) {
+  const { t } = useTranslation();
+  return (
+    <div className="order-first min-w-0 max-w-full">
+      <QuickFilters
+        className="flex-nowrap overflow-x-auto sm:flex-wrap"
+        value={get("kind")}
+        onChange={(k) => set("kind", k)}
+        options={[{ key: "", label: t("portalRequests.filters.all"), count: counts?.total }, ...REQUEST_KINDS.map((k) => ({ key: k, label: t(`portalRequests.kinds.${k}`), count: counts?.[k] }))]}
+      />
+    </div>
+  );
+}
+
+function useSections(showUnit: boolean): FilterSection[] {
   const { t } = useTranslation();
   const units = useReachableUnits();
-  return (
-    <>
-      <div className="min-w-0 max-w-full">
-        <QuickFilters
-          className="flex-nowrap overflow-x-auto sm:flex-wrap"
-          value={get("kind")}
-          onChange={(k) => set("kind", k)}
-          options={[{ key: "", label: t("portalRequests.filters.all"), count: counts?.total }, ...REQUEST_KINDS.map((k) => ({ key: k, label: t(`portalRequests.kinds.${k}`), count: counts?.[k] }))]}
-        />
-      </div>
-      {showUnit && <PillFilter label={t("portalRequests.filters.unit")} value={get("unitId")} onChange={(v) => set("unitId", v)} allLabel={t("query.allF")} options={units} />}
-    </>
-  );
+  return showUnit ? [{ key: "unitId", label: t("portalRequests.filters.unit"), options: units }] : [];
 }
 
 // Barra de abas do canvas: "Pedidos do portal N" é a tela; "Aguardando aprovação" é de sprint futura (Em breve, sem rota).
@@ -132,10 +130,11 @@ function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [refusing, setRefusing] = useState<PortalRequest>();
+  const [approved, setApproved] = useState<PortalRequest>();
   const toast = useToast();
-  const [busy, setBusy] = useState<string>();
   const [version, setVersion] = useState(0);
   const { unitId, all: allUnits } = useSelectedUnit();
+  const sections = useSections(allUnits);
   // Nova identidade refaz a consulta depois de uma decisão, sem piscar a lista (o resultado anterior segue à vista).
   const fetchPage = useCallback(
     (q: Query) => {
@@ -144,28 +143,23 @@ function Content() {
     },
     [version, unitId],
   );
-  // D6: sem janela; aprovar marca o pedido e já abre o fluxo.
+  // RNF-52: aprovar marca o pedido e a pessoa continua na lista, com o aviso; o fluxo já preenchido é oferecido numa janela sobre a lista.
   const approve = async (r: PortalRequest) => {
-    setBusy(r.id);
     try {
-      const approved = await approveRequest(r.id, "");
+      const done = await approveRequest(r.id, "");
       toast.success(t("portalRequests.approved"));
-      void navigate(flowOf(approved));
+      setApproved(done);
     } catch (e) {
       const status = (e as { status?: number }).status;
       toast.error(t(`portalRequests.errors.${status === 403 || status === 404 || status === 409 ? status : "generic"}`));
-      setVersion((n) => n + 1);
-    } finally {
-      setBusy(undefined);
     }
+    setVersion((n) => n + 1);
   };
-  const actions: Actions = { onApprove: (r) => void approve(r), onRefuse: setRefusing, busy };
+  const actions: Actions = { onApprove: (r) => void approve(r), onRefuse: setRefusing, onOpenRecord: (r) => void navigate(`/alunos/${r.studentId}`) };
   return (
     <div className="flex flex-col gap-4">
-      <QueryPage
+      <ListPage
         search={false}
-        canvasStates
-        cardsBelow="sm"
         header={({ counts }) => (
           <>
             <PageHeader title={t("portalRequests.title")} />
@@ -176,11 +170,25 @@ function Content() {
         cards={card(t, actions)}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
+        onRowClick={(r) => void navigate(`/alunos/${r.studentId}`)}
         filterKeys={["kind", "unitId"]}
-        filters={(p) => <Filters {...p} showUnit={allUnits} />}
+        sections={sections}
+        period
+        tabs={(p) => <KindTabs get={p.get} set={p.set} counts={p.counts} />}
         texts={{ emptyTitle: t("portalRequests.emptyTitle"), emptyText: t("portalRequests.emptyText") }}
       />
       {refusing && <RefuseRequestDialog request={refusing} onClose={() => setRefusing(undefined)} onDone={() => setVersion((n) => n + 1)} />}
+      <ConfirmDialog
+        open={!!approved}
+        onOpenChange={(o) => !o && setApproved(undefined)}
+        title={t("portalRequests.approvedDialog.title")}
+        summary={t("portalRequests.approvedDialog.summary", { student: approved?.studentName ?? "" })}
+        confirmLabel={t("portalRequests.approvedDialog.open")}
+        cancelLabel={t("portalRequests.approvedDialog.stay")}
+        onConfirm={() => {
+          if (approved) void navigate(flowOf(approved));
+        }}
+      />
     </div>
   );
 }

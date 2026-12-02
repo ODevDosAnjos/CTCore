@@ -156,6 +156,36 @@ class TeacherIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("RNF-51: filtros múltiplos (OU no filtro, E entre filtros, sem linha repetida), ordem pela criação, 50 valores e fora do alcance")
+    void multiFilters() throws Exception {
+        var t = tenant();
+        UUID second = unit(t, "Zona Sul");
+        UUID jj = modality("Jiu-Jitsu"), judo = modality("Judô");
+        UUID ana = teacher(t, "Ana", "ACTIVE", null, t.unitId());
+        UUID beto = teacher(t, "Beto", "ACTIVE", null, second);
+        teacher(t, "Caio", "ACTIVE", null, t.unitId());
+        teaches(t, ana, jj, null, 0);
+        teaches(t, ana, judo, null, 0);
+        teaches(t, beto, judo, null, 0);
+        var c = who(t, Role.COORDINATOR);
+        // professor nas duas modalidades escolhidas aparece uma vez
+        assertThat(names(body(get("?modalityId=" + jj + "," + judo, c)).get("items"))).containsExactly("Beto", "Ana");
+        assertThat(names(body(get("?modalityId=" + jj + "," + judo + "&unitId=" + second, c)).get("items"))).containsExactly("Beto");
+        assertThat(names(body(get("?unitId=" + second + "," + t.unitId(), c)).get("items"))).containsExactly("Caio", "Beto", "Ana");
+        // D3: sem ordem, o último criado vem primeiro; "name" ordena pelo nome
+        assertThat(names(body(get("", c)).get("items"))).containsExactly("Caio", "Beto", "Ana");
+        assertThat(names(body(get("?sort=name,desc", c)).get("items"))).containsExactly("Caio", "Beto", "Ana");
+        assertThat(names(body(get("?sort=name,asc", c)).get("items"))).containsExactly("Ana", "Beto", "Caio");
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        assertThat(get("?modalityId=" + many, c).getStatus()).isEqualTo(400);
+        // R3, R17: unidade fora do alcance do Administrador some do resultado, sem erro
+        var admin = who(t, Role.ADMINISTRATOR);
+        assertThat(names(body(get("?unitId=" + second + "," + t.unitId(), admin)).get("items"))).containsExactly("Caio", "Ana");
+        assertThat(body(get("?unitId=" + second, admin)).get("items")).isEmpty();
+        assertThat(body(get("?unitId=" + UUID.randomUUID() + "," + t.unitId(), who(tenant(), Role.COORDINATOR))).get("items")).isEmpty();
+    }
+
+    @Test
     @DisplayName("RF-PRO-01 (#470 CA3): modalidades trazem as cores do nível; counts valem para alcance e unidade, sem os demais filtros")
     void countsAndColors() throws Exception {
         var t = tenant();
@@ -177,7 +207,7 @@ class TeacherIT extends OrganizationBase {
         teaches(t, ana, jj, blue, 1);
         teaches(t, ana, modality("Judô"), null, 0);
         var c = who(t, Role.COORDINATOR);
-        var all = body(get("", c));
+        var all = body(get("?sort=name", c));
         assertThat(all.get("counts").get("active").asInt()).isEqualTo(3);
         assertThat(all.get("counts").get("withAccess").asInt()).isEqualTo(1);
         var mods = all.get("items").get(0).get("modalities");
@@ -336,7 +366,7 @@ class TeacherIT extends OrganizationBase {
         teacher(t, "Ana", "ACTIVE", both, t.unitId());
         teacher(t, "Beto", "ACTIVE", onlyStudent, t.unitId());
         teacher(t, "Caio", "ACTIVE", null, t.unitId());
-        var items = body(get("", who(t, Role.COORDINATOR))).get("items");
+        var items = body(get("?sort=name", who(t, Role.COORDINATOR))).get("items");
         assertThat(items).hasSize(3);
         assertThat(items.get(0).get("access").asText()).isEqualTo("PENDING");
         assertThat(items.get(1).get("access").asText()).isEqualTo("NONE");

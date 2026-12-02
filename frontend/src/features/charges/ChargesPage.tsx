@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { ComingSoon } from "@/components/ui/coming-soon";
-import { QueryPage, type Page, type Query } from "@/components/query/QueryPage";
+import { ListPage } from "@/components/query/ListPage";
+import { type Page, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { useQueryParams } from "@/components/query/useQueryParams";
@@ -15,14 +16,14 @@ import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ChargeRow } from "./types";
 import { ChargeCard, ChargeStudent, MethodCell, ReferenceCell, StatusCell, useReference } from "./ChargeCards";
-import { ChargeFilters } from "./ChargeFilters";
+import { ChargeTabs, useChargeSections } from "./ChargeFilters";
 import { ChargeRowMenu } from "./ChargeRowMenu";
 import { OneOffChargeDialog } from "./OneOffChargeDialog";
 import type { ChargesOutlet } from "./ChargePanelPage";
 import { fetchCharges } from "./useCharges";
 import { PageHeader } from "@/components/ui/page-header";
 
-const FILTER_KEYS = ["quick", "period", "status", "type", "modalityId", "classId"];
+const FILTER_KEYS = ["quick", "status", "type", "modalityId", "classId"];
 
 function Content() {
   const { t } = useTranslation();
@@ -32,6 +33,7 @@ function Content() {
   const navigate = useNavigate();
   const narrow = useBelowSm();
   const reference = useReference();
+  const sections = useChargeSections();
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState(false);
   // RF-COB-07: "Nova cobrança" só para quem tem cobranças completo; o servidor segue sendo a barreira.
@@ -89,7 +91,22 @@ function Content() {
       render: (r) => <ChargeRowMenu row={r} label={t("charges.menu.label", { student: r.student.name, reference: reference(r) })} onOpen={() => open(r.id)} onDone={reload} />,
     },
   ];
-  // Rodapé: "N de T cobranças", a soma do filtro e Pago / Em aberto (todos do filtro, não só da página). No celular, só na aba Em atraso.
+  // Totais (RNF-51, R11): "N de T cobranças" sob as colunas da esquerda, a soma do filtro sob a coluna de valor e Pago / Em aberto à direita, tudo alinhado
+  // às colunas da tabela (a última linha, fixa embaixo; somam o que está filtrado, não só a página). No celular, só na aba Em atraso.
+  const totals = (page: Page<ChargeRow>) => {
+    const c = page.counts;
+    return (
+      <>
+        <td colSpan={2} className="px-3">
+          {t("charges.footer", { count: page.rows.length, total: c?.totalCount ?? page.total })}
+        </td>
+        <td className="px-3 text-right tabular-nums">{formatCurrency(c?.totalCents ?? 0)}</td>
+        <td colSpan={5} className="px-3 text-right tabular-nums">
+          {t("charges.footerPaidOpen", { paid: formatCurrency(c?.paidCents ?? 0), open: formatCurrency(c?.openCents ?? 0) })}
+        </td>
+      </>
+    );
+  };
   const footer = (page: Page<ChargeRow>) => {
     const c = page.counts;
     const sum = formatCurrency(c?.totalCents ?? 0);
@@ -100,34 +117,28 @@ function Content() {
           <span className="tabular-nums">{sum}</span>
         </p>
       ) : null;
-    return (
-      <p className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-md bg-surface-soft px-3 py-2 text-sm font-medium">
-        <span>{t("charges.footer", { count: page.rows.length, total: c?.totalCount ?? page.total })}</span>
-        <span className="tabular-nums">{sum}</span>
-        <span className="tabular-nums">{t("charges.footerPaidOpen", { paid: formatCurrency(c?.paidCents ?? 0), open: formatCurrency(c?.openCents ?? 0) })}</span>
-      </p>
-    );
+    return null;
   };
   return (
     <div className="flex flex-col gap-4">
-      <QueryPage
+      <ListPage
         key={version}
         header={header}
-        search={!narrow}
         searchPlaceholder={t("charges.search")}
-        canvasPagination
-        canvasStates
+        searchInSheet
         errorTitle={t("charges.errorTitle")}
         errorText={t("charges.errorText")}
         errorSecondary={<SupportLink />}
         columns={columns}
-        cardsBelow="sm"
         cards={(r) => <ChargeCard row={r} onOpen={open} />}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         onRowClick={(r) => open(r.id)}
         filterKeys={FILTER_KEYS}
-        filters={(p) => <ChargeFilters {...p} />}
+        sections={sections}
+        period
+        tabs={(p) => <ChargeTabs get={p.get} set={p.set} counts={p.counts} />}
+        totals={totals}
         footer={footer}
       />
       {canCreate && narrow && create}

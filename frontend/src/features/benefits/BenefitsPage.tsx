@@ -2,7 +2,8 @@ import { reasonLabel } from "@/features/reasons/reasonLabel";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { QueryPage, type Query } from "@/components/query/QueryPage";
+import { ListPage } from "@/components/query/ListPage";
+import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
@@ -10,15 +11,14 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
-import { QuickFilters } from "@/components/ui/quick-filters";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
-import { BenefitFilters } from "./BenefitFilters";
+import { BenefitTabs, useBenefitSections } from "./BenefitFilters";
 import { untilMonth, valueText } from "./benefitFormat";
 import { EndBenefitDialog } from "./EndBenefitDialog";
 import { GrantBenefitDialog } from "./GrantBenefitDialog";
-import { BENEFIT_VIEWS, fetchBenefits, type BenefitRow } from "./useBenefits";
+import { fetchBenefits, type BenefitRow } from "./useBenefits";
 
 // "até 12/2026", "sem validade" ou, no vencido, "venceu 30/09".
 function validity(t: TFunction, r: BenefitRow) {
@@ -27,7 +27,6 @@ function validity(t: TFunction, r: BenefitRow) {
   return t("benefits.until", { month: untilMonth(r.validUntil) });
 }
 
-const COUNT_KEY = { ACTIVE: "active", HIGH: "high", CLOSED: "closed" } as const;
 
 // RF-BEN-01, RF-BEN-02, RF-BEN-03: abas por situação, tabela de benefícios, "Conceder benefício" e "Encerrar". A barreira de dados é o servidor.
 function Content() {
@@ -44,6 +43,7 @@ function Content() {
   const [version, setVersion] = useState(0);
   const fetchPage = useCallback((q: Query) => fetchBenefits(q, unitId), [unitId]);
   const reload = () => setVersion((n) => n + 1);
+  const sections = useBenefitSections();
 
   const grantButton = (full = false) =>
     canGrant && (
@@ -101,33 +101,20 @@ function Content() {
 
   return (
     <div className="flex flex-col gap-4">
-      <QueryPage
+      <ListPage
         key={version}
-        header={({ counts, get, set }) => (
-          <>
-            <PageHeader title={t("benefits.title")} actions={!narrow && grantButton()} />
-            <nav aria-label={t("benefits.tabsLabel")}>
-              <QuickFilters
-                value={get("view")}
-                onChange={(k) => set("view", k)}
-                options={BENEFIT_VIEWS.map((v) => ({ key: v, label: t(`benefits.views.${v}`), count: counts?.[COUNT_KEY[v]] }))}
-              />
-            </nav>
-          </>
-        )}
+        header={() => <PageHeader title={t("benefits.title")} actions={!narrow && grantButton()} />}
         defaultFilters={{ view: "ACTIVE" }}
         tabKeys={["view"]}
-        tableCard
         searchPlaceholder={t("benefits.search")}
-        canvasPagination
-        canvasStates
         columns={columns}
-        cardsBelow="sm"
         cards={card}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         filterKeys={["view", "type", "modalityId"]}
-        filters={(p) => <BenefitFilters {...p} />}
+        sections={sections}
+        period
+        tabs={(p) => <BenefitTabs get={p.get} set={p.set} counts={p.counts} />}
         texts={(get) => ({ emptyTitle: t(`benefits.empty.${get("view")}.title`), emptyText: t(`benefits.empty.${get("view")}.text`) })}
         emptyAction={grantButton()}
       />

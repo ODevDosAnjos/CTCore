@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { DataTable, type Column } from "@/components/query/DataTable";
+import type { Column } from "@/components/query/DataTable";
+import { ListPage } from "@/components/query/ListPage";
+import type { Query } from "@/components/query/QueryPage";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { Person } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -14,10 +15,7 @@ import { ConfirmProofDialog, RefuseProofDialog } from "./ProofDialogs";
 import { ProofFeatured } from "./ProofFeatured";
 import { ProofCard, useSentDay, type Decision } from "./ProofRows";
 import { ProofReviewDialog } from "./ProofReviewDialog";
-import type { PaymentProof } from "./types";
 import { fetchPendingProofs } from "./usePaymentProofs";
-
-type Load = { state: "loading" } | { state: "error" } | { state: "forbidden" } | { state: "ok"; proofs: PaymentProof[] };
 
 function Content() {
   const { t } = useTranslation();
@@ -26,29 +24,25 @@ function Content() {
   const scope = useUnitScope();
   const { unitId } = useSelectedUnit();
   const [version, setVersion] = useState(0);
-  const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [featured, setFeatured] = useState<ProofGroup>();
   const [decision, setDecision] = useState<Decision>();
   const [reviewing, setReviewing] = useState<ProofGroup>();
-  const reload = () => {
-    setLoad({ state: "loading" });
-    setVersion((n) => n + 1);
-  };
-
-  useEffect(() => {
-    if (scope.status === "loading") return;
-    let alive = true;
-    fetchPendingProofs(unitId).then(
-      (proofs) => alive && setLoad({ state: "ok", proofs }),
-      (e: { status?: number }) => alive && setLoad({ state: e?.status === 403 ? "forbidden" : "error" }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [version, unitId, scope.status]);
-
-  const groups = useMemo(() => (load.state === "ok" ? groupProofs(load.proofs) : []), [load]);
+  const reload = () => setVersion((n) => n + 1);
   const handlers = { onDecide: setDecision, onReview: setReviewing };
-  const [featured, ...others] = groups;
+
+  // A fila é pequena (até 100 comprovantes); o servidor devolve tudo e a página é fatiada aqui, agrupando o comprovante de várias cobranças (D7).
+  // No computador o primeiro da fila vai em destaque e o resto na tabela; no celular todos viram cartões.
+  const fetchPage = useCallback(
+    async (q: Query) => {
+      void version;
+      const groups = groupProofs(await fetchPendingProofs(unitId));
+      const top = narrow ? undefined : groups[0];
+      setFeatured(top);
+      const rows = narrow ? groups : groups.slice(1);
+      return { rows: rows.slice((q.pagina - 1) * q.tamanho, q.pagina * q.tamanho), total: rows.length };
+    },
+    [version, unitId, narrow],
+  );
 
   const columns: Column<ProofGroup>[] = [
     { key: "student", label: t("paymentProofs.columns.student"), render: (g) => <Person name={g.studentName} size="sm" /> },
@@ -69,43 +63,32 @@ function Content() {
     },
   ];
 
-  let body;
-  if (load.state === "loading") body = <LoadingState variant="card" />;
-  else if (load.state === "error") body = <ErrorState variant="card" title={t("charges.errorTitle")} text={t("charges.errorText")} secondary={<SupportLink />} onRetry={reload} />;
-  else if (load.state === "forbidden") body = <ForbiddenState variant="card" />;
-  else if (groups.length === 0) body = <EmptyState variant="card" title={t("paymentProofs.emptyTitle")} text={t("paymentProofs.emptyText")} />;
-  else if (narrow)
-    body = (
-      <ul className="flex flex-col gap-3">
-        {groups.map((g) => (
-          <li key={g.key} className="rounded-md border p-3">
-            <ProofCard group={g} {...handlers} />
-          </li>
-        ))}
-      </ul>
-    );
-  else
-    body = (
-      <>
-        <ProofFeatured group={featured} {...handlers} />
-        {others.length > 0 && (
-          <section aria-labelledby="proofs-waiting" className="flex flex-col gap-3">
-            <h2 id="proofs-waiting" className="font-heading text-2xl font-semibold uppercase">
-              {t("paymentProofs.waiting")}
-            </h2>
-            <div className="overflow-hidden rounded-card border bg-card">
-              <DataTable columns={columns} rows={others} rowKey={(g) => g.key} order="" onOrder={() => {}} />
-            </div>
-          </section>
-        )}
-      </>
-    );
-
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t("paymentProofs.title")} />
       {!narrow && <p className="text-muted-foreground">{t("paymentProofs.intro")}</p>}
-      {body}
+      {featured && <ProofFeatured group={featured} {...handlers} />}
+      {scope.status !== "loading" && (
+        <ListPage
+          search={false}
+          header={() =>
+            featured ? (
+              <h2 id="proofs-waiting" className="font-heading text-2xl font-semibold uppercase">
+                {t("paymentProofs.waiting")}
+              </h2>
+            ) : null
+          }
+          columns={columns}
+          cards={(g) => <ProofCard group={g} {...handlers} />}
+          fetchPage={fetchPage}
+          rowKey={(g) => g.key}
+          onRowClick={setReviewing}
+          errorTitle={t("charges.errorTitle")}
+          errorText={t("charges.errorText")}
+          errorSecondary={<SupportLink />}
+          texts={{ emptyTitle: featured ? t("paymentProofs.noOthers") : t("paymentProofs.emptyTitle"), emptyText: featured ? undefined : t("paymentProofs.emptyText") }}
+        />
+      )}
       {decision?.mode === "confirm" && <ConfirmProofDialog proof={decision.proof} onClose={() => setDecision(undefined)} onDone={reload} />}
       {decision?.mode === "refuse" && <RefuseProofDialog proof={decision.proof} onClose={() => setDecision(undefined)} onDone={reload} />}
       {reviewing && <ProofReviewDialog group={reviewing} onClose={() => setReviewing(undefined)} onDone={reload} />}
