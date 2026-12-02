@@ -1,7 +1,7 @@
 # 650 — RNF-51 e 52 · Listas: filtros múltiplos, período, ordem, ações em "⋯", contraste e ficar na tela
 
 Origem: issue #650 (Sprint 10.5, autor `ODevDosAnjos`, com as alterações de 28/11/2026), RNF-51, RNF-52, RNF-59 e RNF-60 em `docs/especificacao/00-visao-geral.md`, RF-COB-01, RF-COM-01, RF-AGE-05, RF-ORG-02 e decisões 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Absorve a #567 (tabela base). Branch: `item/650-listas-modelo-filtros-ordem`.
-Tempos: especificar 3 min · construir 158 min (etapa 1: 51; etapa 2: 37; etapa 3: 70) · verificar 72 min (regressão 66; 3 rodadas) · correção 3 min (1 rodada) · entregar 13 min (2 rodadas; estimado, o início não foi anotado: 10 da entrega inicial e 3 da correção do CI, que começou às 03:47)
+Tempos: especificar 3 min · construir 158 min (etapa 1: 51; etapa 2: 37; etapa 3: 70) · verificar 76 min (regressão 70; 4 rodadas) · correção 3 min (1 rodada) · entregar 21 min (3 rodadas; estimado, o início não foi anotado: 10 da entrega inicial, 3 da correção do CI que começou às 03:47 e cerca de 8 da correção (3), que começou sem anotar a hora)
 
 ## 1. Objetivo
 
@@ -237,7 +237,8 @@ Achados: o obrigatório da rodada 1 está corrigido. Sugestões da rodada 1 mant
 ## Entrega
 
 - O que muda: modelo de lista `ListPage` (cabeçalho, busca, "Filtros" com escolha múltipla e período, "Colunas", abas com contagem, tabela em superfície com contraste, "⋯" por linha, rodapé único, barra de seleção sem ações) aplicado às listas de gestão; servidor aceita vários valores por filtro (`a,b`, no máximo 50) e período; ordem padrão pela criação, mais recente primeiro, exceto filas (pedidos, comprovantes, atrasados) e agendas; ao aprovar, recusar, salvar ou cancelar, a pessoa fica na tela com o aviso do resultado.
-- Verificação: rodada 2 `OK` no estado `2f70ac168584d85c2eb6c772caccd364df7f935a`. A rodada 1 reprovou só as referências de `modalidades-aviso` (Modalidades é tela do item e o "⋯" foi pedido); regeradas com `--update-snapshots` (4 PNG), conferidas sem o flag (24 de 24 com `configuracoes-modalidade`).
+- Verificação: rodada 4 `OK` no estado `0936425592ba33391085518855e5d7830145db4e`. A rodada 1 reprovou só as referências de `modalidades-aviso` (Modalidades é tela do item e o "⋯" foi pedido); regeradas com `--update-snapshots` (4 PNG), conferidas sem o flag (24 de 24 com `configuracoes-modalidade`).
+- Correção (3): o CI do PR #827 reprovou em `backend` (JaCoCo, pacote `billing` com 0,99 de linhas; helper `Charges.date` sem uso). Corrigido em `Charges.java` (helper e import removidos); `mvnw verify -Dit.test='ChargesIT,ChargesIsolationIT' -Djacoco.skip=true` → 14 de 14. A cobertura do `billing` fica para o CI do PR.
 - Decisões (registradas acima): D1 a D9. Desvio aceito: unidade, faixa, modalidade ou turma de outra organização ou inexistente responde 404, não lista vazia (CA3/CA17; confirmar com o dono). Recebimentos do dia ficou fora do `ListPage` (resumo de um dia, sem busca nem paginação).
 - Regressão local (verificação, rodada 2): aproveitada da rodada 1 (sem mudança de código). Só o CI roda `mvnw verify` completo, `test:cov`, `e2e` inteiro e a suíte visual inteira.
 - Instáveis: nenhum visto.
@@ -260,3 +261,18 @@ CI pegou o que o local não pegou: ITs de Alunos com ordem por nome e referênci
 Comandos: `git diff --stat fb1eae02 <estado>` → 10 arquivos, só os acima; `mvnw verify -Dit.test='StudentSealsIT,StudentReachIT' -Djacoco.skip=true` → 11 de 11 (2 + 9); `npm run test:visual:docker -- -g "vitrine|notificacoes|ficha-aluno-historico" --workers=2` (sem `--update-snapshots`) → 25 de 25. Lint, typecheck, build e testes unitários não repetidos: sem mudança de código de produto nem do front. Não rodou local (só CI): `mvnw verify` completo, `test:cov`, `e2e` inteiro, suíte visual inteira.
 Instáveis: nenhum visto (`ficha-aluno-historico 390 claro` passou).
 Achados: nenhum obrigatório. Os ajustes só passam a ordenar por nome nos helpers de teste (a ordem padrão agora é a criação, D3), sem enfraquecer a conferência de quem aparece. Sugestões da rodada 1 mantidas.
+
+### Correção da entrega (2)
+- CI do PR #827 reprovou em `backend`: JaCoCo, pacote `billing` com 0,99 de linhas cobertas (exige 1,00); os 1004 testes passaram. Causa: produto (o helper privado `Charges.date` ficou sem uso depois que o período passou para `MultiFilter.period`, e as linhas mortas derrubaram a cobertura). O local não pegou: `mvnw verify` completo com JaCoCo é só do CI.
+- Achado corrigido — arquivos: `backend/src/main/java/br/com/ctcore/billing/Charges.java` (removidos `date` e o import de `DateTimeParseException`) — prova: `mvnw verify -Dit.test='ChargesIT,ChargesIsolationIT' -Djacoco.skip=true` → verde (12 + 2). A cobertura do pacote `billing` é conferida pelo CI do PR.
+CI pegou o que o local não pegou: código morto em `billing` reprovando o JaCoCo (100%).
+
+### Rodada 4 — OK — 2026-12-02, estado 0936425592ba33391085518855e5d7830145db4e (pasta de trabalho depois da correção da entrega (2); título ajustado pelo maestro, sem mudança de código)
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA17 | PASSOU | mantido da rodada 3 (desde então só mudou `Charges.java`: removidos o helper privado `date` e o import `DateTimeParseException`, sem uso; nada mais referencia `date(` nem `DateTimeParseException` no arquivo) |
+
+Comandos: `git diff HEAD` → só `Charges.java` (-10 linhas) e o arquivo do item; `mvnw verify -Dit.test='ChargesIT,ChargesIsolationIT' -Djacoco.skip=true` → 14 de 14, BUILD SUCCESS (compila, sem referência ao helper removido). Não rodou local (só CI): JaCoCo do pacote `billing` (100%), `mvnw verify` completo, `test:cov`, `e2e` inteiro, suíte visual inteira.
+Instáveis: nenhum visto.
+Achados: nenhum obrigatório. Sugestões da rodada 1 mantidas.

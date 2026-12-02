@@ -17,7 +17,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -244,15 +243,6 @@ public class Charges {
             case "IN_REVIEW" -> "c.status = 'IN_REVIEW'";
             default -> PAID_MONTH;
         };
-    }
-
-    private static LocalDate date(String field, String value) {
-        if (value == null) return null;
-        try {
-            return LocalDate.parse(value);
-        } catch (DateTimeParseException e) {
-            throw new ApiValidationException(field, "data inválida");
-        }
     }
 
     private void exists(String table, UUID org, UUID id) {
