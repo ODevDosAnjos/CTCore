@@ -51,5 +51,4 @@ export const EXCECOES: Excecao[] = [
   { arquivo: "features/units/NewUnitPage.tsx", componente: "Card", classes: ["gap-5"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/units/UnitModalitiesSection.tsx", componente: "BlockedNotice", classes: ["mt-3"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/units/UnitModalitiesSection.tsx", componente: "Checkbox", classes: ["mt-[3px]"], motivo: MOTIVO, issue: "817" },
-  { arquivo: "features/units/UnitsPage.tsx", componente: "Card", classes: ["p-0"], motivo: MOTIVO, issue: "817" },
 ];

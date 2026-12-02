@@ -48,6 +48,36 @@ class AnnouncementsIT extends AnnouncementBase {
     }
 
     @Test
+    @DisplayName("RNF-51: tipo, turma e unidade em lista (OU, sem repetir), ordem pela criação, período e 50 valores; fora do alcance some")
+    void multiFilters() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal coordinator = account(t, Role.COORDINATOR);
+        UUID second = secondUnit(t);
+        UUID teacher = teacher(t, null);
+        UUID klass = klass(t, "Turma Sintetica", teacher);
+        announcement(t, coordinator, "CLASS", t.unitId(), klass, "CANCELED_CLASS", "Primeiro", null, "2026-10-01T15:00:00Z");
+        announcement(t, coordinator, "UNIT", second, null, "GENERAL", "Segundo", null, "2026-10-09T15:00:00Z");
+        announcement(t, coordinator, "UNIT", t.unitId(), null, "NO_CLASS_DAY", "Terceiro", null, "2026-10-05T15:00:00Z");
+        // D3: sem ordem, o último criado vem primeiro, qualquer que seja a data de envio
+        assertThat(titles("", coordinator)).containsExactly("Terceiro", "Segundo", "Primeiro");
+        assertThat(titles("?type=CANCELED_CLASS,GENERAL", coordinator)).containsExactly("Segundo", "Primeiro");
+        assertThat(titles("?type=CANCELED_CLASS,GENERAL&unitId=" + second + "," + t.unitId() + "&classId=" + klass + "," + UUID.randomUUID(), coordinator)).containsExactly("Primeiro");
+        assertThat(titles("?unitId=" + second + "," + t.unitId(), coordinator)).hasSize(3);
+        // R4: período pelo envio, até 366 dias
+        assertThat(titles("?from=2026-10-02&to=2026-10-06", coordinator)).containsExactly("Terceiro");
+        assertThat(send(HttpMethod.GET, "/announcements?from=2026-10-06&to=2026-10-02", coordinator).getStatus()).isEqualTo(400);
+        assertThat(send(HttpMethod.GET, "/announcements?from=2025-01-01&to=2026-12-31", coordinator).getStatus()).isEqualTo(400);
+        assertThat(send(HttpMethod.GET, "/announcements?type=NOPE,GENERAL", coordinator).getStatus()).isEqualTo(400);
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        assertThat(send(HttpMethod.GET, "/announcements?classId=" + many, coordinator).getStatus()).isEqualTo(400);
+        // R3, R17: unidade fora do alcance do Administrador some do resultado, sem erro; unidade de outra organização é 404
+        AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
+        assertThat(titles("?unitId=" + second + "," + t.unitId() + "&sort=date,desc", admin)).containsExactly("Terceiro", "Primeiro");
+        assertThat(titles("?unitId=" + second, admin)).isEmpty();
+        assertThat(send(HttpMethod.GET, "/announcements?unitId=" + tenant().unitId(), coordinator).getStatus()).isEqualTo(404);
+    }
+
+    @Test
     @DisplayName("CA4 e CA6: pinnedUntil em ISO ou nulo; estimatedRecipients só no agendado (pessoas que receberiam hoje) e nulo no enviado")
     void pinnedAndEstimate() throws Exception {
         Tenant t = tenant();
@@ -59,7 +89,7 @@ class AnnouncementsIT extends AnnouncementBase {
         UUID sent = sentToUnit(t, coordinator, "Enviado", "2026-10-05T15:00:00Z");
         adminJdbc().update("update announcement set pinned_until = date '2026-10-17' where id = ?", sent);
 
-        JsonNode items = ok(send(HttpMethod.GET, "/announcements", coordinator), 200).get("items");
+        JsonNode items = ok(send(HttpMethod.GET, "/announcements?sort=date,desc", coordinator), 200).get("items");
         assertThat(items.get(0).get("title").asText()).isEqualTo("Agendado");
         assertThat(items.get(0).get("estimatedRecipients").asInt()).isEqualTo(2);
         assertThat(items.get(0).get("pinnedUntil").isNull()).isTrue();
@@ -118,8 +148,8 @@ class AnnouncementsIT extends AnnouncementBase {
         sentToUnit(t, coordinator, "Unidade 1", "2026-10-05T15:00:00Z");
         announcement(t, coordinator, "UNIT", second, null, "GENERAL", "Unidade 2", null, "2026-10-04T15:00:00Z");
         announcement(t, coordinator, "ORGANIZATION", null, null, "GENERAL", "Todas", null, "2026-10-03T15:00:00Z");
-        assertThat(titles("", coordinator)).containsExactly("Unidade 1", "Unidade 2", "Todas");
-        assertThat(ok(send(HttpMethod.GET, "/announcements", coordinator), 200).get("items").get(2).get("target").get("name").isNull()).isTrue();
+        assertThat(titles("?sort=date,desc", coordinator)).containsExactly("Unidade 1", "Unidade 2", "Todas");
+        assertThat(ok(send(HttpMethod.GET, "/announcements?sort=date,desc", coordinator), 200).get("items").get(2).get("target").get("name").isNull()).isTrue();
         assertThat(titles("", accountIn(t, Role.ADMINISTRATOR, t.unitId()))).containsExactly("Unidade 1");
         assertThat(titles("", accountIn(t, Role.ADMINISTRATOR, second))).containsExactly("Unidade 2");
     }
@@ -138,7 +168,7 @@ class AnnouncementsIT extends AnnouncementBase {
         announcement(t, coordinator, "CLASS", t.unitId(), assisted, "GENERAL", "Da turma auxiliar", null, "2026-10-05T13:00:00Z");
         sentToUnit(t, teacher, "Enviado por mim", "2026-10-05T12:00:00Z");
         sentToUnit(t, coordinator, "Da unidade", "2026-10-05T11:00:00Z");
-        assertThat(titles("", teacher)).containsExactly("Da minha turma", "Da turma auxiliar", "Enviado por mim");
+        assertThat(titles("?sort=date,desc", teacher)).containsExactly("Da minha turma", "Da turma auxiliar", "Enviado por mim");
         assertThat(titles("?classId=" + theirs, teacher)).isEmpty();
         adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", t.unitId());
         assertThat(send(HttpMethod.GET, "/announcements", teacher).getStatus()).isEqualTo(403);

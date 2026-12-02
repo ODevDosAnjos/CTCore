@@ -4,7 +4,8 @@ import { Plus } from "lucide-react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
 import { RowCard } from "@/components/query/RowCard";
-import { QueryPage, type Query } from "@/components/query/QueryPage";
+import { ListPage } from "@/components/query/ListPage";
+import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { ModalityDot } from "@/components/ui/modality-dot";
@@ -14,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
-import { TeacherFilters } from "./TeacherFilters";
+import { TeacherTabs, useTeacherSections } from "./TeacherFilters";
 import { TeacherFormDialog } from "./TeacherFormDialog";
 import { fetchTeachers, type Teacher } from "./useTeachers";
 import { PageHeader } from "@/components/ui/page-header";
@@ -120,6 +121,7 @@ function Content() {
   const { unitId, all: allUnits } = useSelectedUnit();
   const fetchPage = useCallback((q: Query) => fetchTeachers(q, unitId), [unitId]);
   const [creating, setCreating] = useState(false);
+  const sections = useTeacherSections(allUnits);
   const { permissions } = usePermissions();
   const canWrite = !!permissions && permissions.TEACHERS !== "NONE";
   const header = () => (
@@ -137,19 +139,18 @@ function Content() {
   );
   return (
     <div className="flex flex-col gap-4">
-      <QueryPage
+      <ListPage
         header={header}
         defaultFilters={{ status: "ACTIVE" }}
         onRowClick={(r) => void navigate({ pathname: `/professores/${r.id}`, search })}
-        canvasStates
         searchPlaceholder={t("teachers.search")}
         columns={columns(t, search)}
-        cardsBelow="sm"
         cards={card(t, search)}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         filterKeys={["modalityId", "unitId", "status"]}
-        filters={(p) => <TeacherFilters {...p} showUnit={allUnits} />}
+        sections={sections}
+        tabs={(p) => <TeacherTabs get={p.get} set={p.set} counts={p.counts} />}
       />
       <TeacherFormDialog
         open={creating}

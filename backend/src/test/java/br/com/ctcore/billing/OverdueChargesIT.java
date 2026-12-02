@@ -149,6 +149,11 @@ class OverdueChargesIT extends ChargeActionsBase {
         charge(t, second, s, today().minusDays(6), 200, "OPEN");
         assertThat(items("", admin)).extracting(i -> i.get("id").asText()).containsExactly(mine.toString());
         assertThat(items("?unitId=" + second, admin)).isEmpty();
+        // RNF-51: várias unidades; a de fora do alcance some do resultado, sem erro
+        assertThat(items("?unitId=" + second + "," + t.unitId(), admin)).extracting(i -> i.get("id").asText()).containsExactly(mine.toString());
+        assertThat(items("?unitId=" + second + "," + t.unitId(), account(t, Role.COORDINATOR))).hasSize(2);
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        assertThat(send(HttpMethod.GET, "/charges/overdue?unitId=" + many, null, admin).getStatus()).isEqualTo(400);
         var nobody = new br.com.ctcore.identity.AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
         assertThat(items("", nobody)).isEmpty();
     }

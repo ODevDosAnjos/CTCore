@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate } from "react-router";
-import { Card } from "@/components/Card";
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { Link, Navigate, useNavigate } from "react-router";
+import type { Column } from "@/components/query/DataTable";
+import { ListPage } from "@/components/query/ListPage";
+import type { Query } from "@/components/query/QueryPage";
+import { RowCard } from "@/components/query/RowCard";
+import { RowMenu } from "@/components/query/RowMenu";
+import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { ComingSoon } from "@/components/ui/coming-soon";
@@ -15,12 +19,10 @@ import { DeactivateUnitDialog } from "./DeactivateUnitDialog";
 import { useSelectedUnit, useUnitScope } from "./UnitScopeProvider";
 import { MAX_UNITS, useUnits, type UnitSummary } from "./useUnits";
 
-const HEAD = "px-4 py-3 font-medium text-muted-foreground";
-const CELL = "px-4 py-3 align-middle";
-
 function Content() {
   const { t } = useTranslation();
   const api = useUnits();
+  const navigate = useNavigate();
   const { state } = useSession();
   const session = state.status === "ready" ? state.session : undefined;
   // RF-ORG-02: criar e desativar são só do Coordenador (a barreira é o servidor).
@@ -28,19 +30,50 @@ function Content() {
   const [deactivating, setDeactivating] = useState<UnitSummary | null>(null);
   const { unitId: topUnit } = useSelectedUnit();
   const { allUnits } = useUnitScope();
+  const units = api.units;
+  // A lista é pequena (até 10 unidades) e vem inteira; a página é fatiada aqui.
+  const fetchPage = useCallback(async (q: Query) => ({ rows: (units ?? []).slice((q.pagina - 1) * q.tamanho, q.pagina * q.tamanho), total: (units ?? []).length }), [units]);
   if (api.status === "loading") return <LoadingState />;
   if (api.status === "forbidden") return <ForbiddenState />;
-  if (!api.units) return <ErrorState onRetry={api.retry} />;
+  if (!units) return <ErrorState onRetry={api.retry} />;
 
-  const units = api.units;
   // Item 746 (D6): o Administrador de uma unidade só, e ativa, vai direto a ela, sem a lista no histórico.
   if (!coordinator && units.length === 1 && units[0].active) return <Navigate to={hrefOf("unitSettings", { id: units[0].id })} replace />;
   // RF-ORG-02: com uma unidade escolhida no topo, abre direto a configuração dela; a lista é de "Todas as unidades".
   // Sem "Todas" no seletor (uma só unidade ao alcance, RN-ORG-04) a lista é o único caminho para "Nova unidade": não redireciona.
   if (allUnits && topUnit && units.some((u) => u.id === topUnit && u.active)) return <Navigate to={hrefOf("unitSettings", { id: topUnit })} replace />;
   const active = units.filter((u) => u.active);
-  const sr = (u: UnitSummary) => <span className="sr-only"> {u.name}</span>;
   const full = coordinator && units.length >= MAX_UNITS;
+  const statusBadge = (u: UnitSummary) => (
+    <StatusBadge status={u.active ? "ACTIVE" : "INACTIVE"} label={u.active ? t("units.active") : u.deactivatedAt ? t("units.inactiveOn", { date: formatDate(u.deactivatedAt) }) : t("units.inactive")} />
+  );
+  // RNF-51: a linha da unidade ativa abre a configuração; "Desativar" fica no menu "⋯" (só do Coordenador); a desativada tem o histórico, em breve.
+  const actions = (u: UnitSummary) =>
+    u.active ? (
+      coordinator && <RowMenu always label={t("units.menuLabel", { name: u.name })} actions={[{ key: "deactivate", label: t("units.deactivate.menu"), danger: true, onSelect: () => setDeactivating(u) }]} />
+    ) : (
+      <ComingSoon variant="button" label={t("units.history")} />
+    );
+  const columns: Column<UnitSummary>[] = [
+    {
+      key: "name",
+      label: t("units.unit"),
+      render: (u) =>
+        u.active ? (
+          <Link to={hrefOf("unitSettings", { id: u.id })} className="inline-flex min-h-11 items-center font-medium underline-offset-2 hover:underline">
+            {u.name}
+          </Link>
+        ) : (
+          <span className="font-medium">{u.name}</span>
+        ),
+    },
+    { key: "city", label: t("units.city"), render: (u) => u.city ?? t("units.noCity") },
+    { key: "activeStudents", label: t("units.activeStudents"), numeric: true, render: (u) => u.activeStudents },
+    { key: "administrators", label: t("units.administrators"), render: (u) => (u.administrators.length ? u.administrators.map((a) => a.name).join(", ") : t("units.noAdministrators")) },
+    { key: "status", label: t("units.status"), render: statusBadge },
+    { key: "shortName", label: t("units.shortName"), render: (u) => <span className="font-mono text-xs">{u.shortName}</span> },
+    { key: "actions", label: t("units.actions"), hideLabel: true, render: actions },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -67,89 +100,27 @@ function Content() {
           {t("units.limitReached")}
         </p>
       )}
-      {units.length === 0 ? (
-        <EmptyState title={t("units.emptyTitle")} text={t("units.emptyText")} />
-      ) : (
-        <>
-          <Card className="overflow-hidden p-0">
-            <div className="relative overflow-x-auto">
-              <table aria-label={t("units.tableLabel")} className="w-full text-left text-sm">
-                <thead className="border-b border-divider bg-surface-soft">
-                  <tr>
-                    <th scope="col" className={HEAD}>
-                      {t("units.unit")}
-                    </th>
-                    <th scope="col" className={HEAD}>
-                      {t("units.city")}
-                    </th>
-                    <th scope="col" className={`${HEAD} text-right`}>
-                      {t("units.activeStudents")}
-                    </th>
-                    <th scope="col" className={HEAD}>
-                      {t("units.administrators")}
-                    </th>
-                    <th scope="col" className={HEAD}>
-                      {t("units.status")}
-                    </th>
-                    <th scope="col" className={HEAD}>
-                      {t("units.shortName")}
-                    </th>
-                    <th scope="col" className={HEAD}>
-                      <span className="sr-only">{t("units.actions")}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {units.map((u) => (
-                    <tr key={u.id} className="border-b border-divider last:border-b-0">
-                      <td className={`${CELL} font-medium`}>{u.name}</td>
-                      <td className={CELL}>{u.city ?? t("units.noCity")}</td>
-                      <td className={`${CELL} text-right tabular-nums`}>{u.activeStudents}</td>
-                      <td className={CELL}>{u.administrators.length ? u.administrators.map((a) => a.name).join(", ") : t("units.noAdministrators")}</td>
-                      <td className={CELL}>
-                        <StatusBadge
-                          status={u.active ? "ACTIVE" : "INACTIVE"}
-                          label={
-                            u.active
-                              ? t("units.active")
-                              : u.deactivatedAt
-                                ? t("units.inactiveOn", {
-                                    date: formatDate(u.deactivatedAt),
-                                  })
-                                : t("units.inactive")
-                          }
-                        />
-                      </td>
-                      <td className={`${CELL} font-mono text-xs`}>{u.shortName}</td>
-                      <td className={`${CELL} text-right`}>
-                        {u.active ? (
-                          <Button asChild variant="secondary" size="sm">
-                            <Link to={hrefOf("unitSettings", { id: u.id })}>
-                              {t("units.open")}
-                              {sr(u)}
-                            </Link>
-                          </Button>
-                        ) : (
-                          <ComingSoon variant="button" label={t("units.history")} />
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-          {coordinator && (
-            <div className="flex flex-wrap gap-2">
-              {active.map((u) => (
-                <Button key={u.id} variant="danger" size="sm" onClick={() => setDeactivating(u)}>
-                  {t("units.deactivate.button", { name: u.name })}
-                </Button>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+      <ListPage
+        search={false}
+        columns={columns}
+        cards={(u) => (
+          <RowCard
+            title={u.active ? <Link to={hrefOf("unitSettings", { id: u.id })} className="inline-flex min-h-11 items-center font-medium">{u.name}</Link> : u.name}
+            meta={
+              <>
+                <span>{u.city ?? t("units.noCity")}</span>
+                <span>{t("units.studentsLine", { count: u.activeStudents })}</span>
+              </>
+            }
+            badge={statusBadge(u)}
+            action={actions(u)}
+          />
+        )}
+        fetchPage={fetchPage}
+        rowKey={(u) => u.id}
+        onRowClick={(u) => u.active && void navigate(hrefOf("unitSettings", { id: u.id }))}
+        texts={{ emptyTitle: t("units.emptyTitle"), emptyText: t("units.emptyText") }}
+      />
       <DeactivateUnitDialog
         unit={deactivating}
         onlyActive={active.length === 1}

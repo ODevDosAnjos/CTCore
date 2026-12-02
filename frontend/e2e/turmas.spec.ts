@@ -14,7 +14,7 @@ test("@critical Coordenador filtra a lista de turmas", async ({ page }) => {
   // A modalidade só aparece no filtro depois de ativa na organização.
   await open(page, "/configuracoes/modalidades");
   await page.locator("section", { has: page.getByRole("heading", { name: "Disponíveis para ativar" }) }).getByRole("button", { name: /Ativar\s*Judô/ }).click();
-  await expect(page.getByRole("button", { name: /Desativar\s*Judô/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ações de Judô" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await nav.getByText("Operação", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Turmas" })).toBeVisible();
@@ -23,14 +23,16 @@ test("@critical Coordenador filtra a lista de turmas", async ({ page }) => {
   await expect(page.getByText("Jiu-Jitsu Adulto")).toBeVisible();
   await expect(page.getByText("Judô Infantil")).toBeVisible();
 
-  await page.getByRole("button", { name: /^Dia/ }).click();
-  await page.getByRole("option", { name: "Terça-feira" }).click();
+  // RNF-51: os filtros ficam no botão "Filtros", com escolha múltipla, e vão para o endereço.
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  const filtros = page.getByRole("dialog", { name: "Filtros" });
+  await filtros.getByRole("group", { name: "Dia" }).getByRole("checkbox", { name: "Terça-feira" }).click();
   await expect(page.getByText("Judô Infantil")).toBeVisible();
   await expect(page.getByText("Jiu-Jitsu Adulto")).toHaveCount(0);
 
-  await page.getByRole("button", { name: /^Modalidade/ }).click();
-  await page.getByRole("option", { name: "Judô" }).click();
+  await filtros.getByRole("group", { name: "Modalidade" }).getByRole("checkbox", { name: "Judô" }).click();
   await expect(page.getByText("Judô Infantil")).toBeVisible();
+  await expect(page).toHaveURL(/weekday=2/);
 });
 
 // RF-TUR-02: o Coordenador entra no painel de uma turma da lista, desativa e vê o selo "Desativada".

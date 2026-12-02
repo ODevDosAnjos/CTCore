@@ -3,6 +3,7 @@ package br.com.ctcore.trainingclass;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -34,11 +35,11 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class TrainingClasses {
-    static final Set<String> SORT = Set.of("name");
+    static final Set<String> SORT = Set.of("name", "createdAt");
     static final int BLOCKERS = 5;
     private static final Set<String> STATUSES = Set.of("ACTIVE", "INACTIVE");
 
-    public record Filter(String q, UUID modalityId, UUID teacherId, UUID ageRangeId, Integer weekday, UUID unitId, String status) {}
+    public record Filter(String q, List<UUID> modalityId, List<UUID> teacherId, List<UUID> ageRangeId, List<Integer> weekday, List<UUID> unitId, String status) {}
 
     public record Ref(UUID id, String name) {}
 
@@ -91,10 +92,15 @@ public class TrainingClasses {
         requireAccess(who);
         String st = f.status() == null || f.status().isBlank() ? null : f.status().strip().toUpperCase(Locale.ROOT);
         if (st != null && !STATUSES.contains(st)) throw new ApiValidationException("status", "valor inválido");
-        if (f.weekday() != null && (f.weekday() < 1 || f.weekday() > 7)) throw new ApiValidationException("weekday", "deve ser de 1 a 7");
+        List<UUID> modalityIds = MultiFilter.of("modalityId", f.modalityId()), teacherIds = MultiFilter.of("teacherId", f.teacherId());
+        List<UUID> ageRangeIds = MultiFilter.of("ageRangeId", f.ageRangeId()), unitWanted = MultiFilter.of("unitId", f.unitId());
+        List<Integer> weekdays = MultiFilter.of("weekday", f.weekday());
+        if (weekdays != null && weekdays.stream().anyMatch(d -> d == null || d < 1 || d > 7)) throw new ApiValidationException("weekday", "deve ser de 1 a 7");
         boolean admin = who.role() == Role.ADMINISTRATOR;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-        if (admin && (reach.isEmpty() || f.unitId() != null && !reach.contains(f.unitId()))) return new ClassList(List.of(), page.page(), page.size(), 0, new Counts(0, 0));
+        // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
+        List<UUID> unitIds = admin ? MultiFilter.within(unitWanted, reach) : unitWanted;
+        if (admin && (reach.isEmpty() || unitIds != null && unitIds.isEmpty())) return new ClassList(List.of(), page.page(), page.size(), 0, new Counts(0, 0));
 
         StringBuilder where = new StringBuilder("c.organization_id = :org");
         Map<String, Object> params = new HashMap<>();
@@ -103,25 +109,25 @@ public class TrainingClasses {
             where.append(" and c.name_key like :q escape '\\'");
             params.put("q", "%" + Modalities.normalize(f.q()).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
         }
-        if (f.modalityId() != null) {
-            where.append(" and c.modality_id = :modality");
-            params.put("modality", f.modalityId());
+        if (modalityIds != null) {
+            where.append(" and c.modality_id in (:modality)");
+            params.put("modality", modalityIds);
         }
-        if (f.teacherId() != null) {
-            where.append(" and (c.head_teacher_id = :teacher or exists (select 1 from training_class_assistant a where a.class_id = c.id and a.teacher_id = :teacher))");
-            params.put("teacher", f.teacherId());
+        if (teacherIds != null) {
+            where.append(" and (c.head_teacher_id in (:teacher) or exists (select 1 from training_class_assistant a where a.class_id = c.id and a.teacher_id in (:teacher)))");
+            params.put("teacher", teacherIds);
         }
-        if (f.ageRangeId() != null) {
-            where.append(" and c.age_range_id = :ageRange");
-            params.put("ageRange", f.ageRangeId());
+        if (ageRangeIds != null) {
+            where.append(" and c.age_range_id in (:ageRange)");
+            params.put("ageRange", ageRangeIds);
         }
-        if (f.weekday() != null) {
-            where.append(" and exists (select 1 from training_class_schedule s where s.class_id = c.id and s.weekday = :weekday)");
-            params.put("weekday", f.weekday());
+        if (weekdays != null) {
+            where.append(" and exists (select 1 from training_class_schedule s where s.class_id = c.id and s.weekday in (:weekday))");
+            params.put("weekday", weekdays);
         }
-        if (f.unitId() != null) {
-            where.append(" and c.unit_id = :unit");
-            params.put("unit", f.unitId());
+        if (unitIds != null) {
+            where.append(" and c.unit_id in (:unit)");
+            params.put("unit", unitIds);
         }
         if (st != null) {
             where.append(" and c.status = :status");
@@ -131,7 +137,10 @@ public class TrainingClasses {
             where.append(" and c.unit_id in (:reach)");
             params.put("reach", reach);
         }
-        String order = page.sort() != null && page.sort().desc() ? "c.name_key desc, c.name desc, c.id desc" : "c.name_key, c.name, c.id";
+        // D3: a ordem padrão é a criação, mais recente primeiro; "name" ordena pelo nome. O id desempata.
+        var sort = page.sort() == null ? new PageRequest.Sort("createdAt", true) : page.sort();
+        String dir = sort.desc() ? " desc" : " asc";
+        String order = ("name".equals(sort.field()) ? "c.name_key" + dir + ", c.name" + dir : "c.created_at" + dir) + ", c.id" + dir;
 
         Loaded loaded = transactions.execute(() -> {
             long total = jdbc.sql("select count(*) from training_class c where " + where).params(params).query(Long.class).single();
@@ -152,10 +161,10 @@ public class TrainingClasses {
             Map<UUID, Integer> counts = new HashMap<>();
             heads.forEach(h -> counts.put(h.id(), activeStudents(h.id())));
             // Contagem do subtítulo: alcance e unidade escolhida, sem os demais filtros.
-            String scope = "c.organization_id = :org" + (f.unitId() != null ? " and c.unit_id = :unit" : "") + (admin ? " and c.unit_id in (:reach)" : "");
+            String scope = "c.organization_id = :org" + (unitIds != null ? " and c.unit_id in (:unit)" : "") + (admin ? " and c.unit_id in (:reach)" : "");
             Map<String, Object> scopeParams = new HashMap<>();
             scopeParams.put("org", who.organizationId());
-            if (f.unitId() != null) scopeParams.put("unit", f.unitId());
+            if (unitIds != null) scopeParams.put("unit", unitIds);
             if (admin) scopeParams.put("reach", reach);
             long[] byStatus = jdbc.sql("select count(*) filter (where c.status = 'ACTIVE'), count(*) filter (where c.status = 'INACTIVE') from training_class c where " + scope)
                     .params(scopeParams).query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();

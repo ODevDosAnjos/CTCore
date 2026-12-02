@@ -1,18 +1,18 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
-import { DataTable, type Column } from "@/components/query/DataTable";
+import { csv, type FilterSection } from "@/components/query/FilterMenu";
+import { ListPage } from "@/components/query/ListPage";
+import type { Column } from "@/components/query/DataTable";
+import type { Query } from "@/components/query/QueryPage";
 import { RowCard } from "@/components/query/RowCard";
-import { useBelowSm } from "@/components/query/useBelowSm";
+import { RowMenu } from "@/components/query/RowMenu";
 import { RelativeDate } from "@/components/RelativeDate";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Avatar, Person } from "@/components/ui/avatar";
-import { useQueryParams } from "@/components/query/useQueryParams";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { PillFilter } from "@/components/ui/pill-filter";
-import { SearchBox } from "@/components/ui/search-box";
 import { useToast } from "@/components/ui/toast";
 import { formatCurrency } from "@/lib/format";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
@@ -26,49 +26,50 @@ const list = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }
 function Content() {
   const { t } = useTranslation();
   const api = useUsers();
-  const narrow = useBelowSm();
   const { units } = useUnitScope();
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState<StaffUser | null>(null);
   const [deactivating, setDeactivating] = useState<StaffUser | null>(null);
   const toast = useToast();
-  const [resending, setResending] = useState<string>();
-  // R7: busca e filtros no endereço, pelo roteador.
-  const { get, set, clear } = useQueryParams();
-  const q = get("q");
-  const unit = get("unidade");
-  const status = get("situacao");
+  const users = api.users;
+
+  // D1: busca e filtros no cliente (a lista do servidor já vem inteira, até 200 vínculos); a página é fatiada aqui. Sem situação escolhida, os desligados ficam de fora.
+  const fetchPage = useCallback(
+    async (q: Query) => {
+      const needle = q.q.trim().toLowerCase();
+      const status = csv(q.filtros.situacao ?? "");
+      const unit = csv(q.filtros.unidade ?? "");
+      const shown = (users ?? []).filter(
+        (u) =>
+          (status.length > 0 ? status.includes(u.status) : u.status !== "ENDED") &&
+          (unit.length === 0 || u.units.some((x) => unit.includes(x.id))) &&
+          (!needle || u.name.toLowerCase().includes(needle) || u.email.toLowerCase().includes(needle)),
+      );
+      return { rows: shown.slice((q.pagina - 1) * q.tamanho, q.pagina * q.tamanho), total: shown.length };
+    },
+    [users],
+  );
   if (api.status === "loading") return <LoadingState />;
   if (api.status === "forbidden") return <ForbiddenState />;
-  if (!api.users) return <ErrorState onRetry={api.retry} />;
+  if (!users) return <ErrorState onRetry={api.retry} />;
 
-  const users = api.users;
   const done = (key: string) => () => {
     toast.success(t(key));
     void api.refresh();
   };
   async function resend(u: StaffUser) {
-    setResending(u.linkId);
     try {
       await resendInvite(u.linkId);
       toast.success(t("administrators.resendDone"));
     } catch {
       toast.error(t("administrators.resendError"));
-    } finally {
-      setResending(undefined);
     }
   }
 
-  // D1: busca e filtros no cliente; a lista do servidor já vem inteira (até 200 vínculos).
-  const needle = q.trim().toLowerCase();
-  const shown = users.filter(
-    (u) =>
-      (status ? u.status === status : u.status !== "ENDED") &&
-      (!unit || u.units.some((x) => x.id === unit)) &&
-      (!needle || u.name.toLowerCase().includes(needle) || u.email.toLowerCase().includes(needle)),
-  );
-
-  const sr = (u: StaffUser) => <span className="sr-only"> {u.name}</span>;
+  const sections: FilterSection[] = [
+    { key: "unidade", label: t("administrators.filter.unit"), options: units.map((u) => ({ id: u.id, name: u.name })) },
+    { key: "situacao", label: t("administrators.filter.status"), options: ["ACTIVE", "PENDING"].map((id) => ({ id, name: t(`administrators.filters.${id}`) })) },
+  ];
   const statusBadge = (u: StaffUser) =>
     u.status === "PENDING" ? <Badge tone="info">{t("administrators.statuses.PENDING")}</Badge> : <StatusBadge status={u.status} label={t(`administrators.statuses.${u.status}`)} />;
   // RN-ASS-21: o servidor diz quantas vagas a linha ocupa; aqui só se multiplica.
@@ -76,26 +77,17 @@ function Content() {
     u.status === "PENDING" ? t("administrators.cost.pending") : u.seats === 0 ? t("administrators.cost.free") : t("administrators.cost.perMonth", { value: formatCurrency(u.seats * api.price) });
   const total = users.filter((u) => u.status === "ACTIVE").reduce((n, u) => n + u.seats, 0) * api.price;
   const unitNames = (u: StaffUser) => list.format(u.units.map((x) => x.name));
+  // RNF-51: Reenviar convite (só no convite), Editar unidades e Desativar (vermelho, por último) ficam no menu "⋯".
   const actions = (u: StaffUser) =>
     u.canManage && (
-      <div className="flex flex-wrap gap-1">
-        {u.status === "PENDING" && (
-          <Button variant="ghost" size="sm" loading={resending === u.linkId} onClick={() => void resend(u)}>
-            {t("administrators.resend")}
-            {sr(u)}
-          </Button>
-        )}
-        {(
-          <Button variant="ghost" size="sm" onClick={() => setEditing(u)}>
-            {t("administrators.editUnits.button")}
-            {sr(u)}
-          </Button>
-        )}
-        <Button variant="ghost" size="sm" onClick={() => setDeactivating(u)}>
-          {t("administrators.deactivate.button")}
-          {sr(u)}
-        </Button>
-      </div>
+      <RowMenu
+        label={t("administrators.menuLabel", { name: u.name })}
+        actions={[
+          ...(u.status === "PENDING" ? [{ key: "resend", label: t("administrators.resend"), onSelect: () => void resend(u) }] : []),
+          { key: "units", label: t("administrators.editUnits.button"), onSelect: () => setEditing(u) },
+          { key: "deactivate", label: t("administrators.deactivate.button"), danger: true, onSelect: () => setDeactivating(u) },
+        ]}
+      />
     );
   const columns: Column<StaffUser>[] = [
     { key: "name", label: t("administrators.person"), render: (u) => <Person size="sm" name={u.name} secondary={u.email} /> },
@@ -115,65 +107,37 @@ function Content() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={t("administrators.title")}
-        className="max-sm:[&>div:last-child]:w-full"
-        actions={
-          <>
-            {users.length > 0 && invite}
-          </>
-        }
-      />
+      <PageHeader title={t("administrators.title")} className="max-sm:[&>div:last-child]:w-full" actions={users.length > 0 && invite} />
       <p className="text-sm text-muted-foreground">{t("administrators.total", { total: formatCurrency(total) })}</p>
       {users.length === 0 ? (
         <EmptyState title={t("administrators.emptyTitle")} text={t("administrators.emptyText")} action={<Button onClick={() => setInviting(true)}>{t("administrators.invite.button")}</Button>} />
       ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            <SearchBox className="w-full sm:w-[260px]" value={q} onChange={(v) => set({ q: v }, true)} placeholder={t("administrators.search")} />
-                        <PillFilter label={t("administrators.filter.unit")} value={unit} onChange={(v) => set({ unidade: v })} allLabel={t("administrators.filter.allUnits")} options={units.map((u) => ({ id: u.id, name: u.name }))} />
-            <PillFilter label={t("administrators.filter.status")} value={status} onChange={(v) => set({ situacao: v })} allLabel={t("administrators.filter.allStatuses")} options={["ACTIVE", "PENDING"].map((id) => ({ id, name: t(`administrators.filters.${id}`) }))} />
-          </div>
-          {shown.length === 0 ? (
-            <EmptyState
-              title={t("administrators.noMatchTitle")}
-              text={t("administrators.noMatchText")}
-              action={
-                <Button variant="secondary" onClick={clear}>
-                  {t("administrators.clearFilters")}
-                </Button>
+        <ListPage
+          searchPlaceholder={t("administrators.search")}
+          columns={columns}
+          cards={(u) => (
+            <RowCard
+              lead={<Avatar name={u.name} decorative size="sm" />}
+              title={u.name}
+              meta={
+                <>
+                  <span className="break-all">{u.email}</span>
+                  <span>
+                    {unitNames(u)} · <RelativeDate value={u.lastAccessAt} />
+                  </span>
+                  <span>{cost(u)}</span>
+                </>
               }
+              badge={statusBadge(u)}
+              action={actions(u)}
             />
-          ) : narrow ? (
-            <ul className="flex flex-col divide-y rounded-card border bg-card px-4">
-              {shown.map((u) => (
-                <li key={u.linkId} className="py-3">
-                  <RowCard
-                    lead={<Avatar name={u.name} decorative size="sm" />}
-                    title={u.name}
-                    meta={
-                      <>
-                        <span className="break-all">{u.email}</span>
-                        <span>
-                          {unitNames(u)} · <RelativeDate value={u.lastAccessAt} />
-                        </span>
-                        <span>
-                          {cost(u)}
-                        </span>
-                        {actions(u)}
-                      </>
-                    }
-                    badge={statusBadge(u)}
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="overflow-hidden rounded-card border bg-card [&_th]:normal-case">
-              <DataTable columns={columns} rows={shown} rowKey={(u) => u.linkId} order="" onOrder={() => undefined} />
-            </div>
           )}
-        </>
+          fetchPage={fetchPage}
+          rowKey={(u) => u.linkId}
+          filterKeys={["unidade", "situacao"]}
+          sections={sections}
+          texts={{ noResultTitle: t("administrators.noMatchTitle"), noResultText: t("administrators.noMatchText") }}
+        />
       )}
       <InviteUserDialog open={inviting} price={api.price} onClose={() => setInviting(false)} onDone={done("administrators.invite.done")} />
       <EditUnitsDialog user={editing} price={api.price} onClose={() => setEditing(null)} onDone={done("administrators.editUnits.done")} />

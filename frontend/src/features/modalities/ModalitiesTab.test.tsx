@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { rowAction } from "@/test/filters";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
@@ -140,7 +141,7 @@ describe("ModalitiesTab", () => {
     expect(screen.queryByText(/O Coordenador ativa para a organização/)).toBeNull();
     expect(names("Suas modalidades")).toEqual(["Boxe"]);
     expect(within(block("Suas modalidades")).getByText("Graduação ligada · 19 níveis · Tijuca e Barra")).toBeInTheDocument();
-    expect(within(block("Suas modalidades")).getByRole("button", { name: /Graduação\s*Boxe/ })).toBeInTheDocument();
+    expect(within(block("Suas modalidades")).getByRole("button", { name: "Ações de Boxe" })).toBeInTheDocument();
     expect(names("Disponíveis para ativar")).toEqual(["Judô", "Jiu-Jitsu"]);
     expect(within(block("Disponíveis para ativar")).getAllByText("Catálogo ctcore")).toHaveLength(2);
     expect(screen.queryByText(/Variações como No-Gi, Kids ou Competição ficam no nome da turma\./)).toBeNull();
@@ -217,7 +218,7 @@ describe("ModalitiesTab", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await user.click(within(block("Suas modalidades")).getByRole("button", { name: /Desativar\s*Boxe/ }));
+    await rowAction(user, block("Suas modalidades"), "Ações de Boxe", "Desativar");
     const dialog = await screen.findByRole("dialog", { name: "Desativar modalidade" });
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Não dá para desativar o Boxe agora");
     expect(dialog).toHaveTextContent("3 turmas ativas: Boxe Adulto · Noite (Tijuca), Boxe Iniciante e Boxe Avançado (Barra)");
@@ -235,7 +236,7 @@ describe("ModalitiesTab", () => {
     blockers = ["Boxe Adulto (Tijuca)"];
     blockedStudents = 1;
     await ready();
-    await user.click(within(block("Suas modalidades")).getByRole("button", { name: /Desativar\s*Boxe/ }));
+    await rowAction(user, block("Suas modalidades"), "Ações de Boxe", "Desativar");
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("1 turma ativa: Boxe Adulto (Tijuca)");
     expect(dialog).toHaveTextContent("1 aluno com Boxe ativo");
@@ -256,7 +257,7 @@ describe("ModalitiesTab", () => {
     setup("COORDINATOR");
     items = [modality("m1", "Boxe", true), modality("m2", "Judô", true)];
     await ready();
-    await user.click(within(block("Suas modalidades")).getByRole("button", { name: /Desativar\s*Judô/ }));
+    await rowAction(user, block("Suas modalidades"), "Ações de Judô", "Desativar");
     await waitFor(() => expect(names("Disponíveis para ativar")).toEqual(["Judô"]));
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Judô desativada.");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -305,7 +306,7 @@ describe("ModalitiesTab", () => {
       expect(await axeViolations(document.body)).toEqual([]);
       await user.click(screen.getByRole("button", { name: "Cancelar" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      await user.click(within(block("Suas modalidades")).getByRole("button", { name: /Desativar\s*Boxe/ }));
+      await rowAction(user, block("Suas modalidades"), "Ações de Boxe", "Desativar");
       await screen.findByRole("dialog", { name: "Desativar modalidade" });
       expect(await axeViolations(document.body)).toEqual([]);
     },

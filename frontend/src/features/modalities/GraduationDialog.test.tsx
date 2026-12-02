@@ -111,10 +111,13 @@ function setup(
   );
 }
 
-async function open(name = /^Graduação\s*Jiu-Jitsu$|^Jiu-Jitsu$/) {
+async function open(name = "Jiu-Jitsu") {
   const user = userEvent.setup();
   await screen.findByRole("heading", { name: "Organização", level: 1 });
-  await user.click(await screen.findByRole("button", { name }));
+  // O Coordenador abre pelo "⋯"; o Administrador (só consulta) pelo nome na tabela.
+  const [entry] = await screen.findAllByRole("button", { name: new RegExp(`^(Ações de )?${name}$`) });
+  await user.click(entry);
+  if (entry.getAttribute("aria-label")) await user.click(screen.getByRole("menuitem", { name: "Graduação" }));
   return { user, dialog: await screen.findByRole("dialog") };
 }
 const levelNames = (dialog: HTMLElement) =>
@@ -127,7 +130,7 @@ describe("GraduationDialog", () => {
     setup("COORDINATOR");
     await screen.findByRole("heading", { name: "Organização", level: 1 });
     expect(
-      await screen.findAllByRole("button", { name: /Graduação/ }),
+      await screen.findAllByRole("button", { name: /^Ações de/ }),
     ).toHaveLength(1);
   });
 
@@ -333,7 +336,7 @@ describe("GraduationDialog", () => {
         HttpResponse.json([{ id: "m1", name: "Judô", active: true, canManage: true, graduationEnabled: true, levelCount: 1, offeredUnits: [] }]),
       ),
     );
-    const { dialog } = await open(/^Graduação\s*Judô$/);
+    const { dialog } = await open("Judô");
     await within(dialog).findByLabelText("Nome do nível 1");
     expect(within(dialog).queryByText(/padrão do catálogo \(IBJJF/)).toBeNull();
   });

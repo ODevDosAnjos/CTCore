@@ -21,6 +21,8 @@ export function DataTable<T>({
   onSelectionChange,
   onRowClick,
   rowClassName,
+  list,
+  foot,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -34,6 +36,10 @@ export function DataTable<T>({
   onRowClick?: (row: T) => void;
   /** Classe extra da linha (ex.: esmaecer o que está desativado). */
   rowClassName?: (row: T) => string | undefined;
+  /** Modelo de Lista (RNF-51): cabeçalho em capitalização normal. */
+  list?: boolean;
+  /** Linha de totais (células `td`) no fim da tabela, fixa embaixo: fica alinhada às colunas (RNF-51). */
+  foot?: ReactNode;
 }) {
   const { t } = useTranslation();
   const desc = order.startsWith("-");
@@ -41,10 +47,11 @@ export function DataTable<T>({
   const keys = rows.map(rowKey);
   const all = keys.length > 0 && keys.every((k) => selected.includes(k));
   const toggle = (k: string) => onSelectionChange?.(selected.includes(k) ? selected.filter((s) => s !== k) : [...selected, k]);
+  // No modelo de Lista a rolagem é do cartão (os dois eixos), para o cabeçalho e a linha de totais ficarem fixos (sticky) dentro dele.
   return (
-    <div className="overflow-x-auto">
+    <div className={list ? undefined : "overflow-x-auto"}>
       <table className="w-full text-left text-sm">
-        <thead className="bg-surface-soft text-xs uppercase text-muted-foreground">
+        <thead className={cn("bg-surface-soft text-muted-foreground", list ? "sticky top-0 z-10 text-sm" : "text-xs uppercase")}>
           <tr>
             {selectable && (
               <th scope="col" className="w-10 px-3 py-2">
@@ -65,7 +72,7 @@ export function DataTable<T>({
                 {c.sortable ? (
                   <button
                     type="button"
-                    className="min-h-11 min-w-11 font-semibold uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className={cn("min-h-11 min-w-11 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", !list && "uppercase")}
                     aria-label={t("query.sortBy", { column: c.label })}
                     onClick={() => onOrder(c.key === sortKey && !desc ? `-${c.key}` : c.key)}
                   >
@@ -86,6 +93,7 @@ export function DataTable<T>({
             <tr
               key={rowKey(r)}
               className={cn("h-[52px] border-t border-divider hover:bg-surface-soft", onRowClick && "cursor-pointer", rowClassName?.(r))}
+              data-clickable={onRowClick ? "" : undefined}
               onClick={onRowClick && ((e) => !(e.target as HTMLElement).closest("a,button,input") && onRowClick(r))}
             >
               {selectable && (
@@ -101,6 +109,11 @@ export function DataTable<T>({
             </tr>
           ))}
         </tbody>
+        {foot && (
+          <tfoot className="sticky bottom-0 bg-surface-soft text-sm font-medium">
+            <tr className="h-11 border-t border-divider">{foot}</tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { CircleHelp, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
+import { RowMenu } from "@/components/query/RowMenu";
 import {
   EmptyState,
   ErrorState,
@@ -67,16 +68,14 @@ function Own({
               <p className="break-words text-sm font-semibold">{m.name}</p>
               <p className="text-xs text-muted-foreground">{meta(m)}</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" size="sm" onClick={() => onGraduation(m)}>
-                {t("modalities.graduation.button")}
-                <span className="sr-only"> {m.name}</span>
-              </Button>
-              <Button variant="danger" size="sm" onClick={() => onDeactivate(m)}>
-                {t("modalities.deactivate")}
-                <span className="sr-only"> {m.name}</span>
-              </Button>
-            </div>
+            <RowMenu
+              always
+              label={t("modalities.menuLabel", { name: m.name })}
+              actions={[
+                { key: "graduation", label: t("modalities.graduation.button"), onSelect: () => onGraduation(m) },
+                { key: "deactivate", label: t("modalities.deactivate"), danger: true, onSelect: () => onDeactivate(m) },
+              ]}
+            />
           </Card>
         </li>
       ))}

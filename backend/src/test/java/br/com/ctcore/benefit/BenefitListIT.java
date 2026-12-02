@@ -102,10 +102,10 @@ class BenefitListIT extends OrganizationBase {
     @DisplayName("CA1, CA4, CA5: lista ordenada com todos os campos; high e mensalidade com benefício")
     void listAndHigh() throws Exception {
         var t = tenant();
+        benefit(t, enrolled(t, t.unitId(), "Davi", 0, 15000), "AMOUNT", 7600);
         benefit(t, enrolled(t, t.unitId(), "Carlos", 0, 15000), "PERCENT", 50);
         benefit(t, enrolled(t, t.unitId(), "Bruno", 0, 15000), "PERCENT", 51);
         benefit(t, enrolled(t, t.unitId(), "Ana", 0, 15000), "AMOUNT", 7500);
-        benefit(t, enrolled(t, t.unitId(), "Davi", 0, 15000), "AMOUNT", 7600);
         var coord = who(t, Role.COORDINATOR);
         var all = list("", coord);
         assertThat(names(all)).containsExactly("Ana", "Bruno", "Carlos", "Davi");
@@ -136,10 +136,10 @@ class BenefitListIT extends OrganizationBase {
     @DisplayName("CA6: ontem = EXPIRED; hoje e sem prazo = ACTIVE; encerrado = ENDED")
     void statuses() throws Exception {
         var t = tenant();
-        benefit(t, enrolled(t, t.unitId(), "Ana", 0, 10000), "PERCENT", 10, TODAY + " - 1", "ACTIVE");
-        benefit(t, enrolled(t, t.unitId(), "Bia", 0, 10000), "PERCENT", 10, TODAY, "ACTIVE");
-        benefit(t, enrolled(t, t.unitId(), "Cao", 0, 10000), "PERCENT", 10);
         benefit(t, enrolled(t, t.unitId(), "Dan", 0, 10000), "PERCENT", 10, TODAY + " - 1", "ENDED");
+        benefit(t, enrolled(t, t.unitId(), "Cao", 0, 10000), "PERCENT", 10);
+        benefit(t, enrolled(t, t.unitId(), "Bia", 0, 10000), "PERCENT", 10, TODAY, "ACTIVE");
+        benefit(t, enrolled(t, t.unitId(), "Ana", 0, 10000), "PERCENT", 10, TODAY + " - 1", "ACTIVE");
         var coord = who(t, Role.COORDINATOR);
         var items = list("", coord).get("items");
         assertThat(List.of(items.get(0).get("status").asText(), items.get(1).get("status").asText(), items.get(2).get("status").asText(),
@@ -159,14 +159,43 @@ class BenefitListIT extends OrganizationBase {
         benefit(t, enrolled(t, t.unitId(), "Maria", 1, 10000), "AMOUNT", 1000);
         benefit(t, enrolled(t, second, "Pedro", 0, 10000), "AMOUNT", 2000);
         var coord = who(t, Role.COORDINATOR);
-        assertThat(names(list("?type=AMOUNT", coord))).containsExactly("Maria", "Pedro");
-        assertThat(names(list("?modalityId=" + jiu, coord))).containsExactly("João", "Pedro");
+        assertThat(names(list("?type=AMOUNT", coord))).containsExactly("Pedro", "Maria");
+        assertThat(names(list("?modalityId=" + jiu, coord))).containsExactly("Pedro", "João");
         assertThat(names(list("?unitId=" + second, coord))).containsExactly("Pedro");
         assertThat(names(list("?q=joao", coord))).containsExactly("João");
         assertThat(names(list("?type=AMOUNT&modalityId=" + jiu, coord))).containsExactly("Pedro");
         assertThat(names(list("?type=AMOUNT&modalityId=" + jiu + "&unitId=" + t.unitId(), coord))).isEmpty();
         assertThat(status("?type=X", coord)).isEqualTo(400);
         assertThat(status("?status=XYZ", coord)).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("RNF-51: filtros múltiplos por modalidade e unidade, período pelo início, ordem pela criação e fora do alcance")
+    void multiFilters() throws Exception {
+        var t = tenant();
+        UUID second = unit(t, "Zona Sul");
+        UUID jiu = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(0);
+        UUID other = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(1);
+        benefit(t, enrolled(t, t.unitId(), "João", 0, 10000), "PERCENT", 10);
+        benefit(t, enrolled(t, t.unitId(), "Maria", 1, 10000), "AMOUNT", 1000);
+        benefit(t, enrolled(t, second, "Pedro", 0, 10000), "AMOUNT", 2000);
+        var coord = who(t, Role.COORDINATOR);
+        // D3: sem ordem, o último concedido vem primeiro
+        assertThat(names(list("", coord))).containsExactly("Pedro", "Maria", "João");
+        assertThat(names(list("?modalityId=" + jiu + "," + other, coord))).containsExactly("Pedro", "Maria", "João");
+        assertThat(names(list("?modalityId=" + jiu + "," + other + "&unitId=" + second + "," + t.unitId(), coord))).containsExactly("Pedro", "Maria", "João");
+        assertThat(names(list("?modalityId=" + jiu + "," + other + "&unitId=" + second, coord))).containsExactly("Pedro");
+        // R4: período pelo início, no fuso da unidade
+        String today = adminJdbc().queryForObject("select (now() at time zone 'America/Sao_Paulo')::date", String.class);
+        assertThat(names(list("?from=" + today + "&to=" + today, coord))).hasSize(3);
+        assertThat(names(list("?from=" + java.time.LocalDate.parse(today).plusDays(1), coord))).isEmpty();
+        for (String bad : new String[] {"?from=2026-10-10&to=2026-10-01", "?from=2025-01-01&to=2026-12-31", "?from=x"}) assertThat(status(bad, coord)).as(bad).isEqualTo(400);
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        assertThat(status("?modalityId=" + many, coord)).isEqualTo(400);
+        var admin = who(t, Role.ADMINISTRATOR);
+        assertThat(names(list("?unitId=" + second + "," + t.unitId(), admin))).containsExactly("Maria", "João");
+        assertThat(list("?unitId=" + second, admin).get("items")).isEmpty();
+        assertThat(list("?unitId=" + UUID.randomUUID() + "," + t.unitId(), who(tenant(), Role.COORDINATOR)).get("items")).isEmpty();
     }
 
     @Test
@@ -225,7 +254,7 @@ class BenefitListIT extends OrganizationBase {
         benefit(t, enrolled(t, second, "Eva", 0, 10000), "AMOUNT", 3000);
         benefit(other, enrolled(other, other.unitId(), "Alheio", 0, 10000), "PERCENT", 10, null, "ENDED");
         var coord = who(t, Role.COORDINATOR);
-        assertThat(names(list("?status=CLOSED", coord))).containsExactly("Cao", "Dan");
+        assertThat(names(list("?status=CLOSED", coord))).containsExactly("Dan", "Cao");
         var counts = list("?status=CLOSED&high=true", coord).get("counts");
         assertThat(List.of(counts.get("active").asInt(), counts.get("high").asInt(), counts.get("closed").asInt())).containsExactly(3, 1, 2);
         var unitCounts = list("?unitId=" + t.unitId(), coord).get("counts");

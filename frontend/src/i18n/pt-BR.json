@@ -388,6 +388,7 @@
     "title": "Administradores",
     "total": "Vagas ativas: {{total}}/mês",
     "search": "Nome ou e-mail",
+    "menuLabel": "Ações de {{name}}",
     "filter": { "unit": "Unidade", "allUnits": "Todas", "status": "Situação", "allStatuses": "Ativos e convites" },
     "noMatchTitle": "Nenhum administrador encontrado",
     "noMatchText": "Nenhum administrador bate com a busca e os filtros.",
@@ -1014,6 +1015,7 @@
       "status": "Situação",
       "statusActive": "Ativos",
       "statusInactive": "Inativos",
+      "statusAll": "Todos",
       "allModalities": "Todas as modalidades",
       "allUnits": "Todas as unidades",
       "allStatuses": "Todas"
@@ -2112,6 +2114,7 @@
     }
   },
   "modalities": {
+    "menuLabel": "Ações de {{name}}",
     "readOnlyBanner": "Quem ativa e desativa modalidades e edita a graduação é o Coordenador. Você marca as modalidades oferecidas na sua unidade em Configurações › Unidade.",
     "catalog": "Catálogo ctcore",
     "graduationOn": "Graduação ligada",
@@ -2229,12 +2232,15 @@
     "open": "Abrir",
     "history": "Ver histórico",
     "tableLabel": "Unidades da organização",
+    "menuLabel": "Ações de {{name}}",
+    "studentsLine": "{{count}} alunos ativos",
     "emptyTitle": "Nenhuma unidade",
     "emptyText": "Quando a organização tiver unidades, elas aparecem aqui.",
     "newButton": "Nova unidade",
     "limitReached": "A organização já tem 10 unidades, o máximo do plano. Para abrir outra, fale com o suporte.",
     "deactivate": {
       "button": "Desativar a {{name}}…",
+      "menu": "Desativar",
       "title": "Desativar a {{name}}",
       "summary": "Desativar exige que não haja alunos com modalidade ativa nem turmas ativas. O histórico fica para consulta.",
       "blockedHead": "O que impede agora",
@@ -3493,6 +3499,7 @@
     "readsPercent": "{{count}} ({{percent}}%)",
     "readsOf": "{{reads}} de {{total}} leram",
     "edit": "Editar",
+    "menuLabel": "Ações do comunicado {{title}}",
     "columns": {
       "date": "Data",
       "target": "Destino",
@@ -3673,7 +3680,14 @@
       "refuse": "Recusar",
       "refuseFor": "Recusar pedido de {{student}}",
       "openRecord": "Ver ficha",
-      "openRecordFor": "Ver ficha de {{student}}"
+      "openRecordFor": "Ver ficha de {{student}}",
+      "menuLabel": "Ações do pedido de {{student}}"
+    },
+    "approvedDialog": {
+      "title": "Pedido aprovado",
+      "summary": "O pedido de {{student}} está aprovado. Abra o fluxo já preenchido para concluir; a matrícula só muda quando você terminar, e fechar esta janela não desfaz a aprovação.",
+      "open": "Abrir o fluxo",
+      "stay": "Ficar na lista"
     },
     "refuse": {
       "title": "Recusar pedido",
@@ -3756,6 +3770,15 @@
     "range": "{{from}}–{{to}} de {{total}}",
     "filters": "Filtros",
     "filtersCount": "Filtros {{count}}",
+    "done": "Concluir",
+    "period": "Período",
+    "periodFrom": "Início",
+    "periodTo": "Fim",
+    "periodInvalid": "O fim não pode ser antes do início.",
+    "periods": { "today": "Hoje", "yesterday": "Ontem", "d7": "7 dias", "d15": "15 dias", "d30": "30 dias", "custom": "Escolher datas" },
+    "rowActions": "Ações da linha",
+    "selected_one": "{{count}} selecionado",
+    "selected_other": "{{count}} selecionados",
     "viewRow": "Ver",
     "total_one": "{{count, number}} resultado",
     "total_other": "{{count, number}} resultados"
@@ -4086,6 +4109,7 @@
     "mobileProof": "Comprovante",
     "intro": "Quando o Mercado Pago está desconectado ou o aluno paga direto na chave, ele envia o comprovante pelo portal. Ao recusar, o prazo de bloqueio volta de onde parou.",
     "emptyTitle": "Nenhum comprovante em conferência",
+    "noOthers": "Nenhum outro comprovante aguardando",
     "emptyText": "Quando um aluno enviar um comprovante de Pix, ele aparece aqui.",
     "waiting": "Também aguardando",
     "today": "hoje",

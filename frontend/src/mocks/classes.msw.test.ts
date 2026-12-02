@@ -19,7 +19,7 @@ describe("turmas x OpenAPI (RF-TUR-01, CA11)", () => {
 
   it("Coordenador: envelope e linha no formato do contrato, sem link do grupo, ordenadas por nome", async () => {
     await login("ana@exemplo.com");
-    const data = await (await list()).json();
+    const data = await (await list("?sort=name")).json();
     expect(Object.keys(data).sort()).toEqual(["counts", "items", "page", "size", "total"]);
     expect(data.counts).toEqual({ active: 2, inactive: 1 });
     expect(openapi.components.schemas.ClassList.allOf[1].properties.counts.required).toEqual(["active", "inactive"]);
@@ -39,7 +39,7 @@ describe("turmas x OpenAPI (RF-TUR-01, CA11)", () => {
     expect(names(await (await list("?q=JUDO")).json())).toEqual(["Judô Infantil"]);
     expect(names(await (await list("?weekday=2")).json())).toEqual(["Judô Infantil"]);
     expect(names(await (await list("?status=INACTIVE")).json())).toEqual(["Boxe Noturno"]);
-    expect(names(await (await list("?teacherId=00000000-0000-0000-0000-000000000502")).json())).toEqual(["Jiu-Jitsu Adulto", "Judô Infantil"]);
+    expect(names(await (await list("?sort=name&teacherId=00000000-0000-0000-0000-000000000502")).json())).toEqual(["Jiu-Jitsu Adulto", "Judô Infantil"]);
     expect(names(await (await list("?teacherId=00000000-0000-0000-0000-000000000502&weekday=3")).json())).toEqual(["Jiu-Jitsu Adulto"]);
     expect((await list("?weekday=8")).status).toBe(400);
     expect((await list("?status=XYZ")).status).toBe(400);
@@ -52,7 +52,7 @@ describe("turmas x OpenAPI (RF-TUR-01, CA11)", () => {
 
   it("Administrador só vê as turmas da unidade dele; Professor e portal recebem 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect(names(await (await list()).json())).toEqual(["Jiu-Jitsu Adulto", "Judô Infantil"]);
+    expect(names(await (await list("?sort=name")).json())).toEqual(["Jiu-Jitsu Adulto", "Judô Infantil"]);
     expect(names(await (await list("?unitId=00000000-0000-0000-0000-000000000022")).json())).toEqual([]);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await list()).status).toBe(403);

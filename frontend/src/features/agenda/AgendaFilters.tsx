@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { AgendaData } from "./useAgenda";
 import { Select } from "@/components/ui/field";
-import { PillFilter } from "@/components/ui/pill-filter";
+import { FilterMenu } from "@/components/query/FilterMenu";
 import { modalityColor } from "./LessonCard";
 
 export interface FilterValues {
@@ -10,7 +10,7 @@ export interface FilterValues {
   modalityId: string;
 }
 
-// RF-AGE-01: professor e modalidade em pílula; a unidade só aparece quando o alcance tem mais de uma. A legenda usa a mesma cor dos cartões (some no celular, R6).
+// RF-AGE-01 e RNF-51: professor e modalidade no botão "Filtros", cada um com vários valores; a unidade só aparece quando o alcance tem mais de uma. A legenda usa a mesma cor dos cartões (some no celular, R6).
 export function AgendaFilters({ options, values, onChange, noLegend, hideUnit }: { hideUnit?: boolean; options?: AgendaData; values: FilterValues; onChange: (v: Partial<FilterValues>) => void; noLegend?: boolean }) {
   const { t } = useTranslation();
   return (
@@ -27,13 +27,14 @@ export function AgendaFilters({ options, values, onChange, noLegend, hideUnit }:
           </Select>
         </label>
       )}
-      <PillFilter label={t("agenda.filters.teacher")} value={values.teacherId} onChange={(teacherId) => onChange({ teacherId })} allLabel={t("agenda.filters.allTeachersShort")} options={options?.teachers ?? []} />
-      <PillFilter
-        label={t("agenda.filters.modality")}
-        value={values.modalityId}
-        onChange={(modalityId) => onChange({ modalityId })}
-        allLabel={t("agenda.filters.allModalitiesShort")}
-        options={(options?.modalities ?? []).map((m) => ({ ...m, dot: true }))}
+      <FilterMenu
+        sections={[
+          { key: "teacherId", label: t("agenda.filters.teacher"), options: options?.teachers ?? [] },
+          { key: "modalityId", label: t("agenda.filters.modality"), options: options?.modalities ?? [] },
+        ]}
+        get={(k) => (k === "teacherId" ? values.teacherId : values.modalityId)}
+        set={(k, v) => onChange({ [k]: v })}
+        clear={() => onChange({ teacherId: "", modalityId: "" })}
       />
       {!noLegend && (
         <ul aria-label={t("agenda.legend")} className="flex flex-wrap items-center gap-x-3 gap-y-1">

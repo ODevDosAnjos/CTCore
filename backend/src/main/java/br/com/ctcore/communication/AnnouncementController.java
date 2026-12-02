@@ -38,7 +38,8 @@ class AnnouncementController {
 
     @GetMapping("/api/v1/announcements")
     Announcements.AnnouncementList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String from, @RequestParam(required = false) String to,
-            @RequestParam(required = false) UUID classId, @RequestParam(required = false) String type, @RequestParam(required = false) UUID unitId,
+            @RequestParam(required = false) java.util.List<UUID> classId, @RequestParam(required = false) java.util.List<String> type,
+            @RequestParam(required = false) java.util.List<UUID> unitId,
             @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size, @RequestParam(required = false) String sort) {
         return announcements.list(who, new Announcements.Filter(from, to, classId, type, unitId), PageRequest.of(page, size, sort, Announcements.SORT_FIELDS));
     }

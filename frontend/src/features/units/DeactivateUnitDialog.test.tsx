@@ -6,6 +6,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { rowAction } from "@/test/filters";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -66,7 +67,7 @@ function setup(opts: { role?: string; check?: () => Response | Promise<Response>
 
 type User = ReturnType<typeof userEvent.setup>;
 const open = async (user: User) => {
-  await user.click(await screen.findByRole("button", { name: "Desativar a Barra…" }));
+  await rowAction(user, undefined, "Ações de Barra", "Desativar");
   return screen.findByRole("dialog", { name: "Desativar a Barra" });
 };
 const WORD = "Digite DESATIVAR para confirmar";
@@ -120,8 +121,8 @@ describe("DeactivateUnitDialog (RF-ORG-07)", () => {
     expect(await screen.findByText(/Unidade desativada\./)).toBeInTheDocument();
     expect(calls).toEqual([{ token: "tok", body: { confirmation: "desativar" } }]);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(screen.getByText("Desativada em 17/11/2026")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Desativar a Barra…" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Desativada em 17/11/2026")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ações de Barra" })).not.toBeInTheDocument();
   });
 
   it("CA8: 400 mostra a mensagem no campo; 409 volta a consultar e mostra o que impede", async () => {
@@ -176,8 +177,8 @@ describe("DeactivateUnitDialog (RF-ORG-07)", () => {
 
   it("CA14: o Administrador não vê o botão", async () => {
     setup({ role: "ADMINISTRATOR" });
-    expect(await screen.findAllByRole("link", { name: /^Abrir/ })).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: /Desativar/ })).not.toBeInTheDocument();
+    expect(await screen.findAllByRole("link", { name: /^(Tijuca|Barra)$/ })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /^Ações de/ })).not.toBeInTheDocument();
   });
 
   it.each([

@@ -9,6 +9,7 @@ import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { currentLocation, LocationProbe } from "@/test/location";
+import { check, openFilters, options } from "@/test/filters";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { AnnouncementItem } from "./types";
 
@@ -108,14 +109,14 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
   });
 
   it("CA11: a ação de cancelar só existe na linha agendada", async () => {
+    const user = userEvent.setup();
     setup();
     await ready();
     await screen.findAllByText("Aula de sexta cancelada");
     expect(within(tableRow("Aula de sexta cancelada")).queryByRole("button", { name: /Cancelar/ })).toBeNull();
     const scheduled = tableRow("Recesso de fim de ano");
-    expect(within(scheduled).getByRole("button", { name: "Cancelar o agendamento de Recesso de fim de ano" })).toHaveTextContent("Cancelar");
-    expect(within(scheduled).getByRole("link", { name: "Editar" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.queryByRole("columnheader", { name: "Ações" })).toBeNull();
+    await user.click(within(scheduled).getByRole("button", { name: "Ações do comunicado Recesso de fim de ano" }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent?.replace("Em breve", "").trim())).toEqual(["Editar", "Cancelar"]);
   });
 
   it("CA1: o menu mostra Comunicados ativo e a barra, a trilha Comunicação › Comunicados", async () => {
@@ -139,8 +140,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect(screen.queryByText(/Enviado não é editado nem apagado/)).toBeNull();
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(document.querySelector('input[type="date"]')).toBeNull();
-    expect(screen.queryByText("Itens por página")).toBeNull();
-    expect(screen.getByRole("button", { name: /Período/ })).toHaveTextContent("Últimos 30 dias");
+    expect(screen.getByRole("button", { name: /^Filtros/ })).toBeInTheDocument();
     expect(calls.at(-1)!.get("from")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(calls.at(-1)!.get("to")).toBeNull();
   });
@@ -188,7 +188,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     await ready();
     await screen.findByText(/A Tijuca chegou a 20 comunicados hoje/);
     await screen.findAllByText("Recesso de fim de ano");
-    await user.click(within(tableRow("Recesso de fim de ano")).getByRole("button", { name: /Cancelar o agendamento/ }));
+    await openCancel(user, tableRow("Recesso de fim de ano"));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar comunicado" }));
     await waitFor(() => expect(screen.queryByText(/chegou a 20/)).toBeNull());
     expect(await screen.findByText("19 de 20 enviados hoje")).toBeInTheDocument();
@@ -200,15 +200,15 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     setup();
     await ready();
     await screen.findAllByText("Aula de sexta cancelada");
-    await user.click(screen.getByRole("button", { name: /^Tipo Todos/ }));
-    await user.click(screen.getByRole("option", { name: "Aviso geral" }));
+    const dialog = await openFilters(user);
+    await check(user, dialog, "Tipo", "Aviso geral");
     await waitFor(() => expect(calls.at(-1)!.get("type")).toBe("GENERAL"));
-    await user.click(screen.getByRole("button", { name: /^Turma Todas/ }));
-    await user.click(await screen.findByRole("option", { name: "Jiu-Jitsu Adulto" }));
+    await waitFor(() => expect(options(dialog, "Turma")).toContain("Jiu-Jitsu Adulto"));
+    await check(user, dialog, "Turma", "Jiu-Jitsu Adulto");
     await waitFor(() => expect(calls.at(-1)!.get("classId")).toBe("k1"));
-    await user.click(screen.getByRole("button", { name: /Período/ }));
-    await user.type(screen.getByLabelText("De"), "2026-10-01");
-    await user.type(screen.getByLabelText("Até"), "2026-10-31");
+    await user.click(within(dialog).getByRole("button", { name: "Escolher datas" }));
+    await user.type(screen.getByLabelText("Início"), "2026-10-01");
+    await user.type(screen.getByLabelText("Fim"), "2026-10-31");
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-10-01"));
     await waitFor(() => expect(calls.at(-1)!.get("to")).toBe("2026-10-31"));
     expect(currentLocation().search).toContain("type=GENERAL");
@@ -221,7 +221,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     await ready();
     await screen.findAllByText("Recesso de fim de ano");
     const before = calls.length;
-    await user.click(within(tableRow("Recesso de fim de ano")).getByRole("button", { name: /Cancelar o agendamento/ }));
+    await openCancel(user, tableRow("Recesso de fim de ano"));
     const dialog = await screen.findByRole("dialog", { name: "Cancelar comunicado agendado" });
     expect(within(dialog).getByText("O comunicado agendado é apagado e não será enviado. A vaga do limite diário volta.")).toBeInTheDocument();
     expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
@@ -239,7 +239,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     await ready();
     await screen.findAllByText("Recesso de fim de ano");
     const before = calls.length;
-    await user.click(within(tableRow("Recesso de fim de ano")).getByRole("button", { name: /Cancelar o agendamento/ }));
+    await openCancel(user, tableRow("Recesso de fim de ano"));
     const dialog = await screen.findByRole("dialog", { name: "Cancelar comunicado agendado" });
     await user.click(within(dialog).getByRole("button", { name: "Cancelar comunicado" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("já foi enviado");
@@ -256,7 +256,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     setup(undefined, "/comunicados", () => failure(status, status === 403 ? "FORBIDDEN" : "NOT_FOUND"));
     await ready();
     await screen.findAllByText("Recesso de fim de ano");
-    const open = () => user.click(within(tableRow("Recesso de fim de ano")).getByRole("button", { name: /Cancelar o agendamento/ }));
+    const open = () => openCancel(user, tableRow("Recesso de fim de ano"));
     const before = calls.length;
     await open();
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar comunicado" }));
@@ -309,28 +309,34 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     setup(undefined, "/comunicados", undefined, true);
     await ready();
     await screen.findByRole("heading", { name: "Comunicados" });
-    expect(screen.queryByText(/de 20 hoje/)).toBeNull();    expect(screen.queryByRole("button", { name: /Período/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Tipo Todos/ })).toBeNull();
+    expect(screen.queryByText(/de 20 hoje/)).toBeNull();
     expect(screen.getByRole("link", { name: "Novo comunicado" }).className).toContain("w-full");
     await screen.findAllByText("Recesso de fim de ano");
     const card = screen.getAllByRole("listitem").find((li) => li.className.includes("rounded-md border p-3") && li.textContent?.includes("Recesso"))!;
-    await user.click(within(card).getByRole("button", { name: /Cancelar o agendamento/ }));
+    await openCancel(user, card);
     expect(await screen.findByRole("dialog", { name: "Cancelar comunicado agendado" })).toBeInTheDocument();
   });
 
   it("CA12: a 360 px as linhas viram cartões e o axe não acusa violação nos dois temas", async () => {
     for (const dark of [false, true]) {
       setDevicePrefersDark(dark);
+      setDeviceNarrow(true);
       window.innerWidth = 360;
       const { container, unmount } = setup();
       await ready();
       await screen.findAllByText("Aula de sexta cancelada");
       const cards = screen.getAllByRole("listitem").filter((li) => li.className.includes("rounded-md border p-3"));
       expect(cards).toHaveLength(2);
-      expect(within(cards[1]).getByRole("button", { name: /Cancelar o agendamento/ })).toBeInTheDocument();
+      expect(within(cards[1]).getByRole("button", { name: /^Ações do comunicado/ })).toBeInTheDocument();
       expect(within(cards[0]).getByText("Jiu-Jitsu Adulto · 20/10 · 5 de 12 leram")).toBeInTheDocument();
       expect(await axeViolations(container)).toEqual([]);
       unmount();
     }
   });
 });
+
+// RNF-51: a ação de cancelar fica no menu "⋯" da linha agendada.
+async function openCancel(user: ReturnType<typeof userEvent.setup>, row: HTMLElement) {
+  await user.click(within(row).getByRole("button", { name: /^Ações do comunicado/ }));
+  await user.click(screen.getByRole("menuitem", { name: "Cancelar" }));
+}

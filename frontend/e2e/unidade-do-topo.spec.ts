@@ -20,13 +20,17 @@ test("@critical Coordenador troca a unidade no topo e a lista de Alunos muda sem
   // O link recarregaria a página e a sessão simulada se perderia: navega pelo histórico.
   await page.evaluate(`history.pushState({}, "", "/alunos"); dispatchEvent(new PopStateEvent("popstate"))`);
   await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Unidade(?! ativa)/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  await expect(page.getByRole("dialog", { name: "Filtros" }).getByRole("group", { name: "Unidade" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.evaluate("window.__marca = 1");
 
   await page.getByRole("button", { name: "Unidade ativa: Todas as unidades" }).first().click();
   await page.getByRole("list", { name: "Unidade ativa" }).getByRole("button", { name: "Unidade Norte" }).click();
   await expect(page.getByText("Aluno Adulto Fictício")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Unidade(?! ativa)/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  await expect(page.getByRole("dialog", { name: "Filtros" }).getByRole("group", { name: "Unidade" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Unidade ativa: Unidade Norte" }).first().click();
   await page.getByRole("list", { name: "Unidade ativa" }).getByRole("button", { name: "Unidade Centro" }).click();

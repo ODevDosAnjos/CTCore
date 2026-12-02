@@ -84,7 +84,7 @@ describe("AgeRangesTab", () => {
     await ready();
     expect(screen.queryByText(/^Administrativas: organizam turmas/)).toBeNull();
     expect(screen.getByRole("button", { name: "Nova faixa etária" })).toBeInTheDocument();
-    expect(within(screen.getByRole("table")).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Nome", "Idade mínima", "Idade máxima", "Usada em", "Ações"]);
+    expect(within(await screen.findByRole("table")).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Nome", "Idade mínima", "Idade máxima", "Usada em", "Ações"]);
     expect(rows()).toEqual([
       "Infantil|4|12|Turmas Kids e Muay Thai Kids|",
       "Juvenil|13|17|Jiu-Jitsu Juvenil|",

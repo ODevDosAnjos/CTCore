@@ -3,6 +3,7 @@ package br.com.ctcore.agenda;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -56,7 +57,7 @@ public class Agenda {
 
     public record View(List<Ref> units, Ref unit, List<Ref> teachers, List<Ref> modalities, List<Lesson> lessons, List<NoClassDay> noClassDays) {}
 
-    public record Filter(String from, String to, UUID unitId, UUID teacherId, UUID modalityId) {}
+    public record Filter(String from, String to, UUID unitId, List<UUID> teacherId, List<UUID> modalityId) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -105,6 +106,8 @@ public class Agenda {
         LocalDate to = date("to", f.to());
         if (to.isBefore(from)) throw new ApiValidationException("to", "não pode ser anterior a from");
         if (ChronoUnit.DAYS.between(from, to) + 1 > MAX_DAYS) throw new ApiValidationException("to", "período de no máximo " + MAX_DAYS + " dias");
+        List<UUID> teacherIds = MultiFilter.of("teacherId", f.teacherId()), modalityIds = MultiFilter.of("modalityId", f.modalityId());
+        List<UUID> noId = List.of(new UUID(0, 0));
         boolean coordinator = who.role() == Role.COORDINATOR;
         boolean teacher = who.role() == Role.TEACHER;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
@@ -138,10 +141,10 @@ public class Agenda {
                     + "l.substitute, " + mine + ", l.cancel_reason_code, l.title from lesson l left join training_class c on c.id = l.class_id and c.organization_id = l.organization_id "
                     + "join modality m on m.id = coalesce(l.modality_id, c.modality_id) join teacher t on t.id = l.teacher_id and t.organization_id = l.organization_id "
                     + "where l.organization_id = :org and l.unit_id = :unit and l.lesson_date between :from and :to "
-                    + "and (cast(:teacher as uuid) is null or l.teacher_id = :teacher) and (cast(:modality as uuid) is null or m.id = :modality)"
+                    + "and (:anyTeacher or l.teacher_id in (:teacher)) and (:anyModality or m.id in (:modality))"
                     + (teacher ? " and " + mine : "") + " order by l.lesson_date, l.starts_at, coalesce(c.name_key, l.title), l.id")
-                    .param("org", org).param("unit", unit.id()).param("from", from).param("to", to).param("teacher", f.teacherId())
-                    .param("modality", f.modalityId()).param("me", me)
+                    .param("org", org).param("unit", unit.id()).param("from", from).param("to", to).param("anyTeacher", teacherIds == null).param("teacher", teacherIds == null ? noId : teacherIds)
+                    .param("anyModality", modalityIds == null).param("modality", modalityIds == null ? noId : modalityIds).param("me", me)
                     .query((rs, n) -> {
                         LocalDate day = rs.getObject(2, LocalDate.class);
                         LocalTime s = rs.getObject(3, LocalTime.class);

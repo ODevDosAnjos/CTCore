@@ -1,10 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { SearchBox } from "@/components/ui/search-box";
 import { DataTable, TableSkeleton, type Column } from "./DataTable";
 import { CanvasPagination, DEFAULT_PAGE_SIZE, PAGE_SIZES, Pagination } from "./Pagination";
+import { ListFooter } from "./ListFooter";
+import { SelectionBar } from "./SelectionBar";
 import { useQueryParams } from "./useQueryParams";
 import { useBelowSm } from "./useBelowSm";
 import { cn } from "@/lib/utils";
@@ -42,7 +44,16 @@ export function QueryPage<T>({
   errorTitle,
   errorText,
   errorSecondary,
+  listLayout,
+  selectable,
+  totals,
 }: {
+  /** Modelo de Lista (RNF-51, `ListPage`): tabela em cartão que rola por dentro e rodapé fixo com a paginação única. */
+  listLayout?: boolean;
+  /** Caixas de seleção e `SelectionBar` (só o modelo, sem ações; nenhuma tela real liga isto). */
+  selectable?: boolean;
+  /** Totais por coluna (ex.: Cobranças): as células `td` da última linha da tabela, fixa embaixo e alinhada às colunas; recebe a página carregada. */
+  totals?: (page: Page<T>) => ReactNode;
   columns: Column<T>[];
   fetchPage: (q: Query) => Promise<Page<T>>;
   rowKey: (row: T) => string;
@@ -88,6 +99,8 @@ export function QueryPage<T>({
   const { get, set, clear } = useQueryParams();
   const narrow = useBelowSm();
   const cardsOnly = cardsBelow === "sm" && !!cards;
+  const tableRef = useRef<HTMLDivElement>(null);
+  const [selected, setSelected] = useState<string[]>([]);
 
   const q = get("q");
   const rawPage = Number(get("pagina"));
@@ -172,13 +185,41 @@ export function QueryPage<T>({
     );
   else if (state.data!.total === 0) body = <EmptyState variant={variant} title={tx?.emptyTitle} text={tx?.emptyText} action={emptyAction} />;
   else {
-    const Pager = canvasPagination ? CanvasPagination : Pagination;
+    const Pager = canvasPagination || listLayout ? CanvasPagination : Pagination;
     const pages = Math.max(1, Math.ceil(state.data!.total / tamanho));
+    // D6: trocar de página leva ao topo da tabela, não da página; o rodapé continua à vista.
+    const goTo = (p: number) => {
+      if (tableRef.current) tableRef.current.scrollTop = 0;
+      set({ pagina: String(p) });
+    };
+    const showPager = !(pagerOnlyIfNeeded && pages === 1);
     body = (
       <>
+        {selectable && <SelectionBar count={selected.length} />}
         {!(cardsOnly && narrow) && (
-          <div className={cn(cards && !cardsOnly && "hidden md:block", tableCard && "overflow-hidden rounded-card border bg-card")}>
-            <DataTable columns={columns} rows={state.data!.rows} rowKey={rowKey} onRowClick={onRowClick} rowClassName={rowClassName} order={ordem} onOrder={(o) => set({ ordem: o })} />
+          <div
+            ref={tableRef}
+            className={cn(
+              cards && !cardsOnly && "hidden md:block",
+              (tableCard || listLayout) && "rounded-card border bg-card",
+              tableCard && !listLayout && "overflow-hidden",
+              listLayout && "max-h-[calc(100dvh-20rem)] min-h-40 overflow-auto",
+            )}
+          >
+            <DataTable
+              list={listLayout}
+              columns={columns}
+              rows={state.data!.rows}
+              rowKey={rowKey}
+              onRowClick={onRowClick}
+              rowClassName={rowClassName}
+              order={ordem}
+              onOrder={(o) => set({ ordem: o })}
+              foot={listLayout ? totals?.(state.data!) : undefined}
+              selectable={selectable}
+              selected={selected}
+              onSelectionChange={setSelected}
+            />
           </div>
         )}
         {cards && (!cardsOnly || narrow) && (
@@ -190,16 +231,27 @@ export function QueryPage<T>({
             ))}
           </ul>
         )}
-        {!(pagerOnlyIfNeeded && pages === 1) && (
-        <Pager
-          page={pagina}
-          pages={pages}
-          total={state.data!.total}
-          size={tamanho}
-          onPage={(p) => set({ pagina: String(p) })}
-          // Trocar o tamanho volta para a página 1; o padrão não aparece no endereço.
-          onSize={(s) => set({ tamanho: s === DEFAULT_PAGE_SIZE ? "" : String(s) })}
-        />
+        {listLayout ? (
+          <ListFooter
+            page={pagina}
+            pages={pages}
+            total={state.data!.total}
+            size={tamanho}
+            onPage={goTo}
+            onSize={(s) => set({ tamanho: s === DEFAULT_PAGE_SIZE ? "" : String(s) })}
+          />
+        ) : (
+          showPager && (
+            <Pager
+              page={pagina}
+              pages={pages}
+              total={state.data!.total}
+              size={tamanho}
+              onPage={goTo}
+              // Trocar o tamanho volta para a página 1; o padrão não aparece no endereço.
+              onSize={(s) => set({ tamanho: s === DEFAULT_PAGE_SIZE ? "" : String(s) })}
+            />
+          )
         )}
         {footer?.(state.data!)}
       </>

@@ -218,7 +218,8 @@ function Content() {
             </section>
           )}
           {data.days.length === 0 ? (
-            <EmptyState title={t("noClassDays.emptyTitle")} text={t("noClassDays.emptyText")} />
+            // RNF-51: o vazio só aparece quando a tela inteira não tem nada (sem dia confirmado e sem feriado sugerido).
+            canManage && data.suggestions.length > 0 ? null : <EmptyState title={t("noClassDays.emptyTitle")} text={t("noClassDays.emptyText")} />
           ) : (
             <section aria-labelledby="days-title" className="flex flex-col gap-2">
               <h2 id="days-title" className={sectionTitle}>

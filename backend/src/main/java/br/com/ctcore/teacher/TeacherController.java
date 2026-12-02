@@ -44,7 +44,7 @@ class TeacherController {
 
     @GetMapping
     Teachers.TeacherList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
-            @RequestParam(required = false) UUID modalityId, @RequestParam(required = false) UUID unitId,
+            @RequestParam(required = false) List<UUID> modalityId, @RequestParam(required = false) List<UUID> unitId,
             @RequestParam(required = false) String status, @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size, @RequestParam(required = false) String sort) {
         String field = "name".equals(sort) ? "name,asc" : sort;

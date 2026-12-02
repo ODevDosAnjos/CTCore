@@ -1,18 +1,20 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Columns3 } from "lucide-react";
-import { Link, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
 import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
-import { QueryPage, type Query } from "@/components/query/QueryPage";
+import { ListPage } from "@/components/query/ListPage";
+import { type Query } from "@/components/query/QueryPage";
+import { useQueryParams } from "@/components/query/useQueryParams";
 import type { Column } from "@/components/query/DataTable";
 import { useSession } from "@/features/auth/SessionProvider";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import type { StudentRow } from "./types";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
-import { StudentFilters } from "./StudentFilters";
+import { StudentTabs, useStudentSections } from "./StudentFilters";
 import { OPTIONAL_COLUMNS, useStudentColumns, type OptionalColumn } from "./useStudentColumns";
 import { fetchStudents } from "./useStudents";
 import type { StudentsOutlet } from "./StudentRecordPanel";
@@ -29,6 +31,7 @@ const allColumns = (t: TFunction, search: string): Record<"name" | OptionalColum
   name: {
     key: "name",
     label: t("students.columns.name"),
+    sortable: true,
     render: (r) => (
       <PersonRow
         name={r.name}
@@ -48,7 +51,7 @@ const allColumns = (t: TFunction, search: string): Record<"name" | OptionalColum
   unit: { key: "unit", label: t("students.columns.unit"), render: (r) => r.registeredUnit.name },
   age: { key: "age", label: t("students.columns.age"), render: (r) => t("students.age", { count: r.age }) },
   ageRange: { key: "ageRange", label: t("students.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("format.empty") },
-  createdAt: { key: "createdAt", label: t("students.columns.createdAt"), render: (r) => formatDate(r.createdAt) },
+  createdAt: { key: "createdAt", label: t("students.columns.createdAt"), sortable: true, render: (r) => formatDate(r.createdAt) },
   modalities: {
     key: "modalities",
     label: t("students.columns.modalities"),
@@ -107,6 +110,9 @@ function Content({ accountId }: { accountId: string }) {
   const { unitId, all: allUnits } = useSelectedUnit();
   const fetchPage = useCallback((q: Query) => fetchStudents(q, unitId), [unitId]);
   const { search } = useLocation();
+  const navigate = useNavigate();
+  const { get } = useQueryParams();
+  const sections = useStudentSections(get, allUnits);
   const [version, setVersion] = useState(0);
   const narrow = useBelowSm();
   const all = allColumns(t, search);
@@ -150,19 +156,20 @@ function Content({ accountId }: { accountId: string }) {
   );
   return (
     <div className="flex flex-col gap-4">
-      <QueryPage
+      <ListPage
         header={header}
         searchPlaceholder={t("students.search")}
-        canvasPagination
-        canvasStates
         cards={studentCard(t, search)}
-        cardsBelow="sm"
         key={version}
+        onRowClick={(r) => navigate(`/alunos/${r.id}${search}`)}
         columns={columns}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         filterKeys={["unitId", "ageRangeId", "seal", "modalityId", "classId", "levelId", "status", "financial"]}
-        filters={(p) => <StudentFilters {...p} showUnit={allUnits} columnsMenu={columnsMenu} trailing={<NewEnrollmentLink className="ml-auto" />} />}
+        sections={sections}
+        period
+        tabs={(p) => <StudentTabs get={p.get} set={p.set} counts={p.counts} />}
+        columnsMenu={narrow ? <NewEnrollmentLink className="ml-auto" /> : columnsMenu}
       />
       <Outlet context={{ reload: () => setVersion((v) => v + 1) } satisfies StudentsOutlet} />
     </div>

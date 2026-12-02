@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { listSearch } from "@/components/query/useListTo";
 import { formatMoney } from "@/components/fields/masks";
-import { QueryPage, type Query } from "@/components/query/QueryPage";
+import { ListPage } from "@/components/query/ListPage";
+import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
@@ -17,7 +18,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { DeactivatePlanDialog } from "./DeactivatePlanDialog";
-import { PlanFilters } from "./PlanFilters";
+import { usePlanSections } from "./PlanFilters";
 import { PlanFormDialog } from "./PlanFormDialog";
 import type { PlansOutlet } from "./PlanInspectDrawer";
 import { fetchPlans, usePlanOptions, usePlanSummary, type PlanRow } from "./usePlans";
@@ -56,6 +57,7 @@ function Content() {
   const unitId = all ? null : scope.selected;
   const { summary, status, retry } = usePlanSummary(unitId);
   const options = usePlanOptions(true);
+  const sections = usePlanSections();
   const crossUnit = options.options?.crossUnitTraining === "plan";
   const [editing, setEditing] = useState<PlanRow | "new" | null>(null);
   const [deactivating, setDeactivating] = useState<PlanRow | null>(null);
@@ -186,36 +188,28 @@ function Content() {
     <div className="flex flex-col gap-4">
       <PageHeader title={t("plans.title")} />
       {summaryView}
-      <QueryPage
+      <ListPage
         key={version}
-        header={({ get, set }) =>
-          narrow ? (
-            <div className="flex">
-              <PlanFilters get={get} set={set} />
-            </div>
-          ) : (
+        header={() =>
+          narrow ? null : (
             <div className="flex items-center gap-2">
               <h2 className="font-heading text-[22px] font-semibold uppercase leading-[1.1] tracking-[0.02em]">{t("plans.table.title")}</h2>
               <span className="grow" />
-              <PlanFilters get={get} set={set} />
               {newButton()}
             </div>
           )
         }
-        tableCard
         search={false}
-        canvasPagination
-        canvasStates
         columns={columns}
-        cardsBelow="sm"
         cards={card}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         onRowClick={(r) => {
-          if (r.status === "INACTIVE" && canManage) open(r);
+          if (canManage) open(r);
         }}
         rowClassName={(r) => (r.status === "INACTIVE" ? "text-muted-foreground" : undefined)}
         filterKeys={["modalityId"]}
+        sections={sections}
         texts={{ emptyTitle: t("plans.table.emptyTitle"), emptyText: t("plans.table.emptyText") }}
         emptyAction={newButton("card")}
       />
