@@ -67,10 +67,13 @@ export const casos: Caso[] = [
   { nome: "moldura-administrador", rota: "/alunos", perfil: admin },
   { nome: "moldura-professor", rota: "/agenda", perfil: prof, feriadoHoje: true },
   // #454: no celular o menu em tela cheia e a folha de unidade; a 1440 px o mesmo passo abre o menu da conta e a lista de unidade (o canvas é de 360 px, sem comparação automática)
+  // #786: o menu do avatar aberto (Minha conta, Trocar academia ou área, Tema e Sair); no celular da gestão ele fica dentro do menu em tela cheia
+  { nome: "moldura-menu-avatar", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu da conta", seExistir: true }] },
   { nome: "moldura-celular-menu", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu" }] },
   { nome: "moldura-celular-unidade", rota: "/alunos", perfil: ana, passos: [{ clicar: "Unidade ativa" }] },
   // Moldura do portal (#418): barra com a marca, abas, sino, rodapé e faixa de acesso reduzido; a 390 px, barra de cima e abas embaixo
   { nome: "portal-aluno", rota: "/", perfil: aluno },
+  { nome: "portal-menu-avatar", rota: "/", perfil: aluno, passos: [{ clicar: "Menu da conta" }] }, // #786
   { nome: "portal-responsavel", rota: "/portal/financeiro", perfil: familia },
   { nome: "portal-reduzido", rota: "/portal/financeiro", perfil: reduzido, reduzidoCanvas: true },
   { nome: "portal-celular-topo", rota: "/portal/minhas-informacoes", perfil: aluno },

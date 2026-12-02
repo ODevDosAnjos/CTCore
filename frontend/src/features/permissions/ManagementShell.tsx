@@ -7,7 +7,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { useAccountPhoto } from "@/features/account/useAccount";
 import { AreaUnavailablePage } from "@/features/auth/AreaUnavailablePage";
-import { ChooseLinkTrigger } from "@/features/auth/ChooseLinkTrigger";
+import { useHasManyLinks } from "@/features/auth/ChooseLinkTrigger";
 import { LogoutError } from "@/features/auth/LogoutButton";
 import { useLogout } from "@/features/auth/useLogout";
 import { useSession } from "@/features/auth/SessionProvider";
@@ -26,6 +26,7 @@ export function ManagementShell() {
   const { t } = useTranslation();
   const { state } = useSession();
   const side = useLogout();
+  const many = useHasManyLinks();
   const photo = useAccountPhoto();
   const perms = useLoadPermissions();
   const { status, permissions, retry } = perms;
@@ -62,10 +63,10 @@ export function ManagementShell() {
           trail={allowed && route?.trail ? t(route.trail) : undefined}
           tabs={buildTabs(permissions, link?.role, t)}
           onLogout={side.logout}
+          switchLink={many}
           unit={(variant) => <UnitSwitcher variant={variant} />}
           bell={<BellButton />}
-          userMenu={<UserMenu name={accountName} roleLabel={roleLabel} onLogout={side.logout} {...photo} />}
-          headerExtra={<ChooseLinkTrigger />}
+          userMenu={<UserMenu name={accountName} roleLabel={roleLabel} onLogout={side.logout} switchLink={many} {...photo} />}
         >
           <Outlet />
         </AppLayout>

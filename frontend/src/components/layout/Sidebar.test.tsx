@@ -1,4 +1,4 @@
-import { render as rtlRender, screen, within } from "@testing-library/react";
+import { render as rtlRender, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { Sidebar } from "./Sidebar";
@@ -103,14 +103,10 @@ describe("Sidebar", () => {
     expect(screen.getByRole("link", { name: "Pedidos" })).toHaveTextContent(/^Pedidos$/);
   });
 
-  it("CA3: Ajuda e Novidades desabilitadas com motivo e assinatura do produto", () => {
-    render(<Sidebar groups={groups} activeId="home" />);
-    expect(screen.getByRole("button", { name: /Ajuda/ })).toBeDisabled();
-    expect(within(screen.getByRole("button", { name: "Ajuda" })).getByText("Ajuda")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Novidades/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Ajuda" })).toHaveAttribute("title", "Em breve");
-    expect(screen.getByRole("button", { name: "Novidades" })).toHaveTextContent(/^Novidades$/);
-    expect(screen.getByText("feito com ctcore")).toBeInTheDocument();
+  it("CA3 (issue 786): o rodapé tem só Recolher; sem Ajuda, Novidades, Tema nem \"feito com ctcore\"", () => {
+    render(<Sidebar groups={groups} activeId="home" onToggle={() => {}} />);
+    expect(screen.getByRole("button", { name: "Recolher menu" })).toBeInTheDocument();
+    expect(screen.queryByText(/Ajuda|Novidades|feito com ctcore|Tema/)).toBeNull();
   });
 
   it("CA3: recolhido tem 72 px e só ícones: Início, um botão por grupo e rodapé, sem links de subitem", () => {
@@ -184,6 +180,7 @@ describe("useSidebarCollapsed", () => {
     const before = tema.getAttribute("aria-checked");
     await user.click(tema);
     expect(tema.getAttribute("aria-checked")).not.toBe(before);
+    expect(screen.queryByRole("button", { name: "Trocar academia ou área" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Sair da conta" }));
     expect(onLogout).toHaveBeenCalledTimes(1);
     rerender(

@@ -22,7 +22,7 @@ export function AreaUnavailablePage({ bare = false }: { bare?: boolean }) {
   return <AreaUnavailableState role={role} />;
 }
 
-// A moldura já traz o botão de trocar organização ou área; sem moldura, ele vem aqui.
+// A moldura traz a troca no menu do avatar; sem moldura, o botão vem aqui.
 // Em Financeiro › Cobranças o canvas (EstadoSemAcesso) traz o texto próprio da área e "Voltar ao Início"; o Professor ganha "Ver minhas turmas".
 function AreaUnavailableState({ role, withChoose = false }: { role?: string; withChoose?: boolean }) {
   const { t } = useTranslation();

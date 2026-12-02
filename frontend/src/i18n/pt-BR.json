@@ -62,7 +62,7 @@
     "back": "Voltar",
     "logout": "Sair",
     "current": "Atual",
-    "trigger": "Trocar organização ou área",
+    "trigger": "Trocar academia ou área",
     "sending": "Enviando a escolha...",
     "retry": "Tentar de novo",
     "errorFailed": "Não conseguimos salvar a escolha. Tente de novo.",
@@ -2619,14 +2619,9 @@
     "breadcrumb": "Você está em",
     "skip": "Ir para o conteúdo",
     "soon": "Em breve",
-    "help": "Ajuda",
     "icon": "ct",
-    "news": "Novidades",
-    "search": "Buscar",
-    "searchKey": "Ctrl K",
     "collapse": "Recolher menu",
     "expand": "Expandir menu",
-    "madeWith": "feito com ctcore",
     "area": "Gestão · {{role}}",
     "back": "Voltar ao Início",
     "darkTheme": "Tema escuro",
@@ -4222,15 +4217,6 @@
     },
     "unread": "{{count}} não lidos",
     "skip": "Ir para o conteúdo",
-    "footer": {
-      "label": "Rodapé do portal",
-      "whatsapp": "WhatsApp {{number}}",
-      "madeWith": "feito com ctcore"
-    },
-    "bell": {
-      "label": "Avisos",
-      "withCount": "Avisos, {{count}} não lidos"
-    },
     "inactive": "{{role}} · Inativo",
     "reduced": "Seu acesso está reduzido: nenhuma modalidade está ativa no momento."
   },

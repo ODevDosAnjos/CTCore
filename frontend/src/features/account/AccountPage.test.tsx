@@ -637,9 +637,9 @@ describe("AccountPage: Perfil, Meus vínculos (#762 CA5)", () => {
       ["Papel: Aluno", "Desde: 10/02/2026"],
       ["Papel: Coordenador", "Desde: 10/02/2026"],
     ]);
-    expect(within(panel).getAllByRole("button").map((b) => b.textContent)).toEqual(["Trocar organização ou área"]);
+    expect(within(panel).getAllByRole("button").map((b) => b.textContent)).toEqual(["Trocar academia ou área"]);
     expect(within(panel).queryByRole("link")).not.toBeInTheDocument();
-    await user.click(within(panel).getByRole("button", { name: "Trocar organização ou área" }));
+    await user.click(within(panel).getByRole("button", { name: "Trocar academia ou área" }));
     expect(await screen.findByRole("dialog", { name: "Onde você quer entrar?" })).toBeInTheDocument();
   });
 

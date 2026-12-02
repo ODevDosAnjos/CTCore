@@ -87,7 +87,9 @@ describe("AreaUnavailablePage", () => {
     const user = userEvent.setup();
     setup(two);
     await screen.findByRole("heading", { name: TITLE });
-    expect(screen.getByRole("button", { name: "Trocar organização ou área" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Menu da conta/ }));
+    expect(screen.getByRole("menuitem", { name: "Trocar academia ou área" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("link", { name: "Ir para o Início" }));
     expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
   });
@@ -95,7 +97,7 @@ describe("AreaUnavailablePage", () => {
   it("CA6: com um vínculo não há troca", async () => {
     setup(one);
     await screen.findByRole("heading", { name: TITLE });
-    expect(screen.queryByRole("button", { name: "Trocar organização ou área" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Trocar academia ou área" })).not.toBeInTheDocument();
   });
 
   it.each([

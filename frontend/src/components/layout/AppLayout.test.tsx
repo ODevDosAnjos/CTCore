@@ -66,39 +66,23 @@ describe("AppLayout", () => {
     expect(screen.getByRole("main")).toHaveFocus();
   });
 
-  it("CA6: topbar com trilha, busca e ajuda desabilitadas com motivo, tema", () => {
+  it("CA6 (issue 786): topbar só com trilha, unidade, sino e conta: sem busca, ajuda nem tema", () => {
     setup();
+    const header = screen.getByRole("banner");
     const trilha = screen.getByRole("navigation", { name: "Você está em" });
     expect(within(trilha).getByText("Financeiro")).toBeInTheDocument();
     expect(within(trilha).getByText("Cobranças")).toHaveAttribute("aria-current", "page");
-    const busca = screen.getByRole("button", { name: /^Buscar/ });
-    expect(busca).toBeDisabled();
-    expect(busca).toHaveAttribute("title", "Em breve");
-    expect(busca).not.toHaveAttribute("aria-label");
-    expect(screen.getAllByRole("button", { name: /^Ajuda, Em breve/ })[0]).toBeDisabled();
-    expect(screen.getByRole("button", { name: /tema/i })).toBeInTheDocument();
-  });
-
-  it("CA6: ordem do desktop: trilha, unidade, busca, sino, tema, ajuda, divisória e conta", () => {
-    setup();
-    const header = screen.getByRole("banner");
-    const ordem = [
-      screen.getByRole("navigation", { name: "Você está em" }),
-      screen.getByTestId("unit-desktop"),
-      screen.getByRole("button", { name: /^Buscar/ }),
-      screen.getByRole("button", { name: "Sino" }),
-      screen.getByRole("button", { name: /tema/i }),
-      screen.getByRole("button", { name: "Ajuda, Em breve" }),
-      screen.getByRole("button", { name: "Conta" }),
-    ];
+    const ordem = [trilha, screen.getByTestId("unit-desktop"), screen.getByRole("button", { name: "Sino" }), screen.getByRole("button", { name: "Conta" })];
     ordem.forEach((el, i) => {
       if (i > 0) expect(ordem[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(header).toContainElement(el);
     });
     expect(header).toHaveClass("flex-nowrap");
+    expect(within(header).queryByRole("button", { name: /Buscar|Ajuda|tema/i })).toBeNull();
+    expect(within(header).queryByRole("button", { name: /Trocar/ })).toBeNull();
   });
 
-  it("CA10: no celular a barra tem marca, título, unidade, lupa e sino; voltar só fora do Início", () => {
+  it("CA10: no celular a barra tem marca, título, unidade e sino, sem lupa; voltar só fora do Início", () => {
     const fora = setup("lista");
     const header = screen.getByRole("banner");
     expect(within(header).getByTestId("unit-compact")).toBeInTheDocument();

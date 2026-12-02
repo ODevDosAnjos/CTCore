@@ -1,7 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
-import { ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, LogOut, Moon, Sparkles, UserRound } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, ChevronsLeft, ChevronsRight, LogOut, Moon, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { ChooseLinkDialog } from "@/features/auth/ChooseLinkTrigger";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/theme/ThemeProvider";
 import type { NavGroup } from "./AppLayout";
@@ -22,6 +23,10 @@ export interface SidebarProps {
   collapsed?: boolean;
   onToggle?: () => void;
   onLogout?: () => void;
+  /** Mais de um vínculo: o menu do celular traz "Trocar academia ou área". */
+  switchLink?: boolean;
+  /** Fecha o menu em tela cheia (ao trocar de vínculo). */
+  onMenuClose?: () => void;
   /** "menu": versão do celular em tela cheia (itens maiores, grupos abertos, tema, Minha conta e Sair). */
   variant?: "side" | "menu";
   /** Seletor de unidade no topo do menu do celular. */
@@ -29,7 +34,7 @@ export interface SidebarProps {
 }
 
 // Menu escuro (tokens sidebar*): grupos que abrem e fecham, item ativo, contadores, rodapé e recolher a 72 px (D1, D2).
-export function Sidebar({ groups, activeId, org, roleLabel, badges = {}, collapsed: collapsedProp = false, onToggle, onLogout, variant = "side", unitSlot }: SidebarProps) {
+export function Sidebar({ groups, activeId, org, roleLabel, badges = {}, collapsed: collapsedProp = false, onToggle, onLogout, switchLink, onMenuClose, variant = "side", unitSlot }: SidebarProps) {
   const { t } = useTranslation();
   const uid = useId();
   const menu = variant === "menu";
@@ -48,6 +53,7 @@ export function Sidebar({ groups, activeId, org, roleLabel, badges = {}, collaps
     if (activeGroup) setOpen(activeGroup);
   }
   const flip = (id: string) => setOpen((o) => (o === id ? null : id));
+  const [choosing, setChoosing] = useState(false);
   // Recolhido: painel flutuante de um grupo por vez (D2).
   const [flyout, setFlyout] = useState<{ id: string; button: HTMLElement } | null>(null);
 
@@ -91,19 +97,6 @@ export function Sidebar({ groups, activeId, org, roleLabel, badges = {}, collaps
   const top = (i: NavGroup["items"][number]) => link(i, "top");
   const sub = (i: NavGroup["items"][number]) => link(i, "sub");
   const fly = (i: NavGroup["items"][number]) => link(i, "fly");
-
-  const footer = (label: string, Icon: typeof CircleHelp) => (
-    <button
-      type="button"
-      disabled
-      title={collapsed ? `${label} · ${soon}` : soon}
-      aria-label={collapsed ? `${label}, ${soon}` : undefined}
-      className={cn(row, "opacity-60", collapsed && "justify-center px-0")}
-    >
-      <Icon aria-hidden="true" className="size-5 shrink-0" />
-      {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
-    </button>
-  );
 
   return (
     <div className={cn("flex h-full flex-col bg-sidebar text-sidebar-foreground", "transition-[width] duration-200", menu ? "w-full" : collapsed ? "w-18" : "w-62")}>
@@ -155,14 +148,18 @@ export function Sidebar({ groups, activeId, org, roleLabel, badges = {}, collaps
         })}
       </nav>
       <div className="flex flex-col gap-1 border-t border-sidebar-accent p-2">
-        {footer(t("layout.help"), CircleHelp)}
-        {footer(t("layout.news"), Sparkles)}
         {menu && <ThemeRow className={row} />}
         {menu && (
           <Link to="/conta" className={cn(row, live)}>
             <UserRound aria-hidden="true" className="size-5 shrink-0" />
             <span className="min-w-0 flex-1 truncate">{t("layout.myAccount")}</span>
           </Link>
+        )}
+        {menu && switchLink && (
+          <button type="button" onClick={() => setChoosing(true)} className={cn(row, live)}>
+            <ArrowLeftRight aria-hidden="true" className="size-5 shrink-0" />
+            <span className="min-w-0 flex-1 truncate text-left">{t("chooseLink.trigger")}</span>
+          </button>
         )}
         {menu && onLogout && (
           <button type="button" onClick={onLogout} className={cn(row, live)}>
@@ -182,8 +179,8 @@ export function Sidebar({ groups, activeId, org, roleLabel, badges = {}, collaps
             {!collapsed && <span>{t("layout.collapse")}</span>}
           </button>
         )}
-        {!collapsed && <p className="px-3 pt-1 text-xs opacity-70">{t("layout.madeWith")}</p>}
       </div>
+      {choosing && <ChooseLinkDialog onClose={() => setChoosing(false)} onChosen={onMenuClose} />}
     </div>
   );
 }
