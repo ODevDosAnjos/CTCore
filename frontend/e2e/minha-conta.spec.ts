@@ -32,7 +32,7 @@ test("@critical troca de senha encerrando as outras sessões", async ({ page }) 
   await expect(page.getByText("Este aparelho")).toBeVisible();
 });
 
-// #762, RNF-56: as quatro abas dentro da moldura, com F5 e sem rolagem horizontal a 360 px.
+// #762, RNF-56, RNF-57: as abas (o portal sem Privacidade) dentro da moldura, com F5 e sem rolagem horizontal a 360 px.
 const ABAS = [
   ["perfil", "Perfil"],
   ["seguranca", "Segurança"],
@@ -42,15 +42,16 @@ const ABAS = [
 
 for (const [area, email, conteudo] of [
   ["gestão", "ana@exemplo.com", ["Meus vínculos", "Sessões ativas", "Sino da gestão", "Baixar meus dados"]],
-  ["portal", "aluno@exemplo.com", ["Meus vínculos", "Sessões ativas", "Preferências de e-mail", "Excluir minha conta"]],
+  ["portal", "aluno@exemplo.com", ["Meus vínculos", "Sessões ativas", "Preferências de e-mail"]],
 ] as const) {
-  test(`Minha conta (${area}): as quatro abas dentro da moldura, F5 e 360 px`, async ({ page }) => {
+  test(`Minha conta (${area}): as abas dentro da moldura, F5 e 360 px`, async ({ page }) => {
+    const abas = area === "portal" ? ABAS.filter(([id]) => id !== "privacidade") : ABAS;
     await login(page, email);
     await page.getByRole("button", { name: /Menu da conta/ }).click();
     await page.getByRole("menuitem", { name: "Minha conta" }).click();
     const main = page.getByRole("main");
-    await expect(main.getByRole("tab")).toHaveText(ABAS.map(([, nome]) => nome));
-    for (const [i, [id, nome]] of ABAS.entries()) {
+    await expect(main.getByRole("tab")).toHaveText(abas.map(([, nome]) => nome));
+    for (const [i, [id, nome]] of abas.entries()) {
       await main.getByRole("tab", { name: nome }).click();
       await expect(page).toHaveURL(new RegExp(`aba=${id}$`));
       await page.reload();
@@ -60,10 +61,9 @@ for (const [area, email, conteudo] of [
     }
 
     await page.setViewportSize({ width: 360, height: 800 });
-    for (const [i, [id]] of ABAS.entries()) {
+    for (const [i, [id]] of abas.entries()) {
       await page.goto(`/conta?aba=${id}`);
-      // abaixo de 640 px a Privacidade do portal vira linhas "Em breve", sem título de cartão
-      const alvo = area === "portal" && id === "privacidade" ? main.getByRole("list", { name: "Dados da conta" }) : main.getByRole("heading", { name: conteudo[i] });
+      const alvo = main.getByRole("heading", { name: conteudo[i] });
       await expect(alvo).toBeVisible();
       expect(await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")).toBeLessThanOrEqual(0);
     }

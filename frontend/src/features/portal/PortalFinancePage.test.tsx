@@ -131,10 +131,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     expect(history.getByRole("link", { name: "Baixar recibo de Jiu-Jitsu · 03/2026" })).toHaveAttribute("href", "/api/v1/portal/receipts/RC-7/pdf");
     expect(history.getByText("Cancelada")).toBeInTheDocument();
 
-    const debit = within(screen.getByRole("region", { name: "Débito automático" }));
-    expect(debit.queryByText("Inativo")).not.toBeInTheDocument();
-    expect(debit.getByRole("button", { name: "Ativar" })).toHaveAttribute("aria-disabled", "true");
-    expect(debit.getByText("Em breve")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Débito automático" })).not.toBeInTheDocument(); // RNF-57
     const receipts = within(screen.getByRole("region", { name: "Recibos por e-mail" }));
     expect(receipts.getByText(/^Chegam em .+ a cada pagamento.$/)).toBeInTheDocument();
   });
@@ -170,7 +167,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     }
   });
 
-  it("abertas: marcar duas da mesma unidade soma o total, Pagar fica em breve e Enviar comprovante abre a janela; o arquivo único é enviado e a lista relida (CA2)", async () => {
+  it("abertas: marcar duas da mesma unidade soma o total, sem Pagar (RNF-57) e Enviar comprovante abre a janela; o arquivo único é enviado e a lista relida (CA2)", async () => {
     let reads = 0;
     serve(() => HttpResponse.json((reads++, finance())));
     server.use(http.get("/api/v1/portal/charges/pix-instructions", ({ request }) => (new URL(request.url).searchParams.get("ids") === "c1,c2" ? HttpResponse.json(batch) : HttpResponse.json({}, { status: 404 }))));
@@ -180,11 +177,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     await user.click(open.getByRole("checkbox", { name: "Selecionar Jiu-Jitsu · 10/2026" }));
     await user.click(open.getByRole("checkbox", { name: "Selecionar Kimono" }));
     expect(open.getByRole("status")).toHaveTextContent("2 selecionadas · R$ 120,00");
-    const pay = open.getByRole("button", { name: "Pagar R$ 120,00" });
-    expect(pay).toHaveAttribute("aria-disabled", "true");
-    expect(open.getByText("Em breve")).toBeInTheDocument();
-    await user.click(pay);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(open.queryByRole("button", { name: /^Pagar/ })).not.toBeInTheDocument();
     await user.click(open.getByRole("button", { name: "Enviar comprovante de Pix" }));
 
     const dialog = within(await screen.findByRole("dialog", { name: "Pix na chave com comprovante" }));

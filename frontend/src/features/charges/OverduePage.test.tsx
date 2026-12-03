@@ -124,7 +124,7 @@ describe("OverduePage (RF-COB-06)", () => {
     expect(within(c).getByText("28/09 · e-mail com problema")).toBeInTheDocument();
   });
 
-  it("CA2, CA5: o aviso tem o link Configurar; a mensagem pronta é a da primeira cobrança e troca ao clicar noutra linha; Editar texto é Em breve", async () => {
+  it("CA2, CA5: o aviso tem o link Configurar; a mensagem pronta é a da primeira cobrança e troca ao clicar noutra linha; sem Editar texto", async () => {
     const user = userEvent.setup();
     setup();
     await ready();
@@ -134,10 +134,7 @@ describe("OverduePage (RF-COB-06)", () => {
     expect(within(panel).getByText(/Carla Souza/)).toBeInTheDocument();
     await user.click(within(tableRow("João Pereira")).getByText("Kimono · Centro"));
     expect(within(panel).getByText(/João Pereira/)).toBeInTheDocument();
-    const edit = within(panel).getByRole("button", { name: /Editar texto/ });
-    expect(edit).toHaveAttribute("aria-disabled", "true");
-    await user.click(edit);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /Editar texto/ })).toBeNull();
   });
 
   it.each([

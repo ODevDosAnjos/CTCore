@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { ArrowLeft, Clock, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { useBelowMd } from "@/components/query/useBelowSm";
 import { Button } from "@/components/ui/button";
@@ -303,7 +302,6 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
       <legend className="mb-1 text-sm font-medium">{t("announcements.new.channels")}</legend>
       <ChannelRow checked disabled label={t("announcements.new.channelPortalShort")} hint={narrow ? undefined : t("announcements.new.channelPortalHint")} />
       <ChannelRow checked={email} onChange={setEmail} label={t("announcements.new.channelEmail")} />
-      {!narrow && <ComingSoon variant="switch" label={t("announcements.new.channelPush")} />}
       {showWhatsapp && <ChannelRow checked={whatsapp} onChange={setWhatsapp} label={t(narrow ? "announcements.new.channelWhatsappMobile" : "announcements.new.channelWhatsapp")} hint={narrow ? undefined : t("announcements.new.channelWhatsappHint")} />}
       {errors.channels && (
         <p id="ann-channels-erro" className="text-sm text-danger-foreground">
@@ -400,7 +398,6 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
                 <Send aria-hidden />
                 {busy ? t("announcements.new.sending") : t(scheduled ? "announcements.new.scheduleSend" : "announcements.new.send")}
               </Button>
-              <ComingSoon variant="button" label={t("announcements.new.saveDraft")} />
             </>
           }
         />

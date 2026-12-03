@@ -34,7 +34,7 @@ describe("RNF-56: padrão de rotas", () => {
 
   it("CA6: as abas do celular da gestão têm rota", () => {
     const t = (k: string) => k;
-    const hrefs = ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].flatMap((role) => buildTabs(mockPermissions(role), role, t).filter((x) => !x.disabled).map((x) => x.href));
+    const hrefs = ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].flatMap((role) => buildTabs(mockPermissions(role), role, t).map((x) => x.href));
     expect(hrefs.length).toBeGreaterThan(0);
     expect(hrefs.flatMap(semRota)).toEqual([]);
   });

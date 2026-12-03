@@ -72,21 +72,16 @@ const shift = (iso: string, d: number) => new Date(Date.parse(`${iso}T12:00:00Z`
 describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
   afterEach(() => setDeviceNarrow(false));
 
-  it("CA1, CA3: subtítulo só com a data por extenso; Dia anterior e Exportar CSV (Em breve); sem campo de data nem Voltar", async () => {
+  it("CA1, CA3: subtítulo só com a data por extenso; Dia anterior e sem Exportar CSV; sem campo de data nem Voltar", async () => {
     setup();
     await ready();
     expect(await screen.findByText(/^[A-Z][^ ,]+, \d{1,2} de [a-zç]+ de \d{4}$/)).toBeInTheDocument();
     expect(screen.queryByText(/sem abertura ou fechamento/)).toBeNull();
     expect(await screen.findByRole("button", { name: "Dia anterior" })).toBeInTheDocument();
-    const csv = await screen.findByRole("button", { name: /Exportar CSV/ });
-    expect(csv).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Em breve")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Exportar CSV/ })).toBeNull();
     expect(screen.queryByLabelText("Data")).toBeNull();
     expect(screen.queryByRole("link", { name: "Voltar às cobranças" })).toBeNull();
     await screen.findByText("Total");
-    const before = calls.length;
-    await userEvent.setup().click(csv);
-    expect(calls).toHaveLength(before);
   });
 
   it("CA2: Dia anterior volta um dia, a rota recebe a data e aparece Próximo dia, que volta a hoje", async () => {

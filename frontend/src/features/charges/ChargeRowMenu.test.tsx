@@ -34,7 +34,7 @@ const setup = (over: Partial<ChargeRow> = {}) => {
 const openMenu = async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Ações da cobrança de Ana Souza" }));
 
 describe("ChargeRowMenu (D6, CA17)", () => {
-  it("tem rótulo, abre pelo teclado e, numa cobrança em aberto, lista Abrir e as três janelas ativas; Estornar fica Em breve", async () => {
+  it("tem rótulo, abre pelo teclado e, numa cobrança em aberto, lista Abrir e as três janelas ativas; sem Estornar", async () => {
     const user = userEvent.setup();
     setup();
     const button = screen.getByRole("button", { name: "Ações da cobrança de Ana Souza" });
@@ -43,8 +43,7 @@ describe("ChargeRowMenu (D6, CA17)", () => {
     await user.keyboard("{Enter}");
     expect(button).toHaveAttribute("aria-expanded", "true");
     for (const name of ["Abrir cobrança", "Registrar pagamento", "Renegociar", "Cancelar cobrança"]) expect(screen.getByRole("menuitem", { name })).not.toHaveAttribute("aria-disabled");
-    expect(screen.getByRole("menuitem", { name: "Estornar" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Em breve")).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Estornar" })).toBeNull();
   });
 
   it("Registrar pagamento, Renegociar e Cancelar cobrança abrem a janela certa e fecham o menu", async () => {

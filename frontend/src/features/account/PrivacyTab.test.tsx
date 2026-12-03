@@ -6,20 +6,20 @@ import { vi } from "vitest";
 import { SessionProvider } from "@/features/auth/SessionProvider";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
-import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
+import { setDevicePrefersDark } from "@/test/device";
 import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { PrivacyTab } from "./PrivacyTab";
 
 const URL_EXPORT = "/api/v1/auth/data-export";
 
-async function setup(portal = false) {
+async function setup() {
   await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "a@b.c", password: "x" }) });
   return render(
     <ThemeProvider>
       <MemoryRouter>
         <SessionProvider>
-          <ToastProvider><PrivacyTab portal={portal} /></ToastProvider>
+          <ToastProvider><PrivacyTab /></ToastProvider>
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
@@ -93,22 +93,6 @@ describe("PrivacyTab: Baixar meus dados", () => {
     await waitFor(() => expect(reads).toHaveBeenCalledTimes(1));
     await userEvent.setup().click(button());
     await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
-  });
-
-  it.each([false, true])("no portal os dois seguem Em breve e não chamam rota (abaixo de 640 px: %s)", async (narrow) => {
-    setDeviceNarrow(narrow);
-    const calls = vi.fn();
-    server.use(http.get(URL_EXPORT, () => {
-      calls();
-      return HttpResponse.json({});
-    }));
-    await setup(true);
-    expect(screen.getAllByText("Em breve")).toHaveLength(2);
-    for (const item of screen.getAllByRole(narrow ? "link" : "button")) {
-      expect(item).toHaveAttribute("aria-disabled", "true");
-      await userEvent.setup().click(item);
-    }
-    expect(calls).not.toHaveBeenCalled();
   });
 
   it.each([false, true])("sem violações no axe a 360 px, com o botão e com o erro (escuro: %s)", async (dark) => {

@@ -111,9 +111,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     expect(screen.queryByText(/Tudo que chegou pelo portal/)).toBeNull();
     const nav = screen.getByRole("navigation", { name: "Pedidos" });
     await waitFor(() => expect(within(nav).getByText("Pedidos do portal").closest("[aria-current]")).toHaveTextContent("4"));
-    const soon = within(nav).getByText("Aguardando aprovação");
-    expect(soon).toHaveAttribute("aria-disabled", "true");
-    expect(within(nav).getByText("Em breve")).toBeInTheDocument();
+    expect(within(nav).queryByText(/Aguardando aprovação/)).toBeNull();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aluno", "Pedido", "Detalhe", "Recebido em", "Prazo", "Ações"]);
     const row = (await screen.findAllByText("Aluno Adulto Fictício"))[0].closest("tr")!;
     expect(within(row).getByText("AF")).toBeInTheDocument();

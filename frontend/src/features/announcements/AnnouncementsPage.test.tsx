@@ -109,14 +109,15 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
   });
 
   it("CA11: a ação de cancelar só existe na linha agendada", async () => {
-    const user = userEvent.setup();
     setup();
     await ready();
     await screen.findAllByText("Aula de sexta cancelada");
     expect(within(tableRow("Aula de sexta cancelada")).queryByRole("button", { name: /Cancelar/ })).toBeNull();
     const scheduled = tableRow("Recesso de fim de ano");
-    await user.click(within(scheduled).getByRole("button", { name: "Ações do comunicado Recesso de fim de ano" }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent?.replace("Em breve", "").trim())).toEqual(["Editar", "Cancelar"]);
+    // RNF-57: sem "Editar" (ainda não existe), "Cancelar" é a única ação e fica visível na linha, sem menu "⋯".
+    expect(within(scheduled).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+    expect(within(scheduled).queryByRole("button", { name: /^Ações do comunicado/ })).toBeNull();
+    expect(within(scheduled).queryByText(/Editar/)).toBeNull();
   });
 
   it("CA1: o menu mostra Comunicados ativo e a barra, a trilha Comunicação › Comunicados", async () => {
@@ -327,7 +328,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
       await screen.findAllByText("Aula de sexta cancelada");
       const cards = screen.getAllByRole("listitem").filter((li) => li.className.includes("rounded-md border p-3"));
       expect(cards).toHaveLength(2);
-      expect(within(cards[1]).getByRole("button", { name: /^Ações do comunicado/ })).toBeInTheDocument();
+      expect(within(cards[1]).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
       expect(within(cards[0]).getByText("Jiu-Jitsu Adulto · 20/10 · 5 de 12 leram")).toBeInTheDocument();
       expect(await axeViolations(container)).toEqual([]);
       unmount();
@@ -335,8 +336,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
   });
 });
 
-// RNF-51: a ação de cancelar fica no menu "⋯" da linha agendada.
+// RNF-51: com uma ação só, "Cancelar" fica visível na linha agendada.
 async function openCancel(user: ReturnType<typeof userEvent.setup>, row: HTMLElement) {
-  await user.click(within(row).getByRole("button", { name: /^Ações do comunicado/ }));
-  await user.click(screen.getByRole("menuitem", { name: "Cancelar" }));
+  await user.click(within(row).getByRole("button", { name: "Cancelar" }));
 }

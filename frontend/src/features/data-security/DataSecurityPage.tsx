@@ -93,11 +93,10 @@ function TwoFactorTab() {
   );
 }
 
-// #628 / RF-ORG-09 (D5): Duas etapas é a única aba pronta; as outras três aparecem "Em breve".
+// RF-ORG-09: Duas etapas é a única aba com tela; as outras entram com os itens que as criam.
 export function DataSecurityPage() {
   const { t } = useTranslation();
   const [tab, setTab] = useTabParam(["duas-etapas"]);
-  const soon = (id: string, key: string) => ({ id, label: t(`dataSecurity.tabs.${key}`), soon: true, content: null });
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t("dataSecurity.title")} />
@@ -106,9 +105,6 @@ export function DataSecurityPage() {
         value={tab}
         onValueChange={setTab}
         tabs={[
-          soon("auditoria", "audit"),
-          soon("importar-exportar", "importExport"),
-          soon("acesso-suporte", "support"),
           { id: "duas-etapas", label: t("dataSecurity.tabs.twoFactor"), content: <TwoFactorTab /> },
         ]}
       />

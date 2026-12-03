@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { formatPhone } from "@/components/fields/masks";
 import { StatusBadge } from "@/components/ui/badge";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import type { ChargeList } from "@/features/charges/types";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -96,7 +95,6 @@ export function RecordSummary({
           {a && <Line label={t(`${k}address`)} value={[[a.street, a.number, a.complement].filter(Boolean).join(", "), a.district, `${a.city}/${a.state}`].join(" · ")} />}
           {e && <Line label={t(`${k}emergencyContact`)} value={emergency} />}
           {canCollect && <Line label={t(`${k}nextDue`)} value={due && t(`${k}nextDueValue`, { count: due.count, date: formatDate(due.dueOn), amount: formatCurrency(due.cents) })} />}
-          {onEdit && <Line label={t(`${k}term`)} value={<ComingSoon variant="link" label={t(`${k}termView`)} />} />}
           <Line label={t(`${k}unit`)} value={record.registeredUnit.name} />
           <Line label={t(`${k}ageRange`)} value={record.ageRange?.name} />
           {record.birthDate && <Line label={t(`${k}birthDate`)} value={formatDate(record.birthDate)} />}
@@ -122,8 +120,6 @@ export function RecordSummary({
           <button type="button" onClick={onEdit} className="min-h-11 text-sm font-medium underline">
             {t(`${k}editData`)}
           </button>
-          <ComingSoon variant="link" label={t(`${k}download`)} />
-          <ComingSoon variant="link" label={t(`${k}anonymize`)} />
         </div>
       )}
     </div>

@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { Field, Select } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -63,7 +62,6 @@ export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
                 </div>
                 <div className="flex items-center gap-4">
                   <Checkbox label={t("unitSettings.channelEmail")} checked disabled readOnly />
-                  <ComingSoon variant="switch" label={t("unitSettings.channelPush")} />
                 </div>
               </li>
             ))}

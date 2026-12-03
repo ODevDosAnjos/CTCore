@@ -6,7 +6,6 @@ import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ChoiceCards } from "@/components/ui/choice-cards";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { DateField } from "@/components/ui/date-field";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
@@ -159,9 +158,6 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
             </Banner>
           )}
           {following && <SummaryBox label={t("agenda.edit.summaryLabel")} items={summary} />}
-          <div>
-            <ComingSoon variant="button" label={t("agenda.edit.note")} />
-          </div>
           <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.edit.notify")} description={t("agenda.edit.notifyHelp")} />
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         </form>

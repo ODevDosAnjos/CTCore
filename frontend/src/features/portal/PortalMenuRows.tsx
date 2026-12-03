@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { cn } from "@/lib/utils";
 
 const ROW = "flex min-h-11 w-full items-center gap-3 py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -39,16 +38,6 @@ export function DisclosureRow({ icon: Icon, label, children }: { icon: LucideIco
         <ChevronRight aria-hidden className={cn("ml-auto size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
       </button>
       {open && <div className="pb-3">{children}</div>}
-    </li>
-  );
-}
-
-// R3: item de sprint futura, visível e desabilitado com "Em breve".
-export function SoonRow({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
-  return (
-    <li className="flex min-h-11 items-center gap-3 py-2 text-sm">
-      <Icon aria-hidden className="size-[18px] shrink-0" />
-      <ComingSoon tipAlign="end" variant="link" label={label} className="min-h-0 no-underline" />
     </li>
   );
 }

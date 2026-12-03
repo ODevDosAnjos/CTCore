@@ -9,7 +9,6 @@ import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { Field, Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { WindowSteps } from "@/components/ui/window-steps";
@@ -195,11 +194,6 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
           error={cepBad ? t("units.new.postalCodeInvalid") : undefined}
         />
         <Text label={t("units.new.address")} value={f.address} onChange={set("address")} autoComplete="street-address" />
-      </div>
-      <div className="flex flex-col items-start gap-2 rounded-md border border-dashed bg-surface-soft p-4">
-        <p className="text-sm font-medium">{t("units.new.mapTitle")}</p>
-        <p className="text-sm text-muted-foreground">{t("units.new.mapHint")}</p>
-        <ComingSoon variant="button" label={t("units.new.mapSoon")} />
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Text label={t("units.new.city")} value={f.city} onChange={set("city")} autoComplete="address-level2" />

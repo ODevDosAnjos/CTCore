@@ -39,20 +39,17 @@ const list = async () => {
 };
 
 describe("SettingsIndexPage (R8, GMConfig)", () => {
-  it("CA17: o Coordenador vê os links permitidos, na ordem do menu, com Assinatura Em breve (#746) e Dados e segurança com tela (#628)", async () => {
+  it("CA17: o Coordenador vê os links permitidos, na ordem do menu, sem Assinatura (#787) e Dados e segurança com tela (#628)", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     const items = await list();
     expect(items.getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "Organização", "Unidades", "Assinatura", "Dados e segurança",
+      "Organização", "Unidades", "Dados e segurança",
     ]);
     expect(items.getByRole("link", { name: "Unidades" })).toHaveAttribute("href", "/configuracoes/unidades");
     expect(items.getByRole("link", { name: "Organização" })).toHaveAttribute("href", "/configuracoes/organizacao");
     expect(items.getByRole("link", { name: "Dados e segurança" })).toHaveAttribute("href", "/configuracoes/dados-e-seguranca");
-    const soon = items.getByRole("link", { name: "Assinatura" });
-    expect(soon).toHaveAttribute("aria-disabled", "true");
-    await user.click(soon);
-    expect(screen.getByRole("heading", { name: "Configurações", level: 1 })).toBeInTheDocument();
+    expect(items.queryByText("Assinatura")).not.toBeInTheDocument();
     expect(screen.queryByText("Assinatura e Unidades aparecem só para o Coordenador.")).not.toBeInTheDocument();
     await user.click(items.getByRole("link", { name: "Organização" }));
     expect(screen.queryByRole("heading", { name: "Configurações", level: 1 })).not.toBeInTheDocument();
@@ -65,7 +62,7 @@ describe("SettingsIndexPage (R8, GMConfig)", () => {
     expect(screen.queryByText("Assinatura e Unidades aparecem só para o Coordenador.")).not.toBeInTheDocument();
     expect(items.queryByText("Assinatura")).not.toBeInTheDocument();
     expect(items.getByRole("link", { name: "Unidades" })).toBeInTheDocument();
-    expect(items.getByRole("link", { name: "Dados e segurança" })).toHaveAttribute("aria-disabled", "true");
+    expect(items.queryByText("Dados e segurança")).not.toBeInTheDocument();
   });
 
   it("CA17: o Professor recebe a tela de área indisponível", async () => {

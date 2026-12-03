@@ -125,19 +125,14 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(screen.getByRole("heading", { name: "Comunicados", level: 1, hidden: true })).toBeInTheDocument();
   });
 
-  it("CA7 (#450): Push e Salvar rascunho aparecem desabilitados com Em breve e o envio não leva PUSH", async () => {
+  it("CA7 (#450): sem Push nem Salvar rascunho (RNF-57) e o envio não leva PUSH", async () => {
     const user = userEvent.setup();
     setup();
     await ready();
     await user.selectOptions(await screen.findByRole("combobox", { name: "Turma" }), "Jiu-Jitsu Adulto");
-    const push = screen.getByRole("switch", { name: "Push" });
-    const draft = screen.getByRole("button", { name: "Salvar rascunho" });
-    for (const el of [push, draft]) {
-      expect(el).toHaveAttribute("aria-disabled", "true");
-      await user.click(el);
-    }
-    expect(push).toHaveAttribute("aria-checked", "false");
-    expect(screen.getAllByText("Em breve")).toHaveLength(3);
+    expect(screen.queryByRole("switch", { name: "Push" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Salvar rascunho" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lista numerada" })).toBeNull();
     await user.type(screen.getByLabelText("Título"), "Aviso");
     await user.type(screen.getByLabelText("Texto"), "Corpo");
     await user.click(screen.getByRole("button", { name: "Enviar comunicado" }));

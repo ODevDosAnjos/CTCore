@@ -40,14 +40,9 @@ describe("BodyEditor (RN-COM-05, CA11)", () => {
     expect(field()).toHaveValue("Veja o [site](https://)");
   });
 
-  it("lista numerada fica desabilitada com Em breve e o contador usa o texto do canvas", async () => {
-    const user = userEvent.setup();
+  it("sem lista numerada (RNF-57) e o contador usa o texto do canvas", () => {
     render(<Harness start="abc" />);
-    const numbered = screen.getByRole("button", { name: "Lista numerada" });
-    expect(numbered).toHaveAttribute("aria-disabled", "true");
-    await user.click(numbered);
-    expect(field()).toHaveValue("abc");
-    expect(screen.getByText("Em breve")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Lista numerada" })).toBeNull();
     expect(screen.getByText("3 de 2.000 caracteres · negrito, listas e links")).toBeInTheDocument();
   });
 

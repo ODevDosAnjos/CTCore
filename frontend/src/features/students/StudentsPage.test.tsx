@@ -266,19 +266,10 @@ describe("StudentsPage", () => {
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBeNull());
   });
 
-  it("CA6 (#450): Exportar CSV e Bloqueados aparecem desabilitados com Em breve e o clique não gera requisição", async () => {
-    const user = userEvent.setup();
+  it("CA6 (#787): sem Exportar CSV nem Bloqueados", async () => {
     setup();
     await screen.findByRole("button", { name: "Ativos, 3" });
-    const before = calls.length;
-    for (const name of ["Exportar CSV", "Bloqueados"]) {
-      const el = screen.getByRole("button", { name });
-      expect(el).toHaveAttribute("aria-disabled", "true");
-      expect(el).toHaveAccessibleDescription("Disponível em uma próxima versão");
-      await user.click(el);
-    }
-    expect(screen.getAllByText("Em breve")).toHaveLength(2);
-    expect(calls).toHaveLength(before);
+    for (const name of ["Exportar CSV", "Bloqueados"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("CA9: vazio sem alunos; outro texto com Limpar filtros quando o filtro não acha ninguém", async () => {
@@ -428,14 +419,14 @@ describe("StudentsPage", () => {
     const user = userEvent.setup();
     setup();
     await screen.findByRole("button", { name: "Ativos, 3" });
-    expect(screen.getAllByRole("button", { name: /^(Ativos|Em atraso|Bloqueados|Ex-alunos)/ }).map((b) => b.textContent)).toEqual(["Ativos 3", "Em atraso 2", "Bloqueados", "Ex-alunos 1"]);
+    expect(screen.getAllByRole("button", { name: /^(Ativos|Em atraso|Bloqueados|Ex-alunos)/ }).map((b) => b.textContent)).toEqual(["Ativos 3", "Em atraso 2", "Ex-alunos 1"]);
     await user.click(screen.getByRole("button", { name: "Ativos, 3" }));
     await user.click(screen.getByRole("button", { name: "Em atraso, 2" }));
     await waitFor(() => expect(calls.at(-1)!.get("financial")).toBe("OVERDUE"));
     expect(calls.at(-1)!.get("status")).toBeNull();
   });
 
-  it("#465 CA1: sem subtítulo nem contagem (antes e depois da resposta), Exportar CSV em breve e Nova matrícula", async () => {
+  it("#465 CA1: sem subtítulo nem contagem (antes e depois da resposta), sem Exportar CSV e Nova matrícula", async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => (release = r));
     setup("COORDINATOR", async () => {
@@ -445,9 +436,9 @@ describe("StudentsPage", () => {
     await ready();
     expect(screen.queryByText(/ficha por pessoa|carregando…/)).toBeNull();
     release();
-    expect(await screen.findByRole("button", { name: "Exportar CSV" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Nova matrícula" })).toBeInTheDocument();
     expect(screen.queryByText(/ficha por pessoa|\d+ ativos/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Exportar CSV" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: "Exportar CSV" })).toBeNull();
     expect(screen.getByRole("link", { name: "Nova matrícula" })).toHaveAttribute("href", "/alunos/nova-matricula");
     expect(screen.queryByText(/Alunos da organização, com a unidade/)).toBeNull();
   });
@@ -471,7 +462,7 @@ describe("StudentsPage", () => {
     expect(within(row).getByText("Em atraso")).toHaveAttribute("data-tone", "danger");
     expect(within(row).getByText("Ativo")).toHaveAttribute("data-tone", "ok");
     expect(row.querySelector("[data-tone][class*=rounded-full][class*=size-2]")).not.toBeNull();
-    expect(screen.getByRole("button", { name: /^Bloqueados/ })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: /^Bloqueados/ })).toBeNull();
   });
 
   it("#465 CA5: abaixo de 640 px há um cartão por aluno com a seta para a ficha, Nova matrícula ao lado de Filtros e sem Colunas", async () => {

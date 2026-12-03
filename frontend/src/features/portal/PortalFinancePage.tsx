@@ -4,7 +4,6 @@ import { Link, useSearchParams } from "react-router";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
-import { PortalAutoDebitCard } from "./PortalAutoDebitCard";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/features/auth/SessionProvider";
@@ -93,12 +92,7 @@ export function PortalFinancePage() {
           ) : (
             <PortalOpenCharges items={data.open} showStudent={family} onChanged={reload} />
           )}
-          {!reduced && (
-            <div className="grid gap-4 md:grid-cols-2">
-              <PortalAutoDebitCard />
-              <PortalReceiptsCard />
-            </div>
-          )}
+          {!reduced && <PortalReceiptsCard />}
           {!family && <PortalChargeHistory reduced={reduced} items={data.history} year={data.year} years={data.years} onYear={(y) => change({ aba: String(y) })} />}
           {reduced && (
             <div className="flex flex-col items-start gap-1">

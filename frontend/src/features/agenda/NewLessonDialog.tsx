@@ -9,7 +9,6 @@ import { todayIso } from "./agendaDates";
 import { createLesson, useActiveClasses } from "./useLessonActions";
 import { Banner } from "@/components/ui/banner";
 import { ChoiceCards } from "@/components/ui/choice-cards";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { DateField } from "@/components/ui/date-field";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
@@ -135,9 +134,6 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
             ]}
           />
           {onlyClass && <Pick label={t("agenda.new.classPick")} value={classId} onChange={setClassId} options={classes.classes} error={errors.visibilityClassId} />}
-          <div>
-            <ComingSoon variant="button" label={t("agenda.new.note")} />
-          </div>
           <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.new.notify")} description={t("agenda.new.notifyHelp")} />
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         </form>

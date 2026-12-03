@@ -11,7 +11,6 @@ import {
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { useToast } from "@/components/ui/toast";
 import { LogoutButton } from "@/features/auth/LogoutButton";
 import { useSession } from "@/features/auth/SessionProvider";
@@ -98,12 +97,9 @@ function TermBlock({
           {item.term.body}
         </p>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <ComingSoon variant="button" label={t("portalTerm.download")} />
-        <span className="text-xs text-muted-foreground">
-          {t("portalTerm.version", { version })}
-        </span>
-      </div>
+      <span className="self-end text-xs text-muted-foreground">
+        {t("portalTerm.version", { version })}
+      </span>
       <Check
         label={t("portalTerm.accept")}
         hint={t("portalTerm.acceptHint")}

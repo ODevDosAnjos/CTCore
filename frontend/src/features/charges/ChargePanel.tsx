@@ -4,7 +4,6 @@ import { Link } from "react-router";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { Drawer } from "@/components/ui/drawer";
 import { formatCurrency, formatDate, formatDateTime, relativeDay } from "@/lib/format";
@@ -203,7 +202,6 @@ function SecondaryActions({ d, studentLink, open, narrow }: { d: ChargeDetail; s
           <Link to={`/alunos/${charge.student.id}`}>{t("charges.panel.seeStudent")}</Link>
         </Button>
       )}
-      <ComingSoon variant="button" label={t("charges.panel.refund")} className="min-h-11 w-full sm:w-auto" />
       {actions.cancel && (
         <Button type="button" variant="danger" className={`min-h-11 ${narrow ? "w-full" : "sm:ml-auto"}`} onClick={() => open("cancel")}>
           {t("charges.panel.cancel")}

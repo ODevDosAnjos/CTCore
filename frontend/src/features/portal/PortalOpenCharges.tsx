@@ -7,7 +7,6 @@ import { useBelowSm } from "@/components/query/useBelowSm";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { StatusBadge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { PixProofDialog } from "./PixProofDialog";
@@ -16,7 +15,7 @@ import type { FinanceCharge } from "./usePortalFinance";
 type Props = { items: FinanceCharge[]; showStudent: boolean; onChanged: () => void };
 
 // RF-POR-05, RN-POR-02: cobranças em aberto (vencidas primeiro, ordem do servidor) em tabela com seleção. A barra "N selecionadas" manda
-// o Pix na chave com comprovante (real) ou "Pagar" (Em breve, Sprint 11). Só da mesma unidade; em conferência não se marca (RN-COB-13).
+// o Pix na chave com comprovante (real). Só da mesma unidade; em conferência não se marca (RN-COB-13).
 function Group({ items, showStudent, onChanged }: Props) {
   const { t } = useTranslation();
   const narrow = useBelowSm();
@@ -86,7 +85,6 @@ function Group({ items, showStudent, onChanged }: Props) {
             <Button className="min-h-11" disabled={mixed} onClick={() => setPaying(chosen.map((c) => c.id))}>
               {t("portalFinance.open.sendProof")}
             </Button>
-            <ComingSoon variant="button" label={t("portalFinance.open.payAmount", { value: total })} />
           </div>
         </div>
       )}

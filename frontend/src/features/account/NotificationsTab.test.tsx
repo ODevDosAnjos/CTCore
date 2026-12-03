@@ -61,17 +61,15 @@ describe("NotificationsTab (CA10)", () => {
     expect(toggle).toBeChecked();
   });
 
-  it("o Administrador vê Receber tudo desabilitado com o motivo; nenhum PUT; os itens futuros ficam Em breve", async () => {
+  it("o Administrador vê Receber tudo desabilitado com o motivo; nenhum PUT; sem os itens futuros (RNF-57)", async () => {
     setup("ADMINISTRATOR");
     const toggle = await screen.findByRole("switch", { name: "Receber tudo" });
     expect(toggle).toBeDisabled();
     expect(screen.getByText("Só o Coordenador muda. Recebe também o que é das unidades.")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Notificações da minha unidade" })).toBeDisabled();
-    expect(screen.getByRole("switch", { name: "Receber o “Precisa de atenção” todo dia às 7h" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("switch", { name: "Dicas dos primeiros dias" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getAllByText("Em breve")).toHaveLength(2);
+    expect(screen.queryByText(/Resumo diário|boas-vindas|Precisa de atenção|Dicas dos primeiros dias/)).not.toBeInTheDocument();
     expect(screen.getByText("Sempre enviamos: avisos de segurança da conta e da assinatura")).toBeInTheDocument();
-    expect(screen.getAllByRole("switch")).toHaveLength(4);
+    expect(screen.getAllByRole("switch")).toHaveLength(2);
     expect(puts).toEqual([]);
   });
 

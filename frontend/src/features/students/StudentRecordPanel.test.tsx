@@ -155,7 +155,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).queryByText("Emergência")).toBeNull();
   });
 
-  it("CA10: as abas se alternam por teclado; Graduações mostra o texto e o registro em breve", async () => {
+  it("CA10: as abas se alternam por teclado; Graduações mostra só o texto", async () => {
     const user = userEvent.setup();
     setup("/alunos/s1");
     const dialog = await panel();
@@ -169,7 +169,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(await within(dialog).findByText("Este aluno ainda não tem cobranças.")).toBeInTheDocument();
     await user.keyboard("{ArrowRight}");
     expect(within(dialog).getByText(/Registros nunca são apagados/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Registrar graduação" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).queryByRole("button", { name: "Registrar graduação" })).toBeNull();
     await user.keyboard("{End}");
     expect(within(dialog).getByRole("tab", { name: "Histórico", selected: true })).toHaveFocus();
     await user.keyboard("{ArrowRight}");
@@ -188,7 +188,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).getByText("Ativo")).toBeInTheDocument();
   });
 
-  it("466 CA2, CA3: Cobrar abre a cobrança avulsa com o aluno da ficha; Próximo vencimento soma o menor dia; Em breve sem ação", async () => {
+  it("466 CA2, CA3: Cobrar abre a cobrança avulsa com o aluno da ficha; Próximo vencimento soma o menor dia; sem Mais ações, Baixar nem Anonimizar", async () => {
     const user = userEvent.setup();
     setup("/alunos/s1");
     server.use(
@@ -203,8 +203,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     );
     const dialog = await panel();
     expect(await within(dialog).findByText("10/10/2026 · R$ 340,00 (2 modalidades)")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Mais ações" })).toHaveAttribute("aria-disabled", "true");
-    for (const name of ["Baixar dados do aluno", "Anonimizar aluno"]) expect(within(dialog).getByRole("link", { name })).toHaveAttribute("aria-disabled", "true");
+    for (const name of ["Mais ações", "Baixar dados do aluno", "Anonimizar aluno", "Ver termo"]) expect(within(dialog).queryByRole(name === "Mais ações" ? "button" : "link", { name })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Cobrar" }));
     const charge = await screen.findByRole("dialog", { name: "Nova cobrança avulsa" });
     expect(within(charge).queryByLabelText(/Buscar aluno/)).toBeNull();

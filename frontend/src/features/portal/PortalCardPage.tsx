@@ -5,7 +5,6 @@ import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { Avatar } from "@/components/ui/avatar";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { formatDateTime } from "@/lib/format";
@@ -91,10 +90,7 @@ export function PortalCardPage() {
           <PortalMemberCard data={data} />
           <div className="flex flex-col items-start gap-4">
             <p className="max-w-sm">{offline ? t("portalCard.offlineText") : t(narrow ? "portalCard.receptionMobile" : "portalCard.reception")}</p>
-            <div className="flex items-center gap-2">
-              <ComingSoon variant="button" label={t("portalCard.download")} />
-              {!narrow && back}
-            </div>
+            {!narrow && back}
           </div>
         </div>
       ) : (

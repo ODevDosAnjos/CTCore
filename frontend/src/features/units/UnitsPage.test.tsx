@@ -77,7 +77,7 @@ describe("UnitsPage", () => {
     expect(screen.getByRole("link", { name: /Nova unidade/ })).toBeInTheDocument();
   });
 
-  it("CA1 / CA2 / CA3: sem subtítulo nem nota, tabela em cartão, selos, Abrir, Ver histórico em breve e botões vermelhos", async () => {
+  it("CA1 / CA2 / CA3: sem subtítulo nem nota, tabela em cartão, selos, Abrir, sem Ver histórico (RNF-57) e botões vermelhos", async () => {
     setup("COORDINATOR");
     await ready();
     expect(screen.queryByText(/^2 ativas · até 10 unidades e 200 usuários por organização · unidades não mudam o preço$/)).not.toBeInTheDocument();
@@ -93,8 +93,7 @@ describe("UnitsPage", () => {
     const meierRow = rowOf("Méier");
     expect(within(meierRow).getByText("Desativada em 30/06/2026")).toBeInTheDocument();
     expect(within(meierRow).getByText("Nenhum Administrador")).toBeInTheDocument();
-    expect(within(meierRow).getByRole("button", { name: "Ver histórico" })).toHaveAttribute("aria-disabled", "true");
-    expect(within(meierRow).getByText("Em breve")).toBeInTheDocument();
+    expect(within(meierRow).queryByRole("button", { name: "Ver histórico" })).toBeNull();
     expect(within(table).queryByRole("button", { name: /Configurar|Desativar a|Ajustar nome curto/ })).toBeNull();
     expect(within(tijuca).getByRole("button", { name: "Ações de Tijuca" })).toBeInTheDocument();
     expect(within(meierRow).queryByRole("button", { name: /^Ações de/ })).toBeNull();
@@ -110,7 +109,7 @@ describe("UnitsPage", () => {
     await rowAction(user, undefined, "Ações de Tijuca", "Desativar");
     const dialog = await screen.findByRole("dialog", { name: "A única unidade ativa não pode ser desativada" });
     expect(within(dialog).getByText(/cancele a assinatura em Configurações › Assinatura/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Ir para a assinatura" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).queryByRole("button", { name: "Ir para a assinatura" })).toBeNull(); // RNF-57
     expect(within(dialog).queryByRole("textbox")).toBeNull();
     await user.click(within(dialog).getAllByRole("button", { name: "Fechar" })[1]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

@@ -20,7 +20,6 @@ const groups: NavGroup[] = [
     ],
   },
   { id: "fin", label: "Financeiro", icon: "Wallet", items: [{ id: "plans", label: "Planos", href: "/planos" }] },
-  { id: "reports", label: "Relatórios", items: [{ id: "reports", label: "Relatórios", href: "/relatorios", icon: "ChartColumn", disabled: true }] },
 ];
 
 describe("Sidebar", () => {
@@ -81,15 +80,12 @@ describe("Sidebar", () => {
     expect(screen.getByRole("link", { name: "Planos" })).toBeInTheDocument();
   });
 
-  it("CA2: Início e Relatórios são itens diretos, sem seta; item futuro desabilitado com Em breve", async () => {
+  it("CA2: Início é item direto, sem seta, e nenhum botão fica desabilitado", async () => {
     const user = userEvent.setup();
     render(<Sidebar groups={groups} activeId="home" />);
     expect(screen.getByRole("link", { name: "Início" }).querySelector("svg:last-child")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Relatórios", expanded: false })).toBeNull();
-    const soon = screen.getByRole("button", { name: "Relatórios" });
-    expect(soon).toBeDisabled();
-    expect(soon).toHaveAttribute("title", "Em breve");
-    await user.click(soon);
+    expect(screen.queryAllByRole("button").filter((b) => (b as HTMLButtonElement).disabled)).toHaveLength(0);
+    await user.click(screen.getByRole("link", { name: "Início" }));
     expect(screen.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
   });
 
@@ -118,7 +114,6 @@ describe("Sidebar", () => {
     expect(pessoas).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("link", { name: "Alunos" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Planos" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Relatórios, Em breve" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Expandir menu" })).toBeInTheDocument();
   });
 

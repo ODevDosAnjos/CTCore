@@ -11,17 +11,17 @@ const groups: NavGroup[] = [{ id: "home", label: "Início", items: [{ id: "home"
 const tabs = [
   { id: "home", label: "Início", href: "/", icon: "House" },
   { id: "agenda", label: "Agenda", href: "/agenda", icon: "CalendarDays" },
-  { id: "collections", label: "Cobranças", href: "/cobrancas", icon: "Wallet", disabled: true },
+  { id: "collections", label: "Cobranças", href: "/cobrancas", icon: "Wallet" },
 ];
 
 describe("MobileTabs e MobileMenu", () => {
-  it("CA9: abas com a ativa em aria-current, indisponível desabilitada e Menu por último", () => {
+  it("CA9: abas com a ativa em aria-current, e Menu por último", () => {
     render(<MobileTabs tabs={tabs} groups={groups} activeId="agenda" />);
     const nav = screen.getByRole("navigation", { name: "Abas principais" });
     expect(nav).toHaveClass("md:hidden");
     expect(within(nav).getByRole("link", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Início" })).not.toHaveAttribute("aria-current");
-    expect(within(nav).getByRole("button", { name: "Cobranças" })).toBeDisabled();
+    expect(within(nav).getByRole("link", { name: "Cobranças" })).toHaveAttribute("href", "/cobrancas");
     expect(within(nav).getAllByRole("button").at(-1)).toHaveAccessibleName("Menu");
   });
 

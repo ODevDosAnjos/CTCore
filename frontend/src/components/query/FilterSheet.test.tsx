@@ -40,11 +40,11 @@ describe("FilterSheet", () => {
 });
 
 describe("axe (CA10)", () => {
-  it.each([["claro", false], ["escuro", true]])("abas com soon, paginação e folha fechada e aberta no tema %s", async (_n, dark) => {
+  it.each([["claro", false], ["escuro", true]])("filtros rápidos, paginação e folha fechada e aberta no tema %s", async (_n, dark) => {
     setDeviceNarrow(true, dark);
     const { container } = render(
       <ThemeProvider>
-        <QuickFilters value="a" onChange={() => {}} options={[{ key: "a", label: "Ativos", count: 3 }, { key: "b", label: "Bloqueados", soon: true }]} />
+        <QuickFilters value="a" onChange={() => {}} options={[{ key: "a", label: "Ativos", count: 3 }]} />
         <CanvasPagination page={1} pages={6} total={131} size={25} onPage={() => {}} onSize={() => {}} />
         <FilterSheet activeCount={0} resultsLabel="Ver 9 alunos" onClear={() => {}}>{filters}</FilterSheet>
       </ThemeProvider>,

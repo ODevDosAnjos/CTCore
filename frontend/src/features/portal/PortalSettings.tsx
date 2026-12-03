@@ -6,7 +6,6 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { Switch } from "@/components/ui/switch";
 import { useMyRequests } from "./usePortalRequests";
 import { formatDate } from "@/lib/format";
@@ -70,7 +69,6 @@ export function PortalTermsAccepted({ studentId, terms, onChanged }: { studentId
             <p className="font-medium">{t(`${k}enrollment`)}</p>
             <p className="text-xs text-muted-foreground">{enrollment ? t(`${k}enrollmentAccepted`, { version: enrollment.version, date: formatDate(enrollment.acceptedAt) }) : t(`${k}enrollmentNone`)}</p>
           </div>
-          {enrollment && <ComingSoon tipAlign="end" variant="link" label={t(`${k}view`)} />}
         </li>
         <li className="flex items-center justify-between gap-3 pt-3">
           <div className="min-w-0">
@@ -122,7 +120,7 @@ export function PortalRequestsSummary({ studentId }: { studentId: string }) {
   );
 }
 
-// R3 (D4, D5): vai para Minha conta; baixar, excluir e instalar o app são das Sprints 13 e 21 e ficam visíveis e desabilitados (sem rota nem chamada).
+// R3: vai para Minha conta; baixar, excluir e instalar o app entram com os itens que os criam (RNF-57).
 export function PortalAccountCard({ reduced = false }: { reduced?: boolean }) {
   const { t } = useTranslation();
   const k = "portalInfo.account.";
@@ -132,13 +130,6 @@ export function PortalAccountCard({ reduced = false }: { reduced?: boolean }) {
         <Button asChild variant="secondary" size="sm">
           <Link to="/conta">{t(`${k}mine`)}</Link>
         </Button>
-        <ComingSoon tipAlign="end" variant="button" label={t(`${k}download`)} />
-        <ComingSoon tipAlign="end" variant="button" label={t(`${k}delete`)} />
-        {!reduced && (
-          <span className="sm:hidden">
-            <ComingSoon tipAlign="end" variant="button" label={t(`${k}install`)} />
-          </span>
-        )}
       </div>
     </Card>
   );

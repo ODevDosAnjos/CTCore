@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { Switch } from "@/components/ui/switch";
 import { PortalPreferences } from "@/features/portal/PortalSettings";
 import { useResource } from "@/features/students/useStudentRecord";
@@ -60,12 +59,6 @@ export function NotificationsTab() {
             <Switch checked={p.receiveAll} disabled={!can} onCheckedChange={p.setReceiveAll} label={t("account.notifications.bell.receiveAll")} />
           </Item>
         </div>
-      </Card>
-      <Card title={t("account.notifications.daily.title")} heading="h2">
-        <ComingSoon variant="switch" label={t("account.notifications.daily.label")} />
-      </Card>
-      <Card title={t("account.notifications.welcome.title")} heading="h2">
-        <ComingSoon variant="switch" label={t("account.notifications.welcome.label")} />
       </Card>
       <AlwaysSent />
       <div className="flex flex-wrap justify-end gap-2">

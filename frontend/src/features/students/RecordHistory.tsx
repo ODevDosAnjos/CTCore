@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { CanvasPagination } from "@/components/query/Pagination";
 import { DataTable, type Column } from "@/components/query/DataTable";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { PillFilter } from "@/components/ui/pill-filter";
 import { formatDateTime } from "@/lib/format";
 import type { StudentHistoryEntry } from "./types";
@@ -76,9 +75,6 @@ export function RecordHistory({ id }: { id: string }) {
           allLabel={t(`${k}last12`)}
           options={[{ id: "all", name: t(`${k}allTime`) }]}
         />
-        <span className="ml-auto">
-          <ComingSoon variant="link" label={t(`${k}audit`)} />
-        </span>
       </div>
       {rows.length === 0 ? (
         <EmptyState text={t(`${k}noResult`)} />

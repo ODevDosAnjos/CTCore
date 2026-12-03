@@ -57,11 +57,9 @@ describe("UnitRemindersTab (R5, RN-COB-17)", () => {
     expect(field).toHaveAccessibleDescription("Use um dia diferente do 1º lembrete depois.");
   });
 
-  it("CA12: Push é desabilitado com Em breve, E-mail é o canal e o aviso de bloqueio é fixo", () => {
+  it("CA12: sem Push (RNF-57), E-mail é o canal e o aviso de bloqueio é fixo", () => {
     renderTab(tab);
-    expect(screen.getAllByRole("switch", { name: "Push" })).toHaveLength(4);
-    for (const push of screen.getAllByRole("switch", { name: "Push" })) expect(push).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getAllByText("Em breve")).toHaveLength(4);
+    expect(screen.queryByRole("switch", { name: "Push" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("checkbox", { name: "E-mail" })).toHaveLength(4);
     expect(screen.getByText("5 dias antes do bloqueio")).toBeInTheDocument();
     expect(screen.getByText("Sempre ligado")).toBeInTheDocument();

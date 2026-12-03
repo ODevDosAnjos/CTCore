@@ -4,7 +4,6 @@ import { useSearchParams } from "react-router";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { useToast } from "@/components/ui/toast";
 import { GrantBenefitDialog } from "@/features/benefits/GrantBenefitDialog";
 import { usePortalRequest } from "@/features/portal-requests/usePortalRequests";
@@ -17,7 +16,6 @@ import type { useEnrollment } from "./useStudentRecord";
 import type { Enrollment, EnrollmentModality } from "./types";
 
 const MAX_ACTIVE = 10;
-const SITUATION = ["inactivate", "reactivate", "cancelCharges"] as const;
 type Action = { kind: "class" | "plan" | "transfer" | "end" | "benefit"; row: EnrollmentModality; initial?: string; createdAt?: string };
 
 function Line({ label, value }: { label: string; value: string }) {
@@ -129,15 +127,6 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
           <ModalityCard key={row.id} row={row} onAction={setAction} canGrant={canGrant} />
         ))}
       </ul>
-      <section aria-labelledby="record-situation" className="flex flex-col gap-3 rounded-md border p-3">
-        <h2 id="record-situation" className="font-medium">{t("students.record.enrollment.situation.title")}</h2>
-        <p className="text-sm text-muted-foreground">{t("students.record.enrollment.situation.text")}</p>
-        <div className="flex flex-wrap gap-2">
-          {SITUATION.map((x) => (
-            <ComingSoon key={x} variant="button" label={t(`students.record.enrollment.situation.${x}`)} />
-          ))}
-        </div>
-      </section>
       {action?.kind === "class" && <ChangeClassDialog {...props} row={action.row} initial={action.initial} request={action.createdAt ? { student: studentName, createdAt: action.createdAt } : undefined} />}
       {action?.kind === "plan" && <ChangePlanDialog {...props} row={action.row} initial={action.initial} />}
       {action?.kind === "benefit" && (

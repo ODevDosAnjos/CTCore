@@ -64,9 +64,7 @@ for (const [width, height] of [
         await expect(page.getByRole("link", { name: "Fazer um pedido" })).toHaveAttribute("href", "/portal/pedidos");
         if (width >= 640) await expect(page.getByRole("heading", { name: "Conta e privacidade", level: 2 })).toBeVisible();
         await expect(page.getByRole("link", { name: "Minha conta" }).first()).toHaveAttribute("href", "/conta");
-        const soon = (name: string) => page.getByRole(width < 640 ? "link" : "button", { name });
-        await expect(soon("Baixar meus dados")).toHaveAttribute("aria-disabled", "true");
-        await expect(soon("Excluir minha conta")).toHaveAttribute("aria-disabled", "true");
+        await expect(page.getByText(/Baixar meus dados|Excluir minha conta/)).toHaveCount(0);
         expect(await noOverflow(page)).toBe(true);
         expect(await violations(page)).toEqual([]);
       });

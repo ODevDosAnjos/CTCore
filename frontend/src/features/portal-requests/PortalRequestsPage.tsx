@@ -10,7 +10,6 @@ import { type Query } from "@/components/query/QueryPage";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu } from "@/components/query/RowMenu";
 import { Badge } from "@/components/ui/badge";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { QuickFilters } from "@/components/ui/quick-filters";
@@ -112,7 +111,7 @@ function useSections(showUnit: boolean): FilterSection[] {
   return showUnit ? [{ key: "unitId", label: t("portalRequests.filters.unit"), options: units }] : [];
 }
 
-// Barra de abas do canvas: "Pedidos do portal N" é a tela; "Aguardando aprovação" é de sprint futura (Em breve, sem rota).
+// Barra de abas do canvas: "Pedidos do portal N" é a tela.
 function TabBar({ total }: { total?: number }) {
   const { t } = useTranslation();
   return (
@@ -121,7 +120,6 @@ function TabBar({ total }: { total?: number }) {
         {t("portalRequests.tabs.requests")}
         {total !== undefined && <Badge tone="neutral">{total}</Badge>}
       </span>
-      <ComingSoon variant="tab" label={t("portalRequests.tabs.pending")} className="border-0 px-1" />
     </nav>
   );
 }

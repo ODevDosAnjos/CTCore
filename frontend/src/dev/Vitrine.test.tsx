@@ -20,8 +20,8 @@ describe("Vitrine (CA23)", () => {
 
   // RNF-60 R1: componente base novo precisa entrar na vitrine.
   it("CA1: todo componente exportado de components/ui aparece na Vitrine.tsx", () => {
-    // Dispensados: ComingSoon sai com a decisão 36 (ainda usado no portal); TOAST_MS é constante.
-    const dispensados = ["ComingSoon", "TOAST_MS"];
+    // Dispensado: TOAST_MS é constante.
+    const dispensados = ["TOAST_MS"];
     const dir = join(process.cwd(), "src/components/ui");
     const vitrine = readFileSync(join(process.cwd(), "src/dev/Vitrine.tsx"), "utf8");
     const faltam = readdirSync(dir)

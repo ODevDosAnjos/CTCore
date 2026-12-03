@@ -56,18 +56,20 @@ const SEGURANCA = "/conta?aba=seguranca";
 
 const NAMES = ["Perfil", "Segurança", "Notificações", "Privacidade"];
 const IDS = ["perfil", "seguranca", "notificacoes", "privacidade"];
+// RNF-57: o portal não tem a aba Privacidade (os pedidos de dados ainda não existem).
+const TAB_COUNT = { ADMINISTRATOR: 4, STUDENT: 3 };
 const OFF: TwoFactor = { enabled: false, required: false };
 // Um título que só existe dentro de cada aba, por área.
 const CONTENT = {
   ADMINISTRATOR: ["Meus vínculos", "Sessões ativas", "Sino da gestão", "Baixar meus dados"],
-  STUDENT: ["Meus vínculos", "Sessões ativas", "Preferências de e-mail", "Excluir minha conta"],
+  STUDENT: ["Meus vínculos", "Sessões ativas", "Preferências de e-mail"],
 };
 
 describe("AccountPage: abas (#762 CA1, CA2)", () => {
-  it.each((["ADMINISTRATOR", "STUDENT"] as const).flatMap((role) => IDS.map((id, i) => [role, id, i] as const)))("%s abre ?aba=%s com as quatro abas em ordem e a pedida ativa", async (role, id, i) => {
+  it.each((["ADMINISTRATOR", "STUDENT"] as const).flatMap((role) => IDS.slice(0, TAB_COUNT[role]).map((id, i) => [role, id, i] as const)))("%s abre ?aba=%s com as abas em ordem e a pedida ativa", async (role, id, i) => {
     await setup(role, OFF, `/conta?aba=${id}`);
     await ready();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(NAMES);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(NAMES.slice(0, TAB_COUNT[role]));
     expect(screen.getByRole("tab", { name: NAMES[i], selected: true })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: CONTENT[role][i] })).toBeInTheDocument();
     expect(screen.getByRole("main")).toContainElement(screen.getByRole("tabpanel"));
@@ -580,7 +582,7 @@ describe("foto da conta no avatar (#763 CA6)", () => {
 });
 
 describe("AccountPage: acessibilidade em 360 px (CA13, #762 CA10)", () => {
-  it.each((["ADMINISTRATOR", "STUDENT"] as const).flatMap((role) => IDS.flatMap((id, i) => [false, true].map((dark) => [role, id, dark, i] as const))))(
+  it.each((["ADMINISTRATOR", "STUDENT"] as const).flatMap((role) => IDS.slice(0, TAB_COUNT[role]).flatMap((id, i) => [false, true].map((dark) => [role, id, dark, i] as const))))(
     "%s na aba %s sem violações no axe (escuro: %s)",
     async (role, id, dark, i) => {
       setDevicePrefersDark(dark);
@@ -716,30 +718,16 @@ describe("AccountPage: Notificações do portal (#762 CA8)", () => {
   });
 });
 
-describe("AccountPage: Privacidade (#762 CA9)", () => {
+describe("AccountPage: Privacidade no portal (RNF-57)", () => {
   it.each([
-    ["STUDENT", false, ["Baixar meus dados", "Excluir minha conta"]],
-    ["GUARDIAN", true, ["Baixar meus dados", "Excluir minha conta"]],
-  ])("%s (abaixo de 640 px: %s): Em breve, desabilitado e sem requisição ao clicar", async (role, narrow, names) => {
+    ["STUDENT", false],
+    ["GUARDIAN", true],
+  ])("%s (abaixo de 640 px: %s): sem a aba e sem Baixar meus dados nem Excluir minha conta; ?aba=privacidade abre o Perfil", async (role, narrow) => {
     setDeviceNarrow(narrow);
     await setup(role, OFF, "/conta?aba=privacidade");
     await ready();
-    const panel = screen.getByRole("tabpanel");
-    await new Promise((r) => setTimeout(r, 200)); // deixa as cargas da moldura e das sessões terminarem antes de contar
-    // abaixo de 640 px o portal usa as linhas "Em breve" (papel de link)
-    const items = within(panel).getAllByRole(narrow ? "link" : "button");
-    expect(items.map((i) => i.textContent)).toEqual(names);
-    expect(within(panel).getAllByText("Em breve")).toHaveLength(names.length);
-    const requests: string[] = [];
-    const spy = ({ request }: { request: Request }) => requests.push(request.url);
-    server.events.on("request:start", spy);
-    const user = userEvent.setup();
-    for (const item of items) {
-      expect(item).toHaveAttribute("aria-disabled", "true");
-      await user.click(item);
-    }
-    await new Promise((r) => setTimeout(r, 50));
-    server.events.removeListener("request:start", spy);
-    expect(requests).toEqual([]);
+    expect(screen.queryByRole("tab", { name: "Privacidade" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Perfil", selected: true })).toBeInTheDocument();
+    expect(screen.queryByText(/Baixar meus dados|Excluir minha conta/)).not.toBeInTheDocument();
   });
 });

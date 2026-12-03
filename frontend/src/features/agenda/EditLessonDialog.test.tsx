@@ -32,7 +32,7 @@ function open(lesson: LessonDetail = lessonFixture(), opts: { agenda?: number; p
 const ready = () => screen.findByRole("option", { name: "João Pereira" });
 
 describe("EditLessonDialog", () => {
-  it("CA4: cartão Aula, Data/Início/Término, professor com ajuda, Vale para com descrição, observação em breve e Avisar a turma; Salvar aula envia THIS", async () => {
+  it("CA4: cartão Aula, Data/Início/Término, professor com ajuda, Vale para com descrição, sem observação (RNF-57) e Avisar a turma; Salvar aula envia THIS", async () => {
     const user = userEvent.setup();
     const { dialog, onSaved } = open();
     await ready();
@@ -41,7 +41,7 @@ describe("EditLessonDialog", () => {
     expect(within(dialog).getByText("Pode ser de outra unidade, se ensina Jiu-Jitsu. Ele vê a turma só no dia da aula.")).toBeInTheDocument();
     expect(within(dialog).getByText("A aula fica marcada como alterada à mão e vira substituição")).toBeInTheDocument();
     expect(within(dialog).getByText("Muda as próximas aulas desta turma, sem mexer no titular")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Observação para a equipe (opcional)" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).queryByRole("button", { name: "Observação para a equipe (opcional)" })).toBeNull(); // RNF-57
     expect(within(dialog).getByText("Abre o comunicado pronto depois de salvar")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Salvar aula" }));
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith({ teacherChanged: false, timeChanged: false, notify: false, date: "2026-03-10", startsAt: "19:00" }));

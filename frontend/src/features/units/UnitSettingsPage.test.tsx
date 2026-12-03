@@ -426,7 +426,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     expect(puts[0]!.body.settings).toMatchObject({ enrollmentFeeEnabled: true, enrollmentFeeCents: 0 });
   });
 
-  it("CA7: o cartão de modalidades mostra as modalidades da unidade com a graduação e o diretório fica desabilitado com Em breve (CA8)", async () => {
+  it("CA7: o cartão de modalidades mostra as modalidades da unidade com a graduação e o diretório não aparece (RNF-57)", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
@@ -441,10 +441,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     expect(screen.queryByRole("switch", { name: "Cobrar taxa de matrícula" })).not.toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: /diretório/ })).not.toBeInTheDocument();
     await openTab(user, "Divulgação");
-    const directory = screen.getByRole("switch", { name: "Aparecer no diretório ctcore.com.br/academias" });
-    expect(directory).toHaveAttribute("aria-disabled", "true");
-    await user.click(directory);
-    expect(directory).not.toBeChecked();
+    expect(screen.queryByRole("switch", { name: /diretório/ })).not.toBeInTheDocument();
     expect(save()).toBeDisabled();
   });
 

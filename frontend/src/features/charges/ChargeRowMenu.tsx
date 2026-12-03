@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Ellipsis } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { usePopover } from "@/components/layout/usePopover";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
 import { CancelChargeDialog } from "./CancelChargeDialog";
 import { useReference } from "./ChargeCards";
@@ -18,7 +17,7 @@ const muted =
   "flex min-h-11 w-full cursor-not-allowed items-center rounded-md px-3 text-sm opacity-50";
 
 // Menu "..." da linha (D6, D10): abre o painel e as janelas Registrar pagamento, Renegociar e Cancelar cobrança; a linha não traz `actions`,
-// então a regra é a situação (em aberto) e o servidor segue como barreira. As janelas ficam fora do menu. Estornar é "Em breve" (item 104).
+// então a regra é a situação (em aberto) e o servidor segue como barreira. As janelas ficam fora do menu.
 // Posição fixa (calculada ao abrir) para a tabela, que rola na horizontal, não cortar o menu nas últimas linhas.
 export function ChargeRowMenu({
   row,
@@ -104,7 +103,6 @@ export function ChargeRowMenu({
               </span>
             ),
           )}
-          <ComingSoon variant="menuitem" label={t("charges.menu.refund")} />
           {!canAct && (
             <p
               id={`why-${row.id}`}

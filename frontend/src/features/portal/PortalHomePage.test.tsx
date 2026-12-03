@@ -127,7 +127,7 @@ describe("PortalHomePage (RF-POR-02)", () => {
     view();
     expect(await screen.findByText("Também em aberto: R$ 150,00")).toBeInTheDocument();
     expect(screen.getByText("Venceu em 20/10/2026")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Pix · Cartão · Boleto" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByText("Pix · Cartão · Boleto")).not.toBeInTheDocument(); // RNF-57
     expect(screen.getAllByRole("button", { name: /^Pagar/ })).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Pagar Kimono" }));
     expect(await screen.findByText("pix@alfa.test")).toBeInTheDocument();

@@ -28,7 +28,7 @@ test.describe("financeiro do portal a 360 px", () => {
       await page.getByRole("link", { name: "Financeiro", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Financeiro", level: 1 })).toBeVisible();
       await expect(page.getByText("Nenhuma cobrança em aberto")).toBeVisible();
-      await expect(page.getByRole("region", { name: "Débito automático" }).getByRole("button", { name: /Ativar/ })).toBeDisabled();
+      await expect(page.getByRole("region", { name: "Débito automático" })).toHaveCount(0);
       await expect(page.getByRole("region", { name: "Recibos por e-mail" })).toContainText("familia@exemplo.com");
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
@@ -44,7 +44,7 @@ test.describe("financeiro do portal a 360 px", () => {
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
 
-      await expect(open.getByRole("button", { name: /^Pagar R\$/ })).toBeDisabled();
+      await expect(open.getByRole("button", { name: /^Pagar R\$/ })).toHaveCount(0);
       await open.getByRole("button", { name: "Enviar comprovante de Pix" }).click();
       const dialog = page.getByRole("dialog", { name: "Pix na chave da unidade" });
       await expect(dialog.getByText("pix@alfa.example")).toBeVisible();

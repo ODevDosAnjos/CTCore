@@ -82,7 +82,7 @@ async function toLast(user: User, name = "Nova") {
 }
 
 describe("NewUnitPage", () => {
-  it("CA4: quatro etapas em linha, Nome curto gerado, CEP e Endereço, mapa em breve; Continuar só com nome válido; Cancelar volta à lista", async () => {
+  it("CA4: quatro etapas em linha, Nome curto gerado, CEP e Endereço, sem mapa (RNF-57); Continuar só com nome válido; Cancelar volta à lista", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", NEW);
     await wizard();
@@ -96,8 +96,7 @@ describe("NewUnitPage", () => {
     expect(screen.getByText("Gerado do nome; ajustável uma vez")).toBeInTheDocument();
     expect(screen.getByLabelText("CEP")).toBeInTheDocument();
     expect(screen.getByLabelText("Endereço")).toBeInTheDocument();
-    expect(screen.getByText("Arraste o pino para ajustar · usado no diretório")).toBeInTheDocument();
-    expect(screen.getByText("Em breve")).toBeInTheDocument();
+    expect(screen.queryByText(/Arraste o pino|Ver no mapa/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
     await user.click(screen.getByRole("link", { name: "Cancelar" }));
     expect(await screen.findByRole("heading", { name: "Unidades", level: 1 })).toBeInTheDocument();

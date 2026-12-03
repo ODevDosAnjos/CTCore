@@ -6,7 +6,7 @@ import { Topbar, type TopbarProps } from "./Topbar";
 import { useFocusOnRoute } from "./useFocusOnRoute";
 import { useSidebarCollapsed } from "./useSidebarCollapsed";
 
-export type NavItem = { id: string; label: string; href: string; icon?: string; disabled?: boolean };
+export type NavItem = { id: string; label: string; href: string; icon?: string };
 export type NavGroup = { id: string; label: string; icon?: string; items: NavItem[] };
 
 // A tela passa os grupos e o id ativo, e os itens são links do roteador.
