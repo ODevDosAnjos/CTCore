@@ -1,7 +1,7 @@
 # 627 — Dados novos: redes da organização; fotos, horário, apresentação e Instagram da unidade
 
 Origem: issue #627 (Sprint 10.5), `docs/especificacao/01-organizacao-e-isolamento.md` (entidades Organização e Unidade, RF-ORG-01, RF-ORG-04), `22-site-diretorio-e-demo.md` (RN-DIR-04, só como destino dos dados), decisões 19 e 21 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/627-dados-novos-unidade`.
-Tempos: especificar 2 min · construir 27 min · verificar 13 min (regressão 11 min; 1 rodada) · entregar n/d (não medido)
+Tempos: especificar 5 min (2 rodadas) · construir 32 min (3 rodadas) · verificar 23 min (regressão 20 min; 2 rodadas) · entregar 4 min (até o push)
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -77,7 +77,7 @@ Fora do escopo: telas públicas (diretório #169, portal) e a regra "Instagram v
   - `frontend/src/i18n/pt-BR.json`: chaves em `organization.social.*` e `unitSettings.photos.*`, `unitSettings.hours.*`, `unitSettings.about*`, `unitSettings.instagram*`.
   - Testes: `OrganizationSettingsPage.test.tsx`, `UnitSettingsPage.test.tsx` (ou testes dos cartões novos), `LogoCropDialog.test.tsx` (saída 4:3), `organization.msw.test.ts`, `unit-settings.msw.test.ts`; e2e `e2e/organizacao.spec.ts` e `e2e/configuracao-unidade.spec.ts`.
   - Visual: `frontend/visual/telas.visual.ts` (no preparo `organizacaoCanvas` as redes; no `unidadeCanvas` capa, duas fotos, horário e apresentação) e `frontend/visual/casos.ts` (caso novo `configuracoes-unidade-dados`, `fullPage`, com a aba Dados inteira).
-- Telas que este item pode mudar (referências que podem ser regeradas, nas larguras e temas da suíte): `configuracoes-organizacao`, `configuracoes-unidade` e o caso novo `configuracoes-unidade-dados`. As demais abas da unidade (`configuracoes-unidade-pagamentos*`, `-lembretes*`, `-links`) e as telas que usam o `LogoCropDialog` não podem mudar; se mudarem, é defeito.
+- Telas que este item pode mudar (referências que podem ser regeradas, nas larguras e temas da suíte): `configuracoes-organizacao`, `configuracoes-unidade`, o caso novo `configuracoes-unidade-dados` e `configuracoes-transferir-coordenacao` (só `-1440-claro` e `-1440-escuro`: a janela de transferência abre sobre a mesma aba Geral, com o mesmo preparo `organizacaoCanvas`, e o cartão novo aparece no fundo; a 390 px a janela cobre a tela e o print não muda; D11). As demais abas da unidade (`configuracoes-unidade-pagamentos*`, `-lembretes*`, `-links`) e as telas que usam o `LogoCropDialog` não podem mudar; se mudarem, é defeito.
 - Reuso: `FileStorage` (pasta por organização e URL assinada), `LogoImage` (tipo pelos bytes), `NewUnit.limited`, `IfMatch`, `AuditService`, `LastChange`, `ApiValidationException`; no front, `LogoCropDialog`, `checkLogoFile`, `CharCounter`, `Card`, `Field`/`Input`, `ConfirmDialog`, `useToast`, padrão de envio do `BrandCard`.
 - Riscos: o PUT completo da unidade apaga horário, apresentação e Instagram de cliente que não mande os campos (os testes existentes que montam o corpo precisam continuar verdes; o front sempre manda); `LogoCropDialog` compartilhado (prova: testes dele e as referências das outras telas inalteradas no CI); a contagem de colunas do `SELECT` posicional em `UnitSettings.detail` (usar nomes de coluna nos campos novos); arquivo órfão se o armazenamento falhar depois da transação (só log, como a logo).
 - Contagem de arquivos contáveis prevista: cerca de 34 (back 17 com testes e migração, front 17 com testes e i18n). Feito em etapas abaixo.
@@ -100,6 +100,10 @@ Etapa 3: ponta a ponta e referências
 
 - [x] T7: e2e das abas Geral e Dados abrindo na moldura, com salvar redes, horário e envio de capa; caso visual novo e dados do preparo; regerar só as referências de "Telas que este item pode mudar", conferindo a imagem de diferença de cada uma — cobre CA17 — prova: `cd frontend && npm run e2e -- e2e/organizacao.spec.ts e2e/configuracao-unidade.spec.ts` e `npm run test:visual:docker -- --update-snapshots -g "configuracoes-organizacao|configuracoes-unidade$|configuracoes-unidade-dados" --workers=2`, com `git status frontend/visual/referencias` só com esses casos.
 
+Etapa 4: correção da entrega (ajuste da especificação, D11)
+
+- [x] T8: regerar só `configuracoes-transferir-coordenacao-1440-claro.png` e `-1440-escuro.png`, conferindo na imagem de diferença que a janela não muda e só o fundo (aba Geral com o cartão "Site e redes sociais") muda; nenhum código muda; registrar a imagem de diferença conferida em "Referências visuais" — cobre CA14 (referência da aba Geral coerente com o cartão novo) — prova: `cd frontend && npm run test:visual:docker -- --update-snapshots -g "configuracoes-transferir-coordenacao" --workers=2`, com `git status frontend/visual/referencias` mostrando só os dois arquivos de 1440 (os de 390 sem mudança).
+
 ## 6. Decisões
 
 - D1: as quatro redes da organização seguem a semântica do `holderName` no `PATCH` (vazio, nulo ou omitido limpa), porque o formulário da aba Geral sempre manda tudo. Alternativa (omitido mantém) descartada por destoar do campo vizinho.
@@ -112,6 +116,7 @@ Etapa 3: ponta a ponta e referências
 - D8: as fotos não aumentam a `version` da unidade (como a logo não aumenta a da organização), para não gerar conflito de edição com o formulário aberto em outra aba.
 - D9: sem arquivo novo em `infra/seed/`: o item não cria tabela (regra do `AGENTS.md` é por tabela) e os campos novos são opcionais.
 - D10: o Instagram da unidade é devolvido como gravado (nulo se vazio); o uso do da organização quando vazio é de quem mostra (diretório, RN-DIR-04). A tela só mostra a ajuda "Vazio, vale o da organização".
+- D11 (ajuste pedido em "Construção › Correção da entrega", depois da falha do CI no run 47413228503): `configuracoes-transferir-coordenacao` (1440 claro e escuro) entra em "Telas que este item pode mudar". Motivo: o caso fotografa a aba Organização › Geral, que a issue cita, por trás da janela de transferência, com o mesmo preparo `organizacaoCanvas`; a diferença é o cartão do R9 no fundo, não defeito. Conferido em `frontend/visual/casos.ts`: só este caso e `configuracoes-organizacao` abrem `/configuracoes/organizacao` na aba Geral; os demais casos da rota abrem outras abas (`?aba=...`). Alternativa (mudar o código para o fundo não mudar) descartada: exigiria tirar o cartão que o R9 pede.
 - Suposição: o `FileStorage` e o MSW aceitam várias imagens por unidade sem mudança (o limite de 5 MB é por arquivo). Se o armazenamento tiver cota por organização, o limite de 6 fotos precisa ser revisto.
 
 ## Construção
@@ -143,6 +148,20 @@ Referências visuais:
 - `configuracoes-organizacao-390-*` e `configuracoes-unidade-*`: rodaram e não mudaram (o conteúdo novo fica abaixo da área do print).
 
 Não é do item: nada.
+
+### Correção da entrega
+
+- Falha do CI (run 47413228503, `visual (2/2)`): `configuracoes-transferir-coordenacao` 1440 claro e escuro — reproduzida local: `npm run test:visual:docker -- -g "configuracoes-transferir-coordenacao" --workers=2` → 2 falharam (1440), 2 passaram (390). Imagem de diferença conferida: a janela "Transferir coordenação" está igual pixel a pixel; muda só o fundo, atrás do véu, onde aparece o cartão "Site e redes sociais" (R9) e o cartão Coordenação e os botões Descartar/Salvar descem. O caso abre a mesma aba Geral de `/configuracoes/organizacao`, com o mesmo preparo `organizacaoCanvas` da referência `configuracoes-organizacao` que o item regerou. A 390 px a janela cobre a tela e o print não muda.
+- Não há defeito de código a corrigir: tirar a diferença exigiria tirar o cartão que o R9 pede. Pelo "Escopo das telas" do `AGENTS.md`, tela fora da lista não pode ter a referência regerada, e o caso não se encaixa nas exceções (1) e (2). Nenhum arquivo de código mudou e nenhuma referência foi regerada nesta rodada.
+- Categoria da rodada: `especificação`.
+
+### Correção da entrega (rodada 2, depois do ajuste D11)
+
+- T8: `frontend/visual/referencias/configuracoes-transferir-coordenacao-1440-claro.png` e `-1440-escuro.png` regeradas — prova: `npm run test:visual:docker -- --update-snapshots -g "configuracoes-transferir-coordenacao" --workers=2` → 4/4 passaram, 2 regeradas (1440); `git status frontend/visual/referencias` mostra só os dois arquivos de 1440, os de 390 sem mudança. Imagem antiga (HEAD) e nova conferidas lado a lado: a janela "Transferir coordenação" é igual; muda só o fundo, com o cartão "Site e redes sociais" e o cartão Coordenação e os botões Descartar/Salvar mais abaixo. Nenhum código mudou.
+- Referências visuais: `configuracoes-transferir-coordenacao-1440-claro.png`, `configuracoes-transferir-coordenacao-1440-escuro.png` (motivo: D11, fundo da aba Geral com o cartão do R9).
+- Categoria da rodada: `especificação`.
+
+Pedido de ajuste (atendido por D11 e T8): "Telas que este item pode mudar" (seção 4) — falta o caso `configuracoes-transferir-coordenacao` (1440 claro e escuro), que fotografa a aba Geral da organização atrás da janela de transferência e por isso muda junto com `configuracoes-organizacao`. Incluir o caso na lista, para a construção regerar só `configuracoes-transferir-coordenacao-1440-claro.png` e `-1440-escuro.png` (`npm run test:visual:docker -- --update-snapshots -g "configuracoes-transferir-coordenacao" --workers=2`), registrando a imagem de diferença conferida. Conferir também se outro caso abre a aba Geral com preparo `organizacaoCanvas` (em `frontend/visual/casos.ts` só este e `configuracoes-organizacao`; os dois foram os únicos a mudar no CI).
 
 ## Verificação
 
@@ -183,12 +202,43 @@ Achados:
 
 Instáveis: nenhum.
 
+### Rodada 2 — OK — 04/12/2026, estado 6397d6d8629d15b15056f7de0c0e262ac815e559
+
+Diferença desde a rodada 1 (`git diff 434f809 6397d6d`): só `configuracoes-transferir-coordenacao-1440-claro.png` e `-1440-escuro.png`, `specs/backlog.md` (627 → feito) e este arquivo (D11, T8, correções da entrega). Nenhum código, teste, contrato ou MSW mudou; a `dev` não andou (merge-base `876d558` = `origin/dev`).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA13 | PASSOU | mantido da rodada 1 (código igual); `mvnw test` 189/189 e ITs do item 45/45 de novo verdes |
+| CA14 | PASSOU | mantido da rodada 1; `npm test` 3320/3320 e e2e `organizacao.spec.ts` verdes; referência de `configuracoes-transferir-coordenacao` (1440) agora coerente com o cartão "Site e redes sociais" no fundo da aba Geral (D11) |
+| CA15, CA16 | PASSOU | mantido da rodada 1; `npm test` e e2e `configuracao-unidade.spec.ts` verdes |
+| CA17 | PASSOU | mantido da rodada 1; e2e 7/7 na moldura; visual das telas do item 16/16 |
+
+Conferência do D11/T8: referência antiga (HEAD) e nova de `configuracoes-transferir-coordenacao-1440-claro.png` abertas lado a lado, e a nova `-1440-escuro.png`: a janela "Transferir coordenação" é igual; muda só o fundo atrás do véu (cartão "Site e redes sociais" entre Marca/Regras e Coordenação; Coordenação e Descartar/Salvar descem). Em `frontend/visual/casos.ts`, só `configuracoes-organizacao` e `configuracoes-transferir-coordenacao` abrem `/configuracoes/organizacao` na aba Geral; os demais casos da rota usam `?aba=`. As referências de 390 não mudaram.
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test` → 189 testes, 0 falhas, BUILD SUCCESS.
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='OrganizationProfileIT,OrganizationRouteIT,UnitSettingsIT,UnitPhotosIT' -Djacoco.skip=true` → 45/45, BUILD SUCCESS.
+- Em `frontend/`: `npm run lint` → 0; `npm run typecheck` → 0; `npm run build` → 0; `npm test` → 287 arquivos, 3320 testes, todos passaram.
+- `npm run e2e -- e2e/organizacao.spec.ts e2e/configuracao-unidade.spec.ts` → 7/7.
+- Visual das telas do item, sem `--update-snapshots`: `npm run test:visual:docker -- -g "configuracoes-organizacao|configuracoes-unidade-dados|configuracoes-unidade |configuracoes-transferir-coordenacao" --workers=2` → 16/16: `configuracoes-organizacao` 1440/390 claro/escuro → passou; `configuracoes-unidade` → passou; `configuracoes-unidade-dados` → passou; `configuracoes-transferir-coordenacao` 1440/390 claro/escuro → passou. `git status` sem referência alterada além das duas de 1440 do T8.
+- Ficam para o CI: suíte visual inteira, `mvnw verify` completo com JaCoCo, `e2e` inteiro e `test:cov`.
+
+Achados:
+- sugestão, especificação, seção "Entrega" deste arquivo — o primeiro parágrafo diz "redes ... LinkedIn e WhatsApp" e "capa e até 5 fotos", mas o item entrega quatro redes (site, Instagram, Facebook, YouTube; R1) e até 6 fotos da estrutura (R4, CA9); e o último parágrafo classifica a rodada como `produto, a conferir`, enquanto a correção registrou `especificação`. Corrigir o texto antes de levá-lo ao PR.
+- sugestões da rodada 1 mantidas (regras D2, D3 e D4 na especificação; axe dos dois temas no e2e).
+
+Instáveis: nenhum.
+
 ## Entrega
 
 Muda: redes da organização (site, Instagram, Facebook, YouTube, LinkedIn e WhatsApp, validados como link http/https); na unidade, capa e até 5 fotos, horário de funcionamento por dia (até 4 períodos, encostados valem), apresentação de até 300 caracteres e Instagram. Migração `V75`, contrato OpenAPI, MSW e as abas Geral e Dados da configuração da unidade.
 
 Verificado: rodada 1 OK (estado `434f809`), com os 17 critérios passando. Testes do item e regressão reduzida da verificação, sem falha. A conferência visual das telas do item passou (12/12, sem `--update-snapshots`).
 
+Decisão tomada pelo agente por delegação do dono (resposta à parada da verificação): aceita a D11 como exceção registrada. A janela "Transferir coordenação" é idêntica nas duas referências de 1440 (conferido na rodada 2); só muda o fundo, que é a aba Organização › Geral citada na issue. As referências `configuracoes-transferir-coordenacao-1440-claro.png` e `-1440-escuro.png` entram no commit da entrega. Motivo: mudança de referência com causa conferida e prevista na especificação (seção 6, D11), sem defeito no produto.
+
 Decisões que quem lê precisa saber: a URL das redes aceita só http/https com domínio (até 200 caracteres); o horário limita a 4 períodos por dia; a capa sai em 4:3 (800 a 4000 px); foto cujo arquivo sumiu do armazenamento é omitida com log. Essas regras refinam a especificação e estão só aqui: vale registrá-las em `docs/especificacao/01-organizacao-e-isolamento.md` (sugestão da verificação).
 
 Limitações: a suíte visual inteira, o `mvnw verify` completo com JaCoCo, o e2e inteiro e o `test:cov` ficam para o CI do PR.
+
+CI do PR #840 (run 47413228503, commit `d9dd20f`): `visual (2/2)` falhou e o `ci-gate` ficou vermelho; os demais jobs passaram. Falha: `frontend/visual/telas.visual.ts` › `configuracoes-transferir-coordenacao` nos dois temas (`configuracoes-transferir-coordenacao-1440-claro.png` e `-1440-escuro.png`), `expect(page).toHaveScreenshot` com a imagem atual diferente da referência. Tela fora de "Telas que este item pode mudar"; a rota é `/configuracoes/organizacao`, a mesma da `OrganizationSettingsPage` que o item altera. A `dev` está verde no visual (último run `47405584854`, da #659). Causa provável: o item mudou a página ou um componente dela e a tela de transferência saiu diferente. Vira correção de código, sem regerar a referência. Categoria da rodada: `produto`, a conferir.
