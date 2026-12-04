@@ -7,7 +7,6 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { DateField } from "@/components/ui/date-field";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
@@ -457,10 +456,6 @@ function Form({
                   onChange={(e) => setWhatsapp(e.target.checked)}
                 />
               )}
-              <ComingSoon
-                variant="switch"
-                label={t("announcements.new.channelPush")}
-              />
             </div>
             {errors.channels && (
               <p className="text-xs text-danger-foreground">

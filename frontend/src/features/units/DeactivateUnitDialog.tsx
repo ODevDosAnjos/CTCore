@@ -4,7 +4,6 @@ import { Modal } from "@/components/Modal";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { BlockerChecklist } from "@/components/ui/blocker-checklist";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { Field, Input } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { ReauthDialog } from "@/features/auth/ReauthDialog";
@@ -106,7 +105,6 @@ export function DeactivateUnitDialog({ unit, onlyActive, onClose, onDone }: { un
             <Button type="button" variant="ghost" className="min-h-11" onClick={close}>
               {t("common.close")}
             </Button>
-            <ComingSoon variant="button" label={t("units.deactivate.only.subscription")} />
           </>
         }
       >

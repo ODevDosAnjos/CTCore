@@ -119,7 +119,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     expect(posted).toEqual({ unitId: "u1", title: "Seminário de quedas", modalityId: "m1", date: todayIso(), startsAt: "10:00", endsAt: "11:30", teacherId: "t1" });
   });
 
-  it("CA11: título obrigatório, Modalidade e Professor, Data/Início/Término, Quem vê em cartões, observação em breve e Avisar os alunos", async () => {
+  it("CA11: título obrigatório, Modalidade e Professor, Data/Início/Término, Quem vê em cartões, sem observação (RNF-57) e Avisar os alunos", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await open(user);
@@ -127,7 +127,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     for (const l of ["Modalidade", "Professor", "Data", "Início", "Término"]) expect(within(dialog).getByLabelText(l)).toBeInTheDocument();
     expect(within(dialog).getByText("Aparece para todos os alunos de Centro")).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Escolha a turma")).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Observação para a equipe (opcional)" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).queryByRole("button", { name: "Observação para a equipe (opcional)" })).toBeNull(); // RNF-57
     expect(within(dialog).getByText("Abre o comunicado \"Aviso geral\" pronto")).toBeInTheDocument();
   });
 

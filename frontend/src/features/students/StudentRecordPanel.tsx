@@ -12,7 +12,6 @@ import { Banner } from "@/components/ui/banner";
 import { Avatar } from "@/components/ui/avatar";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { useToast } from "@/components/ui/toast";
 import { OneOffChargeDialog } from "@/features/charges/OneOffChargeDialog";
 import { usePermissions } from "@/features/permissions/usePermissions";
@@ -60,7 +59,6 @@ function Header({ record, status, overdue, since, onCharge }: { record: StudentR
             {t("students.record.charge")}
           </Button>
         )}
-        <ComingSoon variant="button" label={t("students.record.moreActions")} />
       </div>
     </div>
   );

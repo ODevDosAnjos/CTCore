@@ -593,7 +593,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await sairDaMoldura(page);
       await page.evaluate(`history.pushState({}, "", "/portal/minhas-informacoes"); dispatchEvent(new PopStateEvent("popstate"))`);
       await expect(page.getByRole("heading", { name: "Dados pessoais" })).toBeVisible();
-      await page.mouse.move(0, 0); // o ponteiro do clique em "Entrar" ficaria sobre o "Em breve" e abriria a dica
     }
     if (pedidosCanvas) {
       // #500: Pedidos do canvas (Bruno Carvalho, Academia Leão, Tijuca): Jiu-Jitsu e Muay Thai, os três pedidos da lista e o contato da unidade no aprovado

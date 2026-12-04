@@ -76,7 +76,7 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     expect(posts).toEqual([{ id: "s1", body: { version: 1, hash: "h1", imageUse: true } }]);
   });
 
-  it("mostra marca, abertura, termo rolável com versão, Baixar PDF em breve e as dicas (R1 a R4)", async () => {
+  it("mostra marca, abertura, termo rolável com versão, sem Baixar PDF (RNF-57) e as dicas (R1 a R4)", async () => {
     setup();
     await heading();
     expect(screen.getByText("Antes de começar")).toBeInTheDocument();
@@ -85,8 +85,7 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     const region = await screen.findByRole("region", { name: "Termo de matrícula · versão 1" });
     expect(region).toHaveAttribute("tabindex", "0");
     expect(screen.getByText("Versão 1")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Baixar PDF" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Em breve")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Baixar PDF" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Li e aceito o termo de matrícula")).toHaveAccessibleDescription("Fica registrado com data, hora e versão");
     expect(screen.getByLabelText("Autorizo o uso de imagem de Aluno Fictício (opcional)")).toHaveAccessibleDescription(/Texto do uso de imagem. Você pode revogar depois em Minhas informações./);
     expect(screen.queryByRole("heading", { name: /Uso de imagem/ })).not.toBeInTheDocument();

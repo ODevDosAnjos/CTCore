@@ -34,7 +34,7 @@ test("@critical exigir duas etapas dos Administradores: o Coordenador liga e o A
   await expect(nav).toBeVisible();
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Dados e segurança" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Duas etapas", selected: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Auditoria" })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("tab", { name: "Auditoria" })).toHaveCount(0);
 
   const required = page.getByRole("switch", { name: "Exigir duas etapas dos Administradores" });
   await required.click();

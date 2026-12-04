@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { Select } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { useBelowSm } from "@/components/query/useBelowSm";
@@ -146,7 +145,6 @@ function Content() {
                 {t("charges.daily.next")}
               </Button>
             )}
-            <ComingSoon variant="button" label={t("charges.export")} />
           </>
         }
       />

@@ -420,12 +420,6 @@ Total: 1198 textos.
 | `classes.form.link` | Link do grupo de WhatsApp (opcional) | Link do Grupo de WhatsApp (Opcional) |
 | `classes.form.save` | Salvar turma | Salvar Turma |
 
-## `comingSoon`
-
-| Chave | Hoje | Proposta |
-| --- | --- | --- |
-| `comingSoon.badge` | Em breve | Em Breve |
-
 ## `confirm`
 
 | Chave | Hoje | Proposta |
@@ -554,7 +548,6 @@ Total: 1198 textos.
 | `layout.main` | Menu principal | Menu Principal |
 | `layout.breadcrumb` | Você está em | Você Está em |
 | `layout.skip` | Ir para o conteúdo | Ir para o Conteúdo |
-| `layout.soon` | Em breve | Em Breve |
 | `layout.collapse` | Recolher menu | Recolher Menu |
 | `layout.expand` | Expandir menu | Expandir Menu |
 | `layout.darkTheme` | Tema escuro | Tema Escuro |

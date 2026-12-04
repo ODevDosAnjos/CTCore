@@ -5,9 +5,7 @@ import { Card } from "@/components/Card";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { ChoiceCards } from "@/components/ui/choice-cards";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { useTabParam } from "@/components/ui/useTabParam";
@@ -18,7 +16,6 @@ import { useTerms, type TermsKind, type TermsUnitPreview, type TermsVersion } fr
 const KINDS: TermsKind[] = ["ENROLLMENT", "IMAGE_USE"];
 // RN-MAT-21: os campos automáticos do termo de matrícula (os mesmos do servidor).
 const FIELDS = ["unidade", "razao_social", "cnpj", "endereco"] as const;
-const TOOLBAR = ["bold", "italic", "list", "link"] as const;
 const day = (iso: string | null) => (iso ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(new Date(iso)) : "");
 
 function History({ versions }: { versions: TermsVersion[] }) {
@@ -161,14 +158,6 @@ function TermEditor({ kind }: { kind: TermsKind }) {
                 <label htmlFor={`terms-${kind}`} className="sr-only">
                   {t("terms.editor.label")}
                 </label>
-                <div role="toolbar" aria-label={t("terms.editor.toolbar")} className="flex flex-wrap items-center gap-1 border-b bg-muted px-2 py-1 text-xs font-semibold">
-                  {TOOLBAR.map((k) => (
-                    <button key={k} type="button" aria-disabled="true" className="min-h-8 cursor-not-allowed rounded-md px-2 opacity-50">
-                      {t(`terms.editor.${k}`)}
-                    </button>
-                  ))}
-                  <Badge tone="neutral">{t("comingSoon.badge")}</Badge>
-                </div>
                 <Textarea id={`terms-${kind}`} ref={editorRef} className="min-h-64 rounded-none border-0 py-3" value={body} onChange={(e) => setText(e.target.value)} />
               </div>
               {kind === "ENROLLMENT" && (
@@ -186,7 +175,6 @@ function TermEditor({ kind }: { kind: TermsKind }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 {line}
                 <div className="flex flex-wrap items-center gap-2">
-                  <ComingSoon variant="button" label={t("terms.draft")} />
                   <Button type="submit" loading={busy} disabled={!changed || reaccept === undefined}>
                     {t("terms.publish", { version: next })}
                   </Button>

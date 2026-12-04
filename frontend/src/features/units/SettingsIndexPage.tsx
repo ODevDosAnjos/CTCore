@@ -4,7 +4,6 @@ import { Link } from "react-router";
 import { Card } from "@/components/Card";
 import { iconFor } from "@/components/layout/icons";
 import { ErrorState, LoadingState } from "@/components/states";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { PageHeader } from "@/components/ui/page-header";
 import { buildMenu } from "@/features/permissions/buildMenu";
 import { usePermissions } from "@/features/permissions/usePermissions";
@@ -34,17 +33,10 @@ function Content() {
             );
             return (
               <li key={item.id}>
-                {item.disabled ? (
-                  <div className="flex min-h-11 items-center gap-3 py-2">
-                    <Icon aria-hidden className="size-5 shrink-0" />
-                    <ComingSoon variant="link" label={label} />
-                  </div>
-                ) : (
-                  <Link to={item.href} className="flex min-h-11 items-center gap-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    {body}
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  </Link>
-                )}
+                <Link to={item.href} className="flex min-h-11 items-center gap-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {body}
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
               </li>
             );
           })}

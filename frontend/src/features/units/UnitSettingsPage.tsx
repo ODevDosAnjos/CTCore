@@ -157,7 +157,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
         text,
       ]),
       ...TEACHER_KEYS.map((k): [string, unknown, unknown, (v: unknown) => string] => [t(`unitSettings.teacher.${k}`), d.teacher[k], c.teacher[k], text]),
-      [t("unitSettings.directory"), d.directoryEnabled, c.directoryEnabled, text],
       [t("unitSettings.trialLink"), d.trialLinkEnabled, c.trialLinkEnabled, text],
       [t("unitSettings.selfRegistrationLink"), d.selfRegistrationLinkEnabled, c.selfRegistrationLinkEnabled, text],
       [t("unitSettings.links.trialLimit"), d.trialLimit, c.trialLimit, text],

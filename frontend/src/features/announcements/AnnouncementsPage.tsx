@@ -39,7 +39,7 @@ function useCells() {
   };
 }
 
-// RNF-51: no agendado, "Editar" (em breve) e "Cancelar" (vermelho, por último) ficam no menu "⋯"; o enviado não tem ação.
+// RNF-51: no agendado, "Cancelar" (vermelho) é a única ação, visível na linha; o enviado não tem ação.
 function RowActions({ row, onCancel }: { row: AnnouncementItem; onCancel: (a: AnnouncementItem) => void }) {
   const { t } = useTranslation();
   if (row.status !== "SCHEDULED") return null;
@@ -47,7 +47,6 @@ function RowActions({ row, onCancel }: { row: AnnouncementItem; onCancel: (a: An
     <RowMenu
       label={t("announcements.menuLabel", { title: row.title })}
       actions={[
-        { key: "edit", label: t("announcements.edit"), soon: true, onSelect: () => undefined },
         { key: "cancel", label: t("announcements.cancel.action"), danger: true, onSelect: () => onCancel(row) },
       ]}
     />

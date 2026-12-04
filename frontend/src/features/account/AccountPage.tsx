@@ -36,7 +36,7 @@ function useBelowMd() {
   return narrow;
 }
 
-// RF-ACE-04, decisão 24: "Minha conta" para qualquer perfil logado, nas mesmas quatro abas (`?aba=`); as rotas agem só sobre a conta da sessão (R13).
+// RF-ACE-04, decisão 24: "Minha conta" para qualquer perfil logado, nas mesmas abas (`?aba=`; o portal sem Privacidade, RNF-57); as rotas agem só sobre a conta da sessão (R13).
 export function AccountPage() {
   const { t } = useTranslation();
   const { state } = useSession();
@@ -45,8 +45,9 @@ export function AccountPage() {
   const sessions = useAccountSessions();
   const narrow = useBelowMd();
   const [params] = useSearchParams();
-  const [tab, setTab] = useTabParam(TABS);
-  const chosen = (TABS as readonly string[]).includes(params.get("aba") ?? "");
+  const ids = portal ? TABS.filter((id) => id !== "privacidade") : TABS;
+  const [tab, setTab] = useTabParam(ids);
+  const chosen = (ids as readonly string[]).includes(params.get("aba") ?? "");
 
   const access = <AccessCard onPasswordChanged={sessions.reload} portal={portal} />;
   const twoFactor = <TwoFactorSection portal={portal} />;
@@ -79,7 +80,7 @@ export function AccountPage() {
       </div>
     ),
     notificacoes: portal ? <PortalNotifications /> : <NotificationsTab />,
-    privacidade: <PrivacyTab portal={portal} />,
+    privacidade: <PrivacyTab />,
   };
   const tabs = (
     <Tabs
@@ -87,7 +88,7 @@ export function AccountPage() {
       value={tab}
       onValueChange={setTab}
       className={cn(!portal && "max-md:[&>[role=tablist]]:hidden")}
-      tabs={TABS.map((id) => ({ id, label: t(`account.tabs.${id}`), content: content[id] }))}
+      tabs={ids.map((id) => ({ id, label: t(`account.tabs.${id}`), content: content[id] }))}
     />
   );
 

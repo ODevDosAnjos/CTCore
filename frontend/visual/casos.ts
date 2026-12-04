@@ -124,7 +124,7 @@ export const casos: Caso[] = [
   // Comunicados (#491): lista, formulário, janelas de cancelar e da organização inteira, faixa do limite e os dois de celular (390 px)
   { nome: "comunicados", rota: "/comunicados", perfil: ana, comunicadosCanvas: "lista" },
   { nome: "comunicados-novo", rota: "/comunicados/novo?classId=00000000-0000-0000-0000-000000000c91&type=CANCELED_CLASS&date=2026-10-15&time=19:00", perfil: ana, comunicadosCanvas: "novo" },
-  { nome: "comunicados-cancelar", rota: "/comunicados", perfil: ana, comunicadosCanvas: "curta", passos: [{ clicar: "Ações do comunicado" }, { clicar: "Cancelar", papel: "menuitem" }], aguardar: "[role=dialog]" },
+  { nome: "comunicados-cancelar", rota: "/comunicados", perfil: ana, comunicadosCanvas: "curta", passos: [{ clicar: "Cancelar" }], aguardar: "[role=dialog]" },
   { nome: "comunicados-limite", rota: "/comunicados", perfil: ana, comunicadosCanvas: "limite" },
   { nome: "comunicados-organizacao", rota: "/comunicados?novo=organizacao", perfil: ana, comunicadosCanvas: "organizacao", aguardar: "form#org-announcement" },
   { nome: "comunicados-celular", rota: "/comunicados", perfil: ana, comunicadosCanvas: "curta" },

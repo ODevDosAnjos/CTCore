@@ -2,10 +2,9 @@ import { MoreHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Popover } from "@/components/ui/popover";
-import { ComingSoon } from "@/components/ui/coming-soon";
 
 /** `danger`: a ação destrutiva, em vermelho e sempre por último. */
-export type RowAction = { key: string; label: string; onSelect: () => void; danger?: boolean; /** Função de sprint futura: aparece com "Em breve" e não responde ao clique. */ soon?: boolean };
+export type RowAction = { key: string; label: string; onSelect: () => void; danger?: boolean };
 
 const ITEM = "flex min-h-11 items-center rounded-sm px-3 text-left text-sm hover:bg-surface-soft focus-visible:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -49,24 +48,20 @@ export function RowMenu({ actions, label, always }: { actions: RowAction[]; /** 
     >
       {(close) => (
         <div role="menu" aria-label={label} onKeyDown={move} ref={focusFirst} className="flex flex-col">
-          {ordered.map((a) =>
-            a.soon ? (
-              <ComingSoon key={a.key} variant="menuitem" label={a.label} />
-            ) : (
-              <button
-                key={a.key}
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  close();
-                  a.onSelect();
-                }}
-                className={cn(ITEM, a.danger && "text-danger-foreground")}
-              >
-                {a.label}
-              </button>
-            ),
-          )}
+          {ordered.map((a) => (
+            <button
+              key={a.key}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close();
+                a.onSelect();
+              }}
+              className={cn(ITEM, a.danger && "text-danger-foreground")}
+            >
+              {a.label}
+            </button>
+          ))}
         </div>
       )}
     </Popover>

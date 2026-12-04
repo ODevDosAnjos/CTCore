@@ -31,7 +31,7 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
   await page.getByLabel("Valor da taxa").pressSequentially("15000");
   // RN-AEX-02: o limite é salvo na unidade.
   await page.getByRole("tab", { name: "Divulgação" }).click();
-  await expect(page.getByRole("switch", { name: /Aparecer no diretório/ })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("switch", { name: /Aparecer no diretório/ })).toHaveCount(0);
   await page.getByLabel("Limite de aulas experimentais por pessoa").selectOption("3");
   await page.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
@@ -94,7 +94,7 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
     const box = (await text.boundingBox())!;
     const title = await text.locator("p").first().innerText();
     expect(box.width, title).toBeGreaterThanOrEqual(150);
-    // A chave, o "E-mail", o "Push" e o "Sempre ligado": tudo o que não é o bloco de texto.
+    // A chave, o "E-mail" e o "Sempre ligado": tudo o que não é o bloco de texto.
     for (const other of await row.locator(":scope > :not(:nth-child(2))").all()) {
       const o = (await other.boundingBox())!;
       const overlaps = o.x < box.x + box.width && box.x < o.x + o.width && o.y < box.y + box.height && box.y < o.y + o.height;

@@ -24,17 +24,6 @@ describe("QuickFilters (CA12)", () => {
   });
 });
 
-describe("QuickFilters com soon (CA1)", () => {
-  it("mostra a opção soon desabilitada, com selo, sem chamar onChange", async () => {
-    const onChange = vi.fn();
-    render(<QuickFilters value="" onChange={onChange} options={[{ key: "a", label: "Ativos" }, { key: "b", label: "Bloqueados", soon: true }]} />);
-    const soon = screen.getByRole("button", { name: "Bloqueados" });
-    expect(soon).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Em breve")).toBeInTheDocument();
-    await userEvent.click(soon);
-    expect(onChange).not.toHaveBeenCalled();
-  });
-});
 
 it("o texto visível com a contagem está contido no nome acessível (axe label-content-name-mismatch)", async () => {
   const { container } = render(<QuickFilters value="a" onChange={() => {}} options={[{ key: "a", label: "Ativos", count: 3 }]} />);

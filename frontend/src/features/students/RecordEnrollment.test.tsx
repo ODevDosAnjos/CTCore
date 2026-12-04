@@ -85,7 +85,7 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     expect(screen.getByRole("link", { name: "Adicionar modalidade" })).toHaveAttribute("href", "/alunos/nova-matricula?aluno=s1");
   });
 
-  it("RF-MAT-03: Encerrar só aparece na modalidade que a pessoa pode alterar, habilitado e sem aviso de em breve, e abre a janela", async () => {
+  it("RF-MAT-03: Encerrar só aparece na modalidade que a pessoa pode alterar, habilitado, e abre a janela", async () => {
     const user = userEvent.setup();
     show(result("ready", enrollmentOf([modalityRow(), modalityRow({ id: "m2", canEdit: false })])));
     expect(screen.getAllByRole("button", { name: "Encerrar" })).toHaveLength(1);
@@ -117,16 +117,10 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     expect(screen.queryByRole("button", { name: "Trocar turma" })).toBeNull();
   });
 
-  it("CA5: Situação do aluno traz Inativar, Reativar e Cancelar cobranças acumuladas em breve, sem pedido", async () => {
-    const user = userEvent.setup();
+  it("CA5 (#787): sem a seção Situação do aluno nem botão desabilitado", () => {
     show(result("ready", enrollmentOf([modalityRow()])));
-    for (const n of ["Inativar", "Reativar", "Cancelar cobranças acumuladas"]) {
-      const b = screen.getByRole("button", { name: n });
-      expect(b).toHaveAttribute("aria-disabled", "true");
-      await user.click(b);
-    }
-    expect(screen.getByText("Situação do aluno")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Situação do aluno")).toBeNull();
+    for (const n of ["Inativar", "Reativar", "Cancelar cobranças acumuladas"]) expect(screen.queryByRole("button", { name: n })).toBeNull();
   });
 
   it("RN-MAT-18: a modalidade com pedido de encerramento aberto traz o selo Encerramento solicitado e segue ativa", () => {

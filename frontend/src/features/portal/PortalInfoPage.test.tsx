@@ -86,7 +86,7 @@ function setup(path = "/portal/minhas-informacoes", reduced = false) {
 const card = (name: string) => screen.getByRole("heading", { name }).closest("section") as HTMLElement;
 
 describe("PortalInfoPage (RF-POR-07)", () => {
-  it("celular (canvas PortalMInfo): título Eu, dados enxutos, Treinos e menu de linhas com Em breve", async () => {
+  it("celular (canvas PortalMInfo): título Eu, dados enxutos, Treinos e menu de linhas sem itens futuros (RNF-57)", async () => {
     setDeviceNarrow(true);
     try {
       serve(info());
@@ -102,7 +102,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       expect(within(menu).getByRole("button", { name: "Termos e uso de imagem" })).toHaveAttribute("aria-expanded", "false");
       await userEvent.click(within(menu).getByRole("button", { name: "Preferências de e-mail" }));
       expect(await within(menu).findByRole("switch")).toBeInTheDocument();
-      for (const name of ["Baixar meus dados", "Excluir minha conta", "Instalar o app"]) expect(within(menu).getByRole("link", { name })).toHaveAttribute("aria-disabled", "true");
+      expect(within(menu).queryByText(/Baixar meus dados|Excluir minha conta|Instalar o app/)).not.toBeInTheDocument();
     } finally {
       setDeviceNarrow(false);
     }
@@ -356,7 +356,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     }
   });
 
-  it("pedidos, conta e privacidade: lista os pedidos, mostra Minha conta e deixa baixar, excluir e instalar visíveis e desabilitados sem chamada", async () => {
+  it("pedidos, conta e privacidade: lista os pedidos, mostra Minha conta e não mostra baixar, excluir nem instalar (RNF-57)", async () => {
     const calls: string[] = [];
     serve(info());
     setup();
@@ -375,12 +375,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     expect(within(requests).getByText("Troca de plano · Recusado · 10/10/2026")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Minha conta" })).toHaveAttribute("href", "/conta");
     for (const name of ["Senha", "E-mail", "Verificação em duas etapas", "Sessões ativas"]) expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
-    for (const name of ["Baixar meus dados", "Excluir minha conta", "Instalar o app"]) {
-      const button = screen.getByRole("button", { name });
-      expect(button).toHaveAttribute("aria-disabled", "true");
-      await userEvent.setup().click(button);
-    }
-    expect(screen.getAllByText("Em breve").length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByText(/Baixar meus dados|Excluir minha conta|Instalar o app/)).not.toBeInTheDocument();
     expect(screen.queryByText(/ficam disponíveis em breve/)).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(calls).toEqual([]);

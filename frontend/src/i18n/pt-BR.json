@@ -507,7 +507,6 @@
     "showResults": "Ver {{count}} alunos",
     "title": "Alunos",
     "search": "Nome, CPF, e-mail ou telefone",
-    "exportCsv": "Exportar CSV",
     "columnsButton": "Colunas",
     "columns": {
       "name": "Aluno",
@@ -623,7 +622,6 @@
       "back": "Voltar para a lista",
       "since": "aluno desde {{date}}",
       "charge": "Cobrar",
-      "moreActions": "Mais ações",
       "tabs": {
         "summary": "Resumo",
         "enrollment": "Matrícula",
@@ -659,21 +657,13 @@
         "current": "Em dia"
       },
       "graduations": {
-        "text": "Da mais recente para a mais antiga. Registros nunca são apagados; um erro vira um novo registro \"Correção\".",
-        "register": "Registrar graduação"
+        "text": "Da mais recente para a mais antiga. Registros nunca são apagados; um erro vira um novo registro \"Correção\"."
       },
       "enrollment": {
         "toast": { "class": "Turma trocada.", "plan": "Plano trocado.", "transfer": "Aluno transferido.", "end": "Modalidade encerrada." },
         "limitLine": "Uma matrícula na organização · até 10 modalidades ativas",
         "add": "Adicionar modalidade",
         "primaryClass": "Turma principal",
-        "situation": {
-          "title": "Situação do aluno",
-          "text": "Ativo enquanto houver ao menos uma modalidade Ativa. As ações abaixo valem para as modalidades desta unidade.",
-          "inactivate": "Inativar",
-          "reactivate": "Reativar",
-          "cancelCharges": "Cancelar cobranças acumuladas"
-        },
         "emptyTitle": "Sem matrícula",
         "emptyText": "Este aluno ainda não tem modalidade. A matrícula começa pela tela de nova matrícula.",
         "choose": "Escolha",
@@ -816,11 +806,7 @@
         "nextDue": "Próximo vencimento",
         "nextDueValue_one": "{{date}} · {{amount}} ({{count}} modalidade)",
         "nextDueValue_other": "{{date}} · {{amount}} ({{count}} modalidades)",
-        "term": "Termo de matrícula",
-        "termView": "Ver termo",
         "editData": "Editar dados pessoais",
-        "download": "Baixar dados do aluno",
-        "anonymize": "Anonimizar aluno",
         "ageRange": "Faixa etária",
         "birthDate": "Nascimento",
         "none": "Não informado"
@@ -886,7 +872,6 @@
         "all": "Todas",
         "last12": "Últimos 12 meses",
         "allTime": "Todo o período",
-        "audit": "Ver na auditoria",
         "noResult": "Nenhuma ação neste filtro.",
         "areas": {
           "FINANCIAL": "Financeiro",
@@ -1181,7 +1166,6 @@
       },
       "classPick": "Escolha a turma",
       "visibilityAllHelp": "Aparece para todos os alunos de {{unit}}",
-      "note": "Observação para a equipe (opcional)",
       "notify": "Avisar os alunos",
       "notifyHelp": "Abre o comunicado \"Aviso geral\" pronto"
     },
@@ -1221,7 +1205,6 @@
       "reach_one": "Atinge só aulas ainda não iniciadas da turma: {{count}} aula até {{until}}.",
       "reach_other": "Atinge só aulas ainda não iniciadas da turma: {{count}} aulas até {{until}}.",
       "substitution": "O titular da turma não muda; a aula vira \"Substituição\".",
-      "note": "Observação para a equipe (opcional)",
       "notify": "Avisar a turma",
       "notifyHelp": "Abre o comunicado pronto depois de salvar",
       "dateRequired": "Informe a data.",
@@ -1270,14 +1253,10 @@
       "text": "Escreva o motivo",
       "trials_one": "Esta aula tem {{count}} aula experimental marcada. Decida antes de cancelar.",
       "trials_other": "Esta aula tem {{count}} aulas experimentais marcadas. Decida antes de cancelar.",
-      "trialRebook": "Reagendar",
-      "trialCancel": "Cancelar experimental",
-      "trialTo": "Reagendar para",
       "channels": "Avisar por",
       "portal": "Portal",
       "email": "E-mail",
       "whatsapp": "WhatsApp",
-      "push": "Push",
       "channelsHelp": "Cancelar não avisa ninguém sozinho. Depois, use \"Avisar turma\" para mandar o aviso já preenchido.",
       "reasonRequired": "Escolha o motivo.",
       "textRequired": "Informe o motivo, em até 200 caracteres.",
@@ -1339,7 +1318,6 @@
       "correct": "Corrigir professor",
       "cancel": "Cancelar aula",
       "viewClass": "Ver turma",
-      "comingSoon": "Disponível em breve.",
       "noticeTitle": "Aviso pronto",
       "noticeText": "A aula de {{name}} de {{date}}, das {{from}} às {{to}}, foi cancelada. Motivo: {{reason}}.",
       "notFoundTitle": "Aula não encontrada",
@@ -1941,14 +1919,8 @@
       "published": "Versão {{version}} publicada em {{date}} por {{by}}"
     },
     "editor": {
-      "label": "Texto do termo",
-      "toolbar": "Formatação do texto",
-      "bold": "B",
-      "italic": "I",
-      "list": "Lista",
-      "link": "Link"
+      "label": "Texto do termo"
     },
-    "draft": "Salvar rascunho",
     "publish": "Publicar versão {{version}}",
     "fields": {
       "legend": "Campos automáticos",
@@ -2169,7 +2141,6 @@
       "order": "Ordem",
       "actions": "Ações",
       "requireProofHelp": "Na matrícula, quem chega de outra academia anexa o certificado",
-      "backToDefault": "Voltar ao padrão do catálogo",
       "saved": "Sistema de graduação salvo",
       "enabled": "Graduação ligada",
       "requireProof": "Exigir comprovante da graduação de origem",
@@ -2230,7 +2201,6 @@
     "shortName": "Nome curto",
     "adjust": "Ajustar nome curto",
     "open": "Abrir",
-    "history": "Ver histórico",
     "tableLabel": "Unidades da organização",
     "menuLabel": "Ações de {{name}}",
     "studentsLine": "{{count}} alunos ativos",
@@ -2262,8 +2232,7 @@
       "done": "Unidade desativada. O histórico continua disponível para consulta.",
       "only": {
         "title": "A única unidade ativa não pode ser desativada",
-        "text": "Toda organização tem ao menos uma unidade ativa. Para encerrar o uso do ctcore, cancele a assinatura em Configurações › Assinatura.",
-        "subscription": "Ir para a assinatura"
+        "text": "Toda organização tem ao menos uma unidade ativa. Para encerrar o uso do ctcore, cancele a assinatura em Configurações › Assinatura."
       }
     },
     "new": {
@@ -2283,9 +2252,6 @@
       "postalCodeInvalid": "Confira o CEP: são 8 números.",
       "address": "Endereço",
       "city": "Cidade",
-      "mapTitle": "Localização no mapa",
-      "mapHint": "Arraste o pino para ajustar · usado no diretório",
-      "mapSoon": "Mapa com pino",
       "latitude": "Latitude",
       "longitude": "Longitude",
       "coordinatesInvalid": "Informe latitude entre -90 e 90 e longitude entre -180 e 180, as duas juntas.",
@@ -2358,8 +2324,7 @@
     "sections": {
       "data": "Dados da unidade",
       "billing": "Cobrança",
-      "reminders": "Lembretes de cobrança",
-      "directory": "Diretório de academias"
+      "reminders": "Lembretes de cobrança"
     },
     "name": "Nome",
     "nameRequired": "Informe o nome da unidade.",
@@ -2397,15 +2362,11 @@
     "enrollmentFee": "Cobrar taxa de matrícula",
     "enrollmentFeeHelp": "Nasce desligada. Cobrada uma vez por aluno nesta unidade; pode ser isentada com motivo.",
     "enrollmentFeeValue": "Valor da taxa",
-    "directory": "Aparecer no diretório ctcore.com.br/academias",
-    "directoryHelp": "Mostra endereço, modalidades, horários e os professores que consentiram. Desligado por padrão.",
     "mercadoPago": "Mercado Pago",
     "connected": "Conectado",
     "disconnected": "Desconectado",
     "connectedText": "A conta de recebimento da unidade está conectada.",
     "disconnectedText": "A unidade ainda não tem conta conectada.",
-    "reconnect": "Reconectar",
-    "disconnect": "Desconectar",
     "whileDisconnected": "Enquanto estiver desconectado",
     "disconnectedEffects": {
       "1": "As cobranças continuam sendo geradas.",
@@ -2476,7 +2437,6 @@
       "afterSecond": "Informa a data de bloqueio"
     },
     "channelEmail": "E-mail",
-    "channelPush": "Push",
     "blockNoticeTitle": "5 dias antes do bloqueio",
     "blockNoticeText": "Fixo. Vai por SMS também se o aluno não abriu os e-mails anteriores (até 3 SMS por mês).",
     "alwaysOn": "Sempre ligado",
@@ -2513,9 +2473,6 @@
         "title": "Autocadastro de matrícula",
         "text": "A ficha fica \"Aguardando aprovação\"; nada é cobrado antes"
       },
-      "copy": "Copiar link",
-      "qr": "QR code PNG",
-      "pdf": "PDF para imprimir",
       "trialLimit": "Limite de aulas experimentais por pessoa",
       "trialLimitHint": "Contado pelo telefone, somando as modalidades.",
       "offNote": "Desligado, o link mostra \"Esta unidade não está recebendo pedidos por aqui\" com o contato da unidade."
@@ -2607,10 +2564,6 @@
       "saveFailed": "Não foi possível salvar. Tente de novo."
     }
   },
-  "comingSoon": {
-    "badge": "Em breve",
-    "hint": "Disponível em uma próxima versão"
-  },
   "layout": {
     "menu": "Menu",
     "openMenu": "Abrir menu",
@@ -2618,7 +2571,6 @@
     "main": "Menu principal",
     "breadcrumb": "Você está em",
     "skip": "Ir para o conteúdo",
-    "soon": "Em breve",
     "icon": "ct",
     "collapse": "Recolher menu",
     "expand": "Expandir menu",
@@ -2919,7 +2871,6 @@
     "showResults": "Ver {{count}} cobranças",
     "title": "Cobranças",
     "search": "Aluno, CPF ou referência",
-    "export": "Exportar CSV",
     "creation": {
       "open": "Nova cobrança",
       "title": "Nova cobrança avulsa",
@@ -2996,7 +2947,6 @@
       "pay": "Registrar pagamento",
       "cancel": "Cancelar cobrança",
       "renegotiate": "Renegociar",
-      "refund": "Estornar",
       "notOpen": "Só cobranças em aberto aceitam esta ação."
     },
     "columns": {
@@ -3098,12 +3048,10 @@
       "seeStudent": "Ver aluno",
       "registerPayment": "Registrar pagamento",
       "sendReminder": "Enviar lembrete",
-      "refund": "Estornar",
       "disabled": {
         "inReview": "Há um comprovante de Pix aguardando conferência.",
         "registerPayment": "Só cobranças em aberto recebem pagamento.",
-        "sendReminder": "Só cobranças em aberto recebem lembrete.",
-        "refund": "Disponível quando o estorno for entregue."
+        "sendReminder": "Só cobranças em aberto recebem lembrete."
       }
     },
     "reminder": {
@@ -3189,8 +3137,7 @@
         "renegotiateFor": "Renegociar cobrança de {{student}}"
       },
       "message": {
-        "title": "Mensagem pronta do lembrete",
-        "edit": "Editar texto"
+        "title": "Mensagem pronta do lembrete"
       },
       "whatsappMessage": "Olá, {{payer}}! Aqui é da {{unit}}. A cobrança de {{student}}, no valor de {{amount}}, venceu em {{due}} e segue em aberto. Qualquer dúvida, é só responder esta mensagem."
     },
@@ -3380,8 +3327,6 @@
       "channelPortalShort": "Portal",
       "channelEmail": "E-mail",
       "channelWhatsapp": "WhatsApp",
-      "channelPush": "Push",
-      "saveDraft": "Salvar rascunho",
       "pinnedUntil": "Fixar no topo do portal até (opcional)",
       "when": "Quando enviar",
       "now": "Enviar agora",
@@ -3409,7 +3354,6 @@
         "toolbar": "Formatação do texto",
         "bold": "Negrito",
         "bullet": "Lista com marcador",
-        "numbered": "Lista numerada",
         "link": "Link",
         "linkText": "texto",
         "counter": "{{used}} de {{max}} caracteres · negrito, listas e links",
@@ -3493,7 +3437,6 @@
     "pinnedUntil": "Fixado até {{date}}",
     "readsPercent": "{{count}} ({{percent}}%)",
     "readsOf": "{{reads}} de {{total}} leram",
-    "edit": "Editar",
     "menuLabel": "Ações do comunicado {{title}}",
     "columns": {
       "date": "Data",
@@ -3706,8 +3649,7 @@
     },
     "tabs": {
       "label": "Pedidos",
-      "requests": "Pedidos do portal",
-      "pending": "Aguardando aprovação"
+      "requests": "Pedidos do portal"
     },
     "detail": {
       "CLASS_CHANGE": "{{modality}}: {{from}} → {{to}}",
@@ -3936,14 +3878,8 @@
     "portal": {
       "label": "Minhas informações",
       "back": "Voltar",
-      "dataMenu": "Dados da conta",
       "download": {
-        "title": "Baixar meus dados",
-        "text": "Cadastro, matrículas, graduações, cobranças, pagamentos e aceites num arquivo. Fica registrado na academia."
-      },
-      "delete": {
-        "title": "Excluir minha conta",
-        "text": "Pede a exclusão dos seus dados em cada academia ligada à sua conta."
+        "title": "Baixar meus dados"
       }
     },
     "access": {
@@ -3981,14 +3917,6 @@
         "receiveAll": "Receber tudo",
         "receiveAllHint": "Receba também o que é de todas as unidades.",
         "receiveAllLocked": "Só o Coordenador muda. Recebe também o que é das unidades."
-      },
-      "daily": {
-        "title": "Resumo diário por e-mail",
-        "label": "Receber o “Precisa de atenção” todo dia às 7h"
-      },
-      "welcome": {
-        "title": "E-mails de boas-vindas",
-        "label": "Dicas dos primeiros dias"
       },
       "discard": "Descartar",
       "save": "Salvar alterações",
@@ -4081,7 +4009,6 @@
     "missing": "Falta aceitar",
     "termTitle": "Termo de matrícula · versão {{version}}",
     "termTitleNamed": "Termo de matrícula · {{name}} · versão {{version}}",
-    "download": "Baixar PDF",
     "leave": "Sair",
     "version": "Versão {{version}}",
     "accept": "Li e aceito o termo de matrícula",
@@ -4376,7 +4303,6 @@
       "dueShort": "vence {{date}}",
       "dueShortPast": "venceu {{date}}",
       "sendProof": "Enviar comprovante de Pix",
-      "payAmount": "Pagar {{value}}",
       "select": "Selecionar {{what}}",
       "selected": "{{count}} selecionadas · {{value}}",
       "mixedUnits": "Escolha cobranças da mesma unidade para pagar juntas.",
@@ -4405,12 +4331,6 @@
         "CANCELED": "Cancelada",
         "RENEGOTIATED": "Renegociada"
       }
-    },
-    "autoDebit": {
-      "title": "Débito automático",
-      "text": "Cobra no cartão no dia do vencimento, com a taxa do cartão.",
-      "off": "Desligado",
-      "activate": "Ativar"
     },
     "receipts": {
       "title": "Recibos por e-mail",
@@ -4520,7 +4440,6 @@
     "madeWith": "feito com ctcore",
     "reception": "Mostre na recepção quando pedirem. Não tem QR code: a situação e a data do dia já valem como conferência.",
     "receptionMobile": "Sem QR code. Mostre na recepção quando pedirem.",
-    "download": "Baixar imagem",
     "back": "Voltar",
     "offlineBanner": "Sem conexão · Atualizada em {{date}}",
     "offlineText": "Sem internet, o app mostra a última versão do Início, da agenda e da carteirinha. Pagar e enviar pedidos precisam de conexão.",
@@ -4561,7 +4480,6 @@
       "viewFinance": "Ver financeiro",
       "overdueOn": "Venceu em {{date}}",
       "alsoOpen": "Também em aberto: {{value}}",
-      "methods": "Pix · Cartão · Boleto",
       "generic": "Cobrança",
       "dueOn": "Vence em {{date}}",
       "pay": "Pagar",
@@ -4750,10 +4668,7 @@
     },
     "account": {
       "title": "Conta e privacidade",
-      "mine": "Minha conta",
-      "download": "Baixar meus dados",
-      "delete": "Excluir minha conta",
-      "install": "Instalar o app"
+      "mine": "Minha conta"
     },
     "label": "Minhas informações",
     "mobileTitle": "Eu",

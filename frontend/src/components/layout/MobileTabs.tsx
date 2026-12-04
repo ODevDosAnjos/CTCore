@@ -5,7 +5,7 @@ import { iconFor } from "./icons";
 import { MobileMenu } from "./MobileMenu";
 import type { SidebarProps } from "./Sidebar";
 
-export type NavTab = { id: string; label: string; href: string; icon?: string; disabled?: boolean };
+export type NavTab = { id: string; label: string; href: string; icon?: string };
 
 // Abas de baixo (até 768 px): as do perfil e, no fim, "Menu" em tela cheia.
 export function MobileTabs({ tabs, ...side }: { tabs: NavTab[] } & SidebarProps) {
@@ -21,11 +21,7 @@ export function MobileTabs({ tabs, ...side }: { tabs: NavTab[] } & SidebarProps)
             {tab.label}
           </>
         );
-        return tab.disabled ? (
-          <button key={tab.id} type="button" disabled title={t("layout.soon")} className={cn(cell, "opacity-60")}>
-            {body}
-          </button>
-        ) : (
+        return (
           <Link key={tab.id} to={tab.href} aria-current={tab.id === side.activeId ? "page" : undefined} className={cn(cell, "aria-[current=page]:font-semibold aria-[current=page]:text-primary")}>
             {body}
           </Link>

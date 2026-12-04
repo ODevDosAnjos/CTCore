@@ -111,17 +111,14 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(calls.at(-1)!.get("size")).toBe("25");
   });
 
-  it("CA1 (R1): sem subtítulo, os quatro botões; Exportar CSV é Em breve e não responde; Nova cobrança abre a janela; somem os botões antigos", async () => {
+  it("CA1 (R1): sem subtítulo, os quatro botões; sem Exportar CSV; Nova cobrança abre a janela; somem os botões antigos", async () => {
     const user = userEvent.setup();
     setup("ADMINISTRATOR");
     await ready();
     expect(screen.queryByText(/sem juros, multa/)).toBeNull();
     expect(screen.getByRole("link", { name: "Recebimentos do dia" })).toHaveAttribute("href", "/cobrancas/recebimentos");
     expect(screen.getByRole("link", { name: "Prévia da geração" })).toHaveAttribute("href", "/cobrancas/previa");
-    const exportCsv = screen.getByRole("button", { name: "Exportar CSV" });
-    expect(exportCsv).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Em breve")).toBeInTheDocument();
-    await user.click(exportCsv);
+    expect(screen.queryByRole("button", { name: "Exportar CSV" })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button", { name: "Gerar próximas mensalidades" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Nova cobrança avulsa" })).toBeNull();
@@ -252,7 +249,7 @@ describe("ChargesPage (RF-COB-01)", () => {
     await waitFor(() => expect(calls.at(-1)!.get("sort")).toBe("amount,desc"));
   });
 
-  it("CA6 (D6): clicar na linha abre o painel; o menu ... tem rótulo, Abrir cobrança funciona e as demais ações ficam Em breve", async () => {
+  it("CA6 (D6): clicar na linha abre o painel; o menu ... tem rótulo, Abrir cobrança funciona e sem Estornar", async () => {
     const user = userEvent.setup();
     server.use(http.get("/api/v1/charges/:id", () => HttpResponse.json({ code: "NOT_FOUND", message: "m", fields: [], traceId: "t" }, { status: 404 })));
     setup();
@@ -266,7 +263,7 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(menu).toHaveAttribute("aria-expanded", "false");
     await user.click(menu);
     for (const name of ["Registrar pagamento", "Cancelar cobrança", "Renegociar"]) expect(screen.getByRole("menuitem", { name })).not.toHaveAttribute("aria-disabled");
-    expect(screen.getByRole("menuitem", { name: "Estornar" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("menuitem", { name: "Estornar" })).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Abrir cobrança" }));
     expect(await screen.findByText("Cobrança não encontrada.")).toBeInTheDocument();
   });

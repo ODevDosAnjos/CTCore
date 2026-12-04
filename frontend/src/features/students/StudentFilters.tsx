@@ -39,7 +39,7 @@ export function StudentTabs({ get, set, counts }: { get: (k: string) => string; 
       className="order-first w-full"
       value={tab}
       onChange={pick}
-      options={[withCount("ACTIVE", counts?.active), withCount("OVERDUE", counts?.overdue), { ...withCount("BLOCKED"), soon: true }, withCount("FORMER", counts?.former)]}
+      options={[withCount("ACTIVE", counts?.active), withCount("OVERDUE", counts?.overdue), withCount("FORMER", counts?.former)]}
     />
   );
 }

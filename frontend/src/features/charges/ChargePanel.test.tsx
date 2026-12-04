@@ -105,7 +105,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(currentLocation()).toMatchObject({ pathname: "/cobrancas/c1", search: "?status=OVERDUE" });
   });
 
-  it("CA15: abre pela lista, vai para o endereço e mostra os blocos, Cancelar e Renegociar e as três ações desabilitadas com o motivo", async () => {
+  it("CA15: abre pela lista, vai para o endereço e mostra os blocos, Cancelar e Renegociar e as duas ações desabilitadas com o motivo", async () => {
     setup();
     const panel = await openPanel();
     expect(currentLocation().pathname).toBe("/cobrancas/c1");
@@ -123,8 +123,7 @@ describe("ChargePanel (RF-COB-02)", () => {
       expect(button).toBeDisabled();
       expect(button).toHaveAccessibleDescription(why);
     }
-    expect(within(panel).getByRole("button", { name: "Estornar" })).toHaveAttribute("aria-disabled", "true");
-    expect(within(panel).getByText("Em breve")).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "Estornar" })).toBeNull();
     expect(within(panel).getByRole("heading", { name: "Composição" })).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: "Ver aluno" })).toHaveAttribute("href", "/alunos/s1");
   });

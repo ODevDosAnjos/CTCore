@@ -3,7 +3,6 @@ import { CalendarClock, Plus, Wallet } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { ListPage } from "@/components/query/ListPage";
 import { type Page, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
@@ -69,7 +68,6 @@ function Content() {
                 {t("charges.preview.open")}
               </Link>
             </Button>
-            <ComingSoon variant="button" label={t("charges.export")} />
             {canCreate && create}
           </>
         }

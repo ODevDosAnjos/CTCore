@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/field";
 import { NumberField } from "@/components/fields/fields";
 import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { SwitchRow } from "@/features/units/SwitchRow";
 import { LIMITS } from "@/lib/limits";
 
@@ -390,9 +389,6 @@ function Editor({
       />
       {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       <div className="sticky -bottom-6 -mx-6 -mb-6 mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-divider bg-surface-soft px-6 py-4">
-        <div className="mr-auto">
-          <ComingSoon variant="button" label={t("modalities.graduation.backToDefault")} />
-        </div>
         <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
           {t("common.cancel")}
         </Button>

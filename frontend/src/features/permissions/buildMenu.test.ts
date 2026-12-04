@@ -28,40 +28,40 @@ describe("buildMenu", () => {
     expect(buildMenu(mockPermissions(undefined), t, allAvailable)).toEqual([]);
   });
 
-  it("CA12 / CA19 / CA16 (#29), CA21 (#31) e #37, #46, #49 e #53: com o catálogo real, e #746 CA1 / CA2: Configurações na ordem do RF-ORG-09, com Assinatura só do Coordenador e #628 CA12: Dados e segurança com tela para o Coordenador e Em breve para o Administrador", () => {
+  it("CA12 / CA19 / CA16 (#29), CA21 (#31) e #37, #46, #49 e #53: com o catálogo real, e #746 CA1 / CA2: Configurações na ordem do RF-ORG-09, sem Relatórios nem Assinatura (#787) e #628 CA12: Dados e segurança só para quem tem REQUIRE_ADMIN_TWO_FACTOR (D2)", () => {
     const home = { id: "home", label: "menu.groups.home", items: [{ id: "home", label: "menu.items.home", href: "/" }] };
     const it_ = (id: string, href: string, extra: object = {}) => ({ id, label: `menu.items.${id}`, href, ...extra });
     const grp = (id: string, items: object[]) => ({ id, label: `menu.groups.${id}`, items });
     const agenda = it_("agenda", "/agenda");
     const communication = grp("communication", [it_("announcements", "/comunicados")]);
-    const reports = grp("reports", [it_("reports", "/relatorios", { disabled: true })]);
-    expect(bare(buildMenu(mockPermissions("TEACHER"), t))).toEqual([home, grp("operation", [agenda]), communication, reports]);
+    expect(bare(buildMenu(mockPermissions("TEACHER"), t))).toEqual([home, grp("operation", [agenda]), communication]);
     const operation = grp("operation", [agenda, it_("classes", "/turmas"), it_("noClassDays", "/dias-sem-aula")]);
     const people = grp("people", [it_("students", "/alunos"), it_("requests", "/pedidos"), it_("teachers", "/professores")]);
     const administrators = it_("administrators", "/administradores");
     const finance = grp("finance", [it_("collections", "/cobrancas"), it_("plans", "/planos"), it_("benefits", "/beneficios")]);
-    const subscription = it_("subscription", "/configuracoes/assinatura", { disabled: true });
     const dataSecurity = it_("dataSecurity", "/configuracoes/dados-e-seguranca");
-    const dataSecuritySoon = { ...dataSecurity, disabled: true };
     const org = it_("organizationSettings", "/configuracoes/organizacao");
     const units = it_("units", "/configuracoes/unidades");
-    const rest = [home, people, operation, finance, communication, reports];
-    const coordinatorRest = [home, grp("people", [...people.items, administrators]), operation, finance, communication, reports];
-    expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [org, units, subscription, dataSecurity])]);
-    expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [org, units, dataSecuritySoon])]);
+    const rest = [home, people, operation, finance, communication];
+    const coordinatorRest = [home, grp("people", [...people.items, administrators]), operation, finance, communication];
+    expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [org, units, dataSecurity])]);
+    expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [org, units])]);
   });
 
-  it("T1: item \"Em breve\" só entra se o perfil tem a permissão e traz disabled; grupo traz o ícone", () => {
+  it("T1: item sem tela (Assinatura) não entra e nenhum item traz disabled; grupo traz o ícone", () => {
     const p = { ...mockPermissions("COORDINATOR"), AUDIT: "NONE" as const, REQUIRE_ADMIN_TWO_FACTOR: "NONE" as const };
     const menu = buildMenu(p, t);
     const settings = menu.find((g) => g.id === "settings")!;
     expect(settings.items.map((i) => i.id)).not.toContain("dataSecurity");
-    expect(settings.items.find((i) => i.id === "subscription")).toMatchObject({ disabled: true });
-    expect(settings.items.find((i) => i.id === "units")!.disabled).toBeUndefined();
+    expect(settings.items.map((i) => i.id)).not.toContain("subscription");
+    expect(menu.flatMap((g) => g.items).some((i) => "disabled" in i)).toBe(false);
+    expect(menu.map((g) => g.id)).not.toContain("reports");
+    // quem só tem AUDIT (sem tela) não vê Dados e segurança
+    expect(buildMenu({ ...mockPermissions("COORDINATOR"), REQUIRE_ADMIN_TWO_FACTOR: "NONE" as const, AUDIT: "FULL" as const }, t).find((g) => g.id === "settings")!.items.map((i) => i.id)).not.toContain("dataSecurity");
     expect(settings.icon).toBe("Settings");
   });
 
-  it("A1 (#476): com o catálogo real, Cobranças aparece disponível (não Em breve) para Coordenador e Administrador, e some para o Professor", () => {
+  it("A1 (#476): com o catálogo real, Cobranças aparece disponível para Coordenador e Administrador, e some para o Professor", () => {
     for (const role of ["COORDINATOR", "ADMINISTRATOR"]) {
       const item = buildMenu(mockPermissions(role), t, menuCatalog).flatMap((g) => g.items).find((i) => i.id === "collections");
       expect(item).toMatchObject({ href: "/cobrancas" });

@@ -17,7 +17,7 @@ async function pick(user: ReturnType<typeof userEvent.setup>, filter: string, op
 }
 
 describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
-  it("CA11: filtra por Área e por Período; Sistema sem ator; Ver na auditoria é Em breve", async () => {
+  it("CA11: filtra por Área e por Período; Sistema sem ator; sem Ver na auditoria", async () => {
     const user = userEvent.setup();
     serve([
       entry("student.updated", ago(5), "Carla Mendes", "telefone novo"),
@@ -29,7 +29,7 @@ describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
     expect(screen.getByText("Sistema")).toBeInTheDocument();
     expect(screen.getByText("Motivo: telefone novo")).toBeInTheDocument();
     expect(screen.queryByText("Cadastro do aluno")).toBeNull();
-    expect(screen.getByText("Ver na auditoria", { selector: "span, a, button" })).toBeInTheDocument();
+    expect(screen.queryByText("Ver na auditoria")).toBeNull();
     await pick(user, "Área", "Financeiro");
     expect(screen.queryByText("Dados pessoais alterados")).toBeNull();
     expect(screen.getByText("charge.reminder_sent")).toBeInTheDocument();

@@ -25,10 +25,8 @@ export const menuGroups: MenuGroupDef[] = [
 export interface MenuItemDef {
   group: string;
   icon: string;
-  /** "soon": aparece desabilitado "Em breve" (sem rota); "off": ainda não aparece no menu. Sem valor: a tela existe. */
-  state?: "soon" | "off";
-  /** RF-ORG-09: quem não abre a tela mas tem esta permissão vê o item "Em breve" (as abas dele ainda são futuras). */
-  soonFor?: Permission;
+  /** "off": ainda não aparece no menu (RNF-57). Sem valor: a tela existe. */
+  state?: "off";
 }
 
 export interface AppRoute {
@@ -97,7 +95,7 @@ export const routes: AppRoute[] = [
   m("announcements", "/comunicados", "ANNOUNCEMENTS", "communication", "Megaphone"),
   sub("newAnnouncement", "/comunicados/novo", "announcements", "ANNOUNCEMENTS"),
 
-  m("reports", "/relatorios", "REPORTS", "reports", "ChartColumn", "soon"),
+  m("reports", "/relatorios", "REPORTS", "reports", "ChartColumn", "off"),
   m("allUnits", "/todas-as-unidades", "ALL_UNITS_CONSOLIDATED", "reports", "Building2", "off"),
 
   // `/configuracoes` não é item do menu: nenhum item fica marcado nela.
@@ -119,9 +117,9 @@ export const routes: AppRoute[] = [
   sub("permissionsTableOld", "/configuracoes/usuarios/permissoes", "units", "UNIT_SETTINGS", { redirect: "/configuracoes/unidade/permissoes" }),
   sub("permissionsTableLegacy", "/configuracoes/unidade/permissoes", "units", "UNIT_SETTINGS"),
   sub("permissionsTable", "/configuracoes/unidades/:id/permissoes", "units", "UNIT_SETTINGS", { trail: "permissionsTable.title" }),
-  m("subscription", "/configuracoes/assinatura", "SUBSCRIPTION", "settings", "CreditCard", "soon"),
+  m("subscription", "/configuracoes/assinatura", "SUBSCRIPTION", "settings", "CreditCard", "off"),
   // #628: a única aba pronta é Duas etapas, só do Coordenador.
-  { ...m("dataSecurity", "/configuracoes/dados-e-seguranca", "REQUIRE_ADMIN_TWO_FACTOR", "settings", "ScrollText"), item: { group: "settings", icon: "ScrollText", soonFor: "AUDIT" } },
+  m("dataSecurity", "/configuracoes/dados-e-seguranca", "REQUIRE_ADMIN_TWO_FACTOR", "settings", "ScrollText"),
 
   { id: "portalRequests", path: "/portal/pedidos", area: "portal" },
   { id: "portalCard", path: "/portal/carteirinha", area: "portal" },
@@ -140,7 +138,7 @@ export const routeById = (id: string): AppRoute => {
 /** Endereço de uma rota do mapa (com os parâmetros, se tiver). */
 export const hrefOf = (id: string, params?: Record<string, string>): string => generatePath(routeById(id).path, params);
 
-// Rotas com elemento: as que existem no roteador (as "Em breve" e as ainda fora do menu não têm tela).
+// Rotas com elemento: as que existem no roteador (as ainda fora do menu não têm tela).
 export const hasScreen = (r: AppRoute) => !r.item?.state;
 
 /** Rota do mapa para um endereço (a mais específica); undefined se não houver (página não encontrada). */

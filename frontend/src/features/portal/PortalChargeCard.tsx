@@ -4,14 +4,13 @@ import { Link } from "react-router";
 import { Card } from "@/components/Card";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { PixProofDialog } from "./PixProofDialog";
 import type { HomeCharge } from "./usePortalHome";
 
 type Props = { items: HomeCharge[]; nextDueOn: string | null; onChanged: () => void };
 
-// RF-POR-02, RN-POR-04: a cobrança que pede ação em destaque ("Pagar" abre o Pix com comprovante, D10) ou "Tudo em dia". Meios de pagamento: Sprint 11 (Em breve).
+// RF-POR-02, RN-POR-04: a cobrança que pede ação em destaque ("Pagar" abre o Pix com comprovante, D10) ou "Tudo em dia".
 export function PortalChargeCard({ items, nextDueOn, onChanged }: Props) {
   const { t } = useTranslation();
   const [paying, setPaying] = useState<string>();
@@ -41,9 +40,6 @@ export function PortalChargeCard({ items, nextDueOn, onChanged }: Props) {
           {t("portalHome.charges.pay")}
         </Button>
       )}
-      <div className="mt-2">
-        <ComingSoon variant="link" label={t("portalHome.charges.methods")} />
-      </div>
       {paying && <PixProofDialog chargeIds={[paying]} onClose={() => setPaying(undefined)} onSent={onChanged} />}
     </Card>
   );

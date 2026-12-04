@@ -138,7 +138,7 @@ describe("PortalCardPage (RF-POR-03)", () => {
     expect(within(article).getByText("Nenhuma modalidade ativa")).toBeInTheDocument();
   });
 
-  it("CA4: recepção, Baixar imagem em Em breve que não faz nada e Voltar sem histórico vai para Minhas informações", async () => {
+  it("CA4: recepção, sem Baixar imagem (RNF-57) e Voltar sem histórico vai para Minhas informações", async () => {
     serve(card());
     const user = userEvent.setup();
     setup();
@@ -146,11 +146,7 @@ describe("PortalCardPage (RF-POR-03)", () => {
     expect(screen.getByText("Minhas informações", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText(/Mostre na recepção quando pedirem. Não tem QR code/)).toBeInTheDocument();
     expect(screen.queryByText(/No app instalado, a carteirinha abre mesmo sem internet/)).not.toBeInTheDocument();
-    const download = screen.getByRole("button", { name: "Baixar imagem" });
-    expect(download).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Em breve")).toBeInTheDocument();
-    await user.click(download);
-    expect(screen.getByRole("article")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Baixar imagem" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Voltar" }));
     expect(await screen.findByRole("heading", { name: "Minhas informações" })).toBeInTheDocument();
   });

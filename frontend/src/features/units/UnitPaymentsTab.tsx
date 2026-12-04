@@ -6,7 +6,6 @@ import { Card } from "@/components/Card";
 import { MoneyField } from "@/components/fields/fields";
 import { formatCpfCnpj, onlyDigits } from "@/components/fields/masks";
 import { Badge } from "@/components/ui/badge";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { Field, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { formatCurrency } from "@/lib/format";
@@ -31,7 +30,7 @@ function pixTypeOf(key: string): PixType {
   return onlyDigits(key).length === 14 ? "CNPJ" : "CPF";
 }
 
-// Aba Cobrança (R4, D2 a D4): conexão do Mercado Pago ("Em breve"), taxas por meio com exemplo, outros meios, chave Pix,
+// Aba Cobrança (R4, D2 a D4): situação da conexão do Mercado Pago, taxas por meio com exemplo, outros meios, chave Pix,
 // dias de vencimento e taxa de matrícula.
 export function UnitPaymentsTab({ d, set, problems, errors, connected }: TabProps & { connected: boolean }) {
   const { t } = useTranslation();
@@ -63,10 +62,6 @@ export function UnitPaymentsTab({ d, set, problems, errors, connected }: TabProp
               <Badge tone={connected ? "ok" : "danger"}>{t(connected ? "unitSettings.connected" : "unitSettings.disconnected")}</Badge>
             </div>
             <p className="text-sm text-muted-foreground">{t(connected ? "unitSettings.connectedText" : "unitSettings.disconnectedText")}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <ComingSoon variant="button" label={t("unitSettings.reconnect")} />
-            {connected && <ComingSoon variant="button" label={t("unitSettings.disconnect")} />}
           </div>
         </div>
       </Card>

@@ -284,7 +284,7 @@ describe("GraduationDialog", () => {
     expect(idade).toHaveValue("12");
   });
 
-  it("CA6: título em caixa alta por CSS, interruptores com descrição, texto do padrão só no Jiu-Jitsu, tabela com alça e 'Voltar ao padrão' em breve", async () => {
+  it("CA6: título em caixa alta por CSS, interruptores com descrição, texto do padrão só no Jiu-Jitsu, tabela com alça e sem 'Voltar ao padrão' (RNF-57)", async () => {
     setup("COORDINATOR");
     const { dialog } = await open();
     await within(dialog).findByLabelText("Nome do nível 1");
@@ -296,9 +296,7 @@ describe("GraduationDialog", () => {
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Ordem", "Nível e cor", "Grau máximo", "Idades", "Ações"]);
     expect(within(dialog).getAllByTestId("graduation-handle")).toHaveLength(3);
     expect(within(dialog).getByRole("button", { name: "Adicionar nível" })).toBeInTheDocument();
-    const back = within(dialog).getByRole("button", { name: "Voltar ao padrão do catálogo" });
-    expect(back).toHaveAttribute("aria-disabled", "true");
-    expect(within(dialog).getByText("Em breve")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Voltar ao padrão do catálogo" })).toBeNull(); // RNF-57
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
   });
 

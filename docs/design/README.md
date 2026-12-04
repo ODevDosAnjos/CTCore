@@ -88,7 +88,7 @@ Cada peça do canvas tem um componente em `frontend/src/components`. Tela nova u
 | Modelo de Lista | `ListPage` | RNF-51: cabeçalho, busca, "Filtros", "Colunas", abas com contagem, tabela em cartão (`bg-card` com borda, que contrasta com o fundo nos dois temas), linha inteira clicável, rodapé fixo e barra de seleção; a tela só informa colunas, filtros, abas, ação principal e ações da linha |
 | Filtro de escolha múltipla | `FilterMenu` | botão "Filtros" com a contagem de filtros ativos; cada filtro aceita vários valores (`?modalityId=a,b`, OU entre os valores, E entre os filtros) e há "Limpar"; abaixo de 640 px o bloco ocupa a tela |
 | Período | `PeriodFilter` | atalhos Hoje, Ontem, 7 dias, 15 dias, 30 dias e "Escolher datas" (`from` e `to`, fuso da unidade); recusa fim antes do início |
-| Ações da linha | `RowMenu` | menu "⋯" quando há mais de uma ação (a destrutiva por último, em vermelho); com uma só, ela fica visível (`always`, em Unidades e Modalidades, mantém o "⋯"); ação de sprint futura entra com `soon` ("Em breve", sem clique); abre por teclado e por toque |
+| Ações da linha | `RowMenu` | menu "⋯" quando há mais de uma ação (a destrutiva por último, em vermelho); com uma só, ela fica visível (`always`, em Unidades e Modalidades, mantém o "⋯"); abre por teclado e por toque |
 | Rodapé da lista | `ListFooter` | fixo no fim da área central, com os totais alinhados às colunas de valor e a paginação única (`CanvasPagination`); a tabela rola por dentro e trocar de página volta ao topo dela |
 | Barra de seleção | `SelectionBar` | aparece só com linhas marcadas, sem ações (as ações entram com a issue 799) |
 | Lista em cartões no celular | `RowCard` | substitui a tabela abaixo de 640 px: `lead` (avatar), `title`, `meta`, `badge` (situação) e `action` ("Ver", sempre no fim, 44 px de toque); a `QueryPage` troca por `cardsBelow="sm"` (só uma das duas existe no DOM; o padrão `"md"` não muda); sem ordenação no celular |
@@ -121,7 +121,7 @@ Cada peça do canvas tem um componente em `frontend/src/components`. Tela nova u
 ## Regras
 
 1. Toda tela nova ou alterada segue este documento, os modelos de tela abaixo e a vitrine de componentes, nos dois temas e a partir de 360 px. O canvas é só histórico (RNF-60, decisão 39 de `docs/auditoria/decisoes-canvas.md`).
-2. O que não funciona não aparece (RNF-57): nada de botão, aba, item de menu ou cartão visível e desabilitado. O previsto aparece só em Novidades › Em breve. Não se cria tela, dado ou regra que a issue não pede. (Reescrita em 28/11/2026: antes mandava mostrar o item desabilitado com selo; o componente `ComingSoon` foi retirado.)
+2. O que não funciona não aparece (RNF-57): nada de botão, aba, item de menu ou cartão visível e desabilitado. O previsto só aparece quando o item que o cria for entregue. Não se cria tela, dado ou regra que a issue não pede. (Reescrita em 28/11/2026: antes mandava mostrar o item desabilitado com selo; o componente foi retirado.)
 3. O visual vem deste documento; a regra vem da especificação e da issue. Se divergirem, vale a especificação, e a diferença fica registrada no arquivo do item.
 4. Peça que a tela usa e ainda não existe vira componente novo na pasta `components`, no mesmo PR, e entra na tabela acima.
 5. Texto de tela continua nos arquivos de tradução.

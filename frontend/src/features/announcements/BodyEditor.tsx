@@ -2,7 +2,6 @@ import { useRef } from "react";
 import { Bold, Link2, List } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { Textarea } from "@/components/ui/field";
 
 export const BODY_MAX = 2000;
@@ -51,7 +50,6 @@ export function BodyEditor({ id, value, onChange, short, ...rest }: { id: string
             <Button type="button" variant="ghost" size="icon" aria-label={t("announcements.new.editor.bullet")} title={t("announcements.new.editor.bullet")} onClick={() => bullet()}>
               <List aria-hidden />
             </Button>
-            <ComingSoon variant="button" label={t("announcements.new.editor.numbered")} />
             <Button type="button" variant="ghost" size="icon" aria-label={t("announcements.new.editor.link")} title={t("announcements.new.editor.link")} onClick={() => link()}>
               <Link2 aria-hidden />
             </Button>

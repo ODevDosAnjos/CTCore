@@ -13,7 +13,6 @@ const groups: NavGroup[] = [
     items: [
       { id: "agenda", label: "Agenda", href: "/agenda" },
       { id: "requests", label: "Pedidos", href: "/pedidos" },
-      { id: "future", label: "Frequência", href: "/frequencia", disabled: true },
     ],
   },
   { id: "fin", label: "Financeiro", icon: "Wallet", items: [{ id: "plans", label: "Planos", href: "/planos" }] },
@@ -26,16 +25,14 @@ const ui = (activeId = "home", badges = {}) => (
 );
 
 describe("GroupFlyout (painel do menu recolhido)", () => {
-  it("CA4: abre ao lado com o título, o contador e o subitem futuro desabilitado com Em breve", async () => {
+  it("CA4: abre ao lado com o título, e o contador", async () => {
     const user = userEvent.setup();
     render(ui("home", { requests: 4 }));
     await user.click(screen.getByRole("button", { name: "Operação" }));
     const panel = screen.getByRole("dialog", { name: "Operação" });
     expect(panel).toHaveTextContent("Operação");
     expect(screen.getByRole("link", { name: /Pedidos/ })).toHaveTextContent("4");
-    const future = screen.getByRole("button", { name: /Frequência/ });
-    expect(future).toBeDisabled();
-    expect(future).toHaveTextContent("Em breve");
+    expect(screen.queryByText(/Frequência/)).toBeNull();
     expect(panel.querySelector("svg")).toBeNull();
   });
 

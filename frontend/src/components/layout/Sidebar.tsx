@@ -57,7 +57,6 @@ export function Sidebar({ groups, activeId, org, roleLabel, badges = {}, collaps
   // Recolhido: painel flutuante de um grupo por vez (D2).
   const [flyout, setFlyout] = useState<{ id: string; button: HTMLElement } | null>(null);
 
-  const soon = t("layout.soon");
   // "top": Início e grupos de um item só (ícone; só o ícone no recolhido); "sub": subitem do menu aberto; "fly": subitem do painel.
   const link = (i: NavGroup["items"][number], kind: "top" | "sub" | "fly") => {
     const Icon = iconFor(i.icon);
@@ -66,15 +65,6 @@ export function Sidebar({ groups, activeId, org, roleLabel, badges = {}, collaps
     const compact = collapsed && kind === "top";
     const pad = compact && "justify-center px-0";
     const icon = kind === "top" && <Icon aria-hidden="true" className="size-5 shrink-0" />;
-    if (i.disabled) {
-      return (
-        <button key={i.id} type="button" disabled title={compact ? `${i.label} · ${soon}` : soon} aria-label={compact ? `${i.label}, ${soon}` : undefined} className={cn(row, "opacity-60", pad)}>
-          {icon}
-          {!compact && <span className="min-w-0 flex-1 truncate text-left">{i.label}</span>}
-          {kind === "fly" && <span className="text-xs">{soon}</span>}
-        </button>
-      );
-    }
     return (
       <Link
         key={i.id}

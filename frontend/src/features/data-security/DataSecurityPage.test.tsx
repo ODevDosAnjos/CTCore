@@ -31,27 +31,14 @@ const toggle = () => screen.findByRole("switch", { name: "Exigir duas etapas dos
 describe("Dados e segurança › Duas etapas (#628)", () => {
   beforeEach(() => login("ana@exemplo.com"));
 
-  it("CA10: Duas etapas ativa e as outras abas Em breve, que clique, teclado e ?aba não abrem", async () => {
-    const user = userEvent.setup();
-    open("/configuracoes/dados-e-seguranca?aba=auditoria");
+  it.each(["?aba=auditoria", "?aba=duas-etapas"])("CA4 (RNF-57): uma aba só, Duas etapas, ativa com %s", async (query) => {
+    open(`/configuracoes/dados-e-seguranca${query}`);
     await toggle();
     expect(screen.getByRole("heading", { level: 1, name: "Dados e segurança" })).toBeInTheDocument();
     const tabs = within(screen.getByRole("tablist", { name: "Seções de Dados e segurança" })).getAllByRole("tab");
-    expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["false", "false", "false", "true"]);
-    for (const [i, name] of ["Auditoria", "Importar e exportar", "Acesso do suporte"].entries()) {
-      expect(tabs[i]).toHaveAccessibleName(name);
-      expect(tabs[i]).toHaveAttribute("aria-disabled", "true");
-      expect(tabs[i]).toHaveAccessibleDescription("Disponível em uma próxima versão");
-      expect(tabs[i]).toHaveTextContent("Em breve");
-      await user.click(tabs[i]);
-      expect(tabs[3]).toHaveAttribute("aria-selected", "true");
-    }
-    tabs[3].focus();
-    await user.keyboard("{Home}");
-    expect(tabs[0]).toHaveFocus();
-    await user.keyboard("{ArrowRight}");
-    expect(tabs[1]).toHaveFocus();
-    expect(tabs[3]).toHaveAttribute("aria-selected", "true");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Duas etapas"]);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText(/Auditoria|Importar e exportar|Acesso do suporte/)).toBeNull();
     expect(screen.getByRole("switch")).toBeInTheDocument();
   });
 

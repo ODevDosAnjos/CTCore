@@ -7,7 +7,6 @@ import { EMPTY_REASON, reasonValid } from "@/features/reasons/reasons";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { ApiError } from "@/lib/api";
 import { br, weekday } from "./agendaDates";
 import { LessonSummaryCard } from "./LessonSummaryCard";
@@ -54,7 +53,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     if (invalid || !reasonValid(reason)) return;
     setBusy(true);
     try {
-      // D4: a decisão das experimentais fica "Em breve" até a Sprint 18; hoje trialClasses vale 0.
+      // D4: a decisão das experimentais entra com a Sprint 18; hoje trialClasses vale 0.
       await cancelLesson(lesson.id, {
         reason: reason.code as CancelCode,
         ...(reason.code === "OTHER" ? { reasonText: reason.text.trim() } : {}),
@@ -101,16 +100,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
         }}
       >
         <LessonSummaryCard label={t("agenda.cancel.cardLabel")} text={summary} />
-        {lesson.trialClasses > 0 && (
-          <>
-            <Banner tone="warn">{t("agenda.cancel.trials", { count: lesson.trialClasses })}</Banner>
-            <div className="flex flex-wrap gap-2">
-              <ComingSoon variant="button" label={t("agenda.cancel.trialRebook")} />
-              <ComingSoon variant="button" label={t("agenda.cancel.trialCancel")} />
-              <ComingSoon variant="button" label={t("agenda.cancel.trialTo")} />
-            </div>
-          </>
-        )}
+        {lesson.trialClasses > 0 && <Banner tone="warn">{t("agenda.cancel.trials", { count: lesson.trialClasses })}</Banner>}
         <ReasonSelect context="CANCEL_LESSON" label={t("agenda.cancel.reason")} value={reason} onChange={setReason} error={errors.reason} textError={errors.reasonText} />
         <fieldset className="flex flex-col">
           <legend className="mb-1 text-sm font-medium">{t("agenda.cancel.channels")}</legend>
@@ -118,7 +108,6 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
             <Checkbox label={t("agenda.cancel.portal")} checked disabled readOnly />
             <Checkbox label={t("agenda.cancel.email")} checked={email} onChange={(e) => setEmail(e.target.checked)} />
             {hasGroup && <Checkbox label={t("agenda.cancel.whatsapp")} checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} />}
-            <ComingSoon variant="switch" label={t("agenda.cancel.push")} />
           </div>
           <p className="text-sm text-muted-foreground">{t("agenda.cancel.channelsHelp")}</p>
           {errors.channels && <p className="text-sm text-danger-foreground">{errors.channels}</p>}

@@ -37,26 +37,19 @@ describe("UnitPaymentsTab (R4)", () => {
     expect(taxa).toHaveValue("R$ 1.000.000,00");
   });
 
-  it("CA9: desconectado mostra Desconectado, Reconectar desabilitado com Em breve e as quatro consequências", () => {
+  it("CA9: desconectado mostra Desconectado, sem Reconectar (RNF-57) e as quatro consequências", () => {
     renderTab(tab(false));
     expect(screen.getByText("Desconectado")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reconectar" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.queryByRole("button", { name: "Desconectar" })).not.toBeInTheDocument();
-    expect(screen.getByText("Em breve")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Reconectar|Desconectar/ })).not.toBeInTheDocument();
     const effects = screen.getByRole("heading", { name: "Enquanto estiver desconectado" }).closest("section")!;
     expect(effects.querySelectorAll("li")).toHaveLength(4);
     expect(effects).toHaveTextContent("Ninguém desta unidade é bloqueado por atraso.");
   });
 
-  it("CA9: conectado mostra Conectado, Reconectar e Desconectar desabilitados e nenhum cartão de consequências", async () => {
-    const user = userEvent.setup();
+  it("CA9: conectado mostra Conectado, sem Reconectar nem Desconectar (RNF-57) e nenhum cartão de consequências", () => {
     renderTab(tab(true));
     expect(screen.getByText("Conectado")).toBeInTheDocument();
-    for (const name of ["Reconectar", "Desconectar"]) {
-      const button = screen.getByRole("button", { name });
-      expect(button).toHaveAttribute("aria-disabled", "true");
-      await user.click(button);
-    }
+    expect(screen.queryByRole("button", { name: /Reconectar|Desconectar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Enquanto estiver desconectado" })).not.toBeInTheDocument();
   });
 

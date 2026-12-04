@@ -200,7 +200,7 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         <QuickFilters
           value={filter}
           onChange={setFilter}
-          options={[{ key: "all", label: "Todos", count: 2 }, { key: "late", label: "Em atraso", count: 1 }, { key: "blocked", label: "Bloqueados", soon: true }]}
+          options={[{ key: "all", label: "Todos", count: 2 }, { key: "late", label: "Em atraso", count: 1 }]}
         />
         <DataTable columns={COLUMNS} rows={ROWS} rowKey={(r) => r.id} order="nome" onOrder={noop} selectable selected={selected} onSelectionChange={setSelected} />
         <ul className="flex max-w-sm flex-col gap-3">

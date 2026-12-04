@@ -154,7 +154,7 @@ describe("RowMenu", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("CA6: com `always` a ação única fica no menu (Unidades e Modalidades) e a ação em breve aparece desabilitada", async () => {
+  it("CA6: com `always` a ação única fica no menu (Unidades e Modalidades) e várias ações ficam no menu, sem item desabilitado", async () => {
     const del = vi.fn();
     render(<RowMenu always label="Ações de Tijuca" actions={[{ key: "del", label: "Desativar", danger: true, onSelect: del }]} />);
     await userEvent.click(screen.getByRole("button", { name: "Ações de Tijuca" }));
@@ -164,15 +164,13 @@ describe("RowMenu", () => {
       <RowMenu
         label="Ações do aviso"
         actions={[
-          { key: "edit", label: "Editar", soon: true, onSelect: del },
+          { key: "edit", label: "Editar", onSelect: del },
           { key: "cancel", label: "Cancelar", danger: true, onSelect: del },
         ]}
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Ações do aviso" }));
-    expect(screen.getByRole("menuitem", { name: "Editar" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Em breve")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("menuitem", { name: "Editar" }));
-    expect(del).not.toHaveBeenCalled();
+    expect(del).toHaveBeenCalledTimes(1);
   });
 });

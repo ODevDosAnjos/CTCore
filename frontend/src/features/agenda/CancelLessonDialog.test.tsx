@@ -49,11 +49,10 @@ describe("CancelLessonDialog", () => {
     expect(sent).toEqual([{ reason: "OTHER", reasonText: "Chuva forte", channels: [] }]);
   });
 
-  it("CA2: com experimental mostra o aviso e as opções desabilitadas com Em breve", () => {
+  it("CA2: com experimental mostra o aviso, sem as opções futuras (RNF-57)", () => {
     const { dialog } = open(lessonFixture({ trialClasses: 1 }));
     expect(within(dialog).getByText("Esta aula tem 1 aula experimental marcada. Decida antes de cancelar.")).toBeInTheDocument();
-    for (const n of ["Reagendar", "Cancelar experimental", "Reagendar para"]) expect(within(dialog).getByRole("button", { name: n })).toHaveAttribute("aria-disabled", "true");
-    expect(within(dialog).getAllByText("Em breve").length).toBeGreaterThanOrEqual(3);
+    for (const n of ["Reagendar", "Cancelar experimental", "Reagendar para"]) expect(within(dialog).queryByRole("button", { name: n })).toBeNull();
   });
 
   it("CA2: sem experimental o aviso não aparece", () => {
@@ -61,11 +60,11 @@ describe("CancelLessonDialog", () => {
     expect(within(dialog).queryByText(/aula experimental marcada/)).toBeNull();
   });
 
-  it("CA3: Portal fixo, E-mail e WhatsApp (só com grupo) vão em channels; Push em breve; nota de RN-AGE-05; sem 'chega em breve'", async () => {
+  it("CA3: Portal fixo, E-mail e WhatsApp (só com grupo) vão em channels; sem Push (RNF-57); nota de RN-AGE-05; sem 'chega em breve'", async () => {
     const user = userEvent.setup();
     const { dialog } = open();
     expect(within(dialog).getByRole("checkbox", { name: "Portal" })).toBeDisabled();
-    expect(within(dialog).getByRole("switch", { name: "Push" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).queryByRole("switch", { name: "Push" })).toBeNull();
     expect(within(dialog).getByText('Cancelar não avisa ninguém sozinho. Depois, use "Avisar turma" para mandar o aviso já preenchido.')).toBeInTheDocument();
     expect(within(dialog).queryByText(/chega em breve/)).toBeNull();
     await pickReason(user, within(dialog), "HOLIDAY");

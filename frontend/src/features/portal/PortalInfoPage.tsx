@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, FileText, KeyRound, Mail, Smartphone, Trash2 } from "lucide-react";
+import { FileText, KeyRound, Mail } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { useBelowSm } from "@/components/query/useBelowSm";
@@ -8,7 +8,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { PortalGraduation } from "./PortalGraduation";
 import { PortalHeading } from "./PortalHeading";
-import { DisclosureRow, LinkRow, MenuList, SoonRow } from "./PortalMenuRows";
+import { DisclosureRow, LinkRow, MenuList } from "./PortalMenuRows";
 import { PortalPersonalData, PortalPhoto } from "./PortalPersonalData";
 import { PortalAccountCard, PortalPreferences, PortalRequestsSummary, PortalTermsAccepted } from "./PortalSettings";
 import { PortalTrainings, PortalUnitContacts } from "./PortalTrainings";
@@ -33,9 +33,6 @@ function Sections({ info, reload, narrow }: { info: PortalInfoData; reload: () =
             <PortalPreferences initial={info.emailAnnouncements} />
           </DisclosureRow>
           <LinkRow icon={KeyRound} to="/conta" label={t("portalInfo.account.mine")} />
-          <SoonRow icon={Download} label={t("portalInfo.account.download")} />
-          <SoonRow icon={Trash2} label={t("portalInfo.account.delete")} />
-          <SoonRow icon={Smartphone} label={t("portalInfo.account.install")} />
         </MenuList>
         {info.trainings.length > 0 && <PortalGraduation items={info.graduation} />}
         <PortalRequestsSummary studentId={id} />

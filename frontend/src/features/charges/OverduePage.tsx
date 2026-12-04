@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { PageHeader } from "@/components/ui/page-header";
 import { ListPage } from "@/components/query/ListPage";
 import { type Page, type Query } from "@/components/query/QueryPage";
@@ -131,12 +130,9 @@ function Content() {
       />
       {preview && !narrow && (
         <section aria-labelledby="overdue-message" className="flex flex-col gap-2 rounded-card border border-ok-foreground/30 bg-ok p-4 text-ok-foreground">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="overdue-message" className="text-base font-semibold">
-              {t("charges.overdue.message.title")}
-            </h2>
-            <ComingSoon variant="button" label={t("charges.overdue.message.edit")} />
-          </div>
+          <h2 id="overdue-message" className="text-base font-semibold">
+            {t("charges.overdue.message.title")}
+          </h2>
           <p className="break-words text-sm">{message(preview)}</p>
         </section>
       )}

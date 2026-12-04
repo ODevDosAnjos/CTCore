@@ -10,7 +10,6 @@ import { RowMenu } from "@/components/query/RowMenu";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { PageHeader } from "@/components/ui/page-header";
 import { useSession } from "@/features/auth/SessionProvider";
 import { formatDate } from "@/lib/format";
@@ -47,13 +46,8 @@ function Content() {
   const statusBadge = (u: UnitSummary) => (
     <StatusBadge status={u.active ? "ACTIVE" : "INACTIVE"} label={u.active ? t("units.active") : u.deactivatedAt ? t("units.inactiveOn", { date: formatDate(u.deactivatedAt) }) : t("units.inactive")} />
   );
-  // RNF-51: a linha da unidade ativa abre a configuração; "Desativar" fica no menu "⋯" (só do Coordenador); a desativada tem o histórico, em breve.
-  const actions = (u: UnitSummary) =>
-    u.active ? (
-      coordinator && <RowMenu always label={t("units.menuLabel", { name: u.name })} actions={[{ key: "deactivate", label: t("units.deactivate.menu"), danger: true, onSelect: () => setDeactivating(u) }]} />
-    ) : (
-      <ComingSoon variant="button" label={t("units.history")} />
-    );
+  // RNF-51: a linha da unidade ativa abre a configuração; "Desativar" fica no menu "⋯" (só do Coordenador); a desativada não tem ação.
+  const actions = (u: UnitSummary) => u.active && coordinator && <RowMenu always label={t("units.menuLabel", { name: u.name })} actions={[{ key: "deactivate", label: t("units.deactivate.menu"), danger: true, onSelect: () => setDeactivating(u) }]} />;
   const columns: Column<UnitSummary>[] = [
     {
       key: "name",

@@ -18,7 +18,6 @@ import { StudentTabs, useStudentSections } from "./StudentFilters";
 import { OPTIONAL_COLUMNS, useStudentColumns, type OptionalColumn } from "./useStudentColumns";
 import { fetchStudents } from "./useStudents";
 import type { StudentsOutlet } from "./StudentRecordPanel";
-import { ComingSoon } from "@/components/ui/coming-soon";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -121,14 +120,7 @@ function Content({ accountId }: { accountId: string }) {
     return (
       <PageHeader
         title={t("students.title")}
-        actions={
-          narrow ? undefined : (
-            <>
-              <ComingSoon variant="button" label={t("students.exportCsv")} />
-              <NewEnrollmentLink />
-            </>
-          )
-        }
+        actions={narrow ? undefined : <NewEnrollmentLink />}
       />
     );
   };
