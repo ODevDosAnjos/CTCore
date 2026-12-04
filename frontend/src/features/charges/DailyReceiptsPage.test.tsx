@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -18,8 +18,13 @@ const session: SessionView = {
   twoFactor: { enabled: false, required: false },
 };
 const ana = { id: "p1", name: "Ana Admin" };
+// Hoje da unidade 20/10/2026, criada em 15/10/2026 (issue 652): os limites vêm do servidor, sem ler o relógio do navegador.
+const TODAY = "2026-10-20";
+const SINCE = "2026-10-15";
 const data = (over: Partial<DailyReceipts> = {}): DailyReceipts => ({
-  date: "2026-10-08",
+  date: TODAY,
+  today: TODAY,
+  since: SINCE,
   totalCents: 41000,
   count: 6,
   byMethod: [
@@ -50,7 +55,7 @@ function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?:
     ),
     http.get("/api/v1/billing/daily-receipts", ({ request }) => {
       calls.push(new URL(request.url).searchParams);
-      return opts.receipts ? opts.receipts() : HttpResponse.json(data());
+      return opts.receipts ? opts.receipts() : HttpResponse.json(data({ date: new URL(request.url).searchParams.get("date") || TODAY }));
     }),
     http.get("/api/v1/charges", () => HttpResponse.json({ items: [], page: 1, size: 20, total: 0 })),
   );
@@ -66,20 +71,18 @@ function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?:
 }
 
 const ready = () => screen.findByRole("heading", { name: "Recebimentos do dia", level: 1 });
-const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-const shift = (iso: string, d: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
 
 describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
   afterEach(() => setDeviceNarrow(false));
 
-  it("CA1, CA3: subtítulo só com a data por extenso; Dia anterior e sem Exportar CSV; sem campo de data nem Voltar", async () => {
+  it("CA1, CA3: subtítulo só com a data por extenso; Dia anterior e sem Exportar CSV nem Voltar; o primeiro pedido vai sem data", async () => {
     setup();
     await ready();
-    expect(await screen.findByText(/^[A-Z][^ ,]+, \d{1,2} de [a-zç]+ de \d{4}$/)).toBeInTheDocument();
+    expect(await screen.findByText("Terça, 20 de outubro de 2026")).toBeInTheDocument();
+    expect(calls[0].has("date")).toBe(false);
     expect(screen.queryByText(/sem abertura ou fechamento/)).toBeNull();
     expect(await screen.findByRole("button", { name: "Dia anterior" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Exportar CSV/ })).toBeNull();
-    expect(screen.queryByLabelText("Data")).toBeNull();
     expect(screen.queryByRole("link", { name: "Voltar às cobranças" })).toBeNull();
     await screen.findByText("Total");
   });
@@ -91,10 +94,42 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     await screen.findByText("Total");
     expect(screen.queryByRole("button", { name: "Próximo dia" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Dia anterior" }));
-    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe(shift(today(), -1)));
+    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe("2026-10-19"));
     await user.click(await screen.findByRole("button", { name: "Próximo dia" }));
-    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe(today()));
+    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe(TODAY));
     expect(screen.queryByRole("button", { name: "Próximo dia" })).toBeNull();
+  });
+
+  it("#652 CA9: o calendário vai da criação da unidade a hoje; escolher 18/10 carrega o dia; Dia anterior some no primeiro dia", async () => {
+    const user = userEvent.setup();
+    setup();
+    await ready();
+    const field = await screen.findByLabelText("Data");
+    expect(field).toHaveAttribute("min", SINCE);
+    expect(field).toHaveAttribute("max", TODAY);
+    expect(field).toHaveValue(TODAY);
+    fireEvent.change(field, { target: { value: "2026-10-18" } });
+    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe("2026-10-18"));
+    expect(await screen.findByText("Domingo, 18 de outubro de 2026")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-10-16" } });
+    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe("2026-10-16"));
+    await user.click(await screen.findByRole("button", { name: "Dia anterior" }));
+    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe(SINCE));
+    await screen.findByText("Quinta, 15 de outubro de 2026");
+    expect(screen.queryByRole("button", { name: "Dia anterior" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Próximo dia" })).toBeInTheDocument();
+  });
+
+  it.each(["2026-10-21", "2026-10-14"])("#652 CA10: digitar %s (fora da faixa) mostra o aviso e não faz o pedido", async (value) => {
+    setup();
+    await ready();
+    const field = await screen.findByLabelText("Data");
+    await screen.findByText("Total");
+    const before = calls.length;
+    fireEvent.change(field, { target: { value } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Escolha uma data entre 15/10/2026 e hoje.");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(calls).toHaveLength(before);
   });
 
   it("CA4, CA5, CA6: por meio com cartão somado, taxa e Total; por quem criou com o sistema; sem lista nem cartões de total", async () => {

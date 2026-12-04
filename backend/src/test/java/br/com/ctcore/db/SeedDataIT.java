@@ -137,6 +137,9 @@ public class SeedDataIT extends PostgresIT {
                 .isEqualTo("Academia Maré Alta");
         assertThat(jdbc.queryForObject("select count(*) from unit u join unit_settings s on (s.organization_id, s.unit_id) = (u.organization_id, u.id) join organization_settings o on o.organization_id = u.organization_id join organization_limits l on l.organization_id = u.organization_id", Integer.class))
                 .isEqualTo(4);
+        // #652 CA12: as unidades fictícias nascem dois anos antes, para os pagamentos fictícios ficarem depois da criação.
+        assertThat(count("select count(*) from unit where created_at between now() - interval '2 years 1 day' and now() - interval '2 years' + interval '1 day'"))
+                .isEqualTo(4);
         jdbc.update("update organization_settings set deactivation_days = 60 where organization_id = md5('ctcore-seed-org-1')::uuid");
         jdbc.update("update unit_settings set due_day = 28, pix_key = 'synthetic-key', trial_limit = 3 where organization_id = md5('ctcore-seed-org-1')::uuid");
         jdbc.update("update organization_limits set students = 1 where organization_id = md5('ctcore-seed-org-1')::uuid");

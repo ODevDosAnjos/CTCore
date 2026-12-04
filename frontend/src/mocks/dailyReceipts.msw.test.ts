@@ -38,8 +38,8 @@ describe("recebimentos do dia x OpenAPI (RF-COB-08, #77)", () => {
     expect(p).toMatchObject({ method: "PIX_KEY", amountCents: 20000, receiptNumber: 1 });
     expect(p.reference).toMatch(/ · \d{2}\/\d{4}$/);
 
-    const past = await (await day(`?unitId=${CENTRO}&date=2000-01-01`)).json();
-    expect(past).toMatchObject({ date: "2000-01-01", totalCents: 0, count: 0, byMethod: [], byRegistrar: [], payments: [] });
+    const past = await (await day(`?unitId=${CENTRO}&date=2025-01-01`)).json();
+    expect(past).toMatchObject({ date: "2025-01-01", since: "2025-01-01", totalCents: 0, count: 0, byMethod: [], byRegistrar: [], payments: [] });
   });
 
   it("400: sem unitId, data malformada ou futura; 401 sem sessão; 403 para Professor", async () => {
@@ -64,5 +64,26 @@ describe("recebimentos do dia: taxa repassada por meio (#479, CA15)", () => {
     await send("POST", `/charges/${charge.id}/payments`, { method: "CASH" });
     const body = await (await day(`?unitId=${CENTRO}`)).json();
     expect(body.byMethod[0]).toEqual({ method: "CASH", count: 1, totalCents: 20000, feePassedCents: 0 });
+  });
+});
+
+describe("recebimentos do dia: limites do calendário (#652, CA11)", () => {
+  it("devolve today e since; data anterior à criação da unidade é 400 no campo date; fora do alcance, since igual a today", async () => {
+    expect(openapi.components.schemas.DailyReceipts.required).toEqual(expect.arrayContaining(["today", "since"]));
+    await login("ana@exemplo.com");
+    const body = await (await day(`?unitId=${CENTRO}`)).json();
+    expect(body.since).toBe("2025-01-01");
+    expect(body.today).toBe(body.date);
+    const before = await day(`?unitId=${CENTRO}&date=2024-12-31`);
+    expect(before.status).toBe(400);
+    expect((await before.json()).fields[0].field).toBe("date");
+    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
+    const foreign = await (await day("?unitId=00000000-0000-0000-0000-000000000022")).json();
+    expect(foreign.since).toBe(foreign.today);
+    const foreignPast = await day("?unitId=00000000-0000-0000-0000-000000000022&date=2024-12-31");
+    expect(foreignPast.status).toBe(200);
+    const past = await foreignPast.json();
+    expect(past.count).toBe(0);
+    expect(past.since).toBe(past.today);
   });
 });

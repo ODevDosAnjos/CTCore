@@ -141,10 +141,27 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
     await user.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Aluno 1")).toBeInTheDocument();
-    expect(screen.getByText(/desconto de/)).toBeInTheDocument();
+    expect(screen.getByText(/− R\$.*20,00/)).toBeInTheDocument();
     await user.click(button);
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Aluno 1")).toBeNull();
+  });
+
+  it("#652 CA13: a 1440 px, Ver alunos mostra colunas com o valor à direita, em reais e alinhado; a 360 px, cada aluno é um cartão", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText("Total previsto");
+    await user.click(screen.getByRole("button", { name: "Ver alunos do dia 10" }));
+    const lines = document.getElementById("lines-2099-12-10")!;
+    expect(lines.tagName).toBe("TABLE");
+    expect(within(lines).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aluno", "Modalidade · plano", "Desconto", "Valor", "Ações"]);
+    const amounts = within(lines)
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => within(r).getAllByRole("cell")[3]);
+    expect(amounts.map((c) => c.textContent!.replace(/\s/g, " "))).toEqual(["R$ 100,00", "R$ 80,00", "R$ 100,00", "R$ 100,00", "R$ 100,00"]);
+    for (const c of amounts) expect(c).toHaveClass("text-right", "tabular-nums");
+    expect(within(lines).getByText("Aluno 2").closest("tr")).toHaveTextContent(/− R\$.*20,00/);
   });
 
   it("CA12: os motivos do canvas, motivo sem texto vira Não será cobrado sem quebrar a tela (B14) e a nota de rodapé", async () => {
@@ -276,6 +293,8 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
       expect(screen.queryAllByRole("table")).toHaveLength(0);
       await openAll(userEvent.setup());
       expect(screen.getByText("Aluno 1")).toBeInTheDocument();
+      // CA13 da issue 652: aberto, cada aluno segue como cartão a 360 px.
+      expect(screen.queryAllByRole("table")).toHaveLength(0);
       expect(await axeViolations(container)).toEqual([]);
       unmount();
     }

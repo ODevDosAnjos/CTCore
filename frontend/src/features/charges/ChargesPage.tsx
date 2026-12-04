@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { CalendarClock, Plus, Wallet } from "lucide-react";
+import { AlertTriangle, CalendarClock, Plus, Wallet } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -68,6 +68,12 @@ function Content() {
                 {t("charges.preview.open")}
               </Link>
             </Button>
+            <Button asChild variant="outline" className="min-h-11">
+              <Link to="/cobrancas/atrasados">
+                <AlertTriangle aria-hidden="true" />
+                {t("charges.seeOverdue")}
+              </Link>
+            </Button>
             {canCreate && create}
           </>
         }
@@ -89,8 +95,8 @@ function Content() {
       render: (r) => <ChargeRowMenu row={r} label={t("charges.menu.label", { student: r.student.name, reference: reference(r) })} onOpen={() => open(r.id)} onDone={reload} />,
     },
   ];
-  // Totais (RNF-51, R11): "N de T cobranças" sob as colunas da esquerda, a soma do filtro sob a coluna de valor e Pago / Em aberto à direita, tudo alinhado
-  // às colunas da tabela (a última linha, fixa embaixo; somam o que está filtrado, não só a página). No celular, só na aba Em atraso.
+  // Totais (RNF-51, RF-COB-01, D2 da issue 652): "N de T cobranças" sob as duas primeiras colunas, o total sob Valor, o Em aberto sob Situação e o Pago
+  // sob Meio, alinhados às colunas (a última linha, fixa embaixo; somam o que está filtrado, não só a página). No celular, só na aba Em atraso.
   const totals = (page: Page<ChargeRow>) => {
     const c = page.counts;
     return (
@@ -99,9 +105,10 @@ function Content() {
           {t("charges.footer", { count: page.rows.length, total: c?.totalCount ?? page.total })}
         </td>
         <td className="px-3 text-right tabular-nums">{formatCurrency(c?.totalCents ?? 0)}</td>
-        <td colSpan={5} className="px-3 text-right tabular-nums">
-          {t("charges.footerPaidOpen", { paid: formatCurrency(c?.paidCents ?? 0), open: formatCurrency(c?.openCents ?? 0) })}
-        </td>
+        <td />
+        <td className="px-3 text-right tabular-nums">{t("charges.footerOpen", { amount: formatCurrency(c?.openCents ?? 0) })}</td>
+        <td className="px-3 text-right tabular-nums">{t("charges.footerPaid", { amount: formatCurrency(c?.paidCents ?? 0) })}</td>
+        <td colSpan={2} />
       </>
     );
   };

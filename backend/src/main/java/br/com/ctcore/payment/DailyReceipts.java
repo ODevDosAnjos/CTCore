@@ -34,7 +34,8 @@ public class DailyReceipts {
 
     public record ByRegistrar(Person registeredBy, int count, long totalCents) {}
 
-    public record Day(LocalDate date, long totalCents, int count, List<ByMethod> byMethod, List<ByRegistrar> byRegistrar, List<Line> payments) {}
+    /** {@code today} e {@code since}: hoje e a data de criação da unidade, no fuso dela; limites do calendário (RF-COB-08). */
+    public record Day(LocalDate date, LocalDate today, LocalDate since, long totalCents, int count, List<ByMethod> byMethod, List<ByRegistrar> byRegistrar, List<Line> payments) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -57,14 +58,20 @@ public class DailyReceipts {
             throw new ApiValidationException("date", "use AAAA-MM-DD");
         }
         if (permissions.grant(who, Permission.COLLECTIONS, unitId) == Access.NONE) {
-            LocalDate day = wanted == null ? LocalDate.now(clock) : wanted;
-            return new Day(day, 0, 0, List.of(), List.of(), List.of());
+            LocalDate today = LocalDate.now(clock);
+            LocalDate day = wanted == null ? today : wanted;
+            // Fora do alcance: sem revelar a data de criação da unidade.
+            return new Day(day, today, today, 0, 0, List.of(), List.of(), List.of());
         }
         return transactions.execute(() -> {
-            String zone = jdbc.sql("select timezone from unit where id = :unit").param("unit", unitId).query(String.class).single();
+            Map<String, Object> unit = jdbc.sql("select timezone, (created_at at time zone timezone)::date as since from unit where id = :unit")
+                    .param("unit", unitId).query().singleRow();
+            String zone = (String) unit.get("timezone");
+            LocalDate since = ((java.sql.Date) unit.get("since")).toLocalDate();
             LocalDate today = LocalDate.now(clock.withZone(ZoneId.of(zone)));
             LocalDate day = wanted == null ? today : wanted;
             if (day.isAfter(today)) throw new ApiValidationException("date", "não pode ser futura");
+            if (day.isBefore(since)) throw new ApiValidationException("date", "anterior à criação da unidade");
             List<Row> rows = jdbc.sql("select p.id, p.paid_at, s.id, s.name, "
                     + "case when c.type = 'MONTHLY' and c.reference_month is not null "
                     + "then m.name || ' · ' || (array['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'])[extract(month from c.reference_month)::int] "
@@ -96,7 +103,7 @@ public class DailyReceipts {
             List<ByMethod> byMethod = methods.entrySet().stream().map(e -> new ByMethod(e.getKey(), (int) e.getValue()[0], e.getValue()[1], e.getValue()[2])).toList();
             List<ByRegistrar> byRegistrar = registrars.entrySet().stream()
                     .map(e -> new ByRegistrar(e.getKey().id() == null ? null : e.getKey(), (int) e.getValue()[0], e.getValue()[1])).toList();
-            return new Day(day, total, lines.size(), byMethod, byRegistrar, lines);
+            return new Day(day, today, since, total, lines.size(), byMethod, byRegistrar, lines);
         });
     }
 

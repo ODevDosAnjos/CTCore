@@ -324,6 +324,20 @@ class ChargesIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("#652 CA2: sem ordem escolhida, a cobrança criada por último vem primeiro, mesmo com vencimento mais antigo")
+    void defaultOrderIsNewestCreated() {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID s = student(t, t.unitId(), "Aluno");
+        UUID older = charge(t, t.unitId(), s, "antiga", "ONE_OFF", "2026-10-30", 0, 100, "OPEN", null, null);
+        UUID newer = charge(t, t.unitId(), s, "nova", "ONE_OFF", "2026-09-01", 0, 100, "OPEN", null, null);
+        adminJdbc().update("update charge set created_at = timestamptz '2026-10-01T12:00:00Z' where id = ?", older);
+        adminJdbc().update("update charge set created_at = timestamptz '2026-10-10T12:00:00Z' where id = ?", newer);
+
+        assertThat(descriptions(list(c, none()))).containsExactly("nova", "antiga");
+    }
+
+    @Test
     @DisplayName("CA12, CA13: dias de atraso pela data do fuso da unidade, valor pago, contagem Todas e totais Pago e Em aberto sem cancelada, renegociada e estornada")
     void daysAndPaidOpenTotals() {
         Tenant t = tenant();

@@ -91,4 +91,51 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
     expect(new Date(body.paidAt as string).getFullYear()).toBe(2026);
     expect(onPaid).toHaveBeenCalledOnce();
   });
+
+  it("#652 CA8: não há Lançado por nem a nota de taxa do pagamento manual", async () => {
+    setup();
+    const dialog = await screen.findByRole("dialog", { name: "Registrar pagamento" });
+    expect(dialog).not.toHaveTextContent(/Lançado por/);
+    expect(dialog).not.toHaveTextContent(/sem taxa/i);
+  });
+
+  describe("#652 Baixar recibo (D4)", () => {
+    const files: { name: string; blob: Blob }[] = [];
+    let blob: Blob | undefined;
+    beforeEach(() => {
+      files.length = 0;
+      URL.createObjectURL = vi.fn((b: Blob) => ((blob = b), "blob:1"));
+      URL.revokeObjectURL = vi.fn();
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+        if (this.download) files.push({ name: this.download, blob: blob! });
+      });
+      server.use(
+        http.post("/api/v1/charges/c1/payments", () => HttpResponse.json({ id: "p", chargeId: "c1", receipt: { number: 1, code: "ABCDEF0123456789" }, receiptEmail: "SENT" }, { status: 201 })),
+      );
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    async function pay() {
+      setup();
+      const dialog = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
+      const user = userEvent.setup();
+      await user.click(dialog.getByRole("button", { name: "Registrar pagamento" }));
+      await user.click(await dialog.findByRole("button", { name: "Baixar recibo" }));
+    }
+
+    it("CA6: baixa recibo-1.pdf com o conteúdo da rota com sessão", async () => {
+      server.use(http.get("/api/v1/receipts/ABCDEF0123456789/pdf", () => new HttpResponse("%PDF-1.4\n%%EOF\n", { headers: { "Content-Type": "application/pdf" } })));
+      await pay();
+      await vi.waitFor(() => expect(files).toHaveLength(1));
+      expect(files[0].name).toBe("recibo-1.pdf");
+      expect(await files[0].blob.text()).toMatch(/^%PDF/);
+    });
+
+    it.each([404, 500])("CA7: a rota responde %i: aviso de erro e nenhum arquivo", async (status) => {
+      server.use(http.get("/api/v1/receipts/ABCDEF0123456789/pdf", () => HttpResponse.json({ code: "X" }, { status })));
+      await pay();
+      expect(await screen.findByText("Não foi possível baixar o recibo. Tente de novo.")).toBeInTheDocument();
+      expect(files).toHaveLength(0);
+    });
+  });
 });

@@ -171,6 +171,39 @@ class MigrationIT extends PostgresIT {
     }
 
     @Test
+    @DisplayName("#652 CA12: a V70 dá às unidades existentes a data de entrada da organização; a coluna é obrigatória e, sem valor, vale o agora")
+    void v70UnitCreatedAt() {
+        jdbc.execute("drop schema if exists v70_check cascade");
+        var config = Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .schemas("v70_check").createSchemas(true)
+                .locations("classpath:db/migration");
+        config.target("69").load().migrate();
+        UUID org = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        jdbc.update("insert into v70_check.organization (id, name, joined_at) values (?, 'Academia Fictícia', timestamptz '2026-01-05 12:00:00+00')", org);
+        jdbc.update("insert into v70_check.organization (id, name, joined_at) values (?, 'Academia Outra', timestamptz '2026-03-01 12:00:00+00')", other);
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        UUID third = UUID.randomUUID();
+        jdbc.update("insert into v70_check.unit (id, organization_id, name, short_name) values (?, ?, 'Unidade', ?)", first, org, "u-" + first);
+        jdbc.update("insert into v70_check.unit (id, organization_id, name, short_name) values (?, ?, 'Unidade', ?)", second, org, "u-" + second);
+        jdbc.update("insert into v70_check.unit (id, organization_id, name, short_name) values (?, ?, 'Unidade', ?)", third, other, "u-" + third);
+
+        config.target("70").load().migrate();
+
+        String createdAt = "select created_at = timestamptz '%s' from v70_check.unit where id = ?";
+        assertThat(jdbc.queryForObject(createdAt.formatted("2026-01-05 12:00:00+00"), Boolean.class, first)).isTrue();
+        assertThat(jdbc.queryForObject(createdAt.formatted("2026-01-05 12:00:00+00"), Boolean.class, second)).isTrue();
+        assertThat(jdbc.queryForObject(createdAt.formatted("2026-03-01 12:00:00+00"), Boolean.class, third)).isTrue();
+        UUID fresh = UUID.randomUUID();
+        jdbc.update("insert into v70_check.unit (id, organization_id, name, short_name) values (?, ?, 'Nova', ?)", fresh, org, "u-" + fresh);
+        assertThat(jdbc.queryForObject("select created_at is not null from v70_check.unit where id = ?", Boolean.class, fresh)).isTrue();
+        assertThatThrownBy(() -> jdbc.update("update v70_check.unit set created_at = null where id = ?", first))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
     @DisplayName("CA4: id uuid gerado pelo banco volta como UUID, diferente a cada linha")
     void uuidGeneratedByDatabase() {
         jdbc.execute("create table it_uuid (id uuid primary key default gen_random_uuid(), n int)");

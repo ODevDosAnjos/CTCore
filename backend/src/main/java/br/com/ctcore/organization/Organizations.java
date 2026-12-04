@@ -51,8 +51,8 @@ public class Organizations {
             jdbc.sql("insert into organization (id, name, joined_at) values (:id, :name, :time)")
                     .param("id", organization.id()).param("name", organization.name())
                     .param("time", OffsetDateTime.now(clock)).update();
-            jdbc.sql("insert into unit (id, organization_id, name, short_name) values (:id, :org, :name, :short)")
-                    .param("id", organization.unitId()).param("org", organization.id())
+            jdbc.sql("insert into unit (id, organization_id, name, short_name, created_at) values (:id, :org, :name, :short, :time)")
+                    .param("id", organization.unitId()).param("org", organization.id()).param("time", OffsetDateTime.now(clock))
                     .param("name", organization.unitName()).param("short", organization.shortName()).update();
             jdbc.sql("insert into organization_settings (organization_id, deactivation_days) values (:org, :days)")
                     .param("org", organization.id()).param("days", defaults.deactivationDays()).update();

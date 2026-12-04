@@ -87,7 +87,81 @@ async function openPanel(user = userEvent.setup()) {
   return screen.findByRole("dialog");
 }
 
+// Issue 652 (D4): o recibo é baixado pelo fetch com a sessão; o jsdom não tem createObjectURL nem baixa arquivo, então os dois são observados.
+function watchDownloads() {
+  const files: { name: string; blob: Blob }[] = [];
+  const blobs = new Map<string, Blob>();
+  URL.createObjectURL = vi.fn((b: Blob) => {
+    const url = `blob:${blobs.size}`;
+    blobs.set(url, b);
+    return url;
+  });
+  URL.revokeObjectURL = vi.fn();
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    if (this.download) files.push({ name: this.download, blob: blobs.get(this.getAttribute("href")!)! });
+  });
+  return { files, restore: () => click.mockRestore() };
+}
+
+const sectionTitles = (panel: HTMLElement) => within(panel).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+const SECTIONS = ["Composição", "Pagamentos e recibos", "Lembretes enviados", "Origem e histórico"];
+
 describe("ChargePanel (RF-COB-02)", () => {
+  it.each([
+    ["mensalidade aberta", detail()],
+    ["avulsa", detail({ charge: row({ type: "ONE_OFF", modality: null, referenceMonth: null, description: "Kimono" }), composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 12000 } })],
+    ["parcela", detail({ charge: row({ type: "INSTALLMENT", status: "PENDING" }), origin: { id: "o0", type: "MONTHLY", referenceMonth: "2026-02-01", dueOn: "2026-02-05", amountCents: 12000, status: "RENEGOTIATED" } })],
+    ["paga", paidDetail],
+    ["cancelada", detail({ charge: row({ status: "CANCELED" }), canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Ana" }, reason: null, reasonText: "Lançada em duplicidade" })],
+  ])("#652 CA4: %s mostra as quatro seções sempre na mesma ordem", async (_name, d) => {
+    setup({ detail: () => HttpResponse.json(d) });
+    const panel = await openPanel();
+    await within(panel).findByText("Origem e histórico");
+    expect(sectionTitles(panel)).toEqual(SECTIONS);
+  });
+
+  it("#652 CA5: o histórico abre com quem criou e quando; a cancelada traz quem, quando e o motivo", async () => {
+    setup({
+      detail: () =>
+        HttpResponse.json(detail({ charge: row({ type: "ONE_OFF", status: "CANCELED", createdBy: { id: "a", name: "Ana" } }), createdOn: "2026-03-01", canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Ana" }, reason: null, reasonText: "Lançada em duplicidade" })),
+    });
+    const panel = await openPanel();
+    expect(await within(panel).findByText("Criada por Ana em 01/03/2026")).toBeInTheDocument();
+    expect(within(panel).getByText("Cancelado por Ana em 10/03/2026 12h00 · motivo: Lançada em duplicidade")).toBeInTheDocument();
+    expect(within(panel).queryByText("Criado por Ana")).toBeNull();
+  });
+
+  it("#652 CA6: o número do recibo baixa recibo-7.pdf com o PDF da rota com sessão", async () => {
+    const dl = watchDownloads();
+    try {
+      server.use(http.get("/api/v1/receipts/ABC123/pdf", () => new HttpResponse("%PDF-1.4\n%%EOF\n", { headers: { "Content-Type": "application/pdf" } })));
+      setup({ detail: () => HttpResponse.json(paidDetail) });
+      const user = userEvent.setup();
+      const panel = await openPanel(user);
+      await user.click(await within(panel).findByRole("button", { name: "Nº 0007" }));
+      await waitFor(() => expect(dl.files).toHaveLength(1));
+      expect(dl.files[0].name).toBe("recibo-7.pdf");
+      expect(await dl.files[0].blob.text()).toMatch(/^%PDF/);
+    } finally {
+      dl.restore();
+    }
+  });
+
+  it.each([404, 500])("#652 CA7: a rota do PDF responde %i: aviso de erro e nenhum arquivo", async (status) => {
+    const dl = watchDownloads();
+    try {
+      server.use(http.get("/api/v1/receipts/ABC123/pdf", () => HttpResponse.json({ code: "X" }, { status })));
+      setup({ detail: () => HttpResponse.json(paidDetail) });
+      const user = userEvent.setup();
+      const panel = await openPanel(user);
+      await user.click(await within(panel).findByRole("button", { name: "Nº 0007" }));
+      expect(await screen.findByText("Não foi possível baixar o recibo. Tente de novo.")).toBeInTheDocument();
+      expect(dl.files).toHaveLength(0);
+    } finally {
+      dl.restore();
+    }
+  });
+
   it("#676 CA3, CA5: abrir e fechar mantém o filtro, sem nova listagem; voltar fecha o painel e a lista continua", async () => {
     const user = userEvent.setup();
     setup({ entry: "/cobrancas?quick=OVERDUE" });
@@ -161,7 +235,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(line.getByText("R$ 120,00")).toBeInTheDocument();
     expect(line.getByText("Criado por Bia Admin")).toBeInTheDocument();
     expect(line.getByText(/No balcão/)).toBeInTheDocument();
-    expect(line.getByRole("link", { name: "Nº 0007" })).toHaveAttribute("href", "/api/v1/receipts/ABC123/pdf");
+    expect(line.getByRole("button", { name: "Nº 0007" })).toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: "Cancelar cobrança" })).toBeNull();
     expect(within(panel).queryByRole("button", { name: "Renegociar" })).toBeNull();
   });
@@ -176,10 +250,10 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(await within(panel).findByText("Substituída por:")).toBeInTheDocument();
     expect(within(panel).getByText("Substitui a cobrança:")).toBeInTheDocument();
     expect(within(panel).getByText("Parcela · R$ 60,00 · vence em 05/04/2026 · Em aberto")).toBeInTheDocument();
-    expect(within(panel).getByText("Motivo: Acordo")).toBeInTheDocument();
-    expect(within(panel).getByText(/Cancelado por Bia em 10\/03\/2026 12h00/)).toBeInTheDocument();
-    expect(within(panel).getByText("Renegociado por Carla em 09/03/2026 12h00")).toBeInTheDocument();
-    expect(within(panel).getByText("Criado por Sistema")).toBeInTheDocument();
+    expect(within(panel).queryByText("Motivo: Acordo")).toBeNull();
+    expect(within(panel).getByText("Cancelado por Bia em 10/03/2026 12h00 · motivo: Acordo")).toBeInTheDocument();
+    expect(within(panel).getByText("Renegociado por Carla em 09/03/2026 12h00 · motivo: Acordo")).toBeInTheDocument();
+    expect(within(panel).getByText("Criada por Sistema em 20/02/2026")).toBeInTheDocument();
   });
 
   it("CA20: erro 500 pede nova tentativa, 403 mostra sem permissão e 404 mostra não encontrada", async () => {
@@ -324,11 +398,11 @@ describe("ChargePanel (RF-COB-02)", () => {
     await user.click(dialog.getByRole("button", { name: "Registrar pagamento" }));
     expect(await dialog.findByText("Recibo número 7")).toBeInTheDocument();
     expect(dialog.getByText(/não tem e-mail cadastrado/)).toBeInTheDocument();
-    expect(dialog.getByRole("link", { name: "Baixar recibo" })).toHaveAttribute("href", "/api/v1/receipts/ABCDEF0123456789/pdf");
+    expect(dialog.getByRole("button", { name: "Baixar recibo" })).toBeEnabled();
     expect(posts[0].body).toEqual({ method: "PIX_KEY", amountCents: 12000, sendReceipt: true, observation: "No balcão" });
     await user.click(dialog.getAllByRole("button", { name: "Fechar" })[0]);
     const back = await drawerBack();
-    expect(await within(back).findByRole("link", { name: "Nº 0007" })).toHaveAttribute("href", "/api/v1/receipts/ABC123/pdf");
+    expect(await within(back).findByRole("button", { name: "Nº 0007" })).toBeInTheDocument();
     expect(within(back).getByRole("button", { name: "Registrar pagamento" })).toBeDisabled();
   });
 

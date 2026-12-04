@@ -10,7 +10,7 @@ import { formatCurrency, formatDate, formatDateTime, relativeDay } from "@/lib/f
 import { StatusBadge, useReference } from "./ChargeCards";
 import { CancelChargeDialog } from "./CancelChargeDialog";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
-import { receiptStaffPdfUrl } from "@/features/payments/usePayment";
+import { useReceiptDownload } from "@/features/payments/usePayment";
 import { RenegotiateDialog } from "./RenegotiateDialog";
 import { SendReminderDialog } from "./SendReminderDialog";
 import { reasonLabel } from "@/features/reasons/reasonLabel";
@@ -70,7 +70,9 @@ function reminderKind(t: (k: string, o?: Record<string, unknown>) => string, r: 
 function Body({ d }: { d: ChargeDetail }) {
   const { t } = useTranslation();
   const { charge, composition } = d;
-  const h = d.origin || d.replacedBy.length > 0 || d.reason || d.reasonText || d.canceledAt || d.renegotiatedAt;
+  const receipt = useReceiptDownload();
+  const reason = d.reason || d.reasonText ? reasonLabel(t, d.reason, d.reasonText) : null;
+  const who = (p: { name: string | null } | null) => p?.name ?? t("format.empty");
   return (
     <div className="flex flex-col gap-6">
       {charge.status === "IN_REVIEW" && (
@@ -98,30 +100,7 @@ function Body({ d }: { d: ChargeDetail }) {
           </tr>
         </Table>
         <p className="text-xs text-muted-foreground">{t("charges.panel.compositionNote", { due: formatDate(charge.dueOn), created: formatDate(d.createdOn) })}</p>
-        <p className="text-xs text-muted-foreground">{t("charges.createdBy", { name: charge.createdBy?.name ?? t("format.system") })}</p>
       </Block>
-
-      {h && (
-        <Block title={t("charges.panel.history")}>
-          <div className="flex flex-col gap-2 rounded-md border bg-card p-3">
-            {d.origin && (
-              <>
-                <p className="text-sm text-muted-foreground">{t("charges.panel.origin")}</p>
-                <Refs refs={[d.origin]} />
-              </>
-            )}
-            {d.replacedBy.length > 0 && (
-              <>
-                <p className="text-sm text-muted-foreground">{t("charges.panel.replacedBy")}</p>
-                <Refs refs={d.replacedBy} />
-              </>
-            )}
-            {(d.reason || d.reasonText) && <p className="break-words text-sm">{t("charges.panel.reason", { reason: reasonLabel(t, d.reason, d.reasonText) })}</p>}
-            {d.renegotiatedAt && <p className="text-sm">{t("charges.panel.renegotiated", { at: formatDateTime(d.renegotiatedAt), by: d.renegotiatedBy?.name ?? t("format.empty") })}</p>}
-            {d.canceledAt && <p className="text-sm">{t("charges.panel.canceled", { at: formatDateTime(d.canceledAt), by: d.canceledBy?.name ?? t("format.empty") })}</p>}
-          </div>
-        </Block>
-      )}
 
       <Block title={t("charges.panel.payments")}>
         {d.payments.length === 0 ? (
@@ -143,9 +122,15 @@ function Body({ d }: { d: ChargeDetail }) {
                 <td className={`${TD} text-right tabular-nums`}>{formatCurrency(p.amountCents)}</td>
                 <td className={TD}>
                   {p.receipt ? (
-                    <a className="whitespace-nowrap text-danger-foreground underline" href={receiptStaffPdfUrl(p.receipt.code)} target="_blank" rel="noreferrer" title={t("charges.panel.receiptCode", { code: p.receipt.code })}>
+                    <button
+                      type="button"
+                      className="min-h-6 whitespace-nowrap text-danger-foreground underline disabled:opacity-50"
+                      disabled={receipt.busy === p.receipt.code}
+                      onClick={() => receipt.download(p.receipt!.code, p.receipt!.number)}
+                      title={t("charges.panel.receiptCode", { code: p.receipt.code })}
+                    >
                       {t("charges.panel.receiptLink", { number: String(p.receipt.number).padStart(4, "0") })}
-                    </a>
+                    </button>
                   ) : (
                     t("format.empty")
                   )}
@@ -175,6 +160,28 @@ function Body({ d }: { d: ChargeDetail }) {
             ))}
           </ul>
         )}
+      </Block>
+
+      {/* RF-COB-02 (issue 652): a seção existe sempre; quem criou e quando abre o histórico, e o motivo acompanha quem cancelou ou renegociou. */}
+      <Block title={t("charges.panel.history")}>
+        <div className="flex flex-col gap-2 rounded-md border bg-card p-3 text-sm">
+          <p>{t("charges.panel.createdLine", { name: charge.createdBy?.name ?? t("format.system"), date: formatDate(d.createdOn) })}</p>
+          {d.origin && (
+            <>
+              <p className="text-muted-foreground">{t("charges.panel.origin")}</p>
+              <Refs refs={[d.origin]} />
+            </>
+          )}
+          {d.replacedBy.length > 0 && (
+            <>
+              <p className="text-muted-foreground">{t("charges.panel.replacedBy")}</p>
+              <Refs refs={d.replacedBy} />
+            </>
+          )}
+          {d.renegotiatedAt && <p className="break-words">{t(reason ? "charges.panel.renegotiatedReason" : "charges.panel.renegotiated", { at: formatDateTime(d.renegotiatedAt), by: who(d.renegotiatedBy), reason })}</p>}
+          {d.canceledAt && <p className="break-words">{t(reason ? "charges.panel.canceledReason" : "charges.panel.canceled", { at: formatDateTime(d.canceledAt), by: who(d.canceledBy), reason })}</p>}
+          {reason && !d.renegotiatedAt && !d.canceledAt && <p className="break-words">{t("charges.panel.reason", { reason })}</p>}
+        </div>
       </Block>
     </div>
   );

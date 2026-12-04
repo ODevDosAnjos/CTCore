@@ -321,6 +321,9 @@ const initialUnits = () => [
   { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte", shortName: "alfa-norte", shortNameAdjusted: true, city: null as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: false, deactivatedAt: "2026-06-30T15:00:00Z" as string | null },
 ];
 let units = initialUnits();
+// Data de criação da unidade no fuso dela (RF-COB-08, issue 652): as fixas nasceram em 2025-01-01; as criadas no simulado, no dia.
+const UNIT_CREATED_ON = "2025-01-01";
+const unitCreatedOn = new Map<string, string>();
 const unitsAccess = () => {
   if (!loggedIn) return unauthenticated();
   return activeRole() === "COORDINATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
@@ -2933,6 +2936,7 @@ export const routes: Route[] = [
       for (let n = 2; units.some((u) => u.shortName === shortName); n++) shortName = `${base}-${n}`;
       const unit = { id: crypto.randomUUID(), name, shortName, shortNameAdjusted: false, city: null as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: true, deactivatedAt: null as string | null };
       units = [...units, unit];
+      unitCreatedOn.set(unit.id, new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }));
       const admin = body.administrator;
       const invite = !admin?.email ? "NONE" : admin.email === "existente@exemplo.com" ? "FAILED" : "SENT";
       return HttpResponse.json({ unit, invite }, { status: 201 });
@@ -4735,6 +4739,9 @@ export const routes: Route[] = [
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return studentBad("date", "use AAAA-MM-DD");
       if (date > today) return studentBad("date", "não pode ser futura");
       const reach = activeRole() === "COORDINATOR" || unitId === ADMIN_UNIT;
+      // Fora do alcance, since = today: não revela a criação da unidade.
+      const since = reach ? (unitCreatedOn.get(unitId) ?? UNIT_CREATED_ON) : today;
+      if (reach && date < since) return studentBad("date", "anterior à criação da unidade");
       const ofDay = mockReceipts.filter((r) => reach && r.unitId === unitId && localDay(new Date(r.paidAt)) === date);
       const payments = ofDay
         .sort((a, b) => b.paidAt.localeCompare(a.paidAt) || b.code.localeCompare(a.code))
@@ -4756,6 +4763,8 @@ export const routes: Route[] = [
       };
       return HttpResponse.json({
         date,
+        today,
+        since,
         totalCents: payments.reduce((t, p) => t + p.amountCents, 0),
         count: payments.length,
         byMethod: sum((p) => p.method, (k) => k).map((g) => ({ method: g.key, count: g.count, totalCents: g.totalCents, feePassedCents: ofDay.filter((r) => (r.method ?? "CASH") === g.key).reduce((t, r) => t + (r.feeCents ?? 0), 0) })),
