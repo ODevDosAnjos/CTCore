@@ -31,7 +31,7 @@ async function pick(select: Locator, name: string) {
 }
 
 const schedule = (weekday: number) => [{ weekday, startsAt: "19:00", endsAt: "20:00" }];
-const classBody = (unitId: string, name: string, weekday: number) => ({ unitId, name, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), capacity: null, headTeacherId: ANA, assistantIds: [], groupLink: null });
+const classBody = (unitId: string, weekday: number) => ({ unitId, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), capacity: 10, headTeacherId: ANA, assistantIds: [], groupLink: null });
 
 // RN-MAT-01, 15, 20 (#63): matrícula feita pela API, troca de turma e transferência pela ficha do aluno.
 test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", async ({ page }) => {
@@ -52,8 +52,8 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
     unitIds: [CENTRO, unit.id],
     modalities: [{ modalityId: JIU_JITSU, levelId: null, degree: 0 }],
   });
-  await call(page, "POST", "/classes", classBody(CENTRO, "Jiu-Jitsu Noite", 2));
-  await call(page, "POST", "/classes", classBody(unit.id, "Jiu-Jitsu Leste", 4));
+  await call(page, "POST", "/classes", classBody(CENTRO, 2));
+  await call(page, "POST", "/classes", classBody(unit.id, 4));
   await call(page, "POST", "/plans", { unitId: unit.id, modalityId: JIU_JITSU, valueCents: 10000, weeklyFrequency: null, validOtherUnits: false });
   await call(page, "POST", `/students/${ALUNO_MENOR}/modalities`, {
     modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE }],
@@ -70,15 +70,15 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   await panel.getByRole("button", { name: "Trocar turma" }).click();
   const classDialog = page.getByRole("dialog", { name: "Trocar turma" });
   await expect(classDialog.getByText(/A troca vale agora/)).toBeVisible();
-  await pick(classDialog.getByLabel("Nova turma principal"), "Jiu-Jitsu Noite");
+  await pick(classDialog.getByLabel("Nova turma principal"), "Jiu-Jitsu · Ter 19h");
   await classDialog.getByRole("button", { name: "Trocar turma" }).click();
   await expect(classDialog).toHaveCount(0);
-  await expect(panel.getByText("Jiu-Jitsu Noite")).toBeVisible();
+  await expect(panel.getByText("Jiu-Jitsu · Ter 19h")).toBeVisible();
 
   await panel.getByRole("button", { name: "Transferir" }).click();
   const transfer = page.getByRole("dialog", { name: "Transferir modalidade" });
   await transfer.getByLabel("Para").selectOption({ label: "Unidade Leste" });
-  await pick(transfer.getByLabel(/^Turma principal na/), "Jiu-Jitsu Leste");
+  await pick(transfer.getByLabel(/^Turma principal na/), "Jiu-Jitsu · Qui 19h");
   await pick(transfer.getByLabel(/^Plano na/), "Jiu-Jitsu · Livre");
   // RN-COB-01 (issue 651): sem escolha de dia; a janela mostra o dia da unidade nova.
   await expect(transfer.getByText("O vencimento passa a ser o dia 10, o dia de vencimento da Unidade Leste.")).toBeVisible();
@@ -102,7 +102,7 @@ test("@critical Coordenador conclui a nova matrícula em cinco etapas", async ({
 
   // RF-MAT-02 (#68): turma de faixa Infantil (aluno adulto fora dela) e capacidade 1.
   const { items: faixas } = (await call(page, "GET", "/age-ranges")) as { items: { id: string; name: string }[] };
-  await call(page, "POST", "/classes", { ...classBody(CENTRO, "Jiu-Jitsu Infantil", 5), ageRangeId: faixas.find((f) => f.name === "Infantil")!.id, capacity: 1 });
+  await call(page, "POST", "/classes", { ...classBody(CENTRO, 5), ageRangeId: faixas.find((f) => f.name === "Infantil")!.id, capacity: 1 });
 
   // CA24: a 360 px nenhuma etapa estoura na horizontal.
   await page.setViewportSize({ width: 360, height: 740 });
@@ -128,7 +128,7 @@ test("@critical Coordenador conclui a nova matrícula em cinco etapas", async ({
   await page.getByLabel("Unidade", { exact: true }).selectOption({ label: "Unidade Centro" });
   await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
   // CA5 e CA9 (#68): aviso de faixa etária sem bloquear e sem estourar a 360 px; trocar de turma remove o aviso.
-  await page.getByLabel("Turma principal").selectOption({ label: "Jiu-Jitsu Infantil" });
+  await page.getByLabel("Turma principal").selectOption({ label: "Jiu-Jitsu · Infantil · Sex 19h" });
   await expect(page.getByRole("alert").filter({ hasText: "fora da faixa" })).toBeVisible();
   await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
   await expect(page.getByRole("button", { name: "Continuar" })).toBeEnabled();

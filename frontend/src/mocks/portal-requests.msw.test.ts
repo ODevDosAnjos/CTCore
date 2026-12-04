@@ -24,7 +24,7 @@ const required = (name: string): string[] => [...openapi.components.schemas[name
 // Gestão prepara o aluno: matrícula em Judô, uma segunda turma e um segundo plano de Judô, Boxe ofertado na unidade. Depois a conta do aluno aceita o termo.
 async function setup() {
   await login("ana@exemplo.com");
-  const klass = await (await send("POST", "/classes", { unitId: CENTRO, name: "Judô Noite", modalityId: JUDO, schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
+  const klass = await (await send("POST", "/classes", { unitId: CENTRO, capacity: 10, modalityId: JUDO, schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
   const plan = await (await send("POST", "/plans", { unitId: CENTRO, modalityId: JUDO, name: "Judô Livre", valueCents: 20000, weeklyFrequency: null, validOtherUnits: false })).json();
   await send("PUT", `/modalities/${BOXE}/activation`, { active: true });
   await send("PUT", `/units/${CENTRO}/modalities/${BOXE}`, { offered: true });

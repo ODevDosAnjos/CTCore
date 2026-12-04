@@ -198,7 +198,7 @@ class LessonGenerationIT extends AgendaBase {
         slot.put("endsAt", "20:00");
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("unitId", t.unitId());
-        body.put("name", "Judô Novo");
+        body.put("capacity", 20);
         body.put("modalityId", modality);
         body.put("schedule", List.of(slot));
         body.put("headTeacherId", head);

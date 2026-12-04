@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { hourText, scheduleText } from "./classText";
+import { classNameText, holidaysOn, hourText, scheduleText } from "./classText";
 
 const t = i18n.t.bind(i18n);
 const slot = (weekday: number, startsAt: string, endsAt: string) => ({ weekday, startsAt, endsAt });
@@ -22,5 +22,24 @@ describe("classText (RF-TUR-01, CA4)", () => {
 
   it("sem horário mostra o traço", () => {
     expect(scheduleText(t, [])).toBe("—");
+  });
+});
+
+describe("nome gerado da turma (RN-TUR-01, issue 656)", () => {
+  it("mesmo texto do servidor: faixa e variação opcionais, dias agrupados pela hora de início", () => {
+    expect(classNameText(t, { modality: "Jiu-Jitsu", ageRange: "Adulto", variation: "NO_GI", schedule: [slot(3, "19:00", "20:30"), slot(1, "19:00", "20:30")] })).toBe(
+      "Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h",
+    );
+    expect(classNameText(t, { modality: "Judô", ageRange: null, variation: null, schedule: [slot(6, "09:30", "10:30"), slot(3, "17:00", "18:00")] })).toBe("Judô · Qua 17h, Sáb 9h30");
+    expect(classNameText(t, { modality: "Judô", ageRange: null, variation: null, schedule: [slot(1, "19:00", "20:00"), slot(3, "19:00", "20:00"), slot(5, "19:00", "20:00")] })).toBe(
+      "Judô · Seg, Qua e Sex 19h",
+    );
+  });
+
+  it("feriados só nos dias da turma", () => {
+    const holidays = [{ code: "TIRADENTES", date: "2027-04-21" }, { code: "LABOUR_DAY", date: "2027-05-01" }];
+    expect(holidaysOn(holidays, [3]).map((h) => h.code)).toEqual(["TIRADENTES"]);
+    expect(holidaysOn(holidays, [6, 7]).map((h) => h.code)).toEqual(["LABOUR_DAY"]);
+    expect(holidaysOn(holidays, [1, 2])).toEqual([]);
   });
 });

@@ -10,6 +10,7 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.organization.LastChange;
 import br.com.ctcore.modality.Modalities;
+import br.com.ctcore.trainingclass.TrainingClasses;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -116,7 +117,10 @@ public class AgeRanges {
             } catch (DuplicateKeyException e) {
                 throw new ApiStatusException(ErrorCode.AGE_RANGE_NAME_TAKEN);
             }
-            if (!input.name().equals(current.name())) renamePlans(who, id, input.name());
+            if (!input.name().equals(current.name())) {
+                renamePlans(who, id, input.name());
+                renameClasses(who, id, input.name());
+            }
             audit.record(new AuditEntry(actor(who), "age_range.updated", "age_range", id.toString(), null, before, after, null, ip));
             return new Item(id, input.name(), input.min(), input.max(), current.usedIn());
         });
@@ -140,6 +144,23 @@ public class AgeRanges {
                 .query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), Plans.planName(rs.getString(2), (Integer) rs.getObject(3), ageRange))).list()
                 .forEach(p -> jdbc.sql("update plan set name = :name, name_key = :key where id = :id and organization_id = :org").param("name", p.getValue())
                         .param("key", Modalities.normalize(p.getValue())).param("id", p.getKey()).param("org", who.organizationId()).update());
+    }
+
+    /** RNF-54 (D4 do #656): o nome gerado da turma acompanha o nome novo da faixa. */
+    private void renameClasses(AccountPrincipal who, UUID id, String ageRange) {
+        record Cls(UUID id, String modality, String variation) {}
+        jdbc.sql("select c.id, m.name, c.variation from training_class c join modality m on m.id = c.modality_id where c.organization_id = :org and c.age_range_id = :id")
+                .param("org", who.organizationId()).param("id", id)
+                .query((rs, n) -> new Cls(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3))).list()
+                .forEach(c -> {
+                    var slots = jdbc.sql("select weekday, starts_at, ends_at from training_class_schedule where organization_id = :org and class_id = :id")
+                            .param("org", who.organizationId()).param("id", c.id())
+                            .query((rs, n) -> new TrainingClasses.Slot(rs.getInt(1), rs.getObject(2, java.time.LocalTime.class).toString(),
+                                    rs.getObject(3, java.time.LocalTime.class).toString())).list();
+                    String name = TrainingClasses.className(c.modality(), ageRange, c.variation(), slots);
+                    jdbc.sql("update training_class set name = :name, name_key = :key where id = :id and organization_id = :org").param("name", name)
+                            .param("key", Modalities.normalize(name)).param("id", c.id()).param("org", who.organizationId()).update();
+                });
     }
 
     private static Input validate(String name, Integer min, Integer max) {

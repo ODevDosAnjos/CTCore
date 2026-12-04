@@ -281,6 +281,16 @@ public class SeedDataIT extends PostgresIT {
         // RN-TUR-05, RN-PRO-09: titular e auxiliares do seed ensinam a modalidade da turma.
         assertThat(count("select count(*) from training_class c where not exists (select 1 from teacher_modality tm where tm.teacher_id = c.head_teacher_id and tm.modality_id = c.modality_id) "
                 + "or exists (select 1 from training_class_assistant a where a.class_id = c.id and not exists (select 1 from teacher_modality tm where tm.teacher_id = a.teacher_id and tm.modality_id = c.modality_id))")).isZero();
+        // RN-TUR-01 (#656): o nome de cada turma do seed é o gerado, e a chave é a dele.
+        jdbc.query("select c.id, c.name, c.name_key, m.name, a.name, c.variation from training_class c join modality m on m.id = c.modality_id "
+                + "left join age_range a on a.id = c.age_range_id", rs -> {
+            var slots = jdbc.query("select weekday, starts_at::text, ends_at::text from training_class_schedule where class_id = ?",
+                    (s, n) -> new br.com.ctcore.trainingclass.TrainingClasses.Slot(s.getInt(1), s.getString(2).substring(0, 5), s.getString(3).substring(0, 5)),
+                    rs.getObject(1, UUID.class));
+            String expected = br.com.ctcore.trainingclass.TrainingClasses.className(rs.getString(4), rs.getString(5), rs.getString(6), slots);
+            assertThat(rs.getString(2)).isEqualTo(expected);
+            assertThat(rs.getString(3)).isEqualTo(br.com.ctcore.modality.Modalities.normalize(expected));
+        });
     }
 
     @Test
