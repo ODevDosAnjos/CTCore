@@ -261,9 +261,9 @@ export const casos: Caso[] = [
   // Professor (#443): painel da aula e ficha pela aula, com STUDENT_RECORD ligada no MSW. Aula de segunda, 02/11/2026, da turma Jiu-Jitsu Adulto.
   { nome: "agenda-painel-professor", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-02-19:00", perfil: prof, matricula: true },
   { nome: "ficha-professor", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-02-19:00/alunos/00000000-0000-0000-0000-000000000701", perfil: prof, matricula: true },
-  // Ficha do aluno e janela Editar dados pessoais (#466). GMFicha e GMAlunoEditar têm 360 px: a comparação a 390 px é pelas capturas (D5 da #435).
+  // Ficha do aluno e Editar dados pessoais (#466), como telas desde a RNF-59 (issue 788). GMFicha e GMAlunoEditar têm 360 px: a comparação a 390 px é pelas capturas (D5 da #435).
   { nome: "ficha-aluno", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana },
-  { nome: "aluno-editar", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Editar dados pessoais" }] },
+  { nome: "aluno-editar", rota: "/alunos/00000000-0000-0000-0000-000000000721/editar", perfil: ana },
   // Abas da ficha do aluno (#467): AlunoMatricula, AlunoFinanceiro, AlunoGraduacoes, AlunoHistorico e AlunoResponsaveis. GMFicha* têm 360 px (D5 da #435).
   { nome: "ficha-aluno-matricula", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }] },
   { nome: "ficha-aluno-financeiro", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Financeiro", papel: "tab" }] },

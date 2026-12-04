@@ -59,8 +59,9 @@ function setup() {
 
 async function open() {
   const user = userEvent.setup();
-  const dialog = await screen.findByRole("dialog", { name: "Ficha do aluno" });
-  await within(dialog).findByText("Marta Souza");
+  // A ficha é tela na moldura (RNF-59, issue 788): o conteúdo fica na área central.
+  await screen.findByText("Marta Souza");
+  const dialog = screen.getByRole("main");
   await user.click(within(dialog).getByRole("tab", { name: "Responsáveis" }));
   return { user, dialog };
 }
@@ -117,7 +118,7 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     await pickReason(user, within(confirm), "OTHER", "saiu da família");
     await user.click(within(confirm).getByRole("button", { name: "Desligar" }));
     expect(await screen.findByText(/precisa de ao menos um responsável/)).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Ficha do aluno" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Responsáveis" })).toBeInTheDocument();
     expect(screen.getByTestId("where").textContent).toBe("/alunos/s1");
   });
 

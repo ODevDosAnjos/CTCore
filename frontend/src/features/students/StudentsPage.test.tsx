@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -8,7 +8,7 @@ import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
-import { currentLocation, history, LocationProbe } from "@/test/location";
+import { currentLocation, LocationProbe } from "@/test/location";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { StudentRow } from "./types";
 
@@ -103,23 +103,22 @@ describe("StudentsPage", () => {
     expect(within(await openFilters(userEvent.setup())).getByRole("group", { name: "Unidade" })).toBeInTheDocument();
   });
 
-  it("#676 CA2, CA3, CA5: abrir e fechar a ficha mantém filtro e página, sem nova listagem; voltar fecha a ficha", async () => {
+  it("CA1 (issue 788): a ficha abre como tela levando filtro e página; Alunos na trilha volta à lista na mesma página e filtro (D2: a lista busca de novo)", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", undefined, "a", "/alunos?status=ACTIVE&pagina=2");
     const link = await screen.findByRole("link", { name: "Abrir a ficha de Ana Souza" });
     const listed = calls.length;
     expect(link).toHaveAttribute("href", "/alunos/s1?status=ACTIVE&pagina=2");
     await user.click(link);
-    expect(await screen.findByRole("dialog", { name: "Ficha do aluno" })).toBeInTheDocument();
-    expect(currentLocation()).toMatchObject({ pathname: "/alunos/s1", search: "?status=ACTIVE&pagina=2" });
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(currentLocation()).toMatchObject({ pathname: "/alunos/s1", search: "?status=ACTIVE&pagina=2" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const trail = screen.getByRole("navigation", { name: "Você está em" });
+    await user.click(within(trail).getByRole("link", { name: "Alunos" }));
+    expect(await screen.findByRole("link", { name: "Abrir a ficha de Ana Souza" })).toBeInTheDocument();
     expect(currentLocation()).toMatchObject({ pathname: "/alunos", search: "?status=ACTIVE&pagina=2" });
-    await user.click(screen.getByRole("link", { name: "Abrir a ficha de Ana Souza" }));
-    await screen.findByRole("dialog", { name: "Ficha do aluno" });
-    act(() => history(-1));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(calls).toHaveLength(listed);
+    await waitFor(() => expect(calls.length).toBeGreaterThan(listed));
+    expect(calls.at(-1)!.get("page")).toBe("2");
+    expect(calls.at(-1)!.get("status")).toBe("ACTIVE");
   });
 
   it("CA9: lista nome, unidade, idade, faixa e data; iniciais sem foto; traço sem faixa; pede a página 25 por nome", async () => {

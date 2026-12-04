@@ -18,6 +18,12 @@ test("@critical nova unidade: Coordenador cria com convite, Administrador sem ac
   await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
   await open(page, "/configuracoes/unidades");
   await page.getByRole("link", { name: "Nova unidade" }).click();
+  // Issue 788 (CA7): trilha Configurações › Unidades › Nova unidade e botões do assistente fixos embaixo.
+  const trail = page.getByRole("navigation", { name: "Você está em" });
+  await expect(trail).toContainText("Configurações");
+  await expect(trail.getByRole("link", { name: "Unidades" })).toHaveAttribute("href", "/configuracoes/unidades");
+  await expect(trail.getByText("Nova unidade")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "Continuar" })).toBeInViewport();
   await page.getByLabel(/Nome da unidade/).fill("Academia Tijuca");
   await expect(page.getByLabel("Nome curto")).toHaveValue("academia-tijuca");
   await page.getByLabel("CEP").fill("01001000");

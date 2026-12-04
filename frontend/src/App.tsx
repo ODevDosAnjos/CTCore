@@ -23,6 +23,7 @@ import { EnrollmentWizardPage } from "@/features/students/enrollment-wizard/Enro
 import { PortalRequestsPage } from "@/features/portal-requests/PortalRequestsPage";
 import { StudentsPage } from "@/features/students/StudentsPage";
 import { StudentRecordPage } from "@/features/students/StudentRecordPanel";
+import { StudentEditPage } from "@/features/students/StudentEditPage";
 import { ChargesPage } from "@/features/charges/ChargesPage";
 import { ChargePanelPage } from "@/features/charges/ChargePanelPage";
 import { ChargePreviewPage } from "@/features/charges/ChargePreviewPage";
@@ -100,6 +101,7 @@ const P = (id: string) => routeById(id).path;
 const screens: Record<string, ReactNode> = {
   students: <StudentsPage />,
   studentRecord: <StudentRecordPage />,
+  studentEdit: <StudentEditPage />,
   enrollment: <EnrollmentWizardPage />,
   requests: <PortalRequestsPage />,
   teachers: <TeachersPage />,

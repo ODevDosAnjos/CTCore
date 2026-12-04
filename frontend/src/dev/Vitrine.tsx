@@ -5,6 +5,8 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Modal } from "@/components/Modal";
 import { SidePanel } from "@/components/SidePanel";
 import { Drawer } from "@/components/ui/drawer";
+import { FormFooter } from "@/components/ui/form-footer";
+import { Breadcrumb } from "@/components/layout/Breadcrumb";
 import { Popover } from "@/components/ui/popover";
 import { Stepper } from "@/components/Stepper";
 import { BrandMark } from "@/components/layout/BrandMark";
@@ -271,7 +273,55 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
           </div>
         </ThemeProvider>
       </Section>
-      <Section heading="h2" title={`Janelas (${theme})`}>
+      <Section heading="h2" title={`Modelo de Ficha (${theme})`}>
+        <MaybeRouter>
+          <Breadcrumb
+            groups={[{ id: "people", label: "Pessoas", items: [{ id: "students", label: "Alunos", href: "/alunos" }] }]}
+            activeId="students"
+            trail={[{ label: "Ana Souza" }]}
+            label={`Trilha (${theme})`}
+          />
+        </MaybeRouter>
+        <div className="mt-3 flex flex-col gap-3">
+          <div className="flex items-center gap-4">
+            <Avatar name="Ana Souza" size="lg" decorative />
+            <div className="min-w-0">
+              <p className="font-heading text-[28px] font-semibold uppercase leading-none">Ana Souza</p>
+              <p className="mt-1 text-sm text-muted-foreground">12 anos · Aluno desde 03/2024 · Tijuca</p>
+              <div className="mt-2 flex flex-wrap gap-1">
+                <StatusBadge status="ACTIVE" label="Ativo" />
+                <StatusBadge status="CURRENT" label="Em dia" />
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <WhatsAppButton phone="21999990000" variant="whatsapp" />
+            <Button variant="secondary">Cobrar</Button>
+          </div>
+          <Tabs
+            label={`Abas da ficha (${theme})`}
+            tabs={[
+              { id: "resumo", label: "Resumo", content: <p>Resumo do aluno</p> },
+              { id: "matricula", label: "Matrícula", content: <p>Matrícula</p> },
+            ]}
+          />
+        </div>
+      </Section>
+      <Section heading="h2" title={`Modelo de Formulário (${theme})`}>
+        <div className="flex flex-col gap-3">
+          <Section title={`Dados pessoais (${theme})`}>
+            <Field label={`Nome do aluno (${theme})`}>{(c) => <Input {...c} defaultValue="Ana Souza" />}</Field>
+          </Section>
+          <Section title={`Endereço (${theme})`}>
+            <Field label={`CEP (${theme})`}>{(c) => <Input {...c} defaultValue="20000-000" />}</Field>
+          </Section>
+        </div>
+        <FormFooter>
+          <Button variant="outline" className="min-h-11">Cancelar</Button>
+          <Button className="min-h-11">Salvar</Button>
+        </FormFooter>
+      </Section>
+      <Section heading="h2" title={`Gaveta e Janela (${theme})`}>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setModal(true)}>Abrir janela</Button>
           <Button variant="secondary" onClick={() => setConfirm(true)}>Abrir confirmação</Button>

@@ -60,7 +60,9 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   });
 
   await open(page, `/alunos/${ALUNO_MENOR}`);
-  const panel = page.getByRole("dialog", { name: "Ficha do aluno" });
+  // RNF-59 (issue 788): a ficha é tela na moldura; as janelas abrem sobre ela.
+  const panel = page.getByRole("main");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(panel.getByText("Ativo", { exact: true })).toBeVisible();
   await expect(panel.getByText("Jiu-Jitsu Adulto · Unidade Centro")).toBeVisible();
 
@@ -110,6 +112,8 @@ test("@critical Coordenador conclui a nova matrícula em cinco etapas", async ({
   await open(page, "/alunos/nova-matricula");
   await noOverflow();
   await expect(page.getByText(/Etapa 1 de 5/)).toBeVisible();
+  // Issue 788 (CA10): no celular, onde a trilha não aparece, a seta leva a Alunos.
+  await expect(page.getByRole("banner").getByRole("link", { name: "Voltar", exact: true })).toHaveAttribute("href", "/alunos");
   await noOverflow();
   await expect(page.getByRole("status").filter({ hasText: "Carregando unidades..." })).toHaveCount(0);
   await noOverflow();
@@ -156,7 +160,9 @@ test("@critical Coordenador conclui a nova matrícula em cinco etapas", async ({
   await noOverflow();
   await expect(page.getByRole("button", { name: "Registrar pagamento", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Abrir ficha de" }).click();
-  await expect(page.getByRole("dialog", { name: "Ficha do aluno" })).toBeVisible();
+  await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Resumo" })).toBeVisible();
 });
 
 // RN-MAT-05, RN-MAT-06, RN-COB-16 (#71): a matrícula cria a mensalidade e a taxa; a etapa 5 registra o pagamento da primeira e mostra o recibo.

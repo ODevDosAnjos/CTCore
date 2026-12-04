@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Columns3 } from "lucide-react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
 import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
@@ -17,7 +17,7 @@ import { NewEnrollmentLink } from "./NewEnrollmentLink";
 import { StudentTabs, useStudentSections } from "./StudentFilters";
 import { OPTIONAL_COLUMNS, useStudentColumns, type OptionalColumn } from "./useStudentColumns";
 import { fetchStudents } from "./useStudents";
-import type { StudentsOutlet } from "./StudentRecordPanel";
+
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import { ModalityDot } from "@/components/ui/modality-dot";
 import { Popover } from "@/components/ui/popover";
 import { PageHeader } from "@/components/ui/page-header";
 
-// O nome abre a ficha em painel (RF-ALU-03), mantendo a busca e os filtros da lista na mesma página.
+// O nome abre a ficha (RF-ALU-03, tela própria pela RNF-59), levando a busca e os filtros da lista no endereço para a trilha voltar a eles.
 const allColumns = (t: TFunction, search: string): Record<"name" | OptionalColumn, Column<StudentRow>> => ({
   name: {
     key: "name",
@@ -112,7 +112,7 @@ function Content({ accountId }: { accountId: string }) {
   const navigate = useNavigate();
   const { get } = useQueryParams();
   const sections = useStudentSections(get, allUnits);
-  const [version, setVersion] = useState(0);
+
   const narrow = useBelowSm();
   const all = allColumns(t, search);
   const columns = [all.name, ...visible.filter((c) => c !== "unit" || allUnits).map((c) => all[c])];
@@ -152,7 +152,7 @@ function Content({ accountId }: { accountId: string }) {
         header={header}
         searchPlaceholder={t("students.search")}
         cards={studentCard(t, search)}
-        key={version}
+
         onRowClick={(r) => navigate(`/alunos/${r.id}${search}`)}
         columns={columns}
         fetchPage={fetchPage}
@@ -163,7 +163,7 @@ function Content({ accountId }: { accountId: string }) {
         tabs={(p) => <StudentTabs get={p.get} set={p.set} counts={p.counts} />}
         columnsMenu={narrow ? <NewEnrollmentLink className="ml-auto" /> : columnsMenu}
       />
-      <Outlet context={{ reload: () => setVersion((v) => v + 1) } satisfies StudentsOutlet} />
+
     </div>
   );
 }

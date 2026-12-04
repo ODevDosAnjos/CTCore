@@ -1,8 +1,10 @@
 import { useRef, type ReactNode } from "react";
+import type { To } from "react-router";
 import { useTranslation } from "react-i18next";
 import { MobileTabs, type NavTab } from "./MobileTabs";
 import { Sidebar } from "./Sidebar";
 import { Topbar, type TopbarProps } from "./Topbar";
+import type { TrailPart } from "./screenTrail";
 import { useFocusOnRoute } from "./useFocusOnRoute";
 import { useSidebarCollapsed } from "./useSidebarCollapsed";
 
@@ -22,6 +24,7 @@ export function AppLayout({
   roleLabel,
   badges,
   trail,
+  list,
   tabs = [],
   onLogout,
   switchLink,
@@ -37,7 +40,9 @@ export function AppLayout({
   org?: string;
   roleLabel?: string;
   badges?: Record<string, number>;
-  trail?: string;
+  trail?: TrailPart[];
+  /** Destino do link do item ativo na trilha (a lista com a consulta). */
+  list?: To;
   tabs?: NavTab[];
   onLogout?: () => void;
   /** Mais de um vínculo: o menu do celular traz "Trocar academia ou área". */
@@ -65,7 +70,7 @@ export function AppLayout({
         <Sidebar {...side} collapsed={collapsed} onToggle={toggle} />
       </aside>
       <div className="min-w-0 flex-1">
-        <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} unit={unit} bell={bell} userMenu={userMenu} trail={trail} />
+        <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} unit={unit} bell={bell} userMenu={userMenu} trail={trail} list={list} />
         <main id="conteudo" ref={main} tabIndex={-1} className="px-4 py-6 pb-20 focus:outline-none md:pb-6">
           {children}
         </main>

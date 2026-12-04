@@ -9,7 +9,7 @@ const groups: NavGroup[] = [
   { id: "f", label: "Financeiro", items: [{ id: "cob", label: "Cobranças", href: "/cobrancas" }] },
 ];
 
-function setup(activeId = "cob") {
+function setup(activeId = "cob", extra: Partial<React.ComponentProps<typeof AppLayout>> = {}) {
   return render(
     <ThemeProvider>
       <MemoryRouter>
@@ -21,6 +21,7 @@ function setup(activeId = "cob") {
           unit={(v) => <span data-testid={`unit-${v}`}>Tijuca</span>}
           bell={<button type="button">Sino</button>}
           userMenu={<button type="button">Conta</button>}
+          {...extra}
         >
           <h1>Conteúdo</h1>
         </AppLayout>
@@ -91,5 +92,16 @@ describe("AppLayout", () => {
     fora.unmount();
     setup("home");
     expect(screen.queryByRole("link", { name: "Voltar ao Início" })).toBeNull();
+  });
+
+  it("CA10 (issue 788): com trilha, a seta do celular vai ao trecho anterior; sem trecho com link, à lista com a consulta", () => {
+    const a = setup("lista", { trail: [{ label: "Ana", to: "/alunos/1?pagina=2" }, { label: "Editar dados pessoais" }], list: "/alunos?pagina=2" });
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Voltar" })).toHaveAttribute("href", "/alunos/1?pagina=2");
+    a.unmount();
+    const b = setup("lista", { trail: [{ label: "Ana" }], list: { pathname: "/alunos", search: "?pagina=2" } });
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Voltar" })).toHaveAttribute("href", "/alunos?pagina=2");
+    b.unmount();
+    setup("lista", { trail: [{ label: "Nova unidade" }] });
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Voltar" })).toHaveAttribute("href", "/alunos");
   });
 });

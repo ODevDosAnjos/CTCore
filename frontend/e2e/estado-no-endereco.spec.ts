@@ -40,36 +40,36 @@ function countListings(page: Page, collection: string) {
 }
 
 // RNF-27, RNF-43 (#676): o endereço é a fonte do estado. O F5 recarrega a página; o login simulado sobrevive ao reload (sessionStorage).
-test("@critical Alunos: filtro, painel, aba, voltar e F5 ficam no endereço", async ({ page }) => {
+test("@critical Alunos: filtro, ficha, aba, voltar e F5 ficam no endereço", async ({ page }) => {
   await login(page);
   await open(page, "/alunos?q=menor");
   await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
   await expect(page.getByText("Aluno Adulto Fictício")).toHaveCount(0);
 
-  const listings = countListings(page, "students");
+  // RNF-59 (issue 788): a ficha é tela na moldura, com trilha; não há painel sobre a lista.
   await page.getByRole("link", { name: "Abrir a ficha de Aluno Menor Fictício" }).click();
-  const panel = page.getByRole("dialog", { name: "Ficha do aluno" });
+  const record = page.getByRole("main");
+  const trail = page.getByRole("navigation", { name: "Você está em" });
   await expect(page).toHaveURL(/\/alunos\/00000000-0000-0000-0000-000000000702\?q=menor$/);
-  await panel.getByRole("tab", { name: "Responsáveis" }).click();
+  await record.getByRole("tab", { name: "Responsáveis" }).click();
   await expect(page).toHaveURL(/\?q=menor&aba=responsaveis$/);
 
-  await page.reload(); // F5: o mesmo aluno, na mesma aba, sobre a mesma lista
-  await expect(panel).toBeVisible();
-  await expect(panel.getByRole("tab", { name: "Responsáveis" })).toHaveAttribute("aria-selected", "true");
+  await page.reload(); // F5: o mesmo aluno, na mesma aba
+  await expect(record.getByRole("tab", { name: "Responsáveis" })).toHaveAttribute("aria-selected", "true");
   await expect(page).toHaveURL(/\/alunos\/00000000-0000-0000-0000-000000000702\?q=menor&aba=responsaveis$/);
+  await expect(trail.getByRole("link", { name: "Alunos" })).toHaveAttribute("href", "/alunos?q=menor");
 
-  listings.n = 0;
-  await panel.getByRole("button", { name: "Fechar" }).click();
-  await expect(panel).toHaveCount(0);
+  // D2 da issue 788: voltar pela trilha remonta a lista (que busca de novo) com o mesmo filtro.
+  await trail.getByRole("link", { name: "Alunos" }).click();
   await expect(page).toHaveURL(/\/alunos\?q=menor$/);
+  await expect(page.getByRole("link", { name: "Abrir a ficha de Aluno Menor Fictício" })).toBeVisible();
   await expect(page.getByText("Aluno Adulto Fictício")).toHaveCount(0);
-  expect(listings.n, "fechar o painel não refaz a listagem").toBe(0);
 
-  await page.goBack(); // o painel reabre, na aba que estava (a troca de aba não entrou no histórico)
-  await expect(panel).toBeVisible();
+  await page.goBack(); // a ficha reabre, na aba que estava (a troca de aba não entrou no histórico)
+  await expect(record.getByRole("tab", { name: "Responsáveis" })).toHaveAttribute("aria-selected", "true");
   await page.goBack();
   await expect(page).toHaveURL(/\/alunos\?q=menor$/);
-  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Alunos", level: 1 })).toBeVisible();
 });
 
 test("@critical Turmas: filtro, painel, sem nova listagem, voltar, F5 e link para a lista de alunos", async ({ page }) => {

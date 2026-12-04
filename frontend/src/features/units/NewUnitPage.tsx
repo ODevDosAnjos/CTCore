@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { FormFooter } from "@/components/ui/form-footer";
 import { WindowSteps } from "@/components/ui/window-steps";
 import { ApiError, api } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
@@ -265,7 +266,8 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
         }}
       >
         {contents[step]}
-        <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-4">
+        {/* RNF-59 (issue 788): formulário longo, com os botões do assistente fixos embaixo. */}
+        <FormFooter>
           <Button asChild variant="ghost">
             <Link to="/configuracoes/unidades">{t("common.cancel")}</Link>
           </Button>
@@ -278,7 +280,7 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
             {last ? t("units.new.finish") : t("units.new.continue")}
             {!last && <ArrowRight aria-hidden />}
           </Button>
-        </div>
+        </FormFooter>
       </form>
     </Card>
   );

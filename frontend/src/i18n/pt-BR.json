@@ -2576,6 +2576,7 @@
     "expand": "Expandir menu",
     "area": "Gestão · {{role}}",
     "back": "Voltar ao Início",
+    "backTrail": "Voltar",
     "darkTheme": "Tema escuro",
     "userMenu": {
       "label": "Menu da conta"

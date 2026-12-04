@@ -37,7 +37,7 @@ export const EXCECOES: Excecao[] = [
   { arquivo: "features/portal/PortalChargeCard.tsx", componente: "Button", classes: ["mt-3"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/portal/PortalReceiptsCard.tsx", componente: "Card", classes: ["gap-3"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/portal/PortalRequestsPage.tsx", componente: "Button", classes: ["-ml-3","mb-2","text-muted-foreground"], motivo: MOTIVO, issue: "817" },
-  { arquivo: "features/students/StudentEditDialog.tsx", componente: "Select", classes: ["mt-1"], motivo: MOTIVO, issue: "817" },
+  { arquivo: "features/students/StudentEditPage.tsx", componente: "Select", classes: ["mt-1"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/students/StudentSimpleList.tsx", componente: "Badge", classes: ["ml-auto"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/students/StudentSimpleList.tsx", componente: "Button", classes: ["mt-1"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/students/enrollment-wizard/StepStudent.tsx", componente: "Button", classes: ["sm:mt-6"], motivo: MOTIVO, issue: "817" },
