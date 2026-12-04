@@ -115,7 +115,7 @@ describe("AccountPage: Segurança (#762 CA6, CA7)", () => {
     for (const name of ["Acesso", "Verificação em duas etapas", "Sessões ativas"]) expect(screen.getByRole("heading", { name })).toBeInTheDocument();
     expect(screen.getByText("Opcional para alunos")).toBeInTheDocument();
     expect(await screen.findByText("Este aparelho")).toBeInTheDocument();
-    expect(screen.queryByRole("columnheader", { name: "Local" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Sessões ativas" })).queryByRole("columnheader", { name: "Local" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Senha atual")).not.toBeInTheDocument();
   });
 
@@ -217,6 +217,22 @@ describe("AccountPage: senha (CA3)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText("Safari em iOS")).not.toBeInTheDocument());
     expect(await screen.findByText("Chrome em Windows")).toBeInTheDocument();
+  });
+});
+
+describe("AccountPage: atividade recente (RN-ACE-25)", () => {
+  it.each(["COORDINATOR", "STUDENT"])("CA8: %s vê o cartão e 'Não fui eu' abre a mesma janela de Trocar senha", async (role) => {
+    const user = userEvent.setup();
+    await setup(role);
+    await ready();
+    expect(screen.getByRole("heading", { name: "Atividade recente" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /^Não fui eu: Opera em Android/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Trocar senha" });
+    expect(within(dialog).getByLabelText("Senha atual")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Trocar senha" }));
+    expect(await screen.findByRole("dialog", { name: "Trocar senha" })).toBeInTheDocument();
   });
 });
 
@@ -428,7 +444,7 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
     await setup("COORDINATOR", { enabled: false, required: false }, SEGURANCA);
     await ready();
     expect(await screen.findByText("Este aparelho")).toBeInTheDocument();
-    const table = screen.getByRole("table");
+    const table = within(screen.getByRole("region", { name: "Sessões ativas" })).getByRole("table");
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aparelho", "Local", "Último uso", "Ações"]);
     expect(screen.getAllByText("Este aparelho")).toHaveLength(1);
     expect(screen.queryByText("Sessões da gestão duram 12 horas; do portal, 30 dias.")).not.toBeInTheDocument();

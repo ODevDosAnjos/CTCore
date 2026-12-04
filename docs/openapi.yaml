@@ -377,6 +377,16 @@ paths:
       responses:
         '204': { description: Encerradas. }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/activity:
+    get:
+      summary: Atividade recente da própria conta (RN-ACE-25).
+      description: Acessos dos últimos 30 dias do e-mail atual da conta, desde que ele é dela; até 20, o mais novo primeiro. Só leitura. O IP vem mascarado.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Acessos da conta, o mais novo primeiro.
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AccountActivity' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /auth/sessions/{id}:
     delete:
       summary: Encerra uma sessão da própria conta que não seja a atual (RF-ACE-04).
@@ -4323,6 +4333,18 @@ components:
         createdAt: { type: string, format: date-time }
         lastUsedAt: { type: string, format: date-time }
         current: { type: boolean }
+    AccountActivity:
+      type: object
+      required: [at, result, device]
+      properties:
+        at: { type: string, format: date-time }
+        result:
+          type: string
+          enum: [SIGNED_IN, WRONG_PASSWORD, WRONG_CODE, LOCKED, SESSION_REPLACED]
+          description: "Entrou, senha errada, código de duas etapas errado, conta travada, sessão encerrada por outro aparelho (RN-ACE-23)."
+        device: { type: string, description: "Rótulo do aparelho, não o texto bruto do navegador." }
+        city: { type: string, nullable: true, description: Cidade aproximada quando conhecida. }
+        ip: { type: string, nullable: true, description: "Só o prefixo mascarado: IPv4 sem o último número, IPv6 só o prefixo /48. Nunca o IP inteiro." }
     ReauthToken:
       type: object
       required: [reauthToken, expiresAt]

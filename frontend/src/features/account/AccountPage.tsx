@@ -10,15 +10,16 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { PortalHeading } from "@/features/portal/PortalHeading";
 import { cn } from "@/lib/utils";
 import { isManagement } from "@/routes";
-import { AccessCard } from "./AccessCard";
+import { AccessCard, type AccessDialog } from "./AccessCard";
 import { AccountMenuList } from "./AccountMenuList";
 import { MyLinks } from "./MyLinks";
 import { NotificationsTab, PortalNotifications } from "./NotificationsTab";
 import { PrivacyTab } from "./PrivacyTab";
 import { ProfileTab } from "./ProfileTab";
+import { RecentActivity } from "./RecentActivity";
 import { SessionsSection } from "./SessionsSection";
 import { TwoFactorSection } from "./TwoFactorSection";
-import { useAccountSessions } from "./useAccount";
+import { useAccountActivity, useAccountSessions } from "./useAccount";
 
 const TABS = ["perfil", "seguranca", "notificacoes", "privacidade"] as const;
 const NARROW = "(max-width: 767px)"; // mesmo ponto de quebra da moldura da gestão (D7)
@@ -43,15 +44,18 @@ export function AccountPage() {
   const session = state.status === "ready" ? state.session : undefined;
   const portal = !isManagement(session?.links.find((l) => l.id === session.activeLinkId)?.role ?? "");
   const sessions = useAccountSessions();
+  const activity = useAccountActivity();
+  const [dialog, setDialog] = useState<AccessDialog>(null);
   const narrow = useBelowMd();
   const [params] = useSearchParams();
   const ids = portal ? TABS.filter((id) => id !== "privacidade") : TABS;
   const [tab, setTab] = useTabParam(ids);
   const chosen = (ids as readonly string[]).includes(params.get("aba") ?? "");
 
-  const access = <AccessCard onPasswordChanged={sessions.reload} portal={portal} />;
+  const access = <AccessCard onPasswordChanged={sessions.reload} portal={portal} dialog={dialog} onDialogChange={setDialog} />;
   const twoFactor = <TwoFactorSection portal={portal} />;
   const sessionList = <SessionsSection {...sessions} portal={portal} />;
+  const recent = <RecentActivity {...activity} portal={portal} onNotMe={() => setDialog("password")} />;
   const content = {
     perfil: portal ? (
       <MyLinks portal />
@@ -69,6 +73,7 @@ export function AccountPage() {
           {twoFactor}
         </div>
         {sessionList}
+        {recent}
       </div>
     ) : (
       <div className="grid items-start gap-4 xl:grid-cols-2">
@@ -77,6 +82,8 @@ export function AccountPage() {
           {twoFactor}
         </div>
         <div className="min-w-0">{sessionList}</div>
+        {/* A tabela da atividade tem cinco colunas: na largura toda, abaixo das duas colunas. */}
+        <div className="min-w-0 xl:col-span-2">{recent}</div>
       </div>
     ),
     notificacoes: portal ? <PortalNotifications /> : <NotificationsTab />,

@@ -185,6 +185,7 @@ export const casos: Caso[] = [
   // issue 764: duas etapas ligadas (contagem e "Trocar de aparelho") e a janela no passo de senha e código; o canvas não tem nenhum dos dois (D11)
   { nome: "conta-seguranca-ligada", rota: "/conta?aba=seguranca", perfil: "duas@exemplo.com" },
   { nome: "conta-trocar-aparelho", rota: "/conta?aba=seguranca", perfil: "duas@exemplo.com", passos: [{ clicar: "Trocar de aparelho" }], aguardar: "#two-factor-replace" },
+  { nome: "conta-atividade", rota: "/conta?aba=seguranca", perfil: ana, fullPage: true }, // issue 631: Atividade recente inteira, abaixo das sessões
   { nome: "conta-aluno-perfil", rota: "/conta?aba=perfil", perfil: aluno },
   { nome: "conta-aluno-notificacoes", rota: "/conta?aba=notificacoes", perfil: aluno, aguardar: '[role="switch"]' },
   { nome: "conta-aluno-privacidade", rota: "/conta?aba=privacidade", perfil: aluno },

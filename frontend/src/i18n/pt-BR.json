@@ -3863,6 +3863,25 @@
       "actions": "Ações",
       "list": "Sessões ativas"
     },
+    "activity": {
+      "title": "Atividade recente",
+      "when": "Data e hora",
+      "result": "Resultado",
+      "device": "Aparelho",
+      "place": "Local",
+      "actions": "Ações",
+      "results": {
+        "SIGNED_IN": "Entrou",
+        "WRONG_PASSWORD": "Senha errada",
+        "WRONG_CODE": "Código de duas etapas errado",
+        "LOCKED": "Conta travada",
+        "SESSION_REPLACED": "Sessão encerrada por outro aparelho"
+      },
+      "empty": "Nenhum acesso nos últimos 30 dias.",
+      "unknownPlace": "Local não identificado",
+      "notMe": "Não fui eu",
+      "notMeLabel": "Não fui eu: {{device}}, {{at}}. Trocar a senha"
+    },
     "confirm": {
       "title": "Confirmar novo e-mail",
       "text": "Ao confirmar, o e-mail desta conta passa a ser o endereço novo.",

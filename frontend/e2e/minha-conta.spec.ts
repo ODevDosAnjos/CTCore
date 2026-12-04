@@ -1,4 +1,11 @@
+import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
+
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+const violations = async (page: Page) => {
+  await page.addScriptTag({ path: axePath });
+  return page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations);
+};
 
 async function login(page: Page, email: string) {
   await page.goto("/entrar");
@@ -116,3 +123,33 @@ test("Privacidade: baixa o arquivo dos meus dados, também a 360 px", async ({ p
   await main.getByRole("button", { name: "Baixar meus dados" }).click();
   expect((await download).suggestedFilename()).toBe("meus-dados-ctcore.json");
 });
+
+// RN-ACE-25 (issue 631): Atividade recente dentro da moldura; "Não fui eu" abre a troca de senha; 360 px e axe nos dois temas.
+for (const [area, email] of [
+  ["gestão", "ana@exemplo.com"],
+  ["portal", "aluno@exemplo.com"],
+] as const) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`Atividade recente (${area}, ${scheme}): na moldura, Não fui eu abre Trocar senha, 360 px e axe`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await login(page, email);
+      await page.goto("/conta?aba=seguranca");
+      const main = page.getByRole("main");
+      const card = main.getByRole("region", { name: "Atividade recente" });
+      await expect(card).toBeVisible();
+      await expect(page.getByRole("banner").first()).toBeVisible();
+      await expect(card.getByText("Sessão encerrada por outro aparelho")).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+
+      await card.getByRole("button", { name: /^Não fui eu: Opera em Android/ }).click();
+      await expect(page.getByRole("dialog", { name: "Trocar senha" }).getByLabel("Senha atual")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+
+      await page.setViewportSize({ width: 360, height: 800 });
+      await expect(card.getByRole("list", { name: "Atividade recente" })).toBeVisible();
+      expect(await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")).toBeLessThanOrEqual(0);
+      expect(await violations(page)).toEqual([]);
+    });
+  }
+}

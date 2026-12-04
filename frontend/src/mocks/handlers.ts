@@ -107,6 +107,14 @@ const initialSessions = () => [
   { id: "00000000-0000-0000-0000-000000000032", device: "Safari em iOS", city: "São Paulo" as string | null, createdAt: "2026-10-10T08:00:00Z", lastUsedAt: "2026-10-16T20:00:00Z", current: false },
 ];
 let sessions = initialSessions();
+// RN-ACE-25: atividade recente (dados fictícios; IP já mascarado, como o servidor manda).
+const accountActivity = [
+  { at: "2026-10-18T09:00:00Z", result: "SIGNED_IN", device: "Edge em macOS", city: null as string | null, ip: "203.0.113" as string | null },
+  { at: "2026-10-16T20:00:00Z", result: "SESSION_REPLACED", device: "Opera em Android", city: "São Paulo" as string | null, ip: "198.51.100" as string | null },
+  { at: "2026-10-15T22:10:00Z", result: "LOCKED", device: "Firefox em Linux", city: null as string | null, ip: "2001:db8:abcd::/48" as string | null },
+  { at: "2026-10-15T22:05:00Z", result: "WRONG_PASSWORD", device: "Firefox em Linux", city: null as string | null, ip: "2001:db8:abcd::/48" as string | null },
+  { at: "2026-10-14T07:30:00Z", result: "WRONG_CODE", device: "Aparelho desconhecido", city: null as string | null, ip: null as string | null },
+];
 let announcementEmail = true;
 
 // Sessão simulada: abre com um login bem-sucedido. Senha "errada" dá 401, "limite" dá 429.
@@ -2461,6 +2469,11 @@ export const routes: Route[] = [
     method: "get",
     path: "/auth/sessions",
     resolver: () => (loggedIn ? HttpResponse.json(sessions) : unauthenticated()),
+  },
+  {
+    method: "get",
+    path: "/auth/activity",
+    resolver: () => (loggedIn ? HttpResponse.json(accountActivity) : unauthenticated()),
   },
   {
     method: "delete",
