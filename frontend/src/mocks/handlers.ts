@@ -154,15 +154,17 @@ const seedScenarios = () => {
   // "Vale nas outras unidades" (R16): o Jiu-Jitsu Livre do Centro.
   mockPlans = mockPlans.map((x) => (x.id === "00000000-0000-0000-0000-000000000602" ? { ...x, validOtherUnits: true } : x));
   // Planos do canvas (#480): quatro ativos e um desativado na Unidade Sul (a Centro fica como está para não mudar as janelas de matrícula e troca de plano), com alunos, histórico e quem alterou.
-  const plan = (n: number, modalityIndex: number, name: string, valueCents: number, weeklyFrequency: 2 | 3 | null, validOtherUnits: boolean, status: "ACTIVE" | "INACTIVE"): MockPlan => ({
-    id: `00000000-0000-0000-0000-0000000006a${n}`, unitId: a.sul.id, unitName: a.sul.name, modalityIndex, name, valueCents, weeklyFrequency, validOtherUnits, status,
-  });
+  // RN-PLA-07 (item 653): nome gerado da modalidade, frequência e faixa etária; o desativado não colide com nenhum ativo.
+  const plan = (n: number, modalityIndex: number, age: string, valueCents: number, weeklyFrequency: 1 | 2 | 3 | null, validOtherUnits: boolean, status: "ACTIVE" | "INACTIVE"): MockPlan => {
+    const ageRangeId = ageRanges.find((r) => r.name === age)?.id ?? null;
+    return { id: `00000000-0000-0000-0000-0000000006a${n}`, unitId: a.sul.id, unitName: a.sul.name, modalityIndex, ageRangeId, name: planName(modalityIndex, weeklyFrequency, ageRangeId), valueCents, weeklyFrequency, validOtherUnits, status };
+  };
   const canvasPlans = [
-    plan(1, 3, "Adulto 3x", 18000, 3, true, "ACTIVE"),
-    plan(2, 3, "Adulto livre", 22000, null, true, "ACTIVE"),
-    plan(3, 3, "Kids 2x", 15000, 2, false, "ACTIVE"),
-    plan(4, 11, "Adulto 2x", 16000, 2, false, "ACTIVE"),
-    plan(5, 3, "Adulto 2x (antigo)", 15000, 2, false, "INACTIVE"),
+    plan(1, 3, "Adulto", 18000, 3, true, "ACTIVE"),
+    plan(2, 3, "Adulto", 22000, null, true, "ACTIVE"),
+    plan(3, 3, "Infantil", 15000, 2, false, "ACTIVE"),
+    plan(4, 11, "Adulto", 16000, 2, false, "ACTIVE"),
+    plan(5, 3, "Adulto", 15000, 2, false, "INACTIVE"),
   ];
   mockPlans = [...mockPlans, ...canvasPlans];
   const by = { carla: "Carla Mendes", marcos: "Marcos Leão" };
@@ -475,10 +477,10 @@ const ADMIN_UNIT = "00000000-0000-0000-0000-000000000021";
 
 // RF-PLA-01/02: planos fictícios (3 ativos e 1 desativado); dois na unidade do Administrador, um em outra.
 const initialPlans = () => [
-  { id: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, unitName: "Unidade Centro", modalityIndex: 4, name: "Judô Mensal", valueCents: 15000, weeklyFrequency: 2 as 2 | 3 | null, validOtherUnits: false as boolean, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
-  { id: "00000000-0000-0000-0000-000000000602", unitId: ADMIN_UNIT, unitName: "Unidade Centro", modalityIndex: 3, name: "Jiu-Jitsu Livre", valueCents: 20000, weeklyFrequency: null, validOtherUnits: false as boolean, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
-  { id: "00000000-0000-0000-0000-000000000603", unitId: "00000000-0000-0000-0000-000000000022", unitName: "Unidade Norte", modalityIndex: 0, name: "Boxe 3x", valueCents: 30000, weeklyFrequency: 3 as 2 | 3 | null, validOtherUnits: false as boolean, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
-  { id: "00000000-0000-0000-0000-000000000604", unitId: ADMIN_UNIT, unitName: "Unidade Centro", modalityIndex: 4, name: "Judô Antigo", valueCents: 12000, weeklyFrequency: 2 as 2 | 3 | null, validOtherUnits: false as boolean, status: "INACTIVE" as "ACTIVE" | "INACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, unitName: "Unidade Centro", modalityIndex: 4, name: "Judô Mensal", valueCents: 15000, ageRangeId: null as string | null, weeklyFrequency: 2 as 1 | 2 | 3 | null, validOtherUnits: false as boolean, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000602", unitId: ADMIN_UNIT, unitName: "Unidade Centro", modalityIndex: 3, name: "Jiu-Jitsu Livre", valueCents: 20000, ageRangeId: null as string | null, weeklyFrequency: null as 1 | 2 | 3 | null, validOtherUnits: false as boolean, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000603", unitId: "00000000-0000-0000-0000-000000000022", unitName: "Unidade Norte", modalityIndex: 0, name: "Boxe 3x", valueCents: 30000, ageRangeId: null as string | null, weeklyFrequency: 3 as 1 | 2 | 3 | null, validOtherUnits: false as boolean, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000604", unitId: ADMIN_UNIT, unitName: "Unidade Centro", modalityIndex: 4, name: "Judô Antigo", valueCents: 12000, ageRangeId: null as string | null, weeklyFrequency: 2 as 1 | 2 | 3 | null, validOtherUnits: false as boolean, status: "INACTIVE" as "ACTIVE" | "INACTIVE" },
 ];
 let mockPlans = initialPlans();
 // RN-PLA-06: dados extras do plano que a consulta (GET /plans/{id}) mostra; fora do cenário ficam vazios.
@@ -492,10 +494,20 @@ type PlanExtra = {
 };
 let planExtras: Record<string, PlanExtra> = {};
 export type MockPlan = ReturnType<typeof initialPlans>[number];
+const ageRangeRef = (id: string | null) => {
+  const found = id ? ageRanges.find((r) => r.id === id) : undefined;
+  return found ? { id: found.id, name: found.name } : null;
+};
+// RN-PLA-07: "<Modalidade> · <n>x por semana" ou "<Modalidade> · Livre", mais " · <Faixa etária>" (mesmo formato do servidor).
+const planName = (modalityIndex: number, weeklyFrequency: 1 | 2 | 3 | null, ageRangeId: string | null) => {
+  const age = ageRangeRef(ageRangeId);
+  return `${modalityCatalog[modalityIndex].name} · ${weeklyFrequency ? `${weeklyFrequency}x por semana` : "Livre"}${age ? ` · ${age.name}` : ""}`;
+};
 const planRow = ({ modalityIndex, unitName, unitId, ...x }: MockPlan) => ({
   id: x.id,
   unit: { id: unitId, name: unitName },
   modality: modalityCatalog[modalityIndex],
+  ageRange: ageRangeRef(x.ageRangeId),
   name: x.name,
   valueCents: x.valueCents,
   weeklyFrequency: x.weeklyFrequency,
@@ -545,7 +557,7 @@ const benefitStart = () => isoDay(new Date());
 const visibleBenefits = (role: string | undefined) =>
   benefitRows.filter((b) => role === "COORDINATOR" || b.unit.id === ADMIN_UNIT).map(publicBenefit);
 // RF-PLA-03: escrita de planos; Coordenador e Administrador (só a unidade dele); demais 403. Unidade e modalidade não mudam ao editar.
-type PlanBody = { unitId?: string; modalityId?: string; name?: string; valueCents?: unknown; weeklyFrequency?: unknown; validOtherUnits?: boolean; unpaidCharges?: string; paidFutureDifference?: boolean };
+type PlanBody = { unitId?: string; modalityId?: string; ageRangeId?: string | null; valueCents?: unknown; weeklyFrequency?: unknown; validOtherUnits?: boolean; unpaidCharges?: string; paidFutureDifference?: boolean };
 const planBad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 const planAccess = () => {
   if (!loggedIn) return unauthenticated();
@@ -557,17 +569,17 @@ const planFor = (id: string) => {
   return found ?? error(404, "NOT_FOUND", "Não encontrado.");
 };
 const validCents = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 99_999_999;
-const planTaken = (unitId: string, modalityIndex: number, name: string, self?: string) =>
-  mockPlans.some((p) => p.id !== self && p.status === "ACTIVE" && p.unitId === unitId && p.modalityIndex === modalityIndex && teacherKey(p.name.trim()) === teacherKey(name));
-const planConflict = () => error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", [{ field: "name", message: "já existe um plano ativo com este nome na unidade e modalidade" }]);
-// Ao criar e ao editar: nome, valor e frequência; devolve os campos limpos ou a resposta 400.
+// RN-PLA-07: um só plano ativo por modalidade, frequência e faixa etária na unidade.
+const planTaken = (unitId: string, modalityIndex: number, weeklyFrequency: number | null, ageRangeId: string | null, self?: string) =>
+  mockPlans.some((p) => p.id !== self && p.status === "ACTIVE" && p.unitId === unitId && p.modalityIndex === modalityIndex && p.weeklyFrequency === weeklyFrequency && p.ageRangeId === ageRangeId);
+const planConflict = () => error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+// Ao criar e ao editar: faixa etária, valor e frequência (o nome é gerado; o enviado é ignorado); devolve os campos limpos ou a resposta 400.
 const planFields = (b: PlanBody) => {
-  const name = (b.name ?? "").trim();
-  if (name.length < 2 || name.length > 60) return planBad("name", "de 2 a 60 caracteres");
   if (!validCents(b.valueCents)) return planBad("valueCents", "inteiro de 1 a 99999999 centavos");
-  if (b.weeklyFrequency !== null && b.weeklyFrequency !== undefined && b.weeklyFrequency !== 2 && b.weeklyFrequency !== 3) return planBad("weeklyFrequency", "2, 3 ou vazio (livre)");
+  if (b.weeklyFrequency !== null && b.weeklyFrequency !== undefined && b.weeklyFrequency !== 1 && b.weeklyFrequency !== 2 && b.weeklyFrequency !== 3) return planBad("weeklyFrequency", "1, 2, 3 ou vazio (livre)");
+  if (b.ageRangeId && !ageRanges.some((r) => r.id === b.ageRangeId)) return planBad("ageRangeId", "escolha uma faixa etária da organização");
   if (b.unpaidCharges !== undefined && b.unpaidCharges !== "KEEP" && b.unpaidCharges !== "ADJUST") return planBad("unpaidCharges", "KEEP ou ADJUST");
-  return { name, valueCents: b.valueCents, weeklyFrequency: (b.weeklyFrequency ?? null) as 2 | 3 | null, validOtherUnits: b.validOtherUnits === true };
+  return { ageRangeId: b.ageRangeId || null, valueCents: b.valueCents, weeklyFrequency: (b.weeklyFrequency ?? null) as 1 | 2 | 3 | null, validOtherUnits: b.validOtherUnits === true };
 };
 const defaultUnitSettings = () => ({
   dueDay: 10,
@@ -2898,6 +2910,8 @@ export const routes: Route[] = [
       const checked = checkAgeRange((await request.json()) as AgeRangeInput, params.id as string);
       if (checked instanceof Response) return checked;
       ageRanges = ageRanges.map((r) => (r.id === params.id ? checked : r));
+      // RNF-54 (item 653): o nome gerado dos planos acompanha o nome novo da faixa.
+      mockPlans = mockPlans.map((p) => (p.ageRangeId === params.id ? { ...p, name: planName(p.modalityIndex, p.weeklyFrequency, p.ageRangeId) } : p));
       return HttpResponse.json(withUsage(checked));
     },
   },
@@ -3288,6 +3302,8 @@ export const routes: Route[] = [
       const size = Number(p.get("size") ?? 25);
       const bad: { field: string; message: string }[] = [];
       if (status !== null && !["ACTIVE", "INACTIVE"].includes(status)) bad.push({ field: "status", message: "valor inválido" });
+      const other = p.get("validOtherUnits");
+      if (other !== null && other !== "" && other !== "true" && other !== "false") bad.push({ field: "validOtherUnits", message: "true ou false" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       bad.push(...multiBad(p, ["modalityId", "unitId"]));
@@ -3301,6 +3317,7 @@ export const routes: Route[] = [
         .filter((x) => teacherKey(x.name).includes(q) && (!status || x.status === status))
         .filter((x) => !modalityId || modalityId.includes(x.modality.id))
         .filter((x) => !unitId || unitId.includes(x.unit.id))
+        .filter((x) => !other || String(x.validOtherUnits) === other)
         .sort(listOrder(p, (x) => x.name, (x) => mockPlans.findIndex((m) => m.id === x.id)));
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length });
     },
@@ -3346,6 +3363,7 @@ export const routes: Route[] = [
         units: units
           .filter((u) => u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT))
           .map((u) => ({ id: u.id, name: u.name, modalities: modalityCatalog.slice(0, 5) })),
+        ageRanges: [...ageRanges].sort((x, y) => x.minAge - y.minAge || x.name.localeCompare(y.name)).map(({ id, name }) => ({ id, name })),
       });
     },
   },
@@ -3368,7 +3386,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-PLA-03: cria plano ACTIVE; o Administrador só na unidade dele (403); homônimo ativo 409.
+    // RF-PLA-03: cria plano ACTIVE com nome gerado; o Administrador só na unidade dele (403); mesma combinação ativa 409 (RN-PLA-07).
     method: "post",
     path: "/plans",
     resolver: async ({ request }) => {
@@ -3383,14 +3401,14 @@ export const routes: Route[] = [
       if (!unit) return planBad("unitId", "escolha uma unidade ativa da organização");
       const modalityIndex = modalityCatalog.findIndex((m) => m.id === b.modalityId);
       if (modalityIndex < 0 || modalityIndex > 4) return planBad("modalityId", "escolha uma modalidade ativa oferecida pela unidade");
-      if (planTaken(unit.id, modalityIndex, fields.name)) return planConflict();
-      const created: MockPlan = { id: crypto.randomUUID(), unitId: unit.id, unitName: unit.name, modalityIndex, status: "ACTIVE", ...fields };
+      if (planTaken(unit.id, modalityIndex, fields.weeklyFrequency, fields.ageRangeId)) return planConflict();
+      const created: MockPlan = { id: crypto.randomUUID(), unitId: unit.id, unitName: unit.name, modalityIndex, status: "ACTIVE", name: planName(modalityIndex, fields.weeklyFrequency, fields.ageRangeId), ...fields };
       mockPlans = [...mockPlans, created];
       return HttpResponse.json(planRow(created), { status: 201 });
     },
   },
   {
-    // RF-PLA-03: troca nome, valor, frequência e "vale em outras unidades"; unidade e modalidade não mudam (400); desativado 409.
+    // RF-PLA-03: troca faixa etária, valor, frequência e "vale em outras unidades" e gera o nome de novo; unidade e modalidade não mudam (400); desativado 409.
     method: "put",
     path: "/plans/{id}",
     resolver: async ({ request, params }) => {
@@ -3404,10 +3422,10 @@ export const routes: Route[] = [
       if (b.unitId && b.unitId !== found.unitId) return planBad("unitId", "a unidade não muda");
       if (b.modalityId && b.modalityId !== modalityCatalog[found.modalityIndex].id) return planBad("modalityId", "a modalidade não muda");
       if (found.status === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
-      if (planTaken(found.unitId, found.modalityIndex, fields.name, found.id)) return planConflict();
+      if (planTaken(found.unitId, found.modalityIndex, fields.weeklyFrequency, fields.ageRangeId, found.id)) return planConflict();
       const before = found.valueCents;
       const changed = fields.valueCents !== before;
-      Object.assign(found, fields);
+      Object.assign(found, fields, { name: planName(found.modalityIndex, fields.weeklyFrequency, fields.ageRangeId) });
       const x = (planExtras[found.id] ??= {});
       if (changed) x.history = [{ startsOn: new Date().toISOString().slice(0, 10), valueCents: fields.valueCents, changedBy: session.account.name }, ...(x.history ?? [{ startsOn: "2026-01-01", valueCents: before, changedBy: null }])];
       x.lastChange = { at: new Date().toISOString(), by: session.account.name };
@@ -3430,7 +3448,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RN-PLA-06: desativar e ativar são idempotentes; reativar com homônimo ativo 409; nada é apagado.
+    // RN-PLA-06: desativar e ativar são idempotentes; reativar com a mesma combinação ativa 409 (RN-PLA-07); nada é apagado.
     method: "post",
     path: "/plans/{id}/deactivate",
     resolver: ({ params }) => {
@@ -3452,7 +3470,7 @@ export const routes: Route[] = [
       if (denied) return denied;
       const found = planFor(params.id as string);
       if (found instanceof Response) return found;
-      if (found.status === "INACTIVE" && planTaken(found.unitId, found.modalityIndex, found.name, found.id)) return planConflict();
+      if (found.status === "INACTIVE" && planTaken(found.unitId, found.modalityIndex, found.weeklyFrequency, found.ageRangeId, found.id)) return planConflict();
       found.status = "ACTIVE";
       Object.assign((planExtras[found.id] ??= {}), { lastChange: { at: new Date().toISOString(), by: session.account.name }, deactivation: null });
       return HttpResponse.json(planRow(found));

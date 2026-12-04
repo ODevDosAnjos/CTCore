@@ -192,7 +192,7 @@ describe("ManagementShell", () => {
 
     it("CA6: o endereço antigo /planos/lista chega a /planos dentro da moldura", async () => {
       setup("COORDINATOR", undefined, "/planos/lista");
-      expect(await screen.findByRole("heading", { name: "Planos e benefícios" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { level: 1, name: "Planos" })).toBeInTheDocument();
       expect(within(menu()).getByRole("link", { name: "Planos", hidden: true })).toHaveAttribute("aria-current", "page");
     });
   });

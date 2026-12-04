@@ -1,7 +1,7 @@
-import { useCallback, useState, type ReactNode } from "react";
-import { FileText, Gift, Plus } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { Outlet, useLocation, useNavigate } from "react-router";
 import { listSearch } from "@/components/query/useListTo";
 import { formatMoney } from "@/components/fields/masks";
 import { ListPage } from "@/components/query/ListPage";
@@ -9,7 +9,6 @@ import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
-import { ErrorState, ForbiddenState } from "@/components/states";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -21,29 +20,10 @@ import { DeactivatePlanDialog } from "./DeactivatePlanDialog";
 import { usePlanSections } from "./PlanFilters";
 import { PlanFormDialog } from "./PlanFormDialog";
 import type { PlansOutlet } from "./PlanInspectDrawer";
-import { fetchPlans, usePlanOptions, usePlanSummary, type PlanRow } from "./usePlans";
+import { fetchPlans, usePlanOptions, type PlanRow } from "./usePlans";
 
-function SummaryCard({ icon, label, value, action }: { icon: ReactNode; label: string; value: number; action: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-card border bg-card p-5">
-      <div className="flex items-center gap-3">
-        <span aria-hidden="true" className="shrink-0">
-          {icon}
-        </span>
-        <h2 className="font-heading text-2xl font-semibold uppercase leading-[1.1] tracking-[0.02em]">{label}</h2>
-      </div>
-      <div className="flex items-center gap-3">
-        <span data-stat-value className="font-heading text-[40px] font-semibold leading-none">
-          {value}
-        </span>
-      </div>
-      <div className="flex items-center gap-3">{action}</div>
-    </div>
-  );
-}
-
-// RF-PLA-01, RF-PLA-02, RF-PLA-03, RN-PLA-06: resumo, tabela de planos (ativos e desativados), editar, desativar e reativar.
-// A barreira de dados é o servidor (403 vira "sem permissão" no resumo e na tabela).
+// RF-PLA-01, RF-PLA-02, RF-PLA-03, RN-PLA-06: só planos (ativos e desativados), com um só "Novo plano"; editar, desativar e reativar.
+// A barreira de dados é o servidor (403 vira "sem permissão" na tabela).
 function Content() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -55,34 +35,23 @@ function Content() {
   const canManage = !!permissions && permissions.PLANS !== "NONE";
   const all = !scope.selected || scope.selected === ALL;
   const unitId = all ? null : scope.selected;
-  const { summary, status, retry } = usePlanSummary(unitId);
   const options = usePlanOptions(true);
-  const sections = usePlanSections();
   const crossUnit = options.options?.crossUnitTraining === "plan";
+  const sections = usePlanSections(crossUnit);
   const [editing, setEditing] = useState<PlanRow | "new" | null>(null);
   const [deactivating, setDeactivating] = useState<PlanRow | null>(null);
   const [version, setVersion] = useState(0);
-  const reload = () => {
-    setVersion((n) => n + 1);
-    retry();
-  };
+  const reload = () => setVersion((n) => n + 1);
   const fetchPage = useCallback((q: Query) => fetchPlans(q, unitId ?? undefined), [unitId]);
   const open = (p: PlanRow) => (p.status === "INACTIVE" ? void navigate({ pathname: `/planos/${p.id}`, search: listSearch(search) }) : setEditing(p));
   const frequency = (p: PlanRow) => (p.weeklyFrequency === null ? t("plans.table.free") : t("plans.table.perWeek", { count: p.weeklyFrequency }));
-  const newButton = (kind: "card" | "header" | "full" = "header") =>
+  const newButton = (full = false) =>
     canManage && (
-      <Button
-        variant={kind === "card" ? "outline" : "primary"}
-        size={kind === "full" ? "md" : "sm"}
-        className={kind === "full" ? "min-h-11 w-full" : undefined}
-        onClick={() => setEditing("new")}
-      >
-        {kind !== "card" && <Plus aria-hidden="true" />}
+      <Button className={full ? "min-h-11 w-full" : "min-h-11"} onClick={() => setEditing("new")}>
+        <Plus aria-hidden="true" />
         {t("plans.newButton")}
       </Button>
     );
-
-  const fullButton = newButton("full");
 
   const columns: Column<PlanRow>[] = [
     { key: "modality", label: t("plans.table.columns.modality"), render: (r) => <ModalityDot name={r.modality.name} /> },
@@ -96,6 +65,7 @@ function Content() {
         </span>
       ),
     },
+    { key: "ageRange", label: t("plans.table.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("plans.table.noAgeRange") },
     { key: "value", label: t("plans.table.columns.value"), numeric: true, render: (r) => formatMoney(r.valueCents) },
     { key: "frequency", label: t("plans.table.columns.frequency"), render: frequency },
     { key: "students", label: t("plans.table.columns.students"), numeric: true, render: (r) => r.studentsUsing },
@@ -131,7 +101,7 @@ function Content() {
       <RowCard
         lead={<ModalityDot className="min-h-11 text-sm" name={r.modality.name} />}
         title={r.name}
-        meta={<span>{t("plans.table.cardMeta", { frequency: frequency(r), students })}</span>}
+        meta={<span>{t("plans.table.cardMeta", { frequency: frequency(r), students, ageRange: r.ageRange?.name ?? t("plans.table.noAgeRange") })}</span>}
         badge={r.status === "INACTIVE" ? <StatusBadge status={r.status} label={t("plans.table.statuses.INACTIVE")} /> : undefined}
         action={<span className="font-medium tabular-nums">{formatMoney(r.valueCents)}</span>}
       />
@@ -144,61 +114,11 @@ function Content() {
     );
   };
 
-  if (status === "forbidden") return <ForbiddenState />;
-  let summaryView: ReactNode;
-  if (status === "error") summaryView = <ErrorState variant="card" onRetry={retry} />;
-  else if (status === "loading" || !summary) summaryView = <div role="status" aria-label={t("states.loadingCard")} className="h-24 animate-pulse rounded-card bg-neutral" />;
-  else {
-    const { plans, benefits } = summary;
-    if (narrow)
-      summaryView = (
-        <nav aria-label={t("plans.tabsLabel")} className="flex gap-2">
-          <span aria-current="page" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground">
-            {t("plans.tabPlans")} <span className="text-xs opacity-80">{plans.active}</span>
-          </span>
-          <Link to="/beneficios" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-card px-4 text-sm font-medium">
-            {t("plans.tabBenefits")} <span className="text-xs text-muted-foreground">{benefits.active}</span>
-          </Link>
-        </nav>
-      );
-    else
-      summaryView = (
-        <section aria-label={t("plans.summaryLabel")} className="grid gap-4 md:grid-cols-2">
-          <SummaryCard
-            icon={<FileText className="size-[22px]" />}
-            label={t("plans.cards.plansTitle")}
-            value={plans.active}
-            action={newButton("card")}
-          />
-          <SummaryCard
-            icon={<Gift className="size-[22px]" />}
-            label={t("plans.cards.benefitsTitle")}
-            value={benefits.active}
-            action={
-              <Button asChild variant="outline" size="sm">
-                <Link to="/beneficios">{t("plans.cards.seeBenefits")}</Link>
-              </Button>
-            }
-          />
-        </section>
-      );
-  }
-
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t("plans.title")} />
-      {summaryView}
       <ListPage
         key={version}
-        header={() =>
-          narrow ? null : (
-            <div className="flex items-center gap-2">
-              <h2 className="font-heading text-[22px] font-semibold uppercase leading-[1.1] tracking-[0.02em]">{t("plans.table.title")}</h2>
-              <span className="grow" />
-              {newButton()}
-            </div>
-          )
-        }
+        header={() => <PageHeader title={t("plans.title")} actions={!narrow && newButton()} />}
         search={false}
         columns={columns}
         cards={card}
@@ -208,12 +128,11 @@ function Content() {
           if (canManage) open(r);
         }}
         rowClassName={(r) => (r.status === "INACTIVE" ? "text-muted-foreground" : undefined)}
-        filterKeys={["modalityId"]}
+        filterKeys={crossUnit ? ["modalityId", "validOtherUnits"] : ["modalityId"]}
         sections={sections}
         texts={{ emptyTitle: t("plans.table.emptyTitle"), emptyText: t("plans.table.emptyText") }}
-        emptyAction={newButton("card")}
       />
-      {narrow && fullButton}
+      {narrow && newButton(true)}
       <PlanFormDialog
         open={editing !== null}
         plan={editing && editing !== "new" ? editing : undefined}

@@ -11,6 +11,7 @@ const plan: PlanRow = {
   id: "p5",
   unit: { id: "u1", name: "Tijuca" },
   modality: { id: "m1", name: "Jiu-Jitsu" },
+  ageRange: null,
   name: "Adulto 2x (antigo)",
   valueCents: 15000,
   weeklyFrequency: 2,
@@ -86,7 +87,7 @@ describe("PlanInspectDrawer (RN-PLA-06)", () => {
     const { onClose, onDone } = setup({ activate: () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 }) });
     await screen.findByText("Desativado em 01/08/2026 por Carla Mendes");
     await user.click(screen.getByRole("button", { name: "Reativar plano" }));
-    expect(await screen.findByText(/Já existe um plano ativo com este nome/)).toBeInTheDocument();
+    expect(await screen.findByText(/Já existe um plano ativo com esta modalidade, frequência e faixa etária/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();
   });

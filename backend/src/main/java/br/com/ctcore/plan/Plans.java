@@ -42,14 +42,14 @@ public class Plans {
 
     public record Ref(UUID id, String name) {}
 
-    public record Filter(String q, List<UUID> modalityId, List<UUID> unitId, String status) {}
+    public record Filter(String q, List<UUID> modalityId, List<UUID> unitId, String status, String validOtherUnits) {}
 
-    public record Row(UUID id, Ref unit, Ref modality, String name, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
+    public record Row(UUID id, Ref unit, Ref modality, Ref ageRange, String name, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
             int studentsUsing, String status) {}
 
     public record ValuePoint(LocalDate startsOn, long valueCents, String changedBy) {}
 
-    public record Detail(UUID id, Ref unit, Ref modality, String name, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
+    public record Detail(UUID id, Ref unit, Ref modality, Ref ageRange, String name, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
             int studentsUsing, String status, LastChange lastChange, LastChange deactivation, List<ValuePoint> valueHistory) {}
 
     /** Alcance da consulta: unitIds nulo = todas as unidades da organização. */
@@ -99,6 +99,24 @@ public class Plans {
         return wanted == null ? null : new java.util.HashSet<>(wanted);
     }
 
+    private static final String ROW_SQL = "select p.id, u.id, u.name, m.id, m.name, a.id, a.name, p.name, p.value_cents, p.weekly_frequency, "
+            + "p.valid_other_units, p.status from plan p join unit u on u.id = p.unit_id join modality m on m.id = p.modality_id "
+            + "left join age_range a on a.id = p.age_range_id where ";
+
+    private Row row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        UUID id = rs.getObject(1, UUID.class);
+        UUID age = rs.getObject(6, UUID.class);
+        return new Row(id, new Ref(rs.getObject(2, UUID.class), rs.getString(3)), new Ref(rs.getObject(4, UUID.class), rs.getString(5)),
+                age == null ? null : new Ref(age, rs.getString(7)), rs.getString(8), rs.getLong(9), (Integer) rs.getObject(10), rs.getBoolean(11),
+                repricing.students(id), rs.getString(12));
+    }
+
+    /** RN-PLA-07: "<Modalidade> · <n>x por semana" ou "<Modalidade> · Livre", com " · <Faixa etária>" quando há faixa. */
+    public static String planName(String modality, Integer weeklyFrequency, String ageRange) {
+        String base = modality + " · " + (weeklyFrequency == null ? "Livre" : weeklyFrequency + "x por semana");
+        return ageRange == null ? base : base + " · " + ageRange;
+    }
+
     /** RF-PLA-02: tabela de planos, do mais recente para o mais antigo (D3). */
     public PageResponse<Row> list(AccountPrincipal who, Filter f, PageRequest page) {
         requireAccess(who);
@@ -127,16 +145,16 @@ public class Plans {
             where.append(" and p.status = :status");
             params.put("status", st);
         }
+        String other = f.validOtherUnits() == null || f.validOtherUnits().isBlank() ? null : f.validOtherUnits().strip();
+        if (other != null) {
+            if (!other.equals("true") && !other.equals("false")) throw new ApiValidationException("validOtherUnits", "true ou false");
+            where.append(" and p.valid_other_units = :other");
+            params.put("other", Boolean.parseBoolean(other));
+        }
         return transactions.execute(() -> {
             long total = jdbc.sql("select count(*) from plan p where " + where).params(params).query(Long.class).single();
-            List<Row> rows = jdbc.sql("select p.id, u.id, u.name, m.id, m.name, p.name, p.value_cents, p.weekly_frequency, p.valid_other_units, p.status "
-                    + "from plan p join unit u on u.id = p.unit_id join modality m on m.id = p.modality_id where " + where
-                    + " order by p.created_at desc, p.id desc limit :limit offset :offset")
-                    .params(params).param("limit", page.size()).param("offset", page.offset())
-                    .query((rs, n) -> new Row(rs.getObject(1, UUID.class), new Ref(rs.getObject(2, UUID.class), rs.getString(3)),
-                            new Ref(rs.getObject(4, UUID.class), rs.getString(5)), rs.getString(6), rs.getLong(7), (Integer) rs.getObject(8),
-                            rs.getBoolean(9), repricing.students(rs.getObject(1, UUID.class)), rs.getString(10)))
-                    .list();
+            List<Row> rows = jdbc.sql(ROW_SQL + where + " order by p.created_at desc, p.id desc limit :limit offset :offset")
+                    .params(params).param("limit", page.size()).param("offset", page.offset()).query(this::row).list();
             return PageResponse.of(rows, page, total);
         });
     }
@@ -145,13 +163,8 @@ public class Plans {
     public Row get(AccountPrincipal who, UUID id) {
         requireAccess(who);
         return transactions.execute(() -> {
-            Row r = jdbc.sql("select p.id, u.id, u.name, m.id, m.name, p.name, p.value_cents, p.weekly_frequency, p.valid_other_units, p.status "
-                    + "from plan p join unit u on u.id = p.unit_id join modality m on m.id = p.modality_id where p.organization_id = :org and p.id = :id")
-                    .param("org", who.organizationId()).param("id", id)
-                    .query((rs, n) -> new Row(rs.getObject(1, UUID.class), new Ref(rs.getObject(2, UUID.class), rs.getString(3)),
-                            new Ref(rs.getObject(4, UUID.class), rs.getString(5)), rs.getString(6), rs.getLong(7), (Integer) rs.getObject(8),
-                            rs.getBoolean(9), repricing.students(rs.getObject(1, UUID.class)), rs.getString(10)))
-                    .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            Row r = jdbc.sql(ROW_SQL + "p.organization_id = :org and p.id = :id")
+                    .param("org", who.organizationId()).param("id", id).query(this::row).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             Set<UUID> reach = reach(who, r.unit().id());
             if (reach != null && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
             return r;
@@ -170,7 +183,7 @@ public class Plans {
                     + "where h.organization_id = :org and h.plan_id = :id order by h.starts_on desc, h.created_at desc")
                     .param("org", who.organizationId()).param("id", id)
                     .query((rs, n) -> new ValuePoint(rs.getObject(1, LocalDate.class), rs.getLong(2), rs.getString(3))).list();
-            return new Detail(r.id(), r.unit(), r.modality(), r.name(), r.valueCents(), r.weeklyFrequency(), r.validOtherUnits(), r.studentsUsing(),
+            return new Detail(r.id(), r.unit(), r.modality(), r.ageRange(), r.name(), r.valueCents(), r.weeklyFrequency(), r.validOtherUnits(), r.studentsUsing(),
                     r.status(), last, off, history);
         });
     }

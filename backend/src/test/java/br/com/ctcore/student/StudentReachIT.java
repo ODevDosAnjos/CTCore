@@ -58,8 +58,8 @@ class StudentReachIT extends OrganizationBase {
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, 'Professor', 'professor')", teacher, t.orgId());
         adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')",
                 klass, t.orgId(), unit, "T" + klass, "t" + klass, modality, teacher);
-        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, 15000, 'ACTIVE')",
-                plan, t.orgId(), unit, modality, "P" + plan, "p" + plan);
+        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, 15000, 'ACTIVE')",
+                plan, t.orgId(), unit, modality, EnrollmentFixtures.planAgeRange(adminJdbc(), t.orgId(), plan), "P" + plan, "p" + plan);
         UUID enrollment = adminJdbc().queryForList("select id from enrollment where student_id = ?", UUID.class, student).stream().findFirst().orElse(null);
         if (enrollment == null) {
             enrollment = UUID.randomUUID();

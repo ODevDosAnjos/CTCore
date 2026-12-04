@@ -117,7 +117,7 @@ describe("matrícula x OpenAPI (RN-MAT-01, 02, 03, 04, 19)", () => {
       expect((await send("PUT", url, { planId: BJJ_PLAN })).status).toBe(422);
       expect((await send("PUT", url, { planId: OLD_PLAN })).status).toBe(422);
       expect((await send("PUT", url, { planId: JUDO_PLAN })).status).toBe(422);
-      const created = await (await send("POST", "/plans", { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", name: "BJJ Novo", valueCents: 25000 })).json();
+      const created = await (await send("POST", "/plans", { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", weeklyFrequency: 2, valueCents: 25000 })).json();
       const scheduled = (await (await send("PUT", url, { planId: created.id })).json()).modalities[0];
       expect(scheduled.plan.id).toBe(BJJ_PLAN);
       expect(scheduled.nextPlan.id).toBe(created.id);

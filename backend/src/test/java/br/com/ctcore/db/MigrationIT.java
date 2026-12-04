@@ -204,6 +204,50 @@ class MigrationIT extends PostgresIT {
     }
 
     @Test
+    @DisplayName("#653 CA8: a V71 recalcula os nomes, dá a faixa etária citada no nome a quem colide, desativa o que ainda colide e recusa repetição e frequência 4")
+    void v71PlanGeneratedName() {
+        jdbc.execute("drop schema if exists v71_check cascade");
+        var config = Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .schemas("v71_check").createSchemas(true)
+                .locations("classpath:db/migration");
+        config.target("70").load().migrate();
+        UUID org = UUID.randomUUID();
+        UUID unit = UUID.randomUUID();
+        UUID infantil = UUID.randomUUID();
+        jdbc.update("insert into v71_check.organization (id, name) values (?, 'Academia Fictícia')", org);
+        jdbc.update("insert into v71_check.unit (id, organization_id, name, short_name) values (?, ?, 'Unidade', ?)", unit, org, "u-" + unit);
+        jdbc.update("insert into v71_check.age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Infantil', 'infantil', 4, 12)",
+                infantil, org);
+        UUID jj = jdbc.queryForObject("select id from v71_check.modality where name = 'Jiu-Jitsu'", UUID.class);
+        UUID judo = jdbc.queryForObject("select id from v71_check.modality where name = 'Judô'", UUID.class);
+        String insert = "insert into v71_check.plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, weekly_frequency, created_at) "
+                + "values (?, ?, ?, ?, ?, lower(?), 15000, ?, timestamptz '2026-01-01 00:00:00+00' + ? * interval '1 day')";
+        UUID adult = UUID.randomUUID();
+        UUID kids = UUID.randomUUID();
+        UUID turmaB = UUID.randomUUID();
+        UUID free = UUID.randomUUID();
+        jdbc.update(insert, adult, org, unit, jj, "Jiu-Jitsu 2x", "Jiu-Jitsu 2x", 2, 0);
+        jdbc.update(insert, kids, org, unit, jj, "Jiu-Jitsu Infantil 2x", "Jiu-Jitsu Infantil 2x", 2, 1);
+        jdbc.update(insert, turmaB, org, unit, jj, "Jiu-Jitsu Turma B 2x", "Jiu-Jitsu Turma B 2x", 2, 2);
+        jdbc.update(insert, free, org, unit, judo, "Judô livre", "judo livre", null, 3);
+
+        config.target("71").load().migrate();
+
+        String row = "select concat_ws('|', name, name_key, status, age_range_id) from v71_check.plan where id = ?";
+        assertThat(jdbc.queryForObject(row, String.class, adult)).isEqualTo("Jiu-Jitsu · 2x por semana|jiu-jitsu · 2x por semana|ACTIVE");
+        assertThat(jdbc.queryForObject(row, String.class, kids))
+                .isEqualTo("Jiu-Jitsu · 2x por semana · Infantil|jiu-jitsu · 2x por semana · infantil|ACTIVE|" + infantil);
+        assertThat(jdbc.queryForObject(row, String.class, turmaB)).isEqualTo("Jiu-Jitsu · 2x por semana|jiu-jitsu · 2x por semana|INACTIVE");
+        assertThat(jdbc.queryForObject(row, String.class, free)).isEqualTo("Judô · Livre|judo · livre|ACTIVE");
+        assertThatThrownBy(() -> jdbc.update("update v71_check.plan set status = 'ACTIVE' where id = ?", turmaB))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update v71_check.plan set weekly_frequency = 4 where id = ?", free))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        jdbc.update("update v71_check.plan set weekly_frequency = 1 where id = ?", free);
+    }
+
+    @Test
     @DisplayName("CA4: id uuid gerado pelo banco volta como UUID, diferente a cada linha")
     void uuidGeneratedByDatabase() {
         jdbc.execute("create table it_uuid (id uuid primary key default gen_random_uuid(), n int)");

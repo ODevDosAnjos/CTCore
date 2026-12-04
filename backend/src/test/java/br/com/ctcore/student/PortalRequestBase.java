@@ -41,8 +41,8 @@ abstract class PortalRequestBase extends PortalTermBase {
         var e = EnrollmentFixtures.enroll(db, t.orgId(), student, unit, "ACTIVE", modality, klass, null, teacher);
         UUID otherClass = EnrollmentFixtures.klass(db, t.orgId(), unit, modality, teacher);
         UUID otherPlan = UUID.randomUUID();
-        db.update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, 20000, 'ACTIVE')",
-                otherPlan, t.orgId(), unit, modality, "P" + otherPlan, "p" + otherPlan);
+        db.update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, 20000, 'ACTIVE')",
+                otherPlan, t.orgId(), unit, modality, EnrollmentFixtures.planAgeRange(db, t.orgId(), otherPlan), "P" + otherPlan, "p" + otherPlan);
         return new Setup(student, e.row(), modality, klass, e.plan(), otherClass, otherPlan);
     }
 

@@ -129,6 +129,27 @@ class AgeRangeIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("#653 CA9 (RNF-54): renomear a faixa recalcula o nome gerado dos planos que a usam; mudar só as idades não mexe no nome")
+    void renameUpdatesPlans() throws Exception {
+        var t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID id = idOf(t, "Infantil");
+        UUID judo = adminJdbc().queryForObject("select id from modality where name = 'Judô'", UUID.class);
+        UUID plan = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        String insert = "insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, weekly_frequency) "
+                + "values (?, ?, ?, ?, ?, ?, lower(?), 15000, ?)";
+        adminJdbc().update(insert, plan, t.orgId(), t.unitId(), judo, id, "Judô · 2x por semana · Infantil", "Judô · 2x por semana · Infantil", 2);
+        adminJdbc().update(insert, other, t.orgId(), t.unitId(), judo, null, "Judô · 2x por semana", "Judô · 2x por semana", 2);
+        assertThat(send(change(id, "{\"name\":\"Kids\",\"minAge\":4,\"maxAge\":12}"), c).getStatus()).isEqualTo(200);
+        String row = "select name || '|' || name_key from plan where id = ?";
+        assertThat(adminJdbc().queryForObject(row, String.class, plan)).isEqualTo("Judô · 2x por semana · Kids|judo · 2x por semana · kids");
+        assertThat(adminJdbc().queryForObject(row, String.class, other)).isEqualTo("Judô · 2x por semana|judô · 2x por semana");
+        assertThat(send(change(id, "{\"name\":\"Kids\",\"minAge\":5,\"maxAge\":12}"), c).getStatus()).isEqualTo(200);
+        assertThat(adminJdbc().queryForObject("select name from plan where id = ?", String.class, plan)).isEqualTo("Judô · 2x por semana · Kids");
+    }
+
+    @Test
     @DisplayName("CA5, CA8: apaga com auditoria, some da lista e apagar de novo dá 404")
     void remove() throws Exception {
         var t = tenant();

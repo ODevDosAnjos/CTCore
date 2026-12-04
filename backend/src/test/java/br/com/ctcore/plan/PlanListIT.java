@@ -89,6 +89,24 @@ class PlanListIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("#653 CA11: a linha traz a faixa etária (ou nula) e o filtro validOtherUnits deixa só os que valem (ou não) em outras unidades; outro valor 400")
+    void ageRangeAndOtherUnits() throws Exception {
+        var t = tenant();
+        UUID age = adminJdbc().queryForObject("select id from age_range where organization_id = ? and name = 'Infantil'", UUID.class, t.orgId());
+        UUID kids = plan(t, t.unitId(), "Judô", "Judô · 2x por semana · Infantil", 20000, 2, "ACTIVE");
+        adminJdbc().update("update plan set age_range_id = ?, valid_other_units = true where id = ?", age, kids);
+        plan(t, t.unitId(), "Judô", "Judô · 2x por semana", 15000, 2, "ACTIVE");
+        var c = who(t, Role.COORDINATOR);
+        var items = body(get("", c)).get("items");
+        assertThat(items.get(0).get("ageRange").isNull()).isTrue();
+        assertThat(items.get(1).get("ageRange").get("id").asText()).isEqualTo(age.toString());
+        assertThat(items.get(1).get("ageRange").get("name").asText()).isEqualTo("Infantil");
+        assertThat(names(body(get("?validOtherUnits=true", c)))).containsExactly("Judô · 2x por semana · Infantil");
+        assertThat(names(body(get("?validOtherUnits=false", c)))).containsExactly("Judô · 2x por semana");
+        assertThat(get("?validOtherUnits=talvez", c).getStatus()).isEqualTo(400);
+    }
+
+    @Test
     @DisplayName("CA2: filtros por modalidade, unidade, situação e nome, sozinhos e combinados; status inválido 400")
     void filters() throws Exception {
         var t = tenant();

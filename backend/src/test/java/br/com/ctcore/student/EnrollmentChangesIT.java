@@ -82,8 +82,8 @@ class EnrollmentChangesIT extends OrganizationBase {
 
     private UUID plan(Tenant t, UUID unit, UUID modality, String name, String status) {
         UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, 15000, ?)",
-                id, t.orgId(), unit, modality, name, Modalities.normalize(name), status);
+        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, 15000, ?)",
+                id, t.orgId(), unit, modality, EnrollmentFixtures.planAgeRange(adminJdbc(), t.orgId(), id), name, Modalities.normalize(name), status);
         return id;
     }
 

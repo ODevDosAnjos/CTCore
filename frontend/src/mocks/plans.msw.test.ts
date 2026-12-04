@@ -77,14 +77,19 @@ describe("janela de plano x OpenAPI (RF-PLA-03, CA17)", () => {
   const JIU = "00000000-0000-0000-0000-000000000103";
   const send = (path: string, method: string, body?: unknown) =>
     fetch(`/api/v1/plans${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
-  const input = (over: Record<string, unknown> = {}) => ({ unitId: UNIT, modalityId: JIU, name: "Mensal 2x", valueCents: 15000, weeklyFrequency: 2, validOtherUnits: true, ...over });
+  // RN-PLA-07: sem nome; o servidor gera.
+  const input = (over: Record<string, unknown> = {}) => ({ unitId: UNIT, modalityId: JIU, valueCents: 15000, weeklyFrequency: 2, validOtherUnits: true, ...over });
 
   it("contrato declara as rotas novas e os esquemas", () => {
     for (const [path, method] of [["/plans", "post"], ["/plans/options", "get"], ["/plans/{id}", "put"], ["/plans/{id}/value-impact", "get"], ["/plans/{id}/deactivate", "post"], ["/plans/{id}/activate", "post"]] as const) {
       expect(openapi.paths[path][method], `${method} ${path}`).toBeDefined();
     }
     expect(openapi.components.schemas.PlanInput.properties.valueCents.maximum).toBe(99999999);
-    expect(Object.keys(openapi.components.schemas.PlanOptions.properties)).toEqual(["crossUnitTraining", "units"]);
+    expect(Object.keys(openapi.components.schemas.PlanOptions.properties)).toEqual(["crossUnitTraining", "ageRanges", "units"]);
+    expect(openapi.components.schemas.PlanInput.properties.name).toBeUndefined();
+    expect(openapi.components.schemas.PlanInput.properties.weeklyFrequency.enum).toEqual([1, 2, 3]);
+    expect(openapi.components.schemas.PlanRow.required).toContain("ageRange");
+    expect(openapi.paths["/plans"].get.parameters.map((p: { name?: string }) => p.name)).toContain("validOtherUnits");
     expect(Object.keys(openapi.components.schemas.PlanValueImpact.properties)).toEqual(["studentsAffected", "effectiveFrom", "unpaidCharges", "paidFutureCharges"]);
   });
 
@@ -104,21 +109,34 @@ describe("janela de plano x OpenAPI (RF-PLA-03, CA17)", () => {
     expect(Object.keys(options).sort()).toEqual([...openapi.components.schemas.PlanOptions.required].sort());
     expect(options.crossUnitTraining).toBe("plan");
     expect(options.units.map((u: { id: string }) => u.id)).toEqual([UNIT]);
+    expect(options.ageRanges.map((a: { name: string }) => a.name)).toEqual(["Infantil", "Juvenil", "Adulto"]);
+    const infantil = options.ageRanges[0].id;
 
-    const created = await send("", "POST", input());
+    const created = await send("", "POST", input({ name: "Qualquer coisa" }));
     expect(created.status).toBe(201);
     const row = await created.json();
     expect(Object.keys(row).sort()).toEqual([...openapi.components.schemas.PlanRow.required].sort());
-    expect(row).toMatchObject({ name: "Mensal 2x", valueCents: 15000, status: "ACTIVE", studentsUsing: 0, validOtherUnits: true });
-    expect((await send("", "POST", input({ name: "MENSAL 2X" }))).status).toBe(409);
+    expect(row).toMatchObject({ name: "Jiu-Jitsu · 2x por semana", ageRange: null, valueCents: 15000, status: "ACTIVE", studentsUsing: 0, validOtherUnits: true });
+    const taken = await send("", "POST", input());
+    expect(taken.status).toBe(409);
+    expect((await taken.json()).fields ?? []).toEqual([]);
+    const kids = await send("", "POST", input({ ageRangeId: infantil, weeklyFrequency: 1, validOtherUnits: false }));
+    expect(kids.status).toBe(201);
+    expect(await kids.json()).toMatchObject({ name: "Jiu-Jitsu · 1x por semana · Infantil", ageRange: { id: infantil, name: "Infantil" } });
 
-    for (const bad of [{ name: "A" }, { valueCents: 0 }, { valueCents: 100000000 }, { valueCents: 1.5 }, { weeklyFrequency: 4 }, { modalityId: "x" }]) {
-      expect((await send("", "POST", input({ name: "Outro", ...bad }))).status, JSON.stringify(bad)).toBe(400);
+    for (const bad of [{ valueCents: 0 }, { valueCents: 100000000 }, { valueCents: 1.5 }, { weeklyFrequency: 4 }, { weeklyFrequency: 0 }, { ageRangeId: crypto.randomUUID() }, { modalityId: "x" }]) {
+      expect((await send("", "POST", input({ weeklyFrequency: 3, ...bad }))).status, JSON.stringify(bad)).toBe(400);
     }
 
-    const edited = await send(`/${row.id}`, "PUT", input({ name: "Mensal 3x", valueCents: 18000, weeklyFrequency: null, unpaidCharges: "ADJUST", paidFutureDifference: true }));
+    const yes = await (await fetch("/api/v1/plans?validOtherUnits=true")).json();
+    expect(yes.items.map((r: { id: string }) => r.id)).toContain(row.id);
+    expect(yes.items.every((r: { validOtherUnits: boolean }) => r.validOtherUnits)).toBe(true);
+    expect((await fetch("/api/v1/plans?validOtherUnits=talvez")).status).toBe(400);
+
+    const edited = await send(`/${row.id}`, "PUT", input({ valueCents: 18000, weeklyFrequency: 3, unpaidCharges: "ADJUST", paidFutureDifference: true }));
     expect(edited.status).toBe(200);
-    expect(await edited.json()).toMatchObject({ name: "Mensal 3x", valueCents: 18000, weeklyFrequency: null });
+    expect(await edited.json()).toMatchObject({ name: "Jiu-Jitsu · 3x por semana", valueCents: 18000, weeklyFrequency: 3 });
+    expect((await send(`/${row.id}`, "PUT", input({ weeklyFrequency: 1, ageRangeId: infantil }))).status).toBe(409);
     expect((await send(`/${row.id}`, "PUT", input({ unitId: "00000000-0000-0000-0000-000000000022" }))).status).toBe(400);
     expect((await send(`/${row.id}`, "PUT", input({ unpaidCharges: "X" }))).status).toBe(400);
 

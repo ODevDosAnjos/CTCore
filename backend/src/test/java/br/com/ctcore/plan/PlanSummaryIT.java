@@ -48,11 +48,18 @@ class PlanSummaryIT extends OrganizationBase {
         return id;
     }
 
+    /** Cada plano ganha uma faixa etária própria: a unidade tem um só ativo por modalidade, frequência e faixa (RN-PLA-07, #653). */
     private UUID plan(Tenant t, UUID unit, String name, long cents, String status) {
         UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, ?)",
-                id, t.orgId(), unit, modality("Judô"), name, Modalities.normalize(name), cents, status);
+        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                id, t.orgId(), unit, modality("Judô"), br.com.ctcore.student.EnrollmentFixtures.planAgeRange(adminJdbc(), t.orgId(), id), name,
+                Modalities.normalize(name), cents, status);
         return id;
+    }
+
+    private void bare(Tenant t, long cents, String status) {
+        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) values (?, ?, ?, ?, 'Judô · Livre', 'judo · livre', ?, ?)",
+                UUID.randomUUID(), t.orgId(), t.unitId(), modality("Judô"), cents, status);
     }
 
     @Test
@@ -181,9 +188,9 @@ class PlanSummaryIT extends OrganizationBase {
     void schema() {
         var t = tenant();
         assertThatThrownBy(() -> plan(t, t.unitId(), "Zero", 0, "ACTIVE")).hasMessageContaining("value_cents");
-        plan(t, t.unitId(), "Mensal", 10000, "ACTIVE");
-        assertThatThrownBy(() -> plan(t, t.unitId(), "Mensal", 12000, "ACTIVE")).hasMessageContaining("plan_unit_modality_name");
-        plan(t, t.unitId(), "Mensal", 9000, "INACTIVE");
+        bare(t, 10000, "ACTIVE");
+        assertThatThrownBy(() -> bare(t, 12000, "ACTIVE")).hasMessageContaining("plan_unit_offer");
+        bare(t, 9000, "INACTIVE");
         assertThat(adminJdbc().queryForObject("select count(*) from information_schema.columns where table_name = 'plan' "
                 + "and (column_name ilike '%attend%' or column_name ilike '%presen%' or column_name ilike '%lesson%' or column_name ilike '%done%')",
                 Integer.class)).isZero();

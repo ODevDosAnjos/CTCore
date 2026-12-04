@@ -23,12 +23,17 @@ const options = (cross: PlanOptions["crossUnitTraining"] = "plan"): PlanOptions 
     { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu" }, { id: "m2", name: "Judô" }] },
     { id: "u2", name: "Norte", modalities: [{ id: "m2", name: "Judô" }] },
   ],
+  ageRanges: [
+    { id: "a1", name: "Infantil" },
+    { id: "a3", name: "Adulto" },
+  ],
 });
 const plan = (over: Partial<PlanRow> = {}): PlanRow => ({
   id: "p1",
   unit: { id: "u1", name: "Centro" },
   modality: { id: "m1", name: "Jiu-Jitsu" },
-  name: "Mensal 2x",
+  ageRange: null,
+  name: "Jiu-Jitsu · 2x por semana",
   valueCents: 15000,
   weeklyFrequency: 2,
   validOtherUnits: false,
@@ -55,7 +60,7 @@ function setup(opts: { cross?: PlanOptions["crossUnitTraining"]; optionsResponse
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
-    http.get("/api/v1/plans/summary", () => HttpResponse.json({ plans: { active: 1, inactive: 0, studentsUsing: 58, minValueCents: 15000, maxValueCents: 15000 }, benefits: { active: 0, high: 0 } })),
+
     http.get("/api/v1/plans", () => {
       listCalls += 1;
       return HttpResponse.json({ items: rows, page: 1, size: 25, total: rows.length });
@@ -69,7 +74,7 @@ function setup(opts: { cross?: PlanOptions["crossUnitTraining"]; optionsResponse
     http.post("/api/v1/plans", async ({ request }) => {
       sent.push({ method: "POST", url: "/plans", body: (await request.json()) as Record<string, unknown> });
       if (opts.post) return opts.post();
-      return HttpResponse.json(plan({ id: "n1", name: "Novo" }), { status: 201 });
+      return HttpResponse.json(plan({ id: "n1", name: "Judô · 3x por semana" }), { status: 201 });
     }),
     http.put("/api/v1/plans/p1", async ({ request }) => {
       sent.push({ method: "PUT", url: "/plans/p1", body: (await request.json()) as Record<string, unknown> });
@@ -89,7 +94,7 @@ function setup(opts: { cross?: PlanOptions["crossUnitTraining"]; optionsResponse
 
 const dialog = () => screen.findByRole("dialog");
 const openEdit = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole("button", { name: "Editar o plano Mensal 2x" }));
+  await user.click(await screen.findByRole("button", { name: "Editar o plano Jiu-Jitsu · 2x por semana" }));
   return within(await dialog());
 };
 
@@ -101,11 +106,30 @@ beforeEach(() => {
 describe("PlanFormDialog · novo plano (R7)", () => {
   afterEach(() => setDeviceNarrow(false));
 
+  it("CA12: Judô, Livre e Infantil mostram o nome gerado; sem campo Nome; valor vazio R$ 0,00; frequência com 1x; Sim e Não", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText("Jiu-Jitsu · 2x por semana");
+    await user.click(screen.getByRole("button", { name: "Novo plano" }));
+    const d = within(await dialog());
+    await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
+    expect(d.getByRole("status", { name: "Nome do plano" })).toHaveTextContent("Escolha a modalidade para ver o nome");
+    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m2");
+    await user.selectOptions(d.getByLabelText("Frequência"), "");
+    await user.selectOptions(d.getByLabelText("Faixa etária"), "a1");
+    expect(d.getByRole("status", { name: "Nome do plano" })).toHaveTextContent("Judô · Livre · Infantil");
+    expect(d.queryByRole("textbox", { name: /^Nome/ })).toBeNull();
+    expect(d.getByLabelText(/^Valor mensal/)).toHaveAttribute("placeholder", "R$ 0,00");
+    expect(within(d.getByLabelText("Frequência")).getAllByRole("option").map((o) => o.textContent)).toContain("1x por semana");
+    const other = within(d.getByRole("radiogroup", { name: "Vale em outras unidades" }));
+    expect(other.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["Sim", "Não"]);
+  });
+
   it("CA6, CA9: abre com Unidade e Modalidade escolhíveis, sem Valor atual nem Última alteração; erros no campo sem chamar a API; salvar envia centavos, fecha e recarrega", async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText("Mensal 2x");
-    await user.click((await screen.findAllByRole("button", { name: "Novo plano" }))[0]);
+    await screen.findByText("Jiu-Jitsu · 2x por semana");
+    await user.click(await screen.findByRole("button", { name: "Novo plano" }));
     const d = within(await dialog());
     const modality = await d.findByLabelText(/^Modalidade/);
     expect(d.queryByLabelText("Valor atual")).toBeNull();
@@ -115,32 +139,28 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     expect(modality).toBeEnabled();
     expect(within(modality).getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha", "Judô"]);
     await user.selectOptions(d.getByLabelText(/^Unidade/), "u1");
-    await user.type(d.getByLabelText(/^Nome/), "A");
     await user.click(d.getByRole("button", { name: "Criar plano" }));
     expect(await d.findByText("Escolha a modalidade.")).toBeInTheDocument();
-    expect(d.getByText("Informe um nome de 2 a 60 caracteres.")).toBeInTheDocument();
     expect(d.getByText("Informe um valor de R$ 0,01 a R$ 999.999,99.")).toBeInTheDocument();
     expect(sent).toEqual([]);
 
     await user.selectOptions(modality, "m2");
     expect(d.queryByText("Escolha a modalidade.")).toBeNull(); // CA14: o erro some ao corrigir, sem novo envio
-    await user.type(d.getByLabelText(/^Nome/), "bc");
-    expect(d.queryByText("Informe um nome de 2 a 60 caracteres.")).toBeNull();
     await user.type(d.getByLabelText(/^Valor mensal/), "123450");
     await user.selectOptions(d.getByLabelText("Frequência"), "3");
-    await user.click(d.getByRole("switch", { name: "Vale também nas outras unidades" }));
+    await user.click(d.getByRole("radio", { name: "Sim" }));
     const before = listCalls;
     await user.click(d.getByRole("button", { name: "Criar plano" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(sent).toEqual([{ method: "POST", url: "/plans", body: { name: "Abc", valueCents: 123450, weeklyFrequency: 3, validOtherUnits: true, unitId: "u1", modalityId: "m2" } }]);
+    expect(sent).toEqual([{ method: "POST", url: "/plans", body: { ageRangeId: null, valueCents: 123450, weeklyFrequency: 3, validOtherUnits: true, unitId: "u1", modalityId: "m2" } }]);
     await waitFor(() => expect(listCalls).toBeGreaterThan(before));
   });
 
   it("CA6: o valor mensal não passa de R$ 999.999,99", async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText("Mensal 2x");
-    await user.click((await screen.findAllByRole("button", { name: "Novo plano" }))[0]);
+    await screen.findByText("Jiu-Jitsu · 2x por semana");
+    await user.click(await screen.findByRole("button", { name: "Novo plano" }));
     const d = within(await dialog());
     const value = d.getByLabelText(/^Valor mensal/);
     await user.type(value, "999999999");
@@ -149,32 +169,30 @@ describe("PlanFormDialog · novo plano (R7)", () => {
 
   it("CA9: 400 do servidor mostra o erro no campo e a janela continua aberta", async () => {
     const user = userEvent.setup();
-    setup({ post: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "name", message: "de 2 a 60 caracteres" }] }, { status: 400 }) });
-    await screen.findByText("Mensal 2x");
-    await user.click((await screen.findAllByRole("button", { name: "Novo plano" }))[0]);
+    setup({ post: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "ageRangeId", message: "escolha uma faixa etária da organização" }] }, { status: 400 }) });
+    await screen.findByText("Jiu-Jitsu · 2x por semana");
+    await user.click(await screen.findByRole("button", { name: "Novo plano" }));
     const d = within(await dialog());
     await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
     await user.selectOptions(d.getByLabelText(/^Modalidade/), "m1");
-    await user.type(d.getByLabelText(/^Nome/), "Plano");
     await user.type(d.getByLabelText(/^Valor mensal/), "10000");
     await user.click(d.getByRole("button", { name: "Criar plano" }));
-    const field = await d.findByText("de 2 a 60 caracteres");
-    expect(d.getByLabelText(/^Nome/)).toHaveAccessibleDescription(field.textContent!);
+    const field = await d.findByText("escolha uma faixa etária da organização");
+    expect(d.getByLabelText("Faixa etária")).toHaveAccessibleDescription(field.textContent!);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("CA9: 409 de nome repetido mostra a mensagem no alto da janela e ela não fecha", async () => {
+  it("CA13: 409 da mesma combinação ativa mostra a mensagem no alto da janela e ela não fecha", async () => {
     const user = userEvent.setup();
     setup({ post: () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 }) });
-    await screen.findByText("Mensal 2x");
-    await user.click((await screen.findAllByRole("button", { name: "Novo plano" }))[0]);
+    await screen.findByText("Jiu-Jitsu · 2x por semana");
+    await user.click(await screen.findByRole("button", { name: "Novo plano" }));
     const d = within(await dialog());
     await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
     await user.selectOptions(d.getByLabelText(/^Modalidade/), "m1");
-    await user.type(d.getByLabelText(/^Nome/), "Plano");
     await user.type(d.getByLabelText(/^Valor mensal/), "10000");
     await user.click(d.getByRole("button", { name: "Criar plano" }));
-    expect(await d.findByRole("alert")).toHaveTextContent("Já existe um plano ativo com este nome");
+    expect(await d.findByRole("alert")).toHaveTextContent("Já existe um plano ativo com esta modalidade, frequência e faixa etária nesta unidade. Nada foi alterado.");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
@@ -184,7 +202,7 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     const user = userEvent.setup();
     setup();
     const d = await openEdit(user);
-    expect(await d.findByLabelText(/^Nome/)).toHaveValue("Mensal 2x");
+    expect(await d.findByRole("status", { name: "Nome do plano" })).toHaveTextContent("Jiu-Jitsu · 2x por semana");
     expect(d.getByLabelText("Valor atual")).toBeDisabled();
     expect(d.getByLabelText("Valor atual")).toHaveValue("R$ 150,00");
     expect(d.getByLabelText(/^Novo valor/)).toHaveValue("R$ 150,00");
@@ -194,14 +212,13 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     expect(d.getByLabelText("Modalidade")).toBeDisabled();
     expect(d.getByText("Unidade: Centro")).toBeInTheDocument();
     expect(await d.findByText(/Última alteração em 12\/09\/2026 .* por Marcos Leão/)).toBeInTheDocument();
-    expect(d.getByRole("switch", { name: "Vale também nas outras unidades" })).toBeInTheDocument();
-    expect(d.getByText('A organização usa "Depende do plano" para treinar em outra unidade')).toBeInTheDocument();
+    expect(d.getByRole("radio", { name: "Não" })).toBeChecked();
     expect(d.queryByText(/serão afetados/)).toBeNull();
-    await user.clear(d.getByLabelText(/^Nome/));
-    await user.type(d.getByLabelText(/^Nome/), "Mensal 3x");
+    await user.selectOptions(d.getByLabelText("Faixa etária"), "a3");
+    expect(d.getByRole("status", { name: "Nome do plano" })).toHaveTextContent("Jiu-Jitsu · 2x por semana · Adulto");
     await user.click(d.getByRole("button", { name: "Salvar plano" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(sent).toEqual([{ method: "PUT", url: "/plans/p1", body: { name: "Mensal 3x", valueCents: 15000, weeklyFrequency: 2, validOtherUnits: false } }]);
+    expect(sent).toEqual([{ method: "PUT", url: "/plans/p1", body: { ageRangeId: "a3", valueCents: 15000, weeklyFrequency: 2, validOtherUnits: false } }]);
     expect(impactCalls).toEqual([]);
   });
 
@@ -249,12 +266,12 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     expect(sent[0].body).toMatchObject({ valueCents: 18000, unpaidCharges: "KEEP", paidFutureDifference: false });
   });
 
-  it("CA7: com allowed ou denied não há interruptor e a nota da política aparece", async () => {
+  it("CA14: com allowed ou denied não há o controle Sim ou Não e a nota da política aparece", async () => {
     const user = userEvent.setup();
     const view = setup({ cross: "allowed" });
     const d = await openEdit(user);
     expect(await d.findByText(/permite treinar em outra unidade em todos os planos/)).toBeInTheDocument();
-    expect(d.queryByRole("switch")).toBeNull();
+    expect(d.queryByRole("radiogroup", { name: "Vale em outras unidades" })).toBeNull();
     view.unmount();
     setup({ cross: "denied" });
     expect(await (await openEdit(user)).findByText(/não permite treinar em outra unidade em nenhum plano/)).toBeInTheDocument();
@@ -266,7 +283,7 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     const d = await openEdit(user);
     await user.click(await d.findByRole("button", { name: "Desativar plano" }));
     const c = within(await screen.findByRole("dialog", { name: "Desativar plano" }));
-    expect(c.getByText("Jiu-Jitsu · Mensal 2x · R$ 150,00")).toBeInTheDocument();
+    expect(c.getByText(/Jiu-Jitsu · 2x por semana · R\$ 150,00/)).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Editar plano" })).toBeNull();
   });
 
@@ -276,21 +293,21 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => (release = r));
     setup({ optionsResponse: async () => (fail ? (await gate, HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })) : HttpResponse.json(options())) });
-    await screen.findByText("Mensal 2x");
-    await user.click((await screen.findAllByRole("button", { name: "Novo plano" }))[0]);
+    await screen.findByText("Jiu-Jitsu · 2x por semana");
+    await user.click(await screen.findByRole("button", { name: "Novo plano" }));
     expect(within(await dialog()).getByText("Carregando...")).toBeInTheDocument();
     release();
     const retry = await within(screen.getByRole("dialog")).findByRole("button", { name: "Tentar de novo" });
     fail = false;
     await user.click(retry);
-    expect(await within(screen.getByRole("dialog")).findByLabelText(/^Nome/)).toBeInTheDocument();
+    expect(await within(screen.getByRole("dialog")).findByLabelText(/^Modalidade/)).toBeInTheDocument();
   });
 
   it("CA15: 403 nas opções mostra o estado de sem permissão", async () => {
     const user = userEvent.setup();
     setup({ optionsResponse: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    await screen.findByText("Mensal 2x");
-    await user.click((await screen.findAllByRole("button", { name: "Novo plano" }))[0]);
+    await screen.findByText("Jiu-Jitsu · 2x por semana");
+    await user.click(await screen.findByRole("button", { name: "Novo plano" }));
     expect(await within(await dialog()).findByText("Você não tem acesso")).toBeInTheDocument();
   });
 

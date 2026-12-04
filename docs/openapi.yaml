@@ -2406,6 +2406,7 @@ paths:
         - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, INACTIVE] } }
+        - { name: validOtherUnits, in: query, required: false, description: 'Só os planos que valem (`true`) ou não (`false`) em outras unidades; outro valor 400.', schema: { type: string, enum: ['true', 'false'] } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
       responses:
@@ -2418,9 +2419,10 @@ paths:
     post:
       summary: Cria o plano (RF-PLA-03). Coordenador e Administrador.
       description: |
-        Cria plano mensal ativo numa unidade ativa, com modalidade ativa na unidade. `name` de 2 a 60 caracteres; `valueCents` inteiro de 1 a
-        99999999; `weeklyFrequency` 2, 3 ou nulo (livre), só informativo (RN-PLA-02). Nome repetido entre os ativos da mesma unidade e modalidade
-        (sem acento nem caixa): 409. O Administrador só cria em unidade dele (senão 403). `validOtherUnits` só vale com `crossUnitTraining`
+        Cria plano mensal ativo numa unidade ativa, com modalidade ativa na unidade. O nome é gerado pelo servidor (RN-PLA-07): "<Modalidade> · <n>x por
+        semana" ou "<Modalidade> · Livre", mais " · <Faixa etária>" quando há `ageRangeId`; `name` enviado é ignorado. `ageRangeId` opcional, faixa etária
+        da organização (senão 400 em `ageRangeId`); `valueCents` inteiro de 1 a 99999999; `weeklyFrequency` 1, 2, 3 ou nulo (livre), só informativo
+        (RN-PLA-02). Outro plano ativo na unidade com a mesma modalidade, frequência e faixa etária: 409 `CONFLICT` sem campo. O Administrador só cria em unidade dele (senão 403). `validOtherUnits` só vale com `crossUnitTraining`
         `plan` na organização; nos outros casos o servidor grava `false`. Grava a primeira linha do histórico de valor e `plan.created`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
@@ -2441,7 +2443,7 @@ paths:
         `plans` traz `active`, `inactive`, `studentsUsing` e a faixa de valores (`minValueCents`, `maxValueCents`, só dos planos ativos; nulos sem plano
         ativo); `benefits` traz `active` e `high`. `studentsUsing` vale 0 até a matrícula alimentar a contagem; `benefits` conta os benefícios ativos não vencidos e, entre eles, os altos (RF-BEN-01). O Coordenador vê todas as unidades ou a de
         `unitId`; o Administrador, as dele (`unitId` fora do alcance devolve resumo zerado). Professor, Aluno e Responsável recebem 403. Só leitura:
-        não grava auditoria.
+        não grava auditoria. A tela de planos deixou de usar esta rota (#653).
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
@@ -2455,8 +2457,8 @@ paths:
     get:
       summary: Opções da janela de plano (RF-PLA-03). Coordenador e Administrador.
       description: |
-        Unidades ativas do alcance, cada uma com as modalidades ativas que oferece, e `crossUnitTraining` da organização (`plan`, `allowed` ou
-        `denied`; RN-ORG-13). Só leitura: não grava auditoria.
+        Unidades ativas do alcance, cada uma com as modalidades ativas que oferece, `crossUnitTraining` da organização (`plan`, `allowed` ou
+        `denied`; RN-ORG-13) e `ageRanges`, as faixas etárias da organização por idade mínima (RN-PLA-07). Só leitura: não grava auditoria.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
@@ -2481,8 +2483,9 @@ paths:
     put:
       summary: Altera o plano (RF-PLA-03). Coordenador e Administrador.
       description: |
-        Altera `name`, `valueCents`, `weeklyFrequency` e `validOtherUnits`; `unitId` e `modalityId`, se enviados, têm de ser os atuais (senão 400).
-        Plano desativado: 409. Id de outra organização ou fora do alcance: 404. Com valor diferente, grava nova linha de histórico e aceita
+        Altera `ageRangeId`, `valueCents`, `weeklyFrequency` e `validOtherUnits` e gera o nome de novo (RN-PLA-07; `name` enviado é ignorado); `unitId`
+        e `modalityId`, se enviados, têm de ser os atuais (senão 400). Plano desativado: 409. Outro plano ativo na unidade com a mesma modalidade,
+        frequência e faixa etária: 409 `CONFLICT` sem campo, nada muda. Id de outra organização ou fora do alcance: 404. Com valor diferente, grava nova linha de histórico e aceita
         `unpaidCharges` (`KEEP` padrão, `ADJUST`) e `paidFutureDifference` (`false` padrão); as escolhas vão para a auditoria `plan.updated`
         e, até haver cobrança, nenhuma cobrança é alterada. Sem mudança de valor as escolhas são ignoradas. Não há rota de exclusão.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -2538,7 +2541,7 @@ paths:
     post:
       summary: Reativa o plano (RN-PLA-06). Coordenador e Administrador.
       description: |
-        Volta `status` para `ACTIVE`. Com outro plano ativo de mesmo nome na unidade e modalidade, 409. Repetir responde 200 sem mudar nem
+        Volta `status` para `ACTIVE`. Com outro plano ativo na unidade com a mesma modalidade, frequência e faixa etária, 409 (RN-PLA-07). Repetir responde 200 sem mudar nem
         auditar. Grava `plan.activated`. Sem corpo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -5203,14 +5206,15 @@ components:
                 inactive: { type: integer, minimum: 0 }
     PlanRow:
       type: object
-      required: [id, unit, modality, name, valueCents, weeklyFrequency, validOtherUnits, studentsUsing, status]
+      required: [id, unit, modality, ageRange, name, valueCents, weeklyFrequency, validOtherUnits, studentsUsing, status]
       properties:
         id: { type: string, format: uuid }
         unit: { $ref: '#/components/schemas/ClassRef' }
         modality: { $ref: '#/components/schemas/ClassRef' }
-        name: { type: string }
+        ageRange: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Faixa etária do plano; nula quando não há (RN-PLA-07). }
+        name: { type: string, description: 'Gerado pelo servidor (RN-PLA-07): "<Modalidade> · <n>x por semana" ou "<Modalidade> · Livre", mais " · <Faixa etária>".' }
         valueCents: { type: integer, format: int64 }
-        weeklyFrequency: { type: integer, nullable: true, enum: [2, 3], description: Nulo é livre; só informativo. }
+        weeklyFrequency: { type: integer, nullable: true, enum: [1, 2, 3], description: Nulo é livre; só informativo. }
         validOtherUnits: { type: boolean }
         studentsUsing: { type: integer }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
@@ -5312,21 +5316,25 @@ components:
             items: { type: array, items: { $ref: '#/components/schemas/PlanRow' } }
     PlanInput:
       type: object
-      required: [name, valueCents]
+      required: [valueCents]
       properties:
         unitId: { type: string, format: uuid, description: 'Obrigatório ao criar; ao editar, se enviado, tem de ser o atual.' }
         modalityId: { type: string, format: uuid, description: 'Obrigatório ao criar; ao editar, se enviado, tem de ser o atual.' }
-        name: { type: string, minLength: 2, maxLength: 60 }
+        ageRangeId: { type: string, format: uuid, nullable: true, description: 'Faixa etária da organização (`PlanOptions.ageRanges`); nula é sem faixa. Entra no nome gerado.' }
         valueCents: { type: integer, format: int64, minimum: 1, maximum: 99999999 }
-        weeklyFrequency: { type: integer, nullable: true, enum: [2, 3], description: Nulo é livre; só informativo. }
+        weeklyFrequency: { type: integer, nullable: true, enum: [1, 2, 3], description: Nulo é livre; só informativo. }
         validOtherUnits: { type: boolean, description: 'Ignorado (grava falso) quando `crossUnitTraining` não é `plan`.' }
         unpaidCharges: { type: string, enum: [KEEP, ADJUST], default: KEEP, description: 'Só no PUT com valor diferente (RN-PLA-05).' }
         paidFutureDifference: { type: boolean, default: false, description: 'Só no PUT com valor diferente (RN-PLA-05).' }
     PlanOptions:
       type: object
-      required: [crossUnitTraining, units]
+      required: [crossUnitTraining, units, ageRanges]
       properties:
         crossUnitTraining: { type: string, enum: [plan, allowed, denied] }
+        ageRanges:
+          type: array
+          description: Faixas etárias da organização, por idade mínima (RN-PLA-07).
+          items: { $ref: '#/components/schemas/ClassRef' }
         units:
           type: array
           items:
