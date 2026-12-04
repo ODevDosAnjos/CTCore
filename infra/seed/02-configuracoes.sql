@@ -6,8 +6,8 @@ select md5('ctcore-seed-org-' || n)::uuid,
 from generate_series(1, 2) as n
 on conflict do nothing;
 
-insert into unit (id, organization_id, name, short_name)
-select md5('ctcore-seed-unit-' || u.n)::uuid, md5('ctcore-seed-org-' || u.org)::uuid, u.name, u.short_name
+insert into unit (id, organization_id, name, short_name, created_at)
+select md5('ctcore-seed-unit-' || u.n)::uuid, md5('ctcore-seed-org-' || u.org)::uuid, u.name, u.short_name, now() - interval '2 years'
 from (values
     (1, 1, 'Maré Alta Tijuca', 'mare-alta-tijuca'),
     (2, 2, 'Ponte Azul Icaraí', 'ponte-azul-icarai'),

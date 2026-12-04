@@ -82,6 +82,18 @@ const ready = () => screen.findByRole("heading", { name: "Cobranças", level: 1 
 const tableRow = (name: string) => screen.getAllByText(name).map((e) => e.closest("tr")).find(Boolean)!;
 
 describe("ChargesPage (RF-COB-01)", () => {
+  it("#652 CA1: o cabeçalho tem Recebimentos do dia, Prévia da geração e Ver atrasados no mesmo formato; a linha das abas não repete Ver atrasados", async () => {
+    setup();
+    await ready();
+    await screen.findAllByText("Ana Souza");
+    const header = screen.getByRole("heading", { name: "Cobranças", level: 1 }).closest("header")!;
+    const links = ["Recebimentos do dia", "Prévia da geração", "Ver atrasados"].map((name) => within(header).getByRole("link", { name }));
+    expect(links[2]).toHaveAttribute("href", "/cobrancas/atrasados");
+    expect(new Set(links.map((l) => l.className)).size).toBe(1);
+    expect(links.every((l) => l.querySelector("svg"))).toBe(true);
+    expect(screen.getAllByRole("link", { name: "Ver atrasados" })).toHaveLength(1);
+  });
+
   it("CA6: colunas com aluno (foto ou avatar), referência em duas linhas, valor, vencimento, situação com dias, meio com valor pago e sem coluna Unidade; pede vencimento decrescente", async () => {
     setup();
     await ready();
@@ -194,12 +206,23 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(screen.getByRole("button", { name: "Pagas no mês, 7" })).toBeInTheDocument();
     expect(screen.getByText("1 de 30 cobranças")).toBeInTheDocument();
     expect(screen.getByText(/^R\$.*3\.600,00$/)).toBeInTheDocument();
-    expect(screen.getByText(/^Pago R\$.*180,90 · Em aberto R\$.*3\.419,10$/)).toBeInTheDocument();
-    // RNF-51 (R11): os totais são a última linha da tabela, sob as colunas (a soma sob Valor, Pago e Em aberto à direita), em formato brasileiro.
-    const foot = within(screen.getByRole("table")).getAllByRole("row").at(-1)!;
+    // RNF-51 (R11), CA3 da issue 652: os totais são a última linha da tabela, cada um sob a sua coluna: total sob Valor, Em aberto sob Situação e Pago sob Meio.
+    const table = screen.getByRole("table");
+    const foot = within(table).getAllByRole("row").at(-1)!;
     expect(foot.closest("tfoot")).not.toBeNull();
-    expect(within(foot).getByText(/^R\$.*3\.600,00$/)).toHaveClass("text-right");
-    expect(within(foot).getByText(/Pago R\$.*180,90/)).toHaveClass("text-right");
+    const headers = within(table).getAllByRole("columnheader").map((h) => h.textContent);
+    const at = (label: string) => {
+      let col = 0;
+      for (const cell of Array.from(foot.querySelectorAll("td"))) {
+        if (col === headers.indexOf(label)) return cell;
+        col += cell.colSpan;
+      }
+      throw new Error(label);
+    };
+    expect(at("Valor")).toHaveTextContent(/^R\$.*3\.600,00$/);
+    expect(at("Situação")).toHaveTextContent(/^Em aberto R\$.*3\.419,10$/);
+    expect(at("Meio")).toHaveTextContent(/^Pago R\$.*180,90$/);
+    for (const label of ["Valor", "Situação", "Meio"]) expect(at(label)).toHaveClass("text-right", "tabular-nums");
     expect(screen.getByText("26–30 de 30")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Vence hoje, 2" }));
     await waitFor(() => expect(calls.at(-1)!.get("quick")).toBe("DUE_TODAY"));
@@ -426,11 +449,10 @@ describe("botões de criação (RF-COB-07, CA1, CA2)", () => {
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
   });
 
-  it("R13, D2: o atalho Em conferência ligado mostra o link para a conferência; o link Ver atrasados leva à tela de lembretes", async () => {
+  it("R13, D2: o atalho Em conferência ligado mostra o link para a conferência", async () => {
     setup("COORDINATOR", undefined, "/cobrancas?quick=IN_REVIEW");
     await screen.findAllByText("Ana Souza");
     expect(screen.getByRole("link", { name: "Abrir conferência" })).toHaveAttribute("href", "/cobrancas/conferencia");
-    expect(screen.getByRole("link", { name: "Ver atrasados" })).toHaveAttribute("href", "/cobrancas/atrasados");
     cleanup();
     setup("COORDINATOR");
     await screen.findAllByText("Ana Souza");

@@ -117,6 +117,7 @@ export const casos: Caso[] = [
   { nome: "cobrancas-conferencia-janela", rota: "/cobrancas/conferencia", perfil: ana, passos: [{ clicar: "Conferir comprovante de Lucas" }] },
   { nome: "cobrancas-recebimentos", rota: "/cobrancas/recebimentos", perfil: admin },
   { nome: "cobrancas-previa", rota: "/cobrancas/previa", perfil: admin },
+  { nome: "cobrancas-previa-alunos", rota: "/cobrancas/previa", perfil: admin, passos: [{ clicar: "Ver alunos" }] }, // issue 652: "Ver alunos" em colunas, com os valores alinhados
   { nome: "pedidos", rota: "/pedidos", perfil: ana },
   { nome: "pedido-recusar", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }] }, // #471: primeira linha (troca de turma)
   { nome: "pedidos-aviso", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md

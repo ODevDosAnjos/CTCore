@@ -291,7 +291,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 787 | RNF-57 · Retirar o "Em breve" de todas as telas | issue #787 | Sprint 10.5 | #786 | agente | feito |
 | 788 | RNF-59 · Tela, gaveta e janela: ficha do aluno e formulários longos como tela | issue #788 | Sprint 10.5 | #650, #786 | agente | feito |
 | 651 | RN-COB-01/02 · Vencimento único por unidade e geração mensal no dia 1º | issue #651 | Sprint 10.5 | — | agente | feito |
-| 652 | RF-COB-01 a 08 · Cobranças e pagamentos: ordem, criado por, painel, recibo e calendário | issue #652 | Sprint 10.5 | #646 a #650 | agente | a fazer |
+| 652 | RF-COB-01 a 08 · Cobranças e pagamentos: ordem, criado por, painel, recibo e calendário | issue #652 | Sprint 10.5 | #646 a #650 | agente | feito |
 | 653 | RN-PLA-07 · Planos com nome gerado e tela só de planos | issue #653 | Sprint 10.5 | #647 | agente | a fazer |
 | 654 | RN-BEN-01 a 08 · Benefícios: sem benefício alto, editar em vez de substituir, cascata e limites | issue #654 | Sprint 10.5 | #647, #649 | agente | a fazer |
 | 656 | RN-TUR-01/02 · Turmas com nome gerado, variação e capacidade de 1 a 30 | issue #656 | Sprint 10.5 | #647 | agente | a fazer |

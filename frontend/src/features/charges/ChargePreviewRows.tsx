@@ -19,12 +19,71 @@ export function useSigned() {
   return (diff: number) => (diff === 0 ? t("charges.preview.same") : `${diff > 0 ? "+" : "−"} ${formatCurrency(Math.abs(diff))}`);
 }
 
-// Linha da prévia: aluno, modalidade, plano, desconto e valor; em 360 px empilha como cartão. Ações só quando a pessoa pode ajustar e a linha é ajustável.
-function Line({ line, canAdjust, onAct }: { line: PreviewLine; canAdjust: boolean; onAct: (kind: Action["kind"]) => void }) {
+// Cancelar a próxima e conceder benefício: só quando a pessoa pode ajustar e a linha é ajustável.
+function LineActions({ line, canAdjust, onAct }: { line: PreviewLine; canAdjust: boolean; onAct: (kind: Action["kind"]) => void }) {
   const { t } = useTranslation();
   const who = { student: line.student };
+  if (!canAdjust || !line.adjustable) return null;
   return (
-    <li className="flex flex-col gap-2 rounded-md border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-wrap gap-2 sm:justify-end">
+      <Button type="button" variant="outline" className="min-h-11" aria-label={t("charges.preview.cancel.open", who)} onClick={() => onAct("cancel")}>
+        {t("charges.preview.cancel.title")}
+      </Button>
+      <Button type="button" variant="outline" className="min-h-11" aria-label={t("charges.preview.benefit.open", who)} onClick={() => onAct("benefit")}>
+        {t("charges.preview.benefit.title")}
+      </Button>
+    </div>
+  );
+}
+
+// RF-COB-03 (issue 652): na tela larga, as linhas do dia em colunas, com os valores à direita e alinhados entre as linhas.
+function LinesTable({ id, lines, canAdjust, onAct }: { id: string; lines: PreviewLine[]; canAdjust: boolean; onAct: (line: PreviewLine, kind: Action["kind"]) => void }) {
+  const { t } = useTranslation();
+  return (
+    <table id={id} className="w-full rounded-md border bg-card text-sm">
+      <thead className="text-xs text-muted-foreground">
+        <tr>
+          <th scope="col" className={`${cell} font-semibold`}>
+            {t("charges.preview.columns.student")}
+          </th>
+          <th scope="col" className={`${cell} font-semibold`}>
+            {t("charges.preview.columns.plan")}
+          </th>
+          <th scope="col" className={`${num} font-semibold`}>
+            {t("charges.preview.columns.discount")}
+          </th>
+          <th scope="col" className={`${num} font-semibold`}>
+            {t("charges.preview.columns.amount")}
+          </th>
+          <th scope="col" className={cell}>
+            <span className="sr-only">{t("charges.preview.columns.actions")}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody className="divide-y">
+        {lines.map((l) => (
+          <tr key={l.modalityRowId + l.referenceMonth}>
+            <td className={`${cell} break-words font-medium`}>{l.student}</td>
+            <td className={`${cell} break-words text-muted-foreground`}>
+              {l.modality} · {l.plan}
+            </td>
+            <td className={num}>{l.discountCents > 0 ? `− ${formatCurrency(l.discountCents)}` : t("format.empty")}</td>
+            <td className={`${num} font-semibold`}>{formatCurrency(l.amountCents)}</td>
+            <td className={`${cell} text-right`}>
+              <LineActions line={l} canAdjust={canAdjust} onAct={(kind) => onAct(l, kind)} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+// Linha da prévia em 360 px: cartão com aluno, modalidade, plano, desconto e valor.
+function Line({ line, canAdjust, onAct }: { line: PreviewLine; canAdjust: boolean; onAct: (kind: Action["kind"]) => void }) {
+  const { t } = useTranslation();
+  return (
+    <li className="flex flex-col gap-2 rounded-md border bg-card p-3">
       <div className="min-w-0">
         <p className="break-words font-medium">{line.student}</p>
         <p className="break-words text-sm text-muted-foreground">
@@ -32,17 +91,8 @@ function Line({ line, canAdjust, onAct }: { line: PreviewLine; canAdjust: boolea
           {line.discountCents > 0 && ` · ${t("charges.preview.discount", { amount: formatCurrency(line.discountCents) })}`}
         </p>
       </div>
-      <p className="font-semibold">{formatCurrency(line.amountCents)}</p>
-      {canAdjust && line.adjustable && (
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" className="min-h-11" aria-label={t("charges.preview.cancel.open", who)} onClick={() => onAct("cancel")}>
-            {t("charges.preview.cancel.title")}
-          </Button>
-          <Button type="button" variant="outline" className="min-h-11" aria-label={t("charges.preview.benefit.open", who)} onClick={() => onAct("benefit")}>
-            {t("charges.preview.benefit.title")}
-          </Button>
-        </div>
-      )}
+      <p className="font-semibold tabular-nums">{formatCurrency(line.amountCents)}</p>
+      <LineActions line={line} canAdjust={canAdjust} onAct={onAct} />
     </li>
   );
 }
@@ -66,13 +116,16 @@ export function ChargePreviewRows({ data, canAdjust, previousMonth, onChanged }:
       if (!next.delete(dueOn)) next.add(dueOn);
       return next;
     });
-  const lines = (day: PreviewDay) => (
-    <ul id={`lines-${day.dueOn}`} className="flex flex-col gap-2">
-      {day.lines.map((l) => (
-        <Line key={l.modalityRowId + l.referenceMonth} line={l} canAdjust={canAdjust} onAct={(kind) => setAction({ kind, line: l })} />
-      ))}
-    </ul>
-  );
+  const lines = (day: PreviewDay) =>
+    narrow ? (
+      <ul id={`lines-${day.dueOn}`} className="flex flex-col gap-2">
+        {day.lines.map((l) => (
+          <Line key={l.modalityRowId + l.referenceMonth} line={l} canAdjust={canAdjust} onAct={(kind) => setAction({ kind, line: l })} />
+        ))}
+      </ul>
+    ) : (
+      <LinesTable id={`lines-${day.dueOn}`} lines={day.lines} canAdjust={canAdjust} onAct={(line, kind) => setAction({ kind, line })} />
+    );
   const view = (day: PreviewDay) => (
     <Button
       type="button"

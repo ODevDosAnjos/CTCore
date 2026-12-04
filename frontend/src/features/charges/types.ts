@@ -149,6 +149,9 @@ export interface DailyReceiptsPerson {
 }
 export interface DailyReceipts {
   date: string;
+  /** Hoje e a criação da unidade, no fuso dela: limites do calendário (issue 652). */
+  today: string;
+  since: string;
   totalCents: number;
   count: number;
   byMethod: { method: string; count: number; totalCents: number; feePassedCents: number }[];

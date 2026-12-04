@@ -2,13 +2,13 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/field";
+import { DateField } from "@/components/ui/date-field";
+import { Field, Select } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
-import { formatCurrency } from "@/lib/format";
-import { todayIso } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { longDate, methodRows, registrarRows, shiftDay, type MethodRow, type RegistrarRow } from "./receiptRows";
 import type { DailyReceipts } from "./types";
 import { useDailyReceipts } from "./useDailyReceipts";
@@ -110,16 +110,35 @@ function Summary({ data }: { data: DailyReceipts }) {
   );
 }
 
+type Bounds = { since: string; today: string };
+
 function Content() {
   const { t } = useTranslation();
   const scope = useUnitScope();
-  const [date, setDate] = useState(todayIso);
+  // Vazio: o hoje da unidade, que vem do servidor junto com os limites do calendário (D5 da issue 652).
+  const [date, setDate] = useState("");
+  const [typed, setTyped] = useState<string | null>(null);
   const [picked, setPicked] = useState("");
+  const [bounds, setBounds] = useState<Bounds>();
   // Com "todas as unidades" a rota não tem o que consultar; a pessoa escolhe uma da lista ao alcance.
   const all = scope.selected === ALL;
   const unitId = all ? picked || null : scope.selected;
   const { status, data, reload } = useDailyReceipts(unitId, date);
-  const today = todayIso();
+  // Os limites ficam os da última resposta, para o calendário não sumir enquanto o próximo dia carrega.
+  if (data && (data.since !== bounds?.since || data.today !== bounds?.today)) setBounds({ since: data.since, today: data.today });
+
+  const go = (day: string) => {
+    setTyped(null);
+    setDate(day);
+  };
+  const shown = date || bounds?.today || "";
+  const outOfRange = typed !== null && !!bounds && (typed < bounds.since || typed > bounds.today);
+  // Data fora da faixa (digitada) fica no campo com o aviso e não vira pedido.
+  const pick = (value: string) => {
+    if (!value) return;
+    if (bounds && (value < bounds.since || value > bounds.today)) setTyped(value);
+    else go(value);
+  };
 
   let body;
   if (!unitId) body = <EmptyState variant="card" title={t("charges.daily.pickUnit")} text={t("charges.daily.pickUnitText")} />;
@@ -129,29 +148,44 @@ function Content() {
   else if (data.count === 0) body = <EmptyState variant="card" title={t("charges.daily.empty")} text={t("charges.daily.emptyText")} />;
   else body = <Summary data={data} />;
 
-  const when = longDate(date);
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title={t("charges.daily.title")}
-        subtitle={t("charges.daily.subtitle", { date: when })}
+        subtitle={shown ? t("charges.daily.subtitle", { date: longDate(shown) }) : undefined}
         actions={
-          <>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => setDate(shiftDay(date, -1))}>
-              {t("charges.daily.previous")}
-            </Button>
-            {date !== today && (
-              <Button type="button" variant="outline" className="min-h-11" onClick={() => setDate(shiftDay(date, 1))}>
-                {t("charges.daily.next")}
-              </Button>
-            )}
-          </>
+          unitId &&
+          bounds && (
+            <>
+              {shown > bounds.since && (
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => go(shiftDay(shown, -1))}>
+                  {t("charges.daily.previous")}
+                </Button>
+              )}
+              <Field id="daily-date" label={t("charges.daily.date")} hideLabel alertError error={outOfRange ? t("charges.daily.outOfRange", { since: formatDate(bounds.since) }) : undefined}>
+                {(c) => <DateField {...c} className="min-h-11" value={typed ?? shown} min={bounds.since} max={bounds.today} onChange={(e) => pick(e.target.value)} />}
+              </Field>
+              {shown < bounds.today && (
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => go(shiftDay(shown, 1))}>
+                  {t("charges.daily.next")}
+                </Button>
+              )}
+            </>
+          )
         }
       />
       {all && (
         <label className="flex flex-col gap-1 text-sm font-medium">
           {t("charges.daily.unit")}
-          <Select className="w-auto" value={picked} onChange={(e) => setPicked(e.target.value)}>
+          <Select
+            className="w-auto"
+            value={picked}
+            onChange={(e) => {
+              setPicked(e.target.value);
+              setBounds(undefined);
+              go("");
+            }}
+          >
             <option value="">{t("charges.daily.chooseUnit")}</option>
             {scope.units.map((u) => (
               <option key={u.id} value={u.id}>
@@ -168,5 +202,6 @@ function Content() {
 
 // RF-COB-08: recebimentos do dia da unidade, sem caixa (RN-COB-12); a barreira de dados é o servidor.
 export function DailyReceiptsPage() {
-  return <Content />;
+  // Trocar de unidade na barra recomeça do hoje dela, com os limites dela.
+  return <Content key={useUnitScope().selected} />;
 }

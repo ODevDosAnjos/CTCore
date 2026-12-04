@@ -1371,7 +1371,9 @@ paths:
       description: |
         Pagamentos `CONFIRMED` cujo `paid_at`, no fuso da unidade, cai em `date` (AAAA-MM-DD, padrão hoje no fuso da unidade): total, quantidade, total por meio,
         total por pessoa que lançou (pagamento sem lançador, como o do portal, forma uma linha com `registeredBy` nulo) e a lista, da hora mais recente para a
-        mais antiga. Estornados ficam fora. `unitId` ausente ou malformado, `date` malformada ou futura: 400 com o campo. Unidade fora do alcance: resposta vazia.
+        mais antiga. Estornados ficam fora. `unitId` ausente ou malformado, `date` malformada, futura ou anterior à criação da unidade (no fuso dela): 400 com o campo.
+        `today` e `since` (hoje e a data de criação da unidade, no fuso dela) limitam o calendário da tela. Unidade fora do alcance: resposta vazia,
+        com `since` igual a `today` (não revela a data de criação).
         Só leitura: sem CSRF e sem auditoria.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -4765,9 +4767,11 @@ components:
         name: { type: string }
     DailyReceipts:
       type: object
-      required: [date, totalCents, count, byMethod, byRegistrar, payments]
+      required: [date, today, since, totalCents, count, byMethod, byRegistrar, payments]
       properties:
         date: { type: string, format: date }
+        today: { type: string, format: date, description: Hoje no fuso da unidade; última data que o calendário aceita. }
+        since: { type: string, format: date, description: Data de criação da unidade no fuso dela; primeira data que o calendário aceita. }
         totalCents: { type: integer, format: int64 }
         count: { type: integer }
         byMethod:

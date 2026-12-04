@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const JIU_JITSU = "00000000-0000-0000-0000-000000000103";
@@ -20,6 +21,13 @@ async function call(page: Page, method: string, path: string, body?: unknown) {
   );
   expect(result.status, `${method} ${path}`).toBeLessThan(300);
   return result.body;
+}
+
+// Issue 652 (D4): o recibo baixa pelo fetch com a sessão como recibo-N.pdf; o conteúdo é o PDF da rota.
+async function downloads(page: Page, target: Locator, name: string) {
+  const [file] = await Promise.all([page.waitForEvent("download"), target.click()]);
+  expect(file.suggestedFilename()).toBe(name);
+  expect(readFileSync((await file.path())!, "latin1").startsWith("%PDF")).toBe(true);
 }
 
 // RF-COB-04, RN-COB-12, RN-COB-16 (#75): Administrador registra o pagamento pelo painel da cobrança; o recibo confere na página pública.
@@ -48,10 +56,10 @@ test("@critical Registrar pagamento no balcão", async ({ page }) => {
   await dialog.getByRole("button", { name: "Registrar pagamento" }).click();
   await expect(dialog.getByText("Recibo número 1")).toBeVisible();
   const code = (await dialog.getByText(/Código de conferência: [A-Z0-9]{16}/).innerText()).split(": ")[1];
-  await expect(dialog.getByRole("link", { name: "Baixar recibo" })).toHaveAttribute("href", `/api/v1/receipts/${code}/pdf`);
+  await downloads(page, dialog.getByRole("button", { name: "Baixar recibo" }), "recibo-1.pdf");
   await dialog.getByRole("button", { name: "Fechar" }).first().click();
 
-  await expect(panel.getByRole("link", { name: "Nº 0001" })).toHaveAttribute("href", `/api/v1/receipts/${code}/pdf`);
+  await downloads(page, panel.getByRole("button", { name: "Nº 0001" }), "recibo-1.pdf");
   await expect(panel.getByRole("button", { name: "Registrar pagamento" })).toBeDisabled();
   await expect(panel.getByText("Pago no balcão")).toBeVisible();
 

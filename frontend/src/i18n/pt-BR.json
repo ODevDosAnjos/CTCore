@@ -2895,7 +2895,8 @@
     "reference": "{{modality}} · {{month}}",
     "footer": "{{count}} de {{total}} cobranças",
     "footerSum": "{{amount}}",
-    "footerPaidOpen": "Pago {{paid}} · Em aberto {{open}}",
+    "footerOpen": "Em aberto {{amount}}",
+    "footerPaid": "Pago {{amount}}",
     "footerLate_one": "{{count}} cobrança em atraso",
     "footerLate_other": "{{count}} cobranças em atraso",
     "methodValue": "{{method}} · {{amount}}",
@@ -2990,7 +2991,10 @@
       "reason": "Motivo: {{reason}}",
       "canceled": "Cancelado por {{by}} em {{at}}",
       "renegotiated": "Renegociado por {{by}} em {{at}}",
-      "payments": "Pagamentos",
+      "createdLine": "Criada por {{name}} em {{date}}",
+      "canceledReason": "Cancelado por {{by}} em {{at}} · motivo: {{reason}}",
+      "renegotiatedReason": "Renegociado por {{by}} em {{at}} · motivo: {{reason}}",
+      "payments": "Pagamentos e recibos",
       "noPayments": "Nenhum pagamento registrado",
       "when": "Quando",
       "method": "Meio",
@@ -3113,6 +3117,8 @@
       "subtitle": "{{date}}",
       "previous": "Dia anterior",
       "next": "Próximo dia",
+      "date": "Data",
+      "outOfRange": "Escolha uma data entre {{since}} e hoje.",
       "unit": "Unidade",
       "chooseUnit": "Escolha uma unidade",
       "pickUnit": "Escolha uma unidade",
@@ -3163,7 +3169,11 @@
         "count": "Mensalidades",
         "total": "Total",
         "diff": "Diferença para {{month}}",
-        "actions": "Ações"
+        "actions": "Ações",
+        "student": "Aluno",
+        "plan": "Modalidade · plano",
+        "discount": "Desconto",
+        "amount": "Valor"
       },
       "dayLabel": "Dia {{day}} · gera em {{date}}",
       "cardLine": "{{count}} mensalidades · {{total}}",
@@ -3479,6 +3489,8 @@
     "notFoundText": "Confira o código do recibo e tente de novo."
   },
   "payments": {
+    "receiptFile": "recibo-{{number}}.pdf",
+    "receiptFailed": "Não foi possível baixar o recibo. Tente de novo.",
     "method": {
       "PIX_MP": "Pix",
       "CREDIT_CARD": "Cartão de crédito",

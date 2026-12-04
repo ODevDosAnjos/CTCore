@@ -36,9 +36,6 @@ export function ChargeTabs({ get, set, counts }: { get: (k: string) => string; s
   return (
     <div className="order-first flex w-full flex-wrap items-center gap-x-4 gap-y-2">
       {tabs}
-      <Link to="/cobrancas/atrasados" className="inline-flex min-h-11 items-center text-sm underline">
-        {t("charges.seeOverdue")}
-      </Link>
       {quick === "IN_REVIEW" && (
         <Link to="/cobrancas/conferencia" className="inline-flex min-h-11 items-center text-sm underline">
           {t("charges.quick.openReview")}

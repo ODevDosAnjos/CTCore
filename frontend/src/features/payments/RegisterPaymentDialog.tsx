@@ -12,7 +12,7 @@ import { SummaryBox } from "@/components/ui/summary-box";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { PAYMENT_METHODS, receiptStaffPdfUrl, registerPayment, type PaymentMethod, type PaymentReceipt } from "./usePayment";
+import { PAYMENT_METHODS, registerPayment, useReceiptDownload, type PaymentMethod, type PaymentReceipt } from "./usePayment";
 
 const MAX_OBSERVATION = 200;
 const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -55,6 +55,7 @@ export function RegisterPaymentDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [paid, setPaid] = useState<PaymentReceipt>();
+  const receipt = useReceiptDownload();
 
   async function confirm() {
     if (busy) return;
@@ -93,10 +94,8 @@ export function RegisterPaymentDialog({
       footer={
         paid ? (
           <>
-            <Button asChild variant="secondary" className="min-h-11">
-              <a href={receiptStaffPdfUrl(paid.receipt.code)} target="_blank" rel="noreferrer">
-                {t(`${k}download`)}
-              </a>
+            <Button type="button" variant="secondary" className="min-h-11" loading={receipt.busy !== undefined} onClick={() => receipt.download(paid.receipt.code, paid.receipt.number)}>
+              {t(`${k}download`)}
             </Button>
             <Button type="button" className="min-h-11" onClick={onClose}>
               {t("common.close")}
