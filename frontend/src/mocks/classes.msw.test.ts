@@ -122,7 +122,7 @@ const JOAO = "00000000-0000-0000-0000-000000000502";
 const send = (method: string, url: string, body: unknown) => fetch(`/api/v1${url}`, { method, headers: json, body: JSON.stringify(body) });
 const ok = (over: Record<string, unknown> = {}) => ({
   unitId: UNIT_CENTRO,
-  name: "Muay Thai Noite",
+  capacity: 20,
   modalityId: "",
   schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }],
   headTeacherId: JOAO,
@@ -134,7 +134,9 @@ describe("janela de turma x OpenAPI (RF-TUR-03, CA14)", () => {
     expect(Object.keys(openapi.paths["/classes"].post.responses)).toEqual(expect.arrayContaining(["201", "400", "401", "403", "409"]));
     expect(Object.keys(openapi.paths["/classes/{id}"].put.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409"]));
     expect(Object.keys(openapi.paths["/classes/options"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
-    expect(openapi.components.schemas.ClassInput.required).toEqual(["name", "modalityId", "schedule", "headTeacherId"]);
+    expect(openapi.components.schemas.ClassInput.required).toEqual(["modalityId", "schedule", "capacity", "headTeacherId"]);
+    expect(openapi.components.schemas.ClassInput.properties).not.toHaveProperty("name");
+    expect(openapi.components.schemas.ClassVariation.enum).toEqual(["GI", "NO_GI", "BEGINNER", "INTERMEDIATE", "ADVANCED", "COMPETITION", "WOMEN"]);
   });
 
   it("opções: formato do contrato; Administrador só vê a unidade dele; Professor 403", async () => {
@@ -144,27 +146,30 @@ describe("janela de turma x OpenAPI (RF-TUR-03, CA14)", () => {
     expect(Object.keys(all.units[0]).sort()).toEqual([...openapi.components.schemas.ClassOptions.properties.units.items.required].sort());
     expect(all.units.map((u: { id: string }) => u.id)).toEqual([UNIT_CENTRO]);
     expect(all.units[0].teachers.map((t: { id: string }) => t.id)).not.toContain("00000000-0000-0000-0000-000000000503");
+    // issue 656 CA11: feriados de hoje até 56 dias depois, com código e data.
+    const limit = new Date(Date.now() + 56 * 86_400_000).toISOString().slice(0, 10);
+    expect(all.units[0].holidays.every((h: { code: string; date: string }) => Object.keys(h).sort().join() === "code,date" && h.date < limit)).toBe(true);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await (await fetch("/api/v1/classes/options")).json()).units).toHaveLength(1);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await fetch("/api/v1/classes/options")).status).toBe(403);
   });
 
-  it("cria: 201 no formato do detalhe e aparece na lista; erro de campo 400; nome repetido 409 no campo name", async () => {
+  it("cria: 201 com o nome gerado e aparece na lista; erro de campo 400; nome gerado repetido 409 sem campo (issue 656)", async () => {
     await login("ana@exemplo.com");
     const options = await (await fetch("/api/v1/classes/options")).json();
     const modalityId = options.units[0].modalities.find((m: { name: string }) => m.name === "Judô").id;
     const created = await send("POST", "/classes", ok({ modalityId, capacity: 10, groupLink: "https://x.example.com/g" }));
     expect(created.status).toBe(201);
-    expect(await created.json()).toMatchObject({ name: "Muay Thai Noite", status: "ACTIVE", capacity: 10, groupLink: "https://x.example.com/g" });
-    expect(names(await (await list()).json())).toContain("Muay Thai Noite");
-    expect((await send("POST", "/classes", ok({ modalityId, name: "Limite 30", capacity: 30 }))).status).toBe(201);
+    expect(await created.json()).toMatchObject({ name: "Judô · Sex 20h", variation: null, status: "ACTIVE", capacity: 10, groupLink: "https://x.example.com/g" });
+    expect(names(await (await list()).json())).toContain("Judô · Sex 20h");
+    expect((await send("POST", "/classes", ok({ modalityId, variation: "GI", capacity: 30 }))).status).toBe(201);
     expect(openapi.components.schemas.ClassInput.properties.capacity.maximum).toBe(30);
-    const dup = await send("POST", "/classes", ok({ modalityId, name: "muay thai NOITE" }));
+    const dup = await send("POST", "/classes", ok({ modalityId, name: "ignorado", schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "22:00" }] }));
     expect(dup.status).toBe(409);
-    expect((await dup.json()).fields[0].field).toBe("name");
-    for (const [over, field] of [[{ name: "A" }, "name"], [{ schedule: [] }, "schedule"], [{ capacity: 0 }, "capacity"], [{ capacity: 31 }, "capacity"], [{ groupLink: "javascript:x" }, "groupLink"], [{ headTeacherId: undefined }, "headTeacherId"], [{ headTeacherId: "00000000-0000-0000-0000-000000000503" }, "headTeacherId"]] as const) {
-      const bad = await send("POST", "/classes", ok({ modalityId, name: "Outra", ...over }));
+    expect((await dup.json()).fields ?? []).toEqual([]);
+    for (const [over, field] of [[{ variation: "KIDS" }, "variation"], [{ capacity: undefined }, "capacity"], [{ schedule: [] }, "schedule"], [{ capacity: 0 }, "capacity"], [{ capacity: 31 }, "capacity"], [{ groupLink: "javascript:x" }, "groupLink"], [{ headTeacherId: undefined }, "headTeacherId"], [{ headTeacherId: "00000000-0000-0000-0000-000000000503" }, "headTeacherId"]] as const) {
+      const bad = await send("POST", "/classes", ok({ modalityId, variation: "WOMEN", ...over }));
       expect(bad.status).toBe(400);
       expect((await bad.json()).fields[0].field).toBe(field);
     }

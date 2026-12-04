@@ -14,6 +14,8 @@ export interface TrainingClass {
   unit: Choice;
   modality: Choice;
   ageRange: { id: string; name: string; minAge: number; maxAge: number | null } | null;
+  // RN-MOD-05: código da lista fixa (VARIATIONS em classText) ou nulo.
+  variation: string | null;
   schedule: { weekday: number; startsAt: string; endsAt: string }[];
   head: Choice;
   assistants: Choice[];
@@ -98,11 +100,12 @@ export const deactivateClass = (id: string) => api<ClassDetail>(`/classes/${id}/
 // Espelha ClassInput e ClassOptions do OpenAPI (RF-TUR-03).
 export interface ClassInput {
   unitId?: string;
-  name: string;
+  // Sem nome: o servidor o gera (RN-TUR-01).
+  variation: string | null;
   modalityId: string;
   ageRangeId: string | null;
   schedule: { weekday: number; startsAt: string; endsAt: string }[];
-  capacity: number | null;
+  capacity: number;
   headTeacherId: string;
   assistantIds: string[];
   groupLink: string | null;
@@ -110,7 +113,7 @@ export interface ClassInput {
 }
 export interface ClassOptions {
   // Cada professor traz as modalidades que ensina (RN-TUR-05): a janela só oferece quem ensina a da turma.
-  units: { id: string; name: string; modalities: Choice[]; teachers: (Choice & { modalityIds: string[] })[] }[];
+  units: { id: string; name: string; modalities: Choice[]; teachers: (Choice & { modalityIds: string[] })[]; holidays: { code: string; date: string }[] }[];
   ageRanges: { id: string; name: string; minAge: number; maxAge: number | null }[];
 }
 export const createClass = (input: ClassInput) => api<ClassDetail>("/classes", { method: "POST", body: input });

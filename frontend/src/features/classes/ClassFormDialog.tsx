@@ -14,13 +14,14 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
 import { LIMITS } from "@/lib/limits";
+import { classNameText, holidaysOn, VARIATIONS } from "./classText";
 import { createClass, updateClass, useClassOptions, type ClassDetail, type ClassInput, type ClassOptions } from "./useClasses";
 
-type FieldName = "unit" | "name" | "modality" | "ageRange" | "schedule" | "capacity" | "head" | "assistants" | "link" | "form";
+type FieldName = "unit" | "variation" | "modality" | "ageRange" | "schedule" | "capacity" | "head" | "assistants" | "link" | "form";
 type Errors = Partial<Record<FieldName, string>>;
 type Row = { key: number; weekday: number; from: string; to: string };
 // Campo do servidor -> campo da tela.
-const FIELD: Record<string, FieldName> = { unitId: "unit", name: "name", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", capacity: "capacity", headTeacherId: "head", assistantIds: "assistants", groupLink: "link" };
+const FIELD: Record<string, FieldName> = { unitId: "unit", variation: "variation", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", capacity: "capacity", headTeacherId: "head", assistantIds: "assistants", groupLink: "link" };
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 const FORM_ID = "class-form";
 
@@ -58,7 +59,7 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
   const scoped = options.units.find((u) => u.id === scope.selected);
   const [unitId, setUnitId] = useState(klass?.unit.id ?? scoped?.id ?? (options.units.length === 1 ? options.units[0].id : ""));
   const unit = options.units.find((u) => u.id === unitId);
-  const [name, setName] = useState(klass?.name ?? "");
+  const [variation, setVariation] = useState(klass?.variation ?? "");
   const [ageRangeId, setAgeRangeId] = useState(klass?.ageRange?.id ?? "");
   const [rows, setRows] = useState(() => initialRows(klass));
   const [capacity, setCapacity] = useState(klass?.capacity?.toString() ?? "");
@@ -82,8 +83,28 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
 
   const schedule = byDay(rows);
   const changed = !!klass && JSON.stringify(schedule) !== JSON.stringify(klass.schedule);
-  // R14: com o titular fora, só Nome, Modalidade, titular e auxiliares aparecem até escolher outro.
+  // R14: com o titular fora, só o nome, a Modalidade, o titular e os auxiliares aparecem até escolher outro.
   const compact = !!klass && headGone && !headId;
+  // Prévia do nome (RN-TUR-01), no mesmo formato do servidor; na edição, o nome atual até mudar faixa, variação ou horários.
+  const modalityName = klass?.modality.name ?? unit?.modalities.find((m) => m.id === modalityId)?.name;
+  const unchanged = !!klass && !changed && ageRangeId === (klass.ageRange?.id ?? "") && variation === (klass.variation ?? "");
+  const complete = schedule.length > 0 && schedule.every((s) => s.startsAt);
+  const generated = unchanged
+    ? klass.name
+    : modalityName && complete
+      ? classNameText(t, { modality: modalityName, ageRange: options.ageRanges.find((a) => a.id === ageRangeId)?.name ?? null, variation: variation || null, schedule })
+      : "";
+  // RF-TUR-03 (D5): feriados das próximas 8 semanas nos dias da turma; na edição, só depois de mudar os horários.
+  const holidays =
+    klass && !changed
+      ? []
+      : holidaysOn(unit?.holidays ?? [], schedule.map((s) => s.weekday)).map((h) =>
+          t("classes.form.holidayItem", {
+            name: t(`noClassDays.holidays.${h.code}`),
+            day: t(`classes.weekdays.${new Date(`${h.date}T12:00:00Z`).getUTCDay() || 7}`).toLocaleLowerCase("pt-BR"),
+            date: `${h.date.slice(8, 10)}/${h.date.slice(5, 7)}`,
+          }),
+        );
 
   function pickUnit(id: string) {
     setUnitId(id);
@@ -114,16 +135,14 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
 
   function validate(): Errors {
     const found: Errors = {};
-    const n = name.trim();
     if (!klass && !unitId) found.unit = t("classes.form.unitRequired");
-    if (n.length < 2 || n.length > 80) found.name = t("classes.form.nameInvalid");
     if (!modalityId) found.modality = t("classes.form.modalityRequired");
     if (!headId) found.head = t("classes.form.headRequired");
     if (compact) return found;
     if (schedule.length === 0) found.schedule = t("classes.form.scheduleRequired");
     else if (schedule.some((s) => !s.startsAt || !s.endsAt || s.endsAt <= s.startsAt)) found.schedule = t("classes.form.scheduleOrder");
     const cap = capacity.trim();
-    if (cap && !(/^\d+$/.test(cap) && Number(cap) >= 1 && Number(cap) <= LIMITS.capacity.max)) found.capacity = t("classes.form.capacityInvalid");
+    if (!(/^\d+$/.test(cap) && Number(cap) >= 1 && Number(cap) <= LIMITS.capacity.max)) found.capacity = t("classes.form.capacityInvalid");
     if (link.trim() && !/^https?:\/\/\S+$/.test(link.trim())) found.link = t("classes.form.linkInvalid");
     return found;
   }
@@ -132,11 +151,11 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
     setErrors({});
     if (form.touchAll()) return;
     const input: ClassInput = {
-      name: name.trim(),
+      variation: variation || null,
       modalityId,
       ageRangeId: ageRangeId || null,
       schedule,
-      capacity: capacity.trim() ? Number(capacity) : null,
+      capacity: Number(capacity),
       headTeacherId: headId,
       assistantIds: assistants.filter((a) => a !== headId),
       groupLink: link.trim() || null,
@@ -189,10 +208,15 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
             )}
           </Field>
         )}
+        <div className="flex flex-col gap-1">
+          <span id="class-generated-name" className="text-sm font-medium">
+            {t("classes.form.name")}
+          </span>
+          <output aria-labelledby="class-generated-name" className={generated ? "text-base font-semibold" : "text-sm text-muted-foreground"}>
+            {generated || t("classes.form.namePending")}
+          </output>
+        </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Field label={t("classes.form.name")} error={errors.name} hint={t("classes.form.nameHelp")}>
-            {(c) => <Input {...c} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />}
-          </Field>
           <Field label={t("classes.form.modality")} error={errors.modality}>
             {(c) =>
               klass ? (
@@ -217,6 +241,20 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
                   {options.ageRanges.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          )}
+          {!compact && (
+            <Field label={t("classes.form.variation")} error={errors.variation}>
+              {(c) => (
+                <Select {...c} className="min-h-11" value={variation} onChange={(e) => setVariation(e.target.value)}>
+                  <option value="">{t("classes.form.noVariation")}</option>
+                  {VARIATIONS.map((v) => (
+                    <option key={v} value={v}>
+                      {t(`classes.variations.${v}`)}
                     </option>
                   ))}
                 </Select>
@@ -281,6 +319,7 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
                 {t("classes.form.addRow")}
               </Button>
             </div>
+            {holidays.length > 0 && <Banner tone="warn">{t("classes.form.holidays", { list: holidays.join("; ") })}</Banner>}
             {changed && (
               <>
                 <Banner tone="info">{t("classes.form.scheduleChanged")}</Banner>

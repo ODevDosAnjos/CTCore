@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { isStrongPassword } from "@/features/auth/PasswordRules";
 import { isValidCpf, isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits } from "@/components/fields/masks";
 import { nextHolidays, validateDay, type DayBody } from "./noClassDays";
+import { className } from "@/features/classes/classText";
 import { mockPermissions } from "./permissions";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
 import type { ReasonContext } from "@/features/reasons/reasons";
@@ -785,7 +786,7 @@ const SIMPLE_BELTS = [
 ];
 const TEACHER_JOAO = "00000000-0000-0000-0000-000000000502";
 const TEACHER_MARCOS = "00000000-0000-0000-0000-000000000503";
-export type MockClass = { scenario?: { activeStudents: number; roster: { id: string; name: string; primary: boolean }[] }; id: string; name: string; unitId: string; modalityId: string; ageRange: string | null; schedule: [number, string, string][]; head: string; assistants: string[]; capacity: number | null; status: string; groupLink?: string; blocking?: number; blockers?: { id: string; name: string; modality: string }[]; lastChange?: MockLastChange };
+export type MockClass = { scenario?: { activeStudents: number; roster: { id: string; name: string; primary: boolean }[] }; id: string; name: string; unitId: string; modalityId: string; ageRange: string | null; variation?: string | null; schedule: [number, string, string][]; head: string; assistants: string[]; capacity: number | null; status: string; groupLink?: string; blocking?: number; blockers?: { id: string; name: string; modality: string }[]; lastChange?: MockLastChange };
 // groupLink só no detalhe; `blocking` (alunos com a turma como principal) é só do simulado: o servidor só o traz com a matrícula (Sprint 07).
 const initialClasses = (): MockClass[] => [
   { id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto", unitId: ADMIN_UNIT, modalityId: modalityCatalog[3].id, ageRange: "Adulto", schedule: [[1, "19:00", "20:00"], [3, "19:00", "20:00"]], head: TEACHER_ANA, assistants: [TEACHER_JOAO], capacity: 30, status: "ACTIVE", groupLink: "https://chat.example.com/jiu-jitsu-adulto", lastChange: { at: "2026-09-20T13:05:00Z", by: "Carla Mendes" } },
@@ -803,6 +804,7 @@ const classRow = (c: MockClass) => {
     unit: { id: unit.id, name: unit.name },
     modality: { id: c.modalityId, name: modalityCatalog.find((m) => m.id === c.modalityId)!.name },
     ageRange: range ?? null,
+    variation: c.variation ?? null,
     schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })),
     head: person(c.head),
     assistants: c.assistants.map(person),
@@ -1061,19 +1063,21 @@ const dayPlan = (b: DayBody, unitIds: string[], full: boolean) => {
 };
 const dayClash = (unitId: string, start: string, end: string, self?: string) => mockNoClassDays.some((d) => d.unitId === unitId && d.id !== self && d.startsOn <= end && d.endsOn >= start);
 const dayConflict = () => error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", [{ field: "startsOn", message: "já existe dia sem aula neste período" }]);
+// Rótulos fixos do simulado (os da tela vêm do pt-BR).
+const VARIATION_LABELS: Record<string, string> = { GI: "Gi", NO_GI: "No-Gi", BEGINNER: "Iniciante", INTERMEDIATE: "Intermediário", ADVANCED: "Avançado", COMPETITION: "Competição", WOMEN: "Feminino" };
+const DAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 // RF-TUR-03: validação como no servidor; devolve o erro 400/409 ou a turma já no formato interno.
-type ClassInput = { unitId?: string; name?: string; modalityId?: string; ageRangeId?: string | null; schedule?: { weekday?: number; startsAt?: string; endsAt?: string }[]; capacity?: number | null; headTeacherId?: string; assistantIds?: string[]; groupLink?: string | null; notifyClass?: boolean };
+type ClassInput = { unitId?: string; variation?: string | null; modalityId?: string; ageRangeId?: string | null; schedule?: { weekday?: number; startsAt?: string; endsAt?: string }[]; capacity?: number | null; headTeacherId?: string; assistantIds?: string[]; groupLink?: string | null; notifyClass?: boolean };
 const classBad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): Omit<MockClass, "id" | "status"> | Response => {
-  const name = (b.name ?? "").trim();
-  if (name.length < 2 || name.length > 80) return classBad("name", "de 2 a 80 caracteres");
+  if (b.variation != null && !(b.variation in VARIATION_LABELS)) return classBad("variation", "valor inválido");
   if (!b.modalityId || !teacherOptions().some((m) => m.id === b.modalityId)) return classBad("modalityId");
   const range = b.ageRangeId ? ageRanges.find((r) => r.id === b.ageRangeId) : null;
   if (b.ageRangeId && !range) return classBad("ageRangeId");
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const slots = b.schedule ?? [];
   if (slots.length === 0 || new Set(slots.map((s) => s.weekday)).size !== slots.length || slots.some((s) => !Number.isInteger(s.weekday) || s.weekday! < 1 || s.weekday! > 7 || !time.test(s.startsAt ?? "") || !time.test(s.endsAt ?? "") || s.endsAt! <= s.startsAt!)) return classBad("schedule");
-  if (b.capacity != null && (!Number.isInteger(b.capacity) || b.capacity < 1 || b.capacity > 30)) return classBad("capacity", "de 1 a 30");
+  if (b.capacity == null || !Number.isInteger(b.capacity) || b.capacity < 1 || b.capacity > 30) return classBad("capacity", "de 1 a 30");
   const link = (b.groupLink ?? "").trim() === "" ? undefined : b.groupLink!;
   if (link !== undefined && (link.length > 300 || link !== link.trim() || !/^https?:\/\/\S+$/.test(link))) return classBad("groupLink", "http ou https");
   // RN-TUR-05: ativo, da unidade e que ensina a modalidade da turma.
@@ -1081,11 +1085,15 @@ const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): 
   if (!b.headTeacherId || !usable(b.headTeacherId)) return classBad("headTeacherId");
   const assistants = b.assistantIds ?? [];
   if (new Set(assistants).size !== assistants.length || assistants.includes(b.headTeacherId) || !assistants.every(usable)) return classBad("assistantIds");
-  if (mockClasses.some((c) => c !== self && c.unitId === unitId && c.status === "ACTIVE" && teacherKey(c.name) === teacherKey(name))) {
-    return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", [{ field: "name", message: "já existe uma turma ativa com este nome na unidade" }]);
-  }
   const sorted = [...slots].sort((a, c) => a.weekday! - c.weekday!);
-  return { name, unitId, modalityId: b.modalityId, ageRange: range?.name ?? null, schedule: sorted.map((s) => [s.weekday!, s.startsAt!, s.endsAt!]), head: b.headTeacherId, assistants, capacity: b.capacity ?? null, groupLink: link };
+  // RN-TUR-01: nome gerado, como no servidor; repetido entre ativas da unidade dá 409 sem campo.
+  const modality = modalityCatalog.find((m) => m.id === b.modalityId)!.name;
+  const variation = b.variation ?? null;
+  const name = className({ modality, ageRange: range?.name ?? null, variation: variation && VARIATION_LABELS[variation], schedule: sorted.map((s) => ({ weekday: s.weekday!, startsAt: s.startsAt! })) }, (d) => DAY_LABELS[d - 1]);
+  if (mockClasses.some((c) => c !== self && c.unitId === unitId && c.status === "ACTIVE" && teacherKey(c.name) === teacherKey(name))) {
+    return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+  }
+  return { name, variation, unitId, modalityId: b.modalityId, ageRange: range?.name ?? null, schedule: sorted.map((s) => [s.weekday!, s.startsAt!, s.endsAt!]), head: b.headTeacherId, assistants, capacity: b.capacity, groupLink: link };
 };
 // RF-PRO-03: opções do formulário (modalidades ativas; as dos professores fixos contam como ativas) e validação como no servidor.
 const SEEDED_MODALITIES = [3, 4, 0].map((i) => modalityCatalog[i].id);
@@ -3514,6 +3522,8 @@ export const routes: Route[] = [
             name: u.name,
             modalities: teacherOptions().map(({ id, name }) => ({ id, name })),
             teachers: mockTeachers.filter((t) => t.status === "ACTIVE" && t.units.some((x) => x.id === u.id)).map(({ id, name, modalities }) => ({ id, name, modalityIds: modalities.map((m) => m.id) })),
+            // RF-TUR-03 (D5): feriados nacionais de hoje até 56 dias depois.
+            holidays: nextHolidays(todayLocal()).filter((h) => h.date < fmtLocal(new Date(Date.now() + 56 * 86_400_000))),
           })),
         ageRanges: ageRanges.map(({ id, name, minAge, maxAge }) => ({ id, name, minAge, maxAge })),
       });

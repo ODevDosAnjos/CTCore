@@ -27,6 +27,17 @@ class HolidaysTest {
     }
 
     @Test
+    @DisplayName("#656 CA11: as próximas 8 semanas vão de hoje (inclusive) a 56 dias depois (exclusive), atravessando o ano")
+    void eightWeeks() {
+        var today = LocalDate.of(2026, 12, 25);
+        assertThat(Holidays.between(today, today.plusDays(56))).containsExactly(
+                new Holidays.Holiday("CHRISTMAS", today), new Holidays.Holiday("NEW_YEAR", LocalDate.of(2027, 1, 1)));
+        var april = LocalDate.of(2027, 2, 24);
+        assertThat(Holidays.between(april, april.plusDays(56))).extracting(Holidays.Holiday::code).containsExactly("GOOD_FRIDAY");
+        assertThat(Holidays.between(april.plusDays(1), april.plusDays(57))).extracting(Holidays.Holiday::code).containsExactly("GOOD_FRIDAY", "TIRADENTES");
+    }
+
+    @Test
     @DisplayName("CA3 (#582): a janela inclui o feriado de hoje; a partir de amanhã ele sai")
     void windowIncludesToday() {
         var today = LocalDate.of(2026, 11, 20);

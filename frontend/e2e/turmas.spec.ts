@@ -67,7 +67,6 @@ test("@critical Coordenador cria uma turma", async ({ page }) => {
 
   await page.getByRole("button", { name: "Nova turma" }).click();
   const dialog = page.getByRole("dialog", { name: "Nova turma" });
-  await dialog.getByLabel("Nome da turma").fill("Muay Thai Noite");
   await dialog.getByLabel("Modalidade").selectOption({ label: "Judô" });
   await dialog.getByLabel("Professor titular").selectOption({ label: "João Pereira" });
   // Issue 647: a capacidade vai de 1 a 30; o dígito que passa não entra.
@@ -76,9 +75,12 @@ test("@critical Coordenador cria uma turma", async ({ page }) => {
   await dialog.getByLabel("Capacidade").fill("25");
   await dialog.getByRole("button", { name: "Adicionar horário" }).click();
   await dialog.getByLabel("Dia do horário de Segunda-feira").selectOption({ label: "Sexta-feira" });
+  // Issue 656: sem campo de nome; a janela mostra o nome gerado.
+  await expect(dialog.getByRole("textbox", { name: "Nome da turma" })).toHaveCount(0);
+  await expect(dialog.getByRole("status", { name: "Nome da turma" })).toHaveText("Judô · Sex 19h");
   await dialog.getByRole("button", { name: "Salvar turma" }).click();
 
-  await expect(page.getByRole("heading", { name: "Muay Thai Noite" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Judô · Sex 19h" })).toBeVisible();
   await expect(page.getByText("Sex · 19h–20h").first()).toBeVisible();
 });
 

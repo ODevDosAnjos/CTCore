@@ -80,7 +80,7 @@ class TrainingClassIT extends OrganizationBase {
     private UUID klass(Tenant t, UUID unit, String name, UUID modality, UUID ageRange, Integer capacity, UUID head, String status) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, capacity, head_teacher_id, status) "
-                + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality, ageRange, capacity, head, status);
+                + "values (?, ?, ?, ?, ?, ?, ?, coalesce(?, 30), ?, ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality, ageRange, capacity, head, status);
         return id;
     }
 
@@ -129,7 +129,8 @@ class TrainingClassIT extends OrganizationBase {
         assertThat(first.get("status").asText()).isEqualTo("ACTIVE");
         var last = data.get("items").get(1);
         assertThat(last.get("ageRange").isNull()).isTrue();
-        assertThat(last.get("capacity").isNull()).isTrue();
+        assertThat(last.get("capacity").asInt()).as("#656: capacidade obrigatória, 30 por padrão").isEqualTo(30);
+        assertThat(last.get("variation").isNull()).isTrue();
         assertThat(last.get("schedule")).isEmpty();
         assertThat(body(get("?sort=name,desc", c)).get("items").get(0).get("id").asText()).isEqualTo(zulu.toString());
         assertThat(body(get("?sort=name", c)).get("items").get(0).get("id").asText()).isEqualTo(alfa.toString());
@@ -208,7 +209,7 @@ class TrainingClassIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-TUR-02: CA3: overCapacity só com mais alunos que a capacidade; a tabela recusa capacidade 0 e 201")
+    @DisplayName("RN-TUR-02: CA3: overCapacity só com mais alunos que a capacidade; a tabela recusa capacidade 0 e 31 (#656)")
     void capacity() {
         assertThat(TrainingClasses.overCapacity(31, 30)).isTrue();
         assertThat(TrainingClasses.overCapacity(30, 30)).isFalse();
@@ -217,8 +218,8 @@ class TrainingClassIT extends OrganizationBase {
         UUID head = teacher(t, "Ana", t.unitId());
         UUID jj = modality("Jiu-Jitsu");
         assertThatThrownBy(() -> klass(t, t.unitId(), "Zero", jj, null, 0, head, "ACTIVE")).hasMessageContaining("check");
-        assertThatThrownBy(() -> klass(t, t.unitId(), "Muitos", jj, null, 201, head, "ACTIVE")).hasMessageContaining("check");
-        klass(t, t.unitId(), "Cheia", jj, null, 200, head, "ACTIVE");
+        assertThatThrownBy(() -> klass(t, t.unitId(), "Muitos", jj, null, 31, head, "ACTIVE")).hasMessageContaining("check");
+        klass(t, t.unitId(), "Cheia", jj, null, 30, head, "ACTIVE");
         klass(t, t.unitId(), "Uma", jj, null, 1, head, "ACTIVE");
     }
 

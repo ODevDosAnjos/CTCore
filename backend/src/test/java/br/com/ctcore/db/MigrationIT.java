@@ -296,6 +296,57 @@ class MigrationIT extends PostgresIT {
     }
 
     @Test
+    @DisplayName("#656 CA12: a V73 gera os nomes das turmas, deduz a variação do nome antigo, põe capacidade 30, desativa a que colide e recusa capacidade e variação inválidas")
+    void v73ClassGeneratedName() {
+        jdbc.execute("drop schema if exists v73_check cascade");
+        var config = Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .schemas("v73_check").createSchemas(true)
+                .locations("classpath:db/migration");
+        config.target("72").load().migrate();
+        UUID org = UUID.randomUUID();
+        UUID unit = UUID.randomUUID();
+        UUID jj = jdbc.queryForObject("select id from v73_check.modality where name = 'Jiu-Jitsu'", UUID.class);
+        UUID adult = UUID.randomUUID();
+        UUID noGi = UUID.randomUUID();
+        UUID turmaB = UUID.randomUUID();
+        UUID teacher = UUID.randomUUID();
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
+            try (var st = c.createStatement()) {
+                st.execute("insert into v73_check.organization (id, name) values ('" + org + "', 'Academia Fictícia')");
+                st.execute("insert into v73_check.unit (id, organization_id, name, short_name) values ('" + unit + "', '" + org + "', 'Unidade', 'u-" + unit + "')");
+                st.execute("insert into v73_check.teacher (id, organization_id, name, name_key) values ('" + teacher + "', '" + org + "', 'Prof', 'prof')");
+                String insert = "insert into v73_check.training_class (id, organization_id, unit_id, name, name_key, modality_id, capacity, head_teacher_id, created_at) "
+                        + "values ('%s', '" + org + "', '" + unit + "', '%s', lower('%s'), '" + jj + "', %s, '" + teacher + "', timestamptz '2026-01-01 00:00:00+00' + %d * interval '1 day')";
+                st.execute(insert.formatted(adult, "Jiu-Jitsu Adulto", "Jiu-Jitsu Adulto", "null", 0));
+                st.execute(insert.formatted(noGi, "Jiu-Jitsu No-Gi", "Jiu-Jitsu No-Gi", "40", 1));
+                st.execute(insert.formatted(turmaB, "Jiu-Jitsu Turma B", "Jiu-Jitsu Turma B", "20", 2));
+                for (UUID id : List.of(adult, noGi, turmaB)) {
+                    for (int day : new int[] {1, 3}) {
+                        st.execute("insert into v73_check.training_class_schedule (organization_id, class_id, weekday, starts_at, ends_at) values ('"
+                                + org + "', '" + id + "', " + day + ", '19:00', '20:30')");
+                    }
+                }
+            }
+            return null;
+        });
+
+        config.target("73").load().migrate();
+
+        String row = "select concat_ws('|', name, name_key, status, capacity, variation) from v73_check.training_class where id = ?";
+        assertThat(jdbc.queryForObject(row, String.class, adult)).isEqualTo("Jiu-Jitsu · Seg e Qua 19h|jiu-jitsu · seg e qua 19h|ACTIVE|30");
+        assertThat(jdbc.queryForObject(row, String.class, noGi))
+                .isEqualTo("Jiu-Jitsu · No-Gi · Seg e Qua 19h|jiu-jitsu · no-gi · seg e qua 19h|ACTIVE|30|NO_GI");
+        assertThat(jdbc.queryForObject(row, String.class, turmaB)).isEqualTo("Jiu-Jitsu · Seg e Qua 19h|jiu-jitsu · seg e qua 19h|INACTIVE|20");
+        for (String bad : new String[] {"capacity = null", "capacity = 0", "capacity = 31", "variation = 'KIDS'"}) {
+            assertThatThrownBy(() -> jdbc.update("update v73_check.training_class set " + bad + " where id = ?", adult)).as(bad)
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        }
+        assertThatThrownBy(() -> jdbc.update("update v73_check.training_class set status = 'ACTIVE' where id = ?", turmaB))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
     @DisplayName("CA4: id uuid gerado pelo banco volta como UUID, diferente a cada linha")
     void uuidGeneratedByDatabase() {
         jdbc.execute("create table it_uuid (id uuid primary key default gen_random_uuid(), n int)");

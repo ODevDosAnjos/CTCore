@@ -23,6 +23,7 @@ const detail = (over: Partial<ClassDetail> = {}): ClassDetail => ({
   unit: { id: "u1", name: "Tijuca" },
   modality: { id: "m1", name: "Jiu-Jitsu" },
   ageRange: { id: "r1", name: "Adulto", minAge: 18, maxAge: null },
+  variation: null,
   schedule: [
     { weekday: 1, startsAt: "19:00", endsAt: "20:00" },
     { weekday: 3, startsAt: "19:00", endsAt: "20:00" },

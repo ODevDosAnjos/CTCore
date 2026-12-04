@@ -71,7 +71,7 @@ test.describe("pedidos do portal a 360 px", () => {
       await page.getByRole("button", { name: "Entrar" }).click();
       await chooseLink(page, /Academia Alfa Gestão · Administrador/);
       await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
-      await call(page, "POST", "/classes", { unitId: CENTRO, name: "Jiu-Jitsu Noite", modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: null, headTeacherId: ANA, assistantIds: [], groupLink: null });
+      await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: 10, headTeacherId: ANA, assistantIds: [], groupLink: null });
       await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE, dueDay: 5 }] });
 
       // Aluno: aceita o termo, abre os pedidos e faz dois.
@@ -88,7 +88,7 @@ test.describe("pedidos do portal a 360 px", () => {
 
       await page.getByRole("button", { name: "Pedir: Trocar de turma" }).click();
       const dialog = page.getByRole("dialog", { name: "Pedir troca de turma" });
-      await pick(dialog.getByLabel("Nova turma principal *", { exact: true }), "Jiu-Jitsu Noite");
+      await pick(dialog.getByLabel("Nova turma principal *", { exact: true }), "Jiu-Jitsu · Ter 19h");
       await dialog.getByLabel("Mensagem para a academia (opcional)").fill("Troco por causa do trabalho");
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
@@ -100,7 +100,7 @@ test.describe("pedidos do portal a 360 px", () => {
       await closure.getByLabel("Motivo *", { exact: true }).selectOption("FINANCIAL");
       await closure.getByRole("button", { name: "Enviar pedido" }).click();
       await expect(page.getByText("Encerramento", { exact: true })).toBeVisible();
-      await expect(page.getByText(/→ Jiu-Jitsu Noite/)).toBeVisible();
+      await expect(page.getByText(/→ Jiu-Jitsu · Ter 19h/)).toBeVisible();
 
       // Gestão: recusa o encerramento com mensagem e aprova a troca de turma.
       await chooseLink(page, /Academia Alfa Gestão · Administrador/);
@@ -124,7 +124,7 @@ test.describe("pedidos do portal a 360 px", () => {
       await expect(page).toHaveURL(new RegExp(`/alunos/${ALUNO_ADULTO}\\?pedido=`));
       const change = page.getByRole("dialog", { name: /Trocar turma/ });
       await expect(change.getByLabel("Nova turma principal")).toHaveValue(/.+/);
-      await expect(change.getByLabel("Nova turma principal").locator("option:checked")).toHaveText(/^Jiu-Jitsu Noite/);
+      await expect(change.getByLabel("Nova turma principal").locator("option:checked")).toHaveText(/^Jiu-Jitsu · Ter 19h/);
     });
   }
 });

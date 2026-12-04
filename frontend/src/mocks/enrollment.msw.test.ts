@@ -161,7 +161,7 @@ describe("matrícula x OpenAPI (RN-MAT-01, 02, 03, 04, 19)", () => {
       const id = await matricular();
       const unit = (await (await send("POST", "/units", { name: "Unidade Sul" })).json()).unit.id as string;
       const teacher = await (await send("POST", "/teachers", { name: "Professora Sul", unitIds: [unit], modalities: [{ modalityId: "00000000-0000-0000-0000-000000000103" }] })).json();
-      const klass = await (await send("POST", "/classes", { unitId: unit, name: "Jiu-Jitsu Sul", modalityId: "00000000-0000-0000-0000-000000000103", headTeacherId: teacher.id, schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }] })).json();
+      const klass = await (await send("POST", "/classes", { unitId: unit, capacity: 10, modalityId: "00000000-0000-0000-0000-000000000103", headTeacherId: teacher.id, schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }] })).json();
       const plan = await (await send("POST", "/plans", { unitId: unit, modalityId: "00000000-0000-0000-0000-000000000103", name: "BJJ Sul", valueCents: 20000 })).json();
       const url = `/students/${ADULT}/modalities/${id}/transfer`;
       expect((await send("POST", url, { unitId: unit, primaryClassId: klass.id, planId: BJJ_PLAN, dueDay: 5 })).status).toBe(422);

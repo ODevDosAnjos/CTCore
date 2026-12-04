@@ -19,3 +19,26 @@ export function scheduleText(t: TFunction, schedule: Slot[]): string {
   }
   return [...groups.values()].map((g) => t("classes.slotText", { days: list.format(g.days), from: g.from, to: g.to })).join(" · ");
 }
+
+// RN-MOD-05: variações da turma (lista fixa, mesma do servidor).
+export const VARIATIONS = ["GI", "NO_GI", "BEGINNER", "INTERMEDIATE", "ADVANCED", "COMPETITION", "WOMEN"] as const;
+export type Variation = (typeof VARIATIONS)[number];
+
+type NameParts = { modality: string; ageRange: string | null; variation: string | null; schedule: Pick<Slot, "weekday" | "startsAt">[] };
+
+// RN-TUR-01 (D2): "Modalidade · Faixa · Variação · dias e hora de início", sem faixa e variação quando não houver. Dias agrupados pela hora
+// de início ("Seg, Qua e Sex 19h"), grupos na ordem da semana separados por ", ". Mesmo texto do servidor (TrainingClasses.className).
+// `variation` já é o rótulo; `day` dá o rótulo do dia (1 = segunda).
+export function className(p: NameParts, day: (weekday: number) => string): string {
+  const groups = new Map<string, string[]>();
+  for (const s of [...p.schedule].sort((a, b) => a.weekday - b.weekday)) groups.set(s.startsAt, [...(groups.get(s.startsAt) ?? []), day(s.weekday)]);
+  const when = [...groups].map(([start, days]) => `${list.format(days)} ${hourText(start)}`).join(", ");
+  return [p.modality, p.ageRange, p.variation, when].filter(Boolean).join(" · ");
+}
+
+export const classNameText = (t: TFunction, p: NameParts) =>
+  className({ ...p, variation: p.variation && t(`classes.variations.${p.variation}`) }, (d) => t(`classes.weekdays.${d}`));
+
+// RF-TUR-03 (D5): feriados que caem nos dias da semana da turma (1 = segunda ... 7 = domingo).
+export const holidaysOn = <H extends { date: string }>(holidays: H[], weekdays: number[]) =>
+  holidays.filter((h) => weekdays.includes(new Date(`${h.date}T12:00:00Z`).getUTCDay() || 7));

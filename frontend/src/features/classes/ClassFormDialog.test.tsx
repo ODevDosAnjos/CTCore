@@ -19,8 +19,8 @@ const session = (role: string): SessionView => ({
 });
 const options: ClassOptions = {
   units: [
-    { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu" }, { id: "m2", name: "Judô" }], teachers: [{ id: "t1", name: "Ana Souza", modalityIds: ["m1", "m2"] }, { id: "t2", name: "João Lima", modalityIds: ["m1", "m2"] }] },
-    { id: "u2", name: "Norte", modalities: [{ id: "m2", name: "Judô" }], teachers: [{ id: "t3", name: "Marcos Dias", modalityIds: ["m2"] }] },
+    { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu" }, { id: "m2", name: "Judô" }], teachers: [{ id: "t1", name: "Ana Souza", modalityIds: ["m1", "m2"] }, { id: "t2", name: "João Lima", modalityIds: ["m1", "m2"] }], holidays: [{ code: "TIRADENTES", date: "2026-04-21" }] },
+    { id: "u2", name: "Norte", modalities: [{ id: "m2", name: "Judô" }], teachers: [{ id: "t3", name: "Marcos Dias", modalityIds: ["m2"] }], holidays: [] },
   ],
   ageRanges: [{ id: "r1", name: "Adulto", minAge: 18, maxAge: null }],
 };
@@ -30,6 +30,7 @@ const detail = (over: Partial<ClassDetail> = {}): ClassDetail => ({
   unit: { id: "u1", name: "Centro" },
   modality: { id: "m1", name: "Jiu-Jitsu" },
   ageRange: { id: "r1", name: "Adulto", minAge: 18, maxAge: null },
+  variation: null,
   schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }],
   head: { id: "t1", name: "Ana Souza" },
   assistants: [{ id: "t2", name: "João Lima" }],
@@ -71,7 +72,7 @@ function setup(opts: { role?: string; path?: string; klass?: ClassDetail; option
     http.put("/api/v1/classes/c1", async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;
       sent.push({ method: "PUT", url: "/classes/c1", body });
-      current = detail({ name: body.name as string });
+      current = detail({ name: "Jiu-Jitsu · Adulto · Seg 19h", schedule: body.schedule as ClassDetail["schedule"] });
       return HttpResponse.json({ ...current, scheduleChanged: true });
     }),
   );
@@ -102,14 +103,15 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     const user = userEvent.setup();
     setup();
     const dialog = await openNew(user);
-    await within(dialog).findByLabelText("Nome da turma");
+    // issue 656 CA8: sem campo de nome; a prévia espera a modalidade e os horários.
+    expect(await within(dialog).findByRole("status", { name: "Nome da turma" })).toHaveTextContent("Escolha a modalidade e os horários para ver o nome");
+    expect(within(dialog).queryByRole("textbox", { name: "Nome da turma" })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    for (const text of ["Informe o nome, de 2 a 80 caracteres.", "Escolha a unidade.", "Escolha a modalidade.", "Escolha o professor titular.", "Marque ao menos um dia com horário."]) {
+    for (const text of ["Escolha a unidade.", "Escolha a modalidade.", "Escolha o professor titular.", "Marque ao menos um dia com horário.", "Informe um número de 1 a 30."]) {
       expect(within(dialog).getByText(text)).toBeInTheDocument();
     }
     expect(sent).toEqual([]);
 
-    await user.type(within(dialog).getByLabelText("Nome da turma"), "  Muay Thai Noite ");
     await user.selectOptions(within(dialog).getByLabelText("Unidade"), "Centro");
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
     await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Ana Souza");
@@ -126,7 +128,7 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
         method: "POST",
         url: "/classes",
         body: {
-          name: "Muay Thai Noite",
+          variation: null,
           modalityId: "m2",
           ageRangeId: null,
           schedule: [{ weekday: 5, startsAt: "19:00", endsAt: "20:00" }],
@@ -150,7 +152,6 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     await user.selectOptions(within(dialog).getByLabelText("Unidade"), "Norte");
     expect(within(dialog).getByLabelText("Modalidade")).toHaveValue("");
     expect(within(dialog).getByLabelText("Professor titular")).toHaveValue("");
-    await user.type(within(dialog).getByLabelText("Nome da turma"), "Judô Norte");
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
     await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Marcos Dias");
     await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
@@ -174,12 +175,12 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     expect(within(dialog).queryByText("Informe um link começando com http:// ou https://.")).toBeNull();
   });
 
-  it("erro 400 aparece no campo e 409 de nome aparece no campo nome", async () => {
+  it("erro 400 aparece no campo e 409 de nome gerado aparece no aviso, com a janela aberta (issue 656 CA9)", async () => {
     const user = userEvent.setup();
     setup();
     const fill = async (dialog: HTMLElement) => {
-      await user.type(await within(dialog).findByLabelText("Nome da turma"), "Muay Thai Noite");
-      await user.selectOptions(within(dialog).getByLabelText("Unidade"), "Centro");
+      await user.selectOptions(await within(dialog).findByLabelText("Unidade"), "Centro");
+      await user.type(within(dialog).getByLabelText("Capacidade"), "20");
       await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
       await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Ana Souza");
       await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
@@ -191,10 +192,10 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     expect(await within(dialog).findByText("professor inativo")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Professor titular")).toHaveAttribute("aria-invalid", "true");
 
-    server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "CONFLICT", fields: [{ field: "name", message: "já existe uma turma ativa com este nome na unidade" }] }, { status: 409 })));
+    server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    expect(await within(dialog).findByText("já existe uma turma ativa com este nome na unidade")).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Nome da turma")).toHaveAttribute("aria-invalid", "true");
+    expect(await within(dialog).findByText("Já existe uma turma ativa com este nome na unidade. Mude a faixa etária, a variação ou o horário. Nada foi alterado.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Nova turma" })).toBeInTheDocument();
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
@@ -205,10 +206,10 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1" });
     const dialog = await openEdit(user);
-    expect(await within(dialog).findByLabelText("Nome da turma")).toHaveValue("Jiu-Jitsu Adulto");
+    expect(await within(dialog).findByRole("status", { name: "Nome da turma" })).toHaveTextContent("Jiu-Jitsu Adulto");
     expect(within(dialog).queryByRole("combobox", { name: "Unidade" })).toBeNull();
     expect(within(dialog).getByRole("heading", { name: "Editar turma" })).toHaveClass("uppercase");
-    expect(within(dialog).getByText("Único na unidade.", { exact: false })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Variação")).toHaveValue("");
     expect(within(dialog).getByText(/Última alteração em .* por Ana/)).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Modalidade")).toHaveValue("Jiu-Jitsu");
     expect(within(dialog).getByLabelText("Modalidade")).toHaveAttribute("readonly");
@@ -233,11 +234,12 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     await user.clear(end);
     await user.type(end, "21:00");
     await user.click(within(dialog).getByRole("checkbox", { name: "Avisar a turma" }));
-    await user.clear(within(dialog).getByLabelText("Nome da turma"));
-    await user.type(within(dialog).getByLabelText("Nome da turma"), "Jiu-Jitsu Noite");
+    // Horários mudaram: a prévia passa ao nome gerado.
+    expect(within(dialog).getByRole("status", { name: "Nome da turma" })).toHaveTextContent("Jiu-Jitsu · Adulto · Seg 19h");
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    expect(await screen.findByRole("heading", { name: "Jiu-Jitsu Noite" })).toBeInTheDocument();
-    expect(sent[0].body).toMatchObject({ name: "Jiu-Jitsu Noite", notifyClass: false, schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "21:00" }], assistantIds: ["t2"] });
+    expect(await screen.findByRole("heading", { name: "Jiu-Jitsu · Adulto · Seg 19h" })).toBeInTheDocument();
+    expect(sent[0].body).not.toHaveProperty("name");
+    expect(sent[0].body).toMatchObject({ variation: null, capacity: 30, notifyClass: false, schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "21:00" }], assistantIds: ["t2"] });
     expect(sent[0].body).not.toHaveProperty("unitId");
   });
 
@@ -245,7 +247,7 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1" });
     const dialog = await openEdit(user);
-    await within(dialog).findByLabelText("Nome da turma");
+    await within(dialog).findByRole("status", { name: "Nome da turma" });
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].body).not.toHaveProperty("notifyClass");
@@ -285,9 +287,9 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     const user = userEvent.setup();
     setup({ single: true });
     const dialog = await openNew(user);
-    await within(dialog).findByLabelText("Nome da turma");
+    await within(dialog).findByRole("status", { name: "Nome da turma" });
     expect(within(dialog).queryByLabelText("Unidade")).toBeNull();
-    await user.type(within(dialog).getByLabelText("Nome da turma"), "Judô Centro");
+    await user.type(within(dialog).getByLabelText("Capacidade"), "20");
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
     await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Ana Souza");
     await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
@@ -332,7 +334,7 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     const retry = await within(dialog).findByRole("button", { name: "Tentar de novo" });
     fail = false;
     await user.click(retry);
-    expect(await within(dialog).findByLabelText("Nome da turma")).toBeInTheDocument();
+    expect(await within(dialog).findByRole("status", { name: "Nome da turma" })).toBeInTheDocument();
     unmount();
 
     const second = setup({ optionsResponse: () => new Promise(() => undefined) });
@@ -366,7 +368,50 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1" });
     const dialog = await openEdit(user);
-    await within(dialog).findByLabelText("Nome da turma");
+    await within(dialog).findByRole("status", { name: "Nome da turma" });
     expect(await axeViolations(dialog)).toEqual([]);
+  });
+
+  it("issue 656 CA8: a prévia mostra o nome gerado com faixa, variação e horários", async () => {
+    const user = userEvent.setup();
+    setup({ single: true });
+    const dialog = await openNew(user);
+    const name = await within(dialog).findByRole("status", { name: "Nome da turma" });
+    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Jiu-Jitsu");
+    await user.selectOptions(within(dialog).getByLabelText("Faixa etária"), "Adulto");
+    await user.selectOptions(within(dialog).getByLabelText("Variação"), "No-Gi");
+    expect(name).toHaveTextContent("Escolha a modalidade e os horários para ver o nome");
+    await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
+    await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
+    await user.selectOptions(within(dialog).getByLabelText("Dia do horário de Terça-feira"), "Quarta-feira");
+    expect(name).toHaveTextContent("Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h");
+    await user.type(within(dialog).getByLabelText("Capacidade"), "20");
+    await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Ana Souza");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body).toMatchObject({ variation: "NO_GI", ageRangeId: "r1" });
+  });
+
+  it("issue 656 CA10: avisa os feriados das próximas 8 semanas nos dias da turma; na edição só depois de mudar os horários", async () => {
+    const user = userEvent.setup();
+    setup({ single: true });
+    const dialog = await openNew(user);
+    await within(dialog).findByRole("status", { name: "Nome da turma" });
+    await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
+    expect(within(dialog).queryByText(/Tiradentes/)).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText("Dia do horário de Segunda-feira"), "Terça-feira");
+    expect(within(dialog).getByText("Feriados nos dias da turma nas próximas 8 semanas: Tiradentes · ter, 21/04")).toBeInTheDocument();
+  });
+
+  it("issue 656 CA10: na edição o aviso de feriado só aparece com horário mudado", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/turmas/c1", klass: detail({ schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }] }) });
+    const dialog = await openEdit(user);
+    await within(dialog).findByRole("status", { name: "Nome da turma" });
+    expect(within(dialog).queryByText(/Tiradentes/)).toBeNull();
+    const end = within(dialog).getByLabelText("Término de Terça-feira");
+    await user.clear(end);
+    await user.type(end, "21:00");
+    expect(within(dialog).getByText(/Tiradentes · ter, 21\/04/)).toBeInTheDocument();
   });
 });
