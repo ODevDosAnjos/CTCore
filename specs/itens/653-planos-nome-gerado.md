@@ -1,7 +1,7 @@
 # 653 — RN-PLA-07 · Planos com nome gerado e tela só de planos
 
 Origem: issue #653 (Sprint 10.5), `docs/especificacao/07-planos-e-beneficios.md` (RN-PLA-07, RN-PLA-06, RF-PLA-01, RF-PLA-02, RF-PLA-03; alterações de 20/11/2026), RNF-48 e RNF-54 de `docs/especificacao/00-visao-geral.md`, decisões 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/653-planos-nome-gerado`.
-Tempos: especificar 4 min · construir 26 min (2 rodadas) · verificar 32 min (regressão 29 min; 2 rodadas) · entregar 3 min
+Tempos: especificar 4 min · construir 28 min (3 rodadas) · verificar 44 min (regressão 40 min; 3 rodadas) · entregar 3 min
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -141,6 +141,12 @@ Causa: `produto` (o MSW passou a recusar a combinação repetida e um teste anti
 - `enrollment.msw.test.ts` ("agenda o plano novo…") criava no MSW um Jiu-Jitsu livre sem faixa no Centro, que agora colide com o "Jiu-Jitsu Livre" ativo (409) — arquivos: `frontend/src/mocks/enrollment.msw.test.ts` (corpo do `POST /plans` com `weeklyFrequency: 2`, sem `name`; o que o teste prova não muda) — prova: `npx vitest run src/mocks/enrollment.msw.test.ts` → 12/12; `npm run lint` e `npm run typecheck` → verdes.
 - Sugestões opcionais da verificação (auditoria `plan.updated` no rename da faixa, espaço depois da vírgula) não aplicadas.
 
+### Correção da entrega
+
+Causa: `produto` (rodada de CI 1; o e2e criava plano com `name`, que agora é gerado).
+
+- `e2e/matricula.spec.ts` "Coordenador troca a turma e transfere a modalidade pela ficha": o `POST /plans` deixa de mandar `name` e a transferência escolhe o plano pelo nome gerado "Jiu-Jitsu · Livre" (único plano da Unidade Leste criada no teste); o que o teste prova não muda — arquivos: `frontend/e2e/matricula.spec.ts` — prova: `npm run e2e -- e2e/matricula.spec.ts` → 3/3; `npm run lint` e `npm run typecheck` → verdes. Outros specs de `e2e/` e `visual/` que tocam planos (`listas-modelo`, `moldura-fixa`, `casos.ts`, `telas.visual.ts`) não criam plano com nome; nenhum outro cita "Leste Mensal".
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 04/12/2026, estado f2c1e72e2983797b25cffe6535e386766550347c
@@ -206,14 +212,46 @@ Achados:
 - sugestão, código, `backend/src/main/java/br/com/ctcore/agerange/AgeRanges.java` `renamePlans` — mantida da rodada 1 (nome dos planos muda sem `plan.updated`; anotar no PR que é derivado do `age_range.updated`).
 - sugestão, código, `PlanController.list` e `PlanWrite.update` — mantida da rodada 1 (espaço depois da vírgula).
 
+### Rodada 3 — OK — 04/12/2026, estado 9c68674cb990878513f0f29c4239a0dfb34dfcdd
+
+Diff desde a rodada 2 (`04f7588…`): só `frontend/e2e/matricula.spec.ts` (o `POST /plans` sem `name`; a transferência escolhe "Jiu-Jitsu · Livre", único plano da Unidade Leste criada no teste), `specs/backlog.md` (situação "feito", do commit da entrega) e este arquivo. Nenhum código de produção, contrato, MSW ou tela mudou. Os demais e2e que escolhem plano (`matricula.spec.ts` linhas 133, 138 e 188, "Jiu-Jitsu Livre") usam `initialPlans` do MSW, que mantêm o nome (D7).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA9, CA15 | PASSOU | mantido da rodada 2; reconfirmado: ITs do item 72/72 |
+| CA10 a CA14 | PASSOU | mantido da rodada 2; `PlansPage.test.tsx` e `PlanFormDialog.test.tsx` verdes em `npm test`; visual das 5 telas 20/20 |
+| CA16 | PASSOU | `mvnw test` 180/180 (inclui `OpenApiContractTest`, `ContractRoutesTest`), `SeedDataIT` verde |
+| CA17 | PASSOU | `shell.test.ts`, `noInternalAnchors.test.ts`, `routePattern.test.ts` verdes em `npm test`; `npx playwright test e2e/listas-modelo.spec.ts` 2/2 |
+
+Achado da rodada de CI 1 (e2e `matricula.spec.ts:37`): corrigido. `npm run e2e -- e2e/matricula.spec.ts` → 3/3, incluindo "Coordenador troca a turma e transfere a modalidade pela ficha"; o teste continua provando a transferência para o plano da Unidade Leste.
+
+Comandos (logs na pasta temporária da sessão, prefixo `v653-r3-`):
+- `./backend/mvnw -f backend/pom.xml test` — 180 testes, 0 falhas.
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=PlanWriteIT,PlanListIT,PlanDetailIT,PlanSummaryIT,PlanRateNoticeIT,AgeRangeIT,MigrationIT,SeedDataIT -Djacoco.skip=true` — 72 testes, 0 falhas.
+- `npm run lint`, `npm run typecheck`, `npm run build` — verdes.
+- `npm test` — 3267/3268; 1 falha em `src/features/announcements/NewAnnouncementPage.test.tsx` › "CA25: o campo de agendamento só aparece em Agendar…" (indicador "Carregando…" ainda na tela). Rodado o arquivo sozinho 3 vezes (`npx vitest run … --maxWorkers=2`): 23/23 nas 3 — instável, fora do item (comunicados; o diff desta rodada é só um spec e2e).
+- `npm run e2e -- e2e/matricula.spec.ts` — 3/3; `npx playwright test e2e/listas-modelo.spec.ts` — 2/2.
+- `npm run test:visual:docker -- -g "planos|plano-novo|plano-editar|plano-desativar|plano-desativado" --workers=2` (sem `--update-snapshots`) — 20/20: `planos`, `plano-novo`, `plano-editar`, `plano-desativar`, `plano-desativado` (1440 e 390, claro e escuro) → passou. Docker: `docker images` igual antes e depois, nenhum container sobrando.
+
+Achados:
+- sugestão, código, `AgeRanges.renamePlans` e espaço depois da vírgula em `PlanController.list`/`PlanWrite.update` — mantidas da rodada 1.
+
+Instáveis:
+- `src/features/announcements/NewAnnouncementPage.test.tsx` › "CA25: o campo de agendamento só aparece em Agendar; enviar leva a /comunicados com a confirmação" — 1 falha em 4 execuções (1 na suíte `npm test`, 0 em 3 do arquivo sozinho). Fora do item; para o `maestro` registrar na issue de instabilidade aberta ou abrir uma.
+
 ## Entrega
 
 O que muda: o nome do plano é gerado pelo servidor (modalidade, frequência e faixa etária opcional) e não é mais digitado; a frequência aceita "1x"; cada unidade não aceita dois planos ativos com a mesma modalidade, frequência e faixa (409); a faixa etária entra no plano e renomear a faixa renomeia os planos; Financeiro › Planos vira tela só de planos (título "Planos", sem resumo, um só "Novo plano", colunas Faixa etária e Outras unidades, filtro Outras unidades) e a janela de plano não tem mais campo de nome.
 
-Verificação: rodada 2 `OK` (estado `04f7588…`). Back-end: `mvnw test` 180/180; ITs de plano, faixa, migração e seed verdes (72 na rodada 2; 533 testes dos 101 ITs do item e das fixtures alteradas na rodada 1, e o back-end não mudou depois); `SeedDataIT` 28/28. Front-end: `npm test` 287/287 arquivos, lint, typecheck e build verdes; e2e `listas-modelo` 2/2; visual local das 5 telas (`planos`, `plano-novo`, `plano-editar`, `plano-desativar`, `plano-desativado`) 20/20 sem `--update-snapshots`.
+Verificação: rodada 3 `OK` (estado `9c68674c…`), que inclui a correção do e2e `matricula.spec.ts` da rodada de CI 1. Back-end: `mvnw test` 180/180; ITs de plano, faixa, migração e seed verdes (72 na rodada 2; 533 testes dos 101 ITs do item e das fixtures alteradas na rodada 1, e o back-end não mudou depois); `SeedDataIT` 28/28. Front-end: `npm test` 287/287 arquivos, lint, typecheck e build verdes; e2e `listas-modelo` 2/2; visual local das 5 telas (`planos`, `plano-novo`, `plano-editar`, `plano-desativar`, `plano-desativado`) 20/20 sem `--update-snapshots`.
 
 Decisões que quem lê precisa saber (ver seção 6): o nome é guardado em `plan.name` (D1); renomear faixa recalcula os nomes (D2); a migração V71 desativa planos ativos que continuarem colidindo, mantendo o mais antigo, com `raise notice` (D3); o 409 mostra um aviso sem apontar campo (D8); o nome gerado vai até 200 caracteres (D9).
 
 Limitações: o nome da faixa aparece sem as idades (suposição, muda só `Plans.planName` e a prévia do front). A auditoria de `renamePlans` grava só `age_range.updated`, sem `plan.updated` por plano (sugestão da verificação, não aplicada). A migração V71 não grava auditoria porque não há sessão. A visual do CI de cada caso sai no comentário de merge.
 
 Instáveis: nenhum.
+
+**Rodada de CI (04/12/2026, run 47286087395, `--ci 1`): CORRIGIR_CODIGO.** O `ci-gate` falhou por `e2e`: 126 passaram, 3 instáveis (passaram no retry: `portal-pedidos` strict mode, `recuperar-senha` espera de resposta, `sair-da-conta` axe) e 1 falha de produto causada por este item:
+- `e2e/matricula.spec.ts:37` "Coordenador troca a turma e transfere a modalidade pela ficha": timeout de 60 s em `pick(... "Jiu-Jitsu Leste Mensal")`, porque o seletor "Plano na..." não tem essa opção. A causa é o `POST /plans` do próprio teste com `name` (linha 57): o nome agora é gerado (RN-PLA-07), então o plano criado não tem esse nome.
+- CI pegou o que o local não pegou: o e2e de `matricula` não foi rodado localmente (a verificação rodou só `listas-modelo`, que não usa planos nomeados). Mudança de tipo de prova: e2e, não back-end.
+- Correção prevista para `construir --corrigir`: ajustar o teste para achar o plano pelo nome gerado (ou pela modalidade) e rodar `npm run e2e -- matricula.spec.ts` local antes de nova verificação. Rodada de correção (1 de 3), categoria `produto`.
