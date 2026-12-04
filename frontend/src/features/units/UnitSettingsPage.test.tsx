@@ -10,6 +10,7 @@ import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+import { vi } from "vitest";
 import type { UnitDetail } from "./useUnitSettings";
 
 const session = (role: string): SessionView => ({
@@ -38,6 +39,11 @@ const detail = (id: string, name: string): UnitDetail => ({
   timezone: "America/Sao_Paulo",
   version: 0,
   lastChange: null,
+  about: null,
+  instagram: null,
+  openingHours: [],
+  coverPhoto: null,
+  photos: [],
   settings: {
     dueDay: 10,
     enrollmentFeeEnabled: false,
@@ -772,6 +778,160 @@ describe("UnitSettingsPage: última alteração e edição simultânea (RF-ORG-0
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     await within(dialog).findByRole("button", { name: "Sobrescrever" });
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+});
+
+describe("UnitSettingsPage: fotos, horário, apresentação e Instagram (issue 627)", () => {
+  const photo = (n: number) => ({ id: `unit-a-${n}`, url: "data:image/png;base64,AAAA" });
+  let photoCalls: string[];
+  function photoRoutes() {
+    photoCalls = [];
+    server.use(
+      http.put("/api/v1/units/:id/photos/cover", ({ params }) => {
+        photoCalls.push("PUT cover");
+        stored[String(params.id)] = { ...stored[String(params.id)]!, coverPhoto: photo(0) };
+        return HttpResponse.json(stored[String(params.id)]);
+      }),
+      http.post("/api/v1/units/:id/photos", ({ params }) => {
+        photoCalls.push("POST");
+        const current = stored[String(params.id)]!;
+        stored[current.id] = { ...current, photos: [...current.photos, photo(current.photos.length + 1 + photoCalls.length)] };
+        return HttpResponse.json(stored[current.id], { status: 201 });
+      }),
+      http.delete("/api/v1/units/:id/photos/:photoId", ({ params }) => {
+        photoCalls.push(`DELETE ${String(params.photoId)}`);
+        const current = stored[String(params.id)]!;
+        stored[current.id] = { ...current, photos: current.photos.filter((p) => p.id !== params.photoId) };
+        return HttpResponse.json(stored[current.id]);
+      }),
+    );
+  }
+  // jsdom não decodifica imagem nem desenha em canvas: Image, URL e canvas são simulados como no teste do corte.
+  class FakeImage {
+    width = 1600;
+    height = 1200;
+    onload: (() => void) | null = null;
+    set src(_: string) {
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  beforeEach(() => {
+    vi.stubGlobal("Image", FakeImage);
+    URL.createObjectURL = vi.fn(() => "blob:foto");
+    URL.revokeObjectURL = vi.fn();
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn() })) as never;
+    HTMLCanvasElement.prototype.toBlob = vi.fn(function (this: HTMLCanvasElement, cb: BlobCallback, type?: string) {
+      cb(new Blob([`${this.width}x${this.height}`], { type }));
+    }) as never;
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("CA15: escolhe a capa, corta em 4:3, confirma e vê a miniatura; tipo errado e acima de 5 MB avisam sem abrir o corte", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    setup("ADMINISTRATOR");
+    photoRoutes();
+    await ready();
+    expect(screen.getByText("Sem foto de capa")).toBeInTheDocument();
+    const [coverFile] = screen.getAllByLabelText("Arquivo da foto");
+    await user.upload(coverFile!, new File(["%PDF"], "doc.pdf", { type: "application/pdf" }));
+    expect(await screen.findByText("Use uma imagem JPG, PNG ou WebP.")).toBeInTheDocument();
+    await user.upload(coverFile!, new File([new Uint8Array(5 * 1024 * 1024 + 1)], "grande.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByText("A imagem precisa ter até 5 MB.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.upload(coverFile!, new File(["x"], "capa.jpg", { type: "image/jpeg" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cortar a foto" });
+    expect((within(dialog).getByRole("img", { name: "Prévia do corte da foto" }) as HTMLCanvasElement).height).toBe(192);
+    const confirm = within(dialog).getByRole("button", { name: "Usar este corte" });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+    expect(await screen.findByRole("img", { name: "Foto de capa da unidade" })).toBeInTheDocument();
+    expect(photoCalls).toEqual(["PUT cover"]);
+    expect(screen.getByRole("button", { name: "Trocar capa" })).toBeInTheDocument();
+  });
+
+  it("CA15: adiciona fotos da estrutura até 6, quando o botão some; remove uma com confirmação e o botão volta", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", { units: [{ ...detail(A, "Unidade A"), photos: [1, 2, 3, 4, 5].map(photo) }] });
+    photoRoutes();
+    await ready();
+    expect(screen.getByText("5 de 6 fotos")).toBeInTheDocument();
+    const [, structureFile] = screen.getAllByLabelText("Arquivo da foto");
+    await user.upload(structureFile!, new File(["x"], "sala.png", { type: "image/png" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cortar a foto" });
+    const confirm = within(dialog).getByRole("button", { name: "Usar este corte" });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+    expect(await screen.findByText("6 de 6 fotos")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Adicionar foto" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Remover foto 2" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remover foto" }));
+    expect(await screen.findByText("5 de 6 fotos")).toBeInTheDocument();
+    expect(photoCalls).toEqual(["POST", "DELETE unit-a-2"]);
+    expect(screen.getByRole("button", { name: "Adicionar foto" })).toBeInTheDocument();
+  });
+
+  it("CA16: dia sem período mostra Fechado; segundo período sobreposto mostra o erro, marca a aba e recusa o Salvar; corrigido, o PUT leva horário, apresentação e Instagram", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR");
+    await ready();
+    expect(screen.getAllByText("Fechado")).toHaveLength(7);
+    await user.click(screen.getByRole("button", { name: "Adicionar período em Segunda" }));
+    await user.click(screen.getByRole("button", { name: "Adicionar período em Segunda" }));
+    expect(screen.getAllByText("Fechado")).toHaveLength(6);
+    const start2 = screen.getByLabelText("Início do período 2 de Segunda");
+    await user.clear(start2);
+    await user.type(start2, "11:00");
+    expect(screen.getByText("Este período se sobrepõe a outro do mesmo dia.")).toBeInTheDocument();
+    expect(start2).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("tab", { name: /^Dados/ })).toContainElement(screen.getByRole("img", { name: "Há erro nesta aba" }));
+    expect(save()).toBeDisabled();
+    await user.clear(start2);
+    await user.type(start2, "12:00");
+    expect(screen.queryByText("Este período se sobrepõe a outro do mesmo dia.")).toBeNull();
+    const about = screen.getByLabelText("Apresentação");
+    await user.click(about);
+    await user.paste("x".repeat(310));
+    expect(about).toHaveValue("x".repeat(300));
+    expect(screen.getByText("300/300")).toBeInTheDocument();
+    const instagram = screen.getByLabelText("Instagram da unidade");
+    expect(instagram).toHaveAccessibleDescription("Vazio, vale o da organização.");
+    await user.type(instagram, "instagram.com/x");
+    expect(save()).toBeDisabled();
+    await user.clear(instagram);
+    await user.type(instagram, "https://instagram.com/tijuca");
+    await user.click(save());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]!.body).toMatchObject({
+      about: "x".repeat(300),
+      instagram: "https://instagram.com/tijuca",
+      openingHours: [
+        { weekday: 1, start: "08:00", end: "12:00" },
+        { weekday: 1, start: "12:00", end: "16:00" },
+      ],
+    });
+  });
+
+  it("CA16: o 400 do servidor em openingHours[0] e em about aparece no campo da aba Dados; sem violações no axe", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", { units: [{ ...detail(A, "Unidade A"), openingHours: [{ weekday: 7, start: "09:00", end: "12:00" }] }] });
+    server.use(
+      http.put("/api/v1/units/:id", () =>
+        HttpResponse.json(
+          { code: "VALIDATION_ERROR", fields: [{ field: "openingHours[0]", message: "período recusado" }, { field: "about", message: "texto recusado" }] },
+          { status: 400 },
+        ),
+      ),
+    );
+    await ready();
+    await openTab(user, "Cobrança");
+    await openTab(user, "Dados");
+    await user.type(screen.getByLabelText("Apresentação"), "Dojo");
+    await openTab(user, "Lembretes");
+    await user.click(save());
+    expect(await screen.findByText("período recusado")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Dados/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("texto recusado")).toBeInTheDocument();
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });

@@ -21,11 +21,14 @@ import { BrandCard } from "./BrandCard";
 import { CoordinationCard } from "./CoordinationCard";
 import { RANGES, invalidRules, sameRules, toDraft, toRules, type NumericRule, type RulesDraft } from "./rulesDraft";
 import { RulesCard } from "./RulesCard";
+import { badLinks, LINK_KEYS, SocialLinksCard, type Links } from "./SocialLinksCard";
 import { useOrganization, type OrganizationView } from "./useOrganization";
 
 type Api = ReturnType<typeof useOrganization>;
 
 const holderText = (view: OrganizationView) => (view.holderDocument ? formatCpfCnpj(view.holderDocument) : "");
+const linksOf = (view: OrganizationView): Links => Object.fromEntries(LINK_KEYS.map((key) => [key, view[key] ?? ""])) as Links;
+const sameLinks = (a: Links, b: Links) => LINK_KEYS.every((key) => a[key].trim() === b[key].trim());
 
 // Um só formulário (D5): nome, titular e regras salvam juntos pelo rodapé; a logo envia e remove na hora.
 function OrganizationForm({ view, api, canEdit, onTransferred }: { view: OrganizationView; api: Api; canEdit: boolean; onTransferred: () => void }) {
@@ -40,18 +43,20 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
   const [holder, setHolder] = useState(holderText(view));
   const [holderTouched, setHolderTouched] = useState(false);
   const [rules, setRules] = useState<RulesDraft>(toDraft(view.rules));
+  const [links, setLinks] = useState<Links>(linksOf(view));
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const nameError = name.trim() === "" ? t("organization.nameRequired") : name.trim().length > 120 ? t("organization.nameTooLong") : undefined;
   const holderBad = holder !== "" && !isValidCpfOrCnpj(holder);
   const badRules = invalidRules(rules);
-  const blocked = !!nameError || holderBad || badRules.length > 0 || busy;
+  const blocked = !!nameError || holderBad || badRules.length > 0 || badLinks(links).length > 0 || busy;
   const dirty =
     name.trim() !== view.name ||
     holderName.trim() !== (view.holderName ?? "") ||
     onlyDigits(holder) !== (view.holderDocument ?? "") ||
-    !sameRules(rules, toDraft(view.rules));
+    !sameRules(rules, toDraft(view.rules)) ||
+    !sameLinks(links, linksOf(view));
   const holderShown = errors.holderDocument ?? (holderTouched && holderBad ? t("organization.holderInvalid") : undefined);
   const ruleErrors: Partial<Record<NumericRule | "crossUnitTraining", string>> = {};
   for (const key of badRules) ruleErrors[key] = t("organization.rules.range", { min: RANGES[key][0], max: RANGES[key][1] });
@@ -65,6 +70,7 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
     setHolder(holderText(view));
     setHolderTouched(false);
     setRules(toDraft(view.rules));
+    setLinks(linksOf(view));
     setErrors({});
   }
 
@@ -74,7 +80,13 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
     setErrors({});
     try {
       await save(
-        { name: name.trim(), holderName: holderName.trim() || null, holderDocument: holder === "" ? null : onlyDigits(holder), rules: toRules(rules) },
+        {
+          name: name.trim(),
+          holderName: holderName.trim() || null,
+          holderDocument: holder === "" ? null : onlyDigits(holder),
+          rules: toRules(rules),
+          ...(Object.fromEntries(LINK_KEYS.map((key) => [key, links[key].trim() || null])) as Record<keyof Links, string | null>),
+        },
         version,
       );
       toast.success(t("organization.saved"));
@@ -107,6 +119,7 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
         (v) => v,
       ]),
       [t("organization.rules.crossUnitTraining"), mine.crossUnitTraining, current.rules.crossUnitTraining, cross],
+      ...LINK_KEYS.map((key): [string, string, string, (v: string) => string] => [t(`organization.social.${key}`), links[key].trim(), current[key] ?? "", (v) => v]),
     ];
     return fields
       .filter(([, a, b]) => a !== b)
@@ -118,6 +131,7 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
     setHolder(holderText(current));
     setHolderTouched(false);
     setRules(toDraft(current.rules));
+    setLinks(linksOf(current));
     setErrors({});
     adopt(current);
     conflict.close();
@@ -152,6 +166,7 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
         />
         <RulesCard draft={rules} onChange={setRules} canEdit={canEdit} errors={ruleErrors} />
       </div>
+      <SocialLinksCard links={links} onChange={setLinks} canEdit={canEdit} errors={errors} />
       <CoordinationCard coordinator={view.coordinator} canTransfer={canEdit} onDone={onTransferred} />
       {canEdit && (
         <div className="flex flex-wrap justify-end gap-2">

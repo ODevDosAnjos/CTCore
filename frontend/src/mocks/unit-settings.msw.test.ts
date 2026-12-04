@@ -194,3 +194,81 @@ describe("última alteração e versão da unidade x OpenAPI (RF-ORG-08, RNF-15)
     expect(declared("/units/{id}", "put")).toEqual(expect.arrayContaining(["409", "428"]));
   });
 });
+
+describe("dados públicos e fotos da unidade x OpenAPI (issue 627)", () => {
+  const multipart = (size = 10) => ({
+    headers: { "Content-Type": "multipart/form-data; boundary=x" },
+    body: `--x\r\nContent-Disposition: form-data; name="file"; filename="foto.jpg"\r\nContent-Type: image/jpeg\r\n\r\n${"a".repeat(size)}\r\n--x--\r\n`,
+  });
+  const cover = () => fetch(`/api/v1/units/${FIRST}/photos/cover`, { method: "PUT", ...multipart() });
+  const add = (unit = FIRST) => fetch(`/api/v1/units/${unit}/photos`, { method: "POST", ...multipart() });
+
+  it("CA4 / CA5 / CA6: apresentação, Instagram e horário gravam em ordem; 301, URL inválida, sobreposição e 5 no dia dão 400 no campo; encostados passam", async () => {
+    await login("ana@exemplo.com");
+    const hours = [
+      { weekday: 1, start: "16:00", end: "22:00" },
+      { weekday: 1, start: "06:00", end: "12:00" },
+    ];
+    const saved = await put(FIRST, body((b) => Object.assign(b, { about: " Dojo ", instagram: "https://instagram.com/unidade", openingHours: hours })));
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ about: "Dojo", instagram: "https://instagram.com/unidade", openingHours: [hours[1], hours[0]] });
+    const p = (weekday: number, start: string, end: string) => ({ weekday, start, end });
+    const cases: [Record<string, unknown>, string][] = [
+      [{ about: "x".repeat(301) }, "about"],
+      [{ instagram: "instagram.com/x" }, "instagram"],
+      [{ openingHours: [p(1, "12:00", "12:00")] }, "openingHours[0]"],
+      [{ openingHours: [p(1, "08:00", "09:00"), p(1, "25:00", "26:00")] }, "openingHours[1]"],
+      [{ openingHours: [p(8, "08:00", "09:00")] }, "openingHours[0]"],
+      [{ openingHours: [p(1, "08:00", "12:00"), p(1, "11:00", "14:00")] }, "openingHours[1]"],
+      [{ openingHours: [1, 3, 5, 7, 9].map((h) => p(2, `0${h}:00`.slice(-5), `0${h}:30`.slice(-5))) }, "openingHours[4]"],
+    ];
+    for (const [change, field] of cases) {
+      const res = await put(FIRST, body((b) => Object.assign(b, change)));
+      expect(res.status).toBe(400);
+      expect((await res.json()).fields.map((f: { field: string }) => f.field)).toContain(field);
+    }
+    expect((await put(FIRST, body((b) => Object.assign(b, { openingHours: [p(1, "08:00", "12:00"), p(1, "12:00", "14:00")] })))).status).toBe(200);
+  });
+
+  it("CA7 / CA9 / CA10: capa troca; até 6 fotos e a 7ª dá 400 em file; remover tira a foto; id inexistente 404; capa vazia 200; tudo no contrato", async () => {
+    await login("ana@exemplo.com");
+    const version = (await (await read(FIRST)).json()).version;
+    const withCover = await cover();
+    expect(withCover.status).toBe(200);
+    const detail = await withCover.json();
+    expect(Object.keys(detail.coverPhoto).sort()).toEqual(keys("UnitPhoto"));
+    expect(detail.version).toBe(version);
+    let last = detail;
+    for (let i = 0; i < 6; i++) {
+      const res = await add();
+      expect(res.status).toBe(201);
+      last = await res.json();
+    }
+    expect(last.photos).toHaveLength(6);
+    const seventh = await add();
+    expect(seventh.status).toBe(400);
+    expect((await seventh.json()).fields[0].field).toBe("file");
+    const removed = await fetch(`/api/v1/units/${FIRST}/photos/${last.photos[0].id}`, { method: "DELETE" });
+    expect((await removed.json()).photos).toHaveLength(5);
+    expect((await fetch(`/api/v1/units/${FIRST}/photos/${last.photos[0].id}`, { method: "DELETE" })).status).toBe(404);
+    expect((await (await fetch(`/api/v1/units/${FIRST}/photos/cover`, { method: "DELETE" })).json()).coverPhoto).toBeNull();
+    expect((await fetch(`/api/v1/units/${FIRST}/photos/cover`, { method: "DELETE" })).status).toBe(200);
+    expect((await fetch(`/api/v1/units/${FIRST}/photos/cover`, { method: "PUT", headers: { "Content-Type": "multipart/form-data; boundary=x" }, body: "--x--" })).status).toBe(400);
+    for (const [path, method, status] of [
+      ["/units/{id}/photos/cover", "put", "200"],
+      ["/units/{id}/photos/cover", "delete", "200"],
+      ["/units/{id}/photos", "post", "201"],
+      ["/units/{id}/photos/{photoId}", "delete", "200"],
+    ] as const) {
+      expect(declared(path, method)).toEqual(expect.arrayContaining([status, "403", "404"]));
+    }
+  });
+
+  it("CA11: Administrador na unidade dos outros e Professor recebem 403", async () => {
+    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
+    expect((await add(SECOND)).status).toBe(403);
+    expect((await add(FIRST)).status).toBe(201);
+    await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId: "00000000-0000-0000-0000-000000000012" }) });
+    expect((await add(FIRST)).status).toBe(403);
+  });
+});

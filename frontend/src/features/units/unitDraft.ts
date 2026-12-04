@@ -1,4 +1,5 @@
 import { formatCep, formatCpfCnpj, onlyDigits } from "@/components/fields/masks";
+import type { OpeningPeriod } from "@/features/organization/publicData";
 import { FEE_KEYS, type FeeKey, type TeacherKey, type UnitDetail, type UnitReminders, type UnitUpdate } from "./useUnitSettings";
 
 // Rascunho único das cinco abas: textos como o usuário vê; a conversão para o corpo do PUT fica em toBody.
@@ -27,6 +28,9 @@ export type Draft = {
   trialLinkEnabled: boolean;
   selfRegistrationLinkEnabled: boolean;
   trialLimit: number;
+  about: string;
+  instagram: string;
+  hours: OpeningPeriod[];
 };
 
 /** Lembretes com dia ajustável e o maior dia de cada um (RN-COB-17); o do dia do vencimento só liga e desliga. */
@@ -50,7 +54,9 @@ export const isReminderDay = (key: ReminderDayKey, text: string) => /^\d+$/.test
 
 export type SetDraft = <K extends keyof Draft>(key: K) => (value: Draft[K]) => void;
 /** Erros por campo: do que o usuário digitou (`problems`) ou da resposta 400 (`errors`, pela chave do servidor). */
-export type Problems = Partial<Record<"name" | "cnpj" | "postalCode" | "coordinates" | "phone" | "whatsapp" | "email" | "dueDay" | `reminders.${ReminderDayKey}`, string>>;
+export type Problems = Partial<
+  Record<"name" | "cnpj" | "postalCode" | "coordinates" | "phone" | "whatsapp" | "email" | "dueDay" | `reminders.${ReminderDayKey}` | "about" | "instagram" | `openingHours[${number}]`, string>
+>;
 export type TabProps = { d: Draft; set: SetDraft; problems: Problems; errors: Record<string, string> };
 
 export const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -84,8 +90,14 @@ export function toDraft(d: UnitDetail): Draft {
     trialLinkEnabled: s.trialLinkEnabled,
     selfRegistrationLinkEnabled: s.selfRegistrationLinkEnabled,
     trialLimit: s.trialLimit,
+    about: d.about ?? "",
+    instagram: d.instagram ?? "",
+    hours: d.openingHours,
   };
 }
+
+/** Texto curto do horário (janela de conflito): "1 06:00-12:00; 3 07:00-09:00". */
+export const hoursText = (hours: OpeningPeriod[]) => hours.map((p) => `${p.weekday} ${p.start}-${p.end}`).join("; ");
 
 export const coordinate = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
 const blankToNull = (v: string) => (v.trim() === "" ? null : v.trim());
@@ -107,6 +119,9 @@ export function toBody(d: Draft, base: Draft): UnitUpdate {
     phone: blankToNull(d.phone),
     email: blankToNull(d.email),
     whatsapp: blankToNull(d.whatsapp),
+    about: blankToNull(d.about),
+    instagram: blankToNull(d.instagram),
+    openingHours: d.hours,
     settings: {
       dueDay: d.dueDay ?? 0,
       enrollmentFeeEnabled: d.enrollmentFeeEnabled,

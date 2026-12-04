@@ -21,7 +21,22 @@ const session = (role: string): SessionView => ({
 });
 const rules: OrganizationView["rules"] = { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" };
 const coordinator = { name: "Marcos Leão", email: "marcos@academialeao.example", twoFactorEnabled: true };
-const empty: OrganizationView = { name: "Academia Alfa", holderDocument: null, holderName: null, logoUrl: null, version: 0, lastChange: null, rules, coordinator };
+const empty: OrganizationView = {
+  name: "Academia Alfa",
+  holderDocument: null,
+  holderName: null,
+  logoUrl: null,
+  website: null,
+  instagram: null,
+  facebook: null,
+  youtube: null,
+  version: 0,
+  lastChange: null,
+  rules,
+  coordinator,
+};
+// Issue 627: o formulário manda sempre as quatro redes (vazias, nulas).
+const noLinks = { website: null, instagram: null, facebook: null, youtube: null };
 const full: OrganizationView = { ...empty, holderDocument: "11222333000181", logoUrl: "data:image/png;base64,AAAA" };
 
 let writes: { method: string; body?: unknown }[];
@@ -92,7 +107,7 @@ describe("OrganizationSettingsPage", () => {
     expect(screen.getByLabelText("CNPJ ou CPF do titular")).toHaveValue("529.982.247-25");
     await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
-    expect(writes).toEqual([{ method: "PATCH", body: { name: "Dojo Novo", holderName: "Leão Ltda.", holderDocument: "52998224725", rules } }]);
+    expect(writes).toEqual([{ method: "PATCH", body: { name: "Dojo Novo", holderName: "Leão Ltda.", holderDocument: "52998224725", rules, ...noLinks } }]);
     expect(screen.getByLabelText(/^Nome da organização/)).toHaveValue("Dojo Novo");
   });
 
@@ -467,7 +482,7 @@ describe("OrganizationSettingsPage: canvas, regras e Coordenação (R1, R5 a R8)
     await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     const next = { deactivationDays: 45, formerStudentRetentionMonths: 24, trialRetentionMonths: 3, crossUnitTraining: "denied" };
-    expect(writes).toEqual([{ method: "PATCH", body: { name: "Academia Alfa", holderName: null, holderDocument: "11222333000181", rules: next } }]);
+    expect(writes).toEqual([{ method: "PATCH", body: { name: "Academia Alfa", holderName: null, holderDocument: "11222333000181", rules: next, ...noLinks } }]);
     expect(screen.getByLabelText("Prazo para bloquear por atraso")).toHaveValue("45");
     expect(screen.getByRole("radio", { name: "Não" })).toBeChecked();
   });
@@ -565,6 +580,50 @@ describe("OrganizationSettingsPage: abas (#747)", () => {
     expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Geral", "Modalidades", "Faixas etárias", "Termos", "Textos"]);
     expect(tab("Geral")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByLabelText(/^Nome da organização/)).toHaveValue("Academia Alfa");
+  });
+
+  it("issue 627 CA14: Instagram sem https mostra o erro e recusa o Salvar; corrigido salva, o PATCH leva as redes e o valor fica depois de recarregar", async () => {
+    const user = userEvent.setup();
+    const first = setup("COORDINATOR", empty);
+    await ready();
+    expect(screen.getByRole("heading", { name: "Site e redes sociais", level: 2 })).toBeInTheDocument();
+    const instagram = screen.getByLabelText("Instagram");
+    await user.type(instagram, "instagram.com/x");
+    expect(instagram).toHaveAccessibleDescription("Use um endereço completo, começando com https://");
+    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
+    await user.clear(instagram);
+    await user.type(instagram, "https://instagram.com/x");
+    expect(instagram).not.toHaveAttribute("aria-invalid");
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await screen.findByText("Dados salvos.");
+    expect(writes.at(-1)!.body).toMatchObject({ website: null, instagram: "https://instagram.com/x", facebook: null, youtube: null });
+    first.unmount();
+    setup("COORDINATOR", stored);
+    await ready();
+    expect(screen.getByLabelText("Instagram")).toHaveValue("https://instagram.com/x");
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it("issue 627 CA14: o 400 do servidor em website aparece no campo; Descartar volta as redes; o Administrador vê as redes desabilitadas", async () => {
+    const user = userEvent.setup();
+    const first = setup("COORDINATOR", { ...empty, facebook: "https://facebook.com/alfa" });
+    server.use(
+      http.patch("/api/v1/organization", () =>
+        HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "website", message: "URL recusada pelo servidor" }] }, { status: 400 }),
+      ),
+    );
+    await ready();
+    await user.type(screen.getByLabelText("Site"), "https://alfa.example");
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    expect(await screen.findByText("URL recusada pelo servidor")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Descartar" }));
+    expect(screen.getByLabelText("Site")).toHaveValue("");
+    expect(screen.getByLabelText("Facebook")).toHaveValue("https://facebook.com/alfa");
+    first.unmount();
+    setup("ADMINISTRATOR", { ...empty, youtube: "https://youtube.com/@alfa" });
+    await ready();
+    for (const label of ["Site", "Instagram", "Facebook", "YouTube"]) expect(screen.getByLabelText(label)).toBeDisabled();
+    expect(screen.getByLabelText("YouTube")).toHaveValue("https://youtube.com/@alfa");
   });
 
   it("CA2: trocar de aba grava ?aba= sem nova entrada no histórico, mantém o h1 e vale depois de recarregar", async () => {

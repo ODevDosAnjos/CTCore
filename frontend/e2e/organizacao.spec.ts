@@ -26,6 +26,12 @@ test("@critical configurações da organização: Coordenador edita e Administra
   await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
   await page.getByLabel("Titular (razão social ou nome)").fill("Dojo Novo Ltda.");
   await page.getByLabel("CNPJ ou CPF do titular").fill("11222333000181");
+  // Issue 627: site e redes no mesmo formulário; URL sem https mostra o erro e recusa o Salvar.
+  await page.getByLabel("Instagram", { exact: true }).fill("instagram.com/dojo");
+  await expect(page.getByText("Use um endereço completo, começando com https://")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
+  await page.getByLabel("Instagram", { exact: true }).fill("https://instagram.com/dojo");
+  await page.getByLabel("Site", { exact: true }).fill("https://dojo.example");
   await page.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(page.getByText("Dados salvos.")).toBeVisible();
 
@@ -35,6 +41,8 @@ test("@critical configurações da organização: Coordenador edita e Administra
   await expect(page.getByLabel(/^Nome da organização/)).toHaveValue("Dojo Novo");
   await expect(page.getByLabel("Titular (razão social ou nome)")).toHaveValue("Dojo Novo Ltda.");
   await expect(page.getByLabel("CNPJ ou CPF do titular")).toHaveValue("11.222.333/0001-81");
+  await expect(page.getByLabel("Instagram", { exact: true })).toHaveValue("https://instagram.com/dojo");
+  await expect(page.getByLabel("Site", { exact: true })).toHaveValue("https://dojo.example");
   await page.setViewportSize({ width: 360, height: 740 });
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -49,6 +57,7 @@ test("@critical configurações da organização: Coordenador edita e Administra
   await expect(page.getByLabel(/^Nome da organização/)).toBeDisabled();
   await expect(page.getByLabel("Titular (razão social ou nome)")).toBeDisabled();
   await expect(page.getByLabel("CNPJ ou CPF do titular")).toBeDisabled();
+  await expect(page.getByLabel("Site", { exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Salvar alterações" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Enviar logo" })).toHaveCount(0);
   // #747: o Administrador percorre as outras abas só em leitura.

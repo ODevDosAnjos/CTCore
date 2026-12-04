@@ -111,6 +111,10 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             name: "Academia Leão",
             holderDocument: "11222333000181",
             holderName: "Leão Artes Marciais Ltda.",
+            website: "https://academialeao.example",
+            instagram: "https://instagram.com/academialeao",
+            facebook: null,
+            youtube: null,
             version: 3,
             lastChange: { at: "2026-10-02T17:12:00Z", by: "Marcos Leão" },
             coordinator: { name: "Marcos Leão", email: "marcos@academialeao.example", twoFactorEnabled: true },
@@ -154,6 +158,12 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             whatsapp: "21970001200",
             email: "tijuca@academialeao.example",
             lastChange: { at: "2026-10-05T19:22:00Z", by: "Carla Mendes" },
+            // Issue 627: capa, duas fotos da estrutura, horário de segunda a sábado e a apresentação
+            about: "Tatame de 200 m², vestiário com chuveiro e estacionamento conveniado.",
+            instagram: null,
+            openingHours: [1, 2, 3, 4, 5].flatMap((weekday) => [{ weekday, start: "06:00", end: "12:00" }, { weekday, start: "16:00", end: "22:00" }]).concat([{ weekday: 6, start: "09:00", end: "13:00" }]),
+            coverPhoto: { id: "capa", url: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'><rect width='4' height='3' fill='%2394a3b8'/></svg>" },
+            photos: ["%2364748b", "%23cbd5e1"].map((cor, i) => ({ id: `foto-${i + 1}`, url: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'><rect width='4' height='3' fill='${cor}'/></svg>` })),
             settings: {
               ...base.settings,
               dueDay: 10,

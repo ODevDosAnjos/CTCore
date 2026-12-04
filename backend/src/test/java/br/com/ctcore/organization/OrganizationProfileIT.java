@@ -62,7 +62,8 @@ class OrganizationProfileIT extends OrganizationBase {
         var a = tenant();
         for (Role role : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR}) {
             var view = ok(get(), a, role);
-            assertThat(view.fieldNames()).toIterable().containsExactlyInAnyOrder("name", "holderDocument", "holderName", "logoUrl", "version", "lastChange", "rules", "coordinator");
+            assertThat(view.fieldNames()).toIterable().containsExactlyInAnyOrder("name", "holderDocument", "holderName", "logoUrl", "website", "instagram", "facebook", "youtube",
+                    "version", "lastChange", "rules", "coordinator");
             assertThat(view.path("name").asText()).isEqualTo("Synthetic " + a.orgId());
             assertThat(view.path("logoUrl").isNull()).isTrue();
             assertThat(view.path("coordinator").isNull()).isTrue();
@@ -184,6 +185,70 @@ class OrganizationProfileIT extends OrganizationBase {
         invalid(patch("{\"name\":\"Dojo\",\"holderName\":\"" + "x".repeat(161) + "\"}"), a, "holderName");
         assertThat(row(a)).isEqualTo(before);
         assertThat(audit(a, "organization.update")).hasSize(audits);
+    }
+
+    private String links(Tenant t) {
+        return adminJdbc().queryForList("select website, instagram, facebook, youtube, version from organization where id = ?", t.orgId()).toString();
+    }
+
+    @Test
+    @DisplayName("#627 CA1: Coordenador grava site e Instagram aparados; os outros voltam nulos; GET relê; auditoria com antes e depois; vazio limpa")
+    void socialLinks() throws Exception {
+        var a = tenant();
+        var view = ok(patch("{\"name\":\"Dojo\",\"website\":\" https://academia.example \",\"instagram\":\"https://instagram.com/academia\"}"), a,
+                Role.COORDINATOR);
+        assertThat(view.path("website").asText()).isEqualTo("https://academia.example");
+        assertThat(view.path("instagram").asText()).isEqualTo("https://instagram.com/academia");
+        assertThat(view.path("facebook").isNull()).isTrue();
+        assertThat(view.path("youtube").isNull()).isTrue();
+        assertThat(ok(get(), a, Role.ADMINISTRATOR)).isEqualTo(view);
+        var rows = audit(a, "organization.update");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).get("a").toString()).contains("\"website\": \"https://academia.example\"", "\"instagram\": \"https://instagram.com/academia\"");
+        var all = ok(patch("{\"name\":\"Dojo\",\"website\":\"https://academia.example\",\"instagram\":\"https://instagram.com/academia\","
+                + "\"facebook\":\"https://facebook.com/academia\",\"youtube\":\"https://youtube.com/@academia\"}"), a, Role.COORDINATOR);
+        assertThat(all.path("youtube").asText()).isEqualTo("https://youtube.com/@academia");
+        assertThat(lastLink(a, "facebook")).isEqualTo("null>https://facebook.com/academia");
+        var cleared = ok(patch("{\"name\":\"Dojo\",\"website\":\"\",\"instagram\":null,\"facebook\":\"  \"}"), a, Role.COORDINATOR);
+        for (String f : new String[] {"website", "instagram", "facebook", "youtube"}) assertThat(cleared.path(f).isNull()).as(f).isTrue();
+        assertThat(lastLink(a, "website")).isEqualTo("https://academia.example>null");
+    }
+
+    private String lastLink(Tenant t, String key) {
+        return adminJdbc().queryForObject("select coalesce(before_data->>'" + key + "', 'null') || '>' || coalesce(after_data->>'" + key + "', 'null') "
+                + "from audit_log where organization_id = ? and action = 'organization.update' order by occurred_at desc limit 1", String.class, t.orgId());
+    }
+
+    @Test
+    @DisplayName("#627 CA2: URL sem esquema, ftp, javascript: e acima de 200 caracteres dão 400 no campo e nada muda; o banco recusa acima de 200")
+    void socialLinksInvalid() throws Exception {
+        var a = tenant();
+        ok(patch("{\"name\":\"Dojo\",\"website\":\"https://academia.example\"}"), a, Role.COORDINATOR);
+        String before = links(a);
+        String long201 = "https://a.example/" + "x".repeat(183);
+        String[][] bad = {{"website", "academia"}, {"website", "ftp://x.example"}, {"website", long201}, {"instagram", "instagram.com/x"},
+            {"facebook", "javascript:alert(1)"}, {"youtube", "https://localhost"}};
+        for (String[] b : bad) invalid(patch("{\"name\":\"Outro\",\"" + b[0] + "\":\"" + b[1] + "\"}"), a, b[0]);
+        assertThat(links(a)).isEqualTo(before);
+        assertThat(audit(a, "organization.update")).hasSize(1);
+        assertThatThrownBy(() -> adminJdbc().update("update organization set website = ? where id = ?", long201, a.orgId()))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("#627 CA3 / RNF-26: Administrador, Professor e portal recebem 403 ao gravar redes; nada muda; outra organização não é afetada")
+    void socialLinksRefused() throws Exception {
+        var a = tenant();
+        var b = tenant();
+        String body = "{\"name\":\"Synthetic " + a.orgId() + "\",\"website\":\"https://invasor.example\"}";
+        String beforeA = links(a);
+        for (Role role : new Role[] {Role.ADMINISTRATOR, Role.TEACHER, Role.STUDENT}) {
+            assertThat(call(patch(body), who(a, role)).getResponse().getStatus()).as(role.name()).isEqualTo(403);
+        }
+        assertThat(links(a)).isEqualTo(beforeA);
+        String beforeB = links(b);
+        ok(patch(body), a, Role.COORDINATOR);
+        assertThat(links(b)).isEqualTo(beforeB);
     }
 
     // Antes e depois do nome do titular no último organization.update, como "antes>depois".

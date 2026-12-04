@@ -135,6 +135,7 @@ export const casos: Caso[] = [
   { nome: "configuracoes-unidades", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "lista" },
   { nome: "configuracoes", rota: "/configuracoes", perfil: admin }, // GMConfig e GMConfigUnidade são de 360 px: a comparação é feita à mão (D5 da #435)
   { nome: "configuracoes-unidade", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada" },
+  { nome: "configuracoes-unidade-dados", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", fullPage: true }, // issue 627: fotos, horário e apresentação na aba Dados inteira
   { nome: "configuracoes-unidade-pagamentos", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Cobrança", papel: "tab" }] },
   { nome: "configuracoes-unidade-pagamentos-desconectado", rota: UNIDADE, perfil: ana, unidadeCanvas: "desconectada", passos: [{ clicar: "Cobrança", papel: "tab" }] },
   { nome: "configuracoes-unidade-lembretes", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Lembretes", papel: "tab" }] },

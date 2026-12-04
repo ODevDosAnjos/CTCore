@@ -444,7 +444,7 @@ paths:
     patch:
       summary: Altera nome, titular e regras (RF-ORG-01). Só o Coordenador.
       description: |
-        Nome, nome e documento do titular são enviados juntos e `rules` é opcional (mudança de regra grava antes e depois na auditoria); `holderName` (aparado, até 160 caracteres) e `holderDocument` são independentes e, vazios, nulos ou omitidos, apagam o valor (RN-MAT-21). CPF/CNPJ inválido, `holderName` acima de 160 ou nome fora de 1 a 120 caracteres respondem 400 VALIDATION_ERROR com o campo
+        Nome, nome e documento do titular são enviados juntos e `rules` é opcional (mudança de regra grava antes e depois na auditoria); `holderName` (aparado, até 160 caracteres) e `holderDocument` são independentes e, vazios, nulos ou omitidos, apagam o valor (RN-MAT-21). Site e redes (`website`, `instagram`, `facebook`, `youtube`, #627) seguem a mesma regra: URL http ou https com domínio, até 200 caracteres; vazio, nulo ou omitido limpa. CPF/CNPJ inválido, URL inválida, `holderName` acima de 160 ou nome fora de 1 a 120 caracteres respondem 400 VALIDATION_ERROR com o campo
         apontado e nada é salvo. Grava `organization.update` na auditoria quando algum valor muda, com antes e depois (o documento do titular mascarado).
         Exige `If-Match` com o `version` lido (RNF-15): versão diferente da atual responde 409 `EDIT_CONFLICT` e nada é gravado; cabeçalho
         ausente ou não numérico responde 428 `PRECONDITION_REQUIRED`. A permissão é conferida antes da versão. A versão só sobe quando algum
@@ -664,6 +664,8 @@ paths:
         Substituição completa: campo opcional omitido apaga o valor (a tela sempre envia tudo). `organizationId`, `shortName` e
         `paymentAccount` enviados são ignorados. `name` obrigatório (até 120). `cnpj` com dígito verificador, guardado só com dígitos.
         `legalName` (razão social, RN-MAT-21) é aparada, tem até 160 caracteres e não exige CNPJ; vazia, nula ou omitida apaga.
+        `about` (até 300), `instagram` (URL http ou https) e `openingHours` (#627) também são substituídos; as fotos não entram aqui
+        (rotas `/units/{id}/photos`).
         `latitude` e `longitude` vêm juntas; com CEP novo e sem coordenadas a porta de localização as obtém (RN-ORG-14).
         `dueDay` (RN-COB-01): o dia de vencimento único da unidade, inteiro de 5 a 28 (fora disso, vazio ou com fração: 400 em `settings.dueDay`). Taxa de matrícula desligada grava 0.
         Taxas por meio: centavos de 0 a 100000. `pixKey`: CPF, CNPJ, e-mail, telefone (+55) ou UUID; em branco apaga.
@@ -690,6 +692,87 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/EditConflict' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /units/{id}/photos/cover:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: Troca a foto de capa da unidade (RF-ORG-04, #627). Coordenador e Administrador da unidade.
+      description: |
+        Campo `file` com JPG, PNG ou WebP (tipo pelo conteúdo), até 5 MB, na proporção 4:3 exata e com largura de 800 a 4000 px (D4).
+        Fora disso, 400 VALIDATION_ERROR no campo `file` e nada muda. A capa anterior é substituída e o arquivo dela é apagado.
+        Grava `unit.photo.add` (com `cover` verdadeiro e o nome do arquivo, nunca a URL). Não sobe a `version` da unidade.
+        Professor, portal e Administrador de outra unidade recebem 403; unidade de outra organização, 404.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: A unidade com a capa nova.
+          content: { application/json: { schema: { $ref: '#/components/schemas/UnitDetail' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+    delete:
+      summary: Remove a foto de capa (RF-ORG-04, #627). Idempotente.
+      description: Sem capa, responde 200 sem auditoria. Com capa, apaga o arquivo e grava `unit.photo.remove` com `cover` verdadeiro.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        '200':
+          description: A unidade sem capa.
+          content: { application/json: { schema: { $ref: '#/components/schemas/UnitDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /units/{id}/photos:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Adiciona uma foto da estrutura (RF-ORG-04, #627). Coordenador e Administrador da unidade.
+      description: |
+        Mesmas regras de arquivo da capa. Com 6 fotos já guardadas, 400 VALIDATION_ERROR no campo `file`. Grava `unit.photo.add` com `cover` falso.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: A unidade com a foto nova no fim da lista.
+          content: { application/json: { schema: { $ref: '#/components/schemas/UnitDetail' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+  /units/{id}/photos/{photoId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: Remove uma foto da estrutura (RF-ORG-04, #627).
+      description: Apaga o arquivo e grava `unit.photo.remove` com `cover` falso. Foto que não é da unidade responde 404.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        '200':
+          description: A unidade sem a foto.
+          content: { application/json: { schema: { $ref: '#/components/schemas/UnitDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /units/{id}/short-name:
     patch:
       summary: Ajusta o nome curto da unidade, uma única vez (RN-ORG-15). Só o Coordenador.
@@ -4453,7 +4536,7 @@ components:
         traceId: { type: string }
     OrganizationView:
       type: object
-      required: [name, holderDocument, holderName, logoUrl, version, lastChange, rules, coordinator]
+      required: [name, holderDocument, holderName, logoUrl, website, instagram, facebook, youtube, version, lastChange, rules, coordinator]
       properties:
         version: { type: integer, minimum: 0, description: 'Versão para o If-Match da próxima gravação (RNF-15).' }
         lastChange: { $ref: '#/components/schemas/LastChange' }
@@ -4461,6 +4544,10 @@ components:
         holderDocument: { type: string, nullable: true, pattern: '^([0-9]{11}|[0-9]{14})$', description: 'CPF ou CNPJ do titular, só dígitos.' }
         holderName: { type: string, nullable: true, maxLength: 160, description: 'Razão social ou nome do titular (RN-MAT-21).' }
         logoUrl: { type: string, nullable: true, description: 'URL temporária assinada da logo (512 x 512); nula sem logo.' }
+        website: { type: string, nullable: true, maxLength: 200, description: 'Site da organização (http ou https), usado no diretório (#627).' }
+        instagram: { type: string, nullable: true, maxLength: 200, description: 'URL do Instagram da organização.' }
+        facebook: { type: string, nullable: true, maxLength: 200, description: 'URL do Facebook da organização.' }
+        youtube: { type: string, nullable: true, maxLength: 200, description: 'URL do YouTube da organização.' }
         rules: { $ref: '#/components/schemas/OrganizationRules' }
         coordinator: { $ref: '#/components/schemas/Coordinator' }
     OrganizationRules:
@@ -4502,7 +4589,16 @@ components:
         name: { type: string, minLength: 1, maxLength: 120 }
         holderDocument: { type: string, nullable: true, description: 'CPF ou CNPJ, com ou sem máscara; vazio ou nulo limpa.' }
         holderName: { type: string, nullable: true, maxLength: 160, description: 'Razão social ou nome do titular, aparado; vazio, nulo ou omitido limpa.' }
+        website: { $ref: '#/components/schemas/WebLink' }
+        instagram: { $ref: '#/components/schemas/WebLink' }
+        facebook: { $ref: '#/components/schemas/WebLink' }
+        youtube: { $ref: '#/components/schemas/WebLink' }
         rules: { allOf: [{ $ref: '#/components/schemas/OrganizationRules' }], description: 'Opcional; omitido, as regras ficam como estão. Valor fora da faixa responde 400 com o campo `rules.<campo>`.' }
+    WebLink:
+      type: string
+      nullable: true
+      maxLength: 200
+      description: 'URL com http ou https e domínio com ponto, aparada, até 200 caracteres (#627, D2); vazia, nula ou omitida limpa. Fora disso, 400 VALIDATION_ERROR com o campo.'
     UnitDeactivationCheck:
       type: object
       required: [activeStudents, activeClasses, pendingProofs, lastActiveUnit, canDeactivate]
@@ -5787,7 +5883,8 @@ components:
         trialLimit: { type: integer, minimum: 1, maximum: 3, description: Limite de aulas experimentais por pessoa nesta unidade (RN-AEX-02). }
     UnitDetail:
       type: object
-      required: [id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, whatsapp, cnpj, legalName, active, timezone, settings, version, lastChange]
+      required: [id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, whatsapp, cnpj, legalName, active, timezone, settings, version, lastChange,
+        about, instagram, openingHours, coverPhoto, photos]
       properties:
         version: { type: integer, minimum: 0, description: 'Versão para o If-Match da próxima gravação (RNF-15).' }
         lastChange: { $ref: '#/components/schemas/LastChange' }
@@ -5804,6 +5901,18 @@ components:
         whatsapp: { type: string, nullable: true }
         cnpj: { type: string, nullable: true, description: 14 dígitos. }
         legalName: { type: string, nullable: true, maxLength: 160, description: 'Razão social da unidade (RN-MAT-21).' }
+        about: { type: string, nullable: true, maxLength: 300, description: 'Apresentação da unidade para o diretório (#627).' }
+        instagram: { type: string, nullable: true, maxLength: 200, description: 'URL do Instagram da unidade, como gravada; vazia, quem mostra usa o da organização (RN-DIR-04).' }
+        openingHours:
+          type: array
+          description: 'Horário de funcionamento, em ordem de dia e de início; dia sem período está fechado (#627).'
+          items: { $ref: '#/components/schemas/OpeningPeriod' }
+        coverPhoto: { allOf: [{ $ref: '#/components/schemas/UnitPhoto' }], nullable: true, description: 'Foto de capa; nula sem capa.' }
+        photos:
+          type: array
+          maxItems: 6
+          description: 'Fotos da estrutura, na ordem em que foram enviadas.'
+          items: { $ref: '#/components/schemas/UnitPhoto' }
         active: { type: boolean }
         timezone: { type: string, description: "Fuso horário IANA da unidade, somente leitura (o PUT o ignora).", example: America/Sao_Paulo }
         settings: { $ref: '#/components/schemas/UnitSettingsView' }
@@ -5841,6 +5950,28 @@ components:
         cnpj: { type: string, nullable: true }
         legalName: { type: string, nullable: true, maxLength: 160, description: 'Razão social, aparada; vazia, nula ou omitida apaga.' }
         settings: { $ref: '#/components/schemas/UnitUpdateSettings' }
+        about: { type: string, nullable: true, maxLength: 300, description: 'Apresentação, aparada; vazia, nula ou omitida apaga. Acima de 300 responde 400 em `about`.' }
+        instagram: { $ref: '#/components/schemas/WebLink' }
+        openingHours:
+          type: array
+          nullable: true
+          description: |
+            Horário de funcionamento (#627, D3); nulo ou omitido apaga. Dia de 1 a 7, `start` e `end` em HH:mm com início antes do fim,
+            sem sobreposição no mesmo dia (períodos encostados valem) e no máximo 4 por dia. Fora disso, 400 em `openingHours[i]` (índice enviado).
+          items: { $ref: '#/components/schemas/OpeningPeriod' }
+    OpeningPeriod:
+      type: object
+      required: [weekday, start, end]
+      properties:
+        weekday: { type: integer, minimum: 1, maximum: 7, description: 'Dia da semana ISO (1 = segunda, 7 = domingo).' }
+        start: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '06:00' }
+        end: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '12:00' }
+    UnitPhoto:
+      type: object
+      required: [id, url]
+      properties:
+        id: { type: string, description: 'Identificador da foto (nome do arquivo sem extensão, gerado no servidor).' }
+        url: { type: string, description: 'URL temporária assinada.' }
     UnitShortNameRequest:
       type: object
       required: [shortName]
