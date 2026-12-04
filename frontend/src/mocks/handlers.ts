@@ -365,14 +365,24 @@ const graduationOf = (id: string) => graduations.get(id) ?? { enabled: false, re
 // D1 (#485): níveis da organização e nomes das unidades ativas que oferecem a modalidade, no alcance do perfil (D3).
 const modalityView = (m: { id: string; name: string }, canManage: boolean) => {
   const role = activeRole();
-  const offeredUnits = !activeModalities.has(m.id)
+  const active = activeModalities.has(m.id);
+  const inScope = (unitId: string) => units.some((u) => u.id === unitId && u.active) && (role !== "ADMINISTRATOR" || unitId === ADMIN_UNIT);
+  const offeredUnits = !active
     ? []
     : units
-        .filter((u) => u.active && unitModalities.get(u.id)?.has(m.id) && (role !== "ADMINISTRATOR" || u.id === ADMIN_UNIT))
+        .filter((u) => unitModalities.get(u.id)?.has(m.id) && inScope(u.id))
         .map((u) => u.name)
         .sort((a, b) => a.localeCompare(b));
-  return { ...m, active: activeModalities.has(m.id), canManage, graduationEnabled: graduationOf(m.id).enabled, levelCount: graduationOf(m.id).levels.length, offeredUnits };
+  // issue 633 D1: turmas ativas e alunos com a modalidade ativa, no mesmo alcance de offeredUnits; inativa, 0 e 0.
+  const activeClasses = !active ? 0 : mockClasses.filter((c) => c.modalityId === m.id && c.status === "ACTIVE" && inScope(c.unitId)).length;
+  const activeStudents = !active
+    ? 0
+    : Object.values(mockEnrollments).filter((e) => e.modalities.some((x) => x.modalityId === m.id && x.status === "ACTIVE" && inScope(x.unitId))).length;
+  return { ...m, active, canManage, graduationEnabled: graduationOf(m.id).enabled, levelCount: graduationOf(m.id).levels.length, offeredUnits, activeClasses, activeStudents };
 };
+// issue 633 D3: padrão do catálogo, sem id, para o "Voltar ao padrão do catálogo"; só o Jiu-Jitsu tem padrão no simulado.
+const catalogLevelsOf = (id: string) =>
+  modalityCatalog.find((m) => m.id === id)?.name === "Jiu-Jitsu" ? jiuJitsuDefault().map((l) => ({ ...l, id: undefined })) : [];
 let modalityRequests: { id: string; name: string; note: string | null; status: string; createdAt: string }[] = [];
 // Faixas etárias (RF-MOD-04), em memória: as três padrão; nome único sem acento nem maiúsculas.
 type MockAgeRange = { id: string; name: string; minAge: number; maxAge: number | null };
@@ -2828,7 +2838,7 @@ export const routes: Route[] = [
       if (denied) return denied;
       if (!modalityCatalog.some((m) => m.id === params.id)) return error(404, "NOT_FOUND", "Não encontrado.");
       if (!activeModalities.has(params.id as string)) return error(409, "MODALITY_NOT_ACTIVE", "A modalidade não está ativa.");
-      return HttpResponse.json({ ...graduationOf(params.id as string), canManage: activeRole() === "COORDINATOR" });
+      return HttpResponse.json({ ...graduationOf(params.id as string), canManage: activeRole() === "COORDINATOR", catalogLevels: catalogLevelsOf(params.id as string) });
     },
   },
   {
@@ -2860,7 +2870,7 @@ export const routes: Route[] = [
         levels: body.levels.map((l) => ({ id: l.id ?? crypto.randomUUID(), name: l.name!.trim(), color: l.color!, secondaryColor: l.secondaryColor ?? null, maxDegree: l.maxDegree ?? 0, minAge: l.minAge ?? null, maxAge: l.maxAge ?? null, kids: l.kids === true })),
       };
       graduations.set(id, saved);
-      return HttpResponse.json({ ...saved, canManage: true });
+      return HttpResponse.json({ ...saved, canManage: true, catalogLevels: catalogLevelsOf(id) });
     },
   },
   {

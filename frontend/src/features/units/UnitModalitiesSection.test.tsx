@@ -11,7 +11,7 @@ import { UnitModalitiesSection } from "./UnitModalitiesSection";
 
 const A = "00000000-0000-0000-0000-00000000000a";
 const B = "00000000-0000-0000-0000-00000000000b";
-const item = (id: string, name: string, offered: boolean, graduationEnabled = true) => ({ id, name, offered, classCount: 0, planCount: 0, graduationEnabled });
+const item = (id: string, name: string, offered: boolean, graduationEnabled = true, classCount = 0, planCount = 0) => ({ id, name, offered, classCount, planCount, graduationEnabled });
 
 const ui = (unitId: string, unitName = "Tijuca") => (
   <ThemeProvider>
@@ -28,11 +28,11 @@ const refusal = (fields: { field: string; message: string }[]) =>
   http.put("/api/v1/units/:id/modalities/:mid", () => HttpResponse.json({ code: "UNIT_MODALITY_IN_USE", message: "x", changed: false, fields }, { status: 409 }));
 
 describe("UnitModalitiesSection (RF-MOD-03)", () => {
-  it("CA8: título com a unidade, caixa de marcar com nome e 'Graduação ligada'; marca e desmarca na hora", async () => {
+  it("CA8, issue 633 CA15: título com a unidade, grade com caixa, nome e 'N turmas · N planos' (sem graduação), link para a organização; marca e desmarca na hora", async () => {
     const user = userEvent.setup();
     const puts: unknown[] = [];
     server.use(
-      listing({ [A]: [item("m1", "Boxe", false, false), item("m2", "Judô", true)] }),
+      listing({ [A]: [item("m1", "Boxe", false, false, 5, 4), item("m2", "Judô", true, true, 1, 1)] }),
       http.put("/api/v1/units/:id/modalities/:mid", async ({ request, params }) => {
         puts.push([params.id, params.mid, await request.json()]);
         return HttpResponse.json(item(String(params.mid), "x", true));
@@ -42,8 +42,11 @@ describe("UnitModalitiesSection (RF-MOD-03)", () => {
     expect(await screen.findByRole("heading", { name: "Modalidades oferecidas na Tijuca" })).toBeInTheDocument();
     const boxe = await screen.findByRole("checkbox", { name: "Boxe" });
     expect(boxe).not.toBeChecked();
-    expect(boxe).toHaveAccessibleDescription("Graduação desligada");
-    expect(screen.getByRole("checkbox", { name: "Judô" })).toHaveAccessibleDescription("Graduação ligada");
+    expect(boxe).toHaveAccessibleDescription("5 turmas · 4 planos");
+    expect(screen.getByRole("checkbox", { name: "Judô" })).toHaveAccessibleDescription("1 turma · 1 plano");
+    expect(screen.queryByText(/Graduação/)).toBeNull();
+    expect(screen.getByRole("list")).toHaveClass("grid", "sm:grid-cols-2", "lg:grid-cols-3", "xl:grid-cols-4");
+    expect(screen.getByRole("link", { name: "Gerenciar modalidades da organização" })).toHaveAttribute("href", "/configuracoes/organizacao?aba=modalidades");
     expect(screen.queryByRole("switch")).toBeNull();
     await user.click(boxe);
     expect(screen.getByRole("checkbox", { name: "Boxe" })).toBeChecked();
@@ -101,6 +104,7 @@ describe("UnitModalitiesSection (RF-MOD-03)", () => {
     const boxe = await screen.findByRole("checkbox", { name: "Boxe" });
     expect(boxe).toBeDisabled();
     expect(boxe).toBeChecked();
+    expect(screen.getByRole("link", { name: "Gerenciar modalidades da organização" })).toBeInTheDocument();
   });
 
   it("CA8: trocar a unidade mostra as marcações da unidade escolhida", async () => {

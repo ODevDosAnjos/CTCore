@@ -35,7 +35,7 @@ public class Modalities {
     static final int MAX_NOTE = 300;
 
     public record Item(UUID id, String name, boolean active, boolean canManage, boolean graduationEnabled, int levelCount,
-            List<String> offeredUnits) {}
+            List<String> offeredUnits, int activeClasses, int activeStudents) {}
 
     public record Request(UUID id, String name, String note, String status, OffsetDateTime createdAt) {}
 
@@ -74,12 +74,17 @@ public class Modalities {
                         }
                         return 0;
                     }).list();
+            Map<UUID, int[]> counts = counts(who, all);
             return jdbc.sql("select m.id, m.name, coalesce(o.active, false), coalesce(o.graduation_enabled, false), "
                     + "(select count(*) from graduation_level g where g.organization_id = :org and g.modality_id = m.id) from modality m "
                     + "left join organization_modality o on o.modality_id = m.id and o.organization_id = :org order by m.name")
                     .param("org", who.organizationId())
-                    .query((rs, i) -> new Item(rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3), manage, rs.getBoolean(4),
-                            rs.getInt(5), offered.getOrDefault(rs.getObject(1, UUID.class), List.of()))).list();
+                    .query((rs, i) -> {
+                        UUID id = rs.getObject(1, UUID.class);
+                        int[] c = rs.getBoolean(3) ? counts.getOrDefault(id, new int[2]) : new int[2];
+                        return new Item(id, rs.getString(2), rs.getBoolean(3), manage, rs.getBoolean(4), rs.getInt(5),
+                                offered.getOrDefault(id, List.of()), c[0], c[1]);
+                    }).list();
         });
     }
 
@@ -104,8 +109,32 @@ public class Modalities {
                     .param("org", who.organizationId()).param("id", id).query(Boolean.class).optional().orElse(false);
             int levels = jdbc.sql("select count(*) from graduation_level where organization_id = :org and modality_id = :id")
                     .param("org", who.organizationId()).param("id", id).query(Integer.class).single();
-            return new Item(id, name, active, true, graduation, levels, List.of());
+            int[] c = active ? counts(who, who.role() == Role.COORDINATOR).getOrDefault(id, new int[2]) : new int[2];
+            return new Item(id, name, active, true, graduation, levels, List.of(), c[0], c[1]);
         });
+    }
+
+    /**
+     * #633 D1: turmas ativas e alunos com a modalidade ativa, por modalidade, nas unidades ativas do alcance (o Administrador, só as dele).
+     * Somar por unidade não conta aluno duas vezes: a matrícula tem uma só linha ativa por aluno e modalidade.
+     */
+    private Map<UUID, int[]> counts(AccountPrincipal who, boolean all) {
+        Map<UUID, int[]> counts = new HashMap<>();
+        String[] queries = {
+            "select c.modality_id, c.unit_id, count(*) from training_class c join unit u on u.id = c.unit_id "
+                    + "where c.organization_id = :org and c.status = 'ACTIVE' and u.active group by c.modality_id, c.unit_id",
+            "select e.modality_id, e.unit_id, count(distinct e.student_id) from enrollment_modality e join unit u on u.id = e.unit_id "
+                    + "where e.organization_id = :org and e.status = 'ACTIVE' and u.active group by e.modality_id, e.unit_id"};
+        for (int k = 0; k < queries.length; k++) {
+            int slot = k;
+            jdbc.sql(queries[k]).param("org", who.organizationId()).query((rs, i) -> {
+                if (all || who.units().contains(rs.getObject(2, UUID.class))) {
+                    counts.computeIfAbsent(rs.getObject(1, UUID.class), key -> new int[2])[slot] += rs.getInt(3);
+                }
+                return 0;
+            }).list();
+        }
+        return counts;
     }
 
     public List<Request> requests(AccountPrincipal who) {

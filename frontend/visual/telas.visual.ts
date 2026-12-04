@@ -206,25 +206,39 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const catalogo = (await (await fetch("/api/v1/modalities")).json()) as Item[];
         const jiu = catalogo.find((m) => m.name === "Jiu-Jitsu") ?? catalogo[0];
         const muay = catalogo.find((m) => m.name === "Muay Thai") ?? catalogo[1];
-        const ativa = (m: Item, niveis: number, canManage: boolean) => ({ ...m, active: true, canManage, graduationEnabled: true, levelCount: niveis, offeredUnits: ["Tijuca", "Barra"] });
-        const todas = (canManage: boolean) => catalogo.map((m) => (m.id === jiu.id ? ativa(m, 19, canManage) : m.id === muay.id ? ativa(m, 8, canManage) : { ...m, active: false, canManage, graduationEnabled: false, levelCount: 0, offeredUnits: [] }));
+        // issue 633: contagens do cartão (Jiu-Jitsu 6 turmas e 84 alunos; Muay Thai 3 e 63) e o Judô ativo sem turma e com a graduação desligada.
+        const judo = catalogo.find((m) => m.name === "Judô") ?? catalogo[2];
+        const ativa = (m: Item, niveis: number, canManage: boolean, turmas: number, alunos: number) => ({ ...m, active: true, canManage, graduationEnabled: true, levelCount: niveis, offeredUnits: ["Tijuca", "Barra"], activeClasses: turmas, activeStudents: alunos });
+        const todas = (canManage: boolean) =>
+          catalogo.map((m) =>
+            m.id === jiu.id
+              ? ativa(m, 19, canManage, 6, 84)
+              : m.id === muay.id
+                ? ativa(m, 8, canManage, 3, 63)
+                : m.id === judo.id
+                  ? { ...m, active: true, canManage, graduationEnabled: false, levelCount: 0, offeredUnits: ["Tijuca"], activeClasses: 0, activeStudents: 0 }
+                  : { ...m, active: false, canManage, graduationEnabled: false, levelCount: 0, offeredUnits: [], activeClasses: 0, activeStudents: 0 },
+          );
         const admin = cenario === "administrador";
         if (cenario !== "recusa") override({ method: "get", path: "/modalities", status: 200, body: admin ? todas(false).filter((m) => m.active) : todas(true) });
         const nivel = (id: string, name: string, color: string, minAge: number | null, maxAge: number | null, maxDegree = 4, kids = false) => ({ id, name, color, secondaryColor: null, maxDegree, minAge, maxAge, kids });
+        const niveis = [
+          nivel("n1", "Branca", "#FFFFFF", 4, null), nivel("n2", "Cinza (e variações)", "#9E9E9E", 4, 15, 4, true), nivel("n3", "Amarela (e variações)", "#E8C23A", 7, 15, 4, true),
+          nivel("n4", "Laranja (e variações)", "#E07B20", 10, 15, 4, true), nivel("n5", "Verde (e variações)", "#2F8F4E", 13, 15, 4, true), nivel("n6", "Azul", "#2350A8", 16, null),
+          nivel("n7", "Roxa", "#6B3FA0", 16, null), nivel("n8", "Marrom", "#6B3F1F", 18, null), nivel("n9", "Preta", "#1B1B1F", 19, null, 6),
+        ];
         override({
           method: "get",
           path: `/modalities/${jiu.id}/graduation`,
           status: 200,
-          body: {
-            enabled: true,
-            requireOriginProof: false,
-            canManage: true,
-            levels: [
-              nivel("n1", "Branca", "#FFFFFF", 4, null), nivel("n2", "Cinza (e variações)", "#9E9E9E", 4, 15, 4, true), nivel("n3", "Amarela (e variações)", "#E8C23A", 7, 15, 4, true),
-              nivel("n4", "Laranja (e variações)", "#E07B20", 10, 15, 4, true), nivel("n5", "Verde (e variações)", "#2F8F4E", 13, 15, 4, true), nivel("n6", "Azul", "#2350A8", 16, null),
-              nivel("n7", "Roxa", "#6B3FA0", 16, null), nivel("n8", "Marrom", "#6B3F1F", 18, null), nivel("n9", "Preta", "#1B1B1F", 19, null, 6),
-            ],
-          },
+          body: { enabled: true, requireOriginProof: false, canManage: true, levels: niveis, catalogLevels: niveis.map((n) => ({ ...n, id: undefined })) },
+        });
+        // issue 633: o Muay Thai com a graduação desligada e 8 níveis gravados (a janela mostra só a chave e a frase).
+        override({
+          method: "get",
+          path: `/modalities/${muay.id}/graduation`,
+          status: 200,
+          body: { enabled: false, requireOriginProof: false, canManage: true, levels: niveis.slice(0, 8), catalogLevels: [] },
         });
         if (cenario === "desativar") {
           override({
