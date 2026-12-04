@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 /** RN-ACE-10: every attempt goes to login_attempt; N wrong passwords in a row lock the e-mail, many failures lock the IP (D4). */
 @Component
 public class LoginAttempts {
-    public enum Result { SUCCESS, WRONG_PASSWORD, LOCKED, IP_LIMITED, CHALLENGE_FAILED, RESET_REQUEST, WRONG_CODE }
+    public enum Result { SUCCESS, WRONG_PASSWORD, LOCKED, IP_LIMITED, CHALLENGE_FAILED, RESET_REQUEST, WRONG_CODE, SIGNED_IN, SESSION_REPLACED }
     public enum Status { OPEN, EMAIL_LOCKED, IP_LIMITED }
 
     /** One password verdict (success or wrong password), used to decide the lock. */
@@ -46,8 +46,13 @@ public class LoginAttempts {
     }
 
     public void record(String email, String ip, Result result) {
-        jdbc.sql("insert into login_attempt (email, ip, occurred_at, result) values (:email, :ip, :at, :result)")
-                .param("email", normalize(email)).param("ip", ip)
+        record(email, ip, null, result);
+    }
+
+    /** RN-ACE-25: the device (User-Agent) goes with the attempt, for the account's recent activity. */
+    public void record(String email, String ip, String device, Result result) {
+        jdbc.sql("insert into login_attempt (email, ip, device, occurred_at, result) values (:email, :ip, :device, :at, :result)")
+                .param("email", normalize(email)).param("ip", ip).param("device", device)
                 .param("at", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).param("result", result.name()).update();
     }
 

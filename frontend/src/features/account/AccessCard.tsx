@@ -8,10 +8,25 @@ import { ChangeEmailForm } from "./ChangeEmailForm";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 
 // Aba Acesso (canvas MinhaConta): e-mail e data da senha; trocar abre a janela com o formulário (RN-ACE-15, RN-ACE-20).
-export function AccessCard({ onPasswordChanged, portal = false }: { onPasswordChanged: () => void; portal?: boolean }) {
+export type AccessDialog = "password" | "email" | null;
+
+// A janela pode ser controlada de fora: "Não fui eu" da atividade recente abre a troca de senha (RN-ACE-25).
+export function AccessCard({
+  onPasswordChanged,
+  portal = false,
+  dialog: controlled,
+  onDialogChange,
+}: {
+  onPasswordChanged: () => void;
+  portal?: boolean;
+  dialog?: AccessDialog;
+  onDialogChange?: (dialog: AccessDialog) => void;
+}) {
   const { t } = useTranslation();
   const { state } = useSession();
-  const [dialog, setDialog] = useState<"password" | "email" | null>(null);
+  const [own, setOwn] = useState<AccessDialog>(null);
+  const dialog = controlled === undefined ? own : controlled;
+  const setDialog = onDialogChange ?? setOwn;
   if (state.status !== "ready") return null;
   const { email, passwordChangedAt } = state.session.account;
   return (

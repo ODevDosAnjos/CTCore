@@ -47,10 +47,12 @@ public class SessionService {
     private final IpLocator locator;
     private final AccountAudit audit;
     private final FileStorage storage;
+    private final LoginAttempts attempts;
 
     public SessionService(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, Clock clock, NewAccessNotifier newAccess,
             IpLocator locator, AccountAudit audit,
-            TwoFactorService twoFactor, FileStorage storage) {
+            TwoFactorService twoFactor, FileStorage storage, LoginAttempts attempts) {
+        this.attempts = attempts;
         this.storage = storage;
         this.twoFactor = twoFactor;
         this.locator = locator;
@@ -92,6 +94,8 @@ public class SessionService {
                     .param("ip", ip).param("now", now).param("exp", now.plus(idle(links))).param("area", areaOf(activeRole))
                     .query(UUID.class).single();
             replaced[0] = activeRole != null && activeRole.management() ? replaceManagement(accountId, sessionId, now) : 0;
+            // RN-ACE-25 (D1): every session opened is a "signed in" line of the account's recent activity.
+            attempts.record(emailOf(accountId), ip, device, LoginAttempts.Result.SIGNED_IN);
             jdbc.sql("update account set last_access_at = :now where id = :a").param("now", now).param("a", accountId).update();
             return new Created(accountId, token, active);
         });
@@ -104,11 +108,21 @@ public class SessionService {
         return role == null ? null : role.management() ? "MANAGEMENT" : "PORTAL";
     }
 
-    /** RN-ACE-23 (D1): ends, on the spot, the other management sessions of the account; portal and undecided ones stay. */
+    private String emailOf(UUID accountId) {
+        return jdbc.sql("select email from account where id = :a").param("a", accountId).query(String.class).single();
+    }
+
+    /**
+     * RN-ACE-23 (D1): ends, on the spot, the other management sessions of the account; portal and undecided ones stay.
+     * RN-ACE-25 (D2): each one ended becomes a SESSION_REPLACED attempt with its device and IP, since the row may be deleted later.
+     */
     private int replaceManagement(UUID accountId, UUID keepSessionId, OffsetDateTime now) {
-        return jdbc.sql("update account_session set ended_at = :now, ended_reason = 'REPLACED' "
-                + "where account_id = :a and id <> :k and area = 'MANAGEMENT' and ended_at is null")
-                .param("now", now).param("a", accountId).param("k", keepSessionId).update();
+        return jdbc.sql("with ended as (update account_session set ended_at = :now, ended_reason = 'REPLACED' "
+                + "where account_id = :a and id <> :k and area = 'MANAGEMENT' and ended_at is null returning device, ip) "
+                + "insert into login_attempt (email, ip, device, occurred_at, result) "
+                + "select :email, ip, device, :now, 'SESSION_REPLACED' from ended")
+                .param("now", now).param("a", accountId).param("k", keepSessionId)
+                .param("email", LoginAttempts.normalize(emailOf(accountId))).update();
     }
 
     private void auditReplaced(UUID accountId, int replaced, String ip) {

@@ -43,9 +43,11 @@ class AuthController {
     private final EmailChangeService emailChanges;
     private final MessageSource messages;
     private final EmailPreferences preferences;
+    private final AccountActivity activity;
 
     AuthController(AuthService auth, SessionService sessions, InviteService invites, EmailChangeService emailChanges,
-            MessageSource messages, EmailPreferences preferences) {
+            MessageSource messages, EmailPreferences preferences, AccountActivity activity) {
+        this.activity = activity;
         this.preferences = preferences;
         this.auth = auth;
         this.sessions = sessions;
@@ -155,6 +157,12 @@ class AuthController {
     @GetMapping("/sessions")
     List<SessionService.SessionItem> listSessions(@AuthenticationPrincipal AccountPrincipal principal) {
         return sessions.list(require(principal).accountId(), principal.sessionId());
+    }
+
+    /** RN-ACE-25: the account's own accesses of the last 30 days; read only, no audit. */
+    @GetMapping("/activity")
+    List<AccountActivity.Item> listActivity(@AuthenticationPrincipal AccountPrincipal principal) {
+        return activity.list(require(principal).accountId());
     }
 
     @DeleteMapping("/sessions/{id}")

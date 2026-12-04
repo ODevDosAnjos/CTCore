@@ -33,16 +33,29 @@ export function useAccountPhoto() {
   };
 }
 
-type Loaded = { tick: number; items?: AccountSessionItem[] };
+// Espelha AccountActivity do OpenAPI (RN-ACE-25); `ip` já vem mascarado.
+export type AccountActivityResult = "SIGNED_IN" | "WRONG_PASSWORD" | "WRONG_CODE" | "LOCKED" | "SESSION_REPLACED";
+export interface AccountActivityItem {
+  at: string;
+  result: AccountActivityResult;
+  device: string;
+  city: string | null;
+  ip: string | null;
+}
 
-export function useAccountSessions() {
+type Loaded<T> = { tick: number; items?: T[] };
+
+export const useAccountSessions = () => useAccountList<AccountSessionItem>("/auth/sessions");
+export const useAccountActivity = () => useAccountList<AccountActivityItem>("/auth/activity");
+
+function useAccountList<T>(path: string) {
   const { refresh } = useSession();
   const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
+  const [done, setDone] = useState<Loaded<T>>();
 
   useEffect(() => {
     let alive = true;
-    api<AccountSessionItem[]>("/auth/sessions").then(
+    api<T[]>(path).then(
       (items) => alive && setDone({ tick, items }),
       (e) => {
         if (!alive) return;
@@ -53,7 +66,7 @@ export function useAccountSessions() {
     return () => {
       alive = false;
     };
-  }, [tick, refresh]);
+  }, [path, tick, refresh]);
 
   const current = done?.tick === tick ? done : undefined;
   return {

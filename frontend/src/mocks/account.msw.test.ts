@@ -33,6 +33,17 @@ describe("minha conta x OpenAPI (CA17)", () => {
     expect(await (await send("GET", "/auth/sessions")).json()).toHaveLength(1);
   });
 
+  it("atividade recente (RN-ACE-25): 401 sem sessão; com sessão, formato do contrato e IP só mascarado", async () => {
+    expect((await send("GET", "/auth/activity")).status).toBe(401);
+    expect(declared("/auth/activity", "get")).toEqual(expect.arrayContaining(["200", "401"]));
+    await send("POST", "/auth/login", { email: "a@b.c", password: "x" });
+    const list = await (await send("GET", "/auth/activity")).json();
+    const schema = openapi.components.schemas.AccountActivity;
+    expect(new Set(list.map((i: { result: string }) => i.result))).toEqual(new Set(schema.properties.result.enum));
+    for (const item of list) for (const k of schema.required) expect(item).toHaveProperty(k);
+    for (const item of list) if (item.ip) expect(item.ip).not.toMatch(/^\d+\.\d+\.\d+\.\d+$/);
+  });
+
   it("encerrar as outras mantém só a atual", async () => {
     await send("POST", "/auth/login", { email: "a@b.c", password: "x" });
     expect((await send("DELETE", "/auth/sessions")).status).toBe(204);
@@ -86,11 +97,11 @@ describe("perfil da conta x OpenAPI (#763)", () => {
     fetch("/api/v1/auth/profile/photo", {
       method: "PUT",
       headers: { "Content-Type": "multipart/form-data; boundary=x" },
-      body: `--x
-Content-Disposition: form-data; name="${field}"; filename="foto.png"
-
-png ficticio
---x--
+      body: `--x
+Content-Disposition: form-data; name="${field}"; filename="foto.png"
+
+png ficticio
+--x--
 `,
     });
   const routes = [["put", "/auth/profile"], ["put", "/auth/profile/photo"], ["delete", "/auth/profile/photo"]] as const;
