@@ -9,7 +9,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** RF-COB-03, RN-COB-06: a organização vem da sessão; a unidade da modalidade é conferida na permissão. */
+/** RF-COB-03: a organização vem da sessão; a unidade da modalidade é conferida na permissão. */
 @RestController
 class ChargeController {
     private final MonthlyGeneration generation;
@@ -80,22 +79,8 @@ class ChargeController {
     }
 
     @GetMapping("/api/v1/billing/generation-preview")
-    MonthlyGeneration.Preview preview(@AuthenticationPrincipal AccountPrincipal who, @RequestParam UUID unitId, @RequestParam(required = false) Integer days) {
-        return generation.preview(who, unitId, days);
-    }
-
-    @PostMapping("/api/v1/students/{id}/modalities/{modalityRowId}/charges/advance")
-    @ResponseStatus(HttpStatus.CREATED)
-    List<MonthlyGeneration.Created> advance(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID modalityRowId,
-            @RequestBody MonthlyGeneration.Advance input, HttpServletRequest request) {
-        return generation.advance(who, id, modalityRowId, input, request.getRemoteAddr());
-    }
-
-    /** RN-COB-06: prévia das mensalidades adiantadas, somente leitura. */
-    @GetMapping("/api/v1/students/{id}/modalities/{modalityRowId}/charges/advance/preview")
-    MonthlyGeneration.AdvancePreview advancePreview(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID modalityRowId,
-            @RequestParam(required = false) Integer count) {
-        return generation.advancePreview(who, id, modalityRowId, count);
+    MonthlyGeneration.Preview preview(@AuthenticationPrincipal AccountPrincipal who, @RequestParam UUID unitId) {
+        return generation.preview(who, unitId);
     }
 
     /** RN-COB-11: cobrança avulsa; 201 ao criar, 200 na repetição do mesmo requestId. */
@@ -104,12 +89,6 @@ class ChargeController {
             HttpServletRequest request) {
         var result = oneOff.create(who, id, input, request.getRemoteAddr());
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.row());
-    }
-
-    @PatchMapping("/api/v1/students/{id}/modalities/{modalityRowId}/next-charge")
-    MonthlyGeneration.Adjusted changeNextDue(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID modalityRowId,
-            @RequestBody MonthlyGeneration.ChangeDue input, HttpServletRequest request) {
-        return generation.changeNextDue(who, id, modalityRowId, input, request.getRemoteAddr());
     }
 
     @PostMapping("/api/v1/students/{id}/modalities/{modalityRowId}/next-charge/cancel")

@@ -128,8 +128,8 @@ class PlanSummaryIT extends OrganizationBase {
             adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, postal_code, street, number, district, city, state) "
                     + "values (?, ?, ?, 'Aluno', 'aluno', date '1990-01-01', '01001000', 'Rua', '1', 'Centro', 'Cidade', 'SP')", student, t.orgId(), unit);
             adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, t.orgId(), student);
-            adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, due_day, status, started_at) "
-                    + "values (?, ?, ?, ?, ?, ?, ?, ?, 5, 'ACTIVE', now())", row, t.orgId(), enrollment, student, unit, modality, klass, plan);
+            adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at) "
+                    + "values (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', now())", row, t.orgId(), enrollment, student, unit, modality, klass, plan);
             adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, valid_until, status, ended_at) "
                     + "values (gen_random_uuid(), ?, ?, ?, ?, ?, ?, 'Motivo', ?, " + s[2] + ", ?, case when ? = 'ENDED' then now() end)",
                     t.orgId(), row, student, unit, s[0], Long.parseLong(s[1]), account, s[3], s[3]);

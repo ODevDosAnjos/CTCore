@@ -15,7 +15,7 @@ import { SummaryBox } from "@/components/ui/summary-box";
 import { useToast } from "@/components/ui/toast";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { failureOf, NO_FAILURE, type Failure } from "./CancelChargeDialog";
-import { todayIso } from "./ChangeDueDialog";
+import { todayIso } from "@/lib/format";
 import type { ChargeRow } from "./types";
 import { renegotiateCharges } from "./useChargeActions";
 import { useReference } from "./ChargeCards";

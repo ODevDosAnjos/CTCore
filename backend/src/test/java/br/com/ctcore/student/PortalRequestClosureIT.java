@@ -89,10 +89,6 @@ class PortalRequestClosureIT extends PortalRequestBase {
         assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, closing.row())).isZero();
         assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, other.row())).isEqualTo(1);
 
-        var advance = call(MockMvcRequestBuilders.post("/api/v1/students/" + s + "/modalities/" + closing.row() + "/charges/advance").contentType("application/json")
-                .content("{\"count\":1}"), coordinator).getResponse();
-        assertThat(advance.getStatus()).isEqualTo(422);
-        assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, closing.row())).isZero();
     }
 
     @Test

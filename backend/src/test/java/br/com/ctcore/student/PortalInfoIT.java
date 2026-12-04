@@ -143,7 +143,7 @@ class PortalInfoIT extends PortalTermBase {
         assertThat(plan.get("benefitCents").asLong()).isEqualTo(2000);
         assertThat(plan.get("monthlyCents").asLong()).isEqualTo(18000);
         assertThat(plan.get("benefit").get("type").asText()).isEqualTo("PERCENT");
-        assertThat(plan.get("dueDay").asInt()).isEqualTo(5);
+        assertThat(plan.get("dueDay").asInt()).isEqualTo(10); // RN-COB-01: o dia da unidade (padrão)
         assertThat(plan.get("nextPlan").get("valueCents").asLong()).isEqualTo(25000);
         adminJdbc().update("update plan set value_cents = 22000 where id = ?", jiu.plan());
         assertThat(info(t, acc, Role.STUDENT, "").get("plans").toString()).contains("\"monthlyCents\":19800");

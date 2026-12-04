@@ -31,7 +31,7 @@ values (md5('ctcore-seed-unit-1')::uuid, md5('ctcore-seed-org-1')::uuid, 1)
 on conflict do nothing;
 
 update enrollment_modality
-set next_charge_ref = date '2026-12-01', next_charge_due_on = date '2026-12-05'
+set next_charge_ref = date '2026-12-01'
 where id = md5('ctcore-seed-enrollment-modality-1')::uuid and next_charge_ref is null;
 
 -- Monthly charges of students 7 to 56 with an active modality.

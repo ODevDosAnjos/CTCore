@@ -37,7 +37,7 @@ class StudentReachIT extends OrganizationBase {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(),
                 "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, due_days) values (?, ?, '{5,10}') on conflict do nothing", t.orgId(), id);
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
         return id;
     }
 
@@ -66,8 +66,8 @@ class StudentReachIT extends OrganizationBase {
             adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, t.orgId(), student);
         }
         // Uma modalidade ativa por tipo e aluno (D3): a segunda linha do mesmo aluno é encerrada.
-        adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, due_day, "
-                + "status, started_at, ended_at) values (?, ?, ?, ?, ?, ?, ?, ?, 5, ?, now(), case when ? = 'ENDED' then now() end)",
+        adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, "
+                + "status, started_at, ended_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), case when ? = 'ENDED' then now() end)",
                 row, t.orgId(), enrollment, student, unit, modality, klass, plan, status, status);
         return row;
     }

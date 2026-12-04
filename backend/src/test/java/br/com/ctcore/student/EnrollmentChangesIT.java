@@ -61,7 +61,7 @@ class EnrollmentChangesIT extends OrganizationBase {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, ?)", id, t.orgId(),
                 "u" + id.toString().substring(0, 12), active);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, due_days) values (?, ?, '{5,10}') on conflict do nothing", t.orgId(), id);
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
         return id;
     }
 
@@ -235,13 +235,14 @@ class EnrollmentChangesIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA15, CA16, CA17 (RN-MAT-20, RN-ORG-12): a transferência mantém a mesma linha, troca unidade, turma, plano e vencimento, e só toca a matrícula")
+    @DisplayName("CA15, CA16, CA17 (RN-MAT-20, RN-ORG-12): a transferência mantém a mesma linha, troca unidade, turma e plano, vence no dia da unidade nova e só toca a matrícula")
     void transfers() throws Exception {
         Tenant t = tenant(), other = tenant();
         UUID bjj = modality(t, t.unitId(), 0);
         UUID b = unit(t, true);
         Offer here = offerOf(t, t.unitId(), bjj, "A"), there = offerOf(t, b, bjj, "B");
         UUID extra = klass(t, b, bjj, "Extra B", "ACTIVE");
+        adminJdbc().update("update unit_settings set due_day = 12 where unit_id = ?", b); // #651: o dia é o da unidade de destino
         UUID s = student(t, "52998224725");
         AccountPrincipal gestor = coordinator(t);
         UUID row = enroll(s, here, 5, gestor);
@@ -257,8 +258,6 @@ class EnrollmentChangesIT extends OrganizationBase {
         assertThat(send(HttpMethod.POST, "/" + s + "/modalities/" + row + "/transfer", oldClass, gestor).getStatus()).as("turma da unidade antiga").isEqualTo(422);
         ObjectNode oldPlan = oldClass.deepCopy().put("primaryClassId", there.klass().toString()).put("planId", here.plan().toString());
         assertThat(send(HttpMethod.POST, "/" + s + "/modalities/" + row + "/transfer", oldPlan, gestor).getStatus()).as("plano da unidade antiga").isEqualTo(422);
-        assertThat(transfer(s, row, there, 9, gestor).getStatus()).as("vencimento fora da unidade nova").isEqualTo(422);
-        assertThat(transfer(s, row, there, null, gestor).getStatus()).as("vencimento obrigatório na unidade sem outra modalidade").isEqualTo(400);
         Offer foreign = offerOf(other, other.unitId(), modality(other, other.unitId(), 0), "F");
         assertThat(transfer(s, row, foreign, 5, gestor).getStatus()).as("unidade de outra organização").isEqualTo(404);
         assertThat(transfer(s, UUID.randomUUID(), there, 10, gestor).getStatus()).as("modalidade inexistente").isEqualTo(404);
@@ -275,7 +274,7 @@ class EnrollmentChangesIT extends OrganizationBase {
         assertThat(m.get("plan").get("id").asText()).isEqualTo(there.plan().toString());
         assertThat(m.get("nextPlan").isNull()).isTrue();
         assertThat(m.get("otherClasses")).hasSize(1);
-        assertThat(m.get("dueDay").asInt()).isEqualTo(10);
+        assertThat(m.get("dueDay").asInt()).isEqualTo(12);
         assertThat(adminJdbc().queryForObject("select started_at::text from enrollment_modality where id = ?", String.class, row)).isEqualTo(before.startedAt());
         assertThat(adminJdbc().queryForObject("select enrollment_id from enrollment_modality where id = ?", UUID.class, row)).isEqualTo(before.enrollmentId());
         assertThat(count("select count(*) from enrollment_modality where student_id = ?", s)).isEqualTo(1);
@@ -291,12 +290,12 @@ class EnrollmentChangesIT extends OrganizationBase {
         assertThat((String) log.get("b")).contains(t.unitId().toString());
         assertThat((String) log.get("a")).contains(b.toString()).doesNotContain("52998224725", "11900000000");
 
-        // R4 na unidade nova: a segunda modalidade herda o dia dela, e uma transferida para lá recusa dia diferente.
+        // RN-COB-01 (#651): o dueDay enviado na transferência é ignorado; vale o dia da unidade de destino.
         UUID judo = modality(t, t.unitId(), 1);
         Offer judoHere = offerOf(t, t.unitId(), judo, "J"), judoThere = offerOf(t, b, judo, "JB");
         UUID row2 = enroll(s, judoHere, 5, gestor);
-        assertThat(transfer(s, row2, judoThere, 5, gestor).getStatus()).isEqualTo(422);
-        assertThat(modalityOf(ok(transfer(s, row2, judoThere, null, gestor), 200), row2).get("dueDay").asInt()).isEqualTo(10);
+        assertThat(modalityOf(ok(transfer(s, row2, judoThere, 5, gestor), 200), row2).get("dueDay").asInt()).isEqualTo(12);
+        assertThat((String) log.get("a")).doesNotContain("dueDay");
     }
 
     @Test

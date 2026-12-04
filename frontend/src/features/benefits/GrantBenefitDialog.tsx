@@ -12,7 +12,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Field, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { StudentSearch } from "@/features/charges/StudentSearch";
-import { todayIso } from "@/features/charges/ChangeDueDialog";
+import { todayIso } from "@/lib/format";
 import { ModalityDialog, ReadOnlyField } from "@/features/students/ModalityPickers";
 import { useResource } from "@/features/students/useStudentRecord";
 import type { Enrollment, StudentList } from "@/features/students/types";

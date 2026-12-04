@@ -26,10 +26,10 @@ public final class BillingFixtures {
         return id;
     }
 
-    /** Modalidade ativa do aluno na unidade, com o dia de vencimento e o valor do plano dados. */
+    /** Modalidade ativa do aluno na unidade, com o valor do plano dado; o dia de vencimento é o da unidade (RN-COB-01), gravado aqui. */
     public static UUID modality(JdbcTemplate db, UUID org, UUID unit, UUID student, int dueDay, long planCents) {
         var e = br.com.ctcore.student.EnrollmentFixtures.enroll(db, org, student, unit, "ACTIVE", 0, null);
-        db.update("update enrollment_modality set due_day = ? where id = ?", dueDay, e.row());
+        db.update("update unit_settings set due_day = ? where unit_id = ?", dueDay, unit);
         db.update("update plan set value_cents = ? where id = ?", planCents, e.plan());
         return e.row();
     }

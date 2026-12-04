@@ -21,12 +21,11 @@ export const modalityFilled = (m: ModalityDraft): boolean =>
 // Comprovante da graduação de origem exigido e ainda não enviado: só acusa ao tentar avançar (RNF-50).
 export const proofMissing = (m: ModalityDraft): boolean => m.origin.on && m.origin.proofRequired && !m.origin.proofKey;
 
-// Monta o pedido da prévia e da conclusão: um dia de vencimento por unidade, a taxa e a segunda cobrança só quando preenchidos.
+// Monta o pedido da prévia e da conclusão: a isenção da taxa só quando marcada. O vencimento e a segunda cobrança são da unidade (RN-COB-01, RN-MAT-22).
 export function buildRequest(modalities: ModalityDraft[], drafts: Drafts): ConclusionRequest {
   const units = [...new Set(modalities.map((m) => m.unitId))];
   return {
     modalities: modalities.map((m) => {
-      const due = drafts[m.unitId]?.dueDay;
       const value = benefitValue(m.benefit);
       return {
         unitId: m.unitId,
@@ -34,7 +33,6 @@ export function buildRequest(modalities: ModalityDraft[], drafts: Drafts): Concl
         primaryClassId: m.primaryClassId,
         otherClassIds: m.otherClassIds,
         planId: m.planId,
-        ...(due ? { dueDay: Number(due) } : {}),
         ...(m.benefit.on && value !== null
           ? { benefit: { type: m.benefit.type, value, reason: m.benefit.reason.code, ...reasonBody(m.benefit.reason), validUntil: m.benefit.validUntil || null } }
           : {}),
@@ -48,7 +46,6 @@ export function buildRequest(modalities: ModalityDraft[], drafts: Drafts): Concl
       return {
         unitId,
         ...(d?.feeExempt ? { feeExempt: true, feeExemptReason: d.feeExemptReason.code, ...(d.feeExemptReason.text.trim() ? { feeExemptReasonText: d.feeExemptReason.text.trim() } : {}) } : {}),
-        ...(d?.secondDueOn ? { secondDueOn: d.secondDueOn } : {}),
       };
     }),
   };

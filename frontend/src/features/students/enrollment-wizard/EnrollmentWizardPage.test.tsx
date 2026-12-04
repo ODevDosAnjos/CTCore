@@ -59,13 +59,14 @@ const paste = async (user: ReturnType<typeof userEvent.setup>, field: HTMLElemen
   await user.paste(text);
 };
 
-const pickDay = async (user: ReturnType<typeof userEvent.setup>) => user.click(await screen.findByRole("radio", { name: "Dia 5" }));
+// RN-COB-01 (issue 651): não há dia a escolher; a etapa fica pronta quando a prévia mostra a primeira cobrança.
+const firstChargeShown = () => screen.findByText(/\(primeiro mês\)/);
 
 async function toBilling(user: ReturnType<typeof userEvent.setup>) {
   await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
   await fillModality(user);
   await user.click(screen.getByRole("button", { name: "Continuar" }));
-  await pickDay(user);
+  await firstChargeShown();
 }
 
 describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
@@ -110,7 +111,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(screen.getByText("Até aqui")).toBeInTheDocument();
     expect(await screen.findByText(/Aluno Adulto Fictício · [0-9]+ anos/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Voltar" })).toBeEnabled();
-    await pickDay(user);
+    await firstChargeShown();
     await user.click(screen.getByRole("button", { name: "Continuar" }));
     await screen.findByText(/Etapa 4 de 5/);
     expect(screen.queryByText("Até aqui")).toBeNull();
@@ -237,21 +238,21 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(screen.queryByText("Graduação de origem")).toBeNull();
   });
 
-  it("CA21: o dia de vencimento só oferece os dias da unidade e a segunda cobrança é editável", async () => {
+  it("#651 CA13: a etapa de vencimento mostra o dia da unidade e a segunda cobrança calculada, sem escolha", async () => {
     const user = userEvent.setup();
     await toBilling(user);
-    const days = within(screen.getByRole("radiogroup", { name: "Dia de vencimento" })).getAllByRole("radio").map((o) => o.parentElement?.textContent);
-    expect(days).toEqual(["Dia 1", "Dia 5", "Dia 10", "Dia 15"]);
-    const second = screen.getByLabelText("Data da segunda cobrança");
-    await user.type(second, "2030-01-10");
-    expect(second).toHaveValue("2030-01-10");
+    expect(screen.queryByRole("radiogroup", { name: "Dia de vencimento" })).toBeNull();
+    expect(screen.getAllByText("Dia 10").length).toBeGreaterThan(0);
+    expect(screen.getByText(/É o dia de vencimento da unidade/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Vence em \d{2}\/\d{2}\/\d{4}: o dia de vencimento da unidade/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Data da segunda cobrança")).toBeNull();
   });
 
   it("CA21: unidade com taxa mostra o valor e a isenção exige o motivo; sem taxa não mostra nada", async () => {
     const user = userEvent.setup();
     server.use(
       http.get("/api/v1/units/:id", ({ params }) =>
-        params.id === "reachable" ? undefined : HttpResponse.json({ id: params.id, name: "Centro", settings: { dueDays: [5, 10], enrollmentFeeEnabled: true, enrollmentFeeCents: 5000 } }),
+        params.id === "reachable" ? undefined : HttpResponse.json({ id: params.id, name: "Centro", settings: { dueDay: 10, enrollmentFeeEnabled: true, enrollmentFeeCents: 5000 } }),
       ),
     );
     await toBilling(user);
@@ -316,7 +317,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       body: JSON.stringify({
         name: "Unidade Centro",
         settings: {
-          dueDays: [1, 5, 10, 15],
+          dueDay: 10,
           enrollmentFeeEnabled: true,
           enrollmentFeeCents: 5000,
           feesCents: { cash: 0, pix: 0, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
@@ -395,7 +396,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       http.post("/api/v1/students/:id/enrollment/preview", () =>
         HttpResponse.json({
           modalities: [{ unitId: "u", modalityId: "m", planId: "p", planName: "Livre", planCents: 20000, discountCents: 0, monthlyCents: 20000 }],
-          units: [{ unitId: "u", unitName: "Centro", dueDay: 5, firstDueOn: "2026-10-21", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, firstChargeCents: 20000, secondDueOn: "2026-11-05", suggestedSecondDueOn: "2026-11-05" }],
+          units: [{ unitId: "u", unitName: "Centro", dueDay: 5, firstDueOn: "2026-10-21", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, firstChargeCents: 20000, secondDueOn: "2026-11-05" }],
           openDebt: { count: 2, totalCents: 25000 },
         }),
       ),
@@ -412,13 +413,13 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     await screen.findByRole("heading", { name: "Termo de matrícula" });
     server.use(
       http.post("/api/v1/students/:id/enrollment/conclude", () =>
-        HttpResponse.json({ code: "UNPROCESSABLE", message: "x", changed: false, fields: [{ field: "dueDay", message: "dia não permitido pela unidade" }], traceId: "t" }, { status: 422 }),
+        HttpResponse.json({ code: "UNPROCESSABLE", message: "x", changed: false, fields: [{ field: "units", message: "unidade recusada pelo servidor" }], traceId: "t" }, { status: 422 }),
       ),
     );
     await user.click(screen.getByRole("button", { name: "Concluir matrícula" }));
-    expect(await screen.findByText("dia não permitido pela unidade")).toBeInTheDocument();
+    expect(await screen.findByText("unidade recusada pelo servidor")).toBeInTheDocument();
     expect(screen.getByText(/Etapa 3 de 5/)).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Dia 5" })).toBeChecked();
+    expect(await screen.findByText(/É o dia de vencimento da unidade/)).toBeInTheDocument();
   });
 
   it("CA22: erro de rede mostra o estado de erro com Tentar de novo", async () => {
@@ -463,7 +464,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     await fillModality(user);
     expect(await axeViolations(second.container)).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Continuar" }));
-    await pickDay(user);
+    await firstChargeShown();
     expect(await axeViolations(second.container)).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Continuar" }));
     await screen.findByRole("heading", { name: "Termo de matrícula" });

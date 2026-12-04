@@ -8,7 +8,7 @@ import { useBelowSm } from "@/components/query/useBelowSm";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatCurrency } from "@/lib/format";
-import { todayIso } from "./ChangeDueDialog";
+import { todayIso } from "@/lib/format";
 import { longDate, methodRows, registrarRows, shiftDay, type MethodRow, type RegistrarRow } from "./receiptRows";
 import type { DailyReceipts } from "./types";
 import { useDailyReceipts } from "./useDailyReceipts";

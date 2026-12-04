@@ -13,7 +13,7 @@ import { EndModalityDialog } from "./EndModalityDialog";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
 import { TransferDialog } from "./TransferDialog";
 import type { useEnrollment } from "./useStudentRecord";
-import type { Enrollment, EnrollmentModality } from "./types";
+import type { EnrollmentModality } from "./types";
 
 const MAX_ACTIVE = 10;
 type Action = { kind: "class" | "plan" | "transfer" | "end" | "benefit"; row: EnrollmentModality; initial?: string; createdAt?: string };
@@ -136,7 +136,7 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
           onDone={done}
         />
       )}
-      {action?.kind === "transfer" && <TransferDialog {...props} enrollment={data as Enrollment} row={action.row} />}
+      {action?.kind === "transfer" && <TransferDialog {...props} row={action.row} />}
       {action?.kind === "end" && <EndModalityDialog {...props} studentName={studentName} row={action.row} others={data.modalities.filter((m) => m.status === "ACTIVE" && m.id !== action.row.id).map((m) => m.modality.name)} />}
     </>
   );

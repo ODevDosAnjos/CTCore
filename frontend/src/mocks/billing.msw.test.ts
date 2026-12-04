@@ -13,7 +13,7 @@ const MINOR = "00000000-0000-0000-0000-000000000702";
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const BJJ_CLASS = "00000000-0000-0000-0000-000000000601";
 const BJJ_PLAN = "00000000-0000-0000-0000-000000000602";
-const bjj = (extra: Record<string, unknown> = {}) => ({ unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: BJJ_CLASS, planId: BJJ_PLAN, dueDay: 5, ...extra });
+const bjj = (extra: Record<string, unknown> = {}) => ({ unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: BJJ_CLASS, planId: BJJ_PLAN, ...extra });
 
 // Conclui a matrícula do aluno menor e devolve a resposta.
 async function conclude(modality = bjj()) {
@@ -23,11 +23,12 @@ async function conclude(modality = bjj()) {
 }
 
 describe("cobrança, pagamento e recibo x OpenAPI (RN-COB-12, RN-COB-16, #71)", () => {
-  it("o contrato declara as quatro rotas", () => {
+  it("o contrato declara as três rotas e não tem mais a geração adiantada (#651)", () => {
     expect(Object.keys(openapi.paths["/charges/{id}/payments"].post.responses)).toEqual(expect.arrayContaining(["201", "400", "401", "403", "404", "409", "422"]));
     expect(Object.keys(openapi.paths["/public/receipts/{code}"].get.responses)).toEqual(["200", "404"]);
     expect(Object.keys(openapi.paths["/billing/generation-preview"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
-    expect(Object.keys(openapi.paths["/students/{id}/modalities/{modalityRowId}/charges/advance"].post.responses)).toEqual(expect.arrayContaining(["201", "400", "403", "404", "422"]));
+    expect(openapi.paths["/students/{id}/modalities/{modalityRowId}/charges/advance"]).toBeUndefined();
+    expect(openapi.paths["/students/{id}/modalities/{modalityRowId}/charges/advance/preview"]).toBeUndefined();
   });
 
   it("a conclusão devolve as cobranças criadas e a prévia da matrícula traz o débito em aberto", async () => {
@@ -79,47 +80,11 @@ describe("cobrança, pagamento e recibo x OpenAPI (RN-COB-12, RN-COB-16, #71)", 
     expect((await send("GET", "/public/receipts/NAOEXISTE0000000")).status).toBe(404);
   });
 
-  it("prévia da geração: formato do contrato, days fora de 1 a 60 é 400, sem sessão 401", async () => {
+  it("prévia da geração: formato do contrato, sem sessão 401", async () => {
     expect((await send("GET", `/billing/generation-preview?unitId=${CENTRO}`)).status).toBe(401);
     await login("ana@exemplo.com");
-    const ok = await send("GET", `/billing/generation-preview?unitId=${CENTRO}&days=10`);
+    const ok = await send("GET", `/billing/generation-preview?unitId=${CENTRO}`);
     expect(ok.status).toBe(200);
     expect(Object.keys(await ok.json()).sort()).toEqual([...openapi.components.schemas.GenerationPreview.required].sort());
-    expect((await send("GET", `/billing/generation-preview?unitId=${CENTRO}&days=0`)).status).toBe(400);
-    expect((await send("GET", `/billing/generation-preview?unitId=${CENTRO}&days=61`)).status).toBe(400);
-  });
-
-  it("geração adiantada: 201 com as próximas mensalidades, count fora de 1 a 12 é 400, modalidade desconhecida 404", async () => {
-    await login("ana@exemplo.com");
-    await conclude();
-    const rowId = (await (await send("GET", `/students/${MINOR}/enrollment`)).json()).modalities[0].id;
-    const path = `/students/${MINOR}/modalities/${rowId}/charges/advance`;
-    expect((await send("POST", path, { count: 0 })).status).toBe(400);
-    expect((await send("POST", path, { count: 13 })).status).toBe(400);
-    const made = await send("POST", path, { count: 3 });
-    expect(made.status).toBe(201);
-    const list = await made.json();
-    expect(list).toHaveLength(3);
-    expect(Object.keys(list[0]).sort()).toEqual([...openapi.components.schemas.ChargeCreated.required].sort());
-    expect(new Set(list.map((c: { referenceMonth: string }) => c.referenceMonth)).size).toBe(3);
-    expect((await send("POST", `/students/${MINOR}/modalities/00000000-0000-0000-0000-00000000dead/charges/advance`, { count: 1 })).status).toBe(404);
-  });
-
-  it("prévia da geração adiantada (RN-COB-06): só leitura, no formato do contrato, com total; count inválido 400, modalidade desconhecida 404", async () => {
-    await login("ana@exemplo.com");
-    await conclude();
-    const rowId = (await (await send("GET", `/students/${MINOR}/enrollment`)).json()).modalities[0].id;
-    const path = `/students/${MINOR}/modalities/${rowId}/charges/advance/preview`;
-    expect(Object.keys(openapi.paths["/students/{id}/modalities/{modalityRowId}/charges/advance/preview"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "403", "404", "422"]));
-    expect((await send("GET", `${path}?count=0`)).status).toBe(400);
-    expect((await send("GET", `${path}?count=13`)).status).toBe(400);
-    const before = (await (await send("GET", `/charges?studentId=${MINOR}`)).json()).total;
-    const preview = await (await send("GET", `${path}?count=3`)).json();
-    expect(Object.keys(preview).sort()).toEqual([...openapi.components.schemas.AdvancePreview.required].sort());
-    expect(preview.items).toHaveLength(3);
-    expect(Object.keys(preview.items[0]).sort()).toEqual([...openapi.components.schemas.AdvancePreview.properties.items.items.required].sort());
-    expect(preview.totalCents).toBe(preview.items.reduce((sum: number, x: { amountCents: number }) => sum + x.amountCents, 0));
-    expect((await (await send("GET", `/charges?studentId=${MINOR}`)).json()).total).toBe(before);
-    expect((await send("GET", `/students/${MINOR}/modalities/00000000-0000-0000-0000-00000000dead/charges/advance/preview?count=1`)).status).toBe(404);
   });
 });

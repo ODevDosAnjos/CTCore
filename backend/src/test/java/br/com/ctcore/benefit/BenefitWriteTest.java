@@ -13,16 +13,12 @@ import org.junit.jupiter.api.Test;
 /** RF-BEN-02: data efetiva (RN-BEN-04), "alto" (RN-BEN-06) e validação (RN-BEN-02/03), sem banco. */
 class BenefitWriteTest {
     @Test
-    @DisplayName("CA5: vence no primeiro dia do vencimento depois de hoje + 10 dias; virada de mês e de ano")
+    @DisplayName("#651 CA15: vale a partir do mês seguinte ao corrente, sem depender do dia de vencimento; virada de ano")
     void effectiveFrom() {
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2026, 3, 5), 10)).isEqualTo(YearMonth.of(2026, 4));
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2026, 3, 15), 10)).isEqualTo(YearMonth.of(2026, 4));
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2026, 3, 1), 12)).isEqualTo(YearMonth.of(2026, 3)); // limite dia 11, vence dia 12
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2026, 3, 1), 11)).isEqualTo(YearMonth.of(2026, 4)); // limite dia 11: não é depois
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2026, 3, 25), 20)).isEqualTo(YearMonth.of(2026, 4)); // limite 4/4
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2026, 3, 25), 28)).isEqualTo(YearMonth.of(2026, 4)); // limite 4/4, vence 28/4
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2026, 12, 25), 10)).isEqualTo(YearMonth.of(2027, 1)); // limite 4/1 -> 10/1
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2026, 12, 31), 10)).isEqualTo(YearMonth.of(2027, 2)); // limite 10/1 -> 10/2
+        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2027, 3, 2))).isEqualTo(YearMonth.of(2027, 4));
+        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2027, 3, 1))).isEqualTo(YearMonth.of(2027, 4));
+        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2027, 3, 31))).isEqualTo(YearMonth.of(2027, 4));
+        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2026, 12, 25))).isEqualTo(YearMonth.of(2027, 1));
     }
 
     @Test

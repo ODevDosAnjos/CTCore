@@ -21,7 +21,6 @@ export interface ConclusionModality {
   primaryClassId: string;
   otherClassIds: string[];
   planId: string;
-  dueDay?: number | null;
   benefit?: BenefitInput | null;
   origin?: OriginInput | null;
 }
@@ -30,7 +29,6 @@ export interface ConclusionUnit {
   feeExempt?: boolean;
   feeExemptReason?: string | null;
   feeExemptReasonText?: string | null;
-  secondDueOn?: string | null;
 }
 export interface ConclusionRequest {
   modalities: ConclusionModality[];
@@ -57,7 +55,6 @@ export interface PreviewUnit {
   feeExemptReasonText: string | null;
   firstChargeCents: number;
   secondDueOn: string;
-  suggestedSecondDueOn: string;
 }
 export interface OpenDebt {
   count: number;
@@ -115,10 +112,8 @@ export interface ModalityDraft {
   origin: OriginDraft;
 }
 export interface UnitDraft {
-  dueDay: string;
   feeExempt: boolean;
   feeExemptReason: ReasonValue;
-  secondDueOn: string;
 }
 export interface WizardStudent {
   id: string;

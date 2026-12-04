@@ -40,6 +40,6 @@ export function choiceRoutes(calls: string[] = []) {
       return HttpResponse.json({ items: [{ id: "p1", name: "Plano Mensal", valueCents: 18000, weeklyFrequency: 3 }, { id: "p2", name: "Plano Trimestral", valueCents: 22000, weeklyFrequency: null }], page: 1, size: 100, total: 2 });
     }),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }] })),
-    http.get("/api/v1/units/:id", () => HttpResponse.json({ settings: { dueDays: [1, 5, 10, 15] } })),
+    http.get("/api/v1/units/:id", () => HttpResponse.json({ settings: { dueDay: 12 } })),
   ];
 }

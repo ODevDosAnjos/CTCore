@@ -14,7 +14,7 @@ export type Draft = {
   phone: string;
   whatsapp: string;
   email: string;
-  dueDays: number[];
+  dueDay: number | null;
   enrollmentFeeEnabled: boolean;
   enrollmentFeeCents: number | null;
   fees: Record<FeeKey, number | null>;
@@ -50,7 +50,7 @@ export const isReminderDay = (key: ReminderDayKey, text: string) => /^\d+$/.test
 
 export type SetDraft = <K extends keyof Draft>(key: K) => (value: Draft[K]) => void;
 /** Erros por campo: do que o usuário digitou (`problems`) ou da resposta 400 (`errors`, pela chave do servidor). */
-export type Problems = Partial<Record<"name" | "cnpj" | "postalCode" | "coordinates" | "phone" | "whatsapp" | "email" | "dueDays" | `reminders.${ReminderDayKey}`, string>>;
+export type Problems = Partial<Record<"name" | "cnpj" | "postalCode" | "coordinates" | "phone" | "whatsapp" | "email" | "dueDay" | `reminders.${ReminderDayKey}`, string>>;
 export type TabProps = { d: Draft; set: SetDraft; problems: Problems; errors: Record<string, string> };
 
 export const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -71,7 +71,7 @@ export function toDraft(d: UnitDetail): Draft {
     phone: d.phone ?? "",
     whatsapp: d.whatsapp ?? "",
     email: d.email ?? "",
-    dueDays: s.dueDays,
+    dueDay: s.dueDay,
     enrollmentFeeEnabled: s.enrollmentFeeEnabled,
     enrollmentFeeCents: s.enrollmentFeeCents,
     fees: s.feesCents,
@@ -108,7 +108,7 @@ export function toBody(d: Draft, base: Draft): UnitUpdate {
     email: blankToNull(d.email),
     whatsapp: blankToNull(d.whatsapp),
     settings: {
-      dueDays: d.dueDays,
+      dueDay: d.dueDay ?? 0,
       enrollmentFeeEnabled: d.enrollmentFeeEnabled,
       enrollmentFeeCents: d.enrollmentFeeEnabled ? (d.enrollmentFeeCents ?? 0) : 0,
       feesCents: Object.fromEntries(FEE_KEYS.map((k) => [k, d.fees[k] ?? 0])) as Record<FeeKey, number>,
