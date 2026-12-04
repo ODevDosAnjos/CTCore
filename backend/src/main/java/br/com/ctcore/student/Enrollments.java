@@ -18,8 +18,12 @@ import br.com.ctcore.reason.Reasons.Clean;
 import br.com.ctcore.reason.Reasons.Context;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
+import br.com.ctcore.trainingclass.TrainingClasses.AgeRangeRef;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.Period;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -135,11 +139,12 @@ public class Enrollments {
         if (active.size() + inputs.size() > MAX_ACTIVE) throw rule("modalities", "no máximo " + MAX_ACTIVE + " modalidades ativas");
 
         List<Resolved> resolved = new ArrayList<>();
+        LocalDate birth = birthDate(org, studentId);
         for (ModalityInput m : inputs) {
             if (permissions.grant(who, Permission.STUDENT_MANAGE, m.unitId()) == Access.NONE) {
                 throw new org.springframework.security.access.AccessDeniedException("Permission denied");
             }
-            resolved.add(validate(org, m));
+            resolved.add(validate(org, m, birth));
         }
 
         OffsetDateTime now = OffsetDateTime.now(clock);
@@ -191,7 +196,7 @@ public class Enrollments {
     private record Resolved(ModalityInput input, Set<UUID> others) {}
 
     /** R3 e R4 para uma modalidade. */
-    private Resolved validate(UUID org, ModalityInput m) {
+    private Resolved validate(UUID org, ModalityInput m, LocalDate birth) {
         boolean unitActive = jdbc.sql("select active from unit u where u.organization_id = :org and u.id = :id")
                 .param("org", org).param("id", m.unitId()).query(Boolean.class).optional().orElseThrow(Enrollments::missing);
         if (!unitActive) throw rule("unitId", "unidade desativada");
@@ -199,21 +204,53 @@ public class Enrollments {
                 + "and um.modality_id = om.modality_id where om.organization_id = :org and om.modality_id = :mod and om.active and um.unit_id = :unit and um.offered")
                 .param("org", org).param("mod", m.modalityId()).param("unit", m.unitId()).query(Long.class).single() > 0;
         if (!offered) throw rule("modalityId", "modalidade inativa ou não oferecida pela unidade");
-        Set<UUID> others = validateClasses(org, m);
+        Set<UUID> others = validateClasses(org, m, birth);
         validatePlan(org, m.unitId(), m.modalityId(), m.planId());
         return new Resolved(m, others);
     }
 
-    /** R3: turma principal e outros horários ativos da unidade e da modalidade, diferentes entre si; devolve os outros horários sem repetição. */
-    private Set<UUID> validateClasses(UUID org, ModalityInput m) {
-        requireClass(org, m.primaryClassId(), m, "primaryClassId");
+    /**
+     * R3 e RN-MAT-23 (#659): turma principal e outros horários ativos da unidade e da modalidade, diferentes entre si e com a idade do aluno dentro
+     * da faixa etária de cada um; devolve os outros horários sem repetição. Ponto único da conclusão, da adição, da troca de turma e da transferência.
+     */
+    private Set<UUID> validateClasses(UUID org, ModalityInput m, LocalDate birth) {
+        requireClass(org, m.primaryClassId(), m, "primaryClassId", birth);
         Set<UUID> others = new LinkedHashSet<>(m.otherClassIds() == null ? List.of() : m.otherClassIds());
         for (UUID other : others) {
             if (other == null) throw new ApiValidationException("otherClassIds", "inválido");
             if (other.equals(m.primaryClassId())) throw rule("otherClassIds", "igual à turma principal");
-            requireClass(org, other, m, "otherClassIds");
+            requireClass(org, other, m, "otherClassIds", birth);
         }
         return others;
+    }
+
+    private LocalDate birthDate(UUID org, UUID studentId) {
+        return jdbc.sql("select birth_date from student where organization_id = :org and id = :id").param("org", org).param("id", studentId)
+                .query(LocalDate.class).optional().orElseThrow(Enrollments::missing);
+    }
+
+    /** RN-MAT-23 para a prévia, que não grava: só a faixa etária das turmas pedidas (as demais regras ficam com a conclusão). */
+    void checkAges(UUID org, UUID studentId, List<ModalityInput> inputs) {
+        LocalDate birth = birthDate(org, studentId);
+        for (ModalityInput m : inputs) {
+            requireAge(org, m.primaryClassId(), "primaryClassId", birth);
+            for (UUID other : m.otherClassIds() == null ? List.<UUID>of() : m.otherClassIds()) {
+                if (other != null) requireAge(org, other, "otherClassIds", birth);
+            }
+        }
+    }
+
+    /** RN-MAT-23: a idade do dia, no fuso da unidade da turma, dentro da faixa etária dela (sem teto quando a máxima é nula). Turma inexistente passa. */
+    private void requireAge(UUID org, UUID classId, String field, LocalDate birth) {
+        var c = jdbc.sql("select u.timezone, a.id, a.name, a.min_age, a.max_age from training_class c join unit u on u.organization_id = c.organization_id "
+                + "and u.id = c.unit_id left join age_range a on a.organization_id = c.organization_id and a.id = c.age_range_id "
+                + "where c.organization_id = :org and c.id = :id").param("org", org).param("id", classId)
+                .query((rs, n) -> new Object[] {ZoneId.of(rs.getString(1)), rs.getObject(2) == null ? null
+                        : new AgeRangeRef(rs.getObject(2, UUID.class), rs.getString(3), rs.getInt(4), (Integer) rs.getObject(5))})
+                .optional();
+        if (c.isEmpty()) return;
+        int age = Period.between(birth, LocalDate.ofInstant(clock.instant(), (ZoneId) c.get()[0])).getYears();
+        if (ClassWarnings.outOfRange(age, (AgeRangeRef) c.get()[1])) throw rule(field, "idade do aluno fora da faixa etária da turma");
     }
 
     private void validatePlan(UUID org, UUID unitId, UUID modalityId, UUID planId) {
@@ -225,13 +262,14 @@ public class Enrollments {
         }
     }
 
-    private void requireClass(UUID org, UUID classId, ModalityInput m, String field) {
+    private void requireClass(UUID org, UUID classId, ModalityInput m, String field, LocalDate birth) {
         var c = jdbc.sql("select unit_id, modality_id, status from training_class where organization_id = :org and id = :id").param("org", org)
                 .param("id", classId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)})
                 .optional().orElseThrow(Enrollments::missing);
         if (!m.unitId().equals(c[0]) || !m.modalityId().equals(c[1]) || !"ACTIVE".equals(c[2])) {
             throw rule(field, "turma inativa ou de outra unidade ou modalidade");
         }
+        requireAge(org, classId, field, birth);
     }
 
     public record ClassInput(UUID primaryClassId, List<UUID> otherClassIds, String reason, String reasonText) {}
@@ -285,7 +323,8 @@ public class Enrollments {
         return transactions.execute(() -> {
             Row row = lockRow(who, studentId, rowId);
             UUID org = who.organizationId();
-            Set<UUID> others = validateClasses(org, new ModalityInput(row.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), null));
+            Set<UUID> others = validateClasses(org, new ModalityInput(row.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), null),
+                    birthDate(org, studentId));
             Map<String, Object> before = new LinkedHashMap<>(), after = new LinkedHashMap<>();
             before.put("modalityRowId", rowId.toString());
             before.put("primaryClassId", row.primaryClassId().toString());
@@ -339,7 +378,8 @@ public class Enrollments {
                     .orElseThrow(Enrollments::missing); // unidade de outra organização não existe para quem chama
             requireManage(who, in.unitId()); // D12: alcance também no destino
             if (in.unitId().equals(row.unitId())) throw rule("unitId", "a modalidade já está nesta unidade");
-            Resolved r = validate(org, new ModalityInput(in.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), in.planId()));
+            Resolved r = validate(org, new ModalityInput(in.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), in.planId()),
+                    birthDate(org, studentId));
             Map<String, Object> before = new LinkedHashMap<>(), after = new LinkedHashMap<>();
             before.put("modalityRowId", rowId.toString());
             before.put("unitId", row.unitId().toString());

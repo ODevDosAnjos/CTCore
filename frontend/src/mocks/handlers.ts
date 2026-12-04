@@ -239,6 +239,7 @@ export const resetMockSession = () => {
   mockEnrollments = {};
   mockProofs.clear();
   mockStartedUnits.length = 0;
+  for (const k of Object.keys(mockDrafts)) delete mockDrafts[k];
   mockCharges = [];
   mockReminders = [];
   mockAnnouncements = initialAnnouncements();
@@ -1320,6 +1321,8 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
   const monthlyByUnit = new Map<string, number>();
   for (const m of asked) {
     if (!units.some((u) => u.id === m.unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
+    const tooOld = ageRefused(found, m.primaryClassId, m.otherClassIds ?? []);
+    if (tooOld) return tooOld;
     if (activeRole() !== "COORDINATOR" && m.unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
     const plan = mockPlans.find((p) => p.id === m.planId);
     if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
@@ -1403,6 +1406,8 @@ function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Respons
       if (!c) return error(404, "NOT_FOUND", "Não encontrado.");
       if (other === m.primaryClassId || c.unitId !== m.unitId || c.modalityId !== m.modalityId || c.status !== "ACTIVE") return rule("otherClassIds", "turma inativa, de outra unidade ou modalidade, ou igual à principal");
     }
+    const tooOld = ageRefused(found, m.primaryClassId, m.otherClassIds ?? []);
+    if (tooOld) return tooOld;
     if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
     rows.push({ id: crypto.randomUUID(), unitId: m.unitId!, modalityId: m.modalityId!, primaryClassId: m.primaryClassId!, otherClassIds: [...new Set(m.otherClassIds ?? [])], planId: m.planId!, nextPlanId: null, status: "ACTIVE", startedAt: new Date().toISOString(), endedAt: null });
   }
@@ -1481,6 +1486,21 @@ const checkClasses = (unitId: string, modalityId: string, primaryId: string, oth
   }
   return null;
 };
+// RN-MAT-23 (#659): turma principal ou outro horário fora da faixa etária do aluno (idade de hoje) é recusado com 422 no campo; turma desconhecida passa.
+const ageRefused = (student: StudentDetail, primaryId: string | undefined, otherIds: string[]) => {
+  const age = ageOf(student.birthDate);
+  const out = (id: string | undefined) => {
+    const klass = mockClasses.find((c) => c.id === id);
+    const range = klass ? ageRanges.find((r) => r.name === klass.ageRange) : undefined;
+    return Boolean(range) && !covers(range!, age);
+  };
+  if (out(primaryId)) return rule("primaryClassId", "idade do aluno fora da faixa etária da turma");
+  if (otherIds.some(out)) return rule("otherClassIds", "idade do aluno fora da faixa etária da turma");
+  return null;
+};
+// RN-MAT-24 (#659): matrícula em andamento por aluno, em memória; a conclusão apaga.
+type MockDraft = { step: "STUDENT" | "MODALITIES" | "SUMMARY"; data: Record<string, unknown>; updatedAt: string };
+const mockDrafts: Record<string, MockDraft> = {};
 // Pedidos do portal (#86), em memória. Pedido nunca muda a matrícula; só o de encerramento marca a modalidade ("Encerramento solicitado") até encerrar ou recusar.
 export type MockPortalRequest = {
   id: string; kind: string; status: string; studentId: string; unitId: string; modalityRowId: string | null; targetClassId: string | null; targetPlanId: string | null;
@@ -4357,7 +4377,7 @@ export const routes: Route[] = [
         if (!isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
         found = mockStudents.find((s) => s.cpf === cpf);
       } else found = mockStudents.find((s) => s.email?.toLowerCase() === rawEmail!.toLowerCase());
-      return found ? HttpResponse.json({ id: found.id, name: found.name, photoUrl: found.photoUrl, enrollmentStatus: enrollmentStatus(found.id) }) : error(404, "NOT_FOUND", "Não encontrado.");
+      return found ? HttpResponse.json({ id: found.id, name: found.name, photoUrl: found.photoUrl, enrollmentStatus: enrollmentStatus(found.id), draftStep: mockDrafts[found.id]?.step ?? null }) : error(404, "NOT_FOUND", "Não encontrado.");
     },
   },
   {
@@ -4373,6 +4393,43 @@ export const routes: Route[] = [
       for (const m of asked) for (const k of ["unitId", "modalityId", "primaryClassId", "planId"] as const) if (!m?.[k]) return studentBad(k, "obrigatório");
       const added = addMockModalities(found, asked);
       return added instanceof Response ? added : HttpResponse.json(enrollmentView(found.id), { status: 201 });
+    },
+  },
+  {
+    // RN-MAT-24 (#659): matrícula em andamento do aluno; sem rascunho, 404.
+    method: "get",
+    path: "/students/{id}/enrollment/draft",
+    resolver: ({ params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      const draft = mockDrafts[found.id];
+      return draft ? HttpResponse.json(draft) : error(404, "NOT_FOUND", "Não encontrado.");
+    },
+  },
+  {
+    // RN-MAT-24 (#659, D9): etapa da lista e conteúdo até 64 KB (400); aluno com modalidade ativa, 409.
+    method: "put",
+    path: "/students/{id}/enrollment/draft",
+    resolver: async ({ request, params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      const body = ((await request.json().catch(() => ({}))) as Partial<MockDraft>) ?? {};
+      if (!body.step || !["STUDENT", "MODALITIES", "SUMMARY"].includes(body.step)) return studentBad("step", "STUDENT, MODALITIES ou SUMMARY");
+      if (!body.data || typeof body.data !== "object") return studentBad("data", "obrigatório");
+      if (new TextEncoder().encode(JSON.stringify(body.data)).length > 64 * 1024) return studentBad("data", "até 64 KB");
+      if (enrollmentStatus(found.id) === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      mockDrafts[found.id] = { step: body.step, data: body.data, updatedAt: new Date().toISOString() };
+      return HttpResponse.json(mockDrafts[found.id]);
+    },
+  },
+  {
+    method: "delete",
+    path: "/students/{id}/enrollment/draft",
+    resolver: ({ params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      delete mockDrafts[found.id];
+      return new HttpResponse(null, { status: 204 });
     },
   },
   {
@@ -4464,6 +4521,7 @@ export const routes: Route[] = [
       });
       for (const u of summary.units) if (u.feeCents > 0) created.push({ id: crypto.randomUUID(), type: "ENROLLMENT_FEE", studentId: found.id, unitId: u.unitId, modalityRowId: null, referenceMonth: null, dueOn: today, toleranceDays: 5, amountCents: u.feeCents, status: "OPEN", description: "Taxa de matrícula" });
       mockCharges.push(...created);
+      delete mockDrafts[found.id]; // RN-MAT-24: a matrícula concluída não tem mais rascunho
       return HttpResponse.json({ enrollment: enrollmentView(found.id), summary, termPending: true, inviteStatus, charges: created.map(chargeView) }, { status: 201 });
     },
   },
@@ -4904,7 +4962,7 @@ export const routes: Route[] = [
       const badReason = reasonCheck("CHANGE_ENROLLMENT", body.reason, body.reasonText, { optional: true });
       if (badReason) return studentBad(badReason.field, badReason.message);
       const m = found.row;
-      const check = checkClasses(m.unitId, m.modalityId, body.primaryClassId, body.otherClassIds ?? []);
+      const check = checkClasses(m.unitId, m.modalityId, body.primaryClassId, body.otherClassIds ?? []) ?? ageRefused(found.student, body.primaryClassId, body.otherClassIds ?? []);
       if (check) return check;
       m.primaryClassId = body.primaryClassId;
       m.otherClassIds = [...new Set(body.otherClassIds ?? [])];
@@ -4950,7 +5008,7 @@ export const routes: Route[] = [
       if (activeRole() !== "COORDINATOR" && body.unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
       if (!units.find((u) => u.id === body.unitId)!.active) return rule("unitId", "unidade desativada");
       if (body.unitId === m.unitId) return rule("unitId", "a modalidade já está nesta unidade");
-      const check = checkClasses(body.unitId!, m.modalityId, body.primaryClassId!, body.otherClassIds ?? []);
+      const check = checkClasses(body.unitId!, m.modalityId, body.primaryClassId!, body.otherClassIds ?? []) ?? ageRefused(found.student, body.primaryClassId, body.otherClassIds ?? []);
       if (check) return check;
       const plan = mockPlans.find((p) => p.id === body.planId);
       if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");

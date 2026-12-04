@@ -1,4 +1,4 @@
-import { useState, type InputHTMLAttributes } from "react";
+import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Field, Input } from "@/components/ui/field";
 import { LIMITS } from "@/lib/limits";
@@ -10,7 +10,7 @@ type BaseProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultV
   errorText?: string;
 };
 
-type Props<T> = BaseProps & { initial?: T; onChange: (value: T) => void };
+type Props<T> = BaseProps & { initial?: T; onChange: (value: T) => void; /** Indicador no fim do campo (ex.: "conferindo" do CPF). */ end?: ReactNode };
 
 type MaskedProps<T> = Props<T> & {
   format: (typed: string) => string;
@@ -24,7 +24,7 @@ type MaskedProps<T> = Props<T> & {
 };
 
 // O texto exibido fica no campo; quem usa recebe só o valor limpo. Erro aparece ao sair do campo.
-function MaskedField<T>({ label, errorText, initial, onChange, format, toValue, isValid, errorKey, inputMode, toDisplay, fromPaste, className, ...rest }: MaskedProps<T>) {
+function MaskedField<T>({ label, errorText, initial, onChange, format, toValue, isValid, errorKey, inputMode, toDisplay, fromPaste, className, end, ...rest }: MaskedProps<T>) {
   const { t } = useTranslation();
   const [display, setDisplay] = useState(() => (initial === undefined ? "" : toDisplay(initial)));
   const [touched, setTouched] = useState(false);
@@ -38,6 +38,7 @@ function MaskedField<T>({ label, errorText, initial, onChange, format, toValue, 
           type="text"
           inputMode={inputMode}
           className={className}
+          suffix={end}
           value={display}
           onChange={(e) => {
             const next = format(e.target.value);

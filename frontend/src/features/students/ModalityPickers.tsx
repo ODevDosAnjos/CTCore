@@ -16,6 +16,9 @@ import { useResource } from "./useStudentRecord";
 export interface Choice {
   id: string;
   name: string;
+  /** Opção visível mas não escolhível, com o motivo em `hint` (turma fora da faixa etária, RN-MAT-23). */
+  disabled?: boolean;
+  hint?: string;
 }
 
 // Turmas e planos ativos da unidade e da modalidade; unidade nula (ainda não escolhida) não pede nada.
@@ -45,8 +48,8 @@ export function PickSelect({ label, value, onChange, options, error, blank, requ
       >
         <option value="">{blank ?? t("students.record.enrollment.choose")}</option>
         {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
+          <option key={o.id} value={o.id} disabled={o.disabled}>
+            {o.hint ? `${o.name} · ${o.hint}` : o.name}
           </option>
         ))}
       </Select>

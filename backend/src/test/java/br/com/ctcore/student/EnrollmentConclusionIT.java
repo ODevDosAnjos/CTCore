@@ -486,17 +486,20 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-MAT-02 CA6: a conclusão aceita turma fora da faixa etária e acima da capacidade")
+    @DisplayName("RF-MAT-02 CA6 e RN-MAT-23 (#659): a conclusão aceita turma acima da capacidade, mas recusa a turma fora da faixa etária")
     void warningsDoNotBlock() throws Exception {
         var t = tenant();
         var o = offer(t, t.unitId(), 0);
         UUID range = UUID.randomUUID();
-        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Faixa Infantil T2', 'faixa infantil t2', 4, 12)", range, t.orgId());
+        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Faixa Adulta T2', 'faixa adulta t2', 18, null)", range, t.orgId());
         adminJdbc().update("update training_class set age_range_id = ?, capacity = 1 where id = ?", range, o.klass());
         try {
             var first = adult(t);
             ok(post(first, "conclude", body(modality(o, 10)), coordinator(t)), 201);
-            ok(post(adult(t), "conclude", body(modality(o, 10)), coordinator(t)), 201); // adulto na turma infantil, já cheia
+            ok(post(adult(t), "conclude", body(modality(o, 10)), coordinator(t)), 201); // adulto na turma adulta, já cheia
+            assertThat(count("select count(*) from enrollment_modality where primary_class_id = ?", o.klass())).isEqualTo(2);
+            UUID child = student(t, null, LocalDate.of(2021, 1, 1)); // menor de 18 até 2039
+            ok(post(child, "conclude", body(modality(o, 10)), coordinator(t)), 422);
             assertThat(count("select count(*) from enrollment_modality where primary_class_id = ?", o.klass())).isEqualTo(2);
         } finally {
             adminJdbc().update("update training_class set age_range_id = null where id = ?", o.klass());

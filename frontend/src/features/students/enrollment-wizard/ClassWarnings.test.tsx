@@ -17,12 +17,12 @@ const view = () =>
   );
 
 describe("avisos da turma (RF-MAT-02, #68)", () => {
-  it("CA5: mostra o aviso de faixa etária e o de capacidade em texto visível", async () => {
+  it("CA13 (item 659): mostra só o aviso de capacidade; a faixa etária não vira aviso (ela bloqueia na lista)", async () => {
     server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: range, ageOutOfRange: true, capacity: 2, activeStudents: 2, overCapacity: true })));
     view();
-    expect(await screen.findByText("Aluno com 10 anos, fora da faixa etária da turma Judô Juvenil (Juvenil, 13–17 anos).")).toBeInTheDocument();
-    expect(screen.getByText("Turma acima da capacidade com esta matrícula: 3 de 2. Você pode seguir; a capacidade só avisa.")).toBeInTheDocument();
-    expect(screen.getAllByRole("alert")).toHaveLength(2);
+    expect(await screen.findByText("Turma acima da capacidade com esta matrícula: 3 de 2. Você pode seguir; a capacidade só avisa.")).toBeInTheDocument();
+    expect(screen.queryByText(/fora da faixa etária/)).toBeNull();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
   it("CA8: o simulado devolve o formato do contrato", async () => {
@@ -30,12 +30,6 @@ describe("avisos da turma (RF-MAT-02, #68)", () => {
     const ok = await fetch("/api/v1/students/00000000-0000-0000-0000-000000000701/enrollment/class-warnings?classId=00000000-0000-0000-0000-000000000601");
     expect(Object.keys(await ok.json()).sort()).toEqual(["activeStudents", "ageOutOfRange", "ageRange", "capacity", "overCapacity", "studentAge"]);
     expect((await fetch("/api/v1/students/00000000-0000-0000-0000-000000000701/enrollment/class-warnings")).status).toBe(400);
-  });
-
-  it("faixa sem máximo usa o texto 'a partir de'", async () => {
-    server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: { ...range, minAge: 18, maxAge: null }, ageOutOfRange: true, capacity: null, activeStudents: 0, overCapacity: false })));
-    view();
-    expect(await screen.findByText(/a partir de 18 anos/)).toBeInTheDocument();
   });
 
   it("CA5: sem o que avisar nada aparece", async () => {
@@ -47,11 +41,11 @@ describe("avisos da turma (RF-MAT-02, #68)", () => {
 
   it("CA9: erro mostra Tentar de novo e a nova tentativa funciona", async () => {
     const user = userEvent.setup();
-    server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: range, ageOutOfRange: true, capacity: null, activeStudents: 0, overCapacity: false })));
+    server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: range, ageOutOfRange: false, capacity: 1, activeStudents: 1, overCapacity: true })));
     server.use(http.get(URL, () => HttpResponse.json({}, { status: 500 }), { once: true }));
     view();
     await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByText(/fora da faixa etária/)).toBeInTheDocument();
+    expect(await screen.findByText(/acima da capacidade/)).toBeInTheDocument();
   });
 
   it("CA9: sem permissão mostra o estado padrão", async () => {
@@ -67,7 +61,7 @@ describe("avisos da turma (RF-MAT-02, #68)", () => {
     setDevicePrefersDark(dark);
     server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: range, ageOutOfRange: true, capacity: 2, activeStudents: 2, overCapacity: true })));
     const { container } = view();
-    await screen.findByText(/fora da faixa etária/);
+    await screen.findByText(/acima da capacidade/);
     expect(await axeViolations(container)).toEqual([]);
   });
 });

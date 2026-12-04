@@ -1,12 +1,16 @@
-import { render, screen, within } from "@testing-library/react";
+import { pickReason } from "@/test/reason";
+import { reasonValid } from "@/features/reasons/reasons";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { useState } from "react";
 import { server } from "@/mocks/server";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+import type { ApiError } from "@/lib/api";
 import type { StudentDetail } from "../types";
 import { buildRequest, newModality } from "./request";
 import { StepSummary } from "./StepSummary";
-import type { ApiError } from "@/lib/api";
+import type { ConclusionRequest, UnitDraft } from "./types";
 
 const UNIT = "00000000-0000-0000-0000-000000000021";
 const MODALITY = "00000000-0000-0000-0000-000000000103";
@@ -19,7 +23,7 @@ const draft = {
   modalityId: MODALITY,
   primaryClassId: CLASS,
   planId: "p",
-  benefit: { on: true, type: "PERCENT" as const, percent: "10", amount: null, reason: { code: "OTHER", text: "irmão" }, decidedBy: "Coord", validUntil: "" },
+  benefit: { on: true, type: "PERCENT" as const, percent: "10", amount: null, reason: { code: "OTHER", text: "irmão" }, validUntil: "" },
 };
 const detail = {
   birthDate: "2016-05-22",
@@ -30,79 +34,137 @@ const detail = {
   guardians: [{ guardianId: "g", name: "Juliana Andrade", email: "j@x.example", phone: "21996407788", financial: true, access: "ACTIVE", emailProblem: false }],
 } as unknown as StudentDetail;
 
-function stub(exempt = true, fees: { pix: number; creditCard: number } | undefined = { pix: 68, creditCard: 573 }) {
+function stub({ fee = 8000, preview }: { fee?: number; preview?: (body: ConclusionRequest) => Response } = {}) {
   server.use(
-    http.get(`/api/v1/units/${UNIT}`, () => HttpResponse.json({ id: UNIT, name: "Tijuca", settings: { dueDay: 10, enrollmentFeeEnabled: true, enrollmentFeeCents: 8000, ...(fees ? { feesCents: fees } : {}) } })),
+    http.get(`/api/v1/units/${UNIT}`, () => HttpResponse.json({ id: UNIT, name: "Tijuca", settings: { dueDay: 10, enrollmentFeeEnabled: fee > 0, enrollmentFeeCents: fee } })),
     http.get(`/api/v1/units/${UNIT}/modalities`, () => HttpResponse.json({ canManage: true, items: [{ id: MODALITY, name: "Jiu-Jitsu", offered: true }] })),
     http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: CLASS, name: "Jiu-Jitsu Kids", schedule: [{ weekday: 2, startsAt: "17:00", endsAt: "18:00" }, { weekday: 4, startsAt: "17:00", endsAt: "18:00" }] }] })),
-    http.post("/api/v1/students/:id/enrollment/preview", () =>
-      HttpResponse.json({
+    http.post("/api/v1/students/:id/enrollment/preview", async ({ request }) => {
+      const body = (await request.json()) as ConclusionRequest;
+      if (preview) return preview(body);
+      const exempt = Boolean(body.units[0]?.feeExempt);
+      return HttpResponse.json({
         modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 1500, monthlyCents: 13500 }],
-        units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: exempt ? 0 : 8000, feeExempt: exempt, feeExemptReason: exempt ? "OTHER" : null, feeExemptReasonText: exempt ? "bolsa" : null, firstChargeCents: 13500, secondDueOn: "2026-11-10" }],
+        units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: exempt ? 0 : fee, feeExempt: exempt, feeExemptReason: exempt ? "OTHER" : null, feeExemptReasonText: exempt ? "bolsa" : null, firstChargeCents: exempt ? 13500 : 13500 + fee, secondDueOn: "2026-11-10" }],
         openDebt: { count: 1, totalCents: 25000 },
-      }),
-    ),
+      });
+    }),
   );
 }
 
-function open(props: Partial<Parameters<typeof StepSummary>[0]> = {}) {
-  const onPayNow = vi.fn();
-  const onInvalid = vi.fn<(e: ApiError) => void>();
-  render(
+const onPayNow = vi.fn();
+const onInvalid = vi.fn<(e: ApiError) => void>();
+function Host({ studentDetail = detail, initial = { feeExempt: false, feeExemptReason: { code: "", text: "" } } }: { studentDetail?: StudentDetail; initial?: UnitDraft }) {
+  const [drafts, setDrafts] = useState<Record<string, UnitDraft>>({ [UNIT]: initial });
+  const d = drafts[UNIT];
+  return (
     <ThemeProvider>
-      <StepSummary studentId="s1" name="Theo Andrade" detail={detail} request={buildRequest([draft], { [UNIT]: { feeExempt: false, feeExemptReason: { code: "", text: "" } } })} modalities={[draft]} payNow={false} onPayNow={onPayNow} onInvalid={onInvalid} {...props} />
-    </ThemeProvider>,
+      <StepSummary
+        studentId="s1"
+        name="Theo Andrade"
+        detail={studentDetail}
+        request={buildRequest([draft], drafts)}
+        modalities={[draft]}
+        units={[{ id: UNIT, name: "Tijuca" }]}
+        drafts={drafts}
+        ready={!d.feeExempt || reasonValid(d.feeExemptReason)}
+        errors={{}}
+        payNow={false}
+        onPayNow={onPayNow}
+        onUnitChange={(_, next) => setDrafts({ [UNIT]: next })}
+        onInvalid={onInvalid}
+      />
+    </ThemeProvider>
   );
-  return { onPayNow, onInvalid };
 }
 
-describe("etapa 4: resumo (CA16 a CA18)", () => {
-  it("CA16: cartões com dados reais, tabela com valor por meio, segunda cobrança gerada 10 dias antes e termo", async () => {
+describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-01, item 659)", () => {
+  beforeEach(() => {
+    onPayNow.mockReset();
+    onInvalid.mockReset();
+  });
+
+  it("CA15: cartões com dados reais, primeira cobrança com a taxa, segunda data, termo e sem valores por meio", async () => {
     stub();
-    open();
+    render(<Host />);
     expect(await screen.findByRole("heading", { name: "Termo de matrícula" })).toBeInTheDocument();
     const student = within(screen.getByRole("region", { name: "Aluno" }));
     expect(student.getByText("Theo Andrade")).toBeInTheDocument();
-    expect(clean(student.getByText(/^22\/05\/2016 · \d+ anos$/).textContent)).toMatch(/anos/);
     expect(student.getByText("Rua Uruguai, 410, casa 2 · Tijuca")).toBeInTheDocument();
     expect(student.getByText("Juliana Andrade · (21) 99640-7788")).toBeInTheDocument();
     const modality = within(screen.getByRole("region", { name: "Modalidade" }));
     expect(await modality.findByText("Jiu-Jitsu Kids · Ter e Qui 17h · Tijuca")).toBeInTheDocument();
-    expect(modality.getByText("Kids 2x · R$ 150,00")).toBeInTheDocument();
     expect(modality.getByText("10% · motivo: irmão")).toBeInTheDocument();
-    const table = within(screen.getByRole("table"));
-    expect(await table.findByText(/Pix R\$.135,68 · Cartão R\$.140,73/)).toBeInTheDocument();
-    expect(table.getByText("Taxa de matrícula (isenta)")).toBeInTheDocument();
-    expect(table.getByText("gerada em 31/10")).toBeInTheDocument();
-    expect(table.getByText("Jiu-Jitsu · nov/2026")).toBeInTheDocument();
+    expect(await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)")).toBeInTheDocument();
+    expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 215,00");
+    expect(screen.getByText("Vence em 10/11/2026: o dia de vencimento da unidade, com pelo menos 15 dias depois da matrícula.")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Por meio, com a taxa" })).toBeNull();
+    expect(screen.queryByText(/^Pix /)).toBeNull();
+    expect(screen.queryByText("Dia de vencimento")).toBeNull();
     expect(screen.getByText(/Juliana aceita o termo no primeiro acesso ao portal/)).toBeInTheDocument();
     expect(screen.getByText("Débito anterior: 1 cobrança em aberto, R$ 250,00")).toBeInTheDocument();
   });
 
-  it("CA16: sem a configuração de taxas da unidade a coluna por meio mostra o traço", async () => {
-    stub(false, undefined);
-    open({ detail: undefined });
-    await screen.findByRole("heading", { name: "Termo de matrícula" });
-    expect(screen.queryByText(/^Pix /)).toBeNull();
-    expect(screen.getByText("Taxa de matrícula")).toBeInTheDocument();
+  it("CA15: a isenção com motivo da lista zera a taxa na prévia", async () => {
+    stub();
+    const user = userEvent.setup();
+    render(<Host />);
+    await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)");
+    await user.click(screen.getByRole("switch", { name: "Isentar a taxa de matrícula" }));
+    await pickReason(user, screen, "OTHER", "bolsa", /Motivo da isenção/);
+    expect(await screen.findByText("Isenta")).toBeInTheDocument();
+    await waitFor(() => expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 135,00"));
   });
 
-  it("CA17: o bloco Pagamento grava só a intenção", async () => {
+  it("CA16: Resumo montado de novo com a isenção ligada e o motivo vazio mostra a cobrança e a isenção para completar", async () => {
+    const asked: ConclusionRequest[] = [];
     stub();
-    const { onPayNow } = open();
+    server.use(
+      http.post("/api/v1/students/:id/enrollment/preview", async ({ request }) => {
+        const body = (await request.json()) as ConclusionRequest;
+        asked.push(body);
+        const exempt = Boolean(body.units[0]?.feeExempt);
+        return HttpResponse.json({
+          modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 1500, monthlyCents: 13500 }],
+          units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: exempt ? 0 : 8000, feeExempt: exempt, feeExemptReason: exempt ? "OTHER" : null, feeExemptReasonText: exempt ? "bolsa" : null, firstChargeCents: exempt ? 13500 : 21500, secondDueOn: "2026-11-10" }],
+          openDebt: { count: 0, totalCents: 0 },
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<Host initial={{ feeExempt: true, feeExemptReason: { code: "", text: "" } }} />);
+    expect(await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)")).toBeInTheDocument();
+    expect(asked[0].units[0].feeExempt).toBeUndefined();
+    expect(screen.getByRole("switch", { name: "Isentar a taxa de matrícula" })).toBeChecked();
+    await pickReason(user, screen, "OTHER", "bolsa", /Motivo da isenção/);
+    expect(await screen.findByText("Isenta")).toBeInTheDocument();
+  });
+
+  it("CA15: unidade sem taxa não mostra a isenção nem a linha da taxa", async () => {
+    stub({ fee: 0 });
+    render(<Host />);
+    await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)");
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByText("Taxa de matrícula")).toBeNull();
+  });
+
+  it("o bloco Pagamento grava só a intenção", async () => {
+    stub();
+    render(<Host />);
     await screen.findByRole("heading", { name: "Termo de matrícula" });
     expect(screen.getByRole("radio", { name: /^Responsável paga pelo portal/ })).toBeChecked();
     await userEvent.click(screen.getByRole("radio", { name: /^Registrar pagamento agora/ }));
     expect(onPayNow).toHaveBeenCalledWith(true);
   });
 
-  it("CA18: recusa 422 avisa a etapa e falha de rede mostra Tentar de novo", async () => {
-    stub();
-    server.use(http.post("/api/v1/students/:id/enrollment/preview", () => HttpResponse.json({ code: "UNPROCESSABLE", message: "x", changed: false, fields: [{ field: "dueDay", message: "dia não permitido" }], traceId: "t" }, { status: 422 })));
-    const { onInvalid } = open();
+  it("recusa 422 fora da isenção avisa o assistente; falha de rede mostra Tentar de novo", async () => {
+    stub({ preview: () => HttpResponse.json({ code: "UNPROCESSABLE", message: "x", fields: [{ field: "modalities[0].primaryClassId", message: "idade do aluno fora da faixa etária da turma" }] }, { status: 422 }) as unknown as Response });
+    const { unmount } = render(<Host />);
     await vi.waitFor(() => expect(onInvalid).toHaveBeenCalled());
+    expect(onInvalid.mock.calls[0][0].fields[0].field).toBe("primaryClassId");
+    unmount();
     server.use(http.post("/api/v1/students/:id/enrollment/preview", () => HttpResponse.error()));
-    render(<ThemeProvider><StepSummary studentId="s1" name="Theo" detail={undefined} request={{ modalities: [], units: [] }} modalities={[]} payNow={false} onPayNow={() => undefined} onInvalid={() => undefined} /></ThemeProvider>);
+    render(<Host studentDetail={undefined as unknown as StudentDetail} />);
     expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
   });
 });

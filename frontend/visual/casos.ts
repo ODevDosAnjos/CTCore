@@ -252,9 +252,9 @@ export const casos: Caso[] = [
   { nome: "inicio-professor", rota: "/", perfil: prof },
   { nome: "matricula-aluno", rota: "/alunos/nova-matricula", perfil: ana },
   { nome: "matricula-modalidades", rota: matriculaRota, perfil: ana, oferta: true, passos: modalidade },
-  { nome: "matricula-vencimento", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }] },
-  { nome: "matricula-resumo", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Continuar" }] },
-  { nome: "matricula-concluida", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Continuar" }, { clicar: "Concluir matrícula" }] },
+  // Item 659: sem a etapa Vencimento (RN-MAT-22), Continuar em Modalidades leva direto ao Resumo.
+  { nome: "matricula-resumo", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }] },
+  { nome: "matricula-concluida", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Concluir matrícula" }] },
   { nome: "conta-aluno-pagina", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true },
   { nome: "portal-editar-contato", rota: "/portal/minhas-informacoes", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Editar(?: contato)?$" }] },
   { nome: "portal-familia", rota: "/portal/financeiro", perfil: familia },

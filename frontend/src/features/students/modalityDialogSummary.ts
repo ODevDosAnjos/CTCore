@@ -15,7 +15,12 @@ export interface ClassChoice {
   schedule?: Slot[];
   activeStudents?: number;
   capacity?: number | null;
+  ageRange?: { name?: string; minAge: number; maxAge: number | null } | null;
 }
+
+/** RN-MAT-23: a idade cabe na faixa da turma (sem faixa, sempre cabe; sem teto quando `maxAge` é nulo). */
+export const fitsAge = (age: number | undefined, range: ClassChoice["ageRange"]): boolean =>
+  age === undefined || !range || (age >= range.minAge && (range.maxAge === null || age <= range.maxAge));
 /** Plano como a lista `/plans` o traz. */
 export interface PlanChoice {
   id: string;

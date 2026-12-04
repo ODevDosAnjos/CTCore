@@ -9,7 +9,7 @@ const login = async (email: string, linkId?: string) => {
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
 };
 const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
-const MINOR = "00000000-0000-0000-0000-000000000702";
+const ADULT = "00000000-0000-0000-0000-000000000701"; // RN-MAT-23 (#659): o adulto cabe na turma Jiu-Jitsu Adulto
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const ADMIN_LINK = "00000000-0000-0000-0000-000000000011";
 const TEACHER_LINK = "00000000-0000-0000-0000-000000000013";
@@ -19,13 +19,13 @@ const bjj = { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103"
 // Matricula o aluno menor (uma mensalidade de R$ 200,00) e cria mais duas avulsas de R$ 200,00 (não há geração adiantada, issue 651);
 // devolve o id da linha e as cobranças.
 async function charges() {
-  const done = await send("POST", `/students/${MINOR}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+  const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
   expect(done.status).toBe(201);
   const body = await done.json();
   const rowId = body.enrollment.modalities[0].id as string;
   const more = [];
   for (const n of [1, 2]) {
-    const made = await send("POST", `/students/${MINOR}/charges`, { requestId: crypto.randomUUID(), unitId: CENTRO, description: `Avulsa ${n}`, amountCents: 20000, dueOn: "2099-01-10" });
+    const made = await send("POST", `/students/${ADULT}/charges`, { requestId: crypto.randomUUID(), unitId: CENTRO, description: `Avulsa ${n}`, amountCents: 20000, dueOn: "2099-01-10" });
     expect(made.status).toBe(201);
     more.push(await made.json());
   }
@@ -132,12 +132,12 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
     const { rowId, ids } = await charges();
     expect((await send("GET", `/charges?studentId=${MISSING}`)).status).toBe(404);
     expect((await send("GET", "/charges?studentId=x")).status).toBe(400);
-    const byStudent = await (await send("GET", `/charges?studentId=${MINOR}`)).json();
+    const byStudent = await (await send("GET", `/charges?studentId=${ADULT}`)).json();
     expect(byStudent.total).toBe(ids.length);
-    const preview = await (await send("GET", `/students/${MINOR}/modalities/${rowId}/end-preview`)).json();
+    const preview = await (await send("GET", `/students/${ADULT}/modalities/${rowId}/end-preview`)).json();
     expect(preview.openCharges.map((c: { id: string }) => c.id)).toEqual([ids[0]]); // as avulsas não são da modalidade
     expect(Object.keys(preview.openCharges[0]).sort()).toEqual([...openapi.components.schemas.EndPreview.properties.openCharges.items.required].sort());
-    const end = (charges: unknown[]) => send("POST", `/students/${MINOR}/modalities/${rowId}/end`, { reason: "FINANCIAL", charges });
+    const end = (charges: unknown[]) => send("POST", `/students/${ADULT}/modalities/${rowId}/end`, { reason: "FINANCIAL", charges });
     expect((await end([{ chargeId: ids[0], action: "CANCEL" }])).status).toBe(400);
     expect((await end([{ chargeId: MISSING, action: "KEEP" }])).status).toBe(400);
     expect((await end([{ chargeId: ids[0], action: "X" }])).status).toBe(400);

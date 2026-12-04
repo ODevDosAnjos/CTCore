@@ -1,5 +1,5 @@
 import { EMPTY_REASON, reasonValid } from "@/features/reasons/reasons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -14,21 +14,22 @@ import { useEnrollment, useResource } from "../useStudentRecord";
 import { AssistantSummary } from "./AssistantSummary";
 import { ageOf } from "./enrollmentFormat";
 import { FooterBar } from "./FooterBar";
-import { concludeEnrollment } from "./api";
+import { concludeEnrollment, discardDraft, getDraft } from "./api";
 import { buildRequest, modalityFilled, newModality, proofMissing } from "./request";
-import { StepBilling } from "./StepBilling";
 import { StepDone } from "./StepDone";
 import { StepModalities } from "./StepModalities";
 import { StepStudent } from "./StepStudent";
 import { StepSummary } from "./StepSummary";
 import { emptyStudentDraft, type EnrollmentConcluded, type ModalityDraft, type UnitDraft, type WizardStudent } from "./types";
+import { DRAFT_STEPS, useEnrollmentDraft } from "./useEnrollmentDraft";
 import { PageHeader } from "@/components/ui/page-header";
 
-const STEPS = ["student", "modalities", "billing", "summary", "done"] as const;
+// RN-MAT-22 (item 659): sem a etapa Vencimento; a taxa, a isenção e a segunda cobrança ficam no Resumo.
+const STEPS = ["student", "modalities", "summary", "done"] as const;
 const BILLING_FIELDS = new Set(["feeExemptReason", "feeExemptReasonText", "units"]);
 const emptyUnit = (): UnitDraft => ({ feeExempt: false, feeExemptReason: EMPTY_REASON });
 
-function Wizard() {
+function Wizard({ now }: { now: () => Date }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -38,7 +39,11 @@ function Wizard() {
   const [draft, setDraft] = useState(emptyStudentDraft);
   const [photoFailed, setPhotoFailed] = useState(false);
   const [step, setStep] = useState(presetId ? 1 : 0);
-  const [modalities, setModalities] = useState<ModalityDraft[]>(() => [{ ...newModality(), unitId: params.get("unidade") ?? "", modalityId: params.get("modalidade") ?? "" }]); // R18: o pedido de nova modalidade chega com unidade e modalidade
+  const fresh = (): ModalityDraft[] => [{ ...newModality(), unitId: params.get("unidade") ?? "", modalityId: params.get("modalidade") ?? "" }]; // R18: o pedido de nova modalidade chega com unidade e modalidade
+  const [modalities, setModalities] = useState<ModalityDraft[]>(fresh);
+  const [loaded, setLoaded] = useState(false); // rascunho do aluno já lido (ou não existe): só então as gravações começam
+  const [resuming, setResuming] = useState(false);
+  const [blocked, setBlocked] = useState<Record<string, boolean>>({}); // turma escolhida fora da faixa etária, por modalidade (RN-MAT-23)
   const [drafts, setDrafts] = useState<Record<string, UnitDraft>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [tried, setTried] = useState(false); // tentou avançar com o comprovante pendente
@@ -52,11 +57,50 @@ function Wizard() {
   const scope = useUnitScope();
   // Ficha do aluno para a coluna "Até aqui": quem não a lê (403) ou erro só perde idade e responsável.
   const detail = useResource<StudentDetail>(student && step > 0 ? `/students/${student.id}` : null);
+  // RN-MAT-24: só há o que retomar sem modalidade ativa; o aluno já ativo que ganha modalidade nova não guarda rascunho (o servidor recusa com 409).
+  const resumable = enrollment.status === "ready" && !(enrollment.data?.modalities ?? []).some((m) => m.status === "ACTIVE");
+  const saving = useEnrollmentDraft(student?.id, step, { modalities, units: drafts }, loaded && Boolean(student) && resumable);
 
+  // RN-MAT-24: abre na etapa e com os dados do rascunho do aluno; sem rascunho (404) ou sem leitura, começa em Modalidades.
+  async function resume(s: WizardStudent) {
+    setResuming(true);
+    try {
+      const saved = await getDraft(s.id);
+      setModalities(saved.data.modalities?.length ? saved.data.modalities : fresh());
+      setDrafts(saved.data.units ?? {});
+      setStep(Math.max(0, DRAFT_STEPS.indexOf(saved.step)));
+    } catch {
+      setStep(1);
+    } finally {
+      setLoaded(true);
+      setResuming(false);
+    }
+  }
+
+  const presetReady = Boolean(presetId && preset.data && !chosen);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga do rascunho do aluno vindo da ficha (?aluno=)
+    if (presetReady && !loaded && !resuming) void resume({ id: preset.data!.id, name: preset.data!.name, photoUrl: preset.data!.photoUrl, enrollmentStatus: "NONE" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetReady]);
+
+  function confirm(s: WizardStudent, failed?: boolean, restart?: boolean) {
+    setChosen(s);
+    setPhotoFailed(Boolean(failed));
+    if (restart) {
+      void discardDraft(s.id).catch(() => undefined);
+      setModalities(fresh());
+      setDrafts({});
+    } else if (s.draftStep && !loaded) return void resume(s);
+    setLoaded(true);
+    go(1);
+  }
+
+  if (resuming) return <LoadingState />;
   if (presetId && !chosen) {
-    if (preset.status === "loading" || preset.status === "idle") return <LoadingState />;
     if (preset.status === "forbidden") return <ForbiddenState />;
     if (preset.status === "error" || preset.status === "notFound") return <ErrorState onRetry={preset.reload} />;
+    if (preset.status === "loading" || preset.status === "idle" || !loaded) return <LoadingState />;
   }
   if (step > 0 && student) {
     if (enrollment.status === "loading" || enrollment.status === "idle" || reachable.status === "loading") return <LoadingState />;
@@ -72,11 +116,11 @@ function Wizard() {
   const full: Record<string, UnitDraft> = Object.fromEntries(unitIds.map((id) => [id, { ...emptyUnit(), ...drafts[id] }]));
   const request = buildRequest(modalities, full);
 
+  const age = detail.data ? ageOf(detail.data.birthDate, now()) : undefined;
   const valid = [
     true,
-    modalities.length > 0 && modalities.every(modalityFilled),
+    modalities.length > 0 && modalities.every(modalityFilled) && !modalities.some((m) => blocked[m.key]),
     unitIds.every((id) => !full[id].feeExempt || reasonValid(full[id].feeExemptReason)),
-    true,
     true,
   ];
 
@@ -92,9 +136,10 @@ function Wizard() {
     setBusy(true);
     setNetwork(false);
     setErrors({});
+    saving.stop();
     try {
       setResult(await concludeEnrollment(student.id, request));
-      setStep(4);
+      setStep(3);
     } catch (e) {
       if (e instanceof ApiError && [400, 409, 422].includes(e.status)) fail(e);
       else setNetwork(true);
@@ -111,8 +156,8 @@ function Wizard() {
 
   const stepLabels = STEPS.map((id) => t(`enrollmentWizard.steps.${id}`));
   const unitLabel = (modalities[0]?.unitId ? unitName(modalities[0].unitId) : "") || (scope.units.find((u) => u.id === scope.selected)?.name ?? "");
-  const sideColumn = (step === 1 || step === 2) && student;
-  const footer = step > 0 && step < 4 && !network;
+  const sideColumn = step === 1 && student;
+  const footer = step > 0 && step < 3 && !network;
 
   return (
     <div className="flex flex-col gap-4">
@@ -125,16 +170,12 @@ function Wizard() {
         <div className="flex items-start gap-6">
           <div className="flex min-w-0 flex-1 flex-col gap-4">
       {step === 0 && (
-        <StepStudent
-          draft={draft}
-          onDraft={setDraft}
-          onCancel={() => navigate("/alunos")}
-          onConfirm={(s, failed) => {
-            setChosen(s);
-            setPhotoFailed(Boolean(failed));
-            go(1);
-          }}
-        />
+        <StepStudent draft={draft} onDraft={setDraft} found={student} onCancel={() => navigate("/alunos")} onConfirm={confirm} />
+      )}
+      {saving.failed && step < 3 && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("enrollmentWizard.draftFailed")}
+        </p>
       )}
       {step === 1 && photoFailed && <Banner tone="warn">{t("enrollmentWizard.student.photoFailed")}</Banner>}
       {step === 1 && student && (
@@ -145,32 +186,37 @@ function Wizard() {
           modalities={modalities}
           errors={errors}
           showProof={tried}
+          age={age}
           onChange={setModalities}
+          onAgeBlock={(key, b) => setBlocked((p) => (Boolean(p[key]) === b ? p : { ...p, [key]: b }))}
         />
       )}
-      {step === 2 && student && (
-        <StepBilling
-          studentId={student.id}
-          request={request}
-          ready={valid[2]}
-          units={unitIds.map((id) => ({ id, name: unitName(id) }))}
-          drafts={full}
-          errors={errors}
-          onChange={(id, d) => setDrafts((p) => ({ ...p, [id]: d }))}
-        />
-      )}
-      {step === 3 && student && !network && (
+      {step === 2 && student && !network && (
         <>
           {Object.keys(errors).length > 0 && (
             <Banner tone="danger">
               {Object.values(errors).join(" ")}
             </Banner>
           )}
-          <StepSummary studentId={student.id} name={student.name} detail={detail.data} request={request} modalities={modalities} payNow={payNow} onPayNow={setPayNow} onInvalid={fail} />
+          <StepSummary
+            studentId={student.id}
+            name={student.name}
+            detail={detail.data}
+            request={request}
+            modalities={modalities}
+            units={unitIds.map((id) => ({ id, name: unitName(id) }))}
+            drafts={full}
+            ready={valid[2]}
+            errors={errors}
+            payNow={payNow}
+            onPayNow={setPayNow}
+            onUnitChange={(id, d) => setDrafts((p) => ({ ...p, [id]: d }))}
+            onInvalid={fail}
+          />
         </>
       )}
-      {step === 3 && network && <ErrorState onRetry={() => void conclude()} />}
-      {step === 4 && student && result && <StepDone name={student.name} detail={detail.data} result={result} payNow={payNow} onBack={() => navigate("/alunos")} onRecord={() => navigate(`/alunos/${student.id}`)} />}
+      {step === 2 && network && <ErrorState onRetry={() => void conclude()} />}
+      {step === 3 && student && result && <StepDone name={student.name} detail={detail.data} result={result} payNow={payNow} onBack={() => navigate("/alunos")} onRecord={() => navigate(`/alunos/${student.id}`)} />}
           </div>
           {sideColumn && (
             <AssistantSummary
@@ -187,13 +233,13 @@ function Wizard() {
               <ArrowLeft aria-hidden="true" />
               {t("common.back")}
             </Button>
-            {step < 3 ? (
+            {step < 2 ? (
               <Button type="button" className="min-h-11" disabled={!valid[step]} onClick={() => (step === 1 && modalities.some(proofMissing) ? setTried(true) : go(step + 1))}>
                 {t("enrollmentWizard.continue")}
                 <ArrowRight aria-hidden="true" />
               </Button>
             ) : (
-              <Button type="button" variant="accent" className="min-h-11" disabled={busy} onClick={() => void conclude()}>
+              <Button type="button" variant="accent" className="min-h-11" disabled={busy || !valid[2]} onClick={() => void conclude()}>
                 <Check aria-hidden="true" />
                 {t("enrollmentWizard.summary.conclude")}
               </Button>
@@ -205,7 +251,8 @@ function Wizard() {
   );
 }
 
-// RF-MAT-01: "Nova matrícula" em cinco etapas. A barreira de dados e de perfil é o servidor; a rota já é só da gestão.
-export function EnrollmentWizardPage() {
-  return <Wizard />;
+// RF-MAT-01: "Nova matrícula" em quatro etapas (Aluno, Modalidades, Resumo, Conclusão). A barreira de dados e de perfil é o servidor; a rota já é
+// só da gestão. `now` é o relógio da idade do aluno (faixa etária das turmas), trocado nos testes.
+export function EnrollmentWizardPage({ now = () => new Date() }: { now?: () => Date } = {}) {
+  return <Wizard now={now} />;
 }

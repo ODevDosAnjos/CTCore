@@ -325,7 +325,7 @@ class EnrollmentIT extends OrganizationBase {
             JsonNode found = ok(send(HttpMethod.GET, "/lookup" + query, null, admin(t, unit(t, true))), 200);
             assertThat(found.get("id").asText()).isEqualTo(none.toString());
             assertThat(found.get("enrollmentStatus").asText()).isEqualTo("NONE");
-            assertThat(found.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "enrollmentStatus");
+            assertThat(found.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "enrollmentStatus", "draftStep");
         }
         assertThat(ok(send(HttpMethod.GET, "/lookup?email=ativo@ficticia.example", null, coordinator(t)), 200).get("enrollmentStatus").asText()).isEqualTo("ACTIVE");
         assertThat(send(HttpMethod.GET, "/lookup", null, coordinator(t)).getStatus()).isEqualTo(400);

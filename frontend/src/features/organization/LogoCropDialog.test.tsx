@@ -35,6 +35,15 @@ const file = new File(["x"], "logo.png", { type: "image/png" });
 const lastDraw = () => drawImage.mock.calls.at(-1)!;
 
 describe("LogoCropDialog (CA16)", () => {
+  it("sem positionControls fica só a ampliação (matrícula, item 659); o padrão mantém as posições", async () => {
+    const { unmount } = render(<LogoCropDialog file={file} onCancel={() => {}} onConfirm={vi.fn()} positionControls={false} />);
+    expect(await screen.findByRole("slider", { name: "Ampliação" })).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: "Posição horizontal" })).toBeNull();
+    unmount();
+    render(<LogoCropDialog file={file} onCancel={() => {}} onConfirm={vi.fn()} />);
+    expect(await screen.findByRole("slider", { name: "Posição vertical" })).toBeInTheDocument();
+  });
+
   it("ao confirmar gera 512 x 512 com o quadrado central da imagem e entrega o PNG", async () => {
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     render(<LogoCropDialog file={file} onCancel={() => {}} onConfirm={onConfirm} />);

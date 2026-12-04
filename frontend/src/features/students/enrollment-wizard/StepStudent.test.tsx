@@ -109,32 +109,97 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     expect(body).toMatchObject({ emergencyName: null, emergencyRelationship: null, emergencyPhone: null });
   });
 
+  it("CA1 (item 659): o CPF completo e válido é conferido sozinho, uma vez, com o indicador; 10 dígitos ou inválido não consulta; sem Buscar", async () => {
+    const user = userEvent.setup();
+    const asked: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (request.url.includes("/students/lookup")) asked.push(new URL(request.url).searchParams.get("cpf")!);
+    });
+    await setup();
+    expect(screen.queryByRole("button", { name: "Buscar" })).toBeNull();
+    await user.type(screen.getByLabelText(/CPF do aluno/), NEW_CPF.slice(0, 10));
+    await user.type(screen.getByLabelText(/CPF do aluno/), "0"); // 11 dígitos, dígito verificador errado
+    expect(asked).toEqual([]);
+    await user.clear(screen.getByLabelText(/CPF do aluno/));
+    await user.type(screen.getByLabelText(/CPF do aluno/), NEW_CPF);
+    expect(await screen.findByText("CPF novo")).toBeInTheDocument();
+    expect(asked).toEqual([NEW_CPF]);
+    server.events.removeAllListeners();
+  });
+
   it("CA7: CPF existente mostra só nome e situação, esconde o cadastro e confirma; CPF novo mantém o cadastro", async () => {
     const user = userEvent.setup();
     await setup();
     await user.type(screen.getByLabelText(/CPF do aluno/), NEW_CPF);
-    await user.click(screen.getByRole("button", { name: "Buscar" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Buscar" })).toBeEnabled());
+    expect(await screen.findByText("CPF novo")).toBeInTheDocument();
     expect(screen.getByLabelText(/Nome completo/)).toBeInTheDocument();
     await user.clear(screen.getByLabelText(/CPF do aluno/));
     await user.type(screen.getByLabelText(/CPF do aluno/), ADULT_CPF);
-    await user.click(screen.getByRole("button", { name: "Buscar" }));
     expect(await screen.findByText("Aluno Adulto Fictício")).toBeInTheDocument();
+    expect(screen.getByText("Aluno encontrado", { selector: ".sr-only" })).toBeInTheDocument();
     expect(screen.getByText("Matrícula nova")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Nome completo/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "É este aluno, continuar" }));
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ name: "Aluno Adulto Fictício" }));
   });
 
-  it("CA7: CPF válido ainda não buscado: Continuar busca antes de cadastrar", async () => {
+  it("CA2 (item 659): aluno com rascunho oferece Continuar matrícula e Começar de novo", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("/api/v1/students/lookup", () =>
+        HttpResponse.json({ id: "00000000-0000-0000-0000-000000000701", name: "Aluno Adulto Fictício", photoUrl: null, enrollmentStatus: "NONE", draftStep: "SUMMARY" }),
+      ),
+    );
+    await setup();
+    await user.type(screen.getByLabelText(/CPF do aluno/), ADULT_CPF);
+    await user.click(await screen.findByRole("button", { name: "Continuar matrícula" }));
+    expect(onConfirm).toHaveBeenLastCalledWith(expect.objectContaining({ draftStep: "SUMMARY" }));
+    expect(screen.queryByRole("button", { name: "É este aluno, continuar" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Começar de novo" }));
+    expect(onConfirm).toHaveBeenLastCalledWith(expect.objectContaining({ draftStep: null }), false, true);
+  });
+
+  it("CA3 (item 659): o erro do servidor num campo some assim que o campo muda", async () => {
+    const user = userEvent.setup();
+    server.use(http.post("/api/v1/students", () => HttpResponse.json({ code: "VALIDATION", message: "x", fields: [{ field: "state", message: "Estado inválido." }] }, { status: 400 })));
+    await setup(adult);
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(await screen.findByText("Estado inválido.")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Estado"), "SP");
+    expect(screen.queryByText("Estado inválido.")).toBeNull();
+  });
+
+  it("CA4 (item 659): o corte da foto tem só ampliação e arrastar, sem as posições", async () => {
+    const user = userEvent.setup();
+    URL.createObjectURL = vi.fn(() => "blob:foto");
+    URL.revokeObjectURL = vi.fn();
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn() })) as never;
+    await setup(adult);
+    await user.upload(screen.getByLabelText("Arquivo da foto"), new File(["x"], "foto.png", { type: "image/png" }));
+    expect(await screen.findByRole("slider", { name: "Ampliação" })).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: "Posição horizontal" })).toBeNull();
+    expect(screen.queryByRole("slider", { name: "Posição vertical" })).toBeNull();
+  });
+
+  it("CA5 (item 659): a foto escolhida vai com o cadastro e não avisa falha quando o envio dá certo", async () => {
+    const user = userEvent.setup();
+    capture();
+    photo.mockResolvedValue({ ...created, photoUrl: "/foto.png" });
+    await setup({ ...adult, photo: new Blob(["x"], { type: "image/png" }) });
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ id: created.id, photoUrl: "/foto.png" }), false));
+    expect(photo).toHaveBeenCalledWith(created.id, expect.any(Blob));
+  });
+
+  it("CA7: CPF de aluno existente: Continuar confirma o encontrado, sem cadastrar outro", async () => {
     const user = userEvent.setup();
     capture();
     await setup();
     await user.type(screen.getByLabelText(/CPF do aluno/), ADULT_CPF);
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
     expect(await screen.findByText("Aluno Adulto Fictício")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
     expect(body).toBeUndefined();
-    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ name: "Aluno Adulto Fictício" }));
   });
 
   it("CA8: nome e nascimento iguais a um aluno existente mostram o aviso, com as duas saídas", async () => {

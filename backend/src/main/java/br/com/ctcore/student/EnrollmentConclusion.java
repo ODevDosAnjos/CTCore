@@ -100,10 +100,12 @@ public class EnrollmentConclusion {
     private final TrainingClasses classes;
     private final FirstCharges firstCharges;
     private final WelcomeEmail welcome;
+    private final EnrollmentDrafts drafts;
 
     public EnrollmentConclusion(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Enrollments enrollments,
             BenefitWrite benefits, Permissions permissions, AuditService audit, InviteService invites, OriginProof proofs, Clock clock,
-            TrainingClasses classes, FirstCharges firstCharges, WelcomeEmail welcome) {
+            TrainingClasses classes, FirstCharges firstCharges, WelcomeEmail welcome, EnrollmentDrafts drafts) {
+        this.drafts = drafts;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.students = students;
@@ -167,11 +169,12 @@ public class EnrollmentConclusion {
         Enrollments.checkInputs(inputs(req));
         return transactions.execute(() -> {
             students.detail(who, studentId);
+            enrollments.checkAges(who.organizationId(), studentId, inputs(req)); // RN-MAT-23 (#659): a prévia também recusa a turma fora da faixa
             return compute(who, req, facts(who.organizationId(), studentId));
         });
     }
 
-    /** RF-MAT-02, R1 e R2: avisos de faixa etária e capacidade da turma, sem gravar nada. */
+    /** RF-MAT-02, R1 e R2: faixa etária e capacidade da turma, sem gravar nada. A faixa fora impede a matrícula (RN-MAT-23, #659); a capacidade só avisa. */
     public ClassWarnings warnings(AccountPrincipal who, UUID studentId, UUID classId) {
         students.requireAccess(who);
         if (classId == null) throw new ApiValidationException("classId", "obrigatório");
@@ -234,6 +237,7 @@ public class EnrollmentConclusion {
                 terms.put(u.unitId(), new FirstCharges.UnitTerms(u.unitId(), startId, u.firstDueOn(), u.toleranceDays(), u.feeCents(), u.secondDueOn()));
             }
             List<FirstCharges.Charge> charges = firstCharges.create(who, studentId, added.rowIds(), terms, ip);
+            drafts.deleteFor(org, studentId); // RN-MAT-24: a matrícula concluída não tem mais rascunho
             String invite = invite(who, student, mail);
             seen[0] = student;
             boolean termPending = students.row(org, studentId).map(r -> r.seals().contains(StudentSeal.TERM_PENDING)).orElse(true); // mesmo cálculo do selo (RN-MAT-11)
