@@ -770,11 +770,7 @@
           "unit": "Para",
           "class": "Turma principal na {{unit}}",
           "plan": "Plano na {{unit}}",
-          "dueDay": "Dia de vencimento",
-          "dueDayNumber": "Dia de vencimento (1 a 28)",
-          "dayOption": "Dia {{day}}",
-          "allowedDays": "Dias permitidos na {{unit}}",
-          "inheritedDay": "O vencimento será o dia {{day}}, o mesmo das outras modalidades do aluno nesta unidade.",
+          "unitDay": "O vencimento passa a ser o dia {{day}}, o dia de vencimento da {{unit}}.",
           "summary": {
             "fee": "Mensalidade passa de {{from}} para {{to}} a partir de {{month}}.",
             "kept": "A cobrança de {{previous}} ({{from}}, {{unit}}) continua devida na {{unit}}.",
@@ -2355,10 +2351,9 @@
       "America/Rio_Branco": "Rio Branco (UTC−5)",
       "America/Noronha": "Fernando de Noronha (UTC−2)"
     },
-    "dueDays": "Dias de vencimento permitidos",
-    "dueDay": "Dia {{day}}",
-    "dueDaysHelp": "Escolha entre os dias 1 e 28",
-    "dueDaysRequired": "Escolha ao menos um dia de vencimento.",
+    "dueDayLabel": "Dia de vencimento",
+    "dueDayHelp": "Todas as mensalidades da unidade vencem neste dia (de 5 a 28). Vale para as próximas; as já geradas não mudam.",
+    "dueDayInvalid": "Use um dia de 5 a 28.",
     "enrollmentFee": "Cobrar taxa de matrícula",
     "enrollmentFeeHelp": "Nasce desligada. Cobrada uma vez por aluno nesta unidade; pode ser isentada com motivo.",
     "enrollmentFeeValue": "Valor da taxa",
@@ -2787,12 +2782,11 @@
     },
     "billing": {
       "dueDay": "Dia de vencimento",
-      "dayOption": "Dia {{day}}",
-      "dueAll": "Vale para todas as modalidades do aluno nesta unidade",
-      "dueInherited": "O aluno já paga nesta unidade no dia {{day}}; vale o dia atual para todas as modalidades.",
+      "dueDayValue": "Dia {{day}}",
+      "dueUnit": "É o dia de vencimento da unidade e vale para todas as modalidades do aluno nesta unidade.",
       "firstCharge": "Primeira cobrança",
       "firstRule": "O primeiro mês é sempre cheio e vence no dia da matrícula, com {{days}} dias de tolerância.",
-      "pickDay": "Escolha o dia de vencimento para ver a primeira cobrança.",
+      "firstPending": "Aparece assim que a prévia estiver pronta.",
       "firstMonth": "{{name}} · {{month}} (primeiro mês)",
       "feeRow": "Taxa de matrícula",
       "exemptBadge": "Isenta",
@@ -2801,9 +2795,7 @@
       "exemptReason": "Motivo da isenção",
       "exemptReasonHelp": "De 3 a 200 caracteres.",
       "secondCharge": "Segunda cobrança",
-      "secondSuggested": "Sugerida para {{date}}, no dia de vencimento escolhido e com pelo menos 15 dias depois da primeira.",
-      "secondDue": "Data da segunda cobrança",
-      "secondDueHelp": "Em branco, vale a data sugerida. Pode ser de 15 a 60 dias da matrícula."
+      "secondOn": "Vence em {{date}}: o dia de vencimento da unidade, com pelo menos 15 dias depois da matrícula."
     },
     "summary": {
       "student": "Aluno",
@@ -2898,33 +2890,6 @@
         "409": "Este pedido já foi usado com outros dados. Feche a janela e abra de novo. Nada foi gravado.",
         "422": "O aluno precisa ter matrícula na unidade e, sendo menor de 18 anos, um responsável financeiro. Nada foi gravado.",
         "generic": "Não foi possível criar a cobrança. Tente de novo. Nada foi gravado."
-      }
-    },
-    "advance": {
-      "open": "Gerar próximas mensalidades",
-      "title": "Gerar próximas mensalidades",
-      "effect": "Para quem quer pagar adiantado. A geração automática pula os meses que já existirem.",
-      "modality": "Modalidade",
-      "noModalityTitle": "Sem modalidade ativa",
-      "noModalityText": "Este aluno não tem modalidade ativa que você possa alterar.",
-      "count": "Quantos meses",
-      "preview": "Prévia das mensalidades",
-      "reference": "Referência",
-      "dueOn": "Vencimento",
-      "value": "Valor",
-      "total": "Total",
-      "submit_one": "Gerar {{count}} mensalidade",
-      "submit_other": "Gerar {{count}} mensalidades",
-      "doneTitle": "Mensalidades geradas",
-      "done_one": "{{count}} mensalidade criada (de {{from}} a {{to}}).",
-      "done_other": "{{count}} mensalidades criadas (de {{from}} a {{to}}).",
-      "doneNone": "Nenhuma mensalidade nova: os meses já estavam gerados.",
-      "close": "Concluir",
-      "errors": {
-        "403": "Você não tem permissão para gerar mensalidades desta modalidade. Nada foi gravado.",
-        "404": "A modalidade não existe ou não está ao seu alcance. Nada foi gravado.",
-        "422": "A modalidade está encerrada ou tem valor final zero (por exemplo, bolsa de 100%), então não há mensalidade a gerar. Nada foi gravado.",
-        "generic": "Não foi possível gerar as mensalidades. Tente de novo. Nada foi gravado."
       }
     },
     "reference": "{{modality}} · {{month}}",
@@ -3181,10 +3146,9 @@
       "chooseUnit": "Escolha uma unidade",
       "pickUnit": "Escolha uma unidade",
       "pickUnitText": "A prévia é feita por unidade. Escolha uma na lista acima.",
-      "period": "Período",
-      "periodOption": "Próximos {{count}} dias",
-      "empty": "Nada a gerar nos próximos {{days}} dias",
-      "emptyText": "Quando houver mensalidades a vencer na janela escolhida, elas aparecem aqui por dia de vencimento.",
+      "birth": "Nascem em 1º de {{month}}, com vencimento no dia da unidade.",
+      "empty": "Nada a gerar em 1º de {{month}}",
+      "emptyText": "Quando houver mensalidades para o próximo mês, elas aparecem aqui antes do dia 1º.",
       "total": "Total previsto",
       "diffNote": "{{diff}} em relação a {{month}}",
       "sameAs": "igual a {{month}}",
@@ -3193,8 +3157,6 @@
       "skippedNote_one": "{{count}} aluno não será cobrado",
       "skippedNote_other": "{{count}} alunos não serão cobrados",
       "allCharged": "todos serão cobrados",
-      "generated": "Já gerado",
-      "generatedNote": "nada repete se gerar de novo",
       "byDay": "Por dia de vencimento",
       "columns": {
         "due": "Vencimento",
@@ -3215,22 +3177,13 @@
         "modality": "Modalidade",
         "reason": "Motivo"
       },
-      "note": "Para ajustar um aluno antes da geração (trocar vencimento, aplicar benefício ou cancelar), abra \"Ver alunos\".",
+      "note": "Para ajustar um aluno antes da geração (aplicar benefício ou cancelar a mensalidade), abra \"Ver alunos\".",
       "reasons": {
         "FULL_BENEFIT": "Bolsa de 100%",
         "OVERDUE_BLOCK": "Modalidade bloqueada por atraso",
         "END_REQUESTED": "Encerramento solicitado",
         "MODALITY_ENDED": "Modalidade encerrada",
         "OTHER": "Não será cobrado"
-      },
-      "changeDue": {
-        "title": "Trocar vencimento",
-        "done": "Vencimento alterado.",
-        "open": "Trocar vencimento de {{student}}",
-        "summary": "{{student}} · {{modality}}",
-        "effect": "Vale só para esta mensalidade, até {{max}}. A seguinte volta ao dia de vencimento do aluno.",
-        "field": "Novo vencimento",
-        "submit": "Trocar vencimento"
       },
       "cancel": {
         "title": "Cancelar mensalidade",

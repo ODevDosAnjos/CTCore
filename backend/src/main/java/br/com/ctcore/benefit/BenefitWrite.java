@@ -38,8 +38,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class BenefitWrite {
     static final long MAX_AMOUNT = 99_999_999L;
-    /** RN-COB-02 (D6): a geração cria as cobranças que vencem em até 10 dias. */
-    static final int CHARGE_LEAD_DAYS = 10;
     static final String REPLACED = "Substituído por novo benefício";
 
     public record Input(UUID studentId, UUID modalityRowId, String type, BigDecimal value, String reason, String reasonText, LocalDate validUntil,
@@ -53,7 +51,7 @@ public class BenefitWrite {
 
     public record Preview(PlanRef plan, Benefits.Row current, long newMonthlyValueCents, String effectiveFrom, boolean replaces, boolean high) {}
 
-    private record Target(UUID unitId, UUID planId, String planName, long planCents, int dueDay, ZoneId zone) {}
+    private record Target(UUID unitId, UUID planId, String planName, long planCents, ZoneId zone) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -74,11 +72,9 @@ public class BenefitWrite {
         this.notifications = notifications;
     }
 
-    /** RN-BEN-04 (D6): mês do primeiro vencimento do dia {@code dueDay} depois de hoje + 10 dias. */
-    static YearMonth effectiveFrom(LocalDate today, int dueDay) {
-        LocalDate limit = today.plusDays(CHARGE_LEAD_DAYS);
-        YearMonth month = YearMonth.from(limit);
-        return dueDay > limit.getDayOfMonth() ? month : month.plusMonths(1);
+    /** RN-BEN-04 (#651 D8): a próxima mensalidade a nascer é a do mês seguinte (a do mês corrente nasceu no dia 1º, RN-COB-02). */
+    static YearMonth effectiveFrom(LocalDate today) {
+        return YearMonth.from(today).plusMonths(1);
     }
 
     static boolean high(String type, long value, long planCents) {
@@ -120,12 +116,12 @@ public class BenefitWrite {
     private Target target(AccountPrincipal who, UUID studentId, UUID rowId, boolean lock) {
         if (studentId == null) throw new ApiValidationException("studentId", "obrigatório");
         if (rowId == null) throw new ApiValidationException("modalityRowId", "obrigatório");
-        Target t = jdbc.sql("select em.unit_id, p.id, p.name, p.value_cents, em.due_day, u.timezone from enrollment_modality em "
+        Target t = jdbc.sql("select em.unit_id, p.id, p.name, p.value_cents, u.timezone from enrollment_modality em "
                 + "join plan p on p.organization_id = em.organization_id and p.id = em.plan_id join unit u on u.organization_id = em.organization_id and u.id = em.unit_id "
                 + "where em.organization_id = :org and em.id = :row and em.student_id = :student and em.status = 'ACTIVE'" + (lock ? " for update of em" : ""))
                 .param("org", who.organizationId()).param("row", rowId).param("student", studentId)
-                .query((rs, n) -> new Target(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getInt(5),
-                        ZoneId.of(rs.getString(6))))
+                .query((rs, n) -> new Target(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4),
+                        ZoneId.of(rs.getString(5))))
                 .optional().orElseThrow(BenefitWrite::missing);
         if (who.role() == Role.ADMINISTRATOR && (who.units() == null || !who.units().contains(t.unitId()))) {
             throw new AccessDeniedException("Unit out of reach");
@@ -148,7 +144,7 @@ public class BenefitWrite {
             withinPlan(type, value, t.planCents());
             var current = benefits.findActive(who.organizationId(), in.modalityRowId());
             return new Preview(new PlanRef(t.planId(), t.planName(), t.planCents()), current.orElse(null),
-                    Benefits.monthlyValueCents(type, value, t.planCents()), effectiveFrom(today(t.zone()), t.dueDay()).toString(), current.isPresent(),
+                    Benefits.monthlyValueCents(type, value, t.planCents()), effectiveFrom(today(t.zone())).toString(), current.isPresent(),
                     high(type, value, t.planCents()));
         });
     }

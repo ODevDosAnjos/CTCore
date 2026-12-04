@@ -19,24 +19,24 @@ select md5('ctcore-seed-enrollment-' || n)::uuid, md5('ctcore-seed-org-2')::uuid
 from generate_series(101, 104) as n
 on conflict do nothing;
 
-insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, due_day, status, started_at, ended_at)
+insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at, ended_at)
 select md5('ctcore-seed-enrollment-modality-' || e.k)::uuid, md5('ctcore-seed-org-1')::uuid, md5('ctcore-seed-enrollment-' || e.student)::uuid,
        md5('ctcore-seed-student-' || e.student)::uuid, md5('ctcore-seed-unit-1')::uuid, m.id, md5('ctcore-seed-class-1-' || e.class)::uuid,
-       md5('ctcore-seed-plan-1-' || e.plan)::uuid, e.due_day, e.status, e.started_at::timestamptz, e.ended_at::timestamptz
-from (values (1, 1, 'Jiu-Jitsu', 1, 1, 5, 'ACTIVE', '2026-01-10T12:00:00Z', null),
-             (2, 2, 'Jiu-Jitsu', 1, 2, 5, 'ACTIVE', '2026-01-10T12:00:00Z', null),
-             (3, 2, 'Judô', 2, 3, 5, 'ACTIVE', '2026-01-10T12:00:00Z', null),
-             (4, 3, 'Judô', 2, 3, 10, 'ACTIVE', '2026-02-02T12:00:00Z', null),
-             (5, 4, 'Jiu-Jitsu', 1, 1, 10, 'ENDED', '2025-06-01T12:00:00Z', '2026-03-01T12:00:00Z'))
-       as e(k, student, modality, class, plan, due_day, status, started_at, ended_at)
+       md5('ctcore-seed-plan-1-' || e.plan)::uuid, e.status, e.started_at::timestamptz, e.ended_at::timestamptz
+from (values (1, 1, 'Jiu-Jitsu', 1, 1, 'ACTIVE', '2026-01-10T12:00:00Z', null),
+             (2, 2, 'Jiu-Jitsu', 1, 2, 'ACTIVE', '2026-01-10T12:00:00Z', null),
+             (3, 2, 'Judô', 2, 3, 'ACTIVE', '2026-01-10T12:00:00Z', null),
+             (4, 3, 'Judô', 2, 3, 'ACTIVE', '2026-02-02T12:00:00Z', null),
+             (5, 4, 'Jiu-Jitsu', 1, 1, 'ENDED', '2025-06-01T12:00:00Z', '2026-03-01T12:00:00Z'))
+       as e(k, student, modality, class, plan, status, started_at, ended_at)
 join modality m on m.name = e.modality
 on conflict do nothing;
 
 -- Students 7 to 56: unit, class, plan and modality by age group (same unit rule as 12-alunos.sql).
-insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, due_day, status, started_at, ended_at)
+insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at, ended_at)
 select md5('ctcore-seed-enrollment-modality-s' || c.n)::uuid, md5('ctcore-seed-org-1')::uuid, md5('ctcore-seed-enrollment-' || c.n)::uuid,
        md5('ctcore-seed-student-' || c.n)::uuid, md5('ctcore-seed-unit-' || c.unit)::uuid, m.id, md5('ctcore-seed-class-1-' || c.class)::uuid,
-       md5('ctcore-seed-plan-1-' || c.plan)::uuid, (array[5, 10, 15])[1 + c.n % 3],
+       md5('ctcore-seed-plan-1-' || c.plan)::uuid,
        case when c.n % 10 = 0 then 'ENDED' else 'ACTIVE' end,
        make_date(2025, 1 + c.n % 12, 1 + c.n % 27)::timestamptz + interval '12 hours',
        case when c.n % 10 = 0 then make_date(2026, 1 + c.n % 9, 1 + c.n % 27)::timestamptz + interval '12 hours' end
@@ -62,9 +62,9 @@ join modality m on m.name = c.modality
 on conflict do nothing;
 
 -- Second organization: Jiu-Jitsu in the main unit (class 1, plan 1); 104 is a former student.
-insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, due_day, status, started_at, ended_at)
+insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at, ended_at)
 select md5('ctcore-seed-enrollment-modality-s' || n)::uuid, md5('ctcore-seed-org-2')::uuid, md5('ctcore-seed-enrollment-' || n)::uuid,
-       md5('ctcore-seed-student-' || n)::uuid, md5('ctcore-seed-unit-2')::uuid, m.id, md5('ctcore-seed-class-2-1')::uuid, md5('ctcore-seed-plan-2-1')::uuid, 10,
+       md5('ctcore-seed-student-' || n)::uuid, md5('ctcore-seed-unit-2')::uuid, m.id, md5('ctcore-seed-class-2-1')::uuid, md5('ctcore-seed-plan-2-1')::uuid,
        case when n = 104 then 'ENDED' else 'ACTIVE' end, timestamptz '2026-02-01T12:00:00Z', case when n = 104 then timestamptz '2026-08-01T12:00:00Z' end
 from generate_series(101, 104) as n
 join modality m on m.name = 'Jiu-Jitsu'

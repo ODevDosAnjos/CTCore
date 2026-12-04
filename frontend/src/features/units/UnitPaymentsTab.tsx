@@ -3,19 +3,17 @@ import { CreditCard, Eye, OctagonAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { LIMITS } from "@/lib/limits";
 import { Card } from "@/components/Card";
-import { MoneyField } from "@/components/fields/fields";
+import { MoneyField, NumberField } from "@/components/fields/fields";
 import { formatCpfCnpj, onlyDigits } from "@/components/fields/masks";
 import { Badge } from "@/components/ui/badge";
 import { Field, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { formatCurrency } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { SwitchRow } from "./SwitchRow";
 import { Err, Text } from "./Text";
 import type { TabProps } from "./unitDraft";
 import type { FeeKey } from "./useUnitSettings";
 
-const DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
 const EXAMPLE_CENTS = 18000; // mensalidade de exemplo do canvas (D3)
 const ONLINE: FeeKey[] = ["pix", "creditCard", "debitCard", "bankSlip", "automaticDebit"];
 const COUNTER: FeeKey[] = ["cash", "manualPix", "terminalCard", "transfer"];
@@ -31,11 +29,10 @@ function pixTypeOf(key: string): PixType {
 }
 
 // Aba Cobrança (R4, D2 a D4): situação da conexão do Mercado Pago, taxas por meio com exemplo, outros meios, chave Pix,
-// dias de vencimento e taxa de matrícula.
+// dia de vencimento da unidade (RN-COB-01) e taxa de matrícula.
 export function UnitPaymentsTab({ d, set, problems, errors, connected }: TabProps & { connected: boolean }) {
   const { t } = useTranslation();
   const [type, setType] = useState<PixType>(() => pixTypeOf(d.pixKey));
-  const toggleDay = (day: number) => set("dueDays")(d.dueDays.includes(day) ? d.dueDays.filter((x) => x !== day) : [...d.dueDays, day].sort((a, b) => a - b));
   const fee = (k: FeeKey) => d.fees[k] ?? 0;
   const setFee = (k: FeeKey) => (v: number | null) => set("fees")({ ...d.fees, [k]: v });
   const money = (k: FeeKey) => (
@@ -142,30 +139,18 @@ export function UnitPaymentsTab({ d, set, problems, errors, connected }: TabProp
 
       <Card heading="h2" title={t("unitSettings.sections.billing")}>
         <div className="flex flex-col gap-3">
-          <fieldset>
-            <legend className="text-xs font-semibold text-muted-foreground">{t("unitSettings.dueDays")}</legend>
-            <div className="mt-1 flex flex-wrap gap-1">
-              {DAYS.map((day) => {
-                const on = d.dueDays.includes(day);
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggleDay(day)}
-                    className={cn(
-                      "min-h-11 rounded-full px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      on ? "bg-foreground text-background" : "bg-surface-soft text-muted-foreground",
-                    )}
-                  >
-                    {t("unitSettings.dueDay", { day })}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">{t("unitSettings.dueDaysHelp")}</p>
-            <Err text={errors["settings.dueDays"] ?? problems.dueDays} />
-          </fieldset>
+          <div>
+            <NumberField
+              label={t("unitSettings.dueDayLabel")}
+              min={5}
+              max={28}
+              className="w-24"
+              value={d.dueDay}
+              error={problems.dueDay ?? errors["settings.dueDay"]}
+              onChange={set("dueDay")}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">{t("unitSettings.dueDayHelp")}</p>
+          </div>
           <SwitchRow label={t("unitSettings.enrollmentFee")} description={t("unitSettings.enrollmentFeeHelp")} checked={d.enrollmentFeeEnabled} onChange={set("enrollmentFeeEnabled")} />
           <div>
             <MoneyField label={t("unitSettings.enrollmentFeeValue")} initial={d.enrollmentFeeCents} max={LIMITS.enrollmentFeeCents} onChange={set("enrollmentFeeCents")} disabled={!d.enrollmentFeeEnabled} />

@@ -130,9 +130,9 @@ public class PortalInfo {
     }
 
     private List<Row> rows(UUID org, UUID sid) {
-        return jdbc.sql("select em.id, md.id, md.name, un.id, un.name, un.phone, un.whatsapp, un.email, un.timezone, em.primary_class_id, em.due_day, p.id, p.name, p.value_cents, "
+        return jdbc.sql("select em.id, md.id, md.name, un.id, un.name, un.phone, un.whatsapp, un.email, un.timezone, em.primary_class_id, us.due_day, p.id, p.name, p.value_cents, "
                 + "np.id, np.name, np.value_cents, b.id, b.type, b.value, b.valid_until from enrollment_modality em join modality md on md.id = em.modality_id "
-                + "join unit un on un.organization_id = em.organization_id and un.id = em.unit_id "
+                + "join unit un on un.organization_id = em.organization_id and un.id = em.unit_id join unit_settings us on us.unit_id = em.unit_id "
                 + "join plan p on p.organization_id = em.organization_id and p.id = em.plan_id "
                 + "left join plan np on np.organization_id = em.organization_id and np.id = em.next_plan_id "
                 + "left join benefit b on b.organization_id = em.organization_id and b.enrollment_modality_id = em.id and b.status = 'ACTIVE' "

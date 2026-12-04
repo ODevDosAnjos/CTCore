@@ -98,7 +98,7 @@ export interface RenegotiateInput {
   reasonText?: string;
 }
 
-// Espelha GenerationPreview do OpenAPI (RF-COB-03). `adjustable`: só a próxima mensalidade de cada modalidade aceita troca de vencimento e cancelamento.
+// Espelha GenerationPreview do OpenAPI (RF-COB-03). `adjustable`: só a modalidade cujo próximo mês a gerar é o mostrado aceita cancelar.
 export interface PreviewLine {
   studentId: string;
   student: string;
@@ -126,16 +126,15 @@ export interface PreviewSkipped {
   reason: string;
 }
 export interface GenerationPreview {
-  until: string;
+  referenceMonth: string;
   days: PreviewDay[];
   count: number;
   totalCents: number;
   previousMonthTotalCents: number;
-  alreadyGeneratedCents: number;
   skipped: PreviewSkipped[];
 }
 
-// Espelha OneOffInput e ChargeCreated do OpenAPI (RN-COB-11, RN-COB-06).
+// Espelha OneOffInput do OpenAPI (RN-COB-11).
 export interface OneOffInput {
   requestId: string;
   unitId: string;
@@ -143,22 +142,6 @@ export interface OneOffInput {
   amountCents: number;
   dueOn: string;
 }
-// Espelha AdvancePreview do OpenAPI (RN-COB-06): o que a geração adiantada criaria, calculado no servidor.
-export interface AdvancePreview {
-  items: { referenceMonth: string; dueOn: string; amountCents: number }[];
-  totalCents: number;
-}
-export interface ChargeCreated {
-  id: string;
-  modalityRowId: string;
-  type: "MONTHLY";
-  unitId: string;
-  referenceMonth: string;
-  dueOn: string;
-  toleranceDays: number;
-  amountCents: number;
-}
-
 // Espelha DailyReceipts do OpenAPI (RF-COB-08).
 export interface DailyReceiptsPerson {
   id: string;

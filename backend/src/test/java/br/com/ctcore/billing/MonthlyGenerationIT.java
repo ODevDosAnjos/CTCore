@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** RN-COB-01 a 05, RN-MAT-15: geração pelo ponteiro, com relógio fixo, fuso da unidade, valor zero, plano agendado e pagador. */
+/** RN-COB-01, 02 e 05, RN-MAT-15: geração do mês corrente pelo ponteiro, com relógio fixo, fuso da unidade, valor zero, plano agendado e pagador. */
 class MonthlyGenerationIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
     @Autowired OrganizationTransactions transactions;
@@ -54,57 +54,87 @@ class MonthlyGenerationIT extends OrganizationBase {
         return adminJdbc().queryForList("select * from charge where enrollment_modality_id = ? order by reference_month", row);
     }
 
-    @Test
-    @DisplayName("CA10: dia 5 com vencimento 15 gera na unidade, com referência do vencimento, composição gravada e ponteiro no mês seguinte; dia 4 não gera")
-    void generatesWithinTenDays() {
-        var t = tenant();
-        UUID row = row(t, 15, 20000);
-        assertThat(run(at("2026-10-04T12:00:00Z"), t).created()).isZero();
-        assertThat(charges(row)).isEmpty();
+    private LocalDate pointer(UUID row) {
+        return adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, row);
+    }
 
-        assertThat(run(at("2026-10-05T12:00:00Z"), t).created()).isEqualTo(1);
+    @Test
+    @DisplayName("#651 CA4: em 01/03/2027 02:00 de Brasília, unidade com dia 10 gera a mensalidade de março com vencimento 10/03 e nenhuma de abril; ponteiro em abril")
+    void generatesCurrentMonth() {
+        var t = tenant();
+        UUID row = row(t, 10, 20000);
+        assertThat(run(at("2027-03-01T05:00:00Z"), t).created()).isEqualTo(1);
+        assertThat(charges(row)).hasSize(1);
         var c = charges(row).get(0);
-        assertThat(c.get("due_on").toString()).isEqualTo("2026-10-15");
-        assertThat(c.get("reference_month").toString()).isEqualTo("2026-10-01");
+        assertThat(c.get("reference_month").toString()).isEqualTo("2027-03-01");
+        assertThat(c.get("due_on").toString()).isEqualTo("2027-03-10");
         assertThat(c.get("unit_id")).isEqualTo(t.unitId());
         assertThat(c.get("type")).isEqualTo("MONTHLY");
         assertThat(c.get("status")).isEqualTo("OPEN");
         assertThat(c.get("plan_cents")).isEqualTo(20000L);
         assertThat(c.get("benefit_cents")).isEqualTo(0L);
         assertThat(c.get("amount_cents")).isEqualTo(20000L);
-        var pointer = adminJdbc().queryForMap("select next_charge_ref, next_charge_due_on from enrollment_modality where id = ?", row);
-        assertThat(pointer.get("next_charge_ref").toString()).isEqualTo("2026-11-01");
-        assertThat(pointer.get("next_charge_due_on").toString()).isEqualTo("2026-11-15");
+        assertThat(pointer(row)).isEqualTo(LocalDate.parse("2027-04-01"));
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'charge.generation_run' and actor_type = 'SYSTEM' and organization_id = ?",
-                Long.class, t.orgId())).isEqualTo(2);
+                Long.class, t.orgId())).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("CA10: dia de vencimento já passado nasce no mês seguinte, sem mês passado; execução atrasada gera os meses que ficaram para trás")
-    void pointerAndCatchUp() {
+    @DisplayName("#651 CA5: rodar de novo no mesmo dia e no dia 2 não muda o número de mensalidades")
+    void sameMonthAgain() {
         var t = tenant();
-        UUID late = row(t, 4, 20000);
-        assertThat(run(at("2026-10-05T12:00:00Z"), t).created()).isZero();
-        assertThat(charges(late)).isEmpty();
-
-        UUID behind = row(t, 15, 20000);
-        adminJdbc().update("update enrollment_modality set next_charge_ref = date '2026-08-01', next_charge_due_on = date '2026-08-15' where id = ?", behind);
-        assertThat(run(at("2026-10-05T12:00:00Z"), t).created()).isEqualTo(3);
-        assertThat(charges(behind)).extracting(c -> c.get("reference_month").toString()).containsExactly("2026-08-01", "2026-09-01", "2026-10-01");
+        UUID row = row(t, 10, 20000);
+        run(at("2027-03-01T05:00:00Z"), t);
+        assertThat(run(at("2027-03-01T05:00:00Z"), t).created()).isZero();
+        assertThat(run(at("2027-03-02T05:00:00Z"), t).created()).isZero();
+        assertThat(charges(row)).hasSize(1);
     }
 
     @Test
-    @DisplayName("CA10: o hoje é o do fuso da unidade: a unidade adiantada gera um dia antes da outra")
+    @DisplayName("#651 CA6: em 15/03 sem a de março (o dia 1º falhou) nasce março com o dia da unidade; fevereiro, que ficou para trás, e abril não nascem")
+    void recoversCurrentMonthOnly() {
+        var t = tenant();
+        UUID row = row(t, 10, 20000);
+        adminJdbc().update("update enrollment_modality set next_charge_ref = date '2027-02-01' where id = ?", row);
+        assertThat(run(at("2027-03-15T05:00:00Z"), t).created()).isEqualTo(1);
+        assertThat(charges(row)).extracting(c -> c.get("reference_month").toString() + " " + c.get("due_on")).containsExactly("2027-03-01 2027-03-10");
+        assertThat(pointer(row)).isEqualTo(LocalDate.parse("2027-04-01"));
+    }
+
+    @Test
+    @DisplayName("#651 CA7: modalidade cuja próxima mensalidade é de mês futuro (matrícula recente) não gera nada no dia 1º")
+    void futurePointerWaits() {
+        var t = tenant();
+        UUID row = row(t, 10, 20000);
+        adminJdbc().update("update enrollment_modality set next_charge_ref = date '2027-04-01' where id = ?", row);
+        assertThat(run(at("2027-03-01T05:00:00Z"), t).created()).isZero();
+        assertThat(charges(row)).isEmpty();
+        assertThat(pointer(row)).isEqualTo(LocalDate.parse("2027-04-01"));
+    }
+
+    @Test
+    @DisplayName("#651 CA4: o dia de vencimento é o da unidade na hora de gerar; trocar o dia vale para o mês seguinte e não muda o já gerado (RN-COB-08)")
+    void unitDayAtGeneration() {
+        var t = tenant();
+        UUID row = row(t, 10, 20000);
+        run(at("2027-03-01T05:00:00Z"), t);
+        adminJdbc().update("update unit_settings set due_day = 20 where unit_id = ?", t.unitId());
+        run(at("2027-04-01T05:00:00Z"), t);
+        assertThat(charges(row)).extracting(c -> c.get("due_on").toString()).containsExactly("2027-03-10", "2027-04-20");
+    }
+
+    @Test
+    @DisplayName("CA10: o hoje é o do fuso da unidade: a unidade adiantada já está no mês seguinte e gera esse mês")
     void unitTimezone() {
         var west = tenant();
         var east = tenant();
         adminJdbc().update("update unit set timezone = 'Pacific/Auckland' where id = ?", east.unitId());
         UUID a = row(west, 16, 20000), b = row(east, 16, 20000);
-        var generation = at("2026-10-05T12:00:00Z");
-        assertThat(run(generation, west).created()).isZero();
-        assertThat(run(generation, east).created()).isEqualTo(1);
-        assertThat(charges(a)).isEmpty();
-        assertThat(charges(b)).hasSize(1);
+        var generation = at("2026-10-31T12:00:00Z");
+        run(generation, west);
+        run(generation, east);
+        assertThat(charges(a)).extracting(c -> c.get("reference_month").toString()).containsExactly("2026-10-01");
+        assertThat(charges(b)).extracting(c -> c.get("reference_month").toString()).containsExactly("2026-11-01");
     }
 
     @Test
@@ -118,7 +148,7 @@ class MonthlyGenerationIT extends OrganizationBase {
         assertThat(charges(row)).hasSize(1);
 
         adminJdbc().update("update charge set status = 'CANCELED' where enrollment_modality_id = ?", row);
-        adminJdbc().update("update enrollment_modality set next_charge_ref = date '2026-10-01', next_charge_due_on = date '2026-10-15' where id = ?", row);
+        adminJdbc().update("update enrollment_modality set next_charge_ref = date '2026-10-01' where id = ?", row);
         var again = run(generation, t);
         assertThat(again.created()).isZero();
         assertThat(again.skippedExisting()).isEqualTo(1);
@@ -152,7 +182,7 @@ class MonthlyGenerationIT extends OrganizationBase {
         assertThat(charges(ended)).isEmpty();
         assertThat(charges(expired).get(0).get("amount_cents")).isEqualTo(20000L);
         assertThat(charges(over).get(0).get("amount_cents")).isEqualTo(20000L);
-        assertThat(adminJdbc().queryForObject("select next_charge_due_on from enrollment_modality where id = ?", LocalDate.class, full)).isEqualTo(LocalDate.parse("2026-11-15"));
+        assertThat(pointer(full)).isEqualTo(LocalDate.parse("2026-11-01"));
     }
 
     @Test

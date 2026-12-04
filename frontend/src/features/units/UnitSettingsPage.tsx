@@ -29,7 +29,7 @@ type TabId = (typeof TABS)[number];
 
 // Aba de cada erro do servidor; o que não é de Cobrança, Lembretes nem Divulgação (nome, endereço, contatos...) é da aba Dados.
 const tabOfServerField = (field: string): TabId => {
-  if (/^settings\.(dueDays|enrollmentFee|feesCents|pixKey)/.test(field)) return "payments";
+  if (/^settings\.(dueDay|enrollmentFee|feesCents|pixKey)/.test(field)) return "payments";
   if (field.startsWith("settings.reminder")) return "reminders";
   return /^settings\.(directoryEnabled|trialLi|selfRegistrationLinkEnabled)/.test(field) ? "links" : "data";
 };
@@ -72,12 +72,12 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
     phone: d.phone !== "" && !isValidPhone(d.phone) ? t("fields.phoneInvalid") : undefined,
     whatsapp: d.whatsapp !== "" && !isValidPhone(d.whatsapp) ? t("fields.phoneInvalid") : undefined,
     email: d.email.trim() !== "" && !EMAIL.test(d.email.trim()) ? t("unitSettings.emailInvalid") : undefined,
-    dueDays: d.dueDays.length === 0 ? t("unitSettings.dueDaysRequired") : undefined,
+    dueDay: d.dueDay === null || d.dueDay < 5 || d.dueDay > 28 ? t("unitSettings.dueDayInvalid") : undefined,
   };
   const dirty = JSON.stringify(d) !== JSON.stringify(base);
   const blocked = Object.values(problems).some(Boolean);
   // Abas com erro: o que foi digitado (dias de vencimento são de Cobrança, os dos lembretes são de Lembretes, o resto é de Dados) e o que o servidor recusou.
-  const tabOfProblem = (key: string): TabId => (key.startsWith("reminders.") ? "reminders" : key === "dueDays" ? "payments" : "data");
+  const tabOfProblem = (key: string): TabId => (key.startsWith("reminders.") ? "reminders" : key === "dueDay" ? "payments" : "data");
   const localErrors = new Set(Object.entries(problems).flatMap(([k, v]): TabId[] => (v ? [tabOfProblem(k)] : [])));
   const withError = new Set<TabId>([...localErrors, ...Object.keys(errors).map(tabOfServerField)]);
 
@@ -137,7 +137,7 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
       [t("unitSettings.phone"), d.phone, c.phone, text],
       [t("unitSettings.whatsapp"), d.whatsapp, c.whatsapp, text],
       [t("unitSettings.email"), d.email.trim(), c.email, text],
-      [t("unitSettings.dueDays"), d.dueDays, c.dueDays, text],
+      [t("unitSettings.dueDayLabel"), d.dueDay, c.dueDay, text],
       [t("unitSettings.enrollmentFee"), d.enrollmentFeeEnabled, c.enrollmentFeeEnabled, text],
       [t("unitSettings.enrollmentFeeValue"), d.enrollmentFeeCents, c.enrollmentFeeCents, money],
       ...FEE_KEYS.map((k): [string, unknown, unknown, (v: unknown) => string] => [t(`unitSettings.fees.${k}`), d.fees[k], c.fees[k], money]),

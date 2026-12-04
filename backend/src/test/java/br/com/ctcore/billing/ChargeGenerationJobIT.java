@@ -54,6 +54,14 @@ class ChargeGenerationJobIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("#651 D2: a tarefa roda todo dia às 02:00 de Brasília")
+    void schedule() throws Exception {
+        var scheduled = ChargeGenerationJob.class.getMethod("run").getAnnotation(org.springframework.scheduling.annotation.Scheduled.class);
+        assertThat(scheduled.cron()).isEqualTo("0 0 2 * * *");
+        assertThat(scheduled.zone()).isEqualTo("America/Sao_Paulo");
+    }
+
+    @Test
     @DisplayName("CA15: a unidade com erro não grava nada, a outra grava e a execução informa as contagens; cada unidade que gravou tem sua auditoria")
     void unitIsAllOrNothing() {
         var good = tenant();

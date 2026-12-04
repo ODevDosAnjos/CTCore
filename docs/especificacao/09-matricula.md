@@ -20,7 +20,7 @@ Transformar uma pessoa em aluno: modalidades, turma, plano, vencimento, termo e 
 
 - **RN-MAT-01.** Uma matrícula por aluno na organização, feita pela gestão. Ela pode cobrir várias modalidades e unidades, até 10 modalidades ativas. O aluno tem no máximo uma matrícula ativa por modalidade na organização, em uma unidade só; a transferência leva a modalidade para outra unidade. Treinar a mesma modalidade em mais de uma unidade é assunto do plano, não de matrícula duplicada.
 - **RN-MAT-02.** Cada modalidade da matrícula tem unidade, turma principal, outros horários (opcional), plano e, se houver, um benefício.
-- **RN-MAT-03.** O dia de vencimento é escolhido entre os dias permitidos da unidade e vale para todas as modalidades do aluno naquela unidade.
+- **RN-MAT-03.** O dia de vencimento é o da unidade (RN-COB-01) e vale para todas as modalidades do aluno naquela unidade; a matrícula não o escolhe, e a segunda cobrança segue a RN-MAT-22. (Alterado em 20/11/2026.)
 - **RN-MAT-04.** Ao concluir a matrícula o aluno já fica Ativo.
 - **RN-MAT-05.** Primeira cobrança: o primeiro mês é sempre cheio e vence no dia da matrícula, com até 5 dias de tolerância antes de contar como atraso. A taxa de matrícula é opcional e nasce desligada. Se a unidade ligar, ela vai junto, cobrada uma vez por aluno naquela unidade; o Administrador pode isentar, com motivo. A taxa não bloqueia o aluno por atraso. Vale também ao adicionar uma modalidade a aluno já ativo (mensalidade cheia do mês; a taxa só se ainda não foi cobrada ou isentada).
 - **RN-MAT-06.** O Administrador registra o pagamento no balcão na própria tela de conclusão, ou deixa o aluno pagar pelo portal.

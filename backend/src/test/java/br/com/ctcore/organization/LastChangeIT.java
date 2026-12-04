@@ -111,7 +111,7 @@ class LastChangeIT extends UnitBase {
         assertThat(org.get("b").toString()).contains("Synthetic").doesNotContain("color");
         var rows = adminJdbc().queryForList("select after_data::text a from audit_log where action = 'unit.update' and organization_id = ?", a.orgId());
         assertThat(rows).hasSize(1);
-        assertThat(rows.get(0).get("a").toString()).contains("phone").doesNotContain("dueDays").doesNotContain("password").doesNotContain("token");
+        assertThat(rows.get(0).get("a").toString()).contains("phone").doesNotContain("dueDay").doesNotContain("password").doesNotContain("token");
     }
 
     @Test

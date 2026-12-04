@@ -665,7 +665,7 @@ paths:
         `paymentAccount` enviados são ignorados. `name` obrigatório (até 120). `cnpj` com dígito verificador, guardado só com dígitos.
         `legalName` (razão social, RN-MAT-21) é aparada, tem até 160 caracteres e não exige CNPJ; vazia, nula ou omitida apaga.
         `latitude` e `longitude` vêm juntas; com CEP novo e sem coordenadas a porta de localização as obtém (RN-ORG-14).
-        `dueDays`: de 1 a 28, sem repetição, ao menos um (guardados em ordem crescente). Taxa de matrícula desligada grava 0.
+        `dueDay` (RN-COB-01): o dia de vencimento único da unidade, inteiro de 5 a 28 (fora disso, vazio ou com fração: 400 em `settings.dueDay`). Taxa de matrícula desligada grava 0.
         Taxas por meio: centavos de 0 a 100000. `pixKey`: CPF, CNPJ, e-mail, telefone (+55) ou UUID; em branco apaga.
         `reminders` (RN-COB-17): os quatro lembretes, todos obrigatórios, cada um com `enabled`; `before.days` de 1 a 30, `afterFirst.days` e
         `afterSecond.days` de 1 a 60 e diferentes entre si, mesmo desligados (o erro vem em `settings.reminders.afterSecond.days`). Desligar
@@ -1351,13 +1351,13 @@ paths:
     get:
       summary: Prévia da geração de mensalidades (RF-COB-03, RN-COB-02). Coordenador e Administrador da unidade.
       description: |
-        Devolve, sem gravar nada, o que a tarefa diária criaria até hoje mais `days` (1 a 60, padrão 10, no fuso da unidade): por dia de vencimento, a
-        quantidade e o total, cada linha com aluno, modalidade, plano, desconto e valor final; o total previsto; o total das mensalidades do mês anterior
-        ao primeiro vencimento previsto; e quem não será cobrado, com o motivo (`reason`). Unidade fora do alcance: prévia vazia. `days` fora de 1 a 60: 400.
+        Devolve, sem gravar nada, as mensalidades que nascem no próximo dia 1º (`referenceMonth`: o mês seguinte ao corrente, no fuso da unidade),
+        todas com vencimento no dia da unidade (RN-COB-01): a quantidade e o total, cada linha com aluno, modalidade, plano, desconto e valor final;
+        o total das mensalidades (não canceladas) do mês corrente, para a diferença; e quem não será cobrado, com o motivo (`reason`). Sem escolha
+        de período. Unidade fora do alcance: prévia vazia.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: true, schema: { type: string, format: uuid } }
-        - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 60, default: 10 } }
       responses:
         '200':
           description: A prévia.
@@ -1411,77 +1411,14 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { description: 'Aluno sem matrícula na unidade ou menor sem responsável financeiro (UNPROCESSABLE). Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /students/{id}/modalities/{modalityRowId}/charges/advance:
-    post:
-      summary: Gera as próximas N mensalidades de uma modalidade (RN-COB-06). `COLLECTIONS` completo na unidade da modalidade.
-      description: |
-        `count` de 1 a 12. Gera a partir do ponteiro da modalidade, todas na mesma transação, e avança o ponteiro; a tarefa diária pula os meses já gerados.
-        Modalidade encerrada ou de valor final zero: 422. Grava `charge.advance_generated` na auditoria.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: modalityRowId, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/AdvanceInput' } } }
-      responses:
-        '201':
-          description: As mensalidades criadas.
-          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ChargeCreated' } } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'Modalidade encerrada ou de valor final zero (UNPROCESSABLE). Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /students/{id}/modalities/{modalityRowId}/charges/advance/preview:
-    get:
-      summary: Prévia das próximas N mensalidades de uma modalidade (RN-COB-06). `COLLECTIONS` completo na unidade da modalidade.
-      description: |
-        Somente leitura: calcula no servidor o que `advance` geraria para o mesmo `count` (plano, benefício, vencimento e meses já gerados), sem gravar nem auditar.
-        Devolve só valores e datas. Modalidade encerrada ou de valor final zero: 422.
-      security: [{ sessionCookie: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: modalityRowId, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: count, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 12 } }
-      responses:
-        '200':
-          description: As mensalidades que seriam criadas e o total.
-          content: { application/json: { schema: { $ref: '#/components/schemas/AdvancePreview' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'Modalidade encerrada ou de valor final zero (UNPROCESSABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /students/{id}/modalities/{modalityRowId}/next-charge:
-    patch:
-      summary: Troca o vencimento da próxima mensalidade ainda não gerada (RN-COB-02). `COLLECTIONS` completo na unidade da modalidade.
-      description: |
-        `dueOn` (AAAA-MM-DD) não pode ser anterior a hoje (fuso da unidade) nem passar do último dia do mês de referência: 400. Vale só para esta
-        mensalidade; a seguinte volta ao dia de vencimento do aluno. Enviar a mesma data não muda nada. Modalidade encerrada ou de valor final zero: 422.
-        Grava `charge.next_due_changed` na auditoria.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: modalityRowId, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/ChangeNextDueInput' } } }
-      responses:
-        '200':
-          description: A mensalidade ajustada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/NextChargeAdjusted' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'Modalidade encerrada ou de valor final zero (UNPROCESSABLE). Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /students/{id}/modalities/{modalityRowId}/next-charge/cancel:
     post:
       summary: Cancela a próxima mensalidade ainda não gerada (RN-COB-02, RN-COB-10). `COLLECTIONS` completo na unidade da modalidade.
       description: |
+        Só a mensalidade do mês que a prévia mostra (o mês seguinte ao corrente, no fuso da unidade) e que é a próxima a gerar da modalidade (#651 D5).
         Grava a cobrança do mês como `CANCELED` com o motivo (obrigatório, sem espaços nas pontas, até 200 caracteres) e avança o ponteiro; a geração
-        não a recria. `referenceMonth`, se enviado, é o mês que a tela mostrou: se o ponteiro já andou, 409 (duas chamadas não cancelam dois meses).
+        não a recria. `referenceMonth` é o mês que a tela mostrou; outro mês, ou a modalidade cujo próximo mês a gerar não é esse, 409 (duas chamadas
+        não cancelam dois meses). Sem `referenceMonth`, vale o mês seguinte ao corrente.
         Modalidade encerrada ou de valor final zero: 422. Grava `charge.canceled` e `charge.generation_adjusted` na auditoria.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -2842,8 +2779,8 @@ paths:
         Cria a matrícula se o aluno não tem, acrescenta modalidades se tem, ou reabre a mesma matrícula do ex-aluno (todas as modalidades
         encerradas; `reopenedAt` passa a valer). Tudo ou nada. Cada modalidade exige unidade ativa e no alcance de quem chama (403 fora dele),
         modalidade ativa e oferecida pela unidade, turma principal ativa da unidade e da modalidade, `otherClassIds` opcional (turmas ativas da
-        mesma unidade e modalidade, diferentes da principal), plano ativo da unidade e da modalidade e `dueDay` entre os dias da unidade; na unidade
-        onde o aluno já tem modalidade ativa o dia é o dela (omitido, herda; diferente, 422). Até 10 modalidades ativas (422 em `modalities`); a mesma
+        mesma unidade e modalidade, diferentes da principal) e plano ativo da unidade e da modalidade. O vencimento é o dia da unidade (RN-COB-01):
+        `dueDay` enviado é ignorado. Até 10 modalidades ativas (422 em `modalities`); a mesma
         modalidade ativa duas vezes, 409; turma, plano ou unidade de outra organização, 404. Grava `student.enrolled` ou `student.enrollment_reopened` e
         `student.modality_added`, sem CPF, e-mail nem telefone.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -2920,9 +2857,8 @@ paths:
     post:
       summary: Transfere uma modalidade para outra unidade da organização (RN-MAT-20, RN-ORG-12). Coordenador e Administrador.
       description: |
-        Mantém a mesma linha (histórico, graduação e data de início) com a unidade, a turma principal, os outros horários, o plano e o vencimento
-        da unidade nova; o plano agendado é descartado. O dia de vencimento segue a regra da matrícula na unidade nova (herda o dia se o aluno já
-        tem outra modalidade ativa lá). Unidade igual à atual, inativa, turma, plano ou vencimento da unidade antiga, 422; unidade de outra
+        Mantém a mesma linha (histórico, graduação e data de início) com a unidade, a turma principal, os outros horários, e o plano
+        da unidade nova; o plano agendado é descartado. O vencimento passa a ser o dia da unidade nova (RN-COB-01); `dueDay` enviado é ignorado. Unidade igual à atual, inativa, turma, ou plano da unidade antiga, 422; unidade de outra
         organização, 404. O Administrador precisa de alcance na origem e no destino (403). Cobranças já geradas ficam na unidade de origem.
         Grava `student.modality_transferred` com origem e destino e o `reason` quando vem (3 a 200 caracteres, senão 400).
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -2982,14 +2918,13 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
   /students/{id}/enrollment/preview:
     post:
-      summary: Prévia da nova matrícula (RF-MAT-01, RN-MAT-03, 05, 07). Coordenador e Administrador.
+      summary: Prévia da nova matrícula (RF-MAT-01, RN-MAT-05, 22, RN-COB-01). Coordenador e Administrador.
       description: |
         Calcula o resumo sem gravar nada (nenhuma matrícula, benefício, início de matrícula nem auditoria). Por modalidade: valor do plano, desconto do
-        benefício e mensalidade. Por unidade: dia de vencimento, data da primeira cobrança (hoje no fuso da unidade, com 5 dias de tolerância), taxa de
+        benefício e mensalidade. Por unidade: dia de vencimento (o da unidade, RN-COB-01), data da primeira cobrança (hoje no fuso da unidade, com 5 dias de tolerância), taxa de
         matrícula (0 se a unidade não cobra, se o aluno já teve modalidade ali sem ser retorno, ou se isentada), total da primeira cobrança e data
-        da segunda cobrança (sugerida ou a escolhida). Exige `STUDENT_MANAGE` em cada unidade (403); aluno, unidade, turma ou plano de outra
-        organização, 404. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`; segunda cobrança fora de 15 a 60 dias
-        da matrícula, 422 `secondDueOn`.
+        da segunda cobrança (RN-MAT-22: o primeiro vencimento no dia da unidade a pelo menos 15 dias da matrícula; `secondDueOn` enviado é ignorado). Exige `STUDENT_MANAGE` em cada unidade (403); aluno, unidade, turma ou plano de outra
+        organização, 404. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4756,25 +4691,6 @@ components:
         amountCents: { type: integer, format: int64 }
         paidAt: { type: string, format: date-time }
         payerInitials: { type: string, example: M. S. }
-    AdvanceInput:
-      type: object
-      required: [count]
-      properties:
-        count: { type: integer, minimum: 1, maximum: 12 }
-    AdvancePreview:
-      type: object
-      required: [items, totalCents]
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            required: [referenceMonth, dueOn, amountCents]
-            properties:
-              referenceMonth: { type: string, format: date }
-              dueOn: { type: string, format: date }
-              amountCents: { type: integer, format: int64 }
-        totalCents: { type: integer, format: int64 }
     OneOffInput:
       type: object
       required: [unitId, description, amountCents, dueOn]
@@ -4784,36 +4700,13 @@ components:
         description: { type: string, minLength: 1, maxLength: 80, example: Kimono A2 }
         amountCents: { type: integer, format: int64, minimum: 1, maximum: 10000000, example: 25000 }
         dueOn: { type: string, format: date, description: 'Hoje ou depois, no fuso da unidade.' }
-    ChargeCreated:
-      type: object
-      required: [id, modalityRowId, type, unitId, referenceMonth, dueOn, toleranceDays, amountCents]
-      properties:
-        id: { type: string, format: uuid }
-        modalityRowId: { type: string, format: uuid }
-        type: { type: string, enum: [MONTHLY] }
-        unitId: { type: string, format: uuid }
-        referenceMonth: { type: string, format: date, description: Primeiro dia do mês de referência. }
-        dueOn: { type: string, format: date }
-        toleranceDays: { type: integer }
-        amountCents: { type: integer, format: int64 }
-    ChangeNextDueInput:
-      type: object
-      required: [dueOn]
-      properties:
-        dueOn: { type: string, format: date }
-    NextChargeAdjusted:
-      type: object
-      required: [dueOn, referenceMonth]
-      properties:
-        dueOn: { type: string, format: date }
-        referenceMonth: { type: string, format: date }
     CancelNextInput:
       type: object
       required: [reason]
       properties:
         reason: { type: string, enum: [ENTERED_BY_MISTAKE, NOT_OWED, AGREEMENT, DUPLICATE, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: Obrigatório em `OTHER`; ignorado nos demais. }
-        referenceMonth: { type: string, format: date, description: 'Mês que a tela mostrou; se o ponteiro já andou, 409.' }
+        referenceMonth: { type: string, format: date, description: 'Mês que a prévia mostrou (o seguinte ao corrente); outro mês ou ponteiro em outro mês, 409.' }
     NextChargeCanceled:
       type: object
       required: [chargeId, referenceMonth]
@@ -4832,12 +4725,12 @@ components:
         discountCents: { type: integer, format: int64 }
         amountCents: { type: integer, format: int64 }
         referenceMonth: { type: string, format: date }
-        adjustable: { type: boolean, description: 'Verdadeiro só para a primeira mensalidade ainda não gerada da modalidade (a que o ponteiro aponta).' }
+        adjustable: { type: boolean, description: 'Verdadeiro quando o próximo mês a gerar da modalidade já é o mês mostrado: só então dá para cancelar pela prévia.' }
     GenerationPreview:
       type: object
-      required: [until, days, count, totalCents, previousMonthTotalCents, alreadyGeneratedCents, skipped]
+      required: [referenceMonth, days, count, totalCents, previousMonthTotalCents, skipped]
       properties:
-        until: { type: string, format: date }
+        referenceMonth: { type: string, format: date, description: 'O mês que nasce no próximo dia 1º (primeiro dia do mês seguinte ao corrente).' }
         days:
           type: array
           items:
@@ -4845,15 +4738,14 @@ components:
             required: [dueOn, generatesOn, count, totalCents, previousTotalCents, lines]
             properties:
               dueOn: { type: string, format: date }
-              generatesOn: { type: string, format: date, description: 'Vencimento menos 10 dias (RN-COB-02).' }
+              generatesOn: { type: string, format: date, description: 'O dia 1º do mês de referência (RN-COB-02).' }
               count: { type: integer }
               totalCents: { type: integer, format: int64 }
-              previousTotalCents: { type: integer, format: int64, description: 'Mensalidades (não canceladas) da unidade com vencimento no mesmo dia do mês anterior; 0 se o mês anterior não tem o dia.' }
+              previousTotalCents: { type: integer, format: int64, description: 'Mensalidades (não canceladas) da unidade do mês corrente; o mesmo que previousMonthTotalCents.' }
               lines: { type: array, items: { $ref: '#/components/schemas/GenerationPreviewLine' } }
         count: { type: integer }
         totalCents: { type: integer, format: int64 }
-        previousMonthTotalCents: { type: integer, format: int64, description: 'Mensalidades (não canceladas) do mês anterior ao primeiro vencimento previsto.' }
-        alreadyGeneratedCents: { type: integer, format: int64, description: 'Mensalidades (não canceladas) da unidade já geradas com vencimento entre hoje e o fim da janela; só leitura.' }
+        previousMonthTotalCents: { type: integer, format: int64, description: 'Mensalidades (não canceladas) da unidade do mês corrente (o anterior ao mostrado).' }
         skipped:
           type: array
           items:
@@ -5766,10 +5658,10 @@ components:
         afterSecond: { $ref: '#/components/schemas/UnitReminderAfter' }
     UnitSettingsView:
       type: object
-      required: [dueDays, enrollmentFeeEnabled, enrollmentFeeCents, feesCents, pixKey, paymentAccount, reminders, teacherPermissions,
+      required: [dueDay, enrollmentFeeEnabled, enrollmentFeeCents, feesCents, pixKey, paymentAccount, reminders, teacherPermissions,
         directoryEnabled, trialLinkEnabled, selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit]
       properties:
-        dueDays: { type: array, items: { type: integer, minimum: 1, maximum: 28 }, minItems: 1, uniqueItems: true }
+        dueDay: { type: integer, minimum: 5, maximum: 28, description: 'RN-COB-01: o dia de vencimento único da unidade (padrão 10).' }
         enrollmentFeeEnabled: { type: boolean }
         enrollmentFeeCents: { type: integer, format: int64, minimum: 0 }
         feesCents: { $ref: '#/components/schemas/FeesCents' }
@@ -5807,10 +5699,10 @@ components:
         settings: { $ref: '#/components/schemas/UnitSettingsView' }
     UnitUpdateSettings:
       type: object
-      required: [dueDays, enrollmentFeeEnabled, feesCents, reminders, teacherPermissions, directoryEnabled, trialLinkEnabled,
+      required: [dueDay, enrollmentFeeEnabled, feesCents, reminders, teacherPermissions, directoryEnabled, trialLinkEnabled,
         selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit]
       properties:
-        dueDays: { type: array, items: { type: integer, minimum: 1, maximum: 28 }, minItems: 1, uniqueItems: true }
+        dueDay: { type: integer, minimum: 5, maximum: 28, description: 'RN-COB-01: o dia de vencimento único da unidade (padrão 10).' }
         enrollmentFeeEnabled: { type: boolean }
         enrollmentFeeCents: { type: integer, format: int64, minimum: 0, nullable: true, description: Obrigatório quando a taxa está ligada. }
         feesCents: { $ref: '#/components/schemas/FeesCents' }
@@ -6373,7 +6265,6 @@ components:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid } }
         planId: { type: string, format: uuid }
-        dueDay: { type: integer, minimum: 1, maximum: 28, nullable: true, description: Obrigatório na primeira modalidade da unidade; depois herda o dia. }
     EnrollmentAdd:
       type: object
       required: [modalities]
@@ -6402,7 +6293,6 @@ components:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid } }
         planId: { type: string, format: uuid }
-        dueDay: { type: integer, minimum: 1, maximum: 28, nullable: true, description: Obrigatório se o aluno não tem outra modalidade ativa na unidade nova; senão herda o dia. }
         reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     ModalityEndInput:
@@ -6457,7 +6347,7 @@ components:
         otherClasses: { type: array, items: { $ref: '#/components/schemas/EnrollmentNamed' } }
         plan: { $ref: '#/components/schemas/EnrollmentNamed' }
         nextPlan: { allOf: [{ $ref: '#/components/schemas/EnrollmentNamed' }], nullable: true }
-        dueDay: { type: integer }
+        dueDay: { type: integer, description: O dia de vencimento da unidade da modalidade (RN-COB-01). }
         status: { type: string, enum: [ACTIVE, ENDED] }
         startedAt: { type: string, format: date-time }
         endedAt: { type: string, format: date-time, nullable: true }
@@ -6499,7 +6389,6 @@ components:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid } }
         planId: { type: string, format: uuid }
-        dueDay: { type: integer, minimum: 1, maximum: 28, nullable: true }
         benefit: { allOf: [{ $ref: '#/components/schemas/EnrollmentBenefitInput' }], nullable: true }
         origin: { allOf: [{ $ref: '#/components/schemas/EnrollmentOriginInput' }], nullable: true }
     EnrollmentConclusionUnit:
@@ -6510,7 +6399,6 @@ components:
         feeExempt: { type: boolean, nullable: true }
         feeExemptReason: { type: string, enum: [PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY, OTHER], nullable: true }
         feeExemptReasonText: { type: string, minLength: 3, maxLength: 200, nullable: true, description: "Obrigatório em `OTHER`; ignorado nos demais." }
-        secondDueOn: { type: string, format: date, nullable: true }
     EnrollmentConclusionRequest:
       type: object
       required: [modalities]
@@ -6530,11 +6418,11 @@ components:
         monthlyCents: { type: integer, format: int64 }
     EnrollmentPreviewUnit:
       type: object
-      required: [unitId, unitName, dueDay, firstDueOn, toleranceDays, feeCents, feeExempt, feeExemptReason, feeExemptReasonText, firstChargeCents, secondDueOn, suggestedSecondDueOn]
+      required: [unitId, unitName, dueDay, firstDueOn, toleranceDays, feeCents, feeExempt, feeExemptReason, feeExemptReasonText, firstChargeCents, secondDueOn]
       properties:
         unitId: { type: string, format: uuid }
         unitName: { type: string }
-        dueDay: { type: integer }
+        dueDay: { type: integer, description: O dia de vencimento da unidade (RN-COB-01). }
         firstDueOn: { type: string, format: date }
         toleranceDays: { type: integer }
         feeCents: { type: integer, format: int64, description: "Taxa a cobrar, já sem a isenção." }
@@ -6542,8 +6430,7 @@ components:
         feeExemptReason: { type: string, nullable: true }
         feeExemptReasonText: { type: string, nullable: true }
         firstChargeCents: { type: integer, format: int64 }
-        secondDueOn: { type: string, format: date }
-        suggestedSecondDueOn: { type: string, format: date }
+        secondDueOn: { type: string, format: date, description: 'RN-MAT-22: calculada; a matrícula não escolhe.' }
     ClassWarnings:
       type: object
       required: [studentAge, ageRange, ageOutOfRange, capacity, activeStudents, overCapacity]
@@ -7046,7 +6933,7 @@ components:
                   validUntil: { type: string, format: date, nullable: true }
               benefitCents: { type: integer, format: int64, description: Quanto o benefício abate hoje; 0 sem benefício vigente. }
               monthlyCents: { type: integer, format: int64 }
-              dueDay: { type: integer, minimum: 1, maximum: 28 }
+              dueDay: { type: integer, minimum: 5, maximum: 28, description: O dia de vencimento da unidade da modalidade (RN-COB-01). }
               nextPlan:
                 type: object
                 nullable: true

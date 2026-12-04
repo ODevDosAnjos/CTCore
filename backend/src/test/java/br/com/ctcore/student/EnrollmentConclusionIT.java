@@ -68,12 +68,12 @@ class EnrollmentConclusionIT extends OrganizationBase {
         return id;
     }
 
-    /** Modalidade `index` oferecida na unidade, com turma e plano (R$ 200,00) ativos; unidade com vencimentos 5 e 10. */
+    /** Modalidade `index` oferecida na unidade, com turma e plano (R$ 200,00) ativos; unidade com vencimento no dia 5. */
     private Offer offer(Tenant t, UUID unit, int index) {
         UUID m = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(index);
         adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict do nothing", t.orgId(), m);
         adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true) on conflict do nothing", t.orgId(), unit, m);
-        adminJdbc().update("update unit_settings set due_days = '{5,10}' where unit_id = ?", unit);
+        adminJdbc().update("update unit_settings set due_day = 5 where unit_id = ?", unit);
         UUID klass = UUID.randomUUID(), plan = UUID.randomUUID();
         adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')",
                 klass, t.orgId(), unit, "T" + klass, "t" + klass, m, teacher(t));
@@ -85,7 +85,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
     private UUID otherUnit(Tenant t) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, due_days) values (?, ?, '{5,10}') on conflict do nothing", t.orgId(), id);
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
         return id;
     }
 
@@ -223,25 +223,23 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA4: segunda cobrança sugerida e limites de 15 a 60 dias")
+    @DisplayName("#651 CA12 (RN-MAT-22): o dia e a segunda cobrança vêm da unidade; dueDay e secondDueOn enviados não mudam o resultado")
     void secondDue() throws Exception {
         var t = tenant();
         var o = offer(t, t.unitId(), 0);
         var c = coordinator(t);
         var s = adult(t);
-        LocalDate today = today(t.unitId());
-        var r = ok(post(s, "preview", body(modality(o, 10)), c), 200);
-        LocalDate suggested = LocalDate.parse(r.at("/units/0/suggestedSecondDueOn").asText());
-        assertThat(suggested.getDayOfMonth()).isEqualTo(10);
-        assertThat(suggested).isAfterOrEqualTo(today.plusDays(15)).isBefore(today.plusDays(46));
-        for (int days : new int[] {14, 61}) {
-            var b = body(modality(o, 10));
-            unitAsk(b, t.unitId()).put("secondDueOn", today.plusDays(days).toString());
-            rejected(post(s, "preview", b, c), 422, "secondDueOn");
-        }
-        var b = body(modality(o, 10));
-        unitAsk(b, t.unitId()).put("secondDueOn", today.plusDays(30).toString());
-        assertThat(ok(post(s, "preview", b, c), 200).at("/units/0/secondDueOn").asText()).isEqualTo(today.plusDays(30).toString());
+        var r = ok(post(s, "preview", body(modality(o, null)), c), 200);
+        assertThat(r.at("/units/0/dueDay").asInt()).isEqualTo(5);
+        assertThat(r.at("/units/0").has("suggestedSecondDueOn")).isFalse();
+        LocalDate second = LocalDate.parse(r.at("/units/0/secondDueOn").asText());
+        assertThat(second.getDayOfMonth()).isEqualTo(5);
+        assertThat(second).isEqualTo(EnrollmentConclusion.suggestSecond(LocalDate.parse(r.at("/units/0/firstDueOn").asText()), 5));
+        var b = body(modality(o, 12));
+        unitAsk(b, t.unitId()).put("secondDueOn", second.plusDays(9).toString());
+        var asked = ok(post(s, "preview", b, c), 200);
+        assertThat(asked.at("/units/0/dueDay").asInt()).isEqualTo(5);
+        assertThat(asked.at("/units/0/secondDueOn").asText()).isEqualTo(second.toString());
     }
 
     @Test
@@ -317,7 +315,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA8: 9 ativas + 2 novas dá 422 modalities; dia de vencimento fora dos permitidos ou diferente do atual dá 422")
+    @DisplayName("CA8: 9 ativas + 2 novas dá 422 modalities; o dia de vencimento enviado é ignorado (#651)")
     void limits() throws Exception {
         var t = tenant();
         var c = coordinator(t);
@@ -326,12 +324,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var a = offer(t, t.unitId(), 9);
         var b = offer(t, t.unitId(), 10);
         rejected(post(s, "conclude", body(modality(a, 5), modality(b, 5)), c), 422, "modalities");
-        int rows = count("select count(*) from enrollment_modality");
-        rejected(post(s, "conclude", body(modality(a, 10)), c), 422, "dueDay"); // as ativas pagam no dia 5
-        var fresh = adult(t);
-        rejected(post(fresh, "conclude", body(modality(a, 7)), c), 422, "dueDay");
-        assertThat(count("select count(*) from enrollment_modality")).isEqualTo(rows);
-        ok(post(s, "conclude", body(modality(a, null)), c), 201); // herda o dia 5
+        ok(post(s, "conclude", body(modality(a, 7)), c), 201); // o dia 7 enviado não vale: a unidade vence no dia 5
         assertThat(post(s, "conclude", body(modality(a, null)), c).getStatus()).isEqualTo(409);
     }
 

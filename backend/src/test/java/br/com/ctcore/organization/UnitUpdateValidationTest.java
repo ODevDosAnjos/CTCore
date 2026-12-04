@@ -29,7 +29,7 @@ class UnitUpdateValidationTest {
     }
 
     private static Settings settings() {
-        return new Settings(List.of(1, 5, 10, 15), false, 0L, fees(), null, four(true, 3, 3, 10), new TeacherPermissions(true, true, true, true, false),
+        return new Settings(10, false, 0L, fees(), null, four(true, 3, 3, 10), new TeacherPermissions(true, true, true, true, false),
                 false, true, true, true, 9, 2);
     }
 
@@ -61,7 +61,7 @@ class UnitUpdateValidationTest {
                 e -> assertThat(e.fields.get(0).field()).isEqualTo(field));
     }
 
-    private static Settings with(Settings s, List<Integer> due, boolean feeOn, Long fee, Map<String, Long> fees, String pix, Reminders reminders,
+    private static Settings with(Settings s, Object due, boolean feeOn, Long fee, Map<String, Long> fees, String pix, Reminders reminders,
             TeacherPermissions teacher, Boolean directory) {
         return new Settings(due, feeOn, fee, fees, pix, reminders, teacher, directory, true, true, true, 9, 2);
     }
@@ -83,27 +83,27 @@ class UnitUpdateValidationTest {
     }
 
     @Test
-    @DisplayName("CA8: dias de vencimento vazio, 0, 29, repetido ou nulo são recusados; [15, 5, 1] vira [1, 5, 15]")
-    void dueDays() {
-        List<List<Integer>> bad = List.of(List.of(), List.of(0), List.of(29), List.of(5, 5));
-        for (List<Integer> days : bad) {
-            refuses(valid(s -> with(s, days, false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false)), "settings.dueDays");
+    @DisplayName("CA2 (#651): dia de vencimento 4, 29, ausente, com fração ou texto aponta settings.dueDay; 5, 12 e 28 passam")
+    void dueDay() {
+        for (Object bad : new Object[] {4, 29, null, 12.5, "12"}) {
+            refuses(valid(s -> with(s, bad, false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false)), "settings.dueDay");
         }
-        refuses(valid(s -> with(s, null, false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false)), "settings.dueDays");
-        var ok = valid(s -> with(s, List.of(15, 5, 1), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false));
-        assertThat(ok.validated().settings().dueDays()).containsExactly(1, 5, 15);
+        for (int day : new int[] {5, 12, 28}) {
+            var ok = valid(s -> with(s, day, false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false));
+            assertThat(ok.validated().settings().dueDay()).isEqualTo(day);
+        }
     }
 
     @Test
     @DisplayName("CA9: taxa de matrícula desligada salva 0; ligada com -1 é recusada; ligada com 15000 salva")
     void enrollmentFee() {
-        var off = valid(s -> with(s, s.dueDays(), false, 500L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false));
+        var off = valid(s -> with(s, s.dueDay(), false, 500L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false));
         assertThat(off.validated().settings().enrollmentFeeCents()).isZero();
-        refuses(valid(s -> with(s, s.dueDays(), true, -1L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false)),
+        refuses(valid(s -> with(s, s.dueDay(), true, -1L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false)),
                 "settings.enrollmentFeeCents");
-        refuses(valid(s -> with(s, s.dueDays(), true, null, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false)),
+        refuses(valid(s -> with(s, s.dueDay(), true, null, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false)),
                 "settings.enrollmentFeeCents");
-        var on = valid(s -> with(s, s.dueDays(), true, 15000L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false));
+        var on = valid(s -> with(s, s.dueDay(), true, 15000L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false));
         assertThat(on.validated().settings().enrollmentFeeCents()).isEqualTo(15000);
     }
 
@@ -113,23 +113,23 @@ class UnitUpdateValidationTest {
         for (long bad : new long[] {-1, UnitUpdate.MAX_FEE_CENTS + 1}) {
             Map<String, Long> m = fees();
             m.put("pix", bad);
-            refuses(valid(s -> with(s, s.dueDays(), false, 0L, m, null, s.reminders(), s.teacherPermissions(), false)), "settings.feesCents.pix");
+            refuses(valid(s -> with(s, s.dueDay(), false, 0L, m, null, s.reminders(), s.teacherPermissions(), false)), "settings.feesCents.pix");
         }
         Map<String, Long> missing = fees();
         missing.remove("transfer");
-        refuses(valid(s -> with(s, s.dueDays(), false, 0L, missing, null, s.reminders(), s.teacherPermissions(), false)),
+        refuses(valid(s -> with(s, s.dueDay(), false, 0L, missing, null, s.reminders(), s.teacherPermissions(), false)),
                 "settings.feesCents.transfer");
         Map<String, Long> ok = fees();
         ok.put("creditCard", UnitUpdate.MAX_FEE_CENTS);
-        var result = valid(s -> with(s, s.dueDays(), false, 0L, ok, null, s.reminders(), s.teacherPermissions(), false));
+        var result = valid(s -> with(s, s.dueDay(), false, 0L, ok, null, s.reminders(), s.teacherPermissions(), false));
         assertThat(result.validated().settings().feesCents()).isEqualTo(ok);
     }
 
     @Test
     @DisplayName("CA11: chave Pix inválida é recusada com o campo; em branco apaga")
     void pixKey() {
-        refuses(valid(s -> with(s, s.dueDays(), false, 0L, s.feesCents(), "abc", s.reminders(), s.teacherPermissions(), false)), "settings.pixKey");
-        var blank = valid(s -> with(s, s.dueDays(), false, 0L, s.feesCents(), "  ", s.reminders(), s.teacherPermissions(), false));
+        refuses(valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), "abc", s.reminders(), s.teacherPermissions(), false)), "settings.pixKey");
+        var blank = valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), "  ", s.reminders(), s.teacherPermissions(), false));
         assertThat(blank.validated().settings().pixKey()).isNull();
     }
 
@@ -161,18 +161,18 @@ class UnitUpdateValidationTest {
     }
 
     private static Settings reminding(Settings s, Reminders reminders) {
-        return with(s, s.dueDays(), false, 0L, s.feesCents(), null, reminders, s.teacherPermissions(), false);
+        return with(s, s.dueDay(), false, 0L, s.feesCents(), null, reminders, s.teacherPermissions(), false);
     }
 
     @Test
     @DisplayName("CA14: permissões do Professor nulas ou incompletas e liga/desliga ausentes são recusados")
     void flags() {
-        refuses(valid(s -> with(s, s.dueDays(), false, 0L, s.feesCents(), null, s.reminders(), null, false)), "settings.teacherPermissions");
-        refuses(valid(s -> with(s, s.dueDays(), false, 0L, s.feesCents(), null, s.reminders(), new TeacherPermissions(true, null, true, true, false), false)),
+        refuses(valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), null, false)), "settings.teacherPermissions");
+        refuses(valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), new TeacherPermissions(true, null, true, true, false), false)),
                 "settings.teacherPermissions.agendaEdit");
-        refuses(valid(s -> with(s, s.dueDays(), false, 0L, s.feesCents(), null, s.reminders(), new TeacherPermissions(true, true, true, true, null), false)),
+        refuses(valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), new TeacherPermissions(true, true, true, true, null), false)),
                 "settings.teacherPermissions.studentRecord");
-        refuses(valid(s -> with(s, s.dueDays(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), null)),
+        refuses(valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), null)),
                 "settings.directoryEnabled");
     }
 
@@ -180,14 +180,14 @@ class UnitUpdateValidationTest {
     @DisplayName("RF-COB-09: hora de lembrete 0 e 23 passam; 24, -1 e ausente, ou interruptor ausente, apontam o campo")
     void reminderSwitch() {
         for (int ok : new int[] {0, 23}) {
-            assertThat(valid(s -> new Settings(s.dueDays(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
+            assertThat(valid(s -> new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
                     false, ok, 2)).validated().settings().remindersHour()).isEqualTo(ok);
         }
         for (Integer bad : new Integer[] {24, -1, null}) {
-            refuses(valid(s -> new Settings(s.dueDays(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
+            refuses(valid(s -> new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
                     true, bad, 2)), "settings.remindersHour");
         }
-        refuses(valid(s -> new Settings(s.dueDays(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
+        refuses(valid(s -> new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
                 null, 9, 2)), "settings.remindersEnabled");
     }
 
@@ -203,6 +203,6 @@ class UnitUpdateValidationTest {
     }
 
     private static Settings limited(Settings s, Integer limit) {
-        return new Settings(s.dueDays(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, limit);
+        return new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, limit);
     }
 }

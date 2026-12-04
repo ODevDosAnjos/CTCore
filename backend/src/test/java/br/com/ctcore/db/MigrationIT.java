@@ -114,6 +114,63 @@ class MigrationIT extends PostgresIT {
     }
 
     @Test
+    @DisplayName("#651 CA14: a V69 dá a cada unidade o dia mais usado das modalidades ativas (empate: o menor; 1 a 4 vira 5; sem modalidade: 10) e não muda as mensalidades")
+    void v69UnitDueDay() {
+        jdbc.execute("drop schema if exists v69_check cascade");
+        var config = Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .schemas("v69_check").createSchemas(true)
+                .locations("classpath:db/migration");
+        config.target("68").load().migrate();
+        UUID org = UUID.randomUUID();
+        var days = new java.util.LinkedHashMap<String, int[]>();
+        days.put("A", new int[] {5, 5, 15});
+        days.put("B", new int[] {10, 15});
+        days.put("C", new int[] {1});
+        days.put("D", new int[] {});
+        var units = new java.util.LinkedHashMap<String, UUID>();
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
+            try (var st = c.createStatement()) {
+                // Só para montar o cenário: sem as chaves estrangeiras de aluno, turma e plano, que não importam aqui.
+                st.execute("set session_replication_role = replica");
+                st.execute("insert into v69_check.organization (id, name) values ('" + org + "', 'Academia Fictícia')");
+                for (var e : days.entrySet()) {
+                    UUID unit = UUID.randomUUID();
+                    units.put(e.getKey(), unit);
+                    String ids = "'" + org + "', gen_random_uuid(), gen_random_uuid(), '" + unit + "', gen_random_uuid(), gen_random_uuid(), gen_random_uuid()";
+                    String columns = "(id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, due_day, status, started_at";
+                    st.execute("insert into v69_check.unit (id, organization_id, name, short_name) values ('" + unit + "', '" + org + "', 'Unidade', 'u-" + unit + "')");
+                    st.execute("insert into v69_check.unit_settings (organization_id, unit_id) values ('" + org + "', '" + unit + "')");
+                    for (int day : e.getValue()) {
+                        st.execute("insert into v69_check.enrollment_modality " + columns + ") values (gen_random_uuid(), " + ids + ", " + day + ", 'ACTIVE', now())");
+                    }
+                    // Modalidade encerrada não conta para a moda.
+                    st.execute("insert into v69_check.enrollment_modality " + columns + ", ended_at) values (gen_random_uuid(), " + ids + ", 20, 'ENDED', now(), now())");
+                    st.execute("insert into v69_check.charge (id, organization_id, unit_id, student_id, type, reference_month, due_on, amount_cents) "
+                            + "values (gen_random_uuid(), '" + org + "', '" + unit + "', gen_random_uuid(), 'MONTHLY', date '2027-02-01', date '2027-02-03', 15000)");
+                }
+                st.execute("set session_replication_role = origin");
+            }
+            return null;
+        });
+        String charges = "select string_agg(due_on || ':' || amount_cents, ',' order by unit_id) from v69_check.charge";
+        String before = jdbc.queryForObject(charges, String.class);
+
+        config.target("69").load().migrate();
+
+        var expected = java.util.Map.of("A", 5, "B", 10, "C", 5, "D", 10);
+        expected.forEach((unit, day) -> assertThat(jdbc.queryForObject("select due_day from v69_check.unit_settings where unit_id = ?", Integer.class,
+                units.get(unit))).as(unit).isEqualTo(day));
+        assertThat(jdbc.queryForObject(charges, String.class)).isEqualTo(before);
+        assertThat(jdbc.queryForList("select table_name || '.' || column_name from information_schema.columns where table_schema = 'v69_check' "
+                + "and column_name in ('due_days', 'due_day', 'next_charge_due_on')", String.class)).containsExactly("unit_settings.due_day");
+        for (String bad : new String[] {"due_day = 4", "due_day = 29", "due_day = null"}) {
+            assertThatThrownBy(() -> jdbc.update("update v69_check.unit_settings set " + bad + " where unit_id = ?", units.get("A"))).as(bad)
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        }
+    }
+
+    @Test
     @DisplayName("CA4: id uuid gerado pelo banco volta como UUID, diferente a cada linha")
     void uuidGeneratedByDatabase() {
         jdbc.execute("create table it_uuid (id uuid primary key default gen_random_uuid(), n int)");

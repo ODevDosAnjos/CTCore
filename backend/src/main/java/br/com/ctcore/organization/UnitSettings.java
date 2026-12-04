@@ -17,7 +17,6 @@ import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.PermissionTable;
 import br.com.ctcore.permission.Permissions;
 import java.math.BigDecimal;
-import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
@@ -43,7 +42,7 @@ public class UnitSettings {
 
     public enum PaymentAccount { CONNECTED, NOT_CONNECTED }
 
-    public record Settings(List<Integer> dueDays, boolean enrollmentFeeEnabled, long enrollmentFeeCents, Map<String, Long> feesCents,
+    public record Settings(int dueDay, boolean enrollmentFeeEnabled, long enrollmentFeeCents, Map<String, Long> feesCents,
             String pixKey, PaymentAccount paymentAccount, Reminders reminders, TeacherPermissions teacherPermissions,
             boolean directoryEnabled, boolean trialLinkEnabled, boolean selfRegistrationLinkEnabled, boolean remindersEnabled,
             int remindersHour, int trialLimit) {}
@@ -63,7 +62,7 @@ public class UnitSettings {
     private static final Set<String> HIDDEN = Set.of("pixKey", "cnpj");
     private static final String SELECT = """
             select u.id, u.name, u.short_name, u.postal_code, u.address, u.city, u.latitude, u.longitude, u.phone, u.email, u.whatsapp,
-                   u.cnpj, u.active, s.due_days, s.enrollment_fee_enabled, s.enrollment_fee_cents, %s, s.pix_key,
+                   u.cnpj, u.active, s.due_day, s.enrollment_fee_enabled, s.enrollment_fee_cents, %s, s.pix_key,
                    s.payment_account_reference is not null, s.reminder_before_enabled, s.teacher_permissions, s.directory_enabled,
                    s.trial_link_enabled, s.self_registration_link_enabled, u.version, s.reminders_enabled, s.reminders_hour, u.timezone, s.trial_limit, u.legal_name,
                    s.reminder_before_days, s.reminder_due_enabled, s.reminder_after_first_enabled, s.reminder_after_first_days,
@@ -137,7 +136,7 @@ public class UnitSettings {
             StringBuilder fees = new StringBuilder();
             UnitUpdate.FEE_COLUMNS.forEach((key, column) -> fees.append(", ").append(column).append(" = :").append(key));
             var statement = jdbc.sql("""
-                    update unit_settings set due_days = cast(:due as integer[]), enrollment_fee_enabled = :feeOn, enrollment_fee_cents = :fee,
+                    update unit_settings set due_day = :due, enrollment_fee_enabled = :feeOn, enrollment_fee_cents = :fee,
                         pix_key = :pixKey, teacher_permissions = cast(:teacher as boolean[]),
                         reminder_before_enabled = :beforeOn, reminder_before_days = :beforeDays, reminder_due_enabled = :dueOn,
                         reminder_after_first_enabled = :firstOn, reminder_after_first_days = :firstDays,
@@ -145,7 +144,7 @@ public class UnitSettings {
                         directory_enabled = :directory, trial_link_enabled = :trial, self_registration_link_enabled = :self,
                         reminders_enabled = :remOn, reminders_hour = :remHour, trial_limit = :trialLimit"""
                     + fees + " where unit_id = :id")
-                    .param("due", literal(s.dueDays())).param("feeOn", s.enrollmentFeeEnabled()).param("fee", s.enrollmentFeeCents())
+                    .param("due", s.dueDay()).param("feeOn", s.enrollmentFeeEnabled()).param("fee", s.enrollmentFeeCents())
                     .param("pixKey", s.pixKey()).param("beforeOn", s.reminders().before().enabled()).param("beforeDays", s.reminders().before().days())
                     .param("dueOn", s.reminders().due().enabled())
                     .param("firstOn", s.reminders().afterFirst().enabled()).param("firstDays", s.reminders().afterFirst().days())
@@ -209,7 +208,7 @@ public class UnitSettings {
         int column = 17;
         for (String key : UnitUpdate.FEE_COLUMNS.keySet()) fees.put(key, rs.getLong(column++));
         Boolean[] teacher = (Boolean[]) rs.getArray(29).getArray();
-        Settings settings = new Settings(ints(rs.getArray(14)), rs.getBoolean(15), rs.getLong(16), fees, rs.getString(26),
+        Settings settings = new Settings(rs.getInt(14), rs.getBoolean(15), rs.getLong(16), fees, rs.getString(26),
                 rs.getBoolean(27) ? PaymentAccount.CONNECTED : PaymentAccount.NOT_CONNECTED, reminders(rs),
                 new TeacherPermissions(teacher[PermissionTable.teacherFlag(Permission.ANNOUNCEMENTS)],
                         teacher[PermissionTable.teacherFlag(Permission.AGENDA_EDIT)],
@@ -233,10 +232,6 @@ public class UnitSettings {
 
     private static Double number(BigDecimal value) {
         return value == null ? null : value.doubleValue();
-    }
-
-    private static List<Integer> ints(Array array) throws SQLException {
-        return Arrays.asList((Integer[]) array.getArray());
     }
 
     private static List<Boolean> teacher(TeacherPermissions t) {
@@ -267,7 +262,7 @@ public class UnitSettings {
         m.put("cnpj", d.cnpj());
         m.put("legalName", d.legalName());
         Settings s = d.settings();
-        m.put("dueDays", s.dueDays());
+        m.put("dueDay", s.dueDay());
         m.put("enrollmentFeeEnabled", s.enrollmentFeeEnabled());
         m.put("enrollmentFeeCents", s.enrollmentFeeCents());
         s.feesCents().forEach((key, cents) -> m.put("fee." + key, cents));

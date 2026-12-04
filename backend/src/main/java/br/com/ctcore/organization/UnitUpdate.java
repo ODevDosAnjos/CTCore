@@ -1,8 +1,6 @@
 package br.com.ctcore.organization;
 
 import br.com.ctcore.api.error.ApiValidationException;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +44,7 @@ public record UnitUpdate(String name, String postalCode, String address, String 
         }
     }
 
-    public record Settings(List<Integer> dueDays, Boolean enrollmentFeeEnabled, Long enrollmentFeeCents, Map<String, Long> feesCents,
+    public record Settings(Object dueDay, Boolean enrollmentFeeEnabled, Long enrollmentFeeCents, Map<String, Long> feesCents,
             String pixKey, Reminders reminders, TeacherPermissions teacherPermissions, Boolean directoryEnabled,
             Boolean trialLinkEnabled, Boolean selfRegistrationLinkEnabled, Boolean remindersEnabled, Integer remindersHour, Integer trialLimit) {
 
@@ -54,7 +52,7 @@ public record UnitUpdate(String name, String postalCode, String address, String 
             boolean remindersOn = required("settings.remindersEnabled", remindersEnabled);
             int hour = required("settings.remindersHour", remindersHour);
             if (hour < 0 || hour > 23) throw new ApiValidationException("settings.remindersHour", "valor entre 0 e 23");
-            List<Integer> due = days("settings.dueDays", dueDays, 1, 28);
+            int due = UnitUpdate.dueDay(dueDay);
             boolean feeOn = required("settings.enrollmentFeeEnabled", enrollmentFeeEnabled);
             long enrollment = 0;
             if (feeOn) {
@@ -125,18 +123,11 @@ public record UnitUpdate(String name, String postalCode, String address, String 
         return value;
     }
 
-    /** Lista de inteiros sem repetição dentro da faixa, em ordem crescente. */
-    private static List<Integer> days(String field, List<Integer> raw, int min, int max) {
+    /** RN-COB-01: um dia de vencimento por unidade, de 5 a 28; número com fração ou texto é recusado no campo. */
+    private static int dueDay(Object raw) {
+        String field = "settings.dueDay";
         if (raw == null) throw new ApiValidationException(field, "obrigatório");
-        if (raw.isEmpty()) throw new ApiValidationException(field, "informe ao menos um dia");
-        if (raw.size() > max) throw new ApiValidationException(field, "no máximo " + max + " itens");
-        List<Integer> sorted = new ArrayList<>();
-        for (Integer d : raw) {
-            if (d == null || d < min || d > max) throw new ApiValidationException(field, "valores entre " + min + " e " + max);
-            if (sorted.contains(d)) throw new ApiValidationException(field, "sem repetição");
-            sorted.add(d);
-        }
-        Collections.sort(sorted);
-        return sorted;
+        if (!(raw instanceof Integer day) || day < 5 || day > 28) throw new ApiValidationException(field, "use um dia de 5 a 28");
+        return day;
     }
 }

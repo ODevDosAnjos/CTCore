@@ -41,9 +41,9 @@ class UnitSettingsIT extends UnitBase {
         assertThat(fieldNames(unit)).containsExactlyInAnyOrder("id", "name", "shortName", "postalCode", "address", "city", "latitude", "longitude",
                 "phone", "email", "whatsapp", "cnpj", "legalName", "active", "timezone", "settings", "version", "lastChange");
         var s = unit.path("settings");
-        assertThat(fieldNames(s)).containsExactlyInAnyOrder("dueDays", "enrollmentFeeEnabled", "enrollmentFeeCents", "feesCents", "pixKey",
+        assertThat(fieldNames(s)).containsExactlyInAnyOrder("dueDay", "enrollmentFeeEnabled", "enrollmentFeeCents", "feesCents", "pixKey",
                 "paymentAccount", "reminders", "teacherPermissions", "directoryEnabled", "trialLinkEnabled", "selfRegistrationLinkEnabled", "remindersEnabled", "remindersHour", "trialLimit");
-        assertThat(s.path("dueDays")).hasSize(4);
+        assertThat(s.path("dueDay").asInt()).isEqualTo(10);
         assertThat(s.path("reminders")).isEqualTo(json.readTree(STANDARD_REMINDERS));
         assertThat(fieldNames(s.path("feesCents"))).containsExactlyInAnyOrder("cash", "pix", "bankSlip", "creditCard", "debitCard",
                 "automaticDebit", "manualPix", "terminalCard", "transfer");
@@ -90,7 +90,7 @@ class UnitSettingsIT extends UnitBase {
         body.put("name", "Academia Nova").put("phone", "(21) 99999-8888").put("cnpj", "11.222.333/0001-81")
                 .put("organizationId", b.orgId().toString()).put("shortName", "invadido");
         ObjectNode s = (ObjectNode) body.path("settings");
-        s.putArray("dueDays").add(15).add(5).add(1);
+        s.put("dueDay", 12);
         s.put("enrollmentFeeEnabled", true).put("enrollmentFeeCents", 15000).put("pixKey", "Ana@Exemplo.com");
         ((ObjectNode) s.path("feesCents")).put("pix", 199).put("creditCard", 450);
         ((ObjectNode) s.path("teacherPermissions")).put("announcements", false).put("agendaEdit", true).put("studentContacts", false)
@@ -105,7 +105,8 @@ class UnitSettingsIT extends UnitBase {
         assertThat(read.path("cnpj").asText()).isEqualTo("11222333000181");
         assertThat(read.path("shortName").asText()).isEqualTo(shortBefore);
         var rs = read.path("settings");
-        assertThat(rs.path("dueDays").toString()).isEqualTo("[1,5,15]");
+        assertThat(rs.path("dueDay").asInt()).isEqualTo(12);
+        assertThat(rs.has("dueDays")).isFalse();
         assertThat(rs.path("enrollmentFeeCents").asInt()).isEqualTo(15000);
         assertThat(rs.path("pixKey").asText()).isEqualTo("ana@exemplo.com");
         assertThat(rs.path("feesCents").path("pix").asInt()).isEqualTo(199);
@@ -141,7 +142,11 @@ class UnitSettingsIT extends UnitBase {
                 Map.entry("email", n -> n.put("email", "ruim")),
                 Map.entry("cnpj", n -> n.put("cnpj", "11.222.333/0001-82")),
                 Map.entry("longitude", n -> n.put("latitude", 1.0)),
-                Map.entry("settings.dueDays", n -> ((ObjectNode) n.path("settings")).putArray("dueDays").add(0)),
+                Map.entry("settings.dueDay", n -> ((ObjectNode) n.path("settings")).put("dueDay", 4)),
+                Map.entry("settings.dueDay", n -> ((ObjectNode) n.path("settings")).put("dueDay", 29)),
+                Map.entry("settings.dueDay", n -> ((ObjectNode) n.path("settings")).putNull("dueDay")),
+                Map.entry("settings.dueDay", n -> ((ObjectNode) n.path("settings")).put("dueDay", 12.5)),
+                Map.entry("settings.dueDay", n -> ((ObjectNode) n.path("settings")).put("dueDay", "doze")),
                 Map.entry("settings.feesCents.pix", n -> ((ObjectNode) n.path("settings").path("feesCents")).put("pix", -1)),
                 Map.entry("settings.pixKey", n -> ((ObjectNode) n.path("settings")).put("pixKey", "abc")),
                 Map.entry("settings.reminders", n -> ((ObjectNode) n.path("settings")).remove("reminders")),
@@ -225,20 +230,21 @@ class UnitSettingsIT extends UnitBase {
         ObjectNode body = payload();
         body.put("phone", "21999998888");
         ((ObjectNode) body.path("settings").path("teacherPermissions")).put("studentRecord", true);
-        ((ObjectNode) body.path("settings")).putArray("dueDays").add(7);
+        ((ObjectNode) body.path("settings")).put("dueDay", 12);
         assertThat(call(put(a.unitId(), body), coordinator(a)).getResponse().getStatus()).isEqualTo(200);
         var rows = audit(a, "unit.update");
         assertThat(rows).hasSize(2);
         var row = rows.stream().filter(r -> r.get("a").toString().contains("21999998888")).findFirst().orElseThrow();
         assertThat(row.get("actor_profile")).isEqualTo("COORDINATOR");
-        assertThat(row.get("a").toString()).contains("dueDays", "teacher.studentRecord").doesNotContain("name");
-        assertThat(row.get("b").toString().replace(" ", "")).contains("dueDays").contains("[1,5,10,15]").doesNotContain("21999998888");
+        assertThat(row.get("a").toString()).contains("dueDay", "teacher.studentRecord").doesNotContain("name");
+        assertThat(row.get("a").toString().replace(" ", "")).contains("\"dueDay\":12");
+        assertThat(row.get("b").toString().replace(" ", "")).contains("\"dueDay\":10").doesNotContain("21999998888");
         assertThat(call(put(a.unitId(), body), coordinator(a)).getResponse().getStatus()).isEqualTo(200);
         assertThat(audit(a, "unit.update")).hasSize(2);
         ObjectNode secret = payload();
         secret.put("cnpj", "11.222.333/0001-81");
         ((ObjectNode) secret.path("settings")).put("pixKey", "529.982.247-25");
-        ((ObjectNode) secret.path("settings")).putArray("dueDays").add(7);
+        ((ObjectNode) secret.path("settings")).put("dueDay", 12);
         assertThat(call(put(a.unitId(), secret), coordinator(a)).getResponse().getStatus()).isEqualTo(200);
         var all = audit(a, "unit.update").toString();
         assertThat(all).contains("cnpj").contains("pixKey").doesNotContain("11222333000181").doesNotContain("52998224725");
@@ -255,7 +261,7 @@ class UnitSettingsIT extends UnitBase {
         try {
             ObjectNode body = payload();
             body.put("name", "Outro nome");
-            ((ObjectNode) body.path("settings")).putArray("dueDays").add(9);
+            ((ObjectNode) body.path("settings")).put("dueDay", 9);
             assertThat(call(put(a.unitId(), body), coordinator(a)).getResponse().getStatus()).isEqualTo(500);
         } finally {
             db.execute("drop trigger fail_audit_unit on audit_log");

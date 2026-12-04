@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * RN-MAT-05, RN-MAT-07, RN-MAT-19: as cobranças que a conclusão da matrícula cria, na transação dela. Uma mensalidade cheia do mês por modalidade
- * adicionada (vence na data da matrícula, com tolerância), a taxa da unidade quando houver, e o ponteiro da segunda cobrança, que a geração diária cria.
+ * adicionada (vence na data da matrícula, com tolerância), a taxa da unidade quando houver, e o ponteiro da segunda cobrança (RN-MAT-22), que a geração do dia 1º cria.
  */
 @Service
 public class FirstCharges {
@@ -65,11 +65,10 @@ public class FirstCharges {
             if (value.amountCents() > 0) {
                 out.add(insert(who, studentId, u, payer, "MONTHLY", rowId, null, value, firstRef, null, ip));
             }
-            // D12: a mensalidade seguinte vence na data escolhida; no mesmo mês da primeira, a referência vai para o mês seguinte (RN-COB-05).
+            // RN-MAT-22: a segunda cobrança é a mensalidade do mês calculado na conclusão; no mesmo mês da primeira, vai para o mês seguinte (RN-COB-05).
             LocalDate ref = u.secondDueOn().withDayOfMonth(1);
             if (!ref.isAfter(firstRef)) ref = firstRef.plusMonths(1);
-            jdbc.sql("update enrollment_modality set next_charge_ref = :ref, next_charge_due_on = :due where id = :id").param("ref", ref).param("due", u.secondDueOn())
-                    .param("id", rowId).update();
+            jdbc.sql("update enrollment_modality set next_charge_ref = :ref where id = :id").param("ref", ref).param("id", rowId).update();
         }
         for (UnitTerms u : units.values()) {
             if (u.feeCents() > 0) {

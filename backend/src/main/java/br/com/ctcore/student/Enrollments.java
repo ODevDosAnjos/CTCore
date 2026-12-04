@@ -41,7 +41,7 @@ import org.springframework.stereotype.Service;
 public class Enrollments {
     static final int MAX_ACTIVE = 10;
 
-    public record ModalityInput(UUID unitId, UUID modalityId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId, Integer dueDay) {}
+    public record ModalityInput(UUID unitId, UUID modalityId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId) {}
 
     public record AddInput(List<ModalityInput> modalities) {}
 
@@ -52,8 +52,6 @@ public class Enrollments {
 
     /** {@code status}: NONE (sem matrícula), ACTIVE ou FORMER (ex-aluno). */
     public record Enrollment(UUID id, String status, OffsetDateTime enrolledAt, OffsetDateTime reopenedAt, List<ModalityView> modalities) {}
-
-    private record Active(UUID unitId, UUID modalityId, int dueDay) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -98,7 +96,7 @@ public class Enrollments {
         });
     }
 
-    /** Formato do pedido: campos obrigatórios e dia de vencimento de 1 a 28 (400). */
+    /** Formato do pedido: campos obrigatórios (400). O dia de vencimento é o da unidade (RN-COB-01): a matrícula não o envia. */
     static void checkInputs(List<ModalityInput> inputs) {
         if (inputs == null || inputs.isEmpty()) throw new ApiValidationException("modalities", "obrigatório");
         for (ModalityInput m : inputs) {
@@ -107,7 +105,6 @@ public class Enrollments {
             if (m.modalityId() == null) throw new ApiValidationException("modalityId", "obrigatório");
             if (m.primaryClassId() == null) throw new ApiValidationException("primaryClassId", "obrigatório");
             if (m.planId() == null) throw new ApiValidationException("planId", "obrigatório");
-            if (m.dueDay() != null && (m.dueDay() < 1 || m.dueDay() > 28)) throw new ApiValidationException("dueDay", "de 1 a 28");
         }
     }
 
@@ -126,15 +123,10 @@ public class Enrollments {
         UUID org = who.organizationId();
         var existing = jdbc.sql("select id from enrollment where organization_id = :org and student_id = :s").param("org", org)
                 .param("s", studentId).query((rs, n) -> rs.getObject(1, UUID.class)).optional();
-        List<Active> active = existing.isEmpty() ? List.of() : jdbc.sql("select unit_id, modality_id, due_day from enrollment_modality "
+        List<UUID> active = existing.isEmpty() ? List.of() : jdbc.sql("select modality_id from enrollment_modality "
                 + "where organization_id = :org and student_id = :s and status = 'ACTIVE'").param("org", org).param("s", studentId)
-                .query((rs, n) -> new Active(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getInt(3))).list();
-        Set<UUID> activeKinds = new HashSet<>();
-        Map<UUID, Integer> dueByUnit = new HashMap<>();
-        for (Active a : active) {
-            activeKinds.add(a.modalityId());
-            dueByUnit.put(a.unitId(), a.dueDay());
-        }
+                .query(UUID.class).list();
+        Set<UUID> activeKinds = new HashSet<>(active);
         for (ModalityInput m : inputs) {
             if (!activeKinds.add(m.modalityId())) {
                 throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("modalityId", "o aluno já tem esta modalidade ativa")));
@@ -147,7 +139,7 @@ public class Enrollments {
             if (permissions.grant(who, Permission.STUDENT_MANAGE, m.unitId()) == Access.NONE) {
                 throw new org.springframework.security.access.AccessDeniedException("Permission denied");
             }
-            resolved.add(validate(org, m, dueByUnit));
+            resolved.add(validate(org, m));
         }
 
         OffsetDateTime now = OffsetDateTime.now(clock);
@@ -178,9 +170,9 @@ public class Enrollments {
             UUID rowId = UUID.randomUUID();
             rowIds.add(rowId);
             jdbc.sql("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, "
-                    + "due_day, status, started_at) values (:id, :org, :e, :s, :unit, :mod, :class, :plan, :due, 'ACTIVE', :now)").param("id", rowId)
+                    + "status, started_at) values (:id, :org, :e, :s, :unit, :mod, :class, :plan, 'ACTIVE', :now)").param("id", rowId)
                     .param("org", org).param("e", enrollmentId).param("s", studentId).param("unit", m.unitId()).param("mod", m.modalityId())
-                    .param("class", m.primaryClassId()).param("plan", m.planId()).param("due", r.dueDay).param("now", now).update();
+                    .param("class", m.primaryClassId()).param("plan", m.planId()).param("now", now).update();
             for (UUID other : r.others) {
                 jdbc.sql("insert into enrollment_modality_class (organization_id, modality_row_id, class_id) values (:org, :row, :class)").param("org", org)
                         .param("row", rowId).param("class", other).update();
@@ -191,38 +183,25 @@ public class Enrollments {
             after.put("modalityId", m.modalityId().toString());
             after.put("primaryClassId", m.primaryClassId().toString());
             after.put("planId", m.planId().toString());
-            after.put("dueDay", r.dueDay);
             audit.record(new AuditEntry(actor(who), "student.modality_added", "student", studentId.toString(), m.unitId(), null, after, null, ip));
         }
         return new Added(enrollmentId, existing.isEmpty(), reopened, rowIds);
     }
 
-    private record Resolved(ModalityInput input, int dueDay, Set<UUID> others) {}
+    private record Resolved(ModalityInput input, Set<UUID> others) {}
 
-    /** R3 e R4 para uma modalidade; {@code dueByUnit} traz o vencimento das ativas por unidade e recebe o desta. */
-    private Resolved validate(UUID org, ModalityInput m, Map<UUID, Integer> dueByUnit) {
-        var unit = jdbc.sql("select active, (select due_days from unit_settings s where s.unit_id = u.id) from unit u where u.organization_id = :org and u.id = :id")
-                .param("org", org).param("id", m.unitId()).query((rs, n) -> new Object[] {rs.getBoolean(1), (Object[]) rs.getArray(2).getArray()}).optional()
-                .orElseThrow(Enrollments::missing);
-        if (!(Boolean) unit[0]) throw rule("unitId", "unidade desativada");
+    /** R3 e R4 para uma modalidade. */
+    private Resolved validate(UUID org, ModalityInput m) {
+        boolean unitActive = jdbc.sql("select active from unit u where u.organization_id = :org and u.id = :id")
+                .param("org", org).param("id", m.unitId()).query(Boolean.class).optional().orElseThrow(Enrollments::missing);
+        if (!unitActive) throw rule("unitId", "unidade desativada");
         boolean offered = jdbc.sql("select count(*) from organization_modality om join unit_modality um on um.organization_id = om.organization_id "
                 + "and um.modality_id = om.modality_id where om.organization_id = :org and om.modality_id = :mod and om.active and um.unit_id = :unit and um.offered")
                 .param("org", org).param("mod", m.modalityId()).param("unit", m.unitId()).query(Long.class).single() > 0;
         if (!offered) throw rule("modalityId", "modalidade inativa ou não oferecida pela unidade");
         Set<UUID> others = validateClasses(org, m);
         validatePlan(org, m.unitId(), m.modalityId(), m.planId());
-        Integer inherited = dueByUnit.get(m.unitId());
-        int due;
-        if (inherited != null) { // RN-MAT-03: o dia é um só por unidade
-            if (m.dueDay() != null && m.dueDay() != inherited) throw rule("dueDay", "o aluno já paga nesta unidade no dia " + inherited);
-            due = inherited;
-        } else {
-            if (m.dueDay() == null) throw new ApiValidationException("dueDay", "obrigatório");
-            if (!allowed(unit[1], m.dueDay())) throw rule("dueDay", "dia não permitido pela unidade");
-            due = m.dueDay();
-        }
-        dueByUnit.put(m.unitId(), due);
-        return new Resolved(m, due, others);
+        return new Resolved(m, others);
     }
 
     /** R3: turma principal e outros horários ativos da unidade e da modalidade, diferentes entre si; devolve os outros horários sem repetição. */
@@ -246,11 +225,6 @@ public class Enrollments {
         }
     }
 
-    private static boolean allowed(Object days, int day) {
-        for (Object d : (Object[]) days) if (((Number) d).intValue() == day) return true;
-        return false;
-    }
-
     private void requireClass(UUID org, UUID classId, ModalityInput m, String field) {
         var c = jdbc.sql("select unit_id, modality_id, status from training_class where organization_id = :org and id = :id").param("org", org)
                 .param("id", classId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)})
@@ -264,10 +238,10 @@ public class Enrollments {
 
     public record PlanInput(UUID planId, String reason, String reasonText) {}
 
-    public record TransferInput(UUID unitId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId, Integer dueDay, String reason, String reasonText) {}
+    public record TransferInput(UUID unitId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId, String reason, String reasonText) {}
 
 
-    private record Row(UUID unitId, UUID modalityId, UUID primaryClassId, UUID planId, UUID nextPlanId, int dueDay) {}
+    private record Row(UUID unitId, UUID modalityId, UUID primaryClassId, UUID planId, UUID nextPlanId) {}
 
     /** Trava o aluno, confere o alcance e devolve a modalidade ativa dele que o chamador pode alterar (RN-ALU-07: só as da sua unidade). */
     private Row lockRow(AccountPrincipal who, UUID studentId, UUID rowId) {
@@ -276,10 +250,10 @@ public class Enrollments {
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", org).param("id", studentId)
                 .query(UUID.class).optional().orElseThrow(Enrollments::missing);
         students.detail(who, studentId);
-        Row row = jdbc.sql("select unit_id, modality_id, primary_class_id, plan_id, next_plan_id, due_day from enrollment_modality "
+        Row row = jdbc.sql("select unit_id, modality_id, primary_class_id, plan_id, next_plan_id from enrollment_modality "
                 + "where organization_id = :org and id = :id and student_id = :s and status = 'ACTIVE'").param("org", org).param("id", rowId).param("s", studentId)
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
-                        rs.getObject(4, UUID.class), rs.getObject(5, UUID.class), rs.getInt(6)))
+                        rs.getObject(4, UUID.class), rs.getObject(5, UUID.class)))
                 .optional().orElseThrow(Enrollments::missing);
         requireManage(who, row.unitId());
         return row;
@@ -311,7 +285,7 @@ public class Enrollments {
         return transactions.execute(() -> {
             Row row = lockRow(who, studentId, rowId);
             UUID org = who.organizationId();
-            Set<UUID> others = validateClasses(org, new ModalityInput(row.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), null, null));
+            Set<UUID> others = validateClasses(org, new ModalityInput(row.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), null));
             Map<String, Object> before = new LinkedHashMap<>(), after = new LinkedHashMap<>();
             before.put("modalityRowId", rowId.toString());
             before.put("primaryClassId", row.primaryClassId().toString());
@@ -357,7 +331,6 @@ public class Enrollments {
         if (in == null || in.unitId() == null) throw new ApiValidationException("unitId", "obrigatório");
         if (in.primaryClassId() == null) throw new ApiValidationException("primaryClassId", "obrigatório");
         if (in.planId() == null) throw new ApiValidationException("planId", "obrigatório");
-        if (in.dueDay() != null && (in.dueDay() < 1 || in.dueDay() > 28)) throw new ApiValidationException("dueDay", "de 1 a 28");
         Clean reason = Reasons.optional(Context.CHANGE_ENROLLMENT, in.reason(), in.reasonText());
         return transactions.execute(() -> {
             Row row = lockRow(who, studentId, rowId);
@@ -366,25 +339,20 @@ public class Enrollments {
                     .orElseThrow(Enrollments::missing); // unidade de outra organização não existe para quem chama
             requireManage(who, in.unitId()); // D12: alcance também no destino
             if (in.unitId().equals(row.unitId())) throw rule("unitId", "a modalidade já está nesta unidade");
-            Map<UUID, Integer> dueByUnit = new HashMap<>();
-            jdbc.sql("select unit_id, due_day from enrollment_modality where organization_id = :org and student_id = :s and status = 'ACTIVE' and id <> :id")
-                    .param("org", org).param("s", studentId).param("id", rowId).query((rs, n) -> dueByUnit.put(rs.getObject(1, UUID.class), rs.getInt(2))).list();
-            Resolved r = validate(org, new ModalityInput(in.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), in.planId(), in.dueDay()), dueByUnit);
+            Resolved r = validate(org, new ModalityInput(in.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), in.planId()));
             Map<String, Object> before = new LinkedHashMap<>(), after = new LinkedHashMap<>();
             before.put("modalityRowId", rowId.toString());
             before.put("unitId", row.unitId().toString());
             before.put("primaryClassId", row.primaryClassId().toString());
             before.put("planId", row.planId().toString());
-            before.put("dueDay", row.dueDay());
             after.put("modalityRowId", rowId.toString());
             after.put("unitId", in.unitId().toString());
             after.put("primaryClassId", in.primaryClassId().toString());
             after.put("planId", in.planId().toString());
-            after.put("dueDay", r.dueDay);
             // Nova unidade, novo plano: o plano agendado da unidade antiga não vale mais.
-            jdbc.sql("update enrollment_modality set unit_id = :u, primary_class_id = :c, plan_id = :p, next_plan_id = null, due_day = :d "
+            jdbc.sql("update enrollment_modality set unit_id = :u, primary_class_id = :c, plan_id = :p, next_plan_id = null "
                     + "where organization_id = :org and id = :id").param("u", in.unitId()).param("c", in.primaryClassId()).param("p", in.planId())
-                    .param("d", r.dueDay).param("org", org).param("id", rowId).update();
+                    .param("org", org).param("id", rowId).update();
             replaceOthers(org, rowId, r.others);
             audit.record(AuditEntry.coded(actor(who), "student.modality_transferred", "student", studentId.toString(), in.unitId(), before, after, reason, ip));
             return read(who, studentId);
@@ -490,9 +458,10 @@ public class Enrollments {
                 }).list();
         Map<UUID, Boolean> editable = new HashMap<>();
         List<ModalityView> views = jdbc.sql("select m.id, m.unit_id, u.name, m.modality_id, md.name, m.primary_class_id, c.name, m.plan_id, p.name, "
-                + "m.next_plan_id, np.name, m.due_day, m.status, m.started_at, m.ended_at, (select min(r.created_at) from portal_request r where r.organization_id = m.organization_id "
+                + "m.next_plan_id, np.name, us.due_day, m.status, m.started_at, m.ended_at, (select min(r.created_at) from portal_request r where r.organization_id = m.organization_id "
                 + "and r.enrollment_modality_id = m.id and r.kind = 'CLOSURE' and r.status = 'OPEN') from enrollment_modality m "
-                + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id join modality md on md.id = m.modality_id "
+                + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id join unit_settings us on us.unit_id = m.unit_id "
+                + "join modality md on md.id = m.modality_id "
                 + "join training_class c on c.organization_id = m.organization_id and c.id = m.primary_class_id "
                 + "join plan p on p.organization_id = m.organization_id and p.id = m.plan_id "
                 + "left join plan np on np.organization_id = m.organization_id and np.id = m.next_plan_id "

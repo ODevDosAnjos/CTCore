@@ -56,7 +56,7 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   await call(page, "POST", "/classes", classBody(unit.id, "Jiu-Jitsu Leste", 4));
   await call(page, "POST", "/plans", { unitId: unit.id, modalityId: JIU_JITSU, name: "Jiu-Jitsu Leste Mensal", valueCents: 10000, weeklyFrequency: null, validOtherUnits: false });
   await call(page, "POST", `/students/${ALUNO_MENOR}/modalities`, {
-    modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE, dueDay: 5 }],
+    modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE }],
   });
 
   await open(page, `/alunos/${ALUNO_MENOR}`);
@@ -80,7 +80,8 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   await transfer.getByLabel("Para").selectOption({ label: "Unidade Leste" });
   await pick(transfer.getByLabel(/^Turma principal na/), "Jiu-Jitsu Leste");
   await pick(transfer.getByLabel(/^Plano na/), "Jiu-Jitsu Leste Mensal");
-  await transfer.getByText("Dia 10", { exact: true }).click();
+  // RN-COB-01 (issue 651): sem escolha de dia; a janela mostra o dia da unidade nova.
+  await expect(transfer.getByText("O vencimento passa a ser o dia 10, o dia de vencimento da Unidade Leste.")).toBeVisible();
   await transfer.getByLabel(/^Motivo/).selectOption("MOVED");
   await transfer.getByRole("button", { name: "Transferir" }).click();
   await expect(transfer).toHaveCount(0);
@@ -147,7 +148,7 @@ test("@critical Coordenador conclui a nova matrícula em cinco etapas", async ({
 
   await expect(page.getByText(/Etapa 3 de 5/)).toBeVisible();
   await noOverflow();
-  await page.getByRole("radio", { name: "Dia 5" }).check({ force: true });
+  await expect(page.getByText(/É o dia de vencimento da unidade/)).toBeVisible(); // RN-COB-01: sem escolha de dia
   await page.getByRole("button", { name: "Continuar" }).click();
 
   await expect(page.getByText(/Etapa 4 de 5/)).toBeVisible();
@@ -186,7 +187,7 @@ test("@critical Matrícula com primeira cobrança", async ({ page }) => {
   await page.getByLabel("Turma principal").selectOption({ label: "Jiu-Jitsu Adulto" });
   await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
   await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByRole("radio", { name: "Dia 5" }).check({ force: true });
+  await expect(page.getByText(/É o dia de vencimento da unidade/)).toBeVisible(); // RN-COB-01: sem escolha de dia
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByText(/Etapa 4 de 5/)).toBeVisible();
   await expect(page.getByRole("table").getByText("Taxa de matrícula")).toBeVisible();

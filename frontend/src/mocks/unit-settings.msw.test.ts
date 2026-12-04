@@ -21,12 +21,12 @@ const put = async (id: string, body: unknown, ifMatch?: string | null) => {
 const declared = (path: string, method: string) => Object.keys(openapi.paths[path][method].responses);
 const keys = (name: string) => Object.keys(openapi.components.schemas[name].properties).sort();
 
-type Body = { name: string; cnpj?: string; legalName?: string | null; settings: { dueDays: number[]; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; feesCents: Record<string, number>; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number } };
+type Body = { name: string; cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; feesCents: Record<string, number>; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number } };
 const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) => {
   const b = {
     name: "Unidade Centro",
     settings: {
-      dueDays: [15, 5],
+      dueDay: 15,
       enrollmentFeeEnabled: true,
       enrollmentFeeCents: 15000,
       feesCents: { cash: 0, pix: 199, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
@@ -74,7 +74,7 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     expect(next.shortName).toBe("alfa-centro");
     expect(next.cnpj).toBe("11222333000181");
     expect(next.latitude).toBe(-23.5505);
-    expect(next.settings.dueDays).toEqual([5, 15]);
+    expect(next.settings.dueDay).toBe(15);
     expect(next.settings.reminders).toEqual(body().settings.reminders);
     expect(Object.keys(next.settings.reminders).sort()).toEqual(keys("UnitReminders"));
     expect(next.settings.paymentAccount).toBe("NOT_CONNECTED");
@@ -102,7 +102,8 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     const cases: [(b: Body) => void, string][] = [
       [(b) => (b.name = " "), "name"],
       [(b) => (b.cnpj = "11.222.333/0001-82"), "cnpj"],
-      [(b) => (b.settings.dueDays = []), "settings.dueDays"],
+      [(b) => (b.settings.dueDay = 4), "settings.dueDay"],
+      [(b) => (b.settings.dueDay = 29), "settings.dueDay"],
       [(b) => (b.settings.feesCents.pix = -1), "settings.feesCents.pix"],
       [(b) => (b.settings.pixKey = "abc"), "settings.pixKey"],
       [(b) => delete (b.settings as Partial<Body["settings"]>).reminders, "settings.reminders"],

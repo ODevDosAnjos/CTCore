@@ -39,7 +39,7 @@ abstract class UnitBase extends OrganizationBase {
         ObjectNode n = json.createObjectNode();
         n.put("name", "Unidade");
         ObjectNode s = n.putObject("settings");
-        s.putArray("dueDays").add(1).add(5).add(10).add(15);
+        s.put("dueDay", 10);
         s.put("enrollmentFeeEnabled", false).put("enrollmentFeeCents", 0);
         ObjectNode fees = s.putObject("feesCents");
         for (String key : new String[] {"cash", "pix", "bankSlip", "creditCard", "debitCard", "automaticDebit", "manualPix", "terminalCard", "transfer"}) {

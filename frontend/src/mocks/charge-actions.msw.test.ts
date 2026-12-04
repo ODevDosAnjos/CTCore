@@ -14,15 +14,21 @@ const CENTRO = "00000000-0000-0000-0000-000000000021";
 const ADMIN_LINK = "00000000-0000-0000-0000-000000000011";
 const TEACHER_LINK = "00000000-0000-0000-0000-000000000013";
 const MISSING = "00000000-0000-0000-0000-0000000000de";
-const bjj = { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 };
+const bjj = { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602" };
 
-// Matricula o aluno menor (uma mensalidade de R$ 200,00) e gera mais duas pela geração adiantada; devolve o id da linha e as cobranças.
+// Matricula o aluno menor (uma mensalidade de R$ 200,00) e cria mais duas avulsas de R$ 200,00 (não há geração adiantada, issue 651);
+// devolve o id da linha e as cobranças.
 async function charges() {
   const done = await send("POST", `/students/${MINOR}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
   expect(done.status).toBe(201);
   const body = await done.json();
   const rowId = body.enrollment.modalities[0].id as string;
-  const more = await (await send("POST", `/students/${MINOR}/modalities/${rowId}/charges/advance`, { count: 2 })).json();
+  const more = [];
+  for (const n of [1, 2]) {
+    const made = await send("POST", `/students/${MINOR}/charges`, { requestId: crypto.randomUUID(), unitId: CENTRO, description: `Avulsa ${n}`, amountCents: 20000, dueOn: "2099-01-10" });
+    expect(made.status).toBe(201);
+    more.push(await made.json());
+  }
   return { rowId, ids: [...body.charges, ...more].map((c: { id: string }) => c.id) as string[] };
 }
 const detail = async (id: string) => (await send("GET", `/charges/${id}`)).json();
@@ -129,7 +135,7 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
     const byStudent = await (await send("GET", `/charges?studentId=${MINOR}`)).json();
     expect(byStudent.total).toBe(ids.length);
     const preview = await (await send("GET", `/students/${MINOR}/modalities/${rowId}/end-preview`)).json();
-    expect(preview.openCharges.map((c: { id: string }) => c.id).sort()).toEqual([...ids].sort());
+    expect(preview.openCharges.map((c: { id: string }) => c.id)).toEqual([ids[0]]); // as avulsas não são da modalidade
     expect(Object.keys(preview.openCharges[0]).sort()).toEqual([...openapi.components.schemas.EndPreview.properties.openCharges.items.required].sort());
     const end = (charges: unknown[]) => send("POST", `/students/${MINOR}/modalities/${rowId}/end`, { reason: "FINANCIAL", charges });
     expect((await end([{ chargeId: ids[0], action: "CANCEL" }])).status).toBe(400);
@@ -137,7 +143,8 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
     expect((await end([{ chargeId: ids[0], action: "X" }])).status).toBe(400);
     expect((await end([{ chargeId: ids[0], action: "KEEP" }, { chargeId: ids[0], action: "KEEP" }])).status).toBe(400);
     expect((await detail(ids[0])).charge.status).not.toBe("CANCELED");
-    expect((await end([{ chargeId: ids[0], action: "CANCEL", reason: "DUPLICATE" }, { chargeId: ids[1], action: "KEEP" }])).status).toBe(200);
+    expect((await end([{ chargeId: ids[1], action: "KEEP" }])).status).toBe(400);
+    expect((await end([{ chargeId: ids[0], action: "CANCEL", reason: "DUPLICATE" }])).status).toBe(200);
     expect((await detail(ids[0])).charge.status).toBe("CANCELED");
     expect((await detail(ids[1])).charge.status).not.toBe("CANCELED");
     expect((await detail(ids[2])).charge.status).not.toBe("CANCELED");

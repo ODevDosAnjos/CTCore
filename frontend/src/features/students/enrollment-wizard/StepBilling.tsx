@@ -4,9 +4,6 @@ import { useTranslation } from "react-i18next";
 import { formatMoney } from "@/components/fields/masks";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
-import { DateField } from "@/components/ui/date-field";
-import { Field } from "@/components/ui/field";
-import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -19,16 +16,15 @@ import type { ConclusionRequest, EnrollmentPreview, UnitDraft } from "./types";
 export interface UnitInfo {
   name: string;
   settings: {
-    dueDays: number[];
+    dueDay: number;
     enrollmentFeeEnabled: boolean;
     enrollmentFeeCents: number;
     feesCents?: { pix?: number; creditCard?: number };
   };
 }
 
-const ALL_DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
 const WAIT_MS = 300;
-const BILLING_KEYS = ["dueDay", "feeExemptReason", "feeExemptReasonText", "secondDueOn"];
+const BILLING_KEYS = ["feeExemptReason", "feeExemptReasonText"];
 
 export const useUnitInfo = (unitId: string) => useResource<UnitInfo>(`/units/${unitId}`);
 
@@ -40,7 +36,7 @@ type PreviewState =
   | { status: "forbidden" }
   | { status: "error" };
 
-// Prévia do servidor (RN-MAT-03, 05, 07) pedida ao entrar na etapa e a cada mudança de dia, taxa ou data, com espera curta para não pedir a cada tecla.
+// Prévia do servidor (RN-COB-01, RN-MAT-05, 22) pedida ao entrar na etapa e a cada mudança da isenção da taxa, com espera curta para não pedir a cada tecla.
 function usePreview(studentId: string, request: ConclusionRequest, enabled: boolean) {
   const [state, setState] = useState<PreviewState>({ status: "idle" });
   const [tick, setTick] = useState(0);
@@ -77,7 +73,6 @@ function UnitBlock({
   unitId,
   name,
   draft,
-  inherited,
   errors,
   preview,
   loading,
@@ -86,7 +81,6 @@ function UnitBlock({
   unitId: string;
   name: string;
   draft: UnitDraft;
-  inherited?: number;
   errors: Record<string, string>;
   preview: EnrollmentPreview | undefined;
   loading: boolean;
@@ -96,9 +90,8 @@ function UnitBlock({
   const k = "enrollmentWizard.billing.";
   const info = useUnitInfo(unitId);
   const offered = useResource<{ items: { id: string; name: string }[] }>(`/units/${unitId}/modalities`);
-  // Sem a configuração da unidade (alcance de leitura menor), o servidor decide os dias e a taxa; a prévia mostra o resultado.
+  // Sem a configuração da unidade (alcance de leitura menor), o servidor decide a taxa; a prévia mostra o resultado.
   const settings = info.status === "ready" ? info.data?.settings : undefined;
-  const days = inherited ? [inherited] : (settings?.dueDays ?? ALL_DAYS);
   const set = (patch: Partial<UnitDraft>) => onChange({ ...draft, ...patch });
   if (info.status === "loading") return <LoadingState />;
   const u = preview?.units.find((x) => x.unitId === unitId);
@@ -114,16 +107,11 @@ function UnitBlock({
   return (
     <section aria-label={name} className="flex flex-col gap-4">
       {info.status === "error" && <ErrorState onRetry={info.reload} />}
-      <div className="flex flex-col gap-2">
-        <SegmentedChoice
-          label={t(`${k}dueDay`)}
-          className="flex-wrap self-start"
-          options={days.map((d) => ({ value: String(d), label: t(`${k}dayOption`, { day: d }) }))}
-          value={inherited ? String(inherited) : draft.dueDay}
-          onChange={(v) => set({ dueDay: v })}
-        />
-        {errors.dueDay && <p className="text-xs text-danger-foreground">{errors.dueDay}</p>}
-        <p className="text-sm text-muted-foreground">{inherited ? t(`${k}dueInherited`, { day: inherited }) : t(`${k}dueAll`)}</p>
+      {/* RN-COB-01 (issue 651): o dia é o da unidade; a matrícula não escolhe. */}
+      <div className="flex flex-col gap-3 rounded-lg border p-4">
+        <h2 className="font-medium">{t(`${k}dueDay`)}</h2>
+        {u ? <p className="text-sm">{t(`${k}dueDayValue`, { day: u.dueDay })}</p> : settings && <p className="text-sm">{t(`${k}dueDayValue`, { day: settings.dueDay })}</p>}
+        <p className="text-sm text-muted-foreground">{t(`${k}dueUnit`)}</p>
       </div>
       <div className="flex flex-col gap-3 rounded-lg border p-4">
         <h2 className="font-medium">{t(`${k}firstCharge`)}</h2>
@@ -135,7 +123,7 @@ function UnitBlock({
         ) : loading ? (
           <LoadingState />
         ) : (
-          <p className="text-sm text-muted-foreground">{t(`${k}pickDay`)}</p>
+          <p className="text-sm text-muted-foreground">{t(`${k}firstPending`)}</p>
         )}
       </div>
       {settings?.enrollmentFeeEnabled && (
@@ -151,23 +139,21 @@ function UnitBlock({
       )}
       <div className="flex flex-col gap-3 rounded-lg border p-4">
         <h2 className="font-medium">{t(`${k}secondCharge`)}</h2>
-        {u && <p className="text-sm text-muted-foreground">{t(`${k}secondSuggested`, { date: formatDate(u.suggestedSecondDueOn) })}</p>}
-        <Field label={t(`${k}secondDue`)} hint={errors.secondDueOn ? undefined : t(`${k}secondDueHelp`)} error={errors.secondDueOn} className="sm:max-w-xs">
-          {(c) => <DateField {...c} value={draft.secondDueOn} onChange={(e) => set({ secondDueOn: e.target.value })} />}
-        </Field>
+        {/* RN-MAT-22: calculada pelo servidor, sem escolha. */}
+        <p className="text-sm text-muted-foreground">{u ? t(`${k}secondOn`, { date: formatDate(u.secondDueOn) }) : t(`${k}firstPending`)}</p>
       </div>
     </section>
   );
 }
 
-// Etapa 3 (RF-MAT-01, RN-MAT-03, 05, 07): um dia de vencimento por unidade, a primeira cobrança calculada pelo servidor, a taxa com isenção e a segunda cobrança.
+// Etapa 3 (RF-MAT-01, RN-COB-01, RN-MAT-05, 22): o dia de vencimento da unidade, a primeira cobrança calculada pelo servidor, a taxa com isenção
+// e a segunda cobrança calculada.
 export function StepBilling({
   studentId,
   request,
   ready,
   units,
   drafts,
-  inherited,
   errors,
   onChange,
 }: {
@@ -176,7 +162,6 @@ export function StepBilling({
   ready: boolean;
   units: { id: string; name: string }[];
   drafts: Record<string, UnitDraft>;
-  inherited: Record<string, number>;
   errors: Record<string, string>;
   onChange: (unitId: string, d: UnitDraft) => void;
 }) {
@@ -188,8 +173,9 @@ export function StepBilling({
     <div className="flex flex-col gap-4">
       {state.status === "error" && <ErrorState onRetry={retry} />}
       {loose && <Banner tone="danger">{state.message}</Banner>}
+      {shown.units && <Banner tone="danger">{shown.units}</Banner>}
       {units.map((u) => (
-        <UnitBlock key={u.id} unitId={u.id} name={u.name} draft={drafts[u.id]} inherited={inherited[u.id]} errors={shown} preview={state.status === "ready" ? state.preview : undefined} loading={ready && (state.status === "idle" || state.status === "loading")} onChange={(d) => onChange(u.id, d)} />
+        <UnitBlock key={u.id} unitId={u.id} name={u.name} draft={drafts[u.id]} errors={shown} preview={state.status === "ready" ? state.preview : undefined} loading={ready && (state.status === "idle" || state.status === "loading")} onChange={(d) => onChange(u.id, d)} />
       ))}
     </div>
   );

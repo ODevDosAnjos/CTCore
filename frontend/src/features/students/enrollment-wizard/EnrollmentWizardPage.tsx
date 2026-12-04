@@ -25,8 +25,8 @@ import { emptyStudentDraft, type EnrollmentConcluded, type ModalityDraft, type U
 import { PageHeader } from "@/components/ui/page-header";
 
 const STEPS = ["student", "modalities", "billing", "summary", "done"] as const;
-const BILLING_FIELDS = new Set(["dueDay", "feeExemptReason", "feeExemptReasonText", "secondDueOn", "units"]);
-const emptyUnit = (): UnitDraft => ({ dueDay: "", feeExempt: false, feeExemptReason: EMPTY_REASON, secondDueOn: "" });
+const BILLING_FIELDS = new Set(["feeExemptReason", "feeExemptReasonText", "units"]);
+const emptyUnit = (): UnitDraft => ({ feeExempt: false, feeExemptReason: EMPTY_REASON });
 
 function Wizard() {
   const { t } = useTranslation();
@@ -67,16 +67,15 @@ function Wizard() {
   }
 
   const active = (enrollment.data?.modalities ?? []).filter((m) => m.status === "ACTIVE");
-  const inherited: Record<string, number> = Object.fromEntries(active.map((m) => [m.unit.id, m.dueDay]));
   const unitIds = [...new Set(modalities.map((m) => m.unitId).filter(Boolean))];
   const unitName = (id: string) => reachable.data?.units.find((u) => u.id === id)?.name ?? "";
-  const full: Record<string, UnitDraft> = Object.fromEntries(unitIds.map((id) => [id, { ...emptyUnit(), ...drafts[id], ...(inherited[id] ? { dueDay: String(inherited[id]) } : {}) }]));
+  const full: Record<string, UnitDraft> = Object.fromEntries(unitIds.map((id) => [id, { ...emptyUnit(), ...drafts[id] }]));
   const request = buildRequest(modalities, full);
 
   const valid = [
     true,
     modalities.length > 0 && modalities.every(modalityFilled),
-    unitIds.every((id) => Boolean(full[id].dueDay) && (!full[id].feeExempt || reasonValid(full[id].feeExemptReason))),
+    unitIds.every((id) => !full[id].feeExempt || reasonValid(full[id].feeExemptReason)),
     true,
     true,
   ];
@@ -156,7 +155,6 @@ function Wizard() {
           ready={valid[2]}
           units={unitIds.map((id) => ({ id, name: unitName(id) }))}
           drafts={full}
-          inherited={inherited}
           errors={errors}
           onChange={(id, d) => setDrafts((p) => ({ ...p, [id]: d }))}
         />

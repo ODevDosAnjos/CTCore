@@ -24,7 +24,7 @@ export interface UnitReminders {
 }
 
 export interface UnitSettingsData {
-  dueDays: number[];
+  dueDay: number;
   enrollmentFeeEnabled: boolean;
   enrollmentFeeCents: number;
   feesCents: Record<FeeKey, number>;

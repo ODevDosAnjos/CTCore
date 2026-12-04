@@ -39,7 +39,7 @@ const detail = (id: string, name: string): UnitDetail => ({
   version: 0,
   lastChange: null,
   settings: {
-    dueDays: [1, 5, 10, 15],
+    dueDay: 10,
     enrollmentFeeEnabled: false,
     enrollmentFeeCents: 0,
     feesCents: { cash: 0, pix: 0, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
@@ -182,8 +182,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await ready();
     fireEvent.change(screen.getByLabelText("Telefone"), { target: { value: "21999998888" } });
     await openTab(user, "Cobrança");
-    await user.click(screen.getByRole("button", { name: "Dia 15" }));
-    await user.click(screen.getByRole("button", { name: "Dia 20" }));
+    fireEvent.change(screen.getByLabelText("Dia de vencimento"), { target: { value: "20" } });
     await user.click(screen.getByRole("switch", { name: "Cobrar taxa de matrícula" }));
     fireEvent.change(screen.getByLabelText("Valor da taxa"), { target: { value: "15000" } });
     expect(screen.getByLabelText("Valor da taxa")).toHaveValue("R$ 150,00");
@@ -203,7 +202,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     expect(puts).toHaveLength(1);
     const { settings, ...data } = puts[0]!.body;
     expect(data).toMatchObject({ name: "Unidade A", phone: "21999998888", cnpj: null, latitude: null });
-    expect(settings.dueDays).toEqual([1, 5, 10, 20]);
+    expect(settings.dueDay).toBe(20);
     expect(settings).toMatchObject({ enrollmentFeeEnabled: true, enrollmentFeeCents: 15000, trialLinkEnabled: false, directoryEnabled: false, trialLimit: 3 });
     expect(settings.reminders).toEqual({
       before: { enabled: true, days: 3 },
@@ -300,7 +299,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
   });
 
   it.each([
-    ["settings.dueDays", "Cobrança", true],
+    ["settings.dueDay", "Cobrança", true],
     ["settings.enrollmentFeeEnabled", "Cobrança", false],
     ["settings.enrollmentFeeCents", "Cobrança", true],
     ["settings.directoryEnabled", "Divulgação", false],
@@ -369,12 +368,12 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     expect(screen.getByText("Informe o nome da unidade.")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Nome"), "N");
     await openTab(user, "Cobrança");
-    for (const day of [1, 5, 10, 15]) await user.click(screen.getByRole("button", { name: `Dia ${day}` }));
-    expect(screen.getByText("Escolha ao menos um dia de vencimento.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Dia de vencimento"), { target: { value: "4" } });
+    expect(screen.getAllByText("Use um dia de 5 a 28.").length).toBeGreaterThan(0);
     expect(save()).toBeDisabled();
     // Só Cobrança fica marcada: o nome já foi corrigido.
     expect(screen.getByRole("tab", { name: /Cobrança/ })).toContainElement(screen.getByRole("img", { name: "Há erro nesta aba" }));
-    await user.click(screen.getByRole("button", { name: "Dia 7" }));
+    fireEvent.change(screen.getByLabelText("Dia de vencimento"), { target: { value: "7" } });
     await openTab(user, "Dados");
     await user.click(screen.getByText("Ajustar latitude e longitude"));
     await user.type(screen.getByLabelText("Latitude"), "10");
@@ -388,7 +387,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await ready();
     await user.type(screen.getByLabelText("E-mail"), "ruim");
     await openTab(user, "Cobrança");
-    for (const day of [1, 5, 10, 15]) await user.click(screen.getByRole("button", { name: `Dia ${day}` })); // Dados vem antes de Cobrança
+    fireEvent.change(screen.getByLabelText("Dia de vencimento"), { target: { value: "" } }); // Dados vem antes de Cobrança
     await user.type(screen.getByLabelText("Chave"), "{Enter}");
     expect(screen.getByRole("tab", { name: /Dados/ })).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(screen.getByLabelText("E-mail")).toHaveFocus());
@@ -403,12 +402,12 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     setup("COORDINATOR");
     await ready();
     await openTab(user, "Cobrança");
-    for (const day of [1, 5, 10, 15]) await user.click(screen.getByRole("button", { name: `Dia ${day}` }));
+    fireEvent.change(screen.getByLabelText("Dia de vencimento"), { target: { value: "" } });
     await openTab(user, "Dados");
     expect(screen.getByRole("tab", { name: /Dados/ })).not.toContainElement(screen.getByRole("img", { name: "Há erro nesta aba" }));
     await user.type(screen.getByLabelText("Nome"), "{Enter}");
     expect(screen.getByRole("tab", { name: /Cobrança/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("Escolha ao menos um dia de vencimento.")).toBeInTheDocument();
+    expect(screen.getAllByText("Use um dia de 5 a 28.").length).toBeGreaterThan(0);
     expect(save()).toBeDisabled();
     expect(puts).toHaveLength(0);
   });
@@ -437,7 +436,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     expect(screen.getByLabelText("Fuso horário")).toBeDisabled();
     expect(screen.getByLabelText("Fuso horário")).toHaveDisplayValue("Brasília (UTC−3)");
     // #748 CA2: vencimento, taxa de matrícula e diretório saíram de Dados.
-    expect(screen.queryByRole("button", { name: "Dia 1" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Dia de vencimento")).not.toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "Cobrar taxa de matrícula" })).not.toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: /diretório/ })).not.toBeInTheDocument();
     await openTab(user, "Divulgação");

@@ -15,8 +15,10 @@ describe("UnitPaymentsTab (R4)", () => {
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings.at(-1)).toBe("Cobrança");
     expect(headings).toHaveLength(5);
-    await user.click(screen.getByRole("button", { name: "Dia 20" }));
-    expect(draft().dueDays).toEqual([1, 5, 10, 15, 20]);
+    expect(screen.getByLabelText("Dia de vencimento")).toHaveValue("10");
+    expect(screen.queryByRole("button", { name: "Dia 20" })).not.toBeInTheDocument(); // issue 651: um dia só, sem a grade
+    fireEvent.change(screen.getByLabelText("Dia de vencimento"), { target: { value: "20" } });
+    expect(draft().dueDay).toBe(20);
     expect(screen.getByLabelText("Valor da taxa")).toBeDisabled();
     await user.click(screen.getByRole("switch", { name: "Cobrar taxa de matrícula" }));
     fireEvent.change(screen.getByLabelText("Valor da taxa"), { target: { value: "15000" } });

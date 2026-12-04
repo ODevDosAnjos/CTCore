@@ -5,10 +5,9 @@ import { Button } from "@/components/ui/button";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { formatCurrency } from "@/lib/format";
 import { CancelNextDialog } from "./CancelNextDialog";
-import { ChangeDueDialog } from "./ChangeDueDialog";
 import type { GenerationPreview, PreviewDay, PreviewLine } from "./types";
 
-type Action = { kind: "due" | "cancel" | "benefit"; line: PreviewLine; dueOn: string };
+type Action = { kind: "cancel" | "benefit"; line: PreviewLine };
 
 const SKIPPED_COLUMNS = ["student", "modality", "reason"] as const;
 const cell = "px-3 py-3 text-left align-middle";
@@ -36,9 +35,6 @@ function Line({ line, canAdjust, onAct }: { line: PreviewLine; canAdjust: boolea
       <p className="font-semibold">{formatCurrency(line.amountCents)}</p>
       {canAdjust && line.adjustable && (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" className="min-h-11" aria-label={t("charges.preview.changeDue.open", who)} onClick={() => onAct("due")}>
-            {t("charges.preview.changeDue.title")}
-          </Button>
           <Button type="button" variant="outline" className="min-h-11" aria-label={t("charges.preview.cancel.open", who)} onClick={() => onAct("cancel")}>
             {t("charges.preview.cancel.title")}
           </Button>
@@ -73,7 +69,7 @@ export function ChargePreviewRows({ data, canAdjust, previousMonth, onChanged }:
   const lines = (day: PreviewDay) => (
     <ul id={`lines-${day.dueOn}`} className="flex flex-col gap-2">
       {day.lines.map((l) => (
-        <Line key={l.modalityRowId + l.referenceMonth} line={l} canAdjust={canAdjust} onAct={(kind) => setAction({ kind, line: l, dueOn: day.dueOn })} />
+        <Line key={l.modalityRowId + l.referenceMonth} line={l} canAdjust={canAdjust} onAct={(kind) => setAction({ kind, line: l })} />
       ))}
     </ul>
   );
@@ -199,7 +195,6 @@ export function ChargePreviewRows({ data, canAdjust, previousMonth, onChanged }:
         </section>
       )}
       <p className="text-sm text-muted-foreground">{t("charges.preview.note")}</p>
-      {action?.kind === "due" && <ChangeDueDialog line={action.line} dueOn={action.dueOn} onClose={close} onDone={onChanged} />}
       {action?.kind === "cancel" && <CancelNextDialog line={action.line} onClose={close} onDone={onChanged} />}
       {action?.kind === "benefit" && (
         <GrantBenefitDialog

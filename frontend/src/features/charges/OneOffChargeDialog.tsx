@@ -9,7 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { useStudentModalities } from "@/features/benefits/GrantBenefitDialog";
 import { ModalityDialog, PickSelect } from "@/features/students/ModalityPickers";
-import { todayIso } from "./ChangeDueDialog";
+import { todayIso } from "@/lib/format";
 import { StudentSearch } from "./StudentSearch";
 import { createOneOff } from "./useChargeCreation";
 

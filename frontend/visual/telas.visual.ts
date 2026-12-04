@@ -157,7 +157,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             lastChange: { at: "2026-10-05T19:22:00Z", by: "Carla Mendes" },
             settings: {
               ...base.settings,
-              dueDays: [5, 10, 15],
+              dueDay: 10,
               enrollmentFeeEnabled: true,
               enrollmentFeeCents: 8000,
               feesCents: { cash: 0, pix: 90, bankSlip: 349, creditCard: 630, debitCard: 359, automaticDebit: 630, manualPix: 0, terminalCard: 0, transfer: 0 },
