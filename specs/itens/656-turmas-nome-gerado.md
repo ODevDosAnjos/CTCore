@@ -1,7 +1,7 @@
 # 656 — RN-TUR-01/02 · Turmas com nome gerado, variação e capacidade de 1 a 30
 
 Origem: issue #656 (Sprint 10.5), `docs/especificacao/06-turmas-e-agenda.md` (RN-TUR-01, RN-TUR-02, RF-TUR-03, RN-AGE-09; alterações de 20/11/2026), RN-MOD-05 de `docs/especificacao/04-modalidades-e-graduacao.md`, RNF-48 e RNF-54 de `docs/especificacao/00-visao-geral.md`, decisões 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/656-turmas-nome-gerado`.
-Tempos: especificar 6 min · construir 25 min (2 rodadas) · verificar 26 min (regressão 22 min) (2 rodadas) · entregar 2 min (até o push, início 11:57:56 e fim 11:58:10)
+Tempos: especificar 6 min · construir 30 min (3 rodadas) · verificar 39 min (regressão 34 min) (3 rodadas) · entregar 4 min (até o push; 1ª entrega 11:57:56 a 11:58:10, correção do CI 12:25:54 a 12:29)
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -142,6 +142,11 @@ Não é do item: nada.
 - Busca pedida pela verificação (`POST /classes` em `frontend/src` e `frontend/e2e`) achou mais dois: `e2e/matricula.spec.ts` (`classBody` sem nome, capacidade 10; nomes gerados "Jiu-Jitsu · Ter 19h", "Jiu-Jitsu · Qui 19h" e "Jiu-Jitsu · Infantil · Sex 19h" nas escolhas e conferências) e `e2e/portal-pedidos.spec.ts` (sem nome, capacidade 10, "Jiu-Jitsu · Ter 19h") — prova: `npm run e2e -- e2e/matricula.spec.ts e2e/portal-pedidos.spec.ts` → 5 passaram; `npm run lint` → 0; `npm run typecheck` → 0
 - Sugestões da verificação (`DuplicateKeyException` em `AgeRanges.renameClasses`; V73 e alunos com turma principal) não feitas: opcionais.
 
+### Correção da entrega
+- Causa: `produto` (fixture de `ClassWarningsIT` gravava capacidade nula, recusada pelo `not null` da V73; CI run 47359637853).
+- `klass(...)` de `ClassWarningsIT` grava `capacity = coalesce(?, 30)`, como o `klass` de `TrainingClassIT`; o trecho "sem capacidade não avisa" de `capacity` (caso que a RN-TUR-02 tornou impossível) passou a "abaixo da capacidade não avisa", com capacidade 30 e um aluno ativo, sem aviso — arquivos: `backend/src/test/java/br/com/ctcore/student/ClassWarningsIT.java` — prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=ClassWarningsIT -Djacoco.skip=true` → 4 testes, 0 falhas, BUILD SUCCESS
+- Busca dos outros ITs que gravam `capacity` em `training_class` (`EnrollmentConclusionIT`, `EnrollmentCountsIT`, `TrainingClassDetailIT`, `TrainingClassIT`, `TrainingClassWriteIT`, `MigrationIT`): nenhum outro grava nulo fora dos casos de propósito do `MigrationIT`.
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 04/12/2026, estado 79d1590ccfd73ed360e8a1a5464869a6d91fdfb9
@@ -217,10 +222,44 @@ Instáveis: nenhum nesta rodada (os dois da rodada 1 passaram na suíte inteira)
 
 Turma passa a ter nome gerado (RN-TUR-01) e variação escolhida no formulário (RN-TUR-02), e a capacidade é obrigatória de 1 a 30 (RN-AGE-09; só avisa, não impede matrícula). Mudam: migração `V73__class_generated_name.sql`, contrato `docs/openapi.yaml`, `TrainingClass*`, `AgeRanges`, `Holidays`, `ClassFormDialog` (sem campo "Nome da turma"; seletor "Variação", prévia do nome, aviso de feriados e 409 novo), `classText`, `useClasses`, MSW, `pt-BR.json`, seed `infra/seed/10-turmas.sql`, testes unitários e ITs, e2e `turmas`, `matricula` e `portal-pedidos`, referências visuais `turma-nova`, `turma-editar` e `turma-titular-inativo` (12 arquivos, só delas, com mudança visual pedida).
 
-Verificação: rodada 2 `OK` (estado `ae06267b89fa55df287e13a2bc231323debbf047`). Regressão reduzida rodada: `lint`, `typecheck`, `build`, `npm test`, `mvnw test`, ITs do item (82 verdes), e2e `turmas`, visual dos três casos com `-g` sem `--update-snapshots`. A suíte visual inteira, `mvnw verify`, `e2e` completo e `test:cov` ficam para o CI.
+Verificação: rodada 3 `OK` (estado `8f871255e55eb754f9bb4941ed2d0fef86209567`), que corrige a falha do CI da rodada 2 (ver abaixo). Regressão reduzida rodada: `lint`, `typecheck`, `build`, `npm test`, `mvnw test`, ITs do item incluindo `ClassWarningsIT` (86 verdes), e2e `turmas`, `matricula` e `portal-pedidos`, visual dos três casos com `-g` sem `--update-snapshots`. A suíte visual inteira, `mvnw verify`, `e2e` completo e `test:cov` ficam para o CI.
 
 Decisões: nome gerado só leitura no formulário, com texto de espera até haver modalidade e horário completo; aviso de feriado na criação sempre que houver feriado no dia escolhido e na edição só quando algo mudou; 409 mostra o texto do CA9 em `Banner`.
 
 Limitações: sugestões opcionais da verificação (`DuplicateKeyException` em `AgeRanges.renameClasses`; V73 e alunos com turma principal na desativação) ficam em aberto.
 
 Instáveis: nenhum. Falhas da regressão local: nenhuma.
+
+Falha do CI (run 47359637853, `backend` e `ci-gate` vermelhos; `frontend`, `e2e`, `visual` e `image-*` verdes): `ClassWarningsIT` (`access`, `age` e `capacity`), `DataIntegrityViolation` em `update training_class set age_range_id = ?, capacity = ? where id = ?`: `null value in column "capacity"`. Causa: a V73 deixou `capacity` obrigatória (RN-TUR-02) e o helper `klass(...)` do IT ainda grava capacidade nula quando o teste passa `null`. Causa do item, não de infraestrutura. CI pegou o que o local não pegou: a regressão local e os ITs do item não incluíam `ClassWarningsIT`. Correção: enviar capacidade em todo `klass(...)` do IT, sem mudar a regra.
+
+### Rodada 3 — OK — 04/12/2026, estado 8f871255e55eb754f9bb4941ed2d0fef86209567
+
+Diff desde a rodada 2 (`ae06267…` → `8f87125…`): só `backend/src/test/java/br/com/ctcore/student/ClassWarningsIT.java` (`klass(...)` grava `capacity = coalesce(?, 30)`; o trecho "sem capacidade não avisa" passou a "abaixo da capacidade não avisa", conferindo capacidade 30 e `overCapacity` falso), `specs/backlog.md` (656 "feito") e o arquivo do item. Código de produção, contrato, migração, MSW e telas sem mudança. A falha do CI (run 47359637853) foi só `ClassWarningsIT` (`access`, `age`, `capacity`; 3 erros em 1021 testes), causada pelo `not null` da V73; a correção não muda a regra (capacidade nula é impossível pela RN-TUR-02). A busca por outras fixtures que gravam capacidade nula em `training_class` não achou nenhuma fora dos casos de propósito do `MigrationIT`.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA7 | PASSOU | mantido da rodada 1; ITs do item rodados de novo (86 testes, 0 falhas) |
+| CA8 a CA10 | PASSOU | mantido da rodada 1; `ClassFormDialog.test.tsx` verde no `npm test` |
+| CA11 | PASSOU | mantido da rodada 1; `HolidaysTest` (em `mvnw test`) e `TrainingClassWriteIT` verdes |
+| CA12 | PASSOU | mantido da rodada 1; `MigrationIT` verde |
+| CA13, CA14 | PASSOU | mantido da rodada 1; `TrainingClassWriteIT` verde |
+| CA15 | PASSOU | mantido da rodada 1; `OpenApiContractTest`/`ContractRoutesTest` em `mvnw test` (181, 0 falhas), `SeedDataIT` verde |
+| CA16 | PASSOU | mantido da rodada 2; `shell`, `noInternalAnchors`, `routePattern` verdes no `npm test`; e2e `turmas.spec.ts` passou |
+
+Correção do CI conferida: `ClassWarningsIT` 4 testes, 0 falhas (antes 3 erros no CI).
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test` → 181 testes, 0 falhas, BUILD SUCCESS
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=ClassWarningsIT,MigrationIT,TrainingClassWriteIT,TrainingClassIT,TrainingClassDetailIT,AgeRangeIT,LessonGenerationIT,SeedDataIT -Djacoco.skip=true` → 86 testes, 0 falhas, BUILD SUCCESS
+- `npm run lint && npm run typecheck && npm run build` → 0
+- `npm test` → 287 arquivos, 3281 testes, 0 falhas
+- `npm run e2e -- e2e/turmas.spec.ts e2e/matricula.spec.ts e2e/portal-pedidos.spec.ts` → 8 passaram
+- `npm run test:visual:docker -- -g "turma-nova|turma-editar|turma-titular-inativo" --workers=2` (sem `--update-snapshots`) → 12 passaram: turma-nova 1440/390 claro/escuro → passou; turma-editar 1440/390 claro/escuro → passou; turma-titular-inativo 1440/390 claro/escuro → passou. Nenhuma referência alterada; nenhum container de prova sobrando.
+
+Achados:
+- nenhum obrigatório.
+- sugestões da rodada 1 (`DuplicateKeyException` em `AgeRanges.renameClasses`; V73 e alunos com turma principal na desativação) continuam em aberto, opcionais.
+
+Rodadas de correção somadas: 2 (verificação 1 e CI 1), dentro do limite de 3.
+
+Instáveis: nenhum nesta rodada.
