@@ -515,7 +515,7 @@ const planRow = ({ modalityIndex, unitName, unitId, ...x }: MockPlan) => ({
   studentsUsing: planExtras[x.id]?.students ?? 0,
   status: x.status,
 });
-// RF-BEN-01: benefícios fictícios (RN-BEN-06: alto = bolsa acima de 50% ou desconto acima de metade do plano); três na unidade do Administrador.
+// RF-BEN-01: benefícios fictícios; três na unidade do Administrador. A modalidade da matrícula deles é fictícia (ver `benefitTarget`).
 const mockBenefits = [
   { id: "00000000-0000-0000-0000-000000000701", student: "Ana Souza", planIndex: 0, type: "PERCENT", value: 30, reason: "Aluno de projeto social", validUntil: null as string | null, status: "ACTIVE" },
   { id: "00000000-0000-0000-0000-000000000702", student: "Bruno Lima", planIndex: 1, type: "AMOUNT", value: 12000, reason: "Situação financeira da família", validUntil: null, status: "ACTIVE" },
@@ -531,6 +531,7 @@ const benefitRow = ({ planIndex, student, ...b }: (typeof mockBenefits)[number])
     student: { id: `s-${b.id}`, name: student },
     unit: { id: plan.unitId, name: plan.unitName },
     modality: modalityCatalog[plan.modalityIndex],
+    plan: { id: plan.id, name: plan.name },
     type: b.type,
     value: b.value,
     reason: null as string | null,
@@ -538,19 +539,20 @@ const benefitRow = ({ planIndex, student, ...b }: (typeof mockBenefits)[number])
     grantedBy: "Gestora Fictícia",
     validUntil: b.validUntil,
     status: b.status,
-    high: b.type === "PERCENT" ? b.value > 50 : b.value * 2 > plan.valueCents,
     monthlyValueCents: Math.max(0, plan.valueCents - discount),
     planValueCents: plan.valueCents,
   };
 };
-// RF-BEN-02: em memória; `rowId` liga o benefício concedido à modalidade da matrícula (não sai na resposta).
-export type MockBenefit = Omit<ReturnType<typeof benefitRow>, "planValueCents"> & { planValueCents?: number; rowId: string | null; teacherId?: string };
-const initialBenefits = (): MockBenefit[] => mockBenefits.map((b) => ({ ...benefitRow(b), rowId: null }));
+// RF-BEN-02: em memória; `rowId` liga o benefício à modalidade da matrícula (sai como `modalityRowId`).
+export type MockBenefit = Omit<ReturnType<typeof benefitRow>, "planValueCents"> & { planValueCents?: number; rowId: string | null };
+// Os fictícios iniciais não têm matrícula no mock: o id da modalidade é o do benefício com "f" no lugar do "0" (continua um uuid).
+const seededRowId = (id: string) => `${id.slice(0, -3)}f${id.slice(-2)}`;
+const initialBenefits = (): MockBenefit[] => mockBenefits.map((b) => ({ ...benefitRow(b), rowId: seededRowId(b.id) }));
 let benefitRows = initialBenefits();
 const publicBenefit = (b: MockBenefit) => {
-  const { id, student, unit, modality, type, value, reason, reasonText, grantedBy, validUntil, status, high, monthlyValueCents } = b;
+  const { id, student, unit, modality, plan, type, value, reason, reasonText, grantedBy, validUntil, status, monthlyValueCents } = b;
   // RF-BEN-03: o mês a partir do qual o encerramento vale é o seguinte ao corrente (issue 651).
-  return { id, student, unit, modality, type, value, reason, reasonText, grantedBy, validUntil, status, high, monthlyValueCents, planValueCents: b.planValueCents ?? 0, nextChargeMonth: benefitEffectiveFrom() };
+  return { id, student, unit, modality, plan, modalityRowId: b.rowId ?? seededRowId(id), type, value, reason, reasonText, grantedBy, validUntil, status, monthlyValueCents, planValueCents: b.planValueCents ?? 0, nextChargeMonth: benefitEffectiveFrom() };
 };
 /** D9: o início do benefício; o mock não guarda a data da concessão, vale hoje. */
 const benefitStart = () => isoDay(new Date());
@@ -1911,7 +1913,7 @@ const sealsOf = (s: StudentDetail): StudentSeal[] => {
   return SEALS.filter((seal) => (seal === "INCOMPLETE_REGISTRATION" ? !hasCpf || !email : seal === "EMAIL_PROBLEM" ? problem : seal === "BIRTHDAY_TODAY" ? birthday : seal === "SCHOLARSHIP" ? scholarship : seal === "TERM_PENDING" ? termPending(s.id) : isNew));
 };
 // RF-BEN-02: validação e alvo da concessão (mesma ordem do servidor: 401/403, 400, 404, 403 fora do alcance, 400 de validade).
-type BenefitBody = { studentId?: string; modalityRowId?: string; type?: string; value?: unknown; reason?: string; reasonText?: string; validUntil?: string | null; replaceExisting?: boolean; teacherId?: string };
+type BenefitBody = { studentId?: string; modalityRowId?: string; type?: string; value?: unknown; reason?: string; reasonText?: string; validUntil?: string | null };
 const benefitDiscount = (type: string, value: number, planCents: number) => (type === "PERCENT" ? Math.floor((planCents * value + 50) / 100) : value);
 // #651: o benefício vale a partir do mês seguinte (o corrente já nasceu no dia 1º).
 const benefitEffectiveFrom = () => {
@@ -1929,7 +1931,12 @@ const benefitTarget = async (body: BenefitBody, full: boolean) => {
   const why = reasonStored(body.reason, body.reasonText);
   const badReason = full ? reasonCheck("GRANT_BENEFIT", body.reason, body.reasonText) : null;
   if (badReason) return planBad(badReason.field, badReason.message);
-  const found = modalityRowFor(body.studentId ?? "", body.modalityRowId ?? "");
+  // Benefício fictício inicial: a modalidade da matrícula não existe no mock; aluno, unidade, modalidade e plano vêm dele.
+  const seeded = benefitRows.find((b) => b.rowId === body.modalityRowId && b.student.id === body.studentId && !mockEnrollments[b.student.id]);
+  if (seeded && activeRole() !== "COORDINATOR" && seeded.unit.id !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
+  const found = seeded
+    ? { student: { id: seeded.student.id, name: seeded.student.name }, row: { id: seeded.rowId!, unitId: seeded.unit.id, modalityId: seeded.modality.id, planId: seeded.plan.id } }
+    : modalityRowFor(body.studentId ?? "", body.modalityRowId ?? "");
   if (found instanceof Response) return found;
   const plan = mockPlans.find((p) => p.id === found.row.planId);
   if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
@@ -2076,7 +2083,7 @@ type MockNotification = { id: string; unitId: string | null; type: string; creat
 const notificationAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const initialNotifications = (): MockNotification[] => [
   { id: "00000000-0000-0000-0000-000000000a01", unitId: ADMIN_UNIT, type: "PAYMENT_RECEIVED", createdAt: notificationAgo(1), readAt: null, refType: "charge", refId: "00000000-0000-0000-0000-000000000b01", params: { studentName: "Maria Souza", amountCents: 15000 } },
-  { id: "00000000-0000-0000-0000-000000000a02", unitId: UNIT_NORTE, type: "HIGH_BENEFIT", createdAt: notificationAgo(2), readAt: null, refType: "benefit", refId: "00000000-0000-0000-0000-000000000b02", params: { studentName: "João Lima", studentId: "00000000-0000-0000-0000-000000000b05" } },
+  { id: "00000000-0000-0000-0000-000000000a02", unitId: UNIT_NORTE, type: "PAYMENT_PROOF", createdAt: notificationAgo(2), readAt: null, refType: "payment_proof", refId: "00000000-0000-0000-0000-000000000b02", params: { studentName: "João Lima", amountCents: 15000 } },
   { id: "00000000-0000-0000-0000-000000000a03", unitId: ADMIN_UNIT, type: "EMAIL_PROBLEM", createdAt: notificationAgo(3 * 1440), readAt: new Date().toISOString(), refType: "student", refId: "00000000-0000-0000-0000-000000000b03", params: {} },
   { id: "00000000-0000-0000-0000-000000000a04", unitId: null, type: "INVITE_PENDING", createdAt: notificationAgo(4 * 1440), readAt: null, refType: "invite", refId: "00000000-0000-0000-0000-000000000b04", params: { personName: "Paula Reis" } },
   { id: "00000000-0000-0000-0000-000000000a05", unitId: UNIT_NORTE, type: "STUDENT_MAJORITY", createdAt: notificationAgo(9 * 1440), readAt: null, refType: "student", refId: "00000000-0000-0000-0000-000000000b06", params: { studentName: "Ana Prado" } },
@@ -3214,15 +3221,14 @@ export const routes: Route[] = [
       const modalityId = multi(p, "modalityId");
       const unitId = multi(p, "unitId");
       const from = p.get("from"), to = p.get("to");
-      // RF-BEN-01: as contagens das abas usam busca, tipo, modalidade e unidade, sem situação nem "alto".
+      // RF-BEN-01: as contagens das abas usam busca, tipo, modalidade e unidade, sem a situação.
       const scoped = visibleBenefits(role)
         .filter((b) => teacherKey(b.student.name).includes(q) && (!type || b.type === type))
         .filter((b) => !modalityId || modalityId.includes(b.modality.id))
         .filter((b) => !unitId || unitId.includes(b.unit.id));
-      const counts = { active: scoped.filter((b) => b.status === "ACTIVE").length, high: scoped.filter((b) => b.status === "ACTIVE" && b.high).length, closed: scoped.filter((b) => b.status !== "ACTIVE").length };
+      const counts = { active: scoped.filter((b) => b.status === "ACTIVE").length, closed: scoped.filter((b) => b.status !== "ACTIVE").length };
       const found = scoped
         .filter((b) => !status || (status === "CLOSED" ? b.status !== "ACTIVE" : b.status === status))
-        .filter((b) => p.get("high") !== "true" || b.high)
         // D9: o período do benefício é o início (a concessão); D3: sem ordem, o último concedido primeiro (no mock, a posição na lista).
         .filter(() => (!from || benefitStart() >= from) && (!to || benefitStart() <= to))
         .sort(listOrder(p, (b) => b.student.name, (b) => benefitRows.findIndex((r) => r.id === b.id)));
@@ -3242,32 +3248,48 @@ export const routes: Route[] = [
         current: current ? publicBenefit(current) : null,
         newMonthlyValueCents: Math.max(0, t.plan.valueCents - benefitDiscount(t.type, t.value, t.plan.valueCents)),
         effectiveFrom: benefitEffectiveFrom(),
-        replaces: Boolean(current),
-        high: t.type === "PERCENT" ? t.value > 50 : t.value * 2 > t.plan.valueCents,
       });
     },
   },
   {
-    // RF-BEN-02: concede; havendo ativo, só com replaceExisting (senão 409); o atual vira ENDED.
+    // RF-BEN-02 (RN-BEN-01): concede; havendo benefício não encerrado na modalidade, 409 e nada muda (edita-se o atual).
     method: "post",
     path: "/benefits",
     resolver: async ({ request }) => {
       const body = (await request.json()) as BenefitBody;
       const t = await benefitTarget(body, true);
       if (t instanceof Response) return t;
-      if (body.teacherId && !mockTeachers.some((x) => x.id === body.teacherId && x.status === "ACTIVE")) return error(404, "NOT_FOUND", "Não encontrado.");
-      const current = benefitRows.find((b) => b.rowId === t.row.id && b.status !== "ENDED");
-      if (current && body.replaceExisting !== true) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", [{ field: "replaceExisting", message: "a modalidade já tem um benefício ativo" }]);
-      if (current) current.status = "ENDED";
+      if (benefitRows.some((b) => b.rowId === t.row.id && b.status !== "ENDED")) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       const unit = units.find((u) => u.id === t.row.unitId);
       const row: MockBenefit = {
         id: crypto.randomUUID(), rowId: t.row.id, student: { id: t.student.id, name: t.student.name }, unit: { id: t.row.unitId, name: unit?.name ?? "" },
-        modality: modalityCatalog.find((c) => c.id === t.row.modalityId) ?? modalityCatalog[0], type: t.type, value: t.value, reason: t.why.reason, reasonText: t.why.reasonText,
-        grantedBy: session.account.name, validUntil: body.validUntil ?? null, status: "ACTIVE", teacherId: body.teacherId, planValueCents: t.plan.valueCents,
-        high: t.type === "PERCENT" ? t.value > 50 : t.value * 2 > t.plan.valueCents, monthlyValueCents: Math.max(0, t.plan.valueCents - benefitDiscount(t.type, t.value, t.plan.valueCents)),
+        modality: modalityCatalog.find((c) => c.id === t.row.modalityId) ?? modalityCatalog[0], plan: { id: t.plan.id, name: t.plan.name }, type: t.type, value: t.value,
+        reason: t.why.reason, reasonText: t.why.reasonText, grantedBy: session.account.name, validUntil: body.validUntil ?? null, status: "ACTIVE", planValueCents: t.plan.valueCents,
+        monthlyValueCents: Math.max(0, t.plan.valueCents - benefitDiscount(t.type, t.value, t.plan.valueCents)),
       };
       benefitRows.push(row);
       return HttpResponse.json(publicBenefit(row), { status: 201 });
+    },
+  },
+  {
+    // RF-BEN-03 (RN-BEN-03): edita tipo, valor, validade e motivo de um benefício não encerrado; encerrado 409; mesmas regras da concessão.
+    method: "put",
+    path: "/benefits/{id}",
+    resolver: async ({ params, request }) => {
+      const denied = planAccess();
+      if (denied) return denied;
+      const found = benefitRows.find((b) => b.id === params.id);
+      if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
+      const body = (await request.json().catch(() => ({}))) as BenefitBody;
+      const t = await benefitTarget({ ...body, studentId: found.student.id, modalityRowId: found.rowId ?? "" }, true);
+      if (t instanceof Response) return t;
+      if (found.status === "ENDED") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      Object.assign(found, {
+        type: t.type, value: t.value, reason: t.why.reason, reasonText: t.why.reasonText, validUntil: body.validUntil ?? null,
+        status: body.validUntil && body.validUntil < new Date().toISOString().slice(0, 10) ? "EXPIRED" : "ACTIVE",
+        monthlyValueCents: Math.max(0, t.plan.valueCents - benefitDiscount(t.type, t.value, t.plan.valueCents)),
+      });
+      return HttpResponse.json(publicBenefit(found));
     },
   },
   {
@@ -3345,7 +3367,7 @@ export const routes: Route[] = [
         },
         benefits: (() => {
           const live = visibleBenefits(role).filter((b) => b.status === "ACTIVE" && (!unitId || b.unit.id === unitId));
-          return { active: live.length, high: live.filter((b) => b.high).length };
+          return { active: live.length };
         })(),
       });
     },
@@ -4030,7 +4052,6 @@ export const routes: Route[] = [
       swaps.forEach(([klass, next]) => (klass.head = next));
       mockClasses.filter((c) => c.status === "ACTIVE").forEach((c) => (c.assistants = c.assistants.filter((a) => a !== found.id)));
       found.status = "INACTIVE";
-      benefitRows.filter((b) => b.teacherId === found.id && b.status !== "ENDED").forEach((b) => (b.status = "ENDED"));
       if (found.access === "PENDING" || found.access === "ACTIVE") found.access = "ENDED";
       return HttpResponse.json(teacherDetail(found));
     },
@@ -4413,8 +4434,8 @@ export const routes: Route[] = [
           const value = m.benefit.value!;
           benefitRows.push({
             id: crypto.randomUUID(), rowId: added[i].id, student: { id: found.id, name: found.name }, unit: { id: m.unitId!, name: units.find((u) => u.id === m.unitId)?.name ?? "" },
-            modality: modalityCatalog.find((c) => c.id === m.modalityId) ?? modalityCatalog[0], type, value, reason: m.benefit.reason ?? null, reasonText: reasonStored(m.benefit.reason, m.benefit.reasonText).reasonText,
-            grantedBy: session.account.name, validUntil: m.benefit.validUntil ?? null, status: "ACTIVE", high: type === "PERCENT" ? value > 50 : value * 2 > plan.valueCents,
+            modality: modalityCatalog.find((c) => c.id === m.modalityId) ?? modalityCatalog[0], plan: { id: plan.id, name: plan.name }, type, value, reason: m.benefit.reason ?? null,
+            reasonText: reasonStored(m.benefit.reason, m.benefit.reasonText).reasonText, grantedBy: session.account.name, validUntil: m.benefit.validUntil ?? null, status: "ACTIVE",
             monthlyValueCents: Math.max(0, plan.valueCents - benefitDiscount(type, value, plan.valueCents)), planValueCents: plan.valueCents,
           });
         }

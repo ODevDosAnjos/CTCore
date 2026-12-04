@@ -17,7 +17,7 @@ describe("mapa de rotas (CA4)", () => {
   it("todo item do menu, toda aba do celular e todo destino de notificação existe no mapa", () => {
     for (const i of menuCatalog.flatMap((g) => g.items)) expect(ids).toContain(i.id);
     for (const role of ["COORDINATOR", "TEACHER"]) for (const tab of buildTabs(mockPermissions(role), role, t)) expect(ids).toContain(tab.id);
-    const types: NotificationType[] = ["PAYMENT_RECEIVED", "HIGH_BENEFIT", "STUDENT_MAJORITY", "EMAIL_PROBLEM", "INVITE_PENDING", "CLOSURE_REQUEST", "PORTAL_REQUEST", "PAYMENT_PROOF", "MP_DISCONNECTED", "SUBSCRIPTION_OVERDUE"];
+    const types: NotificationType[] = ["PAYMENT_RECEIVED", "STUDENT_MAJORITY", "EMAIL_PROBLEM", "INVITE_PENDING", "CLOSURE_REQUEST", "PORTAL_REQUEST", "PAYMENT_PROOF", "MP_DISCONNECTED", "SUBSCRIPTION_OVERDUE"];
     for (const type of types) {
       for (const refType of [null, "student"]) {
         const to = notificationTarget({ type, refType, refId: refType ? "7" : null });

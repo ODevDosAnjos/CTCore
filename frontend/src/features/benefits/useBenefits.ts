@@ -14,6 +14,9 @@ export interface BenefitRow {
   student: Choice;
   unit: Choice;
   modality: Choice;
+  plan: Choice;
+  /** Modalidade da matrícula (para a prévia da edição). */
+  modalityRowId: string;
   type: "PERCENT" | "AMOUNT";
   value: number;
   reason: string | null;
@@ -21,18 +24,17 @@ export interface BenefitRow {
   grantedBy: string | null;
   validUntil: string | null;
   status: "ACTIVE" | "EXPIRED" | "ENDED";
-  high: boolean;
   monthlyValueCents: number;
   planValueCents: number;
   /** Mês (AAAA-MM) da primeira cobrança ainda não gerada: a partir dele o encerramento vale. */
   nextChargeMonth: string;
 }
 
-/** Abas da tela: ativos, ativos altos e encerrados (encerrado ou vencido). */
-export type BenefitView = "ACTIVE" | "HIGH" | "CLOSED";
-export const BENEFIT_VIEWS: BenefitView[] = ["ACTIVE", "HIGH", "CLOSED"];
+/** Abas da tela: ativos e encerrados (encerrado ou vencido). */
+export type BenefitView = "ACTIVE" | "CLOSED";
+export const BENEFIT_VIEWS: BenefitView[] = ["ACTIVE", "CLOSED"];
 
-// Query da tela (RNF-27) -> GET /benefits; a aba (`view`) vira status (e high) e a unidade vem da barra. `counts` leva as abas; erro sobe com o status (403 vira "sem permissão").
+// Query da tela (RNF-27) -> GET /benefits; a aba (`view`) vira status e a unidade vem da barra. `counts` leva as abas; erro sobe com o status (403 vira "sem permissão").
 export async function fetchBenefits(q: Query, unitId?: string): Promise<Page<BenefitRow>> {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho) });
   if (q.q) p.set("q", q.q);
@@ -41,8 +43,7 @@ export async function fetchBenefits(q: Query, unitId?: string): Promise<Page<Ben
   }
   const view = q.filtros.view ?? "ACTIVE";
   p.set("status", view === "CLOSED" ? "CLOSED" : "ACTIVE");
-  if (view === "HIGH") p.set("high", "true");
   if (unitId) p.set("unitId", unitId);
-  const data = await api<{ items: BenefitRow[]; total: number; counts: { active: number; high: number; closed: number } }>(`/benefits?${p}`);
+  const data = await api<{ items: BenefitRow[]; total: number; counts: { active: number; closed: number } }>(`/benefits?${p}`);
   return { rows: data.items, total: data.total, counts: data.counts };
 }

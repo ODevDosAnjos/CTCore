@@ -23,7 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RF-BEN-03 / RN-PRO-08: encerrar benefício e desconto de professor, com banco real. */
+/** RF-BEN-03 / RN-PRO-08: encerrar benefício (inativar o professor não encerra), com banco real. */
 class BenefitEndIT extends OrganizationBase {
     @Autowired ObjectMapper json;
 
@@ -75,14 +75,13 @@ class BenefitEndIT extends OrganizationBase {
         return call(req, who).getResponse();
     }
 
-    private UUID grant(Fx fx, AccountPrincipal c, UUID teacherId) throws Exception {
+    private UUID grant(Fx fx, AccountPrincipal c) throws Exception {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("studentId", fx.student());
         m.put("modalityRowId", fx.row());
         m.put("type", "PERCENT");
         m.put("value", 30);
         m.put("reason", "FAMILY");
-        if (teacherId != null) m.put("teacherId", teacherId);
         var r = post("", m, c);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
         return UUID.fromString(json.readTree(r.getContentAsString()).get("id").asText());
@@ -105,12 +104,12 @@ class BenefitEndIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA1, CA6: encerra com 200, grava motivo e auditoria com unidade, não mexe na matrícula e permite conceder outro sem replaceExisting")
+    @DisplayName("CA1, CA6: encerra com 200, grava motivo e auditoria com unidade, não mexe na matrícula e permite conceder outro depois")
     void ends() throws Exception {
         var t = tenant();
         var fx = enrolled(t, t.unitId(), "Ana");
         var c = account(t, Role.COORDINATOR);
-        UUID id = grant(fx, c, null);
+        UUID id = grant(fx, c);
         String before = adminJdbc().queryForObject("select em::text from enrollment_modality em where id = ?", String.class, fx.row());
         var r = end(id, "CONDITION_CHANGED", c);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
@@ -122,7 +121,7 @@ class BenefitEndIT extends OrganizationBase {
         assertThat(adminJdbc().queryForObject("select unit_id from audit_log where organization_id = ? and action = 'benefit.ended'", UUID.class, t.orgId())).isEqualTo(t.unitId());
         assertThat(adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'benefit.ended'", String.class, t.orgId()))
                 .contains("ENDED", "CONDITION_CHANGED");
-        grant(fx, c, null);
+        grant(fx, c);
         assertThat(end(id, "AGREED_TERM_ENDED", c).getStatus()).as("CA3").isEqualTo(409);
     }
 
@@ -132,7 +131,7 @@ class BenefitEndIT extends OrganizationBase {
         var t = tenant();
         var fx = enrolled(t, t.unitId(), "Ana");
         var c = account(t, Role.COORDINATOR);
-        UUID id = grant(fx, c, null);
+        UUID id = grant(fx, c);
         for (String bad : new String[] {"", " ", "NOPE", "Mudou", "OTHER", "OTHER|ab", "OTHER|" + "x".repeat(201)}) {
             var r = end(id, bad, c);
             assertThat(r.getStatus()).as(bad).isEqualTo(400);
@@ -142,7 +141,7 @@ class BenefitEndIT extends OrganizationBase {
         assertThat(status(id)).isEqualTo("ACTIVE");
         assertThat(audits(t, "benefit.ended")).isZero();
         assertThat(end(id, "OTHER|abc", c).getStatus()).isEqualTo(200);
-        UUID second = grant(fx, c, null);
+        UUID second = grant(fx, c);
         assertThat(end(second, "OTHER|" + "y".repeat(200), c).getStatus()).isEqualTo(200);
     }
 
@@ -152,7 +151,7 @@ class BenefitEndIT extends OrganizationBase {
         var t = tenant();
         var fx = enrolled(t, t.unitId(), "Ana");
         var c = account(t, Role.COORDINATOR);
-        UUID id = grant(fx, c, null);
+        UUID id = grant(fx, c);
         adminJdbc().update("update benefit set valid_until = current_date - 5 where id = ?", id);
         assertThat(end(id, "AGREED_TERM_ENDED", c).getStatus()).isEqualTo(200);
         assertThat(status(id)).isEqualTo("ENDED");
@@ -166,7 +165,7 @@ class BenefitEndIT extends OrganizationBase {
         var mine = enrolled(t, t.unitId(), "Minha");
         var foreign = enrolled(t, other, "Alheia");
         var c = account(t, Role.COORDINATOR);
-        UUID idMine = grant(mine, c, null), idForeign = grant(foreign, c, null);
+        UUID idMine = grant(mine, c), idForeign = grant(foreign, c);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(end(idMine, "AGREED_TERM_ENDED", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }
@@ -188,7 +187,7 @@ class BenefitEndIT extends OrganizationBase {
         var t = tenant();
         var fx = enrolled(t, t.unitId(), "Ana");
         var c = account(t, Role.COORDINATOR);
-        UUID id = grant(fx, c, null);
+        UUID id = grant(fx, c);
         var pool = Executors.newFixedThreadPool(2);
         var go = new CountDownLatch(1);
         List<Future<Integer>> results = new ArrayList<>();
@@ -207,30 +206,17 @@ class BenefitEndIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA8, CA9: teacherId de professor ativo é gravado; inativo ou de outra organização dá 404; inativar o professor encerra só o desconto dele")
-    void teacherDiscount() throws Exception {
+    @DisplayName("#654 CA3 (RN-PRO-08): benefício com motivo \"Professor da academia\" continua ativo quando o professor é inativado")
+    void teacherDeactivationKeepsBenefit() throws Exception {
         var t = tenant();
         var fx = enrolled(t, t.unitId(), "Ana");
-        var plain = enrolled(t, t.unitId(), "Beto");
         var c = account(t, Role.COORDINATOR);
-        var b = tenant();
-        var foreignTeacher = enrolled(b, b.unitId(), "Zé").teacher();
-        Map<String, Object> m = new LinkedHashMap<>(Map.of("studentId", fx.student(), "modalityRowId", fx.row(), "type", "PERCENT", "value", 30,
-                "reason", "FAMILY", "teacherId", foreignTeacher));
-        assertThat(post("", m, c).getStatus()).isEqualTo(404);
-        adminJdbc().update("update teacher set status = 'INACTIVE' where id = ?", fx.teacher());
-        m.put("teacherId", fx.teacher());
-        assertThat(post("", m, c).getStatus()).isEqualTo(404);
-        assertThat(adminJdbc().queryForObject("select count(*) from benefit", Integer.class)).isZero();
-        adminJdbc().update("update teacher set status = 'ACTIVE' where id = ?", fx.teacher());
-        UUID teacherBenefit = grant(fx, c, fx.teacher());
-        UUID plainBenefit = grant(plain, c, null);
-        assertThat(adminJdbc().queryForObject("select teacher_id from benefit where id = ?", UUID.class, teacherBenefit)).isEqualTo(fx.teacher());
-        var r = call(MockMvcRequestBuilders.post("/api/v1/teachers/" + fx.teacher() + "/deactivate").contentType("application/json").content("{\"reason\":\"RESIGNED\"}"), c).getResponse();
+        var r = post("", Map.of("studentId", fx.student(), "modalityRowId", fx.row(), "type", "PERCENT", "value", 30, "reason", "ACADEMY_TEACHER"), c);
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+        UUID id = UUID.fromString(json.readTree(r.getContentAsString()).get("id").asText());
+        r = call(MockMvcRequestBuilders.post("/api/v1/teachers/" + fx.teacher() + "/deactivate").contentType("application/json").content("{\"reason\":\"RESIGNED\"}"), c).getResponse();
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
-        assertThat(status(teacherBenefit)).isEqualTo("ENDED");
-        assertThat(adminJdbc().queryForObject("select end_reason from benefit where id = ?", String.class, teacherBenefit)).isEqualTo("Professor inativado");
-        assertThat(status(plainBenefit)).isEqualTo("ACTIVE");
-        assertThat(audits(t, "benefit.ended")).isEqualTo(1);
+        assertThat(status(id)).isEqualTo("ACTIVE");
+        assertThat(audits(t, "benefit.ended")).isZero();
     }
 }

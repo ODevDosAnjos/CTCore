@@ -24,7 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RF-BEN-02: preview e concessão (substituição, 409, validação, perfis, alcance, isolamento, auditoria e concorrência), com banco real. */
+/** RF-BEN-02: preview e concessão (409 com benefício na modalidade, validação, perfis, alcance, isolamento, auditoria e concorrência), com banco real. */
 class BenefitGrantIT extends OrganizationBase {
     @Autowired ObjectMapper json;
 
@@ -121,7 +121,9 @@ class BenefitGrantIT extends OrganizationBase {
         assertThat(adminJdbc().queryForObject("select actor_id from audit_log where action = 'benefit.granted' and entity_id = ?", UUID.class, row.get("id").asText())).isEqualTo(c.accountId());
         assertThat(adminJdbc().queryForObject("select after_data::text from audit_log where action = 'benefit.granted' and entity_id = ?", String.class, row.get("id").asText())).doesNotContain("decidedBy");
         assertThat(row.get("monthlyValueCents").asLong()).isZero();
-        assertThat(row.get("high").asBoolean()).isTrue();
+        assertThat(row.has("high")).isFalse();
+        assertThat(row.get("modalityRowId").asText()).isEqualTo(fx.row().toString());
+        assertThat(row.get("plan").get("name").asText()).startsWith("P");
         assertThat(adminJdbc().queryForObject("select organization_id from benefit where id = ?", UUID.class, UUID.fromString(row.get("id").asText()))).isEqualTo(t.orgId());
         assertThat(adminJdbc().queryForObject("select em::text from enrollment_modality em where id = ?", String.class, fx.row())).isEqualTo(before);
         var list = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/benefits"), c).getResponse().getContentAsString());
@@ -132,51 +134,52 @@ class BenefitGrantIT extends OrganizationBase {
 
 
     @Test
-    @DisplayName("#84 CA4: benefício de 60% avisa o Coordenador; o de 50% e o de 30% não avisam")
-    void notifiesCoordinator() throws Exception {
+    @DisplayName("#654 CA4: bolsa de 70% não gera notificação (não existe benefício alto)")
+    void noNotification() throws Exception {
         var t = tenant();
         var c = linked(t.orgId(), Role.COORDINATOR, "bennot-");
-        var admin = linked(t.orgId(), Role.ADMINISTRATOR, "bennot-", t.unitId());
-        assertThat(post("", body(enrolled(t, t.unitId(), "Bia", 15000), "PERCENT", 50), c).getStatus()).isEqualTo(201);
-        assertThat(post("", body(enrolled(t, t.unitId(), "Caio", 15000), "PERCENT", 30), c).getStatus()).isEqualTo(201);
+        assertThat(post("", body(enrolled(t, t.unitId(), "Duda", 15000), "PERCENT", 70), c).getStatus()).isEqualTo(201);
         assertThat(adminJdbc().queryForObject("select count(*) from notification", Integer.class)).isZero();
-        var high = enrolled(t, t.unitId(), "Duda", 15000);
-        assertThat(post("", body(high, "PERCENT", 60), c).getStatus()).isEqualTo(201);
-        var rows = adminJdbc().queryForList("select link_id, type, ref_type, params::text as params from notification");
-        assertThat(rows).hasSize(1);
-        assertThat(rows.get(0)).containsEntry("link_id", c.activeLinkId()).containsEntry("type", "HIGH_BENEFIT").containsEntry("ref_type", "benefit");
-        assertThat((String) rows.get(0).get("params")).contains("Duda");
-        assertThat(admin.activeLinkId()).isNotEqualTo(rows.get(0).get("link_id"));
     }
+
     @Test
-    @DisplayName("CA2, CA10: sem confirmação 409 e nada muda; com replaceExisting encerra o atual (bolsa para reais e de volta) e audita")
-    void replace() throws Exception {
+    @DisplayName("#654 CA1: com benefício ativo ou vencido não encerrado, conceder outro dá 409 (com ou sem replaceExisting) e nada muda")
+    void secondBenefitConflicts() throws Exception {
         var t = tenant();
         var fx = enrolled(t, t.unitId(), "Ana", 15000);
         var c = coordinator(t);
         assertThat(post("", body(fx, "PERCENT", 30), c).getStatus()).isEqualTo(201);
-        assertThat(post("", body(fx, "AMOUNT", 5000), c).getStatus()).isEqualTo(409);
-        assertThat(post("", body(fx, "PERCENT", 30), c).getStatus()).isEqualTo(409);
-        assertThat(count("status = 'ACTIVE'")).isEqualTo(1);
+        var withReplace = body(fx, "AMOUNT", 5000);
+        withReplace.put("replaceExisting", true);
+        for (var b : List.of(body(fx, "AMOUNT", 5000), body(fx, "PERCENT", 30), withReplace)) {
+            var r = post("", b, c);
+            assertThat(r.getStatus()).as(b.toString()).isEqualTo(409);
+            assertThat(read(r).get("code").asText()).isEqualTo("CONFLICT");
+        }
+        assertThat(count("status = 'ACTIVE' and type = 'PERCENT' and value = 30")).isEqualTo(1);
         assertThat(count("true")).isEqualTo(1);
         assertThat(audits(t, "benefit.granted")).isEqualTo(1);
         assertThat(audits(t, "benefit.ended")).isZero();
 
-        var withReplace = body(fx, "AMOUNT", 5000);
-        withReplace.put("replaceExisting", true);
-        assertThat(post("", withReplace, c).getStatus()).isEqualTo(201);
-        var back = body(fx, "PERCENT", 40);
-        back.put("replaceExisting", true);
-        assertThat(post("", back, c).getStatus()).isEqualTo(201);
+        adminJdbc().update("update benefit set valid_until = date '2020-01-31'");
+        assertThat(post("", withReplace, c).getStatus()).as("vencido não encerrado").isEqualTo(409);
+        assertThat(count("true")).isEqualTo(1);
         assertThat(count("status = 'ACTIVE'")).isEqualTo(1);
-        assertThat(count("status = 'ENDED' and ended_at is not null and end_reason = 'Substituído por novo benefício'")).isEqualTo(2);
-        assertThat(audits(t, "benefit.granted")).isEqualTo(3);
-        assertThat(audits(t, "benefit.ended")).isEqualTo(2);
-        String audit = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'benefit.granted' and after_data->>'type' = 'PERCENT' limit 1",
-                String.class, t.orgId());
-        assertThat(audit).contains("FAMILY", "PERCENT").doesNotContain("cpf", "decidedBy");
-        assertThat(adminJdbc().queryForObject("select unit_id from audit_log where organization_id = ? and action = 'benefit.ended' limit 1", UUID.class, t.orgId()))
-                .isEqualTo(t.unitId());
+        assertThat(audits(t, "benefit.granted")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#654 CA2, CA3: desconto igual ao plano vale; teacherId no corpo é ignorado e a tabela não tem teacher_id")
+    void limitsAndTeacherIgnored() throws Exception {
+        var t = tenant();
+        var c = coordinator(t);
+        var full = body(enrolled(t, t.unitId(), "Ana", 15000), "AMOUNT", 15000);
+        full.put("teacherId", UUID.randomUUID());
+        var r = post("", full, c);
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+        assertThat(read(r).get("monthlyValueCents").asLong()).isZero();
+        assertThat(adminJdbc().queryForObject("select count(*) from information_schema.columns where table_name = 'benefit' and column_name = 'teacher_id'",
+                Integer.class)).isZero();
     }
 
     @Test
@@ -218,22 +221,21 @@ class BenefitGrantIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA6: preview de bolsa 30%, R$ 50, R$ 200 e 100% sobre plano de R$ 150; com ativo preenche atual e replaces; não grava")
+    @DisplayName("CA6: preview de bolsa 30%, R$ 50, R$ 150 e 100% sobre plano de R$ 150; com ativo preenche o atual; não grava")
     void preview() throws Exception {
         var t = tenant();
         var fx = enrolled(t, t.unitId(), "Ana", 15000);
         var c = coordinator(t);
         long[] expected = {10500, 10000, 0, 0};
         // R$ 150,01 acima do plano é recusado (issue 647); R$ 150,00 é o desconto integral e vale.
-        boolean[] high = {false, false, true, true};
         Object[][] cases = {{"PERCENT", 30}, {"AMOUNT", 5000}, {"AMOUNT", 15000}, {"PERCENT", 100}};
         for (int i = 0; i < cases.length; i++) {
             var r = post("/preview", body(fx, (String) cases[i][0], cases[i][1]), c);
             assertThat(r.getStatus()).isEqualTo(200);
             var p = read(r);
             assertThat(p.get("newMonthlyValueCents").asLong()).isEqualTo(expected[i]);
-            assertThat(p.get("high").asBoolean()).isEqualTo(high[i]);
-            assertThat(p.get("replaces").asBoolean()).isFalse();
+            assertThat(p.has("high")).isFalse();
+            assertThat(p.has("replaces")).isFalse();
             assertThat(p.get("current").isNull()).isTrue();
             assertThat(p.get("plan").get("valueCents").asLong()).isEqualTo(15000);
             assertThat(p.get("effectiveFrom").asText()).matches("\\d{4}-\\d{2}");
@@ -241,7 +243,6 @@ class BenefitGrantIT extends OrganizationBase {
         assertThat(count("true")).isZero();
         assertThat(post("", body(fx, "PERCENT", 20), c).getStatus()).isEqualTo(201);
         var p = read(post("/preview", body(fx, "AMOUNT", 5000), c));
-        assertThat(p.get("replaces").asBoolean()).isTrue();
         assertThat(p.get("current").get("value").asLong()).isEqualTo(20);
         assertThat(count("true")).isEqualTo(1);
         assertThat(audits(t, "benefit.granted")).isEqualTo(1);
@@ -288,9 +289,7 @@ class BenefitGrantIT extends OrganizationBase {
         var fxB = enrolled(b, b.unitId(), "Beto", 15000);
         assertThat(post("", body(fxB, "PERCENT", 10), coordinator(b)).getStatus()).isEqualTo(201);
         assertThat(count("organization_id = ?", a.orgId())).isZero();
-        var replace = body(fxB, "AMOUNT", 100);
-        replace.put("replaceExisting", true);
-        assertThat(post("", replace, coordinator(a)).getStatus()).isEqualTo(404);
+        assertThat(post("", body(fxB, "AMOUNT", 100), coordinator(a)).getStatus()).isEqualTo(404);
         // Acima do plano de B: a regra do plano não revela o valor, segue 404 (issue 647).
         var above = body(fxB, "AMOUNT", 20000);
         assertThat(post("", above, coordinator(a)).getStatus()).isEqualTo(404);

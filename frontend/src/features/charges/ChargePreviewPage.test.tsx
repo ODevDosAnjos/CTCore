@@ -270,7 +270,7 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
     const user = userEvent.setup();
     server.use(
       http.post("/api/v1/benefits/preview", () =>
-        HttpResponse.json({ plan: { id: "p1", name: "Mensal", valueCents: 10000 }, current: null, newMonthlyValueCents: 7000, effectiveFrom: "2099-12", replaces: false, high: false }),
+        HttpResponse.json({ plan: { id: "p1", name: "Mensal", valueCents: 10000 }, current: null, newMonthlyValueCents: 7000, effectiveFrom: "2099-12" }),
       ),
       http.get("/api/v1/teachers", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })),
     );

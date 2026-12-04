@@ -20,13 +20,13 @@ class NotificationsTest {
     static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
 
     @Test
-    @DisplayName("CA1, CA2: pagamento, maioridade e e-mail com problema são da unidade; benefício alto e convite são do Coordenador; só os três são urgentes")
+    @DisplayName("CA1, CA2: pagamento, maioridade e e-mail com problema são da unidade; convite é do Coordenador; só os três são urgentes")
     void catalog() {
         for (var t : new NotificationType[] {NotificationType.PAYMENT_RECEIVED, NotificationType.STUDENT_MAJORITY, NotificationType.EMAIL_PROBLEM}) {
             assertThat(t.audience()).isEqualTo(NotificationType.Audience.UNIT_ADMINS);
             assertThat(t.urgent()).isFalse();
         }
-        for (var t : new NotificationType[] {NotificationType.HIGH_BENEFIT, NotificationType.INVITE_PENDING}) {
+        for (var t : new NotificationType[] {NotificationType.INVITE_PENDING}) {
             assertThat(t.audience()).isEqualTo(NotificationType.Audience.COORDINATORS);
             assertThat(t.urgent()).isFalse();
         }

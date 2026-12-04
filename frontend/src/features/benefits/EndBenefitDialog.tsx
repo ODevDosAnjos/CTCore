@@ -16,7 +16,8 @@ import { endBenefit } from "./useGrantBenefit";
 type Outcome = "form" | "error" | "forbidden" | "gone";
 
 // RF-BEN-03: encerrar o benefício com motivo. O servidor decide (400 no campo, 403, 409 se já encerrado por outra pessoa); a barreira é dele.
-export function EndBenefitDialog({ benefit, onClose, onDone }: { benefit: BenefitRow; onClose: () => void; onDone: () => void }) {
+// Aberta pela edição, "Voltar" chama `onBack` e reabre a janela de editar (D8).
+export function EndBenefitDialog({ benefit, onClose, onDone, onBack }: { benefit: BenefitRow; onClose: () => void; onDone: () => void; onBack?: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const k = "benefits.end.";
@@ -64,7 +65,7 @@ export function EndBenefitDialog({ benefit, onClose, onDone }: { benefit: Benefi
       footer={
         outcome === "form" ? (
           <>
-            <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
+            <Button type="button" variant="ghost" className="min-h-11" onClick={onBack ?? onClose}>
               {t(`${k}back`)}
             </Button>
             <Button type="submit" form={formId} variant="dangerSolid" className="min-h-11" disabled={!valid} loading={busy}>

@@ -3,7 +3,6 @@ package br.com.ctcore.teacher;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
-import br.com.ctcore.benefit.BenefitWrite;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.reason.Reasons;
 import br.com.ctcore.audit.AuditService;
@@ -47,10 +46,9 @@ public class TeacherDeactivation {
     private final LinkService links;
     private final InviteService invites;
     private final AuditService audit;
-    private final BenefitWrite benefitWrite;
 
     public TeacherDeactivation(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Teachers teachers, LinkService links,
-            InviteService invites, AuditService audit, BenefitWrite benefitWrite, TrainingClassWrite classWrite) {
+            InviteService invites, AuditService audit, TrainingClassWrite classWrite) {
         this.classWrite = classWrite;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -58,7 +56,6 @@ public class TeacherDeactivation {
         this.links = links;
         this.invites = invites;
         this.audit = audit;
-        this.benefitWrite = benefitWrite;
     }
 
     private static AuditActor actor(AccountPrincipal who) {
@@ -114,7 +111,6 @@ public class TeacherDeactivation {
                 else ended = links.endInScope(actor(who), who.organizationId(), link);
             }
             jdbc.sql("update teacher set status = 'INACTIVE' where id = :id").param("id", id).update();
-            benefitWrite.endTeacherBenefits(who, id, ip);
             audit.record(AuditEntry.coded(actor(who), "teacher.deactivated", "teacher", id.toString(), null,
                     Map.of("status", "ACTIVE"), Map.of("status", "INACTIVE", "reasonCode", reason.code(), "classesWithoutHead", heads.size() - replaced.size(),
                             "replacedClassIds", replaced.stream().map(UUID::toString).toList(),

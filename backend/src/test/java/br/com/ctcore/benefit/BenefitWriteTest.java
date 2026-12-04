@@ -23,18 +23,11 @@ class BenefitWriteTest {
 
     @Test
     @DisplayName("CA6: plano de R$ 150 com bolsa 30%, desconto R$ 50, R$ 200 e bolsa 100%")
-    void monthlyAndHigh() {
+    void monthly() {
         assertThat(Benefits.monthlyValueCents("PERCENT", 30, 15000)).isEqualTo(10500);
         assertThat(Benefits.monthlyValueCents("AMOUNT", 5000, 15000)).isEqualTo(10000);
         assertThat(Benefits.monthlyValueCents("AMOUNT", 20000, 15000)).isZero();
         assertThat(Benefits.monthlyValueCents("PERCENT", 100, 15000)).isZero();
-        assertThat(BenefitWrite.high("PERCENT", 30, 15000)).isFalse();
-        assertThat(BenefitWrite.high("PERCENT", 50, 15000)).isFalse();
-        assertThat(BenefitWrite.high("PERCENT", 51, 15000)).isTrue();
-        assertThat(BenefitWrite.high("AMOUNT", 5000, 15000)).isFalse();
-        assertThat(BenefitWrite.high("AMOUNT", 7500, 15000)).isFalse();
-        assertThat(BenefitWrite.high("AMOUNT", 7501, 15000)).isTrue();
-        assertThat(BenefitWrite.high("AMOUNT", 20000, 15000)).isTrue();
     }
 
     private static void rejects(String type, String value, String field) {

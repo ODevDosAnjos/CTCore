@@ -33,7 +33,8 @@ const benefit = (over: Partial<BenefitRow>): BenefitRow => ({
   grantedBy: "Carla Mendes",
   validUntil: "2026-12-31",
   status: "ACTIVE",
-  high: false,
+  plan: { id: "p1", name: "Kids 2x" },
+  modalityRowId: "r1",
   monthlyValueCents: 7500,
   planValueCents: 15000,
   nextChargeMonth: "2026-11",
@@ -41,11 +42,11 @@ const benefit = (over: Partial<BenefitRow>): BenefitRow => ({
 });
 const all = [
   benefit({}),
-  benefit({ id: "b2", student: { id: "s2", name: "Pedro Henrique Dias" }, value: 100, high: true, reason: null, reasonText: "Professor auxiliar", validUntil: null, monthlyValueCents: 0 }),
+  benefit({ id: "b2", student: { id: "s2", name: "Pedro Henrique Dias" }, value: 100, reason: null, reasonText: "Professor auxiliar", validUntil: null, monthlyValueCents: 0 }),
   benefit({ id: "b4", student: { id: "s4", name: "Marina Teixeira" }, type: "AMOUNT", value: 3000, reason: null, reasonText: "Indicou 2 alunos", validUntil: "2026-11-30", monthlyValueCents: 15000 }),
-  benefit({ id: "b5", student: { id: "s5", name: "Olívia Ramos" }, modality: muay, value: 60, high: true, reason: null, reasonText: "Campanha de retorno", validUntil: "2026-09-30", status: "EXPIRED" }),
+  benefit({ id: "b5", student: { id: "s5", name: "Olívia Ramos" }, modality: muay, value: 60, reason: null, reasonText: "Campanha de retorno", validUntil: "2026-09-30", status: "EXPIRED" }),
 ];
-const counts = { active: 14, high: 2, closed: 9 };
+const counts = { active: 14, closed: 9 };
 
 let calls: URLSearchParams[];
 
@@ -93,19 +94,18 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
   });
 
-  it("CA2: abas com contagem; Encerrados leva status=CLOSED e Benefícios altos leva status=ACTIVE&high=true", async () => {
+  it("CA2 e #654 CA14: só as abas Ativos e Encerrados, com contagem; Encerrados leva status=CLOSED; nada de benefício alto", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Davi Nogueira");
     expect(screen.getByRole("button", { name: "Ativos, 14" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Benefícios altos, 2" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /altos/ })).toBeNull();
     expect(calls.at(-1)!.get("status")).toBe("ACTIVE");
+    expect(calls.at(-1)!.has("high")).toBe(false);
     await user.click(screen.getByRole("button", { name: "Encerrados, 9" }));
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("CLOSED"));
     expect(await screen.findByText("Olívia Ramos")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Benefícios altos, 2" }));
-    await waitFor(() => expect(calls.at(-1)!.get("high")).toBe("true"));
-    expect(calls.at(-1)!.get("status")).toBe("ACTIVE");
+    expect(screen.queryByText(/Benefício alto|Benefícios altos|Acima de 50%/)).toBeNull();
   });
 
   it("CA3: pílulas Tipo e Modalidade, sem filtro de unidade, sem caixa Benefícios altos e sem placeholder Aluno; a modalidade vai na chamada", async () => {
@@ -123,7 +123,20 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     await waitFor(() => expect(calls.at(-1)!.get("type")).toBe("AMOUNT"));
   });
 
-  it("CA4: linhas com avatar, valor, Benefício alto, validade e situação, sem nota de rodapé", async () => {
+  it("#654 CA14: em Todas as unidades as colunas são Aluno, Unidade, Modalidade, Plano, Tipo, Valor, Motivo, Lançado por, Validade e Situação; com uma unidade, sem Unidade", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText("Davi Nogueira");
+    const headers = () => screen.getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean);
+    expect(headers()).toEqual(["Aluno", "Unidade", "Modalidade", "Plano", "Tipo", "Valor", "Motivo", "Lançado por", "Validade", "Situação", "Ações"]); // "Ações" é o rótulo oculto da coluna de Editar
+    expect(within(screen.getByText("Davi Nogueira").closest("tr")!).getByText("Kids 2x")).toBeInTheDocument();
+    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/ }))[0]);
+    await user.click(screen.getByRole("button", { name: "Tijuca" }));
+    await waitFor(() => expect(headers()).not.toContain("Unidade"));
+    expect(headers()).toContain("Plano");
+  });
+
+  it("CA4: linhas com avatar, valor, validade e situação, sem selo nem nota de rodapé", async () => {
     setup({ list: () => HttpResponse.json({ items: all, page: 1, size: 25, total: all.length, counts }) });
     const table = within(await screen.findByRole("table"));
     const davi = within(table.getByText("Davi Nogueira").closest("tr")!);
@@ -137,21 +150,32 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     expect(table.getByText("DN")).toBeInTheDocument();
     const pedro = within(table.getByText("Pedro Henrique Dias").closest("tr")!);
     expect(pedro.getByText("100%")).toBeInTheDocument();
-    expect(pedro.getByText("Benefício alto")).toBeInTheDocument();
+    expect(pedro.queryByText("Benefício alto")).toBeNull();
     expect(pedro.getByText("sem validade")).toBeInTheDocument();
     expect(within(table.getByText("Marina Teixeira").closest("tr")!).getByText("Desconto")).toBeInTheDocument();
     expect(within(table.getByText("Marina Teixeira").closest("tr")!).getByText("R$ 30,00")).toBeInTheDocument();
     const olivia = within(table.getByText("Olívia Ramos").closest("tr")!);
     expect(olivia.getByText("venceu 30/09")).toBeInTheDocument();
     expect(olivia.getByText("Encerrado")).toBeInTheDocument();
-    expect(table.queryByText("Unidade Tijuca")).toBeNull();
     expect(screen.queryByText(/^Benefício acima de 50%/)).toBeNull();
   });
 
-  it("CA5: Encerrar só nos ativos, com o nome no aria-label; Encerrar abre a janela, envia o motivo e recarrega", async () => {
+  it("#654 CA12: ativo e vencido têm Editar (com o nome no aria-label), o encerrado não tem ação e não há Encerrar na linha", async () => {
+    const ended = benefit({ id: "b6", student: { id: "s6", name: "Rui Campos" }, status: "ENDED" });
+    const items = [all[0], all[3], ended];
+    setup({ list: () => HttpResponse.json({ items, page: 1, size: 25, total: items.length, counts }) });
+    const table = within(await screen.findByRole("table"));
+    expect(table.getByRole("button", { name: "Editar o benefício de Davi Nogueira" })).toHaveTextContent("Editar");
+    expect(table.getByRole("button", { name: "Editar o benefício de Olívia Ramos" })).toBeInTheDocument();
+    expect(within(table.getByText("Rui Campos").closest("tr")!).queryByRole("button")).toBeNull();
+    expect(table.queryByRole("button", { name: /^Encerrar/ })).toBeNull();
+  });
+
+  it("CA5 e #654 CA12: Editar abre a edição; Encerrar benefício troca pela janela de encerrar, que envia o motivo e recarrega", async () => {
     const user = userEvent.setup();
     const posted: unknown[] = [];
     server.use(
+      http.post("/api/v1/benefits/preview", () => HttpResponse.json({ plan: { id: "p1", name: "Kids 2x", valueCents: 15000 }, current: all[0], newMonthlyValueCents: 7500, effectiveFrom: "2026-11" })),
       http.post("/api/v1/benefits/b1/end", async ({ request }) => {
         posted.push(await request.json());
         return HttpResponse.json({ ...all[0], status: "ENDED" });
@@ -159,8 +183,11 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     );
     setup();
     await screen.findByText("Davi Nogueira");
-    expect(screen.getAllByRole("button", { name: /^Encerrar o benefício de / })).toHaveLength(3);
-    await user.click(screen.getByRole("button", { name: "Encerrar o benefício de Davi Nogueira" }));
+    await user.click(screen.getByRole("button", { name: "Editar o benefício de Davi Nogueira" }));
+    expect(await screen.findByRole("dialog", { name: "Editar benefício" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Encerrar benefício" }));
+    expect(await screen.findByRole("dialog", { name: "Encerrar benefício" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Editar benefício" })).toBeNull();
     await pickReason(user, screen, "OTHER", "Mudou de cidade");
     const before = calls.length;
     await user.click(screen.getByRole("button", { name: "Encerrar benefício" }));
@@ -173,7 +200,7 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
     expect(screen.queryByText("Davi Nogueira")).toBeNull();
     expect(screen.queryByRole("button", { name: "Conceder benefício" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Encerrar o benefício de / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Editar o benefício de / })).toBeNull();
   });
 
   it("CA6: a 390 px cartões, Conceder benefício em largura total, sem tabela", async () => {
@@ -185,7 +212,7 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     expect(within(card).getByText(/^Jiu-Jitsu/)).toBeInTheDocument();
     expect(within(card).getByText("até 12/2026")).toBeInTheDocument();
     expect(within(card).getByText("Ativa")).toBeInTheDocument();
-    expect(within(card).getByRole("button", { name: "Encerrar o benefício de Davi Nogueira" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Editar o benefício de Davi Nogueira" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Conceder benefício" })).toHaveClass("w-full");
   });
 

@@ -33,7 +33,7 @@ const note = (id: string, type: AppNotification["type"], group: AppNotification[
 const initial = (): NotificationList => ({
   items: [
     note("1", "PAYMENT_RECEIVED", "TODAY", false, { studentName: "Maria Souza", amountCents: 15000 }),
-    note("2", "HIGH_BENEFIT", "TODAY", true, { studentName: "João Lima" }),
+    note("2", "STUDENT_MAJORITY", "TODAY", true, { studentName: "João Lima" }),
     note("3", "EMAIL_PROBLEM", "WEEK", false),
     note("4", "INVITE_PENDING", "WEEK", true, { personName: "Paula Reis" }),
   ],

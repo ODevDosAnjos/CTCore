@@ -99,8 +99,8 @@ class BenefitListIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA1, CA4, CA5: lista ordenada com todos os campos; high e mensalidade com benefício")
-    void listAndHigh() throws Exception {
+    @DisplayName("CA1, CA4, CA5: lista ordenada com todos os campos (plano e modalityRowId, sem high) e mensalidade com benefício; high=true é ignorado")
+    void listFields() throws Exception {
         var t = tenant();
         benefit(t, enrolled(t, t.unitId(), "Davi", 0, 15000), "AMOUNT", 7600);
         benefit(t, enrolled(t, t.unitId(), "Carlos", 0, 15000), "PERCENT", 50);
@@ -122,12 +122,11 @@ class BenefitListIT extends OrganizationBase {
         assertThat(first.get("status").asText()).isEqualTo("ACTIVE");
         assertThat(first.get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
         assertThat(first.get("modality").get("name").asText()).isNotBlank();
-        assertThat(first.get("high").asBoolean()).isFalse();
+        assertThat(first.has("high")).isFalse();
+        assertThat(first.get("plan").get("name").asText()).isNotBlank();
+        assertThat(first.get("modalityRowId").asText()).isNotBlank();
         assertThat(first.get("monthlyValueCents").asLong()).isEqualTo(7500);
-        assertThat(all.get("items").get(1).get("high").asBoolean()).isTrue();
-        assertThat(all.get("items").get(2).get("high").asBoolean()).isFalse();
-        assertThat(all.get("items").get(3).get("high").asBoolean()).isTrue();
-        assertThat(names(list("?high=true", coord))).containsExactly("Bruno", "Davi");
+        assertThat(names(list("?high=true", coord))).containsExactly("Ana", "Bruno", "Carlos", "Davi");
         assertThat(status("?size=10", coord)).isEqualTo(400);
         assertThat(list("?size=25&page=2", coord).get("items")).isEmpty();
     }
@@ -242,7 +241,7 @@ class BenefitListIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-BEN-01 (#481): CLOSED junta encerrado e vencido; counts ignora status e high mas respeita filtros e alcance; planValueCents e nextChargeMonth")
+    @DisplayName("RF-BEN-01 (#481): CLOSED junta encerrado e vencido; counts (sem high) ignora status mas respeita filtros e alcance; planValueCents e nextChargeMonth")
     void closedCountsAndPlanFields() throws Exception {
         var t = tenant();
         var other = tenant();
@@ -255,12 +254,13 @@ class BenefitListIT extends OrganizationBase {
         benefit(other, enrolled(other, other.unitId(), "Alheio", 0, 10000), "PERCENT", 10, null, "ENDED");
         var coord = who(t, Role.COORDINATOR);
         assertThat(names(list("?status=CLOSED", coord))).containsExactly("Dan", "Cao");
-        var counts = list("?status=CLOSED&high=true", coord).get("counts");
-        assertThat(List.of(counts.get("active").asInt(), counts.get("high").asInt(), counts.get("closed").asInt())).containsExactly(3, 1, 2);
+        var counts = list("?status=CLOSED", coord).get("counts");
+        assertThat(List.of(counts.get("active").asInt(), counts.get("closed").asInt())).containsExactly(3, 2);
+        assertThat(counts.has("high")).isFalse();
         var unitCounts = list("?unitId=" + t.unitId(), coord).get("counts");
-        assertThat(List.of(unitCounts.get("active").asInt(), unitCounts.get("high").asInt(), unitCounts.get("closed").asInt())).containsExactly(2, 1, 2);
+        assertThat(List.of(unitCounts.get("active").asInt(), unitCounts.get("closed").asInt())).containsExactly(2, 2);
         var searched = list("?q=ana", coord).get("counts");
-        assertThat(List.of(searched.get("active").asInt(), searched.get("high").asInt(), searched.get("closed").asInt())).containsExactly(1, 1, 0);
+        assertThat(List.of(searched.get("active").asInt(), searched.get("closed").asInt())).containsExactly(1, 0);
         var admin = list("", who(t, Role.ADMINISTRATOR)).get("counts");
         assertThat(admin.get("active").asInt() + admin.get("closed").asInt()).isEqualTo(4);
         var row = list("", coord).get("items").get(0);

@@ -22,7 +22,8 @@ const benefit: BenefitRow = {
   grantedBy: "Gestora",
   validUntil: "2026-11-30",
   status: "ACTIVE",
-  high: false,
+  plan: { id: "p1", name: "Kids 2x" },
+  modalityRowId: "r1",
   monthlyValueCents: 15000,
   planValueCents: 18000,
   nextChargeMonth: "2026-11",
@@ -60,6 +61,22 @@ describe("janela Encerrar benefício (RF-BEN-03, CA10, CA11)", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onDone).toHaveBeenCalled();
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Benefício encerrado.");
+  });
+
+  it("#654 D8: aberta pela edição, Voltar chama onBack e não fecha", async () => {
+    const user = userEvent.setup();
+    const onBack = vi.fn();
+    onClose.mockClear();
+    render(
+      <ThemeProvider>
+        <ToastProvider>
+          <EndBenefitDialog benefit={benefit} onClose={onClose} onDone={onDone} onBack={onBack} />
+        </ToastProvider>
+      </ThemeProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(onBack).toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("mostra o erro do servidor no campo e não fecha", async () => {

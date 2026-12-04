@@ -1,5 +1,5 @@
 -- Synthetic benefits (RF-BEN-01, #64) over the enrollment modalities of 14-matriculas.sql (first seeded organization):
--- common scholarship, high scholarship, high amount discount, one expired and one ended. Granted by the first seeded account.
+-- scholarships and amount discounts of several sizes, one expired and one ended. Granted by the first seeded account.
 insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, valid_until, status, ended_at, end_reason)
 select md5('ctcore-seed-benefit-' || b.k)::uuid, md5('ctcore-seed-org-1')::uuid, em.id, em.student_id, em.unit_id, b.type, b.value, b.reason,
        md5('ctcore-seed-account-1')::uuid, b.valid_until::date, b.status, b.ended_at::timestamptz, b.end_reason
@@ -12,7 +12,7 @@ from (values (1, 1, 'PERCENT', 30, 'Aluno de projeto social', null, 'ACTIVE', nu
 join enrollment_modality em on em.id = md5('ctcore-seed-enrollment-modality-' || b.em_k)::uuid
 on conflict do nothing;
 
--- #644: more benefits over the generated students (every sixth active enrollment gets a common percent scholarship; one gets a high one).
+-- #644: more benefits over the generated students (every sixth active enrollment gets a percent scholarship; one gets a larger one).
 insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, valid_until, status)
 select md5('ctcore-seed-benefit-s' || n)::uuid, md5('ctcore-seed-org-1')::uuid, em.id, em.student_id, em.unit_id, 'PERCENT',
        case when n = 36 then 70 else 10 + (n % 3) * 5 end,
