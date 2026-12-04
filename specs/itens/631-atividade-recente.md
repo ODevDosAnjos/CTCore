@@ -136,3 +136,5 @@ Verificação: rodada 1 OK (ver acima). `AccountActivityIT` 10/10, `MigrationIT`
 Decisões: o cartão fica abaixo das duas colunas na gestão (e não na coluna da direita), porque a tabela de cinco colunas não cabe na meia coluna de 1440 px; a tabela tem `overflow-x-auto`. Os testes novos de e2e não são `@critical`; rodam no `e2e:full` do PR para `main` e no `e2e` completo do CI.
 
 Limitações: `mvnw verify` completo, `test:cov`, e2e inteiro e a suíte visual inteira ficam para o CI deste PR.
+
+CI do PR #841 (run 47426360381, SHA 697394c1), rodada 1: `visual (1/2)` e `visual (2/2)` falharam por instabilidade (`portal-reduzido 1440 claro` e `ficha-aluno-historico 390 claro`, fora do escopo do item); o `maestro` rodou de novo só esses dois jobs (`gh run rerun --failed`) e passaram. Pela regra de teste instável (AGENTS.md, Autonomia, item 3), a rodada conta como `OK` e o `ci-gate` do run está `success`. Sem mudança de código e sem regerar referência.
