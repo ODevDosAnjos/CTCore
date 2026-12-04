@@ -1,7 +1,7 @@
 # 659 — RF-MAT-01 · Nova matrícula: CPF automático, retomar etapa, faixa etária da turma e sem etapa de vencimento
 
 Origem: issue #659 (Sprint 10.5), `docs/especificacao/09-matricula.md` (RF-MAT-01, RF-MAT-02, RN-MAT-22, RN-MAT-23, RN-MAT-24; alterações de 20/11/2026), RNF-46 a RNF-50 de `docs/especificacao/00-visao-geral.md`, decisões 7, 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/659-nova-matricula`.
-Tempos: especificar 5 min · construir 25 min (2 rodadas) · verificar 27 min (regressão 24 min, 2 rodadas) · entregar 1 min
+Tempos: especificar 5 min · construir 30 min (3 rodadas) · verificar 39 min (regressão 35 min, 3 rodadas) · entregar 5 min
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -169,6 +169,15 @@ Causa: `produto`.
 Testes do item: `npm run lint` → 0 erros; `npm run typecheck` → ok; `npx vitest run src/features/students/enrollment-wizard src/components/ui/file-drop.test.tsx src/test/baseComponentClasses.test.ts src/features/organization/LogoCropDialog.test.tsx src/mocks src/components/layout/shell.test.ts src/test/noInternalAnchors.test.ts src/test/routePattern.test.ts visual/casos.test.ts` → 77 arquivos, 948/948; `npm run e2e -- e2e/matricula.spec.ts` → 5/5. Back-end não mudou nesta rodada. Logs em `C:/Users/natha/AppData/Local/Temp/claude/s/323653377712/scratchpad/v659/`.
 Referências visuais: nenhuma regerada (o Resumo com a isenção completa e a ficha carregada não mudam de aparência).
 
+### Correção da entrega
+
+Causa: `produto` (CI do PR #839, run 47398305103: testes fora do item que o `Lookup.draftStep` e a faixa etária da RN-MAT-23 quebraram; a regressão local reduzida não roda o `verify` inteiro nem o e2e inteiro).
+- `backend` — `StudentRegistrationIT.lookup` esperava 4 campos na busca por CPF; o `Lookup` tem 5 com `draftStep` — arquivo: `StudentRegistrationIT.java` (5 campos e `draftStep` nulo) — prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=StudentRegistrationIT -Djacoco.skip=true` → 9/9.
+- `e2e` — `pagamento.spec.ts:34` e `estado-no-endereco.spec.ts:137` concluíam a matrícula do menor (702) na turma Jiu-Jitsu Adulto, que agora dá 422; `cobrancas.spec.ts` (`enroll`, fora do `@critical`) fazia o mesmo — arquivos: os três specs passam a usar o aluno adulto (701, "Aluno Adulto Fictício"), como `matricula.spec.ts` e os testes MSW já fazem — prova: `npm run e2e:full -- e2e/pagamento.spec.ts e2e/estado-no-endereco.spec.ts e2e/cobrancas.spec.ts` → 10/10.
+- Instáveis no mesmo CI, passaram na repetição e não são do item: `recuperar-senha.spec.ts:4` (tempo do MSW, #683) e `sair-da-conta.spec.ts:72` (axe em `<ul role="status">` do carregamento de `QueryPage.tsx`, arquivo que o item não muda).
+Testes do item: `npm run lint` → 0; `npm run typecheck` → 0; provas acima. Logs em `C:/Users/natha/AppData/Local/Temp/claude/s/323653377712/scratchpad/c659/`.
+Referências visuais: nenhuma regerada.
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 04/12/2026, estado 919d915391ba53d97d1565a52666f52fe7250b2a
@@ -237,10 +246,38 @@ Achados:
 - sugestão, código, `StepSummary.tsx` (`usePreview`, `retry`) — com uma prévia já na tela e a isenção incompleta (`enabled` falso), "Tentar de novo" depois de um erro põe `loading` sem pedir nada até a isenção ficar válida; caso raro (erro de rede seguido de motivo apagado), não prende a tela de vez.
 - As sugestões da rodada 1 (região viva do CPF, ordem do `DELETE` em "Começar de novo", revogar `createObjectURL`, D7 da foto no ambiente real) continuam valendo como sugestões.
 
+### Rodada 3 — OK — 04/12/2026, estado 31523c27d0c2911ac9caf92e674306aacdfd81e7
+
+Base: `dac7a35a` (merge-base com `origin/dev`, que não andou). Diff desde a rodada 2 (`1c49948e`): só testes fora do item que o CI do PR #839 pegou (`StudentRegistrationIT.java`, `e2e/cobrancas.spec.ts`, `e2e/estado-no-endereco.spec.ts`, `e2e/pagamento.spec.ts`), `specs/backlog.md` (659 "feito", da entrega) e este arquivo; nenhum código de produção mudou. Conferido contra o log do run 47398305103: as únicas falhas não instáveis eram `StudentRegistrationIT.lookup` (1 de 1027 no `verify`) e, no `e2e`, `estado-no-endereco.spec.ts:137` e `pagamento.spec.ts:34`; os dois "flaky" (`recuperar-senha.spec.ts:4`, `sair-da-conta.spec.ts:72`) passaram na repetição do CI e tocam arquivos que o item não muda. `alunos.spec.ts` e `comprovantes.spec.ts` já concluíam a matrícula do aluno adulto (701); nenhum outro spec conclui a do menor (702).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA17 | PASSOU | mantido da rodada 2 (código de produção sem mudança); os testes deles seguem verdes: `npm test` 3302/3302, e2e `matricula.spec.ts` 5/5, ITs do item verdes |
+| Padrão de rotas e telas | PASSOU | mantido; `shell.test.ts`, `noInternalAnchors.test.ts`, `routePattern.test.ts` verdes em `npm test`; e2e abre a tela na moldura |
+| Achados do CI (`--ci 1`) | PASSOU | `StudentRegistrationIT` 9/9 (5 campos e `draftStep` nulo); `pagamento.spec.ts`, `estado-no-endereco.spec.ts` e `cobrancas.spec.ts` 10/10 com o aluno adulto |
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml -q test` → exit 0; surefire 181 testes, 0 falhas.
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='RowLevelSecurityIT,SeedDataIT,EnrollmentDraftIT,EnrollmentAgeRangeIT,EnrollmentIT,EnrollmentChangesIT,EnrollmentConclusionIT,StudentEditIT,StudentRegistrationIT' -Djacoco.skip=true` → exit 0; 1, 28, 3, 2, 10, 5, 19, 10, 9 testes (87), 0 falhas.
+- `frontend`: `npm run lint` → 0; `npm run typecheck` → 0; `npm run build` → 0; `npm test` → 287 arquivos, 3302/3302.
+- `npm run e2e -- e2e/matricula.spec.ts` → 5/5; `npm run e2e:full -- e2e/pagamento.spec.ts e2e/estado-no-endereco.spec.ts e2e/cobrancas.spec.ts` → 10/10.
+- `npm run test:visual:docker -- -g "matricula-aluno|matricula-modalidades|matricula-resumo|matricula-concluida|vitrine" --workers=2` (sem `--update-snapshots`) → 25/25 (`matricula-aluno`, `matricula-modalidades`, `matricula-resumo`, `matricula-concluida`, `vitrine`, `vitrine-avisos` 4/4 cada; `css /dev/vitrine depois /alunos` 1/1) → passou. Nenhum container deixado; nenhuma referência mudou.
+- Logs: `C:/Users/natha/AppData/Local/Temp/claude/s/323653377712/scratchpad/v659r3/`.
+
+Achados:
+- Nenhum obrigatório.
+- sugestão, código, `e2e/estado-no-endereco.spec.ts`, `pagamento.spec.ts`, `cobrancas.spec.ts` — o corpo do `conclude` ainda manda `dueDay: 5`, campo da etapa Vencimento que saiu (RN-MAT-22); o MSW o ignora e o teste passa, mas tirá-lo deixaria o cenário igual ao contrato atual.
+- As sugestões das rodadas 1 e 2 continuam valendo.
+- CI pegou o que o local não pegou (já registrado em "Correção da entrega"): `verify` (`StudentRegistrationIT`) e `e2e` (specs fora da tela do item); conta para a regra de reforço da verificação.
+
 ## Entrega
 
 Muda: a "Nova matrícula" (`/alunos/nova-matricula`) confere o CPF sozinha; a foto do aluno recém-cadastrado é gravada e aparece na ficha; a matrícula interrompida volta na mesma etapa, com o rascunho guardado no servidor (migração V74, `EnrollmentDrafts`, `Lookup.draftStep`); a faixa etária da turma é recusada na tela e na API; "Outros horários" não trava mais o avanço; a graduação de origem ganha área de anexo; a etapa Vencimento sai, e taxa e isenção vão para o Resumo, que mostra a primeira cobrança e a data da segunda.
 
-Verificado: rodada 2 `OK` (estado `1c49948e`). Back-end: `mvnw test` 181/0 e os ITs do item 78/0. Front: `lint`, `typecheck` e `build` verdes, `npm test` 3302/3302, e2e `matricula.spec.ts` 5/5, visual dos casos do item 25/25 sem `--update-snapshots` (nenhuma referência regerada). Base `dev` sem avanço (`dac7a35a`), então a regressão não foi rodada de novo na entrega.
+Verificado: rodada 3 `OK` (estado `31523c27`). Back-end: `mvnw test` 181/0 e os ITs do item 87/0 (incluindo `StudentRegistrationIT` 9/9). Front: `lint`, `typecheck` e `build` verdes, `npm test` 3302/3302, e2e `matricula.spec.ts` 5/5 e `pagamento`, `estado-no-endereco` e `cobrancas` 10/10 com `e2e:full`, visual dos casos do item 25/25 sem `--update-snapshots` (nenhuma referência regerada). Base `dev` sem avanço (`dac7a35a`), então a regressão não foi rodada de novo na entrega.
 
-Decisões e limitações: fora do escopo, como na especificação, D3 (rascunho do Aluno antes do cadastro), D5, D6, a etapa Conclusão e a `PixProofDialog`. Sugestões que não bloqueiam (rodadas 1 e 2): região viva do CPF sempre montada, ordem do `DELETE` em "Começar de novo", revogar `createObjectURL` da foto, "Tentar de novo" com isenção incompleta (caso raro, não prende a tela), e a foto conferida só no ambiente real.
+Correção da entrega (CI do PR #839, run 47398305103): a asserção de `StudentRegistrationIT.lookup` passou a 5 campos (`draftStep` nulo) e as três specs (`pagamento`, `estado-no-endereco`, `cobrancas`) passaram a concluir a matrícula do aluno adulto (701), porque a faixa etária da turma recusa o menor na turma adulta. Nenhum código de produção mudou nesta correção.
+
+Decisões e limitações: fora do escopo, como na especificação, D3 (rascunho do Aluno antes do cadastro), D5, D6, a etapa Conclusão e a `PixProofDialog`. Sugestões que não bloqueiam: região viva do CPF sempre montada, ordem do `DELETE` em "Começar de novo", revogar `createObjectURL` da foto, "Tentar de novo" com isenção incompleta (caso raro, não prende a tela), a foto conferida só no ambiente real, e o `dueDay: 5` que sobrou no corpo do `conclude` dos três specs (o MSW ignora).
+
+CI do PR #839 (run 47398305103, sobre `1c1929ac`, `--ci 1`): falhou em `backend` (`StudentRegistrationIT.lookup`, 4 campos contra 5) e `e2e` (`estado-no-endereco.spec.ts:137`, `conclude` com 422 para o aluno menor na turma adulta). Causa do item, não de infraestrutura; corrigida nesta entrega, como descrito acima. Regressão de linha de base: não há.

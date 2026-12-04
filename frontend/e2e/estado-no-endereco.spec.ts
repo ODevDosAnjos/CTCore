@@ -4,7 +4,7 @@ const UNIT = "/configuracoes/unidades/00000000-0000-0000-0000-000000000021";
 
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const JIU_JITSU = "00000000-0000-0000-0000-000000000103";
-const ALUNO_MENOR = "00000000-0000-0000-0000-000000000702";
+const ALUNO_ADULTO = "00000000-0000-0000-0000-000000000701"; // RN-MAT-23 (item 659): só o adulto cabe na turma Jiu-Jitsu Adulto
 const TURMA_ADULTO = "00000000-0000-0000-0000-000000000601";
 const PLANO_LIVRE = "00000000-0000-0000-0000-000000000602";
 
@@ -138,29 +138,29 @@ test("@critical Cobranças: abrir e fechar mantém o filtro; o endereço antigo 
   await login(page);
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
-  const done = (await call(page, "POST", `/students/${ALUNO_MENOR}/enrollment/conclude`, {
+  const done = (await call(page, "POST", `/students/${ALUNO_ADULTO}/enrollment/conclude`, {
     modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, planId: PLANO_LIVRE, dueDay: 5 }],
     units: [{ unitId: CENTRO }],
   })) as { charges: { id: string }[] };
   const id = done.charges[0].id;
 
-  await open(page, `/cobrancas?studentId=${ALUNO_MENOR}`);
+  await open(page, `/cobrancas?studentId=${ALUNO_ADULTO}`);
   await expect(page.getByRole("heading", { name: "Cobranças", level: 1 })).toBeVisible();
   const listings = countListings(page, "charges");
-  await page.getByText("Aluno Menor Fictício").first().click();
-  await expect(page).toHaveURL(new RegExp(`/cobrancas/${id}\\?studentId=${ALUNO_MENOR}$`));
+  await page.getByText("Aluno Adulto Fictício").first().click();
+  await expect(page).toHaveURL(new RegExp(`/cobrancas/${id}\\?studentId=${ALUNO_ADULTO}$`));
   const panel = page.getByRole("dialog").first();
   await expect(panel).toBeVisible();
 
   listings.n = 0;
   await panel.getByRole("button", { name: "Fechar" }).click();
-  await expect(page).toHaveURL(new RegExp(`/cobrancas\\?studentId=${ALUNO_MENOR}$`));
+  await expect(page).toHaveURL(new RegExp(`/cobrancas\\?studentId=${ALUNO_ADULTO}$`));
   expect(listings.n, "fechar o painel não refaz a listagem").toBe(0);
 
   await page.goBack(); // reabre
-  await expect(page).toHaveURL(new RegExp(`/cobrancas/${id}\\?studentId=${ALUNO_MENOR}$`));
+  await expect(page).toHaveURL(new RegExp(`/cobrancas/${id}\\?studentId=${ALUNO_ADULTO}$`));
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`/cobrancas\\?studentId=${ALUNO_MENOR}$`));
+  await expect(page).toHaveURL(new RegExp(`/cobrancas\\?studentId=${ALUNO_ADULTO}$`));
 
   await open(page, `/cobrancas?cobranca=${id}&status=OVERDUE`);
   await expect(page).toHaveURL(new RegExp(`/cobrancas/${id}\\?status=OVERDUE$`));

@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const JIU_JITSU = "00000000-0000-0000-0000-000000000103";
-const ALUNO_MENOR = "00000000-0000-0000-0000-000000000702";
+const ALUNO_ADULTO = "00000000-0000-0000-0000-000000000701"; // RN-MAT-23 (item 659): só o adulto cabe na turma Jiu-Jitsu Adulto
 const TURMA_ADULTO = "00000000-0000-0000-0000-000000000601";
 const PLANO_LIVRE = "00000000-0000-0000-0000-000000000602";
 
@@ -40,7 +40,7 @@ test("@critical Registrar pagamento no balcão", async ({ page }) => {
 
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
-  const done = (await call(page, "POST", `/students/${ALUNO_MENOR}/enrollment/conclude`, {
+  const done = (await call(page, "POST", `/students/${ALUNO_ADULTO}/enrollment/conclude`, {
     modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, planId: PLANO_LIVRE, dueDay: 5 }],
     units: [{ unitId: CENTRO }],
   })) as { charges: { id: string }[] };
