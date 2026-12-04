@@ -1,7 +1,7 @@
 # 633 — RF-MOD-01 a 03 · Modalidades e graduação mais claras: cartões, janela, editor de níveis e modalidades da unidade
 
 Origem: issue #633 (Sprint 10.5), `docs/especificacao/04-modalidades-e-graduacao.md` (RF-MOD-01, RF-MOD-02, RF-MOD-03, RN-GRA-01, RN-MOD-02, RN-MOD-06, RN-MOD-07; alterações de 19/11/2026), decisão 26 de `docs/auditoria/decisoes-canvas.md`, RNF-57. Ajusta o entregue em #38, #39, #40 e #485. Branch: `item/633-modalidades-graduacao`.
-Tempos: especificar 4 min · construir 18 min · verificar 13 min (regressão 10 min; 1 rodada) · entregar 3 min
+Tempos: especificar 6 min (2 rodadas) · construir 22 min (3 rodadas) · verificar 24 min (regressão 20 min; 2 rodadas) · entregar 3 min
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -51,7 +51,7 @@ Fora do escopo: mudar as regras RN-MOD-02, RN-MOD-06 e RN-GRA-01; a tabela de co
 - CA15 (R16): dado a Tijuca com Jiu-Jitsu (5 turmas e 4 planos ativos) e Muay Thai (1 turma, 1 plano), quando o Coordenador abre a aba Dados, então cada modalidade aparece na grade com "5 turmas · 4 planos" e "1 turma · 1 plano", sem "Graduação ligada"/"Graduação desligada", e o link "Gerenciar modalidades da organização" leva à aba Modalidades da organização; desmarcar com turma ativa continua mostrando a recusa com as turmas; o Administrador vê a grade e o link, com as caixas desabilitadas se não puder alterar.
 - CA16 (R17): dado as telas mexidas, quando `npm test` roda, então os testes de componente cobrem carregando, erro e sem permissão da aba e da janela, o axe nos dois temas e a largura de 360 px sem rolagem horizontal; `OpenApiContractTest`, `ContractRoutesTest` e `src/mocks/modalities.msw.test.ts` passam com os campos novos.
 - CA17 (R17): dado o e2e `modalidades.spec.ts`, quando roda, então o Coordenador abre a graduação pelo botão do cartão, liga, edita um nível abrindo a linha, salva e reabre com o valor gravado, dentro da moldura; e marca uma modalidade na unidade.
-- CA18 (R18): dado `frontend/visual/casos.ts`, quando a suíte visual roda, então existem casos para os cartões (`configuracoes-modalidades`), a janela desligada (`configuracoes-modalidades-graduacao-desligada`, a criar), o editor com uma linha aberta (`configuracoes-modalidades-graduacao-nivel`, a criar; e o `configuracoes-modalidades-graduacao` existente) e a grade da unidade (`configuracoes-unidade-dados`), com referências regeradas só das telas listadas no plano.
+- CA18 (R18): dado `frontend/visual/casos.ts`, quando a suíte visual roda, então existem casos para os cartões (`configuracoes-modalidades`), a janela desligada (`configuracoes-modalidades-graduacao-desligada`, a criar), o editor com uma linha aberta (`configuracoes-modalidades-graduacao-nivel`, a criar; e o `configuracoes-modalidades-graduacao` existente) e a grade da unidade (`configuracoes-unidade-dados` e `configuracoes-unidade`, a mesma aba Dados sem `fullPage`, D9), com referências regeradas só das telas listadas no plano.
 
 ## 4. Plano técnico
 
@@ -81,7 +81,7 @@ Fora do escopo: mudar as regras RN-MOD-02, RN-MOD-06 e RN-GRA-01; a tabela de co
   - Testes: `frontend/src/features/modalities/ModalitiesTab.test.tsx` (CA2 a CA4, estados, 360 px, axe nos dois temas), `frontend/src/features/modalities/GraduationDialog.test.tsx` (CA5, CA6, CA8, CA9, CA11 a CA14), `frontend/src/features/modalities/LevelGroups.test.tsx` (a criar: CA10 com `groupLevels` e o recolher), `frontend/src/features/units/UnitModalitiesSection.test.tsx` (CA15), `frontend/src/mocks/modalities.msw.test.ts` (campos novos).
   - `frontend/e2e/modalidades.spec.ts`: o teste da graduação abre pelo botão "Graduação" do cartão e abre a linha do nível antes de editar (CA17).
   - `frontend/visual/casos.ts` e `frontend/visual/telas.visual.ts`: no cenário `modalidadesCanvas`, `ativa()` ganha `activeClasses`/`activeStudents` (Jiu-Jitsu 6 e 84, Muay Thai 3 e 63) e entra o Judô ativo sem turma e com graduação desligada; a graduação do Jiu-Jitsu ganha `catalogLevels`; novo variante para a graduação do Muay Thai desligada; os passos de `configuracoes-modalidades-graduacao` passam a clicar no botão "Graduação" do cartão do Jiu-Jitsu (`Graduação` com papel `button` dentro do cartão; se o seletor ficar ambíguo, o botão ganha o nome acessível "Graduação de Jiu-Jitsu" pelo `sr-only`, como o "Ativar"); casos novos `configuracoes-modalidades-graduacao-desligada` e `configuracoes-modalidades-graduacao-nivel` (abre a linha "Azul").
-- Telas que este item pode mudar (referências que podem ser regeradas, nas larguras e temas que o teste visual já usa): `configuracoes-modalidades`, `configuracoes-modalidades-administrador`, `configuracoes-modalidade-desativar`, `modalidades-aviso`, `configuracoes-modalidades-pedido`, `configuracoes-modalidades-graduacao`, `configuracoes-modalidades-graduacao-desligada` (nova), `configuracoes-modalidades-graduacao-nivel` (nova), `configuracoes-unidade-dados`, `configuracoes-unidade-modalidades-recusa`. Qualquer outra referência que mude é defeito do item.
+- Telas que este item pode mudar (referências que podem ser regeradas, nas larguras e temas que o teste visual já usa): `configuracoes-modalidades`, `configuracoes-modalidades-administrador`, `configuracoes-modalidade-desativar`, `modalidades-aviso`, `configuracoes-modalidades-pedido`, `configuracoes-modalidades-graduacao`, `configuracoes-modalidades-graduacao-desligada` (nova), `configuracoes-modalidades-graduacao-nivel` (nova), `configuracoes-unidade-dados`, `configuracoes-unidade` (a mesma aba Dados da unidade, capturada sem `fullPage`; D9), `configuracoes-unidade-modalidades-recusa`. Qualquer outra referência que mude é defeito do item.
 - Reuso: `RowMenu` (`components/query/RowMenu`), `Card`, `StatusBadge`/`Badge` (`components/ui/badge`), `GraduationBelt` (`components/ui/graduation-belt`), `SwitchRow`, `NumberField`, `Input`, `Checkbox`, `Modal`, estados de `components/states`, `useAgeRanges`/tipo `AgeRange`, `LIMITS`, o `reorder` atual do `Editor`, `hrefOf`, `Intl.ListFormat` já usado na aba, o padrão de alcance de `Modalities.list`.
 - Riscos: (1) `GET /modalities` é chamado por outras telas (turmas, planos, alunos, professores, nova unidade): as contagens são duas consultas agrupadas, sem N+1; as telas que leem só `id`/`name`/`active` não mudam. (2) `baseComponentClasses.test.ts` reprova cor ou espaçamento passados a componente base fora da pasta: as setas que aparecem no foco usam classes de visibilidade (`opacity`, `group-focus-within`) e não de cor; conferir com `npx vitest run src/test/baseComponentClasses.test.ts`. (3) Comentário com `#` e número de issue no front quebra teste (escrever "issue 633"); rodar `telasCanvas*` e `tokens.test.ts` na construção. (4) Trocar níveis por "Voltar ao padrão" remove os antigos ao salvar; se algum estiver em graduação de aluno, a chave estrangeira recusa (409, "Nada foi alterado"), como já acontece ao excluir um nível usado: comportamento mantido, fora do escopo. (5) Gravar a ordem mostrada (D5) pode reordenar níveis já gravados na primeira gravação, quando a ordem gravada não segue os grupos; os testes conferem a ordem do `PUT`. (6) Selo e "Graduação" no cartão podem colidir com seletores do e2e e do visual (`getByRole("button", { name: "Graduação" })`); os seletores passam a filtrar pelo cartão.
 - Contagem de arquivos contáveis prevista: cerca de 22 (back 4, contrato 1, front 17). Dividido em etapas abaixo.
@@ -107,6 +107,7 @@ Etapa 4: ponta a ponta e referências
 
 - [x] T7: `e2e/modalidades.spec.ts` (abrir pelo botão do cartão, abrir a linha do nível) — cobre CA17 — prova: `cd frontend && npx vitest run src/components/layout/shell.test.ts src/test/noInternalAnchors.test.ts src/test/routePattern.test.ts` e `npm run e2e -- e2e/modalidades.spec.ts`
 - [x] T8: cenário e casos em `visual/telas.visual.ts` e `visual/casos.ts` (contagens, Judô sem turma, `catalogLevels`, Muay Thai desligado, casos novos) e regerar só as referências de "Telas que este item pode mudar", conferindo a imagem de diferença de cada uma — cobre CA18 — prova: `cd frontend && npx vitest run visual/casos.test.ts` e `npm run test:visual:docker -- --update-snapshots -g "configuracoes-modalidades|configuracoes-modalidade-desativar|modalidades-aviso|configuracoes-unidade-dados|configuracoes-unidade-modalidades-recusa" --workers=2`, com `git status frontend/visual/referencias` só com esses casos.
+- [x] T9: regerar as 4 referências de `configuracoes-unidade` (1440 e 390, claro e escuro), conferindo que a imagem de diferença só tem a seção de modalidades da unidade (R16), sem mudar código — cobre CA18 (D9) — prova: `cd frontend && npm run test:visual:docker -- --update-snapshots -g "configuracoes-unidade " --workers=2`, com `git status frontend/visual/referencias` só com as 4 imagens de `configuracoes-unidade`.
 
 ## 6. Decisões
 
@@ -118,6 +119,8 @@ Etapa 4: ponta a ponta e referências
 - D6: a consulta do Administrador na janela continua a lista simples de hoje (`ReadOnly`), só sem níveis e sem a frase de comprovante quando a graduação está desligada. Motivo: RF-MOD-02 descreve o editor; o Administrador só consulta (RN-GRA-01), e a regra "desligada não mostra nível" vale para ele. Alternativa: dar ao Administrador os grupos e a sequência em modo leitura (mais código, não pedido).
 - D7: `UnitModality.graduationEnabled` fica no contrato e no MSW; só a tela deixa de mostrá-lo (RF-MOD-03 "sem repetir o estado da graduação"). Motivo: tirar o campo mexe no contrato e em `UnitModalityIT` sem ganho para a tela. Alternativa: remover o campo.
 - D8: "Disponível em uma próxima versão" vazando no tema claro deixou de existir com o #787 (o botão "Em breve" saiu); o item garante por teste que nenhum texto de "Em breve" volta à janela (CA14) e o botão novo é um `Button` comum dentro do rodapé. Alternativa: nenhuma.
+- D9 (ajuste pedido na "Correção da entrega", CI run 47444919044): `configuracoes-unidade` entra em "Telas que este item pode mudar" e no CA18. É a mesma tela de `configuracoes-unidade-dados` (rota `UNIDADE`, aba Dados, cenário `unidadeCanvas: "conectada"`), só capturada sem `fullPage`; a diferença conferida é só a seção de modalidades do R16. Regera-se só esse caso (T9), sem mexer no código. Alternativa descartada: desfazer a seção para manter a referência antiga (contraria o R16).
+  Aceita como exceção registrada (decisão delegada pelo dono, 04/12/2026: o agente decidiu pela recomendada, como a D11 do item 627). Quem decidiu: o agente, por delegação do dono no loop; registrada também no PR.
 - Suposição: o Administrador lê `GET /age-ranges` (RN-MOD-07: "o Administrador consulta"); se o servidor recusar, a janela dele não precisa das faixas, porque a consulta (D6) não agrupa, e o hook só pede as faixas quando `canManage`.
 - Suposição: o MSW não tem um modelo completo de matrículas por modalidade; `activeStudents` no simulado vem do que houver (alunos com a modalidade ativa nas matrículas fictícias) e, nos casos visuais, do cenário `modalidadesCanvas`. Se o simulado não tiver essa ligação, devolve 0, e o teste de contagem real fica no `ModalityIT`.
 
@@ -145,6 +148,14 @@ Desvios:
 - Chaves removidas por não terem mais uso: `modalities.graduationOn/Off`, `unitModalities.graduationOn/Off`, `modalities.graduation.defaultNote`, `tableLabel`, `levelHeader`, `maxDegreeHeader`, `agesHeader`, `order`, `actions`.
 Referências visuais: regeradas `configuracoes-modalidades`, `configuracoes-modalidades-administrador`, `configuracoes-modalidade-desativar`, `modalidades-aviso`, `configuracoes-modalidades-pedido`, `configuracoes-modalidades-graduacao`, `configuracoes-unidade-dados`, `configuracoes-unidade-modalidades-recusa` (1440 e 390, claro e escuro); novas `configuracoes-modalidades-graduacao-desligada` e `configuracoes-modalidades-graduacao-nivel`. Docker: só o container do teste visual (`--rm`), nenhuma imagem nova.
 Não é do item: nada. (Achado fora do escopo, não corrigido: em `ModalitiesTab.test.tsx`, o teste "CA5 (776)" usa `/Ativars*Judô/`, sem a barra invertida; passa por acaso.)
+
+### Correção da entrega
+- Falha do CI (run 47444919044, `configuracoes-unidade` 1440/390, claro/escuro) reproduzida local: `npm run test:visual:docker -- -g "configuracoes-unidade " --workers=2` (sem `--update-snapshots`) → 4 de 4 falharam, 48851 pixels (4%) a 1440 claro. Imagem de diferença conferida: a única mudança é a seção "Modalidades oferecidas na Tijuca" no topo da aba Dados (grade de cartões com "5 turmas · 4 planos" / "1 turma · 1 plano", sem a frase de graduação, e o link "Gerenciar modalidades da organização"), que empurra "Dados da unidade" para baixo. É exatamente o R16, e o mesmo efeito já aceito em `configuracoes-unidade-dados`: o caso `configuracoes-unidade` abre a mesma rota (`UNIDADE`, aba Dados, `unidadeCanvas: "conectada"`), só que sem `fullPage`. Não há defeito no código a corrigir: desfazer a mudança contraria o R16. Nada foi alterado no código nem nas referências.
+Pedido de ajuste: plano técnico, "Telas que este item pode mudar" (e CA18) — falta `configuracoes-unidade`, que é a mesma tela (aba Dados da unidade, R16) de `configuracoes-unidade-dados`, só que capturada sem `fullPage`. Com o caso incluído na lista, a construção regera só `-- --update-snapshots -g "configuracoes-unidade " --workers=2` (as 4 referências) e a verificação confere sem `--update-snapshots`.
+
+### Correção da rodada 3 (ajuste D9)
+- T9 — causa: `especificação` (caso `configuracoes-unidade` fora da lista de telas) — arquivos: `frontend/visual/referencias/configuracoes-unidade-{1440,390}-{claro,escuro}.png`; nenhum código alterado — prova: `npm run test:visual:docker -- --update-snapshots -g "configuracoes-unidade " --workers=2` → 4 de 4 regeradas; conferência sem `--update-snapshots`, mesmo filtro → 4 de 4 passaram. Imagem 1440 claro conferida: a única diferença é a seção "Modalidades oferecidas na Tijuca" (grade, "5 turmas · 4 planos", "1 turma · 1 plano", link "Gerenciar modalidades da organização") acima de "Dados da unidade" (R16). `git status frontend/visual/referencias` só com as 4 imagens. Docker: só o container do teste visual (`--rm`).
+Referências visuais: regeradas `configuracoes-unidade` (1440 e 390, claro e escuro).
 
 ## Verificação
 
@@ -188,6 +199,31 @@ Achados:
 - sugestão, código, `frontend/src/features/modalities/GraduationDialog.tsx` (`submit`, comentário "R7: desligada, os níveis vão sem mudança") — com a graduação desligada, o `PUT` leva os níveis em `ordered` (ordem dos grupos), que pode diferir da ordem gravada quando ela não segue as faixas; os níveis ficam escondidos e a reordenação é silenciosa. Com o padrão do catálogo a ordem coincide (conferido em V20); é o risco (5) aceito na especificação. Se quiser "sem mudança" literal, enviar `rows` quando `!enabled`.
 - sugestão, código, `backend/src/test/java/br/com/ctcore/modality/ModalityIT.java` (`activeCounts`) — `br.com.ctcore.student.EnrollmentFixtures` repetido com nome completo; um `import` deixaria o teste mais legível.
 
+### Rodada 2 — OK — 2026-12-04, estado 2bfb0c9e96f6cdf78e8f5d1bc706cfcbf834d116
+
+Mudou desde a rodada 1 (`git diff 649a00ab 2bfb0c9e`): só as 4 referências `configuracoes-unidade-{1440,390}-{claro,escuro}.png`, `specs/backlog.md` (633 "feito", da entrega) e este arquivo (D9, T9, CA18, lista de telas). Nenhum código, teste, contrato ou MSW mudou; `origin/dev` não andou desde a base (`3c6cd94b`).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA17 | PASSOU | mantido da rodada 1 (código idêntico); reconfirmado pela regressão abaixo: `ModalityIT` 8/8, `GraduationIT` 7/7, `npm test` 3342/3342, e2e `modalidades.spec.ts` 3/3 |
+| CA18 | PASSOU | `configuracoes-unidade` agora está em "Telas que este item pode mudar" (D9), coerente com o card (RF-MOD-03, aba Dados da unidade); visual das telas do item, incluindo `configuracoes-unidade`, sem `--update-snapshots` → 44 de 44. Referência 1440 claro comparada com a de `HEAD`: a única diferença é a seção "Modalidades oferecidas na Tijuca" (grade, "5 turmas · 4 planos", "1 turma · 1 plano", link "Gerenciar modalidades da organização", sem "Graduação ligada"), que desce "Dados da unidade"; resto da tela igual |
+
+Especificação × card: o ajuste D9 só acrescenta à lista de telas a mesma aba Dados que o R16 já muda; não contraria o card.
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test` → 189 testes, BUILD SUCCESS (inclui `OpenApiContractTest` e `ContractRoutesTest` 3/3)
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=ModalityIT,GraduationIT -Djacoco.skip=true` → 15 de 15, BUILD SUCCESS
+- `cd frontend && npm run lint` → ok; `npm run typecheck` → ok; `npm run build` → ok; `npm test` → 289 arquivos, 3342 testes passaram
+- `npm run e2e -- e2e/modalidades.spec.ts` → 3 de 3
+- `npm run test:visual:docker -- -g "configuracoes-modalidades|configuracoes-modalidade-desativar|modalidades-aviso|configuracoes-unidade-dados|configuracoes-unidade-modalidades-recusa|configuracoes-unidade " --workers=2` (sem `--update-snapshots`) → 44 de 44; `git status` sem arquivo novo; só o container do teste (`--rm`)
+- Só no CI (não muda o resultado): `mvnw verify` completo, `test:cov`, `e2e` inteiro, suíte visual inteira.
+
+Visual (por caso, 1440 e 390, claro e escuro): os 10 casos da rodada 1 → passou; `configuracoes-unidade` → passou.
+
+Instáveis: nenhum.
+
+Achados: nenhum obrigatório. As 3 sugestões da rodada 1 continuam valendo.
+
 ## Entrega
 
 Muda: a aba Modalidades mostra cartões com contagens reais (turmas e alunos no alcance de quem vê), selo "Graduação · N níveis" só nas modalidades ligadas e botão "Graduação" que abre a janela. A janela da graduação ganha chave e frase para ligar/desligar, "Voltar ao padrão do catálogo", sequência de cores, níveis agrupados por faixa etária com linha que abre por vez, arrastar e setas dentro do grupo e exclusão pelo menu. A seção de modalidades da unidade mostra contagens e grade responsiva. Contrato: `Modality.activeClasses/activeStudents` e `Graduation.catalogLevels`, obrigatórios.
@@ -201,3 +237,7 @@ Limitações: a suíte visual inteira, `mvnw verify` completo, `test:cov` e o `e
 Achados não corrigidos (sugestões): o cenário `modalidadesCanvas` deixa o Muay Thai ligado no cartão enquanto a graduação simulada está desligada; o `ModalityIT` repete o nome completo de `EnrollmentFixtures` em vez de importar.
 
 Remoção de exceção: nenhuma.
+
+Falha no CI (run 47444919044, job `visual (1/2)`, SHA c6e9feff): `visual/telas.visual.ts:771` (`toHaveScreenshot`) nos casos `configuracoes-unidade` 1440 claro, 1440 escuro, 390 claro e 390 escuro (4 de 372 falharam; `visual (2/2)` passou). O caso não está em "Telas que este item pode mudar", então a diferença é defeito do item: corrigir o código sem regerar a referência. `ci-gate` fail por causa disso.
+
+Correção da entrega (rodada 3, D9): a exceção D9 foi aceita por decisão delegada do dono (04/12/2026, pedido no loop; o agente decidiu pela recomendada, igual à D11 do item 627). Motivo: `configuracoes-unidade` é a mesma aba Dados que o R16 muda; a diferença conferida é só a seção de modalidades da unidade. Referências regeradas (`configuracoes-unidade` 1440 e 390, claro e escuro) e conferidas sem `--update-snapshots`: 4 de 4 passaram. Nenhum código alterado.
