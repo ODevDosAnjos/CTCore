@@ -272,8 +272,9 @@ export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id
   const payer = data && (data.payer.kind === "STUDENT" ? t("charges.panel.payerSelf") : data.payer.name);
   return (
     <>
+      {/* RNF-59 (D3 da issue 788): a janela da cobrança não abre sobre a gaveta; a gaveta sai enquanto ela está aberta e volta ao fechá-la (sem onClose). */}
       <Drawer
-        open
+        open={!dialog}
         onOpenChange={(open) => !open && onClose()}
         title={charge ? reference(charge) : t("charges.panel.title")}
         mobileTitle={t("charges.panel.title")}

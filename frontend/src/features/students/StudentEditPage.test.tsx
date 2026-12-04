@@ -57,14 +57,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function Where() {
-  return <p hidden data-testid="where">{useLocation().pathname}</p>;
+  const { pathname, search } = useLocation();
+  return <p hidden data-testid="where">{pathname + search}</p>;
 }
 
 let current: StudentDetail;
 let puts: { name?: string; confirmDuplicate?: boolean; [key: string]: unknown }[];
 let listCalls: number;
 
-function setup(opts: { role?: string; detail?: () => Response | Promise<Response>; put?: (body: Record<string, unknown>) => Response | undefined } = {}) {
+function setup(opts: { path?: string; role?: string; detail?: () => Response | Promise<Response>; put?: (body: Record<string, unknown>) => Response | undefined } = {}) {
   const role = opts.role ?? "COORDINATOR";
   current = detail();
   puts = [];
@@ -93,7 +94,7 @@ function setup(opts: { role?: string; detail?: () => Response | Promise<Response
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/alunos/s1"]}>
+      <MemoryRouter initialEntries={[opts.path ?? "/alunos/s1"]}>
         <Where />
         <SessionProvider>
           <App />
@@ -103,17 +104,23 @@ function setup(opts: { role?: string; detail?: () => Response | Promise<Response
   );
 }
 
-const openEdit = async (user: ReturnType<typeof userEvent.setup>) => {
-  const panel = await screen.findByRole("dialog", { name: "Ficha do aluno" });
-  await user.click(await within(panel).findByRole("button", { name: "Editar dados pessoais" }));
-  const dialog = await screen.findByRole("dialog", { name: "Editar dados pessoais" });
-  await within(dialog).findByLabelText(/^Nome completo/);
-  return dialog;
+// RNF-59 (issue 788): a edição é tela, não janela; a ficha também.
+const clickEdit = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole("button", { name: "Editar dados pessoais" }));
+  await waitFor(() => expect(screen.getByTestId("where").textContent).toMatch(/^\/alunos\/s1\/editar/));
+  return document.body;
 };
+const openEdit = async (user: ReturnType<typeof userEvent.setup>) => {
+  const page = await clickEdit(user);
+  await within(page).findByLabelText(/^Nome completo/);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  return page;
+};
+const trilha = () => screen.getByRole("navigation", { name: "Você está em" });
 const problem = (status: number, code: string, fields: { field: string; message: string }[] = []) =>
   HttpResponse.json({ code, message: "x", changed: false, fields }, { status });
 
-describe("StudentEditDialog (RF-ALU-04, CA14, CA15)", () => {
+describe("StudentEditPage (RF-ALU-04, CA14, CA15)", () => {
   it("466 CA8: obrigatórios com asterisco, Opcionais, nota de saúde e Salvar no rodapé", async () => {
     const user = userEvent.setup();
     setup();
@@ -137,17 +144,19 @@ describe("StudentEditDialog (RF-ALU-04, CA14, CA15)", () => {
     await user.clear(within(dialog).getByLabelText("Endereço"));
     await user.type(within(dialog).getByLabelText("Endereço"), "Rua Nova");
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Editar dados pessoais" })).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/alunos/s1"));
     expect(puts).toHaveLength(1);
     expect(puts[0]).toMatchObject({ name: "Ana Souza Lima", street: "Rua Nova", postalCode: "01001000", state: "RJ", cpf: null, email: null, phone: null, complement: null });
     expect(puts[0]).not.toHaveProperty("registeredUnitId");
     expect(puts[0]).not.toHaveProperty("guardians");
     expect(puts[0]).not.toHaveProperty("confirmDuplicate");
-    const panel = screen.getByRole("dialog", { name: "Ficha do aluno" });
-    expect(await within(panel).findByText("Ana Souza Lima")).toBeInTheDocument();
-    await waitFor(() => expect(listCalls).toBeGreaterThan(before));
-    expect(await screen.findByRole("link", { name: "Abrir a ficha de Ana Souza Lima", hidden: true })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Souza Lima", level: 1 })).toBeInTheDocument();
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Dados do aluno salvos.");
+    // D2 da issue 788: voltar pela trilha remonta a lista, que busca de novo.
+    await waitFor(() => expect(within(trilha()).getByRole("link", { name: "Alunos" })).toBeInTheDocument());
+    await user.click(within(trilha()).getByRole("link", { name: "Alunos" }));
+    expect(await screen.findByRole("link", { name: "Abrir a ficha de Ana Souza Lima" })).toBeInTheDocument();
+    expect(listCalls).toBeGreaterThan(before);
   });
 
   it("valida no cliente: adulto exige CPF, e-mail e celular; o menor pode salvar sem eles; emergência é tudo ou nada", async () => {
@@ -189,9 +198,8 @@ describe("StudentEditDialog (RF-ALU-04, CA14, CA15)", () => {
     expect(within(dialog).queryByRole("button", { name: "É outra pessoa, salvar mesmo assim" })).toBeNull();
     expect(within(dialog).getByLabelText(/^Nome completo/)).toHaveValue("Nome Digitado");
     await user.click(within(dialog).getByRole("button", { name: "Abrir ficha" }));
-    expect(await screen.findByText("Bia Lima", { selector: "p" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Bia Lima", level: 1 })).toBeInTheDocument();
     expect(screen.getByTestId("where").textContent).toBe("/alunos/other");
-    expect(screen.queryByRole("dialog", { name: "Editar dados pessoais" })).toBeNull();
   });
 
   it("CA15: aviso de nome e nascimento mostra o parecido e o botão reenvia com confirmDuplicate", async () => {
@@ -201,7 +209,7 @@ describe("StudentEditDialog (RF-ALU-04, CA14, CA15)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
     expect(await within(dialog).findByText("Parece ser Bia Lima, já cadastrado.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "É outra pessoa, salvar mesmo assim" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Editar dados pessoais" })).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/alunos/s1"));
     expect(puts).toHaveLength(2);
     expect(puts[0]).not.toHaveProperty("confirmDuplicate");
     expect(puts[1].confirmDuplicate).toBe(true);
@@ -211,9 +219,7 @@ describe("StudentEditDialog (RF-ALU-04, CA14, CA15)", () => {
     const user = userEvent.setup();
     let calls = 0;
     setup({ detail: () => (++calls === 1 ? problem(500, "INTERNAL_ERROR") : HttpResponse.json(current)) });
-    const panel = await screen.findByRole("dialog", { name: "Ficha do aluno" });
-    await user.click(await within(panel).findByRole("button", { name: "Editar dados pessoais" }));
-    const dialog = await screen.findByRole("dialog", { name: "Editar dados pessoais" });
+    const dialog = await clickEdit(user);
     await user.click(await within(dialog).findByRole("button", { name: "Tentar de novo" }));
     expect(await within(dialog).findByLabelText(/^Nome completo/)).toHaveValue("Ana Souza");
   });
@@ -221,9 +227,7 @@ describe("StudentEditDialog (RF-ALU-04, CA14, CA15)", () => {
   it("403 ao carregar mostra o estado sem permissão", async () => {
     const user = userEvent.setup();
     setup({ detail: () => problem(403, "FORBIDDEN") });
-    const panel = await screen.findByRole("dialog", { name: "Ficha do aluno" });
-    await user.click(await within(panel).findByRole("button", { name: "Editar dados pessoais" }));
-    const dialog = await screen.findByRole("dialog", { name: "Editar dados pessoais" });
+    const dialog = await clickEdit(user);
     expect(await within(dialog).findByText("Você não tem acesso")).toBeInTheDocument();
   });
 
@@ -242,9 +246,39 @@ describe("StudentEditDialog (RF-ALU-04, CA14, CA15)", () => {
         </MemoryRouter>
       </ThemeProvider>,
     );
-    const panel = await screen.findByRole("dialog", { name: "Ficha do aluno" });
-    await within(panel).findByText("Marta Souza");
+    await screen.findByText("Marta Souza");
     expect(screen.queryByRole("button", { name: "Editar dados pessoais" })).toBeNull();
+  });
+
+  it("CA6 (issue 788): o Professor em /alunos/:id/editar não vê o formulário (guarda do mapa)", async () => {
+    setup({ role: "TEACHER", path: "/alunos/s1/editar" });
+    expect(await screen.findByText("Esta área não está disponível para o seu perfil")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Nome completo/)).toBeNull();
+  });
+
+  it("CA4, CA5 (issue 788): tela com trilha até a ficha, rodapé fixo; Cancelar volta à ficha com a consulta, sem PUT", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/alunos/s1?pagina=2&status=ACTIVE&aba=matricula" });
+    await user.click(await screen.findByRole("tab", { name: "Resumo" }));
+    await openEdit(user);
+    expect(screen.getByTestId("where").textContent).toBe("/alunos/s1/editar?pagina=2&status=ACTIVE");
+    expect(screen.getByRole("heading", { name: "Editar dados pessoais", level: 1 })).toBeInTheDocument();
+    await waitFor(() => expect(within(trilha()).getByRole("link", { name: "Ana Souza" })).toHaveAttribute("href", "/alunos/s1?pagina=2&status=ACTIVE"));
+    expect(within(trilha()).getByRole("link", { name: "Alunos" })).toHaveAttribute("href", "/alunos?pagina=2&status=ACTIVE");
+    expect(within(trilha()).getByText("Editar dados pessoais")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Salvar" }).parentElement!.className).toContain("sticky");
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/alunos/s1?pagina=2&status=ACTIVE"));
+    expect(puts).toEqual([]);
+  });
+
+  it("CA9 (issue 788): a janela do corte da foto é a única janela na tela", async () => {
+    const user = userEvent.setup();
+    setup();
+    await openEdit(user);
+    fireEvent.change(screen.getByLabelText("Arquivo da foto", { selector: "input" }), { target: { files: [new File(["x"], "f.png", { type: "image/png" })] } });
+    await screen.findByRole("dialog", { name: "Cortar a foto" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 
   it("foto: o corte é enviado depois de salvar; se falhar, os dados ficam salvos e dá para tentar de novo", async () => {
@@ -268,7 +302,7 @@ describe("StudentEditDialog (RF-ALU-04, CA14, CA15)", () => {
     expect(await within(dialog).findByText("Os dados foram salvos, mas a foto não foi enviada.")).toBeInTheDocument();
     expect(puts).toHaveLength(1);
     await user.click(within(dialog).getByRole("button", { name: "Tentar enviar a foto de novo" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Editar dados pessoais" })).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/alunos/s1"));
     expect(puts).toHaveLength(1);
     expect(photoCalls).toBe(2);
   });

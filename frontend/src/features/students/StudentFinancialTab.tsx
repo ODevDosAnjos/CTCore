@@ -101,7 +101,7 @@ export function StudentFinancialTab({ charges, onChanged, onCharge }: { charges:
           (g) =>
             groups[g].length > 0 && (
               <section key={g} aria-labelledby={`fin-${g}`} className="flex flex-col gap-2">
-                <h3 id={`fin-${g}`} className="text-sm font-semibold">{t(`${k}groups.${g}`)}</h3>
+                <h2 id={`fin-${g}`} className="text-sm font-semibold">{t(`${k}groups.${g}`)}</h2>
                 <ul className="flex flex-col gap-2">{groups[g].map(card)}</ul>
               </section>
             ),

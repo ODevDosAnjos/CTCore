@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { RouteProgress } from "@/components/layout/RouteProgress";
 import { ToastProvider } from "@/components/ui/toast";
@@ -5,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ErrorState, LoadingState } from "@/components/states";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { UserMenu } from "@/components/layout/UserMenu";
+import { ScreenTrailContext, type ScreenTrail } from "@/components/layout/screenTrail";
 import { useAccountPhoto } from "@/features/account/useAccount";
 import { AreaUnavailablePage } from "@/features/auth/AreaUnavailablePage";
 import { useHasManyLinks } from "@/features/auth/ChooseLinkTrigger";
@@ -31,6 +33,8 @@ export function ManagementShell() {
   const perms = useLoadPermissions();
   const { status, permissions, retry } = perms;
   const { pathname } = useLocation();
+  // Trilha que a tela deu (nome do registro, D1 da issue 788); sem ela, o trecho fixo do mapa.
+  const [screenTrail, setScreenTrail] = useState<ScreenTrail>();
   const groups = permissions ? buildMenu(permissions, t) : [];
   const pending = usePendingRequests(groups.some((g) => g.items.some((i) => i.id === "requests")));
   if (!permissions) {
@@ -48,6 +52,7 @@ export function ManagementShell() {
   const route = findRoute(pathname);
   // Sem acesso à rota, nenhum item fica marcado (CA13).
   const allowed = !!route && canAccess(route, link?.role, permissions);
+  const trail = !allowed ? undefined : screenTrail?.parts.length ? screenTrail.parts : route?.trail ? [{ label: t(route.trail) }] : undefined;
   return (
     <PermissionsContext.Provider value={perms}>
       <ToastProvider>
@@ -60,7 +65,8 @@ export function ManagementShell() {
           org={link?.organizationName}
           roleLabel={roleLabel}
           badges={{ requests: pending }}
-          trail={allowed && route?.trail ? t(route.trail) : undefined}
+          trail={trail}
+          list={allowed ? screenTrail?.list : undefined}
           tabs={buildTabs(permissions, link?.role, t)}
           onLogout={side.logout}
           switchLink={many}
@@ -68,7 +74,9 @@ export function ManagementShell() {
           bell={<BellButton />}
           userMenu={<UserMenu name={accountName} roleLabel={roleLabel} onLogout={side.logout} switchLink={many} {...photo} />}
         >
-          <Outlet />
+          <ScreenTrailContext.Provider value={setScreenTrail}>
+            <Outlet />
+          </ScreenTrailContext.Provider>
         </AppLayout>
         {side.failed && <LogoutError onRetry={side.logout} />}
       </UnitScopeProvider>

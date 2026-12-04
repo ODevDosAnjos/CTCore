@@ -33,6 +33,13 @@ describe("mapa de rotas (CA4)", () => {
     expect(findRoute("/alunos/nova-matricula")?.trail).toBe("enrollmentWizard.trail");
     expect(activeItemOf(findRoute("/alunos/12"))).toBe("students");
     expect(findRoute("/alunos/12")?.id).toBe("studentRecord");
+    // Issue 788: ficha e edição são telas irmãs da lista (sem rota-mãe), cada uma com o trecho fixo da trilha.
+    expect(findRoute("/alunos/12")?.parent).toBeUndefined();
+    expect(findRoute("/alunos/12")?.trail).toBe("students.record.title");
+    expect(findRoute("/alunos/12/editar")?.id).toBe("studentEdit");
+    expect(findRoute("/alunos/12/editar")?.trail).toBe("students.edit.title");
+    expect(findRoute("/alunos/nova-matricula")?.id).toBe("enrollment");
+    expect(findRoute("/configuracoes/unidades/nova")?.trail).toBe("units.new.title");
     expect(findRoute("/cobrancas/previa")?.id).toBe("chargePreview");
     expect(findRoute("/cobrancas/c1")?.id).toBe("chargePanel");
     expect(findRoute("/planos/lista")?.id).toBe("plansList");

@@ -93,6 +93,9 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(await screen.findByRole("button", { name: "Cancelar" })).toBeInTheDocument();
     expect(screen.queryByText(/o aluno fica Ativo ao concluir/i)).toBeNull();
     expect(within(screen.getByRole("navigation", { name: "Você está em" })).getByText("Nova matrícula")).toHaveAttribute("aria-current", "page");
+    // CA8 (issue 788): Pessoas › Alunos › Nova matrícula, com Alunos levando à lista.
+    expect(within(screen.getByRole("navigation", { name: "Você está em" })).getByText("Pessoas")).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Você está em" })).getByRole("link", { name: "Alunos" })).toHaveAttribute("href", "/alunos");
     expect(screen.getByRole("list", { name: "Etapas" }).querySelectorAll("li")).toHaveLength(5);
     expect(screen.getByText("Etapa 1 de 5 · Aluno")).toBeInTheDocument();
     expect(screen.queryByText("Até aqui")).toBeNull();

@@ -1,21 +1,23 @@
 import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowLeft, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { CpfField, PhoneField } from "@/components/fields/fields";
 import { formatCep, isValidCpf, isValidPhone, onlyDigits } from "@/components/fields/masks";
-import { Modal } from "@/components/Modal";
-import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { useScreenTrail } from "@/components/layout/screenTrail";
+import { listSearch, useListTo } from "@/components/query/useListTo";
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { FormFooter } from "@/components/ui/form-footer";
+import { PageHeader } from "@/components/ui/page-header";
+import { useToast } from "@/components/ui/toast";
 import { Banner } from "@/components/ui/banner";
 import { Select } from "@/components/ui/field";
 import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
 import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
+import { hrefOf } from "@/routes";
 import { removeStudentPhoto, updateStudent, uploadStudentPhoto, useStudentDetail } from "./useStudentRecord";
 import type { StudentDetail, StudentRef, StudentUpdate } from "./types";
 
@@ -42,47 +44,32 @@ const isAdult = (birth: string) => {
   return limit.getTime() <= Date.now();
 };
 
-// RF-ALU-04: edição dos dados pessoais do aluno. O servidor reconfere tudo; aqui só se evita a ida e volta e se mostra o que ele recusar.
-export function StudentEditDialog({ studentId, open, onClose, onSaved }: { studentId: string; open: boolean; onClose: () => void; onSaved: (saved: StudentDetail) => void }) {
+// RF-ALU-04 e RNF-59: edição dos dados pessoais do aluno como tela (modelo Formulário), com trilha e Salvar e Cancelar fixos embaixo.
+// O servidor reconfere tudo; aqui só se evita a ida e volta e se mostra o que ele recusar. Salvar e cancelar voltam à ficha com a consulta da lista.
+export function StudentEditPage() {
   const { t } = useTranslation();
-  const loaded = useStudentDetail(studentId);
-  // Rodapé fixo do Modal: o Form entra nele por portal, porque guarda o estado de salvar e da foto.
-  const [footer, setFooter] = useState<HTMLElement | null>(null);
-  if (!open) return null;
+  const { id = "" } = useParams();
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const loaded = useStudentDetail(id);
+  const list = useListTo("/alunos");
+  const record = hrefOf("studentRecord", { id }) + listSearch(search);
+  useScreenTrail({ list, parts: [{ label: loaded.data?.name ?? t("students.record.title"), to: record }, { label: t("students.edit.title") }] });
+  const back = () => void navigate(record);
   return (
-    <Modal
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={t("students.edit.title")}
-      size="md"
-      headless
-      footer={loaded.status === "ready" ? <div ref={setFooter} className="contents" /> : undefined}
-      className="max-sm:inset-0 max-sm:left-0 max-sm:top-0 max-sm:h-full max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none"
-    >
-      <div className="-mx-6 -mt-6 mb-6 flex items-center gap-2 border-b border-divider px-4 py-3 sm:px-6 sm:py-4">
-        <Dialog.Close asChild>
-          <Button type="button" variant="ghost" size="icon" aria-label={t("students.record.back")} className="sm:hidden">
-            <ArrowLeft aria-hidden="true" />
-          </Button>
-        </Dialog.Close>
-        <p aria-hidden="true" className="min-w-0 flex-1 font-heading text-2xl font-semibold uppercase leading-none sm:text-[28px]">
-          {t("students.edit.title")}
-        </p>
-        <Dialog.Close asChild>
-          <Button type="button" variant="ghost" size="icon" aria-label={t("common.close")} className="max-sm:hidden">
-            <X aria-hidden="true" />
-          </Button>
-        </Dialog.Close>
-      </div>
+    <div className="flex flex-col gap-4">
+      <PageHeader title={t("students.edit.title")} />
       {loaded.status === "loading" && <LoadingState />}
       {loaded.status === "forbidden" && <ForbiddenState />}
-      {(loaded.status === "error" || loaded.status === "notFound") && <ErrorState onRetry={loaded.reload} />}
-      {loaded.status === "ready" && loaded.data && <Form footer={footer} student={loaded.data} onClose={onClose} onSaved={onSaved} />}
-    </Modal>
+      {loaded.status === "notFound" && <EmptyState title={t("students.record.notFound")} text={t("students.record.notFoundText")} />}
+      {loaded.status === "error" && <ErrorState onRetry={loaded.reload} />}
+      {loaded.status === "ready" && loaded.data && <Form student={loaded.data} onClose={back} onSaved={() => toast.success(t("students.edit.saved"))} />}
+    </div>
   );
 }
 
-function Form({ footer, student, onClose, onSaved }: { footer: HTMLElement | null; student: StudentDetail; onClose: () => void; onSaved: (saved: StudentDetail) => void }) {
+function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: () => void; onSaved: (saved: StudentDetail) => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { search } = useLocation();
@@ -321,7 +308,7 @@ function Form({ footer, student, onClose, onSaved }: { footer: HTMLElement | nul
               {errors.state && <p className="text-sm text-danger-foreground">{errors.state}</p>}
             </div>
           </div>
-          <h3 className="border-t border-divider pt-3 text-base font-semibold">{t(`${k}optional`)}</h3>
+          <h2 className="border-t border-divider pt-3 text-base font-semibold">{t(`${k}optional`)}</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block text-sm font-medium">
               {t(`${k}gender`)}
@@ -376,10 +363,7 @@ function Form({ footer, student, onClose, onSaved }: { footer: HTMLElement | nul
                 type="button"
                 variant="outline"
                 className="min-h-11"
-                onClick={() => {
-                  onClose();
-                  navigate(`/alunos/${existing.ref.id}${search}`);
-                }}
+                onClick={() => void navigate(`${hrefOf("studentRecord", { id: existing.ref.id })}${search}`)}
               >
                 {t(`${k}openRecord`)}
               </Button>
@@ -401,34 +385,30 @@ function Form({ footer, student, onClose, onSaved }: { footer: HTMLElement | nul
             {t(`${k}photoUploadError`)}
           </Banner>
         )}
-      </form>
-      {footer &&
-        createPortal(
-          <>
-            {saved && photoFailed ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={busy}
-                onClick={() => {
-                  onClose();
-                  onSaved(saved);
-                }}
-              >
-                {t(`${k}closeWithoutPhoto`)}
-              </Button>
-            ) : (
-              <Button type="button" variant="outline" className="min-h-11" onClick={onClose} disabled={busy}>
-                {t("common.cancel")}
-              </Button>
-            )}
-            <Button type="submit" form="student-edit-form" className="min-h-11" loading={busy}>
-              {saved && photoFailed ? t(`${k}photoRetry`) : t(`${k}save`)}
+        <FormFooter>
+          {saved && photoFailed ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={busy}
+              onClick={() => {
+                onClose();
+                onSaved(saved);
+              }}
+            >
+              {t(`${k}closeWithoutPhoto`)}
             </Button>
-          </>,
-          footer,
-        )}
+          ) : (
+            <Button type="button" variant="outline" className="min-h-11" onClick={onClose} disabled={busy}>
+              {t("common.cancel")}
+            </Button>
+          )}
+          <Button type="submit" className="min-h-11" loading={busy}>
+            {saved && photoFailed ? t(`${k}photoRetry`) : t(`${k}save`)}
+          </Button>
+        </FormFooter>
+      </form>
       {cropping && (
         <LogoCropDialog
           file={cropping}

@@ -54,7 +54,7 @@ export function RecordSummary({
   return (
     <div className="flex flex-col gap-4">
       {modalities && (
-        <Card title={t(`${k}modalities`)}>
+        <Card heading="h2" title={t(`${k}modalities`)}>
           {active.length === 0 ? (
             <p className="text-muted-foreground">{t(`${k}noModalities`)}</p>
           ) : (
@@ -86,9 +86,9 @@ export function RecordSummary({
         </Card>
       )}
       <section aria-labelledby="record-contact">
-        <h3 id="record-contact" className="mb-2 text-base font-semibold">
+        <h2 id="record-contact" className="mb-2 text-base font-semibold">
           {t(`${k}contact`)}
-        </h3>
+        </h2>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
           {record.contact && <Line label={t(`${k}phone`)} value={phone(record.contact.phone)} />}
           {record.contact && <Line label={t(`${k}email`)} value={record.contact.email} />}
@@ -101,7 +101,7 @@ export function RecordSummary({
         </dl>
         {record.contact?.emailProblem && <p className="mt-1 text-sm text-danger-foreground">{t(`${k}emailProblem`)}</p>}
       </section>
-      <Card title={t(`${k}guardians`)}>
+      <Card heading="h2" title={t(`${k}guardians`)}>
         {record.guardians.length === 0 ? (
           <p className="text-muted-foreground">{t(`${k}noGuardians`)}</p>
         ) : (

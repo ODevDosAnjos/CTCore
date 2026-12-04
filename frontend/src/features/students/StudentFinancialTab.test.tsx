@@ -59,18 +59,18 @@ function setup(opts: { role?: string; charges?: () => Response | Promise<Respons
       <MemoryRouter initialEntries={["/alunos/s1"]}>
         <LocationProbe />
         <SessionProvider>
-          <Routes><Route path="/alunos/:id" element={<PermissionsFrame><StudentRecordPage /></PermissionsFrame>} /></Routes>
+          {/* A ficha é tela: no App ela fica na área central (main) da moldura. */}
+          <main><Routes><Route path="/alunos/:id" element={<PermissionsFrame><StudentRecordPage /></PermissionsFrame>} /></Routes></main>
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
   );
 }
 
-const panel = () => screen.findByRole("dialog", { name: "Ficha do aluno" });
+// A ficha é tela na moldura (RNF-59, issue 788): o conteúdo fica na área central.
 async function openTab(user = userEvent.setup()) {
-  const dialog = await panel();
-  await user.click(await within(dialog).findByRole("tab", { name: "Financeiro" }));
-  return dialog;
+  await user.click(await screen.findByRole("tab", { name: "Financeiro" }));
+  return document.body;
 }
 
 describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
@@ -149,13 +149,13 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
 
   it("CA18: sem cobrança em atraso o cabeçalho mostra Em dia", async () => {
     setup({ charges: () => HttpResponse.json(list([paid])) });
-    const dialog = await panel();
+    const dialog = document.body;
     expect(await within(dialog).findByText("Em dia")).toBeInTheDocument();
   });
 
   it("CA18: Professor não vê a aba nem o selo, e a chamada de cobranças nem é feita", async () => {
     setup({ role: "TEACHER" });
-    const dialog = await panel();
+    const dialog = document.body;
     await within(dialog).findByText("Ana Souza");
     expect(within(dialog).queryByRole("tab", { name: "Financeiro" })).toBeNull();
     expect(within(dialog).queryByText("Em dia")).toBeNull();

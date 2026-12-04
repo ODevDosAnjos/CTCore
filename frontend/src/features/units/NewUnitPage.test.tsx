@@ -91,6 +91,12 @@ describe("NewUnitPage", () => {
     expect(within(steps).getAllByRole("listitem").map((i) => i.textContent)).toEqual(["1Nome e endereço", "2Contato", "3Modalidades", "4Administrador"]);
     expect(within(steps).getByText("Nome e endereço").closest("li")).toHaveAttribute("aria-current", "step");
     expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    // CA7 (issue 788): trilha Configurações › Unidades › Nova unidade e botões do assistente fixos embaixo.
+    const trail = screen.getByRole("navigation", { name: "Você está em" });
+    expect(within(trail).getByText("Configurações")).toBeInTheDocument();
+    expect(within(trail).getByRole("link", { name: "Unidades" })).toHaveAttribute("href", "/configuracoes/unidades");
+    expect(within(trail).getByText("Nova unidade")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Continuar" }).parentElement!.className).toContain("sticky");
     await user.type(screen.getByLabelText(/Nome da unidade/), "Academia Leão — Tijuca");
     expect(screen.getByLabelText("Nome curto")).toHaveValue("academia-leao-tijuca");
     expect(screen.getByText("Gerado do nome; ajustável uma vez")).toBeInTheDocument();

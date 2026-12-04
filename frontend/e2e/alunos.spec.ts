@@ -1,6 +1,13 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/msw";
 
+const MENOR = "00000000-0000-0000-0000-000000000702";
+const MENOR_ROW = {
+  id: MENOR, name: "Aluno Menor Fictício", photoUrl: null, birthDate: "2014-05-02", age: 12, minor: true, ageRange: null,
+  registeredUnit: { id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro" }, createdAt: "2026-01-10T12:00:00Z",
+  seals: [], status: "ACTIVE", financialStatus: "CURRENT", modalities: [],
+};
+
 async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
 }
@@ -43,29 +50,74 @@ test("@critical Coordenador filtra alunos por selo", async ({ page }) => {
   await expect(page.getByRole("table").getByText("Cadastro incompleto", { exact: true })).toBeVisible();
 });
 
-// RF-ALU-03: o Coordenador abre a ficha em painel, vê o cabeçalho e o Resumo, vai para Responsáveis e fecha.
-test("@critical Coordenador abre a ficha do aluno", async ({ page }) => {
+// RF-ALU-03 e RNF-59 (issue 788): a ficha abre como tela na moldura, com trilha; a trilha volta à lista na mesma página e filtro.
+test("@critical Coordenador abre a ficha do aluno", async ({ page, msw }) => {
+  // Página 2 de um filtro com mais de 25 alunos: a linha é um aluno do MSW.
+  await msw.override({ method: "get", path: "/students", status: 200, body: { items: [MENOR_ROW], page: 2, size: 25, total: 30 } });
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
-  await open(page, "/alunos");
+  await open(page, "/alunos?pagina=2&status=ACTIVE");
   await page.getByRole("link", { name: "Abrir a ficha de Aluno Menor Fictício" }).click();
 
-  const panel = page.getByRole("dialog", { name: "Ficha do aluno" });
-  await expect(panel).toBeVisible();
-  await expect(panel.getByText("Aluno Menor Fictício").first()).toBeVisible();
-  await expect(panel.getByRole("heading", { name: "Responsáveis" })).toBeVisible();
-  await expect(page).toHaveURL(/\/alunos\/00000000-0000-0000-0000-000000000702$/);
+  await expect(page).toHaveURL(new RegExp(`/alunos/${MENOR}[?]pagina=2&status=ACTIVE$`));
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const trail = page.getByRole("navigation", { name: "Você está em" });
+  await expect(trail).toContainText("Pessoas");
+  await expect(trail.getByText("Aluno Menor Fictício")).toHaveAttribute("aria-current", "page");
 
-  await panel.getByRole("tab", { name: "Responsáveis" }).click();
-  await expect(panel.getByText("Responsável Um Fictício")).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Vincular responsável" })).toBeVisible();
+  await main.getByRole("tab", { name: "Responsáveis" }).click();
+  await expect(main.getByText("Responsável Um Fictício")).toBeVisible();
+  await expect(main.getByRole("button", { name: "Vincular responsável" })).toBeVisible();
+  await expect(page).toHaveURL(/aba=responsaveis/);
 
-  await panel.getByRole("button", { name: "Fechar" }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(page).toHaveURL(/\/alunos$/);
+  await trail.getByRole("link", { name: "Alunos" }).click();
+  await expect(page).toHaveURL(/\/alunos[?]pagina=2&status=ACTIVE$/);
+  await expect(page.getByRole("heading", { name: "Alunos", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abrir a ficha de Aluno Menor Fictício" })).toBeVisible();
+});
+
+// RF-ALU-04 e RNF-59 (issue 788): Editar dados pessoais é tela com trilha até a ficha e rodapé fixo; Cancelar volta à ficha.
+test("Coordenador edita os dados pessoais em tela e cancela de volta à ficha", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await open(page, `/alunos/${MENOR}?q=menor`);
+  await page.getByRole("button", { name: "Editar dados pessoais" }).click();
+  await expect(page).toHaveURL(new RegExp(`/alunos/${MENOR}/editar[?]q=menor$`));
+  await expect(page.getByRole("heading", { name: "Editar dados pessoais", level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const trail = page.getByRole("navigation", { name: "Você está em" });
+  await expect(trail.getByRole("link", { name: "Aluno Menor Fictício" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Salvar" })).toBeInViewport();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page).toHaveURL(new RegExp(`/alunos/${MENOR}[?]q=menor$`));
+  await expect(page.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
+});
+
+// Issue 788 (CA10, CA12): a 360 px ficha e edição não rolam para os lados e a seta da barra volta ao trecho anterior da trilha.
+test("Ficha e edição a 360 px: sem rolagem lateral e seta de voltar pela trilha", async ({ page }) => {
+  await loginAna(page);
+  await open(page, `/alunos/${MENOR}?pagina=2`);
+  await expect(page.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
+  expect(await noOverflow(page)).toBe(true);
+  await page.getByRole("button", { name: "Editar dados pessoais" }).click();
+  await expect(page.getByRole("heading", { name: "Editar dados pessoais", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Salvar" })).toBeInViewport();
+  expect(await noOverflow(page)).toBe(true);
+  const back = page.getByRole("banner").getByRole("link", { name: "Voltar", exact: true });
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/alunos/${MENOR}[?]pagina=2$`));
+  await expect(page.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/\/alunos[?]pagina=2$/);
+  await expect(page.getByRole("banner").getByRole("link", { name: "Voltar ao Início" })).toHaveAttribute("href", "/");
 });
 
 // #459 CA7: a 360 px a lista de alunos não tem rolagem lateral.

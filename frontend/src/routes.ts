@@ -43,7 +43,7 @@ export interface AppRoute {
   menu?: string;
   /** Chave i18n do último trecho da trilha. */
   trail?: string;
-  /** Rota-mãe: a tela dela tem um `<Outlet />` para esta (ex.: painéis da Agenda). */
+  /** Rota-mãe: a tela dela tem um `<Outlet />` para esta (painéis da Agenda e os ainda não migrados para tela, RNF-59). */
   parent?: string;
   /** Endereço que mudou: leva ao novo (R6). */
   redirect?: string;
@@ -65,7 +65,9 @@ export const routes: AppRoute[] = [
   { id: "noAccess", path: "/sem-acesso", area: "both" },
 
   m("students", "/alunos", "STUDENT_MANAGE", "people", "Users"),
-  sub("studentRecord", "/alunos/:id", "students", "STUDENT_MANAGE", { parent: "students" }),
+  // RNF-59 (issue 788): a ficha é tela irmã da lista, com trilha; o nome do aluno entra pela tela (useScreenTrail).
+  sub("studentRecord", "/alunos/:id", "students", "STUDENT_MANAGE", { trail: "students.record.title" }),
+  sub("studentEdit", "/alunos/:id/editar", "students", "STUDENT_MANAGE", { trail: "students.edit.title" }),
   sub("enrollment", "/alunos/nova-matricula", "students", "STUDENT_MANAGE", { trail: "enrollmentWizard.trail" }),
   m("requests", "/pedidos", "STUDENT_MANAGE", "people", "Inbox"),
   m("teachers", "/professores", "TEACHERS", "people", "UserCheck"),
@@ -102,7 +104,7 @@ export const routes: AppRoute[] = [
   { id: "settings", path: "/configuracoes", area: "management", permission: "UNIT_SETTINGS" },
   m("organizationSettings", "/configuracoes/organizacao", "ORGANIZATION_SETTINGS", "settings", "Building"),
   m("units", "/configuracoes/unidades", "UNIT_SETTINGS", "settings", "MapPin"),
-  sub("newUnit", "/configuracoes/unidades/nova", "units", "UNITS"),
+  sub("newUnit", "/configuracoes/unidades/nova", "units", "UNITS", { trail: "units.new.title" }),
   // RF-ORG-04 (#746): a unidade é a do endereço; tela inteira, sem rota-pai.
   sub("unitSettings", "/configuracoes/unidades/:id", "units", "UNIT_SETTINGS"),
   // Endereços antigos: o destino depende da unidade escolhida, por isso têm tela e não "redirect".
