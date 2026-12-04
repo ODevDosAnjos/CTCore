@@ -1,7 +1,7 @@
 # 651 — RN-COB-01/02 · Vencimento único por unidade e geração mensal no dia 1º (sem gerar meses futuros)
 
 Origem: issue #651 (Sprint 10.5), `docs/especificacao/10-cobrancas.md` (RN-COB-01, 02, 05, 06 retirada, 08, RF-COB-03, RF-COB-07), `docs/especificacao/09-matricula.md` (RN-MAT-22), `docs/especificacao/01-organizacao-e-isolamento.md` (configuração da unidade), decisões 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/651-vencimento-unico-geracao-mensal`.
-Tempos: especificar 7 min (3) · construir 46 min (3) · verificar 32 min (regressão 30 min) (2) · entregar 4 min (1)
+Tempos: especificar 7 min (3) · construir 50 min (4) · verificar 45 min (regressão 43 min) (3) · entregar 6 min (2)
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -159,6 +159,10 @@ Pedido de ajuste:
 - T3 marcada — prova repetida: `./backend/mvnw -f backend/pom.xml test -Dtest=EnrollmentPreviewTest,BenefitWriteTest` → 8 passaram; IT `EnrollmentConclusionIT,EnrollmentChangesIT,EnrollmentIT,FirstChargesIT,PortalInfoIT,BenefitGrantIT,BenefitListIT,BenefitEndIT,PlanSummaryIT,EnrollmentCountsIT,StudentReachIT,StudentRecordIT,StudentRecordTeacherIT,EnrollmentEndIT,ChargeActionsIsolationIT,PortalRequestClosureIT,EnrollmentEndChargesIT` → 95 passaram.
 - T7 marcada — prova repetida: `npx vitest run src/features/students/enrollment-wizard src/features/students/TransferDialog.test.tsx src/mocks/enrollment-wizard.msw.test.ts src/mocks/enrollment.msw.test.ts` → 100 passaram (15 arquivos).
 
+### Correção da entrega
+
+- Falha do CI (run 47255942094, `jacoco:check` do pacote `billing` em 0,99) corrigida — causa, pelo relatório JaCoCo do artefato `backend-coverage`: a única linha sem cobertura era `ChargeController.java:97` (`cancelNext`); depois que o item passou o cancelamento com sucesso para a chamada direta com relógio fixo, a rota só era chamada em casos de erro (400/401/403/404/409), e o JaCoCo não conta a linha cuja chamada termina em exceção. Categoria: produto (teste do item). Arquivos: `backend/src/test/java/br/com/ctcore/billing/NextChargeAdjustIT.java` (`cancelsTheNext` cancela abril pela rota `POST .../next-charge/cancel`, com o `Clock` do Spring fixo em 20/03/2027 por `@MockitoSpyBean`, `instant()` e `withZone()`; confere 200 e `referenceMonth` 2027-04-01). Código de produção sem mudança. Prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=NextChargeAdjustIT,NextChargeIsolationIT` → 6 passaram; no relatório JaCoCo desta execução `ChargeController.java` L97 = `fc` (coberta). O `jacoco:check` dessa execução parcial reprova por rodar só 2 ITs (esperado); os 100% do pacote ficam para o `mvnw verify` completo do CI.
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_ESPEC — 03/12/2026, estado 4cd3a51ccb4d20de71896390a55fe7b2dc9ce720
@@ -227,8 +231,34 @@ Achados:
 
 Vencimento passa a ser único por unidade (`dueDay`, padrão 10, entre 5 e 28), e a geração mensal roda no dia 1º às 02:00 de Brasília e cria só o mês corrente. Saem a geração antecipada (advance e prévia de meses futuros), a troca de vencimento por cobrança (`PATCH next-charge`), a escolha de dia na matrícula e na transferência (a matrícula calcula a segunda cobrança pela RN-MAT-22, e a transferência mostra o dia da unidade de destino como texto) e as colunas antigas de vencimento (migração V69, que converte as mensalidades por unidade).
 
-Verificação: rodada 2, OK, estado `53280f1d7ea06da1f461d5abd22c3bfe5557de9d`; a rodada 1 corrigiu o UC-12 passo 2 na especificação (D11). Testes: `mvnw test` 180 verdes; 28 ITs do item verdes; frontend `lint`, `typecheck`, `build` e `npm test` (3248) verdes; e2e de matrícula, alunos e configuração da unidade (9) verdes; visual de 28 casos verde, sem regerar referências.
+Verificação: rodada 3, OK, estado `281952394b2d30f368d9b09e9f225e9aa7fa0644` (a rodada 1 corrigiu o UC-12 passo 2 na especificação, D11; a rodada 3 é a correção do CI de `billing`). Testes: `mvnw test` 180 verdes; 28 ITs do item verdes (incluindo `NextChargeAdjustIT`); frontend `lint`, `typecheck`, `build` e `npm test` (3248) verdes; e2e de matrícula, alunos e configuração da unidade (9) verdes; visual de 28 casos verde, sem regerar referências.
 
 Decisões que quem lê precisa saber: a prévia mostra só o próximo dia 1º e a troca de vencimento some (D4, D9); o passo 2 do UC-12 foi ajustado na especificação para não citar mais os próximos dias. Sugestões opcionais da verificação não aplicadas: o fuso do ramo sem alcance de `MonthlyGeneration.preview` (só afeta a prévia vazia perto da virada do mês) e o momento em que `UnitPaymentsTab` mostra o erro do dia.
 
 Limitações: os demais e2e (`comprovantes`, `estado-no-endereco`, `pagamento`, `portal-pedidos`) ainda enviam `dueDay: 5` na matrícula; a API ignora o campo, então não quebram, e fica registrado.
+
+Falha do CI (PR #833, run 47255942094, job `backend`, `./mvnw -B verify`): todos os testes passaram; o `jacoco:check` reprovou o pacote `br.com.ctcore.billing`: "Rule violated for package br.com.ctcore.billing: lines covered ratio is 0.99, but expected minimum is 1.00" (regra de 100% do AGENTS.md). Causa: a linha sem cobertura era `ChargeController.java:97` (`cancelNext`); o `cancelsTheNext` do `NextChargeAdjustIT` chamava o cancelamento só por serviço, então a rota só era exercitada em casos de erro. Categoria: produto (teste do item). CI pegou o que o local não pegou: cobertura JaCoCo 100% de `billing`, medida só pelo `mvnw verify` completo (a regressão local reduzida não roda JaCoCo). Correção na rodada 3 (ver Verificação); o commit da correção vai para o mesmo PR #833.
+
+### Rodada 3 — OK — 04/12/2026, estado 281952394b2d30f368d9b09e9f225e9aa7fa0644
+
+Diff desde a rodada 2 (`git diff 53280f1d… 28195239…`): `backend/src/test/java/br/com/ctcore/billing/NextChargeAdjustIT.java` (correção da falha do CI: `cancelsTheNext` cancela abril pela rota `POST .../next-charge/cancel`, com o `Clock` do Spring fixo por `@MockitoSpyBean` em 20/03/2027, e confere 200 e `referenceMonth` 2027-04-01), `specs/backlog.md` (651 → feito) e este arquivo. Código de produção sem mudança.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA10 | PASSOU | mantido da rodada 1 (código igual); testes repetidos nesta rodada, todos verdes (abaixo) |
+| CA11 | PASSOU | `NextChargeAdjustIT` "#651 CA11" agora pela rota com relógio do servidor fixo (200, `referenceMonth` 2027-04-01, mensalidade cancelada com motivo, tarefa de 01/04 não recria) e "#651 CA11 (D5)" (409 sem gravar); verde no IT abaixo. Cobre a linha `ChargeController.cancelNext` que o `jacoco:check` do CI acusou (100% de `billing` confirmado só pelo `mvnw verify` completo do CI) |
+| CA12 a CA16 | PASSOU | mantido das rodadas 1 e 2 (código e especificação iguais); testes repetidos nesta rodada, todos verdes |
+
+Achado da entrega (CI, JaCoCo de `billing` em 0,99): corrigido no teste, conforme "Correção da entrega"; `Clock` espião com `instant()` e `withZone()` fixos (relógio injetado, sem "hoje"); o espião volta ao real depois de cada teste (padrão do `@MockitoSpyBean`).
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test` → BUILD SUCCESS, 180 testes, 0 falhas.
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=<os mesmos 28 ITs da rodada 2> -Djacoco.skip=true` → BUILD SUCCESS, 183 testes, 0 falhas (inclui `NextChargeAdjustIT`). Back-end: 10 min.
+- `frontend/`: `npm run lint` → 0; `npm run typecheck` → 0; `npm run build` → 0; `npm test` → 287 arquivos, 3248 testes passaram.
+- `npm run e2e -- e2e/matricula.spec.ts e2e/alunos.spec.ts e2e/configuracao-unidade.spec.ts` → 9 passaram.
+- `npm run test:visual:docker -- -g "cobrancas-previa|configuracoes-unidade-pagamentos|matricula-vencimento|matricula-resumo|matricula-concluida|aluno-transferir-modalidade" --workers=2` (sem `--update-snapshots`) → 28 passaram: `cobrancas-previa` 4/4, `configuracoes-unidade-pagamentos` 4/4, `configuracoes-unidade-pagamentos-desconectado` 4/4, `matricula-vencimento` 4/4, `matricula-resumo` 4/4, `matricula-concluida` 4/4, `aluno-transferir-modalidade` 4/4. Docker: `docker images -q` igual antes e depois; nenhum container de prova deixado.
+- Segue o padrão de rotas e telas: `shell.test.ts`, `noInternalAnchors.test.ts`, `routePattern.test.ts` verdes no `npm test`; e2e da matrícula e da transferência dentro da moldura.
+
+Achados:
+- nenhum obrigatório.
+- sugestões das rodadas anteriores (fuso no ramo sem alcance de `MonthlyGeneration.preview`; momento do erro em `UnitPaymentsTab`) continuam opcionais, sem mudança.

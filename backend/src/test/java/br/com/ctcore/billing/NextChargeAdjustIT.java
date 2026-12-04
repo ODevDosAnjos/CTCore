@@ -1,6 +1,9 @@
 package br.com.ctcore.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -30,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RN-COB-02 (RF-COB-03), #651 D5: cancelar pela prévia só a mensalidade do mês seguinte, antes de a tarefa gerá-la; relógio fixo em 20/03/2027. */
@@ -44,6 +48,7 @@ class NextChargeAdjustIT extends OrganizationBase {
     @Autowired ScopedAudit scopedAudit;
     @Autowired ChargeActions actions;
     @Autowired ObjectMapper json;
+    @MockitoSpyBean Clock clock;
 
     @AfterEach
     void clean() {
@@ -108,7 +113,7 @@ class NextChargeAdjustIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("#651 CA11: cancela abril com motivo, leva o ponteiro a maio e a tarefa de 01/04 não a recria; motivo inválido é 400")
+    @DisplayName("#651 CA11: cancela abril com motivo pela rota (relógio do servidor fixo), leva o ponteiro a maio e a tarefa de 01/04 não a recria; motivo inválido é 400")
     void cancelsTheNext() throws Exception {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
@@ -119,8 +124,11 @@ class NextChargeAdjustIT extends OrganizationBase {
         assertThat(charges(row)).isZero();
         assertThat(audits(t, "charge.canceled")).isZero();
 
-        var ok = cancelAt(row, admin, "OTHER", " Aluno viajando ", REF.toString());
-        assertThat(ok.referenceMonth()).isEqualTo(REF);
+        doReturn(Instant.parse(NOW)).when(clock).instant();
+        doAnswer(call -> Clock.fixed(Instant.parse(NOW), call.getArgument(0))).when(clock).withZone(any());
+        var ok = cancel(row, "{\"reason\":\"OTHER\",\"reasonText\":\" Aluno viajando \",\"referenceMonth\":\"" + REF + "\"}", admin);
+        assertThat(ok.getStatus()).isEqualTo(200);
+        assertThat(json.readTree(ok.getContentAsString()).get("referenceMonth").asText()).isEqualTo(REF.toString());
         var charge = adminJdbc().queryForMap("select status, reason, reference_month, due_on, canceled_by_account_id from charge where enrollment_modality_id = ?", row);
         assertThat(charge.get("status")).isEqualTo("CANCELED");
         assertThat(charge.get("reason")).isEqualTo("Aluno viajando");
