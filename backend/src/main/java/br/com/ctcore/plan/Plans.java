@@ -36,7 +36,7 @@ import org.springframework.stereotype.Service;
 public class Plans {
     public record PlanCounts(int active, int inactive, int studentsUsing, Long minValueCents, Long maxValueCents) {}
 
-    public record BenefitSummary(int active, int high) {}
+    public record BenefitSummary(int active) {}
 
     public record Summary(PlanCounts plans, BenefitSummary benefits) {}
 
@@ -230,9 +230,9 @@ public class Plans {
                 + "where em.organization_id = :org and em.status = 'ACTIVE'" + filter).params(params).query(Integer.class).single();
     }
 
-    /** Benefícios ativos não vencidos e, entre eles, os altos (RN-BEN-06), no alcance da consulta. */
+    /** Benefícios ativos não vencidos, no alcance da consulta. */
     BenefitSummary benefits(Scope scope) {
-        if (scope.unitIds() != null && scope.unitIds().isEmpty()) return new BenefitSummary(0, 0);
+        if (scope.unitIds() != null && scope.unitIds().isEmpty()) return new BenefitSummary(0);
         Map<String, Object> params = new HashMap<>();
         params.put("org", scope.organizationId());
         String filter = "";
@@ -240,8 +240,7 @@ public class Plans {
             filter = " and b.unit_id in (:units)";
             params.put("units", scope.unitIds());
         }
-        String sql = "select count(*), count(*) filter (where " + Benefits.HIGH_SQL + ") from " + Benefits.FROM_SQL
-                + " where b.organization_id = :org and " + Benefits.STATUS_SQL + " = 'ACTIVE'" + filter;
-        return transactions.execute(() -> jdbc.sql(sql).params(params).query((rs, n) -> new BenefitSummary(rs.getInt(1), rs.getInt(2))).single());
+        String sql = "select count(*) from " + Benefits.FROM_SQL + " where b.organization_id = :org and " + Benefits.STATUS_SQL + " = 'ACTIVE'" + filter;
+        return transactions.execute(() -> jdbc.sql(sql).params(params).query((rs, n) -> new BenefitSummary(rs.getInt(1))).single());
     }
 }

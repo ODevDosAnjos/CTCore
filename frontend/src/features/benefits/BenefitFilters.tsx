@@ -3,7 +3,7 @@ import type { FilterSection } from "@/components/query/FilterMenu";
 import { QuickFilters } from "@/components/ui/quick-filters";
 import { BENEFIT_VIEWS, useBenefitModalities } from "./useBenefits";
 
-const COUNT_KEY = { ACTIVE: "active", HIGH: "high", CLOSED: "closed" } as const;
+const COUNT_KEY = { ACTIVE: "active", CLOSED: "closed" } as const;
 
 // Filtros de Financeiro › Benefícios (RF-BEN-01, RNF-51): tipo e modalidade aceitam vários valores; a situação são as abas e a unidade vem da barra.
 export function useBenefitSections(): FilterSection[] {

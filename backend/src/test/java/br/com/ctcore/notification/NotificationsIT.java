@@ -120,12 +120,11 @@ class NotificationsIT extends OrganizationBase {
         assertThat(count(coordinator, "PAYMENT_RECEIVED")).isEqualTo(1);
         assertThat(count(adminA, "PAYMENT_RECEIVED")).isEqualTo(2);
 
-        notifications.publish(t.orgId(), t.unitId(), NotificationType.HIGH_BENEFIT, "benefit", UUID.randomUUID(), Map.of());
+        notifications.publish(t.orgId(), t.unitId(), NotificationType.INVITE_PENDING, "invite", UUID.randomUUID(), Map.of());
         notifications.publish(t.orgId(), null, NotificationType.INVITE_PENDING, "invite", UUID.randomUUID(), Map.of());
-        assertThat(count(coordinator, "HIGH_BENEFIT")).isEqualTo(1);
-        assertThat(count(coordinator, "INVITE_PENDING")).isEqualTo(1);
+        assertThat(count(coordinator, "INVITE_PENDING")).isEqualTo(2);
         for (var no : List.of(adminA, adminB, ended, teacher)) {
-            assertThat(count(no, "HIGH_BENEFIT") + count(no, "INVITE_PENDING")).isZero();
+            assertThat(count(no, "INVITE_PENDING")).isZero();
         }
     }
 

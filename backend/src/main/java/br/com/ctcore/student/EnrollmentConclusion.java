@@ -55,7 +55,7 @@ public class EnrollmentConclusion {
     /** RN-MAT-22: a segunda cobrança é a do primeiro mês cujo vencimento fica a pelo menos 15 dias da matrícula. */
     static final int MIN_SECOND_DAYS = 15;
 
-    public record BenefitInput(String type, BigDecimal value, String reason, String reasonText, LocalDate validUntil, UUID teacherId) {}
+    public record BenefitInput(String type, BigDecimal value, String reason, String reasonText, LocalDate validUntil) {}
 
     public record OriginInput(UUID levelId, Integer degree, LocalDate achievedOn, String proofKey) {}
 
@@ -223,8 +223,7 @@ public class EnrollmentConclusion {
                 UnitRow unit = unitRows.computeIfAbsent(m.unitId(), id -> unit(org, id));
                 if (m.benefit() != null) {
                     BenefitInput b = m.benefit();
-                    benefits.grant(who, new BenefitWrite.Input(studentId, added.rowIds().get(i), b.type(), b.value(), b.reason(), b.reasonText(), b.validUntil(),
-                            false, b.teacherId()), ip);
+                    benefits.grant(who, new BenefitWrite.Input(studentId, added.rowIds().get(i), b.type(), b.value(), b.reason(), b.reasonText(), b.validUntil()), ip);
                 }
                 if (m.origin() != null) registerOrigin(who, studentId, m, unit, ip);
             }

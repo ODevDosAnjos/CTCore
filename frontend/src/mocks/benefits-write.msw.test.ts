@@ -26,7 +26,8 @@ describe("conceder benefício x OpenAPI (RF-BEN-02, CA15)", () => {
   it("o contrato declara as rotas, os esquemas e o selo Bolsista", () => {
     expect(Object.keys(openapi.paths["/benefits"].post.responses)).toEqual(expect.arrayContaining(["201", "400", "401", "403", "404", "409"]));
     expect(Object.keys(openapi.paths["/benefits/preview"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
-    expect(openapi.components.schemas.BenefitPreview.required).toEqual(["plan", "current", "newMonthlyValueCents", "effectiveFrom", "replaces", "high"]);
+    expect(openapi.components.schemas.BenefitPreview.required).toEqual(["plan", "current", "newMonthlyValueCents", "effectiveFrom"]);
+    expect(Object.keys(openapi.paths["/benefits/{id}"].put.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409"]));
     expect(openapi.components.schemas.StudentSeal.enum).toContain("SCHOLARSHIP");
   });
 
@@ -40,11 +41,11 @@ describe("conceder benefício x OpenAPI (RF-BEN-02, CA15)", () => {
   it("preview: 30%, R$ 50, R$ 200 e 100% sobre R$ 150; não grava", async () => {
     await login("ana@exemplo.com");
     const row = await enroll();
-    const cases: [string, number, number, boolean][] = [["PERCENT", 30, 10500, false], ["AMOUNT", 5000, 10000, false], ["AMOUNT", 15000, 0, true], ["PERCENT", 100, 0, true]];
-    for (const [type, value, monthly, high] of cases) {
+    const cases: [string, number, number][] = [["PERCENT", 30, 10500], ["AMOUNT", 5000, 10000], ["AMOUNT", 15000, 0], ["PERCENT", 100, 0]];
+    for (const [type, value, monthly] of cases) {
       const p = await (await send("POST", "/benefits/preview", body(row, { type, value }))).json();
       expect(Object.keys(p).sort()).toEqual([...openapi.components.schemas.BenefitPreview.required].sort());
-      expect(p).toMatchObject({ newMonthlyValueCents: monthly, high, replaces: false, current: null, plan: { valueCents: 15000 } });
+      expect(p).toMatchObject({ newMonthlyValueCents: monthly, current: null, plan: { valueCents: 15000 } });
       expect(p.effectiveFrom).toMatch(/^\d{4}-\d{2}$/);
     }
     expect((await (await send("GET", "/benefits")).json()).total).toBe(5);
@@ -61,7 +62,7 @@ describe("conceder benefício x OpenAPI (RF-BEN-02, CA15)", () => {
     expect((await send("POST", "/benefits", body(row, { type: "AMOUNT", value: 15000 }))).status).toBe(201);
   });
 
-  it("concede (201 no formato da lista), 409 sem confirmação, substitui com replaceExisting e dá o selo Bolsista", async () => {
+  it("concede (201 no formato da lista) e dá o selo Bolsista; o segundo na modalidade dá 409 (RN-BEN-01)", async () => {
     await login("ana@exemplo.com");
     const row = await enroll();
     const created = await send("POST", "/benefits", { ...body(row), grantedBy: "Invasor" });
@@ -73,17 +74,34 @@ describe("conceder benefício x OpenAPI (RF-BEN-02, CA15)", () => {
     expect(list.total).toBe(6);
     expect((await (await send("GET", "/students?seal=SCHOLARSHIP")).json()).items.map((s: { name: string }) => s.name)).toEqual(["Aluno Adulto Fictício"]);
 
-    const conflict = await send("POST", "/benefits", body(row, { type: "AMOUNT", value: 5000 }));
-    expect(conflict.status).toBe(409);
+    expect(first.modalityRowId).toBe(row);
+    for (const over of [{ type: "AMOUNT", value: 5000 }, { type: "AMOUNT", value: 5000, replaceExisting: true }]) {
+      expect((await send("POST", "/benefits", body(row, over))).status).toBe(409);
+    }
     const preview = await (await send("POST", "/benefits/preview", body(row, { type: "AMOUNT", value: 5000 }))).json();
-    expect(preview).toMatchObject({ replaces: true, current: { id: first.id, value: 30 } });
-    const replaced = await send("POST", "/benefits", body(row, { type: "AMOUNT", value: 5000, replaceExisting: true }));
-    expect(replaced.status).toBe(201);
+    expect(preview).toMatchObject({ current: { id: first.id, value: 30 } });
     const after = await (await send("GET", "/benefits?status=ACTIVE")).json();
-    expect(after.items.filter((b: { student: { id: string } }) => b.student.id === ADULT)).toHaveLength(1);
-    expect((await send("GET", "/benefits?status=ENDED")).status).toBe(200);
-    // só desconto em reais: o selo some
-    expect((await (await send("GET", "/students?seal=SCHOLARSHIP")).json()).items).toEqual([]);
+    expect(after.items.filter((b: { student: { id: string } }) => b.student.id === ADULT)).toMatchObject([{ id: first.id, value: 30 }]);
+  });
+
+  it("RF-BEN-03: edita tipo, valor, validade e motivo (200, mesmo id); 400 acima do plano; encerrado 409; Professor 403; inexistente 404", async () => {
+    await login("ana@exemplo.com");
+    const row = await enroll();
+    const first = await (await send("POST", "/benefits", body(row))).json();
+    const edit = { type: "AMOUNT", value: 5000, validUntil: "2999-12-31", reason: "PROMOTION" };
+    const bad = await send("PUT", `/benefits/${first.id}`, { ...edit, value: 15001 });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).fields[0].field).toBe("value");
+    const ok = await send("PUT", `/benefits/${first.id}`, edit);
+    expect(ok.status).toBe(200);
+    const edited = await ok.json();
+    expect(Object.keys(edited).sort()).toEqual([...openapi.components.schemas.BenefitRow.required].sort());
+    expect(edited).toMatchObject({ id: first.id, modalityRowId: row, type: "AMOUNT", value: 5000, validUntil: "2999-12-31", reason: "PROMOTION", monthlyValueCents: 10000, status: "ACTIVE" });
+    expect((await send("PUT", "/benefits/00000000-0000-0000-0000-00000000ffff", edit)).status).toBe(404);
+    await send("POST", `/benefits/${first.id}/end`, { reason: "CONDITION_CHANGED" });
+    expect((await send("PUT", `/benefits/${first.id}`, edit)).status).toBe(409);
+    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
+    expect((await send("PUT", `/benefits/${first.id}`, edit)).status).toBe(403);
   });
 
   it("recusas: 400 com o campo, 404 de aluno e modalidade desconhecidos", async () => {

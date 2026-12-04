@@ -1,4 +1,4 @@
-import { AlertTriangle, Banknote, Cake, FileText, Gift, Lock, Mail, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Banknote, Cake, FileText, Lock, Mail, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { hrefOf } from "@/routes";
 import type { Tone } from "@/components/ui/status-tone";
 import type { AppNotification, NotificationType } from "./useNotifications";
@@ -8,7 +8,6 @@ export function notificationTarget(n: Pick<AppNotification, "type" | "refType" |
   const student = n.refType === "student" && n.refId ? hrefOf("studentRecord", { id: n.refId }) : hrefOf("students");
   const routes: Record<NotificationType, string> = {
     PAYMENT_RECEIVED: hrefOf("collections"),
-    HIGH_BENEFIT: hrefOf("benefits"),
     STUDENT_MAJORITY: student,
     EMAIL_PROBLEM: student,
     INVITE_PENDING: hrefOf("administrators"),
@@ -33,7 +32,6 @@ export function relativeTime(createdAt: string, now: Date = new Date()): { key: 
 // Canvas: quadrado de 32 px colorido por tipo (pagamento verde, comprovante azul, pedido amarelo, problema vermelho, demais neutro).
 export const NOTIFICATION_LOOK: Record<NotificationType, { icon: LucideIcon; tone: Tone }> = {
   PAYMENT_RECEIVED: { icon: Banknote, tone: "ok" },
-  HIGH_BENEFIT: { icon: Gift, tone: "neutral" },
   STUDENT_MAJORITY: { icon: Cake, tone: "neutral" },
   EMAIL_PROBLEM: { icon: Mail, tone: "danger" },
   INVITE_PENDING: { icon: UserPlus, tone: "neutral" },

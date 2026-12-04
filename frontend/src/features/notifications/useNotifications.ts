@@ -4,7 +4,6 @@ import { api, ApiError } from "@/lib/api";
 // Espelham Notification, NotificationList e NotificationPreferences do OpenAPI (docs/openapi.yaml).
 export type NotificationType =
   | "PAYMENT_RECEIVED"
-  | "HIGH_BENEFIT"
   | "STUDENT_MAJORITY"
   | "EMAIL_PROBLEM"
   | "INVITE_PENDING"

@@ -14,7 +14,7 @@ export type Caso = {
   dias?: boolean; // #474: antes do print, lança os dias sem aula e ignora os feriados que o canvas mostra (o MSW começa sem dias)
   titularInativo?: boolean; // #475: antes do print, a turma 607 (Jiu-Jitsu Manhã) responde com o titular inativo; só no caso, sem mexer no cenário compartilhado
   planosCanvas?: boolean; // #480: antes de abrir a tela, a Coordenação enxerga só a unidade "Tijuca" com os quatro planos ativos e o desativado do canvas e o resumo 4 e 14 (o cenário compartilhado tem mais planos)
-  beneficios?: "lista" | "davi" | "marina"; // #481: antes de abrir a tela, a unidade "Tijuca" e os cinco benefícios do canvas (14, 2 e 9); davi e marina põem o aluno, a matrícula, o resumo e o professor das janelas
+  beneficios?: "lista" | "davi" | "marina"; // #481: antes de abrir a tela, a unidade "Tijuca" e os cinco benefícios do canvas (14 e 9); davi e marina põem o aluno, a matrícula e o resumo das janelas (marina já tem benefício)
   organizacaoCanvas?: boolean; // #482: antes de abrir a tela, a organização "Academia Leão" do canvas (Marcos Leão, regras 30, 12, 6, 2 e "Depende do plano") e a Administradora Carla Mendes (Tijuca e Barra) na lista de quem pode receber a coordenação
   unidadeCanvas?: "conectada" | "desconectada"; // #483: antes de abrir a tela, a unidade "Tijuca" do canvas (dados, taxas, modalidades com turmas e planos) com a conta do Mercado Pago conectada ou desconectada
   unidadesCanvas?: "lista" | "unica"; // #484: antes de abrir a tela, a lista de unidades do canvas (Tijuca, Barra e Méier desativada) ou só a unidade única; a Barra tem 83 alunos e 5 turmas ativos
@@ -48,7 +48,7 @@ const reduzido = "reduzido@exemplo.com"; // Aluno sem modalidade ativa, portal r
 // #469: aluno fictício adulto (Carla, só com Judô, do MSW) e os passos que preenchem a etapa 2
 const matriculaRota = "/alunos/nova-matricula?aluno=00000000-0000-0000-0000-000000000722";
 // #481: o aluno do canvas na janela Conceder benefício (o MSW do caso devolve só ele na busca)
-const escolhaDavi: Passo[] = [{ preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Davi"] }, { clicar: "Davi Nogueira" }, { escolher: ["Modalidade", "Jiu-Jitsu"] }];
+const escolhaDavi: Passo[] = [{ preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Davi"] }, { clicar: "Davi Nogueira" }, { escolher: ["Unidade", "Tijuca"] }, { escolher: ["Modalidade", "Jiu-Jitsu"] }];
 const modalidade: Passo[] = [{ escolher: ["Unidade", "Centro"] }, { escolher: ["Modalidade", "Jiu-Jitsu"] }, { escolher: ["Turma principal", "Jiu-Jitsu Adulto"] }, { escolher: ["Plano", "Jiu-Jitsu Livre"] }];
 
 // #746: a unidade "Tijuca" do `unidadeCanvas` é a Unidade Sul do MSW, de id fixo.
@@ -231,8 +231,9 @@ export const casos: Caso[] = [
   { nome: "plano-desativar", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Jiu-Jitsu · Livre · Adulto" }, { clicar: "Desativar plano" }] },
   { nome: "plano-desativado", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Jiu-Jitsu · 2x por semana · Adulto" }], aguardar: "#plan-history-title" },
   { nome: "beneficio-conceder", rota: "/beneficios", perfil: ana, beneficios: "davi", passos: [{ clicar: "Conceder benefício" }, ...escolhaDavi, { preencher: ["Percentual", "70"] }, { preencher: ["Validade", "2026-12-31"] }, { escolher: ["Motivo *", "Bolsa atleta"] }] },
-  { nome: "beneficio-substituir", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Conceder benefício" }, { preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Marina" ] }, { clicar: "Marina Teixeira" }, { escolher: ["Modalidade", "Jiu-Jitsu"] }, { preencher: ["Percentual", "50"] }, { escolher: ["Motivo *", "Professor da academia"] }, { clicar: "Conceder benefício" }] },
-  { nome: "beneficio-encerrar", rota: "/beneficios", perfil: ana, beneficios: "lista", passos: [{ clicar: "Encerrar o benefício de Marina Teixeira" }, { escolher: ["Motivo *", "Mudança de condição"] }] },
+  { nome: "beneficio-ja-tem", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Conceder benefício" }, { preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Marina"] }, { clicar: "Marina Teixeira" }, { escolher: ["Unidade", "Tijuca"] }, { escolher: ["Modalidade", "Jiu-Jitsu"] }] },
+  { nome: "beneficio-editar", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Editar o benefício de Marina Teixeira" }] },
+  { nome: "beneficio-encerrar", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Editar o benefício de Marina Teixeira" }, { clicar: "Encerrar benefício" }, { escolher: ["Motivo *", "Mudança de condição"] }] },
   // Cobranças, comunicação, notificações e pedidos (#422). Janelas abrem pelos passos.
   // Sem caso: recusar pedido e recusar comprovante (o MSW não tem pedido nem comprovante em aberto), recibo público (o MSW começa sem recibo, o código nasce no pagamento), painel da cobrança, registrar pagamento, cancelar, alterar vencimento e renegociar (id gerado ou fluxo longo), lembrete (seleção em lote) e imagem do comprovante; GM* são as mesmas telas a 390 px (D1).
   { nome: "cobranca-avulsa", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Nova cobrança" }] },

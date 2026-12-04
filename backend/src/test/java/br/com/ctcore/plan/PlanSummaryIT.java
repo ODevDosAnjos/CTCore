@@ -79,7 +79,7 @@ class PlanSummaryIT extends OrganizationBase {
         assertThat(plans.get("maxValueCents").asLong()).isEqualTo(30000);
         assertThat(plans.get("studentsUsing").asInt()).isZero();
         assertThat(body(r).get("benefits").get("active").asInt()).isZero();
-        assertThat(body(r).get("benefits").get("high").asInt()).isZero();
+        assertThat(body(r).get("benefits").has("high")).isFalse();
 
         var empty = body(get("", who(tenant(), Role.COORDINATOR))).get("plans");
         assertThat(empty.get("active").asInt()).isZero();
@@ -114,7 +114,7 @@ class PlanSummaryIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA9: benefícios do resumo contam só ativos não vencidos e, entre eles, os altos; Administrador conta só a unidade dele")
+    @DisplayName("CA9: benefícios do resumo contam só ativos não vencidos (sem benefício alto, #654); Administrador conta só a unidade dele")
     void benefitCounts() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
@@ -143,10 +143,8 @@ class PlanSummaryIT extends OrganizationBase {
         }
         var coord = body(get("", who(t, Role.COORDINATOR))).get("benefits");
         assertThat(coord.get("active").asInt()).isEqualTo(4);
-        assertThat(coord.get("high").asInt()).isEqualTo(3);
         var admin = body(get("", who(t, Role.ADMINISTRATOR))).get("benefits");
         assertThat(admin.get("active").asInt()).isEqualTo(3);
-        assertThat(admin.get("high").asInt()).isEqualTo(2);
         adminJdbc().update("delete from benefit");
         for (String table : new String[] {"enrollment_modality", "enrollment", "student", "training_class", "teacher", "unit_modality", "organization_modality"}) {
             adminJdbc().update("delete from " + table);

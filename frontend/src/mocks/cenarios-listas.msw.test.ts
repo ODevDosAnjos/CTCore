@@ -33,11 +33,11 @@ describe("cenário da agenda e das listas (#449)", () => {
     expect(t.items.some((x: { status: string; access: string }) => x.status === "ACTIVE" && x.access === "ACTIVE")).toBe(true);
   });
 
-  it("CA17: benefícios com alto, encerrado e vencido", async () => {
-    const b = (await get("/benefits")) as { high: boolean; status: string }[] | { items: { high: boolean; status: string }[] };
+  it("CA17: benefícios ativos, encerrado e vencido", async () => {
+    const b = (await get("/benefits")) as { status: string }[] | { items: { status: string }[] };
     const list = Array.isArray(b) ? b : b.items;
     expect(list.length).toBeGreaterThanOrEqual(5);
-    expect(list.some((x) => x.high)).toBe(true);
+    expect(list.some((x) => x.status === "ACTIVE")).toBe(true);
     expect(list.some((x) => x.status === "ENDED")).toBe(true);
     expect(list.some((x) => x.status === "EXPIRED")).toBe(true);
   });

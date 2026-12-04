@@ -248,6 +248,54 @@ class MigrationIT extends PostgresIT {
     }
 
     @Test
+    @DisplayName("#654 CA8: a V72 passa o desconto de professor a \"Professor da academia\", tira a coluna teacher_id e apaga e recusa HIGH_BENEFIT")
+    void v72BenefitRules() {
+        jdbc.execute("drop schema if exists v72_check cascade");
+        var config = Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .schemas("v72_check").createSchemas(true)
+                .locations("classpath:db/migration");
+        config.target("71").load().migrate();
+        UUID org = UUID.randomUUID();
+        UUID teacherBenefit = UUID.randomUUID();
+        UUID plain = UUID.randomUUID();
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
+            try (var st = c.createStatement()) {
+                // Só para montar o cenário: sem as chaves estrangeiras de matrícula, aluno, conta, professor e vínculo, que não importam aqui.
+                st.execute("set session_replication_role = replica");
+                st.execute("insert into v72_check.organization (id, name) values ('" + org + "', 'Academia Fictícia')");
+                String insert = "insert into v72_check.benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, "
+                        + "reason_code, granted_by_account_id, status, teacher_id) values ('%s', '" + org + "', gen_random_uuid(), gen_random_uuid(), "
+                        + "gen_random_uuid(), 'PERCENT', 30, %s, 'FAMILY', gen_random_uuid(), 'ACTIVE', %s)";
+                st.execute(insert.formatted(teacherBenefit, "'Texto antigo'", "gen_random_uuid()"));
+                st.execute(insert.formatted(plain, "null", "null"));
+                st.execute("insert into v72_check.notification (id, organization_id, link_id, type) values (gen_random_uuid(), '" + org
+                        + "', gen_random_uuid(), 'HIGH_BENEFIT')");
+                st.execute("set session_replication_role = origin");
+            }
+            return null;
+        });
+
+        config.target("72").load().migrate();
+
+        String row = "select concat_ws('|', reason_code, coalesce(reason, 'null'), status, type, value) from v72_check.benefit where id = ?";
+        assertThat(jdbc.queryForObject(row, String.class, teacherBenefit)).isEqualTo("ACADEMY_TEACHER|null|ACTIVE|PERCENT|30");
+        assertThat(jdbc.queryForObject(row, String.class, plain)).isEqualTo("FAMILY|null|ACTIVE|PERCENT|30");
+        assertThat(jdbc.queryForObject("select count(*) from v72_check.notification where type = 'HIGH_BENEFIT'", Integer.class)).isZero();
+        assertThat(jdbc.queryForList("select column_name from information_schema.columns "
+                + "where table_schema = 'v72_check' and table_name = 'benefit'", String.class)).contains("reason_code").doesNotContain("teacher_id");
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
+            try (var st = c.createStatement()) {
+                st.execute("set session_replication_role = replica");
+                assertThatThrownBy(() -> st.execute("insert into v72_check.notification (id, organization_id, link_id, type) values (gen_random_uuid(), '"
+                        + org + "', gen_random_uuid(), 'HIGH_BENEFIT')")).isInstanceOf(java.sql.SQLException.class).hasMessageContaining("notification_type_check");
+                st.execute("set session_replication_role = origin");
+            }
+            return null;
+        });
+    }
+
+    @Test
     @DisplayName("CA4: id uuid gerado pelo banco volta como UUID, diferente a cada linha")
     void uuidGeneratedByDatabase() {
         jdbc.execute("create table it_uuid (id uuid primary key default gen_random_uuid(), n int)");

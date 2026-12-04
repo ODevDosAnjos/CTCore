@@ -8,7 +8,6 @@ public enum NotificationType {
     PAYMENT_RECEIVED(Audience.UNIT_ADMINS, false),
     STUDENT_MAJORITY(Audience.UNIT_ADMINS, false),
     EMAIL_PROBLEM(Audience.UNIT_ADMINS, false),
-    HIGH_BENEFIT(Audience.COORDINATORS, false),
     INVITE_PENDING(Audience.COORDINATORS, false),
     CLOSURE_REQUEST(Audience.COORDINATORS, true),
     MP_DISCONNECTED(Audience.COORDINATORS, true),

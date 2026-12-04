@@ -7,7 +7,7 @@ from (values
     (1, 3, md5('ctcore-seed-unit-1')::uuid, 'PAYMENT_RECEIVED', 'charge', '{"studentName":"Paulo Henrique Souza","amountCents":15000}', '1 hour', false),
     (2, 3, md5('ctcore-seed-unit-1')::uuid, 'EMAIL_PROBLEM', 'student', '{"studentName":"Letícia Azevedo"}', '3 days', false),
     (3, 3, md5('ctcore-seed-unit-1')::uuid, 'STUDENT_MAJORITY', 'student', '{"studentName":"Sofia Barbosa"}', '5 days', true),
-    (4, 1, null::uuid, 'HIGH_BENEFIT', 'benefit', '{"studentName":"Juliana Moreira Pires"}', '2 hours', false),
+    (4, 1, null::uuid, 'PORTAL_REQUEST', 'portal_request', '{"studentName":"Juliana Moreira Pires"}', '2 hours', false),
     (5, 1, null::uuid, 'INVITE_PENDING', 'invite', '{"personName":"Henrique Valadares"}', '4 days', false),
     (6, 1, null::uuid, 'INVITE_PENDING', 'invite', '{"personName":"Isabela Menezes"}', '12 days', false),
     (7, 3, md5('ctcore-seed-unit-1')::uuid, 'CLOSURE_REQUEST', 'portal_request', '{"studentName":"Rafael Santos"}', '30 minutes', false),

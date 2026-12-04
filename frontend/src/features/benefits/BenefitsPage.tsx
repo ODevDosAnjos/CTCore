@@ -8,7 +8,6 @@ import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { usePermissions } from "@/features/permissions/usePermissions";
@@ -16,7 +15,7 @@ import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { BenefitTabs, useBenefitSections } from "./BenefitFilters";
 import { untilMonth, valueText } from "./benefitFormat";
-import { EndBenefitDialog } from "./EndBenefitDialog";
+import { EditBenefitDialog } from "./EditBenefitDialog";
 import { GrantBenefitDialog } from "./GrantBenefitDialog";
 import { fetchBenefits, type BenefitRow } from "./useBenefits";
 
@@ -28,10 +27,9 @@ function validity(t: TFunction, r: BenefitRow) {
 }
 
 
-// RF-BEN-01, RF-BEN-02, RF-BEN-03: abas por situação, tabela de benefícios, "Conceder benefício" e "Encerrar". A barreira de dados é o servidor.
+// RF-BEN-01, RF-BEN-02, RF-BEN-03: abas por situação, tabela de benefícios, "Conceder benefício" e "Editar" (o encerramento fica dentro da edição). A barreira de dados é o servidor.
 function Content() {
   const { t } = useTranslation();
-  const toast = useToast();
   const narrow = useBelowSm();
   const { permissions } = usePermissions();
   const canGrant = !!permissions && permissions.BENEFITS !== "NONE";
@@ -39,7 +37,7 @@ function Content() {
   const all = !scope.selected || scope.selected === ALL;
   const unitId = all ? undefined : (scope.selected ?? undefined);
   const [granting, setGranting] = useState(false);
-  const [ending, setEnding] = useState<BenefitRow>();
+  const [editing, setEditing] = useState<BenefitRow>();
   const [version, setVersion] = useState(0);
   const fetchPage = useCallback((q: Query) => fetchBenefits(q, unitId), [unitId]);
   const reload = () => setVersion((n) => n + 1);
@@ -51,33 +49,28 @@ function Content() {
         {t("benefits.grant.button")}
       </Button>
     );
-  const endButton = (r: BenefitRow) =>
-    canGrant && r.status === "ACTIVE" ? (
-      <Button type="button" variant="ghost" className="min-h-11 px-2 font-medium" aria-label={t("benefits.end.buttonFor", { name: r.student.name })} onClick={() => setEnding(r)}>
-        {t("benefits.end.button")}
+  // D7: ativo e vencido (não encerrados) têm "Editar"; o encerrado não tem ação.
+  const editButton = (r: BenefitRow) =>
+    canGrant && r.status !== "ENDED" ? (
+      <Button type="button" variant="ghost" className="min-h-11 px-2 font-medium" aria-label={t("benefits.edit.buttonFor", { name: r.student.name })} onClick={() => setEditing(r)}>
+        {t("benefits.edit.button")}
       </Button>
     ) : null;
   const status = (r: BenefitRow) => <span className="rounded-md border px-2 py-0.5 text-sm">{t(`benefits.statuses.${r.status}`)}</span>;
 
   const columns: Column<BenefitRow>[] = [
-    { key: "student", label: t("benefits.columns.student"), render: (r) => <PersonRow name={r.student.name} size="sm" secondary={all ? r.unit.name : undefined} /> },
+    { key: "student", label: t("benefits.columns.student"), render: (r) => <PersonRow name={r.student.name} size="sm" /> },
+    // D6: a unidade só aparece em "Todas as unidades".
+    ...(all ? [{ key: "unit", label: t("benefits.columns.unit"), render: (r: BenefitRow) => r.unit.name }] : []),
     { key: "modality", label: t("benefits.columns.modality"), render: (r) => r.modality.name },
+    { key: "plan", label: t("benefits.columns.plan"), render: (r) => r.plan.name },
     { key: "type", label: t("benefits.columns.type"), render: (r) => t(`benefits.types.${r.type}`) },
-    {
-      key: "value",
-      label: t("benefits.columns.value"),
-      render: (r) => (
-        <span className="flex flex-col">
-          <span>{valueText(r)}</span>
-          {r.high && <span className="text-xs text-muted-foreground">{t("benefits.highBadge")}</span>}
-        </span>
-      ),
-    },
+    { key: "value", label: t("benefits.columns.value"), render: (r) => valueText(r) },
     { key: "reason", label: t("benefits.columns.reason"), render: (r) => <span className="break-words">{reasonLabel(t, r.reason, r.reasonText)}</span> },
     { key: "grantedBy", label: t("benefits.columns.grantedBy"), render: (r) => r.grantedBy ?? "—" },
     { key: "validUntil", label: t("benefits.columns.validUntil"), render: (r) => validity(t, r) },
     { key: "status", label: t("benefits.columns.status"), render: status },
-    ...(canGrant ? [{ key: "actions", label: t("benefits.columns.actions"), hideLabel: true, render: endButton }] : []),
+    ...(canGrant ? [{ key: "actions", label: t("benefits.columns.actions"), hideLabel: true, render: editButton }] : []),
   ];
 
   const card = (r: BenefitRow) => (
@@ -87,15 +80,15 @@ function Content() {
       meta={
         <>
           <span>{[r.modality.name, all ? r.unit.name : ""].filter(Boolean).join(" · ")}</span>
+          <span>{r.plan.name}</span>
           <span>
             {t(`benefits.types.${r.type}`)} {valueText(r)}
-            {r.high ? ` · ${t("benefits.highBadge")}` : ""}
           </span>
           <span>{validity(t, r)}</span>
         </>
       }
       badge={status(r)}
-      action={endButton(r)}
+      action={editButton(r)}
     />
   );
 
@@ -119,11 +112,8 @@ function Content() {
         emptyAction={grantButton()}
       />
       {narrow && grantButton(true)}
-      {granting && <GrantBenefitDialog onClose={() => setGranting(false)} onDone={(replaced) => {
-        toast.success(t(replaced ? "benefits.replaced" : "benefits.granted"));
-        reload();
-      }} />}
-      {ending && <EndBenefitDialog benefit={ending} onClose={() => setEnding(undefined)} onDone={reload} />}
+      {granting && <GrantBenefitDialog onClose={() => setGranting(false)} onDone={reload} />}
+      {editing && <EditBenefitDialog benefit={editing} onClose={() => setEditing(undefined)} onDone={reload} />}
     </div>
   );
 }

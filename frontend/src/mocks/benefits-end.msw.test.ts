@@ -16,7 +16,8 @@ describe("encerrar benefício x OpenAPI (RF-BEN-03, CA12)", () => {
   it("o contrato declara a rota e o esquema", () => {
     expect(Object.keys(openapi.paths["/benefits/{id}/end"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409"]));
     expect(openapi.components.schemas.BenefitEndInput.required).toEqual(["reason"]);
-    expect(openapi.components.schemas.BenefitInput.allOf[1].properties.teacherId).toBeDefined();
+    // #654: sem desconto de professor nem substituição.
+    expect(Object.keys(openapi.components.schemas.BenefitInput.allOf[1].properties)).toEqual(["reason", "reasonText", "validUntil"]);
   });
 
   it("sem sessão 401; Professor 403", async () => {
