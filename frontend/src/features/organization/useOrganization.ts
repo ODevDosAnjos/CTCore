@@ -22,6 +22,10 @@ export interface OrganizationView {
   holderDocument: string | null;
   holderName: string | null;
   logoUrl: string | null;
+  website: string | null;
+  instagram: string | null;
+  facebook: string | null;
+  youtube: string | null;
   version: number;
   lastChange: LastChangeValue | null;
   rules: OrganizationRules;
@@ -31,6 +35,10 @@ export interface OrganizationUpdate {
   name: string;
   holderDocument: string | null;
   holderName: string | null;
+  website?: string | null;
+  instagram?: string | null;
+  facebook?: string | null;
+  youtube?: string | null;
   rules?: OrganizationRules;
 }
 

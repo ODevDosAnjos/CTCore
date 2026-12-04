@@ -39,7 +39,11 @@ class UnitSettingsIT extends UnitBase {
         var a = tenant();
         var unit = get(a, a.unitId(), coordinator(a));
         assertThat(fieldNames(unit)).containsExactlyInAnyOrder("id", "name", "shortName", "postalCode", "address", "city", "latitude", "longitude",
-                "phone", "email", "whatsapp", "cnpj", "legalName", "active", "timezone", "settings", "version", "lastChange");
+                "phone", "email", "whatsapp", "cnpj", "legalName", "active", "timezone", "settings", "version", "lastChange", "about", "instagram",
+                "openingHours", "coverPhoto", "photos");
+        assertThat(unit.path("openingHours").isArray() && unit.path("openingHours").isEmpty()).isTrue();
+        assertThat(unit.path("photos").isArray() && unit.path("photos").isEmpty()).isTrue();
+        assertThat(unit.path("coverPhoto").isNull()).isTrue();
         var s = unit.path("settings");
         assertThat(fieldNames(s)).containsExactlyInAnyOrder("dueDay", "enrollmentFeeEnabled", "enrollmentFeeCents", "feesCents", "pixKey",
                 "paymentAccount", "reminders", "teacherPermissions", "directoryEnabled", "trialLinkEnabled", "selfRegistrationLinkEnabled", "remindersEnabled", "remindersHour", "trialLimit");
@@ -385,6 +389,71 @@ class UnitSettingsIT extends UnitBase {
             org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
                     () -> adminJdbc().update("update unit set legal_name = ? where id = ?", bad, a.unitId()));
         }
+    }
+
+    private static ObjectNode period(ObjectNode body, int weekday, String start, String end) {
+        com.fasterxml.jackson.databind.node.ArrayNode hours = body.has("openingHours") ? (com.fasterxml.jackson.databind.node.ArrayNode) body.get("openingHours")
+                : body.putArray("openingHours");
+        hours.addObject().put("weekday", weekday).put("start", start).put("end", end);
+        return body;
+    }
+
+    private String publicData(Tenant t) {
+        return adminJdbc().queryForList("select about, instagram, opening_hours::text, version from unit where id = ?", t.unitId()).toString();
+    }
+
+    @Test
+    @DisplayName("#627 CA4 / CA5: Administrador grava apresentação de 300, Instagram e horário; GET relê em ordem; auditoria unit.update com antes e depois; omitido apaga")
+    void publicDataSaved() throws Exception {
+        var a = tenant();
+        var admin = who(a, Role.ADMINISTRATOR);
+        var body = payload().put("about", " " + "a".repeat(300) + " ").put("instagram", "https://instagram.com/unidade");
+        period(period(period(body, 1, "16:00", "22:00"), 1, "06:00", "12:00"), 3, "07:00", "09:00");
+        var saved = call(put(a.unitId(), body), admin).getResponse();
+        assertThat(saved.getStatus()).as(saved.getContentAsString()).isEqualTo(200);
+        var read = get(a, a.unitId(), admin);
+        assertThat(read).isEqualTo(body(saved));
+        assertThat(read.path("about").asText()).hasSize(300);
+        assertThat(read.path("instagram").asText()).isEqualTo("https://instagram.com/unidade");
+        assertThat(read.path("openingHours")).isEqualTo(json.readTree("[{\"weekday\":1,\"start\":\"06:00\",\"end\":\"12:00\"},"
+                + "{\"weekday\":1,\"start\":\"16:00\",\"end\":\"22:00\"},{\"weekday\":3,\"start\":\"07:00\",\"end\":\"09:00\"}]"));
+        assertThat(read.path("openingHours").toString()).doesNotContain("\"weekday\":7");
+        var audit = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'unit.update' "
+                + "order by occurred_at desc limit 1", String.class, a.orgId());
+        assertThat(audit).contains("\"about\"", "\"instagram\": \"https://instagram.com/unidade\"", "1 06:00-12:00; 1 16:00-22:00; 3 07:00-09:00");
+        int audits = audit(a, "unit.update").size();
+        assertThat(call(put(a.unitId(), body), admin).getResponse().getStatus()).isEqualTo(200);
+        assertThat(audit(a, "unit.update")).hasSize(audits);
+        assertThat(call(put(a.unitId(), payload()), admin).getResponse().getStatus()).isEqualTo(200);
+        var cleared = get(a, a.unitId(), admin);
+        assertThat(cleared.path("about").isNull() && cleared.path("instagram").isNull() && cleared.path("openingHours").isEmpty()).isTrue();
+    }
+
+    @Test
+    @DisplayName("#627 CA4 / CA6: apresentação de 301, Instagram inválido e horário inválido dão 400 no campo e nada muda; encostados passam")
+    void publicDataRefused() throws Exception {
+        var a = tenant();
+        var coordinator = coordinator(a);
+        assertThat(call(put(a.unitId(), payload().put("about", "x")), coordinator).getResponse().getStatus()).isEqualTo(200);
+        String before = publicData(a);
+        List<Object[]> bad = List.of(new Object[] {payload().put("about", "x".repeat(301)), "about"},
+                new Object[] {payload().put("instagram", "instagram.com/x"), "instagram"},
+                new Object[] {period(payload(), 1, "12:00", "12:00"), "openingHours[0]"},
+                new Object[] {period(payload(), 1, "13:00", "12:00"), "openingHours[0]"},
+                new Object[] {period(period(payload(), 1, "08:00", "09:00"), 1, "25:00", "26:00"), "openingHours[1]"},
+                new Object[] {period(payload(), 8, "08:00", "09:00"), "openingHours[0]"},
+                new Object[] {period(period(payload(), 1, "08:00", "12:00"), 1, "11:00", "14:00"), "openingHours[1]"},
+                new Object[] {period(period(period(period(period(payload(), 2, "01:00", "02:00"), 2, "03:00", "04:00"), 2, "05:00", "06:00"),
+                        2, "07:00", "08:00"), 2, "09:00", "10:00"), "openingHours[4]"});
+        for (Object[] b : bad) {
+            var response = call(put(a.unitId(), (ObjectNode) b[0]), coordinator).getResponse();
+            assertThat(response.getStatus()).as(b[1].toString()).isEqualTo(400);
+            assertThat(response.getContentAsString()).contains("\"field\":\"" + b[1] + "\"");
+        }
+        assertThat(publicData(a)).isEqualTo(before);
+        var touching = call(put(a.unitId(), period(period(payload(), 1, "08:00", "12:00"), 1, "12:00", "14:00")), coordinator).getResponse();
+        assertThat(touching.getStatus()).as(touching.getContentAsString()).isEqualTo(200);
+        assertThat(body(touching).path("openingHours")).hasSize(2);
     }
 
     // Antes e depois da razão social no último unit.update, como "antes>depois".

@@ -103,3 +103,41 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
   }
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(390);
 });
+
+// Issue 627 (RF-ORG-04): na aba Dados, horário com dois períodos, apresentação e envio da capa com o corte 4:3; tudo dentro da moldura e a 360 px.
+test("@critical configurações da unidade: horário, apresentação e foto de capa na aba Dados", async ({ page }) => {
+  await loginAs(page, "ana@exemplo.com");
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await open(page, UNIT);
+  await expect(page.getByRole("navigation").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Horário de funcionamento", level: 2 })).toBeVisible();
+
+  await page.getByRole("button", { name: "Adicionar período em Segunda" }).click();
+  await page.getByRole("button", { name: "Adicionar período em Segunda" }).click();
+  await page.getByLabel("Início do período 2 de Segunda").fill("11:00");
+  await expect(page.getByText("Este período se sobrepõe a outro do mesmo dia.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
+  await page.getByLabel("Início do período 2 de Segunda").fill("16:00");
+  await page.getByLabel("Fim do período 2 de Segunda").fill("22:00");
+  await page.getByLabel("Apresentação", { exact: true }).fill("Dojo com tatame de 200 m².");
+  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
+
+  // PNG de 1 pixel: o navegador abre, o corte gera 1200 x 900 e o mock devolve a miniatura.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==", "base64");
+  await page.getByLabel("Arquivo da foto").first().setInputFiles({ name: "capa.png", mimeType: "image/png", buffer: png });
+  const dialog = page.getByRole("dialog", { name: "Cortar a foto" });
+  await dialog.getByRole("button", { name: "Usar este corte" }).click();
+  await expect(page.getByRole("img", { name: "Foto de capa da unidade" })).toBeVisible();
+
+  await open(page, "/");
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await open(page, UNIT);
+  await expect(page.getByLabel("Fim do período 2 de Segunda")).toHaveValue("22:00");
+  await expect(page.getByLabel("Apresentação", { exact: true })).toHaveValue("Dojo com tatame de 200 m².");
+  await expect(page.getByRole("img", { name: "Foto de capa da unidade" })).toBeVisible();
+  await expect(page.getByText("Fechado", { exact: true })).toHaveCount(6);
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
+});

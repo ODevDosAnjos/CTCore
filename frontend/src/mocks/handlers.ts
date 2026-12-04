@@ -4,6 +4,7 @@ import { isValidCpf, isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits 
 import { nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { className } from "@/features/classes/classText";
 import { mockPermissions } from "./permissions";
+import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
 import type { ReasonContext } from "@/features/reasons/reasons";
 import { comEstadoForcado } from "./cenarios/estado";
@@ -277,6 +278,10 @@ const initialOrganization = {
   holderDocument: null as string | null,
   holderName: null as string | null,
   logoUrl: null as string | null,
+  website: null as string | null,
+  instagram: null as string | null,
+  facebook: null as string | null,
+  youtube: null as string | null,
   version: 0,
   lastChange: null as MockLastChange,
   rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" as string },
@@ -310,6 +315,10 @@ const sessionView = (s: typeof session) => ({
 // PNG de 1 pixel: o mock não guarda o arquivo enviado, só que existe uma logo.
 const MOCK_LOGO =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==";
+// Foto 4:3 da unidade (issue 627): o mock não guarda o arquivo, só uma imagem fixa por foto.
+const MOCK_PHOTO =
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'><rect width='4' height='3' fill='%2394a3b8'/><rect y='2' width='4' height='1' fill='%2364748b'/></svg>";
+const LINK_KEYS = ["website", "instagram", "facebook", "youtube"] as const;
 const activeRole = () => current.links.find((l) => l.id === current.activeLinkId)?.role;
 const isPortal = () => activeRole() === "STUDENT" || activeRole() === "GUARDIAN";
 // Leitura: Coordenador e Administrador; escrita: só o Coordenador. Professor e portal: 403 (FORBIDDEN).
@@ -638,6 +647,11 @@ const makeUnitDetail = (u: (typeof units)[number]) => ({
   settings: defaultUnitSettings(),
   version: 0,
   lastChange: null as MockLastChange,
+  about: null as string | null,
+  instagram: null as string | null,
+  openingHours: [] as OpeningPeriod[],
+  coverPhoto: null as { id: string; url: string } | null,
+  photos: [] as { id: string; url: string }[],
 });
 let unitDetails: Record<string, UnitDetailMock> = {};
 const unitDetail = (id: string) => {
@@ -682,6 +696,14 @@ const orphans = (row: MockStaff, losing: string[]) =>
   losing.filter((id) => units.some((u) => u.id === id && u.active) && !staff.some((s) => s !== row && s.role === "ADMINISTRATOR" && s.status === "ACTIVE" && s.unitIds.includes(id)));
 const lastAdministrator = (ids: string[]) =>
   error(409, "LAST_UNIT_ADMINISTRATOR", "Uma unidade ficaria sem Administrador ativo.", [{ field: "unitIds", message: ids.join(",") }]);
+const newPhoto = (unitId: string) => ({ id: `unit-${unitId}-${crypto.randomUUID()}`, url: MOCK_PHOTO });
+// Sem decodificar a imagem: só confere que veio um arquivo de até 5 MB (o servidor confere tipo e proporção).
+const photoFileError = async (request: Request) => {
+  const raw = await request.text();
+  return !raw.includes('name="file"') || raw.length < 20 || raw.length > 5 * 1024 * 1024
+    ? error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "file", message: "arquivo inválido" }])
+    : null;
+};
 const unitSettingsAccess = (id: string) => {
   const denied = unitSettingsRole();
   if (denied) return denied;
@@ -2583,7 +2605,9 @@ export const routes: Route[] = [
       if (denied) return denied;
       const missing = precondition(request);
       if (missing) return missing;
-      const body = (await request.json()) as { name?: string; holderDocument?: string | null; holderName?: string | null; rules?: Record<string, unknown> };
+      const body = (await request.json()) as { name?: string; holderDocument?: string | null; holderName?: string | null; rules?: Record<string, unknown> } & Partial<
+        Record<(typeof LINK_KEYS)[number], string | null>
+      >;
       const name = (body.name ?? "").trim();
       const holderName = (body.holderName ?? "").trim() || null;
       const holder = body.holderDocument ? body.holderDocument : null;
@@ -2591,6 +2615,7 @@ export const routes: Route[] = [
       if (!name || name.length > 120) fields.push({ field: "name", message: "entre 1 e 120 caracteres" });
       if (holder !== null && !isValidCpfOrCnpj(holder)) fields.push({ field: "holderDocument", message: "CPF ou CNPJ inválido" });
       if (holderName !== null && holderName.length > 160) fields.push({ field: "holderName", message: "no máximo 160 caracteres" });
+      for (const key of LINK_KEYS) if (!isWebLink(body[key])) fields.push({ field: key, message: "URL inválida (use http:// ou https://)" });
       if (body.rules) {
         for (const [key, min, max] of ruleRanges) {
           const value = body.rules[key];
@@ -2602,9 +2627,14 @@ export const routes: Route[] = [
       const stale = precondition(request, organization.version);
       if (stale) return stale;
       const rules = body.rules ? (body.rules as typeof organization.rules) : organization.rules;
-      const next = { ...organization, name, holderName, holderDocument: holder ? onlyDigits(holder) : null, rules };
+      const links = Object.fromEntries(LINK_KEYS.map((key) => [key, (body[key] ?? "").trim() || null])) as Record<(typeof LINK_KEYS)[number], string | null>;
+      const next = { ...organization, name, holderName, holderDocument: holder ? onlyDigits(holder) : null, rules, ...links };
       const changed =
-        next.name !== organization.name || next.holderName !== organization.holderName || next.holderDocument !== organization.holderDocument || JSON.stringify(rules) !== JSON.stringify(organization.rules);
+        next.name !== organization.name ||
+        next.holderName !== organization.holderName ||
+        next.holderDocument !== organization.holderDocument ||
+        JSON.stringify(rules) !== JSON.stringify(organization.rules) ||
+        LINK_KEYS.some((key) => next[key] !== organization[key]);
       organization = changed ? { ...next, version: organization.version + 1, lastChange: changedNow() } : organization;
       return HttpResponse.json(organization);
     },
@@ -3099,6 +3129,12 @@ export const routes: Route[] = [
       if (b.cnpj && !isValidCpfOrCnpj(String(b.cnpj))) bad.push({ field: "cnpj", message: "CNPJ inválido" });
       const legalName = String(b.legalName ?? "").trim() || null;
       if (legalName && legalName.length > 160) bad.push({ field: "legalName", message: "no máximo 160 caracteres" });
+      const about = String(b.about ?? "").trim() || null;
+      if (about && about.length > ABOUT_MAX) bad.push({ field: "about", message: `no máximo ${ABOUT_MAX} caracteres` });
+      if (!isWebLink(b.instagram)) bad.push({ field: "instagram", message: "URL inválida (use http:// ou https://)" });
+      const hours = (Array.isArray(b.openingHours) ? b.openingHours : []) as OpeningPeriod[];
+      const hourProblem = openingHoursProblems(hours)[0];
+      if (hourProblem) bad.push({ field: `openingHours[${hourProblem.index}]`, message: hourProblem.problem });
       if (s.dueDay == null) bad.push({ field: "settings.dueDay", message: "obrigatório" });
       else if (!Number.isInteger(s.dueDay) || s.dueDay < 5 || s.dueDay > 28) bad.push({ field: "settings.dueDay", message: "use um dia de 5 a 28" });
       if (s.pixKey && !/^([^@\s]+@[^@\s]+\.[^@\s]+|\+55\d{10,11}|\d{11}|\d{14}|[0-9a-f-]{36})$/i.test(String(s.pixKey))) bad.push({ field: "settings.pixKey", message: "chave Pix inválida" });
@@ -3128,6 +3164,9 @@ export const routes: Route[] = [
         whatsapp: b.whatsapp || null,
         cnpj: b.cnpj ? String(b.cnpj).replace(/\D/g, "") : null,
         legalName,
+        about,
+        instagram: String(b.instagram ?? "").trim() || null,
+        openingHours: [...hours].sort((x, y) => x.weekday - y.weekday || x.start.localeCompare(y.start)).map(({ weekday, start, end }) => ({ weekday, start, end })),
         settings: {
           ...current.settings,
           ...s,
@@ -3145,6 +3184,52 @@ export const routes: Route[] = [
       unitDetails[id] = saved;
       Object.assign(units.find((u) => u.id === id)!, { name, city: saved.city });
       return HttpResponse.json(saved);
+    },
+  },
+  // Fotos da unidade (issue 627): gravam na hora, sem subir a versão (D8); o corpo multipart é lido como texto, como na logo.
+  {
+    method: "put",
+    path: "/units/{id}/photos/cover",
+    resolver: async ({ request, params }) => {
+      const id = String(params.id);
+      const denied = unitSettingsAccess(id) ?? (await photoFileError(request));
+      if (denied) return denied;
+      return HttpResponse.json((unitDetails[id] = { ...unitDetail(id), coverPhoto: newPhoto(id), lastChange: changedNow() }));
+    },
+  },
+  {
+    method: "delete",
+    path: "/units/{id}/photos/cover",
+    resolver: ({ params }) => {
+      const id = String(params.id);
+      const denied = unitSettingsAccess(id);
+      if (denied) return denied;
+      const current = unitDetail(id);
+      return HttpResponse.json(current.coverPhoto ? (unitDetails[id] = { ...current, coverPhoto: null, lastChange: changedNow() }) : current);
+    },
+  },
+  {
+    method: "post",
+    path: "/units/{id}/photos",
+    resolver: async ({ request, params }) => {
+      const id = String(params.id);
+      const denied = unitSettingsAccess(id) ?? (await photoFileError(request));
+      if (denied) return denied;
+      const current = unitDetail(id);
+      if (current.photos.length >= 6) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "file", message: "no máximo 6 fotos da estrutura" }]);
+      return HttpResponse.json((unitDetails[id] = { ...current, photos: [...current.photos, newPhoto(id)], lastChange: changedNow() }), { status: 201 });
+    },
+  },
+  {
+    method: "delete",
+    path: "/units/{id}/photos/{photoId}",
+    resolver: ({ params }) => {
+      const id = String(params.id);
+      const denied = unitSettingsAccess(id);
+      if (denied) return denied;
+      const current = unitDetail(id);
+      if (!current.photos.some((p) => p.id === params.photoId)) return error(404, "NOT_FOUND", "Não encontrado.");
+      return HttpResponse.json((unitDetails[id] = { ...current, photos: current.photos.filter((p) => p.id !== params.photoId), lastChange: changedNow() }));
     },
   },
   {

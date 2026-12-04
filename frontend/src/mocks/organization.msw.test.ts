@@ -280,3 +280,29 @@ describe("última alteração e versão x OpenAPI (RF-ORG-08, RNF-15)", () => {
     expect(openapi.paths["/organization"].patch.parameters.map((p: { name: string }) => p.name)).toContain("If-Match");
   });
 });
+
+describe("site e redes da organização x OpenAPI (issue 627)", () => {
+  it("CA1 / CA2 / CA3: o Coordenador grava as quatro URLs aparadas; URL inválida dá 400 no campo; o Administrador recebe 403", async () => {
+    await login("ana@exemplo.com");
+    const saved = await patch({ name: "Academia Alfa", website: " https://academia.example ", instagram: "https://instagram.com/academia" });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ website: "https://academia.example", instagram: "https://instagram.com/academia", facebook: null, youtube: null });
+    for (const [field, value] of [
+      ["website", "academia"],
+      ["website", "ftp://x.example"],
+      ["website", `https://a.example/${"x".repeat(183)}`],
+      ["instagram", "instagram.com/x"],
+      ["facebook", "javascript:alert(1)"],
+      ["youtube", "https://localhost"],
+    ]) {
+      const res = await patch({ name: "Academia Alfa", [field]: value });
+      expect(res.status).toBe(400);
+      expect((await res.json()).fields.map((f: { field: string }) => f.field)).toContain(field);
+    }
+    expect((await (await get()).json()).website).toBe("https://academia.example");
+    const cleared = await (await patch({ name: "Academia Alfa", website: "", instagram: null })).json();
+    expect([cleared.website, cleared.instagram]).toEqual([null, null]);
+    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
+    expect((await patch({ name: "Academia Alfa", website: "https://invasor.example" })).status).toBe(403);
+  });
+});

@@ -8,7 +8,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** RF-ORG-08 (D1): última alteração de configuração, tirada do último registro de auditoria da entidade. */
 public record LastChange(OffsetDateTime at, String by) {
     static final List<String> ORGANIZATION_ACTIONS = List.of("organization.update", "organization.logo.update", "organization.logo.remove");
-    static final List<String> UNIT_ACTIONS = List.of("unit.update", "unit.short_name.update", "unit.deactivated");
+    static final List<String> UNIT_ACTIONS = List.of("unit.update", "unit.short_name.update", "unit.deactivated", "unit.photo.add",
+            "unit.photo.remove");
 
     /** Chamar dentro da transação com escopo da organização (RLS); sem registro devolve nulo. */
     public static LastChange find(JdbcClient jdbc, UUID organizationId, String entityType, UUID entityId, List<String> actions) {

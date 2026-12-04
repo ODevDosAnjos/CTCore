@@ -17,6 +17,25 @@ public record LogoImage(String extension, String contentType, byte[] bytes) {
 
     /** {@code square} falso aceita qualquer dimensão (imagem de comunicado, RF-COM-02); formato e 5 MB valem sempre. */
     public static LogoImage parse(byte[] b, boolean square) {
+        int[] size = new int[2];
+        LogoImage kind = read(b, size);
+        if (square && (size[0] != SIZE || size[1] != SIZE)) throw new IllegalArgumentException("a imagem precisa ter 512 x 512 pixels");
+        return kind;
+    }
+
+    /** #627 (D4): foto da unidade, na proporção 4:3 exata e com largura de 800 a 4000 px; formato e 5 MB como na logo. */
+    public static LogoImage photo(byte[] b) {
+        int[] size = new int[2];
+        LogoImage kind = read(b, size);
+        // ponytail: o ImageIO lê JPEG cortado sem erro; o marcador de fim (FF D9) pega o envio interrompido.
+        if (kind.extension().equals("jpg") && !jpegEnd(b)) throw new IllegalArgumentException("imagem corrompida");
+        if (size[0] * 3 != size[1] * 4) throw new IllegalArgumentException("a foto precisa estar na proporção 4:3");
+        if (size[0] < 800 || size[0] > 4000) throw new IllegalArgumentException("a foto precisa ter de 800 a 4000 pixels de largura");
+        return kind;
+    }
+
+    /** Tipo pelos bytes; grava largura e altura em {@code out}. */
+    private static LogoImage read(byte[] b, int[] out) {
         if (b == null || b.length == 0) throw new IllegalArgumentException("arquivo vazio");
         if (b.length > MAX_BYTES) throw new IllegalArgumentException("arquivo acima de 5 MB");
         int[] size;
@@ -34,7 +53,8 @@ public record LogoImage(String extension, String contentType, byte[] bytes) {
             throw new IllegalArgumentException("use PNG, JPG ou WebP");
         }
         if (size == null) throw new IllegalArgumentException("imagem corrompida");
-        if (square && (size[0] != SIZE || size[1] != SIZE)) throw new IllegalArgumentException("a imagem precisa ter 512 x 512 pixels");
+        out[0] = size[0];
+        out[1] = size[1];
         return kind;
     }
 
@@ -63,6 +83,12 @@ public record LogoImage(String extension, String contentType, byte[] bytes) {
             return new int[] {(int) le(b, 24, 3) + 1, (int) le(b, 27, 3) + 1};
         }
         return null;
+    }
+
+    private static boolean jpegEnd(byte[] b) {
+        int end = b.length;
+        while (end > 2 && b[end - 1] == 0) end--;
+        return (b[end - 2] & 0xFF) == 0xFF && (b[end - 1] & 0xFF) == 0xD9;
     }
 
     private static long le(byte[] b, int from, int n) {

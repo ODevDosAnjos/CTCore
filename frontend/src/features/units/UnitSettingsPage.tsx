@@ -21,7 +21,8 @@ import { UnitLinksTab } from "./UnitLinksTab";
 import { UnitPaymentsTab } from "./UnitPaymentsTab";
 import { UnitRemindersTab } from "./UnitRemindersTab";
 import { UnitTeacherTab } from "./UnitTeacherTab";
-import { EMAIL, REMINDER_MAX, coordinate, isReminderDay, toBody, toDraft, type Draft, type Problems, type ReminderDayKey } from "./unitDraft";
+import { EMAIL, REMINDER_MAX, coordinate, hoursText, isReminderDay, toBody, toDraft, type Draft, type Problems, type ReminderDayKey } from "./unitDraft";
+import { ABOUT_MAX, isWebLink, openingHoursProblems } from "@/features/organization/publicData";
 import { FEE_KEYS, TEACHER_KEYS, useUnitDetail, type UnitDetail } from "./useUnitSettings";
 
 const TABS = ["data", "payments", "reminders", "links", "teacher"] as const;
@@ -73,7 +74,11 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
     whatsapp: d.whatsapp !== "" && !isValidPhone(d.whatsapp) ? t("fields.phoneInvalid") : undefined,
     email: d.email.trim() !== "" && !EMAIL.test(d.email.trim()) ? t("unitSettings.emailInvalid") : undefined,
     dueDay: d.dueDay === null || d.dueDay < 5 || d.dueDay > 28 ? t("unitSettings.dueDayInvalid") : undefined,
+    about: d.about.trim().length > ABOUT_MAX ? t("unitSettings.aboutTooLong") : undefined,
+    instagram: isWebLink(d.instagram) ? undefined : t("unitSettings.instagramInvalid"),
   };
+  // Issue 627: cada período com problema leva a mensagem no índice que o servidor usaria (openingHours[i]).
+  for (const { index, problem } of openingHoursProblems(d.hours)) problems[`openingHours[${index}]`] ??= t(`unitSettings.hours.problems.${problem}`);
   const dirty = JSON.stringify(d) !== JSON.stringify(base);
   const blocked = Object.values(problems).some(Boolean);
   // Abas com erro: o que foi digitado (dias de vencimento são de Cobrança, os dos lembretes são de Lembretes, o resto é de Dados) e o que o servidor recusou.
@@ -160,6 +165,9 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
       [t("unitSettings.trialLink"), d.trialLinkEnabled, c.trialLinkEnabled, text],
       [t("unitSettings.selfRegistrationLink"), d.selfRegistrationLinkEnabled, c.selfRegistrationLinkEnabled, text],
       [t("unitSettings.links.trialLimit"), d.trialLimit, c.trialLimit, text],
+      [t("unitSettings.about"), d.about.trim(), c.about, text],
+      [t("unitSettings.instagram"), d.instagram.trim(), c.instagram, text],
+      [t("unitSettings.hours.title"), hoursText(d.hours), hoursText(c.hours), text],
     ];
     return fields
       .filter(([, mine, now]) => JSON.stringify(mine) !== JSON.stringify(now))
@@ -180,7 +188,7 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   const flag = (id: TabId) =>
     withError.has(id) ? <CircleAlert role="img" aria-label={t("unitSettings.tabError")} className="ml-1 inline size-4 align-text-bottom text-danger-foreground" /> : undefined;
   const tabs = [
-    { id: "data", content: <UnitDataTab {...shared} unitId={detail.id} unitName={detail.name} shortName={detail.shortName} timezone={detail.timezone} /> },
+    { id: "data", content: <UnitDataTab {...shared} detail={detail} photos={api.photos} /> },
     { id: "payments", content: <UnitPaymentsTab {...shared} connected={detail.settings.paymentAccount === "CONNECTED"} /> },
     { id: "reminders", content: <UnitRemindersTab {...shared} /> },
     { id: "links", content: <UnitLinksTab d={d} set={set} errors={errors} /> },

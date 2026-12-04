@@ -34,15 +34,15 @@ class UnitUpdateValidationTest {
     }
 
     private static UnitUpdate valid(UnaryOperator<Settings> change) {
-        return new UnitUpdate("Unidade", null, null, null, null, null, null, null, null, null, null, change.apply(settings()));
+        return new UnitUpdate("Unidade", null, null, null, null, null, null, null, null, null, null, change.apply(settings()), null, null, null);
     }
 
     private static UnitUpdate data(String name, String cep, Double lat, Double lon, String phone, String email, String cnpj) {
-        return new UnitUpdate(name, cep, null, null, lat, lon, phone, email, null, cnpj, null, settings());
+        return new UnitUpdate(name, cep, null, null, lat, lon, phone, email, null, cnpj, null, settings(), null, null, null);
     }
 
     private static UnitUpdate legal(String legalName) {
-        return new UnitUpdate("A", null, null, null, null, null, null, null, null, null, legalName, settings());
+        return new UnitUpdate("A", null, null, null, null, null, null, null, null, null, legalName, settings(), null, null, null);
     }
 
     @Test
@@ -54,6 +54,29 @@ class UnitUpdateValidationTest {
         }
         assertThat(legal("x".repeat(160)).validated().legalName()).hasSize(160);
         refuses(legal("x".repeat(161)), "legalName");
+    }
+
+    private static UnitUpdate publicData(String about, String instagram, List<OpeningHours.Period> hours) {
+        return new UnitUpdate("A", null, null, null, null, null, null, null, null, null, null, settings(), about, instagram, hours);
+    }
+
+    @Test
+    @DisplayName("#627 CA4: apresentação aparada até 300 e Instagram com URL válida passam; 301 aponta about e URL inválida aponta instagram")
+    void aboutAndInstagram() {
+        var ok = publicData("  " + "x".repeat(300) + " ", " https://instagram.com/unidade ", null).validated();
+        assertThat(ok.about()).hasSize(300);
+        assertThat(ok.instagram()).isEqualTo("https://instagram.com/unidade");
+        assertThat(ok.openingHours()).isEmpty();
+        assertThat(publicData("   ", "", null).validated().about()).isNull();
+        refuses(publicData("x".repeat(301), null, null), "about");
+        refuses(publicData(null, "instagram.com/unidade", null), "instagram");
+    }
+
+    @Test
+    @DisplayName("#627 CA6: horário inválido no PUT aponta openingHours[i]")
+    void openingHoursRefused() {
+        refuses(publicData(null, null, List.of(new OpeningHours.Period(1, "08:00", "12:00"), new OpeningHours.Period(1, "11:00", "14:00"))),
+                "openingHours[1]");
     }
 
     private static void refuses(UnitUpdate update, String field) {
@@ -79,7 +102,7 @@ class UnitUpdateValidationTest {
         refuses(data("A", null, 1.0, null, null, null, null), "longitude");
         refuses(data("A", null, 91.0, 0.0, null, null, null), "latitude");
         assertThat(data("A", null, null, null, null, null, "11.222.333/0001-81").validated().cnpj()).isEqualTo("11222333000181");
-        refuses(new UnitUpdate("A", null, null, null, null, null, null, null, null, null, null, null), "settings");
+        refuses(new UnitUpdate("A", null, null, null, null, null, null, null, null, null, null, null, null, null, null), "settings");
     }
 
     @Test

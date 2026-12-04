@@ -24,6 +24,11 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
   timezone: "America/Sao_Paulo",
   version: 0,
   lastChange: null,
+  about: null,
+  instagram: null,
+  openingHours: [],
+  coverPhoto: null,
+  photos: [],
   settings: {
     dueDay: 10,
     enrollmentFeeEnabled: false,

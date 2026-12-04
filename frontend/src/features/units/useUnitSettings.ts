@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { LastChangeValue } from "@/components/LastChange";
+import type { OpeningPeriod } from "@/features/organization/publicData";
 import { api, ApiError } from "@/lib/api";
 
 // Espelham UnitDetail e UnitUpdate do OpenAPI (RF-ORG-04, docs/openapi.yaml). Valores em centavos.
@@ -58,9 +59,27 @@ export interface UnitDetail {
   settings: UnitSettingsData;
   version: number;
   lastChange: LastChangeValue | null;
+  about: string | null;
+  instagram: string | null;
+  openingHours: OpeningPeriod[];
+  coverPhoto: UnitPhoto | null;
+  photos: UnitPhoto[];
 }
-export type UnitUpdate = Omit<UnitDetail, "id" | "shortName" | "active" | "timezone" | "settings" | "version" | "lastChange"> & {
+/** Foto da unidade (issue 627): `url` é a URL temporária assinada. */
+export interface UnitPhoto {
+  id: string;
+  url: string;
+}
+export type UnitUpdate = Omit<UnitDetail, "id" | "shortName" | "active" | "timezone" | "settings" | "version" | "lastChange" | "coverPhoto" | "photos"> & {
   settings: Omit<UnitSettingsData, "paymentAccount" | "enrollmentFeeCents"> & { enrollmentFeeCents: number | null };
+};
+
+export type PhotoApi = ReturnType<typeof useUnitDetail>["photos"];
+
+const photoForm = (photo: Blob) => {
+  const form = new FormData();
+  form.append("file", photo, "foto.jpg");
+  return form;
 };
 
 type Status = "loading" | "ready" | "forbidden" | "error";
@@ -82,6 +101,11 @@ export function useUnitDetail(id: string) {
   }, [id, tick]);
   const current = done?.tick === tick && done.id === id ? done : undefined;
   const status: Status = !current ? "loading" : current.detail ? "ready" : (current.status ?? "error");
+  const apply = async (request: Promise<UnitDetail>) => {
+    const detail = await request;
+    setDone({ tick, id, detail });
+    return detail;
+  };
   return {
     status,
     detail: current?.detail,
@@ -94,5 +118,12 @@ export function useUnitDetail(id: string) {
     },
     fetchCurrent: () => api<UnitDetail>(`/units/${id}`),
     adopt: (detail: UnitDetail) => setDone({ tick, id, detail }),
+    // Fotos (issue 627): gravam na hora e não mudam a versão; a resposta é a unidade inteira.
+    photos: {
+      uploadCover: (photo: Blob) => apply(api<UnitDetail>(`/units/${id}/photos/cover`, { method: "PUT", body: photoForm(photo) })),
+      removeCover: () => apply(api<UnitDetail>(`/units/${id}/photos/cover`, { method: "DELETE" })),
+      add: (photo: Blob) => apply(api<UnitDetail>(`/units/${id}/photos`, { method: "POST", body: photoForm(photo) })),
+      remove: (photoId: string) => apply(api<UnitDetail>(`/units/${id}/photos/${photoId}`, { method: "DELETE" })),
+    },
   } as const;
 }

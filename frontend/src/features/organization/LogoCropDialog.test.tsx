@@ -57,6 +57,22 @@ describe("LogoCropDialog (CA16)", () => {
     expect(await sent.text()).toBe("512x512");
   });
 
+  it("issue 627: com output 1200 x 900 JPEG o recorte é 4:3, a prévia é 256 x 192 e a saída tem o tipo pedido", async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<LogoCropDialog file={file} onCancel={() => {}} onConfirm={onConfirm} output={{ width: 1200, height: 900, type: "image/jpeg" }} />);
+    const preview = (await screen.findByRole("img", { name: "Prévia do corte da logo" })) as HTMLCanvasElement;
+    expect(preview.height).toBe(192);
+    const confirm = screen.getByRole("button", { name: "Usar este corte" });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.change(screen.getByLabelText("Ampliação"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Posição horizontal"), { target: { value: "100" } });
+    await userEvent.click(confirm);
+    // imagem 800 x 600 já é 4:3; ampliação 2: 400 x 300, x = (800 - 400) * 100%, y no meio
+    expect(lastDraw().slice(1)).toEqual([400, 150, 400, 300, 0, 0, 1200, 900]);
+    expect(await (onConfirm.mock.calls[0][0] as Blob).text()).toBe("1200x900");
+    expect((HTMLCanvasElement.prototype.toBlob as unknown as { mock: { calls: unknown[][] } }).mock.calls.at(-1)![1]).toBe("image/jpeg");
+  });
+
   it("ampliação e posição mudam o quadrado de origem", async () => {
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     render(<LogoCropDialog file={file} onCancel={() => {}} onConfirm={onConfirm} />);

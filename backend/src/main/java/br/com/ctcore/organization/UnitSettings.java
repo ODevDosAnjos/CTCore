@@ -16,6 +16,8 @@ import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.PermissionTable;
 import br.com.ctcore.permission.Permissions;
+import br.com.ctcore.storage.FileStorage;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -27,6 +29,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
@@ -47,14 +51,29 @@ public class UnitSettings {
             boolean directoryEnabled, boolean trialLinkEnabled, boolean selfRegistrationLinkEnabled, boolean remindersEnabled,
             int remindersHour, int trialLimit) {}
 
-    public record UnitDetail(UUID id, String name, String shortName, String postalCode, String address, String city, Double latitude,
-            Double longitude, String phone, String email, String whatsapp, String cnpj, String legalName, boolean active, String timezone, Settings settings, int version,
-            LastChange lastChange) {
-        UnitDetail with(LastChange last) {
-            return new UnitDetail(id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, whatsapp, cnpj, legalName,
-                    active, timezone, settings, version, last);
+    /** #627 (D7): foto da unidade; {@code id} é o nome do arquivo sem extensão e {@code url} a URL assinada temporária. */
+    public record Photo(String id, String url, @JsonIgnore String file) {
+        static Photo of(String file) {
+            int dot = file.lastIndexOf('.');
+            return new Photo(dot < 0 ? file : file.substring(0, dot), null, file);
         }
     }
+
+    public record UnitDetail(UUID id, String name, String shortName, String postalCode, String address, String city, Double latitude,
+            Double longitude, String phone, String email, String whatsapp, String cnpj, String legalName, boolean active, String timezone, Settings settings, int version,
+            LastChange lastChange, String about, String instagram, List<OpeningHours.Period> openingHours, Photo coverPhoto, List<Photo> photos) {
+        UnitDetail with(LastChange last) {
+            return new UnitDetail(id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, whatsapp, cnpj, legalName,
+                    active, timezone, settings, version, last, about, instagram, openingHours, coverPhoto, photos);
+        }
+
+        UnitDetail with(Photo cover, List<Photo> all) {
+            return new UnitDetail(id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, whatsapp, cnpj, legalName,
+                    active, timezone, settings, version, lastChange, about, instagram, openingHours, cover, all);
+        }
+    }
+
+    private static final Logger LOG = LoggerFactory.getLogger(UnitSettings.class);
 
     // Valores diferentes nos dois lados, senão o AuditService descartaria o campo como "sem mudança".
     private static final String CHANGED = "[alterado]";
@@ -66,7 +85,9 @@ public class UnitSettings {
                    s.payment_account_reference is not null, s.reminder_before_enabled, s.teacher_permissions, s.directory_enabled,
                    s.trial_link_enabled, s.self_registration_link_enabled, u.version, s.reminders_enabled, s.reminders_hour, u.timezone, s.trial_limit, u.legal_name,
                    s.reminder_before_days, s.reminder_due_enabled, s.reminder_after_first_enabled, s.reminder_after_first_days,
-                   s.reminder_after_second_enabled, s.reminder_after_second_days
+                   s.reminder_after_second_enabled, s.reminder_after_second_days,
+                   u.about as unit_about, u.instagram as unit_instagram, u.opening_hours::text as unit_hours, u.cover_photo as unit_cover,
+                   u.photos as unit_photos
             from unit u join unit_settings s on s.unit_id = u.id and s.organization_id = u.organization_id
             """.formatted(String.join(", ", UnitUpdate.FEE_COLUMNS.values().stream().map(c -> "s." + c).toList()));
 
@@ -75,9 +96,11 @@ public class UnitSettings {
     private final Permissions permissions;
     private final AuditService audit;
     private final MapLocator locator;
+    private final FileStorage storage;
 
     public UnitSettings(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit,
-            MapLocator locator) {
+            MapLocator locator, FileStorage storage) {
+        this.storage = storage;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
@@ -126,12 +149,13 @@ public class UnitSettings {
             jdbc.sql("""
                     update unit set name = :name, postal_code = :cep, address = :address, city = :city, latitude = :lat, longitude = :lon,
                         phone = :phone, email = :email, whatsapp = :whatsapp, cnpj = :cnpj,
-                        legal_name = :legalName where id = :id""")
+                        legal_name = :legalName, about = :about, instagram = :instagram, opening_hours = cast(:hours as jsonb) where id = :id""")
                     .param("name", next.name()).param("cep", next.postalCode()).param("address", next.address()).param("city", next.city())
                     .param("lat", coordinates == null ? null : BigDecimal.valueOf(coordinates[0]))
                     .param("lon", coordinates == null ? null : BigDecimal.valueOf(coordinates[1]))
                     .param("phone", next.phone()).param("email", next.email()).param("whatsapp", next.whatsapp()).param("cnpj", next.cnpj())
                     .param("legalName", next.legalName())
+                    .param("about", next.about()).param("instagram", next.instagram()).param("hours", OpeningHours.json(next.openingHours()))
                     .param("id", unitId).update();
             StringBuilder fees = new StringBuilder();
             UnitUpdate.FEE_COLUMNS.forEach((key, column) -> fees.append(", ").append(column).append(" = :").append(key));
@@ -185,8 +209,21 @@ public class UnitSettings {
         return transactions.execute(() -> loadWithLast(who, unitId)).orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 
-    private Optional<UnitDetail> loadWithLast(AccountPrincipal who, UUID unitId) {
-        return load(unitId).map(d -> d.with(LastChange.find(jdbc, who.organizationId(), "unit", unitId, LastChange.UNIT_ACTIONS)));
+    /** Chamar dentro da transação com escopo da organização: a última alteração e as URLs assinadas das fotos. */
+    Optional<UnitDetail> loadWithLast(AccountPrincipal who, UUID unitId) {
+        return load(unitId).map(d -> d.with(LastChange.find(jdbc, who.organizationId(), "unit", unitId, LastChange.UNIT_ACTIONS)))
+                .map(d -> d.with(signed(d.coverPhoto()), d.photos().stream().map(this::signed).filter(Objects::nonNull).toList()));
+    }
+
+    // Arquivo ausente no armazenamento vira foto omitida, com log (como a logo).
+    private Photo signed(Photo photo) {
+        if (photo == null) return null;
+        try {
+            return new Photo(photo.id(), storage.readUrl(photo.file()), photo.file());
+        } catch (FileStorage.NotFound e) {
+            LOG.warn("Unit photo file is missing from storage");
+            return null;
+        }
     }
 
     // Latitude e longitude enviadas valem; senão o CEP novo é geocodificado pela porta; CEP igual mantém as atuais (D3).
@@ -199,7 +236,7 @@ public class UnitSettings {
         return found.map(c -> new double[] {c.latitude(), c.longitude()}).orElse(null);
     }
 
-    private Optional<UnitDetail> load(UUID unitId) {
+    Optional<UnitDetail> load(UUID unitId) {
         return jdbc.sql(SELECT + "where u.id = :id").param("id", unitId).query(UnitSettings::detail).optional();
     }
 
@@ -218,7 +255,10 @@ public class UnitSettings {
                 rs.getBoolean(30), rs.getBoolean(31), rs.getBoolean(32), rs.getBoolean(34), rs.getInt(35), rs.getInt(37));
         return new UnitDetail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
                 number(rs.getBigDecimal(7)), number(rs.getBigDecimal(8)), rs.getString(9), rs.getString(10), rs.getString(11),
-                rs.getString(12), rs.getString(38), rs.getBoolean(13), rs.getString(36), settings, rs.getInt(33), null);
+                rs.getString(12), rs.getString(38), rs.getBoolean(13), rs.getString(36), settings, rs.getInt(33), null,
+                rs.getString("unit_about"), rs.getString("unit_instagram"), OpeningHours.parse(rs.getString("unit_hours")),
+                rs.getString("unit_cover") == null ? null : Photo.of(rs.getString("unit_cover")),
+                Arrays.stream((String[]) rs.getArray("unit_photos").getArray()).map(Photo::of).toList());
     }
 
     private static Reminders reminders(ResultSet rs) throws SQLException {
@@ -261,6 +301,9 @@ public class UnitSettings {
         m.put("whatsapp", d.whatsapp());
         m.put("cnpj", d.cnpj());
         m.put("legalName", d.legalName());
+        m.put("about", d.about());
+        m.put("instagram", d.instagram());
+        m.put("openingHours", OpeningHours.text(d.openingHours()));
         Settings s = d.settings();
         m.put("dueDay", s.dueDay());
         m.put("enrollmentFeeEnabled", s.enrollmentFeeEnabled());

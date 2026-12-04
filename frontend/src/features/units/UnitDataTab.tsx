@@ -4,20 +4,26 @@ import { Card } from "@/components/Card";
 import { PhoneField } from "@/components/fields/fields";
 import { formatCep, formatCpfCnpj } from "@/components/fields/masks";
 import { Button } from "@/components/ui/button";
-import { Field, Select } from "@/components/ui/field";
+import { Field, Select, Textarea } from "@/components/ui/field";
+import { ABOUT_MAX, WEB_LINK_MAX } from "@/features/organization/publicData";
 import { api } from "@/lib/api";
 import { ShortNameDialog } from "./ShortNameDialog";
 import { Err, Text } from "./Text";
+import { OpeningHoursCard } from "./OpeningHoursCard";
 import { UnitModalitiesSection } from "./UnitModalitiesSection";
+import { UnitPhotosCard } from "./UnitPhotosCard";
 import type { TabProps } from "./unitDraft";
+import type { PhotoApi, UnitDetail } from "./useUnitSettings";
 
 // Aba Dados (R3): as modalidades oferecidas (primeiro bloco, gravam na hora) e os campos da unidade.
-export function UnitDataTab({ d, set, problems, errors, unitId, unitName, shortName, timezone }: TabProps & { unitId: string; unitName: string; shortName: string; timezone: string }) {
+export function UnitDataTab({ d, set, problems, errors, detail, photos }: TabProps & { detail: UnitDetail; photos: PhotoApi }) {
+  const { id: unitId, name: unitName, shortName, timezone } = detail;
   const { t } = useTranslation();
   // D3 (item 484): o ajuste único do nome curto (RN-ORG-15) sai da lista e fica aqui; o servidor recusa o segundo (409).
   const [adjusting, setAdjusting] = useState(false);
   const [adjusted, setAdjusted] = useState<string>();
   const shown = (field: string, problem?: string) => errors[field] ?? problem;
+  const hourProblems = Object.fromEntries(d.hours.map((_, i) => [i, shown(`openingHours[${i}]`, problems[`openingHours[${i}]`])]));
   return (
     <div className="flex flex-col gap-4">
       <UnitModalitiesSection unitId={unitId} unitName={unitName} />
@@ -67,6 +73,27 @@ export function UnitDataTab({ d, set, problems, errors, unitId, unitName, shortN
               <Text label={t("unitSettings.longitude")} value={d.longitude} onChange={set("longitude")} inputMode="decimal" error={shown("longitude", problems.coordinates)} />
             </div>
           </details>
+        </div>
+      </Card>
+      <UnitPhotosCard detail={detail} photos={photos} />
+      <OpeningHoursCard hours={d.hours} onChange={set("hours")} problems={hourProblems} />
+      <Card heading="h2" title={t("unitSettings.aboutTitle")}>
+        <div className="flex flex-col gap-3">
+          <Field label={t("unitSettings.about")} hint={shown("about", problems.about) ? undefined : t("unitSettings.aboutHelp")} error={shown("about", problems.about)}>
+            {(c) => <Textarea {...c} value={d.about} maxLength={ABOUT_MAX} onChange={(e) => set("about")(e.target.value)} />}
+          </Field>
+          <Text
+            label={t("unitSettings.instagram")}
+            value={d.instagram}
+            onChange={set("instagram")}
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            maxLength={WEB_LINK_MAX}
+            placeholder={t("organization.social.instagramPlaceholder")}
+            help={t("unitSettings.instagramHelp")}
+            error={shown("instagram", problems.instagram)}
+          />
         </div>
       </Card>
       <ShortNameDialog

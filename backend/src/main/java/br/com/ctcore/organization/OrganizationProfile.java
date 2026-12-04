@@ -32,15 +32,25 @@ public class OrganizationProfile {
     static final int MAX_HOLDER_NAME = 160; // RN-MAT-21: o mesmo limite do check da V64
 
     /** Resposta de GET e das escritas; {@code logoUrl} é a URL temporária assinada, nunca o caminho no armazenamento. */
-    public record OrganizationView(String name, String holderDocument, String holderName, String logoUrl, int version, LastChange lastChange,
-            OrganizationRules rules, Coordinator coordinator) {}
+    public record OrganizationView(String name, String holderDocument, String holderName, String logoUrl, String website, String instagram,
+            String facebook, String youtube, int version, LastChange lastChange, OrganizationRules rules, Coordinator coordinator) {}
+
+    /** #627 (D1): site e redes sociais; cada um opcional, validado por {@link WebLink}; vazio, nulo ou omitido limpa. */
+    public record Links(String website, String instagram, String facebook, String youtube) {
+        static final Links NONE = new Links(null, null, null, null);
+
+        Links validated() {
+            return new Links(field("website", () -> WebLink.normalize(website)), field("instagram", () -> WebLink.normalize(instagram)),
+                    field("facebook", () -> WebLink.normalize(facebook)), field("youtube", () -> WebLink.normalize(youtube)));
+        }
+    }
 
     /** Coordenador ativo da organização (dado de conta visível à gestão); nulo se não houver vínculo ativo. */
     public record Coordinator(String name, String email, boolean twoFactorEnabled) {}
 
     public record Brand(String name, String logoUrl) {}
 
-    private record Row(String name, String holder, String holderName, String logo, int version) {}
+    private record Row(String name, String holder, String holderName, String logo, Links links, int version) {}
 
     private record CoordinatorRow(UUID accountId, String name, String email) {}
 
@@ -77,7 +87,7 @@ public class OrganizationProfile {
     }
 
     public OrganizationView update(AccountPrincipal who, String ifMatch, String name, String holderDocument, String holderName,
-            OrganizationRules.Request rulesRequest, String ip) {
+            Links linksRequest, OrganizationRules.Request rulesRequest, String ip) {
         requireWrite(who);
         int expectedVersion = IfMatch.version(ifMatch);
         String newName = name == null ? "" : name.trim();
@@ -85,6 +95,7 @@ public class OrganizationProfile {
         if (newName.length() > MAX_NAME) throw new ApiValidationException("name", "no máximo 120 caracteres");
         String newHolder = field("holderDocument", () -> HolderDocument.normalize(holderDocument));
         String newHolderName = NewUnit.limited("holderName", holderName, MAX_HOLDER_NAME);
+        Links newLinks = (linksRequest == null ? Links.NONE : linksRequest).validated();
         OrganizationRules newRules = rulesRequest == null ? null : OrganizationRules.validate(rulesRequest);
         Loaded after = transactions.execute(() -> {
             Row before = lockedRow(who.organizationId());
@@ -92,11 +103,14 @@ public class OrganizationProfile {
             OrganizationRules oldRules = rules(who.organizationId());
             OrganizationRules nextRules = newRules == null ? oldRules : newRules;
             boolean rulesChanged = !nextRules.equals(oldRules);
-            Row next = new Row(newName, newHolder, newHolderName, before.logo(), before.version());
+            Row next = new Row(newName, newHolder, newHolderName, before.logo(), newLinks, before.version());
             if (!next.equals(before) || rulesChanged) {
-                next = new Row(newName, newHolder, newHolderName, before.logo(), before.version() + 1);
-                jdbc.sql("update organization set name = :name, holder_document = :holder, holder_name = :holderName, version = version + 1 where id = :id")
+                next = new Row(newName, newHolder, newHolderName, before.logo(), newLinks, before.version() + 1);
+                jdbc.sql("update organization set name = :name, holder_document = :holder, holder_name = :holderName, website = :website, "
+                        + "instagram = :instagram, facebook = :facebook, youtube = :youtube, version = version + 1 where id = :id")
                         .param("name", newName).param("holder", newHolder).param("holderName", newHolderName)
+                        .param("website", newLinks.website()).param("instagram", newLinks.instagram())
+                        .param("facebook", newLinks.facebook()).param("youtube", newLinks.youtube())
                         .param("id", who.organizationId()).update();
                 Map<String, Object> oldAudit = auditValues(before);
                 Map<String, Object> newAudit = auditValues(next);
@@ -175,8 +189,10 @@ public class OrganizationProfile {
     }
 
     private Row row(UUID organizationId, String lock) {
-        return jdbc.sql("select name, holder_document, holder_name, logo_url, version from organization where id = :id" + lock).param("id", organizationId)
-                .query((rs, i) -> new Row(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5))).single();
+        return jdbc.sql("select name, holder_document, holder_name, logo_url, version, website, instagram, facebook, youtube from organization where id = :id"
+                + lock).param("id", organizationId)
+                .query((rs, i) -> new Row(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        new Links(rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9)), rs.getInt(5))).single();
     }
 
     private Loaded loaded(Row row, AccountPrincipal who) {
@@ -199,7 +215,9 @@ public class OrganizationProfile {
 
     private OrganizationView view(Loaded loaded) {
         Row row = loaded.row();
-        return new OrganizationView(row.name(), row.holder(), row.holderName(), logoUrl(row), row.version(), loaded.last(), loaded.rules(), coordinator(loaded.coordinator()));
+        Links l = row.links();
+        return new OrganizationView(row.name(), row.holder(), row.holderName(), logoUrl(row), l.website(), l.instagram(), l.facebook(), l.youtube(),
+                row.version(), loaded.last(), loaded.rules(), coordinator(loaded.coordinator()));
     }
 
     // Duas etapas ficam sob o escopo da conta (RLS), fora da transação da organização.
@@ -231,6 +249,10 @@ public class OrganizationProfile {
         m.put("name", r.name());
         m.put("holderName", r.holderName());
         m.put("holderDocument", r.holder() == null ? null : "*".repeat(r.holder().length() - 2) + r.holder().substring(r.holder().length() - 2));
+        m.put("website", r.links().website());
+        m.put("instagram", r.links().instagram());
+        m.put("facebook", r.links().facebook());
+        m.put("youtube", r.links().youtube());
         return m;
     }
 
