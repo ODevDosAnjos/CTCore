@@ -72,8 +72,8 @@ class EnrollmentEndIT extends OrganizationBase {
         UUID klass = UUID.randomUUID(), plan = UUID.randomUUID();
         adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')",
                 klass, t.orgId(), unit, "Turma " + tag, Modalities.normalize("Turma " + tag), modality, teacher);
-        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, 15000, 'ACTIVE')",
-                plan, t.orgId(), unit, modality, "Plano " + tag, Modalities.normalize("Plano " + tag));
+        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, 15000, 'ACTIVE')",
+                plan, t.orgId(), unit, modality, EnrollmentFixtures.planAgeRange(adminJdbc(), t.orgId(), plan), "Plano " + tag, Modalities.normalize("Plano " + tag));
         return new Offer(unit, modality, klass, plan);
     }
 

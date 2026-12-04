@@ -33,9 +33,9 @@ class PlanController {
     @GetMapping
     PageResponse<Plans.Row> list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
             @RequestParam(required = false) java.util.List<UUID> modalityId, @RequestParam(required = false) java.util.List<UUID> unitId,
-            @RequestParam(required = false) String status, @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size) {
-        return plans.list(who, new Plans.Filter(q, modalityId, unitId, status), PageRequest.of(page, size, null, Set.of()));
+            @RequestParam(required = false) String status, @RequestParam(required = false) String validOtherUnits,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return plans.list(who, new Plans.Filter(q, modalityId, unitId, status, validOtherUnits),PageRequest.of(page, size, null, Set.of()));
     }
 
     @GetMapping("/summary")

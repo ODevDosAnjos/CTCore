@@ -227,9 +227,9 @@ export const casos: Caso[] = [
   // Planos, alunos, matrícula, benefícios e termos (#421). Janelas abrem pelos passos.
   // Sem caso: trocar turma/plano, transferir, encerrar e passos da matrícula (id gerado ou fluxo longo no MSW); GM* são as mesmas telas a 390 px (D1).
   { nome: "plano-novo", rota: "/planos", perfil: ana, passos: [{ clicar: "Novo plano" }] },
-  { nome: "plano-editar", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Adulto 3x" }, { preencher: ["Novo valor *", "19500"] }], aguardar: "#plan-form" }, // #480: com valor novo, como no canvas, para mostrar o aviso e as escolhas do reajuste
-  { nome: "plano-desativar", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Adulto livre" }, { clicar: "Desativar plano" }] },
-  { nome: "plano-desativado", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Adulto 2x \\(antigo\\)" }], aguardar: "#plan-history-title" },
+  { nome: "plano-editar", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Jiu-Jitsu · 3x por semana · Adulto" }, { preencher: ["Novo valor *", "19500"] }], aguardar: "#plan-form" }, // #480: com valor novo, como no canvas, para mostrar o aviso e as escolhas do reajuste
+  { nome: "plano-desativar", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Jiu-Jitsu · Livre · Adulto" }, { clicar: "Desativar plano" }] },
+  { nome: "plano-desativado", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Jiu-Jitsu · 2x por semana · Adulto" }], aguardar: "#plan-history-title" },
   { nome: "beneficio-conceder", rota: "/beneficios", perfil: ana, beneficios: "davi", passos: [{ clicar: "Conceder benefício" }, ...escolhaDavi, { preencher: ["Percentual", "70"] }, { preencher: ["Validade", "2026-12-31"] }, { escolher: ["Motivo *", "Bolsa atleta"] }] },
   { nome: "beneficio-substituir", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Conceder benefício" }, { preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Marina" ] }, { clicar: "Marina Teixeira" }, { escolher: ["Modalidade", "Jiu-Jitsu"] }, { preencher: ["Percentual", "50"] }, { escolher: ["Motivo *", "Professor da academia"] }, { clicar: "Conceder benefício" }] },
   { nome: "beneficio-encerrar", rota: "/beneficios", perfil: ana, beneficios: "lista", passos: [{ clicar: "Encerrar o benefício de Marina Teixeira" }, { escolher: ["Motivo *", "Mudança de condição"] }] },

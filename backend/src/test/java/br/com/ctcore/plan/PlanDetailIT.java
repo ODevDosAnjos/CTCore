@@ -70,6 +70,7 @@ class PlanDetailIT extends OrganizationBase {
         assertThat(r.getStatus()).isEqualTo(200);
         JsonNode b = json.readTree(r.getContentAsString());
         assertThat(b.get("name").asText()).isEqualTo("Adulto 2x (antigo)");
+        assertThat(b.get("ageRange").isNull()).isTrue();
         assertThat(b.get("status").asText()).isEqualTo("INACTIVE");
         assertThat(b.get("studentsUsing").asInt()).isZero();
         assertThat(b.get("lastChange").get("by").asText()).isEqualTo("Carla Mendes");
@@ -92,6 +93,7 @@ class PlanDetailIT extends OrganizationBase {
         JsonNode b = json.readTree(get(id, who(t, Role.COORDINATOR)).getContentAsString());
         assertThat(b.get("lastChange").isNull()).isTrue();
         assertThat(b.get("deactivation").isNull()).isTrue();
+        assertThat(b.get("ageRange").isNull()).isTrue();
         assertThat(b.get("valueHistory").isArray()).isTrue();
     }
 

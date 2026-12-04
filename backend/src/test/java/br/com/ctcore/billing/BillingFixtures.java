@@ -37,8 +37,9 @@ public final class BillingFixtures {
     /** Plano novo da mesma modalidade da linha, para a troca agendada. */
     public static UUID otherPlan(JdbcTemplate db, UUID org, UUID unit, UUID row, long planCents) {
         UUID id = UUID.randomUUID();
-        db.update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) "
-                + "select ?, organization_id, unit_id, modality_id, 'Novo ' || ?, 'novo ' || ?, ?, 'ACTIVE' from enrollment_modality where id = ?", id, id, id, planCents, row);
+        db.update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) "
+                + "select ?, organization_id, unit_id, modality_id, ?, 'Novo ' || ?, 'novo ' || ?, ?, 'ACTIVE' from enrollment_modality where id = ?",
+                id, br.com.ctcore.student.EnrollmentFixtures.planAgeRange(db, org, id), id, id, planCents, row);
         return id;
     }
 

@@ -54,7 +54,7 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   });
   await call(page, "POST", "/classes", classBody(CENTRO, "Jiu-Jitsu Noite", 2));
   await call(page, "POST", "/classes", classBody(unit.id, "Jiu-Jitsu Leste", 4));
-  await call(page, "POST", "/plans", { unitId: unit.id, modalityId: JIU_JITSU, name: "Jiu-Jitsu Leste Mensal", valueCents: 10000, weeklyFrequency: null, validOtherUnits: false });
+  await call(page, "POST", "/plans", { unitId: unit.id, modalityId: JIU_JITSU, valueCents: 10000, weeklyFrequency: null, validOtherUnits: false });
   await call(page, "POST", `/students/${ALUNO_MENOR}/modalities`, {
     modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE }],
   });
@@ -79,7 +79,7 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   const transfer = page.getByRole("dialog", { name: "Transferir modalidade" });
   await transfer.getByLabel("Para").selectOption({ label: "Unidade Leste" });
   await pick(transfer.getByLabel(/^Turma principal na/), "Jiu-Jitsu Leste");
-  await pick(transfer.getByLabel(/^Plano na/), "Jiu-Jitsu Leste Mensal");
+  await pick(transfer.getByLabel(/^Plano na/), "Jiu-Jitsu · Livre");
   // RN-COB-01 (issue 651): sem escolha de dia; a janela mostra o dia da unidade nova.
   await expect(transfer.getByText("O vencimento passa a ser o dia 10, o dia de vencimento da Unidade Leste.")).toBeVisible();
   await transfer.getByLabel(/^Motivo/).selectOption("MOVED");

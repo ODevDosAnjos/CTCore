@@ -9,7 +9,7 @@ async function open(page: Page, path: string) {
 const TELAS: { path: string; titulo: string; rodape?: boolean }[] = [
   { path: "/cobrancas", titulo: "Cobranças" },
   { path: "/cobrancas/atrasados", titulo: "Atrasados" },
-  { path: "/planos", titulo: "Planos e benefícios" },
+  { path: "/planos", titulo: "Planos" },
   { path: "/beneficios", titulo: "Benefícios" },
   { path: "/pedidos", titulo: "Pedidos" },
   { path: "/professores", titulo: "Professores", rodape: true },

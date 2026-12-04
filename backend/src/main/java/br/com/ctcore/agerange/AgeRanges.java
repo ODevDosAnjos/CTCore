@@ -13,6 +13,7 @@ import br.com.ctcore.modality.Modalities;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
+import br.com.ctcore.plan.Plans;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
@@ -115,6 +116,7 @@ public class AgeRanges {
             } catch (DuplicateKeyException e) {
                 throw new ApiStatusException(ErrorCode.AGE_RANGE_NAME_TAKEN);
             }
+            if (!input.name().equals(current.name())) renamePlans(who, id, input.name());
             audit.record(new AuditEntry(actor(who), "age_range.updated", "age_range", id.toString(), null, before, after, null, ip));
             return new Item(id, input.name(), input.min(), input.max(), current.usedIn());
         });
@@ -129,6 +131,15 @@ public class AgeRanges {
                     snapshot(new Input(current.name(), current.minAge(), current.maxAge())), Map.of(), null, ip));
             return null;
         });
+    }
+
+    /** RNF-54 (D2 do #653): o nome gerado do plano acompanha o nome novo da faixa. */
+    private void renamePlans(AccountPrincipal who, UUID id, String ageRange) {
+        jdbc.sql("select p.id, m.name, p.weekly_frequency from plan p join modality m on m.id = p.modality_id where p.organization_id = :org and p.age_range_id = :id")
+                .param("org", who.organizationId()).param("id", id)
+                .query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), Plans.planName(rs.getString(2), (Integer) rs.getObject(3), ageRange))).list()
+                .forEach(p -> jdbc.sql("update plan set name = :name, name_key = :key where id = :id and organization_id = :org").param("name", p.getValue())
+                        .param("key", Modalities.normalize(p.getValue())).param("id", p.getKey()).param("org", who.organizationId()).update());
     }
 
     private static Input validate(String name, Integer min, Integer max) {

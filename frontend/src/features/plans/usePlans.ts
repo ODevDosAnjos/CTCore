@@ -2,32 +2,6 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { Page, Query } from "@/components/query/QueryPage";
 
-// Espelha PlanSummary do OpenAPI (docs/openapi.yaml).
-export interface PlanSummary {
-  plans: { active: number; inactive: number; studentsUsing: number; minValueCents: number | null; maxValueCents: number | null };
-  benefits: { active: number; high: number };
-}
-type Result = { key: string; summary?: PlanSummary; status?: "forbidden" | "error" };
-
-// RF-PLA-01: resumo da unidade escolhida (unitId nulo = todas do alcance); pede de novo ao trocar de unidade ou ao tentar de novo.
-export function usePlanSummary(unitId: string | null) {
-  const [tick, setTick] = useState(0);
-  const key = `${unitId ?? ""}:${tick}`;
-  const [done, setDone] = useState<Result>();
-  useEffect(() => {
-    let alive = true;
-    api<PlanSummary>(`/plans/summary${unitId ? `?unitId=${encodeURIComponent(unitId)}` : ""}`).then(
-      (summary) => alive && setDone({ key, summary }),
-      (e) => alive && setDone({ key, status: e instanceof ApiError && e.status === 403 ? "forbidden" : "error" }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [key, unitId]);
-  const current = done?.key === key ? done : undefined;
-  return { summary: current?.summary, status: !current ? "loading" : (current.status ?? "ready"), retry: () => setTick((n) => n + 1) } as const;
-}
-
 interface Choice {
   id: string;
   name: string;
@@ -38,9 +12,11 @@ export interface PlanRow {
   id: string;
   unit: Choice;
   modality: Choice;
+  ageRange: Choice | null;
+  // Gerado pelo servidor (RN-PLA-07).
   name: string;
   valueCents: number;
-  weeklyFrequency: 2 | 3 | null;
+  weeklyFrequency: 1 | 2 | 3 | null;
   validOtherUnits: boolean;
   studentsUsing: number;
   status: "ACTIVE" | "INACTIVE";
@@ -124,9 +100,9 @@ export function usePlanDetail(id: string | undefined) {
 export interface PlanInput {
   unitId?: string;
   modalityId?: string;
-  name: string;
+  ageRangeId: string | null;
   valueCents: number;
-  weeklyFrequency: 2 | 3 | null;
+  weeklyFrequency: 1 | 2 | 3 | null;
   validOtherUnits: boolean;
   unpaidCharges?: "KEEP" | "ADJUST";
   paidFutureDifference?: boolean;
@@ -134,6 +110,7 @@ export interface PlanInput {
 export interface PlanOptions {
   crossUnitTraining: "plan" | "allowed" | "denied";
   units: { id: string; name: string; modalities: Choice[] }[];
+  ageRanges: Choice[];
 }
 export interface PlanValueImpact {
   studentsAffected: number;

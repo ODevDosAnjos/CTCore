@@ -68,18 +68,18 @@ describe("cenário da agenda e das listas (#449)", () => {
 });
 
 describe("cenário dos planos do canvas (#480)", () => {
-  it("quatro planos ativos (58, 21, 22 e 30 alunos) e um desativado por Carla Mendes com histórico de duas linhas", async () => {
+  it("quatro planos ativos (58, 21, 22 e 30 alunos) e um desativado por Carla Mendes com histórico de duas linhas, todos com nome gerado (RN-PLA-07)", async () => {
     const list = await get("/plans?size=100");
     const byName = Object.fromEntries((list.items as { name: string; studentsUsing: number; status: string; id: string }[]).map((p) => [p.name, p]));
-    expect([byName["Adulto 3x"], byName["Adulto livre"], byName["Kids 2x"], byName["Adulto 2x"]].map((p) => p.studentsUsing)).toEqual([58, 21, 22, 30]);
-    expect(byName["Adulto 2x (antigo)"].status).toBe("INACTIVE");
-    const old = await get(`/plans/${byName["Adulto 2x (antigo)"].id}`);
+    expect([byName["Jiu-Jitsu · 3x por semana · Adulto"], byName["Jiu-Jitsu · Livre · Adulto"], byName["Jiu-Jitsu · 2x por semana · Infantil"], byName["Muay Thai · 2x por semana · Adulto"]].map((p) => p.studentsUsing)).toEqual([58, 21, 22, 30]);
+    expect(byName["Jiu-Jitsu · 2x por semana · Adulto"].status).toBe("INACTIVE");
+    const old = await get(`/plans/${byName["Jiu-Jitsu · 2x por semana · Adulto"].id}`);
     expect(old.deactivation.by).toBe("Carla Mendes");
     expect(old.valueHistory).toHaveLength(2);
     expect(old.studentsUsing).toBe(3);
-    const main = await get(`/plans/${byName["Adulto 3x"].id}`);
+    const main = await get(`/plans/${byName["Jiu-Jitsu · 3x por semana · Adulto"].id}`);
     expect(main.lastChange.by).toBe("Marcos Leão");
-    const impact = await get(`/plans/${byName["Adulto 3x"].id}/value-impact?valueCents=19000`);
+    const impact = await get(`/plans/${byName["Jiu-Jitsu · 3x por semana · Adulto"].id}/value-impact?valueCents=19000`);
     expect(impact).toEqual({ studentsAffected: 58, effectiveFrom: "NEXT_CHARGE", unpaidCharges: 6, paidFutureCharges: 2 });
     expect((await get("/plans/summary")).benefits.active).toBeGreaterThan(0);
   });
