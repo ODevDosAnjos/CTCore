@@ -263,6 +263,19 @@ class StudentEditIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("Issue 659 CA5: o aluno recém-cadastrado pela matrícula, ainda sem modalidade, recebe a foto do Administrador e do Coordenador e a ficha a mostra")
+    void photoOfNewStudent() throws Exception {
+        Tenant t = tenant();
+        for (AccountPrincipal who : new AccountPrincipal[] {admin(t, t.unitId()), coordinator(t)}) {
+            ObjectNode in = body("Aluno Novo " + who.role(), who.role() == Role.ADMINISTRATOR ? CPF : OTHER_CPF).put("registeredUnitId", t.unitId().toString());
+            String id = ok(send(HttpMethod.POST, "", in, who), 201).get("id").asText();
+            ok(call(photo(id, image("png", 512, 512)), who).getResponse(), 200);
+            JsonNode record = ok(send(HttpMethod.GET, "/" + id + "/record", null, who), 200);
+            assertThat(record.get("photoUrl").asText()).as(who.role().name()).isNotBlank();
+        }
+    }
+
+    @Test
     @DisplayName("CA12: auditoria com ator, aluno e unidade, sem dado pessoal; PUT idêntico não grava")
     void audit() throws Exception {
         Tenant t = tenant();

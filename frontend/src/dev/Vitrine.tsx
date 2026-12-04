@@ -36,6 +36,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { CodeInput } from "@/components/ui/code-input";
 import { DateField } from "@/components/ui/date-field";
 import { FileField } from "@/components/ui/file-field";
+import { FileDrop } from "@/components/ui/file-drop";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { MoneyField, NumberField, PercentField } from "@/components/fields/fields";
 import { DegreeCounter } from "@/components/ui/degree-counter";
@@ -353,6 +354,11 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         <LinkExpiredState title="Link vencido" text="Este link valia por 1 hora." actions={<><Button>Enviar um link novo</Button><Button variant="ghost">Voltar para o login</Button></>}>
           <input aria-label="E-mail" readOnly defaultValue="ana@exemplo.test" className="min-h-11 w-full rounded-md border bg-background px-3" />
         </LinkExpiredState>
+      </Section>
+      <Section heading="h2" title={`Área de anexo (${theme})`}>
+        <FileDrop label="Comprovante (vazio)" accept="image/png,application/pdf" onFile={noop} onRemove={noop} />
+        <FileDrop label="Comprovante (anexado)" accept="image/png,application/pdf" fileName="certificado-faixa.pdf" onFile={noop} onRemove={noop} />
+        <FileDrop label="Comprovante (com erro)" accept="image/png,application/pdf" error="Envie JPG, PNG, WebP ou PDF de até 5 MB." onFile={noop} onRemove={noop} />
       </Section>
     </div>
   );

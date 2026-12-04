@@ -83,7 +83,8 @@ export interface EnrollmentConcluded {
   charges: EnrollmentCharge[];
 }
 
-// Rascunho do assistente: fica no componente (nada em armazenamento do navegador).
+// Rascunho do assistente: fica no componente e é guardado no servidor a partir do cadastro do aluno (RN-MAT-24, `useEnrollmentDraft`); nada em
+// armazenamento do navegador.
 export interface BenefitDraft {
   on: boolean;
   type: "PERCENT" | "AMOUNT";
@@ -115,11 +116,24 @@ export interface UnitDraft {
   feeExempt: boolean;
   feeExemptReason: ReasonValue;
 }
+export type DraftStep = "STUDENT" | "MODALITIES" | "SUMMARY";
 export interface WizardStudent {
   id: string;
   name: string;
   photoUrl: string | null;
   enrollmentStatus: EnrollmentStatus;
+  /** Etapa do rascunho guardado (RN-MAT-24); nulo sem rascunho. */
+  draftStep?: DraftStep | null;
+}
+// Espelha EnrollmentDraft do OpenAPI: `data` é opaco para o servidor.
+export interface SavedDraft {
+  modalities: ModalityDraft[];
+  units: Drafts;
+}
+export interface EnrollmentDraft {
+  step: DraftStep;
+  data: Partial<SavedDraft>;
+  updatedAt: string;
 }
 export type Drafts = Record<string, UnitDraft>;
 

@@ -14,12 +14,15 @@ export function LogoCropDialog({
   onCancel,
   onConfirm,
   labels,
+  positionControls = true,
 }: {
   file: File;
   onCancel: () => void;
   onConfirm: (logo: Blob) => Promise<void>;
   /** Textos próprios quando o corte serve a outra imagem (ex.: foto do professor); o padrão é o da logo. */
   labels?: { title: string; hint: string; preview: string; error: string };
+  /** Sem os controles de posição, o ajuste é só por ampliação e arrastando a imagem (matrícula, D6 do item 659). */
+  positionControls?: boolean;
 }) {
   const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -110,8 +113,8 @@ export function LogoCropDialog({
           onPointerCancel={() => (drag.current = null)}
         />
         {slider(t("organization.crop.zoom"), zoom, setZoom, 1, 4, 0.05)}
-        {slider(t("organization.crop.horizontal"), px, setPx, 0, 100, 1)}
-        {slider(t("organization.crop.vertical"), py, setPy, 0, 100, 1)}
+        {positionControls && slider(t("organization.crop.horizontal"), px, setPx, 0, 100, 1)}
+        {positionControls && slider(t("organization.crop.vertical"), py, setPy, 0, 100, 1)}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onCancel}>
             {t("common.cancel")}

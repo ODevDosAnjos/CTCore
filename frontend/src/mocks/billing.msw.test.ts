@@ -9,7 +9,7 @@ const login = async (email: string, linkId?: string) => {
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
 };
 const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
-const MINOR = "00000000-0000-0000-0000-000000000702";
+const ADULT = "00000000-0000-0000-0000-000000000701"; // RN-MAT-23 (#659): o adulto cabe na turma Jiu-Jitsu Adulto
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const BJJ_CLASS = "00000000-0000-0000-0000-000000000601";
 const BJJ_PLAN = "00000000-0000-0000-0000-000000000602";
@@ -17,7 +17,7 @@ const bjj = (extra: Record<string, unknown> = {}) => ({ unitId: CENTRO, modality
 
 // Conclui a matrícula do aluno menor e devolve a resposta.
 async function conclude(modality = bjj()) {
-  const done = await send("POST", `/students/${MINOR}/enrollment/conclude`, { modalities: [modality], units: [{ unitId: CENTRO }] });
+  const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [modality], units: [{ unitId: CENTRO }] });
   expect(done.status).toBe(201);
   return done.json();
 }
@@ -38,7 +38,7 @@ describe("cobrança, pagamento e recibo x OpenAPI (RN-COB-12, RN-COB-16, #71)", 
     expect(Object.keys(result.charges[0]).sort()).toEqual([...openapi.components.schemas.EnrollmentCharge.required, "referenceMonth"].sort());
     expect(result.charges[0]).toMatchObject({ type: "MONTHLY", unitId: CENTRO, toleranceDays: 5, amountCents: 15000 });
     expect(result.summary.openDebt).toEqual({ count: 0, totalCents: 0 });
-    const again = await (await send("POST", `/students/${MINOR}/enrollment/preview`, { modalities: [bjj()], units: [{ unitId: CENTRO }] })).json();
+    const again = await (await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj()], units: [{ unitId: CENTRO }] })).json();
     expect(again.openDebt).toEqual({ count: 1, totalCents: 15000 });
   });
 

@@ -16,17 +16,8 @@ describe("FirstChargeTable", () => {
     expect(screen.getByText("R$ 80,00").tagName).toBe("DEL");
     expect(screen.getByRole("row", { name: /Total/ })).toHaveTextContent("R$ 135,00");
   });
-  it("com a coluna por meio mostra o texto da linha ou o traço", () => {
-    render(
-      <FirstChargeTable
-        withMethods
-        rows={[
-          { key: "m", label: "Mensalidade", due: "08/10/2026", cents: 13500, methods: "Pix R$ 135,68 · Cartão R$ 139,73" },
-          { key: "f", label: "Taxa (isenta)", due: "—", cents: 0 },
-        ]}
-      />,
-    );
-    expect(screen.getByText("Pix R$ 135,68 · Cartão R$ 139,73")).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Por meio, com a taxa" })).toBeInTheDocument();
+  it("não tem a coluna por meio de pagamento (item 659)", () => {
+    render(<FirstChargeTable rows={[{ key: "m", label: "Mensalidade", due: "08/10/2026", cents: 13500 }]} />);
+    expect(screen.queryByRole("columnheader", { name: "Por meio, com a taxa" })).toBeNull();
   });
 });

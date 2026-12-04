@@ -1,6 +1,6 @@
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, Loader2, UserPlus } from "lucide-react";
 import { CpfField, PhoneField } from "@/components/fields/fields";
 import { useFormErrors } from "@/components/fields/useFormErrors";
 import { isValidCpf, isValidPhone, onlyDigits } from "@/components/fields/masks";
@@ -35,19 +35,25 @@ const isAdult = (birth: string) => {
 };
 
 type Phase = { kind: "search" } | { kind: "found"; student: WizardStudent };
+type CpfState = "idle" | "checking" | "found" | "new";
 type AgeRange = { id: string; name: string; minAge: number; maxAge: number | null };
 
-// Etapa 1 (RF-MAT-01, RN-ALU-06, RN-MAT-19): CPF com "Buscar" e, abaixo, o cadastro completo num só cartão. O aluno que já existe aparece só
-// com nome, foto e situação; o novo é cadastrado pelo POST /students ao Continuar (a busca por CPF vem antes quando ainda não foi feita).
+// Etapa 1 (RF-MAT-01, RN-ALU-06, RN-MAT-19): o CPF é conferido sozinho ao completar 11 dígitos válidos (indicador no fim do campo) e, abaixo, o
+// cadastro completo num só cartão. O aluno que já existe aparece só com nome, foto e situação, e com "Continuar matrícula"/"Começar de novo"
+// quando tem rascunho (RN-MAT-24); o novo é cadastrado pelo POST /students ao Continuar.
 export function StepStudent({
   draft,
   onDraft,
+  found,
   onConfirm,
   onCancel,
 }: {
   draft: StudentDraft;
+  /** Aluno já confirmado (voltou de Modalidades ou retomou o rascunho na etapa Aluno): abre com o cartão dele. */
+  found?: WizardStudent;
   onDraft: Dispatch<SetStateAction<StudentDraft>>;
-  onConfirm: (s: WizardStudent, photoFailed?: boolean) => void;
+  /** `restart`: "Começar de novo" — o assistente descarta o rascunho do aluno. */
+  onConfirm: (s: WizardStudent, photoFailed?: boolean, restart?: boolean) => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
@@ -55,8 +61,10 @@ export function StepStudent({
   const f = `${k}form.`;
   const units = useResource<{ units: { id: string; name: string }[] }>("/units/reachable");
   const ranges = useResource<{ items: AgeRange[] }>("/age-ranges");
-  const [phase, setPhase] = useState<Phase>({ kind: "search" });
+  const [phase, setPhase] = useState<Phase>(found ? { kind: "found", student: found } : { kind: "search" });
   const [searched, setSearched] = useState("");
+  const [cpfState, setCpfState] = useState<CpfState>("idle");
+  const latest = useRef(draft.cpf); // só a resposta do CPF atual vale
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<"error" | "forbidden" | null>(null);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
@@ -65,7 +73,11 @@ export function StepStudent({
   const [photoNotice, setPhotoNotice] = useState<string>();
   const [cropping, setCropping] = useState<File | null>(null);
 
-  const set = <K extends keyof StudentDraft>(key: K) => (v: StudentDraft[K]) => onDraft((p) => ({ ...p, [key]: v }));
+  // O erro do servidor de um campo sai assim que o campo muda (RNF-50); os da validação local já somem sozinhos.
+  const set = <K extends keyof StudentDraft>(key: K) => (v: StudentDraft[K]) => {
+    onDraft((p) => ({ ...p, [key]: v }));
+    setErrors((e) => (key in e ? Object.fromEntries(Object.entries(e).filter(([x]) => x !== key)) : e));
+  };
   const minor = Boolean(draft.birthDate) && !isAdult(draft.birthDate);
   const age = draft.birthDate ? ageOf(draft.birthDate) : undefined;
   const range = age === undefined ? undefined : ranges.data?.items.find((r) => age >= r.minAge && (r.maxAge === null || age <= r.maxAge));
@@ -113,28 +125,36 @@ export function StepStudent({
   }
 
   // Busca por CPF (RN-ALU-06): "found" mostra o cartão da situação e esconde o cadastro; "new" segue para o cadastro; "failed" abre o estado de erro.
-  async function lookup(): Promise<"found" | "new" | "failed"> {
+  async function lookup(cpf = draft.cpf): Promise<"found" | "new" | "failed" | "stale"> {
+    setCpfState("checking");
     try {
-      const found = await lookupByCpf(draft.cpf);
-      setPhase({ kind: "found", student: { id: found.id, name: found.name, photoUrl: found.photoUrl, enrollmentStatus: found.enrollmentStatus } });
-      setSearched(draft.cpf);
+      const found = await lookupByCpf(cpf);
+      if (latest.current !== cpf) return "stale";
+      setPhase({ kind: "found", student: { id: found.id, name: found.name, photoUrl: found.photoUrl, enrollmentStatus: found.enrollmentStatus, draftStep: found.draftStep ?? null } });
+      setSearched(cpf);
+      setCpfState("found");
       return "found";
     } catch (e) {
+      if (latest.current !== cpf) return "stale";
       if (e instanceof ApiError && e.status === 404) {
-        setSearched(draft.cpf);
+        setSearched(cpf);
+        setCpfState("new");
         return "new";
       }
+      setCpfState("idle");
       setFailure(e instanceof ApiError && e.status === 403 ? "forbidden" : "error");
       return "failed";
     }
   }
 
-  async function search() {
-    if (busy || !isValidCpf(draft.cpf)) return;
-    setBusy(true);
-    setFailure(null);
-    await lookup();
-    setBusy(false);
+  // R1: CPF completo e válido consulta sozinho, uma vez por valor; incompleto ou inválido não consulta.
+  function changeCpf(v: string) {
+    latest.current = v;
+    onDraft((p) => ({ ...p, cpf: v }));
+    setPhase({ kind: "search" });
+    setSearched("");
+    setCpfState("idle");
+    if (isValidCpf(v)) void lookup(v);
   }
 
   async function proceed(confirmDuplicate = false) {
@@ -219,22 +239,9 @@ export function StepStudent({
       }}
     >
       <p className="text-sm text-muted-foreground">{t(`${k}intro`)}</p>
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1 basis-48">
-          <CpfField
-            label={minor ? t(`${k}cpfOptional`) : t(`${k}cpf`)}
-            initial={draft.cpf}
-            onChange={(v) => {
-              onDraft((p) => ({ ...p, cpf: v }));
-              setPhase({ kind: "search" });
-              setSearched("");
-            }}
-          />
-          {errors.cpf && !draft.cpf && <p className="text-xs text-danger-foreground">{errors.cpf}</p>}
-        </div>
-        <Button type="button" variant="outline" className="min-h-11 sm:mt-6" disabled={busy || !isValidCpf(draft.cpf)} onClick={() => void search()}>
-          {t(`${k}search`)}
-        </Button>
+      <div>
+        <CpfField label={minor ? t(`${k}cpfOptional`) : t(`${k}cpf`)} initial={draft.cpf} onChange={changeCpf} end={<CpfIndicator state={cpfState} />} />
+        {errors.cpf && !draft.cpf && <p className="text-xs text-danger-foreground">{errors.cpf}</p>}
       </div>
       {busy && <LoadingState />}
       {existing && (
@@ -246,9 +253,20 @@ export function StepStudent({
               <p className="text-sm text-muted-foreground">{t(`${k}status.${existing.enrollmentStatus}`)}</p>
             </div>
           </div>
-          <Button type="button" className="min-h-11 self-start" onClick={() => onConfirm(existing)}>
-            {t(`${k}confirm`)}
-          </Button>
+          {existing.draftStep ? (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" className="min-h-11" onClick={() => onConfirm(existing)}>
+                {t(`${k}resume`)}
+              </Button>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => onConfirm({ ...existing, draftStep: null }, false, true)}>
+                {t(`${k}restart`)}
+              </Button>
+            </div>
+          ) : (
+            <Button type="button" className="min-h-11 self-start" onClick={() => onConfirm(existing)}>
+              {t(`${k}confirm`)}
+            </Button>
+          )}
         </section>
       )}
       {!existing && (
@@ -388,6 +406,7 @@ export function StepStudent({
         <LogoCropDialog
           file={cropping}
           labels={{ title: t("students.edit.cropTitle"), hint: t("students.edit.cropHint"), preview: t("students.edit.cropPreview"), error: t("students.edit.photoTypeError") }}
+          positionControls={false}
           onCancel={() => setCropping(null)}
           onConfirm={async (blob) => {
             set("photo")(blob);
@@ -396,5 +415,18 @@ export function StepStudent({
         />
       )}
     </>
+  );
+}
+
+// Indicador no fim do campo do CPF (R1): conferindo, encontrado ou novo; o texto vai ao leitor de tela.
+function CpfIndicator({ state }: { state: CpfState }) {
+  const { t } = useTranslation();
+  if (state === "idle") return null;
+  const Icon = state === "checking" ? Loader2 : state === "found" ? Check : UserPlus;
+  return (
+    <span role="status" className="flex items-center" title={t(`enrollmentWizard.student.cpfState.${state}`)}>
+      <Icon aria-hidden="true" className={state === "checking" ? "size-4 animate-spin" : "size-4"} />
+      <span className="sr-only">{t(`enrollmentWizard.student.cpfState.${state}`)}</span>
+    </span>
   );
 }

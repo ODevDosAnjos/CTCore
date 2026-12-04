@@ -2809,7 +2809,7 @@ paths:
         Cria a matrícula se o aluno não tem, acrescenta modalidades se tem, ou reabre a mesma matrícula do ex-aluno (todas as modalidades
         encerradas; `reopenedAt` passa a valer). Tudo ou nada. Cada modalidade exige unidade ativa e no alcance de quem chama (403 fora dele),
         modalidade ativa e oferecida pela unidade, turma principal ativa da unidade e da modalidade, `otherClassIds` opcional (turmas ativas da
-        mesma unidade e modalidade, diferentes da principal) e plano ativo da unidade e da modalidade. O vencimento é o dia da unidade (RN-COB-01):
+        mesma unidade e modalidade, diferentes da principal) e plano ativo da unidade e da modalidade. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. O vencimento é o dia da unidade (RN-COB-01):
         `dueDay` enviado é ignorado. Até 10 modalidades ativas (422 em `modalities`); a mesma
         modalidade ativa duas vezes, 409; turma, plano ou unidade de outra organização, 404. Grava `student.enrolled` ou `student.enrollment_reopened` e
         `student.modality_added`, sem CPF, e-mail nem telefone.
@@ -2838,7 +2838,7 @@ paths:
       summary: Troca a turma principal e os outros horários de uma modalidade (RN-MAT-15). Coordenador e Administrador.
       description: |
         Vale na hora: a leitura seguinte já mostra a turma nova. Os outros horários enviados substituem os anteriores. As turmas seguem as regras da
-        matrícula (ativas, da unidade e da modalidade da linha, outros horários diferentes da principal; 422). O Administrador só altera modalidade da
+        matrícula (ativas, da unidade e da modalidade da linha, outros horários diferentes da principal; 422). Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. O Administrador só altera modalidade da
         sua unidade (403 nas demais, RN-ALU-07). Modalidade encerrada, de outro aluno ou de outra organização, 404. Grava `student.class_changed` com o motivo quando vem (código de SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED ou OTHER, mais `reasonText` de 3 a 200 só no OTHER; senão 400).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -2888,7 +2888,7 @@ paths:
       summary: Transfere uma modalidade para outra unidade da organização (RN-MAT-20, RN-ORG-12). Coordenador e Administrador.
       description: |
         Mantém a mesma linha (histórico, graduação e data de início) com a unidade, a turma principal, os outros horários, e o plano
-        da unidade nova; o plano agendado é descartado. O vencimento passa a ser o dia da unidade nova (RN-COB-01); `dueDay` enviado é ignorado. Unidade igual à atual, inativa, turma, ou plano da unidade antiga, 422; unidade de outra
+        da unidade nova; o plano agendado é descartado. O vencimento passa a ser o dia da unidade nova (RN-COB-01); `dueDay` enviado é ignorado. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. Unidade igual à atual, inativa, turma, ou plano da unidade antiga, 422; unidade de outra
         organização, 404. O Administrador precisa de alcance na origem e no destino (403). Cobranças já geradas ficam na unidade de origem.
         Grava `student.modality_transferred` com origem e destino e o `reason` quando vem (3 a 200 caracteres, senão 400).
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -2954,7 +2954,7 @@ paths:
         benefício e mensalidade. Por unidade: dia de vencimento (o da unidade, RN-COB-01), data da primeira cobrança (hoje no fuso da unidade, com 5 dias de tolerância), taxa de
         matrícula (0 se a unidade não cobra, se o aluno já teve modalidade ali sem ser retorno, ou se isentada), total da primeira cobrança e data
         da segunda cobrança (RN-MAT-22: o primeiro vencimento no dia da unidade a pelo menos 15 dias da matrícula; `secondDueOn` enviado é ignorado). Exige `STUDENT_MANAGE` em cada unidade (403); aluno, unidade, turma ou plano de outra
-        organização, 404. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`.
+        organização, 404. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2978,7 +2978,8 @@ paths:
       description: |
         Só lê (nada é gravado nem auditado). `ageOutOfRange` é verdadeiro quando a turma tem faixa etária e a idade do aluno hoje, no fuso da unidade
         da turma, é menor que a mínima ou maior que a máxima (RN-ORG-17). `overCapacity` é verdadeiro quando a turma tem capacidade e os alunos ativos
-        mais esta matrícula passam dela; aluno já ativo na turma não conta de novo. Os avisos nunca impedem a matrícula. Exige `STUDENT_MANAGE` na
+        mais esta matrícula passam dela; aluno já ativo na turma não conta de novo. A capacidade só avisa; a faixa etária fora impede a matrícula e a troca de
+        turma (RN-MAT-23: a conclusão, a prévia, a adição, a troca e a transferência respondem 422). Exige `STUDENT_MANAGE` na
         unidade da turma (403); aluno ou turma de outra organização, 404; `classId` ausente ou inválido, 400.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -2996,7 +2997,7 @@ paths:
     post:
       summary: Conclui a nova matrícula (RF-MAT-01, RN-MAT-04, 08, 09, 12). Coordenador e Administrador.
       description: |
-        Grava tudo ou nada: as modalidades (mesmas regras de `POST /students/{id}/modalities`), o benefício de cada modalidade que trouxer `benefit`
+        Grava tudo ou nada: as modalidades (mesmas regras de `POST /students/{id}/modalities`, inclusive a faixa etária da turma, RN-MAT-23), o benefício de cada modalidade que trouxer `benefit`
         (mesmas regras de `POST /benefits`), a graduação de origem (`origin`, só em modalidade com graduação ligada; com a exigência de comprovante
         ligada, `origin.proofKey` é obrigatório, 422; nível de outra modalidade, grau acima do máximo ou data futura, 422), e por unidade a taxa
         a cobrar ou a isenção com motivo e a data da segunda cobrança (`enrollment_start`, para a Sprint 08; nenhuma cobrança nasce aqui). Ao concluir
@@ -3004,7 +3005,8 @@ paths:
         `FAILED` se o envio falhou, sem desfazer a matrícula); menor não recebe convite próprio (`MINOR`); conta ativa (`EXISTING_ACCOUNT`) e sem
         e-mail (`NO_EMAIL`) também não. `termPending` é sempre `true`: o aceite do termo é da #85. Repetir a conclusão: 409 pela modalidade já ativa,
         sem mudar nada. Grava `student.enrolled` (ou `student.enrollment_reopened`), `student.modality_added`, `benefit.granted`,
-        `student.origin_graduation_registered` e `enrollment.fee_exempted`, sem CPF, e-mail nem chave de arquivo.
+        `student.origin_graduation_registered` e `enrollment.fee_exempted`, sem CPF, e-mail nem chave de arquivo. A conclusão apaga o rascunho da
+        matrícula do aluno na mesma transação (RN-MAT-24).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3056,6 +3058,56 @@ paths:
         '422':
           description: Tipo ou tamanho recusado (UNPROCESSABLE), campo `file`.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /students/{id}/enrollment/draft:
+    get:
+      summary: Matrícula em andamento do aluno (RN-MAT-24). Coordenador e Administrador.
+      description: |
+        A etapa do assistente e os dados de Modalidades e do Resumo, guardados pelo `PUT`. Sem rascunho, 404. Aluno de outra organização ou fora do
+        alcance, 404; perfil sem `STUDENT_MANAGE`, 403. Só lê.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: O rascunho.
+          content: { application/json: { schema: { $ref: '#/components/schemas/EnrollmentDraft' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      summary: Guarda a matrícula em andamento do aluno (RN-MAT-24). Coordenador e Administrador.
+      description: |
+        Substitui o rascunho do aluno (um por aluno). `data` é opaco para o servidor, até 64 KB, e é revalidado inteiro na conclusão; nunca entra na
+        auditoria. `step` fora de STUDENT, MODALITIES ou SUMMARY, `data` ausente ou acima de 64 KB, 400. Aluno com modalidade ativa, 409 (não há o
+        que retomar). Grava `student.enrollment_draft_saved` com a etapa só quando ela muda.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EnrollmentDraftInput' } } }
+      responses:
+        '200':
+          description: O rascunho guardado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/EnrollmentDraft' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: O aluno já tem matrícula ativa (CONFLICT).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    delete:
+      summary: Descarta a matrícula em andamento do aluno (RN-MAT-24). Coordenador e Administrador.
+      description: Idempotente. Grava `student.enrollment_draft_discarded` quando havia rascunho, sem o conteúdo. Mesmas regras de acesso do `GET`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Rascunho descartado (ou já não havia). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /students/{id}/enrollment:
     get:
       summary: Matrícula do aluno com as modalidades (RN-MAT-01, 02). Coordenador e Administrador.
@@ -6308,12 +6360,26 @@ components:
         photoUrl: { type: string, nullable: true }
     StudentLookup:
       type: object
-      required: [id, name, photoUrl, enrollmentStatus]
+      required: [id, name, photoUrl, enrollmentStatus, draftStep]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         photoUrl: { type: string, nullable: true }
         enrollmentStatus: { type: string, enum: [NONE, ACTIVE, FORMER] }
+        draftStep: { type: string, nullable: true, enum: [STUDENT, MODALITIES, SUMMARY], description: Etapa da matrícula em andamento (RN-MAT-24); nulo sem rascunho. }
+    EnrollmentDraftInput:
+      type: object
+      required: [step, data]
+      properties:
+        step: { type: string, enum: [STUDENT, MODALITIES, SUMMARY] }
+        data: { type: object, additionalProperties: true, description: "Dados do assistente, opacos para o servidor (até 64 KB)." }
+    EnrollmentDraft:
+      type: object
+      required: [step, data, updatedAt]
+      properties:
+        step: { type: string, enum: [STUDENT, MODALITIES, SUMMARY] }
+        data: { type: object, additionalProperties: true }
+        updatedAt: { type: string, format: date-time }
     EnrollmentModalityInput:
       type: object
       required: [unitId, modalityId, primaryClassId, planId]

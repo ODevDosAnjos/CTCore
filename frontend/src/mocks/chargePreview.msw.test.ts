@@ -6,7 +6,7 @@ const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), 
 const json = { "Content-Type": "application/json" };
 const login = (email: string) => fetch("/api/v1/auth/login", { method: "POST", headers: json, body: JSON.stringify({ email, password: "segredo123" }) });
 const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
-const MINOR = "00000000-0000-0000-0000-000000000702";
+const ADULT = "00000000-0000-0000-0000-000000000701"; // RN-MAT-23 (#659): o adulto cabe na turma Jiu-Jitsu Adulto
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const bjj = (extra: Record<string, unknown> = {}) => ({
   unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", ...extra,
@@ -14,11 +14,11 @@ const bjj = (extra: Record<string, unknown> = {}) => ({
 const preview = async () => (await send("GET", `/billing/generation-preview?unitId=${CENTRO}`)).json();
 const enroll = async (modality = bjj()) => {
   await login("ana@exemplo.com");
-  const done = await send("POST", `/students/${MINOR}/enrollment/conclude`, { modalities: [modality], units: [{ unitId: CENTRO }] });
+  const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [modality], units: [{ unitId: CENTRO }] });
   expect(done.status).toBe(201);
   return (await done.json()).enrollment.modalities[0].id as string;
 };
-const next = `/students/${MINOR}/modalities`;
+const next = `/students/${ADULT}/modalities`;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -75,7 +75,7 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74, #
     const p = await preview();
     expect(p.days).toEqual([]);
     expect(p.skipped).toHaveLength(1);
-    expect(p.skipped[0]).toMatchObject({ reason: "FULL_BENEFIT", studentId: MINOR });
+    expect(p.skipped[0]).toMatchObject({ reason: "FULL_BENEFIT", studentId: ADULT });
     expect((await send("POST", `${next}/${rowId}/next-charge/cancel`, { reason: "DUPLICATE" })).status).toBe(422);
   });
 

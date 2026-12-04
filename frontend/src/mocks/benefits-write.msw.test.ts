@@ -12,12 +12,13 @@ const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${p
 const ADULT = "00000000-0000-0000-0000-000000000701";
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const JUDO = "00000000-0000-0000-0000-000000000104";
-const JUDO_CLASS = "00000000-0000-0000-0000-000000000602";
 const JUDO_PLAN = "00000000-0000-0000-0000-000000000601"; // R$ 150,00
 
-// Matricula o aluno adulto no Judô (plano de R$ 150, vencimento dia 5) e devolve o id da modalidade.
+// Matricula o aluno adulto no Judô (plano de R$ 150, vencimento dia 5) e devolve o id da modalidade. RN-MAT-23 (#659): o adulto não cabe na
+// Judô Infantil; a turma dele é uma turma de Judô sem faixa etária.
 const enroll = async () => {
-  const r = await (await send("POST", `/students/${ADULT}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JUDO, primaryClassId: JUDO_CLASS, planId: JUDO_PLAN, dueDay: 5 }] })).json();
+  const klass = await (await send("POST", "/classes", { unitId: CENTRO, capacity: 10, modalityId: JUDO, schedule: [{ weekday: 6, startsAt: "09:00", endsAt: "10:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
+  const r = await (await send("POST", `/students/${ADULT}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JUDO, primaryClassId: klass.id, planId: JUDO_PLAN, dueDay: 5 }] })).json();
   return r.modalities[0].id as string;
 };
 const body = (row: string, over: Record<string, unknown> = {}) => ({ studentId: ADULT, modalityRowId: row, type: "PERCENT", value: 30, reason: "FAMILY", ...over });

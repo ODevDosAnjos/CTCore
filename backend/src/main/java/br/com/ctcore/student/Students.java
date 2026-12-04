@@ -43,8 +43,8 @@ public class Students {
     /** O que a recusa por duplicidade e a busca por CPF mostram: só nome e foto (RN-ALU-06). */
     public record Ref(UUID id, String name, String photoUrl) {}
 
-    /** R8: a busca da matrícula; {@code enrollmentStatus} é NONE, ACTIVE ou FORMER. */
-    public record Lookup(UUID id, String name, String photoUrl, String enrollmentStatus) {}
+    /** R8: a busca da matrícula; {@code enrollmentStatus} é NONE, ACTIVE ou FORMER; {@code draftStep}, a etapa da matrícula em andamento (RN-MAT-24, #659), ou nulo. */
+    public record Lookup(UUID id, String name, String photoUrl, String enrollmentStatus, String draftStep) {}
 
     public record GuardianRow(UUID guardianId, String name, String email, String phone, boolean financial, String access, boolean emailProblem) {}
 
@@ -389,10 +389,11 @@ public class Students {
         if (hasCpf == hasEmail) throw new ApiValidationException(hasCpf ? "email" : "cpf", "informe o CPF ou o e-mail, só um dos dois");
         String cpf = hasCpf ? StudentRegistration.cpf("cpf", rawCpf) : null;
         String email = hasEmail ? br.com.ctcore.organization.NewUnit.email("email", rawEmail.strip()) : null;
-        return transactions.execute(() -> jdbc.sql("select s.id, s.name, s.photo, " + STATUS + " from student s where s.organization_id = :org and "
+        return transactions.execute(() -> jdbc.sql("select s.id, s.name, s.photo, " + STATUS + ", (select d.step from enrollment_draft d "
+                + "where d.organization_id = s.organization_id and d.student_id = s.id) from student s where s.organization_id = :org and "
                 + (cpf != null ? "s.cpf = :v" : "lower(s.email) = lower(:v)") + " order by s.created_at, s.id limit 1")
                 .param("org", who.organizationId()).param("v", cpf != null ? cpf : email)
-                .query((rs, n) -> new Lookup(rs.getObject(1, UUID.class), rs.getString(2), photoUrl(rs.getString(3)), rs.getString(4))).optional())
+                .query((rs, n) -> new Lookup(rs.getObject(1, UUID.class), rs.getString(2), photoUrl(rs.getString(3)), rs.getString(4), rs.getString(5))).optional())
                 .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 

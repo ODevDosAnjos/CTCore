@@ -1,15 +1,17 @@
 import { ReasonSelect } from "@/components/ReasonSelect";
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MoneyField, PercentField } from "@/components/fields/fields";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/banner";
+import { FileDrop } from "@/components/ui/file-drop";
 import { DegreeCounter } from "@/components/ui/degree-counter";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
+import { classLabel, fitsAge } from "../modalityDialogSummary";
 import { OtherClasses, PickSelect, useClassChoices, usePlanChoices, type Choice } from "../ModalityPickers";
 import { useResource } from "../useStudentRecord";
 import { ClassWarnings } from "./ClassWarnings";
@@ -36,6 +38,7 @@ function OriginBlock({ studentId, draft, graduation, showProof, onChange }: { st
   const k = "enrollmentWizard.modalities.origin.";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [preview, setPreview] = useState<string | null>(null);
   const o = draft.origin;
   const setOrigin = (patch: Partial<ModalityDraft["origin"]>) => onChange({ ...draft, origin: { ...o, ...patch } });
   const level = graduation.levels.find((l) => l.id === o.levelId);
@@ -51,6 +54,7 @@ function OriginBlock({ studentId, draft, graduation, showProof, onChange }: { st
     try {
       const stored = await uploadOriginProof(studentId, file);
       setOrigin({ proofKey: stored.proofKey, proofName: file.name });
+      setPreview(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
     } catch (e) {
       setError(e instanceof ApiError && e.status === 422 ? (e.fields[0]?.message ?? t(`${k}fileInvalid`)) : t(`${k}uploadError`));
     } finally {
@@ -72,19 +76,22 @@ function OriginBlock({ studentId, draft, graduation, showProof, onChange }: { st
           <p className="text-xs text-muted-foreground">{t("enrollmentWizard.modalities.originHint")}</p>
           <DegreeCounter label={t(`${k}degree`)} value={Number(o.degree) || 0} max={level?.maxDegree ?? 0} onChange={(n) => setOrigin({ degree: String(n) })} />
           <Text label={t(`${k}achievedOn`)} type="date" value={o.achievedOn} onChange={(v) => setOrigin({ achievedOn: v })} />
-          <div>
-            <label className="block text-sm font-medium" htmlFor={`proof-${draft.key}`}>
-              {graduation.requireOriginProof ? t(`${k}proofRequired`) : t(`${k}proofOptional`)}
-            </label>
-            <input id={`proof-${draft.key}`} type="file" accept={PROOF_TYPES.join(",")} className="min-h-11 w-full" disabled={busy} onChange={(e) => void send(e.target.files?.[0])} />
-            {o.proofName && <p className="text-sm">{t(`${k}proofSent`, { name: o.proofName })}</p>}
-            {showProof && graduation.requireOriginProof && !o.proofKey && <p role="alert" className="text-sm text-danger-foreground">{t(`${k}proofNeeded`)}</p>}
-            {error && (
-              <Banner tone="danger">
-                {error}
-              </Banner>
-            )}
-          </div>
+          {/* R12: o comprovante só aparece quando a modalidade o exige; a falta só acusa ao tentar avançar (RNF-50). */}
+          {graduation.requireOriginProof && (
+            <FileDrop
+              label={t(`${k}proofRequired`)}
+              accept={PROOF_TYPES.join(",")}
+              fileName={o.proofName || undefined}
+              previewUrl={preview}
+              busy={busy}
+              error={error ?? (showProof && !o.proofKey ? t(`${k}proofNeeded`) : undefined)}
+              onFile={(file) => void send(file)}
+              onRemove={() => {
+                setPreview(null);
+                setOrigin({ proofKey: "", proofName: "" });
+              }}
+            />
+          )}
         </>
       )}
     </div>
@@ -131,8 +138,10 @@ function ModalityCard({
   taken,
   errors,
   showProof,
+  age,
   onChange,
   onRemove,
+  onAgeBlock,
 }: {
   studentId: string;
   index: number;
@@ -141,8 +150,10 @@ function ModalityCard({
   taken: Set<string>;
   errors: Record<string, string>;
   showProof: boolean;
+  age?: number;
   onChange: (m: ModalityDraft) => void;
   onRemove: () => void;
+  onAgeBlock: (blocked: boolean) => void;
 }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.";
@@ -161,6 +172,20 @@ function ModalityCard({
   const classList = classes.data?.items ?? [];
   const ready = Boolean(draft.modalityId) && classes.status === "ready" && classList.length > 0;
   const hasPlans = Boolean(draft.modalityId) && plans.status === "ready" && (plans.data?.items.length ?? 0) > 0;
+  // R6/R7: cada turma com nome, horários e ocupação; fora da faixa etária do aluno fica desabilitada, com o motivo.
+  const classOptions: Choice[] = classList.map((c) => ({
+    id: c.id,
+    name: classLabel(t, c),
+    ...(fitsAge(age, c.ageRange) ? {} : { disabled: true, hint: t(`${k}outOfRange`, { range: c.ageRange?.name ?? "" }) }),
+  }));
+  const fitting = classList.filter((c) => fitsAge(age, c.ageRange));
+  const outside = [draft.primaryClassId, ...draft.otherClassIds].filter((id) => {
+    const c = classList.find((x) => x.id === id);
+    return c && !fitsAge(age, c.ageRange);
+  });
+  const blocked = ready && outside.length > 0;
+  useEffect(() => onAgeBlock(blocked), [blocked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = ready && Boolean(draft.primaryClassId);
   return (
     <li className="flex flex-col gap-4 rounded-lg border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
@@ -169,7 +194,7 @@ function ModalityCard({
           <Trash2 aria-hidden="true" />
         </Button>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <PickSelect label={t(`${k}unit`)} value={draft.unitId} onChange={(v) => set({ unitId: v, modalityId: "", primaryClassId: "", otherClassIds: [], planId: "" })} options={units} />
         {draft.unitId && options.length > 0 && (
           <PickSelect
@@ -181,32 +206,36 @@ function ModalityCard({
           />
         )}
         {ready && (
-          <>
-            <PickSelect label={t(`${k}class`)} value={draft.primaryClassId} onChange={(v) => set({ primaryClassId: v, otherClassIds: draft.otherClassIds.filter((x) => x !== v) })} options={classList} error={errors.primaryClassId} />
-            <OtherClasses popover options={classList} primary={draft.primaryClassId} value={draft.otherClassIds} onChange={(v) => set({ otherClassIds: v })} error={errors.otherClassIds} />
-          </>
+          <PickSelect
+            label={t(`${k}class`)}
+            value={draft.primaryClassId}
+            onChange={(v) => set({ primaryClassId: v, otherClassIds: draft.otherClassIds.filter((x) => x !== v) })}
+            options={classOptions}
+            error={errors.primaryClassId ?? (blocked ? t(`${k}outOfRangeChosen`) : undefined)}
+          />
         )}
       </div>
+      {chosen && <OtherClasses popover options={fitting} primary={draft.primaryClassId} value={draft.otherClassIds} onChange={(v) => set({ otherClassIds: v })} error={errors.otherClassIds} />}
       {denied && <ForbiddenState />}
       {failed && <ErrorState onRetry={() => [offered, classes, plans].forEach((r) => r.reload())} />}
       {loading && <LoadingState />}
       {draft.unitId && offered.status === "ready" && options.length === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noModality`)}</p>}
       {draft.modalityId && classes.status === "ready" && classList.length === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noClass`)}</p>}
-      {draft.modalityId && plans.status === "ready" && !hasPlans && <p className="text-sm text-muted-foreground">{t(`${k}noPlan`)}</p>}
-      {ready &&
+      {chosen &&
         [draft.primaryClassId, ...draft.otherClassIds].filter(Boolean).map((id) => (
           <ClassWarnings key={id} studentId={studentId} classId={id} className={classList.find((c) => c.id === id)?.name ?? ""} />
         ))}
-      {hasPlans && (
+      {chosen && plans.status === "ready" && !hasPlans && <p className="text-sm text-muted-foreground">{t(`${k}noPlan`)}</p>}
+      {chosen && hasPlans && (
         <div className="grid gap-3 sm:grid-cols-2">
           <PickSelect label={t(`${k}plan`)} value={draft.planId} onChange={(v) => set({ planId: v })} options={plans.data!.items} error={errors.planId} />
           <BenefitBlock draft={draft} planCents={plan?.valueCents} onChange={onChange} />
         </div>
       )}
-      {draft.modalityId && graduation.status === "ready" && graduation.data?.enabled && (
+      {chosen && graduation.status === "ready" && graduation.data?.enabled && (
         <OriginBlock studentId={studentId} draft={draft} graduation={graduation.data} showProof={showProof} onChange={onChange} />
       )}
-      {plan?.valueCents !== undefined && <p className="text-sm font-medium">{monthlyText(t, plan.valueCents, draft.benefit)}</p>}
+      {chosen && plan?.valueCents !== undefined && <p className="text-sm font-medium">{monthlyText(t, plan.valueCents, draft.benefit)}</p>}
     </li>
   );
 }
@@ -219,7 +248,9 @@ export function StepModalities({
   modalities,
   errors,
   showProof = false,
+  age,
   onChange,
+  onAgeBlock = () => {},
 }: {
   studentId: string;
   activeCount: number;
@@ -227,7 +258,11 @@ export function StepModalities({
   modalities: ModalityDraft[];
   errors: Record<string, string>;
   showProof?: boolean;
+  /** Idade do aluno hoje, para a faixa etária das turmas (RN-MAT-23); sem ela nada é desabilitado e o servidor continua sendo a barreira. */
+  age?: number;
   onChange: (m: ModalityDraft[]) => void;
+  /** Avisa quando uma turma escolhida está fora da faixa etária (por modalidade): o assistente desabilita "Continuar". */
+  onAgeBlock?: (key: string, blocked: boolean) => void;
 }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.";
@@ -257,8 +292,13 @@ export function StepModalities({
             taken={new Set([...taken].filter((id) => id !== m.modalityId))}
             errors={errors}
             showProof={showProof}
+            age={age}
             onChange={(next) => onChange(modalities.map((x) => (x.key === m.key ? next : x)))}
-            onRemove={() => onChange(modalities.filter((x) => x.key !== m.key))}
+            onRemove={() => {
+              onAgeBlock(m.key, false);
+              onChange(modalities.filter((x) => x.key !== m.key));
+            }}
+            onAgeBlock={(b) => onAgeBlock(m.key, b)}
           />
         ))}
       </ul>

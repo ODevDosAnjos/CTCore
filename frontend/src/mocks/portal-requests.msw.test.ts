@@ -24,16 +24,18 @@ const required = (name: string): string[] => [...openapi.components.schemas[name
 // Gestão prepara o aluno: matrícula em Judô, uma segunda turma e um segundo plano de Judô, Boxe ofertado na unidade. Depois a conta do aluno aceita o termo.
 async function setup() {
   await login("ana@exemplo.com");
+  // RN-MAT-23 (#659): o adulto não cabe na Judô Infantil; a turma dele é uma turma de Judô sem faixa etária.
+  const home = await (await send("POST", "/classes", { unitId: CENTRO, capacity: 10, modalityId: JUDO, schedule: [{ weekday: 6, startsAt: "09:00", endsAt: "10:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
   const klass = await (await send("POST", "/classes", { unitId: CENTRO, capacity: 10, modalityId: JUDO, schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
   const plan = await (await send("POST", "/plans", { unitId: CENTRO, modalityId: JUDO, name: "Judô Livre", valueCents: 20000, weeklyFrequency: null, validOtherUnits: false })).json();
   await send("PUT", `/modalities/${BOXE}/activation`, { active: true });
   await send("PUT", `/units/${CENTRO}/modalities/${BOXE}`, { offered: true });
-  const enrollment = await (await send("POST", `/students/${ADULT}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JUDO, primaryClassId: JUDO_CLASS, planId: JUDO_PLAN, dueDay: 5 }] })).json();
+  const enrollment = await (await send("POST", `/students/${ADULT}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JUDO, primaryClassId: home.id, planId: JUDO_PLAN, dueDay: 5 }] })).json();
   const row = enrollment.modalities[0].id as string;
   await login("varios@exemplo.com", STUDENT_LINK);
   const pending = await (await send("GET", "/portal/term")).json();
   await send("POST", `/portal/students/${ADULT}/term-acceptance`, { version: pending[0].term.version });
-  return { row, klass: klass.id as string, plan: plan.id as string };
+  return { row, home: home.id as string, klass: klass.id as string, plan: plan.id as string };
 }
 
 describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
@@ -66,13 +68,13 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
   });
 
   it("as opções trazem turma, plano e oferta; os quatro pedidos nascem abertos sem mexer na matrícula", async () => {
-    const { row, klass, plan } = await setup();
+    const { row, home, klass, plan } = await setup();
     const options = await (await send("GET", `/portal/students/${ADULT}/request-options`)).json();
     expect(Object.keys(options).sort()).toEqual(required("PortalRequestOptions"));
-    expect(options.modalities[0]).toMatchObject({ modalityRowId: row, classes: [{ id: klass }], plans: [{ id: plan }], closureRequestedAt: null });
+    expect(options.modalities[0]).toMatchObject({ modalityRowId: row, classes: [{ id: JUDO_CLASS }, { id: klass }], plans: [{ id: plan }], closureRequestedAt: null });
     expect(options.offers).toEqual([expect.objectContaining({ unitId: CENTRO, modalityId: BOXE })]);
     // #500: a turma traz dias, horário e professor; o plano diz se cabe no aluno (contrato)
-    const choice = options.modalities[0].classes[0];
+    const choice = options.modalities[0].classes[1]; // a turma nova (a [0] é a Judô Infantil)
     expect(Object.keys(choice).sort()).toEqual(required("PortalRequestClassChoice"));
     expect(choice).toMatchObject({ schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], teacher: expect.any(String) });
     expect(Object.keys(options.modalities[0].plans[0]).sort()).toEqual([...required("PortalRequestPlanChoice"), "unavailableReason"].sort());
@@ -90,17 +92,17 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
       expect(view.status).toBe("OPEN");
     }
     const enrollment = await (await send("GET", `/portal/students/${ADULT}/request-options`)).json();
-    expect(enrollment.modalities[0].currentClass.id).toBe(JUDO_CLASS);
+    expect(enrollment.modalities[0].currentClass.id).toBe(home);
     expect(enrollment.modalities[0].currentPlan.id).toBe(JUDO_PLAN);
     expect(await (await send("GET", `/portal/students/${ADULT}/requests`)).json()).toHaveLength(3);
   });
 
   it("dados inválidos dão 400; repetir dá 409 REQUEST_ALREADY_OPEN; aluno de outra conta 404", async () => {
-    const { row, klass } = await setup();
+    const { row, home, klass } = await setup();
     const bad = (body: unknown) => send("POST", `/portal/students/${ADULT}/requests`, body);
     expect((await bad({ kind: "NOPE" })).status).toBe(400);
     expect((await bad({ kind: "CLOSURE", modalityRowId: row, reason: "NOPE" })).status).toBe(400);
-    expect((await bad({ kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: JUDO_CLASS })).status).toBe(400);
+    expect((await bad({ kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: home })).status).toBe(400);
     expect((await bad({ kind: "PLAN_CHANGE", modalityRowId: row, targetPlanId: JUDO_PLAN })).status).toBe(400);
     expect((await bad({ kind: "NEW_MODALITY", targetUnitId: CENTRO, targetModalityId: JUDO })).status).toBe(400);
     expect((await bad({ kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: klass, note: "x".repeat(501) })).status).toBe(400);

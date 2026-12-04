@@ -83,7 +83,7 @@ describe("alunos e responsáveis x OpenAPI (RF-ALU-01, CA23)", () => {
     expect((await (await send("POST", "/students", warn)).json()).code).toBe("STUDENT_POSSIBLE_DUPLICATE");
     expect((await send("POST", "/students", { ...warn, confirmDuplicate: true })).status).toBe(201);
     const found = await (await send("GET", "/students/lookup?cpf=52998224725")).json();
-    expect(found).toEqual({ id: ADULT, name: "Aluno Adulto Fictício", photoUrl: null, enrollmentStatus: "NONE" });
+    expect(found).toEqual({ id: ADULT, name: "Aluno Adulto Fictício", photoUrl: null, enrollmentStatus: "NONE", draftStep: null });
     expect((await send("GET", "/students/lookup?cpf=11144477735")).status).toBe(404);
     expect((await send("GET", "/students/lookup?cpf=123")).status).toBe(400);
   });

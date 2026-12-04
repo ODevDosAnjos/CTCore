@@ -2663,6 +2663,7 @@
     "trail": "Nova matrícula",
     "stepOf": "Etapa {{current}} de {{total}} · {{name}}",
     "continue": "Continuar",
+    "draftFailed": "Rascunho não salvo. Tentamos de novo na próxima mudança.",
     "sofar": {
       "title": "Até aqui",
       "student": "Aluno",
@@ -2673,18 +2674,23 @@
     "steps": {
       "student": "Aluno",
       "modalities": "Modalidades",
-      "billing": "Vencimento",
       "summary": "Resumo",
       "done": "Conclusão"
     },
     "student": {
-      "intro": "Busque o aluno pelo CPF. Se ele já existe na organização, só o nome e a foto aparecem, para você confirmar.",
+      "intro": "Digite o CPF do aluno: ele é conferido sozinho. Se o aluno já existe na organização, só o nome e a foto aparecem, para você confirmar.",
       "cpf": "CPF do aluno",
       "cpfOptional": "CPF do aluno (opcional para menor)",
       "photoFailed": "O aluno foi cadastrado, mas a foto não foi enviada. Envie pela ficha do aluno.",
-      "search": "Buscar",
       "foundTitle": "Aluno encontrado",
       "confirm": "É este aluno, continuar",
+      "resume": "Continuar matrícula",
+      "restart": "Começar de novo",
+      "cpfState": {
+        "checking": "Conferindo CPF",
+        "found": "Aluno encontrado",
+        "new": "CPF novo"
+      },
       "status": {
         "NONE": "Matrícula nova",
         "ACTIVE": "Nova modalidade para quem já é aluno",
@@ -2750,9 +2756,9 @@
       "limit": "O aluno pode ter no máximo {{max}} modalidades ativas.",
       "noModality": "Esta unidade não oferece modalidade disponível para este aluno. Ligue uma modalidade na unidade e tente de novo.",
       "noClass": "Não há turma ativa para esta modalidade na unidade. Crie uma turma e volte.",
-      "warnLoading": "Conferindo faixa etária e capacidade da turma...",
-      "warnAge": "Aluno com {{age}} anos, fora da faixa etária da turma {{klass}} ({{range}}, {{min}}–{{max}} anos).",
-      "warnAgeOpen": "Aluno com {{age}} anos, fora da faixa etária da turma {{klass}} ({{range}}, a partir de {{min}} anos).",
+      "warnLoading": "Conferindo a capacidade da turma...",
+      "outOfRange": "fora da faixa etária ({{range}})",
+      "outOfRangeChosen": "A idade do aluno está fora da faixa etária desta turma. Escolha outra turma.",
       "warnCapacity": "Turma acima da capacidade com esta matrícula: {{count}} de {{capacity}}. Você pode seguir; a capacidade só avisa.",
       "noPlan": "Não há plano ativo para esta modalidade na unidade. Crie um plano e volte.",
       "benefit": {
@@ -2780,9 +2786,6 @@
       }
     },
     "billing": {
-      "dueDay": "Dia de vencimento",
-      "dueDayValue": "Dia {{day}}",
-      "dueUnit": "É o dia de vencimento da unidade e vale para todas as modalidades do aluno nesta unidade.",
       "firstCharge": "Primeira cobrança",
       "firstRule": "O primeiro mês é sempre cheio e vence no dia da matrícula, com {{days}} dias de tolerância.",
       "firstPending": "Aparece assim que a prévia estiver pronta.",
@@ -2812,8 +2815,6 @@
       "charges": "Cobranças",
       "fee": "Taxa de matrícula",
       "feeExempt": "Taxa de matrícula (isenta)",
-      "methods": "Pix {{pix}} · Cartão {{card}}",
-      "generatedOn": "gerada em {{date}}",
       "openDebt_one": "Débito anterior: {{count}} cobrança em aberto, {{value}}",
       "openDebt_other": "Débito anterior: {{count}} cobranças em aberto, {{value}}",
       "term": "Termo de matrícula",
@@ -2855,7 +2856,6 @@
       "charge": "Cobrança",
       "due": "Vencimento",
       "value": "Valor",
-      "methods": "Por meio, com a taxa",
       "total": "Total"
     }
   },
@@ -3698,6 +3698,7 @@
     "phonePlaceholder": "(00) 00000-0000",
     "datePlaceholder": "dd/mm/aaaa",
     "file": { "choose": "Escolher arquivo", "none": "Nenhum arquivo escolhido" },
+    "fileDrop": { "drop": "Arraste o arquivo aqui ou escolha", "sending": "Enviando o arquivo...", "replace": "Trocar", "remove": "Remover" },
     "cpfInvalid": "Confira o CPF: o número digitado não é válido.",
     "phoneInvalid": "Confira o telefone: informe o DDD e o número completo.",
     "dateInvalid": "Confira a data: ela precisa existir, no formato dd/mm/aaaa.",

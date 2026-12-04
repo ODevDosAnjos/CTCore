@@ -37,13 +37,15 @@ class StudentController {
     private final StudentSimple simple;
     private final EnrollmentConclusion conclusion;
     private final OriginProof originProof;
+    private final EnrollmentDrafts drafts;
 
     record FinancialBody(Boolean financial) {}
 
     record ReasonBody(String reason, String reasonText) {}
 
     StudentController(Students students, StudentRegistration registration, StudentGuardians guardians, StudentRecords records,
-            StudentEdit edit, Enrollments enrollments, StudentSimple simple, EnrollmentConclusion conclusion, OriginProof originProof) {
+            StudentEdit edit, Enrollments enrollments, StudentSimple simple, EnrollmentConclusion conclusion, OriginProof originProof, EnrollmentDrafts drafts) {
+        this.drafts = drafts;
         this.conclusion = conclusion;
         this.originProof = originProof;
         this.simple = simple;
@@ -186,6 +188,24 @@ class StudentController {
             @RequestPart(value = "file", required = false) MultipartFile file, HttpServletRequest request) throws IOException {
         if (file == null) throw new ApiValidationException("file", "obrigatório");
         return originProof.store(who, id, file.getBytes(), request.getRemoteAddr());
+    }
+
+    /** RN-MAT-24 (#659): a matrícula em andamento do aluno. */
+    @GetMapping("/{id}/enrollment/draft")
+    EnrollmentDrafts.Draft draft(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return drafts.get(who, id);
+    }
+
+    @PutMapping("/{id}/enrollment/draft")
+    EnrollmentDrafts.Draft saveDraft(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody EnrollmentDrafts.Input body,
+            HttpServletRequest request) {
+        return drafts.save(who, id, body, request.getRemoteAddr());
+    }
+
+    @DeleteMapping("/{id}/enrollment/draft")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void discardDraft(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
+        drafts.discard(who, id, request.getRemoteAddr());
     }
 
     @GetMapping("/{id}/enrollment")

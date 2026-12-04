@@ -29,7 +29,7 @@ async function enroll(page: Page): Promise<string> {
     ["PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true }],
     [
       "POST",
-      "/students/00000000-0000-0000-0000-000000000702/enrollment/conclude",
+      "/students/00000000-0000-0000-0000-000000000701/enrollment/conclude",
       {
         modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 }],
         units: [{ unitId: CENTRO }],

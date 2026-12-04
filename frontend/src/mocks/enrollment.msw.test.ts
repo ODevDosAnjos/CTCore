@@ -47,7 +47,9 @@ describe("matrícula x OpenAPI (RN-MAT-01, 02, 03, 04, 19)", () => {
     expect(Object.keys(first).sort()).toEqual([...openapi.components.schemas.Enrollment.required].sort());
     expect(Object.keys(first.modalities[0]).sort()).toEqual([...openapi.components.schemas.EnrollmentModality.required].sort());
     expect(first).toMatchObject({ status: "ACTIVE", modalities: [{ dueDay: 10, canEdit: true, nextPlan: null }] });
-    const added = await (await send("POST", `/students/${ADULT}/modalities`, { modalities: [judo({ dueDay: 7 })] })).json();
+    // RN-MAT-23 (#659): o adulto não cabe na Judô Infantil; vai para uma turma de Judô sem faixa etária.
+    const free = await (await send("POST", "/classes", { unitId: CENTRO, capacity: 10, modalityId: "00000000-0000-0000-0000-000000000104", schedule: [{ weekday: 6, startsAt: "09:00", endsAt: "10:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
+    const added = await (await send("POST", `/students/${ADULT}/modalities`, { modalities: [judo({ primaryClassId: free.id, dueDay: 7 })] })).json();
     expect(added.id).toBe(first.id);
     expect(added.modalities.map((m: { dueDay: number }) => m.dueDay)).toEqual([10, 10]);
     expect(await (await send("GET", `/students/${ADULT}/enrollment`)).json()).toEqual(added);
