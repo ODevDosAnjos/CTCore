@@ -37,7 +37,10 @@ public class Graduation {
     public record LevelInput(UUID id, String name, String color, String secondaryColor, Integer maxDegree, Integer minAge, Integer maxAge,
             Boolean kids) {}
 
-    public record View(boolean enabled, boolean requireOriginProof, boolean canManage, List<Level> levels) {}
+    /** #633 D3: nível do padrão do catálogo, para o "Voltar ao padrão do catálogo". */
+    public record CatalogLevel(String name, String color, String secondaryColor, int maxDegree, Integer minAge, Integer maxAge, boolean kids) {}
+
+    public record View(boolean enabled, boolean requireOriginProof, boolean canManage, List<Level> levels, List<CatalogLevel> catalogLevels) {}
 
     public record Update(Boolean enabled, Boolean requireOriginProof, List<LevelInput> levels) {}
 
@@ -57,7 +60,7 @@ public class Graduation {
         Access access = access(who);
         return transactions.execute(() -> {
             boolean[] options = options(who, modalityId);
-            return new View(options[0], options[1], access == Access.FULL, levels(who, modalityId));
+            return new View(options[0], options[1], access == Access.FULL, levels(who, modalityId), catalog(modalityId));
         });
     }
 
@@ -80,12 +83,12 @@ public class Graduation {
             for (LevelInput l : input) {
                 next.add(new Level(l.id(), l.name().strip(), l.color(), blankToNull(l.secondaryColor()), l.maxDegree(), l.minAge(), l.maxAge(), l.kids()));
             }
-            if (before[0] == enabled && before[1] == proof && next.equals(current)) return new View(enabled, proof, true, current);
+            if (before[0] == enabled && before[1] == proof && next.equals(current)) return new View(enabled, proof, true, current, catalog(modalityId));
             write(who, modalityId, enabled, proof, next, current, kept);
             List<Level> after = levels(who, modalityId);
             audit.record(new AuditEntry(actor(who), "modality.graduation_updated", "modality", modalityId.toString(), null,
                     snapshot(before[0], before[1], current), snapshot(enabled, proof, after), null, ip));
-            return new View(enabled, proof, true, after);
+            return new View(enabled, proof, true, after, catalog(modalityId));
         });
     }
 
@@ -166,6 +169,13 @@ public class Graduation {
                 + "where organization_id = :org and modality_id = :m order by position").param("org", who.organizationId()).param("m", modalityId)
                 .query((rs, i) -> new Level(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5),
                         (Integer) rs.getObject(6), (Integer) rs.getObject(7), rs.getBoolean(8))).list();
+    }
+
+    private List<CatalogLevel> catalog(UUID modalityId) {
+        return jdbc.sql("select name, color, secondary_color, max_degree, min_age, max_age, kids from modality_default_level "
+                + "where modality_id = :m order by position").param("m", modalityId)
+                .query((rs, i) -> new CatalogLevel(rs.getString(1), rs.getString(2), rs.getString(3), rs.getInt(4), (Integer) rs.getObject(5),
+                        (Integer) rs.getObject(6), rs.getBoolean(7))).list();
     }
 
     private static AuditActor actor(AccountPrincipal who) {

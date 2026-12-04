@@ -36,7 +36,7 @@ const modality = (
   active: boolean,
   canManage = true,
   extra: Partial<Modality> = {},
-): Modality => ({ id, name, active, canManage, graduationEnabled: false, levelCount: 0, offeredUnits: [], ...extra });
+): Modality => ({ id, name, active, canManage, graduationEnabled: false, levelCount: 0, offeredUnits: [], activeClasses: 0, activeStudents: 0, ...extra });
 
 const THREE = ["Boxe Adulto · Noite (Tijuca)", "Boxe Iniciante (Barra)", "Boxe Avançado (Barra)"];
 let items: Modality[];
@@ -50,7 +50,7 @@ function setup(
 ) {
   const manage = role === "COORDINATOR";
   items = [
-    modality("m1", "Boxe", true, manage, { graduationEnabled: true, levelCount: 19, offeredUnits: ["Tijuca", "Barra"] }),
+    modality("m1", "Boxe", true, manage, { graduationEnabled: true, levelCount: 19, offeredUnits: ["Tijuca", "Barra"], activeClasses: 6, activeStudents: 84 }),
     modality("m2", "Judô", false, manage),
     modality("m3", "Jiu-Jitsu", false, manage),
   ];
@@ -140,7 +140,7 @@ describe("ModalitiesTab", () => {
     await ready();
     expect(screen.queryByText(/O Coordenador ativa para a organização/)).toBeNull();
     expect(names("Suas modalidades")).toEqual(["Boxe"]);
-    expect(within(block("Suas modalidades")).getByText("Graduação ligada · 19 níveis · Tijuca e Barra")).toBeInTheDocument();
+    expect(within(block("Suas modalidades")).getByText("2 unidades · 6 turmas · 84 alunos")).toBeInTheDocument();
     expect(within(block("Suas modalidades")).getByRole("button", { name: "Ações de Boxe" })).toBeInTheDocument();
     expect(names("Disponíveis para ativar")).toEqual(["Judô", "Jiu-Jitsu"]);
     expect(within(block("Disponíveis para ativar")).getAllByText("Catálogo ctcore")).toHaveLength(2);
@@ -150,6 +150,44 @@ describe("ModalitiesTab", () => {
     await waitFor(() => expect(names("Suas modalidades")).toEqual(["Boxe", "Judô"]));
     expect(names("Disponíveis para ativar")).toEqual(["Jiu-Jitsu"]);
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Judô ativada.");
+  });
+
+  it("issue 633 CA2, CA3, CA4: contagens no plural certo, selo só com graduação ligada, 'Sem turmas' só sem turma, botão Graduação e menu só com Desativar", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR");
+    items = [
+      modality("m1", "Jiu-Jitsu", true, true, { graduationEnabled: true, levelCount: 19, offeredUnits: ["Tijuca", "Barra"], activeClasses: 6, activeStudents: 84 }),
+      modality("m2", "Judô", true, true, { levelCount: 3, offeredUnits: ["Tijuca"] }),
+    ];
+    server.use(
+      http.get("/api/v1/modalities/:id/graduation", () => HttpResponse.json({ enabled: true, requireOriginProof: false, canManage: true, levels: [], catalogLevels: [] })),
+      http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: true, items: [], lastChange: null })),
+    );
+    await ready();
+    const card = (name: string) => within(block("Suas modalidades")).getByText(name, { selector: "p" }).closest("li")!;
+    const bjj = card("Jiu-Jitsu");
+    const judo = card("Judô");
+    expect(bjj).toHaveTextContent("2 unidades · 6 turmas · 84 alunos");
+    expect(judo).toHaveTextContent("1 unidade · 0 turmas · 0 alunos");
+    expect(within(judo).getByText("Sem turmas")).toBeInTheDocument();
+    expect(within(bjj).queryByText("Sem turmas")).toBeNull();
+    expect(within(bjj).getByText("Graduação · 19 níveis")).toBeInTheDocument();
+    expect(within(judo).queryAllByText(/Graduação/).map((e) => e.closest("button")?.textContent)).toEqual(["Graduação Judô"]);
+    expect(within(bjj).getByRole("button", { name: /Graduação\s*Jiu-Jitsu/ })).toBeInTheDocument();
+    await user.click(within(judo).getByRole("button", { name: "Ações de Judô" }));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Desativar"]);
+  });
+
+  it("issue 633 CA4: o botão Graduação do cartão abre a janela da modalidade", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR");
+    server.use(
+      http.get("/api/v1/modalities/:id/graduation", () => HttpResponse.json({ enabled: true, requireOriginProof: false, canManage: true, levels: [], catalogLevels: [] })),
+      http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: true, items: [], lastChange: null })),
+    );
+    await ready();
+    await user.click(within(block("Suas modalidades")).getByRole("button", { name: /Graduação\s*Boxe/ }));
+    expect(await screen.findByRole("dialog", { name: "Graduação · Boxe" })).toBeInTheDocument();
   });
 
   it("CA4: o Administrador vê a faixa e a tabela só de consulta, sem os botões do Coordenador", async () => {

@@ -10,6 +10,8 @@ export interface Modality {
   graduationEnabled: boolean;
   levelCount: number;
   offeredUnits: string[];
+  activeClasses: number;
+  activeStudents: number;
 }
 export interface ModalityRequest {
   id: string;

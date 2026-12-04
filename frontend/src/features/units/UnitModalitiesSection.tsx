@@ -50,9 +50,9 @@ export function UnitModalitiesSection({ unitId, unitName }: { unitId: string; un
     }
     return (
       <>
-        <ul className="flex flex-col">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((m) => (
-            <li key={m.id} className="flex items-start gap-3 py-1.5">
+            <li key={m.id} className="flex items-start gap-3 rounded-md border border-divider px-3 py-2.5">
               <Checkbox
                 id={`unit-modality-${m.id}`}
                 className="mt-[3px]"
@@ -76,7 +76,10 @@ export function UnitModalitiesSection({ unitId, unitName }: { unitId: string; un
                   {m.name}
                 </label>
                 <p id={`unit-modality-${m.id}-help`} className="text-sm text-muted-foreground">
-                  {t(m.graduationEnabled ? "unitModalities.graduationOn" : "unitModalities.graduationOff")}
+                  {[
+                    t("unitModalities.classes", { count: m.classCount }),
+                    t("unitModalities.plans", { count: m.planCount }),
+                  ].join(" · ")}
                 </p>
               </div>
             </li>
@@ -92,6 +95,9 @@ export function UnitModalitiesSection({ unitId, unitName }: { unitId: string; un
             </BlockedNotice>
         )}
         {!canManage && <p className="mt-2 text-sm text-muted-foreground">{t("unitModalities.readOnly")}</p>}
+        <Link className="mt-3 inline-flex min-h-11 items-center text-sm underline" to={`${hrefOf("organizationSettings")}?aba=modalidades`}>
+          {t("unitModalities.manageLink")}
+        </Link>
       </>
     );
   }

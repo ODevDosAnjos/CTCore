@@ -137,6 +137,61 @@ class ModalityIT extends OrganizationBase {
         assertThat(send(list(), member(t, Role.TEACHER)).getStatus()).isEqualTo(403);
     }
 
+    private UUID student(Tenant t, UUID unit) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, postal_code, street, number, district, city, state) "
+                + "values (?, ?, ?, 'Aluno Sintético', ?, date '1990-01-01', '01001000', 'Rua', '1', 'Centro', 'Cidade', 'SP')", id, t.orgId(), unit, "aluno " + id);
+        return id;
+    }
+
+    private UUID klass(Tenant t, UUID unit, UUID modality, String status) {
+        UUID teacher = UUID.randomUUID(), id = UUID.randomUUID();
+        adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, 'Professor', ?)", teacher, t.orgId(), "professor " + teacher);
+        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, ?)",
+                id, t.orgId(), unit, "T" + id, "t" + id, modality, teacher, status);
+        return id;
+    }
+
+    @Test
+    @DisplayName("#633 CA1, D1: activeClasses e activeStudents no alcance do perfil; matrícula encerrada e turma inativa fora; outra organização fora; inativa 0 e 0")
+    void activeCounts() throws Exception {
+        truncateCascade(adminJdbc(), "enrollment_modality", "enrollment", "student", "plan", "training_class", "teacher");
+        try {
+            var t = tenant();
+            var other = tenant();
+            var coordinator = member(t, Role.COORDINATOR);
+            UUID judo = id("Judô");
+            send(activate(judo, "{\"active\":true}"), coordinator);
+            send(activate(judo, "{\"active\":true}"), member(other, Role.COORDINATOR));
+            UUID barra = UUID.randomUUID();
+            adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Barra', ?)", barra, t.orgId(), "barra-" + barra);
+            UUID inUnit = klass(t, t.unitId(), judo, "ACTIVE"), inBarra = klass(t, barra, judo, "ACTIVE");
+            klass(t, t.unitId(), judo, "INACTIVE");
+            var db = adminJdbc();
+            br.com.ctcore.student.EnrollmentFixtures.enroll(db, t.orgId(), student(t, t.unitId()), t.unitId(), "ACTIVE", judo, inUnit, inBarra, null);
+            br.com.ctcore.student.EnrollmentFixtures.enroll(db, t.orgId(), student(t, t.unitId()), t.unitId(), "ACTIVE", judo, inUnit, null, null);
+            br.com.ctcore.student.EnrollmentFixtures.enroll(db, t.orgId(), student(t, barra), barra, "ACTIVE", judo, inBarra, null, null);
+            br.com.ctcore.student.EnrollmentFixtures.enroll(db, t.orgId(), student(t, t.unitId()), t.unitId(), "ENDED", judo, inUnit, null, null);
+            UUID foreign = klass(other, other.unitId(), judo, "ACTIVE");
+            br.com.ctcore.student.EnrollmentFixtures.enroll(db, other.orgId(), student(other, other.unitId()), other.unitId(), "ACTIVE", judo, foreign, null, null);
+
+            var mine = itemOf(body(send(list(), coordinator)), judo);
+            assertThat(mine.get("activeClasses").asInt()).isEqualTo(2);
+            assertThat(mine.get("activeStudents").asInt()).isEqualTo(3);
+            var scoped = itemOf(body(send(list(), member(t, Role.ADMINISTRATOR))), judo);
+            assertThat(scoped.get("activeClasses").asInt()).isEqualTo(1);
+            assertThat(scoped.get("activeStudents").asInt()).isEqualTo(2);
+            var boxe = itemOf(body(send(list(), coordinator)), id("Boxe"));
+            assertThat(boxe.get("activeClasses").asInt()).isZero();
+            assertThat(boxe.get("activeStudents").asInt()).isZero();
+            var foreignView = itemOf(body(send(list(), member(other, Role.COORDINATOR))), judo);
+            assertThat(foreignView.get("activeClasses").asInt()).isEqualTo(1);
+            assertThat(foreignView.get("activeStudents").asInt()).isEqualTo(1);
+        } finally {
+            truncateCascade(adminJdbc(), "enrollment_modality", "enrollment", "student", "plan", "training_class", "teacher");
+        }
+    }
+
     @Test
     @DisplayName("CA11, D2: a recusa de desativar traz, além das contagens, um item class por turma ativa")
     void inUseListsClasses() throws Exception {

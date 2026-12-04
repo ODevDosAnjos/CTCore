@@ -4632,7 +4632,7 @@ components:
         canDeactivate: { type: boolean }
     Modality:
       type: object
-      required: [id, name, active, canManage, graduationEnabled, levelCount, offeredUnits]
+      required: [id, name, active, canManage, graduationEnabled, levelCount, offeredUnits, activeClasses, activeStudents]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -4641,6 +4641,8 @@ components:
         graduationEnabled: { type: boolean }
         levelCount: { type: integer, minimum: 0, description: Níveis de graduação da organização na modalidade. }
         offeredUnits: { type: array, items: { type: string }, description: "Nomes das unidades ativas que oferecem a modalidade, só as do alcance do perfil (o Coordenador vê todas), em ordem de nome; vazio se inativa." }
+        activeClasses: { type: integer, minimum: 0, description: "Turmas ativas da modalidade nas unidades ativas do alcance do perfil (como offeredUnits); 0 se inativa." }
+        activeStudents: { type: integer, minimum: 0, description: "Alunos distintos com a modalidade ativa na matrícula, nas unidades ativas do alcance do perfil; 0 se inativa." }
     UnitModality:
       type: object
       required: [id, name, offered, classCount, planCount, graduationEnabled]
@@ -4671,12 +4673,26 @@ components:
         kids: { type: boolean }
     Graduation:
       type: object
-      required: [enabled, requireOriginProof, canManage, levels]
+      required: [enabled, requireOriginProof, canManage, levels, catalogLevels]
       properties:
         enabled: { type: boolean }
         requireOriginProof: { type: boolean }
         canManage: { type: boolean }
         levels: { type: array, items: { $ref: '#/components/schemas/GraduationLevel' } }
+        catalogLevels:
+          type: array
+          description: Níveis do padrão do catálogo, em ordem (vazio quando a modalidade não tem padrão), para "Voltar ao padrão do catálogo".
+          items:
+            type: object
+            required: [name, color, secondaryColor, maxDegree, minAge, maxAge, kids]
+            properties:
+              name: { type: string }
+              color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+              secondaryColor: { type: string, pattern: '^#[0-9A-Fa-f]{6}$', nullable: true }
+              maxDegree: { type: integer, minimum: 0, maximum: 10 }
+              minAge: { type: integer, minimum: 0, maximum: 120, nullable: true }
+              maxAge: { type: integer, minimum: 0, maximum: 120, nullable: true }
+              kids: { type: boolean }
     GraduationUpdate:
       type: object
       required: [enabled, levels]

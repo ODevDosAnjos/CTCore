@@ -298,7 +298,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 659 | RF-MAT-01 · Nova matrícula: CPF automático, retomar etapa, faixa etária da turma e sem etapa de vencimento | issue #659 | Sprint 10.5 | #651, #647, #648, #649 | agente | feito |
 | 627 | Dados novos: redes da organização; fotos, horário, apresentação e Instagram da unidade | issue #627 | Sprint 10.5 | #748 | agente | feito |
 | 631 | RN-ACE-25 · Atividade recente em Minha conta › Segurança | issue #631 | Sprint 10.5 | #630 | agente | feito |
-| 633 | RF-MOD-01 a 03 · Modalidades e graduação mais claras: cartões, janela, editor de níveis e modalidades da unidade | issue #633 | Sprint 10.5 | #748 | agente | a fazer |
+| 633 | RF-MOD-01 a 03 · Modalidades e graduação mais claras: cartões, janela, editor de níveis e modalidades da unidade | issue #633 | Sprint 10.5 | #748 | agente | feito |
 | 634 | RF-ACE-09 · Tabela de permissões com selos em texto, por área e com o estado das chaves da unidade | issue #634 | Sprint 10.5 | #611, #748 | agente | a fazer |
 | 635 | RF-ORG-04 · Bloco "Vale para todas as unidades" nas abas da unidade | issue #635 | Sprint 10.5 | #748 | agente | a fazer |
 | 639 | RN-MAT-16a · Chaves dos pedidos pelo portal por unidade | issue #639 | Sprint 10.5 | #748 | agente | a fazer |

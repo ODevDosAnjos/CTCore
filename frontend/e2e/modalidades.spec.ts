@@ -31,7 +31,7 @@ test("@critical Coordenador ativa uma modalidade e pede uma nova", async ({ page
   await expect(page.getByText("Pedido enviado")).toBeVisible();
 });
 
-// RF-MOD-02: o Coordenador ativa o Jiu-Jitsu, liga a graduação, renomeia um nível, salva e reabre vendo a mudança.
+// RF-MOD-02 (issue 633): o Coordenador abre a graduação pelo botão do cartão, liga, abre a linha do nível, renomeia, salva e reabre vendo a mudança.
 test("@critical Coordenador liga a graduação do Jiu-Jitsu e edita um nível", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
@@ -43,17 +43,20 @@ test("@critical Coordenador liga a graduação do Jiu-Jitsu e edita um nível", 
 
   const available = page.locator("section", { has: page.getByRole("heading", { name: "Disponíveis para ativar" }) });
   await available.getByRole("button", { name: /Ativar\s*Jiu-Jitsu/ }).click();
-  await page.getByRole("button", { name: "Ações de Jiu-Jitsu" }).click();
-  await page.getByRole("menuitem", { name: "Graduação" }).click();
+  const mine = page.locator("section", { has: page.getByRole("heading", { name: "Suas modalidades" }) });
+  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible(); // a aba abre dentro da moldura
+  await mine.getByRole("button", { name: /Graduação.*Jiu-Jitsu/ }).click();
   const dialog = page.getByRole("dialog", { name: "Graduação · Jiu-Jitsu" });
   await dialog.getByRole("switch", { name: "Graduação ligada" }).check();
+  await dialog.getByRole("button", { name: /^Azul/ }).click();
   await dialog.getByLabel("Nome do nível 2").fill("Azul royal");
   await dialog.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("Sistema de graduação salvo")).toBeVisible();
 
-  await page.getByRole("button", { name: "Ações de Jiu-Jitsu" }).click();
-  await page.getByRole("menuitem", { name: "Graduação" }).click();
+  await expect(mine.getByText(/^Graduação · [0-9]+ níveis$/)).toBeVisible();
+  await mine.getByRole("button", { name: /Graduação.*Jiu-Jitsu/ }).click();
   const reopened = page.getByRole("dialog", { name: "Graduação · Jiu-Jitsu" });
+  await reopened.getByRole("button", { name: /^Azul royal/ }).click();
   await expect(reopened.getByLabel("Nome do nível 2")).toHaveValue("Azul royal");
   await expect(reopened.getByRole("switch", { name: "Graduação ligada" })).toBeChecked();
 });

@@ -10,7 +10,7 @@ import {
   LoadingState,
 } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
-import { StatusBadge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { ModalityDot } from "@/components/ui/modality-dot";
@@ -34,17 +34,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// "Graduação ligada · 19 níveis · Tijuca e Barra" (partes que não existem saem).
-function useMeta() {
+// RF-MOD-01 (issue 633): "2 unidades · 6 turmas · 84 alunos", no alcance do perfil (D1).
+function useCounts() {
   const { t } = useTranslation();
   return (m: Modality) =>
     [
-      m.graduationEnabled ? t("modalities.graduationOn") : t("modalities.graduationOff"),
-      m.levelCount > 0 ? t("modalities.levels", { count: m.levelCount }) : null,
-      m.offeredUnits.length > 0 ? list(m.offeredUnits) : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+      t("modalities.counts.units", { count: m.offeredUnits.length }),
+      t("modalities.counts.classes", { count: m.activeClasses }),
+      t("modalities.counts.students", { count: m.activeStudents }),
+    ].join(" · ");
 }
 
 function Own({
@@ -57,25 +55,34 @@ function Own({
   onDeactivate: (m: Modality) => void;
 }) {
   const { t } = useTranslation();
-  const meta = useMeta();
+  const counts = useCounts();
   if (items.length === 0) return <p className="text-muted-foreground">{t("modalities.mineEmpty")}</p>;
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {items.map((m) => (
         <li key={m.id}>
-          <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div className="min-w-0">
-              <p className="break-words text-sm font-semibold">{m.name}</p>
-              <p className="text-xs text-muted-foreground">{meta(m)}</p>
+          <Card className="flex h-full flex-col gap-3 px-4 py-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="break-words text-sm font-semibold">{m.name}</p>
+                <p className="text-xs text-muted-foreground">{counts(m)}</p>
+              </div>
+              <RowMenu
+                always
+                label={t("modalities.menuLabel", { name: m.name })}
+                actions={[{ key: "deactivate", label: t("modalities.deactivate"), danger: true, onSelect: () => onDeactivate(m) }]}
+              />
             </div>
-            <RowMenu
-              always
-              label={t("modalities.menuLabel", { name: m.name })}
-              actions={[
-                { key: "graduation", label: t("modalities.graduation.button"), onSelect: () => onGraduation(m) },
-                { key: "deactivate", label: t("modalities.deactivate"), danger: true, onSelect: () => onDeactivate(m) },
-              ]}
-            />
+            <div className="mt-auto flex flex-wrap items-center gap-2">
+              {m.graduationEnabled && <Badge tone="info">{t("modalities.graduationBadge", { count: m.levelCount })}</Badge>}
+              {m.activeClasses === 0 && <Badge tone="neutral">{t("modalities.noClasses")}</Badge>}
+              <div className="ml-auto">
+                <Button variant="secondary" size="sm" onClick={() => onGraduation(m)}>
+                  {t("modalities.graduation.button")}
+                  <span className="sr-only"> {m.name}</span>
+                </Button>
+              </div>
+            </div>
           </Card>
         </li>
       ))}
