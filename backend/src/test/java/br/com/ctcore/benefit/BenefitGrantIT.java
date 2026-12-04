@@ -178,7 +178,7 @@ class BenefitGrantIT extends OrganizationBase {
         var r = post("", full, c);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
         assertThat(read(r).get("monthlyValueCents").asLong()).isZero();
-        assertThat(adminJdbc().queryForObject("select count(*) from information_schema.columns where table_name = 'benefit' and column_name = 'teacher_id'",
+        assertThat(adminJdbc().queryForObject("select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'benefit' and column_name = 'teacher_id'",
                 Integer.class)).isZero();
     }
 

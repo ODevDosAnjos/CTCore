@@ -1,7 +1,7 @@
 # 654 — RN-BEN-01 a 08 · Benefícios: sem benefício alto, editar em vez de substituir, cascata e limites
 
 Origem: issue #654 (Sprint 10.5), `docs/especificacao/07-planos-e-beneficios.md` (RN-BEN-01, 02, 03, 06, 08; RF-BEN-01, 02, 03; alterações de 20/11/2026), RN-PRO-08 de `docs/especificacao/05-professores.md`, RN-NOT-04 de `docs/especificacao/13-comunicacao-e-notificacoes.md`, RNF-45 a RNF-49 e RNF-59 de `docs/especificacao/00-visao-geral.md`, decisões 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/654-beneficios-regras`.
-Tempos: especificar 5 min (2) · construir 14 min (2) · verificar 27 min (regressão 22 min) (2) · entregar 5 min (estimativa)
+Tempos: especificar 5 min (2) · construir 19 min (3) · verificar 32 min (regressão 25 min) (3) · entregar 5 min (estimativa)
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -165,6 +165,10 @@ Não é do item: nada.
 - Referências visuais (rodada 1): regeradas `notificacoes-{1440,390}-{claro,escuro}.png`.
 - Desvio (rodada 1): o filtro `-g "^notificacoes"` da T10 não acha teste (o título do Playwright não começa pelo nome do caso); usado `"[ >]notificacoes "`, que não pega `conta-notificacoes`.
 
+### Correção da entrega
+- CI do PR 836 (job `backend`, `mvnw verify` completo): `BenefitGrantIT.limitsAndTeacherIgnored:182` → `expected: 0 but was: 5`. Causa (categoria `produto`, teste do item): a consulta a `information_schema.columns` não filtrava o schema; no `verify` completo o `MigrationIT` deixa no mesmo banco os schemas de prova (`v59_check`, `v66_check`, `v69_check`, `v70_check`, `v71_check`), migrados só até antes da V72, com `benefit.teacher_id`. Local não pegou porque o IT rodou antes do `MigrationIT`. Corrigido com `table_schema = 'public'`, como já faz o `PlanWriteIT` — arquivos: `backend/src/test/java/br/com/ctcore/benefit/BenefitGrantIT.java` (1 linha) — prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='MigrationIT,BenefitGrantIT' -Dfailsafe.runOrder=reversealphabetical -Djacoco.skip=true` (o `MigrationIT` primeiro, como no CI) → sem a correção, `BenefitGrantIT` 8/9 com `but was: 5` (falha do CI reproduzida); com a correção, 19/19, BUILD SUCCESS. Também 19/19 na ordem padrão.
+- CI pegou o que o local não pegou: `verify` (back-end), IT do item dependente da ordem com o `MigrationIT`.
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_ESPEC — 04/12/2026, estado 725a396c593909da8db73bcd138f4b06d8d45b15
@@ -241,6 +245,33 @@ Achados:
 Instáveis: nenhum.
 Visual: `beneficios`, `beneficio-conceder`, `beneficio-ja-tem`, `beneficio-editar`, `beneficio-encerrar`, `notificacoes`, `alunos`, `inicio` → passaram (32/32).
 
+### Rodada 3 — OK — 04/12/2026, estado a8a12345c3d2ec58a65c2a6a4ec5b4500a46c488
+
+Mudança desde a rodada 2 (`git diff 8b1e4b8f a8a12345`): `BenefitGrantIT.limitsAndTeacherIgnored` filtra `table_schema = 'public'` na consulta a `information_schema.columns` (1 linha, "Correção da entrega"); `specs/backlog.md` (654 → feito, da entrega) e o arquivo do item. Código de produção e front-end sem mudança.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1, CA2, CA4 a CA8 | PASSOU | mantido da rodada 2; reconferido com o `MigrationIT` antes, como no CI: `BenefitGrantIT` 9/9, `BenefitEditIT` 4/4, `BenefitEndIT` 6/6, `BenefitListIT` 8/8, `PlanSummaryIT` 5/5, `MigrationIT` 10/10 |
+| CA3 | PASSOU | `BenefitGrantIT` "#654 CA2, CA3" passa com o `MigrationIT` rodando antes (relatório do `MigrationIT` às 10:40:40, do `BenefitGrantIT` às 10:40:51), a ordem em que falhou no CI do PR 836 (`expected: 0 but was: 5`, único teste falho do job `backend`); a consulta agora olha só `public`, onde a V72 tirou a coluna, e não os schemas de prova `v*_check` |
+| CA9 a CA15, CA17, CA19 | PASSOU | mantido da rodada 2 (front-end sem mudança; no CI do PR 836, `frontend`, `e2e`, `visual (1/2)` e `visual (2/2)` verdes) |
+| CA16 | PASSOU | `OpenApiContractTest` e `ContractRoutesTest` dentro de `mvnw test` 180/180; `SeedDataIT` 28/28 |
+| CA18 | PASSOU | mantido da rodada 2 |
+
+Achados da rodada anterior: nenhum obrigatório. Falha do CI (`BenefitGrantIT:182`) → resolvida, reproduzida e corrigida na "Correção da entrega".
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='MigrationIT,BenefitGrantIT,BenefitEditIT,BenefitEndIT,BenefitListIT,PlanSummaryIT,NotificationsIT,SeedDataIT' -Dfailsafe.runOrder=reversealphabetical -Djacoco.skip=true` → 81/81, BUILD SUCCESS (`MigrationIT` antes do `BenefitGrantIT`)
+- `./backend/mvnw -f backend/pom.xml test` → 180/180, BUILD SUCCESS
+- Front-end (`lint`, `typecheck`, `build`, `npm test`, e2e e visual das telas do item): não rodados de novo; o lado não mudou desde a rodada 2 (estado `8b1e4b8f`), em que todos passaram
+- Conferência: nenhuma outra consulta a `information_schema` nos testes do item que dependa da V72 sem filtro de schema (a de `PlanSummaryIT:192` não é do item e procura colunas que não existem em schema nenhum)
+
+Achados:
+- sugestão, código, `BenefitWrite.update` — mantida da rodada 1.
+- sugestão, código, CA18 — mantida da rodada 1.
+
+Instáveis: nenhum.
+Visual: no CI do PR 836 (`visual (1/2)` e `visual (2/2)` verdes); local mantido da rodada 2 (32/32).
+
 ## Entrega
 
 - O que muda: benefícios com regras RN-BEN-01 a 08. Sai o benefício "alto" (`HIGH_BENEFIT`) do tipo de notificação, do sino e do painel; conceder com benefício ativo ou vencido não encerrado dá 409 (a troca passa a ser edição); edição de desconto (valor, percentual, validade e motivo) pela `EditBenefitDialog`; encerramento e cascata com a matrícula (RN-PRO-08 no professor sem mexer na tabela); limites de desconto (R$ 150,01 ou mais e percentual fora da regra dão 400). Migração V72 e seed, contrato OpenAPI e MSW atualizados no mesmo PR.
@@ -248,4 +279,4 @@ Visual: `beneficios`, `beneficio-conceder`, `beneficio-ja-tem`, `beneficio-edita
 - Decisão (D12): a `a02` do MSW não é removida, troca de tipo. Motivo: remover tiraria o sino de 4 para 3 em toda tela de gestão da Ana, fora do item.
 - Como foi verificado (rodada 2, OK): `mvnw test` 180/180; `verify` dos ITs do item 81/81; `npm run lint`, `typecheck` e `build` verdes; `npm test` 3276/3276; e2e `listas-modelo` e `sino-unidade` 3/3; visual dos casos das telas do item 32/32 sem `--update-snapshots`.
 - Limitação conhecida: o `grep` do CA18 só acha textos em testes que provam a ausência (desvio registrado na Construção). Sugestão não bloqueante: `BenefitWrite.update` não relê se a modalidade da matrícula continua ativa; hoje não há caminho conhecido para o caso.
-- Regressão local: rodada 2 verificou o conjunto do item; a regressão completa (`verify`, `test:cov`, `e2e` inteiro) fica para o CI do PR, como manda o AGENTS.md.
+- Regressão local: rodada 3 (OK) verificou o conjunto do item, com a correção do `BenefitGrantIT` reproduzida; a regressão completa (`verify`, `test:cov`, `e2e` inteiro) fica para o CI do PR, como manda o AGENTS.md.
