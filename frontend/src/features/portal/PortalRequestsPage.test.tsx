@@ -28,7 +28,14 @@ const judo = (closureRequestedAt: string | null, id = "m1", name = "Judô") => (
   plans: [{ id: "p2", name: "Judô Livre", valueCents: 22000, available: true, unavailableReason: null }, { id: "p3", name: "Judô Kids", valueCents: 15000, available: false, unavailableReason: "AGE" }],
 });
 const offers = [{ unitId: "u1", unit: "Centro", modalityId: "d2", modality: "Boxe" }, { unitId: "u2", unit: "Norte", modalityId: "d3", modality: "Muay Thai" }];
-const options = (rows = [judo(null)], list = offers) => ({ modalities: rows, offers: list });
+type Switches = { classChange: boolean; newModality: boolean; planChange: boolean };
+const ON: Switches = { classChange: true, newModality: true, planChange: true };
+// RN-MAT-16a: contato e chaves de cada unidade das modalidades e das ofertas.
+const unitsWith = (centro: Partial<Switches> = {}, norte: Partial<Switches> = {}) => [
+  { unitId: "u1", unit: "Centro", phone: "2133334444", whatsapp: "21999990000", email: "centro@academia.example", ...ON, ...centro },
+  { unitId: "u2", unit: "Norte", phone: null, whatsapp: null, email: "norte@academia.example", ...ON, ...norte },
+];
+const options = (rows = [judo(null)], list = offers, units = unitsWith()) => ({ modalities: rows, offers: list, units });
 
 let posted: unknown[];
 function setup(over: { students?: () => Response; requests?: PortalRequest[]; options?: ReturnType<typeof options>; role?: string } = {}) {
@@ -214,6 +221,64 @@ describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
     expect(posted).toEqual([]);
     await ask(user, "Solicitar encerramento");
     expect(await screen.findByRole("dialog", { name: "Solicitar encerramento" })).toBeInTheDocument();
+  });
+
+  it("RN-MAT-16a CA4: troca de turma desligada na unidade da modalidade escolhida mostra Fale com a academia com o contato, sem turma nem enviar; a outra unidade segue normal", async () => {
+    const user = userEvent.setup();
+    const norte = { ...judo(null, "m2", "Boxe"), unitId: "u2", unit: "Norte" };
+    setup({ options: options([judo(null), norte], offers, unitsWith({ classChange: false })) });
+    await ask(user, "Trocar de turma");
+    const dialog = await screen.findByRole("dialog", { name: "Pedir troca de turma" });
+    await user.selectOptions(within(dialog).getByLabelText(/^Modalidade/), "m1");
+    expect(within(dialog).getByText("Fale com a academia")).toBeInTheDocument();
+    expect(within(dialog).getByText(/A Centro não recebe este pedido pelo portal/)).toBeInTheDocument();
+    expect(within(dialog).getByText("(21) 3333-4444")).toBeInTheDocument();
+    expect(within(dialog).getByText("centro@academia.example")).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "WhatsApp da unidade" })).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/^Nova turma principal/)).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Enviar pedido" })).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText(/^Modalidade/), "m2");
+    expect(within(dialog).queryByText("Fale com a academia")).toBeNull();
+    expect(within(dialog).getByLabelText(/^Nova turma principal/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Enviar pedido" })).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText(/^Modalidade/), "m1");
+    await user.click(within(dialog).getByRole("button", { name: "Entendi" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(posted).toEqual([]);
+  });
+
+  it("RN-MAT-16a CA4: troca de plano desligada já abre no aviso; nova modalidade avisa só na unidade desligada, sem WhatsApp quando a unidade não tem", async () => {
+    const user = userEvent.setup();
+    setup({ options: options([judo(null)], offers, unitsWith({ planChange: false }, { newModality: false })) });
+    await ask(user, "Trocar de plano");
+    let dialog = await screen.findByRole("dialog", { name: "Pedir troca de plano" });
+    expect(within(dialog).getByText("Fale com a academia")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("radio")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Enviar pedido" })).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Entendi" }));
+    await ask(user, "Nova modalidade");
+    dialog = await screen.findByRole("dialog", { name: "Pedir nova modalidade" });
+    await user.selectOptions(within(dialog).getByLabelText(/^Unidade/), "u2");
+    expect(within(dialog).getByText(/A Norte não recebe este pedido pelo portal/)).toBeInTheDocument();
+    expect(within(dialog).getByText("norte@academia.example")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("link", { name: "WhatsApp da unidade" })).toBeNull();
+    expect(within(dialog).queryByLabelText(/^Modalidade/)).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Enviar pedido" })).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText(/^Unidade/), "u1");
+    expect(within(dialog).queryByText("Fale com a academia")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Enviar pedido" })).toBeInTheDocument();
+  });
+
+  it("RN-MAT-16a CA6: com as três chaves desligadas o encerramento tem o botão de enviar e envia; 409 PORTAL_REQUEST_DISABLED mostra a mensagem própria", async () => {
+    const user = userEvent.setup();
+    setup({ options: options([judo(null)], offers, unitsWith({ classChange: false, newModality: false, planChange: false })) });
+    await ask(user, "Solicitar encerramento");
+    const dialog = await screen.findByRole("dialog", { name: "Solicitar encerramento" });
+    expect(within(dialog).queryByText("Fale com a academia")).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText(/^Motivo/), "FINANCIAL");
+    server.use(http.post("/api/v1/portal/students/:id/requests", () => HttpResponse.json({ code: "PORTAL_REQUEST_DISABLED", message: "x" }, { status: 409 })));
+    await user.click(within(dialog).getByRole("button", { name: "Enviar pedido" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("A unidade não recebe este pedido pelo portal. Fale com a academia. Nada foi enviado.");
   });
 
   it("CA12: 409 mostra o aviso na janela e não fecha; 403 mostra a mensagem do servidor", async () => {

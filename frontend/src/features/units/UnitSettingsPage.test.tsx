@@ -64,6 +64,7 @@ const detail = (id: string, name: string): UnitDetail => ({
     trialLinkEnabled: true,
     selfRegistrationLinkEnabled: true,
     trialLimit: 2,
+    portalRequests: { classChange: true, newModality: true, planChange: true },
   },
 });
 const reach = (d: UnitDetail) => ({ id: d.id, name: d.name, shortName: d.shortName });
@@ -264,6 +265,20 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     expect(puts).toHaveLength(0);
   });
 
+  it("RN-MAT-16a CA8: desligar a troca de turma, salvar e reabrir mostra o que foi salvo, com as três chaves no PUT", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", { path: `/configuracoes/unidades/${A}?aba=links` });
+    await user.click(await screen.findByRole("switch", { name: "Troca de turma" }));
+    await user.click(save());
+    expect(await screen.findByText("Salvo")).toBeInTheDocument();
+    expect(puts[0]!.body.settings.portalRequests).toEqual({ classChange: false, newModality: true, planChange: true });
+    await openTab(user, "Dados");
+    await openTab(user, "Divulgação");
+    expect(screen.getByRole("switch", { name: "Troca de turma" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Nova modalidade" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Troca de plano" })).toBeChecked();
+  });
+
   it("#638 CA8: erro 400 do servidor em settings.reminders abre a aba Lembretes", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
@@ -313,6 +328,8 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     ["settings.directoryEnabled", "Divulgação", false],
     ["settings.trialLinkEnabled", "Divulgação", false],
     ["settings.selfRegistrationLinkEnabled", "Divulgação", false],
+    ["settings.portalRequests", "Divulgação", false],
+    ["settings.portalRequests.newModality", "Divulgação", false],
   ])("#748 CA4: a recusa de %s, com outra aba aberta, abre %s e marca a aba", async (field, tab, hasMessage) => {
     const user = userEvent.setup();
     setup("COORDINATOR");

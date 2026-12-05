@@ -15,6 +15,9 @@ export const FEE_KEYS = ["cash", "pix", "bankSlip", "creditCard", "debitCard", "
 export type FeeKey = (typeof FEE_KEYS)[number];
 export const TEACHER_KEYS = ["announcements", "agendaEdit", "studentContacts", "trialClasses", "studentRecord"] as const;
 export type TeacherKey = (typeof TEACHER_KEYS)[number];
+/** Pedidos pelo portal que a unidade liga e desliga (RN-MAT-16a); o encerramento não tem chave. */
+export const PORTAL_REQUEST_KEYS = ["classChange", "newModality", "planChange"] as const;
+export type PortalRequestKey = (typeof PORTAL_REQUEST_KEYS)[number];
 
 /** Os quatro lembretes de cobrança (RN-COB-17); o dia fica guardado mesmo desligado. */
 export interface UnitReminders {
@@ -39,6 +42,7 @@ export interface UnitSettingsData {
   directoryEnabled: boolean;
   trialLinkEnabled: boolean;
   selfRegistrationLinkEnabled: boolean;
+  portalRequests: Record<PortalRequestKey, boolean>;
 }
 export interface UnitDetail {
   id: string;

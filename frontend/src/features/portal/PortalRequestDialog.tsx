@@ -11,16 +11,27 @@ import { ModalityDialog, PickSelect, ReadOnlyField } from "@/features/students/M
 import { scheduleText } from "@/features/students/modalityDialogSummary";
 import type { PortalRequestKind } from "@/features/portal-requests/types";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { createRequest, type ModalityOption, type OfferOption } from "./usePortalRequests";
+import { UnitContact } from "./PortalTrainings";
+import { createRequest, type ModalityOption, type OfferOption, type PortalRequestUnit } from "./usePortalRequests";
 
 const DAY = 86_400_000;
 const k = "portalOwn.dialog.";
 
-type Props = { studentId: string; kind: PortalRequestKind; modalities: ModalityOption[]; offers: OfferOption[]; onClose: () => void; onDone: () => void };
+type Props = {
+  studentId: string;
+  kind: PortalRequestKind;
+  modalities: ModalityOption[];
+  offers: OfferOption[];
+  units: PortalRequestUnit[];
+  onClose: () => void;
+  onDone: () => void;
+};
+const SWITCH = { CLASS_CHANGE: "classChange", NEW_MODALITY: "newModality", PLAN_CHANGE: "planChange" } as const;
 
 // Uma janela para os quatro tipos de pedido (RF-MAT-04, canvas); o pedido nunca altera a matrícula (RN-MAT-16).
 // Com mais de uma modalidade ativa, "Modalidade" é seletor (R9); com encerramento aberto na modalidade, troca de turma e de plano viram só o aviso (RN-MAT-18).
-export function PortalRequestDialog({ studentId, kind, modalities, offers, onClose, onDone }: Props) {
+// Pedido desligado na unidade escolhida (RN-MAT-16a, issue 639): "Fale com a academia" com o contato dela, sem enviar; o encerramento não tem chave.
+export function PortalRequestDialog({ studentId, kind, modalities, offers, units: unitSwitches, onClose, onDone }: Props) {
   const { t } = useTranslation();
   const toast = useToast();
   const [rowId, setRowId] = useState(modalities.length === 1 ? modalities[0].modalityRowId : "");
@@ -33,6 +44,9 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, onClo
   const mod = modalities.find((m) => m.modalityRowId === rowId);
   const own = kind !== "NEW_MODALITY";
   const blocked = (kind === "CLASS_CHANGE" || kind === "PLAN_CHANGE") && !!mod?.closureRequestedAt;
+  const where = own ? mod?.unitId : unit;
+  const off = kind === "CLOSURE" ? undefined : unitSwitches.find((u) => u.unitId === where && !u[SWITCH[kind]]);
+  const closed = blocked || !!off;
   const chosen = (m: ModalityOption) => t(`${k}modalityLine`, { modality: m.modality, unit: m.unit });
 
   const units = [...new Map(offers.map((o) => [o.unitId, { id: o.unitId, name: o.unit }])).values()];
@@ -78,6 +92,20 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, onClo
       <>
         <Banner tone="warn">{t(`${k}blocked.text`, { modality: mod!.modality })}</Banner>
         {modalityField}
+      </>
+    );
+  } else if (off) {
+    ready = false;
+    body = () => (
+      <>
+        {own ? modalityField : <PickSelect label={t(`${k}NEW_MODALITY.unit`)} value={unit} onChange={(v) => { setUnit(v); setPick(""); }} options={units} required />}
+        <Banner tone="info">
+          <p className="font-medium">{t(`${k}off.title`)}</p>
+          <p>{t(`${k}off.text`, { unit: off.unit })}</p>
+        </Banner>
+        <div className="flex flex-col gap-3">
+          <UnitContact unit={{ name: off.unit, phone: off.phone, whatsapp: off.whatsapp, email: off.email }} />
+        </div>
       </>
     );
   } else if (kind === "CLASS_CHANGE") {
@@ -158,10 +186,10 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, onClo
       scrim="canvas"
       title={t(`${k}${kind}.title`)}
       state="ready"
-      cancelLabel={blocked ? t(`${k}blocked.close`) : kind === "CLOSURE" ? t(`${k}CLOSURE.back`) : t(`${k}cancel`)}
+      cancelLabel={closed ? t(`${k}blocked.close`) : kind === "CLOSURE" ? t(`${k}CLOSURE.back`) : t(`${k}cancel`)}
       submitLabel={t(`${k}submit`)}
       submitVariant={kind === "CLOSURE" ? "dangerSolid" : "primary"}
-      noSubmit={blocked}
+      noSubmit={closed}
       canSubmit={ready}
       work={work}
       onClose={onClose}

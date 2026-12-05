@@ -22,6 +22,7 @@ export interface PlanOption extends Choice {
 export interface ModalityOption {
   modalityRowId: string;
   modality: string;
+  unitId: string;
   unit: string;
   currentClass: Choice;
   currentPlan: Choice;
@@ -35,9 +36,21 @@ export interface OfferOption {
   modalityId: string;
   modality: string;
 }
+/** Contato da unidade e os pedidos ligados nela (RN-MAT-16a). */
+export interface PortalRequestUnit {
+  unitId: string;
+  unit: string;
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  classChange: boolean;
+  newModality: boolean;
+  planChange: boolean;
+}
 export interface RequestOptions {
   modalities: ModalityOption[];
   offers: OfferOption[];
+  units: PortalRequestUnit[];
 }
 export interface NewRequest {
   kind: PortalRequestKind;

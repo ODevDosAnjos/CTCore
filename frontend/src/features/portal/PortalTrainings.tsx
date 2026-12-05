@@ -12,32 +12,42 @@ import { WhatsAppButton } from "@/components/whatsapp";
 import { formatCurrency, formatDate, formatPhoneDisplay } from "@/lib/format";
 import type { InfoClass, InfoPlan, InfoTraining, InfoUnit } from "./usePortalInfo";
 
+/** Contato de uma unidade (telefone, WhatsApp e e-mail que ela tiver) e o botão de WhatsApp; também no aviso dos pedidos desligados (RN-MAT-16a). */
+export function UnitContact({ unit, showName }: { unit: Omit<InfoUnit, "id">; showName?: boolean }) {
+  const { t } = useTranslation();
+  const k = "portalInfo.units.";
+  return (
+    <>
+      <dl className="flex flex-col gap-2 text-sm">
+        {showName && <dt className="break-words font-medium">{unit.name}</dt>}
+        {[
+          [t(`${k}phone`), unit.phone],
+          [t(`${k}whatsapp`), unit.whatsapp],
+          [t(`${k}email`), unit.email],
+        ]
+          .filter((i): i is [string, string] => !!i[1])
+          .map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="break-words">{label === t(`${k}email`) ? value : formatPhoneDisplay(value)}</dd>
+            </div>
+          ))}
+      </dl>
+      {unit.whatsapp && <WhatsAppButton phone={unit.whatsapp} variant="whatsapp" label={t(`${k}whatsappButton`)} ariaLabel={t(`${k}whatsappButton`)} className="w-full" />}
+    </>
+  );
+}
+
 // RF-POR-07, RN-POR-06: contato da academia (da unidade, nunca do professor). No portal reduzido é o que resta no lugar dos treinos.
 export function PortalUnitContacts({ units }: { units: InfoUnit[] }) {
   const { t } = useTranslation();
-  const k = "portalInfo.units.";
   if (units.length === 0) return null;
   return (
-    <Card heading="h2" title={t(`${k}title`)}>
+    <Card heading="h2" title={t("portalInfo.units.title")}>
       <ul className="flex flex-col gap-4">
         {units.map((u) => (
           <li key={u.id} className="flex flex-col gap-3">
-            <dl className="flex flex-col gap-2 text-sm">
-              {units.length > 1 && <dt className="break-words font-medium">{u.name}</dt>}
-              {[
-                [t(`${k}phone`), u.phone],
-                [t(`${k}whatsapp`), u.whatsapp],
-                [t(`${k}email`), u.email],
-              ]
-                .filter((i): i is [string, string] => !!i[1])
-                .map(([label, value]) => (
-                  <div key={label} className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">{label}</dt>
-                    <dd className="break-words">{label === t(`${k}email`) ? value : formatPhoneDisplay(value)}</dd>
-                  </div>
-                ))}
-            </dl>
-            {u.whatsapp && <WhatsAppButton phone={u.whatsapp} variant="whatsapp" label={t(`${k}whatsappButton`)} ariaLabel={t(`${k}whatsappButton`)} className="w-full" />}
+            <UnitContact unit={u} showName={units.length > 1} />
           </li>
         ))}
       </ul>

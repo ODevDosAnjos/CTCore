@@ -21,7 +21,7 @@ const put = async (id: string, body: unknown, ifMatch?: string | null) => {
 const declared = (path: string, method: string) => Object.keys(openapi.paths[path][method].responses);
 const keys = (name: string) => Object.keys(openapi.components.schemas[name].properties).sort();
 
-type Body = { name: string; cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; feesCents: Record<string, number>; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number } };
+type Body = { name: string; cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; feesCents: Record<string, number>; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number; portalRequests?: Record<string, unknown> } };
 const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) => {
   const b = {
     name: "Unidade Centro",
@@ -44,6 +44,7 @@ const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) =>
       directoryEnabled: true,
       trialLinkEnabled: true,
       selfRegistrationLinkEnabled: true,
+      portalRequests: { classChange: true, newModality: true, planChange: true },
     },
   } as Body & Record<string, unknown>;
   change(b);
@@ -83,6 +84,11 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     // RN-AEX-02: o limite é de cada unidade.
     expect((await (await put(FIRST, body((b) => (b.settings.trialLimit = 3)))).json()).settings.trialLimit).toBe(3);
     expect((await (await read(SECOND)).json()).settings.trialLimit).toBe(2);
+    // RN-MAT-16a: chaves dos pedidos pelo portal, de cada unidade, ligadas por padrão.
+    expect(Object.keys(next.settings.portalRequests).sort()).toEqual(keys("PortalRequestSwitches"));
+    const off = { classChange: true, newModality: false, planChange: true };
+    expect((await (await put(FIRST, body((b) => (b.settings.portalRequests = off)))).json()).settings.portalRequests).toEqual(off);
+    expect((await (await read(SECOND)).json()).settings.portalRequests).toEqual({ classChange: true, newModality: true, planChange: true });
   });
 
   it("#638 CA4: os limites 1, 30 e 60 passam", async () => {
@@ -123,6 +129,10 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
       [(b) => (b.settings.trialLimit = 4), "settings.trialLimit"],
       [(b) => (b.settings.trialLimit = 1.5), "settings.trialLimit"],
       [(b) => delete b.settings.trialLimit, "settings.trialLimit"],
+      [(b) => delete b.settings.portalRequests, "settings.portalRequests"],
+      [(b) => (b.settings.portalRequests = { newModality: true, planChange: true }), "settings.portalRequests.classChange"],
+      [(b) => (b.settings.portalRequests = { classChange: true, newModality: 1, planChange: true }), "settings.portalRequests.newModality"],
+      [(b) => (b.settings.portalRequests = { classChange: true, newModality: true, planChange: "sim" }), "settings.portalRequests.planChange"],
     ];
     for (const [change, field] of cases) {
       const res = await put(FIRST, body(change));

@@ -46,7 +46,8 @@ class UnitSettingsIT extends UnitBase {
         assertThat(unit.path("coverPhoto").isNull()).isTrue();
         var s = unit.path("settings");
         assertThat(fieldNames(s)).containsExactlyInAnyOrder("dueDay", "enrollmentFeeEnabled", "enrollmentFeeCents", "feesCents", "pixKey",
-                "paymentAccount", "reminders", "teacherPermissions", "directoryEnabled", "trialLinkEnabled", "selfRegistrationLinkEnabled", "remindersEnabled", "remindersHour", "trialLimit");
+                "paymentAccount", "reminders", "teacherPermissions", "directoryEnabled", "trialLinkEnabled", "selfRegistrationLinkEnabled", "remindersEnabled", "remindersHour", "trialLimit", "portalRequests");
+        assertThat(s.path("portalRequests")).isEqualTo(json.readTree("{\"classChange\":true,\"newModality\":true,\"planChange\":true}"));
         assertThat(s.path("dueDay").asInt()).isEqualTo(10);
         assertThat(s.path("reminders")).isEqualTo(json.readTree(STANDARD_REMINDERS));
         assertThat(fieldNames(s.path("feesCents"))).containsExactlyInAnyOrder("cash", "pix", "bankSlip", "creditCard", "debitCard",
@@ -157,7 +158,11 @@ class UnitSettingsIT extends UnitBase {
                 Map.entry("settings.reminders.due", n -> reminders(n).remove("due")),
                 Map.entry("settings.reminders.before.days", n -> ((ObjectNode) reminders(n).path("before")).put("days", 31)),
                 Map.entry("settings.reminders.afterFirst.enabled", n -> ((ObjectNode) reminders(n).path("afterFirst")).remove("enabled")),
-                Map.entry("settings.reminders.afterSecond.days", n -> ((ObjectNode) reminders(n).path("afterSecond")).put("days", 3)))) {
+                Map.entry("settings.reminders.afterSecond.days", n -> ((ObjectNode) reminders(n).path("afterSecond")).put("days", 3)),
+                Map.entry("settings.portalRequests", n -> ((ObjectNode) n.path("settings")).remove("portalRequests")),
+                Map.entry("settings.portalRequests.classChange", n -> portal(n).remove("classChange")),
+                Map.entry("settings.portalRequests.planChange", n -> portal(n).put("planChange", "sim")),
+                Map.entry("settings.portalRequests.newModality", n -> portal(n).put("newModality", 1)))) {
             ObjectNode body = payload();
             change.getValue().accept(body);
             var response = call(put(a.unitId(), body), coordinator(a)).getResponse();
@@ -194,6 +199,34 @@ class UnitSettingsIT extends UnitBase {
                 .isEqualTo(json.readTree("{\"reminders.before.enabled\":true,\"reminders.afterFirst.days\":3}"));
         assertThat(json.readTree(row.get("now").toString()))
                 .isEqualTo(json.readTree("{\"reminders.before.enabled\":false,\"reminders.afterFirst.days\":5}"));
+    }
+
+    private static ObjectNode portal(ObjectNode body) {
+        return (ObjectNode) body.path("settings").path("portalRequests");
+    }
+
+    @Test
+    @DisplayName("RN-MAT-16a CA1 / CA7: unidade nova nasce com os três pedidos ligados; desligar a nova modalidade relê e audita só essa chave")
+    void portalRequestSwitches() throws Exception {
+        var a = tenant();
+        UUID other = addUnit(a, "Unidade Nova", "nova", "Rio");
+        assertThat(get(a, other, coordinator(a)).path("settings").path("portalRequests"))
+                .isEqualTo(json.readTree("{\"classChange\":true,\"newModality\":true,\"planChange\":true}"));
+        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o nome muda
+        int audits = audit(a, "unit.update").size();
+        ObjectNode body = payload();
+        portal(body).put("newModality", false);
+        var response = call(put(a.unitId(), body), coordinator(a)).getResponse();
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        assertThat(get(a, a.unitId(), coordinator(a)).path("settings").path("portalRequests"))
+                .isEqualTo(json.readTree("{\"classChange\":true,\"newModality\":false,\"planChange\":true}"));
+        assertThat(audit(a, "unit.update")).hasSize(audits + 1);
+        var row = adminJdbc().queryForMap("select before_data::text as was, after_data::text as now from audit_log "
+                + "where organization_id = ? and action = 'unit.update' order by occurred_at desc limit 1", a.orgId());
+        assertThat(json.readTree(row.get("was").toString())).isEqualTo(json.readTree("{\"portalRequests.newModality\":true}"));
+        assertThat(json.readTree(row.get("now").toString())).isEqualTo(json.readTree("{\"portalRequests.newModality\":false}"));
+        assertThat(adminJdbc().queryForObject("select portal_new_modality_enabled from unit_settings where unit_id = ?", Boolean.class, other))
+                .isTrue();
     }
 
     private String unitSnapshot(Tenant t) {

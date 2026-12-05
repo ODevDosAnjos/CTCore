@@ -73,7 +73,11 @@ public class PortalRequests {
 
     public record Offer(UUID unitId, String unit, UUID modalityId, String modality) {}
 
-    public record Options(List<ModalityOption> modalities, List<Offer> offers) {}
+    /** RN-MAT-16a: contato da unidade (nunca o do professor, RN-POR-06) e os pedidos ligados nela. */
+    public record UnitOption(UUID unitId, String unit, String phone, String whatsapp, String email, boolean classChange, boolean newModality,
+            boolean planChange) {}
+
+    public record Options(List<ModalityOption> modalities, List<Offer> offers, List<UnitOption> units) {}
 
     /** Pedidos abertos por tipo, do alcance e da unidade pedidos, sem o filtro de tipo. */
     public record Counts(long total, @JsonProperty("CLASS_CHANGE") long classChange, @JsonProperty("NEW_MODALITY") long newModality,
@@ -171,7 +175,17 @@ public class PortalRequests {
                     + "and em.modality_id = md.id) order by u.name, md.name, u.id")
                     .param("org", org).param("s", studentId)
                     .query((rs, n) -> new Offer(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class), rs.getString(4))).list();
-            return new Options(modalities, offers);
+            Set<UUID> unitIds = new java.util.HashSet<>();
+            modalities.forEach(m -> unitIds.add(m.unitId()));
+            offers.forEach(o -> unitIds.add(o.unitId()));
+            List<UnitOption> units = unitIds.isEmpty() ? List.of() : jdbc.sql("select u.id, u.name, u.phone, u.whatsapp, u.email, "
+                    + "coalesce(s.portal_class_change_enabled, true), coalesce(s.portal_new_modality_enabled, true), coalesce(s.portal_plan_change_enabled, true) "
+                    + "from unit u left join unit_settings s on s.organization_id = u.organization_id and s.unit_id = u.id "
+                    + "where u.organization_id = :org and u.id in (:ids) order by u.name, u.id")
+                    .param("org", org).param("ids", unitIds)
+                    .query((rs, n) -> new UnitOption(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                            rs.getBoolean(6), rs.getBoolean(7), rs.getBoolean(8))).list();
+            return new Options(modalities, offers, units);
         });
     }
 
@@ -201,6 +215,7 @@ public class PortalRequests {
                             + "where u.organization_id = :org and u.id = :u and u.active and um.modality_id = :m").param("org", org).param("u", in.targetUnitId())
                             .param("m", in.targetModalityId()).query(Long.class).single() > 0;
                     if (!offered) throw new ApiValidationException("targetModalityId", "modalidade inativa ou não oferecida pela unidade");
+                    requireEnabled(in.kind(), in.targetUnitId());
                     boolean has = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status = 'ACTIVE' and modality_id = :m")
                             .param("org", org).param("s", studentId).param("m", in.targetModalityId()).query(Long.class).single() > 0;
                     if (has) throw new ApiValidationException("targetModalityId", "o aluno já tem esta modalidade ativa");
@@ -216,6 +231,7 @@ public class PortalRequests {
                             .orElseThrow(() -> new ApiValidationException("modalityRowId", "modalidade ativa do aluno não encontrada"));
                     unitId = row[0];
                     rowId = in.modalityRowId();
+                    requireEnabled(in.kind(), unitId);
                     switch (in.kind()) {
                         case "CLASS_CHANGE" -> {
                             if (in.targetClassId() == null) throw new ApiValidationException("targetClassId", "obrigatório");
@@ -252,6 +268,21 @@ public class PortalRequests {
         });
         publish(who.organizationId(), created);
         return created;
+    }
+
+    /** RN-MAT-16a: troca de turma, nova modalidade e troca de plano desligadas na unidade: 409, sem gravar. O encerramento não tem chave. */
+    private void requireEnabled(String kind, UUID unitId) {
+        String column = switch (kind) {
+            case "CLASS_CHANGE" -> "portal_class_change_enabled";
+            case "NEW_MODALITY" -> "portal_new_modality_enabled";
+            case "PLAN_CHANGE" -> "portal_plan_change_enabled";
+            default -> null;
+        };
+        if (column == null) return;
+        // Sem linha de configuração vale o padrão da coluna (ligado), como nas unidades criadas antes da V77.
+        boolean on = jdbc.sql("select coalesce((select " + column + " from unit_settings where unit_id = :u), true)").param("u", unitId)
+                .query(Boolean.class).single();
+        if (!on) throw new ApiStatusException(ErrorCode.PORTAL_REQUEST_DISABLED);
     }
 
     // ---- gestão ----

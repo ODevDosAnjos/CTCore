@@ -301,7 +301,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 633 | RF-MOD-01 a 03 · Modalidades e graduação mais claras: cartões, janela, editor de níveis e modalidades da unidade | issue #633 | Sprint 10.5 | #748 | agente | feito |
 | 634 | RF-ACE-09 · Tabela de permissões com selos em texto, por área e com o estado das chaves da unidade | issue #634 | Sprint 10.5 | #611, #748 | agente | feito |
 | 635 | RF-ORG-04 · Bloco "Vale para todas as unidades" nas abas da unidade | issue #635 | Sprint 10.5 | #748 | agente | feito |
-| 639 | RN-MAT-16a · Chaves dos pedidos pelo portal por unidade | issue #639 | Sprint 10.5 | #748 | agente | a fazer |
+| 639 | RN-MAT-16a · Chaves dos pedidos pelo portal por unidade | issue #639 | Sprint 10.5 | #748 | agente | feito |
 | 640 | RF-ORG-10 · Configurações › Visão geral: quadros por unidade e por pessoa | issue #640 | Sprint 10.5 | #748, #627, #628, #638, #639 | agente | a fazer |
 | 658 | RF-COM-01/02 · Comunicados: tela única, destino por escopo, tipos novos, agendamento e imagem | issue #658 | Sprint 10.5 | #646, #647, #650 | agente | a fazer |
 | 655 | RF-AGE-01/04 · Agenda de domingo a sábado, filtros da unidade e aula avulsa | issue #655 | Sprint 10.5 | #647, #658 | agente | a fazer |

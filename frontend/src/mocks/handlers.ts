@@ -632,7 +632,18 @@ const defaultUnitSettings = () => ({
   directoryEnabled: false,
   trialLinkEnabled: true,
   selfRegistrationLinkEnabled: true,
+  portalRequests: { classChange: true, newModality: true, planChange: true },
 });
+/** RN-MAT-16a: os três pedidos pelo portal com chave por unidade (o encerramento não tem). */
+const PORTAL_SWITCHES = ["classChange", "newModality", "planChange"] as const;
+const PORTAL_SWITCH_OF: Record<string, (typeof PORTAL_SWITCHES)[number]> = { CLASS_CHANGE: "classChange", NEW_MODALITY: "newModality", PLAN_CHANGE: "planChange" };
+/** Mesmo campo e mesma ordem do servidor (UnitUpdate.PortalRequestSwitches): o primeiro ausente ou não booleano. */
+const portalSwitchError = (p: any): { field: string; message: string } | undefined => { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const path = "settings.portalRequests";
+  if (p == null || typeof p !== "object") return { field: path, message: "obrigatório" };
+  const key = PORTAL_SWITCHES.find((k) => typeof p[k] !== "boolean");
+  return key ? { field: `${path}.${key}`, message: p[key] == null ? "obrigatório" : "use verdadeiro ou falso" } : undefined;
+};
 /** RN-COB-17: mesma ordem e mesmos campos de erro do servidor (UnitUpdate.Reminders). */
 const unitReminderError = (r: any): { field: string; message: string } | undefined => { // eslint-disable-line @typescript-eslint/no-explicit-any
   const error = (path: string, message = "obrigatório") => ({ field: `settings.reminders${path}`, message });
@@ -3169,6 +3180,8 @@ export const routes: Route[] = [
       const reminderError = unitReminderError(s.reminders);
       if (reminderError) bad.push(reminderError);
       if (!Number.isInteger(s.trialLimit) || s.trialLimit < 1 || s.trialLimit > 3) bad.push({ field: "settings.trialLimit", message: "use um valor de 1 a 3" });
+      const switchError = portalSwitchError(s.portalRequests);
+      if (switchError) bad.push(switchError);
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const stale = precondition(request, unitDetail(id).version);
       if (stale) return stale;
@@ -5687,7 +5700,16 @@ export const routes: Route[] = [
       const offers = units.flatMap((u) =>
         modalityCatalog.filter((c) => activeModalities.has(c.id) && unitModalities.get(u.id)?.has(c.id) && !rows.some((m) => m.modalityId === c.id)).map((c) => ({ unitId: u.id, unit: u.name, modalityId: c.id, modality: c.name })),
       );
-      return HttpResponse.json({ modalities, offers });
+      // RN-MAT-16a: contato (o mesmo de Minhas informações) e chaves de cada unidade das modalidades e das ofertas, por nome.
+      const unitIds = new Set([...modalities.map((m) => m.unitId), ...offers.map((o) => o.unitId)]);
+      const requestUnits = units
+        .filter((u) => unitIds.has(u.id))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((u) => {
+          const { phone, whatsapp, email } = infoUnit(u.id);
+          return { unitId: u.id, unit: u.name, phone, whatsapp, email, ...unitDetail(u.id).settings.portalRequests };
+        });
+      return HttpResponse.json({ modalities, offers, units: requestUnits });
     },
   },
   {
@@ -5713,6 +5735,10 @@ export const routes: Route[] = [
       const rows = (mockEnrollments[student.id]?.modalities ?? []).filter((m) => m.status === "ACTIVE");
       const row = rows.find((m) => m.id === b.modalityRowId);
       if (kind !== "NEW_MODALITY" && !row) return studentBad("modalityRowId", "modalidade ativa do aluno");
+      // RN-MAT-16a: chave desligada na unidade do pedido (a da modalidade; na nova modalidade, a de destino), 409 sem gravar.
+      const switchedOff = (unitId: string) => !!PORTAL_SWITCH_OF[kind] && units.some((u) => u.id === unitId) && !unitDetail(unitId).settings.portalRequests[PORTAL_SWITCH_OF[kind]];
+      const disabled = () => error(409, "PORTAL_REQUEST_DISABLED", "A unidade não recebe este pedido pelo portal.");
+      if (row && switchedOff(row.unitId)) return disabled();
       const draft: MockPortalRequest = {
         id: crypto.randomUUID(), kind, status: "OPEN", studentId: student.id, unitId: row?.unitId ?? b.targetUnitId ?? "", modalityRowId: row?.id ?? null, targetClassId: null, targetPlanId: null,
         targetModalityId: null, targetUnitId: null, reason: null, note: b.note?.trim() || null, response: null, createdAt: new Date().toISOString(), decidedAt: null,
@@ -5727,6 +5753,7 @@ export const routes: Route[] = [
         draft.targetPlanId = plan.id;
       } else if (kind === "NEW_MODALITY") {
         if (!units.some((u) => u.id === b.targetUnitId) || !b.targetModalityId || !activeModalities.has(b.targetModalityId) || !unitModalities.get(b.targetUnitId!)?.has(b.targetModalityId)) return studentBad("targetModalityId", "modalidade inativa ou não oferecida pela unidade");
+        if (switchedOff(b.targetUnitId!)) return disabled();
         if (rows.some((m) => m.modalityId === b.targetModalityId)) return studentBad("targetModalityId", "o aluno já tem esta modalidade ativa");
         draft.targetUnitId = b.targetUnitId!;
         draft.targetModalityId = b.targetModalityId;

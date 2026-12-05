@@ -2690,7 +2690,29 @@
       },
       "trialLimit": "Limite de aulas experimentais por pessoa",
       "trialLimitHint": "Contado pelo telefone, somando as modalidades.",
-      "offNote": "Desligado, o link mostra \"Esta unidade não está recebendo pedidos por aqui\" com o contato da unidade."
+      "offNote": "Desligado, o link mostra \"Esta unidade não está recebendo pedidos por aqui\" com o contato da unidade.",
+      "portalRequests": {
+        "title": "Pedidos pelo portal",
+        "text": "O que o aluno pode pedir pelo portal nesta unidade. Desligado, ele vê \"Fale com a academia\" com o contato da unidade.",
+        "classChange": {
+          "label": "Troca de turma",
+          "help": "O aluno pede outra turma da mesma modalidade."
+        },
+        "newModality": {
+          "label": "Nova modalidade",
+          "help": "O aluno pede para começar uma modalidade oferecida pela unidade."
+        },
+        "planChange": {
+          "label": "Troca de plano",
+          "help": "O aluno pede outro plano da mesma modalidade."
+        },
+        "closureNote": "O pedido de encerramento fica sempre disponível. Pedidos já abertos continuam até a resposta.",
+        "conflict": {
+          "classChange": "Pedido de troca de turma pelo portal",
+          "newModality": "Pedido de nova modalidade pelo portal",
+          "planChange": "Pedido de troca de plano pelo portal"
+        }
+      }
     },
     "discard": "Descartar",
     "save": "Salvar alterações",
@@ -4453,9 +4475,14 @@
       "blocked": {
         "text": "Há um pedido de encerramento aberto para o {{modality}}. Enquanto ele estiver aberto, não dá para pedir troca de turma nem de plano nessa modalidade.",
         "close": "Entendi"
+      },
+      "off": {
+        "title": "Fale com a academia",
+        "text": "A {{unit}} não recebe este pedido pelo portal. Fale com a academia pelo contato abaixo."
       }
     },
     "errors": {
+      "PORTAL_REQUEST_DISABLED": "A unidade não recebe este pedido pelo portal. Fale com a academia. Nada foi enviado.",
       "403": "Só o aluno adulto ou o responsável financeiro pode fazer pedidos.",
       "404": "Não encontramos este aluno.",
       "409": "Já existe um pedido igual em aberto.",

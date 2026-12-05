@@ -181,7 +181,7 @@ export function ModalityDialog({
   /** Aviso sem ação: no rodapé fica só o botão de fechar (com `cancelLabel`), em destaque ("Entendi"). */
   noSubmit?: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const formId = useId();
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -201,7 +201,11 @@ export function ModalityDialog({
     } catch (err) {
       const failure = err instanceof ApiError ? err : null;
       if (failure?.fields.length) setErrors(Object.fromEntries(failure.fields.map((f) => [f.field.split(".").pop()!, f.message])));
-      else setForm(t(`${errorPrefix}${failure?.status ?? "generic"}`, { defaultValue: t(`${errorPrefix}generic`) }));
+      // Texto pelo código do erro, quando o prefixo tem um (ex.: PORTAL_REQUEST_DISABLED); senão pelo status.
+      else {
+        const byStatus = t(`${errorPrefix}${failure?.status ?? "generic"}`, { defaultValue: t(`${errorPrefix}generic`) });
+        setForm(failure && i18n.exists(`${errorPrefix}${failure.code}`) ? t(`${errorPrefix}${failure.code}`) : byStatus);
+      }
     } finally {
       setBusy(false);
     }
