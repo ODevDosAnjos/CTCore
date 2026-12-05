@@ -1,7 +1,7 @@
 # 658 — RF-COM-01/02 · Comunicados: tela única, destino por escopo, tipos novos, agendamento e imagem
 
 Origem: issue #658 (Sprint 10.5, autor `ODevDosAnjos`, com as alterações de 28/11/2026), RF-COM-01, RF-COM-02, RN-COM-01, RN-COM-04, RN-COM-06, RN-COM-07 e RN-COM-12 (`docs/especificacao/13-comunicacao-e-notificacoes.md`), RNF-51, RNF-53 e RNF-57 (`00-visao-geral.md`) e decisões 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/658-comunicados-tela-unica-tipos-agendamento-imagem`.
-Tempos: especificar 12 min · construir 22 min · verificar 13 min (regressão 12 min; 1 rodada) · entregar 4 min (estimado; a hora de início não foi anotada)
+Tempos: especificar 12 min · construir 24 min (2 rodadas) · verificar 17 min (regressão 14 min; 2 rodadas) · entregar 4 min (estimado; a hora de início não foi anotada)
 
 ## 1. Objetivo
 
@@ -153,6 +153,11 @@ Referências visuais:
 - Apagadas: as quatro `comunicados-organizacao-*` (D8).
 - `aula-avisar-turma` não mudou.
 
+### Correção da entrega
+
+- Rodada de correção 1, causa `produto` (CI do PR #849): `AnnouncementSchemaIT.checks` usava `OTHER` como tipo inválido, e a `V78` deste item tornou `OTHER` válido. O valor de prova passou a `INVALID`, sem mudar o check. Arquivo: `backend/src/test/java/br/com/ctcore/communication/AnnouncementSchemaIT.java` (linha 55). Prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=AnnouncementSchemaIT -Djacoco.skip=true` → 4 testes verdes, BUILD SUCCESS. Nenhum outro teste usa `announcement_type_check` nem `OTHER` como tipo inválido (busca em `backend/src/test` e `infra/seed`).
+- `DailyReceiptsPage.test.tsx` (front, falhou só no CI, sem relação com o item): não mexido.
+
 ## Verificação
 
 ### Rodada 1 — OK — 05/12/2026, estado 055e5ae8d0b7d0f604ab60ae5b85f38e0a7f1b17
@@ -193,12 +198,35 @@ Achados:
 - sugestão, código, `NewAnnouncementPage.tsx` (`counter`) — a contagem da organização só aparece com uma unidade escolhida na barra (a rota `daily-limit` exige unidade), como registrado na Construção; em "Todas as unidades" o Coordenador não vê a contagem da organização nem perto do limite. Não contraria o CA2 (cenário com unidade).
 - sugestão, processo — não houve um commit por etapa (AGENTS.md, "Item é uma issue só"), desvio já registrado na Construção; a `entregar` deve listá-lo em "Desvios do AGENTS.md" na seção Conformidade.
 
+### Rodada 2 — OK — 05/12/2026, estado 612421d3a81fe52b9293dd2a154a7dbec19e35fb
+
+Diff desde a rodada 1 (`055e5ae8…`): só `AnnouncementSchemaIT.java` (linha 55, valor de prova `OTHER` → `INVALID`, mesmo check `announcement_type_check`), o arquivo do item e `specs/backlog.md` (658 marcado "feito", trabalho da entrega, não afeta critério). Nenhuma mudança no front-end, no contrato nem no código de produção.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA20 | PASSOU (mantido da rodada 1) | o diff não toca código de produção nem testes que os exercitam; ITs do item rodados de novo, verdes |
+| CA11 (dependência do check de tipo) | PASSOU | `AnnouncementSchemaIT.checks` (tipo `INVALID` ainda recusado por `announcement_type_check`) e `AnnouncementTemplatesIT`/`AnnouncementCreateIT.newTypes` verdes |
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test` → 190 testes, 0 falhas, BUILD SUCCESS.
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='AnnouncementSchemaIT,AnnouncementTemplatesIT,AnnouncementCreateIT,AnnouncementsIT,AnnouncementsRouteIT' -Djacoco.skip=true` → 30 testes (4 + 1 + 8 + 13 + 4), BUILD SUCCESS.
+- Front-end: sem mudança desde a rodada 1 (lint, typecheck, build, `npm test`, e2e e visual mantidos da rodada 1).
+- Busca de outros testes que usem `OTHER` como tipo de comunicado inválido em `backend/src/test` e `infra/seed`: só outros domínios (`AgendaLessonCancelIT`, `NoClassDay*`, `Benefit*`), onde `OTHER` é motivo, não tipo de comunicado.
+
+Achados obrigatórios da rodada anterior: nenhum. A falha do CI (`AnnouncementSchemaIT.checks:55`) está corrigida.
+Instáveis: `DailyReceiptsPage.test.tsx` (falhou só no CI do PR #849, passa isolado; fora do item), já registrado na Entrega.
+Achados: nenhum novo.
+
 ## Entrega
 
 O que muda: Comunicados vira uma tela única, com a lista e o novo comunicado na mesma rota. Os destinos são por escopo, e a organização inteira só aparece para o Coordenador. Entram os sete tipos (`EXTRA_CLASS` e `OTHER` novos, com a migração `V78`). O agendamento ganha janela no fuso da unidade, com data e hora da aula e dia sem aula. A imagem é reduzida no navegador antes do envio (`shrinkImage`, 1600 x 1200). A lista ganha filtros de autor e de modalidade, com a rota `GET /announcements/authors`. O diálogo `OrganizationAnnouncementDialog` sai, e as referências `comunicados-organizacao-*` são apagadas (D8).
 
-Verificação: rodada 1 `OK`, estado `055e5ae8d0b7d0f604ab60ae5b85f38e0a7f1b17`. Testes do back-end e do front, lint, typecheck, build, e2e de `comunicados` e `agenda`, e a conferência visual dos casos `comunicados*` e `aula-avisar-turma` (28 passaram). Nenhuma falha de regressão local nesta entrega.
+Verificação: rodada 2 `OK`, estado `612421d3a81fe52b9293dd2a154a7dbec19e35fb` (a rodada 1, `055e5ae8…`, cobriu o item antes da correção do CI). Testes do back-end e do front, lint, typecheck, build, e2e de `comunicados` e `agenda`, e a conferência visual dos casos `comunicados*` e `aula-avisar-turma` (28 passaram) na rodada 1. Nesta entrega a regressão local não rodou de novo: a base não avançou (`dev` já contida na branch) e o CI do PR roda a prova do conjunto.
 
 Decisões: o `RowMenu` da lista passou a `always`, porque o CA3 pede "Cancelar" no "⋯". A contagem da organização só aparece com uma unidade escolhida, porque a rota `daily-limit` exige unidade. No dia sem aula, a mensagem do agendamento reaproveita "início da aula".
 
 Limitações: em "Todas as unidades", o Coordenador não vê a contagem da organização. `ScheduleDialog.tsx` lê `new Date()` sem relógio injetado (já era assim; os testes fixam a hora com `vi.setSystemTime`); a migração fica com a #693.
+
+CI do PR #849 (run 47484938115, `--ci 1`), falhas:
+- CI pegou o que o local não pegou: a regressão local não rodou o `AnnouncementSchemaIT` (teste de #81, fora dos arquivos do item). Causada pelo item (back-end): `br.com.ctcore.communication.AnnouncementSchemaIT.checks:55`, "Expecting code to raise a throwable", na linha `insert(t, t.unitId(), "UNIT", "OTHER", ...)` com `hasMessageContaining("announcement_type_check")`. O teste usa `OTHER` como tipo inválido; a `V78__announcement_types.sql` deste item acrescenta `OTHER` (e `EXTRA_CLASS`) ao check, então o insert passa. Correção feita (rodada 2 de correção, `AnnouncementSchemaIT.java`): o valor de prova passou de `OTHER` para `INVALID`, sem mudar o check. Veja "Correção da entrega" em Construção.
+- Frontend, provável instabilidade (sem relação com o item): `src/features/charges/DailyReceiptsPage.test.tsx:155` (CA7, "Escolha uma unidade", `findByText` não encontrou o texto) na suíte completa do `npm run test:cov` (292 arquivos, 321 s). Rodado isolado localmente, o arquivo passa (11 de 11). Registrar na issue de instabilidade se voltar a falhar.
