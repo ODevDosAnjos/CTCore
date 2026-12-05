@@ -28,7 +28,7 @@ describe("buildMenu", () => {
     expect(buildMenu(mockPermissions(undefined), t, allAvailable)).toEqual([]);
   });
 
-  it("CA12 / CA19 / CA16 (#29), CA21 (#31) e #37, #46, #49 e #53: com o catálogo real, e #746 CA1 / CA2: Configurações na ordem do RF-ORG-09, sem Relatórios nem Assinatura (#787) e #628 CA12: Dados e segurança só para quem tem REQUIRE_ADMIN_TWO_FACTOR (D2)", () => {
+  it("CA12 / CA19 / CA16 (#29), CA21 (#31) e #37, #46, #49 e #53: com o catálogo real, e #746 CA1 / CA2: Configurações na ordem do RF-ORG-09, sem Relatórios nem Assinatura (#787) e #628 CA12: Dados e segurança só para quem tem REQUIRE_ADMIN_TWO_FACTOR (D2), e RF-ORG-10: Visão geral primeiro", () => {
     const home = { id: "home", label: "menu.groups.home", items: [{ id: "home", label: "menu.items.home", href: "/" }] };
     const it_ = (id: string, href: string, extra: object = {}) => ({ id, label: `menu.items.${id}`, href, ...extra });
     const grp = (id: string, items: object[]) => ({ id, label: `menu.groups.${id}`, items });
@@ -42,10 +42,11 @@ describe("buildMenu", () => {
     const dataSecurity = it_("dataSecurity", "/configuracoes/dados-e-seguranca");
     const org = it_("organizationSettings", "/configuracoes/organizacao");
     const units = it_("units", "/configuracoes/unidades");
+    const overview = it_("settingsOverview", "/configuracoes/visao-geral");
     const rest = [home, people, operation, finance, communication];
     const coordinatorRest = [home, grp("people", [...people.items, administrators]), operation, finance, communication];
-    expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [org, units, dataSecurity])]);
-    expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [org, units])]);
+    expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [overview, org, units, dataSecurity])]);
+    expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [overview, org, units])]);
   });
 
   it("T1: item sem tela (Assinatura) não entra e nenhum item traz disabled; grupo traz o ícone", () => {

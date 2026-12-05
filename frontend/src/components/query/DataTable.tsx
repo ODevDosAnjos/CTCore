@@ -6,7 +6,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** `hideLabel`: o título da coluna só para leitor de tela (ex.: a coluna do menu "..." da linha). */
-export type Column<T> = { key: string; label: string; sortable?: boolean; numeric?: boolean; hideLabel?: boolean; render: (row: T) => ReactNode };
+/** `header`: conteúdo do título da coluna além do texto (ex.: um aviso); `label` continua sendo o nome dela. */
+export type Column<T> = { key: string; label: string; header?: ReactNode; sortable?: boolean; numeric?: boolean; hideLabel?: boolean; render: (row: T) => ReactNode };
 
 // ordem: "nome" (crescente) ou "-nome" (decrescente). Só recebe a página atual.
 // Com `selectable`, `selected` guarda as chaves marcadas (`rowKey`) e `onSelectionChange` recebe a nova lista.
@@ -23,6 +24,7 @@ export function DataTable<T>({
   rowClassName,
   list,
   foot,
+  stickyFirst,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -40,8 +42,11 @@ export function DataTable<T>({
   list?: boolean;
   /** Linha de totais (células `td`) no fim da tabela, fixa embaixo: fica alinhada às colunas (RNF-51). */
   foot?: ReactNode;
+  /** Primeira coluna fixa ao rolar na horizontal, células sem quebra de linha; as da primeira coluna são o título da linha (ex.: quadro transposto, RF-ORG-10). */
+  stickyFirst?: boolean;
 }) {
   const { t } = useTranslation();
+  const sticky = (i: number) => stickyFirst && i === 0;
   const desc = order.startsWith("-");
   const sortKey = order.replace(/^-/, "");
   const keys = rows.map(rowKey);
@@ -50,7 +55,7 @@ export function DataTable<T>({
   // No modelo de Lista a rolagem é do cartão (os dois eixos), para o cabeçalho e a linha de totais ficarem fixos (sticky) dentro dele.
   return (
     <div className={list ? undefined : "overflow-x-auto"}>
-      <table className="w-full text-left text-sm">
+      <table className={cn("w-full text-left text-sm", stickyFirst && "whitespace-nowrap")}>
         <thead className={cn("bg-surface-soft text-muted-foreground", list ? "sticky top-0 z-10 text-sm" : "text-xs uppercase")}>
           <tr>
             {selectable && (
@@ -62,11 +67,11 @@ export function DataTable<T>({
                 />
               </th>
             )}
-            {columns.map((c) => (
+            {columns.map((c, i) => (
               <th
                 key={c.key}
                 scope="col"
-                className={cn("px-3 py-2", c.numeric && "text-right")}
+                className={cn("px-3 py-2", c.numeric && "text-right", sticky(i) && "sticky left-0 z-[1] bg-surface-soft")}
                 aria-sort={c.key === sortKey ? (desc ? "descending" : "ascending") : undefined}
               >
                 {c.sortable ? (
@@ -82,7 +87,7 @@ export function DataTable<T>({
                 ) : c.hideLabel ? (
                   <span className="sr-only">{c.label}</span>
                 ) : (
-                  c.label
+                  (c.header ?? c.label)
                 )}
               </th>
             ))}
@@ -92,7 +97,7 @@ export function DataTable<T>({
           {rows.map((r) => (
             <tr
               key={rowKey(r)}
-              className={cn("h-[52px] border-t border-divider hover:bg-surface-soft", onRowClick && "cursor-pointer", rowClassName?.(r))}
+              className={cn("h-[52px] border-t border-divider hover:bg-surface-soft", onRowClick && "cursor-pointer", stickyFirst && "group", rowClassName?.(r))}
               data-clickable={onRowClick ? "" : undefined}
               onClick={onRowClick && ((e) => !(e.target as HTMLElement).closest("a,button,input") && onRowClick(r))}
             >
@@ -101,11 +106,17 @@ export function DataTable<T>({
                   <Checkbox aria-label={t("ui.selectRow")} checked={selected.includes(rowKey(r))} onChange={() => toggle(rowKey(r))} />
                 </td>
               )}
-              {columns.map((c) => (
-                <td key={c.key} className={cn("px-3 py-2", c.numeric && "text-right tabular-nums")}>
-                  {c.render(r)}
-                </td>
-              ))}
+              {columns.map((c, i) =>
+                sticky(i) ? (
+                  <th key={c.key} scope="row" className="sticky left-0 z-[1] bg-card px-3 py-2 font-medium group-hover:bg-surface-soft">
+                    {c.render(r)}
+                  </th>
+                ) : (
+                  <td key={c.key} className={cn("px-3 py-2", c.numeric && "text-right tabular-nums")}>
+                    {c.render(r)}
+                  </td>
+                ),
+              )}
             </tr>
           ))}
         </tbody>

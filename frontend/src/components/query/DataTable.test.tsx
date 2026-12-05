@@ -67,3 +67,16 @@ describe("Pagination (CA14)", () => {
     expect(screen.getByRole("button", { name: "Próxima página" })).toBeDisabled();
   });
 });
+
+describe("DataTable stickyFirst (RF-ORG-10, D8)", () => {
+  it("a primeira coluna fica fixa e as células dela são título da linha; sem a variante nada muda", () => {
+    const { rerender } = render(<DataTable stickyFirst columns={columns} rows={rows} rowKey={(r) => r.id} order="" onOrder={() => {}} />);
+    expect(screen.getByRole("columnheader", { name: "Nome" })).toHaveClass("sticky", "left-0");
+    expect(screen.getByRole("rowheader", { name: "Ana" })).toHaveClass("sticky", "left-0", "bg-card");
+    expect(screen.getByRole("columnheader", { name: "Total" })).not.toHaveClass("sticky");
+    expect(screen.getByRole("table")).toHaveClass("whitespace-nowrap");
+    rerender(<DataTable columns={columns} rows={rows} rowKey={(r) => r.id} order="" onOrder={() => {}} />);
+    expect(screen.queryByRole("rowheader")).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Nome" })).not.toHaveClass("sticky");
+  });
+});

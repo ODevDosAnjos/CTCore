@@ -9,7 +9,7 @@ import { buildMenu } from "@/features/permissions/buildMenu";
 import { usePermissions } from "@/features/permissions/usePermissions";
 
 // Mesmo conjunto e ordem do grupo Configurações do menu (RF-ORG-09).
-const ORDER = ["organizationSettings", "units", "subscription", "dataSecurity"];
+const ORDER = ["settingsOverview", "organizationSettings", "units", "subscription", "dataSecurity"];
 
 function Content() {
   const { t } = useTranslation();
