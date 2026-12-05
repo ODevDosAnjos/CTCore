@@ -144,6 +144,7 @@ class AgendaLessonEditIT extends AgendaBase {
         assertThat(d.get("substitute").asBoolean()).isTrue();
         assertThat(d.get("head").get("name").asText()).isEqualTo("Ana");
         assertThat(row(l1)).endsWith("true true");
+        assertThat(adminJdbc().queryForObject("select title from lesson where id = ?", String.class, l1)).as("issue 655 CA12: aula de turma não ganha título").isNull();
         assertThat(row(l2)).isEqualTo(TODAY.plusDays(10) + " 19:00:00 20:00:00 false false");
         assertThat(adminJdbc().queryForObject("select head_teacher_id from training_class where id = ?", UUID.class, c)).isEqualTo(ana);
         String after = adminJdbc().queryForObject("select after_data::text from audit_log where action = 'lesson.updated' and entity_id = ?",

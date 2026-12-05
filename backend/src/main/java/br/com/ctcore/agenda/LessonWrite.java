@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -110,8 +111,14 @@ public class LessonWrite {
         if (edit ? !l.can().edit() : !l.can().cancel()) throw new ApiStatusException(ErrorCode.CONFLICT);
     }
 
-    public record CreateInput(UUID unitId, String title, UUID modalityId, String date, String startsAt, String endsAt, UUID teacherId,
-            UUID visibilityClassId) {}
+    public record CreateInput(UUID unitId, UUID modalityId, String date, String startsAt, String endsAt, UUID teacherId, UUID visibilityClassId) {}
+
+    private static final DateTimeFormatter DAY_MONTH = DateTimeFormatter.ofPattern("dd/MM");
+
+    /** RF-AGE-04, RNF-54 (issue 655, D1): o título da avulsa é gerado, "<Modalidade> · dd/MM", e acompanha a data. */
+    static String adhocTitle(String modality, LocalDate date) {
+        return modality + " · " + date.format(DAY_MONTH);
+    }
 
     private static ApiStatusException unprocessable(String field, String message) {
         return new ApiStatusException(ErrorCode.UNPROCESSABLE, List.of(new ApiError.Field(field, message)));
@@ -136,8 +143,6 @@ public class LessonWrite {
                         .param("org", org).param("acc", who.accountId()).query(UUID.class).optional().orElse(null);
                 if (me == null || !me.equals(in.teacherId())) throw new AccessDeniedException("Permission denied");
             }
-            String title = in.title() == null ? "" : in.title().strip();
-            if (title.isEmpty() || title.length() > 80) throw new ApiValidationException("title", "de 1 a 80 caracteres");
             if (in.modalityId() == null) throw new ApiValidationException("modalityId", "obrigatório");
             if (in.teacherId() == null) throw new ApiValidationException("teacherId", "obrigatório");
             LocalDate date = date(in.date());
@@ -147,16 +152,18 @@ public class LessonWrite {
             if (date.atTime(start).isBefore(LocalDateTime.ofInstant(clock.instant(), ZoneId.of(zone)))) {
                 throw new ApiValidationException("date", "o início não pode ficar no passado");
             }
-            int offered = jdbc.sql("select count(*) from modality m join organization_modality o on o.modality_id = m.id and o.organization_id = :org "
+            String modality = jdbc.sql("select m.name from modality m join organization_modality o on o.modality_id = m.id and o.organization_id = :org "
                     + "and o.active join unit_modality um on um.modality_id = m.id and um.unit_id = :unit and um.offered where m.id = :m")
-                    .param("org", org).param("unit", in.unitId()).param("m", in.modalityId()).query(Integer.class).single();
-            if (offered == 0) throw unprocessable("modalityId", "escolha uma modalidade ativa oferecida pela unidade");
+                    .param("org", org).param("unit", in.unitId()).param("m", in.modalityId()).query(String.class).optional()
+                    .orElseThrow(() -> unprocessable("modalityId", "escolha uma modalidade ativa oferecida pela unidade"));
+            String title = adhocTitle(modality, date);
             checkTeacher(org, in.teacherId(), in.modalityId());
             if (in.visibilityClassId() != null) {
-                String cls = jdbc.sql("select unit_id, status from training_class where id = :id and organization_id = :org")
-                        .param("id", in.visibilityClassId()).param("org", org).query((rs, n) -> rs.getObject(1, UUID.class) + "|" + rs.getString(2))
+                String cls = jdbc.sql("select unit_id, status, modality_id from training_class where id = :id and organization_id = :org")
+                        .param("id", in.visibilityClassId()).param("org", org)
+                        .query((rs, n) -> rs.getObject(1, UUID.class) + "|" + rs.getString(2) + "|" + rs.getObject(3, UUID.class))
                         .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-                if (!cls.equals(in.unitId() + "|ACTIVE")) throw unprocessable("visibilityClassId", "escolha uma turma ativa da unidade");
+                if (!cls.equals(in.unitId() + "|ACTIVE|" + in.modalityId())) throw unprocessable("visibilityClassId", "escolha uma turma ativa da unidade e da modalidade");
             }
             UUID id = UUID.randomUUID();
             jdbc.sql("insert into lesson (id, organization_id, unit_id, class_id, lesson_date, starts_at, ends_at, teacher_id, substitute, title, "
@@ -233,6 +240,10 @@ public class LessonWrite {
                 } catch (DuplicateKeyException ex) {
                     throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("startsAt", "já existe aula da turma neste dia e horário")));
                 }
+            }
+            if (adhoc && delta != 0 && !completed) { // RNF-54 (issue 655, D1): o título da avulsa acompanha a nova data
+                jdbc.sql("update lesson set title = :t where id = :id and organization_id = :org").param("t", adhocTitle(before.modality().name(), e.date()))
+                        .param("id", id).param("org", org).update();
             }
             Map<String, Object> old = snapshot(before.date(), before.startsAt(), before.endsAt(), before.teacher().id(), before.substitute());
             Map<String, Object> next = snapshot(e.date().toString(), e.start().toString(), e.end().toString(), e.teacherId(), substitute);

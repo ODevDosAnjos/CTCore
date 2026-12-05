@@ -17,6 +17,7 @@ const templates = {
   SCHEDULE_CHANGE: { title: "Mudança de horário", body: "A aula de {turma} muda para {horario}." },
   NO_CLASS_DAY: { title: "Dia sem aula", body: "Não haverá aula em {periodo}: {motivo}." },
   GENERAL: { title: "Aviso geral", body: "" },
+  EXTRA_CLASS: { title: "Aula avulsa", body: "Aula extra em {data}, às {horario}." },
 };
 const notice = (over: Partial<LessonNotice> = {}): LessonNotice => ({
   target: { kind: "CLASS", classId: "c1", name: "Jiu-Jitsu Kids", hasGroup: true },
@@ -62,7 +63,7 @@ function open(n: LessonNotice | null = notice(), create?: () => Response) {
   );
   return { onClose };
 }
-const ready = () => screen.findByLabelText("Destino");
+const ready = () => screen.findByLabelText("Tipo");
 const dialog = () => screen.getByRole("dialog", { name: "Avisar turma" });
 
 describe("AnnounceLessonDialog", () => {
@@ -73,7 +74,10 @@ describe("AnnounceLessonDialog", () => {
     const d = dialog();
     expect(within(d).getByText("Aberto a partir da aula cancelada de Quinta, 12/03")).toBeInTheDocument();
     expect(within(d).getByLabelText("Tipo")).toHaveValue("CANCELED_CLASS");
-    expect(within(d).getByLabelText("Destino")).toHaveValue("Turma Jiu-Jitsu Kids");
+    const dest = within(d).getByRole("combobox", { name: "Turma" }); // issue 655 (D5): lista já escolhida, sem troca
+    expect(dest).toBeDisabled();
+    expect(dest).toHaveValue("c1");
+    expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Jiu-Jitsu Kids"]);
     expect(within(d).getByLabelText("Texto")).toHaveValue("A aula de Jiu-Jitsu Kids do dia 12/03/2026, às 19:00, foi cancelada.");
     expect(within(d).getByText("68 / 2.000")).toBeInTheDocument();
     expect(within(d).getByRole("checkbox", { name: "Portal do aluno (sempre)" })).toBeDisabled();
@@ -94,6 +98,33 @@ describe("AnnounceLessonDialog", () => {
       vi.setSystemTime(new Date("2026-03-10T12:00:00Z"));
     });
     afterEach(() => vi.useRealTimers());
+
+    it("issue 655 CA13, CA15: aviso da aula avulsa com o modelo Aula avulsa, destino Unidade fixo, Voltar e um só confirmar; depois da aula é recusado; o envio leva o tipo e a aula", async () => {
+      const user = userEvent.setup();
+      open(notice({ cancelled: false, type: "EXTRA_CLASS", target: { kind: "UNIT", unitId: "u1", name: "Unidade Centro" } }));
+      await ready();
+      const d = dialog();
+      expect(within(d).getByLabelText("Tipo")).toHaveValue("EXTRA_CLASS");
+      expect(within(d).getByLabelText("Título")).toHaveValue("Aula avulsa");
+      expect(within(d).getByLabelText("Texto")).toHaveValue("Aula extra em 12/03/2026, às 19:00.");
+      const dest = within(d).getByRole("combobox", { name: "Unidade" });
+      expect(dest).toBeDisabled();
+      expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Centro"]);
+      const footer = () => within(d).getAllByRole("button").map((b) => b.textContent).filter((n) => ["Cancelar", "Agendar", "Enviar agora", "Voltar", "Confirmar agendamento"].includes(n ?? ""));
+      await user.click(within(d).getByRole("button", { name: "Agendar" }));
+      expect(footer()).toEqual(["Voltar", "Confirmar agendamento"]);
+      await user.type(within(d).getByLabelText("Data e hora do envio"), "2026-03-12T19:01");
+      await user.click(within(d).getByRole("button", { name: "Confirmar agendamento" }));
+      expect(await within(d).findByText("Escolha uma data e hora entre agora e o início da aula.")).toBeInTheDocument();
+      expect(creates).toHaveLength(0);
+      await user.click(within(d).getAllByRole("button", { name: "Voltar" }).find((b) => b.textContent === "Voltar")!);
+      expect(footer()).toEqual(["Cancelar", "Agendar", "Enviar agora"]);
+      await user.click(within(d).getByRole("button", { name: "Agendar" }));
+      await user.type(within(d).getByLabelText("Data e hora do envio"), "2026-03-12T18:59");
+      await user.click(within(d).getByRole("button", { name: "Confirmar agendamento" }));
+      await vi.waitFor(() => expect(creates).toHaveLength(1));
+      expect(creates[0]).toMatchObject({ targetKind: "UNIT", unitId: "u1", type: "EXTRA_CLASS", aboutDate: "2026-03-12", aboutTime: "19:00", sendAt: new Date("2026-03-12T18:59").toISOString() });
+    });
 
     it("CA16: Agendar troca o rodapé por Voltar e um só Confirmar agendamento; Voltar desfaz; fora da janela dá erro; o envio leva sendAt, aboutDate e aboutTime", async () => {
       const user = userEvent.setup();
@@ -143,7 +174,10 @@ describe("AnnounceLessonDialog", () => {
     await ready();
     const d = dialog();
     expect(within(d).getByText("Aberto a partir da aula Quinta, 12/03")).toBeInTheDocument();
-    expect(within(d).getByLabelText("Destino")).toHaveValue("Unidade Centro");
+    const dest = within(d).getByRole("combobox", { name: "Unidade" });
+    expect(dest).toBeDisabled();
+    expect(dest).toHaveValue("u1");
+    expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Centro"]);
     expect(within(d).queryByRole("checkbox", { name: "Abrir o grupo no WhatsApp" })).not.toBeInTheDocument();
     expect(await within(d).findByText(/Vai para 12 pessoas/)).toBeInTheDocument();
     expect(within(d).queryByText(/não envia aviso sozinho/)).not.toBeInTheDocument();

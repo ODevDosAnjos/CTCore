@@ -372,19 +372,22 @@ function Form({
             void submit(scheduling);
           }}
         >
-          <Field label={t("announcements.lesson.destination")}>
+          {/* A aula fixa o destino: lista (RNF-49) com a única opção já escolhida e desabilitada (issue 655, D5). */}
+          <Field
+            label={t(
+              target.kind === "CLASS"
+                ? "announcements.lesson.destClassLabel"
+                : "announcements.lesson.destUnitLabel",
+            )}
+          >
             {(c) => (
-              <Input
-                {...c}
-                className="min-h-11"
-                readOnly
-                value={t(
-                  target.kind === "CLASS"
-                    ? "announcements.lesson.destClass"
-                    : "announcements.lesson.destUnit",
-                  { name: target.name },
-                )}
-              />
+              <Select {...c} className="min-h-11" disabled value={targetKey}>
+                <option value={targetKey}>
+                  {target.kind === "CLASS"
+                    ? target.name
+                    : t("announcements.lesson.destUnitName", { name: target.name })}
+                </option>
+              </Select>
             )}
           </Field>
           <Field label={t("announcements.new.type")} error={errors.type}>

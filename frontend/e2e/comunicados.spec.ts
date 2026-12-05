@@ -24,7 +24,7 @@ test("@critical Cancelamento de aula com aviso à turma", async ({ page }) => {
 
   await page.getByRole("button", { name: "Avisar turma" }).click();
   const notice = page.getByRole("dialog", { name: "Avisar turma" });
-  await expect(notice.getByLabel("Destino")).toHaveValue(/^Turma Jiu-Jitsu Adulto/);
+  await expect(notice.getByRole("combobox", { name: "Turma" })).toContainText("Jiu-Jitsu Adulto");
   await expect(notice.getByLabel("Tipo")).toHaveValue("CANCELED_CLASS");
   await expect(notice.getByLabel("Título")).toHaveValue("Aula cancelada");
   await expect(notice.getByLabel("Texto")).toHaveValue(/Jiu-Jitsu Adulto do dia \d{2}\/\d{2}\/\d{4}, às \d{2}:\d{2}, foi cancelada/);

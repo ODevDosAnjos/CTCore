@@ -1261,7 +1261,6 @@
       "open": "Nova aula avulsa",
       "title": "Nova aula avulsa",
       "unit": "Unidade: {{name}}",
-      "lessonTitle": "Título",
       "modality": "Modalidade",
       "teacher": "Professor",
       "choose": "Escolha",
@@ -1269,7 +1268,6 @@
       "visibilityAll": "Todas as turmas da unidade",
       "visibilityClass": "Uma turma",
       "class": "Turma",
-      "titleRequired": "Informe o título, em até 80 caracteres.",
       "modalityRequired": "Escolha a modalidade.",
       "teacherRequired": "Escolha o professor.",
       "classRequired": "Escolha a turma.",
@@ -1285,9 +1283,10 @@
         "generic": "Não foi possível criar a aula. Tente de novo. Nada foi gravado."
       },
       "classPick": "Escolha a turma",
+      "classPickNoModality": "Escolha a modalidade primeiro: a lista mostra as turmas dela.",
       "visibilityAllHelp": "Aparece para todos os alunos de {{unit}}",
       "notify": "Avisar os alunos",
-      "notifyHelp": "Abre o comunicado \"Aviso geral\" pronto"
+      "notifyHelp": "Abre o comunicado \"Aula avulsa\" pronto"
     },
     "cancelReasons": {
       "TEACHER_UNAVAILABLE": "Professor indisponível",
@@ -3719,9 +3718,9 @@
       "title": "Avisar turma",
       "subtitle": "Aberto a partir da aula {{day}}, {{date}}",
       "subtitleCancelled": "Aberto a partir da aula cancelada de {{day}}, {{date}}",
-      "destination": "Destino",
-      "destClass": "Turma {{name}}",
-      "destUnit": "Unidade {{name, unit}}",
+      "destClassLabel": "Turma",
+      "destUnitLabel": "Unidade",
+      "destUnitName": "{{name, unit}}",
       "counter": "{{count}} / 2.000",
       "whatsapp": "Abrir o grupo no WhatsApp",
       "summaryLabel": "Resumo",

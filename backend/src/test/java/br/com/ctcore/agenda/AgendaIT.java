@@ -194,6 +194,23 @@ class AgendaIT extends AgendaBase {
     }
 
     @Test
+    @DisplayName("issue 655 CA6: o filtro de modalidade traz só as modalidades oferecidas pela unidade escolhida")
+    void modalitiesOfTheChosenUnit() throws Exception {
+        var a = tenant();
+        UUID second = UUID.randomUUID();
+        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zeta', ?)", second, a.orgId(), "z" + second.toString().substring(0, 12));
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", a.orgId(), second);
+        var b = new Tenant(a.orgId(), second);
+        UUID jiu = modality(a, "Jiu-Jitsu");
+        UUID judo = modality(b, "Judô");
+        var admin = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, Set.of(a.unitId(), second));
+        String r = range(TODAY, TODAY.plusDays(6));
+
+        assertThat(ok(r + "&unitId=" + a.unitId(), admin).get("modalities").findValuesAsText("id")).containsExactly(jiu.toString());
+        assertThat(ok(r + "&unitId=" + second, admin).get("modalities").findValuesAsText("id")).containsExactly(judo.toString());
+    }
+
+    @Test
     @DisplayName("CA10: ids e aulas de outra organização não aparecem; Professor sem cadastro não vê nada")
     void isolation() throws Exception {
         var a = tenant();

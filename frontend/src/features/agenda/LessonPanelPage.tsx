@@ -70,12 +70,17 @@ function DrawerShell({ title, subtitle, footer, children }: { title?: string; su
   );
 }
 
+// A aula avulsa (sem turma) avisa a turma de visibilidade ou, sem ela, a unidade, com o tipo "Aula avulsa" (RN-COM-04, issue 655).
+const targetOf = (lesson: LessonDetail): LessonNotice["target"] => {
+  const klass = lesson.class ?? lesson.visibilityClass;
+  return klass ? { kind: "CLASS", classId: klass.id, name: klass.name, hasGroup: !!lesson.groupLink } : { kind: "UNIT", unitId: lesson.unit.id, name: lesson.unit.name };
+};
 const noticeOf = (lesson: LessonDetail, over: Partial<LessonNotice> = {}): LessonNotice => ({
-  target: { kind: "CLASS", classId: lesson.class?.id ?? "", name: lesson.class?.name ?? "", hasGroup: !!lesson.groupLink },
+  target: targetOf(lesson),
   date: lesson.date,
   time: lesson.startsAt,
   cancelled: lesson.status === "CANCELLED",
-  type: lesson.status === "CANCELLED" ? "CANCELED_CLASS" : "GENERAL",
+  type: lesson.status === "CANCELLED" ? "CANCELED_CLASS" : lesson.class ? "GENERAL" : "EXTRA_CLASS",
   ...over,
 });
 
@@ -95,7 +100,7 @@ function Panel({ lesson, onChanged, onNotice }: { lesson: LessonDetail; onChange
   const { state } = useSession();
   const role = state.status === "ready" ? state.session.links.find((l) => l.id === state.session.activeLinkId)?.role : undefined;
   const teacherRecord = role === "TEACHER" && !!permissions ? permissions.STUDENT_RECORD !== "NONE" : undefined;
-  const canNotify = !!permissions && permissions.ANNOUNCEMENTS !== "NONE" && !!lesson.class;
+  const canNotify = !!permissions && permissions.ANNOUNCEMENTS !== "NONE";
   const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
   const reason = cancelled ? cancelReasonText(lesson, t) : null;
   // Até 640 px: Avisar turma e Ver turma na primeira linha, Editar e Cancelar aula na segunda (D8); depois, uma linha só.

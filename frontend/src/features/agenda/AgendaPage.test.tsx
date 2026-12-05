@@ -12,7 +12,7 @@ import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
-import { addDays, brShort, mondayOf, rangeLabel, todayIso } from "./agendaDates";
+import { addDays, brShort, rangeLabel, sundayOf, todayIso, weekDays } from "./agendaDates";
 import type { AgendaData, AgendaLesson } from "./useAgenda";
 
 const session = (role: string): SessionView => ({
@@ -22,10 +22,10 @@ const session = (role: string): SessionView => ({
   twoFactor: { enabled: false, required: false },
 });
 
-const monday = () => mondayOf(todayIso());
+const sunday = () => sundayOf(todayIso());
 const lesson = (over: Partial<AgendaLesson>): AgendaLesson => ({
   id: "l1",
-  date: monday(),
+  date: sunday(),
   startsAt: "19:00",
   endsAt: "20:00",
   status: "SCHEDULED",
@@ -53,10 +53,10 @@ const data = (over: Partial<AgendaData> = {}): AgendaData => ({
   ],
   lessons: [
     lesson({}),
-    lesson({ id: "l2", date: addDays(monday(), 1), class: { id: "c2", name: "Judô Infantil" }, modality: { id: "m2", name: "Judô" }, startsAt: "18:00", endsAt: "19:00", status: "CANCELLED", cancelReason: "Chuva forte" }),
-    lesson({ id: "l3", date: addDays(monday(), 2), substitute: true, teacher: { id: "t2", name: "João Pereira" } }),
+    lesson({ id: "l2", date: addDays(sunday(), 1), class: { id: "c2", name: "Judô Infantil" }, modality: { id: "m2", name: "Judô" }, startsAt: "18:00", endsAt: "19:00", status: "CANCELLED", cancelReason: "Chuva forte" }),
+    lesson({ id: "l3", date: addDays(sunday(), 2), substitute: true, teacher: { id: "t2", name: "João Pereira" } }),
   ],
-  noClassDays: [{ startsOn: addDays(monday(), 3), endsOn: addDays(monday(), 3), reason: "Feriado local" }],
+  noClassDays: [{ startsOn: addDays(sunday(), 3), endsOn: addDays(sunday(), 3), reason: "Feriado local" }],
   ...over,
 });
 
@@ -110,14 +110,14 @@ describe("AgendaPage", () => {
     const off = screen.getByText("Sem aula").closest("li")!;
     expect(off).toHaveAttribute("data-no-class");
     expect(within(off).getByText("Feriado local")).toBeInTheDocument();
-    expect(screen.getByLabelText("Seg " + Number(monday().slice(8)))).toBeInTheDocument();
+    expect(screen.getByLabelText("Dom " + Number(sunday().slice(8)))).toBeInTheDocument();
     expect(screen.getByText("Jiu-Jitsu", { selector: "li" })).toBeInTheDocument(); // legenda
-    expect(calls[0].get("from")).toBe(monday());
-    expect(calls[0].get("to")).toBe(addDays(monday(), 6));
+    expect(calls[0].get("from")).toBe(sunday());
+    expect(calls[0].get("to")).toBe(addDays(sunday(), 6));
   });
 
   it("CA5: escala de 7h a 21h, cartão a 2 px e a 522 px com 74 px e 48 px; aula às 22h estende a escala", async () => {
-    const day = monday();
+    const day = sunday();
     setup({
       view: data({
         lessons: [
@@ -132,14 +132,14 @@ describe("AgendaPage", () => {
     expect(a).toHaveStyle({ top: "2px", height: "74px" });
     expect(screen.getByText("Boxe").closest("li")).toHaveStyle({ top: "522px", height: "48px" });
     expect(screen.getByText("7h–8h30")).toBeInTheDocument();
-    expect(screen.getByLabelText("Seg " + Number(day.slice(8)))).toHaveStyle({ height: "780px" });
+    expect(screen.getByLabelText("Dom " + Number(day.slice(8)))).toHaveStyle({ height: "780px" });
   });
 
   it("CA5: uma aula às 22h estende a escala até 23h", async () => {
     setup({ view: data({ lessons: [lesson({ startsAt: "22:00", endsAt: "23:00" })], noClassDays: [] }) });
     await ready();
     await screen.findByText("Jiu-Jitsu Adulto");
-    expect(screen.getByLabelText("Seg " + Number(monday().slice(8)))).toHaveStyle({ height: "832px" });
+    expect(screen.getByLabelText("Dom " + Number(sunday().slice(8)))).toHaveStyle({ height: "832px" });
   });
 
   it("CA6: aula avulsa e experimentais ganham selo; sem experimental, nenhum", async () => {
@@ -159,6 +159,43 @@ describe("AgendaPage", () => {
     expect(screen.queryByText(/As aulas da semana da sua unidade/)).toBeNull();
   });
 
+  it("issue 655 CA5: o cabeçalho tem só o título e as ações, sem subtítulo", async () => {
+    setup();
+    await ready();
+    await screen.findByText("Substituição");
+    const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
+    expect(header.querySelector("p")).toBeNull();
+  });
+
+  it("issue 655 CA1: numa quarta, a grade vai de domingo a sábado, a primeira coluna é Dom e as semanas andam de domingo em domingo", async () => {
+    vi.setSystemTime(new Date("2026-11-25T15:00:00Z"));
+    const user = userEvent.setup();
+    setup();
+    await ready();
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-22"));
+    expect(calls.at(-1)!.get("to")).toBe("2026-11-28");
+    await screen.findByText("Substituição");
+    const columns = screen.getAllByRole("list").filter((l) => l.hasAttribute("data-day"));
+    expect(columns[0]).toHaveAccessibleName("Dom 22");
+    expect(columns[6]).toHaveAccessibleName("Sáb 28");
+    await user.click(screen.getByRole("radio", { name: "Próxima semana" }));
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-29"));
+    await user.click(screen.getByRole("button", { name: "Próxima semana" }));
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-12-06"));
+    await user.click(screen.getByRole("radio", { name: "Esta semana" }));
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-22"));
+    await user.click(screen.getByRole("button", { name: "Semana anterior" }));
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-15"));
+  });
+
+  it("issue 655 CA2: num domingo, a semana mostrada começa nesse domingo", async () => {
+    vi.setSystemTime(new Date("2026-11-22T15:00:00Z"));
+    setup({ view: data({ lessons: [], noClassDays: [] }) });
+    await ready();
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-22"));
+    expect(calls.at(-1)!.get("to")).toBe("2026-11-28");
+  });
+
   it("CA2: o Professor sem Dias sem aula não vê o link", async () => {
     setup({ role: "TEACHER" });
     await ready();
@@ -172,17 +209,17 @@ describe("AgendaPage", () => {
     await screen.findByText("Substituição");
     expect(screen.getByRole("radio", { name: "Esta semana" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Próxima semana" }));
-    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(monday(), 7)));
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(sunday(), 7)));
     expect(screen.getByRole("radio", { name: "Próxima semana" })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Próxima semana" }));
-    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(monday(), 14)));
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(sunday(), 14)));
     expect(screen.getByRole("radio", { name: "Esta semana" })).not.toBeChecked();
     expect(screen.getByRole("radio", { name: "Próxima semana" })).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: "Hoje" }));
-    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(monday()));
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(sunday()));
     await user.click(screen.getByRole("button", { name: "Semana anterior" }));
-    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(monday(), -7)));
-    expect(screen.getByText("2 a 8 de novembro de 2026")).toBeInTheDocument();
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(sunday(), -7)));
+    expect(screen.getByText("1 a 7 de novembro de 2026")).toBeInTheDocument();
   });
 
   it("CA4: escolher professor e modalidades (várias) refaz a consulta e o botão conta os filtros", async () => {
@@ -203,6 +240,22 @@ describe("AgendaPage", () => {
     setup({ view: data({ units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }] }) });
     await user.selectOptions(await screen.findByLabelText("Unidade"), "u2");
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
+    expect(calls.at(-1)!.get("teacherId")).toBeNull();
+  });
+
+  it("issue 655 CA7: trocar a unidade no topo limpa os filtros de professor e modalidade", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText("Substituição");
+    const dialog = await openFilters(user);
+    await check(user, dialog, "Professor", "Ana Souza");
+    await check(user, dialog, "Modalidade", "Jiu-Jitsu");
+    await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getAllByRole("button", { name: /Unidade ativa/ })[0]);
+    await user.click(screen.getByRole("button", { name: "Norte" }));
+    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
+    expect(calls.at(-1)!.get("modalityId")).toBeNull();
     expect(calls.at(-1)!.get("teacherId")).toBeNull();
   });
 
@@ -354,6 +407,13 @@ describe("AgendaPage", () => {
 });
 
 describe("agendaDates", () => {
+  it("issue 655 CA1, CA2: a semana começa no domingo; o domingo é o começo da própria semana", () => {
+    expect(sundayOf("2026-11-25")).toBe("2026-11-22");
+    expect(sundayOf("2026-11-22")).toBe("2026-11-22");
+    expect(sundayOf("2026-11-28")).toBe("2026-11-22");
+    expect(weekDays("2026-11-25")).toEqual(["2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28"]);
+  });
+
   it("D2: faixa por extenso, com mês e ano quando a semana cruza meses", () => {
     expect(rangeLabel("2026-10-12", "2026-10-18")).toBe("12 a 18 de outubro de 2026");
     expect(rangeLabel("2026-09-28", "2026-10-04")).toBe("28 de setembro a 4 de outubro de 2026");

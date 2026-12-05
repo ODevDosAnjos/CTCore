@@ -23,8 +23,7 @@ interface Choice {
 export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }: { unit: Choice; modalities: Choice[]; teachers: Choice[]; onClose: () => void; onSaved: (created: LessonDetail, notify: boolean) => void }) {
   const { t } = useTranslation();
   const classes = useActiveClasses(unit.id);
-  const [title, setTitle] = useState("");
-  const [modalityId, setModalityId] = useState("");
+  const [modalityId, setModality] = useState("");
   const [date, setDate] = useState(todayIso);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -36,10 +35,15 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
   const [busy, setBusy] = useState(false);
   const formId = useId();
   const empty = modalities.length === 0 || teachers.length === 0;
+  // A turma de visibilidade é da modalidade da aula (RNF-49): trocar a modalidade limpa a turma escolhida (issue 655).
+  const setModalityId = (id: string) => {
+    setModality(id);
+    if (id !== modalityId) setClassId("");
+  };
+  const modalityClasses = classes.classes.filter((c) => c.modality.id === modalityId);
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
-    if (!title.trim()) found.title = t("agenda.new.titleRequired");
     if (!modalityId) found.modalityId = t("agenda.new.modalityRequired");
     if (!teacherId) found.teacherId = t("agenda.new.teacherRequired");
     if (!date) found.date = t("agenda.edit.dateRequired");
@@ -58,7 +62,7 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
     if (invalid) return;
     setBusy(true);
     try {
-      const created = await createLesson({ unitId: unit.id, title: title.trim(), modalityId, date, startsAt: from, endsAt: to, teacherId, ...(onlyClass ? { visibilityClassId: classId } : {}) });
+      const created = await createLesson({ unitId: unit.id, modalityId, date, startsAt: from, endsAt: to, teacherId, ...(onlyClass ? { visibilityClassId: classId } : {}) });
       onClose();
       onSaved(created, notify);
     } catch (e) {
@@ -106,9 +110,6 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
             if (!busy) void submit();
           }}
         >
-          <Field label={t("agenda.new.lessonTitle")} required error={errors.title}>
-            {(c) => <Input {...c} className="min-h-11" value={title} maxLength={80} autoComplete="off" onChange={(e) => setTitle(e.target.value)} />}
-          </Field>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Pick label={t("agenda.new.modality")} value={modalityId} onChange={setModalityId} options={modalities} error={errors.modalityId} />
             <Pick label={t("agenda.new.teacher")} value={teacherId} onChange={setTeacherId} options={teachers} error={errors.teacherId} />
@@ -129,11 +130,22 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
             value={onlyClass ? "CLASS" : "ALL"}
             onChange={(v) => setOnlyClass(v === "CLASS")}
             options={[
-              ...(classes.classes.length > 0 ? [{ value: "CLASS", label: t("agenda.new.visibilityClass") }] : []),
               { value: "ALL", label: t("agenda.new.visibilityAll"), description: t("agenda.new.visibilityAllHelp", { unit: unit.name }) },
+              ...(classes.classes.length > 0 ? [{ value: "CLASS", label: t("agenda.new.visibilityClass") }] : []),
             ]}
           />
-          {onlyClass && <Pick label={t("agenda.new.classPick")} value={classId} onChange={setClassId} options={classes.classes} error={errors.visibilityClassId} />}
+          {/* "Uma turma" é a última opção: o seletor fica logo abaixo dela (issue 655, D2). */}
+          {onlyClass && (
+            <Pick
+              label={t("agenda.new.classPick")}
+              value={classId}
+              onChange={setClassId}
+              options={modalityClasses}
+              disabled={!modalityId}
+              hint={modalityId ? undefined : t("agenda.new.classPickNoModality")}
+              error={errors.visibilityClassId}
+            />
+          )}
           <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.new.notify")} description={t("agenda.new.notifyHelp")} />
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         </form>
@@ -142,12 +154,12 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
   );
 }
 
-function Pick({ label, value, onChange, options, error }: { label: string; value: string; onChange: (v: string) => void; options: Choice[]; error?: string }) {
+function Pick({ label, value, onChange, options, error, disabled, hint }: { label: string; value: string; onChange: (v: string) => void; options: Choice[]; error?: string; disabled?: boolean; hint?: string }) {
   const { t } = useTranslation();
   return (
-    <Field label={label} error={error}>
+    <Field label={label} error={error} hint={hint}>
       {(c) => (
-        <Select {...c} className="min-h-11" value={value} onChange={(e) => onChange(e.target.value)}>
+        <Select {...c} className="min-h-11" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
           <option value="">{t("agenda.new.choose")}</option>
           {options.map((o) => (
             <option key={o.id} value={o.id}>

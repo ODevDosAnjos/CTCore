@@ -43,7 +43,10 @@ const agenda = (over: Partial<AgendaData> = {}): AgendaData => ({
   units: [{ id: "u1", name: "Centro" }],
   unit: { id: "u1", name: "Centro" },
   teachers: [{ id: "t1", name: "Ana Souza" }],
-  modalities: [{ id: "m1", name: "Judô" }],
+  modalities: [
+    { id: "m1", name: "Judô" },
+    { id: "m2", name: "Jiu-Jitsu" },
+  ],
   lessons: [],
   noClassDays: [],
   ...over,
@@ -75,9 +78,9 @@ function setup(opts: { role?: string; width?: number; view?: AgendaData; classes
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
     http.get("/api/v1/agenda", () => HttpResponse.json(opts.view ?? agenda())),
     http.get("/api/v1/agenda/lessons/:id", () => HttpResponse.json(opts.lesson ?? panel())),
-    http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula cancelada", body: "A aula de {turma} foi cancelada." }, TEACHER_CHANGE: { title: "Troca de professor", body: "Novo professor." }, SCHEDULE_CHANGE: { title: "Mudança de horário", body: "Novo horário." }, NO_CLASS_DAY: { title: "Dia sem aula", body: "Sem aula." }, GENERAL: { title: "Aviso geral", body: "" } } })),
+    http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula cancelada", body: "A aula de {turma} foi cancelada." }, TEACHER_CHANGE: { title: "Troca de professor", body: "Novo professor." }, SCHEDULE_CHANGE: { title: "Mudança de horário", body: "Novo horário." }, NO_CLASS_DAY: { title: "Dia sem aula", body: "Sem aula." }, GENERAL: { title: "Aviso geral", body: "" }, EXTRA_CLASS: { title: "Aula avulsa", body: "Aula extra em {data}, às {horario}." } } })),
     http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, whatsapp: null, channels: ["PORTAL"] })),
-    http.get("/api/v1/classes", () => (opts.classes ? opts.classes() : HttpResponse.json({ items: [{ id: "c1", name: "Judô Infantil" }], page: 1, size: 100, total: 1 }))),
+    http.get("/api/v1/classes", () => (opts.classes ? opts.classes() : HttpResponse.json({ items: [{ id: "c1", name: "Judô Infantil", modality: { id: "m1", name: "Judô" } }, { id: "c2", name: "Jiu-Jitsu Adulto", modality: { id: "m2", name: "Jiu-Jitsu" } }], page: 1, size: 100, total: 2 }))),
     http.post("/api/v1/agenda/lessons", async ({ request }) => {
       posted = await request.json();
       return opts.create ? opts.create() : HttpResponse.json(panel(), { status: 201 });
@@ -100,8 +103,7 @@ const open = async (user: User) => {
   return screen.findByRole("dialog", { name: "Nova aula avulsa" });
 };
 const fill = async (user: User, dialog: HTMLElement) => {
-  await within(dialog).findByLabelText(/^Título/);
-  await user.type(within(dialog).getByLabelText(/^Título/), "Seminário de quedas");
+  await within(dialog).findByLabelText("Modalidade");
   await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "m1");
   await user.type(within(dialog).getByLabelText("Início"), "10:00");
   await user.type(within(dialog).getByLabelText("Término"), "11:30");
@@ -116,22 +118,23 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     await fill(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Criar aula" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(posted).toEqual({ unitId: "u1", title: "Seminário de quedas", modalityId: "m1", date: todayIso(), startsAt: "10:00", endsAt: "11:30", teacherId: "t1" });
+    expect(posted).toEqual({ unitId: "u1", modalityId: "m1", date: todayIso(), startsAt: "10:00", endsAt: "11:30", teacherId: "t1" });
   });
 
-  it("CA11: título obrigatório, Modalidade e Professor, Data/Início/Término, Quem vê em cartões, sem observação (RNF-57) e Avisar os alunos", async () => {
+  it("CA11, issue 655 CA11: sem campo Título; Modalidade e Professor, Data/Início/Término, Quem vê em cartões, sem observação (RNF-57) e Avisar os alunos", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await open(user);
-    await within(dialog).findByLabelText(/^Título/);
+    await within(dialog).findByLabelText("Modalidade");
+    expect(within(dialog).queryByLabelText(/^Título/)).toBeNull();
     for (const l of ["Modalidade", "Professor", "Data", "Início", "Término"]) expect(within(dialog).getByLabelText(l)).toBeInTheDocument();
     expect(within(dialog).getByText("Aparece para todos os alunos de Centro")).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Escolha a turma")).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Observação para a equipe (opcional)" })).toBeNull(); // RNF-57
-    expect(within(dialog).getByText("Abre o comunicado \"Aviso geral\" pronto")).toBeInTheDocument();
+    expect(within(dialog).getByText("Abre o comunicado \"Aula avulsa\" pronto")).toBeInTheDocument();
   });
 
-  it("CA10: Avisar os alunos ligado abre o comunicado Aviso geral para a unidade", async () => {
+  it("CA10, issue 655 CA13: Avisar os alunos ligado abre o comunicado Aula avulsa para a unidade, em lista já escolhida", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await open(user);
@@ -139,8 +142,12 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     await user.click(within(dialog).getByRole("switch", { name: "Avisar os alunos" }));
     await user.click(within(dialog).getByRole("button", { name: "Criar aula" }));
     const notice = await screen.findByRole("dialog", { name: "Avisar turma" }, { timeout: 5000 });
-    expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("GENERAL");
-    expect(within(notice).getByLabelText("Destino")).toHaveValue("Unidade Centro");
+    expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("EXTRA_CLASS");
+    expect(within(notice).getByLabelText("Título")).toHaveValue("Aula avulsa");
+    const dest = within(notice).getByRole("combobox", { name: "Unidade" });
+    expect(dest).toBeDisabled();
+    expect(dest).toHaveValue("u1");
+    expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Centro"]);
     await user.click(within(notice).getByRole("button", { name: "Cancelar" }));
   });
 
@@ -151,6 +158,51 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     await fill(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Criar aula" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("issue 655 CA13: com Uma turma, Avisar os alunos tem a turma como destino", async () => {
+    const user = userEvent.setup();
+    setup({ create: () => HttpResponse.json(panel({ visibilityClass: { id: "c1", name: "Judô Infantil" } }), { status: 201 }) });
+    const dialog = await open(user);
+    await fill(user, dialog);
+    await user.click(await within(dialog).findByLabelText("Uma turma"));
+    await user.selectOptions(within(dialog).getByLabelText("Escolha a turma"), "c1");
+    await user.click(within(dialog).getByRole("switch", { name: "Avisar os alunos" }));
+    await user.click(within(dialog).getByRole("button", { name: "Criar aula" }));
+    const notice = await screen.findByRole("dialog", { name: "Avisar turma" }, { timeout: 5000 });
+    expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("EXTRA_CLASS");
+    const dest = within(notice).getByRole("combobox", { name: "Turma" });
+    expect(dest).toBeDisabled();
+    expect(dest).toHaveValue("c1");
+  });
+
+  it("issue 655 CA8: o seletor de turma aparece logo depois da opção Uma turma, sem outra opção entre eles", async () => {
+    const user = userEvent.setup();
+    setup();
+    const dialog = await open(user);
+    await user.click(await within(dialog).findByLabelText("Uma turma"));
+    const radios = within(dialog).getAllByRole("radio");
+    expect(radios.at(-1)).toHaveAccessibleName("Uma turma");
+    const pick = within(dialog).getByLabelText("Escolha a turma");
+    const controls = [...dialog.querySelectorAll("input, select, textarea, button[role=switch]")];
+    expect(controls.indexOf(pick)).toBe(controls.indexOf(radios.at(-1)!) + 1);
+  });
+
+  it("issue 655 CA9: o seletor só lista as turmas da modalidade, fica desabilitado sem modalidade e trocar a modalidade limpa a turma", async () => {
+    const user = userEvent.setup();
+    setup();
+    const dialog = await open(user);
+    await user.click(await within(dialog).findByLabelText("Uma turma"));
+    const pick = within(dialog).getByLabelText("Escolha a turma");
+    expect(pick).toBeDisabled();
+    expect(within(dialog).getByText("Escolha a modalidade primeiro: a lista mostra as turmas dela.")).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "m1");
+    expect(pick).toBeEnabled();
+    expect(within(pick).getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha", "Judô Infantil"]);
+    await user.selectOptions(pick, "c1");
+    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "m2");
+    expect(pick).toHaveValue("");
+    expect(within(pick).getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha", "Jiu-Jitsu Adulto"]);
   });
 
   it("CA10: escolher uma turma envia visibilityClassId", async () => {
@@ -166,12 +218,11 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
 
   it("CA10: campos vazios e término antes do início são recusados sem chamar o servidor; o 400 com campo aparece na janela", async () => {
     const user = userEvent.setup();
-    setup({ create: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "title", message: "de 1 a 80 caracteres" }] }, { status: 400 }) });
+    setup({ create: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "date", message: "o início não pode ficar no passado" }] }, { status: 400 }) });
     const dialog = await open(user);
-    await within(dialog).findByLabelText(/^Título/);
+    await within(dialog).findByLabelText("Modalidade");
     await user.click(within(dialog).getByRole("button", { name: "Criar aula" }));
-    expect(await within(dialog).findByText("Informe o título, em até 80 caracteres.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Escolha a modalidade.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Escolha a modalidade.")).toBeInTheDocument();
     expect(within(dialog).getByText("Escolha o professor.")).toBeInTheDocument();
     expect(posted).toBeUndefined();
     await fill(user, dialog);
@@ -183,7 +234,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     await user.clear(within(dialog).getByLabelText("Término"));
     await user.type(within(dialog).getByLabelText("Término"), "11:30");
     await user.click(within(dialog).getByRole("button", { name: "Criar aula" }));
-    expect(await within(dialog).findByText("de 1 a 80 caracteres")).toBeInTheDocument();
+    expect(await within(dialog).findByText("o início não pode ficar no passado")).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
@@ -246,7 +297,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     setDevicePrefersDark(dark);
     setup({ width: 360 });
     const dialog = await open(user);
-    await within(dialog).findByLabelText(/^Título/);
+    await within(dialog).findByLabelText("Modalidade");
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth || 360);
     expect(await axeViolations(document.body)).toEqual([]);
   });

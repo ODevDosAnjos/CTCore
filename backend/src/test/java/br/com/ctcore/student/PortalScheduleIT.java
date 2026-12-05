@@ -231,19 +231,19 @@ class PortalScheduleIT extends PortalTermBase {
     }
 
     @Test
-    @DisplayName("CA7, CA10: week vira a segunda; domingo e segunda caem em semanas diferentes; hoje e past valem pelo fuso da unidade; week inválida é 400")
+    @DisplayName("CA7, CA10, issue 655 CA3: week vira o domingo; sábado e domingo caem em semanas diferentes; hoje e past valem pelo fuso da unidade; week inválida é 400")
     void weekAndZone() throws Exception {
         Tenant t = tenant();
         UUID acc = account("aluno@portal.example");
         var e = enroll(t, student(t, "Aluno Um", "1990-01-01", acc), "ACTIVE", 0);
+        UUID saturday = lesson(t, e.klass(), e.teacher(), "2026-11-07", "19:00", "20:00");
         UUID sunday = lesson(t, e.klass(), e.teacher(), "2026-11-08", "19:00", "20:00");
-        UUID monday = lesson(t, e.klass(), e.teacher(), "2026-11-09", "19:00", "20:00");
 
         JsonNode wed = schedule(t, acc, Role.STUDENT, "?week=2026-11-04");
-        assertThat(wed.get("weekStart").asText()).isEqualTo("2026-11-02");
-        assertThat(wed.get("weekEnd").asText()).isEqualTo("2026-11-08");
-        assertThat(ids(wed.get("lessons"))).containsExactly(sunday.toString());
-        assertThat(ids(schedule(t, acc, Role.STUDENT, "?week=2026-11-09").get("lessons"))).containsExactly(monday.toString());
+        assertThat(wed.get("weekStart").asText()).isEqualTo("2026-11-01");
+        assertThat(wed.get("weekEnd").asText()).isEqualTo("2026-11-07");
+        assertThat(ids(wed.get("lessons"))).containsExactly(saturday.toString());
+        assertThat(ids(schedule(t, acc, Role.STUDENT, "?week=2026-11-08").get("lessons"))).containsExactly(sunday.toString());
         assertThat(get(portal(t, acc, Role.STUDENT), "/schedule?week=ontem").getStatus()).isEqualTo(400);
 
         adminJdbc().update("delete from lesson");
@@ -254,7 +254,7 @@ class PortalScheduleIT extends PortalTermBase {
         JsonNode now = schedule(t, acc, Role.STUDENT, "");
         assertThat(now.get("timezone").asText()).isEqualTo("Pacific/Kiritimati");
         assertThat(now.get("today").asText()).isEqualTo(zoneToday.toString());
-        assertThat(now.get("weekStart").asText()).isEqualTo(zoneToday.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString());
+        assertThat(now.get("weekStart").asText()).isEqualTo(zoneToday.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY)).toString());
         assertThat(byId(now.get("lessons"), done).get("past").asBoolean()).isTrue();
         assertThat(byId(now.get("lessons"), ahead).get("past").asBoolean()).isFalse();
     }

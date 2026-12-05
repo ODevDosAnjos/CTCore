@@ -130,7 +130,7 @@ export function PortalAgendaPage() {
   );
 }
 
-// Começa em hoje, ou na segunda se a semana não tem hoje.
+// Começa em hoje, ou no domingo se a semana não tem hoje.
 function dayOf(data: PortalScheduleData, picked?: string) {
   const days = weekDays(data.weekStart);
   return picked && days.includes(picked) ? picked : days.includes(data.today) ? data.today : data.weekStart;

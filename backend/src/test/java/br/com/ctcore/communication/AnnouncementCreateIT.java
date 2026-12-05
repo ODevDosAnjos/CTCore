@@ -179,6 +179,20 @@ class AnnouncementCreateIT extends AnnouncementBase {
         assertThat(count("select count(*) from announcement")).isEqualTo(3);
     }
 
+    @Test
+    @DisplayName("Issue 655 CA16: aviso EXTRA_CLASS da aula avulsa para a unidade, agendado um minuto depois do início, é 400 em sendAt e nada é gravado; um minuto antes, 201 SCHEDULED")
+    void extraClassWindow() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal coordinator = account(t, Role.COORDINATOR);
+        Map<String, Object> d = new HashMap<>(Map.of("targetKind", "UNIT", "unitId", t.unitId(), "type", "EXTRA_CLASS", "title", "Aula avulsa", "body", "Aula extra.",
+                "aboutDate", "2099-05-10", "aboutTime", "10:00", "sendAt", "2099-05-10T10:01:00-03:00"));
+        assertThat(field(post("/announcements", d, coordinator))).isEqualTo("sendAt");
+        assertThat(count("select count(*) from announcement")).isZero();
+        d.put("sendAt", "2099-05-10T09:59:00-03:00");
+        assertThat(ok(post("/announcements", d, coordinator), 201).get("status").asText()).isEqualTo("SCHEDULED");
+        assertThat(count("select count(*) from announcement where type = 'EXTRA_CLASS'")).isEqualTo(1);
+    }
+
     private String field(org.springframework.mock.web.MockHttpServletResponse r) throws Exception {
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(400);
         return json.readTree(r.getContentAsString()).get("fields").get(0).get("field").asText();
