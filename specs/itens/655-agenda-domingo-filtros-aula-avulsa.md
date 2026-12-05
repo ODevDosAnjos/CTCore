@@ -1,7 +1,7 @@
 # 655 — RF-AGE-01/04 · Agenda de domingo a sábado, filtros da unidade e aula avulsa
 
 Origem: issue #655 (Sprint 10.5, autor `ODevDosAnjos`), RF-AGE-01 e RF-AGE-04 (`docs/especificacao/06-turmas-e-agenda.md`), RF-POR-04 (`14-portal-do-aluno.md`), RN-COM-04 e RN-COM-06 (`13-comunicacao-e-notificacoes.md`), RNF-45, RNF-49, RNF-53 e RNF-54 (`00-visao-geral.md`) e decisões 33 e 34 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/655-agenda`.
-Tempos: especificar 10 min · construir 18 min · verificar 14 min (regressão 13 min; 1 rodada) · entregar 1 min
+Tempos: especificar 10 min · construir 20 min (2 rodadas) · verificar 26 min (regressão 24 min; 2 rodadas) · entregar 2 min (2 rodadas)
 
 ## 1. Objetivo
 
@@ -120,6 +120,11 @@ Referências visuais: `frontend/visual/referencias/` — `agenda-1440-{claro,esc
 Arquivos contáveis: 29 (código, testes, i18n, contrato e e2e; sem as imagens).
 Não é do item: nada.
 
+### Correção da entrega
+
+- Causa (categoria `produto`, consequência de R1): o caso `ficha-professor` (rota `/agenda/aulas/.../alunos/...`, ficha do aluno aberta pelo Professor sobre a Agenda) faltou na T7 porque o nome dele não tem "agenda". A imagem de diferença do CI (`visual-diff-1`, `ficha-professor-1440-claro-diff.png`) mostra diferença só na grade de fundo da Agenda (cabeçalho Dom/Seg/Ter, faixa "25 a 31 de outubro" e cartões das 19h, deslocados para começar no domingo); o painel da ficha é igual. Mesma exceção já aceita na Entrega para `agenda-painel`, `aula-cancelar` e afins: a tela de fundo é a Agenda, citada em "Telas que este item pode mudar"; nenhum código muda.
+- Referência regerada — arquivos: `frontend/visual/referencias/ficha-professor-1440-{claro,escuro}.png` (as de 390 px não mudaram) — prova: `bash scripts/visual-docker.sh --update-snapshots -g " ficha-professor " --workers=2` → 4 passaram, só as duas de 1440 alteradas; conferência sem `--update-snapshots`: `bash scripts/visual-docker.sh -g " ficha-professor " --workers=2` → 4 passaram. Nenhuma imagem Docker nova ficou na máquina (lista antes e depois igual).
+
 ## Verificação
 
 ### Rodada 1 — OK — 05/12/2026, estado 5716253b4ad86fff7d337b41e31aa63e9485ed36
@@ -159,14 +164,36 @@ Achados:
 
 Instáveis: nenhum nesta rodada (o `AgendaPage.test.tsx` "CA15: carregando..." citado na construção passou no `npm test`).
 
+### Rodada 2 — OK — 05/12/2026, estado be982a85bdaa28f1147e9da3698a4651058d141d
+
+Rodada depois da falha do CI (PR #850, `visual (2/2)`, `ficha-professor 1440 claro/escuro`). Diff desde a rodada 1 (`5716253b` → `be982a85`): só `frontend/visual/referencias/ficha-professor-1440-{claro,escuro}.png`, `specs/backlog.md` (linha do 655 para "feito", da entrega) e este arquivo. Nenhum código, teste, contrato ou MSW mudou.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA16 | PASSOU | mantidos da rodada 1 (código igual); testes do item e regressão rodados de novo, todos verdes (abaixo) |
+| Correção do CI (`ficha-professor`) | PASSOU | referência antiga (`HEAD`) e nova abertas lado a lado: o painel da ficha é idêntico; muda só a grade da Agenda ao fundo (colunas "Dom 25 / Seg 26 / Ter 27" no lugar de "Seg 26 / Ter 27 / Qua 28", faixa "25 a 31 de outubro"), consequência direta de R1; mesma exceção já registrada na Entrega para `agenda-painel` e afins. Visual sem `--update-snapshots` passou nos 4 casos de `ficha-professor`. No CI da rodada anterior, só esses 2 casos falharam (376 passaram) e `backend`, `frontend`, `e2e` e `visual (1/2)` passaram no mesmo código |
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test` → 190 testes, 0 falhas, BUILD SUCCESS
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=PortalScheduleIT,AgendaIT,AgendaLessonAdhocIT,AgendaLessonEditIT,AnnouncementCreateIT" -Djacoco.skip=true` → 35 testes (7 + 5 + 6 + 8 + 9), 0 falhas
+- `npm run lint` → ok; `npm run typecheck` → ok; `npm run build` → ok; `npm test` → 292 arquivos, 3429 testes, todos passaram
+- `npx playwright test e2e/agenda.spec.ts e2e/portal-agenda.spec.ts e2e/comunicados.spec.ts e2e/no-class-days.spec.ts` → 11 passaram
+- `npm run test:visual:docker -- -g " (moldura-professor|portal-celular-abas|portal-agenda|agenda|agenda-painel|agenda-aula-avulsa|aula-cancelar|aula-editar|aula-editar-seguintes|aula-corrigir|aula-avisar-turma|agenda-painel-professor|ficha-professor) " --workers=2` (sem `--update-snapshots`) → 52 passaram (os 48 da rodada 1 e os 4 de `ficha-professor`). Lista de imagens Docker antes e depois igual.
+- Fica para o CI: suíte visual inteira, `mvnw verify` completo com JaCoCo, `e2e` inteiro e `test:cov`.
+
+Achados:
+- Nenhum obrigatório. As duas sugestões da rodada 1 (MSW regrava o título da avulsa em toda edição; nome velho do teste em `AgendaPage.test.tsx:153`) continuam como estão.
+
+Instáveis: nenhum.
+
 ## Entrega
 
 O que muda: a semana da Agenda e do portal passa a ser de domingo a sábado (gestão, portal, API `weekStart`/`weekEnd` e MSW); a Agenda não tem subtítulo; trocar de unidade (topo ou tela) limpa os filtros de professor e modalidade; o filtro de modalidade só lista as modalidades oferecidas pela unidade; "Quem vê" põe "Uma turma" e o seletor de turma logo abaixo, só com turmas da modalidade (422 no servidor se for de outra modalidade); a Nova aula avulsa perde o campo título e o servidor gera `<Modalidade> · dd/MM`, regravado quando a edição muda a data; "Avisar os alunos" e "Avisar turma" da avulsa abrem o comunicado "Aula avulsa" (`EXTRA_CLASS`) com destino fixo e o agendamento da RNF-53.
 
-Como foi verificado: rodada 1 da verificação `OK` (estado `5716253b`); CA1 a CA16 com prova de teste de componente, IT, MSW ou e2e, conforme a tabela da verificação. Nenhuma mudança de código depois dela (o único diff contra esse estado é este arquivo do item). Visual das telas do item: 48 casos passaram sem `--update-snapshots`; referências regeradas da conferência da construção (28 arquivos).
+Como foi verificado: rodada 2 da verificação `OK` (estado `be982a85`; a rodada 1, `5716253b`, vem antes da correção do CI); CA1 a CA16 com prova de teste de componente, IT, MSW ou e2e, conforme a tabela da verificação. Nenhuma mudança de código depois da rodada 1 (o diff contra o estado da rodada 2 é só este arquivo do item). Visual das telas do item: 52 casos passaram sem `--update-snapshots`; referências regeradas da construção (28 arquivos) e da correção do CI (`ficha-professor`, 2 arquivos).
 
 Decisões que quem lê precisa saber:
-- Exceção de visual, decidida pelo agente por delegação do dono (pedido no loop, 05/12/2026): os casos `agenda-painel`, `agenda-painel-professor`, `aula-cancelar`, `aula-corrigir`, `aula-editar` e `aula-editar-seguintes` (1440 px, claro e escuro) mudam só no fundo, porque a grade da Agenda, que é tela citada na issue, agora começa no domingo. A janela ou o painel em si é igual (conferido na construção e na verificação). Fica aceita como exceção registrada, como a D11 do item 627 e a D9 do item 633.
+- Exceção de visual, decidida pelo agente por delegação do dono (pedido no loop, 05/12/2026): os casos `agenda-painel`, `agenda-painel-professor`, `aula-cancelar`, `aula-corrigir`, `aula-editar`, `aula-editar-seguintes` e `ficha-professor` (1440 px, claro e escuro) mudam só no fundo, porque a grade da Agenda, que é tela citada na issue, agora começa no domingo. A janela ou o painel em si é igual (conferido na construção, na verificação e na correção da entrega). Fica aceita como exceção registrada, como a D11 do item 627 e a D9 do item 633.
 - D1 a D7 da seção Decisões valem como escritas. Em particular, o título gerado não é migrado nas avulsas antigas (D3).
 - Trava de sprint: marco do item é `Sprint 10.5`, igual ao do último item mergeado em `dev`.
 
@@ -175,3 +202,5 @@ Achados da verificação que não foram aplicados (sugestões, sem bloqueio):
 - `frontend/src/features/agenda/AgendaPage.test.tsx:153`: o nome do teste ainda diz "cabeçalho com subtítulo da unidade"; só o nome está velho.
 
 Limitações: o teste `AgendaPage.test.tsx` "CA15: carregando..." falhou uma vez na construção e passou em duas execuções seguidas; fica em observação. A suíte visual inteira, o `mvnw verify` completo, o e2e inteiro e o `test:cov` ficam para o CI.
+
+Correção depois do CI: a falha do PR #850 (run 47490622783, job `visual (2/2)`, SHA 970ae3ff, `ficha-professor 1440 claro/escuro`) veio da grade da Agenda ao fundo, que começa no domingo (consequência de R1). A referência de `ficha-professor` foi regerada só nas duas de 1440 px (as de 390 px não mudaram), com `--update-snapshots -g " ficha-professor "`, e a conferência sem `--update-snapshots` passou nos 4 casos. Causa registrada como `produto` (rodada de correção 1 do item); a exceção de visual acima cobre o caso.
