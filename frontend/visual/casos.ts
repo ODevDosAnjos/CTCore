@@ -142,6 +142,8 @@ export const casos: Caso[] = [
   // issue 638: um lembrete desligado, com o dia guardado no campo; o canvas não tem esse estado (sem comparação)
   { nome: "configuracoes-unidade-lembretes-desligado", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", fullPage: true, passos: [{ clicar: "Lembretes", papel: "tab" }, { clicar: "3 dias depois", papel: "switch" }] },
   { nome: "configuracoes-unidade-links", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Divulgação", papel: "tab" }] },
+  // issue 635: o Administrador vê "Vale para todas as unidades" sem "Alterar em Organização"; a unidade do Administrador no MSW é a Centro.
+  { nome: "configuracoes-unidade-pagamentos-admin", rota: "/configuracoes/unidades/00000000-0000-0000-0000-000000000021", perfil: admin, fullPage: true, passos: [{ clicar: "Cobrança", papel: "tab" }] },
   { nome: "configuracoes-modalidades", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista" },
   { nome: "configuracoes-faixas-etarias", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true },
   { nome: "administradores", rota: "/administradores", perfil: ana, usuariosCanvas: true }, // #611: sem canvas (a tela nasceu depois do desenho: o canvas ConfigUsuarios é a tela antiga, com cartões de perfil e sem custo; segue a especificação e os componentes base)

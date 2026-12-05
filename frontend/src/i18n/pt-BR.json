@@ -2647,7 +2647,6 @@
     "minors": "Menores de idade",
     "minorsValue": "Vão para o responsável financeiro",
     "remindersStop": "Os lembretes param quando a cobrança é paga, cancelada, renegociada ou fica em conferência. O WhatsApp é sempre manual, pela tela Em atraso.",
-    "editTexts": "Editar textos",
     "teacherTitle": "O que os Professores da {{unit}} podem fazer",
     "teacher": {
       "announcements": "Enviar comunicado",
@@ -2664,6 +2663,18 @@
       "studentRecord": "Abre a ficha dos alunos das turmas dele, sem valores, plano, benefício, CPF, endereço nem situação financeira. Desligada, ele vê só a lista simples da turma e da aula."
     },
     "permissionsLink": "Ver tabela de permissões",
+    "orgRules": {
+      "title": "Vale para todas as unidades",
+      "change": "Alterar em Organização",
+      "error": "Não foi possível carregar as regras da organização.",
+      "modalities": "As modalidades e a graduação são da organização.",
+      "reminderTexts": "Os textos dos lembretes são da organização (Organização › Textos).",
+      "permissionsFixed": "A tabela de permissões dos perfis é fixa e vale para todas as unidades.",
+      "days_one": "{{count}} dia",
+      "days_other": "{{count}} dias",
+      "months_one": "{{count}} mês",
+      "months_other": "{{count}} meses"
+    },
     "teacherLock": "Em qualquer caso, o Professor nunca vê valores, plano, benefício, CPF, endereço nem situação financeira. Vê só se o aluno está ativo ou bloqueado na modalidade.",
     "trialLink": "Link público de aula experimental",
     "selfRegistrationLink": "Link público de autocadastro",

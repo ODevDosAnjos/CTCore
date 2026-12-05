@@ -21,6 +21,9 @@ import { UnitLinksTab } from "./UnitLinksTab";
 import { UnitPaymentsTab } from "./UnitPaymentsTab";
 import { UnitRemindersTab } from "./UnitRemindersTab";
 import { UnitTeacherTab } from "./UnitTeacherTab";
+import { OrganizationRulesCard } from "./OrganizationRulesCard";
+import { useSession } from "@/features/auth/SessionProvider";
+import { useOrganization } from "@/features/organization/useOrganization";
 import { EMAIL, REMINDER_MAX, coordinate, hoursText, isReminderDay, toBody, toDraft, type Draft, type Problems, type ReminderDayKey } from "./unitDraft";
 import { ABOUT_MAX, isWebLink, openingHoursProblems } from "@/features/organization/publicData";
 import { FEE_KEYS, TEACHER_KEYS, useUnitDetail, type UnitDetail } from "./useUnitSettings";
@@ -51,6 +54,11 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = <K extends keyof Draft>(k: K) => (v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
+  // Issue 635 (D1): regras da organização lidas uma vez por abertura, sem cópia na unidade; o link de alterar é só do Coordenador.
+  const organization = useOrganization();
+  const { state: sessionState } = useSession();
+  const session = sessionState.status === "ready" ? sessionState.session : undefined;
+  const coordinator = session?.links.find((l) => l.id === session.activeLinkId)?.role === "COORDINATOR";
 
   const lat = coordinate(d.latitude);
   const lon = coordinate(d.longitude);
@@ -187,13 +195,26 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   const shared = { d, set, problems, errors };
   const flag = (id: TabId) =>
     withError.has(id) ? <CircleAlert role="img" aria-label={t("unitSettings.tabError")} className="ml-1 inline size-4 align-text-bottom text-danger-foreground" /> : undefined;
-  const tabs = [
-    { id: "data", content: <UnitDataTab {...shared} detail={detail} photos={api.photos} /> },
-    { id: "payments", content: <UnitPaymentsTab {...shared} connected={detail.settings.paymentAccount === "CONNECTED"} /> },
-    { id: "reminders", content: <UnitRemindersTab {...shared} /> },
-    { id: "links", content: <UnitLinksTab d={d} set={set} errors={errors} /> },
-    { id: "teacher", content: <UnitTeacherTab d={d} set={set} unitId={detail.id} unitName={detail.name} /> },
-  ].map((item) => ({ ...item, label: t(`unitSettings.tabs.${item.id}`), badge: flag(item.id as TabId) }));
+  const tabs = (
+    [
+      { id: "data", content: <UnitDataTab {...shared} detail={detail} photos={api.photos} /> },
+      { id: "payments", content: <UnitPaymentsTab {...shared} connected={detail.settings.paymentAccount === "CONNECTED"} /> },
+      { id: "reminders", content: <UnitRemindersTab {...shared} /> },
+      { id: "links", content: <UnitLinksTab d={d} set={set} errors={errors} /> },
+      { id: "teacher", content: <UnitTeacherTab d={d} set={set} unitName={detail.name} /> },
+    ] as const
+  ).map((item) => ({
+    id: item.id,
+    // Issue 635: cada aba termina com as regras da organização que valem para ela.
+    content: (
+      <div className="flex flex-col gap-4">
+        {item.content}
+        <OrganizationRulesCard tab={item.id} unitId={detail.id} state={organization} coordinator={coordinator} />
+      </div>
+    ),
+    label: t(`unitSettings.tabs.${item.id}`),
+    badge: flag(item.id),
+  }));
 
   return (
     <>

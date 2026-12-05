@@ -92,10 +92,10 @@ describe("UnitRemindersTab (R5, RN-COB-17)", () => {
     expect(screen.queryByText(/Lembretes automáticos desligados/)).not.toBeInTheDocument();
   });
 
-  it("CA14: Editar textos leva à aba Textos de Organização", () => {
+  it("CA14: o aviso de quando os lembretes param fica, sem o atalho Editar textos (passou para o cartão da organização)", () => {
     renderTab(tab);
     expect(screen.getByText(/Os lembretes param quando a cobrança é paga/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Editar textos" })).toHaveAttribute("href", "/configuracoes/organizacao?aba=textos");
+    expect(screen.queryByRole("link", { name: "Editar textos" })).not.toBeInTheDocument();
   });
 
   it("o erro do servidor nos lembretes aparece na aba e no campo do dia", () => {

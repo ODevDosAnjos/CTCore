@@ -83,7 +83,7 @@ function Address() {
 
 function setup(
   role: string,
-  opts: { units?: UnitDetail[]; path?: string; read?: () => Response | Promise<Response>; reachable?: () => Response } = {},
+  opts: { units?: UnitDetail[]; path?: string; read?: () => Response | Promise<Response>; reachable?: () => Response; organization?: () => Response } = {},
 ) {
   const units = opts.units ?? [detail(A, "Unidade A")];
   stored = Object.fromEntries(units.map((u) => [u.id, u]));
@@ -92,6 +92,8 @@ function setup(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", opts.reachable ?? (() => HttpResponse.json({ allUnits: role === "COORDINATOR", units: units.map(reach) }))),
+    // Issue 635: o cartão "Vale para todas as unidades" lê só as regras de GET /organization.
+    http.get("/api/v1/organization", opts.organization ?? (() => HttpResponse.json({ rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" } }))),
     http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "m1", name: "Judô", offered: true, classCount: 1, planCount: 3, graduationEnabled: true }] })),
     http.get("/api/v1/units/:id", opts.read ?? (({ params }) => HttpResponse.json(stored[String(params.id)]))),
     http.put("/api/v1/units/:id", async ({ request, params }) => {
@@ -933,5 +935,92 @@ describe("UnitSettingsPage: fotos, horário, apresentação e Instagram (issue 6
     expect(screen.getByRole("tab", { name: /^Dados/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("texto recusado")).toBeInTheDocument();
     expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  describe("issue 635: cartão Vale para todas as unidades", () => {
+    const rulesCard = () => screen.findByRole("region", { name: "Vale para todas as unidades" });
+    const change = () => screen.queryByRole("link", { name: "Alterar em Organização" });
+
+    it("CA1, CA5: o Coordenador vê em Cobrança o prazo da organização e o link para Organização; em Dados e Lembretes, o link da aba certa", async () => {
+      const user = userEvent.setup();
+      setup("COORDINATOR");
+      await ready();
+      expect(within(await rulesCard()).getByText("As modalidades e a graduação são da organização.")).toBeInTheDocument();
+      expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=modalidades");
+      await openTab(user, "Cobrança");
+      const card = await rulesCard();
+      expect(within(card).getByText("Prazo para bloquear por atraso")).toBeInTheDocument();
+      expect(await within(card).findByText("30 dias")).toBeInTheDocument();
+      expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=geral");
+      await openTab(user, "Lembretes");
+      expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=textos");
+      await openTab(user, "Divulgação");
+      expect(within(await rulesCard()).getByText("Depende do plano")).toBeInTheDocument();
+      expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=geral");
+    });
+
+    it("CA6: o Administrador vê os mesmos valores, sem Alterar em Organização, e a tabela de permissões em Permissões do Professor", async () => {
+      const user = userEvent.setup();
+      setup("ADMINISTRATOR", { path: `/configuracoes/unidades/${A}?aba=payments` });
+      expect(await within(await rulesCard()).findByText("30 dias")).toBeInTheDocument();
+      expect(change()).not.toBeInTheDocument();
+      await openTab(user, "Permissões do Professor");
+      expect(screen.getByRole("link", { name: "Ver tabela de permissões" })).toHaveAttribute("href", `/configuracoes/unidades/${A}/permissoes`);
+      expect(change()).not.toBeInTheDocument();
+    });
+
+    it("CA4: a regra mudada na organização aparece ao abrir a unidade, sem gravar nada na unidade", async () => {
+      const writes: string[] = [];
+      const listen = ({ request }: { request: Request }) => {
+        if (request.method !== "GET") writes.push(`${request.method} ${new URL(request.url).pathname}`);
+      };
+      server.events.on("request:start", listen);
+      setup("COORDINATOR", {
+        path: `/configuracoes/unidades/${A}?aba=payments`,
+        organization: () => HttpResponse.json({ rules: { deactivationDays: 45, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" } }),
+      });
+      expect(await within(await rulesCard()).findByText("45 dias")).toBeInTheDocument();
+      server.events.removeListener("request:start", listen);
+      expect(writes.filter((w) => w.includes("/units"))).toEqual([]);
+    });
+
+    it("CA7: GET /organization com 500 mostra o erro no cartão, o formulário salva e Tentar de novo traz os valores", async () => {
+      const user = userEvent.setup();
+      let fail = true;
+      setup("COORDINATOR", {
+        path: `/configuracoes/unidades/${A}?aba=payments`,
+        organization: () =>
+          fail
+            ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })
+            : HttpResponse.json({ rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" } }),
+      });
+      const card = await rulesCard();
+      expect(await within(card).findByText("Não foi possível carregar as regras da organização.")).toBeInTheDocument();
+      await openTab(user, "Dados");
+      await user.clear(screen.getByLabelText("Nome"));
+      await user.type(screen.getByLabelText("Nome"), "Unidade Nova");
+      await user.click(save());
+      await waitFor(() => expect(puts).toHaveLength(1));
+      expect(puts[0]!.body.name).toBe("Unidade Nova");
+      await openTab(user, "Cobrança");
+      fail = false;
+      await user.click(within(await rulesCard()).getByRole("button", { name: "Tentar de novo" }));
+      expect(await within(await rulesCard()).findByText("30 dias")).toBeInTheDocument();
+    });
+
+    it("CA8: GET /organization com 403 esconde o cartão e a aba continua funcionando", async () => {
+      let answered = false;
+      setup("COORDINATOR", {
+        path: `/configuracoes/unidades/${A}?aba=payments`,
+        organization: () => {
+          answered = true;
+          return HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 });
+        },
+      });
+      await screen.findByRole("heading", { name: "Unidade A", level: 1 });
+      await waitFor(() => expect(answered).toBe(true));
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Vale para todas as unidades" })).not.toBeInTheDocument());
+      expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeInTheDocument();
+    });
   });
 });
