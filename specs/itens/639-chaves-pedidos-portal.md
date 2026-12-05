@@ -1,7 +1,7 @@
 # 639 — RN-MAT-16a · Chaves dos pedidos pelo portal por unidade
 
 Origem: issue #639 (Sprint 10.5); `docs/especificacao/09-matricula.md` (RN-MAT-16, RN-MAT-16a, RN-MAT-18), `01-organizacao-e-isolamento.md` (RF-ORG-04, tabela de padrões), `docs/auditoria/decisoes-canvas.md` (decisão 31). Branch: `item/639-chaves-pedidos-portal`.
-Tempos: especificar 3 min · construir 25 min (2 rodadas) · verificar 31 min (regressão 27 min; 2 rodadas) · entregar 3 min
+Tempos: especificar 3 min · construir 29 min (3 rodadas) · verificar 44 min (regressão 39 min; 3 rodadas) · entregar 3 min
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -114,6 +114,9 @@ Não é do item: nada.
 - achado obrigatório (`npm test`, CA28 do assistente de matrícula com 400 no `PUT` da unidade) — arquivos: `frontend/src/features/students/enrollment-wizard/EnrollmentWizardPage.test.tsx` (`portalRequests` com as três chaves ligadas no `settings` do corpo; nenhum outro arquivo de `src`, `e2e` ou `visual` tem `selfRegistrationLinkEnabled` sem `portalRequests`) — prova: em `frontend/`, `npx vitest run src/features/students/enrollment-wizard/EnrollmentWizardPage.test.tsx --maxWorkers=2` → 32 de 32 passaram; `npm run lint` → 0; `npm run typecheck` → 0
 - sugestões da rodada 1 (filtro de organização no `requireEnabled`, axe da janela nos dois temas no e2e): opcionais, não aplicadas
 
+### Correção da entrega
+- CI do PR #847 (run 47466391155), `e2e/portal-pedidos.spec.ts:169`, strict mode com dois botões "Ações do pedido de" (categoria: `produto`; o erro é do teste do próprio item, não instabilidade de infraestrutura). O menu de ações só existe em pedido `OPEN` (`PortalRequestsPage.tsx`, linha 35); logo depois da recusa a lista ainda não releu e o encerramento recusado mantém o botão por um instante. O teste agora espera `toHaveCount(1)` no localizador antes de abrir o menu e aprovar; sem mudança de produto — arquivos: `frontend/e2e/portal-pedidos.spec.ts` — prova: em `frontend/`, `npm run e2e -- portal-pedidos --repeat-each=2` três vezes → 6 de 6 passaram em cada (18 execuções, light e dark, sem falha); `npm run lint` → 0; `npm run typecheck` → 0
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 04/12/2026, estado bf60daaabf3d8f2a7231a871c22f5372ecf299ff
@@ -180,6 +183,37 @@ Achados:
 Instáveis:
 - `e2e/portal-pedidos.spec.ts` › "pedidos do portal a 360 px › @critical aluno pede, gestão recusa e aprova (light)": no branch falhou em 2 de 4 execuções nesta rodada (e em 1 de 3 na construção), sempre na linha 169 com "strict mode violation … resolved to 2 elements" (a linha do encerramento recusado ainda na lista). Na `dev` limpa passou em 4 de 4, então não está provado que a base falha sozinha; o item não mexe na lista nem na recusa da gestão (nem no MSW delas), mas acrescenta um terceiro teste ao mesmo arquivo, que roda em paralelo e aumenta a carga. Nenhum critério depende só dele (CA5 é provado pelo IT). Para o `maestro`: issue `técnica` de instabilidade com esta evidência, e o resultado do CI do PR registrado na entrega.
 
+### Rodada 3 — OK — 04/12/2026, estado 904abd6d395ed0b457ffb1d2f4b612096ecb06c3
+
+Mudou desde a rodada 2 (`git diff fae95ea5… 904abd6d…`): `frontend/e2e/portal-pedidos.spec.ts` (o clique de aprovar espera `toHaveCount(1)` nos botões "Ações do pedido de" antes de clicar), `specs/backlog.md` (639 marcado "feito", do commit da entrega) e este arquivo. Nenhum código de produção, contrato, MSW, teste de unidade ou visual mudou. A correção é só do teste e está certa: `RowActions` em `features/portal-requests/PortalRequestsPage.tsx` não mostra o menu fora de `OPEN`, então, depois da recusa relida, sobra um botão só (o da troca de turma), e a espera tira a corrida que o CI pegou (run 47466391155, variante dark).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | mantido da rodada 1; `UnitSettingsIT` de novo verde (18) |
+| CA2 | PASSOU | mantido da rodada 1; `PortalRequestSwitchIT` de novo verde (2) |
+| CA3 | PASSOU | mantido da rodada 1; `PortalRequestSwitchIT` e `portal-requests.msw.test.ts` verdes |
+| CA4 | PASSOU | mantido da rodada 1; `PortalRequestsPage.test.tsx` verde no `npm test`; e2e "troca de turma desligada…" verde nas 5 execuções do arquivo |
+| CA5 | PASSOU | mantido da rodada 1; `PortalRequestSwitchIT.openRequestsKeepGoing` verde; e2e "aluno pede, gestão recusa e aprova" (light e dark) verde em 10 de 10 execuções |
+| CA6 | PASSOU | mantido da rodada 1; IT, teste de unidade e e2e verdes |
+| CA7 | PASSOU | mantido da rodada 1; `UnitSettingsIT`, `UnitUpdateValidationTest` (no `mvnw test`) e `unit-settings.msw.test.ts` verdes |
+| CA8 | PASSOU | mantido da rodada 1; `UnitSettingsPage.test.tsx`, `UnitLinksTab.test.tsx` e e2e `configuracao-unidade` verdes |
+| CA9 | PASSOU | `test:visual:docker -- -g "configuracoes-unidade-links\|portal-pedido" --workers=2`, sem `--update-snapshots` → 32 passaram |
+
+Achado da entrega (CI, e2e `portal-pedidos.spec.ts:169`): corrigido no teste; não se repetiu local.
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test` → BUILD SUCCESS, 190 testes, 0 falhas
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='UnitSettingsIT,PortalRequestSwitchIT,PortalRequestsIT,PortalRequestControllerIT' -Djacoco.skip=true` → 31 testes (18 + 2 + 6 + 5), 0 falhas
+- em `frontend/`: `npm run lint` → 0; `npm run typecheck` → 0; `npm run build` → 0
+- em `frontend/`: `npm test` → 290 arquivos, 3387 testes passaram, 0 falhas
+- em `frontend/`: `npm run e2e -- configuracao-unidade portal-pedidos` → 9 passaram; `npm run e2e -- portal-pedidos --repeat-each=2` duas vezes, uma de cada vez → 6 passaram em cada
+- Visual do item (sem `--update-snapshots`): `configuracoes-unidade-links`, `portal-pedidos`, `portal-pedido-turma`, `portal-pedido-plano`, `portal-pedido-modalidade`, `portal-pedido-encerrar`, `portal-pedido-bloqueado` e `portal-pedido-desligado`, cada um em 1440 e 390, claro e escuro → passou (32 de 32). Docker: lista de imagens igual antes e depois, nenhum container do projeto deixado.
+
+Achados:
+- sugestões das rodadas 1 e 2 (filtro de organização no `requireEnabled`; axe da janela desligada nos dois temas no e2e): continuam opcionais. A da rodada 2 (espera antes do clique) foi aplicada.
+
+Instáveis: nenhum nesta rodada. O registro da rodada 2 na #846 fica superado pela causa achada no CI (corrida do próprio teste); cabe à entrega comentar isso na #846.
+
 ## Entrega
 
 O que muda: cada unidade tem três chaves do portal (troca de turma, troca de plano, nova modalidade), ligadas por padrão e gravadas em `unit_settings` pela V77. Com a chave desligada, a API recusa o pedido do tipo com 409 `PORTAL_REQUEST_DISABLED`, antes de gravar pedido ou auditoria, e a janela do portal mostra o aviso "Fale com a academia" com o contato da unidade, sem o botão de enviar. A aba Divulgação das configurações da unidade ganha as três chaves, com a mesma regra de salvar e reabrir. O encerramento de pedidos abertos segue com as chaves desligadas.
@@ -191,5 +225,8 @@ Referências visuais regeradas (com mudança visual pedida): `configuracoes-unid
 Decisões: D1 (409 `PORTAL_REQUEST_DISABLED`, no `create` depois das validações que descobrem a unidade, e não 400 nem 403).
 
 Limitações e registros:
-- Instabilidade, não do item: `e2e/portal-pedidos.spec.ts` › "pedidos do portal a 360 px › @critical aluno pede, gestão recusa e aprova (light)" falhou em 2 de 4 execuções no branch (strict mode, dois botões "Ações do pedido de"), e passou em 4 de 4 na `dev` limpa. Registrado na #846.
+- Falha do próprio teste, não instabilidade de infraestrutura: `e2e/portal-pedidos.spec.ts` › "pedidos do portal a 360 px › @critical aluno pede, gestão recusa e aprova" (light e dark) tinha um localizador ambíguo depois da recusa ("Ações do pedido de" resolvia para 2 botões; strict mode). Falhou em 2 de 4 execuções no branch e no CI (run 47466391155, `e2e`, `portal-pedidos.spec.ts:169`, variante dark), e passou em 4 de 4 na `dev` limpa. Corrigido neste commit com `toHaveCount(1)` antes do clique (sem mudança de produto). Comentado na #846, que este PR fecha (`Closes #846`).
 - Sugestões não aplicadas (opcionais): filtro de `organization_id` explícito em `PortalRequests.requireEnabled`; axe da janela desligada nos dois temas no e2e (o visual já cobre os dois temas).
+
+CI do PR #847 (run 47466391155, do commit anterior a esta correção): `ci-gate` e `e2e` vermelhos. `e2e` → `locator.click: strict mode violation: getByRole('button', { name: /^Ações do pedido de/ }) resolved to 2 elements` (o pedido recusado continua na lista e o mesmo aluno tem duas linhas). Os demais jobs passaram, inclusive `visual` (2 de 2).
+CI pegou o que o local não pegou: a causa é o próprio teste do item, não infraestrutura. A correção está no commit desta entrega; a verificação do CI desta correção sai no novo run do PR.

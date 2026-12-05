@@ -166,7 +166,10 @@ test.describe("pedidos do portal a 360 px", () => {
       await refuse.getByRole("button", { name: "Recusar e enviar mensagem" }).click();
       await expect(refuse).toHaveCount(0);
 
-      await page.getByRole("button", { name: /^Ações do pedido de/ }).click();
+      // Só pedido aberto tem menu: espera a lista reler sem o encerramento recusado antes de aprovar a troca.
+      const actions = page.getByRole("button", { name: /^Ações do pedido de/ });
+      await expect(actions).toHaveCount(1);
+      await actions.click();
       await page.getByRole("menuitem", { name: "Aprovar" }).click();
       await page.getByRole("dialog", { name: "Pedido aprovado" }).getByRole("button", { name: "Abrir o fluxo" }).click();
       await expect(page).toHaveURL(new RegExp(`/alunos/${ALUNO_ADULTO}\\?pedido=`));
