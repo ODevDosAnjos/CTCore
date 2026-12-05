@@ -685,17 +685,15 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate((f) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({ method: "get", path: f.path, status: f.status, body: { code: "INTERNAL", message: "Erro", fields: [], traceId: "t" } }), falha);
     }
     if (dias) {
-      // #474: a Coordenação lança os dias do canvas (recesso em duas unidades, graduação, Finados) e ignora os feriados que sobram, para a tela ter as 4 sugestões e os lançados do canvas
+      // #474, issue 657: a Coordenação lança os recessos do canvas (recesso em duas unidades e graduação); os feriados são automáticos no MSW
       await page.evaluate(async () => {
         const call = (method: string, url: string, body?: unknown) => fetch(`/api/v1${url}`, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
         await call("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
         const lista = (await (await call("GET", "/no-class-days")).json()) as { units: { id: string }[]; unit: { id: string } };
         const unitIds = lista.units.map((u) => u.id);
-        const lancar = async (body: object) => { const r = await call("POST", "/no-class-days", body); if (!r.ok) throw new Error(`dia sem aula do caso: ${r.status} ${await r.text()}`); };
+        const lancar = async (body: object) => { const r = await call("POST", "/no-class-days", body); if (!r.ok) throw new Error(`recesso do caso: ${r.status} ${await r.text()}`); };
         await lancar({ unitIds, startsOn: "2026-12-24", endsOn: "2027-01-03", reason: "YEAR_END_BREAK", classIds: [], notice: { mode: "SCHEDULED", sendAt: "2026-12-01T12:00:00Z" } });
         await lancar({ unitIds: [lista.unit.id], startsOn: "2026-10-31", endsOn: "2026-10-31", reason: "OTHER", reasonText: "Graduação na Barra (evento)", classIds: [], notice: { mode: "NONE" } });
-        await lancar({ unitIds: [lista.unit.id], startsOn: "2026-11-02", endsOn: "2026-11-02", reason: "OTHER", reasonText: "Finados", classIds: [], holiday: true, notice: { mode: "NONE" } });
-        for (const date of ["2027-01-01", "2027-03-26", "2027-04-21", "2027-05-01", "2027-09-07", "2027-10-12"]) await call("POST", "/no-class-days/ignored-holidays", { unitId: lista.unit.id, date });
       });
     }
     if (feriadoHoje) {

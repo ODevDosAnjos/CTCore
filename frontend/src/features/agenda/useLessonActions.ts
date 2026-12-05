@@ -36,6 +36,7 @@ export interface LessonCreateInput {
 export const createLesson = (body: LessonCreateInput) => api<LessonDetail>("/agenda/lessons", { method: "POST", body });
 export const editLesson = (id: string, body: LessonEditInput) => api<LessonDetail>(`/agenda/lessons/${id}`, { method: "PUT", body });
 export const cancelLesson = (id: string, body: LessonCancelInput) => api<LessonDetail>(`/agenda/lessons/${id}/cancel`, { method: "POST", body });
+export const teachAnyway = (id: string) => api<LessonDetail>(`/agenda/lessons/${id}/teach-anyway`, { method: "POST" });
 
 // Opções de professor: os ativos da unidade da aula, vindos de GET /agenda (o servidor recusa com 422 o que não servir).
 export function useUnitTeachers(unitId: string, date: string) {

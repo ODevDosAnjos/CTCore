@@ -3,10 +3,10 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
-import { br, brShort, todayIso } from "@/features/agenda/agendaDates";
+import { addDays, br, brShort, todayIso } from "@/features/agenda/agendaDates";
 import { useActiveClasses } from "@/features/agenda/useLessonActions";
 import { ApiError } from "@/lib/api";
-import { createDay, updateDay, usePreview, type Choice, type NoClassDayItem, type NoticeMode, type Suggestion } from "./useNoClassDays";
+import { createDay, updateDay, usePreview, type Choice, type NoClassDayItem, type NoticeMode } from "./useNoClassDays";
 import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceCards } from "@/components/ui/choice-cards";
@@ -26,13 +26,12 @@ const localInput = (iso: string | null) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-// RF-AGE-05: novo dia sem aula (ou sugestão confirmada) e edição. Só o Coordenador escolhe várias unidades; turmas só com uma unidade. O servidor reconfere tudo.
+// RF-AGE-05: novo recesso e edição. Só o Coordenador escolhe várias unidades; turmas só com uma unidade. O servidor reconfere tudo.
 export function NoClassDayDialog({
   units,
   unit,
   multi,
   item,
-  suggestion,
   onClose,
   onSaved,
 }: {
@@ -40,15 +39,14 @@ export function NoClassDayDialog({
   unit: Choice;
   multi: boolean;
   item?: NoClassDayItem;
-  suggestion?: Suggestion;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
   const [unitIds, setUnitIds] = useState<string[]>([item?.unit.id ?? unit.id]);
-  const [startsOn, setStartsOn] = useState(item?.startsOn ?? suggestion?.date ?? todayIso());
+  const [startsOn, setStartsOn] = useState(item?.startsOn ?? todayIso());
   const [endsOn, setEndsOn] = useState(item && item.endsOn !== item.startsOn ? item.endsOn : "");
-  const [reason, setReason] = useState<ReasonValue>(item ? { code: item.reason ?? OTHER, text: item.reasonText ?? "" } : { code: suggestion ? OTHER : "", text: suggestion ? t(`noClassDays.holidays.${suggestion.code}`) : "" });
+  const [reason, setReason] = useState<ReasonValue>(item ? { code: item.reason ?? OTHER, text: item.reasonText ?? "" } : { code: "", text: "" });
   const [onlySome, setOnlySome] = useState(!!item && !item.allClasses);
   const [classIds, setClassIds] = useState<string[]>(item?.classes.map((c) => c.id) ?? []);
   const [mode, setMode] = useState<NoticeMode>(item?.notice.mode ?? "NONE");
@@ -61,6 +59,8 @@ export function NoClassDayDialog({
   const classes = useActiveClasses(unitIds[0] ?? unit.id);
   const chosenClasses = single && onlySome ? classIds : [];
   const preview = usePreview(unitIds, startsOn, endDate, chosenClasses);
+  // RF-AGE-05, RNF-53: o aviso agendado sai até 24 horas antes do início do dia (o servidor confere no fuso da unidade).
+  const latest = startsOn ? `${addDays(startsOn, -1)}T00:00` : undefined;
 
   function toggleUnit(id: string, on: boolean) {
     const next = on ? [...unitIds, id] : unitIds.filter((u) => u !== id);
@@ -80,6 +80,7 @@ export function NoClassDayDialog({
     else if (!reasonValid(reason)) found.reasonText = t("reasons.textError");
     if (single && onlySome && classIds.length === 0) found.classIds = t("noClassDays.dialog.classesRequired");
     if (mode === "SCHEDULED" && (!sendAt || Number.isNaN(new Date(sendAt).getTime()))) found.notice = t("noClassDays.dialog.sendAtRequired");
+    else if (mode === "SCHEDULED" && latest && sendAt > latest) found.notice = t("noClassDays.dialog.sendAtWindow");
     return found;
   }
 
@@ -97,7 +98,6 @@ export function NoClassDayDialog({
       endsOn: endDate,
       reason: reason.code,
       ...reasonBody(reason),
-      ...(suggestion || item?.origin === "HOLIDAY" ? { holiday: true } : {}),
       classIds: chosenClasses,
       notice: { mode, ...(mode === "SCHEDULED" ? { sendAt: new Date(sendAt).toISOString() } : {}) },
     };
@@ -244,11 +244,10 @@ export function NoClassDayDialog({
           />
           {mode === "SCHEDULED" && (
             <Field label={t("noClassDays.dialog.sendAt")} error={errors.notice}>
-              {(c) => <DateField {...c} type="datetime-local" className="min-h-11" value={sendAt} onChange={(e) => setSendAt(e.target.value)} />}
+              {(c) => <DateField {...c} type="datetime-local" className="min-h-11" value={sendAt} max={latest} onChange={(e) => setSendAt(e.target.value)} />}
             </Field>
           )}
           {mode !== "SCHEDULED" && <Err text={errors.notice} />}
-          <p className="text-xs text-muted-foreground">{t("noClassDays.dialog.noticeHelp")}</p>
         </div>
         <Err text={errors.form} />
       </form>

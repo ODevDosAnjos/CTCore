@@ -43,10 +43,12 @@ public class LessonGenerator {
 
     private final JdbcClient jdbc;
     private final ScopedAudit audit;
+    private final HolidayDays holidays;
 
-    public LessonGenerator(@Lazy JdbcClient jdbc, ScopedAudit audit) {
+    public LessonGenerator(@Lazy JdbcClient jdbc, ScopedAudit audit, HolidayDays holidays) {
         this.jdbc = jdbc;
         this.audit = audit;
+        this.holidays = holidays;
     }
 
     /** Todas as turmas ativas das unidades ativas da organização; grava {@code lesson.generated} só se criou aulas. */
@@ -81,8 +83,11 @@ public class LessonGenerator {
 
     private int insert(UUID org, Unit unit, UUID classId, Instant now) {
         LocalDate today = LocalDate.ofInstant(now, unit.zone());
-        return jdbc.sql(INSERT).param("org", org).param("unit", unit.id()).param("class", classId)
+        holidays.ensure(org, unit.id(), unit.zone(), now); // RN-AGE-09: antes, para as aulas novas nascerem Canceladas
+        int created = jdbc.sql(INSERT).param("org", org).param("unit", unit.id()).param("class", classId)
                 .param("from", today).param("to", today.plusDays(DAYS - 1)).update();
+        holidays.refreshPending(org, unit.id(), today, today.plusDays(DAYS - 1), now);
+        return created;
     }
 
     private int record(UUID org, UUID classId, int created, AuditActor actor, String origin, String ip) {

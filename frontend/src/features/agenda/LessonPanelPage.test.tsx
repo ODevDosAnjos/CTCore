@@ -58,6 +58,7 @@ const detail = (over: Partial<LessonDetail> = {}): LessonDetail => ({
   followingEdited: 0,
   followingCount: 0,
   followingUntil: null,
+  canTeachAnyway: false,
   ...over,
 });
 
@@ -545,6 +546,40 @@ describe("LessonPanelPage", () => {
       });
       await ready();
       expect(screen.getAllByText("Feriado").length).toBeGreaterThan(0);
+    });
+
+    it("CA14 (issue 657): aula cancelada pelo feriado com canTeachAnyway mostra Dar Aula Mesmo Assim; ao usar, a aula volta a Agendada com aviso", async () => {
+      const user = userEvent.setup();
+      let taught = false;
+      const holiday = detail({ status: "CANCELLED", cancelReason: "Tiradentes", cancelReasonCode: "HOLIDAY", canEdit: false, canCancel: false, canTeachAnyway: true });
+      setup({ respond: () => HttpResponse.json(taught ? detail() : holiday) });
+      server.use(
+        http.post("/api/v1/agenda/lessons/:id/teach-anyway", ({ params }) => {
+          taught = params.id === "les1";
+          return HttpResponse.json(detail());
+        }),
+      );
+      await ready();
+      await user.click(screen.getByRole("button", { name: "Dar Aula Mesmo Assim" }));
+      expect(await screen.findByText("A aula voltou para Agendada.")).toBeInTheDocument();
+      expect(taught).toBe(true);
+      expect(await within(screen.getByRole("dialog")).findByText("Agendada")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Dar Aula Mesmo Assim" })).toBeNull();
+    });
+
+    it("CA14 (issue 657): sem canTeachAnyway o botão não aparece; 409 mostra a mensagem e mantém a aula cancelada", async () => {
+      const user = userEvent.setup();
+      setup({ lesson: detail({ status: "CANCELLED", cancelReasonCode: "HOLIDAY", canEdit: false, canCancel: false }) });
+      await ready();
+      expect(screen.queryByRole("button", { name: "Dar Aula Mesmo Assim" })).toBeNull();
+      cleanup();
+      setup({ lesson: detail({ status: "CANCELLED", cancelReasonCode: "HOLIDAY", canEdit: false, canCancel: false, canTeachAnyway: true }) });
+      server.use(http.post("/api/v1/agenda/lessons/:id/teach-anyway", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
+      await ready();
+      await user.click(screen.getByRole("button", { name: "Dar Aula Mesmo Assim" }));
+      expect(await screen.findByText("A aula já terminou ou não está mais cancelada pelo feriado. Nada foi salvo.")).toBeInTheDocument();
+      expect(within(screen.getByRole("dialog")).getByText("Cancelada")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Dar Aula Mesmo Assim" })).toBeInTheDocument();
     });
 
     it("CA12: botões somem quando canEdit e canCancel são falsos", async () => {

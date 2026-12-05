@@ -226,7 +226,7 @@ public class AnnouncementWrite {
     }
 
     /**
-     * R11, na transação de quem chama: mantém um único comunicado do dia. Enviado fica como está; agendado é refeito com os dados novos (ou apagado, se o
+     * R11, na transação de quem chama: mantém um único comunicado do dia; {@code author} nulo é o aviso automático do feriado ("Sistema", issue 657). Enviado fica como está; agendado é refeito com os dados novos (ou apagado, se o
      * modo é NONE); NOW envia na hora e o remetente põe o dia em "Enviado".
      */
     public void noClassDayNotice(UUID org, UUID author, DayNotice n) {
@@ -278,15 +278,15 @@ public class AnnouncementWrite {
         OffsetDateTime when = sendAt != null ? sendAt : now;
         String zone = zoneOf(org, dest.unitId());
         jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))").param("key", org + ":" + (dest.unitId() == null ? "ORGANIZATION" : dest.unitId())).query().singleRow();
-        long used = usedOn(org, dest.unitId(), zone, when.atZoneSameInstant(ZoneId.of(zone)).toLocalDate());
-        if (used >= DAILY_LIMIT) throw new ApiStatusException(ErrorCode.ANNOUNCEMENT_DAILY_LIMIT);
+        // Issue 657 (D3): o aviso automático (sem autor) não conta para o limite, senão a geração de aulas falharia.
+        if (author != null && usedOn(org, dest.unitId(), zone, when.atZoneSameInstant(ZoneId.of(zone)).toLocalDate()) >= DAILY_LIMIT) throw new ApiStatusException(ErrorCode.ANNOUNCEMENT_DAILY_LIMIT);
         UUID id = UUID.randomUUID();
         jdbc.sql("insert into announcement (id, organization_id, unit_id, target_kind, class_id, modality_id, type, title, body, channels, scheduled_for, author_account_id, "
                 + "image_name, pinned_until, no_class_day_id) values (:id, :org, :unit, :kind, :class, :mod, :type, :title, :body, cast(:channels as text[]), :when, :author, "
                 + ":image, :pinned, :day)")
                 .param("id", id).param("org", org).param("unit", dest.unitId(), Types.OTHER).param("kind", dest.kind()).param("class", dest.classId(), Types.OTHER)
                 .param("mod", dest.modalityId(), Types.OTHER).param("type", type).param("title", title).param("body", body)
-                .param("channels", "{" + String.join(",", channels) + "}").param("when", when).param("author", author).param("image", image, Types.VARCHAR)
+                .param("channels", "{" + String.join(",", channels) + "}").param("when", when).param("author", author, Types.OTHER).param("image", image, Types.VARCHAR)
                 .param("pinned", pinnedUntil, Types.DATE).param("day", noClassDayId, Types.OTHER).update();
         if (dest.classIds() != null) {
             for (UUID classId : dest.classIds()) {

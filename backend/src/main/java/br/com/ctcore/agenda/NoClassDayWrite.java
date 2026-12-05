@@ -58,10 +58,11 @@ public class NoClassDayWrite {
     }
 
     private void requireFree(UUID org, UUID unit, LocalDate start, LocalDate end, UUID self) {
+        // R7 (issue 657): o feriado não impede o recesso; só outro recesso conflita.
         int clash = jdbc.sql("select count(*) from no_class_day where organization_id = :org and unit_id = :unit and starts_on <= :e and ends_on >= :s "
-                + "and (cast(:self as uuid) is null or id <> :self)").param("org", org).param("unit", unit).param("s", start).param("e", end)
+                + "and origin <> 'HOLIDAY' and (cast(:self as uuid) is null or id <> :self)").param("org", org).param("unit", unit).param("s", start).param("e", end)
                 .param("self", self).query(Integer.class).single();
-        if (clash > 0) throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("startsOn", "já existe dia sem aula neste período")));
+        if (clash > 0) throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("startsOn", "já existe recesso neste período")));
     }
 
     private void saveClasses(UUID org, UUID day, List<UUID> classIds) {
@@ -89,7 +90,7 @@ public class NoClassDayWrite {
             Plan p = days.plan(who, in, true, null);
             UUID org = who.organizationId();
             for (UnitCtx u : p.units()) requireFree(org, u.id(), p.start(), p.end(), null);
-            String origin = p.holiday() ? "HOLIDAY" : who.role() == Role.COORDINATOR ? "COORDINATOR" : "UNIT";
+            String origin = who.role() == Role.COORDINATOR ? "COORDINATOR" : "UNIT"; // R9: feriado só o sistema cria (HolidayDays)
             List<Item> out = new ArrayList<>();
             UUID batch = UUID.randomUUID();
             Map<UUID, UnitCtx> created = new LinkedHashMap<>();
@@ -120,28 +121,26 @@ public class NoClassDayWrite {
         });
     }
 
-    /** R10, R11: esconde o feriado sugerido só naquela unidade. Idempotente; só feriado dos próximos 12 meses (422 em {@code date}). */
-    public void ignoreHoliday(AccountPrincipal who, UUID unitId, String rawDate, String ip) {
+    /**
+     * R5 (issue 657): "Não avisar" no feriado. Apaga o comunicado ainda não enviado e o feriado fica "Não avisado" (modo NONE), sem voltar a ser
+     * avisado sozinho. 404 fora da organização ou do alcance; 409 em recesso ou com o aviso já enviado.
+     */
+    public void skipNotice(AccountPrincipal who, UUID id, String ip) {
         transactions.execute(() -> {
             days.requireManage(who);
-            if (unitId == null) throw new ApiValidationException("unitId", "obrigatório");
-            if (rawDate == null || rawDate.isBlank()) throw new ApiValidationException("date", "obrigatório");
-            LocalDate date;
-            try {
-                date = LocalDate.parse(rawDate);
-            } catch (DateTimeParseException e) {
-                throw new ApiValidationException("date", "data inválida, use yyyy-MM-dd");
-            }
-            UnitCtx u = days.unit(who, unitId);
-            if (Holidays.next12Months(days.today(u)).stream().noneMatch(h -> h.date().equals(date))) {
-                throw new ApiStatusException(ErrorCode.UNPROCESSABLE, List.of(new ApiError.Field("date", "não é um feriado sugerido")));
-            }
-            int added = jdbc.sql("insert into no_class_day_ignored_holiday (organization_id, unit_id, holiday_date, created_by) values (:org, :unit, :date, :by) "
-                    + "on conflict do nothing").param("org", who.organizationId()).param("unit", u.id()).param("date", date).param("by", who.accountId()).update();
-            if (added > 0) {
-                audit.record(new AuditEntry(actor(who), "no_class_day.holiday_ignored", "no_class_day_ignored_holiday", date.toString(), u.id(), null,
-                        Map.of("date", date.toString()), null, ip));
-            }
+            UUID org = who.organizationId();
+            Stored s = stored(who, id);
+            UnitCtx u = days.unit(who, s.unitId());
+            if (!"HOLIDAY".equals(s.origin()) || "Enviado".equals(s.status())) throw new ApiStatusException(ErrorCode.CONFLICT);
+            jdbc.sql("update no_class_day set notice_mode = 'NONE', notice_at = null, notice_status = 'Ainda não avisado' where id = :id and organization_id = :org")
+                    .param("id", id).param("org", org).update();
+            announcements.noClassDayRemoved(org, who.accountId(), id, false);
+            Map<String, Object> before = new LinkedHashMap<>();
+            before.put("noticeMode", s.mode());
+            before.put("noticeAt", s.noticeAt() == null ? null : s.noticeAt().toString());
+            Map<String, Object> next = new LinkedHashMap<>();
+            next.put("noticeMode", "NONE");
+            audit.record(new AuditEntry(actor(who), "no_class_day.notice_skipped", "no_class_day", id.toString(), u.id(), before, next, null, ip));
             return null;
         });
     }
@@ -152,18 +151,22 @@ public class NoClassDayWrite {
 
     private record Stored(UUID unitId, LocalDate startsOn, String status, String mode, Instant noticeAt, String origin) {}
 
-    /** Dentro da transação: 404 fora da organização ou do alcance, 409 se o dia já começou (D5). */
+    /** Dentro da transação: 404 fora da organização ou do alcance, 409 se o dia já começou (D5) ou é feriado (issue 657, R7). */
     private Stored editable(AccountPrincipal who, UUID id) {
         days.requireManage(who);
-        Stored s = jdbc.sql("select unit_id, starts_on, notice_status, notice_mode, notice_at, origin from no_class_day where id = :id and organization_id = :org")
+        Stored s = stored(who, id);
+        UnitCtx u = days.unit(who, s.unitId());
+        if ("HOLIDAY".equals(s.origin()) || !s.startsOn().isAfter(days.today(u))) throw new ApiStatusException(ErrorCode.CONFLICT);
+        return s;
+    }
+
+    private Stored stored(AccountPrincipal who, UUID id) {
+        return jdbc.sql("select unit_id, starts_on, notice_status, notice_mode, notice_at, origin from no_class_day where id = :id and organization_id = :org")
                 .param("id", id).param("org", who.organizationId()).query((rs, n) -> {
                     OffsetDateTime at = rs.getObject(5, OffsetDateTime.class);
                     return new Stored(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class), rs.getString(3), rs.getString(4),
                             at == null ? null : at.toInstant(), rs.getString(6));
                 }).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-        UnitCtx u = days.unit(who, s.unitId());
-        if (!s.startsOn().isAfter(days.today(u))) throw new ApiStatusException(ErrorCode.CONFLICT);
-        return s;
     }
 
     /** R10: período, motivo, turmas e aviso; as aulas que saíram voltam e as recém afetadas são canceladas. */

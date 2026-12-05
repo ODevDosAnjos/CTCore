@@ -7,7 +7,7 @@ export interface Choice {
   name: string;
 }
 
-// Espelham NoClassDayList, NoClassDayItem e NoClassDayInput do OpenAPI (docs/openapi.yaml).
+// Espelham NoClassDayList, NoClassDayItem, NoClassDayHoliday e NoClassDayInput do OpenAPI (docs/openapi.yaml).
 export interface NoClassDayItem {
   id: string;
   unit: Choice;
@@ -15,7 +15,7 @@ export interface NoClassDayItem {
   endsOn: string;
   reason: string | null;
   reasonText: string | null;
-  origin: "HOLIDAY" | "COORDINATOR" | "UNIT";
+  origin: "COORDINATOR" | "UNIT";
   allClasses: boolean;
   classes: Choice[];
   notice: { mode: NoticeMode; sendAt: string | null; status: "NOT_NOTIFIED" | "SCHEDULED" | "SENT"; sentAt: string | null };
@@ -28,18 +28,22 @@ export interface NoClassDayItem {
 
 export type NoticeMode = "NONE" | "NOW" | "SCHEDULED";
 
-export interface Suggestion {
-  code: string;
+export type Notice = NoClassDayItem["notice"];
+
+// Feriado nacional automático da unidade (RN-AGE-09): o sistema cria, cancela as aulas de turma e agenda o aviso.
+export interface Holiday {
+  id: string;
+  code: string | null;
   date: string;
   affectedLessons: number;
-  dayId: string | null;
+  notice: Notice;
 }
 
 export interface NoClassDayList {
   units: Choice[];
   unit: Choice | null;
   days: NoClassDayItem[];
-  suggestions: Suggestion[];
+  holidays: Holiday[];
 }
 
 export interface NoClassDayInput {
@@ -48,7 +52,6 @@ export interface NoClassDayInput {
   endsOn: string;
   reason: string;
   reasonText?: string;
-  holiday?: boolean;
   classIds?: string[];
   notice: { mode: NoticeMode; sendAt?: string };
 }
@@ -69,7 +72,7 @@ export interface Preview {
 export const createDay = (body: NoClassDayInput) => api<NoClassDayItem[]>("/no-class-days", { method: "POST", body });
 export const updateDay = (id: string, body: NoClassDayInput) => api<NoClassDayItem>(`/no-class-days/${id}`, { method: "PUT", body });
 export const deleteDay = (id: string, notify: boolean) => api<void>(`/no-class-days/${id}?notify=${notify}`, { method: "DELETE" });
-export const ignoreHoliday = (unitId: string, date: string) => api<void>("/no-class-days/ignored-holidays", { method: "POST", body: { unitId, date } });
+export const skipNotice = (id: string) => api<void>(`/no-class-days/${id}/skip-notice`, { method: "POST" });
 
 type Done = { key: string; data?: NoClassDayList; failure?: "forbidden" | "error"; last?: NoClassDayList };
 

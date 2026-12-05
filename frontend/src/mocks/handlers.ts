@@ -1,7 +1,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { isStrongPassword } from "@/features/auth/PasswordRules";
 import { isValidCpf, isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits } from "@/components/fields/masks";
-import { nextHolidays, validateDay, type DayBody } from "./noClassDays";
+import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { className } from "@/features/classes/classText";
 import { mockPermissions } from "./permissions";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
@@ -239,7 +239,8 @@ export const resetMockSession = () => {
   lessonEdits.clear();
   mockAdhoc = [];
   mockNoClassDays = [];
-  mockIgnoredHolidays = [];
+  mockSkippedNotices.clear();
+  mockTaughtAnyway.clear();
   teacherContacts = initialTeacherContacts();
   teacherResends = 0;
   teacherRemoved = {};
@@ -899,9 +900,11 @@ const lessonEdits = new Map<string, LessonEdit>();
 export type MockAdhoc = { id: string; unitId: string; title: string; modalityId: string; date: string; startsAt: string; endsAt: string; teacherId: string; visibilityClassId: string | null; createdBy?: { id: string; name: string } | null };
 let mockAdhoc: MockAdhoc[] = [];
 // RF-AGE-05: dias sem aula lançados no simulado. As aulas deles não têm linha própria: nascem canceladas pelo dia que as cobre (como o gerador do servidor).
-type MockDay = { id: string; unitId: string; startsOn: string; endsOn: string; reason: string; reasonCode?: string; reasonText?: string | null; origin: "HOLIDAY" | "COORDINATOR" | "UNIT"; classIds: string[]; noticeMode: string; noticeAt: string | null; batchId?: string; sentAt?: string; createdBy?: { id: string; name: string } | null };
-// RF-AGE-05 (#474): feriados que a unidade ignorou ("Ignorar" não tem desfazer na tela).
-let mockIgnoredHolidays: { unitId: string; date: string }[] = [];
+type MockDay = { id: string; unitId: string; startsOn: string; endsOn: string; reason: string; reasonCode?: string; reasonText?: string | null; origin: "COORDINATOR" | "UNIT"; classIds: string[]; noticeMode: string; noticeAt: string | null; batchId?: string; sentAt?: string; createdBy?: { id: string; name: string } | null };
+// RN-AGE-09 (issue 657): feriados nacionais automáticos em toda unidade, como o servidor: cancelam as aulas de turma dos próximos 56 dias
+// e o aviso sai 7 dias antes, às 9h. Aqui ficam só o "Não Avisar" (unidade|data) e as aulas dadas mesmo assim.
+const mockSkippedNotices = new Set<string>();
+const mockTaughtAnyway = new Set<string>();
 let mockNoClassDays: MockDay[] = [];
 // RF-AGE-01 (#688, #692): o dia sem aula do cenário é a sexta (sem Jiu-Jitsu Adulto) da semana, de segunda a domingo, do relógio do mock; com o relógio em 24/11/2026 é 27/11.
 const fmtLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -914,6 +917,18 @@ const syntheticHoliday = () => {
 const coveringDay = (unitId: string, date: string, classId: string | null, today: string) =>
   mockNoClassDays.find((d) => d.unitId === unitId && date >= today && date >= d.startsOn && date <= d.endsOn && (d.classIds.length === 0 || (classId !== null && d.classIds.includes(classId))));
 const todayLocal = () => fmtLocal(new Date());
+// Feriado da data que cancela aula de turma: entre hoje e o fim da janela do gerador (56 dias).
+const holidayOn = (date: string, today: string) =>
+  date < fmtLocal(new Date(Date.now() + 56 * 86_400_000)) ? nextHolidays(today).find((h) => h.date === date) : undefined;
+const holidayCancels = (lessonId: string, date: string, today: string) => !!holidayOn(date, today) && !mockTaughtAnyway.has(lessonId) && !lessonEdits.get(lessonId)?.cancelCode;
+// O id do feriado junta a unidade e a data no formato de UUID (8-4-4-4-12).
+const holidayId = (unitId: string, date: string) => `00000000-0000-0000-${unitId.slice(-4)}-${date.replace(/-/g, "")}0000`;
+const holidayById = (id: string) => {
+  const m = /^00000000-0000-0000-([0-9a-f]{4})-(\d{4})(\d{2})(\d{2})0000$/.exec(id);
+  const unit = m && dayReach().find((u) => u.id.endsWith(m[1]));
+  const date = m ? `${m[2]}-${m[3]}-${m[4]}` : "";
+  return unit && nextHolidays(todayLocal()).some((h) => h.date === date) ? { unitId: unit.id, date } : undefined;
+};
 // RF-AGE-04 (issue 655, D1): título da avulsa "<Modalidade> · dd/MM", como o servidor.
 const adhocTitle = (modalityId: string, date: string) => `${modalityCatalog.find((m) => m.id === modalityId)?.name ?? ""} · ${date.slice(8, 10)}/${date.slice(5, 7)}`;
 const adhocLesson = (a: MockAdhoc, today: string) => {
@@ -928,7 +943,7 @@ const adhocLesson = (a: MockAdhoc, today: string) => {
     endsAt: a.endsAt,
     status: day ? "CANCELLED" : future ? "SCHEDULED" : "COMPLETED",
     cancelReason: (day?.reason ?? null) as string | null,
-    cancelReasonCode: (day ? (day.origin === "HOLIDAY" ? "HOLIDAY" : "OTHER") : null) as string | null,
+    cancelReasonCode: (day ? "OTHER" : null) as string | null,
     class: null as { id: string; name: string } | null,
     title: a.title as string | null,
     unit: { id: unit.id, name: unit.name },
@@ -959,17 +974,19 @@ const mockLesson = (c: MockClass, unit: { id: string; name: string }, date: stri
   const row = classRow(c);
   const substitute = c.id.endsWith("601") && wd === 3;
   const teacher = substitute ? { id: TEACHER_JOAO, name: mockTeachers.find((x) => x.id === TEACHER_JOAO)!.name } : row.head;
-  const day = coveringDay(unit.id, date, c.id, today);
-  const cancelled = date === syntheticHoliday() || !!day;
+  const id = `${c.id}-${date}-${startsAt}`;
+  const holiday = holidayCancels(id, date, today) ? holidayOn(date, today) : undefined;
+  const day = holiday ? undefined : coveringDay(unit.id, date, c.id, today);
+  const cancelled = date === syntheticHoliday() || !!day || !!holiday;
   const future = date > today;
   return {
-    id: `${c.id}-${date}-${startsAt}`,
+    id,
     date,
     startsAt,
     endsAt,
     status: cancelled ? "CANCELLED" : future ? "SCHEDULED" : "COMPLETED",
-    cancelReason: cancelled ? (day?.reason ?? "Feriado sintético") : null,
-    cancelReasonCode: (day ? (day.origin === "HOLIDAY" ? "HOLIDAY" : "OTHER") : null) as string | null,
+    cancelReason: cancelled ? (holiday ? HOLIDAY_NAMES[holiday.code] : (day?.reason ?? "Feriado sintético")) : null,
+    cancelReasonCode: (holiday ? "HOLIDAY" : day ? "OTHER" : null) as string | null,
     class: { id: c.id, name: c.name } as { id: string; name: string } | null,
     title: null as string | null,
     unit: { id: unit.id, name: unit.name },
@@ -1015,6 +1032,7 @@ const lessonView = (id: string) => {
       followingCount: 0,
       followingUntil: null,
       createdBy: adhoc.createdBy ?? null,
+      canTeachAnyway: false,
     };
     return { detail, klass: null, today };
   }
@@ -1048,6 +1066,8 @@ const lessonView = (id: string) => {
     followingCount: following.length + 1,
     followingUntil: following.length ? following[following.length - 1] : m[2],
     createdBy: null,
+    // RN-AGE-09: aula cancelada pelo feriado que ainda não terminou, para quem lança feriados e recessos.
+    canTeachAnyway: lesson.cancelReasonCode === "HOLIDAY" && role !== "TEACHER" && (lesson.date > today || (lesson.date === today && lesson.endsAt > `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`)),
   };
   return { detail, klass: c, today };
 };
@@ -1068,7 +1088,7 @@ const dayLessons = (unitId: string, start: string, end: string, classIds: string
     for (const c of mockClasses.filter((k) => k.status === "ACTIVE" && k.unitId === unitId && (classIds.length === 0 || classIds.includes(k.id)))) {
       for (const [, startsAt, endsAt] of c.schedule.filter(([d]) => d === weekday)) {
         const id = `${c.id}-${date}-${startsAt}`;
-        if (!lessonEdits.get(id)?.cancelCode) out.push({ id, date, startsAt, endsAt, class: { id: c.id, name: c.name }, title: null });
+        if (!lessonEdits.get(id)?.cancelCode && !holidayCancels(id, date, today)) out.push({ id, date, startsAt, endsAt, class: { id: c.id, name: c.name }, title: null });
       }
     }
     if (classIds.length === 0) {
@@ -1095,6 +1115,22 @@ const dayItem = (d: MockDay, today: string) => ({
   unitsInBatch: d.batchId ? mockNoClassDays.filter((x) => x.batchId === d.batchId).length : 1,
   createdBy: d.createdBy ?? null,
 });
+// RN-AGE-09: o feriado automático da unidade, com as aulas que ele cancelou e o aviso (7 dias antes, às 9h; sem aula afetada, fica "Não avisado").
+const holidayItem = (unitId: string, h: { code: string; date: string }, today: string) => {
+  let affectedLessons = 0;
+  const weekday = ((new Date(`${h.date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  for (const c of mockClasses.filter((k) => k.status === "ACTIVE" && k.unitId === unitId)) {
+    for (const [, startsAt] of c.schedule.filter(([d]) => d === weekday)) if (holidayCancels(`${c.id}-${h.date}-${startsAt}`, h.date, today)) affectedLessons++;
+  }
+  const [y, m, d] = h.date.split("-").map(Number);
+  const sendAt = new Date(y, m - 1, d - 7, 9).toISOString();
+  const skipped = mockSkippedNotices.has(`${unitId}|${h.date}`);
+  const sent = !skipped && affectedLessons > 0 && Date.parse(sendAt) <= Date.now();
+  const notice = skipped
+    ? { mode: "NONE", sendAt: null, status: "NOT_NOTIFIED", sentAt: null }
+    : { mode: "SCHEDULED", sendAt, status: sent ? "SENT" : affectedLessons > 0 ? "SCHEDULED" : "NOT_NOTIFIED", sentAt: sent ? sendAt : null };
+  return { id: holidayId(unitId, h.date), code: h.code, date: h.date, affectedLessons, notice };
+};
 // Valida como o servidor (400, 404 de unidade, 422/404 de turma) e devolve as unidades já resolvidas ou a resposta de erro.
 const dayPlan = (b: DayBody, unitIds: string[], full: boolean) => {
   const today = todayLocal();
@@ -3815,6 +3851,7 @@ export const routes: Route[] = [
       const holiday = syntheticHoliday();
       const noClassDays = [
         ...(from <= holiday && holiday <= to ? [{ startsOn: holiday, endsOn: holiday, reason: "Feriado sintético" }] : []),
+        ...nextHolidays(today).filter((h) => h.date >= from && h.date <= to).map((h) => ({ startsOn: h.date, endsOn: h.date, reason: HOLIDAY_NAMES[h.code] })),
         ...mockNoClassDays.filter((d) => d.unitId === unit.id && d.classIds.length === 0 && d.startsOn <= to && d.endsOn >= from).map((d) => ({ startsOn: d.startsOn, endsOn: d.endsOn, reason: d.reason })),
       ];
       return HttpResponse.json({
@@ -3837,6 +3874,22 @@ export const routes: Route[] = [
     resolver: ({ params }) => {
       const found = lessonView(params.id as string);
       return found instanceof Response ? found : HttpResponse.json(found.detail);
+    },
+  },
+  {
+    // RN-AGE-09: "Dar Aula Mesmo Assim" na aula de turma cancelada pelo feriado; 403 antes de carregar, 409 se não dá mais.
+    method: "post",
+    path: "/agenda/lessons/{id}/teach-anyway",
+    resolver: ({ params }) => {
+      if (!loggedIn) return unauthenticated();
+      const role = activeRole();
+      if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+      const found = lessonView(params.id as string);
+      if (found instanceof Response) return found;
+      if (!found.detail.canTeachAnyway) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      mockTaughtAnyway.add(found.detail.id);
+      const after = lessonView(params.id as string);
+      return after instanceof Response ? after : HttpResponse.json(after.detail);
     },
   },
   {
@@ -3923,7 +3976,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-AGE-05: dias da unidade que ainda não terminaram e feriados nacionais sugeridos (ainda não confirmados na unidade); nada é gravado.
+    // RF-AGE-05, RN-AGE-09: recessos da unidade que ainda não terminaram e os feriados nacionais automáticos dos próximos 12 meses.
     method: "get",
     path: "/no-class-days",
     resolver: ({ request }) => {
@@ -3934,18 +3987,14 @@ export const routes: Route[] = [
       const unit = unitId ? reach.find((u) => u.id === unitId) : reach[0];
       if (unitId && !unit) return error(404, "NOT_FOUND", "Não encontrado.");
       const refs = reach.map(({ id, name }) => ({ id, name }));
-      if (!unit) return HttpResponse.json({ units: refs, unit: null, days: [], suggestions: [] });
+      if (!unit) return HttpResponse.json({ units: refs, unit: null, days: [], holidays: [] });
       const today = todayLocal();
       const mine = mockNoClassDays.filter((d) => d.unitId === unit.id && d.endsOn >= today).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
-      const byStart = new Map(mine.map((d) => [d.startsOn, d]));
-      const ignored = new Set(mockIgnoredHolidays.filter((i) => i.unitId === unit.id).map((i) => i.date));
       return HttpResponse.json({
         units: refs,
         unit: { id: unit.id, name: unit.name },
         days: mine.map((d) => dayItem(d, today)),
-        suggestions: nextHolidays(today)
-          .filter((h) => !ignored.has(h.date))
-          .map((h) => ({ ...h, affectedLessons: dayLessons(unit.id, h.date, h.date, byStart.get(h.date)?.classIds ?? [], today).length, dayId: byStart.get(h.date)?.id ?? null })),
+        holidays: nextHolidays(today).map((h) => holidayItem(unit.id, h, today)),
       });
     },
   },
@@ -3966,7 +4015,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-AGE-05: um dia por unidade, tudo ou nada; 409 se sobrepõe outro da unidade. Origem: feriado, Coordenador ou unidade.
+    // RF-AGE-05: um recesso por unidade, tudo ou nada; 409 se sobrepõe outro da unidade. Origem: Coordenador ou unidade.
     method: "post",
     path: "/no-class-days",
     resolver: async ({ request }) => {
@@ -3987,7 +4036,7 @@ export const routes: Route[] = [
         reason: reasonDisplay(b.reason, b.reasonText),
         reasonCode: b.reason,
         reasonText: reasonStored(b.reason, b.reasonText).reasonText,
-        origin: b.holiday ? "HOLIDAY" : activeRole() === "COORDINATOR" ? "COORDINATOR" : "UNIT",
+        origin: activeRole() === "COORDINATOR" ? "COORDINATOR" : "UNIT",
         classIds: plan.classIds,
         noticeMode: mode,
         noticeAt: mode === "SCHEDULED" ? new Date(b.notice!.sendAt!).toISOString() : null,
@@ -3998,18 +4047,17 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-AGE-05 (#474): esconde o feriado sugerido só na unidade; idempotente (204); a data precisa ser feriado dos próximos 12 meses (422 em `date`).
+    // RN-AGE-09: "Não Avisar" no feriado automático; 409 se o aviso já saiu; 404 fora do alcance.
     method: "post",
-    path: "/no-class-days/ignored-holidays",
-    resolver: async ({ request }) => {
+    path: "/no-class-days/{id}/skip-notice",
+    resolver: ({ params }) => {
       const denied = dayAccess();
       if (denied) return denied;
-      const b = (await request.json().catch(() => ({}))) as { unitId?: string; date?: string };
-      if (!b.unitId) return classBad("unitId", "obrigatório");
-      if (!b.date || !/^\d{4}-\d{2}-\d{2}$/.test(b.date) || Number.isNaN(Date.parse(`${b.date}T12:00:00Z`))) return classBad("date", "data inválida, use yyyy-MM-dd");
-      if (!dayReach().some((u) => u.id === b.unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (!nextHolidays(todayLocal()).some((h) => h.date === b.date)) return error(422, "UNPROCESSABLE", "Os dados estão corretos, mas a regra não permite esta operação.", [{ field: "date", message: "não é um feriado sugerido" }]);
-      if (!mockIgnoredHolidays.some((i) => i.unitId === b.unitId && i.date === b.date)) mockIgnoredHolidays.push({ unitId: b.unitId, date: b.date });
+      const found = holidayById(params.id as string);
+      if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
+      const today = todayLocal();
+      if (holidayItem(found.unitId, nextHolidays(today).find((h) => h.date === found.date)!, today).notice.status === "SENT") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      mockSkippedNotices.add(`${found.unitId}|${found.date}`);
       return new HttpResponse(null, { status: 204 });
     },
   },
@@ -4020,6 +4068,7 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const denied = dayAccess();
       if (denied) return denied;
+      if (holidayById(params.id as string)) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       const found = mockNoClassDays.find((d) => d.id === params.id && dayReach().some((u) => u.id === d.unitId));
       if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
       if (found.startsOn <= todayLocal()) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
@@ -4048,6 +4097,7 @@ export const routes: Route[] = [
     resolver: ({ params }) => {
       const denied = dayAccess();
       if (denied) return denied;
+      if (holidayById(params.id as string)) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       const found = mockNoClassDays.find((d) => d.id === params.id && dayReach().some((u) => u.id === d.unitId));
       if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
       if (found.startsOn <= todayLocal()) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");

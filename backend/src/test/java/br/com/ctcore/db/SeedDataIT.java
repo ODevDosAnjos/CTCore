@@ -294,11 +294,12 @@ public class SeedDataIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("RF-AGE-01: seed cria feriado e recesso em todas as unidades, sem duplicar")
+    @DisplayName("RF-AGE-05 (issue 657): seed cria o feriado municipal (recesso da unidade) e o recesso em todas as unidades, sem duplicar; feriado nacional não vem do seed")
     void noClassDaysSeed() throws IOException {
         apply(jdbc, SEED_DIR);
         apply(jdbc, SEED_DIR);
-        assertThat(count("select count(*) from no_class_day where origin = 'HOLIDAY'")).isEqualTo(4);
+        assertThat(count("select count(*) from no_class_day where origin = 'UNIT' and reason_code = 'LOCAL_HOLIDAY'")).isEqualTo(4);
+        assertThat(count("select count(*) from no_class_day where origin = 'HOLIDAY'")).isZero();
         assertThat(count("select count(*) from no_class_day where origin = 'COORDINATOR'")).isEqualTo(4);
     }
 

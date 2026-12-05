@@ -12,7 +12,9 @@ abstract class AgendaBase extends OrganizationBase {
     @AfterEach
     void clean() {
         adminJdbc().update("delete from lesson");
-        adminJdbc().update("delete from no_class_day_ignored_holiday");
+        // RN-AGE-09 (issue 657): a geração cria feriados e o aviso automático deles (sem autor), que aponta para as turmas.
+        adminJdbc().update("delete from announcement_class");
+        adminJdbc().update("delete from announcement");
         adminJdbc().update("delete from no_class_day");
         adminJdbc().update("delete from training_class_assistant");
         adminJdbc().update("delete from training_class_schedule");

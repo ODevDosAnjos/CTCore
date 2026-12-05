@@ -150,12 +150,12 @@ describe("AgendaPage", () => {
     expect(screen.queryAllByText(/experimental/)).toHaveLength(1);
   });
 
-  it("CA1, CA2: cabeçalho com subtítulo da unidade, Dias sem aula, Nova aula avulsa e sem parágrafo de introdução", async () => {
+  it("CA1, CA2: cabeçalho com subtítulo da unidade, Feriados e Recessos, Nova aula avulsa e sem parágrafo de introdução", async () => {
     setup();
     await ready();
     expect(await screen.findByRole("button", { name: "Nova aula avulsa" })).toBeInTheDocument();
     expect(screen.queryByText(/8 semanas sempre criadas/)).toBeNull();
-    expect(within(screen.getByRole("heading", { level: 1 }).closest("header")!).getByRole("link", { name: "Dias sem aula" })).toHaveAttribute("href", "/dias-sem-aula");
+    expect(within(screen.getByRole("heading", { level: 1 }).closest("header")!).getByRole("link", { name: "Feriados e Recessos" })).toHaveAttribute("href", "/feriados-e-recessos");
     expect(screen.queryByText(/As aulas da semana da sua unidade/)).toBeNull();
   });
 
@@ -196,11 +196,11 @@ describe("AgendaPage", () => {
     expect(calls.at(-1)!.get("to")).toBe("2026-11-28");
   });
 
-  it("CA2: o Professor sem Dias sem aula não vê o link", async () => {
+  it("CA2: o Professor sem Feriados e Recessos não vê o link", async () => {
     setup({ role: "TEACHER" });
     await ready();
     await screen.findByText("Substituição");
-    expect(within(screen.getByRole("heading", { level: 1 }).closest("header")!).queryByRole("link", { name: "Dias sem aula" })).toBeNull();
+    expect(within(screen.getByRole("heading", { level: 1 }).closest("header")!).queryByRole("link", { name: "Feriados e Recessos" })).toBeNull();
   });
 
   it("CA3: Esta semana marcada, Próxima semana avança 7 dias e a marca muda; setas movem 7 dias; faixa por extenso", async () => {

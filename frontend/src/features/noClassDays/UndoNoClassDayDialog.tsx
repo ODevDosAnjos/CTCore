@@ -3,12 +3,12 @@ import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
-import { dayReason, deleteDay, type NoClassDayItem } from "./useNoClassDays";
+import { deleteDay, type NoClassDayItem } from "./useNoClassDays";
 import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
 
 // RF-AGE-05: desfazer um dia futuro. "Avisar as turmas" só vai para a auditoria até a Sprint 09; a unidade desfaz só o seu dia.
-export function UndoNoClassDayDialog({ item, period, onClose, onDone }: { item: NoClassDayItem; period: string; onClose: () => void; onDone: () => void }) {
+export function UndoNoClassDayDialog({ item, onClose, onDone }: { item: NoClassDayItem; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const [notify, setNotify] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,7 +45,7 @@ export function UndoNoClassDayDialog({ item, period, onClose, onDone }: { item: 
       }
     >
       <div className="flex flex-col gap-3">
-        <p>{t("noClassDays.undoDialog.summary", { period, reason: dayReason(t, item) })}</p>
+        <p>{t("noClassDays.undoDialog.summary")}</p>
         <Checkbox label={t("noClassDays.undoDialog.notify")} checked={notify} onChange={(e) => setNotify(e.target.checked)} />
         {error && <Banner tone="danger">{error}</Banner>}
       </div>

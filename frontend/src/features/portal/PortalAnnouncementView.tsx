@@ -54,7 +54,8 @@ export function PortalAnnouncementView({ id, studentId, onBack, onRead }: { id: 
       .filter(Boolean)
       .join(" · ");
   const group = detail?.groupLink && /^https?:\/\//i.test(detail.groupLink) ? detail.groupLink : null;
-  const author = detail && (detail.authorRole ? `${detail.author}, ${t(`portalAnnouncements.role.${detail.authorRole}`)}` : detail.author);
+  const authorName = detail?.author ?? t("format.system");
+  const author = detail && (detail.authorRole ? `${authorName}, ${t(`portalAnnouncements.role.${detail.authorRole}`)}` : authorName);
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -85,7 +86,7 @@ export function PortalAnnouncementView({ id, studentId, onBack, onRead }: { id: 
             {detail.title}
           </h1>
           <div className="flex items-center gap-3">
-            <Avatar name={detail.author} decorative />
+            <Avatar name={authorName} decorative />
             <span className="break-words text-sm font-medium">{author}</span>
           </div>
           {detail.imageUrl && <img src={detail.imageUrl} alt={t("portalAnnouncements.imageAlt")} className="max-h-64 w-full rounded-md object-contain" />}

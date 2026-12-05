@@ -65,9 +65,11 @@ public class LessonWrite {
     private final AuditService audit;
     private final Clock clock;
     private final Permissions permissions;
+    private final HolidayDays holidays;
 
     public LessonWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Agenda agenda, AuditService audit, Clock clock,
-            Permissions permissions) {
+            Permissions permissions, HolidayDays holidays) {
+        this.holidays = holidays;
         this.permissions = permissions;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -311,6 +313,35 @@ public class LessonWrite {
             next.put("channels", all);
             if (in.trialDecision() != null) next.put("trialDecision", in.trialDecision());
             audit.record(AuditEntry.coded(actor(who), "lesson.cancelled", "lesson", id.toString(), l.detail().unit().id(), old, next, why, ip));
+            return agenda.load(who, id, false).detail();
+        });
+    }
+
+    /**
+     * RN-AGE-09 (issue 657, D4): "Dar aula mesmo assim" na aula cancelada pelo feriado que não terminou. Exige "Feriados e recessos" na unidade da
+     * aula (403); 404 fora do alcance; 409 se a aula não está cancelada por feriado ou já terminou. A aula volta a Agendada, alterada à mão (a
+     * mudança de horário da turma não a recancela), e a turma sai do aviso ainda não enviado (D8: aviso já enviado fica como está).
+     */
+    public Agenda.LessonDetail teachAnyway(AccountPrincipal who, UUID id, String ip) {
+        if (who == null || who.role() == null || permissions.effective(who).get(Permission.NO_CLASS_DAYS) == Access.NONE) {
+            throw new AccessDeniedException("Permission denied");
+        }
+        return transactions.execute(() -> {
+            Loaded l = agenda.load(who, id);
+            UUID unit = l.detail().unit().id();
+            if (permissions.grant(who, Permission.NO_CLASS_DAYS, unit) == Access.NONE) throw new AccessDeniedException("Permission denied");
+            if (!l.detail().canTeachAnyway()) throw new ApiStatusException(ErrorCode.CONFLICT);
+            UUID org = who.organizationId();
+            UUID day = jdbc.sql("select no_class_day_id from lesson where id = :id and organization_id = :org").param("id", id).param("org", org).query(UUID.class).single();
+            jdbc.sql("update lesson set cancelled = false, cancel_reason_code = null, cancel_reason = null, no_class_day_id = null, manually_edited = true "
+                    + "where id = :id and organization_id = :org").param("id", id).param("org", org).update();
+            holidays.refreshNotice(org, day, clock.instant());
+            Map<String, Object> old = new LinkedHashMap<>();
+            old.put("cancelled", true);
+            old.put("noClassDayId", day.toString());
+            Map<String, Object> next = new LinkedHashMap<>();
+            next.put("cancelled", false);
+            audit.record(new AuditEntry(actor(who), "lesson.taught_anyway", "lesson", id.toString(), unit, old, next, null, ip));
             return agenda.load(who, id, false).detail();
         });
     }

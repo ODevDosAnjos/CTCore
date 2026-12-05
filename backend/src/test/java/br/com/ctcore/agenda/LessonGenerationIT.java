@@ -143,9 +143,12 @@ class LessonGenerationIT extends AgendaBase {
         adminJdbc().update("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason) values (?, ?, ?, ?, ?, ?)",
                 UUID.randomUUID(), t.orgId(), t.unitId(), LocalDate.of(2026, 3, 15), LocalDate.of(2026, 3, 16), "Feriado local");
         generate(t, NOW);
-        assertThat(adminJdbc().queryForList("select lesson_date::text, cancel_reason from lesson where class_id = ? and cancelled order by lesson_date", c).stream().map(Object::toString).toList())
+        assertThat(adminJdbc().queryForList("select lesson_date::text, cancel_reason from lesson where class_id = ? and cancelled and cancel_reason_code = 'OTHER' order by lesson_date", c).stream().map(Object::toString).toList())
                 .containsExactly("{lesson_date=2026-03-15, cancel_reason=Feriado local}", "{lesson_date=2026-03-16, cancel_reason=Feriado local}");
-        assertThat(adminJdbc().queryForObject("select count(*) from lesson where class_id = ? and not cancelled", Integer.class, c)).isEqualTo(54);
+        assertThat(adminJdbc().queryForObject("select count(*) from lesson where class_id = ? and not cancelled", Integer.class, c)).isEqualTo(51);
+        // Issue 657: os feriados da janela (03/04, 21/04 e 01/05) nascem Cancelados com HOLIDAY.
+        assertThat(adminJdbc().queryForList("select lesson_date::text from lesson where class_id = ? and cancel_reason_code = 'HOLIDAY' order by lesson_date", String.class, c))
+                .containsExactly("2026-04-03", "2026-04-21", "2026-05-01");
     }
 
     private JsonNode create(Tenant t, UUID head, UUID modality, int weekday) throws Exception {

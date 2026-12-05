@@ -71,7 +71,7 @@ public class Announcements {
             + "else coalesce(c.name, m.name, u.name) end";
     private static final String JOINS = " from announcement a left join unit u on u.organization_id = a.organization_id and u.id = a.unit_id "
             + "left join training_class c on c.organization_id = a.organization_id and c.id = a.class_id left join modality m on m.id = a.modality_id "
-            + "join account au on au.id = a.author_account_id where ";
+            + "left join account au on au.id = a.author_account_id where ";
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;

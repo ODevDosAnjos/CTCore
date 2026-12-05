@@ -22,7 +22,7 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await expect(page.getByText("Jiu-Jitsu Adulto").first()).toBeVisible();
 
   await page.getByRole("button", { name: "Próxima semana" }).click();
-  await expect(page.getByText("Sem aula", { exact: true })).toHaveCount(0); // exato: o menu tem "Dias sem aula"
+  await expect(page.getByText("Sem aula", { exact: true })).toHaveCount(0); // exato: o menu tem outros textos com "sem aula"
   await expect(page.getByText("Jiu-Jitsu Adulto").first()).toBeVisible();
   await page.getByRole("button", { name: "Hoje" }).click();
   await expect(page.getByText("Sem aula").first()).toBeVisible();

@@ -35,7 +35,7 @@ describe("buildMenu", () => {
     const agenda = it_("agenda", "/agenda");
     const communication = grp("communication", [it_("announcements", "/comunicados")]);
     expect(bare(buildMenu(mockPermissions("TEACHER"), t))).toEqual([home, grp("operation", [agenda]), communication]);
-    const operation = grp("operation", [agenda, it_("classes", "/turmas"), it_("noClassDays", "/dias-sem-aula")]);
+    const operation = grp("operation", [agenda, it_("classes", "/turmas"), it_("noClassDays", "/feriados-e-recessos")]);
     const people = grp("people", [it_("students", "/alunos"), it_("requests", "/pedidos"), it_("teachers", "/professores")]);
     const administrators = it_("administrators", "/administradores");
     const finance = grp("finance", [it_("collections", "/cobrancas"), it_("plans", "/planos"), it_("benefits", "/beneficios")]);
@@ -47,6 +47,13 @@ describe("buildMenu", () => {
     const coordinatorRest = [home, grp("people", [...people.items, administrators]), operation, finance, communication];
     expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [overview, org, units, dataSecurity])]);
     expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [overview, org, units])]);
+  });
+
+  it("issue 657 (CA13): o item do menu é Feriados e Recessos, na rota nova", () => {
+    const pt = JSON.parse(readFileSync(join(process.cwd(), "src/i18n/pt-BR.json"), "utf8"));
+    const item = buildMenu(mockPermissions("COORDINATOR"), t).flatMap((g) => g.items).find((i) => i.id === "noClassDays")!;
+    expect(item.href).toBe("/feriados-e-recessos");
+    expect(pt.menu.items.noClassDays).toBe("Feriados e Recessos");
   });
 
   it("T1: item sem tela (Assinatura) não entra e nenhum item traz disabled; grupo traz o ícone", () => {
