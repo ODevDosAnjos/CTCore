@@ -1791,15 +1791,34 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { description: 'Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /agenda/lessons/{id}/teach-anyway:
+    post:
+      summary: Dar aula mesmo assim na aula cancelada pelo feriado (RN-AGE-09). Coordenador e Administrador (`NO_CLASS_DAYS` na unidade da aula).
+      description: |
+        Só aula cancelada por um feriado automático (origem `HOLIDAY`) que ainda não terminou (senão 409: cancelada à mão, por recesso, concluída ou
+        não cancelada). A aula volta para Agendada, sai do feriado e fica alterada à mão (a mudança de horário da turma não a recancela); a turma sai
+        do aviso do feriado ainda não enviado, se não tem outra aula cancelada por ele (sem turma, o aviso some). Aviso já enviado não muda. Professor,
+        Aluno e Responsável: 403; aula de outra organização ou de unidade fora do alcance do Administrador: 404. Grava `lesson.taught_anyway`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Painel da aula, de novo Agendada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/LessonDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /no-class-days:
     get:
-      summary: Dias sem aula da unidade e feriados sugeridos (RF-AGE-05). Coordenador e Administrador (`NO_CLASS_DAYS`).
+      summary: Feriados e recessos da unidade (RF-AGE-05). Coordenador e Administrador (`NO_CLASS_DAYS`).
       description: |
-        Traz os dias da unidade cujo fim é hoje ou depois (fuso da unidade), por início, e `suggestions`: feriados nacionais dos próximos 12
-        meses (calculados no servidor), com `affectedLessons` e `dayId` (o dia da unidade que começa na data, se já foi confirmado; nulo senão); as
-        ignoradas na unidade não vêm. Nada é gravado até a unidade confirmar. `unitId` ausente
-        escolhe a primeira unidade do alcance. `notice.status` é `NOT_NOTIFIED`, `SCHEDULED` ou `SENT` (o envio é da Sprint 09). Professor, Aluno e
-        Responsável: 403; unidade fora do alcance do Administrador ou de outra organização: 404.
+        `holidays`: os feriados nacionais automáticos da unidade de hoje em diante (fuso da unidade), por data, com o código, as aulas que cancelaram
+        e o aviso (RN-AGE-09; o sistema os cria até 12 meses à frente, sem confirmação). `days`: só os recessos e outros dias lançados pela unidade
+        (origem `COORDINATOR` ou `UNIT`) cujo fim é hoje ou depois, por início. `unitId` ausente escolhe a primeira unidade do alcance.
+        `notice.status` é `NOT_NOTIFIED`, `SCHEDULED` ou `SENT`. Professor, Aluno e Responsável: 403; unidade fora do alcance do Administrador ou de
+        outra organização: 404.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
@@ -1812,14 +1831,15 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
-      summary: Lança dia ou período sem aula, um por unidade (RF-AGE-05). Coordenador (várias unidades) e Administrador (uma).
+      summary: Lança recesso ou outro dia sem aula, um por unidade (RF-AGE-05). Coordenador (várias unidades) e Administrador (uma).
       description: |
         Tudo ou nada. `reason` é um código de recesso e dia sem aula (YEAR_END_BREAK, VACATION, EVENT, MAINTENANCE, LOCAL_HOLIDAY ou OTHER) e `reasonText` (3 a 200) só com `OTHER`; `startsOn` hoje ou depois no fuso de cada unidade; `endsOn` não antes de `startsOn`; período de
-        até 90 dias; `holiday` verdadeiro dá origem `HOLIDAY`, senão `COORDINATOR` ou `UNIT`. `classIds` vazio vale para todas as turmas; com
+        até 90 dias. A origem é `COORDINATOR` ou `UNIT` (feriado só o sistema cria). `classIds` vazio vale para todas as turmas; com
         turmas, só uma unidade e turmas ativas dela (422 em `classIds`; turma de outra organização: 404). `notice.mode` `SCHEDULED` exige `sendAt`
-        futuro e antes do início do dia (400 em `notice`); nada é enviado nesta entrega. Cancela as aulas da unidade no período que ainda não
-        terminaram e não estão canceladas (`HOLIDAY` para feriado, senão `OTHER`, com o motivo como texto). Período sobreposto a outro dia da unidade:
-        409. Administrador com várias unidades: 400. Grava `no_class_day.created`. A mensalidade não muda (RN-AGE-11).
+        futuro e até 24 horas antes do início do dia no fuso de cada unidade (RNF-53; 400 em `notice`). Cancela as aulas da unidade no período que
+        ainda não terminaram e não estão canceladas (`OTHER`, com o motivo como texto). Período sobreposto a outro recesso da unidade: 409 (o feriado
+        não conta; as aulas que ele já cancelou continuam dele). Administrador com várias unidades: 400. Grava `no_class_day.created`. A mensalidade
+        não muda (RN-AGE-11).
       security: [{ sessionCookie: [] }]
       requestBody:
         required: true
@@ -1834,24 +1854,22 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { description: 'Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /no-class-days/ignored-holidays:
+  /no-class-days/{id}/skip-notice:
     post:
-      summary: Ignora um feriado sugerido na unidade (RF-AGE-05). Coordenador e Administrador (`NO_CLASS_DAYS`).
+      summary: Não avisar o feriado (RF-AGE-05). Coordenador e Administrador (`NO_CLASS_DAYS` na unidade do feriado).
       description: |
-        Esconde a sugestão daquela unidade em `GET /no-class-days`; não tem desfazer na tela. Idempotente: repetir devolve 204 sem duplicar. A data
-        precisa ser um feriado dos próximos 12 meses (422 em `date`). Unidade fora do alcance do Administrador ou de outra organização: 404. Professor,
-        Aluno e Responsável: 403. Grava `no_class_day.holiday_ignored` (unidade e data, sem outro dado).
+        Só feriado automático com o aviso ainda não enviado (recesso ou aviso `SENT`: 409). Apaga o comunicado agendado; o feriado fica com
+        `notice.mode` `NONE` e `NOT_NOTIFIED` e não volta a ser avisado sozinho. Repetir devolve 204. Professor, Aluno e Responsável: 403; feriado de
+        outra organização ou de unidade fora do alcance do Administrador: 404. Grava `no_class_day.notice_skipped`.
       security: [{ sessionCookie: [] }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/NoClassDayIgnoreInput' } } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '204': { description: Feriado ignorado na unidade. }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '204': { description: O feriado não será avisado. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'A data não é um feriado sugerido dos próximos 12 meses (UNPROCESSABLE); `fields` traz `date`.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
   /no-class-days/preview:
     get:
       summary: Prévia das aulas que o dia sem aula cancelaria (RF-AGE-05). Coordenador e Administrador.
@@ -1875,10 +1893,10 @@ paths:
         '422': { description: 'Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /no-class-days/{id}:
     put:
-      summary: Edita um dia sem aula futuro (RF-AGE-05). Coordenador e Administrador.
+      summary: Edita um recesso futuro (RF-AGE-05). Coordenador e Administrador.
       description: |
-        Só dia cujo início é depois de hoje (senão 409). Altera período, motivo, turmas e aviso (a unidade e a origem não mudam; `unitIds` e
-        `holiday` são ignorados). As aulas que deixaram de ser afetadas voltam para Agendada e as recém afetadas são canceladas. Dia com aviso `SENT`
+        Só recesso cujo início é depois de hoje (senão 409; feriado: 409). Altera período, motivo, turmas e aviso (a unidade e a origem não mudam;
+        `unitIds` é ignorado). As aulas que deixaram de ser afetadas voltam para Agendada e as recém afetadas são canceladas. Dia com aviso `SENT`
         não muda o aviso (400 em `notice`). Mesmas validações do lançamento; 409 também para sobreposição. Grava `no_class_day.updated`.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -1897,9 +1915,9 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { description: 'Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     delete:
-      summary: Desfaz um dia sem aula futuro (RF-AGE-05). Coordenador e Administrador.
+      summary: Desfaz um recesso futuro (RF-AGE-05). Coordenador e Administrador.
       description: |
-        Só dia cujo início é depois de hoje (senão 409). Apaga o dia e devolve para Agendada só as aulas que ele cancelou; cancelamento manual segue.
+        Só recesso cujo início é depois de hoje (senão 409; feriado: 409). Apaga o dia e devolve para Agendada só as aulas que ele cancelou; cancelamento manual segue.
         Cada unidade desfaz o seu. `notify` (padrão falso) só fica na auditoria até a Sprint 09. Grava `no_class_day.deleted`.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -5217,7 +5235,7 @@ components:
         trialClasses: { type: integer, minimum: 0, description: Aulas experimentais marcadas; 0 até a Sprint 18. }
     LessonDetail:
       type: object
-      required: [id, date, startsAt, endsAt, status, cancelReason, cancelReasonCode, class, title, visibilityClass, unit, modality, teacher, head, substitute, activeStudents, trialClasses, groupLink, canEdit, canCancel, canViewClass, followingEdited, followingCount, followingUntil, createdBy]
+      required: [id, date, startsAt, endsAt, status, cancelReason, cancelReasonCode, class, title, visibilityClass, unit, modality, teacher, head, substitute, activeStudents, trialClasses, groupLink, canEdit, canCancel, canViewClass, followingEdited, followingCount, followingUntil, createdBy, canTeachAnyway]
       properties:
         id: { type: string, format: uuid }
         date: { type: string, format: date }
@@ -5244,6 +5262,7 @@ components:
         followingCount: { type: integer, minimum: 0, description: "Aulas da turma ainda não iniciadas e não canceladas que editar \"esta e as seguintes\" gravaria, contando a atual (mesmo corte de `followingEdited`); 0 na aula avulsa." }
         followingUntil: { type: string, format: date, nullable: true, description: "Data da última dessas aulas (a da própria aula, se não há seguintes); nula na aula avulsa." }
         createdBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, description: "Conta que criou a aula avulsa (RNF-46); nulo na aula gerada da turma e na aula avulsa antiga (a tela escreve 'Sistema')." }
+        canTeachAnyway: { type: boolean, description: "Verdadeiro na aula cancelada por feriado automático que não terminou, para quem tem `NO_CLASS_DAYS` na unidade (RN-AGE-09, `POST /agenda/lessons/{id}/teach-anyway`)." }
     LessonCreateInput:
       type: object
       required: [unitId, modalityId, date, startsAt, endsAt, teacherId]
@@ -5286,7 +5305,7 @@ components:
       required: [mode]
       properties:
         mode: { type: string, enum: [NONE, NOW, SCHEDULED] }
-        sendAt: { type: string, format: date-time, description: Obrigatório em `SCHEDULED`; futuro e antes do início do dia. }
+        sendAt: { type: string, format: date-time, description: Obrigatório em `SCHEDULED`; futuro e até 24 horas antes do início do dia (RNF-53). }
     NoClassDayInput:
       type: object
       required: [unitIds, startsOn, endsOn, reason]
@@ -5296,7 +5315,6 @@ components:
         endsOn: { type: string, format: date }
         reason: { type: string, enum: [YEAR_END_BREAK, VACATION, EVENT, MAINTENANCE, LOCAL_HOLIDAY, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
-        holiday: { type: boolean, description: Verdadeiro ao confirmar feriado sugerido; origem `HOLIDAY`. }
         classIds: { type: array, items: { type: string, format: uuid }, description: Vazio ou ausente = todas as turmas. }
         notice: { $ref: '#/components/schemas/NoClassDayNoticeInput' }
     NoClassDayNotice:
@@ -5317,7 +5335,7 @@ components:
         endsOn: { type: string, format: date }
         reason: { type: string, nullable: true, description: "Código do motivo; nulo em dia antigo (texto livre, só em `reasonText`)." }
         reasonText: { type: string, nullable: true, description: "Texto do `OTHER` (ou o texto antigo); nulo nos demais." }
-        origin: { type: string, enum: [HOLIDAY, COORDINATOR, UNIT] }
+        origin: { type: string, enum: [COORDINATOR, UNIT] }
         allClasses: { type: boolean }
         classes: { type: array, items: { $ref: '#/components/schemas/ClassRef' }, description: Vazio quando `allClasses`. }
         notice: { $ref: '#/components/schemas/NoClassDayNotice' }
@@ -5325,28 +5343,24 @@ components:
         canEdit: { type: boolean, description: Dica; verdadeiro só se o início é depois de hoje. }
         unitsInBatch: { type: integer, minimum: 1, description: Quantas unidades receberam o mesmo lançamento (1 para dia antigo ou de uma unidade). }
         createdBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, description: "Conta que lançou o dia (RNF-46); nulo no dia gerado pelo sistema (a tela escreve 'Sistema')." }
-    NoClassDaySuggestion:
+    NoClassDayHoliday:
       type: object
-      required: [code, date, affectedLessons, dayId]
+      required: [id, code, date, affectedLessons, notice]
+      description: Feriado nacional automático da unidade (RN-AGE-09), criado pelo sistema.
       properties:
-        code: { type: string, enum: [NEW_YEAR, GOOD_FRIDAY, TIRADENTES, LABOUR_DAY, INDEPENDENCE, APARECIDA, ALL_SOULS, REPUBLIC, BLACK_AWARENESS, CHRISTMAS] }
+        id: { type: string, format: uuid }
+        code: { type: string, nullable: true, enum: [NEW_YEAR, GOOD_FRIDAY, TIRADENTES, LABOUR_DAY, INDEPENDENCE, APARECIDA, ALL_SOULS, REPUBLIC, BLACK_AWARENESS, CHRISTMAS, null], description: "Nulo só em feriado confirmado antes da issue 657 que a tarefa diária ainda não atualizou." }
         date: { type: string, format: date }
-        affectedLessons: { type: integer, minimum: 0, description: Aulas da unidade na data que o dia cancelaria (ou já cancelou); cancelamento à mão não conta. }
-        dayId: { type: string, format: uuid, nullable: true, description: Dia sem aula da unidade que começa na data; nulo se ainda não foi confirmado. }
-    NoClassDayIgnoreInput:
-      type: object
-      required: [unitId, date]
-      properties:
-        unitId: { type: string, format: uuid }
-        date: { type: string, format: date }
+        affectedLessons: { type: integer, minimum: 0, description: 'Aulas que o feriado cancelou (as que tiveram "Dar aula mesmo assim" saem).' }
+        notice: { $ref: '#/components/schemas/NoClassDayNotice' }
     NoClassDayList:
       type: object
-      required: [units, unit, days, suggestions]
+      required: [units, unit, days, holidays]
       properties:
         units: { type: array, items: { $ref: '#/components/schemas/ClassRef' } }
         unit: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true }
-        days: { type: array, items: { $ref: '#/components/schemas/NoClassDayItem' } }
-        suggestions: { type: array, items: { $ref: '#/components/schemas/NoClassDaySuggestion' } }
+        days: { type: array, items: { $ref: '#/components/schemas/NoClassDayItem' }, description: Só recessos e outros dias lançados pela unidade. }
+        holidays: { type: array, items: { $ref: '#/components/schemas/NoClassDayHoliday' } }
     NoClassDayPreviewLesson:
       type: object
       required: [id, date, startsAt, endsAt, class, title]
@@ -6424,7 +6438,7 @@ components:
             name: { type: string, nullable: true, description: 'Em `CLASSES` (dia sem aula), as turmas separadas por vírgula e `id` nulo.' }
         title: { type: string }
         type: { $ref: '#/components/schemas/AnnouncementType' }
-        author: { type: string }
+        author: { type: string, nullable: true, description: "Nome de quem criou; nulo no aviso automático do feriado (a tela escreve 'Sistema', RNF-46)." }
         status: { $ref: '#/components/schemas/AnnouncementStatus' }
         recipients: { type: integer, minimum: 0, nullable: true, description: Só depois do envio. }
         reads: { type: integer, format: int64, minimum: 0 }
@@ -7442,7 +7456,7 @@ components:
           properties:
             kind: { type: string, enum: [ORGANIZATION, UNIT, MODALITY, CLASS, CLASSES] }
             names: { type: array, items: { type: string }, description: 'Unidade, modalidade, turma ou turmas; vazio para a organização.' }
-        author: { type: string, description: Nome da conta que criou o comunicado. }
+        author: { type: string, nullable: true, description: "Nome da conta que criou o comunicado; nulo no aviso automático do feriado (a tela escreve 'Sistema')." }
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Fim da fixação (data da unidade), se o comunicado foi fixado.' }
         summary: { type: string, description: 'Início do texto em uma linha (espaços colapsados, até 100 caracteres); texto puro.' }
         modality: { type: string, nullable: true, description: 'Nome da modalidade do aviso (a da turma, quando o aviso é de turma); nulo para organização, unidade e várias turmas.' }

@@ -62,7 +62,7 @@ public class PortalAnnouncements {
             + "left join unit ua on ua.organization_id = a.organization_id and ua.id = a.unit_id "
             + "left join training_class tc on tc.organization_id = a.organization_id and tc.id = a.class_id left join modality md on md.id = a.modality_id "
             + "left join modality mc on mc.id = tc.modality_id "
-            + "join account au on au.id = a.author_account_id ";
+            + "left join account au on au.id = a.author_account_id ";
 
     /** Campos novos da lista e do detalhe: fixado até, resumo (início do texto, uma linha), modalidade e unidade do aviso. */
     private static final String EXTRA = "a.pinned_until, left(btrim(regexp_replace(a.body, '\\s+', ' ', 'g')), 100), coalesce(md.name, mc.name), ua.name";

@@ -58,4 +58,10 @@ class AgendaController {
             HttpServletRequest request) {
         return write.cancel(who, id, body, request.getRemoteAddr());
     }
+
+    /** RN-AGE-09 (issue 657): "Dar aula mesmo assim" na aula cancelada pelo feriado. */
+    @PostMapping("/lessons/{id}/teach-anyway")
+    Agenda.LessonDetail teachAnyway(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
+        return write.teachAnyway(who, id, request.getRemoteAddr());
+    }
 }

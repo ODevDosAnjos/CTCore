@@ -62,6 +62,7 @@ const panel = (over: Partial<LessonDetail> = {}): LessonDetail => ({
   followingEdited: 0,
   followingCount: 0,
   followingUntil: null,
+  canTeachAnyway: false,
   ...over,
 });
 

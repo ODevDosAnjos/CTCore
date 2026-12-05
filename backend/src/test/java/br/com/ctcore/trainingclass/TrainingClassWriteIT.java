@@ -44,6 +44,7 @@ class TrainingClassWriteIT extends OrganizationBase {
         adminJdbc().update("delete from training_class_assistant");
         adminJdbc().update("delete from training_class_schedule");
         adminJdbc().update("delete from lesson");
+        adminJdbc().update("delete from announcement_class"); // aviso automático do feriado (issue 657)
         adminJdbc().update("delete from training_class");
         adminJdbc().update("delete from teacher_modality");
         adminJdbc().update("delete from teacher_unit");

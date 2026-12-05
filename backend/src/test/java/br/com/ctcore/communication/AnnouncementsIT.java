@@ -298,4 +298,21 @@ class AnnouncementsIT extends AnnouncementBase {
             assertThat(send(HttpMethod.GET, "/announcements?" + bad, a).getStatus()).as(bad).isEqualTo(400);
         }
     }
+
+    @Test
+    @DisplayName("Issue 657 CA15: o aviso automático (sem autor) aparece na lista com autor nulo (a tela mostra \"Sistema\"); o filtro de autores não o lista nem quebra")
+    void systemAuthor() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal a = account(t, Role.COORDINATOR);
+        sentToUnit(t, a, "Da A", "2026-10-01T15:00:00Z");
+        UUID system = sentToUnit(t, a, "Do Sistema", "2026-10-02T15:00:00Z");
+        adminJdbc().update("update announcement set author_account_id = null where id = ?", system);
+
+        JsonNode items = ok(send(HttpMethod.GET, "/announcements", a), 200).get("items");
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0).get("title").asText()).isEqualTo("Do Sistema");
+        assertThat(items.get(0).get("author").isNull()).isTrue();
+        assertThat(titles("?authorId=" + a.accountId(), a)).containsExactly("Da A");
+        assertThat(ok(send(HttpMethod.GET, "/announcements/authors", a), 200).get("items").findValuesAsText("id")).containsExactly(a.accountId().toString());
+    }
 }

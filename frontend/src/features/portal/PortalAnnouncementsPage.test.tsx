@@ -156,6 +156,19 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
     expect(where()).toBe("/portal/avisos?filtro=nao-lidos");
   });
 
+  it("CA15 (issue 657): o aviso automático do feriado, sem autor, aparece como Sistema na lista e aberto", async () => {
+    const auto = { id: "n9", title: "Feriado: Tiradentes", type: "NO_CLASS_DAY", destination: { kind: "CLASSES" as const, names: ["Turma A"] }, author: null };
+    serve(data({ items: [item(auto)], unreadCount: 0, allCount: 1, total: 1 }));
+    server.use(http.post("/api/v1/portal/announcements/n9/open", () => HttpResponse.json(detail({ ...auto, authorRole: null }))));
+    const user = userEvent.setup();
+    setup();
+    const row = await screen.findByRole("button", { name: /Feriado: Tiradentes/ });
+    expect(row).toHaveTextContent("Turma A · Sistema");
+    await user.click(row);
+    expect(await screen.findByRole("heading", { name: "Feriado: Tiradentes" })).toBeInTheDocument();
+    expect(screen.getByText("Sistema")).toBeInTheDocument();
+  });
+
   it("R5: data e hora do aviso aberto usam o fuso da unidade do aviso, não o do navegador", async () => {
     serve(data());
     server.use(http.post("/api/v1/portal/announcements/n1/open", () => HttpResponse.json(detail({ sentAt: "2026-10-08T13:02:00Z", timeZone: "Asia/Tokyo" }))));

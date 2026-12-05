@@ -28,7 +28,7 @@ class NoClassDayWriteIT extends NoClassDayBase {
     }
 
     @Test
-    @DisplayName("CA2, CA8, CA15: feriado confirmado cancela aulas não terminadas com HOLIDAY e audita; cancelada à mão e concluída não entram")
+    @DisplayName("CA2, CA8, CA15: recesso cancela aulas não terminadas com OTHER e audita; cancelada à mão e concluída não entram; holiday no corpo não é lido (issue 657)")
     void holiday() throws Exception {
         var s = setup();
         var t = s.t();
@@ -43,17 +43,17 @@ class NoClassDayWriteIT extends NoClassDayBase {
 
         JsonNode r = body(post(b, who(t, Role.COORDINATOR)), 201);
         assertThat(r).hasSize(1);
-        assertThat(r.get(0).get("origin").asText()).isEqualTo("HOLIDAY");
+        assertThat(r.get(0).get("origin").asText()).isEqualTo("COORDINATOR");
         assertThat(r.get(0).get("notice").get("status").asText()).isEqualTo("NOT_NOTIFIED");
         assertThat(r.get(0).get("cancelledLessons").asInt()).isEqualTo(2);
         assertThat(status(l1)).isEqualTo("CANCELLED");
         assertThat(status(l2)).isEqualTo("CANCELLED");
-        assertThat(adminJdbc().queryForObject("select cancel_reason_code || cancel_reason from lesson where id = ?", String.class, l1)).isEqualTo("HOLIDAYFeriado de teste");
+        assertThat(adminJdbc().queryForObject("select cancel_reason_code || cancel_reason from lesson where id = ?", String.class, l1)).isEqualTo("OTHERFeriado de teste");
         assertThat(adminJdbc().queryForObject("select cancel_reason_code from lesson where id = ?", String.class, manual)).isEqualTo("ACADEMY_EVENT");
         assertThat(adminJdbc().queryForObject("select no_class_day_id is null from lesson where id = ?", Boolean.class, manual)).isTrue();
         assertThat(status(done)).isEqualTo("SCHEDULED");
         String after = adminJdbc().queryForObject("select after_data::text from audit_log where action = 'no_class_day.created' and organization_id = ?", String.class, t.orgId());
-        assertThat(after).contains("\"cancelledLessons\": 2", "OTHER", "HOLIDAY");
+        assertThat(after).contains("\"cancelledLessons\": 2", "OTHER", "COORDINATOR");
         assertThat(adminJdbc().queryForObject("select reason from audit_log where action = 'no_class_day.created' and organization_id = ?", String.class, t.orgId())).isEqualTo("Feriado de teste");
         assertThat(adminJdbc().queryForObject("select notice_status from no_class_day where organization_id = ?", String.class, t.orgId())).isEqualTo("Ainda não avisado");
     }

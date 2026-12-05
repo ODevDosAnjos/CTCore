@@ -61,6 +61,10 @@ describe("mapa de rotas (CA4)", () => {
     expect(routeById("plansList").redirect).toBe("/planos");
     expect(routeById("staffUsers").redirect).toBe("/administradores");
     expect(routeById("permissionsTableOld").redirect).toBe("/configuracoes/unidade/permissoes");
+    // issue 657 (CA13): Dias sem aula virou Feriados e Recessos.
+    expect(routeById("noClassDaysOld").redirect).toBe("/feriados-e-recessos");
+    expect(findRoute("/dias-sem-aula")?.id).toBe("noClassDaysOld");
+    expect(hrefOf("noClassDays")).toBe("/feriados-e-recessos");
     // #747: as telas que viraram abas de Organização, sem item no menu.
     for (const [id, tab] of [["modalities", "modalidades"], ["ageRanges", "faixas-etarias"], ["terms", "termos"], ["texts", "textos"]]) {
       expect(routeById(id).redirect).toBe(`/configuracoes/organizacao?aba=${tab}`);

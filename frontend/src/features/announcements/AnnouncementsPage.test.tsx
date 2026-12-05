@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -107,6 +107,19 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect(within(scheduled).getAllByText("—")).toHaveLength(2);
     expect(calls.at(-1)!.get("sort")).toBe("date,desc");
     expect(screen.getAllByRole("link", { name: "Novo comunicado" })[0]).toHaveAttribute("href", "/comunicados/novo");
+  });
+
+  it("CA15 (issue 657): o aviso automático do feriado, sem autor, mostra Sistema na coluna e no cartão do agendado", async () => {
+    const auto = item({ id: "a3", title: "Feriado: Tiradentes", type: "NO_CLASS_DAY", author: null, target: { kind: "CLASSES", id: null, name: "Jiu-Jitsu Adulto" }, status: "SCHEDULED", recipients: null, reads: 0 });
+    setup(() => HttpResponse.json({ items: [auto], page: 1, size: 25, total: 1 }));
+    await ready();
+    await screen.findAllByText("Feriado: Tiradentes");
+    expect(within(tableRow("Feriado: Tiradentes")).getByText("Sistema")).toBeInTheDocument();
+    cleanup();
+    setDeviceNarrow(true);
+    setup(() => HttpResponse.json({ items: [auto], page: 1, size: 25, total: 1 }));
+    await ready();
+    expect((await screen.findAllByText(/Sistema/)).length).toBeGreaterThan(0);
   });
 
   it("Issue 658 CA3: o agendado tem o menu \"⋯\" só com Cancelar; o enviado não tem menu; não há Editar", async () => {

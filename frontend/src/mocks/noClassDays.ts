@@ -54,13 +54,26 @@ export function nextHolidays(today: string): MockHoliday[] {
   return all.filter((h) => h.date >= today && h.date < end).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// Nomes fixos do simulado (os da tela vêm do pt-BR), como o servidor grava no motivo do feriado.
+export const HOLIDAY_NAMES: Record<string, string> = {
+  NEW_YEAR: "Confraternização Universal",
+  GOOD_FRIDAY: "Sexta-feira Santa",
+  TIRADENTES: "Tiradentes",
+  LABOUR_DAY: "Dia do Trabalho",
+  INDEPENDENCE: "Independência do Brasil",
+  APARECIDA: "Nossa Senhora Aparecida",
+  ALL_SOULS: "Finados",
+  REPUBLIC: "Proclamação da República",
+  BLACK_AWARENESS: "Consciência Negra",
+  CHRISTMAS: "Natal",
+};
+
 export interface DayBody {
   unitIds?: string[];
   startsOn?: string;
   endsOn?: string;
   reason?: string;
   reasonText?: string;
-  holiday?: boolean;
   classIds?: string[];
   notice?: { mode?: string; sendAt?: string };
 }
@@ -82,7 +95,8 @@ export function validateDay(b: DayBody, today: string, full: boolean): { field: 
     if (b.notice.mode === "SCHEDULED") {
       const at = Date.parse(b.notice.sendAt ?? "");
       if (Number.isNaN(at)) return { field: "notice", message: "sendAt obrigatório para aviso agendado" };
-      if (at <= Date.now() || at >= new Date(`${b.startsOn}T00:00:00`).getTime()) return { field: "notice", message: "sendAt precisa ser futuro e antes do início do dia" };
+      // RF-AGE-05 (issue 657): até 24 horas antes do início do dia.
+      if (at <= Date.now() || at > new Date(`${b.startsOn}T00:00:00`).getTime() - 86_400_000) return { field: "notice", message: "sendAt precisa ser futuro e até 24 horas antes do início do dia" };
     }
   }
   return null;

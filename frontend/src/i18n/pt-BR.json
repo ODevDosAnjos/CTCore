@@ -534,7 +534,7 @@
         "label": "Agenda: editar e cancelar aula"
       },
       "noClassDays": {
-        "label": "Feriados e recessos"
+        "label": "Feriados e Recessos"
       },
       "graduation": {
         "label": "Graduação: registrar"
@@ -1232,7 +1232,7 @@
   },
   "agenda": {
     "title": "Agenda",
-    "noClassDays": "Dias sem aula",
+    "noClassDays": "Feriados e Recessos",
     "weekSwitch": "Semana exibida",
     "legend": "Modalidades",
     "experimental_one": "{{count}} experimental",
@@ -1422,6 +1422,13 @@
     },
     "panel": {
       "back": "Voltar à agenda",
+      "teachAnyway": "Dar Aula Mesmo Assim",
+      "teachAnywayDone": "A aula voltou para Agendada.",
+      "teachAnywayErrors": {
+        "409": "A aula já terminou ou não está mais cancelada pelo feriado. Nada foi salvo.",
+        "403": "Você não tem permissão para isto. Nada foi salvo.",
+        "generic": "Não foi possível voltar a aula. Tente de novo. Nada foi salvo."
+      },
       "whenLine": "{{day}}, {{date}} · {{from}}–{{to}} · {{unit}}",
       "createdBy": "Criado por",
       "head": "Titular da turma",
@@ -1458,13 +1465,11 @@
     }
   },
   "noClassDays": {
-    "title": "Dias sem aula",
+    "title": "Feriados e Recessos",
     "unit": "Unidade",
-    "new": "Novo dia sem aula",
-    "ignoredDone": "Feriado ignorado nesta unidade.",
-    "ignoreFailed": "Não foi possível ignorar o feriado. Tente de novo.",
-    "undone": "Dia sem aula desfeito.",
-    "saved": "Dia sem aula salvo.",
+    "new": "Novo Recesso",
+    "undone": "Recesso desfeito.",
+    "saved": "Recesso salvo.",
     "weekdays": {
       "1": "segunda",
       "2": "terça",
@@ -1474,24 +1479,21 @@
       "6": "sábado",
       "7": "domingo"
     },
-    "suggestions": {
-      "title": "Feriados sugeridos",
-      "titleMobile": "Feriados para confirmar",
+    "holidaysSection": {
+      "title": "Feriados",
       "date": "Data",
       "holiday": "Feriado",
-      "affected": "Aulas afetadas",
-      "actions": "Ações",
-      "systemSuggestion": "sugestão do sistema",
-      "confirm": "Confirmar",
-      "confirmLabel": "Confirmar {{name}}, {{date}}",
-      "ignore": "Ignorar",
-      "ignoreLabel": "Ignorar {{name}}, {{date}}",
-      "confirmed": "Confirmado",
-      "undo": "Desfazer",
-      "undoLabel": "Desfazer {{name}}, {{date}}",
+      "affectedColumn": "Aulas Afetadas",
       "affected_zero": "Nenhuma aula",
       "affected_one": "{{count}} aula",
-      "affected_other": "{{count}} aulas"
+      "affected_other": "{{count}} aulas",
+      "unnamed": "Feriado",
+      "skip": "Não Avisar",
+      "skipLabel": "Não avisar {{name}}, {{date}}",
+      "skipped": "O feriado não será avisado.",
+      "skipFailed": "Não foi possível mudar o aviso. Tente de novo. Nada foi salvo.",
+      "lessons": "Ver Aulas",
+      "lessonsLabel": "Ver as aulas de {{name}}, {{date}}"
     },
     "holidays": {
       "NEW_YEAR": "Confraternização Universal",
@@ -1506,7 +1508,7 @@
       "CHRISTMAS": "Natal"
     },
     "list": {
-      "title": "Lançados",
+      "title": "Recessos e Outros Dias",
       "date": "Data ou período",
       "reason": "Motivo",
       "classes": "Turmas",
@@ -1530,21 +1532,20 @@
       "scheduledOn": "Agendado para {{date}}"
     },
     "origins": {
-      "HOLIDAY": "Feriado sugerido",
       "COORDINATOR": "Coordenador",
       "UNIT": "Unidade",
       "COORDINATOR_BATCH": "Coordenador ({{count}} unidades)"
     },
     "noticeStatus": {
-      "NOT_NOTIFIED": "Ainda não avisado",
+      "NOT_NOTIFIED": "Não avisado",
       "SCHEDULED": "Agendado para {{date}}",
       "SENT": "Enviado"
     },
-    "emptyTitle": "Nenhum dia sem aula",
-    "emptyText": "Quando a unidade tiver um feriado ou recesso, lance o dia aqui.",
+    "emptyTitle": "Nenhum feriado ou recesso",
+    "emptyText": "Quando a unidade tiver um recesso, lance-o aqui.",
     "dialog": {
-      "titleNew": "Novo dia sem aula",
-      "titleEdit": "Editar dia sem aula",
+      "titleNew": "Novo Recesso",
+      "titleEdit": "Editar Recesso",
       "units": "Unidades",
       "unitsHelp": "Só o Coordenador lança para várias unidades; cada unidade pode desfazer o seu",
       "unit": "Unidade: {{name}}",
@@ -1570,31 +1571,31 @@
       "previewRetry": "Tentar de novo",
       "noticeLegend": "Quando avisar",
       "notices": {
-        "NOW": "Agora",
+        "NOW": "Avisar Agora",
         "SCHEDULED": "Agendar",
-        "NONE": "Não avisar agora"
+        "NONE": "Não Avisar"
       },
       "scheduledAt": "Em {{date}}, às {{time}}",
       "sendAt": "Enviar em",
       "sendAtRequired": "Informe a data e a hora do aviso.",
-      "noticeHelp": "O envio chega com as comunicações; por enquanto a escolha fica registrada.",
-      "save": "Lançar dia sem aula",
-      "saveEdit": "Salvar alterações",
+      "sendAtWindow": "O aviso precisa sair até 24 horas antes do início.",
+      "save": "Lançar",
+      "saveEdit": "Salvar",
       "saving": "Salvando…",
       "errors": {
         "400": "Algum dado está errado. Confira os campos. Nada foi gravado.",
         "403": "Você não tem permissão para isto. Nada foi gravado.",
         "404": "Unidade ou turma não encontrada. Nada foi gravado.",
-        "409": "Já existe um dia sem aula neste período, ou o dia já começou. Nada foi gravado.",
+        "409": "Já existe recesso neste período, ou o dia já começou. Nada foi salvo.",
         "422": "Alguma turma não pode ser usada. Nada foi gravado.",
         "generic": "Não foi possível salvar. Tente de novo. Nada foi gravado."
       }
     },
     "undoDialog": {
-      "title": "Desfazer dia sem aula",
-      "summary": "O dia {{period}} ({{reason}}) deixa de existir e as aulas que ele cancelou voltam para Agendada. Aula cancelada à mão continua cancelada. A mensalidade não muda.",
+      "title": "Desfazer Recesso",
+      "summary": "As aulas canceladas por este recesso voltam a Agendada.",
       "notify": "Avisar as turmas",
-      "confirm": "Desfazer dia",
+      "confirm": "Desfazer",
       "errors": {
         "403": "Você não tem permissão para isto. Nada foi alterado.",
         "404": "Este dia não existe mais. Nada foi alterado.",
@@ -2781,7 +2782,7 @@
       "home": "Início",
       "agenda": "Agenda",
       "classes": "Turmas",
-      "noClassDays": "Dias sem aula",
+      "noClassDays": "Feriados e Recessos",
       "graduation": "Graduação",
       "trialClasses": "Aulas experimentais",
       "announcements": "Comunicados",

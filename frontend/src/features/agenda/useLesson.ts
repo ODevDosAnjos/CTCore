@@ -13,6 +13,8 @@ export interface LessonDetail extends AgendaLesson {
   followingEdited: number;
   followingCount: number;
   followingUntil: string | null;
+  /** RN-AGE-09: aula cancelada pelo feriado que ainda não terminou, para quem tem "Feriados e recessos" na unidade. */
+  canTeachAnyway: boolean;
   /** Conta que criou a aula avulsa; nulo na aula da turma e na avulsa sem conta (a tela escreve "Sistema"). */
   createdBy?: AgendaLesson["teacher"] | null;
 }

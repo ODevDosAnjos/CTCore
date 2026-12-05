@@ -72,7 +72,7 @@ describe("PermissionsTablePage", () => {
     expect(groups.reduce((n, g) => n + within(g).getAllByRole("row").length - 1, 0)).toBe(30);
     expect(within(groups[0]).getByRole("rowheader", { name: "Aulas experimentais" })).toBeInTheDocument();
     expect(within(groups[1]).getByRole("rowheader", { name: "Estorno, renegociação, cancelar cobrança" })).toBeInTheDocument();
-    expect(within(groups[2]).getByRole("rowheader", { name: "Feriados e recessos" })).toBeInTheDocument();
+    expect(within(groups[2]).getByRole("rowheader", { name: "Feriados e Recessos" })).toBeInTheDocument();
     expect(within(groups[5]).getByRole("rowheader", { name: "Assinatura e faturas" })).toBeInTheDocument();
   });
 

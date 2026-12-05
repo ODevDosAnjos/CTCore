@@ -79,7 +79,8 @@ export const routes: AppRoute[] = [
   sub("teacherRecord", "/agenda/aulas/:id/alunos/:studentId", "agenda", "AGENDA_VIEW", { parent: "agenda", roles: ["TEACHER"] }),
   m("classes", "/turmas", "CLASSES_MANAGE", "operation", "LayoutGrid"),
   sub("classPanel", "/turmas/:id", "classes", "CLASSES_MANAGE", { parent: "classes" }),
-  m("noClassDays", "/dias-sem-aula", "NO_CLASS_DAYS", "operation", "CalendarOff"),
+  m("noClassDays", "/feriados-e-recessos", "NO_CLASS_DAYS", "operation", "CalendarOff"),
+  sub("noClassDaysOld", "/dias-sem-aula", "noClassDays", "NO_CLASS_DAYS", { redirect: "/feriados-e-recessos" }),
   m("graduation", "/graduacao", "GRADUATION", "operation", "Award", "off"),
   m("trialClasses", "/aulas-experimentais", "TRIAL_CLASSES", "operation", "Ticket", "off"),
 

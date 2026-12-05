@@ -9,7 +9,8 @@ export interface AnnouncementItem {
   target: { kind: "CLASS" | "CLASSES" | "MODALITY" | "UNIT" | "ORGANIZATION"; id: string | null; name: string | null };
   title: string;
   type: AnnouncementType;
-  author: string;
+  /** Nulo no aviso automático do sistema (RNF-46): a tela escreve "Sistema". */
+  author: string | null;
   status: "SCHEDULED" | "SENT";
   recipients: number | null;
   reads: number;

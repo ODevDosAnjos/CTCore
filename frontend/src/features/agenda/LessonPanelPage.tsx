@@ -20,6 +20,8 @@ import { CorrectTeacherDialog } from "./CorrectTeacherDialog";
 import { EditLessonDialog, type EditSaved } from "./EditLessonDialog";
 import { cancelReasonText, lessonName } from "./LessonCard";
 import { useLesson, type LessonDetail } from "./useLesson";
+import { teachAnyway } from "./useLessonActions";
+import { ApiError } from "@/lib/api";
 
 // Só http e https viram link (como o painel da turma).
 function safeLink(link: string | null) {
@@ -93,6 +95,19 @@ function Panel({ lesson, onChanged, onNotice }: { lesson: LessonDetail; onChange
   };
   const { search } = useLocation();
   const [dialog, setDialog] = useState<"edit" | "correct" | "cancel">();
+  const [teaching, setTeaching] = useState(false);
+  // RN-AGE-09: a aula cancelada pelo feriado volta a Agendada; o servidor tira a turma do aviso ainda não enviado.
+  async function teach() {
+    setTeaching(true);
+    try {
+      await teachAnyway(lesson.id);
+      saved("agenda.panel.teachAnywayDone")();
+    } catch (e) {
+      toast.error(t(`agenda.panel.teachAnywayErrors.${e instanceof ApiError && [403, 409].includes(e.status) ? e.status : "generic"}`));
+    } finally {
+      setTeaching(false);
+    }
+  }
   const group = safeLink(lesson.groupLink);
   const cancelled = lesson.status === "CANCELLED";
   const completed = lesson.status === "COMPLETED";
@@ -118,6 +133,11 @@ function Panel({ lesson, onChanged, onNotice }: { lesson: LessonDetail; onChange
       {lesson.canViewClass && lesson.class && (
         <Button variant="secondary" className="order-2 h-11 w-full sm:order-3 sm:w-auto" asChild>
           <Link to={`/turmas/${lesson.class.id}`}>{t("agenda.panel.viewClass")}</Link>
+        </Button>
+      )}
+      {lesson.canTeachAnyway && (
+        <Button variant="secondary" className="order-4 h-11 w-full sm:ml-auto sm:w-auto" loading={teaching} onClick={() => void teach()}>
+          {t("agenda.panel.teachAnyway")}
         </Button>
       )}
       {lesson.canCancel && (

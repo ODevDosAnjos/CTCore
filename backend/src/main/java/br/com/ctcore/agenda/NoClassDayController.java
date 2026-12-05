@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** RF-AGE-05: dias sem aula. A organização é sempre a do vínculo ativo da sessão. */
+/** RF-AGE-05: feriados e recessos. A organização é sempre a do vínculo ativo da sessão. */
 @RestController
 @RequestMapping("/api/v1/no-class-days")
 class NoClassDayController {
@@ -38,7 +38,7 @@ class NoClassDayController {
     NoClassDays.Preview preview(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) List<UUID> unitIds,
             @RequestParam(required = false) String startsOn, @RequestParam(required = false) String endsOn,
             @RequestParam(required = false) List<UUID> classIds) {
-        return days.preview(who, new NoClassDays.Input(unitIds, startsOn, endsOn, null, null, null, classIds, null));
+        return days.preview(who, new NoClassDays.Input(unitIds, startsOn, endsOn, null, null, classIds, null));
     }
 
     @PostMapping
@@ -47,12 +47,11 @@ class NoClassDayController {
         return write.create(who, body, request.getRemoteAddr());
     }
 
-    record IgnoreHoliday(UUID unitId, String date) {}
-
-    @PostMapping("/ignored-holidays")
+    /** R5 (issue 657): "Não avisar" num feriado com aviso ainda não enviado. */
+    @PostMapping("/{id}/skip-notice")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void ignoreHoliday(@AuthenticationPrincipal AccountPrincipal who, @RequestBody IgnoreHoliday body, HttpServletRequest request) {
-        write.ignoreHoliday(who, body.unitId(), body.date(), request.getRemoteAddr());
+    void skipNotice(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
+        write.skipNotice(who, id, request.getRemoteAddr());
     }
 
     @PutMapping("/{id}")

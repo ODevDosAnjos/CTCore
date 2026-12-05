@@ -55,7 +55,7 @@ function RowActions({ row, onCancel }: { row: AnnouncementItem; onCancel: (a: An
 function Card({ row, onCancel }: { row: AnnouncementItem; onCancel: (a: AnnouncementItem) => void }) {
   const { t } = useTranslation();
   const cells = useCells();
-  const line = [cells.cardTarget(row), cells.cardDate(row), row.status === "SCHEDULED" ? row.author : cells.cardReads(row)];
+  const line = [cells.cardTarget(row), cells.cardDate(row), row.status === "SCHEDULED" ? (row.author ?? t("format.system")) : cells.cardReads(row)];
   return (
     <RowCard
       title={
@@ -107,7 +107,7 @@ function Content() {
       ),
     },
     { key: "type", label: t("announcements.columns.type"), sortable: true, render: (a) => <Badge tone="neutral">{t(`announcements.types.${a.type}`)}</Badge> },
-    { key: "author", label: t("announcements.columns.author"), render: (a) => a.author },
+    { key: "author", label: t("announcements.columns.author"), render: (a) => a.author ?? t("format.system") },
     {
       key: "status",
       label: t("announcements.columns.status"),

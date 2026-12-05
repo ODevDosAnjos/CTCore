@@ -10,7 +10,7 @@ export function PortalAnnouncementItem({ item, onOpen }: { item: AnnouncementIte
   const { t } = useTranslation();
   const date = short(item.sentAt);
   const where = item.destination.kind === "CLASS" || item.destination.kind === "CLASSES" ? item.destination.names.join(", ") : item.unit;
-  const support = [item.modality, where, item.author, item.summary].filter(Boolean).join(" · ");
+  const support = [item.modality, where, item.author ?? t("format.system"), item.summary].filter(Boolean).join(" · ");
   const mobile = `${item.modality ?? t("portalAnnouncements.allClasses")} · ${date}`;
   return (
     <li>

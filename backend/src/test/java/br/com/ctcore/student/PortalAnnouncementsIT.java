@@ -134,6 +134,25 @@ class PortalAnnouncementsIT extends PortalTermBase {
     }
 
     @Test
+    @DisplayName("Issue 657 CA15: o aviso automático do feriado (sem autor) chega ao aluno da turma, com autor nulo na lista e ao abrir")
+    void systemAuthor() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno@portal.example");
+        UUID s = student(t, "Aluno Um", "1990-01-01", acc);
+        var e = enroll(t, s, "ACTIVE", 0);
+        UUID many = notice(t, "CLASSES", t.unitId(), null, null, "2026-01-01T12:00:00Z");
+        adminJdbc().update("insert into announcement_class (organization_id, announcement_id, class_id) values (?, ?, ?)", t.orgId(), many, e.klass());
+        adminJdbc().update("update announcement set author_account_id = null where id = ?", many);
+
+        JsonNode view = list(t, acc, Role.STUDENT, "");
+        assertThat(ids(view)).containsExactly(many.toString());
+        assertThat(view.get("items").get(0).get("author").isNull()).isTrue();
+        JsonNode opened = open(t, acc, Role.STUDENT, many, null);
+        assertThat(opened.get("author").isNull()).isTrue();
+        assertThat(opened.get("authorRole").isNull()).isTrue();
+    }
+
+    @Test
     @DisplayName("CA2: fixado no topo, fixado vencido (fuso da unidade) volta à ordem por data; size limita a 50 e pagina com o total")
     void orderAndPaging() throws Exception {
         Tenant t = tenant();

@@ -8,6 +8,7 @@ import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { Calendar, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Link, Outlet, useSearchParams } from "react-router";
+import { hrefOf } from "@/routes";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { addDays, sundayOf, rangeLabel, todayIso, weekDays } from "./agendaDates";
 import { AgendaDayList } from "./AgendaDayList";
@@ -77,7 +78,7 @@ function Content() {
           <>
             {canNoClassDays && (
               <Button asChild variant="outline" className="min-h-11">
-                <Link to="/dias-sem-aula">
+                <Link to={hrefOf("noClassDays")}>
                   <Calendar aria-hidden="true" />
                   {t("agenda.noClassDays")}
                 </Link>
