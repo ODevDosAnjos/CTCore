@@ -58,6 +58,54 @@ async function chooseLink(page: Page, name: RegExp) {
   await expect(modal).toBeHidden();
 }
 
+// RN-MAT-16a (issue 639): com a troca de turma desligada na unidade, a janela mostra "Fale com a academia" com o contato e não envia; o encerramento continua.
+test.describe("pedido desligado na unidade a 360 px", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test("@critical troca de turma desligada mostra o contato e o encerramento ainda envia", async ({ page }) => {
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill("varios@exemplo.com");
+    await page.getByLabel("Senha").fill("segredo123");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await chooseLink(page, /Academia Alfa Gestão · Administrador/);
+    await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+    await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: 10, headTeacherId: ANA, assistantIds: [], groupLink: null });
+    await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE, dueDay: 5 }] });
+    // API de teste: a gestão desliga a troca de turma na unidade (PUT completo, com a versão lida).
+    const saved = await page.evaluate(async (unitId) => {
+      const unit = (await (await fetch(`/api/v1/units/${unitId}`)).json()) as { version: number; settings: { portalRequests: object } };
+      const body = { ...unit, settings: { ...unit.settings, portalRequests: { ...unit.settings.portalRequests, classChange: false } } };
+      return (await fetch(`/api/v1/units/${unitId}`, { method: "PUT", headers: { "Content-Type": "application/json", "If-Match": String(unit.version) }, body: JSON.stringify(body) })).status;
+    }, CENTRO);
+    expect(saved).toBe(200);
+
+    await chooseLink(page, /Academia Alfa Portal · Aluno/);
+    await expect(page).toHaveURL(/\/portal\/termo$/);
+    await page.getByLabel("Li e aceito o termo de matrícula").check();
+    await page.getByRole("button", { name: "Aceitar e continuar" }).click();
+    await page.getByRole("dialog", { name: "Nova modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {});
+    await open(page, "/portal/pedidos");
+    await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
+
+    await page.getByRole("button", { name: "Pedir: Trocar de turma" }).click();
+    const dialog = page.getByRole("dialog", { name: "Pedir troca de turma" });
+    await expect(dialog.getByText("Fale com a academia", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("link", { name: "WhatsApp da unidade" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Enviar pedido" })).toHaveCount(0);
+    await expect(dialog.getByLabel("Nova turma principal *", { exact: true })).toHaveCount(0);
+    expect(await noOverflow(page)).toBe(true);
+    expect(await violations(page)).toEqual([]);
+    await dialog.getByRole("button", { name: "Entendi" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Pedir: Solicitar encerramento" }).click();
+    const closure = page.getByRole("dialog", { name: "Solicitar encerramento" });
+    await closure.getByLabel("Motivo *", { exact: true }).selectOption("FINANCIAL");
+    await closure.getByRole("button", { name: "Enviar pedido" }).click();
+    await expect(page.getByText("Encerramento", { exact: true })).toBeVisible();
+  });
+});
+
 // RF-MAT-04 (#86): o aluno pede pelo portal; a gestão recusa um pedido e aprova outro, que abre a troca já preenchida.
 test.describe("pedidos do portal a 360 px", () => {
   test.use({ viewport: { width: 360, height: 740 } });

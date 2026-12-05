@@ -26,7 +26,7 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { useOrganization } from "@/features/organization/useOrganization";
 import { EMAIL, REMINDER_MAX, coordinate, hoursText, isReminderDay, toBody, toDraft, type Draft, type Problems, type ReminderDayKey } from "./unitDraft";
 import { ABOUT_MAX, isWebLink, openingHoursProblems } from "@/features/organization/publicData";
-import { FEE_KEYS, TEACHER_KEYS, useUnitDetail, type UnitDetail } from "./useUnitSettings";
+import { FEE_KEYS, PORTAL_REQUEST_KEYS, TEACHER_KEYS, useUnitDetail, type UnitDetail } from "./useUnitSettings";
 
 const TABS = ["data", "payments", "reminders", "links", "teacher"] as const;
 type TabId = (typeof TABS)[number];
@@ -35,7 +35,7 @@ type TabId = (typeof TABS)[number];
 const tabOfServerField = (field: string): TabId => {
   if (/^settings\.(dueDay|enrollmentFee|feesCents|pixKey)/.test(field)) return "payments";
   if (field.startsWith("settings.reminder")) return "reminders";
-  return /^settings\.(directoryEnabled|trialLi|selfRegistrationLinkEnabled)/.test(field) ? "links" : "data";
+  return /^settings\.(directoryEnabled|trialLi|selfRegistrationLinkEnabled|portalRequests)/.test(field) ? "links" : "data";
 };
 
 function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useUnitDetail> }) {
@@ -173,6 +173,12 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
       [t("unitSettings.trialLink"), d.trialLinkEnabled, c.trialLinkEnabled, text],
       [t("unitSettings.selfRegistrationLink"), d.selfRegistrationLinkEnabled, c.selfRegistrationLinkEnabled, text],
       [t("unitSettings.links.trialLimit"), d.trialLimit, c.trialLimit, text],
+      ...PORTAL_REQUEST_KEYS.map((k): [string, unknown, unknown, (v: unknown) => string] => [
+        t(`unitSettings.links.portalRequests.conflict.${k}`),
+        d.portalRequests[k],
+        c.portalRequests[k],
+        text,
+      ]),
       [t("unitSettings.about"), d.about.trim(), c.about, text],
       [t("unitSettings.instagram"), d.instagram.trim(), c.instagram, text],
       [t("unitSettings.hours.title"), hoursText(d.hours), hoursText(c.hours), text],

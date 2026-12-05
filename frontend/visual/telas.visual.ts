@@ -649,13 +649,18 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         };
         const oferta = (unitId: string, unit: string) => ({ unitId, unit, modalityId: muay.modalityId, modality: "Muay Thai" });
         const nova = variante === "modalidade";
+        // RN-MAT-16a (issue 639): contato e chaves de cada unidade; no desligado, a Tijuca não recebe troca de turma.
+        const unidade = (unitId: string, unit: string, classChange = true) => ({
+          unitId, unit, phone: "2125550100", whatsapp: "21970001200", email: "contato@academialeao.example", classChange, newModality: true, planChange: true,
+        });
         override({
           method: "get",
           path: `/portal/students/${aluno}/request-options`,
           status: 200,
           body: {
-            modalities: ({ turma: [jiu], plano: [jiu], modalidade: [jiu], bloqueado: [muay] } as Record<string, object[]>)[variante] ?? [jiu, muay],
+            modalities: ({ turma: [jiu], plano: [jiu], modalidade: [jiu], bloqueado: [muay], desligado: [jiu] } as Record<string, object[]>)[variante] ?? [jiu, muay],
             offers: nova ? [oferta("00000000-0000-0000-0000-000000000021", "Tijuca"), oferta("00000000-0000-0000-0000-000000000022", "Barra")] : [{ unitId: "00000000-0000-0000-0000-000000000021", unit: "Tijuca", modalityId: "00000000-0000-0000-0000-000000000108", modality: "Boxe" }],
+            units: [unidade("00000000-0000-0000-0000-000000000022", "Barra"), unidade("00000000-0000-0000-0000-000000000021", "Tijuca", variante !== "desligado")].filter((u) => nova || u.unit === "Tijuca"),
           },
         });
         const pedido = (n: number, over: object) => ({

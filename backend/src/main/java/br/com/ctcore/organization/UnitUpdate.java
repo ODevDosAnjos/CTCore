@@ -45,9 +45,28 @@ public record UnitUpdate(String name, String postalCode, String address, String 
         }
     }
 
+    /**
+     * RN-MAT-16a: pedidos pelo portal ligados na unidade; o encerramento não tem chave. {@code Object} para que valor não booleano
+     * (1, "sim") seja recusado no campo, em vez de convertido pelo Jackson; depois de {@link #validated} cada valor é {@code Boolean}.
+     */
+    public record PortalRequestSwitches(Object classChange, Object newModality, Object planChange) {
+        private static PortalRequestSwitches validated(PortalRequestSwitches p) {
+            String path = "settings.portalRequests";
+            required(path, p);
+            return new PortalRequestSwitches(bool(path + ".classChange", p.classChange()), bool(path + ".newModality", p.newModality()),
+                    bool(path + ".planChange", p.planChange()));
+        }
+
+        private static Boolean bool(String field, Object value) {
+            if (!(required(field, value) instanceof Boolean on)) throw new ApiValidationException(field, "use verdadeiro ou falso");
+            return on;
+        }
+    }
+
     public record Settings(Object dueDay, Boolean enrollmentFeeEnabled, Long enrollmentFeeCents, Map<String, Long> feesCents,
             String pixKey, Reminders reminders, TeacherPermissions teacherPermissions, Boolean directoryEnabled,
-            Boolean trialLinkEnabled, Boolean selfRegistrationLinkEnabled, Boolean remindersEnabled, Integer remindersHour, Integer trialLimit) {
+            Boolean trialLinkEnabled, Boolean selfRegistrationLinkEnabled, Boolean remindersEnabled, Integer remindersHour, Integer trialLimit,
+            PortalRequestSwitches portalRequests) {
 
         Settings validated() {
             boolean remindersOn = required("settings.remindersEnabled", remindersEnabled);
@@ -80,7 +99,8 @@ public record UnitUpdate(String name, String postalCode, String address, String 
             if (limit < 1 || limit > 3) throw new ApiValidationException("settings.trialLimit", "use um valor de 1 a 3");
             return new Settings(due, feeOn, enrollment, fees, pix, checked, teacher, required("settings.directoryEnabled", directoryEnabled),
                     required("settings.trialLinkEnabled", trialLinkEnabled),
-                    required("settings.selfRegistrationLinkEnabled", selfRegistrationLinkEnabled), remindersOn, hour, limit);
+                    required("settings.selfRegistrationLinkEnabled", selfRegistrationLinkEnabled), remindersOn, hour, limit,
+                    PortalRequestSwitches.validated(portalRequests));
         }
     }
 

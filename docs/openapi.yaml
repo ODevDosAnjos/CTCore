@@ -3893,7 +3893,8 @@ paths:
       summary: O que o aluno pode pedir (RF-MAT-04). Responsável e Aluno.
       description: |
         Modalidades ativas do aluno com a turma e o plano atuais, as turmas e os planos que podem ser pedidos (ativos, da mesma unidade e modalidade, menos os atuais)
-        e `closureRequestedAt` quando há pedido de encerramento aberto; mais as ofertas (unidade e modalidade) que ele ainda não tem. Lê qualquer responsável ligado.
+        e `closureRequestedAt` quando há pedido de encerramento aberto; mais as ofertas (unidade e modalidade) que ele ainda não tem; e, em `units`, o contato e as
+        chaves dos pedidos de cada unidade delas (RN-MAT-16a). Lê qualquer responsável ligado.
         Aluno não ligado à conta ou de outra organização: 404. Com termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -3929,7 +3930,9 @@ paths:
         Nunca altera matrícula, turma, plano, vencimento nem cobrança; só o pedido de encerramento deixa a modalidade "Encerramento solicitado" e sem nova cobrança
         (RN-MAT-18). Dados inválidos (tipo, motivo fora da lista, turma ou plano de outra unidade ou modalidade, plano com `available=false` (campo `targetPlanId`), igual ao atual, modalidade já ativa, mensagem acima de 500
         caracteres): 400 `VALIDATION_ERROR` com o campo, sem gravar. Pedido igual ainda aberto (mesma modalidade e tipo; ou troca de turma e de plano com encerramento aberto):
-        409 `REQUEST_ALREADY_OPEN`. Responsável não financeiro do menor: 403; aluno não ligado à conta ou de outra organização: 404; termo pendente: 403 `TERM_PENDING`.
+        409 `REQUEST_ALREADY_OPEN`. Troca de turma, nova modalidade ou troca de plano com a chave do tipo desligada na unidade do pedido (a da modalidade; na nova
+        modalidade, a de destino; RN-MAT-16a): 409 `PORTAL_REQUEST_DISABLED`, sem gravar. O encerramento não tem chave.
+        Responsável não financeiro do menor: 403; aluno não ligado à conta ou de outra organização: 404; termo pendente: 403 `TERM_PENDING`.
         Grava `portal_request.created` (sem o texto livre) e avisa a gestão (`PORTAL_REQUEST`; no encerramento também `CLOSURE_REQUEST`).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4517,6 +4520,7 @@ components:
             - MODALITY_NOT_ACTIVE
             - REQUEST_ALREADY_OPEN
             - REQUEST_NOT_OPEN
+            - PORTAL_REQUEST_DISABLED
             - ALREADY_IN_CATALOG
             - AGE_RANGE_NAME_TAKEN
             - TERMS_VERSION_CONFLICT
@@ -5903,7 +5907,7 @@ components:
     UnitSettingsView:
       type: object
       required: [dueDay, enrollmentFeeEnabled, enrollmentFeeCents, feesCents, pixKey, paymentAccount, reminders, teacherPermissions,
-        directoryEnabled, trialLinkEnabled, selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit]
+        directoryEnabled, trialLinkEnabled, selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit, portalRequests]
       properties:
         dueDay: { type: integer, minimum: 5, maximum: 28, description: 'RN-COB-01: o dia de vencimento único da unidade (padrão 10).' }
         enrollmentFeeEnabled: { type: boolean }
@@ -5919,6 +5923,7 @@ components:
         remindersEnabled: { type: boolean }
         remindersHour: { type: integer, minimum: 0, maximum: 23, description: Hora cheia de envio dos lembretes (hora da unidade). }
         trialLimit: { type: integer, minimum: 1, maximum: 3, description: Limite de aulas experimentais por pessoa nesta unidade (RN-AEX-02). }
+        portalRequests: { $ref: '#/components/schemas/PortalRequestSwitches' }
     UnitDetail:
       type: object
       required: [id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, whatsapp, cnpj, legalName, active, timezone, settings, version, lastChange,
@@ -5957,7 +5962,7 @@ components:
     UnitUpdateSettings:
       type: object
       required: [dueDay, enrollmentFeeEnabled, feesCents, reminders, teacherPermissions, directoryEnabled, trialLinkEnabled,
-        selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit]
+        selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit, portalRequests]
       properties:
         dueDay: { type: integer, minimum: 5, maximum: 28, description: 'RN-COB-01: o dia de vencimento único da unidade (padrão 10).' }
         enrollmentFeeEnabled: { type: boolean }
@@ -5972,6 +5977,15 @@ components:
         remindersEnabled: { type: boolean }
         remindersHour: { type: integer, minimum: 0, maximum: 23, description: Hora cheia de envio dos lembretes (hora da unidade). }
         trialLimit: { type: integer, minimum: 1, maximum: 3, description: Limite de aulas experimentais por pessoa nesta unidade (RN-AEX-02). }
+        portalRequests: { $ref: '#/components/schemas/PortalRequestSwitches' }
+    PortalRequestSwitches:
+      type: object
+      description: 'RN-MAT-16a: pedidos pelo portal ligados na unidade (padrão: todos). O encerramento não tem chave. No PUT, as três são obrigatórias; ausente ou não booleana, 400 em `settings.portalRequests` ou `settings.portalRequests.<chave>`.'
+      required: [classChange, newModality, planChange]
+      properties:
+        classChange: { type: boolean, description: Troca de turma. }
+        newModality: { type: boolean, description: Nova modalidade. }
+        planChange: { type: boolean, description: Troca de plano. }
     UnitUpdate:
       type: object
       required: [name, settings]
@@ -7653,10 +7667,23 @@ components:
         modality: { type: string }
     PortalRequestOptions:
       type: object
-      required: [modalities, offers]
+      required: [modalities, offers, units]
       properties:
         modalities: { type: array, items: { $ref: '#/components/schemas/PortalRequestModality' } }
         offers: { type: array, items: { $ref: '#/components/schemas/PortalRequestOffer' }, description: "Unidade e modalidade ofertadas que o aluno ainda não tem ativa." }
+        units: { type: array, items: { $ref: '#/components/schemas/PortalRequestUnit' }, description: "Uma linha por unidade das modalidades e das ofertas, por nome: contato e chaves dos pedidos (RN-MAT-16a)." }
+    PortalRequestUnit:
+      type: object
+      required: [unitId, unit, phone, whatsapp, email, classChange, newModality, planChange]
+      properties:
+        unitId: { type: string, format: uuid }
+        unit: { type: string }
+        phone: { type: string, nullable: true }
+        whatsapp: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        classChange: { type: boolean, description: Troca de turma ligada na unidade. }
+        newModality: { type: boolean, description: Nova modalidade ligada na unidade. }
+        planChange: { type: boolean, description: Troca de plano ligada na unidade. }
     PortalRequestRefuseInput:
       type: object
       required: [reason]

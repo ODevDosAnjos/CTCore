@@ -115,6 +115,31 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
     expect((await send("GET", `/portal/students/00000000-0000-0000-0000-000000000702/requests`)).status).toBe(404);
   });
 
+  it("RN-MAT-16a: com as três chaves desligadas na unidade, os três pedidos dão 409 PORTAL_REQUEST_DISABLED, units traz contato e chaves e o encerramento passa", async () => {
+    const { row, klass, plan } = await setup();
+    await login("ana@exemplo.com");
+    const unit = await (await send("GET", `/units/${CENTRO}`)).json();
+    const off = { classChange: false, newModality: false, planChange: false };
+    const saved = await fetch(`/api/v1/units/${CENTRO}`, { method: "PUT", headers: { ...json, "If-Match": String(unit.version) }, body: JSON.stringify({ ...unit, settings: { ...unit.settings, portalRequests: off } }) });
+    expect(saved.status).toBe(200);
+    await login("varios@exemplo.com", STUDENT_LINK);
+    const options = await (await send("GET", `/portal/students/${ADULT}/request-options`)).json();
+    expect(Object.keys(options.units[0]).sort()).toEqual(required("PortalRequestUnit"));
+    expect(options.units).toEqual([expect.objectContaining({ unitId: CENTRO, phone: expect.any(String), ...off })]);
+    for (const body of [
+      { kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: klass },
+      { kind: "PLAN_CHANGE", modalityRowId: row, targetPlanId: plan },
+      { kind: "NEW_MODALITY", targetUnitId: CENTRO, targetModalityId: BOXE },
+    ]) {
+      const refused = await send("POST", `/portal/students/${ADULT}/requests`, body);
+      expect(refused.status).toBe(409);
+      expect((await refused.json()).code).toBe("PORTAL_REQUEST_DISABLED");
+    }
+    expect(await (await send("GET", `/portal/students/${ADULT}/requests`)).json()).toEqual([]);
+    expect(openapi.components.schemas.Error.properties.code.enum).toContain("PORTAL_REQUEST_DISABLED");
+    expect((await send("POST", `/portal/students/${ADULT}/requests`, { kind: "CLOSURE", modalityRowId: row, reason: "FINANCIAL" })).status).toBe(201);
+  });
+
   it("encerramento aberto marca a modalidade, trava troca de turma e de plano, e a gestão encerra", async () => {
     const { row, klass, plan } = await setup();
     expect((await send("POST", `/portal/students/${ADULT}/requests`, { kind: "CLOSURE", modalityRowId: row, reason: "FINANCIAL" })).status).toBe(201);

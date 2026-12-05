@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.organization.UnitUpdate.DueReminder;
+import br.com.ctcore.organization.UnitUpdate.PortalRequestSwitches;
 import br.com.ctcore.organization.UnitUpdate.Reminder;
 import br.com.ctcore.organization.UnitUpdate.Reminders;
 import br.com.ctcore.organization.UnitUpdate.Settings;
@@ -18,6 +19,8 @@ import org.junit.jupiter.api.Test;
 
 /** RF-ORG-04: validações do corpo do PUT /units/{id}, sem banco. */
 class UnitUpdateValidationTest {
+    private static final PortalRequestSwitches ON = new PortalRequestSwitches(true, true, true);
+
     private static Map<String, Long> fees() {
         Map<String, Long> m = new LinkedHashMap<>();
         UnitUpdate.FEE_COLUMNS.keySet().forEach(k -> m.put(k, 0L));
@@ -30,7 +33,7 @@ class UnitUpdateValidationTest {
 
     private static Settings settings() {
         return new Settings(10, false, 0L, fees(), null, four(true, 3, 3, 10), new TeacherPermissions(true, true, true, true, false),
-                false, true, true, true, 9, 2);
+                false, true, true, true, 9, 2, ON);
     }
 
     private static UnitUpdate valid(UnaryOperator<Settings> change) {
@@ -86,7 +89,7 @@ class UnitUpdateValidationTest {
 
     private static Settings with(Settings s, Object due, boolean feeOn, Long fee, Map<String, Long> fees, String pix, Reminders reminders,
             TeacherPermissions teacher, Boolean directory) {
-        return new Settings(due, feeOn, fee, fees, pix, reminders, teacher, directory, true, true, true, 9, 2);
+        return new Settings(due, feeOn, fee, fees, pix, reminders, teacher, directory, true, true, true, 9, 2, s.portalRequests());
     }
 
     @Test
@@ -204,14 +207,14 @@ class UnitUpdateValidationTest {
     void reminderSwitch() {
         for (int ok : new int[] {0, 23}) {
             assertThat(valid(s -> new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
-                    false, ok, 2)).validated().settings().remindersHour()).isEqualTo(ok);
+                    false, ok, 2, s.portalRequests())).validated().settings().remindersHour()).isEqualTo(ok);
         }
         for (Integer bad : new Integer[] {24, -1, null}) {
             refuses(valid(s -> new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
-                    true, bad, 2)), "settings.remindersHour");
+                    true, bad, 2, s.portalRequests())), "settings.remindersHour");
         }
         refuses(valid(s -> new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
-                null, 9, 2)), "settings.remindersEnabled");
+                null, 9, 2, s.portalRequests())), "settings.remindersEnabled");
     }
 
     @Test
@@ -225,7 +228,22 @@ class UnitUpdateValidationTest {
         }
     }
 
+    private static Settings switches(Settings s, PortalRequestSwitches p) {
+        return new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, 2, p);
+    }
+
+    @Test
+    @DisplayName("RN-MAT-16a CA7: chaves dos pedidos pelo portal ausentes ou não booleanas apontam o campo; três booleanos passam")
+    void portalRequests() {
+        var off = new PortalRequestSwitches(true, false, true);
+        assertThat(valid(s -> switches(s, off)).validated().settings().portalRequests()).isEqualTo(off);
+        refuses(valid(s -> switches(s, null)), "settings.portalRequests");
+        refuses(valid(s -> switches(s, new PortalRequestSwitches(null, true, true))), "settings.portalRequests.classChange");
+        refuses(valid(s -> switches(s, new PortalRequestSwitches(true, 1, true))), "settings.portalRequests.newModality");
+        refuses(valid(s -> switches(s, new PortalRequestSwitches(true, true, "sim"))), "settings.portalRequests.planChange");
+    }
+
     private static Settings limited(Settings s, Integer limit) {
-        return new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, limit);
+        return new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, limit, s.portalRequests());
     }
 }

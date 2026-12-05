@@ -23,6 +23,21 @@ describe("UnitLinksTab (R7)", () => {
     expect(screen.queryByText("Ligado")).not.toBeInTheDocument();
   });
 
+  it("RN-MAT-16a: as três chaves dos pedidos pelo portal ligam e desligam no rascunho; o encerramento não tem chave", async () => {
+    const user = userEvent.setup();
+    const { draft } = renderTab(tab);
+    expect(screen.getByRole("heading", { name: "Pedidos pelo portal" })).toBeInTheDocument();
+    expect(screen.getByText(/O pedido de encerramento fica sempre disponível/)).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: /encerramento/i })).not.toBeInTheDocument();
+    for (const [name, key] of [["Troca de turma", "classChange"], ["Nova modalidade", "newModality"], ["Troca de plano", "planChange"]] as const) {
+      const toggle = screen.getByRole("switch", { name });
+      expect(toggle).toBeChecked();
+      await user.click(toggle);
+      expect(draft().portalRequests[key]).toBe(false);
+    }
+    expect(draft().portalRequests).toEqual({ classChange: false, newModality: false, planChange: false });
+  });
+
   it("RNF-57: sem Copiar link, QR code, PDF nem diretório (ainda não existem)", () => {
     renderTab(tab);
     expect(screen.queryByText(/Copiar link|QR code PNG|PDF para imprimir|Diretório de academias/)).not.toBeInTheDocument();

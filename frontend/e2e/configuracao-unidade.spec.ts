@@ -104,6 +104,27 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(390);
 });
 
+// RN-MAT-16a (issue 639): na aba Divulgação, desligar a troca de turma, salvar e reabrir mostra o que foi salvo; dentro da moldura e sem rolar a 360 px.
+test("@critical pedidos pelo portal da unidade: desligar a troca de turma, salvar e reabrir", async ({ page }) => {
+  await loginAs(page, "ana@exemplo.com");
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await open(page, `${UNIT}?aba=links`);
+  await expect(page.getByRole("navigation").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pedidos pelo portal" })).toBeVisible();
+  await page.getByRole("switch", { name: "Troca de turma" }).click();
+  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
+
+  await open(page, "/");
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await open(page, `${UNIT}?aba=links`);
+  await expect(page.getByRole("switch", { name: "Troca de turma" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Nova modalidade" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Troca de plano" })).toBeChecked();
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
+});
+
 // Issue 627 (RF-ORG-04): na aba Dados, horário com dois períodos, apresentação e envio da capa com o corte 4:3; tudo dentro da moldura e a 360 px.
 test("@critical configurações da unidade: horário, apresentação e foto de capa na aba Dados", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");

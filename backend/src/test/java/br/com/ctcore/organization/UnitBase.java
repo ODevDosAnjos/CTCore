@@ -54,6 +54,7 @@ abstract class UnitBase extends OrganizationBase {
         s.put("directoryEnabled", false).put("trialLinkEnabled", true).put("selfRegistrationLinkEnabled", true);
         s.put("remindersEnabled", true).put("remindersHour", 9);
         s.put("trialLimit", 2);
+        s.putObject("portalRequests").put("classChange", true).put("newModality", true).put("planChange", true);
         return n;
     }
 

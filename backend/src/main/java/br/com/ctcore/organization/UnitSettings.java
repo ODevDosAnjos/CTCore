@@ -49,7 +49,10 @@ public class UnitSettings {
     public record Settings(int dueDay, boolean enrollmentFeeEnabled, long enrollmentFeeCents, Map<String, Long> feesCents,
             String pixKey, PaymentAccount paymentAccount, Reminders reminders, TeacherPermissions teacherPermissions,
             boolean directoryEnabled, boolean trialLinkEnabled, boolean selfRegistrationLinkEnabled, boolean remindersEnabled,
-            int remindersHour, int trialLimit) {}
+            int remindersHour, int trialLimit, PortalRequests portalRequests) {}
+
+    /** RN-MAT-16a: pedidos pelo portal ligados na unidade. */
+    public record PortalRequests(boolean classChange, boolean newModality, boolean planChange) {}
 
     /** #627 (D7): foto da unidade; {@code id} é o nome do arquivo sem extensão e {@code url} a URL assinada temporária. */
     public record Photo(String id, String url, @JsonIgnore String file) {
@@ -87,7 +90,7 @@ public class UnitSettings {
                    s.reminder_before_days, s.reminder_due_enabled, s.reminder_after_first_enabled, s.reminder_after_first_days,
                    s.reminder_after_second_enabled, s.reminder_after_second_days,
                    u.about as unit_about, u.instagram as unit_instagram, u.opening_hours::text as unit_hours, u.cover_photo as unit_cover,
-                   u.photos as unit_photos
+                   u.photos as unit_photos, s.portal_class_change_enabled, s.portal_new_modality_enabled, s.portal_plan_change_enabled
             from unit u join unit_settings s on s.unit_id = u.id and s.organization_id = u.organization_id
             """.formatted(String.join(", ", UnitUpdate.FEE_COLUMNS.values().stream().map(c -> "s." + c).toList()));
 
@@ -166,7 +169,9 @@ public class UnitSettings {
                         reminder_after_first_enabled = :firstOn, reminder_after_first_days = :firstDays,
                         reminder_after_second_enabled = :secondOn, reminder_after_second_days = :secondDays,
                         directory_enabled = :directory, trial_link_enabled = :trial, self_registration_link_enabled = :self,
-                        reminders_enabled = :remOn, reminders_hour = :remHour, trial_limit = :trialLimit"""
+                        reminders_enabled = :remOn, reminders_hour = :remHour, trial_limit = :trialLimit,
+                        portal_class_change_enabled = :portalClass, portal_new_modality_enabled = :portalModality,
+                        portal_plan_change_enabled = :portalPlan"""
                     + fees + " where unit_id = :id")
                     .param("due", s.dueDay()).param("feeOn", s.enrollmentFeeEnabled()).param("fee", s.enrollmentFeeCents())
                     .param("pixKey", s.pixKey()).param("beforeOn", s.reminders().before().enabled()).param("beforeDays", s.reminders().before().days())
@@ -175,7 +180,9 @@ public class UnitSettings {
                     .param("secondOn", s.reminders().afterSecond().enabled()).param("secondDays", s.reminders().afterSecond().days())
                     .param("teacher", literal(teacher(s.teacherPermissions())))
                     .param("directory", s.directoryEnabled()).param("trial", s.trialLinkEnabled())
-                    .param("self", s.selfRegistrationLinkEnabled()).param("remOn", s.remindersEnabled()).param("remHour", s.remindersHour()).param("trialLimit", s.trialLimit()).param("id", unitId);
+                    .param("self", s.selfRegistrationLinkEnabled()).param("remOn", s.remindersEnabled()).param("remHour", s.remindersHour()).param("trialLimit", s.trialLimit()).param("id", unitId)
+                    .param("portalClass", s.portalRequests().classChange()).param("portalModality", s.portalRequests().newModality())
+                    .param("portalPlan", s.portalRequests().planChange());
             for (var fee : s.feesCents().entrySet()) statement = statement.param(fee.getKey(), fee.getValue());
             statement.update();
             UnitDetail after = load(unitId).orElseThrow();
@@ -252,7 +259,9 @@ public class UnitSettings {
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_CONTACTS)],
                         teacher[PermissionTable.teacherFlag(Permission.TRIAL_CLASSES)],
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_RECORD)]),
-                rs.getBoolean(30), rs.getBoolean(31), rs.getBoolean(32), rs.getBoolean(34), rs.getInt(35), rs.getInt(37));
+                rs.getBoolean(30), rs.getBoolean(31), rs.getBoolean(32), rs.getBoolean(34), rs.getInt(35), rs.getInt(37),
+                new PortalRequests(rs.getBoolean("portal_class_change_enabled"), rs.getBoolean("portal_new_modality_enabled"),
+                        rs.getBoolean("portal_plan_change_enabled")));
         return new UnitDetail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
                 number(rs.getBigDecimal(7)), number(rs.getBigDecimal(8)), rs.getString(9), rs.getString(10), rs.getString(11),
                 rs.getString(12), rs.getString(38), rs.getBoolean(13), rs.getString(36), settings, rs.getInt(33), null,
@@ -330,6 +339,9 @@ public class UnitSettings {
         m.put("trialLinkEnabled", s.trialLinkEnabled());
         m.put("selfRegistrationLinkEnabled", s.selfRegistrationLinkEnabled());
         m.put("trialLimit", s.trialLimit());
+        m.put("portalRequests.classChange", s.portalRequests().classChange());
+        m.put("portalRequests.newModality", s.portalRequests().newModality());
+        m.put("portalRequests.planChange", s.portalRequests().planChange());
         return m;
     }
 }

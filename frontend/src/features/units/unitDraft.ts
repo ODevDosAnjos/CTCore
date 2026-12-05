@@ -1,6 +1,6 @@
 import { formatCep, formatCpfCnpj, onlyDigits } from "@/components/fields/masks";
 import type { OpeningPeriod } from "@/features/organization/publicData";
-import { FEE_KEYS, type FeeKey, type TeacherKey, type UnitDetail, type UnitReminders, type UnitUpdate } from "./useUnitSettings";
+import { FEE_KEYS, type FeeKey, type PortalRequestKey, type TeacherKey, type UnitDetail, type UnitReminders, type UnitUpdate } from "./useUnitSettings";
 
 // Rascunho único das cinco abas: textos como o usuário vê; a conversão para o corpo do PUT fica em toBody.
 export type Draft = {
@@ -28,6 +28,7 @@ export type Draft = {
   trialLinkEnabled: boolean;
   selfRegistrationLinkEnabled: boolean;
   trialLimit: number;
+  portalRequests: Record<PortalRequestKey, boolean>;
   about: string;
   instagram: string;
   hours: OpeningPeriod[];
@@ -90,6 +91,7 @@ export function toDraft(d: UnitDetail): Draft {
     trialLinkEnabled: s.trialLinkEnabled,
     selfRegistrationLinkEnabled: s.selfRegistrationLinkEnabled,
     trialLimit: s.trialLimit,
+    portalRequests: s.portalRequests,
     about: d.about ?? "",
     instagram: d.instagram ?? "",
     hours: d.openingHours,
@@ -136,6 +138,7 @@ export function toBody(d: Draft, base: Draft): UnitUpdate {
       trialLinkEnabled: d.trialLinkEnabled,
       selfRegistrationLinkEnabled: d.selfRegistrationLinkEnabled,
       trialLimit: d.trialLimit,
+      portalRequests: d.portalRequests,
     },
   };
 }

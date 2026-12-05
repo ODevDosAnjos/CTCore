@@ -22,12 +22,12 @@ function Student({ studentId }: { studentId: string }) {
   if (parts.some((p) => p.status === "loading")) return <LoadingState />;
   if (parts.some((p) => p.status === "forbidden")) return <ForbiddenState />;
   if (!options.data || !mine.data) return <ErrorState onRetry={() => parts.forEach((p) => p.reload())} />;
-  const { modalities, offers } = options.data;
+  const { modalities, offers, units } = options.data;
   return (
     <div className="flex flex-col gap-4">
       <PortalRequestCards canPick={modalities.length > 0} canOffer={offers.length > 0} onPick={setOpen} />
       <PortalMyRequests requests={mine.data} />
-      {open && <PortalRequestDialog studentId={studentId} kind={open} modalities={modalities} offers={offers} onClose={() => setOpen(undefined)} onDone={() => parts.forEach((p) => p.reload())} />}
+      {open && <PortalRequestDialog studentId={studentId} kind={open} modalities={modalities} offers={offers} units={units} onClose={() => setOpen(undefined)} onDone={() => parts.forEach((p) => p.reload())} />}
     </div>
   );
 }

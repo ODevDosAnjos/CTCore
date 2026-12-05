@@ -3,7 +3,9 @@ import { Card } from "@/components/Card";
 import { Badge } from "@/components/ui/badge";
 import { Field, Select } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
+import { SwitchRow } from "./SwitchRow";
 import type { Draft, SetDraft } from "./unitDraft";
+import { PORTAL_REQUEST_KEYS } from "./useUnitSettings";
 
 type LinkKey = "trialLinkEnabled" | "selfRegistrationLinkEnabled";
 const LINKS: { key: LinkKey; id: "trial" | "selfRegistration" }[] = [
@@ -45,6 +47,22 @@ export function UnitLinksTab({ d, set, errors = {} }: { d: Draft; set: SetDraft;
         </Field>
       </Card>
       <p className="text-sm text-muted-foreground">{t("unitSettings.links.offNote")}</p>
+      {/* RN-MAT-16a (issue 639): pedidos pelo portal ligados por unidade; o encerramento não se desliga. */}
+      <Card heading="h2" title={t("unitSettings.links.portalRequests.title")}>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">{t("unitSettings.links.portalRequests.text")}</p>
+          {PORTAL_REQUEST_KEYS.map((key) => (
+            <SwitchRow
+              key={key}
+              label={t(`unitSettings.links.portalRequests.${key}.label`)}
+              description={t(`unitSettings.links.portalRequests.${key}.help`)}
+              checked={d.portalRequests[key]}
+              onChange={(v) => set("portalRequests")({ ...d.portalRequests, [key]: v })}
+            />
+          ))}
+          <p className="text-sm text-muted-foreground">{t("unitSettings.links.portalRequests.closureNote")}</p>
+        </div>
+      </Card>
     </div>
   );
 }

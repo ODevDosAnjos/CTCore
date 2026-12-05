@@ -49,6 +49,7 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
     trialLinkEnabled: true,
     selfRegistrationLinkEnabled: true,
     trialLimit: 2,
+    portalRequests: { classChange: true, newModality: true, planChange: true },
     ...settings,
   },
 });
