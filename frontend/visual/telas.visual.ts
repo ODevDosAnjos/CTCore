@@ -339,7 +339,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
     }
     if (comunicadosCanvas) {
       // #491: a unidade única "Tijuca" (a Barra só nos destinos) e os comunicados do canvas. lista: os cinco de Comunicados, 0 enviados hoje; curta: o agendado e o enviado de Cancelar/Celular, 3 de 20; limite: os mesmos com 20 de 20;
-      // novo e novo-celular: o formulário com a turma do canvas e a prévia (26 e 33 pessoas); organizacao: a janela sobre a lista curta, com 286 pessoas nas duas unidades e 1 de 20 do limite próprio
+      // novo e novo-celular: o formulário com a turma do canvas e a prévia (26 e 33 pessoas)
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate((cenario) => {
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
@@ -365,17 +365,17 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const muay = { id: "00000000-0000-0000-0000-000000000c91", name: "Muay Thai Adulto · Noite (Tijuca)", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c92", groupLink: "https://chat.example.com/muay" };
         const jiu = { id: "00000000-0000-0000-0000-000000000c93", name: "Jiu-Jitsu Adulto · Noite", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c94", groupLink: null };
         override({ method: "get", path: "/announcements/targets", status: 200, body: { organization: true, units: [tijuca, barra], modalities: [{ id: muay.modalityId, name: "Muay Thai", unitId: tijuca.id }], classes: [muay, jiu] } });
-        // modelos do canvas: o Aviso geral da janela da organização já vem com o texto do recesso
+        // modelos do canvas
         const modelo = (title: string, body: string) => ({ title, body });
         const templates = {
           CANCELED_CLASS: modelo("Aula de quinta cancelada", "Oi, pessoal! A aula de {data}, às {horario}, está cancelada. Voltamos no horário de sempre. Bons treinos!"),
           TEACHER_CHANGE: modelo("Troca de professor", "A aula de {turma} terá outro professor a partir de {data}."),
           SCHEDULE_CHANGE: modelo("Alteração de horário", "A aula de {turma} muda de horário a partir de {data}. O novo horário é {horario}."),
           NO_CLASS_DAY: modelo("Dia sem aula", "Não haverá aula em {periodo}: {motivo}."),
-          GENERAL: cenario === "organizacao" ? modelo("Recesso de fim de ano", "Oi, pessoal! A Academia Leão entra em recesso de 24/12 a 03/01. As mensalidades não mudam. Boas festas!") : modelo("Seminário de raspagens", "Sábado, 17/10, às 10h, seminário de raspagens com o professor Rafael. Aberto a todas as faixas."),
+          GENERAL: modelo("Seminário de raspagens", "Sábado, 17/10, às 10h, seminário de raspagens com o professor Rafael. Aberto a todas as faixas."),
         };
         override({ method: "get", path: "/announcements/templates", status: 200, body: { templates } });
-        const preview = cenario === "organizacao" ? [286, 280, 6, 271] : cenario === "novo-celular" ? [33, 31, 2, 31] : [26, 24, 2, 25];
+        const preview = cenario === "novo-celular" ? [33, 31, 2, 31] : [26, 24, 2, 25];
         override({ method: "post", path: "/announcements/preview", status: 200, body: { recipients: preview[0], adults: preview[1], guardians: preview[2], portal: preview[0], email: preview[3], whatsapp: null, channels: ["PORTAL", "EMAIL"] } });
       }, comunicadosCanvas);
     }

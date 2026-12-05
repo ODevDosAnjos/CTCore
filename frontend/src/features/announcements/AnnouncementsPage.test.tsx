@@ -9,7 +9,7 @@ import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { currentLocation, LocationProbe } from "@/test/location";
-import { check, openFilters, options } from "@/test/filters";
+import { check, openFilters, options, rowAction } from "@/test/filters";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { AnnouncementItem } from "./types";
 
@@ -53,7 +53,8 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path
     http.get("/api/v1/units/reachable", () => HttpResponse.json(withUnit ? { allUnits: false, units: [TIJUCA] } : { allUnits: true, units: [] })),
     http.get("/api/v1/announcements/daily-limit", () => HttpResponse.json({ unit: { id: "u1", name: "Tijuca", used, limit: 20 }, organization: null })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
-    http.get("/api/v1/modalities", () => HttpResponse.json([])),
+    http.get("/api/v1/modalities", () => HttpResponse.json([{ id: "m1", name: "Jiu-Jitsu", active: true }])),
+    http.get("/api/v1/announcements/authors", () => HttpResponse.json({ items: [{ id: "p1", name: "Ana" }, { id: "p2", name: "Vera" }] })),
     http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "k1", name: "Jiu-Jitsu Adulto" }], page: 1, size: 100, total: 1 })),
     http.get("/api/v1/announcements", ({ request }) => {
       const p = new URL(request.url).searchParams;
@@ -108,16 +109,18 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect(screen.getAllByRole("link", { name: "Novo comunicado" })[0]).toHaveAttribute("href", "/comunicados/novo");
   });
 
-  it("CA11: a ação de cancelar só existe na linha agendada", async () => {
+  it("Issue 658 CA3: o agendado tem o menu \"⋯\" só com Cancelar; o enviado não tem menu; não há Editar", async () => {
+    const user = userEvent.setup();
     setup();
     await ready();
     await screen.findAllByText("Aula de sexta cancelada");
-    expect(within(tableRow("Aula de sexta cancelada")).queryByRole("button", { name: /Cancelar/ })).toBeNull();
+    const sent = tableRow("Aula de sexta cancelada");
+    expect(within(sent).queryByRole("button", { name: /^Ações do comunicado/ })).toBeNull();
+    expect(within(sent).queryByRole("button", { name: /Cancelar/ })).toBeNull();
     const scheduled = tableRow("Recesso de fim de ano");
-    // RNF-57: sem "Editar" (ainda não existe), "Cancelar" é a única ação e fica visível na linha, sem menu "⋯".
-    expect(within(scheduled).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
-    expect(within(scheduled).queryByRole("button", { name: /^Ações do comunicado/ })).toBeNull();
-    expect(within(scheduled).queryByText(/Editar/)).toBeNull();
+    await user.click(within(scheduled).getByRole("button", { name: "Ações do comunicado Recesso de fim de ano" }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Cancelar"]);
+    expect(screen.queryByText(/Editar/)).toBeNull();
   });
 
   it("CA1: o menu mostra Comunicados ativo e a barra, a trilha Comunicação › Comunicados", async () => {
@@ -214,6 +217,35 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     await waitFor(() => expect(calls.at(-1)!.get("to")).toBe("2026-10-31"));
     expect(currentLocation().search).toContain("type=GENERAL");
     expect(currentLocation().search).toContain("classId=k1");
+  });
+
+  it("Issue 658 CA4: Filtros com Período (atalhos), Autor, Unidade, Modalidade, Turma e Tipo; dois autores e uma modalidade vão ao endereço e à consulta", async () => {
+    const user = userEvent.setup();
+    setup();
+    await ready();
+    await screen.findAllByText("Aula de sexta cancelada");
+    const dialog = await openFilters(user);
+    for (const label of ["Hoje", "Ontem", "7 dias", "15 dias", "30 dias", "Escolher datas"]) expect(within(dialog).getByRole("button", { name: label })).toBeInTheDocument();
+    for (const group of ["Autor", "Unidade", "Modalidade", "Turma", "Tipo"]) expect(within(dialog).getByRole("group", { name: group })).toBeInTheDocument();
+    expect(options(dialog, "Tipo")).toEqual(["Aula cancelada", "Aula avulsa", "Troca de professor", "Alteração de horário", "Dia sem aula", "Aviso geral", "Outro"]);
+    await waitFor(() => expect(options(dialog, "Autor")).toEqual(["Ana", "Vera"]));
+    await check(user, dialog, "Autor", "Ana");
+    await check(user, dialog, "Autor", "Vera");
+    await waitFor(() => expect(options(dialog, "Modalidade")).toContain("Jiu-Jitsu"));
+    await check(user, dialog, "Modalidade", "Jiu-Jitsu");
+    await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
+    expect(calls.at(-1)!.get("authorId")).toBe("p1,p2");
+    expect(decodeURIComponent(currentLocation().search)).toContain("authorId=p1,p2");
+    expect(currentLocation().search).toContain("modalityId=m1");
+  });
+
+  it("Issue 658 CA1, CA9: com 16 de 20 o cabeçalho mostra a contagem; o endereço antigo ?novo=organizacao mostra só a lista", async () => {
+    used = 16;
+    setup(undefined, "/comunicados?novo=organizacao", undefined, true);
+    await ready();
+    expect(await screen.findByText("16 de 20 enviados hoje")).toBeInTheDocument();
+    await screen.findAllByText("Aula de sexta cancelada");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("CA11: confirmar o cancelamento chama o DELETE e recarrega a lista", async () => {
@@ -328,7 +360,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
       await screen.findAllByText("Aula de sexta cancelada");
       const cards = screen.getAllByRole("listitem").filter((li) => li.className.includes("rounded-md border p-3"));
       expect(cards).toHaveLength(2);
-      expect(within(cards[1]).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+      expect(within(cards[1]).getByRole("button", { name: "Ações do comunicado Recesso de fim de ano" })).toBeInTheDocument();
       expect(within(cards[0]).getByText("Jiu-Jitsu Adulto · 20/10 · 5 de 12 leram")).toBeInTheDocument();
       expect(await axeViolations(container)).toEqual([]);
       unmount();
@@ -336,7 +368,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
   });
 });
 
-// RNF-51: com uma ação só, "Cancelar" fica visível na linha agendada.
+// Issue 658 (D1): "Cancelar" fica no menu "⋯" da linha agendada.
 async function openCancel(user: ReturnType<typeof userEvent.setup>, row: HTMLElement) {
-  await user.click(within(row).getByRole("button", { name: "Cancelar" }));
+  await rowAction(user, row, /^Ações do comunicado/, "Cancelar");
 }

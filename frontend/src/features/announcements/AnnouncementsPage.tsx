@@ -1,9 +1,8 @@
 import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 
@@ -17,7 +16,6 @@ import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvide
 import { formatDate, formatTime } from "@/lib/format";
 import { useAnnouncementSections } from "./AnnouncementFilters";
 import { CancelAnnouncementDialog } from "./CancelAnnouncementDialog";
-import { OrganizationAnnouncementDialog } from "./OrganizationAnnouncementDialog";
 import type { AnnouncementItem } from "./types";
 import { fetchAnnouncements, useDailyLimit } from "./useAnnouncements";
 
@@ -39,13 +37,14 @@ function useCells() {
   };
 }
 
-// RNF-51: no agendado, "Cancelar" (vermelho) é a única ação, visível na linha; o enviado não tem ação.
+// RNF-51 (issue 658, D1): as ações do agendado ficam no menu "⋯", hoje só "Cancelar" (vermelho; "Editar" entra com a issue 375); o enviado não tem menu.
 function RowActions({ row, onCancel }: { row: AnnouncementItem; onCancel: (a: AnnouncementItem) => void }) {
   const { t } = useTranslation();
   if (row.status !== "SCHEDULED") return null;
   return (
     <RowMenu
       label={t("announcements.menuLabel", { title: row.title })}
+      always
       actions={[
         { key: "cancel", label: t("announcements.cancel.action"), danger: true, onSelect: () => onCancel(row) },
       ]}
@@ -78,16 +77,12 @@ function Content() {
   const { t } = useTranslation();
   const cells = useCells();
   const narrow = useBelowMd();
-  const sections = useAnnouncementSections();
   const [cancelling, setCancelling] = useState<AnnouncementItem | null>(null);
   const [version, setVersion] = useState(0);
-  const navigate = useNavigate();
-  const toast = useToast();
-  const [query, setQuery] = useSearchParams();
-  const orgOpen = query.get("novo") === "organizacao";
   // A contagem do dia é da unidade escolhida na barra; em "todas as unidades" não há contagem.
   const scope = useUnitScope();
   const { unitId } = useSelectedUnit();
+  const sections = useAnnouncementSections(!unitId);
   const unitName = scope.units.find((u) => u.id === unitId)?.name;
   const daily = useDailyLimit(unitId, version);
   const limit = daily?.unit.limit ?? DEFAULT_LIMIT;
@@ -160,7 +155,7 @@ function Content() {
         fetchPage={fetchAnnouncements}
         rowKey={(a) => a.id}
         pagerOnlyIfNeeded
-        filterKeys={["from", "to", "classId", "type"]}
+        filterKeys={["from", "to", "authorId", "unitId", "modalityId", "classId", "type"]}
         search={false}
         sections={sections}
         period
@@ -168,25 +163,6 @@ function Content() {
         texts={{ emptyTitle: t("announcements.emptyTitle"), emptyText: t("announcements.emptyText"), noResultTitle: t("announcements.noResultTitle"), noResultText: t("announcements.noResultText") }}
         cards={(a) => <Card row={a} onCancel={setCancelling} />}
       />
-      {orgOpen && (
-        <OrganizationAnnouncementDialog
-          unitId={unitId}
-          onClose={() =>
-            setQuery(
-              (q) => {
-                q.delete("novo");
-                return q;
-              },
-              { replace: true },
-            )
-          }
-          onSent={(created) => {
-            toast.success(t(created.status === "SENT" ? "announcements.sentNotice" : "announcements.scheduledNotice"));
-            navigate("/comunicados", { replace: true });
-            reload();
-          }}
-        />
-      )}
       {cancelling && <CancelAnnouncementDialog announcement={cancelling} onClose={() => setCancelling(null)} onDone={reload} />}
     </div>
   );

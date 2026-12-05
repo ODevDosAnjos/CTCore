@@ -2092,7 +2092,7 @@ export type MockAnnouncement = {
 // Pessoas que um agendado receberia hoje (o simulado não tem alunos por turma): o mesmo número fixo da prévia de cada tipo de destino.
 const ANNOUNCEMENT_ESTIMATE = { CLASS: 8, MODALITY: 15, UNIT: 25, ORGANIZATION: 40 } as const;
 const ANNOUNCEMENT_LIMIT = 20;
-const ANNOUNCEMENT_TYPES = ["CANCELED_CLASS", "TEACHER_CHANGE", "SCHEDULE_CHANGE", "NO_CLASS_DAY", "GENERAL"];
+const ANNOUNCEMENT_TYPES = ["CANCELED_CLASS", "EXTRA_CLASS", "TEACHER_CHANGE", "SCHEDULE_CHANGE", "NO_CLASS_DAY", "GENERAL", "OTHER"];
 const initialAnnouncements = (): MockAnnouncement[] => [
   { id: "00000000-0000-0000-0000-000000000a01", date: "2026-10-20T13:00:00Z", kind: "CLASS", classId: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, type: "CANCELED_CLASS", title: "Aula de sexta cancelada", author: "Ana", authorId: session.account.id, scheduled: false, recipients: 12, reads: 5 },
   { id: "00000000-0000-0000-0000-000000000a02", date: "2026-10-22T12:00:00Z", kind: "ORGANIZATION", classId: null, unitId: null, type: "GENERAL", title: "Recesso de fim de ano", author: "Ana", authorId: session.account.id, scheduled: false, recipients: 40, reads: 18 },
@@ -2111,12 +2111,14 @@ const announcementInReach = (a: MockAnnouncement) => {
   if (role === "ADMINISTRATOR") return a.unitId === ADMIN_UNIT;
   return a.authorId === current.account.id || mockClasses.some((c) => c.id === a.classId && (c.head === TEACHER_ANA || c.assistants.includes(TEACHER_ANA)));
 };
+// Issue 658 (D4): a modalidade do destino ou da turma do destino.
+const announcementModality = (a: MockAnnouncement) => a.modalityId ?? mockClasses.find((c) => c.id === a.classId)?.modalityId ?? null;
 // Data na unidade: o fuso do simulado é o de São Paulo (-03:00).
 const announcementDay = (a: MockAnnouncement) => isoDay(new Date(Date.parse(a.date) - 3 * 3_600_000));
 const ANNOUNCEMENT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ANNOUNCEMENT_DAY = /^\d{4}-\d{2}-\d{2}$/;
 // RF-COM-02 (#82): entrada de `preview` e `POST /announcements`, o destino conferido pelo perfil (RN-COM-01) e os canais.
-type AnnouncementBody = { targetKind?: string; classId?: string; modalityId?: string; unitId?: string; type?: string; title?: string; body?: string; channels?: unknown; imageName?: string; pinnedUntil?: string; sendAt?: string };
+type AnnouncementBody = { targetKind?: string; classId?: string; modalityId?: string; unitId?: string; type?: string; title?: string; body?: string; channels?: unknown; imageName?: string; pinnedUntil?: string; sendAt?: string; noClassDayId?: string; aboutDate?: string; aboutTime?: string };
 const announcementChannels = (b: AnnouncementBody) => ["PORTAL", ...((b.channels as string[] | undefined) ?? [])].filter((c, i, all) => all.indexOf(c) === i);
 const announcementChannelsBad = (b: AnnouncementBody) => {
   const list = b.channels === undefined ? [] : b.channels;
@@ -6004,16 +6006,20 @@ export const routes: Route[] = [
       const type = multi(p, "type");
       const classId = multi(p, "classId");
       const unitId = multi(p, "unitId");
+      const authorId = multi(p, "authorId");
+      const modalityId = multi(p, "modalityId");
       const bad: { field: string; message: string }[] = [];
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       if (!["createdAt", "date", "title", "type"].includes(sortField) || !["asc", "desc"].includes(sortDir)) bad.push({ field: "sort", message: "use campo,asc ou campo,desc com um campo permitido" });
       if (from && !ANNOUNCEMENT_DAY.test(from)) bad.push({ field: "from", message: "use AAAA-MM-DD" });
       if (to && !ANNOUNCEMENT_DAY.test(to)) bad.push({ field: "to", message: "use AAAA-MM-DD" });
-      bad.push(...periodBad(p).filter((x) => x.message !== "data inválida"), ...multiBad(p, ["type", "classId", "unitId"]));
+      bad.push(...periodBad(p).filter((x) => x.message !== "data inválida"), ...multiBad(p, ["type", "classId", "unitId", "authorId", "modalityId"]));
       if (type?.some((t) => !ANNOUNCEMENT_TYPES.includes(t))) bad.push({ field: "type", message: "tipo de comunicado inválido" });
       if (classId?.some((c) => !ANNOUNCEMENT_UUID.test(c))) bad.push({ field: "classId", message: "id inválido" });
       if (unitId?.some((u) => !ANNOUNCEMENT_UUID.test(u))) bad.push({ field: "unitId", message: "id inválido" });
+      if (authorId?.some((u) => !ANNOUNCEMENT_UUID.test(u))) bad.push({ field: "authorId", message: "id inválido" });
+      if (modalityId?.some((u) => !ANNOUNCEMENT_UUID.test(u))) bad.push({ field: "modalityId", message: "id inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       if (unitId?.some((id) => !units.some((u) => u.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const targetOf = (a: MockAnnouncement) => {
@@ -6029,7 +6035,7 @@ export const routes: Route[] = [
         return { kind: a.kind, id: u?.id ?? null, name: u?.name ?? null };
       };
       const found = mockAnnouncements
-        .filter((a) => announcementInReach(a) && (!from || announcementDay(a) >= from) && (!to || announcementDay(a) <= to) && (!type || type.includes(a.type)) && (!classId || (a.classId !== null && a.classId !== undefined && classId.includes(a.classId))) && (!unitId || (a.unitId !== null && a.unitId !== undefined && unitId.includes(a.unitId))))
+        .filter((a) => announcementInReach(a) && (!from || announcementDay(a) >= from) && (!to || announcementDay(a) <= to) && (!type || type.includes(a.type)) && (!classId || (a.classId !== null && a.classId !== undefined && classId.includes(a.classId))) && (!unitId || (a.unitId !== null && a.unitId !== undefined && unitId.includes(a.unitId))) && (!authorId || authorId.includes(a.authorId)) && (!modalityId || modalityId.includes(announcementModality(a) ?? "")))
         .sort((a, b) => {
           const by = sortField === "title" ? a.title.localeCompare(b.title) : sortField === "type" ? a.type.localeCompare(b.type) : sortField === "date" ? a.date.localeCompare(b.date) : mockAnnouncements.indexOf(a) - mockAnnouncements.indexOf(b);
           return (sortDir === "asc" ? by : -by) || a.id.localeCompare(b.id);
@@ -6089,7 +6095,21 @@ export const routes: Route[] = [
           return [k.replace("ANNOUNCEMENT_", ""), { title: (i.custom ?? i.platform).subject, body: (i.custom ?? i.platform).body }];
         }),
       );
+      // Issue 658 (D3): "Aula avulsa" com o texto fixo da plataforma e "Outro" vazio, fora de Configurações › Textos.
+      templates.EXTRA_CLASS = { title: "Aula avulsa", body: "Teremos uma aula avulsa de {turma} no dia {data}, às {horario}." };
+      templates.OTHER = { title: "", body: "" };
       return HttpResponse.json({ templates });
+    },
+  },
+  {
+    // Issue 658 (D5): autores dos comunicados que a pessoa vê (o mesmo alcance da lista), por nome.
+    method: "get",
+    path: "/announcements/authors",
+    resolver: () => {
+      const denied = announcementAccess();
+      if (denied) return denied;
+      const items = [...new Map(mockAnnouncements.filter(announcementInReach).map((a) => [a.authorId, { id: a.authorId, name: a.author }])).values()].sort((a, b) => a.name.localeCompare(b.name));
+      return HttpResponse.json({ items });
     },
   },
   {
@@ -6152,6 +6172,14 @@ export const routes: Route[] = [
       if (body.sendAt) {
         when = new Date(body.sendAt);
         if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) return fieldBad("sendAt", "precisa ser no futuro");
+      }
+      // RNF-53 (issue 658, D2): o agendado sai até o início do fato (a aula ou o primeiro dia sem aula), no fuso de São Paulo.
+      if (body.aboutDate && !ANNOUNCEMENT_DAY.test(body.aboutDate)) return fieldBad("aboutDate", "use AAAA-MM-DD");
+      if (body.aboutTime && (!/^\d{2}:\d{2}$/.test(body.aboutTime) || !body.aboutDate)) return fieldBad("aboutTime", "use HH:MM, com aboutDate");
+      if (body.sendAt) {
+        const day = body.noClassDayId ? mockNoClassDays.find((d) => d.id === body.noClassDayId)?.startsOn : undefined;
+        const starts = [body.aboutDate && `${body.aboutDate}T${body.aboutTime ?? "00:00"}:00-03:00`, day && `${day}T00:00:00-03:00`].filter(Boolean).map((s) => Date.parse(s as string));
+        if (starts.some((s) => when.getTime() > s)) return fieldBad("sendAt", "precisa ser antes do início do fato");
       }
       if (body.imageName && !/^announcement-[0-9a-f-]+\.(png|jpg|jpeg|webp)$/i.test(body.imageName)) return fieldBad("imageName", "imagem não encontrada");
       const target = announcementTarget(body);

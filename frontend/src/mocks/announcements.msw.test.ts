@@ -24,7 +24,7 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
   it("o contrato declara as duas rotas, os esquemas e o código de erro", () => {
     expect(Object.keys(openapi.paths["/announcements"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
     expect(Object.keys(openapi.paths["/announcements/{id}"].delete.responses)).toEqual(expect.arrayContaining(["204", "401", "403", "404", "409"]));
-    expect(openapi.components.schemas.AnnouncementType.enum).toHaveLength(5);
+    expect(openapi.components.schemas.AnnouncementType.enum).toHaveLength(7);
     expect(openapi.components.schemas.AnnouncementItem.required).toEqual(expect.arrayContaining(["target", "status", "recipients", "reads"]));
     expect(openapi.components.schemas.Error.properties.code.enum).toContain("ANNOUNCEMENT_ALREADY_SENT");
   });
@@ -36,7 +36,7 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     expect((await send("GET", "/announcements")).status).toBe(403);
     expect((await send("DELETE", `/announcements/${SCHEDULED_UNIT}`)).status).toBe(403);
     await login("ana@exemplo.com");
-    for (const bad of ["?type=OTHER", "?from=2026-10-11&to=2026-10-10", "?from=ontem", "?sort=body,asc", "?size=10", "?classId=x"]) {
+    for (const bad of ["?type=NOPE", "?from=2026-10-11&to=2026-10-10", "?from=ontem", "?sort=body,asc", "?size=10", "?classId=x"]) {
       expect((await send("GET", `/announcements${bad}`)).status, bad).toBe(400);
     }
     expect((await send("GET", `/announcements?unitId=${MISSING}`)).status).toBe(404);
@@ -121,5 +121,37 @@ describe("comunicados x OpenAPI (#491): pinnedUntil, estimatedRecipients, adults
     expect((await get(`/announcements/daily-limit?unitId=${UNIT}`)).organization).toBeNull();
     await login("varios@exemplo.com", STUDENT_LINK);
     expect((await send("GET", "/announcements/daily-limit")).status).toBe(403);
+  });
+});
+
+describe("comunicados x OpenAPI (issue 658): autor, modalidade, autores e tipos novos", () => {
+  const ANA = "00000000-0000-0000-0000-000000000001";
+  const VERA = "00000000-0000-0000-0000-000000000009";
+
+  it("o contrato declara os filtros, a rota de autores e os sete tipos", () => {
+    const names = openapi.paths["/announcements"].get.parameters.map((p: { name?: string }) => p.name);
+    expect(names).toEqual(expect.arrayContaining(["authorId", "modalityId"]));
+    expect(Object.keys(openapi.paths["/announcements/authors"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
+    expect(openapi.components.schemas.AnnouncementAuthors.properties.items.items.required).toEqual(["id", "name"]);
+    expect(openapi.components.schemas.AnnouncementType.enum).toEqual(expect.arrayContaining(["EXTRA_CLASS", "OTHER"]));
+  });
+
+  it("filtra por autor e por modalidade (a da turma do destino); id inválido 400", async () => {
+    await login("ana@exemplo.com");
+    expect(await titles(`?authorId=${VERA}`)).toEqual(["Professor substituto"]);
+    expect(await titles(`?authorId=${ANA},${VERA}`)).toHaveLength(4);
+    const targets = await (await send("GET", "/announcements/targets")).json();
+    const modality = targets.classes.find((c: { id: string }) => c.id === CLASS).modalityId;
+    expect(await titles(`?modalityId=${modality}`)).toEqual(["Professor substituto", "Aula de sexta cancelada"]);
+    expect(await titles(`?modalityId=${modality}&authorId=${ANA}`)).toEqual(["Aula de sexta cancelada"]);
+    for (const bad of ["?authorId=x", "?modalityId=x"]) expect((await send("GET", `/announcements${bad}`)).status, bad).toBe(400);
+  });
+
+  it("autores no alcance da lista, por nome; 401 sem sessão e 403 no portal", async () => {
+    expect((await send("GET", "/announcements/authors")).status).toBe(401);
+    await login("ana@exemplo.com");
+    expect((await (await send("GET", "/announcements/authors")).json()).items).toEqual([{ id: ANA, name: "Ana" }, { id: VERA, name: "Vera" }]);
+    await login("varios@exemplo.com", STUDENT_LINK);
+    expect((await send("GET", "/announcements/authors")).status).toBe(403);
   });
 });

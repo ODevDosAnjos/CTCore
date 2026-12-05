@@ -55,10 +55,14 @@ public class Announcements {
 
     public record AnnouncementList(List<Item> items, int page, int size, long total) {}
 
-    public record Filter(String from, String to, List<UUID> classId, List<String> type, List<UUID> unitId) {}
+    public record Filter(String from, String to, List<UUID> classId, List<String> type, List<UUID> unitId, List<UUID> authorId, List<UUID> modalityId) {}
+
+    public record Author(UUID id, String name) {}
+
+    public record Authors(List<Author> items) {}
 
     public static final Set<String> SORT_FIELDS = Set.of("date", "title", "type", "createdAt");
-    static final Set<String> TYPES = Set.of("CANCELED_CLASS", "TEACHER_CHANGE", "SCHEDULE_CHANGE", "NO_CLASS_DAY", "GENERAL");
+    static final Set<String> TYPES = Set.of("CANCELED_CLASS", "EXTRA_CLASS", "TEACHER_CHANGE", "SCHEDULE_CHANGE", "NO_CLASS_DAY", "GENERAL", "OTHER");
     /** S1: o "todas as unidades" não tem unidade; vale o fuso padrão da V3. */
     private static final String ZONE = "coalesce(u.timezone, 'America/Sao_Paulo')";
     /** Nome do destino; no CLASSES (dia sem aula), as turmas separadas por vírgula. */
@@ -106,6 +110,7 @@ public class Announcements {
         LocalDate[] period = MultiFilter.period(f.from(), f.to());
         LocalDate from = period[0], to = period[1];
         List<UUID> classIds = MultiFilter.of("classId", f.classId()), unitIds = MultiFilter.of("unitId", f.unitId());
+        List<UUID> authorIds = MultiFilter.of("authorId", f.authorId()), modalityIds = MultiFilter.of("modalityId", f.modalityId());
         List<String> types = MultiFilter.of("type", f.type());
         if (types != null && !TYPES.containsAll(types)) throw new ApiValidationException("type", "tipo de comunicado inválido");
         return transactions.execute(() -> {
@@ -120,17 +125,22 @@ public class Announcements {
             params.put("org", org);
             StringBuilder where = new StringBuilder("a.organization_id = :org");
             List<UUID> units = unitIds;
+            if (!reach(who, where, params)) return new AnnouncementList(List.of(), page.page(), page.size(), 0);
             if (who.role() == Role.ADMINISTRATOR) {
-                Set<UUID> reach = who.units() == null ? Set.of() : who.units();
                 // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
-                units = MultiFilter.within(unitIds, reach);
-                if (reach.isEmpty() || units != null && units.isEmpty()) return new AnnouncementList(List.of(), page.page(), page.size(), 0);
-                where.append(" and a.unit_id in (:reach)");
-                params.put("reach", reach);
-            } else if (who.role() == Role.TEACHER) {
-                where.append(" and (a.author_account_id = :acc or a.class_id in (" + AnnouncementTargets.TEACHER_CLASSES + ") or exists (select 1 from announcement_class ac where ac.organization_id = a.organization_id "
-                        + "and ac.announcement_id = a.id and ac.class_id in (" + AnnouncementTargets.TEACHER_CLASSES + ")))");
-                params.put("acc", who.accountId());
+                units = MultiFilter.within(unitIds, who.units());
+                if (units != null && units.isEmpty()) return new AnnouncementList(List.of(), page.page(), page.size(), 0);
+            }
+            if (authorIds != null) {
+                where.append(" and a.author_account_id in (:author)");
+                params.put("author", authorIds);
+            }
+            if (modalityIds != null) {
+                // D4 (issue 658): o destino na modalidade e o de turma (ou turmas, no dia sem aula) da modalidade.
+                where.append(" and (a.modality_id in (:mod) or a.class_id in (select k.id from training_class k where k.organization_id = a.organization_id and k.modality_id in (:mod)) "
+                        + "or exists (select 1 from announcement_class ac join training_class k on k.organization_id = ac.organization_id and k.id = ac.class_id "
+                        + "where ac.organization_id = a.organization_id and ac.announcement_id = a.id and k.modality_id in (:mod)))");
+                params.put("mod", modalityIds);
             }
             if (units != null) {
                 where.append(" and a.unit_id in (:unit)");
@@ -175,6 +185,34 @@ public class Announcements {
             // Estimativa só das linhas agendadas da página (no máximo size consultas).
             items = items.stream().map(i -> "SCHEDULED".equals(i.status()) ? i.withEstimate(estimate(org, i.id())) : i).toList();
             return new AnnouncementList(items, page.page(), page.size(), total);
+        });
+    }
+
+    /** Alcance de quem lista (D2), usado pela lista e pelos autores; {@code false} quando a pessoa não alcança nenhum comunicado. */
+    private static boolean reach(AccountPrincipal who, StringBuilder where, Map<String, Object> params) {
+        if (who.role() == Role.ADMINISTRATOR) {
+            Set<UUID> reach = who.units() == null ? Set.of() : who.units();
+            if (reach.isEmpty()) return false;
+            where.append(" and a.unit_id in (:reach)");
+            params.put("reach", reach);
+        } else if (who.role() == Role.TEACHER) {
+            where.append(" and (a.author_account_id = :acc or a.class_id in (" + AnnouncementTargets.TEACHER_CLASSES + ") or exists (select 1 from announcement_class ac where ac.organization_id = a.organization_id "
+                    + "and ac.announcement_id = a.id and ac.class_id in (" + AnnouncementTargets.TEACHER_CLASSES + ")))");
+            params.put("acc", who.accountId());
+        }
+        return true;
+    }
+
+    /** D5 (issue 658): os autores dos comunicados que a pessoa vê, para o filtro Autor; só id e nome (o e-mail só quando não há nome, como na lista). Só lê. */
+    public Authors authors(AccountPrincipal who) {
+        requireAnnouncements(who);
+        return transactions.execute(() -> {
+            Map<String, Object> params = new HashMap<>();
+            params.put("org", who.organizationId());
+            StringBuilder where = new StringBuilder("a.organization_id = :org");
+            if (!reach(who, where, params)) return new Authors(List.of());
+            return new Authors(jdbc.sql("select id, name from (select distinct au.id, coalesce(nullif(btrim(au.name), ''), au.email) as name from announcement a "
+                    + "join account au on au.id = a.author_account_id where " + where + ") x order by lower(name), id").params(params).query((rs, n) -> new Author(rs.getObject(1, UUID.class), rs.getString(2))).list());
         });
     }
 

@@ -113,6 +113,10 @@ public class TextModels {
             Text t = item.custom() != null ? item.custom() : item.platform();
             out.put(item.key().substring("ANNOUNCEMENT_".length()), new Template(t.subject(), t.body()));
         }
+        // Issue 658 (D3): "Aula avulsa" tem texto fixo da plataforma e "Outro" começa vazio; os dois ficam fora de Configurações › Textos (RN-COM-12).
+        out.put("EXTRA_CLASS", new Template(messages.getMessage("announcement.template.EXTRA_CLASS.title", null, PT_BR),
+                messages.getMessage("announcement.template.EXTRA_CLASS.body", null, PT_BR)));
+        out.put("OTHER", new Template("", ""));
         return new Templates(out);
     }
 

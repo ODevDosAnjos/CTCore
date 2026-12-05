@@ -4,15 +4,34 @@ import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Field } from "@/components/ui/field";
+import { toIso } from "@/features/agenda/agendaDates";
 
-// Janela de data e hora do envio (celular e janela da organização): só confirma com um instante futuro; o servidor confere de novo.
-export function ScheduleDialog({ error, busy, onConfirm, onClose }: { error?: string; busy?: boolean; onConfirm: (sendAt: string) => void; onClose: () => void }) {
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Agora no formato do campo de data e hora ("AAAA-MM-DDTHH:MM", hora do navegador). */
+export function nowInput() {
+  const d = new Date();
+  return `${toIso(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * RNF-53 (issue 658): a chave do erro do instante de envio, ou nulo. Precisa ser futuro e, com `max` (o início do fato de que o comunicado trata), até ele.
+ * A hora é a do navegador; o servidor confere de novo no fuso da unidade.
+ */
+export function sendAtProblem(value: string, max?: string) {
+  if (value && new Date(value).getTime() > Date.now() && (!max || value <= max)) return null;
+  return max ? "announcements.new.fields.sendAtWindow" : "announcements.new.fields.sendAt";
+}
+
+// Janela de data e hora do envio (celular): "Voltar" desfaz e "Agendar" só confirma um instante entre agora e o fato; o servidor confere de novo.
+export function ScheduleDialog({ error, busy, max, onConfirm, onClose }: { error?: string; busy?: boolean; max?: string; onConfirm: (sendAt: string) => void; onClose: () => void }) {
   const { t } = useTranslation();
   const [value, setValue] = useState("");
   const [local, setLocal] = useState("");
   function confirm() {
-    if (!value || new Date(value).getTime() <= Date.now()) {
-      setLocal(t("announcements.new.fields.sendAt"));
+    const problem = sendAtProblem(value, max);
+    if (problem) {
+      setLocal(t(problem));
       return;
     }
     setLocal("");
@@ -37,7 +56,7 @@ export function ScheduleDialog({ error, busy, onConfirm, onClose }: { error?: st
       }
     >
       <Field label={t("announcements.new.sendAt")} error={local || error} hint={t("announcements.new.scheduleHint")}>
-        {(c) => <DateField {...c} type="datetime-local" value={value} onChange={(e) => setValue(e.target.value)} />}
+        {(c) => <DateField {...c} type="datetime-local" min={nowInput()} max={max} value={value} onChange={(e) => setValue(e.target.value)} />}
       </Field>
     </Modal>
   );

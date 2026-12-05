@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -36,13 +36,15 @@ const platform = {
   SCHEDULE_CHANGE: { title: "Mudança de horário", body: "A aula de {turma} muda de horário a partir de {data}. O novo horário é {horario}." },
   NO_CLASS_DAY: { title: "Dia sem aula", body: "Não haverá aula em {periodo}: {motivo}." },
   GENERAL: { title: "Aviso geral", body: "" },
+  EXTRA_CLASS: { title: "Aula avulsa", body: "Teremos uma aula avulsa de {turma} no dia {data}, às {horario}." },
+  OTHER: { title: "", body: "" },
 };
 
 let previews: AnnouncementDraft[];
 let creates: AnnouncementDraft[];
 
-type Options = { role?: string; templates?: typeof platform; targets?: AnnouncementTargets; targetsResponse?: () => Response; create?: () => Response; path?: string; daily?: number };
-function setup({ role = "COORDINATOR", templates = platform, targets = full, targetsResponse, create, path = "/comunicados/novo", daily }: Options = {}) {
+type Options = { role?: string; templates?: typeof platform; targets?: AnnouncementTargets; targetsResponse?: () => Response; create?: () => Response; path?: string; daily?: number; orgUsed?: number };
+function setup({ role = "COORDINATOR", templates = platform, targets = full, targetsResponse, create, path = "/comunicados/novo", daily, orgUsed }: Options = {}) {
   previews = [];
   creates = [];
   window.history.replaceState(null, "", path);
@@ -50,7 +52,7 @@ function setup({ role = "COORDINATOR", templates = platform, targets = full, tar
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role as never) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json(daily === undefined ? { allUnits: true, units: [] } : { allUnits: false, units: [{ id: "u1", name: "Tijuca", shortName: "Tij" }] })),
-    http.get("/api/v1/announcements/daily-limit", () => HttpResponse.json({ unit: { id: "u1", name: "Tijuca", used: daily ?? 0, limit: 20 }, organization: null })),
+    http.get("/api/v1/announcements/daily-limit", () => HttpResponse.json({ unit: { id: "u1", name: "Tijuca", used: daily ?? 0, limit: 20 }, organization: orgUsed === undefined ? null : { used: orgUsed, limit: 20 } })),
     http.get("/api/v1/announcements/targets", () => targetsResponse?.() ?? HttpResponse.json(targets)),
     http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates })),
     http.post("/api/v1/announcements/preview", async ({ request }) => {
@@ -100,7 +102,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const { unmount } = setup();
     await ready();
     await screen.findByRole("combobox", { name: "Turma" });
-    expect(radios()).toEqual(["Turma", "Modalidade", "Unidade", "Todas as unidadesSó o Coordenador"]);
+    expect(radios()).toEqual(["Turma", "Modalidade", "Unidade", "Organização inteiraSó o Coordenador"]);
     expect(optionNames()).toEqual(["Escolha o destino", "Jiu-Jitsu Adulto", "Judô Infantil"]);
     await user.click(screen.getByRole("radio", { name: "Modalidade" }));
     expect(optionNames()).toEqual(["Escolha o destino", "Jiu-Jitsu · Unidade Centro"]);
@@ -114,15 +116,122 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(optionNames()).toEqual(["Escolha o destino", "Jiu-Jitsu Adulto"]);
   });
 
-  it("CA9: escolher Todas as unidades abre a janela da organização sobre a lista", async () => {
+  it("Issue 658 CA7, CA2: Organização inteira é um destino da própria tela; a prévia, o envio e a contagem do cabeçalho são os da organização", async () => {
     const user = userEvent.setup();
-    setup({ templates: platform });
+    setup({ daily: 3, orgUsed: 17 });
     await ready();
     await screen.findByRole("combobox", { name: "Turma" });
-    await user.click(screen.getByRole("radio", { name: /Todas as unidades/ }));
-    expect(await screen.findByRole("radio", { name: /Organização inteira/ })).toBeChecked();
-    expect(screen.getByRole("dialog", { name: "Novo comunicado" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Comunicados", level: 1, hidden: true })).toBeInTheDocument();
+    expect(screen.queryByText(/comunicados hoje/)).toBeNull();
+    await user.click(screen.getByRole("radio", { name: /Organização inteira/ }));
+    expect(screen.getByRole("radio", { name: /Organização inteira/ })).toBeChecked();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /^(Turma|Modalidade|Unidade)$/ })).toBeNull();
+    expect(await screen.findByText("17 de 20 comunicados hoje")).toBeInTheDocument();
+    await waitFor(() => expect(previews.at(-1)).toMatchObject({ targetKind: "ORGANIZATION" }));
+    await user.type(screen.getByLabelText("Título"), "Recesso");
+    await user.type(screen.getByLabelText("Texto"), "Sem aula.");
+    await user.click(screen.getByRole("button", { name: "Enviar comunicado" }));
+    await waitFor(() => expect(creates).toHaveLength(1));
+    expect(creates[0]).toMatchObject({ targetKind: "ORGANIZATION" });
+    expect(creates[0]).not.toHaveProperty("unitId");
+  });
+
+  it("Issue 658 CA8: o Administrador não vê Organização inteira", async () => {
+    setup({ role: "ADMINISTRATOR", targets: { ...full, organization: false } });
+    await ready();
+    await screen.findByRole("combobox", { name: "Turma" });
+    expect(radios()).toEqual(["Turma", "Modalidade", "Unidade"]);
+    expect(screen.queryByText(/Organização inteira/)).toBeNull();
+  });
+
+  it("Issue 658 CA7: no celular Organização inteira é uma opção da lista de destinos", async () => {
+    setDeviceNarrow(true);
+    try {
+      const user = userEvent.setup();
+      setup();
+      const select = await screen.findByRole("combobox", { name: "Destino" });
+      expect(within(select).getByRole("option", { name: "Organização inteira" })).toBeInTheDocument();
+      await user.selectOptions(select, "Organização inteira");
+      expect(select).toHaveValue("ORGANIZATION");
+      await waitFor(() => expect(previews.at(-1)).toMatchObject({ targetKind: "ORGANIZATION" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      setDeviceNarrow(false);
+    }
+  });
+
+  it("Issue 658 CA10: Aula avulsa vem pronta com turma, data e horário e editável; Outro começa vazio e o 400 do título vazio aparece no campo", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/comunicados/novo?classId=k1&date=2026-11-03&time=19:00", create: () => failure(400, "VALIDATION_ERROR", [{ field: "title", message: "x" }]) });
+    await ready();
+    await screen.findByRole("combobox", { name: "Turma" });
+    const chips = within(screen.getByRole("group", { name: "Tipo" })).getAllByRole("radio").map((r) => r.closest("label")?.textContent);
+    expect(chips).toEqual(["Aula cancelada", "Aula avulsa", "Troca de professor", "Alteração de horário", "Dia sem aula", "Aviso geral", "Outro"]);
+    await user.click(screen.getByRole("radio", { name: "Aula avulsa" }));
+    expect(screen.getByLabelText("Título")).toHaveValue("Aula avulsa");
+    expect(screen.getByLabelText("Texto")).toHaveValue("Teremos uma aula avulsa de Jiu-Jitsu Adulto no dia 03/11/2026, às 19:00.");
+    await user.type(screen.getByLabelText("Título"), " extra");
+    expect(screen.getByLabelText("Título")).toHaveValue("Aula avulsa extra");
+    await user.click(screen.getByRole("radio", { name: "Outro" }));
+    await user.click(screen.getByRole("button", { name: "Trocar o texto" }));
+    expect(screen.getByLabelText("Título")).toHaveValue("");
+    expect(screen.getByLabelText("Texto")).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Enviar comunicado" }));
+    expect(await screen.findByText("Informe o título, de 1 a 120 caracteres.")).toBeInTheDocument();
+    expect(creates[0]).toMatchObject({ type: "OTHER", title: "" });
+  });
+
+  describe("janela do agendamento (issue 658, CA15, CA17)", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-03T12:00:00Z"));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      setDeviceNarrow(false);
+    });
+
+    it("CA15: aberto da aula, o campo vai de agora ao início da aula; fora disso mostra o erro e não envia; Enviar agora some com o campo", async () => {
+      const user = userEvent.setup();
+      setup({ path: "/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00", create: () => HttpResponse.json({ id: "n1", status: "SCHEDULED", recipients: null }, { status: 201 }) });
+      await ready();
+      await screen.findByRole("combobox", { name: "Turma" });
+      await user.click(screen.getByRole("radio", { name: /^Agendar/ }));
+      const field = screen.getByLabelText("Data e hora do envio");
+      expect(field).toHaveAttribute("max", "2026-11-03T19:00");
+      expect(field.getAttribute("min")).toMatch(/^2026-11-03T\d{2}:00$/);
+      await user.type(field, "2026-11-03T19:30");
+      await user.click(screen.getByRole("button", { name: "Agendar comunicado" }));
+      expect(await screen.findByText("Escolha uma data e hora entre agora e o início da aula.")).toBeInTheDocument();
+      expect(creates).toHaveLength(0);
+      await user.click(screen.getByRole("radio", { name: "Enviar agora" }));
+      expect(screen.queryByLabelText("Data e hora do envio")).toBeNull();
+      expect(screen.getByRole("button", { name: "Enviar comunicado" })).toBeInTheDocument();
+      await user.click(screen.getByRole("radio", { name: /^Agendar/ }));
+      await user.clear(screen.getByLabelText("Data e hora do envio"));
+      await user.type(screen.getByLabelText("Data e hora do envio"), "2026-11-03T18:00");
+      await user.click(screen.getByRole("button", { name: "Agendar comunicado" }));
+      await waitFor(() => expect(creates).toHaveLength(1));
+      expect(creates[0]).toMatchObject({ sendAt: new Date("2026-11-03T18:00").toISOString(), aboutDate: "2026-11-03", aboutTime: "19:00" });
+    });
+
+    it("CA17: no celular a janela de agendar tem Voltar e um só Agendar, com os mesmos limites", async () => {
+      const user = userEvent.setup();
+      setDeviceNarrow(true);
+      setup({ path: "/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00", create: () => HttpResponse.json({ id: "n1", status: "SCHEDULED", recipients: null }, { status: 201 }) });
+      await screen.findByRole("combobox", { name: "Destino" });
+      await user.click(screen.getByRole("button", { name: "Agendar" }));
+      const dialog = await screen.findByRole("dialog", { name: "Agendar comunicado" });
+      expect(within(dialog).getAllByRole("button").map((b) => b.textContent).filter((n) => n === "Voltar" || n === "Agendar")).toEqual(["Voltar", "Agendar"]);
+      const field = within(dialog).getByLabelText("Data e hora do envio");
+      expect(field).toHaveAttribute("max", "2026-11-03T19:00");
+      await user.type(field, "2026-11-04T10:00");
+      await user.click(within(dialog).getByRole("button", { name: "Agendar" }));
+      expect(await within(dialog).findByText("Escolha uma data e hora entre agora e o início da aula.")).toBeInTheDocument();
+      expect(creates).toHaveLength(0);
+      await user.click(within(dialog).getByRole("button", { name: "Voltar" }));
+      expect(screen.queryByRole("dialog", { name: "Agendar comunicado" })).toBeNull();
+    });
   });
 
   it("CA7 (#450): sem Push nem Salvar rascunho (RNF-57) e o envio não leva PUSH", async () => {
@@ -249,6 +358,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     await user.click(screen.getByRole("button", { name: "Enviar comunicado" }));
     expect(await screen.findByRole("heading", { name: "Comunicados", level: 1 })).toBeInTheDocument();
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Comunicado enviado.");
+    await screen.findByText("Nenhum comunicado ainda");
     expect(screen.queryByRole("status")).toBeNull();
     expect(creates).toEqual([{ targetKind: "CLASS", classId: "k1", type: "GENERAL", title: "Recesso", body: "Sem aula na sexta.", channels: ["PORTAL", "EMAIL"] }]);
   });
@@ -343,10 +453,78 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     }
   });
 
-  it("R14/R15: a coluna Prévia mostra como aparece no portal; Portal é travado; imagem acima de 5 MB dá erro e não envia", async () => {
+  describe("imagem (issue 658, CA18, CA19, CA20)", () => {
+    let uploads: File[];
+    beforeEach(() => {
+      uploads = [];
+      // O arquivo enviado é lido do FormData (o corpo multipart com o File do jsdom não é lido pelo Node).
+      const append = FormData.prototype.append as (name: string, value: string | Blob, filename?: string) => void;
+      vi.spyOn(FormData.prototype, "append").mockImplementation(function (this: FormData, name: string, value: string | Blob, ...rest: [string?]) {
+        if (name === "file") uploads.push(value as File);
+        return append.call(this, name, value, ...rest);
+      });
+      server.use(http.post("/api/v1/announcements/image", () => HttpResponse.json({ name: "announcement-1.png", url: "/a.png" })));
+      // jsdom não decodifica imagem: o decodificador devolve 4000 x 3000 e o canvas guarda o tamanho desenhado.
+      vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 4000, height: 3000, close: vi.fn() })));
+      HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn() })) as never;
+      HTMLCanvasElement.prototype.toBlob = vi.fn(function (this: HTMLCanvasElement, cb: BlobCallback, type: string) {
+        cb(new Blob([`${this.width}x${this.height}`], { type }));
+      }) as never;
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+    const png = () => new File(["x".repeat(100)], "faixa.png", { type: "image/png" });
+    const page = async () => {
+      setup({ path: "/comunicados/novo?classId=k1" });
+      await ready();
+      await screen.findByRole("combobox", { name: "Turma" });
+    };
+
+    it("CA18, CA19: escolher envia a imagem reduzida a 1600 x 1200 e mostra a prévia com Trocar e Remover", async () => {
+      const user = userEvent.setup();
+      await page();
+      await user.upload(screen.getByLabelText("Imagem (opcional)"), png());
+      expect(await screen.findByRole("button", { name: "Trocar" })).toBeInTheDocument();
+      expect(screen.getByText("faixa.png")).toBeInTheDocument();
+      expect(uploads).toHaveLength(1);
+      expect(await uploads[0].text()).toBe("1600x1200");
+      await user.click(screen.getByRole("button", { name: "Remover" }));
+      expect(screen.queryByText("faixa.png")).toBeNull();
+    });
+
+    it("CA18: soltar e colar uma imagem enviam; colar texto num campo não é interceptado", async () => {
+      await page();
+      fireEvent.drop(screen.getByTestId("file-drop-zone"), { dataTransfer: { files: [png()] } });
+      expect(await screen.findByText("faixa.png")).toBeInTheDocument();
+      await userEvent.setup().click(screen.getByRole("button", { name: "Remover" }));
+      const title = screen.getByLabelText("Título");
+      const text = createEvent.paste(title, { clipboardData: { files: [], getData: () => "Aviso" } });
+      fireEvent(title, text);
+      expect(text.defaultPrevented).toBe(false);
+      expect(uploads).toHaveLength(1);
+      const image = createEvent.paste(title, { clipboardData: { files: [png()], getData: () => "" } });
+      fireEvent(title, image);
+      expect(image.defaultPrevented).toBe(true);
+      expect(await screen.findByText("faixa.png")).toBeInTheDocument();
+      expect(uploads).toHaveLength(2);
+    });
+
+    it("CA20: GIF ou PDF escolhido, solto ou colado mostra o erro de formato e nada vai à API", async () => {
+      const user = userEvent.setup({ applyAccept: false });
+      await page();
+      await user.upload(screen.getByLabelText("Imagem (opcional)"), new File(["g"], "a.gif", { type: "image/gif" }));
+      expect(await screen.findByText("Envie uma imagem JPG, PNG ou WebP.")).toBeInTheDocument();
+      fireEvent.drop(screen.getByTestId("file-drop-zone"), { dataTransfer: { files: [new File(["p"], "a.pdf", { type: "application/pdf" })] } });
+      fireEvent.paste(screen.getByLabelText("Texto"), { clipboardData: { files: [new File(["p"], "b.pdf", { type: "application/pdf" })], getData: () => "" } });
+      await waitFor(() => expect(screen.getByText("Envie uma imagem JPG, PNG ou WebP.")).toBeInTheDocument());
+      expect(uploads).toHaveLength(0);
+    });
+  });
+
+  it("R14/R15: a coluna Prévia mostra como aparece no portal; Portal é travado", async () => {
     const user = userEvent.setup();
-    let uploads = 0;
-    server.use(http.post("/api/v1/announcements/image", () => (uploads++, HttpResponse.json({ name: "a.png", url: "/a.png" }))));
     setup({ path: "/comunicados/novo?classId=k1" });
     await ready();
     await screen.findByRole("combobox", { name: "Turma" });
@@ -357,11 +535,6 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(within(preview).getByText(/^Sábado tem seminário de raspagens.*…$/)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /^Portal/ })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /^Portal/ })).toBeChecked();
-    const big = new File(["x"], "grande.png", { type: "image/png" });
-    Object.defineProperty(big, "size", { value: 5 * 1024 * 1024 + 1 });
-    await user.upload(screen.getByLabelText("Imagem (opcional)"), big);
-    expect(await screen.findByText("Use uma imagem válida, de até 5 MB.")).toBeInTheDocument();
-    expect(uploads).toBe(0);
   });
 
   it("R14: data de fixação passada mostra o erro no campo", async () => {

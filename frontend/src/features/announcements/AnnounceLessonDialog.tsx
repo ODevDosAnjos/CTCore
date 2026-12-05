@@ -13,6 +13,7 @@ import { SummaryBox } from "@/components/ui/summary-box";
 import { br, weekday } from "@/features/agenda/agendaDates";
 import { ApiError } from "@/lib/api";
 import { templateFor } from "./announcementTemplates";
+import { nowInput, sendAtProblem } from "./ScheduleDialog";
 import {
   ANNOUNCEMENT_TYPES,
   type AnnouncementChannel,
@@ -178,6 +179,7 @@ function Form({
   const [whatsapp, setWhatsapp] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [sendAt, setSendAt] = useState("");
+  const maxSendAt = `${notice.date}T${notice.time}`;
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [topError, setTopError] = useState("");
@@ -227,7 +229,12 @@ function Form({
 
   async function submit(later: boolean) {
     if (busy) return;
-    if (later && !sendAt) return;
+    // RNF-53 (issue 658): o agendado sai entre agora e o início da aula; o servidor confere de novo no fuso da unidade.
+    const problem = later ? sendAtProblem(sendAt, maxSendAt) : null;
+    if (problem) {
+      setErrors({ sendAt: t(problem) });
+      return;
+    }
     setBusy(true);
     setErrors({});
     setTopError("");
@@ -238,6 +245,8 @@ function Form({
       body,
       channels,
       ...(later ? { sendAt: new Date(sendAt).toISOString() } : {}),
+      aboutDate: notice.date,
+      aboutTime: notice.time,
     };
     try {
       const created = await createAnnouncement(draft);
@@ -258,7 +267,7 @@ function Form({
       if (err instanceof ApiError && err.status === 400) {
         for (const f of err.fields) {
           if (["type", "title", "body", "channels", "sendAt"].includes(f.field))
-            fields[f.field] = t(`announcements.new.fields.${f.field}`);
+            fields[f.field] = t(`announcements.new.fields.${f.field === "sendAt" ? "sendAtWindow" : f.field}`);
           else top = t("announcements.new.fields.other");
         }
         if (!err.fields.length) top = t("announcements.new.fields.other");
@@ -288,7 +297,34 @@ function Form({
         ...(notice.cancelled ? [t("announcements.lesson.cancelledNote")] : []),
       ]
     : [];
-  const footer = templates && (
+  // Issue 658 (R8): ao agendar, o rodapé tem "Voltar" (desfaz) e um só botão de confirmar; "Enviar agora" some.
+  const footer = templates &&
+    (scheduling ? (
+      <>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={busy}
+          onClick={() => {
+            setScheduling(false);
+            setSendAt("");
+            setErrors({});
+          }}
+        >
+          {t("announcements.new.scheduleBack")}
+        </Button>
+        <Button
+          type="button"
+          className="min-h-11"
+          loading={busy}
+          disabled={!sendAt}
+          onClick={() => void submit(true)}
+        >
+          {t("announcements.lesson.confirmSchedule")}
+        </Button>
+      </>
+    ) : (
     <>
       <Button
         type="button"
@@ -303,14 +339,10 @@ function Form({
         type="button"
         variant="outline"
         className="min-h-11"
-        disabled={busy || (scheduling && !sendAt)}
-        onClick={() => (scheduling ? void submit(true) : setScheduling(true))}
+        disabled={busy}
+        onClick={() => setScheduling(true)}
       >
-        {t(
-          scheduling
-            ? "announcements.lesson.confirmSchedule"
-            : "announcements.lesson.schedule",
-        )}
+        {t("announcements.lesson.schedule")}
       </Button>
       <Button
         type="button"
@@ -323,7 +355,7 @@ function Form({
           : t("announcements.lesson.sendNow")}
       </Button>
     </>
-  );
+    ));
   return (
     <Shell notice={notice} onClose={onClose} busy={busy} footer={footer}>
       {state.status === "loading" && <LoadingState />}
@@ -469,6 +501,8 @@ function Form({
                 <DateField
                   {...c}
                   type="datetime-local"
+                  min={nowInput()}
+                  max={maxSendAt}
                   className="min-h-11"
                   value={sendAt}
                   onChange={(e) => setSendAt(e.target.value)}

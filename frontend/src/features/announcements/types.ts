@@ -1,5 +1,6 @@
 // Espelha AnnouncementItem, AnnouncementList e AnnouncementType do OpenAPI (RF-COM-01).
-export const ANNOUNCEMENT_TYPES = ["CANCELED_CLASS", "TEACHER_CHANGE", "SCHEDULE_CHANGE", "NO_CLASS_DAY", "GENERAL"] as const;
+// RN-COM-04: a ordem é a dos chips e do filtro (issue 658: "Aula avulsa" e "Outro").
+export const ANNOUNCEMENT_TYPES = ["CANCELED_CLASS", "EXTRA_CLASS", "TEACHER_CHANGE", "SCHEDULE_CHANGE", "NO_CLASS_DAY", "GENERAL", "OTHER"] as const;
 export type AnnouncementType = (typeof ANNOUNCEMENT_TYPES)[number];
 
 export interface AnnouncementItem {
@@ -54,6 +55,9 @@ export interface AnnouncementDraft {
   pinnedUntil?: string;
   sendAt?: string;
   noClassDayId?: string;
+  /** Dia (AAAA-MM-DD) e hora (HH:MM) do fato de que o comunicado trata; limitam o `sendAt` (RNF-53). */
+  aboutDate?: string;
+  aboutTime?: string;
 }
 
 export interface AnnouncementPreview {

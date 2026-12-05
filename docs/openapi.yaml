@@ -1132,8 +1132,8 @@ paths:
         tipo, autor (nome), situação (`SCHEDULED` ou `SENT`), `recipients` (só depois do envio; nulo no agendado) e `reads` (alunos distintos que abriram; a leitura do
         responsável conta como a do aluno menor, uma vez; 0 no agendado). Alcance: o Coordenador vê os da organização; o Administrador, os das unidades dele (nunca o de
         "todas as unidades"); o Professor, os que enviou e os destinados às suas turmas. Sem a permissão de comunicados: 403. Filtros opcionais e combináveis: `from` e `to`
-        (data na unidade, inclusivos; `to` antes de `from`: 400), `classId`, `type` (um dos cinco tipos; outro valor: 400) e `unitId` (de outra organização: 404; do
-        Administrador fora do alcance: lista vazia). `sort` por `createdAt`, `date`, `title` ou `type`; padrão `createdAt,desc` (criação, mais recente primeiro; RNF-51). `from` e `to` valem no máximo 366 dias. `classId`, `type` e `unitId` aceitam até 50 valores (OU entre eles). Só lê; não audita.
+        (data na unidade, inclusivos; `to` antes de `from`: 400), `classId`, `type` (um dos sete tipos; outro valor: 400), `authorId` (autor do comunicado), `modalityId` (destino na modalidade ou turma da modalidade, inclusive nas turmas do dia sem aula) e `unitId` (de outra organização: 404; do
+        Administrador fora do alcance: lista vazia). `sort` por `createdAt`, `date`, `title` ou `type`; padrão `createdAt,desc` (criação, mais recente primeiro; RNF-51). `from` e `to` valem no máximo 366 dias. `classId`, `type`, `authorId`, `modalityId` e `unitId` aceitam até 50 valores (OU entre eles; UUID inválido: 400). Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: from, in: query, required: false, schema: { type: string, format: date } }
@@ -1141,6 +1141,8 @@ paths:
         - { name: classId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: type, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/AnnouncementType' } } }
         - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: authorId, in: query, required: false, style: form, explode: false, description: "Conta do autor. Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Modalidade do destino ou da turma do destino. Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `createdAt`, `date`, `title` ou `type`; desempate por id.", schema: { type: string } }
@@ -1156,7 +1158,10 @@ paths:
       summary: Cria e envia ou agenda um comunicado (RF-COM-02). Coordenador, Administrador e Professor com a permissão de comunicados.
       description: |
         Sem `sendAt`, envia agora (201 `SENT`, `recipients` com o número de pessoas); com `sendAt` no futuro, agenda (201 `SCHEDULED`, `recipients` nulo) e uma tarefa
-        envia no horário. O portal é sempre um canal; `EMAIL` manda o e-mail a quem não desligou os avisos da academia e não está "Com problema"; `WHATSAPP` só fica
+        envia no horário. O agendamento é antes do fato de que o comunicado trata (RNF-53): com `aboutDate` (e `aboutTime`, opcional), até o início da aula; com
+        `noClassDayId`, até 00:00 do primeiro dia sem aula; os dois no fuso da unidade do destino (sem hora, 00:00 do dia). `sendAt` no passado ou depois do fato: 400
+        no campo `sendAt`; `aboutDate` ou `aboutTime` mal formados, ou `aboutTime` sem `aboutDate`: 400 no próprio campo. `aboutDate` e `aboutTime` não são gravados.
+        O portal é sempre um canal; `EMAIL` manda o e-mail a quem não desligou os avisos da academia e não está "Com problema"; `WHATSAPP` só fica
         registrado (a pessoa envia pelo grupo ou pela conversa); `PUSH` é recusado (400, campo `channels`). Destino: `targetKind` `CLASS` (com `classId`),
         `MODALITY` (com `modalityId` e `unitId`), `UNIT` (com `unitId`) ou `ORGANIZATION` (todas as unidades). Quem envia para quê (RN-COM-01): o Coordenador para qualquer
         destino; o Administrador para turma, modalidade ou unidade das unidades dele (`ORGANIZATION` e outra unidade: 403); o Professor só para turma sua, na unidade
@@ -1193,6 +1198,20 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementTargets' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /announcements/authors:
+    get:
+      summary: Autores que a pessoa pode filtrar na lista de comunicados (RF-COM-01).
+      description: |
+        Autores distintos dos comunicados que a sessão vê, no mesmo alcance de `GET /announcements` (Coordenador: a organização; Administrador: as unidades dele;
+        Professor: os que enviou e os das suas turmas), ordenados por nome. Só id e nome (o e-mail só quando a conta não tem nome). Sem a permissão de comunicados:
+        403. Só lê; não audita.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Autores.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementAuthors' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /announcements/templates:
     get:
       summary: Título e texto iniciais de cada tipo de comunicado (RF-COM-02, RN-COM-04, RN-COM-12).
@@ -1202,7 +1221,7 @@ paths:
       security: [{ sessionCookie: [] }]
       responses:
         '200':
-          description: Os cinco tipos.
+          description: Os sete tipos.
           content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementTemplates' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -4920,13 +4939,25 @@ components:
       properties:
         subject: { type: string, minLength: 1, maxLength: 150 }
         body: { type: string, minLength: 1, maxLength: 2000 }
+    AnnouncementAuthors:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
     AnnouncementTemplates:
       type: object
       required: [templates]
       properties:
         templates:
           type: object
-          description: 'Um item por tipo de comunicado (CANCELED_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL).'
+          description: 'Um item por tipo de comunicado (CANCELED_CLASS, EXTRA_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL, OTHER). EXTRA_CLASS tem o texto fixo da plataforma e OTHER vem com título e texto vazios; os dois não são editáveis em Configurações › Textos.'
           additionalProperties:
             type: object
             required: [title, body]
@@ -6373,7 +6404,7 @@ components:
             items: { type: array, items: { $ref: '#/components/schemas/OverdueCharge' } }
     AnnouncementType:
       type: string
-      enum: [CANCELED_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL]
+      enum: [CANCELED_CLASS, EXTRA_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL, OTHER]
     AnnouncementStatus:
       type: string
       enum: [SCHEDULED, SENT]
@@ -6436,6 +6467,8 @@ components:
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Hoje ou depois, na data da unidade.' }
         sendAt: { type: string, format: date-time, nullable: true, description: 'Instante futuro; ausente envia agora.' }
         noClassDayId: { type: string, format: uuid, nullable: true, description: 'Liga um comunicado `NO_CLASS_DAY` feito à mão a um dia sem aula ainda não avisado.' }
+        aboutDate: { type: string, format: date, nullable: true, description: "Dia do fato de que o comunicado trata (a aula); limita o `sendAt` (RNF-53). Não é gravado." }
+        aboutTime: { type: string, pattern: '^\d{2}:\d{2}$', nullable: true, description: "Hora de início da aula (HH:MM), com `aboutDate`. Não é gravado." }
     AnnouncementCreated:
       type: object
       required: [id, status, recipients]
