@@ -1,14 +1,10 @@
-import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { Badge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
-import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Select } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
-import { hrefOf } from "@/routes";
 import { NumberField } from "@/components/fields/fields";
 import { Err, Text } from "./Text";
 import { REMINDER_MAX, isReminderDay, type ReminderDayKey, type TabProps } from "./unitDraft";
@@ -93,14 +89,7 @@ export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
           </div>
         </div>
       </Card>
-      <Banner tone="info">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span>{t("unitSettings.remindersStop")}</span>
-          <Link to={`${hrefOf("organizationSettings")}?aba=textos`} className={cn(buttonVariants({ variant: "secondary" }))}>
-            {t("unitSettings.editTexts")}
-          </Link>
-        </div>
-      </Banner>
+      <Banner tone="info">{t("unitSettings.remindersStop")}</Banner>
     </div>
   );
 }

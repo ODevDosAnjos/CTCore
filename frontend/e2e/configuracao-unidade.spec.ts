@@ -164,3 +164,30 @@ test("@critical tabela de permissões: selos, estado das chaves e volta à aba P
   await page.getByRole("link", { name: "Voltar à unidade" }).click();
   await expect(page.getByRole("tab", { name: "Permissões do Professor" })).toHaveAttribute("aria-selected", "true");
 });
+
+// RF-ORG-04 (issue 635): cada aba da unidade termina com "Vale para todas as unidades", lido da organização, dentro da moldura e a 360 px.
+test("@critical configurações da unidade: cartão Vale para todas as unidades com as regras da organização", async ({ page }) => {
+  await loginAs(page, "ana@exemplo.com");
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await open(page, `${UNIT}?aba=payments`);
+  await expect(page.getByRole("navigation").first()).toBeVisible();
+  const card = page.getByRole("region", { name: "Vale para todas as unidades" });
+  await expect(card.getByText("Prazo para bloquear por atraso")).toBeVisible();
+  await expect(card.getByText("30 dias")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Divulgação" }).click();
+  await expect(card.getByText("6 meses")).toBeVisible();
+  await expect(card.getByText("Depende do plano")).toBeVisible();
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const name of ["Dados", "Cobrança", "Lembretes", "Divulgação", "Permissões do Professor"]) {
+    await page.getByRole("tab", { name }).click();
+    await expect(card).toBeVisible();
+    expect(await page.evaluate("document.documentElement.scrollWidth"), name).toBeLessThanOrEqual(360);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await page.getByRole("tab", { name: "Cobrança" }).click();
+  await card.getByRole("link", { name: "Alterar em Organização" }).click();
+  await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
+});
