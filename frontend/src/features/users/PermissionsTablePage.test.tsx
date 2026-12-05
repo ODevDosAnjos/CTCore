@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import userEvent from "@testing-library/user-event";
+import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
@@ -16,12 +17,23 @@ const session = (role: string): SessionView => ({
   twoFactor: { enabled: false, required: false },
 });
 
+const keysOn = { announcements: true, agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: true };
+const UNITS: Record<string, { name: string; keys: Record<string, boolean> }> = {
+  u1: { name: "Unidade Centro", keys: { ...keysOn, studentRecord: false } },
+  u2: { name: "Unidade Norte", keys: { ...keysOn, announcements: false } },
+};
+const unitHandler = http.get("/api/v1/units/:id", ({ params }) => {
+  const u = UNITS[params.id as string];
+  return u ? HttpResponse.json({ id: params.id, name: u.name, settings: { teacherPermissions: u.keys } }) : new HttpResponse(null, { status: 404 });
+});
+
 function setup(role = "COORDINATOR", path = "/configuracoes/unidades/u1/permissoes", reach: { id: string }[] = []) {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: reach })),
     http.get("/api/v1/users", () => HttpResponse.json([])),
+    unitHandler,
   );
   return render(
     <ThemeProvider>
@@ -34,55 +46,114 @@ function setup(role = "COORDINATOR", path = "/configuracoes/unidades/u1/permisso
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Tabela de permissões", level: 1 });
+const ready = () => screen.findByRole("table");
+const row = (name: RegExp) => within(screen.getByRole("table")).getByRole("row", { name });
+const cells = (name: RegExp) => within(row(name)).getAllByRole("cell");
 
 describe("PermissionsTablePage", () => {
-  it("CA8: título sem subtítulo, legenda e a matriz de 29 linhas com as três colunas", async () => {
+  it("CA4: selos com texto e complemento, sem símbolos", async () => {
     setup();
     await ready();
-    expect(screen.queryByText("Fixa: não existe edição de perfis")).not.toBeInTheDocument();
-    expect(screen.getByText(/● pode · ○ só consulta/)).toBeInTheDocument();
-    const table = screen.getByRole("table");
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Área ou ação", "Coordenador", "Administrador", "Professor"]);
-    expect(within(table).getAllByRole("row")).toHaveLength(30);
-    const linha = within(table).getByRole("row", { name: /Dias sem aula/ });
-    expect(within(linha).getByText("● várias unidades")).toBeInTheDocument();
+    expect(cells(/^Unidades/).map((c) => c.textContent)).toEqual(["Tudo", "Não acessa", "Não acessa"]);
+    expect(cells(/^Configurações da organização/).map((c) => c.textContent)).toEqual(["Tudo", "Só consulta", "Não acessa"]);
+    expect(cells(/^Agenda: ver/).map((c) => c.textContent)).toEqual(["Tudo", "Nas suas unidades", "Nas turmas dele"]);
+    expect(cells(/^Assinatura e faturas/)[1].textContent).toBe("Não acessasó a faixa de aviso");
+    expect(cells(/^Relatórios/)[2].textContent).toBe("Nas turmas delesó o próprio resumo");
+    expect(screen.queryByText(/●/)).toBeNull();
   });
 
-  it("CA11 (#611): a linha Administradores é ● — — e Voltar à unidade aponta para Configurações › Unidade", async () => {
+  it("CA5: seis grupos por área, na ordem, com 30 linhas", async () => {
     setup();
     await ready();
-    expect(screen.getByRole("link", { name: "Voltar à unidade" })).toHaveAttribute("href", "/configuracoes/unidades/u1");
-    const linha = within(screen.getByRole("table")).getByRole("row", { name: /^Administradores/ });
-    expect(within(linha).getAllByRole("cell").map((c) => c.textContent)).toEqual(["●", "—", "—"]);
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Área ou ação", "Coordenador", "Administrador", "Professor"]);
+    const groups = within(table).getAllByRole("rowgroup").slice(1);
+    expect(groups.map((g) => within(g).getAllByRole("row")[0].textContent)).toEqual(["Alunos", "Financeiro", "Operação", "Comunicação", "Pessoas", "Configurações"]);
+    expect(groups.reduce((n, g) => n + within(g).getAllByRole("row").length - 1, 0)).toBe(30);
+    expect(within(groups[0]).getByRole("rowheader", { name: "Aulas experimentais" })).toBeInTheDocument();
+    expect(within(groups[1]).getByRole("rowheader", { name: "Estorno, renegociação, cancelar cobrança" })).toBeInTheDocument();
+    expect(within(groups[2]).getByRole("rowheader", { name: "Feriados e recessos" })).toBeInTheDocument();
+    expect(within(groups[5]).getByRole("rowheader", { name: "Assinatura e faturas" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["u1", "Desligada nesta unidade", "Ligada nesta unidade"],
+    ["u2", "Ligada nesta unidade", "Desligada nesta unidade"],
+  ])("CA6: em %s a ficha e os comunicados mostram o estado da chave, com link para a aba", async (id, record, announcements) => {
+    setup("COORDINATOR", `/configuracoes/unidades/${id}/permissoes`);
+    await ready();
+    for (const [name, text] of [
+      [/^Alunos: abrir a ficha/, record],
+      [/^Comunicados/, announcements],
+    ] as const) {
+      const link = within(cells(name)[2]).getByRole("link", { name: text });
+      expect(link).toHaveAttribute("href", `/configuracoes/unidades/${id}?aba=teacher`);
+    }
+    expect(within(cells(/^Agenda: ver/)[2]).queryByRole("link")).toBeNull();
+  });
+
+  it("CA7: sem legenda, voltar para a aba Permissões do Professor e subtítulo com a unidade", async () => {
+    setup();
+    await ready();
+    expect(screen.queryByText(/● pode/)).toBeNull();
+    expect(screen.queryByText("Voltar aos usuários")).toBeNull();
+    expect(screen.getByRole("link", { name: "Voltar à unidade" })).toHaveAttribute("href", "/configuracoes/unidades/u1?aba=teacher");
+    expect(screen.getByText("Unidade aberta: Unidade Centro")).toBeInTheDocument();
   });
 
   // Com duas unidades o Coordenador começa em "Todas as unidades": a tabela usa a primeira ao alcance (#746, D7).
-  it.each(["/configuracoes/usuarios/permissoes", "/configuracoes/unidade/permissoes"])("CA10 (#611) e #746 CA7: o endereço antigo %s leva à nova tabela", async (path) => {
+  it.each(["/configuracoes/usuarios/permissoes", "/configuracoes/unidade/permissoes"])("o endereço antigo %s leva à tabela", async (path) => {
     setup("COORDINATOR", path, [{ id: "u1" }, { id: "u2" }]);
     await ready();
-    expect(screen.getByRole("link", { name: "Voltar à unidade" })).toHaveAttribute("href", "/configuracoes/unidades/u1");
+    expect(screen.getByRole("link", { name: "Voltar à unidade" })).toHaveAttribute("href", "/configuracoes/unidades/u1?aba=teacher");
   });
 
-  it("CA10: a 360 px cada linha vira um bloco, sem tabela", async () => {
-    setDeviceNarrow(true);
+  it("CA8: carregando enquanto lê a unidade", async () => {
     setup();
-    await ready();
+    server.use(http.get("/api/v1/units/u1", () => delay("infinite")));
+    await screen.findByRole("heading", { name: "Tabela de permissões", level: 1 });
+    expect(await screen.findByRole("status")).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.getAllByRole("definition")).toHaveLength(29 * 3);
-    expect(screen.getByText("Início da unidade")).toBeInTheDocument();
   });
 
-  it("CA11: o Professor não tem acesso", async () => {
+  it("CA8: erro com Tentar de novo, que lê de novo e mostra a tabela", async () => {
+    let fail = true;
+    setup();
+    server.use(http.get("/api/v1/units/u1", () => (fail ? new HttpResponse(null, { status: 500 }) : undefined)));
+    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    fail = false;
+    await userEvent.click(retry);
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
+  it.each([403, 404])("CA8: %s da unidade vira sem permissão", async (status) => {
+    setup();
+    server.use(http.get("/api/v1/units/u1", () => new HttpResponse(null, { status })));
+    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("CA8: o Professor não tem acesso", async () => {
     setup("TEACHER");
     expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Tabela de permissões" })).toBeNull();
   });
 
+  it("CA9: a 360 px cada linha vira bloco com os três perfis, sob o cabeçalho da área, sem tabela", async () => {
+    setDeviceNarrow(true);
+    setup();
+    const alunos = await screen.findByRole("heading", { name: "Alunos", level: 2 });
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Alunos", "Financeiro", "Operação", "Comunicação", "Pessoas", "Configurações"]);
+    expect(screen.getAllByRole("definition")).toHaveLength(30 * 3);
+    expect(within(alunos.closest("section")!).getByText("Alunos: abrir a ficha")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Desligada nesta unidade" })).toBeInTheDocument();
+  });
+
   it.each([
     ["claro", false],
     ["escuro", true],
-  ])("CA11: sem violações no axe no tema %s, na tela larga e a 360 px", async (_n, dark) => {
+  ])("CA10: sem violações no axe no tema %s, na tela larga e a 360 px", async (_n, dark) => {
     setDevicePrefersDark(dark);
     const { container, unmount } = setup();
     await ready();
@@ -90,7 +161,7 @@ describe("PermissionsTablePage", () => {
     unmount();
     setDeviceNarrow(true, dark);
     const narrow = setup();
-    await ready();
+    await screen.findByRole("heading", { name: "Alunos", level: 2 });
     expect(await axeViolations(narrow.container)).toEqual([]);
   });
 });

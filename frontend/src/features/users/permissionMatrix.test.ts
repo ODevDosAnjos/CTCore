@@ -2,37 +2,71 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import ptBR from "@/i18n/pt-BR.json";
-import { MATRIX } from "./permissionMatrix";
+import { AREAS, MATRIX, sealOf, teacherKeyOf } from "./permissionMatrix";
 
-// CSV do back-end (#27): permission,COORDINATOR,ADMINISTRATOR,TEACHER
-const csv = readFileSync(resolve(process.cwd(), "../backend/src/test/resources/permission-table.csv"), "utf8")
-  .trim()
-  .split(/\r?\n/)
+const lines = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8").split(/\r?\n/);
+
+// CSV do back-end: permission,COORDINATOR,ADMINISTRATOR,TEACHER
+const csv = lines("../backend/src/test/resources/permission-table.csv")
   .slice(1)
+  .filter(Boolean)
   .map((l) => l.split(","));
-const rows = ptBR.permissionsTable.rows as Record<string, Record<string, string>>;
+
+// Tabela "Permissões" de 02, achada pelo cabeçalho (não por número de linha): [Área / ação, Coordenador, Administrador, Professor]
+const spec = (() => {
+  const all = lines("../docs/especificacao/02-contas-e-acesso.md");
+  const head = all.findIndex((l) => l.startsWith("| Área / ação |"));
+  const body = all.slice(head + 2);
+  return body.slice(0, body.findIndex((l) => !l.startsWith("|"))).map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
+})();
+
+const t = ptBR.permissionsTable;
+const rows = t.rows as Record<string, { label: string }>;
 
 describe("permissionMatrix", () => {
-  it("CA8 e #628 CA13: tem as 28 linhas do canvas e a de duas etapas dos Administradores, cada uma com os textos das três colunas", () => {
-    expect(MATRIX).toHaveLength(29);
-    for (const r of MATRIX) {
-      for (const k of ["label", "COORDINATOR", "ADMINISTRATOR", "TEACHER"]) expect(rows[r.id]?.[k], `${r.id}.${k}`).toBeTruthy();
-    }
+  it("CA1: 30 linhas na ordem de 02, cada rótulo igual à primeira coluna sem o trecho entre parênteses, sem studentsFull", () => {
+    expect(spec).toHaveLength(30);
+    expect(MATRIX.map((r) => rows[r.id]?.label)).toEqual(spec.map(([label]) => label.replace(/\s*\([^)]*\)/g, "").trim()));
+    expect(MATRIX.some((r) => r.id === "studentsFull")).toBe(false);
   });
 
-  it("CA9: nível e escopo de cada perfil batem com o CSV do back-end nas linhas que o servidor conhece", () => {
-    const byKey = new Map(csv.map(([k, ...g]) => [k, g]));
-    for (const r of MATRIX) {
-      for (const key of r.keys) expect(r.grants, `${r.id} (${key})`).toEqual(byKey.get(key));
-    }
+  it("CA2: as chaves, na ordem, são as permissões do CSV e os níveis/escopos batem", () => {
+    expect(MATRIX.map((r) => [r.key, ...r.grants])).toEqual(csv);
   });
 
-  it("CA9: nenhuma permissão do servidor fica fora da matriz", () => {
-    const covered = new Set(MATRIX.flatMap((r) => r.keys));
-    expect(csv.map(([k]) => k).filter((k) => !covered.has(k))).toEqual([]);
+  it("CA3: o Professor tem * em 02 se e só se o nível no CSV tem chave", () => {
+    MATRIX.forEach((r, i) => expect(spec[i][3].includes("*"), r.id).toBe(teacherKeyOf(r.grants[2]) !== null));
   });
 
-  it("CA9: permissão do Professor que depende da unidade aparece com asterisco no texto", () => {
-    for (const r of MATRIX) expect(r.grants[2].includes("#"), r.id).toBe(rows[r.id].TEACHER.includes("*"));
+  it("D3: selo pelo nível e escopo", () => {
+    expect(["FULL/ALL", "FULL/UNITS", "FULL/CLASSES#4", "OWN/CLASSES", "READ/ALL", "READ/CLASSES#2", "NONE", "NOTICE/ALL"].map(sealOf)).toEqual([
+      "all",
+      "units",
+      "classes",
+      "classes",
+      "read",
+      "read",
+      "none",
+      "none",
+    ]);
+    expect(teacherKeyOf("FULL/CLASSES#4")).toBe("studentRecord");
+    expect(teacherKeyOf("FULL/CLASSES#0")).toBe("announcements");
+    expect(teacherKeyOf("FULL/CLASSES")).toBeNull();
+  });
+
+  it("CA4: selos e complementos das linhas citadas", () => {
+    const seals = (id: string) => MATRIX.find((r) => r.id === id)!.grants.map((g) => t.seals[sealOf(g)]);
+    expect(seals("units")).toEqual(["Tudo", "Não acessa", "Não acessa"]);
+    expect(seals("orgSettings")).toEqual(["Tudo", "Só consulta", "Não acessa"]);
+    expect(seals("agendaView")).toEqual(["Tudo", "Nas suas unidades", "Nas turmas dele"]);
+    expect(seals("subscription")[1]).toBe("Não acessa");
+    expect(t.notes.subscription.ADMINISTRATOR).toBe("só a faixa de aviso");
+    expect(seals("reports")[2]).toBe("Nas turmas dele");
+    expect(t.notes.reports.TEACHER).toBe("só o próprio resumo");
+  });
+
+  it("CA5: toda linha está numa das seis áreas, e toda área tem linha", () => {
+    expect(AREAS.map((a) => t.areas[a])).toEqual(["Alunos", "Financeiro", "Operação", "Comunicação", "Pessoas", "Configurações"]);
+    for (const a of AREAS) expect(MATRIX.some((r) => r.area === a), a).toBe(true);
   });
 });

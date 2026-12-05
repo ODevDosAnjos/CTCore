@@ -473,39 +473,150 @@
   },
   "permissionsTable": {
     "title": "Tabela de permissões",
+    "subtitle": "Unidade aberta: {{unit}}",
     "back": "Voltar à unidade",
-    "legend": "● pode · ○ só consulta · — não acessa · U só nas suas unidades · T só nas suas turmas · * depende da permissão da unidade",
     "area": "Área ou ação",
+    "areas": {
+      "students": "Alunos",
+      "finance": "Financeiro",
+      "operation": "Operação",
+      "communication": "Comunicação",
+      "people": "Pessoas",
+      "settings": "Configurações"
+    },
+    "seals": {
+      "all": "Tudo",
+      "read": "Só consulta",
+      "units": "Nas suas unidades",
+      "classes": "Nas turmas dele",
+      "none": "Não acessa"
+    },
+    "keyOn": "Ligada nesta unidade",
+    "keyOff": "Desligada nesta unidade",
     "rows": {
-      "home": {"label":"Início da unidade","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"T"},
-      "consolidated": {"label":"\"Todas as unidades\" (consolidado)","COORDINATOR":"○","ADMINISTRATOR":"—","TEACHER":"—"},
-      "studentsSimple": {"label":"Alunos: lista simples na turma e na aula (nome e ativo ou bloqueado)","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"T, sempre"},
-      "studentsFull": {"label":"Alunos: lista completa","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"—"},
-      "studentRecord": {"label":"Alunos: abrir a ficha","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"T* (ver ficha do aluno), sem financeiro, CPF ou endereço"},
-      "studentContacts": {"label":"Alunos: contatos e emergência","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"T*"},
-      "studentManage": {"label":"Alunos: cadastrar, editar, matricular, encerrar","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"—"},
-      "plansBenefits": {"label":"Planos e benefícios","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"—"},
-      "collections": {"label":"Cobranças, pagamentos, estorno, renegociação","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"—"},
-      "classes": {"label":"Turmas: lista, painel, criar, editar e desativar","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"— (vê as suas pela Agenda)"},
-      "agendaView": {"label":"Agenda: ver","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"T"},
-      "agendaEdit": {"label":"Agenda: editar e cancelar aula","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"T*"},
-      "noClassDays": {"label":"Dias sem aula","COORDINATOR":"● várias unidades","ADMINISTRATOR":"U","TEACHER":"—"},
-      "graduation": {"label":"Graduação: registrar","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"— (consulta T)"},
-      "announcements": {"label":"Comunicados","COORDINATOR":"● todas as unidades","ADMINISTRATOR":"U","TEACHER":"T*"},
-      "trial": {"label":"Aulas experimentais","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"T* (ver)"},
-      "teachers": {"label":"Professores","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"—"},
-      "staffUsers": {"label":"Administradores","COORDINATOR":"●","ADMINISTRATOR":"—","TEACHER":"—"},
-      "unitSettings": {"label":"Configurações da unidade","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"—"},
-      "orgSettings": {"label":"Configurações da organização","COORDINATOR":"●","ADMINISTRATOR":"○","TEACHER":"—"},
-      "units": {"label":"Unidades","COORDINATOR":"●","ADMINISTRATOR":"—","TEACHER":"—"},
-      "subscription": {"label":"Assinatura e faturas","COORDINATOR":"●","ADMINISTRATOR":"faixa de aviso","TEACHER":"—"},
-      "audit": {"label":"Auditoria","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"—"},
-      "reports": {"label":"Relatórios","COORDINATOR":"● consolidado","ADMINISTRATOR":"U","TEACHER":"o próprio resumo"},
-      "exportLists": {"label":"Exportar listas","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"—"},
-      "exportFull": {"label":"Exportação completa","COORDINATOR":"●","ADMINISTRATOR":"—","TEACHER":"—"},
-      "import": {"label":"Importar","COORDINATOR":"●","ADMINISTRATOR":"U","TEACHER":"—"},
-      "support": {"label":"Liberar acesso de suporte","COORDINATOR":"●","ADMINISTRATOR":"—","TEACHER":"—"},
-      "requireAdminTwoFactor": {"label":"Exigir duas etapas dos Administradores","COORDINATOR":"●","ADMINISTRATOR":"—","TEACHER":"—"}
+      "home": {
+        "label": "Início da unidade"
+      },
+      "consolidated": {
+        "label": "\"Todas as unidades\""
+      },
+      "studentsSimple": {
+        "label": "Alunos: lista simples"
+      },
+      "studentRecord": {
+        "label": "Alunos: abrir a ficha"
+      },
+      "studentContacts": {
+        "label": "Alunos: contatos e emergência"
+      },
+      "studentManage": {
+        "label": "Alunos: cadastrar, editar, matricular, encerrar"
+      },
+      "benefits": {
+        "label": "Benefícios"
+      },
+      "plans": {
+        "label": "Planos e resumo de benefícios"
+      },
+      "collections": {
+        "label": "Cobranças e pagamentos"
+      },
+      "chargeAdjustments": {
+        "label": "Estorno, renegociação, cancelar cobrança"
+      },
+      "classes": {
+        "label": "Turmas: ver lista e painel, criar, editar e desativar"
+      },
+      "agendaView": {
+        "label": "Agenda: ver"
+      },
+      "agendaEdit": {
+        "label": "Agenda: editar e cancelar aula"
+      },
+      "noClassDays": {
+        "label": "Feriados e recessos"
+      },
+      "graduation": {
+        "label": "Graduação: registrar"
+      },
+      "announcements": {
+        "label": "Comunicados"
+      },
+      "trial": {
+        "label": "Aulas experimentais"
+      },
+      "teachers": {
+        "label": "Professores"
+      },
+      "staffUsers": {
+        "label": "Administradores"
+      },
+      "unitSettings": {
+        "label": "Configurações da unidade"
+      },
+      "orgSettings": {
+        "label": "Configurações da organização"
+      },
+      "units": {
+        "label": "Unidades"
+      },
+      "subscription": {
+        "label": "Assinatura e faturas"
+      },
+      "audit": {
+        "label": "Auditoria"
+      },
+      "reports": {
+        "label": "Relatórios"
+      },
+      "exportLists": {
+        "label": "Exportar listas"
+      },
+      "exportFull": {
+        "label": "Exportação completa"
+      },
+      "import": {
+        "label": "Importar"
+      },
+      "support": {
+        "label": "Liberar acesso de suporte"
+      },
+      "requireAdminTwoFactor": {
+        "label": "Exigir duas etapas dos Administradores"
+      }
+    },
+    "notes": {
+      "studentsSimple": {
+        "TEACHER": "sempre, sem chave"
+      },
+      "studentRecord": {
+        "TEACHER": "sem valores, plano, benefício, CPF, endereço nem situação financeira"
+      },
+      "studentContacts": {
+        "TEACHER": "nas turmas dele"
+      },
+      "classes": {
+        "TEACHER": "vê as suas pela Agenda"
+      },
+      "noClassDays": {
+        "COORDINATOR": "várias unidades de uma vez"
+      },
+      "graduation": {
+        "TEACHER": "nas turmas dele"
+      },
+      "announcements": {
+        "COORDINATOR": "todas as unidades"
+      },
+      "trial": {
+        "TEACHER": "nas turmas dele"
+      },
+      "subscription": {
+        "ADMINISTRATOR": "só a faixa de aviso"
+      },
+      "reports": {
+        "COORDINATOR": "consolidado",
+        "TEACHER": "só o próprio resumo"
+      }
     }
   },
   "birthdays": {

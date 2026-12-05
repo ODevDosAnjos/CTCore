@@ -141,3 +141,26 @@ test("@critical configurações da unidade: horário, apresentação e foto de c
   await page.setViewportSize({ width: 360, height: 740 });
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
 });
+
+// RF-ACE-09 (issue 634): a tabela abre pela aba Permissões do Professor, dentro da moldura, com selos e o estado das chaves da unidade.
+test("@critical tabela de permissões: selos, estado das chaves e volta à aba Permissões do Professor", async ({ page }) => {
+  await loginAs(page, "ana@exemplo.com");
+  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await open(page, `${UNIT}?aba=teacher`);
+  await page.getByRole("link", { name: "Ver tabela de permissões" }).click();
+  await expect(page.getByRole("heading", { name: "Tabela de permissões", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation").first()).toBeVisible();
+
+  const ficha = page.getByRole("row", { name: /^Alunos: abrir a ficha/ });
+  await expect(ficha.getByText("Tudo", { exact: true })).toBeVisible();
+  await expect(ficha.getByRole("link", { name: "Desligada nesta unidade" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /^Comunicados/ }).getByRole("link", { name: "Ligada nesta unidade" })).toBeVisible();
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.getByRole("heading", { name: "Alunos", level: 2 })).toBeVisible();
+  expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await page.getByRole("link", { name: "Voltar à unidade" }).click();
+  await expect(page.getByRole("tab", { name: "Permissões do Professor" })).toHaveAttribute("aria-selected", "true");
+});
