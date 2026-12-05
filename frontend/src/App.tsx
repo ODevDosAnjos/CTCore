@@ -17,6 +17,7 @@ import { NewUnitPage } from "@/features/units/NewUnitPage";
 import { LegacyUnitRedirect } from "@/features/units/LegacyUnitRedirect";
 import { UnitSettingsPage } from "@/features/units/UnitSettingsPage";
 import { SettingsIndexPage } from "@/features/units/SettingsIndexPage";
+import { SettingsOverviewPage } from "@/features/units/SettingsOverviewPage";
 import { UnitsPage } from "@/features/units/UnitsPage";
 import { BirthdaysCard } from "@/features/students/BirthdaysCard";
 import { EnrollmentWizardPage } from "@/features/students/enrollment-wizard/EnrollmentWizardPage";
@@ -124,6 +125,7 @@ const screens: Record<string, ReactNode> = {
   announcements: <AnnouncementsPage />,
   newAnnouncement: <NewAnnouncementPage />,
   settings: <SettingsIndexPage />,
+  settingsOverview: <SettingsOverviewPage />,
   organizationSettings: <OrganizationSettingsPage />,
   dataSecurity: <DataSecurityPage />,
   units: <UnitsPage />,

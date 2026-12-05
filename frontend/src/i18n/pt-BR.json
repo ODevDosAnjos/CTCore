@@ -2722,10 +2722,40 @@
   "settingsIndex": {
     "title": "Configurações",
     "items": {
+      "settingsOverview": "Visão geral",
       "organizationSettings": "Organização",
       "units": "Unidades",
       "subscription": "Assinatura",
       "dataSecurity": "Dados e segurança"
+    }
+  },
+  "settingsOverview": {
+    "title": "Visão geral",
+    "units": { "title": "Por unidade", "setting": "Configuração", "noAdministrator": "Sem Administrador", "empty": "Nenhuma unidade ativa" },
+    "rows": {
+      "fee": "Taxa de matrícula",
+      "dueDay": "Dia de vencimento",
+      "reminders": "Lembretes ligados",
+      "directory": "Diretório",
+      "links": "Links ligados",
+      "portalRequests": "Pedidos pelo portal ligados",
+      "trialLimit": "Limite de aulas experimentais",
+      "teacher": "Permissões do Professor ligadas",
+      "modalities": "Modalidades oferecidas"
+    },
+    "values": { "noFee": "Não cobra", "dueDay": "Dia {{day}}", "count": "{{on}} de {{total}}", "yes": "Sim", "no": "Não", "none": "Nenhuma" },
+    "people": {
+      "title": "Por pessoa",
+      "name": "Nome",
+      "role": "Papel",
+      "units": "Unidades",
+      "twoFactor": "Duas etapas",
+      "lastAccess": "Último acesso",
+      "allUnits": "Todas",
+      "on": "Ligada",
+      "off": "Desligada",
+      "never": "Nunca entrou",
+      "roles": { "COORDINATOR": "Coordenador", "ADMINISTRATOR": "Administrador" }
     }
   },
   "unitScope": {
@@ -2765,6 +2795,7 @@
       "benefits": "Benefícios",
       "reports": "Relatórios",
       "allUnits": "Todas as unidades",
+      "settingsOverview": "Visão geral",
       "organizationSettings": "Organização",
       "units": "Unidades",
       "subscription": "Assinatura",

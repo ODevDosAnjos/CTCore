@@ -69,6 +69,15 @@ const COLUMNS = [
   { key: "nome", label: "Nome", sortable: true, render: (r: (typeof ROWS)[number]) => r.nome },
   { key: "valor", label: "Valor", numeric: true, render: (r: (typeof ROWS)[number]) => r.valor },
 ];
+const STICKY_UNITS = ["Tijuca", "Barra", "Méier", "Centro", "Norte"];
+const STICKY_ROWS = [
+  { id: "taxa", nome: "Taxa de matrícula", valores: ["R$ 80,00", "Não cobra", "R$ 50,00", "R$ 80,00", "Não cobra"] },
+  { id: "dia", nome: "Dia de vencimento", valores: ["Dia 10", "Dia 5", "Dia 10", "Dia 15", "Dia 10"] },
+];
+const STICKY_COLUMNS = [
+  { key: "nome", label: "Configuração", render: (r: (typeof STICKY_ROWS)[number]) => r.nome },
+  ...STICKY_UNITS.map((u, i) => ({ key: u, label: u, render: (r: (typeof STICKY_ROWS)[number]) => r.valores[i] })),
+];
 
 /** Campos de valor e número em quatro estados; o de erro sai e volta ao campo uma vez para o erro aparecer (só depois de usar). */
 function ValueFields({ theme }: { theme: string }) {
@@ -206,6 +215,10 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
           options={[{ key: "all", label: "Todos", count: 2 }, { key: "late", label: "Em atraso", count: 1 }]}
         />
         <DataTable columns={COLUMNS} rows={ROWS} rowKey={(r) => r.id} order="nome" onOrder={noop} selectable selected={selected} onSelectionChange={setSelected} />
+        {/* RF-ORG-10 (D8): quadro transposto com a primeira coluna fixa; o cartão rola na horizontal. */}
+        <div className="max-w-md rounded-card border bg-card">
+          <DataTable stickyFirst columns={STICKY_COLUMNS} rows={STICKY_ROWS} rowKey={(r) => r.id} order="" onOrder={noop} />
+        </div>
         <ul className="flex max-w-sm flex-col gap-3">
           <li className="rounded-md border p-3">
             <RowCard

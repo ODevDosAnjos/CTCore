@@ -102,6 +102,8 @@ export const routes: AppRoute[] = [
 
   // `/configuracoes` não é item do menu: nenhum item fica marcado nela.
   { id: "settings", path: "/configuracoes", area: "management", permission: "UNIT_SETTINGS" },
+  // RF-ORG-10: primeiro item de Configurações.
+  m("settingsOverview", "/configuracoes/visao-geral", "UNIT_SETTINGS", "settings", "LayoutDashboard"),
   m("organizationSettings", "/configuracoes/organizacao", "ORGANIZATION_SETTINGS", "settings", "Building"),
   m("units", "/configuracoes/unidades", "UNIT_SETTINGS", "settings", "MapPin"),
   sub("newUnit", "/configuracoes/unidades/nova", "units", "UNITS", { trail: "units.new.title" }),

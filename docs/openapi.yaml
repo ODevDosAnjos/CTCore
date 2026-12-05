@@ -509,6 +509,21 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/OrganizationView' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /organization/overview:
+    get:
+      summary: Configurações › Visão geral (RF-ORG-10). Coordenador e Administrador.
+      description: |
+        Só leitura, sem auditoria. Junta as mesmas fontes das abas da unidade, para as unidades ativas que o vínculo alcança em
+        `UNIT_SETTINGS` (todas para o Coordenador, só as suas para o Administrador), em ordem de nome. `people` traz a equipe de gestão
+        (Coordenador e Administradores com vínculo ativo, Coordenador primeiro e depois por nome) só para o Coordenador; para o
+        Administrador é nulo. Sem e-mail, chave Pix nem token. Professor e portal recebem 403.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Quadros por unidade e por pessoa.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SettingsOverview' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /organization/admin-two-factor:
     get:
       summary: Lê a exigência de duas etapas dos Administradores (RN-ACE-24). Só o Coordenador.
@@ -4602,6 +4617,51 @@ components:
       properties:
         at: { type: string, format: date-time }
         by: { type: string, nullable: true }
+    SettingsOverview:
+      type: object
+      required: [units, people]
+      properties:
+        units: { type: array, items: { $ref: '#/components/schemas/SettingsOverviewUnit' } }
+        people:
+          type: array
+          nullable: true
+          description: Nulo para quem não alcança a organização toda (Administrador).
+          items: { $ref: '#/components/schemas/SettingsOverviewPerson' }
+    SettingsOverviewRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    SettingsOverviewUnit:
+      type: object
+      required: [id, name, shortName, administratorCount, enrollmentFeeEnabled, enrollmentFeeCents, dueDay, remindersOn, directoryEnabled,
+        linksOn, portalRequestsOn, trialLimit, teacherPermissionsOn, modalities]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        shortName: { type: string }
+        administratorCount: { type: integer, minimum: 0, description: Administradores com vínculo ativo na unidade. }
+        enrollmentFeeEnabled: { type: boolean }
+        enrollmentFeeCents: { type: integer, format: int64, minimum: 0 }
+        dueDay: { type: integer, minimum: 5, maximum: 28 }
+        remindersOn: { type: integer, minimum: 0, maximum: 4, description: Lembretes com chave ligada; 0 com o interruptor geral desligado. }
+        directoryEnabled: { type: boolean }
+        linksOn: { type: integer, minimum: 0, maximum: 2, description: Links de aula experimental e de autocadastro ligados. }
+        portalRequestsOn: { type: integer, minimum: 0, maximum: 3, description: 'Pedidos pelo portal ligados (troca de turma, nova modalidade, troca de plano).' }
+        trialLimit: { type: integer, minimum: 1, maximum: 3 }
+        teacherPermissionsOn: { type: integer, minimum: 0, maximum: 5 }
+        modalities: { type: array, description: 'Modalidades oferecidas na unidade, por nome.', items: { $ref: '#/components/schemas/SettingsOverviewRef' } }
+    SettingsOverviewPerson:
+      type: object
+      required: [linkId, name, role, units, twoFactorEnabled, lastAccessAt]
+      properties:
+        linkId: { type: string, format: uuid }
+        name: { type: string, nullable: true }
+        role: { type: string, enum: [COORDINATOR, ADMINISTRATOR] }
+        units: { type: array, description: 'Unidades do vínculo; vazia para o Coordenador, que alcança todas.', items: { $ref: '#/components/schemas/SettingsOverviewRef' } }
+        twoFactorEnabled: { type: boolean }
+        lastAccessAt: { type: string, format: date-time, nullable: true, description: Nulo quando a pessoa nunca entrou. }
     AdminTwoFactorPolicy:
       type: object
       required: [required, lastChange]

@@ -45,15 +45,17 @@ class OrganizationController {
     private final OrganizationProfile profile;
     private final CoordinationTransfer transfer;
     private final AdminTwoFactorPolicy adminTwoFactor;
+    private final SettingsOverview overview;
 
     private final Permissions permissions;
     private final int adminSeatCents;
 
-    OrganizationController(OrganizationProfile profile, CoordinationTransfer transfer, AdminTwoFactorPolicy adminTwoFactor, Permissions permissions,
-            @Value("${ctcore.billing.admin-seat-cents:5000}") int adminSeatCents) {
+    OrganizationController(OrganizationProfile profile, CoordinationTransfer transfer, AdminTwoFactorPolicy adminTwoFactor, SettingsOverview overview,
+            Permissions permissions, @Value("${ctcore.billing.admin-seat-cents:5000}") int adminSeatCents) {
         this.profile = profile;
         this.transfer = transfer;
         this.adminTwoFactor = adminTwoFactor;
+        this.overview = overview;
         this.permissions = permissions;
         this.adminSeatCents = adminSeatCents;
     }
@@ -80,6 +82,12 @@ class OrganizationController {
     @DeleteMapping("/logo")
     OrganizationView removeLogo(@AuthenticationPrincipal AccountPrincipal who, HttpServletRequest request) {
         return profile.removeLogo(who, request.getRemoteAddr());
+    }
+
+    // RF-ORG-10
+    @GetMapping("/overview")
+    SettingsOverview.View overview(@AuthenticationPrincipal AccountPrincipal who) {
+        return overview.read(who);
     }
 
     // RN-ACE-24

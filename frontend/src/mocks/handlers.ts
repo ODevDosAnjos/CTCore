@@ -2746,6 +2746,52 @@ export const routes: Route[] = [
     resolver: () => organizationAccess(true) ?? HttpResponse.json(adminTwoFactor),
   },
   {
+    // RF-ORG-10: Visão geral, do mesmo estado das abas. Coordenador: unidades ativas e a equipe; Administrador: a dele e people nulo.
+    method: "get",
+    path: "/organization/overview",
+    resolver: () => {
+      const denied = unitSettingsRole();
+      if (denied) return denied;
+      const coordinator = activeRole() === "COORDINATOR";
+      const count = (...flags: boolean[]) => flags.filter(Boolean).length;
+      const ref = (id: string) => ({ id, name: units.find((u) => u.id === id)?.name ?? "" });
+      const columns = units
+        .filter((u) => u.active && (coordinator || u.id === ADMIN_UNIT))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((u) => {
+          const s = unitDetail(u.id).settings;
+          const r = s.reminders;
+          const p = s.teacherPermissions;
+          return {
+            id: u.id,
+            name: u.name,
+            shortName: u.shortName,
+            administratorCount: staff.filter((x) => x.role === "ADMINISTRATOR" && x.status === "ACTIVE" && x.unitIds.includes(u.id)).length,
+            enrollmentFeeEnabled: s.enrollmentFeeEnabled,
+            enrollmentFeeCents: s.enrollmentFeeCents,
+            dueDay: s.dueDay,
+            remindersOn: s.remindersEnabled ? count(r.before.enabled, r.due.enabled, r.afterFirst.enabled, r.afterSecond.enabled) : 0,
+            directoryEnabled: s.directoryEnabled,
+            linksOn: count(s.trialLinkEnabled, s.selfRegistrationLinkEnabled),
+            portalRequestsOn: count(...PORTAL_SWITCHES.map((k) => s.portalRequests[k])),
+            trialLimit: s.trialLimit,
+            teacherPermissionsOn: count(p.announcements, p.agendaEdit, p.studentContacts, p.trialClasses, p.studentRecord),
+            modalities: modalityCatalog.filter((m) => activeModalities.has(m.id) && unitModalities.get(u.id)?.has(m.id)).map(({ id, name }) => ({ id, name })),
+          };
+        });
+      const people = coordinator
+        ? [
+            { linkId: current.activeLinkId, name: current.account.name, role: "COORDINATOR", units: [], twoFactorEnabled: current.twoFactor.enabled, lastAccessAt: "2026-10-29T09:00:00Z" as string | null },
+            ...staff
+              .filter((x) => x.role === "ADMINISTRATOR" && x.status === "ACTIVE")
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map((x) => ({ linkId: x.linkId, name: x.name, role: "ADMINISTRATOR", units: x.unitIds.map(ref), twoFactorEnabled: false, lastAccessAt: x.lastAccessAt })),
+          ]
+        : null;
+      return HttpResponse.json({ units: columns, people });
+    },
+  },
+  {
     method: "put",
     path: "/organization/admin-two-factor",
     resolver: async ({ request }) => {
