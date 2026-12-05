@@ -16,6 +16,8 @@ import java.sql.Types;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -34,7 +36,7 @@ import org.springframework.stereotype.Service;
 public class AnnouncementWrite {
     /** Entrada de {@code preview} e de {@code POST /announcements}; datas e horas chegam como texto para o erro apontar o campo. */
     public record Draft(String targetKind, UUID classId, UUID modalityId, UUID unitId, String type, String title, String body, List<String> channels,
-            String imageName, String pinnedUntil, String sendAt, UUID noClassDayId) {}
+            String imageName, String pinnedUntil, String sendAt, UUID noClassDayId, String aboutDate, String aboutTime) {}
 
     public record Whatsapp(String mode, String groupLink) {}
 
@@ -146,6 +148,9 @@ public class AnnouncementWrite {
             }
         }
         if (d.noClassDayId() != null && !"NO_CLASS_DAY".equals(type)) throw new ApiValidationException("type", "o comunicado ligado a um dia sem aula é do tipo NO_CLASS_DAY");
+        LocalDate aboutDate = about("aboutDate", d.aboutDate(), LocalDate::parse, "use AAAA-MM-DD");
+        LocalTime aboutTime = about("aboutTime", d.aboutTime(), LocalTime::parse, "use HH:MM");
+        if (aboutTime != null && aboutDate == null) throw new ApiValidationException("aboutTime", "informe também aboutDate");
         LocalDate pinnedUntil = pinned;
         OffsetDateTime at = sendAt;
         return transactions.execute(() -> {
@@ -155,6 +160,7 @@ public class AnnouncementWrite {
                 throw new ApiValidationException("pinnedUntil", "não pode ser anterior a hoje");
             }
             if (d.noClassDayId() != null) checkDay(who.organizationId(), d.noClassDayId(), dest.unitId());
+            if (at != null) checkWindow(who.organizationId(), dest.unitId(), at, aboutDate, aboutTime, d.noClassDayId());
             Created created = insert(who.organizationId(), who.accountId(), dest, type, title, body, channels, blankToNull(d.imageName()), pinnedUntil, at, now, d.noClassDayId());
             if (d.noClassDayId() != null) linkDay(who.organizationId(), d.noClassDayId(), at);
             Map<String, Object> after = new LinkedHashMap<>();
@@ -167,6 +173,32 @@ public class AnnouncementWrite {
                     created.id().toString(), dest.unitId(), Map.of(), after, null, ip));
             return created.status().equals("SENT") ? new Created(created.id(), created.status(), sender.dispatch(who.organizationId(), created.id(), now)) : created;
         });
+    }
+
+    private static <T> T about(String field, String value, java.util.function.Function<String, T> parse, String hint) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return parse.apply(value);
+        } catch (DateTimeException e) {
+            throw new ApiValidationException(field, hint);
+        }
+    }
+
+    /**
+     * RNF-53 (issue 658, D2): o agendado sai antes do fato de que trata. O início do fato é {@code aboutDate} + {@code aboutTime} (00:00 sem hora) ou o
+     * primeiro dia do dia sem aula, no fuso da unidade do destino. Sem fato, vale só "no futuro".
+     */
+    private void checkWindow(UUID org, UUID unit, OffsetDateTime sendAt, LocalDate aboutDate, LocalTime aboutTime, UUID noClassDayId) {
+        LocalDateTime start = null;
+        if (aboutDate != null) start = aboutDate.atTime(aboutTime == null ? LocalTime.MIDNIGHT : aboutTime);
+        if (noClassDayId != null) {
+            LocalDate first = jdbc.sql("select starts_on from no_class_day where organization_id = :org and id = :id").param("org", org).param("id", noClassDayId)
+                    .query(LocalDate.class).single();
+            if (start == null || first.atStartOfDay().isBefore(start)) start = first.atStartOfDay();
+        }
+        if (start != null && sendAt.toInstant().isAfter(start.atZone(ZoneId.of(zoneOf(org, unit))).toInstant())) {
+            throw new ApiValidationException("sendAt", "precisa ser antes do início do fato de que o comunicado trata");
+        }
     }
 
     /** R11/CA20: dia ainda não avisado, da unidade do destino; o dia passa a "Agendado" (a tarefa ou o envio na hora o põe em "Enviado"). */

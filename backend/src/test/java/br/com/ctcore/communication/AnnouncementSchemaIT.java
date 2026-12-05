@@ -52,7 +52,7 @@ class AnnouncementSchemaIT extends OrganizationBase {
         assertThatThrownBy(() -> insert(t, null, "UNIT", "GENERAL", "A", at, null, null, author)).hasMessageContaining("announcement_target_check");
         assertThatThrownBy(() -> insert(t, t.unitId(), "CLASS", "GENERAL", "A", at, null, null, author)).hasMessageContaining("announcement_target_check");
         assertThatThrownBy(() -> insert(t, t.unitId(), "ORGANIZATION", "GENERAL", "A", at, null, null, author)).hasMessageContaining("announcement_target_check");
-        assertThatThrownBy(() -> insert(t, t.unitId(), "UNIT", "OTHER", "A", at, null, null, author)).hasMessageContaining("announcement_type_check");
+        assertThatThrownBy(() -> insert(t, t.unitId(), "UNIT", "INVALID", "A", at, null, null, author)).hasMessageContaining("announcement_type_check");
         assertThatThrownBy(() -> insert(t, t.unitId(), "UNIT", "GENERAL", "", at, null, null, author)).hasMessageContaining("announcement_title_check");
         assertThatThrownBy(() -> insert(t, t.unitId(), "UNIT", "GENERAL", "x".repeat(121), at, null, null, author)).hasMessageContaining("announcement_title_check");
         assertThatThrownBy(() -> insert(t, t.unitId(), "UNIT", "GENERAL", "A", null, null, null, author)).hasMessageContaining("announcement_state_check");

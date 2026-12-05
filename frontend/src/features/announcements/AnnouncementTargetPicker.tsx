@@ -43,7 +43,7 @@ export function AnnouncementTargetPicker({ targets, kind, value, compact, onKind
         <label htmlFor="ann-target" className="block text-sm font-medium">
           {t("announcements.new.target")}
         </label>
-        <Select id="ann-target" value={value} onChange={(e) => (e.target.value === "ORGANIZATION" ? onKind("ORGANIZATION") : onChange(e.target.value))}>
+        <Select id="ann-target" value={value} onChange={(e) => onChange(e.target.value)}>
           <option value="">{t("announcements.new.targetPlaceholder")}</option>
           {targets.organization && <option value="ORGANIZATION">{t("announcements.new.targetKind.ORGANIZATION")}</option>}
           {targets.units.map((u) => (

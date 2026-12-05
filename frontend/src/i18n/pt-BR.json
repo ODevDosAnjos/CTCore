@@ -3556,9 +3556,6 @@
       "titleField": "Título",
       "bodyField": "Texto",
       "image": "Imagem (opcional)",
-      "imageAlt": "Imagem do comunicado",
-      "imageRemove": "Remover imagem",
-      "imageUploading": "Enviando a imagem...",
       "channels": "Canais",
       "channelPortal": "Portal do aluno (sempre)",
       "channelPortalShort": "Portal",
@@ -3582,7 +3579,7 @@
         "CLASS": "Turma",
         "MODALITY": "Modalidade",
         "UNIT": "Unidade",
-        "ORGANIZATION": "Todas as unidades"
+        "ORGANIZATION": "Organização inteira"
       },
       "organizationHint": "Só o Coordenador",
       "typeHint": "Cada tipo começa com um texto pronto, que você pode editar",
@@ -3596,7 +3593,8 @@
         "counter": "{{used}} de {{max}} caracteres · negrito, listas e links",
         "counterShort": "{{used}} / {{max}}"
       },
-      "imageChoose": "Enviar imagem · até 5 MB",
+      "imageFormat": "Envie uma imagem JPG, PNG ou WebP.",
+      "imageTooBig": "Não foi possível reduzir a imagem para até 5 MB. Escolha outra imagem.",
       "channelPortalHint": "sempre",
       "channelWhatsappHint": "abre o grupo da turma para você enviar",
       "channelWhatsappMobile": "Abrir o grupo no WhatsApp",
@@ -3624,29 +3622,12 @@
       "scheduleHint": "O comunicado sai na data e hora escolhidas.",
       "scheduleBack": "Voltar",
       "scheduleConfirm": "Agendar",
-      "org": {
-        "title": "Novo comunicado",
-        "summary_one": "Vai para {{count}} pessoa nas {{units}} unidades, {{email}} por e-mail.",
-        "summary_other": "Vai para {{count}} pessoas nas {{units}} unidades, {{email}} por e-mail.",
-        "limit": "Limite próprio da organização: {{used}} de {{limit}} hoje. Não consome o limite das unidades.",
-        "two": "duas",
-        "limitFull": "A organização chegou a {{limit}} comunicados hoje. Amanhã o limite volta.",
-        "options": {
-          "ORGANIZATION": "Organização inteira",
-          "UNIT": "Uma unidade",
-          "MODALITY": "Uma modalidade de uma unidade",
-          "CLASS": "Uma turma"
-        },
-        "hint": "Todas as unidades de uma vez · só o Coordenador",
-        "cancel": "Cancelar",
-        "schedule": "Agendar",
-        "send": "Enviar"
-      },
       "fields": {
         "title": "Informe o título, de 1 a 120 caracteres.",
         "body": "Informe o texto, de 1 a 2.000 caracteres, só com links http ou https.",
         "pinnedUntil": "Use hoje ou uma data futura.",
         "sendAt": "Escolha uma data e hora futuras.",
+        "sendAtWindow": "Escolha uma data e hora entre agora e o início da aula.",
         "channels": "Escolha canais válidos.",
         "type": "Escolha o tipo do comunicado.",
         "file": "Use uma imagem válida, de até 5 MB.",
@@ -3663,6 +3644,9 @@
       "last30": "Últimos 30 dias",
       "from": "De",
       "to": "Até",
+      "author": "Autor",
+      "unit": "Unidade",
+      "modality": "Modalidade",
       "class": "Turma",
       "allClasses": "Todas",
       "type": "Tipo",
@@ -3702,10 +3686,12 @@
     },
     "types": {
       "CANCELED_CLASS": "Aula cancelada",
+      "EXTRA_CLASS": "Aula avulsa",
       "TEACHER_CHANGE": "Troca de professor",
       "SCHEDULE_CHANGE": "Alteração de horário",
       "NO_CLASS_DAY": "Dia sem aula",
-      "GENERAL": "Aviso geral"
+      "GENERAL": "Aviso geral",
+      "OTHER": "Outro"
     },
     "status": {
       "SCHEDULED": "Agendado",

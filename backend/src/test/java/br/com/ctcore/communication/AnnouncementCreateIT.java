@@ -109,6 +109,82 @@ class AnnouncementCreateIT extends AnnouncementBase {
     }
 
     @Test
+    @DisplayName("Issue 658 CA10, CA11: EXTRA_CLASS e OTHER são aceitos (201) e a lista os devolve; OTHER com título ou texto vazio é 400 no campo")
+    void newTypes() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
+        UUID teacher = teacher(t, null), klass = klass(t, "Turma Tipos", teacher);
+        for (String type : new String[] {"EXTRA_CLASS", "OTHER"}) {
+            Map<String, Object> d = draft(klass);
+            d.put("type", type);
+            d.put("title", "Tipo " + type);
+            ok(post("/announcements", d, admin), 201);
+        }
+        java.util.Set<String> types = new java.util.HashSet<>();
+        ok(send(org.springframework.http.HttpMethod.GET, "/announcements", admin), 200).get("items").forEach(i -> types.add(i.get("type").asText()));
+        assertThat(types).containsExactlyInAnyOrder("EXTRA_CLASS", "OTHER");
+        for (String field : new String[] {"title", "body"}) {
+            Map<String, Object> d = draft(klass);
+            d.put("type", "OTHER");
+            d.put(field, "");
+            var r = post("/announcements", d, admin);
+            assertThat(r.getStatus()).as(field).isEqualTo(400);
+            assertThat(r.getContentAsString()).contains(field);
+        }
+        assertThat(count("select count(*) from announcement")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Issue 658 CA12, CA13, CA14: sendAt no passado, depois do início da aula (aboutDate e aboutTime, fuso da unidade) ou no dia sem aula é 400 em sendAt; antes passa; about mal formado é 400 no campo")
+    void scheduleWindow() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal coordinator = account(t, Role.COORDINATOR);
+        UUID teacher = teacher(t, null), klass = klass(t, "Turma Janela", teacher);
+        Map<String, Object> d = draft(klass);
+        d.put("type", "CANCELED_CLASS");
+        d.put("sendAt", "2000-01-01T12:00:00-03:00");
+        assertThat(field(post("/announcements", d, coordinator))).isEqualTo("sendAt");
+        d.put("aboutDate", "2099-05-10");
+        d.put("aboutTime", "19:00");
+        d.put("sendAt", "2099-05-10T19:01:00-03:00");
+        assertThat(field(post("/announcements", d, coordinator))).isEqualTo("sendAt");
+        assertThat(count("select count(*) from announcement")).isZero();
+        d.put("sendAt", "2099-05-10T18:59:00-03:00");
+        assertThat(ok(post("/announcements", d, coordinator), 201).get("status").asText()).isEqualTo("SCHEDULED");
+        // Sem hora: o limite é 00:00 do dia, no fuso da unidade.
+        d.remove("aboutTime");
+        d.put("sendAt", "2099-05-10T00:30:00-03:00");
+        assertThat(field(post("/announcements", d, coordinator))).isEqualTo("sendAt");
+        d.put("sendAt", "2099-05-09T23:30:00-03:00");
+        ok(post("/announcements", d, coordinator), 201);
+        for (var bad : List.of(Map.of("aboutDate", "10/05/2099"), Map.of("aboutDate", "2099-05-10", "aboutTime", "7pm"))) {
+            Map<String, Object> b = draft(klass);
+            b.put("sendAt", "2099-05-01T12:00:00-03:00");
+            b.putAll(bad);
+            assertThat(field(post("/announcements", b, coordinator))).as(bad.toString()).isEqualTo(bad.containsKey("aboutTime") ? "aboutTime" : "aboutDate");
+        }
+        Map<String, Object> onlyTime = draft(klass);
+        onlyTime.put("sendAt", "2099-05-01T12:00:00-03:00");
+        onlyTime.put("aboutTime", "19:00");
+        assertThat(field(post("/announcements", onlyTime, coordinator))).isEqualTo("aboutTime");
+
+        UUID day = UUID.randomUUID();
+        adminJdbc().update("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason) values (?, ?, ?, '2099-06-10', '2099-06-12', 'Feriado')",
+                day, t.orgId(), t.unitId());
+        Map<String, Object> notice = new HashMap<>(Map.of("targetKind", "UNIT", "unitId", t.unitId(), "type", "NO_CLASS_DAY", "title", "Dia sem aula", "body", "Sem aula.",
+                "noClassDayId", day, "sendAt", "2099-06-10T08:00:00-03:00"));
+        assertThat(field(post("/announcements", notice, coordinator))).isEqualTo("sendAt");
+        notice.put("sendAt", "2099-06-09T20:00:00-03:00");
+        assertThat(ok(post("/announcements", notice, coordinator), 201).get("status").asText()).isEqualTo("SCHEDULED");
+        assertThat(count("select count(*) from announcement")).isEqualTo(3);
+    }
+
+    private String field(org.springframework.mock.web.MockHttpServletResponse r) throws Exception {
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(400);
+        return json.readTree(r.getContentAsString()).get("fields").get(0).get("field").asText();
+    }
+
+    @Test
     @DisplayName("CA10: título, texto, tipo, canal, \"fixar até\", link e imagem inválidos dão 400 com o campo e nada é gravado; \"fixar até\" de hoje vale")
     void validation() throws Exception {
         Tenant t = tenant();

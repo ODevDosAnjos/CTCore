@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Clock, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -7,7 +7,7 @@ import { useBelowMd } from "@/components/query/useBelowSm";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { DateField } from "@/components/ui/date-field";
-import { FileField } from "@/components/ui/file-field";
+import { FileDrop } from "@/components/ui/file-drop";
 import { RadioCard } from "@/components/ui/radio-card";
 import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
@@ -15,17 +15,17 @@ import { SummaryBox } from "@/components/ui/summary-box";
 import { br, todayIso } from "@/features/agenda/agendaDates";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
+import { ImageRejected, shrinkImage } from "@/lib/shrinkImage";
 import { AnnouncementPreviewPanel, type PreviewState } from "./AnnouncementPreviewPanel";
 import { AnnouncementTargetPicker, availableKinds, draftTarget, kindOf, targetName, type TargetKind } from "./AnnouncementTargetPicker";
 import { BodyEditor } from "./BodyEditor";
-import { ScheduleDialog } from "./ScheduleDialog";
+import { nowInput, ScheduleDialog, sendAtProblem } from "./ScheduleDialog";
 import { TypeChips } from "./TypeChips";
 import { templateFor } from "./announcementTemplates";
 import { ANNOUNCEMENT_TYPES, type AnnouncementChannel, type AnnouncementDraft, type AnnouncementTargets, type AnnouncementTemplates, type AnnouncementType } from "./types";
 import { createAnnouncement, fetchTargets, fetchTemplates, previewAnnouncement, uploadAnnouncementImage, useDailyLimit } from "./useAnnouncements";
 
 const FIELD_ORDER = ["type", "title", "body", "file", "channels", "pinnedUntil", "sendAt"];
-const MAX_IMAGE = 5 * 1024 * 1024;
 const DEFAULT_LIMIT = 20;
 
 // Só http e https viram link (como o painel da turma).
@@ -71,6 +71,7 @@ function ChannelRow({ checked, disabled, onChange, label, hint }: { checked: boo
 }
 
 function initialTarget(targets: AnnouncementTargets, p: URLSearchParams) {
+  if (p.get("kind") === "ORGANIZATION" && targets.organization) return "ORGANIZATION";
   const classId = p.get("classId");
   if (classId && targets.classes.some((c) => c.id === classId)) return `CLASS:${classId}`;
   const unitId = p.get("unitId");
@@ -84,12 +85,11 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const narrow = useBelowMd();
   const [params] = useSearchParams();
   const [target, setTarget] = useState(() => initialTarget(targets, params));
-  // O cartão de destino vem do alvo, da URL (janela da organização) ou do primeiro que o perfil tem.
+  // O cartão de destino vem do alvo, da URL ou do primeiro que o perfil tem. "Organização inteira" é um destino da própria tela (issue 658, RN-COM-01).
   const [kind, setKind] = useState<TargetKind | null>(() => {
     const asked = params.get("kind");
     const kinds = availableKinds(targets);
-    const wanted = kindOf(initialTarget(targets, params)) ?? (asked && kinds.includes(asked as TargetKind) ? (asked as TargetKind) : kinds[0]);
-    return wanted === "ORGANIZATION" ? null : (wanted ?? null);
+    return kindOf(initialTarget(targets, params)) ?? (asked && kinds.includes(asked as TargetKind) ? (asked as TargetKind) : (kinds[0] ?? null));
   });
   const vars = (value: string) => {
     const date = params.get("date");
@@ -120,7 +120,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const [mode, setMode] = useState<"NOW" | "SCHEDULED">("NOW");
   const [sendAt, setSendAt] = useState("");
   const [scheduling, setScheduling] = useState(false);
-  const [image, setImage] = useState<{ name: string; url: string }>();
+  const [image, setImage] = useState<{ name: string; url: string; fileName: string }>();
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -128,7 +128,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const [focusTick, setFocusTick] = useState(0);
   const [limitTick, setLimitTick] = useState(0);
   const topRef = useRef<HTMLParagraphElement>(null);
-  const [preview, setPreview] = useState<PreviewState | null>(null);
+  const [previewed, setPreviewed] = useState<{ key: string; value: PreviewState }>();
 
   // A contagem do dia é da unidade escolhida na barra (RN-COM-07); sem unidade (todas), a tela segue sem ela.
   const scope = useUnitScope();
@@ -136,22 +136,28 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const unitName = scope.units.find((u) => u.id === unitId)?.name;
   const daily = useDailyLimit(unitId, limitTick);
 
+  // RNF-53 (issue 658, D2): o fato de que o comunicado trata (a aula ou o primeiro dia sem aula) limita o agendamento; o servidor confere de novo.
+  const aboutDate = params.get("date") ?? undefined;
+  const aboutTime = aboutDate ? (params.get("time") ?? undefined) : undefined;
+  const factDay = aboutDate ?? (params.get("noClassDayId") ? (params.get("startsOn") ?? undefined) : undefined);
+  const maxSendAt = factDay ? `${factDay}T${aboutTime ?? "00:00"}` : undefined;
+
   const channels: AnnouncementChannel[] = ["PORTAL", ...(email ? (["EMAIL"] as const) : []), ...(whatsapp ? (["WHATSAPP"] as const) : [])];
   const targetPart = draftTarget(target);
   const showWhatsapp = targetPart?.targetKind === "CLASS" || body.trim() !== "";
   const channelsKey = channels.join(",");
 
+  // A prévia é da combinação destino + canais; enquanto a resposta dela não chega, "contando".
+  const previewKey = `${target}|${channelsKey}`;
+  const preview: PreviewState | null = !targetPart ? null : previewed?.key === previewKey ? previewed.value : { status: "loading" };
   useEffect(() => {
     const part = draftTarget(target);
-    if (!part) {
-      setPreview(null);
-      return;
-    }
+    if (!part) return;
     let alive = true;
-    setPreview({ status: "loading" });
+    const key = `${target}|${channelsKey}`;
     previewAnnouncement({ ...part, channels: channelsKey.split(",") as AnnouncementChannel[] }).then(
-      (data) => alive && setPreview({ status: "ready", data }),
-      () => alive && setPreview({ status: "error" }),
+      (data) => alive && setPreviewed({ key, value: { status: "ready", data } }),
+      () => alive && setPreviewed({ key, value: { status: "error" } }),
     );
     return () => {
       alive = false;
@@ -179,26 +185,28 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
     else applyType(next);
   }
   function chooseKind(next: TargetKind) {
-    if (next === "ORGANIZATION") {
-      navigate("/comunicados?novo=organizacao");
-      return;
-    }
     setKind(next);
-    setTarget("");
+    setTarget(next === "ORGANIZATION" ? "ORGANIZATION" : "");
   }
 
-  async function chooseImage(file: File | undefined) {
-    if (!file) return;
+  // Issue 658 (R9, R10, D7): arrastar, colar ou escolher; a imagem é reduzida (até 1600 px e 5 MB) antes de subir; formato fora de JPG, PNG e WebP não sobe.
+  async function chooseImage(file: File) {
+    if (uploading) return;
     setErrors((e) => ({ ...e, file: "" }));
-    if (file.size > MAX_IMAGE) {
-      setErrors((x) => ({ ...x, file: t("announcements.new.fields.file") }));
-      return;
-    }
     setUploading(true);
     try {
-      setImage(await uploadAnnouncementImage(file));
+      const uploaded = await uploadAnnouncementImage(await shrinkImage(file));
+      setImage({ ...uploaded, fileName: file.name });
     } catch (e) {
-      setErrors((x) => ({ ...x, file: t(e instanceof ApiError && e.status === 400 ? "announcements.new.fields.file" : "announcements.new.errorGeneric") }));
+      const key =
+        e instanceof ImageRejected
+          ? e.reason === "format"
+            ? "announcements.new.imageFormat"
+            : "announcements.new.imageTooBig"
+          : e instanceof ApiError && e.status === 400
+            ? "announcements.new.fields.file"
+            : "announcements.new.errorGeneric";
+      setErrors((x) => ({ ...x, file: t(key) }));
     } finally {
       setUploading(false);
     }
@@ -207,6 +215,15 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   // `at`: instante já escolhido na janela de agendar (celular); no desktop vale a opção "Agendar" de "Quando".
   async function submit(at?: string) {
     if (busy || !targetPart) return;
+    if (!at && !narrow && mode === "SCHEDULED") {
+      const problem = sendAtProblem(sendAt, maxSendAt);
+      if (problem) {
+        setErrors({ sendAt: t(problem) });
+        setTopError("");
+        setFocusTick((n) => n + 1);
+        return;
+      }
+    }
     setBusy(true);
     setErrors({});
     setTopError("");
@@ -221,6 +238,8 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
       ...(pinnedUntil ? { pinnedUntil } : {}),
       ...(when ? { sendAt: when } : {}),
       ...(params.get("noClassDayId") ? { noClassDayId: params.get("noClassDayId")! } : {}),
+      ...(aboutDate ? { aboutDate } : {}),
+      ...(aboutTime ? { aboutTime } : {}),
     };
     try {
       const created = await createAnnouncement(draft);
@@ -232,7 +251,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
       let top = "";
       if (err instanceof ApiError && err.status === 400) {
         for (const f of err.fields) {
-          if (FIELD_ORDER.includes(f.field)) fields[f.field] = t(`announcements.new.fields.${f.field}`);
+          if (FIELD_ORDER.includes(f.field)) fields[f.field] = t(`announcements.new.fields.${f.field === "sendAt" && maxSendAt ? "sendAtWindow" : f.field}`);
           else top = t("announcements.new.fields.other");
         }
         if (!err.fields.length) top = t("announcements.new.fields.other");
@@ -251,8 +270,10 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   }
 
   const describe = (id: string, field: string, help = false) => (errors[field] ? `${id}-erro` : help ? `${id}-ajuda` : undefined);
-  const left = daily ? daily.unit.limit - daily.unit.used : 0;
-  const subtitle = unitName && daily && left > 0 && left <= 5 ? t("announcements.new.subtitle", { used: daily.unit.used, limit: daily.unit.limit }) : undefined;
+  // R1 (issue 658): a contagem é a do limite do destino (a da organização inteira, RN-COM-07) e só aparece quando faltam 5 ou menos.
+  const counter = target === "ORGANIZATION" ? daily?.organization : daily?.unit;
+  const left = counter ? counter.limit - counter.used : 0;
+  const subtitle = counter && left > 0 && left <= 5 ? t("announcements.new.subtitle", { used: counter.used, limit: counter.limit }) : undefined;
 
   const targetBlock = <AnnouncementTargetPicker targets={targets} kind={kind} value={target} compact={narrow} onKind={chooseKind} onChange={setTarget} />;
   const typeBlock = (
@@ -284,19 +305,24 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
     </Field>
   );
   const imageBlock = (
-    <Field id="ann-file" label={t("announcements.new.image")} error={errors.file}>
-      <FileField id="ann-file" accept="image/*" label={t("announcements.new.imageChoose")} aria-describedby={describe("ann-file", "file")} onChange={(e) => void chooseImage(e.target.files?.[0])} />
-      {uploading && <p role="status">{t("announcements.new.imageUploading")}</p>}
-      {image && (
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <img src={image.url} alt={t("announcements.new.imageAlt")} className="max-h-24 rounded border" />
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => setImage(undefined)}>
-            {t("announcements.new.imageRemove")}
-          </Button>
-        </div>
-      )}
-    </Field>
+    <FileDrop
+      label={t("announcements.new.image")}
+      accept="image/jpeg,image/png,image/webp"
+      fileName={image?.fileName}
+      previewUrl={image?.url}
+      busy={uploading}
+      error={errors.file}
+      onFile={(file) => void chooseImage(file)}
+      onRemove={() => setImage(undefined)}
+    />
   );
+  // Ctrl+V com arquivo na área de transferência vira a imagem; colar texto num campo segue normal.
+  const onPaste = (e: ClipboardEvent) => {
+    const file = e.clipboardData.files[0];
+    if (!file) return;
+    e.preventDefault();
+    void chooseImage(file);
+  };
   const channelsBlock = (
     <fieldset id="ann-channels" tabIndex={-1} className={narrow ? "flex flex-col gap-1" : "flex flex-wrap items-start gap-x-6 gap-y-1"} aria-describedby={describe("ann-channels", "channels")}>
       <legend className="mb-1 text-sm font-medium">{t("announcements.new.channels")}</legend>
@@ -315,7 +341,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
       {topError}
     </p>
   );
-  const scheduleDialog = scheduling && <ScheduleDialog busy={busy} error={errors.sendAt} onClose={() => setScheduling(false)} onConfirm={(at) => void submit(at)} />;
+  const scheduleDialog = scheduling && <ScheduleDialog busy={busy} max={maxSendAt} error={errors.sendAt} onClose={() => setScheduling(false)} onConfirm={(at) => void submit(at)} />;
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     void submit();
@@ -359,7 +385,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
 
   const scheduled = mode === "SCHEDULED";
   return (
-    <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+    <form className="flex flex-col gap-4" onSubmit={onSubmit} onPaste={onPaste} noValidate>
       <PageHeader title={t("announcements.new.title")} subtitle={subtitle} />
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-4 rounded-card border bg-card p-6">
@@ -382,7 +408,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
             </div>
             {scheduled && (
               <Field id="ann-sendAt" label={t("announcements.new.sendAt")} error={errors.sendAt}>
-                <DateField id="ann-sendAt" type="datetime-local" value={sendAt} aria-invalid={errors.sendAt ? true : undefined} aria-describedby={describe("ann-sendAt", "sendAt")} onChange={(e) => setSendAt(e.target.value)} />
+                <DateField id="ann-sendAt" type="datetime-local" min={nowInput()} max={maxSendAt} value={sendAt} aria-invalid={errors.sendAt ? true : undefined} aria-describedby={describe("ann-sendAt", "sendAt")} onChange={(e) => setSendAt(e.target.value)} />
               </Field>
             )}
           </fieldset>

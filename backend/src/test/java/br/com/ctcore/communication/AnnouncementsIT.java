@@ -120,7 +120,7 @@ class AnnouncementsIT extends AnnouncementBase {
         assertThat(titles("?type=GENERAL&classId=" + klass, coordinator)).isEmpty();
         assertThat(send(HttpMethod.GET, "/announcements?from=2026-10-11&to=2026-10-10", coordinator).getStatus()).isEqualTo(400);
         assertThat(send(HttpMethod.GET, "/announcements?from=ontem", coordinator).getStatus()).isEqualTo(400);
-        assertThat(send(HttpMethod.GET, "/announcements?type=OTHER", coordinator).getStatus()).isEqualTo(400);
+        assertThat(send(HttpMethod.GET, "/announcements?type=INVALID", coordinator).getStatus()).isEqualTo(400);
     }
 
     @Test
@@ -265,5 +265,37 @@ class AnnouncementsIT extends AnnouncementBase {
         assertThat(titles("?classId=" + UUID.randomUUID(), coordinator)).isEmpty();
         assertThat(titles("", first)).containsExactly("Sem aula");
         assertThat(titles("", stranger)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Issue 658 CA5, CA11: authorId (OU) e modalityId (destino na modalidade e turmas da modalidade); tipos EXTRA_CLASS e OTHER; valor inválido ou mais de 50 é 400")
+    void authorAndModality() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal a = account(t, Role.COORDINATOR), b = account(t, Role.COORDINATOR), c = account(t, Role.COORDINATOR);
+        UUID jiu = modality(t);
+        UUID judo = adminJdbc().queryForObject("select id from modality where name = 'Judô'", UUID.class);
+        UUID teacher = teacher(t, null);
+        UUID jiuClass = klass(t, "Turma Jiu", teacher);
+        UUID judoClass = UUID.randomUUID();
+        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, 'Turma Judo', ?, ?, ?, 'ACTIVE')",
+                judoClass, t.orgId(), t.unitId(), "turma judo " + judoClass, judo, teacher);
+        announcement(t, a, "CLASS", t.unitId(), jiuClass, "EXTRA_CLASS", "Da A na turma Jiu", null, "2026-10-01T15:00:00Z");
+        announcement(t, b, "CLASS", t.unitId(), judoClass, "OTHER", "Da B na turma Judo", null, "2026-10-02T15:00:00Z");
+        UUID mod = announcement(t, c, "UNIT", t.unitId(), null, "GENERAL", "Da C na modalidade Jiu", null, "2026-10-03T15:00:00Z");
+        adminJdbc().update("update announcement set target_kind = 'MODALITY', modality_id = ? where id = ?", jiu, mod);
+        UUID classes = announcement(t, a, "UNIT", t.unitId(), null, "NO_CLASS_DAY", "Da A nas turmas Judo", null, "2026-10-04T15:00:00Z");
+        adminJdbc().update("update announcement set target_kind = 'CLASSES' where id = ?", classes);
+        adminJdbc().update("insert into announcement_class (organization_id, announcement_id, class_id) values (?, ?, ?)", t.orgId(), classes, judoClass);
+
+        assertThat(titles("?authorId=" + a.accountId(), a)).containsExactly("Da A nas turmas Judo", "Da A na turma Jiu");
+        assertThat(titles("?authorId=" + a.accountId() + "," + b.accountId(), a)).hasSize(3);
+        assertThat(titles("?modalityId=" + jiu, a)).containsExactly("Da C na modalidade Jiu", "Da A na turma Jiu");
+        assertThat(titles("?modalityId=" + judo, a)).containsExactly("Da A nas turmas Judo", "Da B na turma Judo");
+        assertThat(titles("?modalityId=" + judo + "&authorId=" + b.accountId(), a)).containsExactly("Da B na turma Judo");
+        assertThat(titles("?type=EXTRA_CLASS,OTHER", a)).containsExactly("Da B na turma Judo", "Da A na turma Jiu");
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        for (String bad : new String[] {"authorId=nope", "modalityId=nope", "authorId=" + many, "modalityId=" + many}) {
+            assertThat(send(HttpMethod.GET, "/announcements?" + bad, a).getStatus()).as(bad).isEqualTo(400);
+        }
     }
 }

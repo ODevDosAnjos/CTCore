@@ -88,18 +88,39 @@ describe("AnnounceLessonDialog", () => {
     await vi.waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/comunicados"));
   });
 
-  it("CA8: Agendar mostra data e hora e envia com sendAt", async () => {
-    const user = userEvent.setup();
-    open();
-    await ready();
-    const d = dialog();
-    await user.click(within(d).getByRole("button", { name: "Agendar" }));
-    const confirm = within(d).getByRole("button", { name: "Confirmar agendamento" });
-    expect(confirm).toBeDisabled();
-    await user.type(within(d).getByLabelText("Data e hora do envio"), "2099-01-02T08:30");
-    await user.click(confirm);
-    await vi.waitFor(() => expect(creates).toHaveLength(1));
-    expect(creates[0].sendAt).toMatch(/^2099-01-0[12]T/);
+  describe("agendar (issue 658, CA16)", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-03-10T12:00:00Z"));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("CA16: Agendar troca o rodapé por Voltar e um só Confirmar agendamento; Voltar desfaz; fora da janela dá erro; o envio leva sendAt, aboutDate e aboutTime", async () => {
+      const user = userEvent.setup();
+      open();
+      await ready();
+      const d = dialog();
+      const footer = () => within(d).getAllByRole("button").map((b) => b.textContent).filter((n) => ["Cancelar", "Agendar", "Enviar agora", "Voltar", "Confirmar agendamento"].includes(n ?? ""));
+      expect(footer()).toEqual(["Cancelar", "Agendar", "Enviar agora"]);
+      await user.click(within(d).getByRole("button", { name: "Agendar" }));
+      expect(footer()).toEqual(["Voltar", "Confirmar agendamento"]);
+      const confirm = within(d).getByRole("button", { name: "Confirmar agendamento" });
+      expect(confirm).toBeDisabled();
+      const field = within(d).getByLabelText("Data e hora do envio");
+      expect(field).toHaveAttribute("max", "2026-03-12T19:00");
+      await user.type(field, "2026-03-12T19:30");
+      await user.click(confirm);
+      expect(await within(d).findByText("Escolha uma data e hora entre agora e o início da aula.")).toBeInTheDocument();
+      expect(creates).toHaveLength(0);
+      await user.click(within(d).getAllByRole("button", { name: "Voltar" }).find((b) => b.textContent === "Voltar")!);
+      expect(footer()).toEqual(["Cancelar", "Agendar", "Enviar agora"]);
+      expect(within(d).queryByLabelText("Data e hora do envio")).toBeNull();
+      await user.click(within(d).getByRole("button", { name: "Agendar" }));
+      await user.type(within(d).getByLabelText("Data e hora do envio"), "2026-03-11T08:30");
+      await user.click(within(d).getByRole("button", { name: "Confirmar agendamento" }));
+      await vi.waitFor(() => expect(creates).toHaveLength(1));
+      expect(creates[0]).toMatchObject({ sendAt: new Date("2026-03-11T08:30").toISOString(), aboutDate: "2026-03-12", aboutTime: "19:00" });
+    });
   });
 
   it("CA8: trocar o tipo com texto editado pergunta antes de substituir", async () => {
