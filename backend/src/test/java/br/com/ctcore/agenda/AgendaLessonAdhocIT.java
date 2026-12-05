@@ -47,7 +47,6 @@ class AgendaLessonAdhocIT extends AgendaBase {
     private Map<String, Object> body(Tenant t, UUID modality, UUID teacher) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("unitId", t.unitId().toString());
-        m.put("title", "Seminário de quedas");
         m.put("modalityId", modality.toString());
         m.put("date", TODAY.plusDays(3).toString());
         m.put("startsAt", "10:00");
@@ -87,8 +86,19 @@ class AgendaLessonAdhocIT extends AgendaBase {
         return new AccountPrincipal(account, UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.TEACHER, Set.of(t.unitId()));
     }
 
+    private static String dm(LocalDate d) {
+        return d.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"));
+    }
+
     @Test
-    @DisplayName("RN-AGE-12: CA1, CA2: Coordenador cria para toda a unidade ou para uma turma; auditoria com ids")
+    @DisplayName("issue 655 CA11: o título da avulsa é a modalidade e a data, dd/MM")
+    void generatedTitle() {
+        assertThat(LessonWrite.adhocTitle("Jiu-Jitsu", LocalDate.of(2026, 12, 12))).isEqualTo("Jiu-Jitsu · 12/12");
+        assertThat(LessonWrite.adhocTitle("Judô", LocalDate.of(2027, 1, 3))).isEqualTo("Judô · 03/01");
+    }
+
+    @Test
+    @DisplayName("RN-AGE-12: CA1, CA2, issue 655 CA11: Coordenador cria para toda a unidade ou para uma turma, com o título gerado; auditoria com ids")
     void createsAndAudits() throws Exception {
         var t = tenant();
         UUID ana = teacher(t, "Ana", null);
@@ -97,9 +107,12 @@ class AgendaLessonAdhocIT extends AgendaBase {
         UUID turma = klass(t, "Turma", judo, ana, "ACTIVE");
         var coord = who(t, Role.COORDINATOR);
 
-        JsonNode d = created(post(body(t, judo, ana), coord));
+        var typed = body(t, judo, ana);
+        typed.put("title", "Seminário de quedas"); // título enviado é ignorado: o servidor gera
+        JsonNode d = created(post(typed, coord));
+        String title = "Judô · " + dm(TODAY.plusDays(3));
         assertThat(d.get("class").isNull()).isTrue();
-        assertThat(d.get("title").asText()).isEqualTo("Seminário de quedas");
+        assertThat(d.get("title").asText()).isEqualTo(title);
         assertThat(d.get("modality").get("name").asText()).isEqualTo("Judô");
         assertThat(d.get("teacher").get("name").asText()).isEqualTo("Ana");
         assertThat(d.get("visibilityClass").isNull()).isTrue();
@@ -116,7 +129,7 @@ class AgendaLessonAdhocIT extends AgendaBase {
                 .isEqualTo(coord.accountId());
         String after = adminJdbc().queryForObject("select after_data::text from audit_log where action = 'lesson.created' and entity_id = ?", String.class,
                 d.get("id").asText());
-        assertThat(after).contains(judo.toString(), ana.toString(), "10:00");
+        assertThat(after).contains(judo.toString(), ana.toString(), "10:00", title);
 
         var b = body(t, judo, ana);
         b.put("visibilityClassId", turma.toString());
@@ -127,7 +140,7 @@ class AgendaLessonAdhocIT extends AgendaBase {
         JsonNode lessons = json.readTree(get(q + "&modalityId=" + judo + "&teacherId=" + ana, coord).getContentAsString()).get("lessons");
         assertThat(lessons).hasSize(2);
         assertThat(lessons.get(0).get("class").isNull()).isTrue();
-        assertThat(lessons.get(0).get("title").asText()).isEqualTo("Seminário de quedas");
+        assertThat(lessons.get(0).get("title").asText()).isEqualTo(title);
         assertThat(json.readTree(get(q + "&modalityId=" + UUID.randomUUID(), coord).getContentAsString()).get("lessons")).isEmpty();
     }
 
@@ -145,6 +158,7 @@ class AgendaLessonAdhocIT extends AgendaBase {
                 t.orgId(), inactive, judo);
         adminJdbc().update("update teacher set status = 'INACTIVE' where id = ?", inactive);
         UUID turmaOff = klass(t, "Off", judo, ana, "INACTIVE");
+        UUID turmaJiu = klass(t, "Jiu Adulto", jiu, teacher(t, "Carla", null), "ACTIVE");
         UUID otherTeacher = teacher(other, "Beto", null);
         UUID otherModality = modality(other, "Muay Thai");
         UUID otherClass = klass(other, "Outra", otherModality, otherTeacher, "ACTIVE");
@@ -152,8 +166,6 @@ class AgendaLessonAdhocIT extends AgendaBase {
 
         record Case(String name, String key, Object value, int status, String field) {}
         Case[] cases = {
-            new Case("título vazio", "title", " ", 400, "title"),
-            new Case("título longo", "title", "x".repeat(81), 400, "title"),
             new Case("fim antes do início", "endsAt", "09:00", 400, "endsAt"),
             new Case("início no passado", "date", TODAY.minusDays(1).toString(), 400, "date"),
             new Case("data ruim", "date", "31/12", 400, "date"),
@@ -165,6 +177,7 @@ class AgendaLessonAdhocIT extends AgendaBase {
             new Case("professor que não ensina", "teacherId", semModalidade.toString(), 422, "teacherId"),
             new Case("professor de outra organização", "teacherId", otherTeacher.toString(), 422, "teacherId"),
             new Case("turma desativada", "visibilityClassId", turmaOff.toString(), 422, "visibilityClassId"),
+            new Case("issue 655 CA10: turma de outra modalidade", "visibilityClassId", turmaJiu.toString(), 422, "visibilityClassId"),
             new Case("turma de outra organização", "visibilityClassId", otherClass.toString(), 404, ""),
         };
         for (Case c : cases) {
@@ -222,6 +235,7 @@ class AgendaLessonAdhocIT extends AgendaBase {
         assertThat(e.get("substitute").asBoolean()).isFalse();
         assertThat(e.get("teacher").get("name").asText()).isEqualTo("Beto");
         assertThat(e.get("startsAt").asText()).isEqualTo("11:00");
+        assertThat(e.get("title").asText()).as("issue 655 CA12: o título acompanha a nova data").isEqualTo("Judô · " + dm(TODAY.plusDays(4)));
         edit.put("scope", "FOLLOWING");
         assertThat(send(MockMvcRequestBuilders.put("/api/v1/agenda/lessons/" + id), edit, coord).getStatus()).isEqualTo(400);
 

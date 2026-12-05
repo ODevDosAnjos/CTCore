@@ -57,7 +57,6 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await page.getByRole("button", { name: "Nova aula avulsa" }).click();
   const adhoc = page.getByRole("dialog", { name: "Nova aula avulsa" });
-  await adhoc.getByLabel("Título").fill("Seminário de quedas");
   await adhoc.getByLabel("Modalidade").selectOption({ label: "Jiu-Jitsu" });
   await adhoc.getByLabel("Início").fill("06:30");
   await adhoc.getByLabel("Término").fill("07:30");
@@ -65,7 +64,7 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await adhoc.getByRole("button", { name: "Criar aula" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Hoje" }).click(); // a aula avulsa nasce com a data de hoje
-  const card = page.getByRole("link", { name: /Seminário de quedas/ });
+  const card = page.getByRole("link", { name: /Jiu-Jitsu · \d\d\/\d\d/ }); // issue 655: título gerado, modalidade e data
   await expect(card).toBeVisible();
   await expect(card).toContainText("Avulsa");
 });

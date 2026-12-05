@@ -45,8 +45,8 @@ const schedule = (over: Partial<PortalScheduleData> = {}): PortalScheduleData =>
   students: [{ id: "s1", name: "Ana Souza", self: true }],
   studentId: "s1",
   scope: "ALL",
-  weekStart: "2026-10-26",
-  weekEnd: "2026-11-01",
+  weekStart: "2026-10-25",
+  weekEnd: "2026-10-31",
   today: "2026-10-27",
   timezone: "America/Sao_Paulo",
   lessons: [
@@ -138,10 +138,9 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     expect(screen.getByText("Professor substituto: Prof. Marta Teste")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/presen[^ç]|frequ[^ê]|progress|espera|R\$/i);
 
+    // issue 655 CA4: do sábado, a seta leva ao domingo da semana seguinte.
     await user.click(screen.getByRole("button", { name: "Próximo dia" }));
-    expect(screen.getByText("Nenhuma aula neste dia.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Próximo dia" }));
-    await waitFor(() => expect(asked.at(-1)).toBe("?week=2026-11-02"));
+    await waitFor(() => expect(asked.at(-1)).toBe("?week=2026-11-01"));
   });
 
   it("controles (CA1, CA2, CA9): escopo, semana e aluno refazem a leitura e mantêm os outros parâmetros", async () => {
@@ -160,22 +159,22 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     });
     const user = userEvent.setup();
     setup();
-    expect(await screen.findByText("26 de outubro a 1 de novembro")).toBeInTheDocument();
+    expect(await screen.findByText("25 a 31 de outubro")).toBeInTheDocument();
     expect(screen.getByText("Só consulta")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Todos os meus horários" })).toBeChecked();
     expect(screen.queryByRole("button", { name: "Hoje" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Semana de/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Próxima semana" }));
-    await waitFor(() => expect(asked.at(-1)).toBe("?week=2026-11-02"));
+    await waitFor(() => expect(asked.at(-1)).toBe("?week=2026-11-01"));
     await user.click(screen.getByRole("radio", { name: "Só minha turma" }));
-    await waitFor(() => expect(asked.at(-1)).toBe("?week=2026-11-02&scope=MAIN"));
+    await waitFor(() => expect(asked.at(-1)).toBe("?week=2026-11-01&scope=MAIN"));
     expect(screen.getByRole("radio", { name: "Só minha turma" })).toBeChecked();
     await user.selectOptions(screen.getByLabelText("Aluno"), "s2");
-    await waitFor(() => expect(asked.at(-1)).toBe("?studentId=s2&week=2026-11-02&scope=MAIN"));
+    await waitFor(() => expect(asked.at(-1)).toBe("?studentId=s2&week=2026-11-01&scope=MAIN"));
     await user.click(screen.getByRole("button", { name: "Semana anterior" }));
-    await waitFor(() => expect(asked.at(-1)).toBe("?studentId=s2&week=2026-10-19&scope=MAIN"));
+    await waitFor(() => expect(asked.at(-1)).toBe("?studentId=s2&week=2026-10-18&scope=MAIN"));
     await user.click(screen.getByRole("radio", { name: "Todos os meus horários" }));
-    await waitFor(() => expect(asked.at(-1)).toBe("?studentId=s2&week=2026-10-19"));
+    await waitFor(() => expect(asked.at(-1)).toBe("?studentId=s2&week=2026-10-18"));
   });
 
   it("controles (CA3): o filtro de modalidade é do cliente e mostra só as aulas da escolhida", async () => {
@@ -219,7 +218,8 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     expect(within(thu).getByText("Judô Adulto")).toHaveClass("line-through");
     expect(within(thu).getByText("Cancelada")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Sáb 31/10" })).getByText("Aula avulsa")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Dom 01/11" })).getByText("—")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Dom 25/10" })).getByText("—")).toBeInTheDocument();
+    expect(screen.getAllByRole("region")[0]).toHaveAccessibleName("Dom 25/10"); // issue 655 CA4: a semana começa no domingo
     expect(screen.queryByText("Legenda")).not.toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.queryByText("Sem presença nem frequência. Para mudar de turma, faça um pedido em Minhas informações.")).not.toBeInTheDocument();
@@ -236,14 +236,14 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     expect(asked).toEqual(["?studentId=s2&week=2026-11-02&scope=MAIN"]);
   });
 
-  it("estados: semana sem aulas mostra o vazio; a semana sem hoje abre na segunda", async () => {
+  it("estados: semana sem aulas mostra o vazio; a semana sem hoje abre no domingo (issue 655 CA4)", async () => {
     serve(schedule({ lessons: [], noClassDays: [] }));
     const empty = setup();
     expect(await screen.findByText("Nenhuma aula nesta semana")).toBeInTheDocument();
     empty.unmount();
     serve(schedule({ today: "2026-10-20" }));
     setup();
-    expect(await screen.findByRole("heading", { name: /segunda, 26\/10/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /domingo, 25\/10/ })).toBeInTheDocument();
   });
 
   it("estados: carregando, erro com Tentar de novo e sem permissão", async () => {

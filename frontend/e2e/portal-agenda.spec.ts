@@ -18,10 +18,12 @@ async function login(page: Page, email: string) {
   await page.getByRole("button", { name: "Entrar" }).click();
 }
 
-// Vai à segunda-feira da semana aberta e avança `n` dias com a seta (sem cruzar a semana).
+const dayHeading = (page: Page) => page.getByRole("heading", { level: 2 }).filter({ hasText: /\d\d\/\d\d$/ });
+
+// Vai ao domingo da semana aberta (a semana vai de domingo a sábado) e avança `n` dias com a seta (sem cruzar a semana).
 async function day(page: Page, n: number) {
-  const heading = page.getByRole("heading", { level: 2 }).filter({ hasText: /\d\d\/\d\d$/ });
-  for (let i = 0; i < 7 && !/^segunda/i.test((await heading.textContent()) ?? ""); i++) await page.getByRole("button", { name: "Dia anterior" }).click();
+  const heading = dayHeading(page);
+  for (let i = 0; i < 7 && !/^domingo/i.test((await heading.textContent()) ?? ""); i++) await page.getByRole("button", { name: "Dia anterior" }).click();
   for (let i = 0; i < n; i++) await page.getByRole("button", { name: "Próximo dia" }).click();
 }
 
@@ -37,30 +39,33 @@ test.describe("agenda do portal a 360 px", () => {
       await page.getByRole("link", { name: "Agenda", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();
 
-      await day(page, 1);
+      await day(page, 2);
       const panel = page.locator("main");
       await expect(panel.getByText("Alterada")).toBeVisible();
       await expect(panel.getByText(/^Era em /)).toBeVisible();
       await expect(panel.getByRole("link", { name: /Ver aviso/ })).toHaveAttribute("href", /\/portal\/avisos\?aviso=/);
-      await day(page, 2);
+      await day(page, 3);
       await expect(panel.getByText("Sem aula")).toBeVisible();
       await expect(panel.getByText("Reforma do tatame")).toBeVisible();
-      await day(page, 3);
+      await day(page, 4);
       await expect(panel.getByText("Cancelada")).toBeVisible();
       await expect(panel.getByText("Motivo: Feriado")).toBeVisible();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
 
+      // Do sábado, a seta leva ao domingo da semana seguinte (issue 655).
       await day(page, 6);
+      await expect(dayHeading(page)).toHaveText(/^sábado/i);
       await page.getByRole("button", { name: "Próximo dia" }).click();
       await expect(page).toHaveURL(/semana=\d{4}-\d{2}-\d{2}/);
+      await expect(dayHeading(page)).toHaveText(/^domingo/i);
       await page.getByText("Só minha turma").click();
       await expect(page).toHaveURL(/escopo=MAIN/);
       await expect(page).toHaveURL(/semana=/);
 
       await page.getByRole("combobox", { name: "Aluno" }).selectOption(CHILD_TWO);
       await expect(page).toHaveURL(/aluno=/);
-      await day(page, 0);
+      await day(page, 1);
       await expect(page.getByText("Judô Infantil")).toBeVisible();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
@@ -85,6 +90,7 @@ test.describe("agenda do portal a 1024 px", () => {
       await login(page, "familia@exemplo.com");
       await page.getByRole("link", { name: "Agenda", exact: true }).click();
       await expect(page.getByRole("region")).toHaveCount(7);
+      await expect(page.getByRole("region").first()).toHaveAccessibleName(/^Dom /); // issue 655: a semana começa no domingo
       await expect(page.getByText("Sem aula")).toBeVisible();
       await expect(page.getByText("Jiu-Jitsu Adulto")).toBeVisible();
       await expect(page.getByRole("button", { name: "Hoje" })).toHaveCount(0);

@@ -914,6 +914,8 @@ const syntheticHoliday = () => {
 const coveringDay = (unitId: string, date: string, classId: string | null, today: string) =>
   mockNoClassDays.find((d) => d.unitId === unitId && date >= today && date >= d.startsOn && date <= d.endsOn && (d.classIds.length === 0 || (classId !== null && d.classIds.includes(classId))));
 const todayLocal = () => fmtLocal(new Date());
+// RF-AGE-04 (issue 655, D1): título da avulsa "<Modalidade> · dd/MM", como o servidor.
+const adhocTitle = (modalityId: string, date: string) => `${modalityCatalog.find((m) => m.id === modalityId)?.name ?? ""} · ${date.slice(8, 10)}/${date.slice(5, 7)}`;
 const adhocLesson = (a: MockAdhoc, today: string) => {
   const unit = units.find((u) => u.id === a.unitId)!;
   const teacher = mockTeachers.find((t) => t.id === a.teacherId)!;
@@ -3819,7 +3821,10 @@ export const routes: Route[] = [
         units: sorted.map(({ id, name }) => ({ id, name })),
         unit: { id: unit.id, name: unit.name },
         teachers: mockTeachers.filter((t) => t.status === "ACTIVE" && t.units.some((x) => x.id === unit.id)).map(({ id, name }) => ({ id, name })),
-        modalities: teacherOptions().map(({ id, name }) => ({ id, name })),
+        // issue 655 (RF-AGE-01): só as modalidades que a unidade oferece (as ligadas a ela em Modalidades ou com turma ativa nela).
+        modalities: teacherOptions()
+          .filter((m) => unitModalities.get(unit.id)?.has(m.id) || mockClasses.some((c) => c.status === "ACTIVE" && c.unitId === unit.id && c.modalityId === m.id))
+          .map(({ id, name }) => ({ id, name })),
         lessons: lessons.sort((a, b) => `${(a as { date: string; startsAt: string }).date}${(a as { startsAt: string }).startsAt}`.localeCompare(`${(b as { date: string }).date}${(b as { startsAt: string }).startsAt}`)),
         noClassDays,
       });
@@ -3842,11 +3847,9 @@ export const routes: Route[] = [
       if (!loggedIn) return unauthenticated();
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
-      const b = (await request.json().catch(() => ({}))) as { unitId?: string; title?: string; modalityId?: string; date?: string; startsAt?: string; endsAt?: string; teacherId?: string; visibilityClassId?: string | null };
+      const b = (await request.json().catch(() => ({}))) as { unitId?: string; modalityId?: string; date?: string; startsAt?: string; endsAt?: string; teacherId?: string; visibilityClassId?: string | null };
       const unit = units.find((u) => u.id === b.unitId && u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT));
       if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
-      const title = (b.title ?? "").trim();
-      if (title.length < 1 || title.length > 80) return classBad("title", "de 1 a 80 caracteres");
       if (!b.modalityId) return classBad("modalityId", "obrigatório");
       if (!b.teacherId) return classBad("teacherId", "obrigatório");
       if (!b.date || !/^\d{4}-\d{2}-\d{2}$/.test(b.date) || Number.isNaN(Date.parse(`${b.date}T12:00:00Z`))) return classBad("date", "data inválida, use yyyy-MM-dd");
@@ -3861,8 +3864,10 @@ export const routes: Route[] = [
       if (b.visibilityClassId) {
         const k = mockClasses.find((c) => c.id === b.visibilityClassId);
         if (!k) return error(404, "NOT_FOUND", "Não encontrado.");
-        if (k.status !== "ACTIVE" || k.unitId !== unit.id) return unprocessable("visibilityClassId", "escolha uma turma ativa da unidade");
+        if (k.status !== "ACTIVE" || k.unitId !== unit.id || k.modalityId !== b.modalityId) return unprocessable("visibilityClassId", "escolha uma turma ativa da unidade e da modalidade");
       }
+      // issue 655 (D1): o título é gerado, como no servidor; um `title` enviado é ignorado.
+      const title = adhocTitle(b.modalityId, b.date);
       const made: MockAdhoc = { id: crypto.randomUUID(), unitId: unit.id, title, modalityId: b.modalityId, date: b.date, startsAt: b.startsAt, endsAt: b.endsAt, teacherId: teacher.id, visibilityClassId: b.visibilityClassId ?? null, createdBy: { id: session.account.id, name: session.account.name } };
       mockAdhoc = [...mockAdhoc, made];
       return HttpResponse.json((lessonView(made.id) as { detail: object }).detail, { status: 201 });
@@ -3893,6 +3898,8 @@ export const routes: Route[] = [
       if (badCorrection) return classBad(badCorrection.field, badCorrection.message);
       const teacher = mockTeachers.find((x) => x.id === b.teacherId && x.status === "ACTIVE");
       if (!teacher) return error(422, "UNPROCESSABLE", "Os dados estão corretos, mas a regra não permite esta operação.", [{ field: "teacherId", message: "escolha um professor ativo que ensine a modalidade da turma" }]);
+      // issue 655 (RNF-54): a avulsa que muda de dia ganha o título da nova data.
+      if (!found.klass && detail.status !== "COMPLETED") mockAdhoc = mockAdhoc.map((a) => (a.id === detail.id ? { ...a, title: adhocTitle(a.modalityId, b.date!) } : a));
       lessonEdits.set(detail.id, { ...lessonEdits.get(detail.id), date: b.date, startsAt: b.startsAt, endsAt: b.endsAt, teacherId: teacher.id, substitute: found.klass ? teacher.id !== classRow(found.klass).head.id : false });
       return HttpResponse.json((lessonView(detail.id) as { detail: object }).detail);
     },
@@ -5624,8 +5631,10 @@ export const routes: Route[] = [
       if ((scope !== "ALL" && scope !== "MAIN") || (asked !== null && !valid(asked))) return error(400, "VALIDATION_ERROR", "Dados inválidos.");
       const today = isoDay(new Date());
       const base = asked ?? today;
-      const monday = addDays(base, -((new Date(`${base}T12:00:00Z`).getUTCDay() + 6) % 7));
-      const head = { reduced: false, students: cards.map((c) => ({ id: c.id, name: c.name, self: c.self })), studentId: selected, scope, weekStart: monday, weekEnd: addDays(monday, 6), today, timezone: "America/Sao_Paulo" };
+      // Semana de domingo a sábado (issue 655); as aulas do mock seguem de segunda a sábado.
+      const sunday = addDays(base, -new Date(`${base}T12:00:00Z`).getUTCDay());
+      const monday = addDays(sunday, 1);
+      const head = { reduced: false, students: cards.map((c) => ({ id: c.id, name: c.name, self: c.self })), studentId: selected, scope, weekStart: sunday, weekEnd: addDays(sunday, 6), today, timezone: "America/Sao_Paulo" };
       if (current.account.email === REDUCED_ACCOUNT) return HttpResponse.json({ ...head, reduced: true, lessons: [], noClassDays: [] });
       const jiu = homeRef("Jiu-Jitsu");
       const judo = homeRef("Judô");

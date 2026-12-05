@@ -12,8 +12,9 @@ export const addDays = (iso: string, n: number) => {
 };
 /** 1 (segunda) a 7 (domingo), como o servidor. */
 export const weekday = (iso: string) => ((at(iso).getDay() + 6) % 7) + 1;
-export const mondayOf = (iso: string) => addDays(iso, 1 - weekday(iso));
-export const weekDays = (iso: string) => Array.from({ length: 7 }, (_, i) => addDays(mondayOf(iso), i));
+/** Domingo da semana (a semana vai de domingo a sábado, RF-AGE-01). */
+export const sundayOf = (iso: string) => addDays(iso, -(weekday(iso) % 7));
+export const weekDays = (iso: string) => Array.from({ length: 7 }, (_, i) => addDays(sundayOf(iso), i));
 export const br = (iso: string) => iso.split("-").reverse().join("/");
 export const brShort = (iso: string) => br(iso).slice(0, 5);
 

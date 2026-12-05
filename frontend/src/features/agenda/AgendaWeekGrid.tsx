@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { hourLabel, minutes, weekDays } from "./agendaDates";
+import { hourLabel, minutes, weekDays, weekday } from "./agendaDates";
 import { GridLessonCard } from "./LessonCard";
 import type { AgendaData } from "./useAgenda";
 
@@ -7,7 +7,7 @@ export const noClassOn = (data: AgendaData, day: string) => data.noClassDays.fin
 
 const HOUR = 52; // px por hora (canvas)
 
-// RF-AGE-01: segunda a domingo em colunas, escala de horas de 7h a 21h (estende-se se houver aula fora da faixa) e cartão posicionado pelo início, com altura pela duração.
+// RF-AGE-01: domingo a sábado em colunas, escala de horas de 7h a 21h (estende-se se houver aula fora da faixa) e cartão posicionado pelo início, com altura pela duração.
 export function AgendaWeekGrid({ data, anchor, today }: { data: AgendaData; anchor: string; today: string }) {
   const { t } = useTranslation();
   const days = weekDays(anchor);
@@ -21,9 +21,9 @@ export function AgendaWeekGrid({ data, anchor, today }: { data: AgendaData; anch
       <div className="min-w-[56rem]">
         <div className={`${cols} border-b bg-surface-soft`}>
           <div />
-          {days.map((d, i) => (
+          {days.map((d) => (
             <div key={d} className={`border-l border-divider px-2 py-2.5 text-center ${d === today ? "bg-muted" : ""}`} aria-current={d === today ? "date" : undefined}>
-              <div className="text-xs text-muted-foreground">{t(`agenda.weekdays.${i + 1}`)}</div>
+              <div className="text-xs text-muted-foreground">{t(`agenda.weekdays.${weekday(d)}`)}</div>
               <div className="font-heading text-[22px] font-semibold leading-tight">{Number(d.slice(8))}</div>
             </div>
           ))}
@@ -36,12 +36,12 @@ export function AgendaWeekGrid({ data, anchor, today }: { data: AgendaData; anch
               </div>
             ))}
           </div>
-          {days.map((d, i) => {
+          {days.map((d) => {
             const off = noClassOn(data, d);
             return (
               <ul
                 key={d}
-                aria-label={`${t(`agenda.weekdays.${i + 1}`)} ${Number(d.slice(8))}`}
+                aria-label={`${t(`agenda.weekdays.${weekday(d)}`)} ${Number(d.slice(8))}`}
                 data-day={d}
                 className="relative border-l border-divider"
                 style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${HOUR - 1}px, var(--divider) ${HOUR - 1}px ${HOUR}px)` }}

@@ -1702,10 +1702,11 @@ paths:
     post:
       summary: Cria aula avulsa, sem turma (RF-AGE-04). Coordenador, Administrador e Professor com `AGENDA_EDIT`.
       description: |
-        A aula avulsa não tem turma (`class` nulo) e traz `title`; `visibilityClassId` (turma ativa da mesma unidade) diz que turma a vê no portal,
-        ausente = todas as turmas da unidade (RN-AGE-12). `title` de 1 a 80 caracteres; `endsAt` depois de `startsAt`; início não fica no passado no
+        A aula avulsa não tem turma (`class` nulo) e traz `title`, gerado pelo servidor como `<Modalidade> · dd/MM` (RNF-54) e regravado quando a
+        edição muda a data; o corpo não leva título. `visibilityClassId` (turma ativa da mesma unidade e da mesma modalidade) diz que turma a vê no
+        portal, ausente = todas as turmas da unidade (RN-AGE-12). `endsAt` depois de `startsAt`; início não fica no passado no
         fuso da unidade (400 com o campo). A modalidade é ativa e oferecida pela unidade e o professor é ativo e ensina a modalidade (RN-PRO-06), de
-        qualquer unidade (422 em `modalityId` ou `teacherId`); turma de visibilidade desativada ou de outra unidade: 422 em `visibilityClassId`;
+        qualquer unidade (422 em `modalityId` ou `teacherId`); turma de visibilidade desativada, de outra unidade ou de outra modalidade: 422 em `visibilityClassId`;
         `substitute` é sempre falso. O Professor só cria aula em que ele é o professor (outro: 403) e só em unidade do alcance dele. Sem `AGENDA_EDIT`,
         Aluno e Responsável: 403; unidade, turma de visibilidade de outra organização ou unidade fora do alcance do Administrador: 404. Grava
         `lesson.created`, na mesma transação. A aula avulsa abre no painel, edita (só `THIS`) e cancela como as demais.
@@ -3703,8 +3704,8 @@ paths:
     get:
       summary: Agenda da semana do aluno (RF-POR-04, RN-POR-02). Responsável e Aluno.
       description: |
-        Aulas da semana (segunda a domingo) do aluno escolhido: turma principal (`MAIN`), outros horários (`OTHER`) e avulsas visíveis (`ADHOC`), com o mesmo
-        alcance do Início. `scope` `ALL` (padrão) ou `MAIN` (só a turma principal). `week` é qualquer data `yyyy-MM-dd`; vale a segunda-feira dela, padrão a semana de
+        Aulas da semana (domingo a sábado) do aluno escolhido: turma principal (`MAIN`), outros horários (`OTHER`) e avulsas visíveis (`ADHOC`), com o mesmo
+        alcance do Início. `scope` `ALL` (padrão) ou `MAIN` (só a turma principal). `week` é qualquer data `yyyy-MM-dd`; vale o domingo dela, padrão a semana de
         hoje no fuso da unidade de cadastro. Aula cancelada traz `cancelReasonCode` e `cancelReason`; aula alterada traz `changed`, `originalDate`,
         `originalStartsAt` e `substitute`; `noticeId` é o comunicado enviado mais recente do tipo adequado que alcança a turma e o aluno. `past` vale pelo relógio do
         fuso da unidade da aula. `noClassDays` traz um item por dia da semana sem aula que vale para o aluno. Com o portal reduzido, 200 com `reduced` e listas vazias.
@@ -5245,16 +5246,15 @@ components:
         createdBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, description: "Conta que criou a aula avulsa (RNF-46); nulo na aula gerada da turma e na aula avulsa antiga (a tela escreve 'Sistema')." }
     LessonCreateInput:
       type: object
-      required: [unitId, title, modalityId, date, startsAt, endsAt, teacherId]
+      required: [unitId, modalityId, date, startsAt, endsAt, teacherId]
       properties:
         unitId: { type: string, format: uuid }
-        title: { type: string, minLength: 1, maxLength: 80 }
         modalityId: { type: string, format: uuid }
         date: { type: string, format: date }
         startsAt: { type: string, example: '10:00' }
         endsAt: { type: string, example: '11:30' }
         teacherId: { type: string, format: uuid }
-        visibilityClassId: { type: string, format: uuid, nullable: true, description: Turma ativa da unidade; ausente ou nula = todas as turmas. }
+        visibilityClassId: { type: string, format: uuid, nullable: true, description: Turma ativa da unidade e da modalidade; ausente ou nula = todas as turmas. }
     LessonEditInput:
       type: object
       required: [scope, date, startsAt, endsAt, teacherId]

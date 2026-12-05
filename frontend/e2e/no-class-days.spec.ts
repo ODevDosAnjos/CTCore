@@ -44,9 +44,9 @@ test("@critical Coordenador confirma um feriado sugerido e a Agenda mostra Sem a
   const date = parse(label.slice(-10));
   const today = new Date("2026-10-26T12:00:00");
   today.setHours(12, 0, 0, 0);
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
-  const weeks = Math.floor((date.getTime() - monday.getTime()) / (7 * 86400000));
+  const sunday = new Date(today);
+  sunday.setDate(today.getDate() - today.getDay());
+  const weeks = Math.floor((date.getTime() - sunday.getTime()) / (7 * 86400000));
   await open(page, "/agenda");
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();
   for (let i = 0; i < weeks; i++) await page.getByRole("button", { name: "Próxima semana" }).click();

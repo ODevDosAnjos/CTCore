@@ -9,7 +9,7 @@ import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { Calendar, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Link, Outlet, useSearchParams } from "react-router";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
-import { addDays, mondayOf, rangeLabel, todayIso, weekDays } from "./agendaDates";
+import { addDays, sundayOf, rangeLabel, todayIso, weekDays } from "./agendaDates";
 import { AgendaDayList } from "./AgendaDayList";
 import { AgendaFilters, type FilterValues } from "./AgendaFilters";
 import { AgendaWeekGrid } from "./AgendaWeekGrid";
@@ -48,12 +48,18 @@ function Content() {
   const days = weekDays(anchor);
   // Com unidade escolhida no topo (RNF-58) ela manda e o seletor da tela some; em "Todas" a tela segue uma unidade por vez (D3).
   const { unitId: topUnit } = useSelectedUnit();
+  // Trocar a unidade do topo limpa professor e modalidade, que são da unidade anterior (issue 655, D4); o seletor da tela já limpa.
+  const [seenTopUnit, setSeenTopUnit] = useState(topUnit);
+  if (seenTopUnit !== topUnit) {
+    setSeenTopUnit(topUnit);
+    setFilters((f) => ({ ...f, teacherId: "", modalityId: "" }));
+  }
   const { status, data, last, retry } = useAgenda({ from: days[0], to: days[6], ...filters, unitId: topUnit ?? filters.unitId });
   const view = data ?? last;
   const canCreate = !!permissions && permissions.AGENDA_EDIT !== "NONE" && !!view?.unit;
   const canNoClassDays = !!permissions && permissions.NO_CLASS_DAYS !== "NONE";
-  const thisMonday = mondayOf(today);
-  const shown = mondayOf(anchor) === thisMonday ? "this" : mondayOf(anchor) === addDays(thisMonday, 7) ? "next" : "";
+  const thisSunday = sundayOf(today);
+  const shown = sundayOf(anchor) === thisSunday ? "this" : sundayOf(anchor) === addDays(thisSunday, 7) ? "next" : "";
 
   if (status === "forbidden") {
     return (
@@ -92,7 +98,7 @@ function Content() {
             {t("agenda.today")}
           </Button>
           {isNarrow ? (
-            <Button variant="outline" className="h-8 min-h-0 px-3 text-[13px]" onClick={() => setAnchor(mondayOf(anchor) === thisMonday ? anchor : today)}>
+            <Button variant="outline" className="h-8 min-h-0 px-3 text-[13px]" onClick={() => setAnchor(sundayOf(anchor) === thisSunday ? anchor : today)}>
               {t("agenda.thisWeek")}
             </Button>
           ) : (
@@ -105,7 +111,7 @@ function Content() {
                   { value: "next", label: t("agenda.nextWeek") },
                 ]}
                 value={shown}
-                onChange={(v) => setAnchor(v === "this" ? today : addDays(thisMonday, 7))}
+                onChange={(v) => setAnchor(v === "this" ? today : addDays(thisSunday, 7))}
               />
               <Button variant="outline" className="size-8 min-h-0 p-0" aria-label={t("agenda.prevWeek")} title={t("agenda.prevWeek")} onClick={() => setAnchor(addDays(anchor, -7))}>
                 <ChevronLeft aria-hidden="true" className="size-4" />
@@ -126,14 +132,14 @@ function Content() {
         <NewLessonDialog unit={view!.unit!} modalities={view!.modalities} teachers={view!.teachers} onClose={() => setCreating(false)} onSaved={(created, notify) => {
             toast.success(t("agenda.new.saved"));
             retry();
-            // R10: "Avisar os alunos" abre o comunicado "Aviso geral" para a turma de visibilidade ou, sem ela, para a unidade.
+            // "Avisar os alunos" abre o comunicado "Aula avulsa" para a turma de visibilidade ou, sem ela, para a unidade (RN-COM-04, issue 655).
             if (notify)
               setNotice({
                 target: created.visibilityClass ? { kind: "CLASS", classId: created.visibilityClass.id, name: created.visibilityClass.name, hasGroup: !!created.groupLink } : { kind: "UNIT", unitId: created.unit.id, name: created.unit.name },
                 date: created.date,
                 time: created.startsAt,
                 cancelled: false,
-                type: "GENERAL",
+                type: "EXTRA_CLASS",
               });
           }}
         />

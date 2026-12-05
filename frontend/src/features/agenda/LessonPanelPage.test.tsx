@@ -87,7 +87,7 @@ function setup(opts: Opts = {}) {
         units: [{ id: "u1", name: "Centro", shortName: "c" }],
       }),
     ),
-    http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula cancelada", body: "A aula de {turma} foi cancelada." }, TEACHER_CHANGE: { title: "Troca de professor", body: "Novo professor." }, SCHEDULE_CHANGE: { title: "Mudança de horário", body: "Novo horário." }, NO_CLASS_DAY: { title: "Dia sem aula", body: "Sem aula." }, GENERAL: { title: "Aviso geral", body: "" } } })),
+    http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula cancelada", body: "A aula de {turma} foi cancelada." }, TEACHER_CHANGE: { title: "Troca de professor", body: "Novo professor." }, SCHEDULE_CHANGE: { title: "Mudança de horário", body: "Novo horário." }, NO_CLASS_DAY: { title: "Dia sem aula", body: "Sem aula." }, GENERAL: { title: "Aviso geral", body: "" }, EXTRA_CLASS: { title: "Aula avulsa", body: "Aula extra em {data}." } } })),
     http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, whatsapp: null, channels: ["PORTAL"] })),
     http.get("/api/v1/students/simple", ({ request }) => {
       asked.push(new URL(request.url).searchParams.get("lessonId") ?? "");
@@ -190,6 +190,33 @@ describe("LessonPanelPage", () => {
     expect(within(screen.getByRole("dialog")).getByText("Criado por").nextElementSibling).toHaveTextContent("Ana Coord");
   });
 
+  it("issue 655 CA14: na aula avulsa, Avisar turma fica habilitado e abre o comunicado Aula avulsa para a unidade ou a turma de visibilidade", async () => {
+    const user = userEvent.setup();
+    const { unmount } = setup({ lesson: detail({ class: null, title: "Judô · 12/12", visibilityClass: null }) });
+    await screen.findByRole("heading", { name: "Judô · 12/12", level: 2 });
+    await user.click(screen.getByRole("button", { name: "Avisar turma" }));
+    let notice = await screen.findByRole("dialog", { name: "Avisar turma" }, { timeout: 5000 });
+    expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("EXTRA_CLASS");
+    expect(within(notice).getByLabelText("Título")).toHaveValue("Aula avulsa");
+    const unit = within(notice).getByRole("combobox", { name: "Unidade" });
+    expect(unit).toBeDisabled();
+    expect(unit).toHaveValue("u1");
+    unmount();
+    setup({ lesson: detail({ class: null, title: "Judô · 12/12", visibilityClass: { id: "c7", name: "Judô Kids" } }) });
+    await screen.findByRole("heading", { name: "Judô · 12/12", level: 2 });
+    await user.click(screen.getByRole("button", { name: "Avisar turma" }));
+    notice = await screen.findByRole("dialog", { name: "Avisar turma" }, { timeout: 5000 });
+    expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("EXTRA_CLASS");
+    expect(within(notice).getByRole("combobox", { name: "Turma" })).toHaveValue("c7");
+  });
+
+  it("issue 655 CA14: sem a permissão de comunicados, Avisar turma da avulsa fica desabilitado", async () => {
+    setup({ lesson: detail({ class: null, title: "Judô · 12/12" }) });
+    server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), ANNOUNCEMENTS: "NONE" } })));
+    await screen.findByRole("heading", { name: "Judô · 12/12", level: 2 });
+    expect(await screen.findByRole("button", { name: "Avisar turma" })).toBeDisabled();
+  });
+
   it("CA9 (649): aula avulsa sem conta mostra Sistema", async () => {
     setup({ lesson: detail({ class: null, title: "Seminário", createdBy: null }) });
     await screen.findByRole("heading", { name: "Seminário", level: 2 });
@@ -223,7 +250,7 @@ describe("LessonPanelPage", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("heading", { name: "Agenda", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText("9 a 15 de março de 2026")).toBeInTheDocument();
+    expect(screen.getByText("8 a 14 de março de 2026")).toBeInTheDocument();
   });
 
   it("CA10: carregando, erro com Tentar de novo, sem permissão e aula não encontrada", async () => {
@@ -356,7 +383,7 @@ describe("LessonPanelPage", () => {
       await user.click(within(dialog).getByRole("button", { name: "Salvar aula" }));
       const notice = await screen.findByRole("dialog", { name: "Avisar turma" }, { timeout: 5000 });
       expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("TEACHER_CHANGE");
-      expect(within(notice).getByLabelText("Destino")).toHaveValue("Turma Jiu-Jitsu Adulto");
+      expect(within(notice).getByRole("combobox", { name: "Turma" })).toHaveValue("c1");
     });
 
     it("CA10: editar sem Avisar a turma só salva", async () => {
@@ -490,7 +517,7 @@ describe("LessonPanelPage", () => {
       await user.click(await screen.findByRole("button", { name: "Avisar turma" }));
       const notice = await screen.findByRole("dialog", { name: "Avisar turma" }, { timeout: 5000 });
       expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("CANCELED_CLASS");
-      expect(within(notice).getByLabelText("Destino")).toHaveValue("Turma Jiu-Jitsu Adulto");
+      expect(within(notice).getByRole("combobox", { name: "Turma" })).toHaveValue("c1");
     });
 
     it("CA11: motivo por código é traduzido; sem grupo não há WhatsApp; 409 aparece na janela", async () => {
