@@ -60,6 +60,7 @@ export const casos: Caso[] = [
   { nome: "vitrine-avisos", rota: "/dev/vitrine", passos: [{ clicar: "Mostrar avisos" }] }, // #774: Toast aberto; sem tela no canvas, o caso só guarda a referência
   { nome: "entrar", rota: "/entrar" },
   { nome: "inicio", rota: "/", perfil: ana },
+  { nome: "inicio-administrador", rota: "/", perfil: admin }, // issue 123 (RF-INI-02)
   // Moldura da gestão (#417): menu, barra de cima, abas e menu de celular por perfil
   { nome: "moldura-coordenacao", rota: "/alunos", perfil: ana },
   // #624: menu recolhido (só os ícones dos grupos) e o painel flutuante de um grupo

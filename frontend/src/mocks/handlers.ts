@@ -3257,6 +3257,41 @@ export const routes: Route[] = [
     },
   },
   {
+    // RF-INI-02: Início do Administrador. Números fixos para a unidade do Administrador; aulas de hoje das turmas e avulsas do simulado (data local, como /agenda);
+    // unitId fora do alcance: 404; os demais perfis: 403.
+    method: "get",
+    path: "/home/administrator",
+    resolver: ({ request }) => {
+      if (!loggedIn) return unauthenticated();
+      if (activeRole() !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+      const unitId = new URL(request.url).searchParams.get("unitId");
+      const reach = units.filter((u) => u.active && u.id === ADMIN_UNIT);
+      const chosen = unitId ? reach.filter((u) => u.id === unitId) : reach;
+      if (unitId && chosen.length === 0) return error(404, "NOT_FOUND", "Não encontrado.");
+      const today = todayLocal();
+      const weekday = ((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+      const lessons = chosen.flatMap((unit) => [
+        ...mockClasses
+          .filter((k) => k.status === "ACTIVE" && k.unitId === unit.id)
+          .flatMap((c) => c.schedule.filter(([d]) => d === weekday).map(([wd, from, to]) => ({ lesson: applyEdit(mockLesson(c, unit, today, wd, from, to, today)), hasGroup: !!c.groupLink }))),
+        ...mockAdhoc.filter((a) => a.unitId === unit.id && a.date === today).map((a) => ({ lesson: applyEdit(adhocLesson(a, today)), hasGroup: false })),
+      ]);
+      return HttpResponse.json({
+        activeStudents: chosen.length ? 96 : 0,
+        receivedCents: chosen.length ? 1845000 : 0,
+        overdueCents: chosen.length ? 287500 : 0,
+        overdueCount: chosen.length ? 17 : 0,
+        units: chosen.map(({ id, name }) => ({ id, name })),
+        lessonsToday: lessons
+          .sort((a, b) => a.lesson.startsAt.localeCompare(b.lesson.startsAt))
+          .map(({ lesson: l, hasGroup }) => ({
+            id: l.id, date: l.date, startsAt: l.startsAt, endsAt: l.endsAt, cancelled: l.status === "CANCELLED", class: l.class, title: l.title,
+            unit: l.unit, modality: l.modality, teacher: l.teacher, activeStudents: l.activeStudents, hasGroup,
+          })),
+      });
+    },
+  },
+  {
     // RF-ORG-05: unidades ativas ao alcance; Coordenador todas e allUnits, os demais só a ADMIN_UNIT.
     method: "get",
     path: "/units/reachable",

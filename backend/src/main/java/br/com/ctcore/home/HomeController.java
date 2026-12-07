@@ -10,14 +10,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class HomeController {
     private final CoordinatorHome coordinator;
+    private final AdministratorHome administrator;
 
-    HomeController(CoordinatorHome coordinator) {
+    HomeController(CoordinatorHome coordinator, AdministratorHome administrator) {
         this.coordinator = coordinator;
+        this.administrator = administrator;
     }
 
     // RF-INI-01
     @GetMapping("/api/v1/home/coordinator")
     CoordinatorHome.View coordinator(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
         return coordinator.read(who, unitId);
+    }
+
+    // RF-INI-02
+    @GetMapping("/api/v1/home/administrator")
+    AdministratorHome.View administrator(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
+        return administrator.read(who, unitId);
     }
 }
