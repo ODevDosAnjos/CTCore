@@ -1,7 +1,7 @@
 # 801 — RNF-59 · Ficha do professor e demais registros com abas como tela
 
 Origem: issue #801 (Sprint 10.5, autor `ODevDosAnjos`), continuação da #788; RNF-59 e RNF-27 (`docs/especificacao/00-visao-geral.md`), RNF-56, RF-PRO-02 e RF-PRO-03 (`05-professores.md`), RF-TUR-01 e RF-TUR-02 (`06-turmas-e-agenda.md`), RF-ALU-03 (`08`) e decisão 38 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/801-ficha-professor-e-demais-registros`.
-Tempos: especificar 3 min · construir 37 min · verificar 17 min (regressão 15 min) (1 rodada) · entregar 5 min
+Tempos: especificar 3 min + ajuste 2 min (2 rodadas) · construir 37 min + correção 4 min (1 rodada) · verificar 30 min (regressão 27 min) (2 rodadas) · entregar 5 min + 2 min (2 rodadas)
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -58,7 +58,7 @@ Fora do escopo: painel do comunicado (não existe: a lista de comunicados não a
   - MSW (`frontend/src/mocks`): conferir que os handlers de professor e turma bastam para as telas novas (mesmas rotas).
 - Testes: ajustar `TeacherPanel.test.tsx`, `TeachersPage.test.tsx`, `TeacherFormDialog.test.tsx` (vira `TeacherNewPage.test.tsx`), `ClassPanel.test.tsx`, `ClassesPage.test.tsx`, `ClassFormDialog.test.tsx` (vira `ClassFormPage.test.tsx`), `LessonPanelPage`/agenda, `StudentRecordPanel.test.tsx` (Visão do Professor), `routes.test.ts` e os `e2e` de `professores`, `professor-gestao`, `turmas`, `agenda`, `professor-moldura`, `estado-no-endereco`.
 - Riscos: (1) voltar pela trilha remonta a lista e refaz a listagem (mesma consequência já aceita na #788, D2); (2) `/turmas/nova` e `/professores/novo` precisam ganhar de `/:id` no casamento de rotas (React Router ordena por especificidade; o `routePattern.test.ts` prova); (3) as referências visuais de painel viram tela (muda a imagem inteira das telas listadas abaixo); (4) o `ClassFormDialog` tem horários dinâmicos e `useBlocker`/confirmar saída? conferir ao converter para não perder o aviso de alterações não salvas.
-- **Telas que este item pode mudar** (lista fechada; qualquer outra com diferença é defeito do item e a referência não se regera): casos visuais `professor-painel`, `professor-painel-gestao-ligar`, `professor-inativar`, `professor-remover-acesso`, `professor-novo`, `professor-editar` (só a trilha, se mudar), `turma-painel`, `turma-desativar`, `turma-nova`, `turma-editar`, `turma-titular-inativo`, `ficha-professor` e `agenda-painel` e `agenda-painel-professor` (só se a gaveta mudar); os casos novos `professor-painel-turmas`, `turma-painel-alunos`. Não mudam: `professores`, `turmas`, `agenda`, `ficha-aluno*`, `portal-*`.
+- **Telas que este item pode mudar** (lista fechada; qualquer outra com diferença é defeito do item e a referência não se regera): casos visuais `professor-painel`, `professor-painel-gestao-ligar`, `professor-inativar`, `professor-remover-acesso`, `professor-novo`, `professor-editar` (só a trilha, se mudar), `turma-painel`, `turma-desativar`, `turma-nova`, `turma-editar`, `turma-titular-inativo`, `ficha-professor` e `agenda-painel` e `agenda-painel-professor` (só se a gaveta mudar); `aula-editar`, `aula-editar-seguintes`, `aula-corrigir`, `aula-cancelar` e `aula-avisar-turma` (só em 1440, claro e escuro: a CA11 tira a gaveta de baixo da janela; em 390 não mudam, D8); os casos novos `professor-painel-turmas`, `turma-painel-alunos`. Não mudam: `professores`, `turmas`, `agenda`, `ficha-aluno*`, `portal-*`, nem os demais casos `aula-*` e `pedido-*`.
 
 ## 5. Tarefas
 
@@ -84,6 +84,7 @@ Etapa 4: ponta a ponta e referências
 
 - [x] T8: e2e — `professores.spec.ts` (página 2 + filtro, abrir a ficha, aba na URL, voltar pela trilha, Novo professor, 360 px), `turmas.spec.ts` (ficha, abas, Nova e Editar turma, Desativar), `agenda.spec.ts` (janela sem gaveta por baixo), `professor-moldura.spec.ts` (Visão do Professor e voltar), `professor-gestao.spec.ts` e `estado-no-endereco.spec.ts` ajustados — cobre CA1, CA3, CA5, CA6, CA8, CA10, CA11, CA13 — prova: `npm run e2e -- e2e/professores.spec.ts e2e/turmas.spec.ts e2e/agenda.spec.ts e2e/professor-moldura.spec.ts e2e/professor-gestao.spec.ts e2e/estado-no-endereco.spec.ts`
 - [x] T9: `visual/casos.ts` (rotas novas para `professor-novo`, `turma-nova`, `turma-editar`; casos `professor-painel-turmas` e `turma-painel-alunos`) e regerar só as referências de "Telas que este item pode mudar" — não cobre critério novo: é o passo 4 do fluxo da issue e a regra "Escopo das telas" do AGENTS.md — prova: `npm run test:visual:docker -- --update-snapshots -g "professor-|turma-|ficha-professor|agenda-painel" --workers=2` e `git status frontend/visual/referencias` mostrando só esses casos.
+- [x] T10 (ajuste da entrega, D8): regerar só as referências `aula-editar`, `aula-editar-seguintes`, `aula-corrigir`, `aula-cancelar` e `aula-avisar-turma` em 1440, claro e escuro, conferindo a imagem de diferença (a gaveta some, a janela fica; nada mais muda) — não cobre critério novo: é a consequência visual da CA11 — prova: `bash scripts/visual-docker.sh --update-snapshots -g '[ ›](aula-cancelar|aula-editar|aula-editar-seguintes|aula-corrigir|aula-avisar-turma) 1440' --workers=2`, depois o mesmo comando sem `--update-snapshots` passando, e `git status frontend/visual/referencias` mostrando só esses casos.
 
 ## 6. Decisões
 
@@ -93,6 +94,7 @@ Etapa 4: ponta a ponta e referências
 - D4: Plano (`PlanFormDialog`), cobrança (`ChargePanel`) e aula (`LessonPanelPage`) continuam gaveta ou janela: são consulta de um bloco ou formulário de um bloco, sem abas. Motivo: RNF-59 só manda tela para registro com abas e formulário longo. Se o dono quiser o plano como tela, entra em outro item.
 - D5 (muda o comportamento): a gaveta da aula sai de cena enquanto uma janela dela está aberta, como já é na cobrança (#788 D3) e na turma. Motivo: "nunca uma janela ou gaveta por cima de outra". Alternativa descartada: mudar a aula para tela (consulta rápida de um bloco, e o Professor a usa pela agenda).
 - D6: o painel do comunicado citado na issue não existe hoje, então nada é convertido; a lista de comunicados fica como está. Motivo: RNF-57 (o que não funciona não aparece) e a #801 só converte o que existe. Fica como sugestão: se o dono quiser consultar um comunicado enviado, é função nova (rota `GET /announcements/{id}`, contrato e tela) e deve entrar num item próprio.
+- D8 (ajuste pedido pela entrega, causa: especificação): a lista fechada da seção 4 esquecia os casos `aula-*`, que a CA11 muda de propósito (T5 tira a gaveta de baixo da janela). Entram na lista só em 1440 (em 390 passam sem mudança). O `pedido-aprovar-plano 1440 claro` que falhou no CI é instável e fora do item, e não entra. Alternativa descartada: reverter T5 para repetir a referência (quebraria a CA11).
 - D7: sem decisão sobre a lista das telas convertidas além da seção 4: a descrição do PR traz a lista (professor, turma, Novo professor, Nova e Editar turma, Visão do Professor) e a das que ficaram em gaveta ou janela com o motivo (D4).
 - Suposição: `ClassFormDialog` não tem confirmação de saída com alterações não salvas; se tiver, a tela mantém o mesmo aviso. Se a conversão mostrar que ele depende do `Modal` (foco, `Esc`), o comportamento do teclado é replicado na tela.
 - Suposição: as referências `professores`, `turmas`, `agenda` e `ficha-aluno*` não mudam; se mudarem, é defeito a corrigir no código, não referência a regerar.
@@ -141,6 +143,32 @@ Achados:
 ## Entrega
 
 - O que muda: a ficha do professor, "Novo professor", a ficha da turma, "Nova turma", "Editar turma" e a "Visão do Professor" viram telas com trilha (`useScreenTrail`) e abas em `?aba=`, sem gaveta nem janela. A janela de desativar turma e as janelas de aula, cobrança e plano continuam como estavam (D4). `routes.ts` perde o `parent` das rotas convertidas; `TeacherFormDialog` sai e `ClassFormDialog` vira `ClassFormPage`.
-- Como foi verificado: Rodada 1 da verificação, estado `cbbff6d67bb62c9bdcf19d1110938d3d3f62ce60`, com `lint`, `typecheck`, `build`, `npm test` (303 arquivos, 3621 testes), e2e dos seis specs (25 passaram) e visual das telas do item sem `--update-snapshots` (76 passaram). Referências regeradas só dos casos da lista de telas do item.
+- Como foi verificado: Rodada 1 da verificação (estado `cbbff6d67bb62c9bdcf19d1110938d3d3f62ce60`), com `lint`, `typecheck`, `build`, `npm test` (303 arquivos, 3621 testes), e2e dos seis specs (25 passaram) e visual das telas do item sem `--update-snapshots` (76 passaram). Rodada 2 (estado `b683798986a8205076896e8f3ad6c57d87c0143e`, depois da correção do CI): só as 10 referências `aula-*` 1440 regeradas, conferidas sem `--update-snapshots` (28 passaram, incluindo os casos de 390); o código não mudou. Referências regeradas só dos casos da lista de telas do item (D8).
 - Decisões: o branch real é `item/801-ficha-professor-como-tela` (o arquivo cita outro nome na Origem); a branch segue como está. A chave `teachers.panel.back` ficou sem uso no pt-BR (remover quando conveniente).
 - Limitações: o CI é a prova da suíte visual inteira, `mvnw verify` e `test:cov`, conforme "Quem roda o quê".
+
+### Correção da entrega
+- CI do PR 864 (execução 47863576121): `visual (1/2)` falhou em `pedido-aprovar-plano 1440 claro` (1 caso); `visual (2/2)` falhou em 10 casos `aula-cancelar`, `aula-editar`, `aula-editar-seguintes`, `aula-corrigir` e `aula-avisar-turma`, 1440 claro e escuro. `frontend`, `e2e`, `security` e `image-frontend` passaram.
+- `pedido-aprovar-plano 1440 claro` (causa: teste instável) — fora do item (nenhum arquivo dele tocado); `bash scripts/visual-docker.sh -g '[ ›]pedido-aprovar-plano 1440 claro' --workers=1` rodado 2 vezes localmente → passou nas 2. Nada a corrigir no código; o CI roda de novo.
+- `aula-*` 1440 (causa: especificação) — reproduzido local: `bash scripts/visual-docker.sh -g '[ ›](aula-cancelar|aula-editar|aula-corrigir|aula-avisar-turma) 1440' --workers=2` → 8 falharam (62% e 54% dos pixels em `aula-cancelar`/`aula-corrigir`, 3% em `aula-editar`), 390 passam. A diferença vem de T5, que a CA11 exige: a gaveta some quando a janela abre, e as referências antigas mostram a gaveta por baixo. Não é defeito de código: corrigir o código para repetir a referência quebraria a CA11. Referências não regeradas (a lista de telas da seção 4 é fechada).
+- Pedido de ajuste: seção 4 "Telas que este item pode mudar" e T9 — faltam os casos `aula-cancelar`, `aula-editar`, `aula-editar-seguintes`, `aula-corrigir` e `aula-avisar-turma` (1440, claro e escuro), que a CA11 muda de propósito. Com eles na lista, a `construir` regera só essas referências. A verificação rodou só `agenda-painel` e `aula-*` não estava no filtro (`[ ›](professor-|turma-|ficha-professor|agenda-painel)`), por isso não apareceu.
+CI pegou o que o local não pegou: casos visuais `aula-*` 1440 (o filtro da verificação não os incluía).
+
+### Correção da entrega (construir --corrigir)
+- T10 — arquivos: 10 PNG em `frontend/visual/referencias` (`aula-cancelar`, `aula-editar`, `aula-editar-seguintes`, `aula-corrigir`, `aula-avisar-turma`, 1440, claro e escuro) — prova: `bash scripts/visual-docker.sh --update-snapshots -g '[ ›](aula-cancelar|aula-editar|aula-editar-seguintes|aula-corrigir|aula-avisar-turma) 1440' --workers=2` → 10 passaram; mesmo comando sem `--update-snapshots` → 10 passaram; `git status` mostra só esses 10 PNG; imagem de `aula-cancelar-1440-claro` conferida (a gaveta some, a janela fica, o resto da agenda igual).
+- `pedido-aprovar-plano 1440 claro`: instável, fora do item, sem mudança; o CI roda de novo.
+Referências visuais: as 10 acima.
+Causa da rodada: especificação.
+
+### Rodada 2 — OK — 2026-12-07, estado b683798986a8205076896e8f3ad6c57d87c0143e
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA10, CA12, CA14 | PASSOU (mantido da rodada 1) | nenhum arquivo de código mudou desde o estado cbbff6d: o diff exclui só 10 PNG, `specs/backlog.md` e o arquivo do item |
+| CA11 | PASSOU | referências `aula-*` 1440 regeradas (T10) conferem sem `--update-snapshots`: 28 passaram, incluindo `aula-cancelar`, `aula-editar`, `aula-editar-seguintes`, `aula-corrigir`, `aula-avisar-turma` em 1440 e 390, claro e escuro |
+| CA13 | PASSOU | visual `professor-`, `turma-`, `agenda-painel` 72 passaram sem `--update-snapshots`; `ficha-professor` passou |
+
+Comandos: `bash scripts/visual-docker.sh -g '[ ›](aula-cancelar|aula-editar|aula-editar-seguintes|aula-corrigir|aula-avisar-turma|professor-|turma-|ficha-professor|agenda-painel) '` 28 passaram; `-g '[ ›](professor-|turma-|agenda-painel)'` 72 passaram; `npm run lint` e `npm run typecheck` ok. `build`, `npm test` e e2e não repetidos: o código é idêntico ao da rodada 1 (mantidos: 3621 testes, 25 e2e). Referências alteradas no git: só os 10 PNG `aula-*` 1440 (T10), dentro da lista ajustada (D8).
+Instáveis: nenhum. `pedido-aprovar-plano 1440 claro` (CI) segue registrado como instável fora do item.
+Achados:
+- sugestão, código, `teachers.panel.back` em pt-BR.json sem uso (mantido da rodada 1).
