@@ -97,6 +97,12 @@ const accounts: Record<string, ReturnType<typeof withTwoFactor>> = {
     links: [{ id: "00000000-0000-0000-0000-000000000018", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "TEACHER", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
     activeLinkId: "00000000-0000-0000-0000-000000000018",
   },
+  // RN-ACE-27 / RF-ACE-10: a mesma pessoa é Administradora e Professora da Academia Alfa e troca pelo menu do avatar; entra na gestão.
+  "doisvinculos@exemplo.com": {
+    ...withTwoFactor("doisvinculos@exemplo.com", false, false),
+    links: [{ id: "00000000-0000-0000-0000-000000000019", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "ADMINISTRATOR", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }, { id: "00000000-0000-0000-0000-00000000001a", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "TEACHER", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
+    activeLinkId: "00000000-0000-0000-0000-000000000019",
+  },
 };
 const VALID_CODES = ["123456", "RESERVA001"];
 const backupCodes = () => ({ backupCodes: Array.from({ length: 10 }, (_, i) => `RES${String(i + 1).padStart(2, "0")}A7K${String(i + 1).padStart(2, "0")}`) });
@@ -780,7 +786,20 @@ const teacherDetail = (t: MockTeacher) => {
     .filter((c) => c.status === "ACTIVE" && (c.head === id || c.assistants.includes(id)))
     .map((c) => ({ id: c.id, name: c.name, role: c.head === id ? "HEAD" : "ASSISTANT", modalityId: c.modalityId, unitName: units.find((u) => u.id === c.unitId)?.name ?? "", schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })) }));
   // Último acesso fixo para quem tem conta ativa; o simulado não gera aulas, então substituições e próximas aulas vêm vazias.
-  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null };
+  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, management: teacherManagement(t) };
+};
+// RN-ACE-27: o vínculo de Administrador da mesma conta é a linha de /users com o e-mail do cadastro (aberta: PENDING ou ACTIVE).
+const adminRowOf = (t: MockTeacher) => {
+  const email = teacherContacts[t.id]?.email;
+  return email ? staff.find((s) => s.role === "ADMINISTRATOR" && s.email === email && s.status !== "ENDED") : undefined;
+};
+const teacherManagement = (t: MockTeacher) => {
+  const row = adminRowOf(t);
+  const reach = t.units.filter((u) => activeRole() === "COORDINATOR" || u.id === ADMIN_UNIT);
+  return {
+    canChange: activeRole() === "COORDINATOR",
+    units: reach.map((u) => ({ unitId: u.id, name: u.name, enabled: !!row?.unitIds.includes(u.id), invitePending: !!row?.unitIds.includes(u.id) && row.status === "PENDING" })),
+  };
 };
 // Quem chama: 401 sem sessão, 403 sem TEACHERS, 404 fora do alcance (Administrador sem a unidade dele) ou inexistente.
 const teacherFor = (id: string) => {
@@ -4387,6 +4406,43 @@ export const routes: Route[] = [
       if (plan instanceof HttpResponse) return plan;
       if (plan.kept.length === 0) found.access = "ENDED";
       teacherRemoved[found.id] = [...(teacherRemoved[found.id] ?? []), ...plan.removed.map((u) => u.id)];
+      return HttpResponse.json(teacherDetail(found));
+    },
+  },
+  {
+    // RN-ACE-27: só o Coordenador liga e desliga "Também faz gestão nesta unidade"; as mesmas recusas do servidor.
+    method: "put",
+    path: "/teachers/{id}/units/{unitId}/management",
+    resolver: async ({ request, params }) => {
+      if (!loggedIn) return unauthenticated();
+      if (activeRole() !== "COORDINATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+      const found = teacherFor(params.id as string);
+      if (found instanceof HttpResponse) return found;
+      const body = (await request.json().catch(() => ({}))) as { enabled?: boolean };
+      if (typeof body.enabled !== "boolean") return teacherBad("enabled", "obrigatório");
+      const unitId = params.unitId as string;
+      if (!found.units.some((u) => u.id === unitId)) return teacherBad("unitId", "escolha uma unidade do professor");
+      const row = adminRowOf(found);
+      const on = !!row?.unitIds.includes(unitId);
+      if (on === body.enabled) return HttpResponse.json(teacherDetail(found));
+      if (body.enabled) {
+        if (found.access !== "ACTIVE" && found.access !== "PENDING") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+        if (found.status === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+        if (!units.some((u) => u.id === unitId && u.active)) return teacherBad("unitId", "escolha uma unidade ativa");
+        if (row) row.unitIds = [...row.unitIds, unitId];
+        else {
+          const email = teacherContacts[found.id].email!;
+          const ended = staff.find((s) => s.role === "ADMINISTRATOR" && s.email === email);
+          const status = found.access === "ACTIVE" ? "ACTIVE" : "PENDING";
+          if (ended) Object.assign(ended, { status, unitIds: [unitId] });
+          else staff = [...staff, { linkId: crypto.randomUUID(), name: found.name, email, role: "ADMINISTRATOR", unitIds: [unitId], lastAccessAt: null as string | null, status, self: false, resends: 0 }];
+        }
+      } else {
+        const left = row!.status === "ACTIVE" ? orphans(row!, [unitId]) : [];
+        if (left.length) return lastAdministrator(left);
+        row!.unitIds = row!.unitIds.filter((id) => id !== unitId);
+        if (row!.unitIds.length === 0) row!.status = "ENDED";
+      }
       return HttpResponse.json(teacherDetail(found));
     },
   },

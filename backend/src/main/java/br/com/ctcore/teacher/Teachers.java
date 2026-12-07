@@ -68,7 +68,13 @@ public class Teachers {
     public record Detail(UUID id, String name, String photoUrl, String bio, String email, String phone, boolean directoryConsent, boolean consentDeclaredByManagement,
             String status, List<ModalityRef> modalities, List<UnitRef> units, List<ClassRef> classes,
             List<UpcomingClass> upcomingClasses, List<UpcomingClass> substitutions, java.time.OffsetDateTime lastAccessAt, String access,
-            String cpf, String postalCode, String street, String number, String complement, String district, String city, String state) {}
+            String cpf, String postalCode, String street, String number, String complement, String district, String city, String state,
+            Management management) {}
+
+    /** RN-ACE-27: a chave "Também faz gestão nesta unidade" de cada unidade do professor ao alcance de quem lê. */
+    public record ManagementUnit(UUID unitId, String name, boolean enabled, boolean invitePending) {}
+
+    public record Management(boolean canChange, List<ManagementUnit> units) {}
 
     record Basic(UUID id, String name, String photo, String bio, String email, String phone, boolean consent, boolean declared, String status,
             UUID accountId, String access, String cpf, PersonalData.Address address) {}
@@ -217,7 +223,21 @@ public class Teachers {
                 modalities.getOrDefault(id, List.of()), units.getOrDefault(id, List.of()), classes(id), upcoming(id), substitutions(id),
                 lastAccess(who.organizationId(), b.accountId()), b.access(), b.cpf(), a == null ? null : a.postalCode(), a == null ? null : a.street(),
                 a == null ? null : a.number(), a == null ? null : a.complement(), a == null ? null : a.district(), a == null ? null : a.city(),
-                a == null ? null : a.state());
+                a == null ? null : a.state(), management(who, id, b.accountId()));
+    }
+
+    /** RN-ACE-27: unidades do professor (as do alcance, para o Administrador) cruzadas com o vínculo de Administrador da mesma conta. */
+    private Management management(AccountPrincipal who, UUID id, UUID accountId) {
+        boolean admin = who.role() == Role.ADMINISTRATOR;
+        var query = jdbc.sql("select u.id, u.name, lu.unit_id is not null, coalesce(l.status, '') = 'PENDING' from teacher_unit tu join unit u on u.id = tu.unit_id "
+                + "left join account_link l on l.organization_id = tu.organization_id and l.account_id = :acc and l.role = 'ADMINISTRATOR' and l.status in ('PENDING', 'ACTIVE') "
+                + "left join account_link_unit lu on lu.link_id = l.id and lu.unit_id = u.id "
+                + "where tu.organization_id = :org and tu.teacher_id = :id" + (admin ? " and u.id in (:reach)" : "") + " order by u.name, u.id")
+                .param("acc", accountId == null ? new UUID(0, 0) : accountId).param("org", who.organizationId()).param("id", id);
+        if (admin) query = query.param("reach", who.units() == null ? Set.of() : who.units());
+        List<ManagementUnit> units = query.query((rs, n) -> new ManagementUnit(rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3),
+                rs.getBoolean(3) && rs.getBoolean(4))).list();
+        return new Management(who.role() == Role.COORDINATOR, units);
     }
 
     /** RF-PRO-02: último acesso da conta, só com vínculo de Professor na organização; sem conta ou sem acesso, nulo. */

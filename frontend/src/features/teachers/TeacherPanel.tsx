@@ -6,6 +6,7 @@ import { hrefOf } from "@/routes";
 import type { TFunction } from "i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { StatusBadge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { useToast } from "@/components/ui/toast";
@@ -17,6 +18,7 @@ import { usePermissions } from "@/features/permissions/usePermissions";
 import { formatDateTime } from "@/lib/format";
 import { DeactivateTeacherDialog } from "./DeactivateTeacherDialog";
 import { GrantAccessDialog } from "./GrantAccessDialog";
+import { ManagementSwitchDialog, type ManagementTarget } from "./ManagementSwitchDialog";
 import { RemoveTeacherAccessDialog } from "./RemoveTeacherAccessDialog";
 import { resendTeacherInvite, useTeacher, type TeacherDetail } from "./useTeachers";
 
@@ -66,6 +68,7 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
   const [granting, setGranting] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [switching, setSwitching] = useState<ManagementTarget | null>(null);
   const navigate = useNavigate();
   const { search } = useLocation();
   const { permissions } = usePermissions();
@@ -123,6 +126,7 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
     </div>
   );
 
+  const hasAccess = teacher.access === "ACTIVE" || teacher.access === "PENDING";
   const subs = teacher.substitutions;
   const rows = [
     ...teacher.classes.map((c) => ({ key: c.id, name: c.name, role: t(`teachers.panel.classRoles.${c.role}`), when: schedule(t, c.schedule), badge: false })),
@@ -179,6 +183,28 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
             <Field label={t("teachers.panel.email")}>{teacher.email ?? t("teachers.panel.none")}</Field>
           </dl>
         </Section>
+        {teacher.management.units.length > 0 && (
+          <Section title={t("teachers.panel.management.title")}>
+            {!hasAccess && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.needsAccess")}</p>}
+            {hasAccess && !teacher.management.canChange && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.readOnly")}</p>}
+            <ul className="flex flex-col gap-3">
+              {teacher.management.units.map((u) => (
+                <li key={u.unitId} className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="break-words">{u.name}</span>
+                    {u.invitePending && <StatusBadge status="PENDING" label={t("teachers.panel.management.invitePending")} />}
+                  </span>
+                  <Switch
+                    checked={u.enabled}
+                    label={t("teachers.panel.management.unitLabel", { unit: u.name })}
+                    disabled={!teacher.management.canChange || (!u.enabled && (!hasAccess || teacher.status !== "ACTIVE"))}
+                    onCheckedChange={() => setSwitching({ unitId: u.unitId, name: u.name, enabled: u.enabled })}
+                  />
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
         <Section title={t("teachers.panel.classes")}>
           {rows.length === 0 ? (
             <p>{t("teachers.panel.noClasses")}</p>
@@ -233,6 +259,15 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
           onClose={() => setRemoving(false)}
           onDone={() => {
             toast.success(t("teachers.panel.removeAccess.done"));
+            void onRefresh();
+          }}
+        />
+        <ManagementSwitchDialog
+          teacher={teacher}
+          target={switching}
+          onClose={() => setSwitching(null)}
+          onDone={() => {
+            toast.success(t("teachers.panel.management.done"));
             void onRefresh();
           }}
         />

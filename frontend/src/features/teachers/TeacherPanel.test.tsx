@@ -43,6 +43,7 @@ const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
   district: null,
   city: null,
   state: null,
+  management: { canChange: true, units: [{ unitId: "u1", name: "Centro", enabled: false, invitePending: false }, { unitId: "u2", name: "Norte", enabled: false, invitePending: false }] },
   ...over,
 });
 
@@ -465,6 +466,118 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
     const user = userEvent.setup();
     const dialog = await open(user);
     await loaded(dialog);
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+});
+
+describe("ManagementSwitchDialog (RN-ACE-27)", () => {
+  let current: TeacherDetail;
+  let puts: { unit: string; enabled: boolean }[];
+  const row = (enabled = false, invitePending = false) => [{ unitId: "u1", name: "Centro", enabled, invitePending }, { unitId: "u2", name: "Norte", enabled: false, invitePending: false }];
+  const open = async (teacher: TeacherDetail, role = "COORDINATOR", price: () => Response = () => HttpResponse.json({ adminSeatCents: 5000 })) => {
+    current = teacher;
+    puts = [];
+    setup(() => HttpResponse.json(current), role);
+    server.use(
+      http.get("/api/v1/organization/admin-seat-price", () => price()),
+      http.put("/api/v1/teachers/t1/units/:unit/management", async ({ params, request }) => {
+        const { enabled } = (await request.json()) as { enabled: boolean };
+        puts.push({ unit: params.unit as string, enabled });
+        if (params.unit === "u2") return HttpResponse.json({ code: "LAST_UNIT_ADMINISTRATOR", message: "x", fields: [] }, { status: 409 });
+        current = { ...current, management: { ...current.management, units: row(enabled, enabled && current.access === "PENDING") } };
+        return HttpResponse.json(current);
+      }),
+    );
+    await ready();
+  };
+  const sw = (unit: string) => screen.getByRole("switch", { name: `${unit}: também faz gestão nesta unidade` });
+
+  it("CA1, CA2: o Coordenador vê uma chave por unidade; ligar abre a janela com o valor do servidor, as duas etapas e a não devolução, e nada muda ao cancelar", async () => {
+    const user = userEvent.setup();
+    await open(detail({ access: "ACTIVE", management: { canChange: true, units: row() } }));
+    expect(sw("Centro")).toBeEnabled();
+    expect(sw("Norte")).toHaveAttribute("aria-checked", "false");
+    await user.click(sw("Centro"));
+    const dialog = await screen.findByRole("dialog", { name: "Também faz gestão em Centro" });
+    expect(await within(dialog).findByText(/\+R\$\s50,00\/mês por unidade, a partir da próxima fatura\./)).toBeInTheDocument();
+    expect(within(dialog).getByText("O professor terá de ativar a verificação em duas etapas.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Desligar no meio do ciclo não devolve valor.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Também faz gestão em Centro" })).toBeNull());
+    expect(puts).toEqual([]);
+    expect(sw("Centro")).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("CA2: confirmar liga a unidade, avisa e a chave aparece ligada; depois desligar mostra a janela da não devolução", async () => {
+    const user = userEvent.setup();
+    await open(detail({ access: "ACTIVE", management: { canChange: true, units: row() } }));
+    await user.click(sw("Centro"));
+    const dialog = await screen.findByRole("dialog", { name: "Também faz gestão em Centro" });
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Ligar" })).toBeEnabled());
+    await user.click(within(dialog).getByRole("button", { name: "Ligar" }));
+    expect(await screen.findByText("Gestão atualizada.")).toBeInTheDocument();
+    expect(puts).toEqual([{ unit: "u1", enabled: true }]);
+    await waitFor(() => expect(sw("Centro")).toHaveAttribute("aria-checked", "true"));
+    await user.click(sw("Centro"));
+    const off = await screen.findByRole("dialog", { name: "Tirar a gestão de Centro" });
+    expect(within(off).getByText("Não há devolução do valor do ciclo em andamento.")).toBeInTheDocument();
+    await user.click(within(off).getByRole("button", { name: "Desligar" }));
+    await waitFor(() => expect(sw("Centro")).toHaveAttribute("aria-checked", "false"));
+    expect(puts).toHaveLength(2);
+  });
+
+  it("CA14: erro do servidor aparece na janela, que segue aberta, e a chave continua como estava", async () => {
+    const user = userEvent.setup();
+    await open(detail({ access: "ACTIVE", management: { canChange: true, units: [{ unitId: "u2", name: "Norte", enabled: true, invitePending: false }] } }));
+    await user.click(sw("Norte"));
+    const dialog = await screen.findByRole("dialog", { name: "Tirar a gestão de Norte" });
+    await user.click(within(dialog).getByRole("button", { name: "Desligar" }));
+    expect(await within(dialog).findByText(/única que administra a unidade/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    expect(sw("Norte")).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("CA2: sem o valor da vaga a janela mostra erro com Tentar de novo e não deixa ligar", async () => {
+    const user = userEvent.setup();
+    await open(detail({ access: "ACTIVE", management: { canChange: true, units: row() } }), "COORDINATOR", () => HttpResponse.json({}, { status: 500 }));
+    await user.click(sw("Centro"));
+    const dialog = await screen.findByRole("dialog", { name: "Também faz gestão em Centro" });
+    expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Ligar" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+  });
+
+  it("CA1: o Administrador vê as chaves desabilitadas, com o estado real", async () => {
+    await open(detail({ access: "ACTIVE", management: { canChange: false, units: row(true) } }), "ADMINISTRATOR");
+    expect(sw("Centro")).toBeDisabled();
+    expect(sw("Centro")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText("Só o Coordenador liga ou desliga.")).toBeInTheDocument();
+  });
+
+  it("CA4: convite pendente mostra Convite enviado ao lado da unidade ligada", async () => {
+    await open(detail({ access: "PENDING", management: { canChange: true, units: row(true, true) } }));
+    expect(sw("Centro")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getAllByText("Convite enviado").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("D5: professor sem acesso mostra a frase e as chaves desligadas ficam desabilitadas", async () => {
+    await open(detail({ access: "NONE", management: { canChange: true, units: row() } }));
+    expect(screen.getByText("Dê acesso ao professor para ligar.")).toBeInTheDocument();
+    expect(sw("Centro")).toBeDisabled();
+  });
+
+  it.each([
+    ["claro", false],
+    ["escuro", true],
+  ])("CA14: o painel e a janela a 360 px não têm violações no axe no tema %s", async (_n, dark) => {
+    setDevicePrefersDark(dark);
+    window.innerWidth = 360;
+    const user = userEvent.setup();
+    await open(detail({ access: "ACTIVE", management: { canChange: true, units: row() } }));
+    expect(await axeViolations(document.body)).toEqual([]);
+    await user.click(sw("Centro"));
+    const dialog = await screen.findByRole("dialog", { name: "Também faz gestão em Centro" });
+    await within(dialog).findByText(/mês por unidade/);
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });
