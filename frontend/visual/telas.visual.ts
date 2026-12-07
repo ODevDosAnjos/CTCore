@@ -364,7 +364,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         override({ method: "get", path: "/announcements/daily-limit", status: 200, body: { unit: { id: tijuca.id, name: "Tijuca", used, limit: 20 }, organization: { used: 1, limit: 20 } } });
         const muay = { id: "00000000-0000-0000-0000-000000000c91", name: "Muay Thai Adulto · Noite (Tijuca)", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c92", groupLink: "https://chat.example.com/muay" };
         const jiu = { id: "00000000-0000-0000-0000-000000000c93", name: "Jiu-Jitsu Adulto · Noite", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c94", groupLink: null };
-        override({ method: "get", path: "/announcements/targets", status: 200, body: { organization: true, units: [tijuca, barra], modalities: [{ id: muay.modalityId, name: "Muay Thai", unitId: tijuca.id }], classes: [muay, jiu] } });
+        override({ method: "get", path: "/announcements/targets", status: 200, body: { organization: true, units: [tijuca, barra], modalities: [{ id: muay.modalityId, name: "Muay Thai", unitId: tijuca.id }, { id: jiu.modalityId, name: "Jiu-Jitsu", unitId: tijuca.id }], classes: [muay, jiu] } });
         // modelos do canvas
         const modelo = (title: string, body: string) => ({ title, body });
         const templates = {
@@ -376,7 +376,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         };
         override({ method: "get", path: "/announcements/templates", status: 200, body: { templates } });
         const preview = cenario === "novo-celular" ? [33, 31, 2, 31] : [26, 24, 2, 25];
-        override({ method: "post", path: "/announcements/preview", status: 200, body: { recipients: preview[0], adults: preview[1], guardians: preview[2], portal: preview[0], email: preview[3], whatsapp: null, channels: ["PORTAL", "EMAIL"] } });
+        override({ method: "post", path: "/announcements/preview", status: 200, body: { recipients: preview[0], students: preview[1], adults: preview[1], guardians: preview[2], portal: preview[0], email: preview[3], whatsapp: null, channels: ["PORTAL", "EMAIL"] } });
       }, comunicadosCanvas);
     }
     if (termoCanvas) {

@@ -313,7 +313,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 124 | RF-INI-03 · Início do Professor | issue #124 | Sprint 10.5 | — | agente | feito |
 | 789 | Professor na moldura do portal, com abas próprias | issue #789 | Sprint 10.5 | #124, #786 | agente | feito |
 | 790 | RN-ACE-27 · Chave "Também faz gestão nesta unidade" no cadastro do professor | issue #790 | Sprint 10.5 | #789 | agente | feito |
-| 791 | RF-COM-02 · Destino do comunicado em cascata, com resumo de quem recebe | issue #791 | Sprint 10.5 | — | agente | a fazer |
+| 791 | RF-COM-02 · Destino do comunicado em cascata, com resumo de quem recebe | issue #791 | Sprint 10.5 | — | agente | feito |
 | 798 | RF-ORG-01 · Organização › aba Regras agrupada por tema | issue #798 | Sprint 10.5 | #781 | agente | a fazer |
 | 801 | RNF-59 · Ficha do professor e demais registros com abas como tela | issue #801 | Sprint 10.5 | #788 | agente | a fazer |
 | 664 | RNF-55 · Revisão de textos: maiúsculas, botões curtos, frases simples e vocabulário único | issue #664 | Sprint 10.5 | #643 a #661, #122 a #124 | agente | a fazer |

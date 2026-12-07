@@ -19,7 +19,7 @@ import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
 import { ImageRejected, shrinkImage } from "@/lib/shrinkImage";
 import { AnnouncementPreviewPanel, type PreviewState } from "./AnnouncementPreviewPanel";
-import { AnnouncementTargetPicker, availableKinds, draftTarget, kindOf, targetName, type TargetKind } from "./AnnouncementTargetPicker";
+import { AnnouncementTargetPicker, choiceTarget, draftTarget, initialChoice, ORGANIZATION, targetName, type TargetChoice } from "./AnnouncementTargetPicker";
 import { BodyEditor } from "./BodyEditor";
 import { nowInput, ScheduleDialog, sendAtProblem } from "./ScheduleDialog";
 import { TypeChips } from "./TypeChips";
@@ -72,13 +72,6 @@ function ChannelRow({ checked, disabled, onChange, label, hint }: { checked: boo
   );
 }
 
-function initialTarget(targets: AnnouncementTargets, p: URLSearchParams) {
-  if (p.get("kind") === "ORGANIZATION" && targets.organization) return "ORGANIZATION";
-  const classId = p.get("classId");
-  if (classId && targets.classes.some((c) => c.id === classId)) return `CLASS:${classId}`;
-  const unitId = p.get("unitId");
-  return unitId && targets.units.some((u) => u.id === unitId) ? `UNIT:${unitId}` : "";
-}
 
 // issue 789: o Professor não tem a lista de comunicados da gestão; volta e confirma em Avisos.
 function useListHref() {
@@ -94,13 +87,9 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const toast = useToast();
   const narrow = useBelowMd();
   const [params] = useSearchParams();
-  const [target, setTarget] = useState(() => initialTarget(targets, params));
-  // O cartão de destino vem do alvo, da URL ou do primeiro que o perfil tem. "Organização inteira" é um destino da própria tela (issue 658, RN-COM-01).
-  const [kind, setKind] = useState<TargetKind | null>(() => {
-    const asked = params.get("kind");
-    const kinds = availableKinds(targets);
-    return kindOf(initialTarget(targets, params)) ?? (asked && kinds.includes(asked as TargetKind) ? (asked as TargetKind) : (kinds[0] ?? null));
-  });
+  // RF-COM-02: Unidade › Modalidade › Turma; o destino enviado sai da escolha (RN-COM-01).
+  const [choice, setChoice] = useState<TargetChoice>(() => initialChoice(targets, params));
+  const target = choiceTarget(targets, choice);
   const vars = (value: string) => {
     const date = params.get("date");
     const from = params.get("startsOn");
@@ -194,10 +183,6 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
     if (title !== applied.current.title || body !== applied.current.body) setPendingType(next);
     else applyType(next);
   }
-  function chooseKind(next: TargetKind) {
-    setKind(next);
-    setTarget(next === "ORGANIZATION" ? "ORGANIZATION" : "");
-  }
 
   // Issue 658 (R9, R10, D7): arrastar, colar ou escolher; a imagem é reduzida (até 1600 px e 5 MB) antes de subir; formato fora de JPG, PNG e WebP não sobe.
   async function chooseImage(file: File) {
@@ -281,11 +266,11 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
 
   const describe = (id: string, field: string, help = false) => (errors[field] ? `${id}-erro` : help ? `${id}-ajuda` : undefined);
   // R1 (issue 658): a contagem é a do limite do destino (a da organização inteira, RN-COM-07) e só aparece quando faltam 5 ou menos.
-  const counter = target === "ORGANIZATION" ? daily?.organization : daily?.unit;
+  const counter = choice.unit === ORGANIZATION ? daily?.organization : daily?.unit;
   const left = counter ? counter.limit - counter.used : 0;
   const subtitle = counter && left > 0 && left <= 5 ? t("announcements.new.subtitle", { used: counter.used, limit: counter.limit }) : undefined;
 
-  const targetBlock = <AnnouncementTargetPicker targets={targets} kind={kind} value={target} compact={narrow} onKind={chooseKind} onChange={setTarget} />;
+  const targetBlock = <AnnouncementTargetPicker targets={targets} choice={choice} preview={preview} onChange={setChoice} />;
   const typeBlock = (
     <>
       <TypeChips value={type} onChange={chooseType} select={narrow} hint={!narrow} error={errors.type} describedBy={describe("ann-type", "type")} />

@@ -63,6 +63,7 @@ export interface AnnouncementDraft {
 
 export interface AnnouncementPreview {
   recipients: number;
+  students: number;
   adults: number;
   guardians: number;
   portal: number;
