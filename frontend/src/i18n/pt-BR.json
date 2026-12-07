@@ -8,6 +8,22 @@
     "welcomeText": "Aqui você vai cuidar da sua academia. As telas chegam aos poucos."
   },
   "home": {
+    "administrator": {
+      "greeting": "Olá, {{name}}",
+      "greetingNoName": "Olá",
+      "activeStudents": "Alunos ativos",
+      "received": "Recebido no mês",
+      "receivedLink": "ver recebimentos",
+      "overdue": "Em atraso",
+      "overdueCount_one": "{{count}} cobrança",
+      "overdueCount_other": "{{count}} cobranças",
+      "overdueNone": "nenhuma cobrança",
+      "lessons": "Aulas de hoje",
+      "noLessons": "Nenhuma aula hoje.",
+      "students": "Alunos: {{count}}",
+      "empty": "Nenhuma unidade ativa",
+      "emptyText": "Quando houver uma unidade ativa, o resumo dela aparece aqui."
+    },
     "coordinator": {
       "greeting": "Olá, {{name}}",
       "greetingNoName": "Olá",

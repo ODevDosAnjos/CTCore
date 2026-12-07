@@ -108,7 +108,7 @@ describe("ChooseLink", () => {
   it("CA2: com um vínculo o modal não abre e não há gatilho", async () => {
     const user = userEvent.setup();
     setup({ links: [links[0]], activeLinkId: "l1" });
-    await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
+    await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
     expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument();
     await user.click(await avatar());
     expect(screen.queryByRole("menuitem", { name: "Trocar academia ou área" })).not.toBeInTheDocument();
@@ -127,7 +127,7 @@ describe("ChooseLink", () => {
     );
     expect(puts).toEqual([{ linkId: "l1" }]);
     expect(
-      await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" }),
+      await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ }),
     ).toBeInTheDocument();
     await user.click(await avatar());
     expect(screen.getByRole("menuitem", { name: "Trocar academia ou área" })).toBeInTheDocument();
