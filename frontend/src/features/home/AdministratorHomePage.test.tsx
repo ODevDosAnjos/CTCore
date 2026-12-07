@@ -193,7 +193,7 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     expect(calls).toEqual([]);
     unmount();
     setup("TEACHER");
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Olá/, level: 1 })).toBeInTheDocument();
     expect(calls).toEqual([]);
   });
 

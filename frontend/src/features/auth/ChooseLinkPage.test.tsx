@@ -166,7 +166,7 @@ describe("ChooseLink", () => {
     await waitFor(() => expect(permissionReads).toBe(1));
     await openSwitch(user);
     await user.click(screen.getByRole("button", { name: /Beta Gestão · Professor/ }));
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Olá/ })).toBeInTheDocument();
     expect(permissionReads).toBe(2);
   });
 
@@ -328,7 +328,7 @@ describe("ChooseLinkPage: dados do canvas (R12, D2, D6)", () => {
     first.unmount();
 
     setup();
-    await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
+    await screen.findByRole("heading", { name: /^Olá/ });
     expect(puts).toEqual([{ linkId: "l4" }]);
   });
 

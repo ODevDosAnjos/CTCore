@@ -840,6 +840,13 @@ const SIMPLE_BELTS = [
   { belt: "Roxa", beltColor: "#7E22CE", beltSecondaryColor: null, degree: 1 },
   { belt: "Marrom", beltColor: "#78350F", beltSecondaryColor: null, degree: 3 },
 ];
+// RF-INI-03: alunos fixos do Início do Professor para a turma sem cenário (nomes fictícios).
+const TEACHER_HOME_ROSTER = [
+  { id: "00000000-0000-0000-0000-0000000009a1", name: "Ana Souza" },
+  { id: "00000000-0000-0000-0000-0000000009a2", name: "Bruno Lima" },
+  { id: "00000000-0000-0000-0000-0000000009a3", name: "Carla Dias" },
+  { id: "00000000-0000-0000-0000-0000000009a4", name: "Diego Rocha" },
+];
 const TEACHER_JOAO = "00000000-0000-0000-0000-000000000502";
 const TEACHER_MARCOS = "00000000-0000-0000-0000-000000000503";
 export type MockClass = { scenario?: { activeStudents: number; roster: { id: string; name: string; primary: boolean }[] }; id: string; name: string; unitId: string; modalityId: string; ageRange: string | null; variation?: string | null; schedule: [number, string, string][]; head: string; assistants: string[]; capacity: number | null; status: string; groupLink?: string; blocking?: number; blockers?: { id: string; name: string; modality: string }[]; lastChange?: MockLastChange };
@@ -3289,6 +3296,41 @@ export const routes: Route[] = [
             unit: l.unit, modality: l.modality, teacher: l.teacher, activeStudents: l.activeStudents, hasGroup,
           })),
       });
+    },
+  },
+  {
+    // RF-INI-03: aulas de hoje e amanhã do Professor do simulado (TEACHER_ANA): titular ou auxiliar, avulsas dele e uma substituição amanhã (sem atalho
+    // para abrir: o substituto só abre no dia). Só o Professor; os demais perfis 403.
+    method: "get",
+    path: "/home/teacher",
+    resolver: () => {
+      if (!loggedIn) return unauthenticated();
+      if (activeRole() !== "TEACHER") return error(403, "FORBIDDEN", "Sem permissão.");
+      const today = todayLocal();
+      const days = [["TODAY", today], ["TOMORROW", addDays(today, 1)]] as const;
+      const unit = units.find((u) => u.id === ADMIN_UNIT)!;
+      const roster = (c: MockClass) =>
+        (c.scenario?.roster ?? TEACHER_HOME_ROSTER).map((s, i) => ({ id: s.id, name: s.name, photoUrl: null, ...(SIMPLE_BELTS[i % 5] ?? { belt: null, beltColor: null, beltSecondaryColor: null, degree: 0 }) }));
+      const shape = (day: string, l: ReturnType<typeof mockLesson> | ReturnType<typeof adhocLesson>, c: MockClass | undefined, substitute: boolean, canOpen: boolean) => {
+        const students = c && l.status !== "CANCELLED" ? roster(c) : [];
+        return {
+          id: l.id, day, date: l.date, startsAt: l.startsAt, endsAt: l.endsAt, cancelled: l.status === "CANCELLED", class: l.class, title: l.title,
+          unit: l.unit, modality: l.modality, substitute, replaces: substitute && c ? classRow(c).head : null, canOpen,
+          activeStudents: c ? (c.scenario?.roster ?? TEACHER_HOME_ROSTER).length : 0, students,
+        };
+      };
+      const lessons = days.flatMap(([day, date]) => {
+        const weekday = ((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+        const own = mockClasses
+          .filter((c) => c.status === "ACTIVE" && c.unitId === unit.id && (c.head === TEACHER_ANA || c.assistants.includes(TEACHER_ANA)))
+          .flatMap((c) => c.schedule.filter(([d]) => d === weekday).map(([wd, from, to]) => shape(day, applyEdit(mockLesson(c, unit, date, wd, from, to, today)), c, false, true)));
+        const adhoc = mockAdhoc.filter((a) => a.unitId === unit.id && a.date === date && a.teacherId === TEACHER_ANA).map((a) => shape(day, applyEdit(adhocLesson(a, today)), undefined, false, true));
+        const sub = day === "TOMORROW" ? mockClasses.filter((c) => c.status === "ACTIVE" && c.unitId === unit.id && c.head !== TEACHER_ANA && !c.assistants.includes(TEACHER_ANA)).slice(0, 1) : [];
+        const subs = sub.map((c) => shape(day, { ...mockLesson(c, unit, date, weekday, "18:00", "19:00", today), status: "SCHEDULED" }, c, true, false));
+        return [...own, ...adhoc, ...subs];
+      });
+      lessons.sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt));
+      return HttpResponse.json({ lessons, unitCount: new Set(lessons.map((l) => l.unit.id)).size });
     },
   },
   {
