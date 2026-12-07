@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { RowCard } from "@/components/query/RowCard";
@@ -12,14 +12,13 @@ import { Person } from "@/components/ui/avatar";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { scheduleText } from "./classText";
 import { ClassTabs, useClassSections } from "./ClassFilters";
-import { ClassFormDialog } from "./ClassFormDialog";
 import { fetchClasses, type TrainingClass } from "./useClasses";
 import { PageHeader } from "@/components/ui/page-header";
+import { hrefOf } from "@/routes";
 
 // RN-TUR-02: acima da capacidade vira selo âmbar na mesma célula; sem capacidade, "14 · sem limite".
 function StudentsCell({ r, compact }: { r: TrainingClass; compact?: boolean }) {
@@ -83,11 +82,9 @@ const card = (t: TFunction, search: string) => (r: TrainingClass) => (
 function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const toast = useToast();
   const { search } = useLocation();
   const narrow = useBelowSm();
   const sections = useClassSections();
-  const [creating, setCreating] = useState(false);
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.CLASSES_MANAGE !== "NONE";
   // A unidade vem da barra (D2): "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
@@ -100,9 +97,11 @@ function Content() {
         actions={
           canManage &&
           !narrow && (
-            <Button className="min-h-11" onClick={() => setCreating(true)}>
-              <Plus aria-hidden="true" />
-              {t("classes.newButton")}
+            <Button asChild className="min-h-11">
+              <Link to={hrefOf("classNew") + search}>
+                <Plus aria-hidden="true" />
+                {t("classes.newButton")}
+              </Link>
             </Button>
           )
         }
@@ -125,25 +124,16 @@ function Content() {
         tabs={(p) => <ClassTabs get={p.get} set={p.set} counts={p.counts} />}
       />
       {canManage && narrow && (
-        <Button className="w-full min-h-11" onClick={() => setCreating(true)}>
-          <Plus aria-hidden="true" />
-          {t("classes.newButton")}
+        <Button asChild className="w-full min-h-11">
+          <Link to={hrefOf("classNew") + search}>
+            <Plus aria-hidden="true" />
+            {t("classes.newButton")}
+          </Link>
         </Button>
       )}
-      <ClassFormDialog open={creating} onClose={() => setCreating(false)} onSaved={(saved) => {
-        toast.success(t("classes.form.created"));
-        void navigate(`/turmas/${saved.id}`);
-      }} />
     </div>
   );
 }
 
-// RF-TUR-01 e RF-TUR-03: lista de turmas com "Nova turma"; a barreira de dados é o servidor (403 vira "sem permissão" na própria lista).
-export function ClassesPage() {
-  return (
-    <>
-      <Content />
-      <Outlet />
-    </>
-  );
-}
+// RF-TUR-01 e RF-TUR-03: lista de turmas com "Nova turma" (tela); a ficha é tela irmã (RNF-59). A barreira de dados é o servidor (403 vira "sem permissão" na própria lista).
+export const ClassesPage = Content;

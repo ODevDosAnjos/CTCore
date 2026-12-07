@@ -1092,6 +1092,9 @@
       "CURRENT": "Em dia"
     }
   },
+  "teacherRecord": {
+    "backToLesson": "Voltar para a aula"
+  },
   "teachers": {
     "viewAria": "Ver {{name}}",
     "classCount": "Turmas: {{count}}",
@@ -1193,6 +1196,16 @@
     },
     "edit": {
       "title": "Editar professor"
+    },
+    "new": {
+      "title": "Novo professor"
+    },
+    "record": {
+      "tabsLabel": "Seções do professor",
+      "tabs": {
+        "resumo": "Resumo",
+        "turmas": "Turmas e aulas"
+      }
     },
     "filters": {
       "modality": "Modalidade",
@@ -1968,6 +1981,19 @@
     }
   },
   "classes": {
+    "new": {
+      "title": "Nova turma"
+    },
+    "edit": {
+      "title": "Editar turma"
+    },
+    "record": {
+      "tabsLabel": "Seções da turma",
+      "tabs": {
+        "resumo": "Resumo",
+        "alunos": "Alunos"
+      }
+    },
     "viewAria": "Ver {{name}}",
     "title": "Turmas",
     "search": "Nome da turma",

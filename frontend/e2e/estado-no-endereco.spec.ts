@@ -72,68 +72,64 @@ test("@critical Alunos: filtro, ficha, aba, voltar e F5 ficam no endereço", asy
   await expect(page.getByRole("heading", { name: "Alunos", level: 1 })).toBeVisible();
 });
 
-test("@critical Turmas: filtro, painel, sem nova listagem, voltar, F5 e link para a lista de alunos", async ({ page }) => {
+test("@critical Turmas: filtro, ficha em tela, trilha de volta, voltar, F5 e link para a lista de alunos", async ({ page }) => {
   await login(page);
   await open(page, "/turmas?q=Jiu");
   await expect(page.getByRole("heading", { name: "Turmas", level: 1 })).toBeVisible();
-  const listings = countListings(page, "classes");
   await page.getByRole("link", { name: "Jiu-Jitsu Adulto" }).first().click();
-  const drawer = page.getByRole("dialog", { name: "Jiu-Jitsu Adulto" });
-  await expect(drawer).toBeVisible();
+  const ficha = page.getByRole("heading", { name: "Jiu-Jitsu Adulto", level: 1 });
+  await expect(ficha).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0); // RNF-59: tela, não gaveta
   await expect(page).toHaveURL(/\/turmas\/[^/?]+\?q=Jiu$/);
 
   await page.reload(); // F5: o mesmo registro reabre
-  await expect(drawer).toBeVisible();
+  await expect(ficha).toBeVisible();
   await expect(page).toHaveURL(/\/turmas\/[^/?]+\?q=Jiu$/);
 
-  listings.n = 0;
-  await drawer.getByRole("button", { name: "Fechar" }).click();
-  await expect(drawer).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Você está em" }).getByRole("link", { name: "Turmas" }).click();
   await expect(page).toHaveURL(/\/turmas\?q=Jiu$/);
-  expect(listings.n, "fechar o painel não refaz a listagem").toBe(0);
+  await expect(page.getByRole("heading", { name: "Turmas", level: 1 })).toBeVisible();
 
-  await page.goBack(); // reabre o painel
-  await expect(drawer).toBeVisible();
+  await page.goBack(); // reabre a ficha
+  await expect(ficha).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/turmas\?q=Jiu$/);
-  await expect(drawer).toHaveCount(0);
+  await expect(ficha).toHaveCount(0);
 
-  // Link para outra lista com filtro: "Ver todos os alunos" do painel da turma.
+  // Link para outra lista com filtro: "Ver todos os alunos" da ficha da turma, na aba Alunos.
   await page.getByRole("link", { name: "Jiu-Jitsu Adulto" }).first().click();
+  await page.getByRole("tab", { name: "Alunos" }).click();
   await page.getByRole("link", { name: "Ver todos os alunos" }).click();
   await expect(page).toHaveURL(/\/alunos\?classId=[^&]+$/);
   await expect(page.getByRole("heading", { name: "Alunos", level: 1 })).toBeVisible();
 });
 
-test("@critical Professores: filtro, painel, voltar e F5", async ({ page }) => {
+test("@critical Professores: filtro, ficha em tela, trilha de volta, voltar e F5", async ({ page }) => {
   await login(page);
   await open(page, "/professores?q=Jo");
   const link = page.getByRole("link", { name: "João Pereira" });
   await expect(link).toBeVisible();
-  const listings = countListings(page, "teachers");
   await link.click();
   await expect(page).toHaveURL(/\/professores\/[^/?]+\?q=Jo$/);
-  const drawer = page.getByRole("dialog");
-  await expect(drawer).toBeVisible();
+  const ficha = page.getByRole("heading", { name: "João Pereira", level: 1 });
+  await expect(ficha).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0); // RNF-59: tela, não gaveta
 
   await page.reload(); // F5: o mesmo professor reabre
-  await expect(drawer).toBeVisible();
+  await expect(ficha).toBeVisible();
   await expect(page).toHaveURL(/\/professores\/[^/?]+\?q=Jo$/);
 
-  listings.n = 0;
-  await drawer.getByRole("button", { name: "Fechar" }).click();
+  await page.getByRole("navigation", { name: "Você está em" }).getByRole("link", { name: "Professores" }).click();
   await expect(page).toHaveURL(/\/professores\?q=Jo$/);
-  await expect(drawer).toHaveCount(0);
-  expect(listings.n, "fechar o painel não refaz a listagem").toBe(0);
+  await expect(link).toBeVisible();
 
   await page.goBack();
-  await expect(drawer).toBeVisible();
+  await expect(ficha).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/professores\?q=Jo$/);
   await expect(link).toBeVisible();
 });
 
-// A cobrança nasce da matrícula feita na própria sessão simulada, que não sobrevive ao F5 (só o login sobrevive): sem F5 aqui.
 test("@critical Cobranças: abrir e fechar mantém o filtro; o endereço antigo chega a /cobrancas/<id>", async ({ page }) => {
   await login(page);
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });

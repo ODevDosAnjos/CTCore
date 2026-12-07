@@ -1,12 +1,10 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowLeft, Receipt, X } from "lucide-react";
+import { Receipt } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, type To } from "react-router";
 import { listSearch, useListTo } from "@/components/query/useListTo";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { useTabParam } from "@/components/ui/useTabParam";
-import { SidePanel } from "@/components/SidePanel";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { WhatsAppButton } from "@/components/whatsapp";
 import { Banner } from "@/components/ui/banner";
@@ -33,17 +31,15 @@ const TEACHER_TABS: readonly Tab[] = ["summary", "guardians"];
 // Nome da aba no endereço (`?aba=`, D5).
 const TAB_URL: Record<Tab, string> = { summary: "resumo", enrollment: "matricula", financial: "financeiro", graduations: "graduacoes", guardians: "responsaveis", history: "historico" };
 
-function Header({ record, status, overdue, since, onCharge, panel }: { record: StudentRecord; status?: EnrollmentStatus; overdue?: boolean; since?: string | null; onCharge?: () => void; panel?: boolean }) {
+function Header({ record, status, overdue, since, onCharge }: { record: StudentRecord; status?: EnrollmentStatus; overdue?: boolean; since?: string | null; onCharge?: () => void }) {
   const { t } = useTranslation();
-  // Na tela o nome é o h1; no painel (Visão do Professor) fica p, sem herdar o espaçamento das letras dos títulos.
-  const Name = panel ? "p" : "h1";
   const line = [t("students.age", { count: record.age }), since && t("students.record.since", { date: `${since.slice(5, 7)}/${since.slice(0, 4)}` }), record.registeredUnit.name].filter(Boolean).join(" · ");
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 sm:items-start sm:pr-10">
         {record.photoUrl ? <img src={record.photoUrl} alt="" className="size-16 shrink-0 rounded-full object-cover sm:row-span-2" /> : <Avatar name={record.name} size="lg" decorative className="sm:row-span-2" />}
         <div className="min-w-0">
-          <Name className="break-normal font-heading text-[28px] font-semibold uppercase leading-none [hyphens:none]">{record.name}</Name>
+          <h1 className="break-normal font-heading text-[28px] font-semibold uppercase leading-none [hyphens:none]">{record.name}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{line}</p>
         </div>
         <div className="col-span-2 flex flex-wrap gap-1 sm:col-span-1 sm:col-start-2">
@@ -110,7 +106,7 @@ function RecordTrail({ name }: { name?: string }) {
   return null;
 }
 
-function Body({ id, onChanged, panel }: { id: string; onChanged?: () => void; /** Ficha em painel (Visão do Professor): barra de voltar e fechar. */ panel?: boolean }) {
+function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue 801): a moldura do portal não tem trilha; o link volta à aula. */ back?: To }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { search } = useLocation();
@@ -132,38 +128,26 @@ function Body({ id, onChanged, panel }: { id: string; onChanged?: () => void; /*
   else if (status === "forbidden") state = <ForbiddenState />;
   else if (status === "notFound") state = <EmptyState title={t("students.record.notFound")} text={t("students.record.notFoundText")} />;
   else if (status === "error" || !data) state = <ErrorState onRetry={reload} />;
-  const bar = !panel ? (
-    <RecordTrail name={data?.name} />
+  const bar = back ? (
+    <Link to={back} className="inline-flex min-h-11 items-center self-start text-sm underline">
+      {t("teacherRecord.backToLesson")}
+    </Link>
   ) : (
-    <>
-      <div className="-mx-4 -mt-4 mb-4 flex items-center gap-2 border-b border-divider px-2 sm:hidden">
-        <Dialog.Close asChild>
-          <Button type="button" variant="ghost" size="icon" aria-label={t("students.record.back")}>
-            <ArrowLeft aria-hidden="true" />
-          </Button>
-        </Dialog.Close>
-        <p className="min-w-0 flex-1 truncate font-semibold">{t("students.record.title")}{data && <span className="font-normal text-muted-foreground"> · {data.registeredUnit.name}</span>}</p>
-      </div>
-      <Dialog.Close asChild>
-        <Button type="button" variant="ghost" size="icon" aria-label={t("common.close")} className="absolute right-0 top-0 hidden sm:inline-flex">
-          <X aria-hidden="true" />
-        </Button>
-      </Dialog.Close>
-    </>
+    <RecordTrail name={data?.name} />
   );
-  if (state || !data) return <div className="relative">{bar}{state}</div>;
+  if (state || !data) return <div className="flex flex-col gap-4">{bar}{state}</div>;
   return (
-    <div className="relative flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {bar}
-      <Header panel={panel} record={data}status={enrollment.data?.status} overdue={charges.status === "ready" ? isOverdue(charges.data) : undefined} since={enrollment.data?.status === "NONE" ? null : enrollment.data?.enrolledAt} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />
-      {charging && <OneOffChargeDialog student={{ id, name: data.name }} onClose={() => setCharging(false)} onDone={() => { charges.reload(); onChanged?.(); }} />}
+      <Header record={data} status={enrollment.data?.status} overdue={charges.status === "ready" ? isOverdue(charges.data) : undefined} since={enrollment.data?.status === "NONE" ? null : enrollment.data?.enrolledAt} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />
+      {charging && <OneOffChargeDialog student={{ id, name: data.name }} onClose={() => setCharging(false)} onDone={() => charges.reload()} />}
 
       {!canEdit && <Banner tone="info">{t("students.record.teacherView")}</Banner>}
       <Tabs tab={tab} tabs={visible} onChange={setTab} />
       <div role="tabpanel" id={`record-panel-${tab}`} aria-labelledby={`record-tab-${tab}`}>
         {tab === "summary" && <RecordSummary record={data} modalities={enrollment.data?.modalities} charges={charges.status === "ready" ? charges.data : undefined} canCollect={canEdit && canCollect} onEdit={canEdit ? () => void navigate(hrefOf("studentEdit", { id }) + listSearch(search)) : undefined} />}
-        {tab === "enrollment" && <RecordEnrollment studentId={id} studentName={data.name} canGrant={!!permissions && permissions.BENEFITS !== "NONE"} enrollment={enrollment} onChanged={() => { reload(); onChanged?.(); }} />}
-        {tab === "financial" && <StudentFinancialTab charges={charges} onChanged={() => onChanged?.()} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />}
+        {tab === "enrollment" && <RecordEnrollment studentId={id} studentName={data.name} canGrant={!!permissions && permissions.BENEFITS !== "NONE"} enrollment={enrollment} onChanged={reload} />}
+        {tab === "financial" && <StudentFinancialTab charges={charges} onChanged={() => undefined} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />}
         {tab === "graduations" && <RecordGraduations />}
         {tab === "guardians" && <RecordGuardians record={data} onChanged={reload} canManage={canEdit} />}
         {tab === "history" && <RecordHistory id={id} />}
@@ -172,19 +156,10 @@ function Body({ id, onChanged, panel }: { id: string; onChanged?: () => void; /*
   );
 }
 
-// RF-ALU-03: ficha em painel lateral (tela cheia no celular), só na Visão do Professor aberta pela aula (D4 da issue 788).
-// O servidor decide o que cada perfil vê; aqui só se mostra o que veio.
-export function StudentRecordPanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged?: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <SidePanel open onOpenChange={(open) => !open && onClose()} title={t("students.record.title")} headless>
-      <Body key={id} id={id} onChanged={onChanged} panel />
-    </SidePanel>
-  );
-}
-
 // RF-ALU-03 e RNF-59: a ficha como tela própria, irmã da lista (modelo Ficha); a trilha leva de volta à lista com os filtros.
-export function StudentRecordPage() {
-  const { id = "" } = useParams();
-  return <Body key={id} id={id} />;
+// Com `back` (Visão do Professor, aberta pela aula), o link "Voltar para a aula" no topo substitui a trilha.
+export function StudentRecordPage({ studentId, back }: { studentId?: string; back?: To } = {}) {
+  const params = useParams();
+  const id = studentId ?? params.id ?? "";
+  return <Body key={id} id={id} back={back} />;
 }

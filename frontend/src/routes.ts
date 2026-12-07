@@ -45,7 +45,7 @@ export interface AppRoute {
   trail?: string;
   /** issue 789: rota da gestão que o Professor também alcança (na moldura do portal); as demais da gestão levam o Professor ao Início. */
   teacher?: true;
-  /** Rota-mãe: a tela dela tem um `<Outlet />` para esta (painéis da Agenda e os ainda não migrados para tela, RNF-59). */
+  /** Rota-mãe: a tela dela tem um `<Outlet />` para esta; só consulta de um bloco em gaveta (RNF-59): aula, cobrança e plano. */
   parent?: string;
   /** Endereço que mudou: leva ao novo (R6). */
   redirect?: string;
@@ -74,16 +74,20 @@ export const routes: AppRoute[] = [
   m("requests", "/pedidos", "STUDENT_MANAGE", "people", "Inbox"),
   m("teachers", "/professores", "TEACHERS", "people", "UserCheck"),
   m("administrators", "/administradores", "STAFF_USERS", "people", "ShieldCheck"),
-  sub("teacherPanel", "/professores/:id", "teachers", "TEACHERS", { parent: "teachers" }),
-  // RNF-59 (issue 660): a edição é tela irmã da lista, com trilha, como a do aluno; o painel continua a gaveta da lista.
+  // RNF-59 (issue 801): ficha, cadastro e edição do professor são telas irmãs da lista, com trilha; o nome entra pela tela (useScreenTrail).
+  sub("teacherPanel", "/professores/:id", "teachers", "TEACHERS", { trail: "teachers.panel.eyebrow" }),
+  sub("teacherNew", "/professores/novo", "teachers", "TEACHERS", { trail: "teachers.new.title" }),
   sub("teacherEdit", "/professores/:id/editar", "teachers", "TEACHERS", { trail: "teachers.edit.title" }),
 
   { ...m("agenda", "/agenda", "AGENDA_VIEW", "operation", "CalendarDays"), teacher: true },
   sub("lesson", "/agenda/aulas/:id", "agenda", "AGENDA_VIEW", { parent: "agenda", teacher: true }),
-  // A ficha pela aula abre só com "ver ficha do aluno" (issue 789, D3).
-  sub("teacherRecord", "/agenda/aulas/:id/alunos/:studentId", "agenda", "STUDENT_RECORD", { parent: "agenda", roles: ["TEACHER"], teacher: true }),
+  // A ficha pela aula abre só com "ver ficha do aluno" (issue 789, D3); é tela irmã da agenda (RNF-59, issue 801), com "Voltar para a aula" no lugar da trilha.
+  sub("teacherRecord", "/agenda/aulas/:id/alunos/:studentId", "agenda", "STUDENT_RECORD", { roles: ["TEACHER"], teacher: true }),
   m("classes", "/turmas", "CLASSES_MANAGE", "operation", "LayoutGrid"),
-  sub("classPanel", "/turmas/:id", "classes", "CLASSES_MANAGE", { parent: "classes" }),
+  // RNF-59 (issue 801): ficha, cadastro e edição da turma são telas irmãs da lista, com trilha.
+  sub("classPanel", "/turmas/:id", "classes", "CLASSES_MANAGE", { trail: "classes.panel.eyebrow" }),
+  sub("classNew", "/turmas/nova", "classes", "CLASSES_MANAGE", { trail: "classes.new.title" }),
+  sub("classEdit", "/turmas/:id/editar", "classes", "CLASSES_MANAGE", { trail: "classes.edit.title" }),
   m("noClassDays", "/feriados-e-recessos", "NO_CLASS_DAYS", "operation", "CalendarOff"),
   sub("noClassDaysOld", "/dias-sem-aula", "noClassDays", "NO_CLASS_DAYS", { redirect: "/feriados-e-recessos" }),
   m("graduation", "/graduacao", "GRADUATION", "operation", "Award", "off"),

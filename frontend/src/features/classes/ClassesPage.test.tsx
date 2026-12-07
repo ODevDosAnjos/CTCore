@@ -100,35 +100,33 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
 const ready = () => screen.findByRole("heading", { name: "Turmas", level: 1 });
 
 describe("ClassesPage", () => {
-  it("#676 CA3, CA5, CA6: abrir e fechar o painel mantém o filtro, sem nova listagem; voltar fecha o painel e a lista continua", async () => {
+  it("#801 CA6: a ficha abre como tela (sem gaveta) com o filtro no endereço; \"Turmas\" na trilha e voltar levam à lista com o filtro", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", undefined, undefined, "/turmas?status=INACTIVE&pagina=1");
     await screen.findByRole("link", { name: "Boxe Antigo" });
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
-    const listed = calls.length;
+    server.use(http.get("/api/v1/classes/c3", () => HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 })));
     await user.click(await screen.findByRole("link", { name: "Boxe Antigo" }));
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByText("Turma não encontrada")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Boxe Antigo" })).toBeNull();
     expect(currentLocation()).toMatchObject({ pathname: "/turmas/c3", search: "?status=INACTIVE&pagina=1" });
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(within(screen.getByRole("navigation", { name: "Você está em" })).getByRole("link", { name: "Turmas" }));
+    expect(await screen.findByRole("link", { name: "Boxe Antigo" })).toBeInTheDocument();
     expect(currentLocation()).toMatchObject({ pathname: "/turmas", search: "?status=INACTIVE&pagina=1" });
-    expect(screen.getByText("Boxe Antigo")).toBeInTheDocument();
-    expect(calls).toHaveLength(listed);
     await user.click(screen.getByRole("link", { name: "Boxe Antigo" }));
-    await screen.findByRole("dialog");
+    await screen.findByText("Turma não encontrada");
     act(() => history(-1));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByText("Boxe Antigo")).toBeInTheDocument();
-    expect(calls).toHaveLength(listed);
+    expect(await screen.findByRole("link", { name: "Boxe Antigo" })).toBeInTheDocument();
   });
 
   it("CA1: cabeçalho sem subtítulo, contagem nem unidade, Nova turma com ícone, sem introdução e sem filtro de unidade", async () => {
     setup();
     expect(screen.queryByText(/carregando…/)).toBeNull();
-    await screen.findByRole("button", { name: "Nova turma" });
+    await screen.findByRole("link", { name: "Nova turma" });
     expect(screen.queryByText(/ativas · a turma não guarda presença/)).toBeNull();
     expect(screen.queryByText(/^Unidade Tijuca/)).toBeNull();
-    const novo = screen.getByRole("button", { name: "Nova turma" });
+    const novo = screen.getByRole("link", { name: "Nova turma" });
     expect(novo.querySelector("svg")).not.toBeNull();
     expect(screen.queryByText(/Turmas das suas unidades/)).toBeNull();
     expect(within(screen.getByRole("search")).queryByRole("button", { name: /^Unidade/ })).toBeNull();
@@ -140,7 +138,7 @@ describe("ClassesPage", () => {
       { id: "u1", name: "Tijuca", shortName: "t" },
       { id: "u2", name: "Barra", shortName: "b" },
     ]);
-    await screen.findByRole("button", { name: "Nova turma" });
+    await screen.findByRole("link", { name: "Nova turma" });
     expect(screen.queryByText(/Todas as unidades · /)).toBeNull();
     await waitFor(() => expect(calls.at(-1)!.has("unitId")).toBe(false));
   });
@@ -311,7 +309,7 @@ describe("ClassesPage · celular", () => {
     expect(within(free).getByText("14/—")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ativas, 5" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Desativadas, 1" })).toBeInTheDocument();
-    const buttons = screen.getAllByRole("button", { name: "Nova turma" });
+    const buttons = screen.getAllByRole("link", { name: "Nova turma" });
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toHaveClass("w-full");
     await user.click(screen.getByRole("button", { name: "Desativadas, 1" }));

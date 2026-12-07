@@ -20,7 +20,7 @@ export const EXCECOES: Excecao[] = [
   { arquivo: "features/auth/InvitePage.tsx", componente: "Input", classes: ["bg-muted"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/auth/PasswordFields.tsx", componente: "Input", classes: ["pr-20"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/benefits/BenefitsPage.tsx", componente: "Button", classes: ["px-2"], motivo: MOTIVO, issue: "817" },
-  { arquivo: "features/classes/ClassFormDialog.tsx", componente: "Input", classes: ["pl-9"], motivo: MOTIVO, issue: "817" },
+  { arquivo: "features/classes/ClassFormPage.tsx", componente: "Input", classes: ["pl-9"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/modalities/ModalitiesTab.tsx", componente: "Card", classes: ["gap-2","gap-3","p-0","px-4","py-3"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/noClassDays/NoClassDayDialog.tsx", componente: "Checkbox", classes: ["ml-2"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/notifications/NotificationPanel.tsx", componente: "Button", classes: ["-ml-2"], motivo: MOTIVO, issue: "817" },

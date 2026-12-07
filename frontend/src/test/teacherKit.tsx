@@ -10,7 +10,7 @@ import { server } from "@/mocks/server";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { TeacherDetail, TeacherOptions } from "@/features/teachers/useTeachers";
 
-// Montagem comum dos testes do formulário do professor (cadastro em janela e edição em tela), com a API simulada por MSW.
+// Montagem comum dos testes do formulário do professor (cadastro e edição, ambos em tela), com a API simulada por MSW.
 export const session = (role: string): SessionView => ({
   account: { id: "a", email: "x@x.com", name: "X" },
   links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role, unitIds: [] }],
@@ -132,7 +132,8 @@ export const fillNew = async (user: ReturnType<typeof userEvent.setup>, dialog: 
 };
 
 export const openNew = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole("button", { name: "Novo professor" }));
-  return screen.findByRole("dialog", { name: "Novo professor" });
+  await user.click(await screen.findByRole("link", { name: "Novo professor" }));
+  await screen.findByRole("heading", { name: "Novo professor", level: 1 });
+  return document.body;
 };
 

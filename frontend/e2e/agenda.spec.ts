@@ -38,6 +38,8 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await page.getByRole("button", { name: "Editar aula" }).click();
   const edit = page.getByRole("dialog", { name: "Editar aula" });
   await expect(edit.getByRole("option", { name: "João Pereira" })).toBeAttached();
+  // RNF-59 (issue 801): a janela abre sozinha; a gaveta da aula sai de cena (nem na árvore oculta).
+  await expect(page.getByRole("button", { name: "Avisar turma", includeHidden: true })).toHaveCount(0);
   await edit.getByLabel("Início").fill("06:15");
   await edit.getByLabel("Término").fill("07:15");
   await edit.getByRole("button", { name: "Salvar" }).click();

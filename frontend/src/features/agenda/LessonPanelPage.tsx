@@ -60,11 +60,12 @@ function Block({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// Gaveta da aula sobre a agenda: fechar volta a /agenda na mesma semana (D3).
-function DrawerShell({ title, subtitle, footer, children }: { title?: string; subtitle?: ReactNode; footer?: ReactNode; children: ReactNode }) {
+// Gaveta da aula sobre a agenda: fechar volta a /agenda na mesma semana (D3). `hidden`: a janela (editar, corrigir, cancelar, avisar) abre sozinha, sem gaveta por baixo (RNF-59, issue 801).
+function DrawerShell({ hidden, title, subtitle, footer, children }: { hidden?: boolean; title?: string; subtitle?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { search } = useLocation();
+  if (hidden) return null;
   return (
     <Drawer scrim="canvas" open onOpenChange={(open) => !open && void navigate({ pathname: "/agenda", search })} title={title ?? t("agenda.panel.eyebrow")} subtitle={subtitle} footer={footer}>
       {children}
@@ -86,7 +87,7 @@ const noticeOf = (lesson: LessonDetail, over: Partial<LessonNotice> = {}): Lesso
   ...over,
 });
 
-function Panel({ lesson, onChanged, onNotice }: { lesson: LessonDetail; onChanged: () => void; onNotice: (n: LessonNotice) => void }) {
+function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDetail; noticeOpen: boolean; onChanged: () => void; onNotice: (n: LessonNotice) => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const saved = (key: string) => () => {
@@ -148,83 +149,86 @@ function Panel({ lesson, onChanged, onNotice }: { lesson: LessonDetail; onChange
     </div>
   );
   return (
-    <DrawerShell
-      title={lessonName(lesson)}
-      footer={footer}
-      subtitle={
-        <>
-          <div className="flex flex-wrap gap-2">
-            <ModalityDot name={lesson.modality.name} />
-            {!lesson.class && <Badge tone="neutral">{t("agenda.adhoc")}</Badge>}
-            {lesson.substitute && <Badge tone="info">{t("agenda.substitute")}</Badge>}
-            <StatusBadge status={lesson.status} label={t(`agenda.panel.statuses.${lesson.status}`)} />
-          </div>
-          <p className="break-words text-sm text-muted-foreground">
-            {t("agenda.panel.whenLine", { day, date: br(lesson.date), from: hourLabel(lesson.startsAt), to: hourLabel(lesson.endsAt), unit: lesson.unit.name })}
-          </p>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-5">
-        {reason && (
-          <Banner tone="ok">
-            <span className="font-medium">{t("agenda.panel.reason")}</span> {reason}
-          </Banner>
-        )}
-        <Block label={t("agenda.panel.teacher")}>
-          <span className="flex flex-wrap items-center gap-2">
-            <PersonAvatar name={lesson.teacher.name} size="sm" />
-            {lesson.teacher.name}
-            {lesson.substitute && <Badge tone="info">{t("agenda.substitute")}</Badge>}
-          </span>
-        </Block>
-        {lesson.substitute && lesson.head && <Block label={t("agenda.panel.head")}>{lesson.head.name}</Block>}
-        {!lesson.class && <Block label={t("agenda.panel.visibility")}>{lesson.visibilityClass?.name ?? t("agenda.panel.visibilityAll")}</Block>}
-        {!lesson.class && <Block label={t("agenda.panel.createdBy")}>{lesson.createdBy?.name ?? t("format.system")}</Block>}
-        {lesson.class && (
+    <>
+      <DrawerShell
+        hidden={!!dialog || noticeOpen}
+        title={lessonName(lesson)}
+        footer={footer}
+        subtitle={
           <>
-            <Block label={t("agenda.panel.students")}>{t("agenda.panel.activeCount", { count: lesson.activeStudents })}</Block>
-            <Block label={t("agenda.panel.trials")}>{lesson.trialClasses > 0 ? t("agenda.panel.trialsCount", { count: lesson.trialClasses }) : t("agenda.panel.trialsNone")}</Block>
-            <Block label={t("agenda.panel.group")}>
-              {group ? (
-                <a href={group} target="_blank" rel="noopener noreferrer" className="underline">
-                  {shortLink(group)}
-                </a>
-              ) : (
-                t("agenda.panel.noGroup")
-              )}
-            </Block>
+            <div className="flex flex-wrap gap-2">
+              <ModalityDot name={lesson.modality.name} />
+              {!lesson.class && <Badge tone="neutral">{t("agenda.adhoc")}</Badge>}
+              {lesson.substitute && <Badge tone="info">{t("agenda.substitute")}</Badge>}
+              <StatusBadge status={lesson.status} label={t(`agenda.panel.statuses.${lesson.status}`)} />
+            </div>
+            <p className="break-words text-sm text-muted-foreground">
+              {t("agenda.panel.whenLine", { day, date: br(lesson.date), from: hourLabel(lesson.startsAt), to: hourLabel(lesson.endsAt), unit: lesson.unit.name })}
+            </p>
           </>
-        )}
-        {cancelled && (
-          <Block label={t("agenda.panel.noticeTitle")}>
-            {t("agenda.panel.noticeText", { name: lessonName(lesson), date: br(lesson.date), from: lesson.startsAt, to: lesson.endsAt, reason: reason ?? "" })}
+        }
+      >
+        <div className="flex flex-col gap-5">
+          {reason && (
+            <Banner tone="ok">
+              <span className="font-medium">{t("agenda.panel.reason")}</span> {reason}
+            </Banner>
+          )}
+          <Block label={t("agenda.panel.teacher")}>
+            <span className="flex flex-wrap items-center gap-2">
+              <PersonAvatar name={lesson.teacher.name} size="sm" />
+              {lesson.teacher.name}
+              {lesson.substitute && <Badge tone="info">{t("agenda.substitute")}</Badge>}
+            </span>
           </Block>
-        )}
-        {lesson.class && (
-          <section className="flex flex-col gap-2">
-            <h3 className="text-base font-semibold">{t("students.simple.title")}</h3>
-            <StudentSimpleList
-              lessonId={lesson.id}
-              recordHref={teacherRecord ? (sid) => ({ pathname: `/agenda/aulas/${lesson.id}/alunos/${sid}`, search }) : undefined}
-              noRecordNotice={teacherRecord === false}
-            />
-          </section>
-        )}
-        <EditLessonDialog lesson={dialog === "edit" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={(info: EditSaved) => {
-            saved("agenda.edit.saved")();
-            // R10: "Avisar a turma" abre o comunicado pronto depois de salvar.
-            if (info.notify && lesson.class) onNotice(noticeOf(lesson, { cancelled: false, date: info.date, time: info.startsAt, type: info.teacherChanged ? "TEACHER_CHANGE" : info.timeChanged ? "SCHEDULE_CHANGE" : "GENERAL" }));
-          }}
-        />
-        <CorrectTeacherDialog lesson={dialog === "correct" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={saved("agenda.correct.saved")} />
-        <CancelLessonDialog lesson={dialog === "cancel" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={saved("agenda.cancel.saved")} />
-      </div>
-    </DrawerShell>
+          {lesson.substitute && lesson.head && <Block label={t("agenda.panel.head")}>{lesson.head.name}</Block>}
+          {!lesson.class && <Block label={t("agenda.panel.visibility")}>{lesson.visibilityClass?.name ?? t("agenda.panel.visibilityAll")}</Block>}
+          {!lesson.class && <Block label={t("agenda.panel.createdBy")}>{lesson.createdBy?.name ?? t("format.system")}</Block>}
+          {lesson.class && (
+            <>
+              <Block label={t("agenda.panel.students")}>{t("agenda.panel.activeCount", { count: lesson.activeStudents })}</Block>
+              <Block label={t("agenda.panel.trials")}>{lesson.trialClasses > 0 ? t("agenda.panel.trialsCount", { count: lesson.trialClasses }) : t("agenda.panel.trialsNone")}</Block>
+              <Block label={t("agenda.panel.group")}>
+                {group ? (
+                  <a href={group} target="_blank" rel="noopener noreferrer" className="underline">
+                    {shortLink(group)}
+                  </a>
+                ) : (
+                  t("agenda.panel.noGroup")
+                )}
+              </Block>
+            </>
+          )}
+          {cancelled && (
+            <Block label={t("agenda.panel.noticeTitle")}>
+              {t("agenda.panel.noticeText", { name: lessonName(lesson), date: br(lesson.date), from: lesson.startsAt, to: lesson.endsAt, reason: reason ?? "" })}
+            </Block>
+          )}
+          {lesson.class && (
+            <section className="flex flex-col gap-2">
+              <h3 className="text-base font-semibold">{t("students.simple.title")}</h3>
+              <StudentSimpleList
+                lessonId={lesson.id}
+                recordHref={teacherRecord ? (sid) => ({ pathname: `/agenda/aulas/${lesson.id}/alunos/${sid}`, search }) : undefined}
+                noRecordNotice={teacherRecord === false}
+              />
+            </section>
+          )}
+        </div>
+      </DrawerShell>
+      <EditLessonDialog lesson={dialog === "edit" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={(info: EditSaved) => {
+          saved("agenda.edit.saved")();
+          // R10: "Avisar a turma" abre o comunicado pronto depois de salvar.
+          if (info.notify && lesson.class) onNotice(noticeOf(lesson, { cancelled: false, date: info.date, time: info.startsAt, type: info.teacherChanged ? "TEACHER_CHANGE" : info.timeChanged ? "SCHEDULE_CHANGE" : "GENERAL" }));
+        }}
+      />
+      <CorrectTeacherDialog lesson={dialog === "correct" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={saved("agenda.correct.saved")} />
+      <CancelLessonDialog lesson={dialog === "cancel" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={saved("agenda.cancel.saved")} />
+    </>
   );
 }
 
-function Body({ onNotice }: { onNotice: (n: LessonNotice) => void }) {
+function Body({ noticeOpen, onNotice }: { noticeOpen: boolean; onNotice: (n: LessonNotice) => void }) {
   const { t } = useTranslation();
   const { id = "" } = useParams();
   const api = useLesson(id);
@@ -260,7 +264,7 @@ function Body({ onNotice }: { onNotice: (n: LessonNotice) => void }) {
       </DrawerShell>
     );
   }
-  return <Panel lesson={shown} onChanged={api.retry} onNotice={onNotice} />;
+  return <Panel lesson={shown} noticeOpen={noticeOpen} onChanged={api.retry} onNotice={onNotice} />;
 }
 
 // O aviso fica fora do painel: recarregar a aula desmonta o painel, e a janela precisa continuar aberta.
@@ -268,7 +272,7 @@ function Content() {
   const [notice, setNotice] = useState<LessonNotice | null>(null);
   return (
     <>
-      <Body onNotice={setNotice} />
+      <Body noticeOpen={!!notice} onNotice={setNotice} />
       <AnnounceLessonDialog notice={notice} onClose={() => setNotice(null)} />
     </>
   );

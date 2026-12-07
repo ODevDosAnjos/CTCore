@@ -17,7 +17,7 @@ for (const width of [360, 1440]) {
     await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
     await open(page, "/professores");
     await page.getByRole("link", { name: "Ana Souza" }).click(); // pelo roteador, sem recarregar
-    await expect(page.getByRole("heading", { name: "Ana Souza", level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Gestão", level: 2 })).toBeVisible();
 
     const chave = page.getByRole("switch", { name: "Unidade Centro: também faz gestão nesta unidade" });

@@ -4,15 +4,23 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
-import { detail, fillNew, openNew, options, sent, setup, stubImageApis } from "@/test/teacherKit";
+import { detail, fillNew, options, sent, setup as baseSetup, stubImageApis } from "@/test/teacherKit";
 
 stubImageApis();
 
-describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
+const NEW = "/professores/novo";
+const setup = (opts: Parameters<typeof baseSetup>[0] = {}) => baseSetup({ path: NEW, ...opts });
+// A tela é a página inteira (RNF-59): o "dialog" dos testes antigos é o corpo; a janela do corte da foto segue sendo um role="dialog" à parte.
+const openNew = async () => {
+  await screen.findByRole("heading", { name: "Novo professor", level: 1 });
+  return document.body;
+};
+
+describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
   it("cria: valida no cliente, envia o corpo do contrato e leva ao painel do professor novo", async () => {
     const user = userEvent.setup();
     setup();
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     await within(dialog).findByLabelText("Nome completo *");
     await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
     expect(within(dialog).getByText("Informe o nome, de 2 a 80 caracteres.")).toBeInTheDocument();
@@ -42,7 +50,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     await user.click(within(dialog).getByRole("checkbox", { name: "O professor autorizou" }));
     await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
 
-    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Professor criado.");
     expect(sent).toEqual([
       {
@@ -74,7 +82,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
   it("CPF e endereço são opcionais: sem eles salva; com eles o corpo leva só dígitos; CPF inválido e endereço parcial dão erro no campo antes de enviar", async () => {
     const user = userEvent.setup();
     setup();
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     await fillNew(user, dialog);
     expect(within(dialog).getByText("CPF (opcional)")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("CPF (opcional)"), "52998224726");
@@ -93,14 +101,13 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     await user.type(within(dialog).getByLabelText("Cidade"), "São Paulo");
     await user.selectOptions(within(dialog).getByLabelText("UF"), "SP");
     await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
-    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
     expect(sent[0].body).toMatchObject({ cpf: "52998224725", postalCode: "01310100", street: "Rua Fictícia", number: "12", complement: null, district: "Centro", city: "São Paulo", state: "SP" });
   });
 
   it("o formulário tem as seções Dados, Modalidades e graduação, Unidades e Acesso", async () => {
-    const user = userEvent.setup();
     setup();
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     await within(dialog).findByLabelText("Nome completo *");
     for (const name of ["Dados", "Modalidades e graduação", "Unidades", "Acesso"]) expect(within(dialog).getByRole("region", { name })).toBeInTheDocument();
   });
@@ -108,7 +115,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
   it("a apresentação mostra o contador n/300", async () => {
     const user = userEvent.setup();
     setup();
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     expect(await within(dialog).findByText("0 de 300")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Apresentação (aparece no diretório)"), "Olá!");
     expect(within(dialog).getByText("4 de 300")).toBeInTheDocument();
@@ -118,7 +125,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     const user = userEvent.setup();
     setup();
     server.use(http.post("/api/v1/teachers", () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "email", message: "e-mail inválido" }] }, { status: 400 })));
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     await fillNew(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
     expect(await within(dialog).findByText("e-mail inválido")).toBeInTheDocument();
@@ -129,7 +136,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     const user = userEvent.setup();
     setup();
     server.use(http.post("/api/v1/teachers", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     await fillNew(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
     expect(await within(dialog).findByText("Não foi possível salvar. Tente de novo.")).toBeInTheDocument();
@@ -139,7 +146,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     const user = userEvent.setup();
     let fail = true;
     setup({ optionsResponse: () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(options)) });
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     const retry = await within(dialog).findByRole("button", { name: "Tentar de novo" });
     fail = false;
     await user.click(retry);
@@ -147,9 +154,8 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
   });
 
   it("opções: enquanto carregam mostra Carregando", async () => {
-    const user = userEvent.setup();
     setup({ optionsResponse: () => new Promise(() => undefined) });
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     expect(within(dialog).getByText("Carregando...")).toBeInTheDocument();
   });
 
@@ -163,7 +169,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
         return photoCalls === 1 ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa" }));
       }),
     );
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     await fillNew(user, dialog);
     fireEvent.change(within(dialog).getByLabelText("Arquivo da foto", { selector: "input" }), { target: { files: [new File(["x"], "f.png", { type: "image/png" })] } });
     const crop = await screen.findByRole("dialog", { name: "Cortar a foto" });
@@ -175,7 +181,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     expect(await within(dialog).findByText("O cadastro foi salvo, mas a foto não foi enviada.")).toBeInTheDocument();
     expect(sent).toHaveLength(2);
     await user.click(await within(dialog).findByRole("button", { name: "Tentar enviar a foto de novo" }));
-    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
     expect(sent).toHaveLength(2);
     expect(photoCalls).toBe(2);
   });
@@ -183,11 +189,11 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
   it("sem o interruptor de acesso o botão diz Salvar e só chama POST /teachers", async () => {
     const user = userEvent.setup();
     setup();
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     await fillNew(user, dialog);
     await user.click(within(dialog).getByRole("switch", { name: "Dar acesso à gestão como Professor" }));
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
-    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
     expect(sent.map((c) => c.url)).toEqual(["/teachers"]);
   });
 
@@ -201,30 +207,58 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
         return calls === 1 ? HttpResponse.json({ code: "STAFF_LIMIT_REACHED" }, { status: 409 }) : HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa", access: "PENDING" }));
       }),
     );
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     await fillNew(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
     expect(await within(dialog).findByText("O cadastro foi salvo, mas o convite não foi enviado.")).toBeInTheDocument();
     expect(within(dialog).getByText("A organização atingiu o limite de 200 usuários da gestão.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
     expect(sent.filter((c) => c.url === "/teachers")).toHaveLength(1);
     expect(calls).toBe(2);
   });
 
   it("foto: tipo inválido é recusado antes do corte", async () => {
-    const user = userEvent.setup();
     setup();
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     fireEvent.change(await within(dialog).findByLabelText("Arquivo da foto", { selector: "input" }), { target: { files: [new File(["x"], "f.gif", { type: "image/gif" })] } });
     expect(await within(dialog).findByText("Use uma imagem PNG, JPG ou WebP.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Cortar a foto" })).toBeNull();
   });
 
+  it("CA5: Novo professor na lista é um link para a tela, com a consulta; quem não tem TEACHERS não o vê", async () => {
+    const user = userEvent.setup();
+    baseSetup({ path: "/professores?pagina=2&status=ACTIVE" });
+    await user.click(await screen.findByRole("link", { name: "Novo professor" }));
+    expect(await screen.findByRole("heading", { name: "Novo professor", level: 1 })).toBeInTheDocument();
+    expect(screen.getByTestId("where").textContent).toBe("/professores/novo?pagina=2&status=ACTIVE");
+  });
+
+  it("CA5: a trilha é Pessoas › Professores › Novo professor e Cancelar volta à lista com a consulta, sem gravar", async () => {
+    const user = userEvent.setup();
+    baseSetup({ path: "/professores/novo?pagina=2&status=ACTIVE" });
+    await openNew();
+    expect(screen.getByRole("navigation", { name: "Você está em" })).toHaveTextContent("Pessoas");
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(await screen.findByRole("heading", { name: "Professores", level: 1 })).toBeInTheDocument();
+    expect(screen.getByTestId("where").textContent).toBe("/professores?pagina=2&status=ACTIVE");
+    expect(sent).toEqual([]);
+  });
+
+  it("CA5: salvar abre a ficha do professor novo, mantendo a consulta da lista", async () => {
+    const user = userEvent.setup();
+    baseSetup({ path: "/professores/novo?pagina=2" });
+    const dialog = await openNew();
+    await fillNew(user, dialog);
+    await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
+    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
+    expect(screen.getByTestId("where").textContent).toBe("/professores/n1?pagina=2");
+  });
+
   it("quem não tem TEACHERS não vê Novo professor", async () => {
-    setup({ role: "TEACHER" });
+    baseSetup({ role: "TEACHER" });
     await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
-    expect(screen.queryByRole("button", { name: "Novo professor" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Novo professor" })).toBeNull();
   });
 
   it.each([
@@ -233,9 +267,8 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
   ])("a 360 px a janela não tem violações no axe no tema %s", async (_n, dark) => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
-    const user = userEvent.setup();
     setup();
-    const dialog = await openNew(user);
+    const dialog = await openNew();
     await within(dialog).findByLabelText("Nome completo *");
     expect(await axeViolations(dialog)).toEqual([]);
   });

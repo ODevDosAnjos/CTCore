@@ -57,6 +57,21 @@ test("@critical Professor: endereço de gestão leva ao Início e o que não exi
   await expect(page.getByRole("navigation", { name: "Portal" })).toBeVisible();
 });
 
+// Issue 801 (RNF-59): a Visão do Professor é tela dentro da moldura do portal, sem trilha, com "Voltar para a aula"; o servidor simulado nega a ficha (chave desligada), e a tela mostra o estado sem permissão.
+test("@critical Professor: a ficha do aluno pela aula é tela na moldura do portal, com Voltar para a aula", async ({ page, msw }) => {
+  await msw.override({ method: "get", path: "/permissions", status: 200, body: { permissions: { HOME: "FULL", AGENDA_VIEW: "FULL", AGENDA_EDIT: "FULL", STUDENT_VIEW: "FULL", STUDENT_RECORD: "FULL", ANNOUNCEMENTS: "FULL" } } });
+  await login(page);
+  await open(page, "/agenda/aulas/00000000-0000-0000-0000-000000000901/alunos/00000000-0000-0000-0000-000000000902?semana=2026-11-23");
+  const bar = page.getByRole("navigation", { name: "Portal" });
+  await expect(bar).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const back = page.getByRole("link", { name: "Voltar para a aula" });
+  await expect(back).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toHaveCount(0); // sem a agenda por baixo
+  await back.click();
+  await expect(page).toHaveURL(/\/agenda\/aulas\/00000000-0000-0000-0000-000000000901\?semana=2026-11-23$/);
+});
+
 test("@critical Professor sem a permissão de comunicados: a aba some e o endereço mostra o estado sem permissão", async ({ page, msw }) => {
   await msw.override({ method: "get", path: "/permissions", status: 200, body: { permissions: { HOME: "FULL", AGENDA_VIEW: "FULL", AGENDA_EDIT: "FULL", STUDENT_VIEW: "FULL", STUDENT_RECORD: "FULL", ANNOUNCEMENTS: "NONE" } } });
   await login(page);
