@@ -82,7 +82,7 @@ test("@critical organização em abas: moldura, troca de aba, tipo de termo apó
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Organização" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("tablist", { name: "Seções da organização" }).getByRole("tab")).toHaveText(["Geral", "Modalidades", "Faixas etárias", "Termos", "Textos"]);
+  await expect(page.getByRole("tablist", { name: "Seções da organização" }).getByRole("tab")).toHaveText(["Geral", "Regras", "Modalidades", "Faixas etárias", "Termos", "Textos"]);
 
   await page.getByRole("tab", { name: "Termos" }).click();
   await expect(page).toHaveURL(/\/configuracoes\/organizacao\?aba=termos$/);
@@ -98,6 +98,39 @@ test("@critical organização em abas: moldura, troca de aba, tipo de termo apó
   await expect(page).toHaveURL(/\/configuracoes\/organizacao\?aba=textos$/);
   await expect(page.getByRole("tab", { name: "Textos", selected: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Modelos de texto" })).toBeVisible();
+});
+
+// RF-ORG-01 (issue 798): a aba Regras abre dentro da moldura pelo endereço, o Coordenador edita e salva, o valor fica ao voltar à tela
+// e o Administrador vê a mesma aba só em leitura.
+test("@critical organização, aba Regras: abrir pelo endereço, editar, salvar, voltar à tela e leitura do Administrador", async ({ page }) => {
+  await loginAs(page, "ana@exemplo.com");
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/configuracoes/organizacao?aba=regras");
+  await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Regras", selected: true })).toBeVisible();
+  for (const group of ["Cobrança", "Alunos", "Aulas experimentais"]) await expect(page.getByRole("heading", { name: group, level: 2 })).toBeVisible();
+  await page.getByLabel("Prazo para bloquear por atraso").fill("45");
+  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(page.getByText("Dados salvos.")).toBeVisible();
+  // Sair e voltar à tela refaz a consulta ao "servidor" simulado (recarregar a página o reiniciaria).
+  await open(page, "/");
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/configuracoes/organizacao?aba=regras");
+  await expect(page.getByRole("tab", { name: "Regras", selected: true })).toBeVisible();
+  await expect(page.getByLabel("Prazo para bloquear por atraso")).toHaveValue("45");
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await page.evaluate('fetch("/api/v1/auth/logout", { method: "POST" })');
+  await page.goto("/entrar");
+  await loginAs(page, "varios@exemplo.com");
+  await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
+  await open(page, "/configuracoes/organizacao?aba=regras");
+  await expect(page.getByLabel("Prazo para bloquear por atraso")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Salvar alterações" })).toHaveCount(0);
 });
 
 // RN-MAT-21 (issue 769): no editor, dentro da moldura, o campo entra no texto e a prévia acompanha a unidade escolhida, sem rolagem a 360 px.
