@@ -85,7 +85,7 @@ describe("InvitePage", () => {
     open("/convite/valido");
     await fillNew(user);
     await user.click(submitBtn());
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
   });
 
@@ -159,7 +159,7 @@ describe("InvitePage", () => {
     await user.clear(campo);
     await user.type(campo, "certa");
     await user.click(botao);
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
   });
 
   it("CA10: 500 na consulta mostra erro e Tentar de novo repete", async () => {
@@ -194,7 +194,7 @@ describe("InvitePage", () => {
     const retry = await screen.findByRole("button", { name: "Tentar de novo" });
     server.resetHandlers();
     await user.click(retry);
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
     expect(calls).toHaveBeenCalledTimes(1);
   });
 
@@ -210,7 +210,7 @@ describe("InvitePage", () => {
     open("/convite/valido");
     await fillNew(user);
     await user.click(submitBtn());
-    await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
+    await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
     const seen = JSON.stringify(spies.flatMap((s) => s.mock.calls));
     expect(seen).not.toContain("valido");
     expect(seen).not.toContain("Senha123");

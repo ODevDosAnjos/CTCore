@@ -23,7 +23,7 @@ test("Listas migradas abrem dentro da moldura, no modelo único", async ({ page 
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   for (const tela of TELAS) {
     await open(page, tela.path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
@@ -39,7 +39,7 @@ test("Listas migradas a 360 px sem rolagem lateral e com o botão Filtros", asyn
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   for (const path of ["/professores", "/turmas", "/cobrancas"]) {
     await open(page, path);
     await expect(page.getByRole("button", { name: /^Filtros/ })).toBeVisible();

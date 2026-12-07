@@ -12,7 +12,7 @@ test("@critical login com duas etapas: senha, segundo passo, código e área", a
   await expect(page.getByRole("alert")).toContainText("Código incorreto");
 
   await page.getByLabel("Código").fill("123456");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 });
 
 // RN-ACE-24 (#628): o Coordenador exige as duas etapas dos Administradores; o Administrador sem elas configura antes de entrar.
@@ -25,7 +25,7 @@ test("@critical exigir duas etapas dos Administradores: o Coordenador liga e o A
   };
   await page.goto("/entrar");
   await login("ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await nav.getByText("Configurações", { exact: true }).click();
@@ -56,7 +56,7 @@ test("@critical exigir duas etapas dos Administradores: o Coordenador liga e o A
   await dialog.getByRole("button", { name: "Confirmar" }).click();
   await dialog.getByLabel("Guardei os códigos em lugar seguro").check();
   await dialog.getByRole("button", { name: "Concluir" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await expect(nav).toBeVisible();
 });
 
@@ -67,7 +67,7 @@ test("Segurança: contagem de códigos de reserva e troca de aparelho, também a
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.getByLabel("Código").fill("123456");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await page.getByRole("button", { name: /Menu da conta/ }).click();
   await page.getByRole("menuitem", { name: "Minha conta" }).click();
   const main = page.getByRole("main");

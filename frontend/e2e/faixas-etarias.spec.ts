@@ -10,7 +10,7 @@ test("@critical Coordenador cria uma faixa etária", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await nav.getByText("Configurações", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Organização" })).toBeVisible();
@@ -27,7 +27,7 @@ test("@critical Coordenador cria uma faixa etária", async ({ page }) => {
   await expect(page.getByRole("cell", { name: "Master", exact: true })).toBeVisible();
 
   await open(page, "/");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/organizacao?aba=faixas-etarias");
   await expect(page.getByRole("cell", { name: "Master", exact: true })).toBeVisible();
 });

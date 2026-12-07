@@ -20,6 +20,7 @@ import { SettingsIndexPage } from "@/features/units/SettingsIndexPage";
 import { SettingsOverviewPage } from "@/features/units/SettingsOverviewPage";
 import { UnitsPage } from "@/features/units/UnitsPage";
 import { BirthdaysCard } from "@/features/students/BirthdaysCard";
+import { CoordinatorHomePage } from "@/features/home/CoordinatorHomePage";
 import { EnrollmentWizardPage } from "@/features/students/enrollment-wizard/EnrollmentWizardPage";
 import { PortalRequestsPage } from "@/features/portal-requests/PortalRequestsPage";
 import { StudentsPage } from "@/features/students/StudentsPage";
@@ -80,11 +81,12 @@ function Home() {
   const { state } = useSession();
   const session = state.status === "ready" ? state.session : undefined;
   const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
-  if (role === "COORDINATOR" || role === "ADMINISTRATOR" || role === "TEACHER") {
+  if (role === "COORDINATOR") return <CoordinatorHomePage />;
+  if (role === "ADMINISTRATOR" || role === "TEACHER") {
     return (
       <>
         <Welcome />
-        {(role === "ADMINISTRATOR" || role === "TEACHER") && <BirthdaysCard />}
+        <BirthdaysCard />
       </>
     );
   }

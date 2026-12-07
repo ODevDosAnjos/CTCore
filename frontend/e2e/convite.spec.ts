@@ -15,7 +15,7 @@ test("@critical Convite e criação de senha", async ({ page }) => {
   await page.getByLabel("Repita a senha").fill("Senha123");
   await expect(botao).toBeEnabled();
   await botao.click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/convite/vencido");

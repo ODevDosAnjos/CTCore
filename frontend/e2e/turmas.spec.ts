@@ -10,7 +10,7 @@ test("@critical Coordenador filtra a lista de turmas", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   // A modalidade só aparece no filtro depois de ativa na organização.
   await open(page, "/configuracoes/modalidades");
   await page.locator("section", { has: page.getByRole("heading", { name: "Disponíveis para ativar" }) }).getByRole("button", { name: /Ativar\s*Judô/ }).click();
@@ -41,7 +41,7 @@ test("@critical Coordenador abre e desativa uma turma", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/turmas");
   await page.getByRole("link", { name: "Jiu-Jitsu Adulto" }).click();
   const drawer = page.getByRole("dialog", { name: "Jiu-Jitsu Adulto" });
@@ -61,7 +61,7 @@ test("@critical Coordenador cria uma turma", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/turmas");
   await expect(page.getByRole("heading", { name: "Turmas", level: 1 })).toBeVisible();
 
@@ -91,7 +91,7 @@ test("Turmas em cartões a 360 px sem rolagem lateral", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/turmas");
   await expect(page.getByText("Jiu-Jitsu Adulto")).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
@@ -105,7 +105,7 @@ test("Desativar turma com bloqueio a 360 px sem rolagem lateral", async ({ page 
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/turmas/00000000-0000-0000-0000-000000000602");
   await page.getByRole("button", { name: "Desativar turma", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Desativar turma" });
@@ -121,7 +121,7 @@ test("Gaveta da turma e popover do sino a 360 px sem rolagem lateral", async ({ 
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/turmas/00000000-0000-0000-0000-000000000602");
   await expect(page.getByRole("dialog", { name: "Judô Infantil" })).toBeVisible();
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);

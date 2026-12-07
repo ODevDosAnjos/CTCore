@@ -7,7 +7,7 @@ test("@critical Coordenador convida um Administrador e desativa outro", async ({
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await page.evaluate(`history.pushState({}, "", "/administradores"); dispatchEvent(new PopStateEvent("popstate"))`);
   await expect(page.getByRole("heading", { name: "Administradores", level: 1, exact: true })).toBeVisible();
 

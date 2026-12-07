@@ -12,7 +12,7 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await nav.getByText("Operação", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Agenda" })).toBeVisible();
@@ -76,7 +76,7 @@ test("Janelas avulsas a 360 px sem rolagem lateral", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/agenda");
   await page.getByRole("button", { name: "Nova aula avulsa" }).click();
   const dlg = page.getByRole("dialog", { name: "Nova aula avulsa" });

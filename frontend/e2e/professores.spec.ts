@@ -10,7 +10,7 @@ test("@critical Coordenador filtra a lista de professores", async ({ page }) => 
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await nav.getByText("Pessoas", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Professores" })).toBeVisible();
@@ -30,7 +30,7 @@ test("@critical Coordenador dá acesso a um professor", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/professores");
   await page.getByRole("link", { name: "João Pereira" }).click(); // pelo roteador, sem recarregar
   await expect(page.getByRole("heading", { name: "João Pereira", level: 2 })).toBeVisible();
@@ -49,7 +49,7 @@ test("@critical Coordenador cadastra um professor", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await nav.getByText("Pessoas", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Professores" })).toBeVisible();
@@ -75,7 +75,7 @@ test("@critical Coordenador inativa um professor", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/professores");
   await page.getByRole("link", { name: "João Pereira" }).click();
   await expect(page.getByRole("heading", { name: "João Pereira", level: 2 })).toBeVisible();
@@ -96,7 +96,7 @@ test("Professores em cartões a 360 px sem rolagem lateral", async ({ page }) =>
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/professores");
   await expect(page.getByText("Ana Souza")).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
@@ -110,7 +110,7 @@ test("Inativar professor a 360 px sem rolagem lateral", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/professores");
   await page.getByRole("link", { name: "João Pereira" }).click();
   await page.getByRole("button", { name: "Inativar" }).click();
@@ -126,7 +126,7 @@ test("@critical Coordenador remove o acesso de um professor", async ({ page }) =
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/professores");
   await page.getByRole("link", { name: "Ana Souza" }).click(); // pelo roteador, dentro da moldura
   await expect(page.getByRole("heading", { name: "Ana Souza", level: 2 })).toBeVisible();

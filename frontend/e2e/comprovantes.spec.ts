@@ -80,7 +80,7 @@ test.describe("comprovantes em conferência a 360 px", () => {
       await page.getByLabel("Senha").fill("segredo123");
       await page.getByRole("button", { name: "Entrar" }).click();
       await chooseLink(page, /Academia Alfa Gestão · Administrador/);
-      await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
 
       // Cenário: chave Pix na unidade e a mensalidade do aluno adulto.
       const unit = (await call(page, "GET", `/units/${CENTRO}`)) as { settings: object; version: number };

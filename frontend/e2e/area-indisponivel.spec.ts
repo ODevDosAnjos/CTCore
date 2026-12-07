@@ -7,7 +7,7 @@ test("@critical área indisponível para o perfil", async ({ page }) => {
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.getByRole("button", { name: /Academia Beta Gestão · Professor/ }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
 
   // Navegação sem recarregar: a sessão do mock vive na página.
   await page.evaluate('history.pushState({}, "", "/sem-acesso"); dispatchEvent(new PopStateEvent("popstate"))');
@@ -21,5 +21,5 @@ test("@critical área indisponível para o perfil", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
   await page.getByRole("link", { name: "Ir para o Início" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
 });

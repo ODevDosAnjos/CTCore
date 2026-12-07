@@ -19,7 +19,7 @@ test("@critical escolha de organização e área", async ({ page }) => {
   await page.getByRole("button", { name: /Academia Beta Gestão · Professor/ }).click();
   await expect(title).toBeHidden();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
 
   await page.getByRole("button", { name: /Menu da conta/ }).click();
   await page.getByRole("menuitem", { name: "Trocar academia ou área" }).click();
@@ -31,7 +31,7 @@ test("@critical escolha de organização e área", async ({ page }) => {
 
 test("@critical um vínculo só não abre a página de escolha", async ({ page }) => {
   await login(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Onde você quer entrar?" })).toHaveCount(0);
   await page.getByRole("button", { name: /Menu da conta/ }).click();
   await expect(page.getByRole("menuitem", { name: "Minha conta" })).toBeVisible();

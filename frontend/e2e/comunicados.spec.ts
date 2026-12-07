@@ -11,7 +11,7 @@ test("@critical Cancelamento de aula com aviso à turma", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/agenda"); // o link do menu recarrega a página e a sessão simulada se perderia
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Próxima semana" }).click();

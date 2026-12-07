@@ -83,14 +83,14 @@ public class Charges {
     }
 
     /** Situação calculada (R2). Aliases {@code c} (cobrança), {@code u} (unidade dela) e {@code p} (pagamento confirmado). */
-    static final String SITUATION = "(case when c.status = 'OPEN' then case when " + overdue("c", "u") + " then 'OVERDUE' when c.due_on = " + today("u")
+    public static final String SITUATION = "(case when c.status = 'OPEN' then case when " + overdue("c", "u") + " then 'OVERDUE' when c.due_on = " + today("u")
             + " then 'DUE_TODAY' else 'PENDING' end when c.status = 'PAID' then case when (p.paid_at at time zone u.timezone)::date > c.due_on + c.tolerance_days "
             + "then 'PAID_LATE' else 'PAID' end else c.status end)";
 
     /** D3: paga e com o pagamento no mês corrente do fuso da unidade. */
-    private static final String PAID_MONTH = "(c.status = 'PAID' and to_char(p.paid_at at time zone u.timezone, 'YYYYMM') = to_char(" + today("u") + ", 'YYYYMM'))";
+    public static final String PAID_MONTH = "(c.status = 'PAID' and to_char(p.paid_at at time zone u.timezone, 'YYYYMM') = to_char(" + today("u") + ", 'YYYYMM'))";
 
-    static final String FROM = " from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
+    public static final String FROM = " from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
             + "join student s on s.organization_id = c.organization_id and s.id = c.student_id "
             + "left join payment p on p.organization_id = c.organization_id and p.charge_id = c.id and p.status = 'CONFIRMED' "
             + "left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id "

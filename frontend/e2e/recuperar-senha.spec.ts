@@ -20,7 +20,7 @@ test("@critical Recuperação de senha", async ({ page }) => {
   await page.getByLabel("Repita a nova senha").fill("Senha123");
   await expect(botao).toBeEnabled();
   await botao.click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/redefinir-senha/vencido");
