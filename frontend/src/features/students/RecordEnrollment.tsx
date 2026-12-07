@@ -1,12 +1,10 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { GrantBenefitDialog } from "@/features/benefits/GrantBenefitDialog";
-import { usePortalRequest } from "@/features/portal-requests/usePortalRequests";
 import { ChangeClassDialog } from "./ChangeClassDialog";
 import { ChangePlanDialog } from "./ChangePlanDialog";
 import { EndModalityDialog } from "./EndModalityDialog";
@@ -16,7 +14,7 @@ import type { useEnrollment } from "./useStudentRecord";
 import type { EnrollmentModality } from "./types";
 
 const MAX_ACTIVE = 10;
-type Action = { kind: "class" | "plan" | "transfer" | "end" | "benefit"; row: EnrollmentModality; initial?: string; createdAt?: string };
+type Action = { kind: "class" | "plan" | "transfer" | "end" | "benefit"; row: EnrollmentModality };
 
 function Line({ label, value }: { label: string; value: string }) {
   return (
@@ -80,20 +78,8 @@ function ModalityCard({ row, onAction, canGrant }: { row: EnrollmentModality; on
 export function RecordEnrollment({ studentId, studentName, enrollment, canGrant = false, onChanged }: { studentId: string; studentName: string; enrollment: ReturnType<typeof useEnrollment>; canGrant?: boolean; onChanged: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [picked, setAction] = useState<Action>();
-  const [dismissed, setDismissed] = useState(false);
+  const [action, setAction] = useState<Action>();
   const { status, data, reload } = enrollment;
-  // R18 (D4): a ficha chega com `?pedido=<id>` depois do Aprovar; a troca pedida abre já preenchida, uma só vez.
-  const pedido = useSearchParams()[0].get("pedido");
-  const asked = usePortalRequest(pedido).request;
-  const fromRequest = useMemo<Action | undefined>(() => {
-    const row = data?.modalities.find((m) => m.id === asked?.modalityRowId && m.status === "ACTIVE" && m.canEdit);
-    if (!asked || asked.studentId !== studentId || !row) return undefined;
-    if (asked.kind === "CLASS_CHANGE" && asked.targetClassId) return { kind: "class", row, initial: asked.targetClassId, createdAt: asked.createdAt };
-    if (asked.kind === "PLAN_CHANGE" && asked.targetPlanId) return { kind: "plan", row, initial: asked.targetPlanId };
-    return undefined;
-  }, [asked, data, studentId]);
-  const action = picked ?? (dismissed ? undefined : fromRequest);
   if (status === "loading" || status === "idle") return <LoadingState />;
   if (status === "forbidden") return <ForbiddenState />;
   if (status === "error" || status === "notFound" || !data) return <ErrorState onRetry={reload} />;
@@ -108,10 +94,7 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
   };
   const props = {
     studentId,
-    onClose: () => {
-      setAction(undefined);
-      setDismissed(true);
-    },
+    onClose: () => setAction(undefined),
     onDone: done,
   };
   return (
@@ -127,8 +110,8 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
           <ModalityCard key={row.id} row={row} onAction={setAction} canGrant={canGrant} />
         ))}
       </ul>
-      {action?.kind === "class" && <ChangeClassDialog {...props} row={action.row} initial={action.initial} request={action.createdAt ? { student: studentName, createdAt: action.createdAt } : undefined} />}
-      {action?.kind === "plan" && <ChangePlanDialog {...props} row={action.row} initial={action.initial} />}
+      {action?.kind === "class" && <ChangeClassDialog {...props} row={action.row} />}
+      {action?.kind === "plan" && <ChangePlanDialog {...props} row={action.row} />}
       {action?.kind === "benefit" && (
         <GrantBenefitDialog
           fixed={{ studentId, studentName, modalityRowId: action.row.id, modalityName: action.row.modality.name, unitName: action.row.unit.name }}

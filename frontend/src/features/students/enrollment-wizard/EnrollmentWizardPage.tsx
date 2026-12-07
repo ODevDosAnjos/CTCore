@@ -29,17 +29,20 @@ const STEPS = ["student", "modalities", "summary", "done"] as const;
 const BILLING_FIELDS = new Set(["feeExemptReason", "feeExemptReasonText", "units"]);
 const emptyUnit = (): UnitDraft => ({ feeExempt: false, feeExemptReason: EMPTY_REASON });
 
-function Wizard({ now }: { now: () => Date }) {
+// RNF-52: o assistente embutido numa janela (Pedidos > Aprovar nova modalidade): aluno, unidade e modalidade vêm das props, não do endereço, e sair devolve o controle a quem abriu.
+export type EmbeddedWizard = { studentId: string; unitId: string; modalityId: string; onExit: (result?: EnrollmentConcluded) => void };
+
+function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const presetId = params.get("aluno");
+  const presetId = embedded?.studentId ?? params.get("aluno");
   const preset = useResource<{ id: string; name: string; photoUrl: string | null }>(presetId ? `/students/${presetId}/record` : null);
   const [chosen, setChosen] = useState<WizardStudent>();
   const [draft, setDraft] = useState(emptyStudentDraft);
   const [photoFailed, setPhotoFailed] = useState(false);
   const [step, setStep] = useState(presetId ? 1 : 0);
-  const fresh = (): ModalityDraft[] => [{ ...newModality(), unitId: params.get("unidade") ?? "", modalityId: params.get("modalidade") ?? "" }]; // R18: o pedido de nova modalidade chega com unidade e modalidade
+  const fresh = (): ModalityDraft[] => [{ ...newModality(), unitId: embedded?.unitId ?? params.get("unidade") ?? "", modalityId: embedded?.modalityId ?? params.get("modalidade") ?? "" }]; // R18: o pedido de nova modalidade chega com unidade e modalidade
   const [modalities, setModalities] = useState<ModalityDraft[]>(fresh);
   const [loaded, setLoaded] = useState(false); // rascunho do aluno já lido (ou não existe): só então as gravações começam
   const [resuming, setResuming] = useState(false);
@@ -161,8 +164,8 @@ function Wizard({ now }: { now: () => Date }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t("enrollmentWizard.title")} />
-      <section className="flex flex-col gap-6 rounded-lg border bg-card p-4 text-card-foreground max-sm:pb-24 sm:p-6">
+      {!embedded && <PageHeader title={t("enrollmentWizard.title")} />}
+      <section className={embedded ? "flex flex-col gap-6 text-card-foreground" : "flex flex-col gap-6 rounded-lg border bg-card p-4 text-card-foreground max-sm:pb-24 sm:p-6"}>
         <WindowSteps steps={stepLabels} current={step + 1} className="max-sm:hidden" />
         <p role="status" className="text-sm font-medium sm:hidden">
           {t("enrollmentWizard.stepOf", { current: step + 1, total: STEPS.length, name: stepLabels[step] })}
@@ -216,7 +219,7 @@ function Wizard({ now }: { now: () => Date }) {
         </>
       )}
       {step === 2 && network && <ErrorState onRetry={() => void conclude()} />}
-      {step === 3 && student && result && <StepDone name={student.name} detail={detail.data} result={result} payNow={payNow} onBack={() => navigate("/alunos")} onRecord={() => navigate(`/alunos/${student.id}`)} />}
+      {step === 3 && student && result && <StepDone name={student.name} detail={detail.data} result={result} payNow={payNow} onBack={() => (embedded ? embedded.onExit(result) : navigate("/alunos"))} onRecord={() => (embedded ? embedded.onExit(result) : navigate(`/alunos/${student.id}`))} />}
           </div>
           {sideColumn && (
             <AssistantSummary
@@ -228,7 +231,7 @@ function Wizard({ now }: { now: () => Date }) {
           )}
         </div>
         {footer && (
-          <FooterBar>
+          <FooterBar inline={Boolean(embedded)}>
             <Button type="button" variant="outline" className="min-h-11" onClick={() => go(step - 1)} disabled={busy || (step === 1 && Boolean(presetId))}>
               <ArrowLeft aria-hidden="true" />
               {t("common.back")}
@@ -253,6 +256,6 @@ function Wizard({ now }: { now: () => Date }) {
 
 // RF-MAT-01: "Nova matrícula" em quatro etapas (Aluno, Modalidades, Resumo, Conclusão). A barreira de dados e de perfil é o servidor; a rota já é
 // só da gestão. `now` é o relógio da idade do aluno (faixa etária das turmas), trocado nos testes.
-export function EnrollmentWizardPage({ now = () => new Date() }: { now?: () => Date } = {}) {
-  return <Wizard now={now} />;
+export function EnrollmentWizardPage({ now = () => new Date(), embedded }: { now?: () => Date; embedded?: EmbeddedWizard } = {}) {
+  return <Wizard now={now} embedded={embedded} />;
 }
