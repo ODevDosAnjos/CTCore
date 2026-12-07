@@ -15,14 +15,15 @@ const account = { id: "a", email: "x@x.com", name: "X" };
 const off = { enabled: false, required: false };
 const TITLE = "Esta área não está disponível para o seu perfil";
 
-function setup(view: SessionView | null, path = "/sem-acesso") {
+function setup(view: SessionView | null, path = "/sem-acesso", permissions: Record<string, string> = {}) {
   server.use(
+    http.get("/api/v1/portal/shell", () => HttpResponse.json({ organization: { name: "Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: null })),
     http.get("/api/v1/auth/session", () =>
       view ? HttpResponse.json(view) : HttpResponse.json({ code: "UNAUTHENTICATED", message: "m", changed: false, fields: [], traceId: "t" }, { status: 401 }),
     ),
     http.get("/api/v1/auth/login", () => HttpResponse.json({})),
     http.get("/api/v1/permissions", () =>
-      HttpResponse.json({ permissions: mockPermissions(view?.links.find((l) => l.id === view.activeLinkId)?.role) }),
+      HttpResponse.json({ permissions: { ...mockPermissions(view?.links.find((l) => l.id === view.activeLinkId)?.role), ...permissions } }),
     ),
   );
   return render(
@@ -47,25 +48,35 @@ describe("AreaUnavailablePage", () => {
     expect(screen.getByRole("link", { name: "Ir para o Início" })).toHaveAttribute("href", "/");
   });
 
-  it("CA10 (#476): Professor em /cobrancas vê o texto da área, Voltar ao Início e Ver minhas turmas dentro do menu e da barra; fora de Cobranças vale o texto geral", async () => {
+  it("CA10 (#476, #789): Professor em /cobrancas vai ao Início; em rota dele sem permissão vê o estado com Ver minha agenda; Coordenador sem Cobranças vê o texto da área", async () => {
     const { unmount } = setup(one, "/cobrancas");
+    expect(await screen.findByRole("heading", { name: /^Olá/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: TITLE })).not.toBeInTheDocument();
+    unmount();
+    const second = setup(one, "/comunicados/novo", { ANNOUNCEMENTS: "NONE" });
+    await screen.findByRole("heading", { level: 1, name: TITLE });
+    expect(screen.getByRole("link", { name: "Ver minha agenda" })).toHaveAttribute("href", "/agenda");
+    expect(screen.queryByRole("link", { name: /Ver minhas turmas/ })).not.toBeInTheDocument();
+    second.unmount();
+    const coordinator: SessionView = { account, links: [L("l1", "COORDINATOR")], activeLinkId: "l1", twoFactor: off };
+    const third = setup(coordinator, "/cobrancas", { COLLECTIONS: "NONE" });
     await screen.findByRole("heading", { level: 1, name: TITLE });
     expect(await screen.findByRole("navigation", { name: "Menu principal" })).toBeInTheDocument();
     expect(screen.getByText(/^Valores e cobranças ficam com a gestão da unidade./)).toBeInTheDocument();
-    // Sem item marcado (CA13 da #675) a barra do celular também traz o "Voltar ao Início"; o da tela é o do corpo.
     expect(within(screen.getByRole("main")).getByRole("link", { name: "Voltar ao Início" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "Ver minhas turmas" })).toHaveAttribute("href", "/turmas");
-    unmount();
+    expect(screen.queryByRole("link", { name: "Ver minha agenda" })).not.toBeInTheDocument();
+    third.unmount();
     setup(one);
     await screen.findByRole("heading", { level: 1, name: TITLE });
     expect(screen.queryByText(/Valores e cobranças/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ir para o Início" })).toBeInTheDocument();
   });
 
-  it("CA5: Professor vê o estado dentro do menu e da barra do app", async () => {
+  it("CA5 (#789): Professor vê o estado na moldura do portal, sem o menu lateral da gestão", async () => {
     setup(one);
     await screen.findByRole("heading", { name: TITLE });
-    expect(await screen.findByRole("navigation", { name: "Menu principal" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Menu principal" })).not.toBeInTheDocument();
+    expect((await screen.findAllByRole("link", { name: /Agenda/ })).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: "Ir para o Início" })).toHaveClass("w-full");
   });
 

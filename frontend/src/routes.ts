@@ -43,6 +43,8 @@ export interface AppRoute {
   menu?: string;
   /** Chave i18n do último trecho da trilha. */
   trail?: string;
+  /** issue 789: rota da gestão que o Professor também alcança (na moldura do portal); as demais da gestão levam o Professor ao Início. */
+  teacher?: true;
   /** Rota-mãe: a tela dela tem um `<Outlet />` para esta (painéis da Agenda e os ainda não migrados para tela, RNF-59). */
   parent?: string;
   /** Endereço que mudou: leva ao novo (R6). */
@@ -59,7 +61,7 @@ const m = (id: string, path: string, permission: Permission, group: string, icon
 const sub = (id: string, path: string, menu: string, permission: Permission, extra: Partial<AppRoute> = {}): AppRoute => ({ id, path, area: "management", permission, menu, ...extra });
 
 export const routes: AppRoute[] = [
-  { id: "home", path: "/", area: "both", permission: "HOME", item: { group: "home", icon: "House" } },
+  { id: "home", path: "/", area: "both", permission: "HOME", item: { group: "home", icon: "House" }, teacher: true },
   { id: "account", path: "/conta", area: "both" },
   { id: "confirmEmail", path: "/confirmar-email/:code", area: "both" },
   { id: "noAccess", path: "/sem-acesso", area: "both" },
@@ -76,9 +78,10 @@ export const routes: AppRoute[] = [
   // RNF-59 (issue 660): a edição é tela irmã da lista, com trilha, como a do aluno; o painel continua a gaveta da lista.
   sub("teacherEdit", "/professores/:id/editar", "teachers", "TEACHERS", { trail: "teachers.edit.title" }),
 
-  m("agenda", "/agenda", "AGENDA_VIEW", "operation", "CalendarDays"),
-  sub("lesson", "/agenda/aulas/:id", "agenda", "AGENDA_VIEW", { parent: "agenda" }),
-  sub("teacherRecord", "/agenda/aulas/:id/alunos/:studentId", "agenda", "AGENDA_VIEW", { parent: "agenda", roles: ["TEACHER"] }),
+  { ...m("agenda", "/agenda", "AGENDA_VIEW", "operation", "CalendarDays"), teacher: true },
+  sub("lesson", "/agenda/aulas/:id", "agenda", "AGENDA_VIEW", { parent: "agenda", teacher: true }),
+  // A ficha pela aula abre só com "ver ficha do aluno" (issue 789, D3).
+  sub("teacherRecord", "/agenda/aulas/:id/alunos/:studentId", "agenda", "STUDENT_RECORD", { parent: "agenda", roles: ["TEACHER"], teacher: true }),
   m("classes", "/turmas", "CLASSES_MANAGE", "operation", "LayoutGrid"),
   sub("classPanel", "/turmas/:id", "classes", "CLASSES_MANAGE", { parent: "classes" }),
   m("noClassDays", "/feriados-e-recessos", "NO_CLASS_DAYS", "operation", "CalendarOff"),
@@ -98,7 +101,9 @@ export const routes: AppRoute[] = [
   m("benefits", "/beneficios", "BENEFITS", "finance", "Gift"),
 
   m("announcements", "/comunicados", "ANNOUNCEMENTS", "communication", "Megaphone"),
-  sub("newAnnouncement", "/comunicados/novo", "announcements", "ANNOUNCEMENTS"),
+  sub("newAnnouncement", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { teacher: true }),
+  // issue 789: Avisos do Professor (notificações e comunicados), só dele; sem item no menu (a moldura dele é a do portal).
+  { id: "teacherNotices", path: "/avisos", area: "management", roles: ["TEACHER"], teacher: true },
 
   m("reports", "/relatorios", "REPORTS", "reports", "ChartColumn", "off"),
   m("allUnits", "/todas-as-unidades", "ALL_UNITS_CONSOLIDATED", "reports", "Building2", "off"),
@@ -160,10 +165,39 @@ export const activeItemOf = (r: AppRoute | undefined): string => (r?.item ? r.id
 
 export const isManagement = (role: string | undefined) => !!role && MANAGEMENT_ROLES.includes(role);
 
+/** issue 789: a moldura da gestão (menu lateral) é do Coordenador e do Administrador; o Professor usa a do portal. */
+export const usesManagementShell = (role: string | undefined) => role === "COORDINATOR" || role === "ADMINISTRATOR";
+
+/** issue 789 (R6): o Professor que abre endereço de gestão ou de portal que não é dele vai ao Início (as rotas `both` ficam como estão). */
+export const teacherGoesHome = (r: AppRoute, role: string | undefined) => role === "TEACHER" && r.area !== "both" && !r.teacher;
+
+export interface PortalTabDef {
+  /** Chave i18n: portalShell.tabs.<id> e portalShell.tabsShort.<id>. */
+  id: string;
+  routeId: string;
+  /** Ícone (lucide) usado no celular. */
+  icon: "House" | "CalendarDays" | "Wallet" | "Bell" | "User" | "Megaphone";
+  roles: string[];
+  /** Some no portal reduzido (RN-POR-08). */
+  full?: true;
+}
+const PORTAL = ["STUDENT", "GUARDIAN"];
+/** issue 789: abas da moldura do portal por perfil, na ordem da barra. A aba some sem a permissão da rota (`canAccess`). */
+export const portalTabs: PortalTabDef[] = [
+  { id: "home", routeId: "home", icon: "House", roles: [...PORTAL, "TEACHER"], full: true },
+  { id: "schedule", routeId: "portalAgenda", icon: "CalendarDays", roles: PORTAL, full: true },
+  { id: "agenda", routeId: "agenda", icon: "CalendarDays", roles: ["TEACHER"] },
+  { id: "finance", routeId: "portalFinance", icon: "Wallet", roles: PORTAL },
+  { id: "notices", routeId: "portalAnnouncements", icon: "Bell", roles: PORTAL, full: true },
+  { id: "notices", routeId: "teacherNotices", icon: "Bell", roles: ["TEACHER"] },
+  { id: "send", routeId: "newAnnouncement", icon: "Megaphone", roles: ["TEACHER"] },
+  { id: "info", routeId: "portalInfo", icon: "User", roles: PORTAL },
+];
+
 /** O mesmo critério do menu (D1): perfil da área e permissão do servidor diferente de NONE. */
 export function canAccess(r: AppRoute, role: string | undefined, permissions: PermissionMap | undefined): boolean {
   if (!role) return false;
-  if (r.area === "management" && !isManagement(role)) return false;
+  if (r.area === "management" && !(usesManagementShell(role) || (role === "TEACHER" && r.teacher))) return false;
   if (r.area === "portal" && isManagement(role)) return false;
   if (r.roles && !r.roles.includes(role)) return false;
   if (r.permission && isManagement(role)) return !!permissions && permissions[r.permission] !== "NONE";

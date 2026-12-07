@@ -6,6 +6,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -50,6 +51,8 @@ function setup({ role = "COORDINATOR", templates = platform, targets = full, tar
   window.history.replaceState(null, "", path);
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    // Professor usa a moldura do portal (issue 789).
+    portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role as never) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json(daily === undefined ? { allUnits: true, units: [] } : { allUnits: false, units: [{ id: "u1", name: "Tijuca", shortName: "Tij" }] })),
     http.get("/api/v1/announcements/daily-limit", () => HttpResponse.json({ unit: { id: "u1", name: "Tijuca", used: daily ?? 0, limit: 20 }, organization: orgUsed === undefined ? null : { used: orgUsed, limit: 20 } })),

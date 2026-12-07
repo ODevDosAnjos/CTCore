@@ -8,6 +8,7 @@ import { SessionProvider, type SessionView } from "@/features/auth/SessionProvid
 import { mockPermissions } from "@/mocks/permissions";
 import { PermissionsFrame } from "@/test/PermissionsFrame";
 import { server } from "@/mocks/server";
+import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -62,6 +63,8 @@ function setup(path = "/alunos", opts: { record?: () => Response | Promise<Respo
   };
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    // Professor usa a moldura do portal (issue 789).
+    portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [] })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
@@ -356,7 +359,9 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(await screen.findByText("Esta área não está disponível para o seu perfil")).toBeInTheDocument();
     cleanup();
     setup("/alunos/s1", { role: "TEACHER" });
-    expect(await screen.findByText("Esta área não está disponível para o seu perfil")).toBeInTheDocument();
+    // issue 789: endereço de gestão aberto pelo Professor leva ao Início dele.
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/"));
+    expect(screen.queryByText("Esta área não está disponível para o seu perfil")).toBeNull();
   });
 
   it("443 CA4: a ficha do Professor mostra sem permissão, não encontrado e erro com nova tentativa", async () => {

@@ -5,7 +5,7 @@ import { menuCatalog } from "@/features/permissions/menuCatalog";
 import { notificationTarget } from "@/features/notifications/notificationActions";
 import type { NotificationType } from "@/features/notifications/useNotifications";
 import { mockPermissions } from "@/mocks/permissions";
-import { findRoute } from "@/routes";
+import { findRoute, portalTabs, routeById } from "@/routes";
 
 // RNF-56 (#677): toda tela com moldura tem rota no mapa (`routes.ts`); o App, o menu, as abas e as notificações só apontam para ele.
 // Fora do mapa ficam só as telas de acesso e públicas, sem moldura nem menu (D3).
@@ -34,14 +34,14 @@ describe("RNF-56: padrão de rotas", () => {
 
   it("CA6: as abas do celular da gestão têm rota", () => {
     const t = (k: string) => k;
-    const hrefs = ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].flatMap((role) => buildTabs(mockPermissions(role), role, t).map((x) => x.href));
+    const hrefs = ["COORDINATOR", "ADMINISTRATOR"].flatMap((role) => buildTabs(mockPermissions(role), t).map((x) => x.href));
     expect(hrefs.length).toBeGreaterThan(0);
     expect(hrefs.flatMap(semRota)).toEqual([]);
   });
 
   it("CA6: as abas do portal têm rota", () => {
-    const hrefs = [...readFileSync("src/features/portal/PortalTabs.tsx", "utf8").matchAll(/\bto: "([^"]+)"/g)].map((m) => m[1]);
-    expect(hrefs.length).toBe(5);
+    const hrefs = portalTabs.map((tab) => routeById(tab.routeId).path);
+    expect(hrefs.length).toBe(8);
     expect(hrefs.flatMap(semRota)).toEqual([]);
   });
 

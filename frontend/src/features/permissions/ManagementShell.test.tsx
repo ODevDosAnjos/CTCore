@@ -51,15 +51,14 @@ describe("ManagementShell", () => {
   });
 
   it("CA13: perfil sem nenhuma área mostra a tela de área indisponível", async () => {
-    setup("TEACHER", () => HttpResponse.json({ permissions: mockPermissions("STUDENT") }));
+    setup("COORDINATOR", () => HttpResponse.json({ permissions: mockPermissions("STUDENT") }));
     expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
   });
 
-  it("R7: Professor e Coordenador veem o menu com o Início e o conteúdo da tela", async () => {
-    setup("TEACHER");
+  it("R7: Coordenador vê o menu com o Início e o conteúdo da tela", async () => {
+    setup("COORDINATOR");
     const nav = await screen.findByRole("navigation", { name: "Menu principal", hidden: true });
     expect(within(nav).getByRole("link", { name: "Início", hidden: true })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).queryByText("Financeiro")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
   });
 
@@ -172,7 +171,7 @@ describe("ManagementShell", () => {
     it("CA5/CA13: sem a chave do servidor mostra 'sem acesso' dentro da moldura, sem item marcado e sem chamar a tela", async () => {
       let calls = 0;
       server.use(http.get("/api/v1/announcements", () => (calls++, HttpResponse.json({ items: [], total: 0 }))));
-      setup("TEACHER", () => HttpResponse.json({ permissions: { ...mockPermissions("TEACHER"), ANNOUNCEMENTS: "NONE" } }), "/comunicados");
+      setup("COORDINATOR", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), ANNOUNCEMENTS: "NONE" } }), "/comunicados");
       expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
       expect(menu()).toBeInTheDocument();
       expect(within(menu()).queryAllByRole("link", { hidden: true }).filter((l) => l.getAttribute("aria-current") === "page")).toEqual([]);

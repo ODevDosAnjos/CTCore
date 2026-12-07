@@ -10,6 +10,7 @@ import {
 } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { gate } from "@/test/gate";
 import { setDevicePrefersDark } from "@/test/device";
@@ -79,6 +80,8 @@ function setup(opts: Opts = {}) {
   const role = opts.role ?? "COORDINATOR";
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    // Professor usa a moldura do portal (issue 789).
+    portalShellOk,
     http.get("/api/v1/permissions", () =>
       HttpResponse.json({ permissions: mockPermissions(role) }),
     ),

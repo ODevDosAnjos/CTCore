@@ -6,6 +6,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -20,6 +21,7 @@ const session = (role: string): SessionView => ({
 function setup(role: string) {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: role === "COORDINATOR", units: [] })),
   );
@@ -69,7 +71,7 @@ describe("SettingsIndexPage (R8, GMConfig)", () => {
 
   it("CA17: o Professor recebe a tela de área indisponível", async () => {
     setup("TEACHER");
-    expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
+    await expectTeacherAtHome();
   });
 
   it("CA18: erro ao ler as permissões mostra Tentar de novo", async () => {

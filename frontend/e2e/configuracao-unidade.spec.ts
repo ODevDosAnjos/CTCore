@@ -61,7 +61,10 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
   await page.getByRole("button", { name: /Academia Beta Gestão · Professor/ }).click();
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await open(page, UNIT);
-  await expect(page.getByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeVisible();
+  // Professor (issue 789): endereço de gestão leva ao Início dele, na moldura do portal.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("navigation", { name: "Portal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toHaveCount(0);
 });
 
 // RN-COB-17 (issue 638): desligar mantém o dia, que volta como salvo; a 390 px o texto de cada linha tem largura e não se sobrepõe.

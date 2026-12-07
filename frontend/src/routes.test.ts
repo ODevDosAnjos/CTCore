@@ -3,7 +3,7 @@ import { buildTabs } from "@/features/permissions/buildTabs";
 import { menuCatalog } from "@/features/permissions/menuCatalog";
 import { notificationTarget } from "@/features/notifications/notificationActions";
 import type { NotificationType } from "@/features/notifications/useNotifications";
-import { activeItemOf, canAccess, findRoute, hrefOf, routes, routeById } from "./routes";
+import { activeItemOf, canAccess, findRoute, hrefOf, portalTabs, routes, routeById, teacherGoesHome, usesManagementShell } from "./routes";
 
 const t = (k: string) => k;
 const ids = routes.map((r) => r.id);
@@ -16,7 +16,7 @@ describe("mapa de rotas (CA4)", () => {
 
   it("todo item do menu, toda aba do celular e todo destino de notificação existe no mapa", () => {
     for (const i of menuCatalog.flatMap((g) => g.items)) expect(ids).toContain(i.id);
-    for (const role of ["COORDINATOR", "TEACHER"]) for (const tab of buildTabs(mockPermissions(role), role, t)) expect(ids).toContain(tab.id);
+    for (const tab of buildTabs(mockPermissions("COORDINATOR"), t)) expect(ids).toContain(tab.id);
     const types: NotificationType[] = ["PAYMENT_RECEIVED", "STUDENT_MAJORITY", "EMAIL_PROBLEM", "INVITE_PENDING", "CLOSURE_REQUEST", "PORTAL_REQUEST", "PAYMENT_PROOF", "MP_DISCONNECTED", "SUBSCRIPTION_OVERDUE"];
     for (const type of types) {
       for (const refType of [null, "student"]) {
@@ -83,7 +83,7 @@ describe("mapa de rotas (CA4)", () => {
 const ALL = ["COORDINATOR", "ADMINISTRATOR", "TEACHER"];
 const GESTAO = ["COORDINATOR", "ADMINISTRATOR"];
 const legacy: Record<string, string[]> = {
-  agenda: ALL, lesson: ALL, teacherRecord: ["TEACHER"], announcements: ALL, newAnnouncement: ALL,
+  agenda: ALL, lesson: ALL, teacherRecord: ["TEACHER"], teacherNotices: ["TEACHER"], newAnnouncement: ALL,
   newUnit: ["COORDINATOR"], administrators: ["COORDINATOR"], dataSecurity: ["COORDINATOR"],
 };
 
@@ -108,8 +108,53 @@ describe("equivalência do acesso por permissão com a lista de perfis de hoje (
     }
   });
 
+  it("#789 CA9: o Professor não alcança nenhuma rota da gestão nem do portal; as dele e as comuns ficam", () => {
+    const perms = mockPermissions("TEACHER");
+    for (const r of routes.filter((x) => !x.redirect)) {
+      const own = r.area === "both" || !!r.teacher;
+      expect(teacherGoesHome(r, "TEACHER"), r.id).toBe(!own);
+      if (!own) expect(canAccess(r, "TEACHER", perms), r.id).toBe(false);
+    }
+    expect(routes.filter((r) => r.teacher).map((r) => r.id)).toEqual(["home", "agenda", "lesson", "teacherRecord", "newAnnouncement", "teacherNotices"]);
+    expect(usesManagementShell("TEACHER")).toBe(false);
+    expect(usesManagementShell("COORDINATOR") && usesManagementShell("ADMINISTRATOR")).toBe(true);
+    expect(teacherGoesHome(routeById("students"), "COORDINATOR")).toBe(false);
+  });
+
+  it("#789 CA10: Coordenador e Administrador não entram em Avisos do Professor", () => {
+    for (const role of GESTAO) expect(canAccess(routeById("teacherNotices"), role, mockPermissions(role)), role).toBe(false);
+  });
+
+  it("#789 CA4, CA8: a ficha pela aula e Enviar comunicado do Professor dependem da permissão do servidor", () => {
+    const perms = mockPermissions("TEACHER");
+    expect(canAccess(routeById("teacherRecord"), "TEACHER", { ...perms, STUDENT_RECORD: "NONE" })).toBe(false);
+    expect(canAccess(routeById("newAnnouncement"), "TEACHER", { ...perms, ANNOUNCEMENTS: "NONE" })).toBe(false);
+    expect(canAccess(routeById("newAnnouncement"), "TEACHER", perms)).toBe(true);
+  });
+
   it("CA5: sem a chave do servidor a rota nega (Professor sem comunicados, Administrador sem Organização)", () => {
     expect(canAccess(routeById("announcements"), "TEACHER", { ...mockPermissions("TEACHER"), ANNOUNCEMENTS: "NONE" })).toBe(false);
     expect(canAccess(routeById("organizationSettings"), "ADMINISTRATOR", { ...mockPermissions("ADMINISTRATOR"), ORGANIZATION_SETTINGS: "NONE" })).toBe(false);
+  });
+});
+
+describe("abas do portal por perfil (#789 CA3)", () => {
+  const tabs = (role: string, reduced = false, permissions = mockPermissions(role)) =>
+    portalTabs.filter((x) => x.roles.includes(role) && !(reduced && x.full) && canAccess(routeById(x.routeId), role, permissions)).map((x) => x.routeId);
+
+  it("Aluno e Responsável: Início, Agenda, Financeiro, Avisos e Minhas informações; reduzido, só Financeiro e Minhas informações", () => {
+    for (const role of ["STUDENT", "GUARDIAN"]) {
+      expect(tabs(role)).toEqual(["home", "portalAgenda", "portalFinance", "portalAnnouncements", "portalInfo"]);
+      expect(tabs(role, true)).toEqual(["portalFinance", "portalInfo"]);
+    }
+  });
+
+  it("Professor: Início, Agenda, Avisos e Enviar comunicado; sem a permissão de comunicados a quarta aba some", () => {
+    expect(tabs("TEACHER")).toEqual(["home", "agenda", "teacherNotices", "newAnnouncement"]);
+    expect(tabs("TEACHER", false, { ...mockPermissions("TEACHER"), ANNOUNCEMENTS: "NONE" })).toEqual(["home", "agenda", "teacherNotices"]);
+  });
+
+  it("toda aba aponta para uma rota do mapa", () => {
+    for (const x of portalTabs) expect(ids).toContain(x.routeId);
   });
 });

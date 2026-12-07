@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { br, todayIso } from "@/features/agenda/agendaDates";
+import { useSession } from "@/features/auth/SessionProvider";
+import { hrefOf } from "@/routes";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
 import { ImageRejected, shrinkImage } from "@/lib/shrinkImage";
@@ -78,9 +80,17 @@ function initialTarget(targets: AnnouncementTargets, p: URLSearchParams) {
   return unitId && targets.units.some((u) => u.id === unitId) ? `UNIT:${unitId}` : "";
 }
 
+// issue 789: o Professor não tem a lista de comunicados da gestão; volta e confirma em Avisos.
+function useListHref() {
+  const { state } = useSession();
+  const role = state.status === "ready" ? state.session.links.find((l) => l.id === state.session.activeLinkId)?.role : undefined;
+  return hrefOf(role === "TEACHER" ? "teacherNotices" : "announcements");
+}
+
 function Form({ targets, templates }: { targets: AnnouncementTargets; templates: AnnouncementTemplates }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const listHref = useListHref();
   const toast = useToast();
   const narrow = useBelowMd();
   const [params] = useSearchParams();
@@ -245,7 +255,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
       const created = await createAnnouncement(draft);
       const group = preview?.status === "ready" && whatsapp && preview.data.whatsapp?.mode === "GROUP" ? safeLink(preview.data.whatsapp.groupLink) : null;
       toast.success(t(created.status === "SENT" ? "announcements.sentNotice" : "announcements.scheduledNotice"));
-      navigate("/comunicados", { state: { sent: { groupLink: group } } });
+      navigate(listHref, { state: { sent: { groupLink: group } } });
     } catch (err) {
       const fields: Record<string, string> = {};
       let top = "";
@@ -353,7 +363,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
       <form id="ann-form" className="fixed inset-0 z-40 flex flex-col bg-[var(--background)]" onSubmit={onSubmit} noValidate>
         <header className="flex items-center gap-2 border-b border-divider bg-card px-2 py-2">
           <Button asChild variant="ghost" size="icon">
-            <Link to="/comunicados" aria-label={t("announcements.new.back")}>
+            <Link to={listHref} aria-label={t("announcements.new.back")}>
               <ArrowLeft aria-hidden />
             </Link>
           </Button>
@@ -433,6 +443,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
 }
 
 function Content() {
+  const listHref = useListHref();
   const { t } = useTranslation();
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<{ status: "loading" | "error" | "forbidden" } | { status: "ready"; data: AnnouncementTargets; templates: AnnouncementTemplates }>({ status: "loading" });
@@ -454,7 +465,7 @@ function Content() {
   return (
     <div className="flex flex-col gap-4">
       {!(data && templates && !none) && (
-        <Link to="/comunicados" className="inline-flex min-h-11 items-center self-start text-sm underline">
+        <Link to={listHref} className="inline-flex min-h-11 items-center self-start text-sm underline">
           {t("announcements.new.back")}
         </Link>
       )}

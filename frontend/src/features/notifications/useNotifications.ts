@@ -90,7 +90,7 @@ export function useNotificationPanel(open: boolean, unitId?: string) {
           ? { ...d, data: { items: d.data.items.map((n) => (n.id === id && n.readAt === null ? { ...n, readAt: now } : n)), unreadCount: Math.max(0, d.data.unreadCount - 1) } }
           : d,
       );
-      api(`/notifications/${id}/read`, { method: "POST" }).catch(() => undefined);
+      return api(`/notifications/${id}/read`, { method: "POST" }).catch(() => undefined);
     },
     // Erros sobem (ApiError) para a tela.
     readAll: async () => {

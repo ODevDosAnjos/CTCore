@@ -5,6 +5,7 @@ import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { AppRoute } from "@/routes";
+import { PermissionsContext } from "@/features/permissions/usePermissions";
 import { RequireArea } from "./RequireArea";
 import { RequireSession } from "./RequireSession";
 import { SessionProvider, type SessionView } from "./SessionProvider";
@@ -19,19 +20,20 @@ const route: AppRoute = { id: "x", path: "/financeiro", area: "management", role
 function Path() {
   return <span data-testid="path">{useLocation().pathname}</span>;
 }
-function setup(view: SessionView | Response) {
+function setup(view: SessionView | Response, r: AppRoute = route, permissions?: Record<string, string>) {
   server.use(
     http.get("/api/v1/auth/session", () => (view instanceof Response ? view : HttpResponse.json(view))),
-    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(view instanceof Response ? undefined : view.links.find((l) => l.id === view.activeLinkId)?.role) })),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(view instanceof Response ? undefined : view.links.find((l) => l.id === view.activeLinkId)?.role), ...permissions } })),
   );
   return render(
     <ThemeProvider>
-    <MemoryRouter initialEntries={["/financeiro"]}>
+    <MemoryRouter initialEntries={[r.path]}>
       <SessionProvider>
         <Path />
         <Routes>
           <Route element={<RequireSession />}>
-            <Route path="/financeiro" element={<RequireArea route={route}><p>conteudo protegido</p></RequireArea>} />
+            <Route path={r.path} element={<PermissionsContext.Provider value={{ status: "ready", permissions: { ...mockPermissions("TEACHER"), ...permissions } as never, retry: () => {} }}><RequireArea route={r}><p>conteudo protegido</p></RequireArea></PermissionsContext.Provider>} />
+            <Route path="/" element={<p>inicio</p>} />
           </Route>
         </Routes>
       </SessionProvider>
@@ -41,11 +43,22 @@ function setup(view: SessionView | Response) {
 }
 
 describe("RequireArea", () => {
-  it("CA2: professor vê a tela, a URL não muda e o conteúdo não renderiza", async () => {
+  it("CA2 (#789): professor em rota de gestão vai ao Início e o conteúdo não renderiza", async () => {
     setup({ account, links: [L("l1", "TEACHER")], activeLinkId: "l1", twoFactor: off });
-    expect(await screen.findByRole("heading", { name: TITLE })).toBeInTheDocument();
-    expect(screen.getByTestId("path")).toHaveTextContent("/financeiro");
+    expect(await screen.findByText("inicio")).toBeInTheDocument();
+    expect(screen.getByTestId("path")).toHaveTextContent(/^\/$/);
     expect(screen.queryByText("conteudo protegido")).not.toBeInTheDocument();
+  });
+
+  it("#789: rota do Professor com a permissão abre; sem ela mostra o estado sem acesso, sem redirecionar", async () => {
+    const own: AppRoute = { id: "y", path: "/comunicados/novo", area: "management", permission: "ANNOUNCEMENTS", teacher: true };
+    const teacher = { account, links: [L("l1", "TEACHER")], activeLinkId: "l1", twoFactor: off };
+    const { unmount } = setup(teacher, own);
+    expect(await screen.findByText("conteudo protegido")).toBeInTheDocument();
+    unmount();
+    setup(teacher, own, { ANNOUNCEMENTS: "NONE" });
+    expect(await screen.findByRole("heading", { name: TITLE })).toBeInTheDocument();
+    expect(screen.getByTestId("path")).toHaveTextContent("/comunicados/novo");
   });
 
   it("CA3: administrador vê o conteúdo", async () => {

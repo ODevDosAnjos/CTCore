@@ -3865,11 +3865,13 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /portal/shell:
     get:
-      summary: Moldura do portal (RF-POR-01, RN-POR-08). Responsável e Aluno.
+      summary: Moldura do portal (RF-POR-01, RN-POR-08). Responsável, Aluno e Professor.
       description: |
         Marca da organização do vínculo (`logoUrl` é a URL temporária assinada, nulo sem logo), `reduced` (a conta tem aluno matriculado e nenhum com modalidade
         ativa) e `unreadAnnouncements` (comunicados enviados e ainda não lidos por algum aluno ligado à conta e não limpos por "Marcar todos como lidos"; 0 no portal reduzido). Considera só os alunos
-        da conta da sessão. Gestão e Professor: 403. Com termo pendente que a conta deve aceitar: 403 `TERM_PENDING`. Não altera dado.
+        da conta da sessão. Com termo pendente que a conta deve aceitar: 403 `TERM_PENDING`. Não altera dado.
+        Professor (RF-ACE-05): a mesma moldura, sem termo de portal; traz a marca da organização do vínculo, `reduced` falso, `unit` nulo e
+        `unreadAnnouncements` igual ao contador de notificações não lidas do vínculo (janela de 30 dias, RN-NOT-03). Coordenador e Administrador: 403.
       security: [{ sessionCookie: [] }]
       responses:
         '200':

@@ -7,6 +7,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { portalShellOk } from "@/test/portalShell";
 import { PermissionsFrame } from "@/test/PermissionsFrame";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -72,6 +73,8 @@ function setup(opts: { path?: string; role?: string; detail?: () => Response | P
   listCalls = 0;
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    // Professor usa a moldura do portal (issue 789).
+    portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [] })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
@@ -234,6 +237,8 @@ describe("StudentEditPage (RF-ALU-04, CA14, CA15)", () => {
   it("quem não tem STUDENT_MANAGE não vê o botão", async () => {
     server.use(
       http.get("/api/v1/auth/session", () => HttpResponse.json(session("TEACHER"))),
+      // Professor usa a moldura do portal (issue 789).
+      portalShellOk,
       http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("TEACHER") })),
       http.get("/api/v1/students/s1/record", () => HttpResponse.json(recordOf(detail()))),
     );
@@ -252,7 +257,8 @@ describe("StudentEditPage (RF-ALU-04, CA14, CA15)", () => {
 
   it("CA6 (issue 788): o Professor em /alunos/:id/editar não vê o formulário (guarda do mapa)", async () => {
     setup({ role: "TEACHER", path: "/alunos/s1/editar" });
-    expect(await screen.findByText("Esta área não está disponível para o seu perfil")).toBeInTheDocument();
+    // issue 789: o Professor que abre endereço de gestão vai ao Início dele.
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/"));
     expect(screen.queryByLabelText(/^Nome completo/)).toBeNull();
   });
 

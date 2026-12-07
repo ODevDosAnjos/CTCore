@@ -46,7 +46,7 @@ export function ManagementShell() {
   }
   if (groups.length === 0) return <AreaUnavailablePage bare />;
   const link = state.status === "ready" ? state.session.links.find((l) => l.id === state.session.activeLinkId) : undefined;
-  const roleLabel = link && ["ADMINISTRATOR", "COORDINATOR", "TEACHER"].includes(link.role) ? t(`layout.roles.${link.role}`) : undefined;
+  const roleLabel = link && ["ADMINISTRATOR", "COORDINATOR"].includes(link.role) ? t(`layout.roles.${link.role}`) : undefined;
   const account = state.status === "ready" ? state.session.account : undefined;
   const accountName = account?.name || account?.email || "";
   const route = findRoute(pathname);
@@ -67,7 +67,7 @@ export function ManagementShell() {
           badges={{ requests: pending }}
           trail={trail}
           list={allowed ? screenTrail?.list : undefined}
-          tabs={buildTabs(permissions, link?.role, t)}
+          tabs={buildTabs(permissions, t)}
           onLogout={side.logout}
           switchLink={many}
           unit={(variant) => <UnitSwitcher variant={variant} />}

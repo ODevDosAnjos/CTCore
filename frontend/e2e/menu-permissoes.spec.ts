@@ -20,7 +20,11 @@ test("@critical menu da gestão por perfil", async ({ page }) => {
   await loginAs(page, "varios@exemplo.com");
   await page.getByRole("button", { name: /Academia Beta Gestão · Professor/ }).click();
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Início" })).toBeVisible();
-  await expect(nav.getByText("Financeiro")).toHaveCount(0);
-  await expect(nav.getByText("Configurações")).toHaveCount(0);
+  // Professor (issue 789): moldura do portal, sem o menu lateral da gestão; abas Início, Agenda e Avisos (e Enviar comunicado com a permissão).
+  await expect(nav).toHaveCount(0);
+  const tabs = page.getByRole("navigation", { name: "Portal" });
+  await expect(tabs.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "Agenda" })).toBeVisible();
+  await expect(tabs.getByText("Financeiro")).toHaveCount(0);
+  await expect(tabs.getByText("Configurações")).toHaveCount(0);
 });

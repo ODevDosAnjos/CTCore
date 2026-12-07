@@ -2,6 +2,7 @@ package br.com.ctcore.student;
 
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.organization.OrganizationProfile;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -52,8 +53,10 @@ public class PortalShell {
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
     private final OrganizationProfile organization;
+    private final Notifications notifications;
 
-    public PortalShell(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, OrganizationProfile organization) {
+    public PortalShell(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, OrganizationProfile organization, Notifications notifications) {
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.organization = organization;
@@ -67,6 +70,11 @@ public class PortalShell {
             int unread = reduced ? 0 : jdbc.sql("select count(*) " + UNREAD_FROM).param("org", who.organizationId()).param("acc", who.accountId()).query(Integer.class).single();
             return new View(brand, reduced, unread, unit(who, reduced));
         });
+    }
+
+    /** #789: moldura do Professor: marca da organização e contador de notificações não lidas do vínculo; sem portal reduzido nem unidade. */
+    public View teacherView(AccountPrincipal who) {
+        return new View(organization.brand(who), false, (int) notifications.unreadCount(who, null), null);
     }
 
     // Reduzido: unidade de cadastro do primeiro aluno ligado (a do contato de Minhas informações). Completo: unidade da primeira modalidade ativa.

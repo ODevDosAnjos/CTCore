@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
+import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -293,5 +294,49 @@ describe("PortalShell: aviso", () => {
   it("CA2: a moldura do portal monta o aviso", async () => {
     setup("/");
     expect(await screen.findByTestId("toast-live")).toBeInTheDocument();
+  });
+});
+
+describe("PortalShell: Professor na moldura do portal (#789)", () => {
+  const teacherPerms = (over: Record<string, string> = {}) =>
+    server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("TEACHER"), ...over } })));
+  const names = (nav: HTMLElement) => within(nav).getAllByRole("link").map((a) => [label(a), a.getAttribute("href")]);
+
+  it("CA1, CA2: barra do portal com a marca, as quatro abas na ordem (no alto e embaixo), sem menu lateral, sino nem seletor de unidade", async () => {
+    teacherPerms();
+    setup("/", { role: "TEACHER", data: shell({ unreadAnnouncements: 3 }) });
+    await ready();
+    expect(names(screen.getByRole("navigation", { name: "Portal" }))).toEqual([
+      ["Início", "/"],
+      ["Agenda", "/agenda"],
+      ["Avisos 3", "/avisos"],
+      ["Enviar comunicado", "/comunicados/novo"],
+    ].map(([n, h]) => [expect.stringContaining(n), h]));
+    expect(within(screen.getByRole("navigation", { name: "Portal, abas", hidden: true })).getAllByRole("link", { hidden: true })).toHaveLength(4);
+    expect(current()).toEqual(["Início"]);
+    expect(account()).toHaveTextContent("Professor");
+    expect(screen.queryByRole("navigation", { name: "Menu principal" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Notificações/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Unidade ativa/ })).toBeNull();
+  });
+
+  it("CA2: sem a permissão de comunicados a quarta aba não existe, no alto nem embaixo", async () => {
+    teacherPerms({ ANNOUNCEMENTS: "NONE" });
+    setup("/", { role: "TEACHER" });
+    await ready();
+    expect(tabs().map(label)).toEqual([expect.stringContaining("Início"), "Agenda", expect.stringContaining("Avisos")]);
+    expect(screen.queryByRole("link", { name: /Enviar comunicado|^Enviar$/, hidden: true })).toBeNull();
+  });
+
+  it("CA9 (#789): endereço de gestão aberto pelo Professor leva ao Início; o que não existe mostra a página não encontrada na moldura", async () => {
+    teacherPerms();
+    const first = setup("/cobrancas", { role: "TEACHER" });
+    await ready();
+    await waitFor(() => expect(current()).toEqual(["Início"]));
+    expect(screen.queryByRole("heading", { name: "Página não encontrada" })).toBeNull();
+    first.unmount();
+    setup("/endereco-que-nao-existe", { role: "TEACHER" });
+    await ready();
+    expect(await screen.findByRole("heading", { name: "Página não encontrada" })).toBeInTheDocument();
   });
 });

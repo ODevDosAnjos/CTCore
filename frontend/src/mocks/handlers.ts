@@ -5627,6 +5627,10 @@ export const routes: Route[] = [
     method: "get",
     path: "/portal/shell",
     resolver: () => {
+      // issue 789: o Professor usa a moldura do portal, sem termo; o contador é o das notificações dele (RN-NOT-03).
+      if (loggedIn && activeRole() === "TEACHER") {
+        return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced: false, unreadAnnouncements: unreadNotifications(), unit: null });
+      }
       const denied = portalAccess();
       if (denied) return denied;
       if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");

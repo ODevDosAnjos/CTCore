@@ -56,7 +56,7 @@ export function PortalShell() {
             <OrgMark name={orgName} logoUrl={data?.organization.logoUrl} />
             <span className="truncate font-heading text-lg font-semibold uppercase tracking-wide">{orgName}</span>
           </Link>
-          <PortalTabs reduced={reduced} count={count} variant="bar" />
+          <PortalTabs reduced={reduced} count={count} variant="bar" role={role} />
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {name && role && <UserMenu bar name={name} roleLabel={roleLabel} onLogout={out.logout} switchLink={many} {...photo} />}
           </div>
@@ -72,7 +72,7 @@ export function PortalShell() {
       <main id="conteudo" ref={main} tabIndex={-1} className="mx-auto w-full max-w-280 flex-1 px-4 pb-20 pt-6 focus:outline-none md:pb-6">
         {shell.status === "loading" ? <LoadingState /> : shell.status === "forbidden" ? <ForbiddenState /> : shell.status === "error" ? <ErrorState onRetry={shell.retry} /> : <Outlet />}
       </main>
-      <PortalTabs reduced={reduced} count={count} variant="bottom" />
+      <PortalTabs reduced={reduced} count={count} variant="bottom" role={role} />
       {out.failed && <LogoutError onRetry={out.logout} />}
     </div>
     </ToastProvider>

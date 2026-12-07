@@ -7,6 +7,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -91,6 +92,7 @@ function setup(
   puts = [];
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", opts.reachable ?? (() => HttpResponse.json({ allUnits: role === "COORDINATOR", units: units.map(reach) }))),
     // Issue 635: o cartão "Vale para todas as unidades" lê só as regras de GET /organization.
@@ -512,7 +514,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
 
   it("CA18: Professor vê que a área não está disponível para o perfil", async () => {
     setup("TEACHER");
-    expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
+    await expectTeacherAtHome();
   });
 
   const AB = [detail(A, "Unidade A"), detail(B, "Unidade B")];

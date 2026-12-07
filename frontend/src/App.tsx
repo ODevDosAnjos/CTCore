@@ -56,6 +56,7 @@ import { PortalAnnouncementsPage } from "@/features/portal/PortalAnnouncementsPa
 import { PortalCardPage } from "@/features/portal/PortalCardPage";
 import { PortalFinancePage } from "@/features/portal/PortalFinancePage";
 import { PortalHomePage } from "@/features/portal/PortalHomePage";
+import { TeacherNoticesPage } from "@/features/portal/TeacherNoticesPage";
 import { PortalInfoPage } from "@/features/portal/PortalInfoPage";
 import { RequireFullPortal } from "@/features/portal/RequireFullPortal";
 import { PortalTermPage } from "@/features/portal/PortalTermPage";
@@ -111,6 +112,7 @@ const screens: Record<string, ReactNode> = {
   benefits: <BenefitsPage />,
   announcements: <AnnouncementsPage />,
   newAnnouncement: <NewAnnouncementPage />,
+  teacherNotices: <TeacherNoticesPage />,
   settings: <SettingsIndexPage />,
   settingsOverview: <SettingsOverviewPage />,
   organizationSettings: <OrganizationSettingsPage />,
