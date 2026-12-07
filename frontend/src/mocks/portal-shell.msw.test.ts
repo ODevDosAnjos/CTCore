@@ -23,6 +23,14 @@ describe("moldura do portal x OpenAPI (#88)", () => {
     expect((await send("GET", "/portal/shell")).status).toBe(403);
   });
 
+  it("#789: o Professor recebe a moldura (marca, reduced falso, unit nulo, contador das notificações dele) e segue 403 nas demais rotas do portal", async () => {
+    await login("prof@exemplo.com");
+    const res = await send("GET", "/portal/shell");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ organization: { name: "Academia Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: null });
+    for (const path of ["/portal/home", "/portal/students", "/portal/announcements"]) expect((await send("GET", path)).status).toBe(403);
+  });
+
   it("termo pendente 403 TERM_PENDING", async () => {
     await login("termo@exemplo.com");
     const res = await send("GET", "/portal/shell");

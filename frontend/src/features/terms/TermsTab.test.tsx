@@ -6,6 +6,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { LocationProbe, currentLocation } from "@/test/location";
 import { setDevicePrefersDark } from "@/test/device";
@@ -44,6 +45,7 @@ function setup(role: string, over: { get?: () => Response | Promise<Response>; p
   posts = [];
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [] })),
     http.get("/api/v1/organization/terms/:kind", over.get ?? (({ params }) => HttpResponse.json(view(role, params.kind as string)))),
@@ -278,7 +280,7 @@ describe("TermsTab", () => {
     }
     for (const at of ["/configuracoes/termos", "/configuracoes/organizacao?aba=termos"]) {
       const view = setup("TEACHER", { at });
-      expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
+      await expectTeacherAtHome();
       expect(screen.queryByRole("tablist")).toBeNull();
       view.unmount();
     }

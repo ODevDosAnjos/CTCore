@@ -21,7 +21,7 @@ describe("OrgMark (CA6; #754 CA3)", () => {
 describe("PortalTabs (CA2)", () => {
   const tabs = (count: number, reduced = false) => (
     <MemoryRouter initialEntries={["/portal/financeiro"]}>
-      <PortalTabs reduced={reduced} count={count} variant="bar" />
+      <PortalTabs reduced={reduced} count={count} variant="bar" role="STUDENT" />
     </MemoryRouter>
   );
 

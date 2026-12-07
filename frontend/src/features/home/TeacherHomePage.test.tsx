@@ -6,6 +6,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -64,6 +65,8 @@ function setup(
   calls.length = 0;
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    // Professor usa a moldura do portal (issue 789).
+    portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...permissions } })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [{ id: A, name: "Barra", shortName: "barra" }] })),
     http.get("/api/v1/home/teacher", () => {

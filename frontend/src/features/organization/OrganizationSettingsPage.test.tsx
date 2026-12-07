@@ -7,6 +7,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { LocationProbe, currentLocation, history } from "@/test/location";
@@ -47,6 +48,7 @@ function setup(role: string, initial: OrganizationView = empty, read?: () => Res
   writes = [];
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [] })),
     http.get("/api/v1/organization", read ?? (() => HttpResponse.json(stored))),
@@ -250,7 +252,7 @@ describe("OrganizationSettingsPage", () => {
 
   it("CA18: Professor vê a tela de área indisponível e o servidor negando (403) mostra o estado sem permissão", async () => {
     const first = setup("TEACHER");
-    expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
+    await expectTeacherAtHome();
     first.unmount();
     setup("ADMINISTRATOR", empty, () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
     expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();

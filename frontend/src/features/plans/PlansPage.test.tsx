@@ -7,6 +7,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -72,6 +73,7 @@ function setup(
   window.history.replaceState(null, "", "/planos");
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...opts.permissions } })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Tijuca", shortName: "t" }, { id: "u2", name: "Centro", shortName: "c" }] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([{ ...jiu, active: true }, { ...muay, active: true }])),
@@ -204,7 +206,7 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
 
   it("acesso: Professor vê a tela de sem permissão e não consulta a lista", async () => {
     setup({ role: "TEACHER" });
-    await screen.findByText("Esta área não está disponível para o seu perfil");
+    await expectTeacherAtHome();
     expect(listCalls).toHaveLength(0);
   });
 

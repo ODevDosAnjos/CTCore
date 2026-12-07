@@ -98,7 +98,7 @@
     "home": "Ir para o Início",
     "financeText": "Valores e cobranças ficam com a gestão da unidade. Se você precisa de alguma informação daqui, fale com a Administração da sua unidade.",
     "financeHome": "Voltar ao Início",
-    "classes": "Ver minhas turmas"
+    "agenda": "Ver minha agenda"
   },
   "notFound": {
     "title": "Página não encontrada",
@@ -4447,19 +4447,32 @@
       "schedule": "Agenda",
       "finance": "Financeiro",
       "notices": "Avisos",
-      "info": "Minhas informações"
+      "info": "Minhas informações",
+      "agenda": "Agenda",
+      "send": "Enviar comunicado"
     },
     "tabsShort": {
       "home": "Início",
       "schedule": "Agenda",
       "finance": "Financeiro",
       "notices": "Avisos",
-      "info": "Eu"
+      "info": "Eu",
+      "agenda": "Agenda",
+      "send": "Enviar"
     },
     "unread": "{{count}} não lidos",
     "skip": "Ir para o conteúdo",
     "inactive": "{{role}} · Inativo",
     "reduced": "Seu acesso está reduzido: nenhuma modalidade está ativa no momento."
+  },
+  "teacherNotices": {
+    "title": "Avisos",
+    "announcements": {
+      "title": "Comunicados",
+      "listLabel": "Comunicados das suas turmas",
+      "emptyTitle": "Nenhum comunicado",
+      "emptyText": "Os comunicados que você enviou e os das suas turmas aparecem aqui."
+    }
   },
   "portalOwn": {
     "label": "Minhas informações",

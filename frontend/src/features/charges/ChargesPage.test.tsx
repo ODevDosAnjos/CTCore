@@ -7,6 +7,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { gate } from "@/test/gate";
@@ -55,6 +56,7 @@ function setup(role = "COORDINATOR", list?: (p: URLSearchParams) => Response | P
   window.history.replaceState(null, "", path);
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
@@ -312,7 +314,7 @@ describe("ChargesPage (RF-COB-01)", () => {
 
   it("CA10: Professor não vê Cobranças no menu e a rota o leva a Sem acesso", async () => {
     setup("TEACHER");
-    expect(await screen.findByText("Esta área não está disponível para o seu perfil")).toBeInTheDocument();
+    await expectTeacherAtHome();
     expect(screen.queryByRole("heading", { name: "Cobranças" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Cobranças e pagamentos" })).toBeNull();
   });

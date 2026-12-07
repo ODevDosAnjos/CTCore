@@ -23,7 +23,7 @@ export function AreaUnavailablePage({ bare = false }: { bare?: boolean }) {
 }
 
 // A moldura traz a troca no menu do avatar; sem moldura, o botão vem aqui.
-// Em Financeiro › Cobranças o canvas (EstadoSemAcesso) traz o texto próprio da área e "Voltar ao Início"; o Professor ganha "Ver minhas turmas".
+// Em Financeiro › Cobranças o canvas (EstadoSemAcesso) traz o texto próprio da área e "Voltar ao Início"; o Professor ganha "Ver minha agenda".
 function AreaUnavailableState({ role, withChoose = false }: { role?: string; withChoose?: boolean }) {
   const { t } = useTranslation();
   const finance = useLocation().pathname.startsWith("/cobrancas");
@@ -43,8 +43,8 @@ function AreaUnavailableState({ role, withChoose = false }: { role?: string; wit
               {t(finance ? "areaUnavailable.financeHome" : "areaUnavailable.home")}
             </Link>
             {role === "TEACHER" && (
-              <Link to="/turmas" className={buttonVariants({ size: "lg", variant: "outline", className: "w-full" })}>
-                {t("areaUnavailable.classes")}
+              <Link to="/agenda" className={buttonVariants({ size: "lg", variant: "outline", className: "w-full" })}>
+                {t("areaUnavailable.agenda")}
               </Link>
             )}
           </>

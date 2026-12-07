@@ -2,18 +2,24 @@ import { Outlet } from "react-router";
 import { ManagementShell } from "@/features/permissions/ManagementShell";
 import { PortalShell } from "@/features/portal/PortalShell";
 import { RequirePortalTerm } from "@/features/portal/RequirePortalTerm";
-import { isManagement } from "@/routes";
+import { TeacherProviders } from "@/features/portal/TeacherProviders";
+import { usesManagementShell } from "@/routes";
 import { useSession } from "./SessionProvider";
 
 // RNF-43: a moldura é escolhida pelo perfil do vínculo ativo e montada uma vez; `key` do vínculo a refaz ao trocar de organização ou de perfil (R8).
-// No portal, o termo pendente leva ao aceite antes da moldura (RN-POR-03); sem vínculo ativo, só a rota.
+// Coordenador e Administrador: gestão. Professor (issue 789): moldura do portal, com as permissões dele, sem o termo. Aluno e Responsável: portal; o termo pendente leva ao aceite antes da moldura (RN-POR-03).
 export function RoleShell() {
   const { state } = useSession();
   const session = state.status === "ready" ? state.session : undefined;
   const link = session?.links.find((l) => l.id === session.activeLinkId);
   if (!link) return <Outlet />;
-  if (isManagement(link.role))
-    return <ManagementShell key={link.id} />;
+  if (usesManagementShell(link.role)) return <ManagementShell key={link.id} />;
+  if (link.role === "TEACHER")
+    return (
+      <TeacherProviders key={link.id}>
+        <PortalShell />
+      </TeacherProviders>
+    );
   return (
     <RequirePortalTerm key={link.id}>
       <PortalShell />

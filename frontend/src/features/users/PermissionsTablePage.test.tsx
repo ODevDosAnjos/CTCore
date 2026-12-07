@@ -6,6 +6,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -30,6 +31,7 @@ const unitHandler = http.get("/api/v1/units/:id", ({ params }) => {
 function setup(role = "COORDINATOR", path = "/configuracoes/unidades/u1/permissoes", reach: { id: string }[] = []) {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: reach })),
     http.get("/api/v1/users", () => HttpResponse.json([])),
@@ -135,7 +137,7 @@ describe("PermissionsTablePage", () => {
 
   it("CA8: o Professor não tem acesso", async () => {
     setup("TEACHER");
-    expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
+    await expectTeacherAtHome();
     expect(screen.queryByRole("heading", { name: "Tabela de permissões" })).toBeNull();
   });
 

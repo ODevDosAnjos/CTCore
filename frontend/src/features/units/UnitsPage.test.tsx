@@ -7,6 +7,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -37,6 +38,7 @@ const three = [unit(), barra, meier];
 function setup(role: string, read: () => Response | Promise<Response> = () => HttpResponse.json(three), reach: { allUnits: boolean; units: { id: string; name: string; shortName: string }[] } = { allUnits: false, units: [] }) {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json(reach)),
     http.get("/api/v1/units", read),
@@ -150,7 +152,7 @@ describe("UnitsPage", () => {
 
   it("#746: o Professor não tem acesso à lista", async () => {
     setup("TEACHER");
-    expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
+    await expectTeacherAtHome();
   });
 
   it("com 10 unidades o botão Nova unidade fica desabilitado com o motivo", async () => {

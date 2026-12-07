@@ -47,6 +47,8 @@ function setup(
   puts = [];
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(view)),
+    // #789: o Professor usa a moldura do portal, que lê a marca daqui.
+    http.get("/api/v1/portal/shell", () => HttpResponse.json({ organization: { name: "Beta Gestão", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: null })),
     http.get("/api/v1/permissions", () => {
       permissionReads += 1;
       return HttpResponse.json({
