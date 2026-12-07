@@ -1,0 +1,111 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
+import { ToastProvider } from "@/components/ui/toast";
+import { SessionProvider } from "@/features/auth/SessionProvider";
+import { choiceRoutes, enrollmentOf, modalityRow } from "@/features/students/enrollmentFixtures";
+import type { Enrollment } from "@/features/students/types";
+import { server } from "@/mocks/server";
+import { ThemeProvider } from "@/theme/ThemeProvider";
+import type { EmbeddedWizard } from "@/features/students/enrollment-wizard/EnrollmentWizardPage";
+import { ApprovedFlow } from "./ApprovedFlow";
+import type { PortalRequest } from "./types";
+
+// O assistente tem teste próprio (EnrollmentWizardPage.test): aqui só conta o que a janela entrega a ele e o que faz com a saída.
+vi.mock("@/features/students/enrollment-wizard/EnrollmentWizardPage", () => ({
+  EnrollmentWizardPage: ({ embedded }: { embedded: EmbeddedWizard }) => (
+    <div>
+      <p>{[embedded.studentId, embedded.unitId, embedded.modalityId].join("/")}</p>
+      <button onClick={() => embedded.onExit()}>sair</button>
+      <button onClick={() => embedded.onExit({} as never)}>concluir</button>
+    </div>
+  ),
+}));
+
+const base = { id: "r1", status: "APPROVED", studentId: "s1", studentName: "Aluno Teste", modalityRowId: "m1", createdAt: "2026-10-07T15:00:00Z", targetClassId: null, targetPlanId: null, targetModalityId: null, targetUnitId: null } as PortalRequest;
+const onClose = vi.fn();
+const onDone = vi.fn();
+
+function show(request: Partial<PortalRequest>, enrollment: Enrollment | number = enrollmentOf([modalityRow()])) {
+  server.use(
+    ...choiceRoutes(),
+    http.get("/api/v1/students/s1/enrollment", () => (typeof enrollment === "number" ? HttpResponse.json({}, { status: enrollment }) : HttpResponse.json(enrollment))),
+  );
+  return render(
+    <ThemeProvider>
+      <SessionProvider>
+        <MemoryRouter>
+          <ToastProvider>
+            <ApprovedFlow request={{ ...base, ...request }} onClose={onClose} onDone={onDone} />
+          </ToastProvider>
+        </MemoryRouter>
+      </SessionProvider>
+    </ThemeProvider>,
+  );
+}
+
+describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
+  beforeEach(() => {
+    onClose.mockClear();
+    onDone.mockClear();
+  });
+
+  it("CA1: troca de turma abre a janela com a turma pedida escolhida; Desistir só fecha", async () => {
+    show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
+    const dialog = await screen.findByRole("dialog", { name: "Trocar turma" });
+    expect(await within(dialog).findByLabelText("Nova turma principal")).toHaveValue("k3");
+    expect(within(dialog).getByText(/· pedido do portal de 07\/10$/)).toBeInTheDocument();
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Desistir" }));
+    expect(onClose).toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("CA4: confirmar a troca de turma mostra o aviso, recarrega a lista e fecha", async () => {
+    server.use(http.put("/api/v1/students/s1/modalities/m1/class", () => HttpResponse.json(enrollmentOf([modalityRow()]))));
+    show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
+    const dialog = await screen.findByRole("dialog", { name: "Trocar turma" });
+    await within(dialog).findByLabelText("Nova turma principal");
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Confirmar troca" }));
+    expect(await screen.findByText("Turma trocada.")).toBeInTheDocument();
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("CA2: troca de plano abre a janela com o plano pedido escolhido", async () => {
+    show({ kind: "PLAN_CHANGE", targetPlanId: "p2" });
+    const dialog = await screen.findByRole("dialog", { name: "Trocar plano" });
+    expect(await within(dialog).findByRole("radio", { name: /Plano Trimestral/ })).toBeChecked();
+  });
+
+  it("CA8: modalidade que já não está ativa mostra o erro com Tentar de novo, sem fechar", async () => {
+    show({ kind: "PLAN_CHANGE", targetPlanId: "p2" }, enrollmentOf([modalityRow({ status: "ENDED", endedAt: "2026-10-09T12:00:00Z" })]));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("matrícula que não carrega mostra o erro; sem permissão mostra o estado próprio", async () => {
+    const first = show({ kind: "PLAN_CHANGE", targetPlanId: "p2" }, 500);
+    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    first.unmount();
+    show({ kind: "PLAN_CHANGE", targetPlanId: "p2" }, 403);
+    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+  });
+
+  it("CA3, CA5: nova modalidade abre o assistente embutido no aluno e na unidade e modalidade pedidas; concluir avisa e fecha, sair sem concluir só fecha", async () => {
+    const user = userEvent.setup();
+    const first = show({ kind: "NEW_MODALITY", modalityRowId: null, targetUnitId: "u1", targetModalityId: "mod1" });
+    const dialog = await screen.findByRole("dialog", { name: "Nova matrícula" });
+    expect(within(dialog).getByText("s1/u1/mod1")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "sair" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+    first.unmount();
+    show({ kind: "NEW_MODALITY", modalityRowId: null, targetUnitId: "u1", targetModalityId: "mod1" });
+    await user.click(await screen.findByRole("button", { name: "concluir" }));
+    expect(await screen.findByText("Matrícula concluída.")).toBeInTheDocument();
+    expect(onDone).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});

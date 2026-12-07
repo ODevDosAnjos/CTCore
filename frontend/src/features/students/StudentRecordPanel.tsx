@@ -2,7 +2,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft, Receipt, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { listSearch, useListTo } from "@/components/query/useListTo";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { useTabParam } from "@/components/ui/useTabParam";
@@ -116,8 +116,6 @@ function Body({ id, onChanged, panel }: { id: string; onChanged?: () => void; /*
   const { search } = useLocation();
   const { status, data, reload } = useStudentRecord(id);
   const { permissions, status: permStatus } = usePermissions();
-  // R18: a ficha que chega com `?pedido=` abre na matrícula, onde a troca pedida abre preenchida.
-  const asked = useSearchParams()[0].has("pedido");
   const [charging, setCharging] = useState(false);
   // Só a gestão vê o botão; a barreira é o servidor.
   const canEdit = !!permissions && permissions.STUDENT_MANAGE !== "NONE";
@@ -126,7 +124,7 @@ function Body({ id, onChanged, panel }: { id: string; onChanged?: () => void; /*
   const canCollect = !!permissions && permissions.COLLECTIONS !== "NONE";
   const charges = useStudentCharges(id, canEdit && canCollect);
   const visible = canEdit ? (canCollect ? TABS : TABS.filter((x) => x !== "financial")) : TEACHER_TABS;
-  const [urlTab, setUrlTab] = useTabParam(visible.map((x) => TAB_URL[x]), TAB_URL[asked ? "enrollment" : "summary"]);
+  const [urlTab, setUrlTab] = useTabParam(visible.map((x) => TAB_URL[x]), TAB_URL.summary);
   const tab = visible.find((x) => TAB_URL[x] === urlTab) ?? "summary";
   const setTab = (x: Tab) => setUrlTab(TAB_URL[x]);
   let state: ReactNode = null;

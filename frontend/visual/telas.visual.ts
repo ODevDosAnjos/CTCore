@@ -15,7 +15,7 @@ async function sairDaMoldura(page: Page) {
   await expect(page.locator("[data-vitrine]").first()).toBeVisible();
 }
 
-async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: { path: string; status: number }, planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: "conectada" | "desconectada", unidadesCanvas?: "lista" | "unica", modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, textosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false) {
+async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: { path: string; status: number }, planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: "conectada" | "desconectada", unidadesCanvas?: "lista" | "unica", modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, textosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false) {
   if (perfil) {
     await page.goto("/entrar");
     await page.getByLabel("E-mail").fill(perfil);
@@ -696,6 +696,28 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         await lancar({ unitIds: [lista.unit.id], startsOn: "2026-10-31", endsOn: "2026-10-31", reason: "OTHER", reasonText: "Graduação na Barra (evento)", classIds: [], notice: { mode: "NONE" } });
       });
     }
+    if (pedidosAprovar) {
+      // #661: o MSW vive na página; a Coordenação prepara um segundo plano e a oferta de Capoeira, o aluno aceita o termo e faz os pedidos de plano e de nova modalidade, e o login volta ao perfil do caso
+      await page.evaluate(async (email) => {
+        const send = (method: string, url: string, body?: unknown) => fetch(`/api/v1${url}`, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+        const ADULTO = "00000000-0000-0000-0000-000000000701";
+        const CENTRO = "00000000-0000-0000-0000-000000000021";
+        const NOVA = "00000000-0000-0000-0000-000000000101";
+        await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
+        await send("PUT", `/modalities/${NOVA}/activation`, { active: true });
+        await send("PUT", `/units/${CENTRO}/modalities/${NOVA}`, { offered: true });
+        const plano = (await (await send("POST", "/plans", { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", valueCents: 22000, weeklyFrequency: 2, validOtherUnits: false })).json()) as { id: string };
+        const linha = ((await (await send("GET", `/students/${ADULTO}/enrollment`)).json()) as { modalities: { id: string }[] }).modalities[0].id;
+        await send("POST", "/auth/login", { email: "varios@exemplo.com", password: "segredo123" });
+        await send("PUT", "/auth/session/link", { linkId: "00000000-0000-0000-0000-000000000012" });
+        const termo = (await (await send("GET", "/portal/term")).json()) as { term: { version: number } }[];
+        if (termo[0]) await send("POST", `/portal/students/${ADULTO}/term-acceptance`, { version: termo[0].term.version }); // sem termo pendente, nada a aceitar
+        const pedir = async (body: object) => { const r = await send("POST", `/portal/students/${ADULTO}/requests`, body); if (!r.ok) throw new Error(`pedido do caso: ${r.status} ${await r.text()}`); };
+        await pedir({ kind: "PLAN_CHANGE", modalityRowId: linha, targetPlanId: plano.id });
+        await pedir({ kind: "NEW_MODALITY", targetUnitId: CENTRO, targetModalityId: NOVA });
+        await send("POST", "/auth/login", { email, password: "segredo123" });
+      }, perfil);
+    }
     if (feriadoHoje) {
       // #688: o mock não trata mais "hoje" como dia sem aula; o caso lança o feriado de hoje (AGORA) na unidade Centro e volta ao perfil do caso
       await page.evaluate(async (email) => {
@@ -768,7 +790,7 @@ for (const caso of casos) {
         await page.setViewportSize({ width: l.width, height: l.height });
         await page.emulateMedia({ colorScheme: t.colorScheme, reducedMotion: "reduce" });
         await page.clock.setFixedTime(AGORA);
-        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.unidadesCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.textosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje);
+        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.unidadesCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.textosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar);
         // #778: o aviso de resultado some em 5 s e o print não pode depender disso; só os casos de aviso o mostram
         if (!caso.nome.includes("aviso")) await page.addStyleTag({ content: '[data-testid="toast-live"], [role="alert"]:has(> [data-tone]) { visibility: hidden !important; }' });
         await expect(page).toHaveScreenshot(`${caso.nome}-${l.nome}-${t.nome}.png`, { fullPage: caso.fullPage });

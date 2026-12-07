@@ -3884,6 +3884,7 @@
       "deadline": "Prazo",
       "actions": "Ações"
     },
+    "enrolled": "Matrícula concluída.",
     "actions": {
       "approve": "Aprovar",
       "approveFor": "Aprovar pedido de {{student}}",
@@ -3892,12 +3893,6 @@
       "openRecord": "Ver ficha",
       "openRecordFor": "Ver ficha de {{student}}",
       "menuLabel": "Ações do pedido de {{student}}"
-    },
-    "approvedDialog": {
-      "title": "Pedido aprovado",
-      "summary": "O pedido de {{student}} está aprovado. Abra o fluxo já preenchido para concluir; a matrícula só muda quando você terminar, e fechar esta janela não desfaz a aprovação.",
-      "open": "Abrir o fluxo",
-      "stay": "Ficar na lista"
     },
     "refuse": {
       "title": "Recusar pedido",

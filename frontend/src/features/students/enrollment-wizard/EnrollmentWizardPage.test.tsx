@@ -4,6 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
+import { ToastProvider } from "@/components/ui/toast";
+import { PermissionsContext } from "@/features/permissions/usePermissions";
+import { UnitScopeProvider } from "@/features/units/UnitScopeProvider";
+import { EnrollmentWizardPage } from "./EnrollmentWizardPage";
 import { SessionProvider } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
@@ -127,6 +131,44 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
     expect(await screen.findByLabelText("Unidade")).toHaveValue("00000000-0000-0000-0000-000000000021");
     await waitFor(() => expect(screen.getByLabelText("Modalidade")).toHaveValue("00000000-0000-0000-0000-000000000103"));
+  });
+
+  it("#661 CA3 e CA5: embutido na janela, já no aluno e na etapa Modalidades, sem cabeçalho nem Voltar, e sai pelo onExit com o resultado", async () => {
+    const user = userEvent.setup();
+    const exit = vi.fn();
+    server.use(http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu", offered: true }] })));
+    await login("ana@exemplo.com");
+    window.history.replaceState(null, "", "/pedidos");
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={["/pedidos"]}>
+          <SessionProvider>
+            <UnitScopeProvider>
+              <ToastProvider>
+                <PermissionsContext.Provider value={{ status: "ready", permissions: mockPermissions("COORDINATOR"), retry: () => undefined }}>
+                  <EnrollmentWizardPage embedded={{ studentId: ADULT_ID, unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", onExit: exit }} />
+                </PermissionsContext.Provider>
+              </ToastProvider>
+            </UnitScopeProvider>
+          </SessionProvider>
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Nova matrícula", level: 1 })).toBeNull();
+    expect(await screen.findByLabelText("Unidade")).toHaveValue("00000000-0000-0000-0000-000000000021");
+    await waitFor(() => expect(screen.getByLabelText("Modalidade")).toHaveValue("00000000-0000-0000-0000-000000000103"));
+    expect(screen.getByRole("button", { name: "Voltar" })).toBeDisabled();
+    await choose(user, "Turma principal", /^Jiu-Jitsu Adulto/);
+    await choose(user, "Plano", /Jiu-Jitsu Livre/);
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await firstChargeShown();
+    await screen.findByRole("heading", { name: "Termo de matrícula" });
+    await user.click(screen.getByRole("button", { name: "Concluir matrícula" }));
+    await screen.findByRole("heading", { name: /está matriculado/ });
+    await user.click(screen.getByRole("button", { name: "Pronto, voltar aos alunos" }));
+    expect(exit).toHaveBeenCalledWith(expect.objectContaining({ charges: expect.any(Array) }));
+    expect(window.location.pathname).toBe("/pedidos");
   });
 
   it("CA19: CPF existente mostra só nome e situação e pede confirmação; CPF novo mostra o cadastro", async () => {

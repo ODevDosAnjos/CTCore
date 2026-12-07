@@ -1,5 +1,5 @@
 import { pickReason } from "@/test/reason";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
 import userEvent from "@testing-library/user-event";
@@ -129,45 +129,14 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     expect(screen.getAllByText("Ativa")).toHaveLength(2);
   });
 
-  it.each([
-    ["CLASS_CHANGE", { targetClassId: "k3", targetPlanId: null }, "Trocar turma", "Nova turma principal", "k3"],
-    ["PLAN_CHANGE", { targetClassId: null, targetPlanId: "p2" }, "Trocar plano", "Plano novo", "p2"],
-  ])("R18: a ficha com ?pedido= de %s abre a troca já preenchida com o que o aluno pediu", async (kind, target, title, field, value) => {
-    server.use(
-      ...choiceRoutes(),
-      http.get("/api/v1/portal-requests/r1", () => HttpResponse.json({ id: "r1", kind, status: "APPROVED", studentId: "s1", modalityRowId: "m1", ...target })),
-    );
-    show(result("ready", enrollmentOf([modalityRow()])), false, "/alunos/s1?pedido=r1");
-    const dialog = await screen.findByRole("dialog", { name: title });
-    if (kind === "CLASS_CHANGE") expect(await within(dialog).findByLabelText(field)).toHaveValue(value);
-    else expect(await within(dialog).findByRole("radio", { name: /Plano Trimestral/ })).toBeChecked();
-  });
-
-  it("CA7: a troca de turma vinda do pedido traz subtítulo, aviso verde e Desistir/Confirmar troca; Desistir fecha", async () => {
-    server.use(
-      ...choiceRoutes(),
-      http.get("/api/v1/portal-requests/r1", () => HttpResponse.json({ id: "r1", kind: "CLASS_CHANGE", status: "APPROVED", studentId: "s1", modalityRowId: "m1", targetClassId: "k3", targetPlanId: null, createdAt: "2026-10-07T15:00:00Z" })),
-    );
-    show(result("ready", enrollmentOf([modalityRow()])), false, "/alunos/s1?pedido=r1");
-    const dialog = await screen.findByRole("dialog", { name: "Trocar turma" });
-    expect(await within(dialog).findByText(/· pedido do portal de 07\/10$/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/^Pedido aprovado\. Termine a troca abaixo; se desistir, o pedido continua Aprovado e a matrícula não muda\.$/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Confirmar troca" })).toBeInTheDocument();
-    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Desistir" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
-  it("R18: pedido de outro aluno ou que não carrega não abre janela", async () => {
-    let answered = false;
-    server.use(http.get("/api/v1/portal-requests/r1", () => {
-      answered = true;
-      return HttpResponse.json({ id: "r1", kind: "CLASS_CHANGE", studentId: "outro", modalityRowId: "m1", targetClassId: "k3" });
-    }));
+  it("CA10 (#661): a ficha com ?pedido= abre normal, sem janela de troca nem chamada ao pedido", async () => {
+    let asked = false;
+    server.use(...choiceRoutes(), http.get("/api/v1/portal-requests/r1", () => ((asked = true), HttpResponse.json({}))));
     show(result("ready", enrollmentOf([modalityRow()])), false, "/alunos/s1?pedido=r1");
     await screen.findByText("Jiu-Jitsu");
-    await waitFor(() => expect(answered).toBe(true));
     await Promise.resolve();
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(asked).toBe(false);
   });
 
   it.each([

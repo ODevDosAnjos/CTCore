@@ -307,7 +307,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 655 | RF-AGE-01/04 · Agenda de domingo a sábado, filtros da unidade e aula avulsa | issue #655 | Sprint 10.5 | #647, #658 | agente | feito |
 | 657 | RN-AGE-09 · Feriados e recessos: feriados automáticos e aviso com 24 h | issue #657 | Sprint 10.5 | #648 | agente | feito |
 | 660 | RF-PRO-03 · Professor: graduação obrigatória, CPF e endereço opcionais e edição como a ficha | issue #660 | Sprint 10.5 | #647 | agente | feito |
-| 661 | RF-MAT-04 · Pedidos: aprovar sem sair da tela | issue #661 | Sprint 10.5 | #645, #648 | agente | a fazer |
+| 661 | RF-MAT-04 · Pedidos: aprovar sem sair da tela | issue #661 | Sprint 10.5 | #645, #648 | agente | feito |
 | 122 | RF-INI-01 · Início do Coordenador | issue #122 | Sprint 10.5 | — | agente | feito |
 | 123 | RF-INI-02 · Início do Administrador | issue #123 | Sprint 10.5 | — | agente | a fazer |
 | 124 | RF-INI-03 · Início do Professor | issue #124 | Sprint 10.5 | — | agente | a fazer |

@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
 import type { Column } from "@/components/query/DataTable";
 import { ListPage } from "@/components/query/ListPage";
 import type { FilterSection } from "@/components/query/FilterMenu";
@@ -16,16 +15,11 @@ import { QuickFilters } from "@/components/ui/quick-filters";
 import { useToast } from "@/components/ui/toast";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
+import { ApprovedFlow } from "./ApprovedFlow";
 import { RefuseRequestDialog } from "./RefuseRequestDialog";
 import { requestDeadline, requestDetail } from "./RequestSummary";
 import { REQUEST_KINDS, type PortalRequest } from "./types";
 import { approveRequest, fetchPortalRequests, useReachableUnits } from "./usePortalRequests";
-
-// D6: Aprovar marca o pedido e oferece o fluxo da gestão já preenchido; a matrícula só muda quando a gestão conclui o fluxo.
-export function flowOf(r: PortalRequest): string {
-  if (r.kind === "NEW_MODALITY") return `/alunos/nova-matricula?aluno=${r.studentId}&unidade=${r.targetUnitId}&modalidade=${r.targetModalityId}`;
-  return `/alunos/${r.studentId}?pedido=${r.id}`;
-}
 
 type Actions = { onApprove: (r: PortalRequest) => void; onRefuse: (r: PortalRequest) => void; onOpenRecord: (r: PortalRequest) => void };
 
@@ -141,7 +135,7 @@ function Content() {
     },
     [version, unitId],
   );
-  // RNF-52: aprovar marca o pedido e a pessoa continua na lista, com o aviso; o fluxo já preenchido é oferecido numa janela sobre a lista.
+  // RF-MAT-04, RNF-52: aprovar não pede confirmação; marca o pedido e abre na hora o fluxo já preenchido numa janela sobre a lista.
   const approve = async (r: PortalRequest) => {
     try {
       const done = await approveRequest(r.id, "");
@@ -176,17 +170,7 @@ function Content() {
         texts={{ emptyTitle: t("portalRequests.emptyTitle"), emptyText: t("portalRequests.emptyText") }}
       />
       {refusing && <RefuseRequestDialog request={refusing} onClose={() => setRefusing(undefined)} onDone={() => setVersion((n) => n + 1)} />}
-      <ConfirmDialog
-        open={!!approved}
-        onOpenChange={(o) => !o && setApproved(undefined)}
-        title={t("portalRequests.approvedDialog.title")}
-        summary={t("portalRequests.approvedDialog.summary", { student: approved?.studentName ?? "" })}
-        confirmLabel={t("portalRequests.approvedDialog.open")}
-        cancelLabel={t("portalRequests.approvedDialog.stay")}
-        onConfirm={() => {
-          if (approved) void navigate(flowOf(approved));
-        }}
-      />
+      {approved && <ApprovedFlow request={approved} onClose={() => setApproved(undefined)} onDone={() => setVersion((n) => n + 1)} />}
     </div>
   );
 }
