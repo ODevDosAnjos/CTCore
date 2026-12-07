@@ -1,5 +1,4 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 import { Navigate, Outlet, Route, Routes } from "react-router";
 import { ToastProvider } from "@/components/ui/toast";
 import { LoginPage } from "@/features/auth/LoginPage";
@@ -19,8 +18,8 @@ import { UnitSettingsPage } from "@/features/units/UnitSettingsPage";
 import { SettingsIndexPage } from "@/features/units/SettingsIndexPage";
 import { SettingsOverviewPage } from "@/features/units/SettingsOverviewPage";
 import { UnitsPage } from "@/features/units/UnitsPage";
-import { BirthdaysCard } from "@/features/students/BirthdaysCard";
 import { AdministratorHomePage } from "@/features/home/AdministratorHomePage";
+import { TeacherHomePage } from "@/features/home/TeacherHomePage";
 import { CoordinatorHomePage } from "@/features/home/CoordinatorHomePage";
 import { EnrollmentWizardPage } from "@/features/students/enrollment-wizard/EnrollmentWizardPage";
 import { PortalRequestsPage } from "@/features/portal-requests/PortalRequestsPage";
@@ -66,17 +65,6 @@ import { NotFoundPage } from "@/features/auth/NotFoundPage";
 import { RoleShell } from "@/features/auth/RoleShell";
 import { useSession } from "@/features/auth/SessionProvider";
 import { routeById, routes, type AppRoute } from "@/routes";
-import { PageHeader } from "@/components/ui/page-header";
-
-function Welcome() {
-  const { t } = useTranslation();
-  return (
-    <>
-      <PageHeader title={t("app.welcomeTitle")} />
-      <p className="mt-2 text-muted-foreground">{t("app.welcomeText")}</p>
-    </>
-  );
-}
 
 // "/" serve os dois mundos: a moldura vem da rota-pai (RoleShell); aqui só muda o conteúdo pelo perfil.
 function Home() {
@@ -85,14 +73,7 @@ function Home() {
   const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
   if (role === "COORDINATOR") return <CoordinatorHomePage />;
   if (role === "ADMINISTRATOR") return <AdministratorHomePage />;
-  if (role === "TEACHER") {
-    return (
-      <>
-        <Welcome />
-        <BirthdaysCard />
-      </>
-    );
-  }
+  if (role === "TEACHER") return <TeacherHomePage />;
   return (
     <>
       <PortalHomePage />

@@ -91,7 +91,7 @@ describe("AreaUnavailablePage", () => {
     expect(screen.getByRole("menuitem", { name: "Trocar academia ou área" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("link", { name: "Ir para o Início" }));
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Olá/ })).toBeInTheDocument();
   });
 
   it("CA6: com um vínculo não há troca", async () => {

@@ -563,6 +563,22 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /home/teacher:
+    get:
+      summary: Início do Professor (RF-INI-03). Só o Professor.
+      description: |
+        Só leitura, sem auditoria. As aulas do Professor de hoje e de amanhã, no fuso de cada unidade (`day` TODAY ou TOMORROW), em ordem de data,
+        horário, nome da unidade e nome da turma. "Minhas aulas" é o critério da Agenda do Professor: titular, auxiliar ou professor da aula
+        (substituto ou avulsa dele). Cada aula traz os alunos ativos da turma, só nome, foto, faixa e graus (RN-PRO-04); a aula cancelada e a avulsa
+        vêm sem lista. `canOpen` é falso quando o Professor é só o substituto e a aula não é de hoje (RN-PRO-06). Professor sem cadastro de
+        professor ligado à conta recebe `lessons` vazio. Coordenador, Administrador e portal recebem 403.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Aulas de hoje e amanhã do Professor.
+          content: { application/json: { schema: { $ref: '#/components/schemas/TeacherHome' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /organization/admin-two-factor:
     get:
       summary: Lê a exigência de duas etapas dos Administradores (RN-ACE-24). Só o Coordenador.
@@ -4740,6 +4756,42 @@ components:
         teacher: { $ref: '#/components/schemas/ClassRef' }
         activeStudents: { type: integer, minimum: 0, description: Alunos ativos da turma; 0 na aula avulsa. }
         hasGroup: { type: boolean, description: A turma tem link de grupo de WhatsApp. }
+    TeacherHome:
+      type: object
+      required: [lessons, unitCount]
+      properties:
+        lessons: { type: array, items: { $ref: '#/components/schemas/TeacherHomeLesson' } }
+        unitCount: { type: integer, minimum: 0, description: Unidades distintas entre as aulas. }
+    TeacherHomeLesson:
+      type: object
+      required: [id, day, date, startsAt, endsAt, cancelled, class, title, unit, modality, substitute, replaces, canOpen, activeStudents, students]
+      properties:
+        id: { type: string, format: uuid }
+        day: { type: string, enum: [TODAY, TOMORROW] }
+        date: { type: string, format: date }
+        startsAt: { type: string, example: '19:00' }
+        endsAt: { type: string, example: '20:00' }
+        cancelled: { type: boolean }
+        class: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Nula na aula avulsa. }
+        title: { type: string, nullable: true, description: Título da aula avulsa; nulo na aula de turma. }
+        unit: { $ref: '#/components/schemas/ClassRef' }
+        modality: { $ref: '#/components/schemas/ClassRef' }
+        substitute: { type: boolean, description: O Professor é o substituto da aula. }
+        replaces: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Titular da turma que o Professor substitui; nulo se não substitui. }
+        canOpen: { type: boolean, description: O servidor permite abrir o painel da aula (RN-PRO-06). }
+        activeStudents: { type: integer, minimum: 0, description: Alunos ativos da turma; 0 na aula avulsa. }
+        students: { type: array, items: { $ref: '#/components/schemas/TeacherHomeStudent' }, description: Vazia na aula cancelada e na avulsa. }
+    TeacherHomeStudent:
+      type: object
+      required: [id, name, photoUrl, belt, beltColor, beltSecondaryColor, degree]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        photoUrl: { type: string, nullable: true }
+        belt: { type: string, nullable: true }
+        beltColor: { type: string, nullable: true }
+        beltSecondaryColor: { type: string, nullable: true }
+        degree: { type: integer, minimum: 0 }
     SettingsOverview:
       type: object
       required: [units, people]

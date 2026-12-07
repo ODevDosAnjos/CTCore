@@ -310,7 +310,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 661 | RF-MAT-04 · Pedidos: aprovar sem sair da tela | issue #661 | Sprint 10.5 | #645, #648 | agente | feito |
 | 122 | RF-INI-01 · Início do Coordenador | issue #122 | Sprint 10.5 | — | agente | feito |
 | 123 | RF-INI-02 · Início do Administrador | issue #123 | Sprint 10.5 | — | agente | feito |
-| 124 | RF-INI-03 · Início do Professor | issue #124 | Sprint 10.5 | — | agente | a fazer |
+| 124 | RF-INI-03 · Início do Professor | issue #124 | Sprint 10.5 | — | agente | feito |
 | 789 | Professor na moldura do portal, com abas próprias | issue #789 | Sprint 10.5 | #124, #786 | agente | a fazer |
 | 790 | RN-ACE-27 · Chave "Também faz gestão nesta unidade" no cadastro do professor | issue #790 | Sprint 10.5 | #789 | agente | a fazer |
 | 791 | RF-COM-02 · Destino do comunicado em cascata, com resumo de quem recebe | issue #791 | Sprint 10.5 | — | agente | a fazer |

@@ -20,6 +20,39 @@ const initials = (name: string) =>
     .map((w) => w[0].toUpperCase())
     .join("");
 
+export type SimpleStudent = Pick<StudentSimple, "id" | "name" | "photoUrl" | "belt" | "beltColor" | "beltSecondaryColor" | "degree"> & { blocked?: boolean };
+
+// Linha do aluno (foto ou iniciais, nome, faixa); a mesma no painel da aula e no Início do Professor. Sem `blocked`, o selo de situação não aparece.
+export function StudentSimpleRow({ s, recordHref }: { s: SimpleStudent; recordHref?: (id: string) => To }) {
+  const { t } = useTranslation();
+  return (
+    <li className="flex min-h-11 flex-wrap items-center gap-2">
+      {s.photoUrl ? (
+        <img src={s.photoUrl} alt="" className="size-10 shrink-0 rounded-full object-cover" />
+      ) : (
+        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold">
+          {initials(s.name)}
+        </span>
+      )}
+      {recordHref ? (
+        <Link to={recordHref(s.id)} className="inline-flex min-h-11 min-w-0 items-center break-words font-medium underline">
+          {s.name}
+        </Link>
+      ) : (
+        <span className="min-w-0 break-words font-medium">{s.name}</span>
+      )}
+      {s.belt && s.beltColor && (
+        <GraduationBelt name={s.belt} color={s.beltColor} secondaryColor={s.beltSecondaryColor} degree={s.degree} label={s.belt} className="text-sm" />
+      )}
+      {s.blocked !== undefined && (
+        <Badge tone={s.blocked ? "danger" : "ok"} className="ml-auto">
+          {t(s.blocked ? "students.simple.blocked" : "students.simple.active")}
+        </Badge>
+      )}
+    </li>
+  );
+}
+
 // R22 (02): lista simples da turma ou da aula, a mesma para o Professor e para a gestão. Só nome, foto, faixa e bloqueio;
 // quem recusa e quem recorta é o servidor, sem depender das chaves do Professor.
 export function StudentSimpleList({
@@ -58,28 +91,7 @@ export function StudentSimpleList({
     <>
     <ul className="flex flex-col gap-2">
       {(all ? state.items : state.items.slice(0, LIMIT)).map((s) => (
-        <li key={s.id} className="flex min-h-11 flex-wrap items-center gap-2">
-          {s.photoUrl ? (
-            <img src={s.photoUrl} alt="" className="size-10 shrink-0 rounded-full object-cover" />
-          ) : (
-            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold">
-              {initials(s.name)}
-            </span>
-          )}
-          {recordHref ? (
-            <Link to={recordHref(s.id)} className="inline-flex min-h-11 min-w-0 items-center break-words font-medium underline">
-              {s.name}
-            </Link>
-          ) : (
-            <span className="min-w-0 break-words font-medium">{s.name}</span>
-          )}
-          {s.belt && s.beltColor && (
-            <GraduationBelt name={s.belt} color={s.beltColor} secondaryColor={s.beltSecondaryColor} degree={s.degree} label={s.belt} className="text-sm" />
-          )}
-          <Badge tone={s.blocked ? "danger" : "ok"} className="ml-auto">
-            {t(s.blocked ? "students.simple.blocked" : "students.simple.active")}
-          </Badge>
-        </li>
+        <StudentSimpleRow key={s.id} s={s} recordHref={recordHref} />
       ))}
     </ul>
     {!all && state.items.length > LIMIT && (

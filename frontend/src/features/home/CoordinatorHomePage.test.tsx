@@ -147,7 +147,7 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
 
   it("CA1: o Professor vê o Início de hoje, sem chamar a rota nova", async () => {
     setup("TEACHER");
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Olá/, level: 1 })).toBeInTheDocument();
     expect(calls).toEqual([]);
   });
 

@@ -3,11 +3,23 @@
     "label": "Faixa {{name}}, {{degree}} grau(s)"
   },
   "app": {
-    "name": "ctcore",
-    "welcomeTitle": "Bem-vindo ao ctcore",
-    "welcomeText": "Aqui você vai cuidar da sua academia. As telas chegam aos poucos."
+    "name": "ctcore"
   },
   "home": {
+    "teacher": {
+      "greeting": "Olá, {{name}}",
+      "greetingNoName": "Olá",
+      "today": "Hoje",
+      "tomorrow": "Amanhã",
+      "noLessonsToday": "Nenhuma aula hoje.",
+      "noLessonsTomorrow": "Nenhuma aula amanhã.",
+      "students_one": "{{count}} aluno",
+      "students_other": "{{count}} alunos",
+      "replaces": "Você substitui {{name}}",
+      "open": "Abrir a aula",
+      "empty": "Nenhuma aula hoje nem amanhã",
+      "emptyText": "Quando houver aula sua nesses dias, ela aparece aqui."
+    },
     "administrator": {
       "greeting": "Olá, {{name}}",
       "greetingNoName": "Olá",
