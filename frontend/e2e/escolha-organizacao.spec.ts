@@ -19,7 +19,7 @@ test("@critical escolha de organização e área", async ({ page }) => {
   await page.getByRole("button", { name: /Academia Beta Gestão · Professor/ }).click();
   await expect(title).toBeHidden();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
 
   await page.getByRole("button", { name: /Menu da conta/ }).click();
   await page.getByRole("menuitem", { name: "Trocar academia ou área" }).click();

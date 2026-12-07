@@ -106,7 +106,7 @@ test("@critical troca de vínculo leva ao Início do vínculo novo e lê as perm
   const reads = count(page, "/permissions"); // o StrictMode do dev lê duas vezes na montagem: vale a contagem depois dela
   await login(page, "varios@exemplo.com");
   await page.getByRole("button", { name: /Academia Alfa Gestão/ }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await expect.poll(() => reads.n).toBeGreaterThan(0);
   const base = reads.n;
   await abre(page, "/turmas");
@@ -115,7 +115,7 @@ test("@critical troca de vínculo leva ao Início do vínculo novo e lê as perm
   await page.getByRole("menuitem", { name: "Trocar academia ou área" }).click();
   await page.getByRole("button", { name: /Academia Beta Gestão/ }).click();
   await expect(page).toHaveURL((u) => u.pathname === "/");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   expect(reads.n).toBeGreaterThan(base);
 });
 

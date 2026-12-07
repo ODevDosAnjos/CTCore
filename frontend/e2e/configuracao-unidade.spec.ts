@@ -59,7 +59,7 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
   await page.goto("/entrar");
   await loginAs(page, "varios@exemplo.com");
   await page.getByRole("button", { name: /Academia Beta Gestão · Professor/ }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await open(page, UNIT);
   await expect(page.getByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeVisible();
 });

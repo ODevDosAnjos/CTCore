@@ -56,7 +56,7 @@ test("@critical exigir duas etapas dos Administradores: o Coordenador liga e o A
   await dialog.getByRole("button", { name: "Confirmar" }).click();
   await dialog.getByLabel("Guardei os códigos em lugar seguro").check();
   await dialog.getByRole("button", { name: "Concluir" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await expect(nav).toBeVisible();
 });
 

@@ -51,7 +51,7 @@ test("@critical configurações da organização: Coordenador edita e Administra
   await page.goto("/entrar");
   await loginAs(page, "varios@exemplo.com");
   await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await open(page, "/configuracoes/organizacao");
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
   await expect(page.getByLabel(/^Nome da organização/)).toBeDisabled();

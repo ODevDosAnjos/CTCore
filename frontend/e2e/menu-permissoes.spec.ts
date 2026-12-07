@@ -19,7 +19,7 @@ test("@critical menu da gestão por perfil", async ({ page }) => {
   await page.goto("/entrar");
   await loginAs(page, "varios@exemplo.com");
   await page.getByRole("button", { name: /Academia Beta Gestão · Professor/ }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Início" })).toBeVisible();
   await expect(nav.getByText("Financeiro")).toHaveCount(0);
   await expect(nav.getByText("Configurações")).toHaveCount(0);

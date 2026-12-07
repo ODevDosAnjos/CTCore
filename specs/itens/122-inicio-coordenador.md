@@ -1,7 +1,7 @@
 # 122 — RF-INI-01 · Início do Coordenador
 
 Origem: issue #122 (Sprint 10.5 · Identidade visual; trazida da Sprint 13 em 20/11/2026, decisões 34 e 36 de `docs/auditoria/decisoes-canvas.md`; RF-INI-01 e RN-INI-01 a 03 em `docs/especificacao/15-inicio-atencao-e-busca.md`; RNF-57 e RNF-58 em `docs/especificacao/00-visao-geral.md`). Branch: `item/122-inicio-coordenador`.
-Tempos: especificar 4 · construir 17 · verificar 40 (regressão 30) · entregar n/d
+Tempos: especificar 4 · construir 24 (2 rodadas) · verificar 48 (regressão 36; 2 rodadas) · entregar 1 (2 rodadas)
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -127,6 +127,17 @@ Instáveis: nenhum.
 Achados:
 - sugestão, código, `CoordinatorHomePage.tsx` — `LINK` é string de classe local passada a `button`/`Link` nativos; ok hoje, mas vale mover para componente base se `baseComponentClasses` apertar.
 
+### Rodada 2 — OK — 2026-12-07, estado 15b49d52b4ea30f571522f273fa9fe13131731a6
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA12 | mantido da rodada 1 | nenhum arquivo de produto mudou desde o estado 1c571880; o diff é só de 13 specs de e2e (espera `/Bem-vindo ao ctcore\|^Olá/`) e do arquivo do item |
+| Achado do CI (convite, recuperar-senha) | PASSOU | `convite` e `recuperar-senha` verdes; `grep` não acha mais espera exata de "Bem-vindo ao ctcore" em `e2e` nem em `visual/*.ts` (resta só a asserção `toHaveCount(0)` do spec novo) |
+
+Comandos: `npm run lint` OK; `npm run typecheck` OK; `npx playwright test <13 specs alterados + inicio-coordenador>` -> 38 passaram, 1 falhou (`moldura-fixa`, "portal: moldura fixa", linha 158); o mesmo teste sozinho, 3 execuções: 3 passaram.
+Instáveis: `moldura-fixa.spec.ts` "a 360 px > @critical portal: moldura fixa, /portal/shell lido uma vez..." (1 falha em 4 execuções, só na execução em lote; fluxo do portal, sem relação com o Início do Coordenador; o diff dele é só a espera de chegada).
+Achados: nenhum novo. (A sugestão da rodada 1 sobre `LINK` continua.)
+
 ## Entrega
 
 - O que muda: Início do Coordenador (RF-INI-01). Endpoint `GET /api/v1/home/coordinator` (com `unitId` opcional) devolve alunos ativos, a receber no mês, em atraso e pendências por unidade, só para o perfil Coordenador; a tela `CoordinatorHomePage` substitui o "Bem-vindo" nessa rota. Administrador e Professor seguem como antes.
@@ -134,3 +145,7 @@ Achados:
 - Decisões: as conferências de "Bem-vindo ao ctcore" dos testes que logam como Coordenador passam a aceitar `^Olá` (ver "Desvios" da Construção). Nenhuma regra de negócio mudou.
 - Limitações: o CI é a prova da suíte visual inteira, `verify` completo com Testcontainers e `e2e` inteiro, conforme "Quem roda o quê".
 - Base: `origin/dev` sem commits novos desde a verificação; sem regressão nova.
+
+### Correção da entrega
+- CI (job `e2e`, PR 853) reprovou `convite.spec.ts` e `recuperar-senha.spec.ts`: depois de criar a senha o Coordenador cai no Início novo ("Olá, ..."), mas os dois ainda esperavam "Bem-vindo ao ctcore". Causa: `produto` (a Construção só trocou parte das esperas). CI pegou o que o local não pegou: esperas de chegada em specs de e2e fora da lista alterada.
+- Corrigido em todos os specs de `frontend/e2e` que ainda tinham a espera exata (`area-indisponivel`, `comprovantes`, `configuracao-unidade`, `convite`, `duas-etapas`, `escolha-organizacao`, `menu-permissoes`, `moldura-fixa`, `nova-unidade`, `organizacao`, `portal-pedidos`, `recuperar-senha`, `unidades`): passou a valer `/Bem-vindo ao ctcore|^Olá/`, o mesmo padrão dos demais. Nenhum teste enfraquecido no que prova. Prova: `npx playwright test <13 specs>` -> 36 passaram; `npm run lint` -> ok.

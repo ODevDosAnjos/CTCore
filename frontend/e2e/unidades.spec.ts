@@ -40,13 +40,13 @@ test("@critical configurações das unidades: Coordenador abre pela lista e ajus
   await page.goto("/entrar");
   await loginAs(page, "varios@exemplo.com");
   await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await nav.getByText("Configurações", { exact: true }).click();
   await nav.getByRole("link", { name: "Unidades" }).click();
   await expect(page).toHaveURL(/\/configuracoes\/unidades\/00000000-0000-0000-0000-000000000021$/);
   await expect(page.getByRole("heading", { name: "Unidade Centro", level: 1 })).toBeVisible();
   await page.goBack(); // a lista não ficou no histórico
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
 });
 
 // #746 CA9: a lista e a unidade aberta por ela não rolam a página para o lado a 360 px.
