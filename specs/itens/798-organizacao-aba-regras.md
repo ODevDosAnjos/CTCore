@@ -2,7 +2,7 @@
 
 Origem: issue #798 (decisão do dono de 28/11/2026; decisão 44 de `docs/auditoria/decisoes-canvas.md`; RF-ORG-01 em `docs/especificacao/01-organizacao-e-isolamento.md`). Branch: `item/798-organizacao-aba-regras`.
 
-Tempos: especificar 2 · construir 11 · verificar 14 (regressão 12) · entregar 2 (1 rodada)
+Tempos: especificar 2 · construir 15 (1 correção) · verificar 26 (regressão 22; 2 rodadas) · entregar 3 (2 rodadas)
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -112,14 +112,34 @@ Achados:
 
 O que muda: a aba Organização ganha "Regras" em 2º lugar. A aba traz o `RulesCard` em três grupos (Cobrança, Alunos, Aulas experimentais), formulário próprio com Salvar e Descartar, conflito de edição só das regras, erro de campo `rules.*` e leitura para o Administrador. A aba Geral perde as regras e envia `rules: view.rules` no PATCH. Estados, "Última alteração" e aviso de leitura ficam em `OrganizationPane.tsx`, comuns às duas abas.
 
-Verificação: rodada 1 OK (estado d0b3130da0b8c597cbce1ae18a06d7fda0d25292). `lint`, `typecheck`, `build` e `npm test` (303 arquivos, 3601 testes) verdes; e2e `organizacao` 7 verdes; visual dos casos `configuracoes-*` (60) passou sem `--update-snapshots`.
+Verificação: rodada 2 OK (estado 73def59752bf7f884e182fd609301f3c5ebc8317). A rodada 1 (d0b3130d) já tinha passado; a 2 confirma a correção do `modalidades-aviso`, que reprovou no CI do commit `9aacfbfb` (`visual (2/2)`, 1440 claro e escuro). `lint`, `typecheck`, `build` verdes; `npm test` 3600 de 3601 (a falha é instável e fora do item, abaixo); visual `configuracoes-*` e `modalidades-aviso` (64) passou sem `--update-snapshots`.
 
-Regressão local: rodada 1 da verificação, sem falha anotada. A base `dev` estava em 31cc1b4a, igual à branch, então não houve merge com a base.
+Regressão local: `npm test` da rodada 2, com 1 falha instável: `AccountPage.test.tsx > sessões (CA6, CA13) > carregando, erro com Tentar de novo e sessão expirada` ("Found multiple elements with the text: Carregando..."). Passou isolado (3 de 3). O item não toca `features/account`. Registrada como comentário na issue #851, aberta e do mesmo assunto (a #724 está fechada). A base `dev` estava em 31cc1b4a, igual à branch, então não houve merge com a base e a regressão não foi rodada de novo nesta entrega.
 
 Decisões: formulário próprio por aba, e não um formulário único acima das abas (D3 desta especificação).
 
 Branch: a branch real é `item/798-regras-por-tema`. O número e o formato batem com o `AGENTS.md`; a linha 3 cita o slug `organizacao-aba-regras`, e o nome não foi alterado aqui porque a entrega só mexe em "Entrega" e no campo `entregar`.
 
-Referências visuais regeradas nesta fase: nenhuma. As da construção (`configuracoes-*`, por causa da linha de abas) já estão no PR, conforme a lista em "Construção".
+Referências visuais regeradas: `configuracoes-*` (construção, por causa da linha de abas) e `modalidades-aviso` 1440 claro e escuro (correção da entrega). Lista em "Construção" e "Construção — correção da entrega".
 
 Limitações: nenhuma conhecida.
+
+## Construção — correção da entrega
+
+### Correção da entrega
+- Causa (categoria `produto`): o CI (job `visual (2/2)`) reprovou `modalidades-aviso` 1440 claro e escuro (1943 e 1968 px). O caso abre `?aba=modalidades` em Organização, então a linha de abas ganhou "Regras", mas o nome não casou com o `-g` da construção (`configuracoes-(organizacao|...)`) e ficou fora da regeração. Escopo coberto pela exceção 2 do "Escopo das telas" (tela de Organização listada em "Telas que este item pode mudar"). — arquivos: `frontend/visual/referencias/modalidades-aviso-1440-claro.png`, `modalidades-aviso-1440-escuro.png` — prova: `npm run test:visual:docker -- --update-snapshots -g "modalidades-aviso" --workers=2` → 4 passaram; as de 390 não mudaram de pixel.
+Referências visuais: `modalidades-aviso` 1440 claro e escuro (a linha de abas ganhou "Regras").
+Tempos: construir +4 (rodada de correção 1)
+
+### Rodada 2 — OK — 2026-12-07, estado 73def59752bf7f884e182fd609301f3c5ebc8317
+
+Achado da rodada anterior: sem obrigatório; a sugestão do slug do branch segue só como sugestão. Mudança desde a rodada 1 (`git diff d0b3130d… 73def597…`): só `modalidades-aviso-1440-claro.png` e `-escuro.png`, mais o arquivo do item e `specs/backlog.md`; nenhum código mudou.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA10 | PASSOU (mantido da rodada 1) | código e testes inalterados; `npm test` de novo: 3600 de 3601 verdes, a única falha é instável e fora do item (abaixo) |
+| CA11 | PASSOU | `npm run test:visual:docker -- -g "configuracoes-(organizacao\|modalidade\|faixa\|termos\|textos\|transferir)\|modalidades-aviso" --workers=2` sem `--update-snapshots`: 64 passaram, incluindo `modalidades-aviso` 1440 e 390 nos dois temas (a falha do CI da rodada de correção) |
+
+Comandos: `npm run lint`, `typecheck`, `build` limpos; `npm test` 302 de 303 arquivos (1 falha instável); visual acima 64 verdes. E2e `organizacao` não rodou de novo: nenhum código nem spec mudou desde a rodada 1 (7 verdes lá).
+Instáveis: `AccountPage.test.tsx > sessões (CA6, CA13) > carregando, erro com Tentar de novo e sessão expirada` ("Found multiple elements with the text: Carregando...") falhou 1 vez na suíte inteira e passou 3 de 3 execuções isoladas do arquivo (`--maxWorkers=2`); o item não toca `features/account`. Para o `maestro` registrar na issue de instabilidade (#724) ou abrir issue `técnica`.
+Achados: nenhum obrigatório.
