@@ -83,23 +83,23 @@ describe("TeachersPage", () => {
     expect(screen.queryByRole("button", { name: /^Unidade(?! ativa)/ })).toBeNull();
   });
 
-  it("#676 CA3, CA5: abrir e fechar o painel mantém o filtro, sem nova listagem; voltar fecha o painel e a lista continua", async () => {
+  it("#801 CA1: a ficha abre como tela (sem gaveta), mantém o filtro no endereço; \"Professores\" na trilha e voltar levam à lista com o filtro", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", undefined, "/professores?status=INACTIVE");
+    server.use(http.get("/api/v1/teachers/t2", () => HttpResponse.json({ ...all[1], bio: null, email: null, phone: null, classes: [], upcomingClasses: [], substitutions: [], lastAccessAt: null, management: { canChange: true, units: [] } })));
     const link = await screen.findByRole("link", { name: "João Pereira" });
-    const listed = calls.length;
     await user.click(link);
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "João Pereira", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("link", { name: "João Pereira" })).toBeNull();
     expect(currentLocation()).toMatchObject({ pathname: "/professores/t2", search: "?status=INACTIVE" });
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(within(screen.getByRole("navigation", { name: "Você está em" })).getByRole("link", { name: "Professores" }));
+    expect(await screen.findByRole("link", { name: "João Pereira" })).toBeInTheDocument();
     expect(currentLocation()).toMatchObject({ pathname: "/professores", search: "?status=INACTIVE" });
     await user.click(screen.getByRole("link", { name: "João Pereira" }));
-    await screen.findByRole("dialog");
+    await screen.findByRole("heading", { name: "João Pereira", level: 1 });
     act(() => history(-1));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByRole("link", { name: "João Pereira" })).toBeInTheDocument();
-    expect(calls).toHaveLength(listed);
+    expect(await screen.findByRole("link", { name: "João Pereira" })).toBeInTheDocument();
   });
 
   it("CA8: lista nome, modalidades, faixa, unidades, turmas e situação; iniciais sem foto", async () => {
@@ -151,7 +151,7 @@ describe("TeachersPage", () => {
     const row = link.closest("tr")!;
     expect(within(row).getByText("Convite enviado")).toBeInTheDocument();
     await user.click(within(row).getByText("Centro"));
-    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 1 })).toBeInTheDocument();
   });
 
   it("CA6: avatar de 32 px e ponto da modalidade na linha", async () => {
@@ -166,7 +166,8 @@ describe("TeachersPage", () => {
     setup();
     server.use(http.get("/api/v1/teachers/t1", () => HttpResponse.json({ ...all[0], bio: null, email: null, phone: null, classes: [], upcomingClasses: [], substitutions: [], lastAccessAt: null, management: { canChange: true, units: [] } })));
     await user.click(await screen.findByRole("link", { name: "Ana Souza" }));
-    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 1 })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Turmas e aulas" }));
     expect(screen.getByText("Nenhuma turma ainda.")).toBeInTheDocument();
   });
 
@@ -285,6 +286,6 @@ describe("TeachersPage · celular", () => {
     expect(within(card).getByText("Ativo")).toBeInTheDocument();
     expect(within(card).queryByRole("link", { name: "Ana Souza" })).toBeNull();
     await user.click(within(card).getByRole("link", { name: "Ver Ana Souza" }));
-    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 1 })).toBeInTheDocument();
   });
 });

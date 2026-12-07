@@ -390,6 +390,34 @@ describe("LessonPanelPage", () => {
       expect(within(notice).getByRole("combobox", { name: "Turma" })).toHaveValue("c1");
     });
 
+    it("CA11 (issue 801): Editar, Corrigir e Cancelar aula abrem sozinhas (um só dialog, sem gaveta por baixo) e a gaveta volta ao fechar; o aviso da turma também", async () => {
+      const user = userEvent.setup();
+      setup();
+      stubTeachers();
+      stateful(detail({ substitute: true, head: teachers[0], teacher: teachers[1] }));
+      await ready();
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      for (const name of ["Editar aula", "Cancelar aula"]) {
+        await user.click(screen.getByRole("button", { name }));
+        const dialog = await screen.findByRole("dialog", { name });
+        expect(screen.getAllByRole("dialog")).toEqual([dialog]);
+        // Fora do DOM, não só escondida pelo modal: o botão da gaveta não existe nem para a árvore oculta.
+        expect(screen.queryByRole("button", { name: "Avisar turma", hidden: true })).toBeNull();
+        await user.click(within(dialog).getByRole("button", { name: "Fechar" }));
+        await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+        expect(screen.getByRole("button", { name: "Editar aula" })).toBeInTheDocument();
+      }
+      await user.click(screen.getByRole("button", { name: "Editar aula" }));
+      const edit = await screen.findByRole("dialog", { name: "Editar aula" });
+      await screen.findByRole("option", { name: "João Pereira" });
+      await user.selectOptions(within(edit).getByLabelText("Professor da aula"), "t2");
+      await user.click(within(edit).getByRole("switch", { name: "Avisar a turma" }));
+      await user.click(within(edit).getByRole("button", { name: "Salvar aula" }));
+      const notice = await screen.findByRole("dialog", { name: "Avisar turma" }, { timeout: 5000 });
+      expect(screen.getAllByRole("dialog")).toEqual([notice]);
+      expect(screen.queryByRole("button", { name: "Editar aula", hidden: true })).toBeNull();
+    });
+
     it("CA10: editar sem Avisar a turma só salva", async () => {
       const user = userEvent.setup();
       setup();

@@ -218,8 +218,9 @@ export const casos: Caso[] = [
   { nome: "configuracoes-modalidades-graduacao-nivel", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Jiu-Jitsu" }, { clicar: "Azul" }] }, // issue 633: o editor com a linha do Azul aberta
   { nome: "configuracoes-modalidades-pedido", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Não achei minha modalidade" }] }, // D7: o canvas não desenha esta janela; o caso só guarda a referência do teste visual
   { nome: "configuracoes-faixa-nova", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }] }, // #486: o canvas ConfigFaixas não desenha esta janela (só a lista), como na modalidades-pedido; o caso só guarda a referência do teste visual
-  { nome: "professor-novo", rota: "/professores", perfil: ana, passos: [{ clicar: "Novo professor" }] },
-  { nome: "professor-painel", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana },
+  { nome: "professor-novo", rota: "/professores/novo", perfil: ana }, // issue 801: modelo Formulário em tela (era janela)
+  { nome: "professor-painel", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana }, // issue 801: ficha em tela, aba Resumo
+  { nome: "professor-painel-turmas", rota: "/professores/00000000-0000-0000-0000-000000000501?aba=turmas", perfil: ana }, // issue 801: aba Turmas e aulas; sem canvas
   { nome: "professor-painel-gestao-ligar", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Unidade Centro: também faz gestão nesta unidade", papel: "switch" }] }, // issue 790: RN-ACE-27, a janela de ligar com o custo; sem canvas
   { nome: "professor-inativar", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana, passos: [{ clicar: "Inativar" }] },
   { nome: "professor-remover-acesso", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Remover acesso" }] }, // #610: sem canvas (a janela nasceu depois do desenho; segue a especificação e os componentes base, D-610)
@@ -227,10 +228,12 @@ export const casos: Caso[] = [
   { nome: "professor-editar", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana }, // issue 660: modelo Formulário, sem canvas
   { nome: "portal-revogar-imagem", rota: "/portal/minhas-informacoes", perfil: aluno, passos: [{ clicar: "Termos e uso de imagem", seExistir: true }, { clicar: "Revogar" }], informacoesCanvas: true },
   { nome: "turma-desativar", rota: "/turmas/00000000-0000-0000-0000-000000000602", perfil: ana, passos: [{ clicar: "Desativar" }] },
-  { nome: "turma-nova", rota: "/turmas", perfil: ana, passos: [{ clicar: "Nova turma" }] },
-  { nome: "turma-editar", rota: "/turmas/00000000-0000-0000-0000-000000000601", perfil: ana, passos: [{ clicar: "Editar" }, { preencher: ["Término de Segunda-feira", "21:00"] }] },
-  { nome: "turma-titular-inativo", rota: "/turmas/00000000-0000-0000-0000-000000000607", perfil: ana, titularInativo: true, passos: [{ clicar: "Editar" }] },
+  // issue 801: Nova turma e Editar turma são telas (modelo Formulário); a ficha da turma é tela com abas.
+  { nome: "turma-nova", rota: "/turmas/nova", perfil: ana },
+  { nome: "turma-editar", rota: "/turmas/00000000-0000-0000-0000-000000000601/editar", perfil: ana, passos: [{ preencher: ["Término de Segunda-feira", "21:00"] }] },
+  { nome: "turma-titular-inativo", rota: "/turmas/00000000-0000-0000-0000-000000000607/editar", perfil: ana, titularInativo: true },
   { nome: "turma-painel", rota: "/turmas/00000000-0000-0000-0000-000000000601", perfil: ana },
+  { nome: "turma-painel-alunos", rota: "/turmas/00000000-0000-0000-0000-000000000601?aba=alunos", perfil: ana }, // sem canvas
   { nome: "agenda-aula-avulsa", rota: "/agenda", perfil: ana, passos: [{ clicar: "Nova aula avulsa" }] },
   // Janelas da aula (#473). Hoje no teste é 29/10/2026: a futura é a de segunda, 02/11; a concluída, a de quarta, 28/10; a cancelada, a da Judô Infantil de hoje. GMAulaPainel, GMAulaCancelar e GMAulaEditar têm 360 px (D5 da #435).
   { nome: "aula-cancelar", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, passos: [{ clicar: "Cancelar aula" }] },

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { Plus } from "lucide-react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
 import { RowCard } from "@/components/query/RowCard";
 import { ListPage } from "@/components/query/ListPage";
@@ -12,13 +12,12 @@ import { ModalityDot } from "@/components/ui/modality-dot";
 import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { TeacherTabs, useTeacherSections } from "./TeacherFilters";
-import { TeacherFormDialog } from "./TeacherFormDialog";
 import { fetchTeachers, type Teacher } from "./useTeachers";
 import { PageHeader } from "@/components/ui/page-header";
+import { hrefOf } from "@/routes";
 
 // Faixa por modalidade com nível ("Faixa roxa · 2 graus"); sem nível a coluna mostra o traço.
 const belts = (t: TFunction, r: Teacher) => {
@@ -115,12 +114,10 @@ const card = (t: TFunction, search: string) => (r: Teacher) => (
 function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const toast = useToast();
   const { search } = useLocation();
   // A unidade vem do seletor do topo (RNF-58); a identidade de fetchPage muda só quando ela muda.
   const { unitId, all: allUnits } = useSelectedUnit();
   const fetchPage = useCallback((q: Query) => fetchTeachers(q, unitId), [unitId]);
-  const [creating, setCreating] = useState(false);
   const sections = useTeacherSections(allUnits);
   const { permissions } = usePermissions();
   const canWrite = !!permissions && permissions.TEACHERS !== "NONE";
@@ -129,9 +126,11 @@ function Content() {
       title={t("teachers.title")}
       actions={
         canWrite && (
-          <Button className="min-h-11" onClick={() => setCreating(true)}>
-            <Plus aria-hidden="true" />
-            {t("teachers.form.newButton")}
+          <Button asChild className="min-h-11">
+            <Link to={hrefOf("teacherNew") + search}>
+              <Plus aria-hidden="true" />
+              {t("teachers.form.newButton")}
+            </Link>
           </Button>
         )
       }
@@ -152,24 +151,9 @@ function Content() {
         sections={sections}
         tabs={(p) => <TeacherTabs get={p.get} set={p.set} counts={p.counts} />}
       />
-      <TeacherFormDialog
-        open={creating}
-        onClose={() => setCreating(false)}
-        onSaved={(saved) => {
-          toast.success(t("teachers.form.created"));
-          void navigate(`/professores/${saved.id}`);
-        }}
-      />
     </div>
   );
 }
 
-// RF-PRO-01 e RF-PRO-03: lista (o `<Outlet />` recebe a gaveta do painel, rota-filha) com "Novo professor"; a barreira de dados é o servidor (403 vira "sem permissão" na própria lista).
-export function TeachersPage() {
-  return (
-    <>
-      <Content />
-      <Outlet />
-    </>
-  );
-}
+// RF-PRO-01 e RF-PRO-03: lista com "Novo professor" (tela); a ficha é tela irmã (RNF-59). A barreira de dados é o servidor (403 vira "sem permissão" na própria lista).
+export const TeachersPage = Content;

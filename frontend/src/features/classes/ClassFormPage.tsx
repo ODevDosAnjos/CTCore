@@ -1,21 +1,26 @@
 import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { Link2, Plus, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { NumberField } from "@/components/fields/fields";
 import { LastChange } from "@/components/LastChange";
-import { Modal } from "@/components/Modal";
-import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { useScreenTrail } from "@/components/layout/screenTrail";
+import { listSearch, useListTo } from "@/components/query/useListTo";
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Input, Select } from "@/components/ui/field";
+import { FormFooter } from "@/components/ui/form-footer";
+import { PageHeader } from "@/components/ui/page-header";
+import { useToast } from "@/components/ui/toast";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
 import { LIMITS } from "@/lib/limits";
 import { classNameText, holidaysOn, VARIATIONS } from "./classText";
-import { createClass, updateClass, useClassOptions, type ClassDetail, type ClassInput, type ClassOptions } from "./useClasses";
+import { hrefOf } from "@/routes";
+import { createClass, updateClass, useClass, useClassOptions, type ClassDetail, type ClassInput, type ClassOptions } from "./useClasses";
 
 type FieldName = "unit" | "variation" | "modality" | "ageRange" | "schedule" | "capacity" | "head" | "assistants" | "link" | "form";
 type Errors = Partial<Record<FieldName, string>>;
@@ -25,26 +30,62 @@ const FIELD: Record<string, FieldName> = { unitId: "unit", variation: "variation
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 const FORM_ID = "class-form";
 
-// RF-TUR-03: criação (sem `klass`) e edição da turma. O servidor reconfere tudo (alcance, unicidade do nome, titular ativo).
-export function ClassFormDialog({ open, klass, onClose, onSaved }: { open: boolean; klass?: ClassDetail; onClose: () => void; onSaved: (saved: ClassDetail) => void }) {
-  const { t } = useTranslation();
-  const loaded = useClassOptions(open);
-  const [footer, setFooter] = useState<HTMLElement | null>(null);
-  if (!open) return null;
+// RF-TUR-03 e RNF-59: criação (sem `klass`) e edição da turma como tela (modelo Formulário), com trilha e Salvar e Cancelar fixos.
+// O servidor reconfere tudo (alcance, unicidade do nome, titular ativo).
+function FormScreen({ klass, onClose, onSaved }: { klass?: ClassDetail; onClose: () => void; onSaved: (saved: ClassDetail) => void }) {
+  const loaded = useClassOptions(true);
   return (
-    <Modal
-      open
-      size="lg"
-      scrim="canvas"
-      onOpenChange={(o) => !o && onClose()}
-      title={t(klass ? "classes.form.editTitle" : "classes.form.newTitle")}
-      footer={loaded.options ? <div ref={setFooter} className="flex flex-1 flex-wrap items-center justify-between gap-2" /> : undefined}
-    >
+    <>
       {loaded.status === "loading" && <LoadingState />}
       {loaded.status === "forbidden" && <ForbiddenState />}
       {loaded.status === "error" && <ErrorState onRetry={loaded.retry} />}
-      {loaded.options && <Form key={klass?.id ?? "new"} options={loaded.options} klass={klass} footer={footer} onClose={onClose} onSaved={onSaved} />}
-    </Modal>
+      {loaded.options && <Form key={klass?.id ?? "new"} options={loaded.options} klass={klass} onClose={onClose} onSaved={onSaved} />}
+    </>
+  );
+}
+
+// "Nova turma": cancelar volta à lista; salvar abre a ficha da turma nova, trocando o passo da lista (o formulário chama onClose e depois onSaved).
+export function ClassNewPage() {
+  const { t } = useTranslation();
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const list = useListTo("/turmas");
+  useScreenTrail({ list, parts: [{ label: t("classes.new.title") }] });
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader title={t("classes.new.title")} />
+      <FormScreen
+        onClose={() => void navigate(list)}
+        onSaved={(saved) => {
+          toast.success(t("classes.form.created"));
+          void navigate(hrefOf("classPanel", { id: saved.id }) + listSearch(search), { replace: true });
+        }}
+      />
+    </div>
+  );
+}
+
+// "Editar turma": cancelar e salvar voltam à ficha da turma, com a consulta da lista.
+export function ClassEditPage() {
+  const { t } = useTranslation();
+  const { id = "" } = useParams();
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const loaded = useClass(id);
+  const list = useListTo("/turmas");
+  const panel = hrefOf("classPanel", { id }) + listSearch(search);
+  useScreenTrail({ list, parts: [{ label: loaded.klass?.name ?? t("classes.panel.eyebrow"), to: panel }, { label: t("classes.edit.title") }] });
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader title={t("classes.edit.title")} />
+      {loaded.status === "loading" && <LoadingState />}
+      {loaded.status === "forbidden" && <ForbiddenState />}
+      {loaded.status === "notFound" && <EmptyState title={t("classes.panel.notFoundTitle")} text={t("classes.panel.notFoundText")} />}
+      {loaded.status === "error" && <ErrorState onRetry={loaded.retry} />}
+      {loaded.klass && <FormScreen klass={loaded.klass} onClose={() => void navigate(panel)} onSaved={() => toast.success(t("classes.form.saved"))} />}
+    </div>
   );
 }
 
@@ -52,7 +93,7 @@ let rowKey = 0;
 const initialRows = (klass?: ClassDetail): Row[] => (klass?.schedule ?? []).map((s) => ({ key: ++rowKey, weekday: s.weekday, from: s.startsAt, to: s.endsAt }));
 const byDay = (rows: Row[]) => [...rows].sort((a, b) => a.weekday - b.weekday).map((r) => ({ weekday: r.weekday, startsAt: r.from, endsAt: r.to }));
 
-function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOptions; klass?: ClassDetail; footer: HTMLElement | null; onClose: () => void; onSaved: (saved: ClassDetail) => void }) {
+function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; klass?: ClassDetail; onClose: () => void; onSaved: (saved: ClassDetail) => void }) {
   const { t } = useTranslation();
   const scope = useUnitScope();
   // Na criação a unidade vem do escopo da barra; o campo só aparece com "todas" (ou escopo fora das opções).
@@ -402,21 +443,19 @@ function Form({ options, klass, footer, onClose, onSaved }: { options: ClassOpti
         )}
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>
-      {footer &&
-        createPortal(
-          <>
-            {klass ? <LastChange value={klass.lastChange} /> : <span />}
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" className="min-h-11" onClick={onClose} disabled={busy}>
-                {t("common.cancel")}
-              </Button>
-              <Button type="submit" form={FORM_ID} className="min-h-11" loading={busy}>
-                {t("classes.form.save")}
-              </Button>
-            </div>
-          </>,
-          footer,
+      <FormFooter>
+        {klass && (
+          <div className="mr-auto">
+            <LastChange value={klass.lastChange} />
+          </div>
         )}
+        <Button type="button" variant="ghost" className="min-h-11" onClick={onClose} disabled={busy}>
+          {t("common.cancel")}
+        </Button>
+        <Button type="submit" form={FORM_ID} className="min-h-11" loading={busy}>
+          {t("classes.form.save")}
+        </Button>
+      </FormFooter>
     </>
   );
 }

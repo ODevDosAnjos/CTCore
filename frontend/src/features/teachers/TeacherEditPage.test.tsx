@@ -46,7 +46,7 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     await user.clear(name);
     await user.type(name, "Ana Maria");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
-    expect(await screen.findByRole("heading", { name: "Ana Maria", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Maria", level: 1 })).toBeInTheDocument();
     expect(screen.getByTestId("where").textContent).toBe("/professores/t1?pagina=2&status=ACTIVE");
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Dados salvos.");
     expect(sent[0]).toMatchObject({ method: "PUT", body: { name: "Ana Maria", unitIds: ["u1"], modalities: [{ modalityId: "m1", levelId: "l2", degree: 3 }] } });
@@ -57,7 +57,7 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     setup({ path: `${EDIT}?pagina=2` });
     await screen.findByLabelText("Nome completo *");
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
-    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 1 })).toBeInTheDocument();
     expect(screen.getByTestId("where").textContent).toBe("/professores/t1?pagina=2");
     expect(sent).toEqual([]);
   });
@@ -122,7 +122,7 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     );
     await user.click(toggle);
     await user.click(screen.getByRole("button", { name: "Salvar e enviar convite" }));
-    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 1 })).toBeInTheDocument();
     expect(sent.map((c) => c.url)).toEqual(["/teachers/t1", "/teachers/t1/access"]);
     expect(sent[1].body).toEqual({ unitIds: ["u1"] });
   });
@@ -140,7 +140,7 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     await user.click(screen.getByRole("button", { name: "Salvar e enviar convite" }));
     expect(await screen.findByText("O cadastro foi salvo, mas o convite não foi enviado.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Souza", level: 1 })).toBeInTheDocument();
     expect(sent.filter((c) => c.method === "PUT")).toHaveLength(1);
     expect(calls).toBe(2);
   });
@@ -156,7 +156,7 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "Enviar convite ao salvar" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Salvar" }));
-    await screen.findByRole("heading", { name: "Ana Souza", level: 2 });
+    await screen.findByRole("heading", { name: "Ana Souza", level: 1 });
     expect(sent.map((c) => c.url)).toEqual(["/teachers/t1"]);
   });
 

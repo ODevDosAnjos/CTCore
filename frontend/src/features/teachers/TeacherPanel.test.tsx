@@ -85,7 +85,8 @@ function setup(get: () => Response | Promise<Response> = () => HttpResponse.json
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Ana Souza", level: 2 });
+const ready = () => screen.findByRole("heading", { name: "Ana Souza", level: 1 });
+const TURMAS = "/professores/t1?aba=turmas";
 
 describe("TeacherPanel (RF-PRO-02)", () => {
   it("CA9: mostra cabeçalho, apresentação, contato, graduação, unidades, vazios de turmas e aulas e a situação do acesso", async () => {
@@ -98,9 +99,39 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(screen.getByText("(11) 91234-5678")).toBeInTheDocument();
     expect(screen.getByText("Faixa Roxa · 2 graus")).toBeInTheDocument();
     expect(screen.getByText(/Professor · Centro, Norte · sem acesso/)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Resumo", selected: true })).toBeInTheDocument();
+  });
+
+  it("CA3 (issue 801): Turmas e aulas é a segunda aba; vazios de turmas e aulas; a aba fica no endereço; aba inválida vale Resumo", async () => {
+    const user = userEvent.setup();
+    setup();
+    await ready();
+    expect(screen.queryByText("Nenhuma turma ainda.")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Turmas e aulas" }));
+    expect(screen.getByTestId("where").textContent).toBe("/professores/t1?aba=turmas");
     expect(screen.getByText("Nenhuma turma ainda.")).toBeInTheDocument();
     expect(screen.getByText("Nenhuma aula agendada.")).toBeInTheDocument();
-    
+    expect(screen.queryByText("Faixa preta.")).toBeNull();
+  });
+
+  it("CA3 (issue 801): abrir com ?aba=turmas mostra Turmas e aulas; ?aba=xyz mostra o Resumo", async () => {
+    const { unmount } = setup(undefined, "COORDINATOR", TURMAS);
+    await ready();
+    expect(screen.getByRole("tab", { name: "Turmas e aulas", selected: true })).toBeInTheDocument();
+    unmount();
+    setup(undefined, "COORDINATOR", "/professores/t1?aba=xyz");
+    await ready();
+    expect(screen.getByRole("tab", { name: "Resumo", selected: true })).toBeInTheDocument();
+    expect(screen.getByText("Faixa preta.")).toBeInTheDocument();
+  });
+
+  it("CA1 (issue 801): é tela em /professores/:id, sem gaveta, com a trilha e o link da lista com a consulta", async () => {
+    setup(undefined, "COORDINATOR", "/professores/t1?pagina=2&status=ACTIVE&aba=turmas");
+    await ready();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const trail = screen.getByRole("navigation", { name: "Você está em" });
+    await waitFor(() => expect(within(trail).getByText("Ana Souza")).toHaveAttribute("aria-current", "page"));
+    expect(within(trail).getByRole("link", { name: "Professores" })).toHaveAttribute("href", "/professores?pagina=2&status=ACTIVE");
   });
 
   it("CA9: Editar e Inativar ativos; foto aparece quando há URL; WhatsApp só com telefone", async () => {
@@ -123,7 +154,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
   });
 
   it("CA9: sem telefone não há WhatsApp; turmas e próximas aulas listam o que vier", async () => {
-    setup(() => HttpResponse.json(detail({ phone: null, classes: [{ id: "c1", name: "Jiu-Jitsu Noite", role: "HEAD", modalityId: "m1", unitName: "Centro", schedule: [] }], upcomingClasses: [{ classId: "c1", name: "Jiu-Jitsu Noite", startsAt: "2026-10-20T22:00:00Z" }] })));
+    setup(() => HttpResponse.json(detail({ phone: null, classes: [{ id: "c1", name: "Jiu-Jitsu Noite", role: "HEAD", modalityId: "m1", unitName: "Centro", schedule: [] }], upcomingClasses: [{ classId: "c1", name: "Jiu-Jitsu Noite", startsAt: "2026-10-20T22:00:00Z" }] })), "COORDINATOR", TURMAS);
     await ready();
     expect(screen.queryByRole("link", { name: "Abrir conversa no WhatsApp" })).toBeNull();
     expect(screen.getByText("Jiu-Jitsu Noite")).toBeInTheDocument();
@@ -140,12 +171,14 @@ describe("TeacherPanel (RF-PRO-02)", () => {
         }),
       ),
     );
+    const user = userEvent.setup();
     await ready();
+    expect(screen.getByText("Não aparece no diretório")).toBeInTheDocument();
+    expect(screen.queryByText("No diretório")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Turmas e aulas" }));
     expect(screen.getByText("Seg, Qua e Sex 19h30")).toBeInTheDocument();
     expect(screen.getByText("Substituto")).toBeInTheDocument();
     expect(screen.getByText("Substituição")).toBeInTheDocument();
-    expect(screen.getByText("Não aparece no diretório")).toBeInTheDocument();
-    expect(screen.queryByText("No diretório")).toBeNull();
   });
 
   it.each([
@@ -234,7 +267,8 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     unmount();
     setup(() => HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 }));
     expect(await screen.findByText("Professor não encontrado")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Voltar aos professores" })).toHaveAttribute("href", "/professores");
+    expect(within(screen.getByRole("navigation", { name: "Você está em" })).getByRole("link", { name: "Professores" })).toHaveAttribute("href", "/professores");
+    expect(within(screen.getByRole("navigation", { name: "Você está em" })).getByText("Professor")).toHaveAttribute("aria-current", "page");
   });
 
   it.each([

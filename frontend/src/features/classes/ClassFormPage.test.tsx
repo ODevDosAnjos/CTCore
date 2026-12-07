@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
@@ -49,6 +49,12 @@ const detail = (over: Partial<ClassDetail> = {}): ClassDetail => ({
 let sent: { method: string; url: string; body: Record<string, unknown> }[];
 let current: ClassDetail;
 
+// Endereço atual, para conferir para onde a tela navegou.
+function Where() {
+  const { pathname, search } = useLocation();
+  return <aside aria-label="endereço" data-testid="where">{pathname + search}</aside>;
+}
+
 function setup(opts: { role?: string; path?: string; klass?: ClassDetail; optionsResponse?: () => Response | Promise<Response>; single?: boolean } = {}) {
   const role = opts.role ?? "COORDINATOR";
   const path = opts.path ?? "/turmas";
@@ -79,6 +85,7 @@ function setup(opts: { role?: string; path?: string; klass?: ClassDetail; option
   return render(
     <ThemeProvider>
       <MemoryRouter initialEntries={[path]}>
+        <Where />
         <SessionProvider>
           <App />
         </SessionProvider>
@@ -87,18 +94,22 @@ function setup(opts: { role?: string; path?: string; klass?: ClassDetail; option
   );
 }
 
+// RNF-59 (issue 801): Nova turma e Editar turma são telas; o "dialog" dos testes antigos é o corpo da página.
 const openNew = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole("button", { name: "Nova turma" }));
-  return screen.findByRole("dialog", { name: "Nova turma" });
+  await user.click(await screen.findByRole("link", { name: "Nova turma" }));
+  await screen.findByRole("heading", { name: "Nova turma", level: 1 });
+  return document.body;
 };
 const openEdit = async (user: ReturnType<typeof userEvent.setup>) => {
   await screen.findByRole("heading", { name: current.name });
   await waitFor(() => expect(screen.getByRole("button", { name: "Editar" })).toBeEnabled());
   await user.click(screen.getByRole("button", { name: "Editar" }));
-  return screen.findByRole("dialog", { name: "Editar turma" });
+  await screen.findByRole("heading", { name: "Editar turma", level: 1 });
+  await screen.findByRole("button", { name: "Salvar turma" });
+  return document.body;
 };
 
-describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
+describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
   it("cria: exige unidade, modalidade, titular e um horário; envia o corpo do contrato e leva ao painel", async () => {
     const user = userEvent.setup();
     setup();
@@ -195,7 +206,7 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     expect(await within(dialog).findByText("Já existe uma turma ativa com este nome na unidade. Mude a faixa etária, a variação ou o horário. Nada foi alterado.")).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Nova turma" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Nova turma", level: 1 })).toBeInTheDocument();
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
@@ -350,7 +361,35 @@ describe("ClassFormDialog (RF-TUR-03, CA13)", () => {
   it("quem não tem CLASSES_MANAGE não vê Nova turma", async () => {
     setup({ role: "TEACHER" });
     await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
-    expect(screen.queryByRole("button", { name: "Nova turma" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Nova turma" })).toBeNull();
+  });
+
+  it("CA8 (issue 801): Nova turma é link para a tela com a consulta; a trilha tem Operação e Turmas; Cancelar volta à lista com a consulta sem gravar", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/turmas?pagina=2&status=ACTIVE" });
+    await user.click(await screen.findByRole("link", { name: "Nova turma" }));
+    await screen.findByRole("heading", { name: "Nova turma", level: 1 });
+    expect(screen.getByTestId("where").textContent).toBe("/turmas/nova?pagina=2&status=ACTIVE");
+    const trail = screen.getByRole("navigation", { name: "Você está em" });
+    expect(within(trail).getByRole("link", { name: "Turmas" })).toHaveAttribute("href", "/turmas?pagina=2&status=ACTIVE");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Cancelar" }));
+    expect(await screen.findByRole("heading", { name: "Turmas", level: 1 })).toBeInTheDocument();
+    expect(screen.getByTestId("where").textContent).toBe("/turmas?pagina=2&status=ACTIVE");
+    expect(sent).toEqual([]);
+  });
+
+  it("CA8 (issue 801): Editar turma tem a trilha até a ficha e Cancelar volta à ficha sem gravar", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/turmas/c1?pagina=2" });
+    await openEdit(user);
+    expect(screen.getByTestId("where").textContent).toBe("/turmas/c1/editar?pagina=2");
+    const trail = screen.getByRole("navigation", { name: "Você está em" });
+    await waitFor(() => expect(within(trail).getByRole("link", { name: "Jiu-Jitsu Adulto" })).toHaveAttribute("href", "/turmas/c1?pagina=2"));
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(await screen.findByRole("heading", { name: "Jiu-Jitsu Adulto", level: 1 })).toBeInTheDocument();
+    expect(screen.getByTestId("where").textContent).toBe("/turmas/c1?pagina=2");
+    expect(sent).toEqual([]);
   });
 
   it("Editar fica desativado em turma desativada", async () => {

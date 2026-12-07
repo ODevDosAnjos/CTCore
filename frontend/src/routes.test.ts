@@ -57,6 +57,25 @@ describe("mapa de rotas (CA4)", () => {
     expect(hrefOf("students")).toBe("/alunos");
   });
 
+  it("issue 801 CA12: só aula, cobrança e plano (consulta de um bloco, em gaveta) têm rota-mãe; os endereços novos não se confundem com :id", () => {
+    expect(routes.filter((r) => r.parent).map((r) => r.id).sort()).toEqual(["chargePanel", "lesson", "planPanel"]);
+    for (const [path, id] of [
+      ["/professores/novo", "teacherNew"],
+      ["/professores/t1", "teacherPanel"],
+      ["/professores/t1/editar", "teacherEdit"],
+      ["/turmas/nova", "classNew"],
+      ["/turmas/c1", "classPanel"],
+      ["/turmas/c1/editar", "classEdit"],
+      ["/agenda/aulas/3/alunos/4", "teacherRecord"],
+    ]) {
+      expect(findRoute(path)?.id, path).toBe(id);
+      expect(activeItemOf(findRoute(path))).toBe(id.startsWith("teacher") && id !== "teacherRecord" ? "teachers" : id.startsWith("class") ? "classes" : "agenda");
+    }
+    expect(findRoute("/professores/novo")?.trail).toBe("teachers.new.title");
+    expect(findRoute("/turmas/nova")?.trail).toBe("classes.new.title");
+    expect(findRoute("/turmas/c1/editar")?.trail).toBe("classes.edit.title");
+  });
+
   it("CA6: endereço que mudou tem redirecionamento no mapa", () => {
     expect(routeById("plansList").redirect).toBe("/planos");
     expect(routeById("staffUsers").redirect).toBe("/administradores");

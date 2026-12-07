@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
@@ -44,7 +44,13 @@ const detail = (over: Partial<ClassDetail> = {}): ClassDetail => ({
 
 let deactivated: number;
 
-function setup(get: () => Response | Promise<Response> = () => HttpResponse.json(detail()), role = "COORDINATOR") {
+// Endereço atual, para conferir para onde a tela navegou.
+function Where() {
+  const { pathname, search } = useLocation();
+  return <aside aria-label="endereço" data-testid="where">{pathname + search}</aside>;
+}
+
+function setup(get: () => Response | Promise<Response> = () => HttpResponse.json(detail()), role = "COORDINATOR", path = "/turmas/c1") {
   deactivated = 0;
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
@@ -54,7 +60,8 @@ function setup(get: () => Response | Promise<Response> = () => HttpResponse.json
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/turmas/c1"]}>
+      <MemoryRouter initialEntries={[path]}>
+        <Where />
         <SessionProvider>
           <App />
         </SessionProvider>
@@ -69,10 +76,11 @@ const ready = () => screen.findByRole("heading", { name: "Jiu-Jitsu Adulto" });
 const enabled = () => waitFor(() => expect(screen.getByRole("button", { name: "Desativar" })).toBeEnabled());
 
 describe("ClassPanel (RF-TUR-02)", () => {
-  it("CA6: a gaveta mostra selos, cabeçalho de três partes, professores, capacidade, grupo encurtado e vazios", async () => {
+  it("CA6: a ficha mostra selos, cabeçalho de três partes, professores, capacidade, grupo encurtado e vazios, em tela e sem gaveta", async () => {
     setup();
     await ready();
-    const dialog = screen.getByRole("dialog");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const dialog = document.body;
     expect(within(dialog).getByText("Jiu-Jitsu")).toBeInTheDocument();
     expect(within(dialog).queryByText(/Acima da capacidade/)).toBeNull();
     expect(within(dialog).getByText("Tijuca · Adulto · Seg e Qua · 19h–20h")).toBeInTheDocument();
@@ -80,21 +88,57 @@ describe("ClassPanel (RF-TUR-02)", () => {
     expect(within(dialog).getByText("30 · só avisa")).toBeInTheDocument();
     expect(within(dialog).getByText("chat.example.com/…Lp2A")).toBeInTheDocument();
     expect(within(dialog).getByText("Sem próxima aula")).toBeInTheDocument();
-    expect(within(dialog).getByText("Nenhum aluno ativo nesta turma.")).toBeInTheDocument();
     expect(within(dialog).getByRole("heading", { name: "Próxima aula", level: 2 })).toBeInTheDocument();
+    expect(within(dialog).queryByText("Nenhum aluno ativo nesta turma.")).toBeNull();
     expect(screen.getByRole("link", { name: "Abrir grupo" })).toHaveAttribute("href", "https://chat.example.com/invite/AbCdLp2A");
     expect(screen.getByRole("link", { name: "Abrir grupo" })).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("link", { name: "Abrir grupo" })).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
   });
 
+  it("CA7 (issue 801): Alunos é a segunda aba, com o vazio e o endereço; abrir com ?aba=alunos mostra a aba; ?aba=xyz mostra o Resumo", async () => {
+    const user = userEvent.setup();
+    const { unmount } = setup();
+    await ready();
+    expect(screen.getByRole("tab", { name: "Resumo", selected: true })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Alunos" }));
+    expect(screen.getByTestId("where").textContent).toBe("/turmas/c1?aba=alunos");
+    expect(screen.getByText("Nenhum aluno ativo nesta turma.")).toBeInTheDocument();
+    expect(screen.queryByText("Sem próxima aula")).toBeNull();
+    unmount();
+    const second = setup(undefined, "COORDINATOR", "/turmas/c1?aba=alunos");
+    await ready();
+    expect(screen.getByRole("tab", { name: "Alunos", selected: true })).toBeInTheDocument();
+    second.unmount();
+    setup(undefined, "COORDINATOR", "/turmas/c1?aba=xyz");
+    await ready();
+    expect(screen.getByRole("tab", { name: "Resumo", selected: true })).toBeInTheDocument();
+  });
+
+  it("CA6 (issue 801): a trilha é Operação › Turmas › Nome e \"Turmas\" volta à lista com a consulta, sem a aba", async () => {
+    setup(undefined, "COORDINATOR", "/turmas/c1?pagina=2&status=ACTIVE&aba=alunos");
+    await ready();
+    const trail = screen.getByRole("navigation", { name: "Você está em" });
+    await waitFor(() => expect(within(trail).getByText("Jiu-Jitsu Adulto")).toHaveAttribute("aria-current", "page"));
+    expect(within(trail).getByRole("link", { name: "Turmas" })).toHaveAttribute("href", "/turmas?pagina=2&status=ACTIVE");
+  });
+
+  it("CA6 (issue 801): Editar leva à tela de edição com a consulta e sem a aba", async () => {
+    const user = userEvent.setup();
+    setup(undefined, "COORDINATOR", "/turmas/c1?pagina=2&aba=alunos");
+    await ready();
+    await enabled();
+    await user.click(screen.getByRole("button", { name: "Editar" }));
+    expect(screen.getByTestId("where").textContent).toBe("/turmas/c1/editar?pagina=2");
+  });
+
   it("CA8: Ver alunos é link para a lista filtrada, também em turma desativada; Editar e Desativar estão ativos (CA13)", async () => {
-    setup();
+    setup(undefined, "COORDINATOR", "/turmas/c1?aba=alunos");
     await ready();
     expect(screen.getByRole("link", { name: "Ver todos os alunos" })).toHaveAttribute("href", "/alunos?classId=c1");
     await enabled();
     cleanup();
-    setup(() => HttpResponse.json(detail({ status: "INACTIVE" })));
+    setup(() => HttpResponse.json(detail({ status: "INACTIVE" })), "COORDINATOR", "/turmas/c1?aba=alunos");
     await ready();
     expect(screen.getByRole("link", { name: "Ver todos os alunos" })).toHaveAttribute("href", "/alunos?classId=c1");
   });
@@ -157,6 +201,7 @@ describe("ClassPanel (RF-TUR-02)", () => {
     );
     await ready();
     expect(screen.getByText("Hoje, 19h30 · Rafael Duarte")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Alunos" }));
     expect(screen.getByText("11 na turma principal · 1 como outro horário")).toBeInTheDocument();
     const items = screen.getAllByRole("listitem");
     const bia = items.find((li) => /Bia Lima/.test(li.textContent ?? ""))!;
@@ -186,7 +231,7 @@ describe("ClassPanel (RF-TUR-02)", () => {
   it("CA8: turma desativada tem selo e Desativar desativado", async () => {
     setup(() => HttpResponse.json(detail({ status: "INACTIVE", deactivation: { allowed: false, blockingStudents: 0, blockingList: [] } })));
     await ready();
-    expect(within(screen.getAllByRole("dialog")[0]).getByText("Desativada")).toBeInTheDocument();
+    expect(screen.getByText("Desativada")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Desativar" })).toBeDisabled();
   });
 
@@ -209,7 +254,7 @@ describe("ClassPanel (RF-TUR-02)", () => {
     await waitFor(() => expect(deactivated).toBe(1));
     expect(await screen.findByText("Turma desativada.")).toBeInTheDocument();
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Turma desativada.");
-    expect(within(screen.getAllByRole("dialog")[0]).getByText("Desativada")).toBeInTheDocument();
+    expect(await screen.findByText("Desativada")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Desativar" })).toBeDisabled();
   });
 

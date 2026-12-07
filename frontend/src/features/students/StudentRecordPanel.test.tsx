@@ -100,8 +100,12 @@ function setup(path = "/alunos", opts: { record?: () => Response | Promise<Respo
   );
 }
 
-// Visão do Professor: painel sobre a agenda (D4 da issue 788).
-const panel = () => screen.findByRole("dialog", { name: "Ficha do aluno" });
+// Visão do Professor: tela irmã da agenda, sem janela nem gaveta (RNF-59, issue 801).
+const panel = async () => {
+  await screen.findByRole("link", { name: "Voltar para a aula" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  return document.body;
+};
 // Ficha da gestão: tela na moldura, sem janela (RNF-59).
 const ficha = async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -336,14 +340,13 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).queryByText("Em dia")).toBeNull();
   });
 
-  it("472 CA14: a ficha do Professor abre em gaveta sobre a agenda, que continua visível atrás", async () => {
-    setup("/agenda/aulas/les1/alunos/s1", { role: "TEACHER" });
-    const dialog = await panel();
-    await within(dialog).findByText(/Visão do Professor/);
-    expect(screen.getByRole("heading", { name: "Agenda", level: 1, hidden: true })).toBeInTheDocument();
-    // Issue 788: no painel o nome não vira título, para a Visão do Professor não mudar de visual.
-    expect(await within(dialog).findByText("Ana Souza", { selector: "p" })).toBeInTheDocument();
-    expect(within(dialog).queryByRole("heading", { name: "Ana Souza" })).toBeNull();
+  it("801 CA10: a ficha do Professor abre como tela (nome é o título), sem agenda por baixo e sem trilha, com Voltar para a aula", async () => {
+    setup("/agenda/aulas/les1/alunos/s1?semana=2026-03-09", { role: "TEACHER" });
+    const page = await panel();
+    await within(page).findByText(/Visão do Professor/);
+    expect(await within(page).findByRole("heading", { name: "Ana Souza", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Agenda", level: 1 })).toBeNull();
+    expect(screen.getByRole("link", { name: "Voltar para a aula" })).toHaveAttribute("href", "/agenda/aulas/les1?semana=2026-03-09");
   });
 
   it("443 CA3, CA5: a ficha do Professor abre pela aula, mostra a Visão do Professor e fecha de volta à aula; a gestão e o Professor em /alunos/:id não a abrem", async () => {
@@ -352,7 +355,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const dialog = await panel();
     expect(await within(dialog).findByText(/Visão do Professor/)).toBeInTheDocument();
     expect(within(dialog).queryByText("Em dia")).toBeNull();
-    await user.click(within(dialog).getByRole("button", { name: "Fechar" }));
+    await user.click(within(dialog).getByRole("link", { name: "Voltar para a aula" }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/agenda/aulas/les1"));
     cleanup();
     setup("/agenda/aulas/les1/alunos/s1", { role: "COORDINATOR" });

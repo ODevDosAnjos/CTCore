@@ -36,7 +36,7 @@ describe("TeacherForm (RN-PRO-03, RF-PRO-03, issue 660)", () => {
     expect(screen.getByLabelText("Nível em Jiu-Jitsu")).toHaveValue("l2");
     expect(within(screen.getByRole("group", { name: "Grau em Jiu-Jitsu" })).getByText("3º grau")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Salvar" }));
-    await screen.findByRole("heading", { name: "Ana Souza", level: 2 });
+    await screen.findByRole("heading", { name: "Ana Souza", level: 1 });
     expect(sent[0]).toMatchObject({ method: "PUT", body: { modalities: [{ modalityId: "m1", levelId: "l2", degree: 3 }] } });
   });
 
@@ -89,7 +89,7 @@ describe("TeacherForm (RN-PRO-03, RF-PRO-03, issue 660)", () => {
     for (const label of ["CEP", "Rua", "Número", "Bairro"]) await user.clear(screen.getByLabelText(label));
     await user.selectOptions(screen.getByLabelText("UF"), "");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
-    await screen.findByRole("heading", { name: "Ana Souza", level: 2 });
+    await screen.findByRole("heading", { name: "Ana Souza", level: 1 });
     expect(sent[0].body).toMatchObject({ cpf: null, postalCode: null, street: null, number: null, complement: null, district: null, city: null, state: null });
   });
 

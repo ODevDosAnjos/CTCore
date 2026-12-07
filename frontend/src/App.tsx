@@ -37,8 +37,10 @@ import { NewAnnouncementPage } from "@/features/announcements/NewAnnouncementPag
 import { TeachersPage } from "@/features/teachers/TeachersPage";
 import { TeacherPanel } from "@/features/teachers/TeacherPanel";
 import { TeacherEditPage } from "@/features/teachers/TeacherEditPage";
+import { TeacherNewPage } from "@/features/teachers/TeacherNewPage";
 import { ClassesPage } from "@/features/classes/ClassesPage";
 import { ClassPanel } from "@/features/classes/ClassPanel";
+import { ClassEditPage, ClassNewPage } from "@/features/classes/ClassFormPage";
 import { PlansPage } from "@/features/plans/PlansPage";
 import { PlanPanelPage } from "@/features/plans/PlanInspectDrawer";
 import { BenefitsPage } from "@/features/benefits/BenefitsPage";
@@ -94,12 +96,15 @@ const screens: Record<string, ReactNode> = {
   requests: <PortalRequestsPage />,
   teachers: <TeachersPage />,
   teacherPanel: <TeacherPanel />,
+  teacherNew: <TeacherNewPage />,
   teacherEdit: <TeacherEditPage />,
   agenda: <AgendaPage />,
   lesson: <LessonPanelPage />,
   teacherRecord: <TeacherRecordPage />,
   classes: <ClassesPage />,
   classPanel: <ClassPanel />,
+  classNew: <ClassNewPage />,
+  classEdit: <ClassEditPage />,
   noClassDays: <NoClassDaysPage />,
   collections: <ChargesPage />,
   chargePanel: <ChargePanelPage />,

@@ -33,7 +33,7 @@ test("@critical Coordenador dá acesso a um professor", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/professores");
   await page.getByRole("link", { name: "João Pereira" }).click(); // pelo roteador, sem recarregar
-  await expect(page.getByRole("heading", { name: "João Pereira", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "João Pereira", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Dar acesso" })).toBeVisible();
 
   await page.getByRole("button", { name: "Dar acesso" }).click();
@@ -56,17 +56,43 @@ test("@critical Coordenador cadastra um professor", async ({ page }) => {
   await open(page, "/professores");
   await expect(page.getByRole("heading", { name: "Professores", level: 1 })).toBeVisible();
 
-  await page.getByRole("button", { name: "Novo professor" }).click();
-  const dialog = page.getByRole("dialog", { name: "Novo professor" });
+  await page.getByRole("link", { name: "Novo professor" }).click(); // RNF-59: tela na moldura, não janela
+  await expect(page.getByRole("heading", { name: "Novo professor", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/professores\/novo$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Menu principal", includeHidden: true })).toBeAttached();
+  const dialog = page.locator("#teacher-form"); // a tela inteira tem outros textos iguais (seletor de unidade do topo)
   await dialog.getByLabel("Nome completo *").fill("Paula Nogueira");
   await dialog.getByLabel("E-mail *").fill("paula@exemplo.test");
   await dialog.getByLabel("Celular *").fill("11999990000");
   await dialog.getByText("Unidade Centro", { exact: true }).click(); // chip: a caixa fica oculta
   await dialog.getByText("Judô", { exact: true }).click();
-  await dialog.getByRole("button", { name: "Salvar e enviar convite" }).click();
+  await page.getByRole("button", { name: "Salvar e enviar convite" }).click();
 
-  await expect(page.getByRole("heading", { name: "Paula Nogueira", level: 2 })).toBeVisible();
-  await expect(page.getByRole("dialog").getByText("Judô", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Paula Nogueira", level: 1 })).toBeVisible();
+  await expect(page.getByText("Judô", { exact: true }).first()).toBeVisible();
+});
+
+// RNF-59, RNF-27 (issue 801): a ficha do professor é tela com a consulta da lista no endereço; a aba fica em ?aba=; a trilha volta à lista com a consulta.
+test("@critical Ficha do professor em tela, com aba no endereço e trilha de volta à lista", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/professores?status=ACTIVE");
+  await page.getByRole("link", { name: "Ana Souza" }).click();
+  await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/professores/${ANA_SOUZA}\\?status=ACTIVE$`));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Resumo", selected: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Turmas e aulas" }).click();
+  await expect(page).toHaveURL(/aba=turmas/);
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Turmas e aulas", selected: true })).toBeVisible();
+  await page.getByRole("navigation", { name: "Você está em" }).getByRole("link", { name: "Professores" }).click();
+  await expect(page.getByRole("heading", { name: "Professores", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/professores\?status=ACTIVE$/);
 });
 
 // RF-PRO-04 / RN-PRO-05: o Coordenador abre o painel de um professor ativo, inativa e vê a situação "Inativo".
@@ -78,7 +104,7 @@ test("@critical Coordenador inativa um professor", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/professores");
   await page.getByRole("link", { name: "João Pereira" }).click();
-  await expect(page.getByRole("heading", { name: "João Pereira", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "João Pereira", level: 1 })).toBeVisible();
 
   await page.getByRole("button", { name: "Inativar" }).click();
   const dialog = page.getByRole("dialog", { name: "Inativar João Pereira" });
@@ -115,6 +141,7 @@ test("Inativar professor a 360 px sem rolagem lateral", async ({ page }) => {
   await page.getByRole("link", { name: "João Pereira" }).click();
   await page.getByRole("button", { name: "Inativar" }).click();
   const dialog = page.getByRole("dialog", { name: "Inativar João Pereira" });
+  await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(dialog.getByRole("button", { name: "Inativar professor" })).toBeVisible();
   expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(360);
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
@@ -129,7 +156,7 @@ test("@critical Coordenador remove o acesso de um professor", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/professores");
   await page.getByRole("link", { name: "Ana Souza" }).click(); // pelo roteador, dentro da moldura
-  await expect(page.getByRole("heading", { name: "Ana Souza", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Menu principal", includeHidden: true })).toBeAttached(); // a gaveta abre dentro da moldura
 
   await page.getByRole("button", { name: "Remover acesso" }).click();
@@ -160,7 +187,7 @@ test("@critical Coordenador edita um professor", async ({ page }) => {
   }, JIU_JITSU);
   await open(page, "/professores");
   await page.getByRole("link", { name: "Ana Souza" }).click();
-  await expect(page.getByRole("heading", { name: "Ana Souza", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
 
   await page.getByRole("button", { name: "Editar" }).click();
   await expect(page).toHaveURL(new RegExp(`/professores/${ANA_SOUZA}/editar$`));
@@ -193,7 +220,7 @@ test("@critical Coordenador edita um professor", async ({ page }) => {
   await page.getByLabel("UF").selectOption("SP");
   await page.getByRole("button", { name: "Salvar" }).click();
 
-  await expect(page.getByRole("heading", { name: "Ana Souza", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/professores/${ANA_SOUZA}$`));
   await expect(page.getByTestId("toast-live").getByText("Dados salvos.")).toBeVisible();
 });
@@ -209,5 +236,24 @@ test("Editar professor a 360 px sem rolagem lateral", async ({ page }) => {
   await open(page, `/professores/${ANA_SOUZA}/editar`);
   await expect(page.getByRole("heading", { name: "Editar professor", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Salvar" })).toBeVisible();
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+});
+
+// Issue 801 CA13: a 360 px a ficha e o cadastro do professor, agora telas, não rolam para o lado e o rodapé do cadastro fica à vista.
+test("Ficha e Novo professor a 360 px sem rolagem lateral", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, `/professores/${ANA_SOUZA}`);
+  await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  await page.getByRole("tab", { name: "Turmas e aulas" }).click();
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  await open(page, "/professores/novo");
+  await expect(page.getByRole("heading", { name: "Novo professor", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancelar" })).toBeVisible();
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 });
