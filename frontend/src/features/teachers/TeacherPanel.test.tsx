@@ -2,7 +2,7 @@ import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
@@ -35,13 +35,27 @@ const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
   substitutions: [],
   lastAccessAt: null,
   access: "NONE",
+  cpf: null,
+  postalCode: null,
+  street: null,
+  number: null,
+  complement: null,
+  district: null,
+  city: null,
+  state: null,
   ...over,
 });
 
 let granted: unknown;
 let resent: number;
 
-function setup(get: () => Response | Promise<Response> = () => HttpResponse.json(detail()), role = "COORDINATOR") {
+// Endereço atual, para conferir para onde a tela navegou.
+function Where() {
+  const { pathname, search } = useLocation();
+  return <aside aria-label="endereço" data-testid="where">{pathname + search}</aside>;
+}
+
+function setup(get: () => Response | Promise<Response> = () => HttpResponse.json(detail()), role = "COORDINATOR", path = "/professores/t1") {
   granted = undefined;
   resent = 0;
   server.use(
@@ -60,7 +74,8 @@ function setup(get: () => Response | Promise<Response> = () => HttpResponse.json
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/professores/t1"]}>
+      <MemoryRouter initialEntries={[path]}>
+        <Where />
         <SessionProvider>
           <App />
         </SessionProvider>
@@ -95,6 +110,15 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(document.querySelector("img[src='https://files.example/f.png']")).not.toBeNull();
     expect(screen.queryByText("AS")).toBeNull();
     expect(screen.getByRole("link", { name: "Abrir conversa no WhatsApp" })).toHaveAttribute("href", expect.stringContaining("https://wa.me/55"));
+  });
+
+  it("CA7 (issue 660): Editar leva à tela de edição, com a consulta da lista e sem os parâmetros do painel", async () => {
+    const user = userEvent.setup();
+    setup(undefined, "COORDINATOR", "/professores/t1?pagina=2&status=ACTIVE&aba=turmas");
+    await ready();
+    await user.click(await screen.findByRole("button", { name: "Editar" }));
+    expect(screen.getByTestId("where").textContent).toBe("/professores/t1/editar?pagina=2&status=ACTIVE");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("CA9: sem telefone não há WhatsApp; turmas e próximas aulas listam o que vier", async () => {

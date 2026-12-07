@@ -1,6 +1,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { isStrongPassword } from "@/features/auth/PasswordRules";
 import { isValidCpf, isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits } from "@/components/fields/masks";
+import { STATES } from "@/components/fields/states";
 import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { className } from "@/features/classes/classText";
 import { mockPermissions } from "./permissions";
@@ -762,7 +763,9 @@ const initialTeachers = (): MockTeacher[] => [
 ];
 let mockTeachers = initialTeachers();
 // Contato e apresentação só saem no painel (RF-PRO-02, D2); a lista nunca os traz. João tem e-mail e ainda sem acesso; Marcos não tem e-mail.
-type TeacherContact = { bio: string | null; email: string | null; phone: string | null; consentDeclaredByManagement: boolean };
+// CPF e endereço (RN-PRO-04) também só saem no painel e nas respostas de POST e PUT; nulos quando não informados.
+type TeacherContact = { bio: string | null; email: string | null; phone: string | null; consentDeclaredByManagement: boolean } & Partial<TeacherPersonal>;
+const NO_PERSONAL = { cpf: null, postalCode: null, street: null, number: null, complement: null, district: null, city: null, state: null };
 const initialTeacherContacts = (): Record<string, TeacherContact> => ({
   "00000000-0000-0000-0000-000000000501": { bio: "Faixa preta, 15 anos de tatame.", email: "ana.souza@alfa.test", phone: "+55 11 98888-0001", consentDeclaredByManagement: true },
   "00000000-0000-0000-0000-000000000502": { bio: null, email: "joao.pereira@alfa.test", phone: "+55 11 98888-0002", consentDeclaredByManagement: false },
@@ -777,7 +780,7 @@ const teacherDetail = (t: MockTeacher) => {
     .filter((c) => c.status === "ACTIVE" && (c.head === id || c.assistants.includes(id)))
     .map((c) => ({ id: c.id, name: c.name, role: c.head === id ? "HEAD" : "ASSISTANT", modalityId: c.modalityId, unitName: units.find((u) => u.id === c.unitId)?.name ?? "", schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })) }));
   // Último acesso fixo para quem tem conta ativa; o simulado não gera aulas, então substituições e próximas aulas vêm vazias.
-  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null };
+  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null };
 };
 // Quem chama: 401 sem sessão, 403 sem TEACHERS, 404 fora do alcance (Administrador sem a unidade dele) ou inexistente.
 const teacherFor = (id: string) => {
@@ -1194,7 +1197,8 @@ const teacherOptions = () =>
       const g = graduationOf(m.id);
       return { id: m.id, name: m.name, graduationEnabled: g.enabled, levels: g.enabled ? g.levels.map(({ id, name, maxDegree }) => ({ id, name, maxDegree })) : [] };
     });
-type TeacherInput = { name?: string; email?: string | null; phone?: string | null; bio?: string | null; directoryConsent?: boolean; consentDeclaredByManagement?: boolean; unitIds?: string[]; modalities?: { modalityId?: string; levelId?: string | null; degree?: number | null }[] };
+type TeacherPersonal = { cpf: string | null; postalCode: string | null; street: string | null; number: string | null; complement: string | null; district: string | null; city: string | null; state: string | null };
+type TeacherInput = Partial<TeacherPersonal> & { name?: string; email?: string | null; phone?: string | null; bio?: string | null; directoryConsent?: boolean; consentDeclaredByManagement?: boolean; unitIds?: string[]; modalities?: { modalityId?: string; levelId?: string | null; degree?: number | null }[] };
 const teacherBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 // Devolve o cadastro validado ou a resposta de erro. `current` é o professor editado (null na criação): o Administrador mantém as unidades de fora do alcance dele.
 const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
@@ -1213,6 +1217,20 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
   const consent = b.directoryConsent === true;
   const declared = b.consentDeclaredByManagement === true;
   if (consent && !declared) return teacherBad("consentDeclaredByManagement", "declare que o professor autorizou");
+  const cpf = b.cpf?.trim() ? onlyDigits(b.cpf) : null;
+  if (cpf !== null && (cpf.length !== 11 || !isValidCpf(cpf))) return teacherBad("cpf", "CPF inválido");
+  // Endereço opcional, mas todo ou nada (só o complemento é opcional); o primeiro campo que falta dá o erro.
+  const text = (v: string | null | undefined) => v?.trim() || null;
+  const address = { postalCode: text(b.postalCode) === null ? null : onlyDigits(b.postalCode!), street: text(b.street), number: text(b.number), complement: text(b.complement), district: text(b.district), city: text(b.city), state: text(b.state)?.toUpperCase() ?? null };
+  if (Object.values(address).some((v) => v !== null)) {
+    for (const [field, max] of [["postalCode", 8], ["street", 120], ["number", 20], ["district", 80], ["city", 80], ["state", 2]] as const) {
+      const v = address[field];
+      if (v === null) return teacherBad(field, "obrigatório");
+      if (field === "postalCode" ? v.length !== 8 : v.length > max) return teacherBad(field, field === "postalCode" ? "CEP inválido" : `no máximo ${max} caracteres`);
+    }
+    if (!STATES.includes(address.state!)) return teacherBad("state", "UF inválida");
+    if ((address.complement?.length ?? 0) > 60) return teacherBad("complement", "no máximo 60 caracteres");
+  }
   const asked = [...new Set(b.unitIds ?? [])];
   if (asked.length === 0) return teacherBad("unitIds", "escolha ao menos uma unidade");
   if (activeRole() === "ADMINISTRATOR" && asked.some((id) => id !== ADMIN_UNIT)) return error(403, "FORBIDDEN", "Sem permissão.");
@@ -1237,7 +1255,7 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
   }
   const kept = activeRole() === "ADMINISTRATOR" ? (current?.units ?? []).filter((u) => u.id !== ADMIN_UNIT) : [];
   const chosen = [...kept, ...asked.map((id) => ({ id, name: units.find((u) => u.id === id)!.name }))].sort((a, c) => a.name.localeCompare(c.name));
-  return { name, directoryConsent: consent, modalities: modalities.sort((a, c) => a.name.localeCompare(c.name)), units: chosen, contact: { bio, email, phone, consentDeclaredByManagement: declared } };
+  return { name, directoryConsent: consent, modalities: modalities.sort((a, c) => a.name.localeCompare(c.name)), units: chosen, contact: { bio, email, phone, consentDeclaredByManagement: declared, cpf, ...address } };
 };
 
 // Alunos e responsáveis (RF-ALU-01), em memória: o Administrador (ADMIN_UNIT) só alcança os cadastrados na unidade dele (404 fora).

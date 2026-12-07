@@ -140,3 +140,74 @@ test("@critical Coordenador remove o acesso de um professor", async ({ page }) =
   await expect(page.getByRole("button", { name: "Dar acesso" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Remover acesso" })).toHaveCount(0);
 });
+
+const JIU_JITSU = "00000000-0000-0000-0000-000000000103";
+const ANA_SOUZA = "00000000-0000-0000-0000-000000000501";
+
+// RF-PRO-03, RN-PRO-03, RNF-59 (issue 660): o Coordenador edita o professor numa tela dentro da moldura, com trilha; a graduação some e volta
+// ao desmarcar e marcar de novo a modalidade; CPF e endereço opcionais; salvar volta ao painel.
+test("@critical Coordenador edita um professor", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  // O Jiu-Jitsu da organização de exemplo começa sem graduação: liga pela API simulada para a tela mostrar nível e grau.
+  await page.evaluate(async (id) => {
+    const put = (path: string, body: unknown) => fetch(`/api/v1/modalities/${id}/${path}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    await put("activation", { active: true });
+    await put("graduation", { enabled: true, requireOriginProof: false, levels: [{ name: "Branca", color: "#FFFFFF", maxDegree: 4 }, { name: "Roxa", color: "#800080", maxDegree: 4 }] });
+  }, JIU_JITSU);
+  await open(page, "/professores");
+  await page.getByRole("link", { name: "Ana Souza" }).click();
+  await expect(page.getByRole("heading", { name: "Ana Souza", level: 2 })).toBeVisible();
+
+  await page.getByRole("button", { name: "Editar" }).click();
+  await expect(page).toHaveURL(new RegExp(`/professores/${ANA_SOUZA}/editar$`));
+  await expect(page.getByRole("heading", { name: "Editar professor", level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Menu principal", includeHidden: true })).toBeAttached(); // dentro da moldura
+  const trail = page.getByRole("navigation", { name: "Você está em" });
+  await expect(trail.getByRole("link", { name: "Ana Souza" })).toBeVisible();
+  await expect(trail.getByText("Editar professor")).toHaveAttribute("aria-current", "page");
+  for (const name of ["Dados", "Modalidades e graduação", "Unidades", "Acesso"]) await expect(page.getByRole("region", { name })).toBeVisible();
+
+  const modalities = page.getByRole("region", { name: "Modalidades e graduação" });
+  await page.getByLabel("Nível em Jiu-Jitsu").selectOption({ label: "Roxa" });
+  const degree = page.getByRole("group", { name: "Grau em Jiu-Jitsu" });
+  await degree.getByRole("button", { name: "Aumentar grau" }).click();
+  await degree.getByRole("button", { name: "Aumentar grau" }).click();
+  await modalities.getByText("Jiu-Jitsu", { exact: true }).click(); // desmarca
+  await expect(page.getByLabel("Nível em Jiu-Jitsu")).toHaveCount(0);
+  await modalities.getByText("Jiu-Jitsu", { exact: true }).click(); // marca de novo
+  await expect(page.getByLabel("Nível em Jiu-Jitsu")).toHaveValue(/.+/);
+  await expect(page.getByLabel("Nível em Jiu-Jitsu").locator("option:checked")).toHaveText("Roxa");
+  await expect(page.getByRole("group", { name: "Grau em Jiu-Jitsu" }).getByText("2º grau")).toBeVisible();
+
+  await page.getByLabel("CPF (opcional)").fill("52998224725");
+  await page.getByLabel("CEP").fill("01310100");
+  await page.getByLabel("Rua").fill("Rua Fictícia");
+  await page.getByLabel("Número").fill("12");
+  await page.getByLabel("Bairro").fill("Centro");
+  await page.getByLabel("Cidade").fill("São Paulo");
+  await page.getByLabel("UF").selectOption("SP");
+  await page.getByRole("button", { name: "Salvar" }).click();
+
+  await expect(page.getByRole("heading", { name: "Ana Souza", level: 2 })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/professores/${ANA_SOUZA}$`));
+  await expect(page.getByTestId("toast-live").getByText("Dados salvos.")).toBeVisible();
+});
+
+// Issue 660 CA11: a 360 px a tela de edição não tem rolagem lateral e o rodapé fica à vista.
+test("Editar professor a 360 px sem rolagem lateral", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, `/professores/${ANA_SOUZA}/editar`);
+  await expect(page.getByRole("heading", { name: "Editar professor", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Salvar" })).toBeVisible();
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+});

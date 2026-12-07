@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams } from "react-router";
-import { useListTo } from "@/components/query/useListTo";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { listSearch, useListTo } from "@/components/query/useListTo";
+import { hrefOf } from "@/routes";
 import type { TFunction } from "i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { StatusBadge } from "@/components/ui/badge";
@@ -17,7 +18,6 @@ import { formatDateTime } from "@/lib/format";
 import { DeactivateTeacherDialog } from "./DeactivateTeacherDialog";
 import { GrantAccessDialog } from "./GrantAccessDialog";
 import { RemoveTeacherAccessDialog } from "./RemoveTeacherAccessDialog";
-import { TeacherFormDialog } from "./TeacherFormDialog";
 import { resendTeacherInvite, useTeacher, type TeacherDetail } from "./useTeachers";
 
 // Bloco plano do canvas: título em negrito e conteúdo, sem cartão.
@@ -66,7 +66,8 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
   const [granting, setGranting] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const navigate = useNavigate();
+  const { search } = useLocation();
   const { permissions } = usePermissions();
   const canWrite = !!permissions && permissions.TEACHERS !== "NONE";
   const toast = useToast();
@@ -96,7 +97,7 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
   const footer = (
     <div className="flex w-full flex-wrap items-center gap-2">
       {canWrite && (
-        <Button variant="secondary" className="min-h-11" onClick={() => setEditing(true)}>
+        <Button variant="secondary" className="min-h-11" onClick={() => void navigate(hrefOf("teacherEdit", { id: teacher.id }) + listSearch(search))}>
           {t("teachers.panel.edit")}
         </Button>
       )}
@@ -219,15 +220,6 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
             </ul>
           )}
         </Section>
-        <TeacherFormDialog
-          open={editing}
-          teacher={teacher}
-          onClose={() => setEditing(false)}
-          onSaved={() => {
-            toast.success(t("teachers.form.saved"));
-            void onRefresh();
-          }}
-        />
         <DeactivateTeacherDialog
           teacher={deactivating ? teacher : null}
           onClose={() => setDeactivating(false)}

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { CpfField, PhoneField } from "@/components/fields/fields";
 import { formatCep, isValidCpf, isValidPhone, onlyDigits } from "@/components/fields/masks";
+import { STATES } from "@/components/fields/states";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { listSearch, useListTo } from "@/components/query/useListTo";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -22,7 +23,6 @@ import { removeStudentPhoto, updateStudent, uploadStudentPhoto, useStudentDetail
 import type { StudentDetail, StudentRef, StudentUpdate } from "./types";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const STATES = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
 const GENDERS = ["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"];
 const REFERRALS = ["INSTAGRAM", "REFERRAL", "DIRECTORY", "WALK_BY", "OTHER"];
 const FIELDS = ["name", "birthDate", "cpf", "email", "phone", "postalCode", "street", "number", "district", "city", "state", "emergencyName", "emergencyRelationship", "emergencyPhone", "form"] as const;

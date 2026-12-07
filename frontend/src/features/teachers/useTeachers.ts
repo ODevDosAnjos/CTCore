@@ -52,8 +52,20 @@ export function useTeacherFilterOptions() {
   return options;
 }
 
+// CPF e endereço opcionais do professor (RF-PRO-03, RN-PRO-04): só a gestão os vê, no detalhe e nas respostas de POST e PUT.
+export interface TeacherPersonal {
+  cpf: string | null;
+  postalCode: string | null;
+  street: string | null;
+  number: string | null;
+  complement: string | null;
+  district: string | null;
+  city: string | null;
+  state: string | null;
+}
+
 // Espelha TeacherDetail do OpenAPI (RF-PRO-02). Contato só vem aqui; classes (titular e auxiliar) e upcomingClasses (aula avulsa com classId nulo) vêm da agenda.
-export interface TeacherDetail {
+export interface TeacherDetail extends TeacherPersonal {
   id: string;
   name: string;
   photoUrl: string | null;
@@ -102,7 +114,7 @@ export function useTeacher(id: string) {
 }
 
 // Espelham TeacherInput e TeacherOptions do OpenAPI (RF-PRO-03).
-export interface TeacherInput {
+export interface TeacherInput extends Partial<TeacherPersonal> {
   name: string;
   email: string | null;
   phone: string | null;

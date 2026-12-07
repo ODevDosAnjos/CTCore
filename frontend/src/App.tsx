@@ -36,6 +36,7 @@ import { AnnouncementsPage } from "@/features/announcements/AnnouncementsPage";
 import { NewAnnouncementPage } from "@/features/announcements/NewAnnouncementPage";
 import { TeachersPage } from "@/features/teachers/TeachersPage";
 import { TeacherPanel } from "@/features/teachers/TeacherPanel";
+import { TeacherEditPage } from "@/features/teachers/TeacherEditPage";
 import { ClassesPage } from "@/features/classes/ClassesPage";
 import { ClassPanel } from "@/features/classes/ClassPanel";
 import { PlansPage } from "@/features/plans/PlansPage";
@@ -109,6 +110,7 @@ const screens: Record<string, ReactNode> = {
   requests: <PortalRequestsPage />,
   teachers: <TeachersPage />,
   teacherPanel: <TeacherPanel />,
+  teacherEdit: <TeacherEditPage />,
   agenda: <AgendaPage />,
   lesson: <LessonPanelPage />,
   teacherRecord: <TeacherRecordPage />,

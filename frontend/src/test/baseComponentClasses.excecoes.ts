@@ -40,7 +40,7 @@ export const EXCECOES: Excecao[] = [
   { arquivo: "features/students/StudentEditPage.tsx", componente: "Select", classes: ["mt-1"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/students/StudentSimpleList.tsx", componente: "Badge", classes: ["ml-auto"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/students/StudentSimpleList.tsx", componente: "Button", classes: ["mt-1"], motivo: MOTIVO, issue: "817" },
-  { arquivo: "features/teachers/TeacherFormDialog.tsx", componente: "Textarea", classes: ["mt-1"], motivo: MOTIVO, issue: "817" },
+  { arquivo: "features/teachers/TeacherForm.tsx", componente: "Textarea", classes: ["mt-1"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/teachers/TeacherPanel.tsx", componente: "Button", classes: ["ml-auto"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/teachers/TeacherPanel.tsx", componente: "StatusBadge", classes: ["mr-2"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/terms/TermsTab.tsx", componente: "Textarea", classes: ["py-3"], motivo: MOTIVO, issue: "817" },
