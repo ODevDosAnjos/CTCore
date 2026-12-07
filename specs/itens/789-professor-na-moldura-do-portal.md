@@ -1,7 +1,7 @@
 # 789 — Professor na moldura do portal, com abas próprias
 
 Origem: issue #789 (Sprint 10.5, autor `ODevDosAnjos`); RF-ACE-05 e tabela de permissões em `docs/especificacao/02-contas-e-acesso.md`; RF-POR-01 em `14`; RN-NOT-03 e "O portal não tem sino" em `13`; decisão 41 de `docs/auditoria/decisoes-canvas.md`; RNF-56, RNF-57 e RNF-59. Branch: `item/789-professor-na-moldura-do-portal`.
-Tempos: especificar 4 min · construir 69 min (2 rodadas) · verificar 36 min (regressão 30 min) (2 rodadas) · entregar 3 min
+Tempos: especificar 4 min · construir 76 min (3 rodadas) · verificar 44 min (regressão 32 min) (3 rodadas) · entregar 3 min
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -194,6 +194,22 @@ Comandos:
 Instáveis: nenhum.
 Achados: nenhum. Achado obrigatório da rodada 1 (asserção contra o modal): corrigido. Sugestão da rodada 1 (`markRead`): atendida.
 
+### Rodada 3 — OK — 2026-12-07, estado 0a0e91b2794ec5a849876f3eac70b93b881a48da
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA16 | PASSOU | mantidos da rodada 2; o diff desde ela toca só `frontend/visual/casos.ts` e referências dos casos `sem-acesso`, `pagina-nao-encontrada` e `cobrancas-sem-acesso` (removido), sem código de produto |
+| CA16 | PASSOU | visual `pagina-nao-encontrada\|sem-acesso\|professor\|moldura-professor` sem `--update-snapshots` -> 64 passaram |
+
+Comandos:
+- `npm run lint && npm run typecheck` -> verdes
+- `npx vitest run src/test src/components` -> 685 testes verdes
+- `npm run test:visual:docker -- -g "pagina-nao-encontrada|sem-acesso|professor|moldura-professor" --workers=2` -> 64 passaram
+- Nenhuma referência restante a `cobrancas-sem-acesso` em `frontend/` (só em docs históricos de medição do canvas)
+
+Instáveis: nenhum.
+Achados: nenhum. Correção do CI (exceção 2 do Escopo das telas) coerente: `cobrancas-sem-acesso` duplicaria `inicio-professor` pelo CA9; os outros dois casos passaram a usar Administrador e Coordenadora.
+
 ## Entrega
 
 - **O que muda:** o Professor passa a usar a moldura do portal (`PortalShell`), com as quatro abas próprias (Início, Agenda, Alunos e Avisos, nessa ordem), sem menu principal e sem sino. A aba Avisos (`/avisos`) lista os comunicados das turmas do professor, marca como lidos e leva ao envio de comunicado novo (`/comunicados/novo`) só quando a permissão existe. Os endereços do Professor estão em `frontend/src/routes.ts`. O back-end (`PortalStudentController`, `PortalShell`) devolve só o necessário para a moldura: marca, indicador `reduced`, contador e unidade.
@@ -201,3 +217,8 @@ Achados: nenhum. Achado obrigatório da rodada 1 (asserção contra o modal): co
 - **Decisões:** a asserção de moldura do `inicio-professor.spec.ts` ficou antes de abrir a aula (o modal tira o fundo da árvore de acessibilidade); a rodada 1 apontou a falha (3 de 11 execuções) e a rodada 2 corrigiu, com 6 repetições passando. Falha de `markRead` em Avisos agora mostra o mesmo aviso do `markAll`.
 - **Limitações:** a suíte visual inteira e o `e2e:full` ficam só para o CI. Referências visuais novas (`professor-avisos-*` e `professor-comunicado-novo-*`, 390 e 1440, claro e escuro) foram geradas para os casos desta tela.
 - **Regressão local:** a verificação rodou a reduzida; a base (`dev`) está em `6bedc553` e não avançou, então a entrega não rodou regressão de novo.
+
+### Correção da entrega
+- CI do PR #860: job `visual` falhou em 3 casos fora do filtro local (`cobrancas-sem-acesso`, `pagina-nao-encontrada`, `sem-acesso`, 12 imagens), todos com o perfil Professor, que agora cai na moldura do portal (causa: `produto`; exceção 2 do "Escopo das telas", mudança de moldura pedida pela issue; `CI pegou o que o local não pegou`: casos do Professor fora do filtro `professor|moldura-professor`). Telas que o item pode mudar: as de gestão abertas pelo Professor.
+- `cobrancas-sem-acesso` (Professor em `/cobrancas`) agora redireciona ao Início (CA9) e duplicaria `inicio-professor`; nenhum perfil sem `COLLECTIONS` alcança a gestão, então o caso e as 4 referências saíram. `sem-acesso` passou a usar o Administrador em `/administradores` (sem `STAFF_USERS`); `pagina-nao-encontrada` passou a usar a Coordenadora (moldura da gestão).
+- arquivos: `frontend/visual/casos.ts`; referências regeradas `sem-acesso-*` e `pagina-nao-encontrada-*` (1440 e 390, claro e escuro); removidas `cobrancas-sem-acesso-*` — prova: `npm run test:visual:docker -- --update-snapshots -g "pagina-nao-encontrada|sem-acesso"` → 8 passaram; sem `--update-snapshots` → 8 passaram; `lint`, `typecheck`, `vitest run src/test` → verdes.

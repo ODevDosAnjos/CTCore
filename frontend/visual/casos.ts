@@ -114,7 +114,6 @@ export const casos: Caso[] = [
   { nome: "beneficios", rota: "/beneficios", perfil: ana, beneficios: "lista" },
   { nome: "cobrancas", rota: "/cobrancas", perfil: ana },
   { nome: "cobrancas-erro", rota: "/cobrancas", perfil: ana, falha: { path: "/charges", status: 500 } },
-  { nome: "cobrancas-sem-acesso", rota: "/cobrancas", perfil: prof },
   { nome: "cobrancas-atrasados", rota: "/cobrancas/atrasados", perfil: ana },
   { nome: "cobrancas-conferencia", rota: "/cobrancas/conferencia", perfil: ana },
   { nome: "cobrancas-conferencia-janela", rota: "/cobrancas/conferencia", perfil: ana, passos: [{ clicar: "Conferir comprovante de Lucas" }] },
@@ -180,8 +179,8 @@ export const casos: Caso[] = [
   { nome: "convite", rota: "/convite/valido" },
   { nome: "convite-conta-existente", rota: "/convite/existente" },
   { nome: "convite-vencido", rota: "/convite/vencido" },
-  { nome: "pagina-nao-encontrada", rota: "/pagina-que-nao-existe", perfil: prof }, // #675: sem canvas (D6); segue a especificação e os estados base
-  { nome: "sem-acesso", rota: "/administradores", perfil: prof },
+  { nome: "pagina-nao-encontrada", rota: "/pagina-que-nao-existe", perfil: ana }, // #675: sem canvas (D6); segue a especificação e os estados base
+  { nome: "sem-acesso", rota: "/administradores", perfil: admin },
   { nome: "conta-aluno", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Trocar e-mail" }] },
   { nome: "conta-duas-etapas", rota: "/conta?aba=seguranca", perfil: ana, passos: [{ clicar: "Ativar duas etapas" }], aguardar: '[role="dialog"] img' },
   { nome: "conta-codigos-reserva", rota: "/conta?aba=seguranca", perfil: "duas@exemplo.com", passos: [{ clicar: "Ver códigos de reserva novos" }, { clicar: "Guardei os códigos em lugar seguro", papel: "checkbox" }], aguardar: '[role="dialog"] ul li:nth-child(10)' },
