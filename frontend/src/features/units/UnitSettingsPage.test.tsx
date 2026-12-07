@@ -970,12 +970,12 @@ describe("UnitSettingsPage: fotos, horário, apresentação e Instagram (issue 6
       const card = await rulesCard();
       expect(within(card).getByText("Prazo para bloquear por atraso")).toBeInTheDocument();
       expect(await within(card).findByText("30 dias")).toBeInTheDocument();
-      expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=geral");
+      expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=regras");
       await openTab(user, "Lembretes");
       expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=textos");
       await openTab(user, "Divulgação");
       expect(within(await rulesCard()).getByText("Depende do plano")).toBeInTheDocument();
-      expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=geral");
+      expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=regras");
     });
 
     it("CA6: o Administrador vê os mesmos valores, sem Alterar em Organização, e a tabela de permissões em Permissões do Professor", async () => {

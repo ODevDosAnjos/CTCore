@@ -333,6 +333,7 @@
     "tabs": {
       "label": "Seções da organização",
       "geral": "Geral",
+      "regras": "Regras",
       "modalidades": "Modalidades",
       "faixas-etarias": "Faixas etárias",
       "termos": "Termos",
@@ -364,7 +365,11 @@
     "logoRemoved": "Logo removida.",
     "logoError": "Não foi possível atualizar a logo. Tente de novo.",
     "rules": {
-      "title": "Regras da organização",
+      "groups": {
+        "billing": "Cobrança",
+        "students": "Alunos",
+        "trial": "Aulas experimentais"
+      },
       "deactivationDays": "Prazo para bloquear por atraso",
       "deactivationDaysHint": "15 a 90 dias",
       "formerStudentRetentionMonths": "Acesso de ex-aluno ao histórico",

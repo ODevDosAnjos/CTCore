@@ -71,8 +71,8 @@ describe("OrganizationRulesCard (RF-ORG-04, issue 635)", () => {
   });
 
   it.each([
-    ["payments", "geral"],
-    ["links", "geral"],
+    ["payments", "regras"],
+    ["links", "regras"],
     ["reminders", "textos"],
     ["data", "modalidades"],
   ] as const)("CA5: o Coordenador vê Alterar em Organização na aba %s, para ?aba=%s", (tab, aba) => {

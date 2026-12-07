@@ -206,10 +206,9 @@ describe("OrganizationSettingsPage", () => {
     setup("ADMINISTRATOR", full);
     await ready();
     expect(screen.getByText("Você pode ver estes dados, mas só o Coordenador altera.")).toBeInTheDocument();
-    for (const label of [/^Nome da organização/, "Titular (razão social ou nome)", "CNPJ ou CPF do titular", "Prazo para bloquear por atraso"]) {
+    for (const label of [/^Nome da organização/, "Titular (razão social ou nome)", "CNPJ ou CPF do titular"]) {
       expect(screen.getByLabelText(label)).toBeDisabled();
     }
-    expect(screen.getByRole("radio", { name: "Sim" })).toBeDisabled();
     for (const name of ["Salvar alterações", "Descartar", "Enviar logo", "Trocar logo", "Remover logo", "Transferir coordenação"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
@@ -441,12 +440,12 @@ describe("OrganizationSettingsPage: última alteração e edição simultânea (
 });
 
 describe("OrganizationSettingsPage: canvas, regras e Coordenação (R1, R5 a R8)", () => {
-  it("CA1: mostra título, sem subtítulo, e os cartões Marca, Regras da organização e Coordenação, sem os cartões antigos", async () => {
+  it("CA1: mostra título, sem subtítulo, e os cartões Marca e Coordenação, sem regras nem os cartões antigos", async () => {
     setup("COORDINATOR", full);
     await ready();
     expect(screen.queryByText("Marca e regras que valem para todas as unidades · só o Coordenador altera")).not.toBeInTheDocument();
-    for (const name of ["Marca", "Regras da organização", "Coordenação"]) expect(screen.getByRole("heading", { name, level: 2 })).toBeInTheDocument();
-    for (const gone of ["Dados da organização", "Logo"]) expect(screen.queryByRole("heading", { name: gone })).not.toBeInTheDocument();
+    for (const name of ["Marca", "Coordenação"]) expect(screen.getByRole("heading", { name, level: 2 })).toBeInTheDocument();
+    for (const gone of ["Dados da organização", "Logo", "Regras da organização", "Cobrança", "Alunos", "Aulas experimentais"]) expect(screen.queryByRole("heading", { name: gone })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("E-mail do novo Coordenador")).not.toBeInTheDocument();
   });
 
@@ -468,118 +467,40 @@ describe("OrganizationSettingsPage: canvas, regras e Coordenação (R1, R5 a R8)
     expect(await screen.findByText("Esta organização não tem Coordenador ativo.")).toBeInTheDocument();
   });
 
-  it("CA5: muda as cinco regras, salva e o PATCH leva rules com os cinco valores; a tela mostra os novos", async () => {
+  it("CA4 (issue 798): a Geral não tem as regras e o PATCH leva as regras atuais da organização", async () => {
     const user = userEvent.setup();
-    setup("COORDINATOR", full);
+    const custom = { ...rules, deactivationDays: 45, crossUnitTraining: "denied" } as const;
+    setup("COORDINATOR", { ...full, rules: custom });
     await ready();
-    expect(screen.getByLabelText("Prazo para bloquear por atraso")).toHaveValue("30");
-    expect(screen.getByRole("radio", { name: "Depende do plano" })).toBeChecked();
-    await user.clear(screen.getByLabelText("Prazo para bloquear por atraso"));
-    await user.type(screen.getByLabelText("Prazo para bloquear por atraso"), "45");
-    await user.clear(screen.getByLabelText("Acesso de ex-aluno ao histórico"));
-    await user.type(screen.getByLabelText("Acesso de ex-aluno ao histórico"), "24");
-    await user.clear(screen.getByLabelText("Guardar aulas experimentais sem matrícula"));
-    await user.type(screen.getByLabelText("Guardar aulas experimentais sem matrícula"), "3");
-    await user.click(screen.getByRole("radio", { name: "Não" }));
+    for (const label of ["Prazo para bloquear por atraso", "Acesso de ex-aluno ao histórico", "Guardar aulas experimentais sem matrícula"]) expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Nome da organização/), "!");
     await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
-    const next = { deactivationDays: 45, formerStudentRetentionMonths: 24, trialRetentionMonths: 3, crossUnitTraining: "denied" };
-    expect(writes).toEqual([{ method: "PATCH", body: { name: "Academia Alfa", holderName: null, holderDocument: "11222333000181", rules: next, ...noLinks } }]);
-    expect(screen.getByLabelText("Prazo para bloquear por atraso")).toHaveValue("45");
-    expect(screen.getByRole("radio", { name: "Não" })).toBeChecked();
+    expect(writes).toEqual([{ method: "PATCH", body: { name: "Academia Alfa!", holderName: null, holderDocument: "11222333000181", rules: custom, ...noLinks } }]);
   });
 
-  it("CA5: 14 e 91 dias, vazio, decimal e 0 meses são recusados na tela com o campo apontado e bloqueiam o salvar", async () => {
-    const user = userEvent.setup();
-    setup("COORDINATOR", full);
-    await ready();
-    const days = screen.getByLabelText("Prazo para bloquear por atraso");
-    for (const bad of ["14", "91", ""]) {
-      await user.clear(days);
-      if (bad) await user.type(days, bad);
-      expect(days).toHaveAttribute("aria-invalid", "true");
-      expect(screen.getByText("Use um número inteiro de 15 a 90.")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
-    }
-    await user.clear(days);
-    await user.type(days, "1,5"); // só dígitos: vira 15, que vale
-    expect(days).toHaveValue("15");
-    expect(days).not.toHaveAttribute("aria-invalid");
-    await user.clear(days);
-    await user.type(days, "30");
-    const months = screen.getByLabelText("Acesso de ex-aluno ao histórico");
-    await user.clear(months);
-    await user.type(months, "0");
-    expect(months).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
-    expect(writes).toEqual([]);
-  });
-
-  it("CA5: o 400 do servidor com rules.<campo> aponta o campo", async () => {
-    const user = userEvent.setup();
-    setup("COORDINATOR", full);
-    await ready();
-    server.use(
-      http.patch("/api/v1/organization", () =>
-        HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "rules.trialRetentionMonths", message: "limite recusado pelo servidor" }] }, { status: 400 }),
-      ),
-    );
-    await user.clear(screen.getByLabelText("Guardar aulas experimentais sem matrícula"));
-    await user.type(screen.getByLabelText("Guardar aulas experimentais sem matrícula"), "1");
-    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
-    expect(await screen.findByText("limite recusado pelo servidor")).toBeInTheDocument();
-    expect(screen.getByLabelText("Guardar aulas experimentais sem matrícula")).toHaveAttribute("aria-invalid", "true");
-  });
-
-  it("RF-MOD-02: as regras gerais não têm comprovante da graduação de origem nem limite de experimentais (RN-AEX-02)", async () => {
-    setup("COORDINATOR", full);
-    await ready();
-    expect(screen.queryByRole("switch", { name: /comprovante/ })).not.toBeInTheDocument();
-    expect(screen.queryByText("Pode ser ligado por modalidade")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Experimentais por telefone|Limite de aulas experimentais/)).not.toBeInTheDocument();
-  });
-
-  it("CA8: Salvar e Descartar só ficam ativos com alteração; Descartar restaura todos os valores", async () => {
+  it("CA8: Salvar e Descartar só ficam ativos com alteração; Descartar restaura o valor", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", full);
     await ready();
     expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Descartar" })).toBeDisabled();
     await user.type(screen.getByLabelText(/^Nome da organização/), "!");
-    await user.click(screen.getByRole("radio", { name: "Sim" }));
     expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Descartar" }));
     expect(screen.getByLabelText(/^Nome da organização/)).toHaveValue("Academia Alfa");
-    expect(screen.getByRole("radio", { name: "Depende do plano" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
     expect(writes).toEqual([]);
-  });
-
-  it("CA8: o 409 lista também as regras que diferem", async () => {
-    const user = userEvent.setup();
-    setup("COORDINATOR", { ...full, version: 3, lastChange: BIA, rules: { ...rules, deactivationDays: 60, crossUnitTraining: "denied" } });
-    server.use(http.patch("/api/v1/organization", () => HttpResponse.json({ code: "EDIT_CONFLICT", message: "x", changed: false, fields: [], traceId: "t" }, { status: 409 })));
-    await ready();
-    await user.clear(screen.getByLabelText("Prazo para bloquear por atraso"));
-    await user.type(screen.getByLabelText("Prazo para bloquear por atraso"), "45");
-    await user.click(screen.getByRole("radio", { name: "Sim" }));
-    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
-    const dialog = await screen.findByRole("dialog", { name: DIALOG });
-    const days = (await within(dialog).findByText("Prazo para bloquear por atraso")).closest("li")!;
-    expect(days).toHaveTextContent("Seu valor: 45");
-    expect(days).toHaveTextContent("Valor atual: 60");
-    const cross = within(dialog).getByText("Treinar em outra unidade").closest("li")!;
-    expect(cross).toHaveTextContent("Seu valor: Sim");
-    expect(cross).toHaveTextContent("Valor atual: Não");
   });
 });
 
 describe("OrganizationSettingsPage: abas (#747)", () => {
-  it.each(["/configuracoes/organizacao", "/configuracoes/organizacao?aba=nada"])("CA2: %s mostra a aba Geral, com as cinco abas na ordem e o h1 Organização", async (at) => {
+  it.each(["/configuracoes/organizacao", "/configuracoes/organizacao?aba=nada"])("CA2: %s mostra a aba Geral, com as seis abas na ordem e o h1 Organização", async (at) => {
     setup("COORDINATOR", full, undefined, at);
     await ready();
     const list = screen.getByRole("tablist", { name: "Seções da organização" });
-    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Geral", "Modalidades", "Faixas etárias", "Termos", "Textos"]);
+    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Geral", "Regras", "Modalidades", "Faixas etárias", "Termos", "Textos"]);
     expect(tab("Geral")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByLabelText(/^Nome da organização/)).toHaveValue("Academia Alfa");
   });
@@ -632,7 +553,7 @@ describe("OrganizationSettingsPage: abas (#747)", () => {
     const user = userEvent.setup();
     const first = setup("COORDINATOR", full);
     await ready();
-    for (const [name, id] of [["Modalidades", "modalidades"], ["Faixas etárias", "faixas-etarias"], ["Termos", "termos"], ["Textos", "textos"], ["Geral", "geral"], ["Faixas etárias", "faixas-etarias"]]) {
+    for (const [name, id] of [["Regras", "regras"], ["Modalidades", "modalidades"], ["Faixas etárias", "faixas-etarias"], ["Termos", "termos"], ["Textos", "textos"], ["Geral", "geral"], ["Faixas etárias", "faixas-etarias"]]) {
       await user.click(tab(name));
       await ready();
       expect(currentLocation().search).toBe(`?aba=${id}`);

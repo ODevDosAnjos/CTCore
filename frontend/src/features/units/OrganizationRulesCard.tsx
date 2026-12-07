@@ -9,8 +9,8 @@ import { hrefOf } from "@/routes";
 export type RulesTab = "data" | "payments" | "reminders" | "links" | "teacher";
 export type RulesState = { status: string; view?: { rules: OrganizationRules }; retry: () => void };
 
-// D2: aba da Organização onde a regra de cada aba se altera; a issue 798 (aba Regras) troca "geral" aqui.
-const ORG_TAB: Partial<Record<RulesTab, string>> = { data: "modalidades", payments: "geral", reminders: "textos", links: "geral" };
+// D2: aba da Organização onde a regra de cada aba se altera.
+const ORG_TAB: Partial<Record<RulesTab, string>> = { data: "modalidades", payments: "regras", reminders: "textos", links: "regras" };
 const LINK = "w-fit text-sm font-medium underline underline-offset-2";
 
 // RF-ORG-04 (issue 635): no fim de cada aba da unidade, só leitura, as regras da organização que valem para ela (lidas de GET /organization).
