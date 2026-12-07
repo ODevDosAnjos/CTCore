@@ -17,7 +17,7 @@ async function open(page: Page, path: string) {
 // RF-ORG-04: o Coordenador altera telefone e taxa de matrícula e vê os valores ao voltar à tela; o Professor não acessa.
 test("@critical configurações da unidade: Coordenador edita e Professor vê a área indisponível", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, UNIT);
   await expect(page.getByRole("heading", { name: /^Unidade /, level: 1 })).toBeVisible();
 
@@ -37,7 +37,7 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   await open(page, "/");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, UNIT);
   await expect(page.getByLabel("Telefone")).toHaveValue("(21) 99999-8888");
   await expect(page.getByLabel("Razão social (opcional)")).toHaveValue("Dojo Centro Ltda.");
@@ -67,7 +67,7 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
 // RN-COB-17 (issue 638): desligar mantém o dia, que volta como salvo; a 390 px o texto de cada linha tem largura e não se sobrepõe.
 test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e reabrir; texto legível a 390 px", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=reminders`);
   await expect(page.getByRole("navigation").first()).toBeVisible();
 
@@ -80,7 +80,7 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   await open(page, "/");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=reminders`);
   await expect(page.getByRole("switch", { name: "5 dias depois" })).toBeChecked();
   await expect(page.getByLabel("Dias depois no 1º lembrete")).toHaveValue("5");
@@ -107,7 +107,7 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
 // RN-MAT-16a (issue 639): na aba Divulgação, desligar a troca de turma, salvar e reabrir mostra o que foi salvo; dentro da moldura e sem rolar a 360 px.
 test("@critical pedidos pelo portal da unidade: desligar a troca de turma, salvar e reabrir", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=links`);
   await expect(page.getByRole("navigation").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pedidos pelo portal" })).toBeVisible();
@@ -116,7 +116,7 @@ test("@critical pedidos pelo portal da unidade: desligar a troca de turma, salva
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   await open(page, "/");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=links`);
   await expect(page.getByRole("switch", { name: "Troca de turma" })).not.toBeChecked();
   await expect(page.getByRole("switch", { name: "Nova modalidade" })).toBeChecked();
@@ -128,7 +128,7 @@ test("@critical pedidos pelo portal da unidade: desligar a troca de turma, salva
 // Issue 627 (RF-ORG-04): na aba Dados, horário com dois períodos, apresentação e envio da capa com o corte 4:3; tudo dentro da moldura e a 360 px.
 test("@critical configurações da unidade: horário, apresentação e foto de capa na aba Dados", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, UNIT);
   await expect(page.getByRole("navigation").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Horário de funcionamento", level: 2 })).toBeVisible();
@@ -152,7 +152,7 @@ test("@critical configurações da unidade: horário, apresentação e foto de c
   await expect(page.getByRole("img", { name: "Foto de capa da unidade" })).toBeVisible();
 
   await open(page, "/");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, UNIT);
   await expect(page.getByLabel("Fim do período 2 de Segunda")).toHaveValue("22:00");
   await expect(page.getByLabel("Apresentação", { exact: true })).toHaveValue("Dojo com tatame de 200 m².");
@@ -166,7 +166,7 @@ test("@critical configurações da unidade: horário, apresentação e foto de c
 // RF-ACE-09 (issue 634): a tabela abre pela aba Permissões do Professor, dentro da moldura, com selos e o estado das chaves da unidade.
 test("@critical tabela de permissões: selos, estado das chaves e volta à aba Permissões do Professor", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=teacher`);
   await page.getByRole("link", { name: "Ver tabela de permissões" }).click();
   await expect(page.getByRole("heading", { name: "Tabela de permissões", level: 1 })).toBeVisible();
@@ -189,7 +189,7 @@ test("@critical tabela de permissões: selos, estado das chaves e volta à aba P
 // RF-ORG-04 (issue 635): cada aba da unidade termina com "Vale para todas as unidades", lido da organização, dentro da moldura e a 360 px.
 test("@critical configurações da unidade: cartão Vale para todas as unidades com as regras da organização", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=payments`);
   await expect(page.getByRole("navigation").first()).toBeVisible();
   const card = page.getByRole("region", { name: "Vale para todas as unidades" });

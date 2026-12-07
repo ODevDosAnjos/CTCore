@@ -36,7 +36,7 @@ test("@critical Registrar pagamento no balcão", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });

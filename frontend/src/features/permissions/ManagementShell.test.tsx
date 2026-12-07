@@ -60,7 +60,7 @@ describe("ManagementShell", () => {
     const nav = await screen.findByRole("navigation", { name: "Menu principal", hidden: true });
     expect(within(nav).getByRole("link", { name: "Início", hidden: true })).toHaveAttribute("aria-current", "page");
     expect(within(nav).queryByText("Financeiro")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
   });
 
   it("CA1/CA2/CA6: organização, área, contador de Pedidos e conta no desktop", async () => {
@@ -84,7 +84,7 @@ describe("ManagementShell", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 1440;
     const { container } = setup("COORDINATOR");
-    await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
+    await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -103,7 +103,7 @@ describe("ManagementShell", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     const { container } = setup("COORDINATOR");
-    await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
+    await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -112,7 +112,7 @@ describe("ManagementShell", () => {
     server.use(http.post("/api/v1/auth/logout", () => ((n += 1), new HttpResponse(null, { status: 204 }))));
     const user = userEvent.setup();
     setup("COORDINATOR");
-    await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
+    await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
     expect(screen.queryByRole("button", { name: "Sair da conta" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Menu da conta/ }));
     await user.click(screen.getByRole("menuitem", { name: "Sair da conta" }));
@@ -139,7 +139,7 @@ describe("ManagementShell", () => {
       let reads = 0;
       window.innerWidth = 1440;
       setup("COORDINATOR", () => (reads++, HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })));
-      await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
+      await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
       const nav = menu();
       const top = document.querySelector("header");
       await userEvent.setup().click(within(nav).getByRole("button", { name: "Pessoas", hidden: true }));
@@ -149,7 +149,7 @@ describe("ManagementShell", () => {
       await go("Pedidos");
       await screen.findByRole("heading", { name: "Pedidos" });
       await go("Início");
-      await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
+      await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
       expect(menu()).toBe(nav);
       expect(document.querySelector("header")).toBe(top);
       // #624 (acordeão): ao ir ao Início o grupo Pessoas fecha; o menu é o mesmo, não remontado
@@ -161,7 +161,7 @@ describe("ManagementShell", () => {
       window.innerWidth = 1440;
       server.use(http.get("/api/v1/students", async () => (await new Promise(() => {}), HttpResponse.json({}))));
       setup("COORDINATOR");
-      await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
+      await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
       const nav = menu();
       await userEvent.setup().click(within(nav).getByRole("button", { name: "Pessoas", hidden: true }));
       await go("Alunos");

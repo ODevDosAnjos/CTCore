@@ -38,7 +38,7 @@ async function percorre(page: Page, nav: ReturnType<Page["locator"]>, grupos = f
 
 test("@critical gestão no desktop: menu, voltar e avançar sem recarregar", async ({ page }) => {
   await login(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const hrefs = await percorre(page, page.getByRole("navigation", { name: "Menu principal" }), true);
   expect(hrefs.length).toBeGreaterThan(1);
   await page.goBack();
@@ -53,7 +53,7 @@ test.describe("a 360 px", () => {
 
   test("@critical gestão: abas do celular e Minha conta sem recarregar", async ({ page }) => {
     await login(page, "ana@exemplo.com");
-    await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
     await percorre(page, page.getByRole("navigation", { name: "Abas principais" }));
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("link", { name: "Minha conta" }).click();

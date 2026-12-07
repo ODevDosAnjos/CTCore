@@ -49,7 +49,7 @@ describe("login com duas etapas (CA21)", () => {
     expect(screen.getByText(/O código vale 5 minutos depois da senha/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
     await user.type(code, "123456");
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
   });
 
   it("código errado mostra o erro, mantém o campo e o foco", async () => {
@@ -76,7 +76,7 @@ describe("login com duas etapas (CA21)", () => {
     open();
     const code = await toSecondStep(user);
     await user.type(code, "123456");
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
   });
 
   it("CA4: tela do código de reserva com dica, quantos restam e volta ao código do app", async () => {
@@ -100,7 +100,7 @@ describe("login com duas etapas (CA21)", () => {
     await user.click(screen.getByRole("button", { name: "Usar um código de reserva" }));
     await user.type(screen.getByLabelText("Código de reserva"), "RESERVA001");
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
   });
 
   it("bilhete vencido volta ao primeiro passo com aviso", async () => {
@@ -161,7 +161,7 @@ describe("Coordenador sem duas etapas (CA24)", () => {
     await user.click(await screen.findByLabelText("Guardei os códigos em lugar seguro"));
     await user.click(screen.getByRole("button", { name: "Concluir" }));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
   });
 
   it("Sair volta ao login", async () => {

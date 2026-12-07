@@ -6,7 +6,7 @@ async function entrar(page: Page) {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Olá, Ana|^Olá/ })).toBeVisible();
 }
 
 // a sessão do MSW vive na página: navega pelo roteador, sem recarregar

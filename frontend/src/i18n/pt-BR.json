@@ -7,6 +7,31 @@
     "welcomeTitle": "Bem-vindo ao ctcore",
     "welcomeText": "Aqui você vai cuidar da sua academia. As telas chegam aos poucos."
   },
+  "home": {
+    "coordinator": {
+      "greeting": "Olá, {{name}}",
+      "greetingNoName": "Olá",
+      "activeStudents": "Alunos ativos",
+      "received": "Recebido no mês",
+      "receivable": "A receber",
+      "receivableNote": "vence até o fim do mês",
+      "overdue": "Em atraso",
+      "overdueCount_one": "{{count}} cobrança",
+      "overdueCount_other": "{{count}} cobranças",
+      "overdueNone": "nenhuma cobrança",
+      "perUnit": "{{name}}: {{value}}",
+      "pendings": "Pendências por unidade",
+      "unit": "Unidade",
+      "proofs": "Comprovantes",
+      "requests": "Pedidos",
+      "total": "Total",
+      "allUnits": "Todas as unidades",
+      "openProofs": "Comprovantes da {{unit}}: {{value}}",
+      "openRequests": "Pedidos da {{unit}}: {{value}}",
+      "empty": "Nenhuma unidade ativa",
+      "emptyText": "Quando houver uma unidade ativa, o resumo dela aparece aqui."
+    }
+  },
   "auth": {
     "logout": {
       "label": "Sair da conta",

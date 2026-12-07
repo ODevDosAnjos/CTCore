@@ -16,7 +16,7 @@ test("@critical Coordenador troca a unidade no topo e a lista de Alunos muda sem
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   // O link recarregaria a página e a sessão simulada se perderia: navega pelo histórico.
   await page.evaluate(`history.pushState({}, "", "/alunos"); dispatchEvent(new PopStateEvent("popstate"))`);
   await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();

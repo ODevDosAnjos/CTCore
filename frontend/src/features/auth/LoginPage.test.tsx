@@ -179,7 +179,7 @@ describe("LoginPage", () => {
     open(`/entrar?next=${encodeURIComponent(next)}`);
     await fill(user);
     await submit(user);
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
   });
 

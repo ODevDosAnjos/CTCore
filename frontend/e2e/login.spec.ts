@@ -14,6 +14,6 @@ test("@critical login: redireciona, recusa senha errada e entra", async ({ page 
 
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });

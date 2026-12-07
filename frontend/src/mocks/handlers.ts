@@ -3211,6 +3211,34 @@ export const routes: Route[] = [
     },
   },
   {
+    // RF-INI-01: Início do Coordenador. Números fictícios fixos por unidade ativa (as criadas no simulado vêm zeradas); unitId fora das ativas: 404.
+    method: "get",
+    path: "/home/coordinator",
+    resolver: ({ request }) => {
+      const denied = unitsAccess();
+      if (denied) return denied;
+      const unitId = new URL(request.url).searchParams.get("unitId");
+      const active = units.filter((u) => u.active).sort((a, b) => a.name.localeCompare(b.name));
+      const chosen = unitId ? active.filter((u) => u.id === unitId) : active;
+      if (unitId && chosen.length === 0) return error(404, "NOT_FOUND", "Não encontrado.");
+      const zero = { activeStudents: 0, receivedCents: 0, receivableCents: 0, overdueCents: 0, overdueCount: 0, pendingProofs: 0, openRequests: 0 };
+      const fixed: Record<string, typeof zero> = {
+        "00000000-0000-0000-0000-000000000021": { activeStudents: 128, receivedCents: 1845000, receivableCents: 962000, overdueCents: 287500, overdueCount: 17, pendingProofs: 3, openRequests: 2 },
+        "00000000-0000-0000-0000-000000000022": { activeStudents: 64, receivedCents: 912000, receivableCents: 410000, overdueCents: 98000, overdueCount: 6, pendingProofs: 0, openRequests: 1 },
+      };
+      const rows = chosen.map((u) => ({ id: u.id, name: u.name, ...(fixed[u.id] ?? zero) }));
+      const sum = (k: keyof typeof zero) => rows.reduce((total, r) => total + r[k], 0);
+      return HttpResponse.json({
+        activeStudents: sum("activeStudents"),
+        receivedCents: sum("receivedCents"),
+        receivableCents: sum("receivableCents"),
+        overdueCents: sum("overdueCents"),
+        overdueCount: sum("overdueCount"),
+        units: rows.map(({ id, name, activeStudents, receivedCents, pendingProofs, openRequests }) => ({ id, name, activeStudents, receivedCents, pendingProofs, openRequests })),
+      });
+    },
+  },
+  {
     // RF-ORG-05: unidades ativas ao alcance; Coordenador todas e allUnits, os demais só a ADMIN_UNIT.
     method: "get",
     path: "/units/reachable",

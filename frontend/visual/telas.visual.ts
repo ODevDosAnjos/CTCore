@@ -730,7 +730,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
     // recarregar perderia a sessão simulada: navega pelo histórico
     await sairDaMoldura(page);
     await page.evaluate(`history.pushState({}, "", ${JSON.stringify(rota)}); dispatchEvent(new PopStateEvent("popstate"))`);
-    if (rota !== "/") await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeHidden();
+    if (rota !== "/") await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeHidden();
   } else {
     await page.goto(rota);
   }

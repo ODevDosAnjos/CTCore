@@ -11,7 +11,7 @@ async function loginAs(page: Page, email: string) {
 // Configurações e Financeiro ainda não aparecem para ninguém; ver pedido de ajuste do CA16 no arquivo do item.
 test("@critical menu da gestão por perfil", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await expect(nav.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
 

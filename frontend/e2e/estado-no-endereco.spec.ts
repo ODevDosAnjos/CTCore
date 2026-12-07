@@ -29,7 +29,7 @@ async function login(page: Page) {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 }
 
 // Conta as chamadas de listagem (GET na coleção, sem id) para provar que abrir e fechar o painel não refaz a lista.

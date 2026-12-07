@@ -524,6 +524,26 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/SettingsOverview' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /home/coordinator:
+    get:
+      summary: Início do Coordenador (RF-INI-01). Só o Coordenador.
+      description: |
+        Só leitura, sem auditoria. Resumo das unidades ativas da organização do vínculo, em ordem de nome (só a de `unitId`, quando dado):
+        alunos ativos (aluno distinto com ao menos uma modalidade ativa), dinheiro do mês corrente no fuso de cada unidade e pendências.
+        `receivedCents` soma os pagamentos confirmados no mês; `receivableCents` as cobranças pendentes, vencendo hoje ou em conferência
+        com vencimento até o fim do mês; `overdueCents` e `overdueCount` as em atraso, de qualquer mês. Valores em centavos.
+        `pendingProofs` conta as cobranças em conferência e `openRequests` os pedidos do portal abertos. Administrador, Professor e portal
+        recebem 403; `unitId` que não é unidade ativa da organização do vínculo, 404.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Resumo da organização ou da unidade.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CoordinatorHome' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /organization/admin-two-factor:
     get:
       summary: Lê a exigência de duas etapas dos Administradores (RN-ACE-24). Só o Coordenador.
@@ -4655,6 +4675,26 @@ components:
       properties:
         at: { type: string, format: date-time }
         by: { type: string, nullable: true }
+    CoordinatorHome:
+      type: object
+      required: [activeStudents, receivedCents, receivableCents, overdueCents, overdueCount, units]
+      properties:
+        activeStudents: { type: integer, minimum: 0, description: Alunos distintos com ao menos uma modalidade ativa nas unidades. }
+        receivedCents: { type: integer, format: int64, minimum: 0 }
+        receivableCents: { type: integer, format: int64, minimum: 0 }
+        overdueCents: { type: integer, format: int64, minimum: 0 }
+        overdueCount: { type: integer, minimum: 0 }
+        units: { type: array, items: { $ref: '#/components/schemas/CoordinatorHomeUnit' } }
+    CoordinatorHomeUnit:
+      type: object
+      required: [id, name, activeStudents, receivedCents, pendingProofs, openRequests]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        activeStudents: { type: integer, minimum: 0 }
+        receivedCents: { type: integer, format: int64, minimum: 0 }
+        pendingProofs: { type: integer, minimum: 0 }
+        openRequests: { type: integer, minimum: 0 }
     SettingsOverview:
       type: object
       required: [units, people]

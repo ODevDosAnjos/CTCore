@@ -16,7 +16,7 @@ async function open(page: Page, path: string) {
 // RF-ORG-01: o Coordenador altera o nome e vê o valor novo ao voltar à tela; o Administrador só vê.
 test("@critical configurações da organização: Coordenador edita e Administrador só lê", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/organizacao");
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
 
@@ -36,7 +36,7 @@ test("@critical configurações da organização: Coordenador edita e Administra
   await expect(page.getByText("Dados salvos.")).toBeVisible();
 
   await open(page, "/");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/organizacao");
   await expect(page.getByLabel(/^Nome da organização/)).toHaveValue("Dojo Novo");
   await expect(page.getByLabel("Titular (razão social ou nome)")).toHaveValue("Dojo Novo Ltda.");
@@ -77,7 +77,7 @@ test("@critical configurações da organização: Coordenador edita e Administra
 // #747: Organização reúne o que vale para a organização inteira em abas, dentro da moldura, com a aba e o tipo de termo no endereço.
 test("@critical organização em abas: moldura, troca de aba, tipo de termo após recarregar e endereço antigo", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/organizacao");
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
@@ -103,7 +103,7 @@ test("@critical organização em abas: moldura, troca de aba, tipo de termo apó
 // RN-MAT-21 (issue 769): no editor, dentro da moldura, o campo entra no texto e a prévia acompanha a unidade escolhida, sem rolagem a 360 px.
 test("@critical termos: inserir campo automático e trocar a unidade da prévia", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   // Segunda unidade ativa, para a prévia ter o que trocar.
   await page.evaluate('fetch("/api/v1/units", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Unidade Sul" }) })');
   await open(page, "/configuracoes/organizacao?aba=termos");
@@ -127,7 +127,7 @@ test("@critical termos: inserir campo automático e trocar a unidade da prévia"
 // cada unidade marcada soma a vaga e, com a unidade marcada, a transferência conclui e a tela segue na sessão.
 test("@critical transferir coordenação: unidade marcada com custo, aviso do Administrador único e sucesso na moldura", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/organizacao");
   await page.getByRole("button", { name: "Transferir coordenação" }).click();
   const dialog = page.getByRole("dialog", { name: "Transferir coordenação" });

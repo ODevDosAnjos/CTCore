@@ -7,7 +7,7 @@ test("@critical Sino na moldura da gestão segue a unidade escolhida no topo", a
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await expect(page.getByRole("group", { name: "Unidade ativa: Unidade Centro" })).toBeVisible();
   await page.getByRole("button", { name: /^Notificações/ }).click();
   const panel = page.getByRole("dialog", { name: "Notificações" });

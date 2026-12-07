@@ -44,7 +44,7 @@ const marked = (page: Page) => page.evaluate<string[]>(`[...document.querySelect
 test("@critical gestão no desktop: menu, barra, grupo aberto e menu recolhido ficam, e /permissions é lido uma vez", async ({ page }) => {
   const reads = count(page, "/permissions"); // o StrictMode do dev lê duas vezes na montagem: vale a contagem depois dela
   await login(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await expect.poll(() => reads.n).toBeGreaterThan(0);
   const base = reads.n;
@@ -72,7 +72,7 @@ test("@critical gestão no desktop: menu, barra, grupo aberto e menu recolhido f
 test("@critical gestão: a moldura continua visível com a tela atrasada e o carregando fica só no centro", async ({ page }) => {
   await delay(page, "/api/v1/students");
   await login(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await mark(page, "nav[aria-label='Menu principal']");
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await nav.getByRole("button", { name: "Pessoas" }).click();
@@ -86,7 +86,7 @@ test("@critical gestão: a moldura continua visível com a tela atrasada e o car
 
 test("@critical endereço antigo, endereço inexistente e troca de vínculo", async ({ page }) => {
   await login(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await abre(page, "/planos/lista");
   await expect(page).toHaveURL((u) => u.pathname === "/planos");
   await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
@@ -125,7 +125,7 @@ test.describe("a 360 px", () => {
   test("@critical gestão: abas e barra continuam os mesmos", async ({ page }) => {
     const reads = count(page, "/permissions");
     await login(page, "ana@exemplo.com");
-    await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
     await expect.poll(() => reads.n).toBeGreaterThan(0);
     const base = reads.n;
     const tabs = page.getByRole("navigation", { name: "Abas principais" });

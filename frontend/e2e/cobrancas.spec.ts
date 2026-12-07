@@ -9,7 +9,7 @@ async function login(page: Page) {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 }
 
 // Com "todas as unidades" na barra, Recebimentos e Prévia pedem a unidade na própria tela.

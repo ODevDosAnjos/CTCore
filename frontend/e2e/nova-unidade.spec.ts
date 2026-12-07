@@ -15,7 +15,7 @@ async function open(page: Page, path: string) {
 // RF-ORG-03: o Coordenador cria a unidade com convite; o Administrador não tem acesso ao assistente.
 test("@critical nova unidade: Coordenador cria com convite, Administrador sem acesso", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/unidades");
   await page.getByRole("link", { name: "Nova unidade" }).click();
   // Issue 788 (CA7): trilha Configurações › Unidades › Nova unidade e botões do assistente fixos embaixo.

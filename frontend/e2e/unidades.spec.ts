@@ -15,7 +15,7 @@ async function open(page: Page, path: string) {
 // RF-ORG-02: o Coordenador vê a lista e, pela unidade aberta, ajusta o nome curto uma vez (D3 da #484); o Administrador de uma unidade só cai direto nela (#746).
 test("@critical configurações das unidades: Coordenador abre pela lista e ajusta, Administrador cai direto na dele", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Menu principal" });
   await nav.getByText("Configurações", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Unidades" })).toBeVisible();
@@ -53,7 +53,7 @@ test("@critical configurações das unidades: Coordenador abre pela lista e ajus
 test("Unidades e a configuração da unidade a 360 px sem rolagem lateral", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const fits = () => page.evaluate("document.documentElement.scrollWidth <= window.innerWidth");
   await open(page, "/configuracoes/unidades");
   await expect(page.getByRole("heading", { name: "Unidades", level: 1 })).toBeVisible();
@@ -67,7 +67,7 @@ test("Unidades e a configuração da unidade a 360 px sem rolagem lateral", asyn
 test("Desativar unidade a 360 px sem rolagem lateral", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await page.evaluate(`fetch("/api/v1/units", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Unidade Barra" }) })`);
   await open(page, "/configuracoes/unidades");
   await page.getByRole("button", { name: "Ações de Unidade Centro" }).click();

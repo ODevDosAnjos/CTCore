@@ -58,7 +58,7 @@ describe("ResetPasswordPage", () => {
     open("/redefinir-senha/valido");
     await fill(user);
     await user.click(submitBtn());
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
   });
 
@@ -122,7 +122,7 @@ describe("ResetPasswordPage", () => {
     const retry = await screen.findByRole("button", { name: "Tentar de novo" });
     server.resetHandlers();
     await user.click(retry);
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
     expect(calls).toHaveBeenCalledTimes(1);
   });
 
@@ -138,7 +138,7 @@ describe("ResetPasswordPage", () => {
     open("/redefinir-senha/valido");
     await fill(user);
     await user.click(submitBtn());
-    await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
+    await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
     const seen = JSON.stringify(spies.flatMap((s) => s.mock.calls));
     expect(seen).not.toContain("valido");
     expect(seen).not.toContain("Senha123");
