@@ -6389,7 +6389,7 @@ export const routes: Route[] = [
       const channels = announcementChannels(body);
       const whatsapp = !channels.includes("WHATSAPP") ? null : target.kind === "CLASS" && target.groupLink ? { mode: "GROUP", groupLink: target.groupLink } : { mode: "CONVERSATION", groupLink: null };
       const guardians = Math.floor(target.recipients / 4);
-      return HttpResponse.json({ recipients: target.recipients, adults: target.recipients - guardians, guardians, portal: target.recipients, email: Math.max(target.recipients - 2, 0), whatsapp, channels });
+      return HttpResponse.json({ recipients: target.recipients, students: target.recipients, adults: target.recipients - guardians, guardians, portal: target.recipients, email: Math.max(target.recipients - 2, 0), whatsapp, channels });
     },
   },
   {

@@ -6699,9 +6699,10 @@ components:
         recipients: { type: integer, minimum: 0, nullable: true, description: Nulo no agendado. }
     AnnouncementPreview:
       type: object
-      required: [recipients, adults, guardians, portal, email, whatsapp, channels]
+      required: [recipients, students, adults, guardians, portal, email, whatsapp, channels]
       properties:
         recipients: { type: integer, minimum: 0 }
+        students: { type: integer, minimum: 0, description: Alunos distintos que recebem (os adultos e os menores cujo responsável recebe). }
         adults: { type: integer, minimum: 0, description: Alunos de 18 anos ou mais que recebem. }
         guardians: { type: integer, minimum: 0, description: 'Responsáveis de alunos menores que recebem; `adults + guardians = recipients`.' }
         portal: { type: integer, minimum: 0 }

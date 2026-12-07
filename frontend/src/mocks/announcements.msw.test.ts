@@ -91,7 +91,7 @@ describe("comunicados x OpenAPI (#491): pinnedUntil, estimatedRecipients, adults
   it("o contrato declara os campos e a rota novos", () => {
     expect(openapi.components.schemas.AnnouncementItem.properties).toHaveProperty("pinnedUntil");
     expect(openapi.components.schemas.AnnouncementItem.properties).toHaveProperty("estimatedRecipients");
-    expect(openapi.components.schemas.AnnouncementPreview.required).toEqual(expect.arrayContaining(["adults", "guardians"]));
+    expect(openapi.components.schemas.AnnouncementPreview.required).toEqual(expect.arrayContaining(["students", "adults", "guardians"]));
     expect(Object.keys(openapi.paths["/announcements/daily-limit"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
   });
 

@@ -40,7 +40,7 @@ public class AnnouncementWrite {
 
     public record Whatsapp(String mode, String groupLink) {}
 
-    public record Preview(int recipients, int adults, int guardians, int portal, int email, Whatsapp whatsapp, List<String> channels) {}
+    public record Preview(int recipients, int students, int adults, int guardians, int portal, int email, Whatsapp whatsapp, List<String> channels) {}
 
     public record Created(UUID id, String status, Integer recipients) {}
 
@@ -116,7 +116,7 @@ public class AnnouncementWrite {
                         .param("org", who.organizationId()).param("id", dest.classId()).query(String.class).optional().orElse(null);
                 whatsapp = link == null || link.isBlank() ? new Whatsapp("CONVERSATION", null) : new Whatsapp("GROUP", link);
             }
-            return new Preview(found.recipients(), found.adults(), found.guardians(), found.recipients(), found.emails(), whatsapp, channels);
+            return new Preview(found.recipients(), found.students(), found.adults(), found.guardians(), found.recipients(), found.emails(), whatsapp, channels);
         });
     }
 
