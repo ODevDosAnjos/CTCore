@@ -14,6 +14,7 @@ import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import br.com.ctcore.storage.FileStorage;
+import br.com.ctcore.student.PersonalData;
 import br.com.ctcore.trainingclass.TrainingClasses;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -66,10 +67,11 @@ public class Teachers {
 
     public record Detail(UUID id, String name, String photoUrl, String bio, String email, String phone, boolean directoryConsent, boolean consentDeclaredByManagement,
             String status, List<ModalityRef> modalities, List<UnitRef> units, List<ClassRef> classes,
-            List<UpcomingClass> upcomingClasses, List<UpcomingClass> substitutions, java.time.OffsetDateTime lastAccessAt, String access) {}
+            List<UpcomingClass> upcomingClasses, List<UpcomingClass> substitutions, java.time.OffsetDateTime lastAccessAt, String access,
+            String cpf, String postalCode, String street, String number, String complement, String district, String city, String state) {}
 
     record Basic(UUID id, String name, String photo, String bio, String email, String phone, boolean consent, boolean declared, String status,
-            UUID accountId, String access) {}
+            UUID accountId, String access, String cpf, PersonalData.Address address) {}
 
     private record Head(UUID id, String name, String photo, String status, boolean consent, String access, int classCount) {}
 
@@ -193,12 +195,15 @@ public class Teachers {
         if (admin && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         String scope = admin ? " and exists (select 1 from teacher_unit tr where tr.teacher_id = t.id and tr.unit_id in (:reach))" : "";
         var query = jdbc.sql("select t.id, t.name, t.photo, t.bio, t.email, t.phone, t.directory_consent, t.consent_declared_by_management, t.status, t.account_id, "
-                + "coalesce(l.status, 'NONE') from teacher t left join account_link l on l.organization_id = t.organization_id "
+                + "coalesce(l.status, 'NONE'), t.cpf, t.postal_code, t.street, t.number, t.complement, t.district, t.city, t.state "
+                + "from teacher t left join account_link l on l.organization_id = t.organization_id "
                 + "and l.account_id = t.account_id and l.role = 'TEACHER' where t.organization_id = :org and t.id = :id" + scope)
                 .param("org", who.organizationId()).param("id", id);
         if (admin) query = query.param("reach", reach);
         return query.query((rs, n) -> new Basic(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
-                rs.getString(5), rs.getString(6), rs.getBoolean(7), rs.getBoolean(8), rs.getString(9), rs.getObject(10, UUID.class), rs.getString(11)))
+                rs.getString(5), rs.getString(6), rs.getBoolean(7), rs.getBoolean(8), rs.getString(9), rs.getObject(10, UUID.class), rs.getString(11),
+                rs.getString(12), rs.getString(13) == null ? null : new PersonalData.Address(rs.getString(13), rs.getString(14), rs.getString(15),
+                        rs.getString(16), rs.getString(17), rs.getString(18), rs.getString(19))))
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 
@@ -207,9 +212,12 @@ public class Teachers {
         Map<UUID, List<UnitRef>> units = new HashMap<>();
         Map<UUID, List<ModalityRef>> modalities = new HashMap<>();
         refs(who.organizationId(), List.of(id), units, modalities);
+        PersonalData.Address a = b.address();
         return new Detail(b.id(), b.name(), photoUrl(b.photo()), b.bio(), b.email(), b.phone(), b.consent(), b.declared(), b.status(),
                 modalities.getOrDefault(id, List.of()), units.getOrDefault(id, List.of()), classes(id), upcoming(id), substitutions(id),
-                lastAccess(who.organizationId(), b.accountId()), b.access());
+                lastAccess(who.organizationId(), b.accountId()), b.access(), b.cpf(), a == null ? null : a.postalCode(), a == null ? null : a.street(),
+                a == null ? null : a.number(), a == null ? null : a.complement(), a == null ? null : a.district(), a == null ? null : a.city(),
+                a == null ? null : a.state());
     }
 
     /** RF-PRO-02: último acesso da conta, só com vínculo de Professor na organização; sem conta ou sem acesso, nulo. */

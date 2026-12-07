@@ -1084,7 +1084,6 @@
     "form": {
       "newButton": "Novo professor",
       "newTitle": "Novo professor",
-      "editTitle": "Editar professor",
       "saved": "Dados salvos.",
       "created": "Professor criado.",
       "name": "Nome completo",
@@ -1105,7 +1104,27 @@
       "directoryHelp": "Nome, foto, graduação e apresentação. O consentimento fica registrado e pode ser retirado.",
       "access": "Dar acesso à gestão como Professor",
       "accessHelp": "Envia o convite agora. Sem acesso, o professor só aparece nas turmas.",
-      "noPii": "Não pedimos CPF nem endereço de professores.",
+      "cpf": "CPF (opcional)",
+      "cpfInvalid": "Informe um CPF válido.",
+      "address": "Endereço (opcional)",
+      "addressHelp": "Se informar o endereço, preencha CEP, rua, número, bairro, cidade e UF. O complemento é opcional. Só a gestão vê o CPF e o endereço.",
+      "postalCode": "CEP",
+      "postalCodeInvalid": "Informe um CEP de 8 dígitos.",
+      "street": "Rua",
+      "number": "Número",
+      "complement": "Complemento",
+      "district": "Bairro",
+      "city": "Cidade",
+      "state": "UF",
+      "stateChoose": "Escolha",
+      "required": "Preencha este campo.",
+      "sections": {
+        "data": "Dados",
+        "modalities": "Modalidades e graduação",
+        "units": "Unidades",
+        "access": "Acesso"
+      },
+      "accessLater": "Enviar convite ao salvar",
       "saveInvite": "Salvar e enviar convite",
       "inviteFailed": "O cadastro foi salvo, mas o convite não foi enviado.",
       "inviteRetry": "Tentar de novo",
@@ -1134,10 +1153,13 @@
       "emailRequired": "Informe o e-mail.",
       "phoneRequired": "Informe o celular.",
       "declaredRequired": "Marque que o professor autorizou para aparecer no diretório.",
-      "levelRequired": "Escolha o nível de cada modalidade marcada.",
+      "levelRequired": "Escolha o nível",
       "modalityInUse": "O professor não pode deixar de ensinar uma modalidade enquanto for titular ou auxiliar de turmas ativas dela. Nada foi alterado. Troque o professor nestas turmas antes:",
       "save": "Salvar",
       "error": "Não foi possível salvar. Tente de novo."
+    },
+    "edit": {
+      "title": "Editar professor"
     },
     "filters": {
       "modality": "Modalidade",

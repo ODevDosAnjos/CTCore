@@ -1,123 +1,12 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { vi } from "vitest";
-import { MemoryRouter } from "react-router";
-import { App } from "@/App";
-import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
-import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
-import { ThemeProvider } from "@/theme/ThemeProvider";
-import type { TeacherDetail, TeacherOptions } from "./useTeachers";
+import { detail, fillNew, openNew, options, sent, setup, stubImageApis } from "@/test/teacherKit";
 
-const session = (role: string): SessionView => ({
-  account: { id: "a", email: "x@x.com", name: "X" },
-  links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role, unitIds: [] }],
-  activeLinkId: "l1",
-  twoFactor: { enabled: false, required: false },
-});
-const options: TeacherOptions = {
-  modalities: [
-    { id: "m1", name: "Jiu-Jitsu", graduationEnabled: true, levels: [{ id: "l1", name: "Branca", maxDegree: 4 }, { id: "l2", name: "Azul", maxDegree: 4 }] },
-    { id: "m2", name: "Judô", graduationEnabled: false, levels: [] },
-  ],
-};
-const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
-  id: "t1",
-  name: "Ana Souza",
-  photoUrl: null,
-  bio: "Faixa preta.",
-  email: "ana@alfa.test",
-  phone: "11912345678",
-  directoryConsent: true,
-  consentDeclaredByManagement: true,
-  status: "ACTIVE",
-  modalities: [{ id: "m1", name: "Jiu-Jitsu", levelId: "l2", level: "Azul", degree: 3, levelColor: "#1E40AF", levelSecondaryColor: null }],
-  units: [{ id: "u1", name: "Centro" }],
-  classes: [],
-  upcomingClasses: [],
-  substitutions: [],
-  lastAccessAt: null,
-  access: "NONE",
-  ...over,
-});
-
-// jsdom não decodifica imagem nem desenha em canvas: Image, URL e canvas são trocados por simulações (como no teste do corte).
-class FakeImage {
-  width = 800;
-  height = 600;
-  onload: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  set src(_: string) {
-    queueMicrotask(() => this.onload?.());
-  }
-}
-beforeEach(() => {
-  vi.stubGlobal("Image", FakeImage);
-  URL.createObjectURL = vi.fn(() => "blob:foto");
-  URL.revokeObjectURL = vi.fn();
-  HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn() })) as never;
-  HTMLCanvasElement.prototype.toBlob = vi.fn((cb: BlobCallback) => cb(new Blob(["png"], { type: "image/png" }))) as never;
-});
-afterEach(() => vi.unstubAllGlobals());
-
-let sent: { method: string; url: string; body: unknown }[];
-let current: TeacherDetail;
-
-function setup(opts: { role?: string; path?: string; optionsResponse?: () => Response | Promise<Response> } = {}) {
-  const role = opts.role ?? "COORDINATOR";
-  const path = opts.path ?? "/professores";
-  sent = [];
-  current = detail();
-  window.history.replaceState(null, "", path);
-  server.use(
-    http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
-    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
-    http.get("/api/v1/modalities", () => HttpResponse.json([])),
-    http.get("/api/v1/teachers", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0 })),
-    http.get("/api/v1/teachers/options", () => (opts.optionsResponse ? opts.optionsResponse() : HttpResponse.json(options))),
-    http.get("/api/v1/teachers/t1", () => HttpResponse.json(current)),
-    http.get("/api/v1/teachers/n1", () => HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa" }))),
-    http.post("/api/v1/teachers", async ({ request }) => {
-      sent.push({ method: "POST", url: "/teachers", body: await request.json() });
-      return HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa" }), { status: 201 });
-    }),
-    http.post("/api/v1/teachers/n1/access", async ({ request }) => {
-      sent.push({ method: "POST", url: "/teachers/n1/access", body: await request.json() });
-      return HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa", access: "PENDING" }));
-    }),
-    http.put("/api/v1/teachers/t1", async ({ request }) => {
-      const body = (await request.json()) as { name: string };
-      sent.push({ method: "PUT", url: "/teachers/t1", body });
-      current = detail({ name: body.name });
-      return HttpResponse.json(current);
-    }),
-  );
-  return render(
-    <ThemeProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <SessionProvider>
-          <App />
-        </SessionProvider>
-      </MemoryRouter>
-    </ThemeProvider>,
-  );
-}
-
-const fillNew = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) => {
-  await user.type(await within(dialog).findByLabelText("Nome completo *"), "Nova Pessoa");
-  await user.type(within(dialog).getByLabelText("E-mail *"), "nova@alfa.test");
-  await user.type(within(dialog).getByLabelText("Celular *"), "11988887777");
-  await user.click(within(dialog).getByRole("checkbox", { name: "Centro" }));
-};
-
-const openNew = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole("button", { name: "Novo professor" }));
-  return screen.findByRole("dialog", { name: "Novo professor" });
-};
+stubImageApis();
 
 describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
   it("cria: valida no cliente, envia o corpo do contrato e leva ao painel do professor novo", async () => {
@@ -141,7 +30,7 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     await user.click(within(dialog).getByRole("checkbox", { name: "Jiu-Jitsu" }));
     expect(within(dialog).getByText("Graduação · Jiu-Jitsu")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
-    expect(within(dialog).getByText("Escolha o nível de cada modalidade marcada.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Escolha o nível", { selector: "p" })).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByLabelText("Nível em Jiu-Jitsu"), "Azul");
     const grau = within(dialog).getByRole("group", { name: "Grau em Jiu-Jitsu" });
     expect(within(grau).getByText("Nenhum")).toBeInTheDocument();
@@ -164,6 +53,14 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
           email: "nova@alfa.test",
           phone: "11988887777",
           bio: null,
+          cpf: null,
+          postalCode: null,
+          street: null,
+          number: null,
+          complement: null,
+          district: null,
+          city: null,
+          state: null,
           directoryConsent: true,
           consentDeclaredByManagement: true,
           unitIds: ["u1"],
@@ -172,6 +69,40 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
       },
       { method: "POST", url: "/teachers/n1/access", body: { unitIds: ["u1"] } },
     ]);
+  });
+
+  it("CPF e endereço são opcionais: sem eles salva; com eles o corpo leva só dígitos; CPF inválido e endereço parcial dão erro no campo antes de enviar", async () => {
+    const user = userEvent.setup();
+    setup();
+    const dialog = await openNew(user);
+    await fillNew(user, dialog);
+    expect(within(dialog).getByText("CPF (opcional)")).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("CPF (opcional)"), "52998224726");
+    await user.type(within(dialog).getByLabelText("Rua"), "Rua Fictícia");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
+    expect(within(dialog).getByText("Informe um CPF válido.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Informe um CEP de 8 dígitos.")).toBeInTheDocument();
+    expect(within(dialog).getAllByText("Preencha este campo.").length).toBeGreaterThanOrEqual(4);
+    expect(sent).toEqual([]);
+    await user.clear(within(dialog).getByLabelText("CPF (opcional)"));
+    await user.type(within(dialog).getByLabelText("CPF (opcional)"), "52998224725");
+    await user.type(within(dialog).getByLabelText("CEP"), "01310100");
+    expect(within(dialog).getByLabelText("CEP")).toHaveValue("01310-100");
+    await user.type(within(dialog).getByLabelText("Número"), "12");
+    await user.type(within(dialog).getByLabelText("Bairro"), "Centro");
+    await user.type(within(dialog).getByLabelText("Cidade"), "São Paulo");
+    await user.selectOptions(within(dialog).getByLabelText("UF"), "SP");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar e enviar convite" }));
+    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 2 })).toBeInTheDocument();
+    expect(sent[0].body).toMatchObject({ cpf: "52998224725", postalCode: "01310100", street: "Rua Fictícia", number: "12", complement: null, district: "Centro", city: "São Paulo", state: "SP" });
+  });
+
+  it("o formulário tem as seções Dados, Modalidades e graduação, Unidades e Acesso", async () => {
+    const user = userEvent.setup();
+    setup();
+    const dialog = await openNew(user);
+    await within(dialog).findByLabelText("Nome completo *");
+    for (const name of ["Dados", "Modalidades e graduação", "Unidades", "Acesso"]) expect(within(dialog).getByRole("region", { name })).toBeInTheDocument();
   });
 
   it("a apresentação mostra o contador n/300", async () => {
@@ -220,51 +151,6 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     setup({ optionsResponse: () => new Promise(() => undefined) });
     const dialog = await openNew(user);
     expect(within(dialog).getByText("Carregando...")).toBeInTheDocument();
-  });
-
-  it("edita a partir do painel: abre preenchido, envia PUT e o painel mostra o nome novo; sem foto mostra iniciais", async () => {
-    const user = userEvent.setup();
-    setup({ path: "/professores/t1" });
-    await screen.findByRole("heading", { name: "Ana Souza", level: 2 });
-    await user.click(await screen.findByRole("button", { name: "Editar" }));
-    const dialog = await screen.findByRole("dialog", { name: "Editar professor" });
-    const name = await within(dialog).findByLabelText("Nome completo *");
-    expect(name).toHaveValue("Ana Souza");
-    expect(within(dialog).getByLabelText("Celular *")).toHaveValue("(11) 91234-5678");
-    expect(within(dialog).getByRole("checkbox", { name: "Centro" })).toBeChecked();
-    expect(within(dialog).getByRole("checkbox", { name: "Norte" })).not.toBeChecked();
-    expect(within(dialog).getByLabelText("Nível em Jiu-Jitsu")).toHaveValue("l2");
-    expect(within(within(dialog).getByRole("group", { name: "Grau em Jiu-Jitsu" })).getByText("3º grau")).toBeInTheDocument();
-    expect(within(dialog).getByText("AS")).toBeInTheDocument();
-    expect(within(dialog).getByText("12 de 300")).toBeInTheDocument();
-    await user.clear(name);
-    await user.type(name, "Ana Maria");
-    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
-    expect(await screen.findByRole("heading", { name: "Ana Maria", level: 2 })).toBeInTheDocument();
-    expect(screen.getByText("Dados salvos.")).toBeInTheDocument();
-    expect(sent[0]).toMatchObject({ method: "PUT", body: { name: "Ana Maria", unitIds: ["u1"], modalities: [{ modalityId: "m1", levelId: "l2", degree: 3 }] } });
-  });
-
-  it("RN-PRO-09: modalidade retirada com turma ativa (409) mostra a mensagem e as turmas que impedem; o formulário continua aberto", async () => {
-    const user = userEvent.setup();
-    setup({ path: "/professores/t1" });
-    server.use(
-      http.put("/api/v1/teachers/t1", () =>
-        HttpResponse.json(
-          { code: "TEACHER_MODALITY_IN_USE", message: "x", changed: false, fields: [{ field: "class", message: "Jiu-Jitsu Adulto" }, { field: "class", message: "Jiu-Jitsu Kids" }] },
-          { status: 409 },
-        ),
-      ),
-    );
-    await screen.findByRole("heading", { name: "Ana Souza", level: 2 });
-    await user.click(await screen.findByRole("button", { name: "Editar" }));
-    const dialog = await screen.findByRole("dialog", { name: "Editar professor" });
-    await within(dialog).findByLabelText("Nome completo *");
-    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
-    expect(await within(dialog).findByText(/não pode deixar de ensinar uma modalidade/)).toBeInTheDocument();
-    expect(within(dialog).getByText("Jiu-Jitsu Adulto")).toBeInTheDocument();
-    expect(within(dialog).getByText("Jiu-Jitsu Kids")).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Editar professor" })).toBeInTheDocument();
   });
 
   it("foto: o corte é enviado depois de salvar; se falhar, o cadastro fica salvo e dá para tentar de novo", async () => {
@@ -324,31 +210,6 @@ describe("TeacherFormDialog (RF-PRO-03, CA12)", () => {
     expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 2 })).toBeInTheDocument();
     expect(sent.filter((c) => c.url === "/teachers")).toHaveLength(1);
     expect(calls).toBe(2);
-  });
-
-  it("RN-PRO-09: desmarcar a modalidade com turma ativa mostra o aviso na hora e trava o Salvar; remarcar libera", async () => {
-    const user = userEvent.setup();
-    setup({ path: "/professores/t1" });
-    current = detail({
-      classes: [
-        { id: "c1", name: "Jiu-Jitsu Adulto · Manhã", role: "HEAD", modalityId: "m1", unitName: "Centro", schedule: [] },
-        { id: "c2", name: "Jiu-Jitsu Kids", role: "HEAD", modalityId: "m1", unitName: "Centro", schedule: [] },
-        { id: "c3", name: "Jiu-Jitsu Adulto · Noite", role: "ASSISTANT", modalityId: "m1", unitName: "Norte", schedule: [] },
-      ],
-    });
-    await screen.findByRole("heading", { name: "Ana Souza", level: 2 });
-    await user.click(await screen.findByRole("button", { name: "Editar" }));
-    const dialog = await screen.findByRole("dialog", { name: "Editar professor" });
-    await within(dialog).findByLabelText("Nome completo *");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Jiu-Jitsu" }));
-    expect(within(dialog).getByText("O Jiu-Jitsu não pode sair do Ana")).toBeInTheDocument();
-    expect(within(dialog).getByText("Titular: Jiu-Jitsu Adulto · Manhã e Jiu-Jitsu Kids (Centro)")).toBeInTheDocument();
-    expect(within(dialog).getByText("Auxiliar: Jiu-Jitsu Adulto · Noite (Norte)")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Salvar" })).toBeDisabled();
-    expect(sent).toEqual([]);
-    await user.click(within(dialog).getByRole("checkbox", { name: "Jiu-Jitsu" }));
-    expect(within(dialog).queryByText("O Jiu-Jitsu não pode sair do Ana")).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Salvar" })).toBeEnabled();
   });
 
   it("foto: tipo inválido é recusado antes do corte", async () => {

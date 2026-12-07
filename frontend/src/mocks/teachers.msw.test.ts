@@ -179,6 +179,35 @@ describe("cadastro e edição do professor x OpenAPI (RF-PRO-03, CA13)", () => {
     void JIU;
   });
 
+  it("CPF e endereço opcionais (RF-PRO-03): gravam só com dígitos, voltam só no detalhe, o PUT troca e apaga; inválidos e endereço parcial dão 400 no campo", async () => {
+    await login("ana@exemplo.com");
+    const address = { postalCode: "01310-100", street: "Rua Fictícia", number: "12", complement: null, district: "Centro", city: "São Paulo", state: "sp" };
+    const res = await send("POST", "", valid({ cpf: "529.982.247-25", ...address }));
+    expect(res.status).toBe(201);
+    const made = await res.json();
+    expect(made).toMatchObject({ cpf: "52998224725", postalCode: "01310100", street: "Rua Fictícia", complement: null, state: "SP" });
+    const row = (await (await list()).json()).items.find((i: { id: string }) => i.id === made.id);
+    expect(JSON.stringify(row)).not.toMatch(/52998224725|Rua Fictícia|cpf|street/);
+    const bare = await (await send("POST", "", valid())).json();
+    expect(bare).toMatchObject({ cpf: null, postalCode: null, street: null, number: null, complement: null, district: null, city: null, state: null });
+    const swapped = await (await send("PUT", `/${made.id}`, valid({ cpf: "11144477735", ...address, street: "Outra Rua" }))).json();
+    expect(swapped).toMatchObject({ cpf: "11144477735", street: "Outra Rua" });
+    expect(await (await send("PUT", `/${made.id}`, valid())).json()).toMatchObject({ cpf: null, street: null, state: null });
+    const cases: [string, Record<string, unknown>][] = [
+      ["cpf", { cpf: "529.982.247-26" }],
+      ["cpf", { cpf: "5299822472" }],
+      ["postalCode", { ...address, postalCode: "0131010" }],
+      ["state", { ...address, state: "XX" }],
+      ["city", { ...address, city: " " }],
+      ["postalCode", { street: "Rua Fictícia" }],
+    ];
+    for (const [field, extra] of cases) {
+      const bad = await send("POST", "", valid(extra));
+      expect(bad.status, field).toBe(400);
+      expect(JSON.stringify(await bad.json())).toContain(field);
+    }
+  });
+
   it("foto: PUT multipart troca, sem arquivo 400, DELETE remove", async () => {
     await login("ana@exemplo.com");
     // FormData e File do jsdom não passam pelo fetch do Node; o corpo multipart vai montado à mão.

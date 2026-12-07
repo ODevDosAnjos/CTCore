@@ -5765,7 +5765,8 @@ components:
               teacherId: { type: string, format: uuid }
     TeacherDetail:
       type: object
-      required: [id, name, photoUrl, bio, email, phone, directoryConsent, consentDeclaredByManagement, status, modalities, units, classes, upcomingClasses, substitutions, lastAccessAt, access]
+      required: [id, name, photoUrl, bio, email, phone, directoryConsent, consentDeclaredByManagement, status, modalities, units, classes, upcomingClasses, substitutions, lastAccessAt, access, cpf, postalCode, street, number, complement, district, city, state]
+      description: Painel do professor, só para a gestão com `TEACHERS`. CPF e endereço (RN-PRO-04) saem só aqui e nas respostas de `POST` e `PUT /teachers`; nunca em `TeacherRow` nem em resposta pública, do portal ou de Professor.
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -5773,6 +5774,14 @@ components:
         bio: { type: string, nullable: true, maxLength: 300 }
         email: { type: string, nullable: true }
         phone: { type: string, nullable: true }
+        cpf: { type: string, nullable: true, description: Só dígitos. }
+        postalCode: { type: string, nullable: true, description: Só dígitos. }
+        street: { type: string, nullable: true }
+        number: { type: string, nullable: true }
+        complement: { type: string, nullable: true }
+        district: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        state: { type: string, nullable: true }
         directoryConsent: { type: boolean }
         consentDeclaredByManagement: { type: boolean }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
@@ -5869,6 +5878,14 @@ components:
         directoryConsent: { type: boolean }
         consentDeclaredByManagement: { type: boolean }
         unitIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
+        cpf: { type: string, nullable: true, description: "Opcional; CPF com dígitos verificadores, guardado só com dígitos." }
+        postalCode: { type: string, nullable: true, description: "Endereço opcional, mas todo ou nada (só o complemento é opcional): CEP de 8 dígitos." }
+        street: { type: string, nullable: true, maxLength: 120 }
+        number: { type: string, nullable: true, maxLength: 20 }
+        complement: { type: string, nullable: true, maxLength: 60 }
+        district: { type: string, nullable: true, maxLength: 80 }
+        city: { type: string, nullable: true, maxLength: 80 }
+        state: { type: string, nullable: true, description: UF. }
         modalities:
           type: array
           items:

@@ -73,6 +73,8 @@ export const routes: AppRoute[] = [
   m("teachers", "/professores", "TEACHERS", "people", "UserCheck"),
   m("administrators", "/administradores", "STAFF_USERS", "people", "ShieldCheck"),
   sub("teacherPanel", "/professores/:id", "teachers", "TEACHERS", { parent: "teachers" }),
+  // RNF-59 (issue 660): a edição é tela irmã da lista, com trilha, como a do aluno; o painel continua a gaveta da lista.
+  sub("teacherEdit", "/professores/:id/editar", "teachers", "TEACHERS", { trail: "teachers.edit.title" }),
 
   m("agenda", "/agenda", "AGENDA_VIEW", "operation", "CalendarDays"),
   sub("lesson", "/agenda/aulas/:id", "agenda", "AGENDA_VIEW", { parent: "agenda" }),
