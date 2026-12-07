@@ -1244,6 +1244,38 @@
           "generic": "Não foi possível remover o acesso. Nada foi alterado. Tente de novo."
         }
       },
+      "management": {
+        "title": "Gestão",
+        "label": "Também faz gestão nesta unidade",
+        "unitLabel": "{{unit}}: também faz gestão nesta unidade",
+        "invitePending": "Convite enviado",
+        "needsAccess": "Dê acesso ao professor para ligar.",
+        "readOnly": "Só o Coordenador liga ou desliga.",
+        "enable": {
+          "title": "Também faz gestão em {{unit}}",
+          "summary": "{{name}} passa a ser Administrador desta unidade, com a mesma conta.",
+          "cost": "+{{value}}/mês por unidade, a partir da próxima fatura.",
+          "twoStep": "O professor terá de ativar a verificação em duas etapas.",
+          "noRefund": "Desligar no meio do ciclo não devolve valor.",
+          "confirm": "Ligar"
+        },
+        "disable": {
+          "title": "Tirar a gestão de {{unit}}",
+          "summary": "{{name}} deixa de ser Administrador desta unidade. O acesso como professor continua.",
+          "noRefund": "Não há devolução do valor do ciclo em andamento.",
+          "confirm": "Desligar"
+        },
+        "done": "Gestão atualizada.",
+        "errors": {
+          "FORBIDDEN": "Só o Coordenador pode mudar isto. Nada foi alterado.",
+          "CONFLICT": "Este professor não está apto a fazer gestão agora. Nada foi alterado.",
+          "LAST_UNIT_ADMINISTRATOR": "Esta pessoa é a única que administra a unidade. Indique outro Administrador antes. Nada foi alterado.",
+          "STAFF_LIMIT_REACHED": "A organização atingiu o limite de usuários de gestão. Nada foi alterado.",
+          "VALIDATION_ERROR": "Unidade inválida para este professor. Nada foi alterado.",
+          "NOT_FOUND": "Professor não encontrado. Nada foi alterado.",
+          "generic": "Não foi possível mudar a gestão. Nada foi alterado. Tente de novo."
+        }
+      },
       "resend": "Reenviar convite",
       "resendDone": "Convite reenviado.",
       "resendError": "Não foi possível reenviar o convite. Tente de novo mais tarde.",

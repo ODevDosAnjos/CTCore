@@ -219,6 +219,7 @@ export const casos: Caso[] = [
   { nome: "configuracoes-faixa-nova", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }] }, // #486: o canvas ConfigFaixas não desenha esta janela (só a lista), como na modalidades-pedido; o caso só guarda a referência do teste visual
   { nome: "professor-novo", rota: "/professores", perfil: ana, passos: [{ clicar: "Novo professor" }] },
   { nome: "professor-painel", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana },
+  { nome: "professor-painel-gestao-ligar", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Unidade Centro: também faz gestão nesta unidade", papel: "switch" }] }, // issue 790: RN-ACE-27, a janela de ligar com o custo; sem canvas
   { nome: "professor-inativar", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana, passos: [{ clicar: "Inativar" }] },
   { nome: "professor-remover-acesso", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Remover acesso" }] }, // #610: sem canvas (a janela nasceu depois do desenho; segue a especificação e os componentes base, D-610)
   { nome: "professor-modalidade-recusa", rota: "/professores/00000000-0000-0000-0000-000000000502/editar", perfil: ana, passos: [{ clicar: "Judô", papel: "checkbox" }] }, // issue 660: a edição é tela, não mais janela

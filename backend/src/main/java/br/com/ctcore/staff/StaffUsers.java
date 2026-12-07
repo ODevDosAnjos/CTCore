@@ -216,8 +216,8 @@ public class StaffUsers {
         return new TreeSet<>(ids).stream().map(UUID::toString).toList();
     }
 
-    /** RN-ORG-07: losing these units may not leave an active unit without an active Administrator. */
-    private void requireOtherAdministrators(AccountPrincipal who, UUID linkId, Set<UUID> losing) {
+    /** RN-ORG-07: losing these units may not leave an active unit without an active Administrator. Inside the organization transaction (also used by the teacher switch, RN-ACE-27). */
+    public void requireOtherAdministrators(AccountPrincipal who, UUID linkId, Set<UUID> losing) {
         if (losing.isEmpty()) return;
         Set<UUID> active = new LinkedHashSet<>(jdbc.sql("select id from unit where organization_id = :org and active and id in (:u)")
                 .param("org", who.organizationId()).param("u", losing).query(UUID.class).list());

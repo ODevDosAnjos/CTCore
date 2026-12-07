@@ -2296,6 +2296,41 @@ paths:
         '409':
           description: Sem acesso a remover, ou nenhuma unidade do vínculo no alcance de quem chama.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /teachers/{id}/units/{unitId}/management:
+    put:
+      summary: Liga ou desliga "Também faz gestão nesta unidade" (RN-ACE-27). Só o Coordenador.
+      description: |
+        Ligar cria o vínculo `ADMINISTRATOR` da mesma conta naquela unidade: ativo na hora quando a conta já aceitou; pendente, com convite ao
+        e-mail do cadastro, quando não aceitou. Vínculo de Administrador já existente recebe a unidade (ou é reaberto). Desligar tira a
+        unidade do vínculo de Administrador; sem unidade restante o vínculo termina (ou o convite é cancelado) e o de Professor não muda.
+        Idempotente: repetir não muda nada nem audita. Perfil e organização vêm da sessão. Professor de outra organização ou inexistente: 404;
+        unidade que não é do professor, ou inativa ao ligar: 400; professor sem acesso dado ou inativo (ao ligar), `STAFF_LIMIT_REACHED` e
+        `LAST_UNIT_ADMINISTRATOR` (desligar a única pessoa que administra uma unidade ativa): 409. Grava `teacher.management_enabled` e
+        `teacher.management_disabled` (unidade e estado antes e depois), sem código de convite nem dado pessoal.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: unitId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Painel com `management` atualizado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/TeacherDetail' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Sem acesso, inativo, último Administrador da unidade ou limite de usuários.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /teachers/{id}/access-removal:
     get:
       summary: Resumo da remoção do acesso do professor (RN-PRO-02). Coordenador e Administrador.
@@ -5864,7 +5899,7 @@ components:
               teacherId: { type: string, format: uuid }
     TeacherDetail:
       type: object
-      required: [id, name, photoUrl, bio, email, phone, directoryConsent, consentDeclaredByManagement, status, modalities, units, classes, upcomingClasses, substitutions, lastAccessAt, access, cpf, postalCode, street, number, complement, district, city, state]
+      required: [id, name, photoUrl, bio, email, phone, directoryConsent, consentDeclaredByManagement, status, modalities, units, classes, upcomingClasses, substitutions, lastAccessAt, access, cpf, postalCode, street, number, complement, district, city, state, management]
       description: Painel do professor, só para a gestão com `TEACHERS`. CPF e endereço (RN-PRO-04) saem só aqui e nas respostas de `POST` e `PUT /teachers`; nunca em `TeacherRow` nem em resposta pública, do portal ou de Professor.
       properties:
         id: { type: string, format: uuid }
@@ -5930,6 +5965,22 @@ components:
               name: { type: string }
               startsAt: { type: string, format: date-time }
         access: { type: string, enum: [NONE, PENDING, ACTIVE, ENDED] }
+        management:
+          type: object
+          description: RN-ACE-27. A chave "Também faz gestão nesta unidade", uma entrada por unidade do professor ao alcance de quem lê (o Administrador só as dele). `canChange` é verdadeiro só para o Coordenador.
+          required: [canChange, units]
+          properties:
+            canChange: { type: boolean }
+            units:
+              type: array
+              items:
+                type: object
+                required: [unitId, name, enabled, invitePending]
+                properties:
+                  unitId: { type: string, format: uuid }
+                  name: { type: string }
+                  enabled: { type: boolean, description: 'Vínculo de Administrador da mesma conta, ativo ou pendente, com a unidade.' }
+                  invitePending: { type: boolean, description: 'O vínculo de Administrador ainda é convite não aceito (a vaga ainda não conta).' }
     TeacherDeactivationPreview:
       type: object
       required: [headClasses, assistantClasses, canDeactivate]

@@ -144,7 +144,7 @@ describe("TeachersPage", () => {
   it("CA2: nome em negrito sem sublinhado; selo Convite enviado quando o acesso está pendente; a linha inteira abre o painel", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", () => HttpResponse.json({ items: [teacher({ access: "PENDING" })], page: 1, size: 25, total: 1, counts: { active: 1, withAccess: 0 } }));
-    server.use(http.get("/api/v1/teachers/t1", () => HttpResponse.json({ ...all[0], bio: null, email: null, phone: null, classes: [], upcomingClasses: [], substitutions: [], lastAccessAt: null })));
+    server.use(http.get("/api/v1/teachers/t1", () => HttpResponse.json({ ...all[0], bio: null, email: null, phone: null, classes: [], upcomingClasses: [], substitutions: [], lastAccessAt: null, management: { canChange: true, units: [] } })));
     const link = await screen.findByRole("link", { name: "Ana Souza" });
     expect(link).toHaveClass("font-bold");
     expect(link).not.toHaveClass("underline");
@@ -164,7 +164,7 @@ describe("TeachersPage", () => {
   it("RF-PRO-02 CA9: o nome na linha leva ao painel do professor", async () => {
     const user = userEvent.setup();
     setup();
-    server.use(http.get("/api/v1/teachers/t1", () => HttpResponse.json({ ...all[0], bio: null, email: null, phone: null, classes: [], upcomingClasses: [], substitutions: [], lastAccessAt: null })));
+    server.use(http.get("/api/v1/teachers/t1", () => HttpResponse.json({ ...all[0], bio: null, email: null, phone: null, classes: [], upcomingClasses: [], substitutions: [], lastAccessAt: null, management: { canChange: true, units: [] } })));
     await user.click(await screen.findByRole("link", { name: "Ana Souza" }));
     expect(await screen.findByRole("heading", { name: "Ana Souza", level: 2 })).toBeInTheDocument();
     expect(screen.getByText("Nenhuma turma ainda.")).toBeInTheDocument();
@@ -273,7 +273,7 @@ describe("TeachersPage · celular", () => {
     setDeviceNarrow(true);
     const user = userEvent.setup();
     setup();
-    server.use(http.get("/api/v1/teachers/t1", () => HttpResponse.json({ ...all[0], bio: null, email: null, phone: null, classes: [], upcomingClasses: [], substitutions: [], lastAccessAt: null })));
+    server.use(http.get("/api/v1/teachers/t1", () => HttpResponse.json({ ...all[0], bio: null, email: null, phone: null, classes: [], upcomingClasses: [], substitutions: [], lastAccessAt: null, management: { canChange: true, units: [] } })));
     await ready();
     const card = (await screen.findByText("Ana Souza")).closest("li")!;
     expect(screen.queryByRole("table")).toBeNull();

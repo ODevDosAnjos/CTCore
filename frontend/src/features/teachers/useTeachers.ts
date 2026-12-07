@@ -82,6 +82,13 @@ export interface TeacherDetail extends TeacherPersonal {
   substitutions: { classId: string; name: string; startsAt: string }[];
   lastAccessAt: string | null;
   access: Teacher["access"];
+  management: TeacherManagement;
+}
+
+// RN-ACE-27: a chave "Também faz gestão nesta unidade", uma por unidade do professor ao alcance de quem lê; só o Coordenador muda (canChange).
+export interface TeacherManagement {
+  canChange: boolean;
+  units: { unitId: string; name: string; enabled: boolean; invitePending: boolean }[];
 }
 
 export const grantAccess = (id: string, unitIds: string[]) => api<TeacherDetail>(`/teachers/${id}/access`, { method: "POST", body: { unitIds } });
@@ -173,3 +180,6 @@ export interface AccessRemoval {
 }
 export const fetchAccessRemoval = (id: string) => api<AccessRemoval>(`/teachers/${id}/access-removal`);
 export const removeTeacherAccess = (id: string) => api<TeacherDetail>(`/teachers/${id}/access`, { method: "DELETE" });
+
+export const setTeacherManagement = (id: string, unitId: string, enabled: boolean) =>
+  api<TeacherDetail>(`/teachers/${id}/units/${unitId}/management`, { method: "PUT", body: { enabled } });

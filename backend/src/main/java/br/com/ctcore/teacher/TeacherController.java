@@ -30,12 +30,16 @@ import org.springframework.web.bind.annotation.RestController;
 class TeacherController {
     record AccessRequest(List<UUID> unitIds) {}
 
+    record ManagementRequest(Boolean enabled) {}
+
     private final Teachers teachers;
     private final TeacherAccess access;
     private final TeacherWrite write;
     private final TeacherDeactivation deactivation;
+    private final TeacherManagement management;
 
-    TeacherController(Teachers teachers, TeacherAccess access, TeacherWrite write, TeacherDeactivation deactivation) {
+    TeacherController(Teachers teachers, TeacherAccess access, TeacherWrite write, TeacherDeactivation deactivation, TeacherManagement management) {
+        this.management = management;
         this.deactivation = deactivation;
         this.write = write;
         this.teachers = teachers;
@@ -105,6 +109,13 @@ class TeacherController {
     @DeleteMapping("/{id}/access")
     Teachers.Detail removeAccess(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
         return access.remove(who, id, request.getRemoteAddr());
+    }
+
+    @PutMapping("/{id}/units/{unitId}/management")
+    Teachers.Detail setManagement(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID unitId,
+            @RequestBody ManagementRequest body, HttpServletRequest request) {
+        if (body == null || body.enabled() == null) throw new ApiValidationException("enabled", "obrigatório");
+        return management.set(who, id, unitId, body.enabled(), request.getRemoteAddr());
     }
 
     @GetMapping("/{id}/deactivation")
