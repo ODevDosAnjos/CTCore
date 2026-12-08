@@ -4516,6 +4516,10 @@
         "title": "Comprovante para Conferir",
         "text": "{{studentName}} enviou um comprovante de {{amount}} para conferir."
       },
+      "PAYMENT_REFUSED": {
+        "title": "Pagamento Recusado",
+        "text": "O pagamento online de {{amount}} de {{studentName}} foi recusado."
+      },
       "MP_DISCONNECTED": {
         "title": "Pagamentos Desconectados",
         "text": "A conexão de pagamentos da academia caiu."
