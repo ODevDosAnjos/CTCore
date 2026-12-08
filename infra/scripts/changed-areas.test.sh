@@ -24,3 +24,10 @@ check "seed de homologação" infra/seed/x.sql dev "backend=true frontend=false"
 check "openapi"           docs/openapi.yaml dev  "backend=true frontend=true"
 check "workflow"          .github/w         dev  "backend=true frontend=true"
 check "main sem diferença" docs/x.md        main "backend=true frontend=true"
+
+# Lista maior que o buffer do pipe (64 KiB): os acertos vêm primeiro e o resto não pode apagá-los.
+mkdir zz; for i in {1..1000}; do printf -v n '%0150d' "$i"; : > "zz/$n"; done
+echo 1 >> backend/a; echo 1 >> frontend/a; git add . && git commit -qm grande
+got="$(bash "$script" HEAD~1 HEAD dev | tr '\n' ' ')"
+[ "$got" = "backend=true frontend=true " ] || { echo "FALHOU lista grande: obtido '$got', esperado 'backend=true frontend=true'"; exit 1; }
+echo "ok  lista grande"
