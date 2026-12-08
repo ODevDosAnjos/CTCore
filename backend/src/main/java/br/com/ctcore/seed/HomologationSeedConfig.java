@@ -18,7 +18,14 @@ public class HomologationSeedConfig {
                                                      @Value("${spring.datasource.username}") String runtimeUser) {
         return flyway -> {
             Flyway withClean = Flyway.configure().configuration(flyway.getConfiguration()).cleanDisabled(false).load();
-            new HomologationSeed(withClean, Path.of(dir), runtimeUser, System.getenv("CTCORE_ENV")).run();
+            new HomologationSeed(withClean, Path.of(dir), roleName(runtimeUser), System.getenv("CTCORE_ENV")).run();
         };
+    }
+
+    /** No pooler do Supabase (Supavisor) o login é {@code papel.projeto}; no SQL só vale o papel. */
+    static String roleName(String loginUser) {
+        if (loginUser == null) return "";
+        int dot = loginUser.indexOf('.');
+        return dot < 0 ? loginUser : loginUser.substring(0, dot);
     }
 }
