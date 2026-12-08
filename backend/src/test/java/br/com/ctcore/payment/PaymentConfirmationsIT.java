@@ -106,6 +106,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         assertThat(chargeStatus(other)).isEqualTo("PAID");
         assertThat(apply(t, attempt)).isEqualTo(Result.DUPLICATE);
         assertThat(count("select count(*) from payment_duplicate")).isEqualTo(1);
+        assertThat(count("select count(*) from audit_log where action = 'payment_duplicate.detected' and entity_id = ? and actor_type = 'SYSTEM'", paid.toString())).isEqualTo(1);
     }
 
     @Test
@@ -161,6 +162,10 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         assertThat(attemptStatus(disputed.id())).isEqualTo("DISPUTED");
         assertThat(apply(t, disputed)).isEqualTo(Result.IGNORED);
         assertThat(count("select count(*) from payment_alert where attempt_id = ?", disputed.id())).isEqualTo(1);
+        assertThat(adminJdbc().queryForList("select action from audit_log where entity_type = 'payment_attempt' and actor_type = 'SYSTEM' and entity_id in (?, ?, ?)",
+                String.class, expired.id().toString(), refunded.id().toString(), disputed.id().toString()))
+                .filteredOn(x -> !x.endsWith(".created") && !x.endsWith(".approved"))
+                .containsExactlyInAnyOrder("payment_attempt.expired", "payment_attempt.refunded", "payment_attempt.disputed");
         var otherOrg = connected().orgId();
         assertThatThrownBy(() -> confirmations.apply(otherOrg, disputed.providerId())).isInstanceOf(EmptyResultDataAccessException.class);
     }
@@ -200,6 +205,22 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         assertThat(count("select count(*) from payment_alert where attempt_id = ?", other.id())).isEqualTo(1);
         assertThat(chargeStatus(c2)).isEqualTo("OPEN");
         assertThat(attemptStatus(other.id())).isEqualTo("CREATED");
+    }
+
+    @Test
+    @DisplayName("CA5, CA18: cobrança reajustada depois da tentativa não recebe baixa e abre alerta; a outra da tentativa é paga")
+    void repricedChargeIsNotSettled() {
+        var t = connected();
+        UUID repriced = charge(t, "Maria Souza", 10000, "OPEN");
+        UUID other = charge(t, "João Lima", 8000, "OPEN");
+        var attempt = start(t, "PIX", repriced, other);
+        adminJdbc().update("update charge set amount_cents = 12000 where id = ?", repriced);
+        sim().approve(attempt.providerId());
+        assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
+        assertThat(chargeStatus(repriced)).isEqualTo("OPEN");
+        assertThat(count("select count(*) from payment where charge_id = ?", repriced)).isZero();
+        assertThat(count("select count(*) from payment where charge_id = ? and amount_cents = 8000", other)).isEqualTo(1);
+        assertThat(count("select count(*) from payment_alert where attempt_id = ? and kind = 'DIVERGENCE'", attempt.id())).isEqualTo(1);
     }
 
     @Test

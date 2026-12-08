@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -98,6 +99,8 @@ public class PaymentConfirmations {
         jdbc.sql("update payment_attempt set status = :s, resolved_at = :now, provider_response = jsonb_build_object('id', cast(:id as text), 'status', cast(:s as text), "
                 + "'amountCents', cast(:amount as bigint)) where id = :attempt").param("s", target).param("now", OffsetDateTime.now(clock)).param("id", providerId)
                 .param("amount", seen.amountCents()).param("attempt", a.id()).update();
+        audit.record(new AuditEntry(SYSTEM, "payment_attempt." + target.toLowerCase(Locale.ROOT), "payment_attempt", a.id().toString(), a.unitId(),
+                Map.of("status", a.status()), Map.of("status", target, "amountCents", a.amountCents(), "method", a.method()), null, null));
         switch (target) {
             case "APPROVED" -> settle(org, a, providerId, after);
             case "REFUSED" -> refuse(org, a, after);
@@ -118,8 +121,11 @@ public class PaymentConfirmations {
                     .param("id", chargeId).param("org", org)
                     .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3)}).single();
             String status = (String) charge[2];
-            if ("OPEN".equals(status)) {
-                var done = payments.recordConfirmed(org, chargeId, a.unitId(), (UUID) charge[0], (Long) charge[1], method, "PORTAL", now, null, null,
+            if ("OPEN".equals(status) && !link.getValue().equals(charge[1])) {
+                // A cobrança mudou de valor depois da tentativa (reajuste): o recebido não é o devido, então uma pessoa decide.
+                alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor aprovou, mas o valor da cobrança mudou depois da tentativa");
+            } else if ("OPEN".equals(status)) {
+                var done = payments.recordConfirmed(org, chargeId, a.unitId(), (UUID) charge[0], link.getValue(), method, "PORTAL", now, null, null,
                         providerId + ":" + chargeId, SYSTEM, false, null);
                 after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", chargeId,
                         Map.of("studentName", done.studentName(), "amountCents", done.registered().amountCents())));
@@ -128,6 +134,8 @@ public class PaymentConfirmations {
                         + "values (:id, :org, :charge, :attempt, :unit, :amount, :method, :provider, :now) on conflict (attempt_id, charge_id) do nothing")
                         .param("id", UUID.randomUUID()).param("org", org).param("charge", chargeId).param("attempt", a.id()).param("unit", a.unitId())
                         .param("amount", link.getValue()).param("method", a.method()).param("provider", providerId).param("now", now).update();
+                audit.record(new AuditEntry(SYSTEM, "payment_duplicate.detected", "charge", chargeId.toString(), a.unitId(), Map.of(),
+                        Map.of("attemptId", a.id().toString(), "amountCents", link.getValue(), "method", a.method()), null, null));
             } else {
                 alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor aprovou, mas a cobrança está " + status + " e não pode receber a baixa");
             }
@@ -135,8 +143,6 @@ public class PaymentConfirmations {
     }
 
     private void refuse(UUID org, Attempt a, List<Runnable> after) {
-        audit.record(new AuditEntry(SYSTEM, "payment_attempt.refused", "payment_attempt", a.id().toString(), a.unitId(), Map.of("status", a.status()),
-                Map.of("status", "REFUSED", "amountCents", a.amountCents(), "method", a.method()), null, null));
         String student = jdbc.sql("select min(s.name) from payment_attempt_charge pc join charge c on c.id = pc.charge_id join student s on s.id = c.student_id "
                 + "where pc.attempt_id = :a").param("a", a.id()).query(String.class).single();
         after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_REFUSED, "payment_attempt", a.id(),

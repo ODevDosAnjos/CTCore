@@ -3,12 +3,16 @@ package br.com.ctcore.payment;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.audit.AuditActor;
+import br.com.ctcore.audit.AuditEntry;
+import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.integration.PaymentGateway;
 import br.com.ctcore.integration.PaymentMethod;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -25,12 +29,14 @@ public class PaymentAttempts {
     private final JdbcClient jdbc;
     private final PaymentConfirmations scope;
     private final PaymentGateway gateway;
+    private final AuditService audit;
     private final Clock clock;
 
-    public PaymentAttempts(@Lazy JdbcClient jdbc, PaymentConfirmations scope, PaymentGateway gateway, Clock clock) {
+    public PaymentAttempts(@Lazy JdbcClient jdbc, PaymentConfirmations scope, PaymentGateway gateway, AuditService audit, Clock clock) {
         this.jdbc = jdbc;
         this.scope = scope;
         this.gateway = gateway;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -62,6 +68,9 @@ public class PaymentAttempts {
                 jdbc.sql("insert into payment_attempt_charge (organization_id, attempt_id, charge_id, amount_cents) values (:org, :attempt, :charge, :amount)")
                         .param("org", org).param("attempt", key).param("charge", c[3]).param("amount", c[2]).update();
             }
+            // ponytail: ator de sistema; o portal (issue 98), que expõe a rota, passa a informar quem pagou.
+            audit.record(new AuditEntry(new AuditActor(AuditActor.Type.SYSTEM, null, null), "payment_attempt.created", "payment_attempt", key.toString(), unitId,
+                    Map.of(), Map.of("status", "CREATED", "amountCents", total, "method", method), null, null));
             return new Attempt(key, provider.id(), "CREATED", total, method);
         });
     }

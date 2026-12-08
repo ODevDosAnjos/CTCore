@@ -40,6 +40,11 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         assertThat(attempts.start(t.orgId(), t.unitId(), List.of(a, b), "PIX", key)).isEqualTo(first);
         assertThat(count("select count(*) from payment_attempt where organization_id = ?", t.orgId())).isEqualTo(1);
         assertThat(gateway.consult(first.providerId()).amountCents()).isEqualTo(18000);
+        var audits = adminJdbc().queryForList("select actor_type, after_data::text as after from audit_log where action = 'payment_attempt.created' and entity_id = ?", key.toString());
+        assertThat(audits).singleElement().satisfies(r -> {
+            assertThat(r).containsEntry("actor_type", "SYSTEM");
+            assertThat(r.get("after").toString()).contains("18000").doesNotContain("card");
+        });
         assertThat(start(t, "BOLETO", a).method()).isEqualTo("BOLETO");
     }
 
