@@ -75,13 +75,13 @@ function Content() {
         title={t("units.title")}
         actions={
           !coordinator ? undefined : full ? (
-            <Button disabled aria-describedby="units-limit">
+            <Button disabled aria-describedby="units-limit" aria-label={t("units.newButtonLabel")}>
               <Plus aria-hidden />
               {t("units.newButton")}
             </Button>
           ) : (
             <Button asChild>
-              <Link to="/configuracoes/unidades/nova">
+              <Link to="/configuracoes/unidades/nova" aria-label={t("units.newButtonLabel")}>
                 <Plus aria-hidden />
                 {t("units.newButton")}
               </Link>

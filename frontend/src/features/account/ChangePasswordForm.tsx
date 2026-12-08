@@ -72,7 +72,7 @@ export function ChangePasswordForm({ onChanged, onClose }: { onChanged: () => vo
           <Button type="button" variant="ghost" onClick={onClose}>
             {t("account.password.cancel")}
           </Button>
-          <Button type="submit" form="change-password-form" loading={sending} disabled={!valid}>
+          <Button type="submit" form="change-password-form" loading={sending} disabled={!valid} aria-label={t("account.password.submitLabel")}>
             {sending ? t("account.password.sending") : t("account.password.submit")}
           </Button>
         </>

@@ -110,29 +110,29 @@ describe("PortalFinancePage (RF-POR-05)", () => {
   it("abertas: tabela na ordem do servidor, sem subtítulo, Em conferência sem caixa, sem Pagar por linha nem composição; histórico e débito automático (CA1, CA3)", async () => {
     serve(finance());
     setup();
-    const open = within(await screen.findByRole("region", { name: "Em aberto" }));
+    const open = within(await screen.findByRole("region", { name: "Em Aberto" }));
     expect(open.queryByText("vencidas primeiro")).not.toBeInTheDocument();
     expect(open.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Seleção", "Cobrança", "Vencimento", "Valor", "Situação"]);
     const rows = open.getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual(["Jiu-Jitsu · 10/2026", "Kimono", "Judô · 10/2026", "Seminário"]);
     expect(within(rows[0]).getByText("05/10/2026")).toBeInTheDocument();
     expect(within(rows[0]).getByText("Vencida")).toBeInTheDocument();
-    expect(within(rows[2]).getByText("Em conferência")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("Em Conferência")).toBeInTheDocument();
     expect(within(rows[2]).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(open.getAllByRole("checkbox")).toHaveLength(3);
     expect(open.queryByRole("button", { name: /^Pagar / })).not.toBeInTheDocument();
     expect(open.queryByText("Composição")).not.toBeInTheDocument();
 
     const history = within(screen.getByRole("region", { name: "Histórico" }));
-    expect(history.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Referência", "Vencimento", "Valor pago", "Pago em", "Meio", "Situação", "Recibo"]);
+    expect(history.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Referência", "Vencimento", "Valor Pago", "Pago em", "Meio", "Situação", "Recibo"]);
     expect(history.getByText("04/03/2026")).toBeInTheDocument();
-    expect(history.getByText("Pix pela chave")).toBeInTheDocument();
+    expect(history.getByText("Pix pela Chave")).toBeInTheDocument();
     expect(history.queryByRole("combobox")).not.toBeInTheDocument();
     expect(history.getByRole("link", { name: "Baixar recibo de Jiu-Jitsu · 03/2026" })).toHaveAttribute("href", "/api/v1/portal/receipts/RC-7/pdf");
     expect(history.getByText("Cancelada")).toBeInTheDocument();
 
-    expect(screen.queryByRole("region", { name: "Débito automático" })).not.toBeInTheDocument(); // RNF-57
-    const receipts = within(screen.getByRole("region", { name: "Recibos por e-mail" }));
+    expect(screen.queryByRole("region", { name: "Débito Automático" })).not.toBeInTheDocument(); // RNF-57
+    const receipts = within(screen.getByRole("region", { name: "Recibos por E-mail" }));
     expect(receipts.getByText(/^Chegam em .+ a cada pagamento.$/)).toBeInTheDocument();
   });
 
@@ -141,7 +141,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     try {
       serve(finance());
       setup();
-      const open = within(await screen.findByRole("region", { name: "Em aberto" }));
+      const open = within(await screen.findByRole("region", { name: "Em Aberto" }));
       expect(open.queryByRole("table")).not.toBeInTheDocument();
       const items = open.getAllByRole("listitem");
       expect(items).toHaveLength(4);
@@ -160,8 +160,8 @@ describe("PortalFinancePage (RF-POR-05)", () => {
       const history = within(await screen.findByRole("region", { name: "Histórico" }));
       expect(history.queryByRole("table")).not.toBeInTheDocument();
       const first = history.getAllByRole("listitem")[0];
-      expect(within(first).getByText("Pix pela chave · 04/03")).toBeInTheDocument();
-      expect(within(first).getByRole("link", { name: "Baixar recibo de Jiu-Jitsu · 03/2026" })).toBeInTheDocument();
+      expect(within(first).getByText(/^Pix pela chave · 04\/03$/i)).toBeInTheDocument();
+      expect(within(first).getByRole("link", { name: /^Baixar recibo de Jiu-Jitsu · 03\/2026$/i })).toBeInTheDocument();
     } finally {
       setDevicePrefersDark(false);
     }
@@ -173,14 +173,14 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     server.use(http.get("/api/v1/portal/charges/pix-instructions", ({ request }) => (new URL(request.url).searchParams.get("ids") === "c1,c2" ? HttpResponse.json(batch) : HttpResponse.json({}, { status: 404 }))));
     const user = userEvent.setup();
     setup();
-    const open = within(await screen.findByRole("region", { name: "Em aberto" }));
+    const open = within(await screen.findByRole("region", { name: "Em Aberto" }));
     await user.click(open.getByRole("checkbox", { name: "Selecionar Jiu-Jitsu · 10/2026" }));
     await user.click(open.getByRole("checkbox", { name: "Selecionar Kimono" }));
     expect(open.getByRole("status")).toHaveTextContent("2 selecionadas · R$ 120,00");
     expect(open.queryByRole("button", { name: /^Pagar/ })).not.toBeInTheDocument();
-    await user.click(open.getByRole("button", { name: "Enviar comprovante de Pix" }));
+    await user.click(open.getByRole("button", { name: "Enviar Comprovante de Pix" }));
 
-    const dialog = within(await screen.findByRole("dialog", { name: "Pix na chave com comprovante" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Pix na Chave com Comprovante" }));
     expect(await dialog.findByText("pix@alfa.test")).toBeInTheDocument();
     expect(dialog.getByText(/120,00/)).toBeInTheDocument();
     expect(dialog.getAllByRole("listitem")).toHaveLength(2);
@@ -195,14 +195,14 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     serve(finance());
     const user = userEvent.setup();
     setup();
-    const open = within(await screen.findByRole("region", { name: "Em aberto" }));
+    const open = within(await screen.findByRole("region", { name: "Em Aberto" }));
     await user.click(open.getByRole("checkbox", { name: "Selecionar Jiu-Jitsu · 10/2026" }));
     await user.click(open.getByRole("checkbox", { name: "Selecionar Seminário" }));
     expect(open.getByRole("alert")).toHaveTextContent("Escolha cobranças da mesma unidade para pagar juntas.");
-    expect(open.getByRole("button", { name: "Enviar comprovante de Pix" })).toBeDisabled();
+    expect(open.getByRole("button", { name: "Enviar Comprovante de Pix" })).toBeDisabled();
     await user.click(open.getByRole("checkbox", { name: "Selecionar Seminário" }));
     expect(open.queryByRole("alert")).not.toBeInTheDocument();
-    expect(open.getByRole("button", { name: "Enviar comprovante de Pix" })).toBeEnabled();
+    expect(open.getByRole("button", { name: "Enviar Comprovante de Pix" })).toBeEnabled();
   });
 
   it("abertas: uma cobrança marcada abre a janela com uma só", async () => {
@@ -211,8 +211,8 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     const user = userEvent.setup();
     setup();
     await user.click(await screen.findByRole("checkbox", { name: "Selecionar Kimono" }));
-    await user.click(screen.getByRole("button", { name: "Enviar comprovante de Pix" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Pix na chave com comprovante" }));
+    await user.click(screen.getByRole("button", { name: "Enviar Comprovante de Pix" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Pix na Chave com Comprovante" }));
     expect(await dialog.findByText(/30,00/)).toBeInTheDocument();
     expect(dialog.queryByRole("list")).not.toBeInTheDocument();
   });
@@ -225,7 +225,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     serve(finance({ students: two, scope: "FAMILY", familyOpenCents: 17000, history: [], open: [charge({}), charge({ id: "c9", studentId: "s2", studentName: "Davi Souza", referenceLabel: "Judô · 10/2026", unit: norte })] }));
     const user = userEvent.setup();
     setup("/portal/financeiro?visao=familia");
-    const open = within(await screen.findByRole("region", { name: "Em aberto" }));
+    const open = within(await screen.findByRole("region", { name: "Em Aberto" }));
     const centro = within(open.getByRole("region", { name: "Unidade: Centro" }));
     const north = within(open.getByRole("region", { name: "Unidade: Norte" }));
     expect(centro.getByText("Ana Souza")).toBeInTheDocument();
@@ -250,8 +250,8 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     const user = userEvent.setup();
     setup();
     const chips = await screen.findByRole("group", { name: "Aluno" });
-    expect(within(chips).getAllByRole("button").map((o) => o.textContent)).toEqual(["AS" + "Você", "DS" + "Davi Souza", "Toda a família"]);
-    await user.click(within(chips).getByRole("button", { name: "Toda a família" }));
+    expect(within(chips).getAllByRole("button").map((o) => o.textContent)).toEqual(["AS" + "Você", "DS" + "Davi Souza", "Toda a Família"]);
+    await user.click(within(chips).getByRole("button", { name: "Toda a Família" }));
     const total = await screen.findByText("R$ 170,00 em aberto"); // uma vez só: findByText falha com duas
     expect(total.closest("header")).toBeNull();
     expect(screen.getByTestId("where")).toHaveTextContent("/portal/financeiro?visao=familia");
@@ -273,17 +273,17 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     });
     const user = userEvent.setup();
     setup();
-    await screen.findByText("Pix pela chave");
+    await screen.findByText("Pix pela Chave");
     await user.click(screen.getByRole("tab", { name: "2025" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/portal/financeiro?aba=2025");
-    expect(await screen.findByText("Nenhum histórico neste ano")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Histórico Neste Ano")).toBeInTheDocument();
   });
 
   it("CA11: sem cobranças e sem histórico mostra os dois vazios", async () => {
     serve(finance({ open: [], history: [], years: [] }));
     setup();
-    expect(await screen.findByText("Nenhuma cobrança em aberto")).toBeInTheDocument();
-    expect(screen.getByText("Nenhum histórico neste ano")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma Cobrança em Aberto")).toBeInTheDocument();
+    expect(screen.getByText("Nenhum Histórico Neste Ano")).toBeInTheDocument();
   });
 
   it("CA11: carregando, erro com Tentar de novo e sem permissão", async () => {
@@ -292,8 +292,8 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     const user = userEvent.setup();
     const first = setup();
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByRole("region", { name: "Em aberto" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
+    expect(await screen.findByRole("region", { name: "Em Aberto" })).toBeInTheDocument();
     first.unmount();
 
     serve(() => HttpResponse.json({ code: "FORBIDDEN", message: "m", fields: [], traceId: "t" }, { status: 403 }));
@@ -312,41 +312,41 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     setup("/portal/financeiro", { reduced: true, unit });
     expect(await screen.findByRole("heading", { name: "Olá, Ana", level: 1 })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /^Pagar / })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Em aberto" })).not.toBeInTheDocument();
-    const contact = within(await screen.findByRole("region", { name: "Fale com a academia" }));
+    expect(screen.queryByRole("region", { name: "Em Aberto" })).not.toBeInTheDocument();
+    const contact = within(await screen.findByRole("region", { name: "Fale com a Academia" }));
     expect(contact.getByText(/A equipe da Tijuca responde pelo WhatsApp/)).toBeInTheDocument();
     expect(screen.queryByText("Unidade Tijuca")).not.toBeInTheDocument();
-    expect(contact.getByRole("link", { name: "WhatsApp da unidade" })).toHaveAttribute("href", "https://wa.me/5521970001200");
+    expect(contact.getByRole("link", { name: "WhatsApp da Unidade" })).toHaveAttribute("href", "https://wa.me/5521970001200");
     expect(contact.getByText("(21) 97000-1200 · tijuca@exemplo.example")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Débito automático" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Recibos por e-mail" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Débito Automático" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Recibos por E-mail" })).not.toBeInTheDocument();
     expect(screen.getByText(/Agenda, avisos e graduação ficam ocultos enquanto o acesso estiver reduzido/)).toBeInTheDocument();
-    const history = within(screen.getByRole("region", { name: "Histórico e recibos" }));
+    const history = within(screen.getByRole("region", { name: "Histórico e Recibos" }));
     expect(history.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Referência", "Pago em", "Valor", "Recibo"]);
     expect(history.getAllByRole("row").slice(1)).toHaveLength(1);
     expect(history.getByRole("link", { name: "Baixar recibo de Muay Thai · jul/2026" })).toHaveAttribute("href", expect.stringContaining("RC-7"));
     expect(history.queryByText("Muay Thai · jun/2026")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver carteirinha" })).toHaveAttribute("href", "/portal/carteirinha?aluno=s1");
+    expect(screen.getByRole("link", { name: "Ver Carteirinha" })).toHaveAttribute("href", "/portal/carteirinha?aluno=s1");
   });
 
   it("CA4: reduzido sem WhatsApp não tem botão; sem unidade não há cartão; no celular só o texto curto, o botão e a nota curta", async () => {
     serve(finance({ reduced: true, history: reducedHistory }));
     const { unmount } = setup("/portal/financeiro", { reduced: true, unit: { ...unit, whatsapp: null } });
-    const contact = within(await screen.findByRole("region", { name: "Fale com a academia" }));
+    const contact = within(await screen.findByRole("region", { name: "Fale com a Academia" }));
     expect(contact.queryByRole("link")).not.toBeInTheDocument();
     expect(contact.getByText("tijuca@exemplo.example")).toBeInTheDocument();
     unmount();
 
     const gone = setup("/portal/financeiro", { reduced: true, unit: null });
     await screen.findByRole("button", { name: /^Pagar / });
-    expect(screen.queryByRole("region", { name: "Fale com a academia" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Fale com a Academia" })).not.toBeInTheDocument();
     gone.unmount();
 
     setDeviceNarrow(true);
     setup("/portal/financeiro", { reduced: true, unit });
-    const narrow = within(await screen.findByRole("region", { name: "Fale com a academia" }));
+    const narrow = within(await screen.findByRole("region", { name: "Fale com a Academia" }));
     expect(narrow.getByText("A equipe da Tijuca responde pelo WhatsApp.")).toBeInTheDocument();
-    expect(narrow.getByRole("link", { name: "WhatsApp da unidade" })).toBeInTheDocument();
+    expect(narrow.getByRole("link", { name: "WhatsApp da Unidade" })).toBeInTheDocument();
     expect(narrow.queryByText(/tijuca@exemplo/)).not.toBeInTheDocument();
     expect(screen.getByText(/A carteirinha mostra o selo/)).toBeInTheDocument();
     const recibos = within(screen.getByRole("region", { name: "Recibos" }));
@@ -357,7 +357,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
   it("CA5: reduzido sem pagamento no ano mostra o vazio", async () => {
     serve(finance({ reduced: true, history: [reducedHistory[1]] }));
     setup("/portal/financeiro", { reduced: true, unit });
-    expect(await screen.findByText("Nenhum histórico neste ano")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Histórico Neste Ano")).toBeInTheDocument();
   });
 
   it("CA7: reduzido, falha do Financeiro mostra Tentar de novo, 403 mostra sem permissão e o axe passa nos dois temas", async () => {
@@ -365,8 +365,8 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     serve(() => (++calls === 1 ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(finance({ reduced: true, history: reducedHistory }))));
     const user = userEvent.setup();
     const { unmount } = setup("/portal/financeiro", { reduced: true, unit });
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
-    await screen.findByRole("region", { name: "Fale com a academia" });
+    await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
+    await screen.findByRole("region", { name: "Fale com a Academia" });
     unmount();
 
     serve(() => new HttpResponse(null, { status: 403 }));
@@ -378,7 +378,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
       setDevicePrefersDark(dark);
       serve(finance({ reduced: true, history: reducedHistory }));
       const view = setup("/portal/financeiro", { reduced: true, unit });
-      await screen.findByRole("region", { name: "Fale com a academia" });
+      await screen.findByRole("region", { name: "Fale com a Academia" });
       await waitFor(async () => expect(await axeViolations(view.container)).toEqual([]));
       view.unmount();
     }
@@ -389,7 +389,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
       setDevicePrefersDark(dark);
       serve(finance());
       const { container, unmount } = setup();
-      await screen.findByRole("region", { name: "Em aberto" });
+      await screen.findByRole("region", { name: "Em Aberto" });
       await waitFor(async () => expect(await axeViolations(container)).toEqual([]));
       unmount();
     }

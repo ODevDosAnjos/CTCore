@@ -14,16 +14,16 @@ const CENTRO = "00000000-0000-0000-0000-000000000021";
 
 test("@critical Visão geral: abre pelo menu dentro da moldura e a célula leva à aba da unidade", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await nav.getByText("Configurações", { exact: true }).click();
-  await nav.getByRole("link", { name: "Visão geral" }).click();
+  await nav.getByRole("link", { name: "Visão Geral" }).click();
   await expect(page).toHaveURL(/\/configuracoes\/visao-geral$/);
-  await expect(page.getByRole("heading", { name: "Visão geral", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Visão Geral", level: 1 })).toBeVisible();
   // RNF-56: dentro da moldura, com o item ativo no menu.
-  await expect(nav.getByRole("link", { name: "Visão geral" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("region", { name: "Por pessoa" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Visão Geral" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "Por Pessoa" })).toBeVisible();
 
-  const reminders = page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Lembretes ligados" }) });
+  const reminders = page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Lembretes Ligados" }) });
   await reminders.getByRole("link", { name: "4 de 4" }).click();
   await expect(page).toHaveURL(new RegExp(`/configuracoes/unidades/${CENTRO}\\?aba=reminders$`));
   await expect(page.getByRole("heading", { name: "Unidade Centro", level: 1 })).toBeVisible();
@@ -41,11 +41,11 @@ for (const width of [360, 1440]) {
     await msw.override({ method: "get", path: "/organization/overview", status: 200, body: { units, people: null } });
     await loginAs(page, "ana@exemplo.com");
     await page.evaluate(`history.pushState({}, "", "/configuracoes/visao-geral"); dispatchEvent(new PopStateEvent("popstate"))`);
-    const label = page.getByRole("rowheader", { name: "Taxa de matrícula" });
+    const label = page.getByRole("rowheader", { name: "Taxa de Matrícula" });
     await expect(label).toBeVisible();
 
     expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
-    const scroller = page.getByRole("region", { name: "Por unidade" }).locator("div.overflow-x-auto");
+    const scroller = page.getByRole("region", { name: "Por Unidade" }).locator("div.overflow-x-auto");
     const sizes = await scroller.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
     expect(sizes.scroll).toBeGreaterThan(sizes.client);
     const before = await label.boundingBox();

@@ -78,7 +78,7 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, what
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Em atraso", level: 1 });
+const ready = () => screen.findByRole("heading", { name: "Em Atraso", level: 1 });
 const tableRow = (name: string) => screen.getAllByText(name).map((e) => e.closest("tr")).find(Boolean)!;
 
 describe("OverduePage (RF-COB-06)", () => {
@@ -129,8 +129,8 @@ describe("OverduePage (RF-COB-06)", () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
-    expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", "/configuracoes/unidades"); // "Todas as unidades"
-    const panel = screen.getByRole("region", { name: "Mensagem pronta do lembrete" });
+    expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", "/configuracoes/unidades"); // "Todas as Unidades"
+    const panel = screen.getByRole("region", { name: "Mensagem Pronta do Lembrete" });
     expect(within(panel).getByText(/Carla Souza/)).toBeInTheDocument();
     await user.click(within(tableRow("João Pereira")).getByText("Kimono · Centro"));
     expect(within(panel).getByText(/João Pereira/)).toBeInTheDocument();
@@ -174,7 +174,7 @@ describe("OverduePage (RF-COB-06)", () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
-    const panel = screen.getByRole("region", { name: "Mensagem pronta do lembrete" });
+    const panel = screen.getByRole("region", { name: "Mensagem Pronta do Lembrete" });
     await user.click(within(tableRow("João Pereira")).getByRole("button", { name: /Registrar pagamento de João Pereira/ }));
     await user.click(await screen.findByRole("dialog"));
     expect(within(panel).getByText(/Carla Souza/)).toBeInTheDocument();
@@ -186,7 +186,7 @@ describe("OverduePage (RF-COB-06)", () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
-    const send = screen.getByRole("button", { name: "Enviar lembrete" });
+    const send = screen.getByRole("button", { name: "Enviar Lembrete" });
     expect(send).toBeDisabled();
     const table = screen.getAllByRole("table")[0];
     await user.click(within(table).getByRole("checkbox", { name: "Selecionar Ana Souza" }));
@@ -194,12 +194,12 @@ describe("OverduePage (RF-COB-06)", () => {
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
     const before = calls.length;
     await user.click(send);
-    const dialog = await screen.findByRole("dialog", { name: "Enviar lembrete" });
+    const dialog = await screen.findByRole("dialog", { name: "Enviar Lembrete" });
     expect(within(dialog).getByText(/das 2 cobranças selecionadas/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Enviar" }));
     expect(await within(dialog).findByText("Ana Souza · Mensalidade · 03/2026")).toBeInTheDocument();
     expect(within(dialog).getByText("Enviado")).toBeInTheDocument();
-    expect(within(dialog).getByText("Sem e-mail")).toBeInTheDocument();
+    expect(within(dialog).getByText("Sem E-mail")).toBeInTheDocument();
     expect(posts).toEqual([{ chargeIds: ["c1", "c2"] }]);
     await user.click(within(dialog).getAllByRole("button", { name: "Fechar" })[0]);
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
@@ -211,15 +211,15 @@ describe("OverduePage (RF-COB-06)", () => {
     setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : two, page: Number(p.get("page")), size: 25, total: 30 }));
     await ready();
     await screen.findAllByText("Ana Souza");
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar todas da página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Próxima página" }));
+    await user.click(screen.getByRole("button", { name: "Próxima Página" }));
     await screen.findAllByText("Zeca Lima");
-    expect(screen.getByRole("checkbox", { name: "Selecionar todas da página" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" })).not.toBeChecked();
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar todas da página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
     expect(screen.getByText("3 selecionadas")).toBeInTheDocument();
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar todas da página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
   });
 
@@ -229,13 +229,13 @@ describe("OverduePage (RF-COB-06)", () => {
     setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : many, page: Number(p.get("page")), size: 100, total: 101 }), true, "/cobrancas/atrasados?tamanho=100");
     await ready();
     await screen.findAllByText("Aluno 0");
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar todas da página" }));
-    expect(screen.getByRole("button", { name: "Enviar lembrete" })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: "Próxima página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
+    expect(screen.getByRole("button", { name: "Enviar Lembrete" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Próxima Página" }));
     await screen.findAllByText("Zeca Lima");
     await user.click(screen.getAllByRole("checkbox", { name: "Selecionar Zeca Lima" })[0]);
     expect(screen.getByRole("alert")).toHaveTextContent("no máximo 100");
-    expect(screen.getByRole("button", { name: "Enviar lembrete" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Enviar Lembrete" })).toBeDisabled();
   });
 
   it("CA27: o WhatsApp abre wa.me com a mensagem pronta; sem telefone ou com o WhatsApp desligado o botão não aparece", async () => {
@@ -258,16 +258,16 @@ describe("OverduePage (RF-COB-06)", () => {
     const user = userEvent.setup();
     let mode: "error" | "ok" = "error";
     setup(() => (mode === "error" ? HttpResponse.json({ code: "X", message: "m", fields: [], traceId: "t" }, { status: 500 }) : HttpResponse.json({ items: [], page: 1, size: 25, total: 0 })));
-    expect(screen.getByText("Carregando...")).toBeInTheDocument();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    expect(screen.getByText("Carregando…")).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     mode = "ok";
     await user.click(retry);
-    expect(await screen.findByText("Nenhuma cobrança em atraso")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma Cobrança em Atraso")).toBeInTheDocument();
   });
 
   it("CA29: 403 do servidor mostra sem permissão", async () => {
     setup(() => HttpResponse.json({ code: "FORBIDDEN", message: "m", fields: [], traceId: "t" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA29: a 360 px as linhas viram cartões e o axe não acusa violação nos dois temas", async () => {

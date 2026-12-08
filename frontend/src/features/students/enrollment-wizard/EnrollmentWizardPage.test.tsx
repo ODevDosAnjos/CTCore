@@ -53,7 +53,7 @@ async function fillModality(user: ReturnType<typeof userEvent.setup>) {
   server.use(http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu", offered: true }, { id: "00000000-0000-0000-0000-000000000104", name: "Judô", offered: false }] })));
   await choose(user, "Unidade", /Centro/);
   await choose(user, "Modalidade", "Jiu-Jitsu");
-  await choose(user, "Turma principal", /^Jiu-Jitsu Adulto/);
+  await choose(user, "Turma Principal", /^Jiu-Jitsu Adulto/);
   await choose(user, "Plano", /Jiu-Jitsu Livre/);
 }
 
@@ -70,7 +70,7 @@ const firstChargeShown = () => screen.findByText(/\(primeiro mês\)/);
 async function toSummary(user: ReturnType<typeof userEvent.setup>) {
   await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
   await fillModality(user);
-  await user.click(screen.getByRole("button", { name: "Continuar" }));
+  await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
   await firstChargeShown();
 }
 
@@ -79,11 +79,11 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
 
   it("CA18: a gestão vê o assistente na etapa 1; o Professor não", async () => {
     const first = await setup();
-    expect(await screen.findByRole("heading", { name: "Nova matrícula", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Nova Matrícula$/i, level: 1 })).toBeInTheDocument();
     expect(screen.getByText(/Etapa 1 de 4/)).toBeInTheDocument();
     first.unmount();
     await setup("TEACHER");
-    await waitFor(() => expect(screen.queryByRole("heading", { name: "Nova matrícula", level: 1 })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("heading", { name: /^Nova Matrícula$/i, level: 1 })).toBeNull());
   });
 
   it("CA18: aberto pela ficha, o assistente já está no aluno, a partir da etapa 2", async () => {
@@ -95,34 +95,34 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
   it("CA1 a CA3: migalha, sem subtítulo, passos, Até aqui só nas etapas 2 e 3 e botões da moldura", async () => {
     const user = userEvent.setup();
     await setup();
-    expect(await screen.findByRole("heading", { name: "Nova matrícula" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Nova Matrícula$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Cancelar$/i })).toBeInTheDocument();
     expect(screen.queryByText(/o aluno fica Ativo ao concluir/i)).toBeNull();
-    expect(within(screen.getByRole("navigation", { name: "Você está em" })).getByText("Nova matrícula")).toHaveAttribute("aria-current", "page");
+    expect(within(screen.getByRole("navigation", { name: /^Você Está em$/i })).getByText("Nova Matrícula")).toHaveAttribute("aria-current", "page");
     // CA8 (issue 788): Pessoas › Alunos › Nova matrícula, com Alunos levando à lista.
-    expect(within(screen.getByRole("navigation", { name: "Você está em" })).getByText("Pessoas")).toBeInTheDocument();
-    expect(within(screen.getByRole("navigation", { name: "Você está em" })).getByRole("link", { name: "Alunos" })).toHaveAttribute("href", "/alunos");
-    expect(screen.getByRole("list", { name: "Etapas" }).querySelectorAll("li")).toHaveLength(4);
-    expect(screen.getByRole("list", { name: "Etapas" })).not.toHaveTextContent("Vencimento");
+    expect(within(screen.getByRole("navigation", { name: /^Você Está em$/i })).getByText("Pessoas")).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: /^Você Está em$/i })).getByRole("link", { name: /^Alunos$/i })).toHaveAttribute("href", "/alunos");
+    expect(screen.getByRole("list", { name: /^Etapas$/i }).querySelectorAll("li")).toHaveLength(4);
+    expect(screen.getByRole("list", { name: /^Etapas$/i })).not.toHaveTextContent("Vencimento");
     expect(screen.getByText("Etapa 1 de 4 · Aluno")).toBeInTheDocument();
-    expect(screen.queryByText("Até aqui")).toBeNull();
-    expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
-    expect(await screen.findByRole("heading", { name: "Alunos", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText("Até Aqui")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Cancelar$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
+    expect(await screen.findByRole("heading", { name: /^Alunos$/i, level: 1 })).toBeInTheDocument();
   });
 
   it("CA2 e CA14 (item 659): Até aqui na etapa Modalidades; Continuar leva direto ao Resumo (etapa 3 de 4), sem Até aqui", async () => {
     const user = userEvent.setup();
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     await fillModality(user);
-    expect(screen.getByText("Até aqui")).toBeInTheDocument();
+    expect(screen.getByText("Até Aqui")).toBeInTheDocument();
     expect(await screen.findByText(/Aluno Adulto Fictício · [0-9]+ anos/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     expect(await screen.findByText(/Etapa 3 de 4 · Resumo/)).toBeInTheDocument();
     await firstChargeShown();
-    expect(screen.queryByText("Até aqui")).toBeNull();
-    expect(screen.getByRole("button", { name: "Voltar" })).toBeEnabled();
-    expect(await screen.findByRole("button", { name: "Concluir matrícula" })).toBeInTheDocument();
+    expect(screen.queryByText("Até Aqui")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Voltar$/i })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: /^Concluir Matrícula$/i })).toBeInTheDocument();
   });
 
   it("R18: o pedido de nova modalidade abre o assistente com unidade e modalidade preenchidas", async () => {
@@ -155,18 +155,18 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       </ThemeProvider>,
     );
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Nova matrícula", level: 1 })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Nova Matrícula$/i, level: 1 })).toBeNull();
     expect(await screen.findByLabelText("Unidade")).toHaveValue("00000000-0000-0000-0000-000000000021");
     await waitFor(() => expect(screen.getByLabelText("Modalidade")).toHaveValue("00000000-0000-0000-0000-000000000103"));
-    expect(screen.getByRole("button", { name: "Voltar" })).toBeDisabled();
-    await choose(user, "Turma principal", /^Jiu-Jitsu Adulto/);
+    expect(screen.getByRole("button", { name: /^Voltar$/i })).toBeDisabled();
+    await choose(user, "Turma Principal", /^Jiu-Jitsu Adulto/);
     await choose(user, "Plano", /Jiu-Jitsu Livre/);
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     await firstChargeShown();
-    await screen.findByRole("heading", { name: "Termo de matrícula" });
-    await user.click(screen.getByRole("button", { name: "Concluir matrícula" }));
+    await screen.findByRole("heading", { name: /^Termo de Matrícula$/i });
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
     await screen.findByRole("heading", { name: /está matriculado/ });
-    await user.click(screen.getByRole("button", { name: "Pronto, voltar aos alunos" }));
+    await user.click(screen.getByRole("button", { name: /^Pronto, Voltar aos Alunos$/i }));
     expect(exit).toHaveBeenCalledWith(expect.objectContaining({ charges: expect.any(Array) }));
     expect(window.location.pathname).toBe("/pedidos");
   });
@@ -174,21 +174,21 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
   it("CA19: CPF existente mostra só nome e situação e pede confirmação; CPF novo mostra o cadastro", async () => {
     const user = userEvent.setup();
     await setup();
-    await user.type(await screen.findByLabelText("CPF do aluno"), ADULT_CPF);
-    expect(screen.queryByRole("button", { name: "Buscar" })).toBeNull();
+    await user.type(await screen.findByLabelText("CPF do Aluno"), ADULT_CPF);
+    expect(screen.queryByRole("button", { name: /^Buscar$/i })).toBeNull();
     expect(await screen.findByText("Aluno Adulto Fictício")).toBeInTheDocument();
-    expect(screen.getByText("Matrícula nova")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Nome completo")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "É este aluno, continuar" }));
+    expect(screen.getByText("Matrícula Nova")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nome Completo")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^É Este Aluno, Continuar$/i }));
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
   });
 
   it("CA9 e CA4: menor sem responsável não avança e mostra o aviso; com responsável cadastra e vai à etapa 2", async () => {
     const user = userEvent.setup();
     await setup();
-    await choose(user, "Unidade de cadastro", /Centro/);
-    await paste(user, await screen.findByLabelText(/Nome completo/), "Criança Nova");
-    await user.type(screen.getByLabelText(/Data de nascimento/), "2018-04-05");
+    await choose(user, "Unidade de Cadastro", /Centro/);
+    await paste(user, await screen.findByLabelText(/Nome completo/i), "Criança Nova");
+    await user.type(screen.getByLabelText(/Data de nascimento/i), "2018-04-05");
     await user.type(screen.getByLabelText("CEP"), "01001000");
     await paste(user, screen.getByLabelText("Rua"), "Rua A");
     await user.type(screen.getByLabelText("Número"), "10");
@@ -197,15 +197,15 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     await choose(user, "Estado", "RJ");
     expect(await screen.findByText("Responsáveis")).toBeInTheDocument();
     expect(screen.getByText("Menor de idade: vincule ao menos um responsável.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
-    await paste(user, screen.getByLabelText("Nome do responsável"), "Mãe Fictícia");
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByRole("button", { name: /^Continuar$/i })).toBeDisabled();
+    await paste(user, screen.getByLabelText("Nome do Responsável"), "Mãe Fictícia");
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     expect(await screen.findAllByText("Informe os dados do responsável.")).not.toHaveLength(0);
     expect(screen.queryByText(/Etapa 2 de 4/)).toBeNull();
-    await user.type(screen.getByLabelText("CPF do responsável"), NEW_CPF);
-    await paste(user, screen.getByLabelText("E-mail do responsável"), "mae@exemplo.example");
-    await user.type(screen.getByLabelText("Celular do responsável"), "21999990000");
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.type(screen.getByLabelText("CPF do Responsável"), NEW_CPF);
+    await paste(user, screen.getByLabelText("E-mail do Responsável"), "mae@exemplo.example");
+    await user.type(screen.getByLabelText("Celular do Responsável"), "21999990000");
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
   });
 
@@ -222,15 +222,15 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       ),
     );
     await fillModality(user);
-    expect(await screen.findByText(/acima da capacidade/)).toBeInTheDocument();
-    expect(screen.queryByText(/fora da faixa etária/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
+    expect(await screen.findByText(/a turma fica com/i)).toBeInTheDocument();
+    expect(screen.queryByText(/fora da faixa etária/i)).toBeNull();
+    expect(screen.getByRole("button", { name: /^Continuar$/i })).toBeEnabled();
   });
 
   it("CA20: a 11ª modalidade não pode ser adicionada", async () => {
     const user = userEvent.setup();
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
-    const add = await screen.findByRole("button", { name: "Adicionar outra modalidade" });
+    const add = await screen.findByRole("button", { name: /^Adicionar Outra Modalidade$/i });
     for (let i = 0; i < 9; i++) await user.click(add);
     expect(add).toBeDisabled();
     expect(screen.getByText("O aluno pode ter no máximo 10 modalidades ativas.")).toBeInTheDocument();
@@ -239,9 +239,9 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
   it("CA20: sem unidade e modalidade escolhidas não avança; sem modalidade oferecida diz o que fazer", async () => {
     const user = userEvent.setup();
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
-    expect(await screen.findByRole("button", { name: "Continuar" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: /^Continuar$/i })).toBeDisabled();
     await choose(user, "Unidade", /Centro/);
-    expect(await screen.findByText(/não oferece modalidade disponível/)).toBeInTheDocument();
+    expect(await screen.findByText(/não tem modalidade para este aluno/i)).toBeInTheDocument();
   });
 
   it("CA20: com exigência de comprovante, a graduação de origem só avança com o arquivo enviado", async () => {
@@ -254,24 +254,24 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     );
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     await fillModality(user);
-    const next = screen.getByRole("button", { name: "Continuar" });
+    const next = screen.getByRole("button", { name: /^Continuar$/i });
     expect(next).toBeEnabled();
-    await choose(user, "Graduação de origem", "Azul");
+    await choose(user, "Graduação de Origem", "Azul");
     // CA13 (RNF-50): o comprovante pendente só é acusado ao tentar avançar
     expect(screen.queryByText("Envie o comprovante para continuar.")).toBeNull();
     expect(next).toBeEnabled();
     await user.click(next);
     expect(screen.getByText("Envie o comprovante para continuar.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Continuar$/i })).toBeInTheDocument();
     expect(screen.queryByText(/Etapa 3 de 4/)).toBeNull();
-    const grupo = screen.getByRole("group", { name: "Grau" });
+    const grupo = screen.getByRole("group", { name: /^Grau$/i });
     expect(within(grupo).getByText("Nenhum")).toBeInTheDocument();
-    for (let i = 0; i < 5; i++) await user.click(within(grupo).getByRole("button", { name: "Aumentar grau" }));
+    for (let i = 0; i < 5; i++) await user.click(within(grupo).getByRole("button", { name: /^Aumentar grau$/i }));
     expect(within(grupo).getByText("4º grau")).toBeInTheDocument();
-    expect(within(grupo).getByRole("button", { name: "Aumentar grau" })).toBeDisabled();
-    await user.upload(screen.getByLabelText("Comprovante da graduação (obrigatório)"), new File(["x"], "faixa.pdf", { type: "application/pdf" }));
+    expect(within(grupo).getByRole("button", { name: /^Aumentar grau$/i })).toBeDisabled();
+    await user.upload(screen.getByLabelText("Comprovante da Graduação (Obrigatório)"), new File(["x"], "faixa.pdf", { type: "application/pdf" }));
     expect(await screen.findByText("faixa.pdf")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Trocar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Trocar$/i })).toBeInTheDocument();
     expect(screen.queryByText("Envie o comprovante para continuar.")).toBeNull();
     expect(next).toBeEnabled();
   });
@@ -281,13 +281,13 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     server.use(http.get("/api/v1/modalities/:id/graduation", () => HttpResponse.json({ enabled: false, requireOriginProof: false, canManage: false, levels: [] })));
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     await fillModality(user);
-    expect(screen.queryByText("Graduação de origem")).toBeNull();
+    expect(screen.queryByText("Graduação de Origem")).toBeNull();
   });
 
   it("#651 CA13 e CA15 (item 659): o Resumo mostra a segunda cobrança calculada, sem escolha de dia", async () => {
     const user = userEvent.setup();
     await toSummary(user);
-    expect(screen.queryByRole("radiogroup", { name: "Dia de vencimento" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: /^Dia de vencimento$/i })).toBeNull();
     expect(await screen.findByText(/^Vence em \d{2}\/\d{2}\/\d{4}: o dia de vencimento da unidade/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Data da segunda cobrança")).toBeNull();
   });
@@ -301,18 +301,18 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     );
     await toSummary(user);
     expect(await screen.findByText(/cobra R\$ 50,00\. Isenção pede motivo\./)).toBeInTheDocument();
-    await user.click(screen.getByRole("switch", { name: "Isentar a taxa de matrícula" }));
-    await pickReason(user, screen, "OTHER", undefined, /Motivo da isenção/);
-    expect(screen.getByRole("button", { name: "Concluir matrícula" })).toBeDisabled(); // "Outro" sem texto não conclui (CA15)
-    await pickReason(user, screen, "OTHER", "bolsa da turma", /Motivo da isenção/);
-    expect(screen.getByRole("button", { name: "Concluir matrícula" })).toBeEnabled();
+    await user.click(screen.getByRole("switch", { name: /^Isentar a Taxa de Matrícula$/i }));
+    await pickReason(user, screen, "OTHER", undefined, /Motivo da Isenção/);
+    expect(screen.getByRole("button", { name: /^Concluir Matrícula$/i })).toBeDisabled(); // "Outro" sem texto não conclui (CA15)
+    await pickReason(user, screen, "OTHER", "bolsa da turma", /Motivo da Isenção/);
+    expect(screen.getByRole("button", { name: /^Concluir Matrícula$/i })).toBeEnabled();
   });
 
   it("CA21: sem taxa na unidade, nada de taxa", async () => {
     const user = userEvent.setup();
     await toSummary(user);
     expect(screen.queryByText(/cobra R\$/)).toBeNull();
-    expect(screen.queryByRole("switch", { name: "Isentar a taxa de matrícula" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: /^Isentar a Taxa de Matrícula$/i })).toBeNull();
   });
 
   it("CA22 e CA23: resumo, conclusão com botão desabilitado durante o envio, etapa 5 e volta para a ficha", async () => {
@@ -322,8 +322,8 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const real = await fetch("/api/v1/auth/session").catch(() => null);
     void real;
     await toSummary(user);
-    expect(await screen.findByRole("heading", { name: "Termo de matrícula" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Modalidade" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Termo de Matrícula$/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Modalidade$/i })).toBeInTheDocument();
     server.use(
       http.post("/api/v1/students/:id/enrollment/conclude", async () => {
         await gate;
@@ -339,15 +339,15 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
         );
       }),
     );
-    const conclude = screen.getByRole("button", { name: "Concluir matrícula" });
+    const conclude = screen.getByRole("button", { name: /^Concluir Matrícula$/i });
     await user.click(conclude);
     expect(conclude).toBeDisabled();
     release();
     expect(await screen.findByRole("heading", { name: /está matriculado/ })).toBeInTheDocument();
     expect(screen.getByText(/Sem convite: o aluno é menor/)).toBeInTheDocument();
     expect(screen.getAllByText("Nenhuma cobrança foi criada: o valor final é zero.").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "Registrar pagamento" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Pronto, voltar aos alunos" }));
+    expect(screen.queryByRole("button", { name: /^Registrar pagamento$/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Pronto, Voltar aos Alunos$/i }));
     await waitFor(() => expect(screen.queryByRole("heading", { name: /está matriculado/ })).toBeNull());
   });
 
@@ -385,38 +385,38 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     });
     expect(put.status).toBe(200);
     await toSummary(user);
-    await screen.findByRole("heading", { name: "Termo de matrícula" });
-    await user.click(screen.getByRole("button", { name: "Concluir matrícula" }));
+    await screen.findByRole("heading", { name: /^Termo de Matrícula$/i });
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
     expect(await screen.findByRole("heading", { name: /está matriculado/ })).toBeInTheDocument();
-    const card = within(await screen.findByRole("region", { name: "Registrar pagamento agora" }));
+    const card = within(await screen.findByRole("region", { name: /^Registrar Pagamento Agora$/i }));
     expect(card.getByText(/Mensalidade: R\$ 200,00/)).toBeInTheDocument();
     expect(await axeViolations(document.body)).toEqual([]);
-    await user.click(await card.findByRole("button", { name: "Registrar pagamento" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
-    await user.click(dialog.getByRole("radio", { name: "Pix na chave da unidade" }));
-    await user.click(dialog.getByRole("button", { name: "Registrar pagamento" }));
-    expect(await dialog.findByText("Recibo número 1")).toBeInTheDocument();
+    await user.click(await card.findByRole("button", { name: /^Registrar Pagamento$/i }));
+    const dialog = within(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i }));
+    await user.click(dialog.getByRole("radio", { name: /^Pix na Chave da Unidade$/i }));
+    await user.click(dialog.getByRole("button", { name: /^Registrar pagamento$/i }));
+    expect(await dialog.findByText("Recibo Número 1")).toBeInTheDocument();
     const code = dialog.getByText(/Código de conferência: /).textContent!.split(": ")[1];
     expect(code).toHaveLength(16);
-    await user.click(dialog.getAllByRole("button", { name: "Fechar" })[0]);
+    await user.click(dialog.getAllByRole("button", { name: /^Fechar$/i })[0]);
     expect(await screen.findByText(/Recibo nº 1/)).toBeInTheDocument();
-    expect(screen.getByText(/Taxa de matrícula: R\$ 50,00/)).toBeInTheDocument();
+    expect(screen.getByText(/Taxa de matrícula: R\$ 50,00/i)).toBeInTheDocument();
     expect((await fetch(`/api/v1/public/receipts/${code}`)).status).toBe(200);
   });
 
   it("CA28: erro 409 aparece na janela e mantém o botão; Professor sem COLLECTIONS não vê o botão", async () => {
     const user = userEvent.setup();
     await toSummary(user);
-    await screen.findByRole("heading", { name: "Termo de matrícula" });
-    await user.click(screen.getByRole("button", { name: "Concluir matrícula" }));
-    await user.click(await screen.findByRole("button", { name: "Registrar pagamento" }));
+    await screen.findByRole("heading", { name: /^Termo de Matrícula$/i });
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
+    await user.click(await screen.findByRole("button", { name: /^Registrar Pagamento$/i }));
     server.use(http.post("/api/v1/charges/:id/payments", () => HttpResponse.json({ code: "CHARGE_NOT_PAYABLE", message: "x", changed: false, fields: [], traceId: "t" }, { status: 409 })));
-    const dlg = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
-    await user.click(dlg.getByRole("button", { name: "Registrar pagamento" }));
+    const dlg = within(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i }));
+    await user.click(dlg.getByRole("button", { name: /^Registrar pagamento$/i }));
     expect(await screen.findByText(/não pode receber pagamento/)).toBeInTheDocument();
-    expect(dlg.getByRole("button", { name: "Registrar pagamento" })).toBeEnabled();
+    expect(dlg.getByRole("button", { name: /^Registrar pagamento$/i })).toBeEnabled();
     server.use(http.post("/api/v1/charges/:id/payments", () => HttpResponse.json({ code: "INTERNAL_ERROR", message: "x", changed: false, fields: [], traceId: "t" }, { status: 500 })));
-    await user.click(dlg.getByRole("button", { name: "Registrar pagamento" }));
+    await user.click(dlg.getByRole("button", { name: /^Registrar pagamento$/i }));
     expect(await screen.findByText(/Não foi possível registrar o pagamento/)).toBeInTheDocument();
   });
 
@@ -425,10 +425,10 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     // As permissões são lidas uma vez pela moldura (RNF-43): a troca vale antes de abrir a tela.
     server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), COLLECTIONS: "NONE" } })));
     await toSummary(user);
-    await screen.findByRole("heading", { name: "Termo de matrícula" });
-    await user.click(screen.getByRole("button", { name: "Concluir matrícula" }));
-    expect(await screen.findByText(/não tem permissão para registrar pagamentos/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Registrar pagamento" })).toBeNull();
+    await screen.findByRole("heading", { name: /^Termo de Matrícula$/i });
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
+    expect(await screen.findByText(/Sem permissão para registrar pagamentos/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Registrar pagamento$/i })).toBeNull();
   });
 
   it("CA29: o resumo mostra o débito anterior e a taxa que não será cobrada", async () => {
@@ -444,21 +444,21 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
         }),
       ),
     );
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     expect(await screen.findByText("Débito anterior: 2 cobranças em aberto, R$ 250,00")).toBeInTheDocument();
-    expect(screen.queryByText("Taxa de matrícula")).toBeNull();
+    expect(screen.queryByText("Taxa de Matrícula")).toBeNull();
   });
 
   it("CA22: erro 422 volta à etapa do campo com a mensagem e preserva o que foi digitado", async () => {
     const user = userEvent.setup();
     await toSummary(user);
-    await screen.findByRole("heading", { name: "Termo de matrícula" });
+    await screen.findByRole("heading", { name: /^Termo de Matrícula$/i });
     server.use(
       http.post("/api/v1/students/:id/enrollment/conclude", () =>
         HttpResponse.json({ code: "UNPROCESSABLE", message: "x", changed: false, fields: [{ field: "units", message: "unidade recusada pelo servidor" }], traceId: "t" }, { status: 422 }),
       ),
     );
-    await user.click(screen.getByRole("button", { name: "Concluir matrícula" }));
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
     expect(await screen.findByText("unidade recusada pelo servidor")).toBeInTheDocument();
     expect(screen.getByText(/Etapa 3 de 4/)).toBeInTheDocument();
     expect(await firstChargeShown()).toBeInTheDocument();
@@ -467,32 +467,32 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
   it("CA22: erro de rede mostra o estado de erro com Tentar de novo", async () => {
     const user = userEvent.setup();
     await toSummary(user);
-    await screen.findByRole("heading", { name: "Termo de matrícula" });
+    await screen.findByRole("heading", { name: /^Termo de Matrícula$/i });
     server.use(http.post("/api/v1/students/:id/enrollment/conclude", () => HttpResponse.error()));
-    await user.click(screen.getByRole("button", { name: "Concluir matrícula" }));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
   });
 
   it("CA24: carregando e erro da etapa 2", async () => {
     server.use(http.get("/api/v1/students/:id/enrollment", () => HttpResponse.json({}, { status: 500 })));
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
   });
 
   it("CA24: sem permissão na etapa 2", async () => {
     server.use(http.get("/api/v1/students/:id/enrollment", () => HttpResponse.json({}, { status: 403 })));
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("item 659: aberto pela ficha (?aluno=), a ficha com 403 mostra sem permissão e com erro mostra Tentar de novo", async () => {
     server.use(http.get("/api/v1/students/:id/record", () => HttpResponse.json({}, { status: 403 })));
     const first = await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     first.unmount();
     server.use(http.get("/api/v1/students/:id/record", () => HttpResponse.json({}, { status: 500 })));
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
   });
 
   // RN-MAT-24 (item 659, CA16): o rascunho fica no servidor (simulado); reabrir a matrícula do aluno volta na mesma etapa, com os mesmos dados.
@@ -502,7 +502,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const user = userEvent.setup();
     const first = await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     await fillModality(user);
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     await firstChargeShown();
     await waitFor(async () => expect((await savedDraft())?.step).toBe("SUMMARY"));
     first.unmount();
@@ -520,7 +520,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     first.unmount();
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText("Turma principal")).toHaveDisplayValue(/^Jiu-Jitsu Adulto/));
+    await waitFor(() => expect(screen.getByLabelText("Turma Principal")).toHaveDisplayValue(/^Jiu-Jitsu Adulto/));
   });
 
   it("CA2 e CA16 (item 659): pela busca do CPF, Continuar matrícula volta no Resumo; Começar de novo apaga o rascunho e abre Modalidades vazia", async () => {
@@ -531,13 +531,13 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ step: "SUMMARY", data: { modalities: [], units: {} } }),
     });
-    await user.type(await screen.findByLabelText("CPF do aluno"), ADULT_CPF);
-    await user.click(await screen.findByRole("button", { name: "Continuar matrícula" }));
+    await user.type(await screen.findByLabelText("CPF do Aluno"), ADULT_CPF);
+    await user.click(await screen.findByRole("button", { name: /^Continuar matrícula$/i }));
     expect(await screen.findByText(/Etapa 3 de 4 · Resumo/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Voltar" }));
-    await user.click(screen.getByRole("button", { name: "Voltar" }));
+    await user.click(screen.getByRole("button", { name: /^Voltar$/i }));
+    await user.click(screen.getByRole("button", { name: /^Voltar$/i }));
     expect(await screen.findByText(/Etapa 1 de 4/)).toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: "Começar de novo" }));
+    await user.click(await screen.findByRole("button", { name: /^Começar de novo$/i }));
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
     expect(screen.getByLabelText("Unidade")).toHaveValue("");
     await waitFor(async () => expect((await savedDraft())?.step).toBe("MODALITIES"));
@@ -562,7 +562,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
 
   it("CA18: a lista de alunos oferece Nova matrícula", async () => {
     await setup("COORDINATOR", "/alunos");
-    expect(await screen.findByRole("link", { name: "Nova matrícula" })).toHaveAttribute("href", "/alunos/nova-matricula");
+    expect(await screen.findByRole("link", { name: /^Nova Matrícula$/i })).toHaveAttribute("href", "/alunos/nova-matricula");
   });
 
   it.each([
@@ -573,17 +573,17 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     const first = await setup();
-    await screen.findByLabelText("CPF do aluno");
+    await screen.findByLabelText("CPF do Aluno");
     expect(await axeViolations(first.container)).toEqual([]);
     first.unmount();
     const second = await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     await fillModality(user);
     expect(await axeViolations(second.container)).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     await firstChargeShown();
-    await screen.findByRole("heading", { name: "Termo de matrícula" });
+    await screen.findByRole("heading", { name: /^Termo de Matrícula$/i });
     expect(await axeViolations(second.container)).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Concluir matrícula" }));
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
     await screen.findByRole("heading", { name: /está matriculado/ });
     expect(await axeViolations(second.container)).toEqual([]);
   });

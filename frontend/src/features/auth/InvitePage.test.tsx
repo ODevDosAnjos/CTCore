@@ -34,10 +34,10 @@ function open(path: string) {
 }
 
 type User = ReturnType<typeof userEvent.setup>;
-const submitBtn = () => screen.getByRole("button", { name: "Criar senha e entrar" });
+const submitBtn = () => screen.getByRole("button", { name: "Criar Senha e Entrar" });
 async function fillNew(user: User, password = "Senha123", confirm = password) {
   await user.type(await screen.findByLabelText("Senha"), password);
-  await user.type(screen.getByLabelText("Repita a senha"), confirm);
+  await user.type(screen.getByLabelText("Repita a Senha"), confirm);
 }
 
 describe("InvitePage", () => {
@@ -72,11 +72,11 @@ describe("InvitePage", () => {
     await fillNew(user, "fraca", "fraca");
     expect(submitBtn()).toBeDisabled();
     await user.clear(screen.getByLabelText("Senha"));
-    await user.clear(screen.getByLabelText("Repita a senha"));
+    await user.clear(screen.getByLabelText("Repita a Senha"));
     await fillNew(user, "Senha123", "Senha124");
     expect(submitBtn()).toBeDisabled();
-    await user.clear(screen.getByLabelText("Repita a senha"));
-    await user.type(screen.getByLabelText("Repita a senha"), "Senha123");
+    await user.clear(screen.getByLabelText("Repita a Senha"));
+    await user.type(screen.getByLabelText("Repita a Senha"), "Senha123");
     expect(submitBtn()).toBeEnabled();
   });
 
@@ -97,7 +97,7 @@ describe("InvitePage", () => {
     expect(await screen.findByText("Essa senha é muito conhecida. Escolha outra.")).toBeInTheDocument();
     expect(screen.getByLabelText("Senha")).toHaveFocus();
     expect(screen.getByLabelText("Senha")).toHaveValue("Password1");
-    expect(screen.getByLabelText("Repita a senha")).toHaveValue("Password1");
+    expect(screen.getByLabelText("Repita a Senha")).toHaveValue("Password1");
   });
 
   it("CA5: senha fraca para o servidor mostra o erro com as exigências", async () => {
@@ -107,15 +107,15 @@ describe("InvitePage", () => {
     await fillNew(user);
     await user.click(submitBtn());
     expect(await screen.findByText("A senha não atende às exigências abaixo.")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Regras da senha" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Regras da Senha" })).toBeInTheDocument();
   });
 
   it.each(["vencido", "usado", "cancelado", "desconhecido"])("CA11: código %s mostra a mesma tela, sem formulário nem organização", async (code) => {
     open(`/convite/${code}`);
-    expect(await screen.findByRole("heading", { name: "Este convite venceu" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Este Convite Venceu" })).toBeInTheDocument();
     expect(screen.getByText("Convites valem 7 dias e só podem ser usados uma vez.")).toBeInTheDocument();
-    expect(screen.getByText(/Se você já criou a sua senha, é só entrar/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ir para o login" })).toHaveAttribute("href", "/entrar");
+    expect(screen.getByText(/Se já criou sua senha, é só entrar/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir para o Login" })).toHaveAttribute("href", "/entrar");
     expect(screen.queryByText(/Academia Alfa/)).toBeNull();
     expect(screen.queryByLabelText("Senha")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
@@ -127,25 +127,25 @@ describe("InvitePage", () => {
     open("/convite/valido");
     await fillNew(user);
     await user.click(submitBtn());
-    expect(await screen.findByRole("heading", { name: "Este convite venceu" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Este Convite Venceu" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Senha")).toBeNull();
   });
 
   it("CA8: conta existente pede só a senha atual; 401 limpa e devolve o foco; 429 avisa", async () => {
     const user = userEvent.setup();
     open("/convite/existente");
-    const campo = await screen.findByLabelText("Sua senha atual");
+    const campo = await screen.findByLabelText("Sua Senha Atual");
     expect(campo).toHaveAttribute("autocomplete", "current-password");
-    expect(screen.queryByLabelText("Repita a senha")).toBeNull();
-    expect(screen.queryByRole("list", { name: "Regras da senha" })).toBeNull();
+    expect(screen.queryByLabelText("Repita a Senha")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Regras da Senha" })).toBeNull();
     expect(screen.getByText("Você já tem conta no ctcore com este e-mail.")).toBeInTheDocument();
     expect(screen.getByText(/^Unidades Centro e Norte · convite de Ana · vale até \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument();
     expect(screen.getByText("O novo vínculo aparece na escolha de organização, ao lado dos que você já tem.")).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail")).toHaveAttribute("readonly");
-    expect(screen.getByRole("link", { name: "Esqueci minha senha" })).toHaveAttribute("href", "/esqueci-senha");
+    expect(screen.getByRole("link", { name: "Esqueci Minha Senha" })).toHaveAttribute("href", "/esqueci-senha");
     await user.click(screen.getByRole("button", { name: "Mostrar" }));
     expect(campo).toHaveAttribute("type", "text");
-    const botao = screen.getByRole("button", { name: "Aceitar e entrar" });
+    const botao = screen.getByRole("button", { name: "Aceitar e Entrar" });
     expect(botao).toBeDisabled();
     await user.type(campo, "errada");
     expect(botao).toBeEnabled();
@@ -166,7 +166,7 @@ describe("InvitePage", () => {
     const user = userEvent.setup();
     server.use(http.get(URL_INFO, () => err(500, "INTERNAL_ERROR")));
     open("/convite/valido");
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     server.resetHandlers();
     await user.click(retry);
     expect(await screen.findByLabelText("E-mail")).toHaveValue("novo@exemplo.com");
@@ -187,11 +187,11 @@ describe("InvitePage", () => {
     open("/convite/valido");
     await fillNew(user);
     await user.click(submitBtn());
-    const botao = await screen.findByRole("button", { name: /Entrando.../ });
+    const botao = await screen.findByRole("button", { name: /Entrando…/i });
     expect(botao).toHaveAttribute("aria-busy", "true");
     await user.click(botao);
     release();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     server.resetHandlers();
     await user.click(retry);
     expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();

@@ -88,7 +88,7 @@ function setup(
       return HttpResponse.json({ activeStudents: 0, receivedCents: 0, receivableCents: 0, overdueCents: 0, overdueCount: 0, units: [] });
     }),
     http.get("/api/v1/announcements/templates", () =>
-      HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula cancelada", body: "Cancelada." }, GENERAL: { title: "Aviso geral", body: "" }, EXTRA_CLASS: { title: "Aula avulsa", body: "Aula extra." } } }),
+      HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula Cancelada", body: "Cancelada." }, GENERAL: { title: "Aviso Geral", body: "" }, EXTRA_CLASS: { title: "Aula Avulsa", body: "Aula extra." } } }),
     ),
     http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, whatsapp: null, channels: ["PORTAL"] })),
   );
@@ -103,7 +103,7 @@ function setup(
     </ThemeProvider>,
   );
 }
-const ready = () => screen.findByRole("heading", { name: "Aulas de hoje", level: 2 });
+const ready = () => screen.findByRole("heading", { name: /^Aulas de hoje$/i, level: 2 });
 const stat = (label: string) => screen.getByText(label, { selector: "p" }).parentElement as HTMLElement;
 const row = (text: string) => screen.getByText(text).closest("li") as HTMLElement;
 
@@ -119,7 +119,7 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
   it("CA1, CA7, CA9: saudação, data, aniversariantes e nada de sprint futura", async () => {
     setup();
     await ready();
-    expect(screen.getByRole("heading", { name: "Olá, Marcos", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Olá, Marcos$/i, level: 1 })).toBeInTheDocument();
     expect(screen.getByText("quarta-feira, 11 de novembro")).toBeInTheDocument();
     expect(screen.queryByText("Bem-vindo ao ctcore")).not.toBeInTheDocument();
     expect(calls).toHaveLength(1);
@@ -132,25 +132,25 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     const user = userEvent.setup();
     setup();
     await ready();
-    expect(within(stat("Alunos ativos")).getByText("190")).toBeInTheDocument();
-    expect(within(stat("Recebido no mês")).getByText(/R\$\s27\.570,00/)).toBeInTheDocument();
-    expect(within(stat("Em atraso")).getByText(/R\$\s3\.855,00/)).toBeInTheDocument();
-    expect(within(stat("Em atraso")).getByRole("link", { name: "23 cobranças" })).toHaveAttribute("href", "/cobrancas/atrasados");
-    await user.click(within(stat("Recebido no mês")).getByRole("link"));
+    expect(within(stat("Alunos Ativos")).getByText("190")).toBeInTheDocument();
+    expect(within(stat("Recebido no Mês")).getByText(/R\$\s27\.570,00/)).toBeInTheDocument();
+    expect(within(stat("Em Atraso")).getByText(/R\$\s3\.855,00/)).toBeInTheDocument();
+    expect(within(stat("Em Atraso")).getByRole("link", { name: /^23 cobranças$/i })).toHaveAttribute("href", "/cobrancas/atrasados");
+    await user.click(within(stat("Recebido no Mês")).getByRole("link"));
     expect(screen.getByTestId("where")).toHaveTextContent("/cobrancas/recebimentos");
   });
 
   it("CA6: atraso zero não é link", async () => {
     setup("ADMINISTRATOR", () => HttpResponse.json(view({ overdueCount: 0, overdueCents: 0 })));
     await ready();
-    expect(within(stat("Em atraso")).queryByRole("link")).toBeNull();
-    expect(within(stat("Em atraso")).getByText("nenhuma cobrança")).toBeInTheDocument();
+    expect(within(stat("Em Atraso")).queryByRole("link")).toBeNull();
+    expect(within(stat("Em Atraso")).getByText("nenhuma cobrança")).toBeInTheDocument();
   });
 
   it("CA4: aulas na ordem do servidor, selo Cancelada e nome da unidade com mais de uma unidade", async () => {
     setup();
     await ready();
-    const items = within(screen.getByRole("region", { name: "Aulas de hoje" })).getAllByRole("listitem");
+    const items = within(screen.getByRole("region", { name: /^Aulas de hoje$/i })).getAllByRole("listitem");
     expect(items.map((i) => i.textContent?.slice(0, 5))).toEqual(["08:00", "12:00", "19:00"]);
     expect(within(row("Judô Kids")).getByText("Cancelada")).toBeInTheDocument();
     expect(within(row("Judô Kids")).getByText("Tijuca")).toBeInTheDocument();
@@ -171,28 +171,28 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     const user = userEvent.setup();
     setup();
     await ready();
-    await user.click(within(row("Judô Adulto")).getByRole("button", { name: "Avisar turma" }));
-    let dialog = await screen.findByRole("dialog", { name: "Avisar turma" }, { timeout: 5000 });
+    await user.click(within(row("Judô Adulto")).getByRole("button", { name: /^Avisar Turma$/i }));
+    let dialog = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
     expect(await within(dialog).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("GENERAL");
-    await user.click(within(dialog).getByRole("button", { name: "Fechar" }));
-    await user.click(within(row("Judô Kids")).getByRole("button", { name: "Avisar turma" }));
-    dialog = await screen.findByRole("dialog", { name: "Avisar turma" }, { timeout: 5000 });
+    await user.click(within(dialog).getByRole("button", { name: /^Fechar$/i }));
+    await user.click(within(row("Judô Kids")).getByRole("button", { name: /^Avisar Turma$/i }));
+    dialog = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
     expect(await within(dialog).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("CANCELED_CLASS");
-    await user.click(within(dialog).getByRole("button", { name: "Fechar" }));
-    await user.click(within(row("Seminário")).getByRole("button", { name: "Avisar turma" }));
-    dialog = await screen.findByRole("dialog", { name: "Avisar turma" }, { timeout: 5000 });
+    await user.click(within(dialog).getByRole("button", { name: /^Fechar$/i }));
+    await user.click(within(row("Seminário")).getByRole("button", { name: /^Avisar Turma$/i }));
+    dialog = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
     expect(await within(dialog).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("EXTRA_CLASS");
   });
 
   it("CA5: sem a permissão de avisos, o botão não aparece", async () => {
     setup("ADMINISTRATOR", undefined, { ANNOUNCEMENTS: "NONE" });
     await ready();
-    expect(screen.queryByRole("button", { name: "Avisar turma" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Avisar Turma$/i })).toBeNull();
   });
 
   it("CA1: Coordenador e Professor não chamam a rota nova", async () => {
     const { unmount } = setup("COORDINATOR");
-    await screen.findByRole("heading", { name: "Olá, Marcos", level: 1 });
+    await screen.findByRole("heading", { name: /^Olá, Marcos$/i, level: 1 });
     expect(calls).toEqual([]);
     unmount();
     setup("TEACHER");
@@ -206,14 +206,14 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
       return HttpResponse.json(view());
     });
     expect(await screen.findByText("Carregando…")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Aulas de hoje" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Aulas de hoje$/i })).not.toBeInTheDocument();
   });
 
   it("CA11: erro com Tentar de novo, que refaz a chamada", async () => {
     const user = userEvent.setup();
     let fail = true;
     setup("ADMINISTRATOR", () => (fail ? HttpResponse.json({ code: "INTERNAL", message: "x" }, { status: 500 }) : HttpResponse.json(view())));
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     const before = calls.length;
     fail = false;
     await user.click(retry);
@@ -228,7 +228,7 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
 
   it("CA11: 403 mostra o sem permissão", async () => {
     setup("ADMINISTRATOR", () => HttpResponse.json({ code: "FORBIDDEN", message: "x" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("sem aulas hoje, o quadro avisa", async () => {

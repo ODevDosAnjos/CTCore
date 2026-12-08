@@ -36,7 +36,7 @@ describe("Toast", () => {
     await userEvent.click(screen.getByText("ok"));
     expect(screen.getByTestId("toast-live")).toHaveAttribute("aria-live", "polite");
     expect(screen.getByRole("alert")).toHaveTextContent("Deu erro");
-    for (const b of screen.getAllByRole("button", { name: "Fechar aviso" })) await userEvent.click(b);
+    for (const b of screen.getAllByRole("button", { name: "Fechar Aviso" })) await userEvent.click(b);
     expect(screen.queryByText("Deu erro")).toBeNull();
     expect(screen.queryByText("Salvo")).toBeNull();
   });

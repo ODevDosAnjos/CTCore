@@ -139,7 +139,7 @@ describe("NoClassDaysPage", () => {
     expect(lessons).toHaveAttribute("href", `/agenda?semana=${addDays(todayIso(), 30)}`);
     expect(within(hRows[2]).getByText("Natal")).toBeInTheDocument();
     expect(within(hRows[2]).getByText("Nenhuma aula")).toBeInTheDocument();
-    expect(within(hRows[2]).getByText("Não avisado")).toBeInTheDocument();
+    expect(within(hRows[2]).getByText("Não Avisado")).toBeInTheDocument();
     // Aviso já enviado não oferece "Não Avisar".
     expect(within(hRows[3]).getByText("Enviado")).toBeInTheDocument();
     expect(within(hRows[3]).queryByRole("button")).toBeNull();
@@ -151,7 +151,7 @@ describe("NoClassDaysPage", () => {
     expect(within(row).getByText("Coordenador")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Criado por" })).toBeInTheDocument();
     expect(within(row).getByText("Ana Coord")).toBeInTheDocument();
-    expect(within(row).getByText("Não avisado")).toBeInTheDocument();
+    expect(within(row).getByText("Não Avisado")).toBeInTheDocument();
     expect(screen.queryByText(/sugerid|Ignorar|Confirmar/)).toBeNull();
   });
 
@@ -187,7 +187,7 @@ describe("NoClassDaysPage", () => {
     expect(await screen.findByText("O feriado não será avisado.")).toBeInTheDocument();
     expect(writes()[0].url.pathname).toBe("/api/v1/no-class-days/h1/skip-notice");
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Não avisar/ })).toBeNull());
-    expect(await screen.findAllByText("Não avisado")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Não Avisado")).not.toHaveLength(0);
   });
 
   it("R5: Não Avisar com a API falhando mostra o erro e mantém o botão", async () => {
@@ -204,7 +204,7 @@ describe("NoClassDaysPage", () => {
     setup({ list: () => HttpResponse.json(view({ days: [], holidays: [holiday()] })) });
     await ready();
     expect(await screen.findByText("Tiradentes")).toBeInTheDocument();
-    expect(screen.queryByText("Nenhum feriado ou recesso")).toBeNull();
+    expect(screen.queryByText("Nenhum Feriado ou Recesso")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Recessos e Outros Dias" })).toBeNull();
   });
 
@@ -215,7 +215,7 @@ describe("NoClassDaysPage", () => {
     expect(await screen.findByRole("heading", { name: "Feriados" })).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByText("3 aulas · Agendado para 02/01")).toBeInTheDocument();
-    expect(screen.getByText(/2 aulas canceladas · Não avisado/)).toBeInTheDocument();
+    expect(screen.getByText(/2 aulas canceladas · Não avisado/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Ver as aulas de Tiradentes/ })).toBeInTheDocument();
     const button = screen.getByRole("button", { name: "Novo Recesso" });
     expect(button).toHaveClass("w-full");
@@ -252,7 +252,7 @@ describe("NoClassDaysPage", () => {
     await pickReason(user, within(dialog), "OTHER", "Evento da academia");
     expect(await within(dialog).findByText(/^2 aulas ficam canceladas, de \d\d\/\d\d a \d\d\/\d\d\.$/)).toBeInTheDocument();
     expect(within(dialog).getByText("Nenhuma aula experimental marcada no período.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("radio", { name: "Só algumas turmas" }));
+    await user.click(within(dialog).getByRole("radio", { name: "Só Algumas Turmas" }));
     await user.click(within(dialog).getByRole("button", { name: "Lançar" }));
     expect(await within(dialog).findByText("Escolha ao menos uma turma.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("checkbox", { name: "Judô Infantil" }));
@@ -279,7 +279,7 @@ describe("NoClassDaysPage", () => {
     await user.click(await screen.findByRole("button", { name: "Novo Recesso" }));
     const dialog = await screen.findByRole("dialog", { name: "Novo Recesso" });
     fail = false;
-    await user.click(await within(dialog).findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Tentar de Novo" }));
     expect(await within(dialog).findByText("Nenhuma aula será cancelada nesse período.")).toBeInTheDocument();
     expect(within(dialog).queryByText("A mensalidade não muda.")).toBeNull();
   });
@@ -326,7 +326,7 @@ describe("NoClassDaysPage", () => {
     await ready();
     await user.click(await screen.findByRole("button", { name: "Editar Recesso de verão" }));
     const edit = await screen.findByRole("dialog", { name: "Editar Recesso" });
-    const reason = within(edit).getByLabelText(/Descreva o motivo/);
+    const reason = within(edit).getByLabelText(/Descreva o Motivo/);
     expect(reason).toHaveValue("Recesso de verão");
     await user.clear(reason);
     await user.type(reason, "Reforma");
@@ -338,7 +338,7 @@ describe("NoClassDaysPage", () => {
     await user.click(await screen.findByRole("button", { name: "Desfazer Recesso de verão" }));
     const undo = await screen.findByRole("dialog", { name: "Desfazer Recesso" });
     expect(within(undo).getByText("As aulas canceladas por este recesso voltam a Agendada.")).toBeInTheDocument();
-    await user.click(within(undo).getByRole("checkbox", { name: "Avisar as turmas" }));
+    await user.click(within(undo).getByRole("checkbox", { name: "Avisar as Turmas" }));
     await user.click(within(undo).getByRole("button", { name: "Desfazer" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(writes()[1].method).toBe("DELETE");
@@ -355,10 +355,10 @@ describe("NoClassDaysPage", () => {
 
   it.each([
     [409, "Já existe recesso neste período, ou o dia já começou. Nada foi salvo."],
-    [403, "Você não tem permissão para isto. Nada foi gravado."],
-    [404, "Unidade ou turma não encontrada. Nada foi gravado."],
-    [400, "Algum dado está errado. Confira os campos. Nada foi gravado."],
-    [500, "Não foi possível salvar. Tente de novo. Nada foi gravado."],
+    [403, "Você não tem permissão para isto. Nada foi salvo."],
+    [404, "Unidade ou turma não encontrada. Nada foi salvo."],
+    [400, "Algum dado está errado. Confira os campos. Nada foi salvo."],
+    [500, "Não foi possível salvar. Tente de novo. Nada foi salvo."],
   ])("CA17: erro %s do servidor aparece na janela, que segue aberta", async (status, text) => {
     const user = userEvent.setup();
     setup({ failWith: status });
@@ -389,23 +389,23 @@ describe("NoClassDaysPage", () => {
     await user.click(await screen.findByRole("button", { name: "Desfazer Recesso de verão" }));
     const undo = await screen.findByRole("dialog", { name: "Desfazer Recesso" });
     await user.click(within(undo).getByRole("button", { name: "Desfazer" }));
-    expect(await within(undo).findByText("O dia já começou e não pode ser desfeito. Nada foi alterado.")).toBeInTheDocument();
+    expect(await within(undo).findByText("O dia já começou e não pode ser desfeito. Nada foi salvo.")).toBeInTheDocument();
   });
 
   it("CA17: carregando, vazio, erro com Tentar de novo e sem permissão", async () => {
     const user = userEvent.setup();
     let fail = true;
     setup({ list: () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(view({ days: [], holidays: [] }))) });
-    expect(await screen.findByText("Carregando...")).toBeInTheDocument();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    expect(await screen.findByText("Carregando…")).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByText("Nenhum feriado ou recesso")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Feriado ou Recesso")).toBeInTheDocument();
   });
 
   it("CA17: sem permissão quando o servidor responde 403", async () => {
     setup({ list: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA17: com mais de uma unidade, escolher refaz a consulta da unidade", async () => {

@@ -81,15 +81,15 @@ function setup(opts: { role?: string; list?: () => Response | Promise<Response>;
 describe("BenefitsPage (RF-BEN-01)", () => {
   afterEach(() => setDeviceNarrow(false));
 
-  it("CA1: sem subtítulo (com unidade e em todas), botão Conceder benefício sem ícone", async () => {
+  it("CA1: sem subtítulo (com unidade e em todas), botão Conceder com o + (Lista B)", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Davi Nogueira");
     expect(screen.queryByText(/no máximo um benefício ativo/)).toBeNull();
-    const grant = screen.getByRole("button", { name: "Conceder benefício" });
-    expect(grant.querySelector("svg")).toBeNull();
-    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/ }))[0]);
-    await user.click(screen.getByRole("button", { name: "Tijuca" }));
+    const grant = screen.getByRole("button", { name: /^Conceder benefício$/i });
+    expect(grant.querySelector("svg")).not.toBeNull();
+    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/i }))[0]);
+    await user.click(screen.getByRole("button", { name: /^Tijuca$/i }));
     expect(screen.queryByText(/no máximo um benefício ativo/)).toBeNull();
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
   });
@@ -98,11 +98,11 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Davi Nogueira");
-    expect(screen.getByRole("button", { name: "Ativos, 14" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Ativos, 14$/i })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("button", { name: /altos/ })).toBeNull();
     expect(calls.at(-1)!.get("status")).toBe("ACTIVE");
     expect(calls.at(-1)!.has("high")).toBe(false);
-    await user.click(screen.getByRole("button", { name: "Encerrados, 9" }));
+    await user.click(screen.getByRole("button", { name: /^Encerrados, 9$/i }));
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("CLOSED"));
     expect(await screen.findByText("Olívia Ramos")).toBeInTheDocument();
     expect(screen.queryByText(/Benefício alto|Benefícios altos|Acima de 50%/)).toBeNull();
@@ -130,8 +130,8 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     const headers = () => screen.getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean);
     expect(headers()).toEqual(["Aluno", "Unidade", "Modalidade", "Plano", "Tipo", "Valor", "Motivo", "Lançado por", "Validade", "Situação", "Ações"]); // "Ações" é o rótulo oculto da coluna de Editar
     expect(within(screen.getByText("Davi Nogueira").closest("tr")!).getByText("Kids 2x")).toBeInTheDocument();
-    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/ }))[0]);
-    await user.click(screen.getByRole("button", { name: "Tijuca" }));
+    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/i }))[0]);
+    await user.click(screen.getByRole("button", { name: /^Tijuca$/i }));
     await waitFor(() => expect(headers()).not.toContain("Unidade"));
     expect(headers()).toContain("Plano");
   });
@@ -165,8 +165,8 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     const items = [all[0], all[3], ended];
     setup({ list: () => HttpResponse.json({ items, page: 1, size: 25, total: items.length, counts }) });
     const table = within(await screen.findByRole("table"));
-    expect(table.getByRole("button", { name: "Editar o benefício de Davi Nogueira" })).toHaveTextContent("Editar");
-    expect(table.getByRole("button", { name: "Editar o benefício de Olívia Ramos" })).toBeInTheDocument();
+    expect(table.getByRole("button", { name: /^Editar o benefício de Davi Nogueira$/i })).toHaveTextContent("Editar");
+    expect(table.getByRole("button", { name: /^Editar o benefício de Olívia Ramos$/i })).toBeInTheDocument();
     expect(within(table.getByText("Rui Campos").closest("tr")!).queryByRole("button")).toBeNull();
     expect(table.queryByRole("button", { name: /^Encerrar/ })).toBeNull();
   });
@@ -183,23 +183,23 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     );
     setup();
     await screen.findByText("Davi Nogueira");
-    await user.click(screen.getByRole("button", { name: "Editar o benefício de Davi Nogueira" }));
-    expect(await screen.findByRole("dialog", { name: "Editar benefício" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Encerrar benefício" }));
-    expect(await screen.findByRole("dialog", { name: "Encerrar benefício" })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Editar benefício" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Editar o benefício de Davi Nogueira$/i }));
+    expect(await screen.findByRole("dialog", { name: /^Editar Benefício$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Encerrar benefício$/i }));
+    expect(await screen.findByRole("dialog", { name: /^Encerrar Benefício$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: /^Editar Benefício$/i })).toBeNull();
     await pickReason(user, screen, "OTHER", "Mudou de cidade");
     const before = calls.length;
-    await user.click(screen.getByRole("button", { name: "Encerrar benefício" }));
+    await user.click(screen.getByRole("button", { name: /^Encerrar benefício$/i }));
     await waitFor(() => expect(posted).toEqual([{ reason: "OTHER", reasonText: "Mudou de cidade" }]));
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
   });
 
   it("CA5: com BENEFITS = NONE a rota mostra 'sem acesso' e não mostra os botões (D1 da #675)", async () => {
     setup({ permissions: { BENEFITS: "NONE" } });
-    expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Esta área não está disponível para o seu perfil$/i })).toBeInTheDocument();
     expect(screen.queryByText("Davi Nogueira")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Conceder benefício" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Conceder benefício$/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Editar o benefício de / })).toBeNull();
   });
 
@@ -212,29 +212,29 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     expect(within(card).getByText(/^Jiu-Jitsu/)).toBeInTheDocument();
     expect(within(card).getByText("até 12/2026")).toBeInTheDocument();
     expect(within(card).getByText("Ativa")).toBeInTheDocument();
-    expect(within(card).getByRole("button", { name: "Editar o benefício de Davi Nogueira" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Conceder benefício" })).toHaveClass("w-full");
+    expect(within(card).getByRole("button", { name: /^Editar o benefício de Davi Nogueira$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Conceder benefício$/i })).toHaveClass("w-full");
   });
 
   it("CA15: vazio por aba, erro com Tentar de novo, sem permissão e sem resultado", async () => {
     const user = userEvent.setup();
     let fail = true;
     const view = setup({ list: () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json({ items: [], page: 1, size: 25, total: 0, counts })) });
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByText("Nenhum benefício ativo")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Encerrados, 9" }));
-    expect(await screen.findByText("Nenhum benefício encerrado")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Benefício Ativo")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Encerrados, 9$/i }));
+    expect(await screen.findByText("Nenhum Benefício Encerrado")).toBeInTheDocument();
     view.unmount();
     setup({ list: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("R13: Professor não chega à tela", async () => {
     setup({ role: "TEACHER" });
-    await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
-    expect(screen.queryByRole("heading", { name: "Benefícios" })).toBeNull();
+    await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
+    expect(screen.queryByRole("heading", { name: /^Benefícios$/i })).toBeNull();
   });
 
   it.each([

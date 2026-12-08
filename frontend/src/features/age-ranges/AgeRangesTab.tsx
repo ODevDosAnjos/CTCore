@@ -44,7 +44,7 @@ export function AgeRangesTab() {
     return count === 2 ? t("ageRanges.usedIn.two", { first: names[0], second: names[1] }) : t("ageRanges.usedIn.many", { count });
   };
   const create = api.canManage && (
-    <Button size="sm" onClick={() => open(null)}>
+    <Button size="sm" onClick={() => open(null)} aria-label={t("ageRanges.createLabel")}>
       <Plus aria-hidden="true" />
       {t("ageRanges.create")}
     </Button>

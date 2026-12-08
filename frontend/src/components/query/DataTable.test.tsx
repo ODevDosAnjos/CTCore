@@ -48,9 +48,9 @@ describe("DataTable (CA11)", () => {
     render(<Demo />);
     await u.click(within(screen.getAllByRole("row")[2]).getByRole("checkbox"));
     expect(onSel).toHaveBeenLastCalledWith(["2"]);
-    await u.click(screen.getByRole("checkbox", { name: "Selecionar todas as linhas" }));
+    await u.click(screen.getByRole("checkbox", { name: "Selecionar Todas as Linhas" }));
     expect(onSel).toHaveBeenLastCalledWith(["2", "1"]);
-    await u.click(screen.getByRole("checkbox", { name: "Selecionar todas as linhas" }));
+    await u.click(screen.getByRole("checkbox", { name: "Selecionar Todas as Linhas" }));
     expect(onSel).toHaveBeenLastCalledWith([]);
   });
 });
@@ -60,11 +60,11 @@ describe("Pagination (CA14)", () => {
     const onPage = vi.fn();
     const { rerender } = render(<Pagination page={1} pages={3} total={60} size={25} onPage={onPage} onSize={() => {}} />);
     expect(screen.getByText("Página 1 de 3")).toHaveAttribute("aria-live", "polite");
-    expect(screen.getByRole("button", { name: "Página anterior" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Próxima página" }));
+    expect(screen.getByRole("button", { name: "Página Anterior" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Próxima Página" }));
     expect(onPage).toHaveBeenCalledWith(2);
     rerender(<Pagination page={3} pages={3} total={60} size={25} onPage={onPage} onSize={() => {}} />);
-    expect(screen.getByRole("button", { name: "Próxima página" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Próxima Página" })).toBeDisabled();
   });
 });
 

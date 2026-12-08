@@ -25,9 +25,9 @@ test.describe("barra do portal a 360 px", () => {
     test(`@critical abas fixas embaixo, contador só na aba Avisos, menu do avatar e axe (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await login(page, "termo@exemplo.com");
-      await expect(page.getByRole("heading", { name: "Termo de matrícula", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Termo de Matrícula", level: 1 })).toBeVisible();
       await page.getByLabel("Li e aceito o termo de matrícula").check();
-      await page.getByRole("button", { name: "Aceitar e continuar" }).click();
+      await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
       await expect(page.getByRole("link", { name: "Academia Alfa" })).toBeVisible();
 
       const nav = page.getByRole("navigation", { name: "Portal" });
@@ -37,8 +37,8 @@ test.describe("barra do portal a 360 px", () => {
       expect(await noOverflow(page)).toBe(true);
       await expect(page.getByRole("link", { name: /^Avisos 3 não lidos$/ })).toHaveAttribute("href", "/portal/avisos");
       await expect(page.getByRole("banner").getByRole("link", { name: /^Avisos/ })).toHaveCount(0); // sem sino na barra (#786)
-      await page.getByRole("button", { name: /Menu da conta/ }).click();
-      for (const name of ["Minha conta", /^Usar tema/, "Sair da conta"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
+      await page.getByRole("button", { name: /Menu da conta/i }).click();
+      for (const name of ["Minha Conta", /^Usar tema/i, "Sair da Conta"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
       await page.keyboard.press("Escape");
 
       await nav.getByRole("link", { name: "Financeiro" }).click();

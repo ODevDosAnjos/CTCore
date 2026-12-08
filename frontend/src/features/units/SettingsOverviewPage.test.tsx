@@ -61,10 +61,10 @@ function setup(role: string, overview: () => Response | Promise<Response> = () =
   );
 }
 const main = async () => {
-  await screen.findByRole("heading", { name: "Por unidade", level: 2 });
+  await screen.findByRole("heading", { name: "Por Unidade", level: 2 });
   return within(screen.getByRole("main"));
 };
-const unitsTable = () => within(screen.getByRole("region", { name: "Por unidade" }));
+const unitsTable = () => within(screen.getByRole("region", { name: "Por Unidade" }));
 
 describe("SettingsOverviewPage (RF-ORG-10)", () => {
   it("CA8: Visão geral é o primeiro item de Configurações no menu", async () => {
@@ -72,7 +72,7 @@ describe("SettingsOverviewPage (RF-ORG-10)", () => {
     await main();
     const nav = within(screen.getAllByRole("navigation")[0]);
     const settings = nav.getAllByRole("link").map((a) => a.textContent);
-    expect(settings.indexOf("Visão geral")).toBe(settings.indexOf("Organização") - 1);
+    expect(settings.indexOf("Visão Geral")).toBe(settings.indexOf("Organização") - 1);
   });
 
   it("CA9 e CA10: o quadro por unidade mostra os valores formatados, cada célula leva à aba e a unidade sem Administrador avisa em texto", async () => {
@@ -80,40 +80,40 @@ describe("SettingsOverviewPage (RF-ORG-10)", () => {
     setup("COORDINATOR");
     await main();
     const table = unitsTable();
-    for (const label of ["Taxa de matrícula", "Dia de vencimento", "Lembretes ligados", "Diretório", "Links ligados", "Pedidos pelo portal ligados", "Limite de aulas experimentais", "Permissões do Professor ligadas", "Modalidades oferecidas"]) {
+    for (const label of ["Taxa de Matrícula", "Dia de Vencimento", "Lembretes Ligados", "Diretório", "Links Ligados", "Pedidos pelo Portal Ligados", "Limite de Aulas Experimentais", "Permissões do Professor Ligadas", "Modalidades Oferecidas"]) {
       expect(table.getByRole("rowheader", { name: label })).toBeInTheDocument();
     }
     const row = (label: string) => within(table.getByRole("rowheader", { name: label }).closest("tr")!);
     const hrefs = (label: string) => row(label).getAllByRole("link").map((a) => a.getAttribute("href"));
-    expect(row("Taxa de matrícula").getAllByRole("link").map((a) => a.textContent)).toEqual(["R$ 80,00", "Não cobra"]);
-    expect(row("Dia de vencimento").getAllByRole("link")[0]).toHaveTextContent("Dia 10");
-    expect(row("Lembretes ligados").getAllByRole("link").map((a) => a.textContent)).toEqual(["3 de 4", "0 de 4"]);
+    expect(row("Taxa de Matrícula").getAllByRole("link").map((a) => a.textContent)).toEqual(["R$ 80,00", "Não Cobra"]);
+    expect(row("Dia de Vencimento").getAllByRole("link")[0]).toHaveTextContent("Dia 10");
+    expect(row("Lembretes Ligados").getAllByRole("link").map((a) => a.textContent)).toEqual(["3 de 4", "0 de 4"]);
     expect(row("Diretório").getAllByRole("link")[0]).toHaveTextContent("Sim");
-    expect(row("Links ligados").getAllByRole("link")[0]).toHaveTextContent("2 de 2");
-    expect(row("Pedidos pelo portal ligados").getAllByRole("link")[0]).toHaveTextContent("2 de 3");
-    expect(row("Limite de aulas experimentais").getAllByRole("link")[0]).toHaveTextContent("2");
-    expect(row("Permissões do Professor ligadas").getAllByRole("link")[0]).toHaveTextContent("2 de 5");
-    expect(row("Modalidades oferecidas").getAllByRole("link").map((a) => a.textContent)).toEqual(["Jiu-Jitsu, Judô", "Nenhuma"]);
+    expect(row("Links Ligados").getAllByRole("link")[0]).toHaveTextContent("2 de 2");
+    expect(row("Pedidos pelo Portal Ligados").getAllByRole("link")[0]).toHaveTextContent("2 de 3");
+    expect(row("Limite de Aulas Experimentais").getAllByRole("link")[0]).toHaveTextContent("2");
+    expect(row("Permissões do Professor Ligadas").getAllByRole("link")[0]).toHaveTextContent("2 de 5");
+    expect(row("Modalidades Oferecidas").getAllByRole("link").map((a) => a.textContent)).toEqual(["Jiu-Jitsu, Judô", "Nenhuma"]);
     const base = `/configuracoes/unidades/${A}?aba=`;
-    expect(hrefs("Taxa de matrícula")[0]).toBe(`${base}payments`);
-    expect(hrefs("Dia de vencimento")[0]).toBe(`${base}payments`);
-    for (const label of ["Diretório", "Links ligados", "Pedidos pelo portal ligados", "Limite de aulas experimentais"]) expect(hrefs(label)[0]).toBe(`${base}links`);
-    expect(hrefs("Permissões do Professor ligadas")[0]).toBe(`${base}teacher`);
-    expect(hrefs("Modalidades oferecidas")[0]).toBe(`${base}data`);
+    expect(hrefs("Taxa de Matrícula")[0]).toBe(`${base}payments`);
+    expect(hrefs("Dia de Vencimento")[0]).toBe(`${base}payments`);
+    for (const label of ["Diretório", "Links Ligados", "Pedidos pelo Portal Ligados", "Limite de Aulas Experimentais"]) expect(hrefs(label)[0]).toBe(`${base}links`);
+    expect(hrefs("Permissões do Professor Ligadas")[0]).toBe(`${base}teacher`);
+    expect(hrefs("Modalidades Oferecidas")[0]).toBe(`${base}data`);
     // CA10: aviso só na Barra, em texto, com link para Administradores; nada de Mercado Pago, meios de pagamento ou Pix (issue 97).
     const warning = table.getByRole("link", { name: "Sem Administrador" });
     expect(warning).toHaveAttribute("href", "/administradores");
     expect(table.getAllByText("Sem Administrador")).toHaveLength(1);
     expect(screen.queryByText(/Mercado Pago|meios de pagamento|Pix/i)).not.toBeInTheDocument();
 
-    await user.click(row("Lembretes ligados").getByRole("link", { name: "3 de 4" }));
+    await user.click(row("Lembretes Ligados").getByRole("link", { name: "3 de 4" }));
     expect(screen.getByTestId("where")).toHaveTextContent(`${base}reminders`);
   });
 
   it("CA11: o quadro por pessoa mostra o Coordenador com Todas e Ligada, e o Administrador com Desligada em texto e Nunca entrou", async () => {
     setup("COORDINATOR");
     await main();
-    const people = within(screen.getByRole("region", { name: "Por pessoa" }));
+    const people = within(screen.getByRole("region", { name: "Por Pessoa" }));
     const rows = people.getAllByRole("row").slice(1).map((r) => within(r));
     expect(rows[0].getByText("Marcos Leão")).toBeInTheDocument();
     expect(rows[0].getByText("Todas")).toBeInTheDocument();
@@ -123,21 +123,21 @@ describe("SettingsOverviewPage (RF-ORG-10)", () => {
     expect(rows[1].getByRole("link", { name: "Administrador" })).toHaveAttribute("href", "/administradores");
     expect(rows[1].getByRole("link", { name: "Tijuca, Barra" })).toHaveAttribute("href", "/administradores");
     expect(rows[1].getByRole("link", { name: "Desligada" })).toHaveAttribute("href", "/configuracoes/dados-e-seguranca?aba=duas-etapas");
-    expect(rows[1].getAllByText("Nunca entrou")).toHaveLength(1);
+    expect(rows[1].getAllByText("Nunca Entrou")).toHaveLength(1);
   });
 
   it("CA12: o Administrador vê só as colunas da unidade dele e não vê o quadro por pessoa", async () => {
     setup("ADMINISTRATOR");
     await main();
     expect(unitsTable().getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Configuração", "Tijuca"]);
-    expect(screen.queryByRole("region", { name: "Por pessoa" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Por Pessoa" })).not.toBeInTheDocument();
   });
 
   it("CA13: erro com Tentar de novo e, com a API de volta, os quadros", async () => {
     const user = userEvent.setup();
     let fail = true;
     setup("COORDINATOR", () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(coordinatorView)));
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
     await main();
@@ -148,10 +148,10 @@ describe("SettingsOverviewPage (RF-ORG-10)", () => {
     expect(await screen.findByText("Nenhuma unidade ativa")).toBeInTheDocument();
     unmount();
     const second = setup("COORDINATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
     second.unmount();
     setup("COORDINATOR", () => new Promise<Response>(() => {}));
-    await screen.findByRole("heading", { name: "Visão geral", level: 1 });
+    await screen.findByRole("heading", { name: "Visão Geral", level: 1 });
     expect(within(screen.getByRole("main")).getAllByRole("status").length).toBeGreaterThan(0);
   });
 

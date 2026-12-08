@@ -276,7 +276,7 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
               {t("common.back")}
             </Button>
           )}
-          <Button type="submit" loading={busy && last} disabled={!valid[step] || busy}>
+          <Button type="submit" loading={busy && last} disabled={!valid[step] || busy} aria-label={last ? t("units.new.finishLabel") : undefined}>
             {last ? t("units.new.finish") : t("units.new.continue")}
             {!last && <ArrowRight aria-hidden />}
           </Button>
@@ -297,7 +297,7 @@ function Created({ done }: { done: Done }) {
       <div className="mt-3 flex flex-wrap gap-2">
         {done.modalitiesFailed && (
           <Button asChild>
-            <Link to={hrefOf("unitSettings", { id: result.unit.id })}>{t("units.new.toUnit")}</Link>
+            <Link to={hrefOf("unitSettings", { id: result.unit.id })} aria-label={t("units.new.toUnitLabel")}>{t("units.new.toUnit")}</Link>
           </Button>
         )}
         <Button asChild variant={done.modalitiesFailed ? "secondary" : "primary"}>

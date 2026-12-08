@@ -47,7 +47,7 @@ describe("LogoutButton", () => {
     );
     const user = userEvent.setup();
     open();
-    await user.click(await screen.findByRole("button", { name: "Sair da conta" }));
+    await user.click(await screen.findByRole("button", { name: "Sair da Conta" }));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/entrar$/));
     expect(calls).toEqual(["logout"]);
   });
@@ -62,8 +62,8 @@ describe("LogoutButton", () => {
     );
     const user = userEvent.setup();
     open();
-    await user.click(await screen.findByRole("button", { name: "Sair da conta" }));
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await screen.findByRole("button", { name: "Sair da Conta" }));
+    await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/entrar$/));
     expect(n).toBe(2);
   });
@@ -72,7 +72,7 @@ describe("LogoutButton", () => {
     server.use(http.post("/api/v1/auth/logout", () => new HttpResponse(null, { status: 500 })));
     const user = userEvent.setup();
     open();
-    await user.click(await screen.findByRole("button", { name: "Sair da conta" }));
+    await user.click(await screen.findByRole("button", { name: "Sair da Conta" }));
     await screen.findByRole("alert");
     expect(screen.getByTestId("where")).toHaveTextContent("/agenda");
   });

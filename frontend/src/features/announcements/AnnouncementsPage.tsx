@@ -120,13 +120,13 @@ function Content() {
 
   const reason = t("announcements.limitReason", { limit });
   const newButton = full ? (
-    <Button type="button" disabled disabledReason={reason} className={narrow ? "min-h-11 w-full" : "min-h-11"}>
+    <Button type="button" disabled disabledReason={reason} className={narrow ? "min-h-11 w-full" : "min-h-11"} aria-label={t("announcements.newActionLabel")}>
       <Plus aria-hidden="true" />
       {t("announcements.newAction")}
     </Button>
   ) : (
     <Button asChild className={narrow ? "min-h-11 w-full" : "min-h-11"}>
-      <Link to="/comunicados/novo">
+      <Link to="/comunicados/novo" aria-label={t("announcements.newActionLabel")}>
         <Plus aria-hidden="true" />
         {t("announcements.newAction")}
       </Link>

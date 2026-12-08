@@ -18,9 +18,9 @@ test("@critical Professor: abas Início, Agenda, Avisos e Enviar comunicado na m
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   const bar = page.getByRole("navigation", { name: "Portal" });
-  await expect(bar.getByRole("link")).toHaveText(["Início", "Agenda", "Avisos", "Enviar comunicado"]);
+  await expect(bar.getByRole("link")).toHaveText(["Início", "Agenda", "Avisos", "Enviar Comunicado"]);
   await expect(bar.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("navigation", { name: "Menu principal" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Notificações/ })).toHaveCount(0);
 
   await bar.getByRole("link", { name: "Agenda" }).click();
@@ -35,7 +35,7 @@ test("@critical Professor: abas Início, Agenda, Avisos e Enviar comunicado na m
   await expect(page.getByRole("heading", { name: "Comunicados", level: 2 })).toBeVisible();
 
   await bar.getByRole("link", { name: "Enviar comunicado" }).click();
-  await expect(page.getByRole("heading", { name: "Novo comunicado", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Novo Comunicado", level: 1 })).toBeVisible();
   await page.getByRole("combobox", { name: "Turma" }).selectOption({ index: 1 });
   await page.getByLabel("Título").fill("Aula extra");
   await page.getByRole("textbox", { name: "Texto" }).fill("Teremos uma aula extra na sexta.");
@@ -53,11 +53,11 @@ test("@critical Professor: endereço de gestão leva ao Início e o que não exi
     await expect(page.getByRole("heading", { name: /^Olá/, level: 1 })).toBeVisible();
   }
   await open(page, "/endereco-que-nao-existe");
-  await expect(page.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Página Não Encontrada" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Portal" })).toBeVisible();
 });
 
-// Issue 801 (RNF-59): a Visão do Professor é tela dentro da moldura do portal, sem trilha, com "Voltar para a aula"; o servidor simulado nega a ficha (chave desligada), e a tela mostra o estado sem permissão.
+// Issue 801 (RNF-59): a Visão do Professor é tela dentro da moldura do portal, sem trilha, com "Voltar para a Aula"; o servidor simulado nega a ficha (chave desligada), e a tela mostra o estado sem permissão.
 test("@critical Professor: a ficha do aluno pela aula é tela na moldura do portal, com Voltar para a aula", async ({ page, msw }) => {
   await msw.override({ method: "get", path: "/permissions", status: 200, body: { permissions: { HOME: "FULL", AGENDA_VIEW: "FULL", AGENDA_EDIT: "FULL", STUDENT_VIEW: "FULL", STUDENT_RECORD: "FULL", ANNOUNCEMENTS: "FULL" } } });
   await login(page);
@@ -65,7 +65,7 @@ test("@critical Professor: a ficha do aluno pela aula é tela na moldura do port
   const bar = page.getByRole("navigation", { name: "Portal" });
   await expect(bar).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const back = page.getByRole("link", { name: "Voltar para a aula" });
+  const back = page.getByRole("link", { name: "Voltar para a Aula" });
   await expect(back).toBeVisible();
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toHaveCount(0); // sem a agenda por baixo
   await back.click();
@@ -87,7 +87,7 @@ for (const width of [360, 1440]) {
   test(`Professor: Início, Agenda e Avisos a ${width} px não rolam para o lado; no celular as abas ficam embaixo`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await login(page);
-    const tabs = page.getByRole("navigation", { name: width < 768 ? "Portal, abas" : "Portal" });
+    const tabs = page.getByRole("navigation", { name: width < 768 ? "Portal, Abas" : "Portal" });
     await expect(tabs.getByRole("link")).toHaveCount(4);
     for (const name of ["Agenda", "Avisos"]) {
       await tabs.getByRole("link", { name: new RegExp(`^${name}`) }).click();

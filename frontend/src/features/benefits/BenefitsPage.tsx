@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { reasonLabel } from "@/features/reasons/reasonLabel";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -45,7 +46,8 @@ function Content() {
 
   const grantButton = (full = false) =>
     canGrant && (
-      <Button className={full ? "min-h-11 w-full" : "min-h-11"} onClick={() => setGranting(true)}>
+      <Button className={full ? "min-h-11 w-full" : "min-h-11"} onClick={() => setGranting(true)} aria-label={t("benefits.grant.buttonLabel")}>
+        <Plus aria-hidden="true" />
         {t("benefits.grant.button")}
       </Button>
     );

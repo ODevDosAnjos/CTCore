@@ -15,16 +15,16 @@ test("@critical Início do Professor: Hoje e Amanhã na moldura, com alunos, sub
   await login(page);
   // RNF-56, issue 789: dentro da moldura do portal, sem o menu lateral da gestão.
   await expect(page.getByRole("navigation", { name: "Portal" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Menu principal" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toHaveCount(0);
   await expect(page.getByText("Bem-vindo ao ctcore")).toHaveCount(0);
   const today = page.getByRole("region", { name: "Hoje" });
   await expect(today.getByText("Jiu-Jitsu Adulto")).toBeVisible();
   await expect(today.getByText("Ana Souza")).toBeVisible();
   const tomorrow = page.getByRole("region", { name: "Amanhã" });
   await expect(tomorrow.getByText("Substituição")).toBeVisible();
-  await expect(tomorrow.getByRole("link", { name: "Abrir a aula" })).toHaveCount(0);
+  await expect(tomorrow.getByRole("link", { name: "Abrir a Aula" })).toHaveCount(0);
 
-  await today.getByRole("link", { name: "Abrir a aula" }).first().click();
+  await today.getByRole("link", { name: "Abrir a Aula" }).first().click();
   // O painel da aula abre num diálogo modal; com ele aberto o fundo sai da árvore de acessibilidade, então só URL e diálogo.
   await expect(page).toHaveURL(/\/agenda\/aulas\/.+/);
   await expect(page.getByRole("dialog", { name: /Jiu-Jitsu Adulto/ })).toBeVisible();

@@ -13,14 +13,14 @@ test("@critical Coordenador vê o feriado automático e dá a aula mesmo assim",
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await nav.getByText("Operação", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Feriados e Recessos" })).toBeVisible();
   await open(page, "/dias-sem-aula"); // o endereço antigo leva ao novo; o link recarregaria a página e a sessão simulada se perderia
   await expect(page).toHaveURL(/\/feriados-e-recessos$/);
   await expect(page.getByRole("heading", { name: "Feriados e Recessos", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Feriados e Recessos" })).toHaveAttribute("aria-current", "page"); // dentro da moldura
-  await expect(page.getByText("Nenhum feriado ou recesso")).toHaveCount(0);
+  await expect(page.getByText("Nenhum Feriado ou Recesso")).toHaveCount(0);
 
   const holidays = page.locator("section", { has: page.getByRole("heading", { name: "Feriados", exact: true }) });
   const finados = holidays.getByRole("row").filter({ hasText: "Finados" });
@@ -29,7 +29,7 @@ test("@critical Coordenador vê o feriado automático e dá a aula mesmo assim",
   await finados.getByRole("link", { name: /^Ver as aulas de Finados/ }).click();
 
   await expect(page).toHaveURL(/\/agenda\?semana=2026-11-02$/);
-  await expect(page.getByText("Sem aula").first()).toBeVisible();
+  await expect(page.getByText("Sem Aula").first()).toBeVisible();
   await page.getByRole("link", { name: /Jiu-Jitsu Adulto/ }).filter({ hasText: "Cancelada" }).first().click();
   const panel = page.getByRole("dialog");
   await expect(panel.getByRole("heading", { name: "Jiu-Jitsu Adulto" })).toBeVisible();

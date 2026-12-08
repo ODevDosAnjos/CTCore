@@ -38,6 +38,6 @@ describe("PortalTabs (CA2)", () => {
     const { rerender } = render(tabs(0));
     expect(screen.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent)).toEqual(["Financeiro"]);
     rerender(tabs(0, true));
-    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Financeiro", "Minhas informações"]);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Financeiro", "Minhas Informações"]);
   });
 });

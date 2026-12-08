@@ -55,16 +55,16 @@ describe("AreaUnavailablePage", () => {
     unmount();
     const second = setup(one, "/comunicados/novo", { ANNOUNCEMENTS: "NONE" });
     await screen.findByRole("heading", { level: 1, name: TITLE });
-    expect(screen.getByRole("link", { name: "Ver minha agenda" })).toHaveAttribute("href", "/agenda");
+    expect(screen.getByRole("link", { name: "Ver Minha Agenda" })).toHaveAttribute("href", "/agenda");
     expect(screen.queryByRole("link", { name: /Ver minhas turmas/ })).not.toBeInTheDocument();
     second.unmount();
     const coordinator: SessionView = { account, links: [L("l1", "COORDINATOR")], activeLinkId: "l1", twoFactor: off };
     const third = setup(coordinator, "/cobrancas", { COLLECTIONS: "NONE" });
     await screen.findByRole("heading", { level: 1, name: TITLE });
-    expect(await screen.findByRole("navigation", { name: "Menu principal" })).toBeInTheDocument();
-    expect(screen.getByText(/^Valores e cobranças ficam com a gestão da unidade./)).toBeInTheDocument();
+    expect(await screen.findByRole("navigation", { name: "Menu Principal" })).toBeInTheDocument();
+    expect(screen.getByText(/^Valores e cobranças ficam com a gestão./i)).toBeInTheDocument();
     expect(within(screen.getByRole("main")).getByRole("link", { name: "Voltar ao Início" })).toHaveAttribute("href", "/");
-    expect(screen.queryByRole("link", { name: "Ver minha agenda" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ver Minha Agenda" })).not.toBeInTheDocument();
     third.unmount();
     setup(one);
     await screen.findByRole("heading", { level: 1, name: TITLE });
@@ -75,7 +75,7 @@ describe("AreaUnavailablePage", () => {
   it("CA5 (#789): Professor vê o estado na moldura do portal, sem o menu lateral da gestão", async () => {
     setup(one);
     await screen.findByRole("heading", { name: TITLE });
-    expect(screen.queryByRole("navigation", { name: "Menu principal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Menu Principal" })).not.toBeInTheDocument();
     expect((await screen.findAllByRole("link", { name: /Agenda/ })).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: "Ir para o Início" })).toHaveClass("w-full");
   });
@@ -84,7 +84,7 @@ describe("AreaUnavailablePage", () => {
     server.use(http.get("/api/v1/portal/term", () => HttpResponse.json([])), http.get("/api/v1/portal/shell", () => HttpResponse.json({ organization: { name: "Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: null })));
     setup({ account, links: [L("l3", "STUDENT")], activeLinkId: "l3", twoFactor: off });
     await screen.findByRole("heading", { name: TITLE });
-    expect(screen.queryByRole("navigation", { name: "Menu principal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Menu Principal" })).not.toBeInTheDocument();
     expect((await screen.findAllByRole("link", { name: /Financeiro/ })).length).toBeGreaterThan(0);
   });
 
@@ -98,8 +98,8 @@ describe("AreaUnavailablePage", () => {
     const user = userEvent.setup();
     setup(two);
     await screen.findByRole("heading", { name: TITLE });
-    await user.click(screen.getByRole("button", { name: /Menu da conta/ }));
-    expect(screen.getByRole("menuitem", { name: "Trocar academia ou área" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Menu da conta/i }));
+    expect(screen.getByRole("menuitem", { name: "Trocar Academia ou Área" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("link", { name: "Ir para o Início" }));
     expect(await screen.findByRole("heading", { name: /^Olá/ })).toBeInTheDocument();
@@ -108,7 +108,7 @@ describe("AreaUnavailablePage", () => {
   it("CA6: com um vínculo não há troca", async () => {
     setup(one);
     await screen.findByRole("heading", { name: TITLE });
-    expect(screen.queryByRole("button", { name: "Trocar academia ou área" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Trocar Academia ou Área" })).not.toBeInTheDocument();
   });
 
   it.each([

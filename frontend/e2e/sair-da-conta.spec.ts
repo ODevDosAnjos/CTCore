@@ -24,9 +24,9 @@ for (const scheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await login(page, "ana@exemplo.com");
     // #454: a saída fica no menu da conta (avatar, nome, perfil e seta), não solta na barra.
-    await expect(page.getByRole("banner").getByRole("button", { name: "Sair da conta" })).toHaveCount(0);
-    await page.getByRole("banner").getByRole("button", { name: /Menu da conta/ }).click();
-    const out = page.getByRole("menuitem", { name: "Sair da conta" });
+    await expect(page.getByRole("banner").getByRole("button", { name: "Sair da Conta" })).toHaveCount(0);
+    await page.getByRole("banner").getByRole("button", { name: /Menu da conta/i }).click();
+    const out = page.getByRole("menuitem", { name: "Sair da Conta" });
     await expect(out).toBeVisible();
     expect((await out.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await violations(page)).toEqual([]);
@@ -43,8 +43,8 @@ for (const scheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 360, height: 740 });
     await login(page, "familia@exemplo.com");
     // #786: no portal a saída fica no menu do avatar, também no celular.
-    await page.getByRole("button", { name: /Menu da conta/ }).click();
-    const out = page.getByRole("menuitem", { name: "Sair da conta" });
+    await page.getByRole("button", { name: /Menu da conta/i }).click();
+    const out = page.getByRole("menuitem", { name: "Sair da Conta" });
     await expect(out).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
     expect(await violations(page)).toEqual([]);
@@ -61,7 +61,7 @@ test("@critical gestão no celular: sair pelo menu em tela cheia", async ({ page
   await page.setViewportSize({ width: 360, height: 740 });
   await login(page, "ana@exemplo.com");
   await page.getByRole("button", { name: "Menu" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Sair da conta" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sair da Conta" }).click();
   await expect(page).toHaveURL(/\/entrar$/);
 });
 
@@ -97,8 +97,8 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
       if (width === 1440) {
-        await expect(page.getByRole("banner").getByRole("button", { name: "Sair da conta" })).toHaveCount(0);
-        await expect(page.getByRole("banner").getByRole("button", { name: /Menu da conta/ })).toContainText("Aluno");
+        await expect(page.getByRole("banner").getByRole("button", { name: "Sair da Conta" })).toHaveCount(0);
+        await expect(page.getByRole("banner").getByRole("button", { name: /Menu da conta/i })).toContainText("Aluno");
       }
     });
   }

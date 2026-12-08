@@ -127,7 +127,7 @@ function Content() {
       actions={
         canWrite && (
           <Button asChild className="min-h-11">
-            <Link to={hrefOf("teacherNew") + search}>
+            <Link to={hrefOf("teacherNew") + search} aria-label={t("teachers.form.newButtonLabel")}>
               <Plus aria-hidden="true" />
               {t("teachers.form.newButton")}
             </Link>

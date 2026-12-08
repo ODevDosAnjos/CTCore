@@ -106,7 +106,7 @@ export function RegisterPaymentDialog({
             <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" form={formId} className="min-h-11" loading={busy}>
+            <Button type="submit" form={formId} className="min-h-11" loading={busy} aria-label={t(`${k}confirmLabel`)}>
               {t(`${k}confirm`)}
             </Button>
           </>

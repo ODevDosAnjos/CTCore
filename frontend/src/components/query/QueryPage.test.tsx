@@ -63,11 +63,11 @@ describe("QueryPage", () => {
   it("CA7: botões desabilitados nos extremos", async () => {
     setup(pager);
     await screen.findByText("Aluno 0");
-    expect(screen.getByRole("button", { name: "Página anterior" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Próxima página" }));
+    expect(screen.getByRole("button", { name: "Página Anterior" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Próxima Página" }));
     expect(await screen.findByText("Página 2 de 2")).toBeInTheDocument();
     expect(currentLocation().search).toBe("?pagina=2");
-    expect(screen.getByRole("button", { name: "Próxima página" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Próxima Página" })).toBeDisabled();
   });
 
   it.each([
@@ -81,19 +81,19 @@ describe("QueryPage", () => {
     setup(fetchPage, url);
     await screen.findByText("Aluno 0");
     expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ tamanho }));
-    expect(screen.getByRole("combobox", { name: "Itens por página" })).toHaveValue(String(tamanho));
+    expect(screen.getByRole("combobox", { name: "Itens por Página" })).toHaveValue(String(tamanho));
   });
 
   it("RNF-02: trocar o tamanho vai para o endereço e volta para a página 1", async () => {
     const fetchPage = vi.fn(pager);
     setup(fetchPage, "/?pagina=2");
     await screen.findByText("Aluno 25");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Itens por página" }), "50");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Itens por Página" }), "50");
     expect(currentLocation().search).toBe("?tamanho=50");
     expect(await screen.findByText("Página 1 de 1")).toBeInTheDocument();
     expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 1, tamanho: 50 }));
 
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Itens por página" }), "25");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Itens por Página" }), "25");
     expect(currentLocation().search).toBe("");
   });
 
@@ -126,20 +126,20 @@ describe("QueryPage", () => {
 
   it("CA8: busca sem resultado com Limpar filtros; sem filtro mostra o vazio", async () => {
     setup(() => Promise.resolve({ rows: [], total: 0 }), "/?q=zzz");
-    expect(await screen.findByText("Nenhum resultado")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(await screen.findByText("Nenhum Resultado")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Limpar Filtros" }));
     expect(currentLocation().search).toBe("");
-    expect(await screen.findByText("Nada por aqui ainda")).toBeInTheDocument();
+    expect(await screen.findByText("Nada por Aqui Ainda")).toBeInTheDocument();
   });
 
   it("erro com Tentar de novo e 403 sem permissão", async () => {
     const fetchPage = vi.fn().mockRejectedValueOnce(new Error("x")).mockImplementation(pager);
     setup(fetchPage);
-    await userEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     expect(await screen.findByText("Aluno 0")).toBeInTheDocument();
 
     setup(() => Promise.reject({ status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 });
 
@@ -170,8 +170,8 @@ describe("QueryPage com canvasPagination (CA4, CA5)", () => {
     go("/");
     render(<QueryPage columns={columns} fetchPage={big} rowKey={(r) => r.id} canvasPagination />);
     expect(await screen.findByText("1–25 de 131")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Página anterior" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Próxima página" }));
+    expect(screen.getByRole("button", { name: "Página Anterior" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Próxima Página" }));
     expect(await screen.findByText("26–50 de 131")).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole("combobox"), "50");
     expect(await screen.findByText("1–50 de 131")).toBeInTheDocument();
@@ -228,7 +228,7 @@ describe("QueryPage com canvasStates (#464)", () => {
     withStates(fetchPage);
     expect(await screen.findByRole("heading", { name: "Não foi possível carregar" })).toBeInTheDocument();
     expect(screen.getByRole("searchbox")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de Novo" }));
     expect(await screen.findByText("Aluno 0")).toBeInTheDocument();
   });
 
@@ -242,20 +242,20 @@ describe("QueryPage com canvasStates (#464)", () => {
         canvasStates
         errorTitle="Não foi possível carregar as cobranças"
         errorText="A conexão caiu."
-        errorSecondary={<a href="mailto:suporte@exemplo.test">Falar com o suporte</a>}
+        errorSecondary={<a href="mailto:suporte@exemplo.test">Falar com o Suporte</a>}
       />,
     );
     expect(await screen.findByRole("heading", { name: "Não foi possível carregar as cobranças" })).toBeInTheDocument();
     expect(screen.getByText("A conexão caiu.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Falar com o suporte" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Falar com o Suporte" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
   });
 
   it("vazio, sem permissão e carregando em cartão", async () => {
     withStates(() => Promise.resolve({ rows: [], total: 0 }));
-    expect(await screen.findByRole("heading", { name: "Nada por aqui ainda" })).toHaveClass("uppercase");
+    expect(await screen.findByRole("heading", { name: "Nada por Aqui Ainda" })).toHaveClass("uppercase");
     withStates(() => Promise.reject({ status: 403 }));
-    expect(await screen.findAllByRole("heading", { name: "Você não tem acesso" })).not.toHaveLength(0);
+    expect(await screen.findAllByRole("heading", { name: "Você Não Tem Acesso" })).not.toHaveLength(0);
     withStates(() => new Promise(() => {}));
     expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
   });
@@ -286,14 +286,14 @@ describe("QueryPage com canvasStates (#464)", () => {
     const fetchPage = vi.fn((): Promise<Page<Row>> => Promise.resolve({ rows: [], total: 0 }));
     go("/");
     const { unmount } = render(<QueryPage columns={columns} fetchPage={fetchPage} rowKey={(r) => r.id} filterKeys={["status"]} defaultFilters={{ status: "ACTIVE" }} filters={({ get }) => <p>status {get("status")}</p>} />);
-    expect(await screen.findByText("Nada por aqui ainda")).toBeInTheDocument();
+    expect(await screen.findByText("Nada por Aqui Ainda")).toBeInTheDocument();
     expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ filtros: { status: "ACTIVE" } }));
     expect(screen.getByText("status ACTIVE")).toBeInTheDocument();
     unmount();
     go("/?status=ALL");
     render(<QueryPage columns={columns} fetchPage={fetchPage} rowKey={(r) => r.id} filterKeys={["status"]} defaultFilters={{ status: "ACTIVE" }} />);
     await waitFor(() => expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ filtros: { status: "ALL" } })));
-    expect(await screen.findByText("Nenhum resultado")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Resultado")).toBeInTheDocument();
   });
 
   it("#470: onRowClick abre a linha, menos quando o clique é num link ou botão", async () => {

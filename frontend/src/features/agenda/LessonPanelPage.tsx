@@ -127,7 +127,7 @@ function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDeta
         {t("agenda.panel.notify")}
       </Button>
       {lesson.canEdit && (
-        <Button variant="secondary" className="order-3 h-11 w-full sm:order-2 sm:w-auto" onClick={() => setDialog(completed ? "correct" : "edit")}>
+        <Button variant="secondary" className="order-3 h-11 w-full sm:order-2 sm:w-auto" onClick={() => setDialog(completed ? "correct" : "edit")} aria-label={completed ? undefined : t("agenda.panel.editLabel")}>
           {t(completed ? "agenda.panel.correct" : "agenda.panel.edit")}
         </Button>
       )}
@@ -142,7 +142,7 @@ function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDeta
         </Button>
       )}
       {lesson.canCancel && (
-        <Button variant="danger" className="order-4 h-11 w-full sm:ml-auto sm:w-auto" onClick={() => setDialog("cancel")}>
+        <Button variant="danger" className="order-4 h-11 w-full sm:ml-auto sm:w-auto" onClick={() => setDialog("cancel")} aria-label={t("agenda.panel.cancelLabel")}>
           {t("agenda.panel.cancel")}
         </Button>
       )}

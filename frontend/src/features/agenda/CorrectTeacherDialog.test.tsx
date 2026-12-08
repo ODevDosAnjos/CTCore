@@ -28,7 +28,7 @@ function open(opts: { agenda?: number; put?: number } = {}) {
   const onClose = vi.fn();
   const onSaved = vi.fn();
   render(<CorrectTeacherDialog lesson={lesson} onClose={onClose} onSaved={onSaved} />);
-  return { onClose, onSaved, dialog: screen.getByRole("dialog", { name: "Corrigir professor" }) };
+  return { onClose, onSaved, dialog: screen.getByRole("dialog", { name: "Corrigir Professor" }) };
 }
 const ready = () => screen.findByRole("option", { name: "João Pereira" });
 
@@ -40,13 +40,13 @@ describe("CorrectTeacherDialog", () => {
     expect(within(dialog).getByText("Jiu-Jitsu Kids · Terça, 10/03/2026 · concluída")).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Data")).toBeNull();
     expect(within(dialog).queryByLabelText("Início")).toBeNull();
-    for (const s of ["Data e horário não mudam.", 'A aula passa a mostrar "Substituição".', "A correção vai para a auditoria com o valor antes e depois.", "Correção só para aulas concluídas nos últimos 30 dias, pelo Administrador ou pelo Coordenador."]) expect(within(dialog).getByText(s)).toBeInTheDocument();
-    await user.selectOptions(within(dialog).getByLabelText("Professor que deu a aula"), "t2");
-    await user.click(within(dialog).getByRole("button", { name: "Salvar correção" }));
+    for (const s of ["Data e horário não mudam.", 'A aula passa a mostrar “Substituição”.', "A correção vai para a auditoria com o valor antes e depois.", "Correção só para aulas concluídas nos últimos 30 dias, pelo Administrador ou pelo Coordenador."]) expect(within(dialog).getByText(s)).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText("Professor que Deu a Aula"), "t2");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar Correção" }));
     expect(await within(dialog).findByText("Informe o motivo da correção.")).toBeInTheDocument();
     expect(sent).toEqual([]);
     await pickReason(user, within(dialog), "OTHER", "Troca registrada");
-    await user.click(within(dialog).getByRole("button", { name: "Salvar correção" }));
+    await user.click(within(dialog).getByRole("button", { name: "Salvar Correção" }));
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(sent).toEqual([{ scope: "THIS", date: "2026-03-10", startsAt: "19:00", endsAt: "20:00", teacherId: "t2", reason: "OTHER", reasonText: "Troca registrada" }]);
   });
@@ -56,14 +56,14 @@ describe("CorrectTeacherDialog", () => {
     const { dialog, onSaved } = open({ put: 409 });
     await ready();
     await pickReason(user, within(dialog), "OTHER", "Troca");
-    await user.click(within(dialog).getByRole("button", { name: "Salvar correção" }));
-    expect(await within(dialog).findByText(/últimos 30 dias. Nada foi alterado/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Salvar Correção" }));
+    expect(await within(dialog).findByText(/últimos 30 dias. Nada foi salvo/i)).toBeInTheDocument();
     expect(onSaved).not.toHaveBeenCalled();
   });
 
   it("CA13: erro 500 tem Tentar de novo", async () => {
     open({ agenda: 500 });
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
   });
 
   it.each([

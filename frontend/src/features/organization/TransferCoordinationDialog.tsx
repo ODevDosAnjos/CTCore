@@ -219,7 +219,7 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
             <Button type="button" variant="ghost" onClick={close} disabled={sending}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" form={FORM_ID} variant="dangerSolid" loading={sending} disabled={!ready}>
+            <Button type="submit" form={FORM_ID} variant="dangerSolid" loading={sending} disabled={!ready} aria-label={t("organization.transfer.submitLabel")}>
               {t("organization.transfer.submit")}
             </Button>
           </>

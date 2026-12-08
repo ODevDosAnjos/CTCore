@@ -13,7 +13,7 @@ async function login(page: Page, email: string) {
 test("@critical menu aberto: subitens sem ícone e um grupo aberto por vez", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page, "ana@exemplo.com");
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   const pessoas = nav.getByRole("button", { name: "Pessoas" });
   await pessoas.click();
   await expect(nav.getByRole("link", { name: "Alunos" })).toBeVisible();
@@ -27,8 +27,8 @@ test("@critical menu aberto: subitens sem ícone e um grupo aberto por vez", asy
 test("@critical menu recolhido: só ícones, painel pelo teclado, foco e Esc", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page, "ana@exemplo.com");
-  await page.getByRole("button", { name: "Recolher menu" }).click();
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  await page.getByRole("button", { name: "Recolher Menu" }).click();
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await expect(nav.locator("a[href='/alunos']")).toHaveCount(0);
   expect(await nav.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
   const grupo = nav.getByRole("button", { name: "Operação" });
@@ -51,11 +51,11 @@ test("@critical menu recolhido: só ícones, painel pelo teclado, foco e Esc", a
 test("@critical rolagem: menu mais baixo que a lista rola com barra fina e o rodapé continua visível", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 500 });
   await login(page, "ana@exemplo.com");
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   for (const g of ["Pessoas", "Operação"]) await nav.getByRole("button", { name: g }).click();
   expect(await nav.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   await expect(nav).toHaveCSS("scrollbar-width", "thin");
-  await expect(page.getByRole("button", { name: "Recolher menu" })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Recolher Menu" })).toBeInViewport();
   await expect(page.getByText("feito com ctcore")).toHaveCount(0); // o rodapé só tem o botão de recolher (#786)
 });
 

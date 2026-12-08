@@ -3,8 +3,8 @@ import { Badge, StatusBadge } from "./badge";
 
 describe("Badge (CA5)", () => {
   it("StatusBadge OVERDUE usa danger, o rótulo recebido e 22 px", () => {
-    render(<StatusBadge status="OVERDUE" label="Em atraso" />);
-    const b = screen.getByText("Em atraso");
+    render(<StatusBadge status="OVERDUE" label="Em Atraso" />);
+    const b = screen.getByText("Em Atraso");
     expect(b).toHaveAttribute("data-tone", "danger");
     expect(b).toHaveClass("h-[22px]", "bg-danger");
   });

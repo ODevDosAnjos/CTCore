@@ -30,7 +30,7 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
     for (const dark of [false, true]) {
       setDevicePrefersDark(dark);
       const { unmount } = setup();
-      await screen.findByRole("dialog", { name: "Registrar pagamento" });
+      await screen.findByRole("dialog", { name: "Registrar Pagamento" });
       expect(await axeViolations(document.body)).toEqual([]);
       unmount();
     }
@@ -38,10 +38,10 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
 
   it("CA7/CA8: bloco da cobrança, quatro meios em cartões, valor desabilitado, e-mail do pagador, sem Lançado por", async () => {
     setup();
-    const dialog = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Registrar Pagamento" }));
     expect(dialog.getByText("Marina Teixeira · Jiu-Jitsu · 10/2026 · vence 10/10/2026")).toBeInTheDocument();
     expect(dialog.getByText("Valor da cobrança: R$ 50,00")).toBeInTheDocument();
-    expect(dialog.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["Dinheiro", "Pix na chave da unidade", "Cartão na maquininha", "Transferência"]);
+    expect(dialog.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["Dinheiro", "Pix na Chave da Unidade", "Cartão na Maquininha", "Transferência"]);
     expect(dialog.getByRole("radio", { name: "Dinheiro" })).toBeChecked();
     expect(dialog.getByLabelText("Valor")).toBeDisabled();
     expect(dialog.getByText("Igual ao da cobrança: não existe pagamento parcial")).toBeInTheDocument();
@@ -58,13 +58,13 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
       }),
     );
     setup({ payerEmail: null });
-    const dialog = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
-    const box = dialog.getByLabelText("Enviar recibo por e-mail");
+    const dialog = within(await screen.findByRole("dialog", { name: "Registrar Pagamento" }));
+    const box = dialog.getByLabelText("Enviar Recibo por E-mail");
     expect(box).not.toBeChecked();
     expect(box).toBeDisabled();
     expect(dialog.getByText(/sem e-mail cadastrado/)).toBeInTheDocument();
     await userEvent.setup().click(dialog.getByRole("button", { name: "Registrar pagamento" }));
-    await dialog.findByText("Recibo número 3");
+    await dialog.findByText("Recibo Número 3");
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Pagamento registrado.");
     expect(dialog.queryByRole("status")).toBeNull();
     expect(body).toMatchObject({ method: "CASH", amountCents: 5000, sendReceipt: false });
@@ -80,12 +80,12 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
     );
     const onPaid = vi.fn();
     setup({ onPaid });
-    const dialog = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Registrar Pagamento" }));
     const user = userEvent.setup();
-    fireEvent.change(dialog.getByLabelText("Data do pagamento"), { target: { value: "2026-01-02" } });
-    await user.click(dialog.getByLabelText("Enviar recibo por e-mail"));
+    fireEvent.change(dialog.getByLabelText("Data do Pagamento"), { target: { value: "2026-01-02" } });
+    await user.click(dialog.getByLabelText("Enviar Recibo por E-mail"));
     await user.click(dialog.getByRole("button", { name: "Registrar pagamento" }));
-    expect(await dialog.findByText("Recibo número 3")).toBeInTheDocument();
+    expect(await dialog.findByText("Recibo Número 3")).toBeInTheDocument();
     expect(dialog.getByText(/e-mail do recibo não saiu/)).toBeInTheDocument();
     expect(body).toMatchObject({ method: "CASH", amountCents: 5000, sendReceipt: false });
     expect(new Date(body.paidAt as string).getFullYear()).toBe(2026);
@@ -94,7 +94,7 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
 
   it("#652 CA8: não há Lançado por nem a nota de taxa do pagamento manual", async () => {
     setup();
-    const dialog = await screen.findByRole("dialog", { name: "Registrar pagamento" });
+    const dialog = await screen.findByRole("dialog", { name: "Registrar Pagamento" });
     expect(dialog).not.toHaveTextContent(/Lançado por/);
     expect(dialog).not.toHaveTextContent(/sem taxa/i);
   });
@@ -117,10 +117,10 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
 
     async function pay() {
       setup();
-      const dialog = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
+      const dialog = within(await screen.findByRole("dialog", { name: "Registrar Pagamento" }));
       const user = userEvent.setup();
       await user.click(dialog.getByRole("button", { name: "Registrar pagamento" }));
-      await user.click(await dialog.findByRole("button", { name: "Baixar recibo" }));
+      await user.click(await dialog.findByRole("button", { name: "Baixar Recibo" }));
     }
 
     it("CA6: baixa recibo-1.pdf com o conteúdo da rota com sessão", async () => {

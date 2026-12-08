@@ -57,7 +57,7 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
     expect(screen.getByRole("option", { name: "Plano Trimestral · R$ 220,00" })).toBeInTheDocument();
     expect(await screen.findByText("O vencimento passa a ser o dia 12, o dia de vencimento da Norte.")).toBeInTheDocument();
     expect(screen.queryByRole("radio")).toBeNull();
-    expect(screen.queryByLabelText(/Dia de vencimento/)).toBeNull();
+    expect(screen.queryByLabelText(/Dia de Vencimento/)).toBeNull();
     expect(submit).toBeDisabled();
     expect(screen.getByText(/Mensalidade passa de R\$ 180,00 para R\$ 220,00 a partir de [a-z]{3}\/\d{4}\./)).toBeInTheDocument();
     expect(screen.getByText(/continua devida na Centro\./)).toBeInTheDocument();
@@ -93,11 +93,11 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
   it("falha ao carregar as unidades pede nova tentativa; 403 mostra o estado sem permissão", async () => {
     server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     const first = render(dialog(enrollmentOf([modalityRow()])));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
     first.unmount();
     server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
     render(dialog(enrollmentOf([modalityRow()])));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([

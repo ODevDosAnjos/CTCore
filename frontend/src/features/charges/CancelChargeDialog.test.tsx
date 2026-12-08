@@ -38,7 +38,7 @@ function setup(status = 200) {
 describe("CancelChargeDialog (RN-COB-10)", () => {
   it("CA6: resume a cobrança, só habilita com motivo, envia o motivo cortado e fecha recarregando", async () => {
     const { sent, onDone, onClose } = setup();
-    const dialog = within(await screen.findByRole("dialog", { name: "Cancelar cobrança" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Cancelar Cobrança" }));
     expect(dialog.getByText("Felipe Santos · Kimono infantil A2 · avulsa · R$ 289,90 · vence 15/10/2026")).toBeInTheDocument();
     const confirm = dialog.getByRole("button", { name: "Cancelar cobrança" });
     expect(confirm).toBeDisabled();
@@ -54,10 +54,10 @@ describe("CancelChargeDialog (RN-COB-10)", () => {
 
   it("CA6: o motivo para nos 200 caracteres", async () => {
     setup();
-    const dialog = within(await screen.findByRole("dialog", { name: "Cancelar cobrança" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Cancelar Cobrança" }));
     const user = userEvent.setup();
     await pickReason(user, dialog, "OTHER");
-    const reason = dialog.getByRole("textbox", { name: /Descreva o motivo/ });
+    const reason = dialog.getByRole("textbox", { name: /Descreva o Motivo/ });
     await user.click(reason);
     await user.paste("x".repeat(250));
     expect((reason as HTMLTextAreaElement).value).toHaveLength(200);
@@ -65,7 +65,7 @@ describe("CancelChargeDialog (RN-COB-10)", () => {
 
   it("CA6: 409 mostra a mensagem de conflito no alto e a janela não fecha", async () => {
     const { onClose } = setup(409);
-    const dialog = within(await screen.findByRole("dialog", { name: "Cancelar cobrança" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Cancelar Cobrança" }));
     const user = userEvent.setup();
     await pickReason(user, dialog, "OTHER", "xyz");
     await user.click(dialog.getByRole("button", { name: "Cancelar cobrança" }));
@@ -83,7 +83,7 @@ describe("CancelChargeDialog (RN-COB-10)", () => {
         </ToastProvider>
 </ThemeProvider>,
       );
-      await screen.findByRole("dialog", { name: "Cancelar cobrança" });
+      await screen.findByRole("dialog", { name: "Cancelar Cobrança" });
       expect(await axeViolations(document.body)).toEqual([]);
       unmount();
     }

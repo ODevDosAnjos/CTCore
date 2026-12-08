@@ -7,7 +7,7 @@ const unit = { name: "Tijuca", address: null, whatsapp: "(21) 97000-1200", email
 describe("PortalContactCard (RF-POR-05, RN-INA-08)", () => {
   it("CA4: com WhatsApp e e-mail mostra o botão wa.me, o número e o e-mail", () => {
     render(<PortalContactCard unit={unit} />);
-    expect(screen.getByRole("link", { name: "WhatsApp da unidade" })).toHaveAttribute("href", "https://wa.me/5521970001200");
+    expect(screen.getByRole("link", { name: "WhatsApp da Unidade" })).toHaveAttribute("href", "https://wa.me/5521970001200");
     expect(screen.getByText("(21) 97000-1200 · tijuca@exemplo.example")).toBeInTheDocument();
     expect(screen.getByText(/Quer combinar o pagamento ou voltar a treinar\? A equipe da Tijuca/)).toBeInTheDocument();
   });
@@ -24,7 +24,7 @@ describe("PortalContactCard (RF-POR-05, RN-INA-08)", () => {
     setDeviceNarrow(true);
     render(<PortalContactCard unit={unit} />);
     expect(screen.getByText("A equipe da Tijuca responde pelo WhatsApp.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "WhatsApp da unidade" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "WhatsApp da Unidade" })).toBeInTheDocument();
     expect(screen.queryByText(/tijuca@exemplo/)).not.toBeInTheDocument();
   });
 });

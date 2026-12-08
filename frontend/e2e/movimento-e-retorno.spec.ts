@@ -6,12 +6,12 @@ test("@critical gestão: a barra de troca de tela aparece ao navegar e some depo
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
   await expect(page.locator("[aria-live=polite]")).toBeAttached();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   // Navega pelo roteador, sem recarregar (o goto perderia a sessão do MSW).
   await page.evaluate(`history.pushState({}, "", "/alunos"); dispatchEvent(new PopStateEvent("popstate"))`);
   await expect(page.getByRole("progressbar", { name: "Carregando a tela" })).toBeVisible();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
 });

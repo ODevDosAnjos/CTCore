@@ -98,7 +98,7 @@ function Content() {
           canManage &&
           !narrow && (
             <Button asChild className="min-h-11">
-              <Link to={hrefOf("classNew") + search}>
+              <Link to={hrefOf("classNew") + search} aria-label={t("classes.newButtonLabel")}>
                 <Plus aria-hidden="true" />
                 {t("classes.newButton")}
               </Link>
@@ -125,7 +125,7 @@ function Content() {
       />
       {canManage && narrow && (
         <Button asChild className="w-full min-h-11">
-          <Link to={hrefOf("classNew") + search}>
+          <Link to={hrefOf("classNew") + search} aria-label={t("classes.newButtonLabel")}>
             <Plus aria-hidden="true" />
             {t("classes.newButton")}
           </Link>

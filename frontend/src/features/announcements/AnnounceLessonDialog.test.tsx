@@ -12,12 +12,12 @@ import { AnnounceLessonDialog, type LessonNotice } from "./AnnounceLessonDialog"
 import type { AnnouncementDraft } from "./types";
 
 const templates = {
-  CANCELED_CLASS: { title: "Aula cancelada", body: "A aula de {turma} do dia {data}, às {horario}, foi cancelada." },
-  TEACHER_CHANGE: { title: "Troca de professor", body: "A aula de {turma} terá outro professor em {data}." },
-  SCHEDULE_CHANGE: { title: "Mudança de horário", body: "A aula de {turma} muda para {horario}." },
-  NO_CLASS_DAY: { title: "Dia sem aula", body: "Não haverá aula em {periodo}: {motivo}." },
-  GENERAL: { title: "Aviso geral", body: "" },
-  EXTRA_CLASS: { title: "Aula avulsa", body: "Aula extra em {data}, às {horario}." },
+  CANCELED_CLASS: { title: "Aula Cancelada", body: "A aula de {turma} do dia {data}, às {horario}, foi cancelada." },
+  TEACHER_CHANGE: { title: "Troca de Professor", body: "A aula de {turma} terá outro professor em {data}." },
+  SCHEDULE_CHANGE: { title: "Mudança de Horário", body: "A aula de {turma} muda para {horario}." },
+  NO_CLASS_DAY: { title: "Recesso", body: "Não haverá aula em {periodo}: {motivo}." },
+  GENERAL: { title: "Aviso Geral", body: "" },
+  EXTRA_CLASS: { title: "Aula Avulsa", body: "Aula extra em {data}, às {horario}." },
 };
 const notice = (over: Partial<LessonNotice> = {}): LessonNotice => ({
   target: { kind: "CLASS", classId: "c1", name: "Jiu-Jitsu Kids", hasGroup: true },
@@ -64,7 +64,7 @@ function open(n: LessonNotice | null = notice(), create?: () => Response) {
   return { onClose };
 }
 const ready = () => screen.findByLabelText("Tipo");
-const dialog = () => screen.getByRole("dialog", { name: "Avisar turma" });
+const dialog = () => screen.getByRole("dialog", { name: /^Avisar Turma$/i });
 
 describe("AnnounceLessonDialog", () => {
   it("CA8: aula cancelada abre preenchida, com destino, contador, canais, resumo e nota; Enviar agora não leva sendAt", async () => {
@@ -74,20 +74,20 @@ describe("AnnounceLessonDialog", () => {
     const d = dialog();
     expect(within(d).getByText("Aberto a partir da aula cancelada de Quinta, 12/03")).toBeInTheDocument();
     expect(within(d).getByLabelText("Tipo")).toHaveValue("CANCELED_CLASS");
-    const dest = within(d).getByRole("combobox", { name: "Turma" }); // issue 655 (D5): lista já escolhida, sem troca
+    const dest = within(d).getByRole("combobox", { name: /^Turma$/i }); // issue 655 (D5): lista já escolhida, sem troca
     expect(dest).toBeDisabled();
     expect(dest).toHaveValue("c1");
     expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Jiu-Jitsu Kids"]);
     expect(within(d).getByLabelText("Texto")).toHaveValue("A aula de Jiu-Jitsu Kids do dia 12/03/2026, às 19:00, foi cancelada.");
     expect(within(d).getByText("68 / 2.000")).toBeInTheDocument();
-    expect(within(d).getByRole("checkbox", { name: "Portal do aluno (sempre)" })).toBeDisabled();
-    expect(within(d).getByRole("checkbox", { name: "Abrir o grupo no WhatsApp" })).toBeInTheDocument();
+    expect(within(d).getByRole("checkbox", { name: /^Portal do Aluno \(Sempre\)$/i })).toBeDisabled();
+    expect(within(d).getByRole("checkbox", { name: /^Abrir o Grupo no WhatsApp$/i })).toBeInTheDocument();
     expect(await within(d).findByText("Vai para 12 pessoas (12 no portal), 10 por e-mail.")).toBeInTheDocument();
     expect(within(d).getByText("Cancelar a aula não envia aviso sozinho: o aviso sai por aqui.")).toBeInTheDocument();
-    await user.click(within(d).getByRole("checkbox", { name: "E-mail" }));
-    await user.click(within(d).getByRole("button", { name: "Enviar agora" }));
+    await user.click(within(d).getByRole("checkbox", { name: /^E-mail$/i }));
+    await user.click(within(d).getByRole("button", { name: /^Enviar Agora$/i }));
     await vi.waitFor(() => expect(creates).toHaveLength(1));
-    expect(creates[0]).toMatchObject({ targetKind: "CLASS", classId: "c1", type: "CANCELED_CLASS", title: "Aula cancelada", channels: ["PORTAL", "EMAIL"] });
+    expect(creates[0]).toMatchObject({ targetKind: "CLASS", classId: "c1", type: "CANCELED_CLASS", title: "Aula Cancelada", channels: ["PORTAL", "EMAIL"] });
     expect(creates[0].sendAt).toBeUndefined();
     await vi.waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/comunicados"));
   });
@@ -105,23 +105,23 @@ describe("AnnounceLessonDialog", () => {
       await ready();
       const d = dialog();
       expect(within(d).getByLabelText("Tipo")).toHaveValue("EXTRA_CLASS");
-      expect(within(d).getByLabelText("Título")).toHaveValue("Aula avulsa");
+      expect(within(d).getByLabelText("Título")).toHaveValue("Aula Avulsa");
       expect(within(d).getByLabelText("Texto")).toHaveValue("Aula extra em 12/03/2026, às 19:00.");
-      const dest = within(d).getByRole("combobox", { name: "Unidade" });
+      const dest = within(d).getByRole("combobox", { name: /^Unidade$/i });
       expect(dest).toBeDisabled();
       expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Centro"]);
-      const footer = () => within(d).getAllByRole("button").map((b) => b.textContent).filter((n) => ["Cancelar", "Agendar", "Enviar agora", "Voltar", "Confirmar agendamento"].includes(n ?? ""));
-      await user.click(within(d).getByRole("button", { name: "Agendar" }));
-      expect(footer()).toEqual(["Voltar", "Confirmar agendamento"]);
-      await user.type(within(d).getByLabelText("Data e hora do envio"), "2026-03-12T19:01");
-      await user.click(within(d).getByRole("button", { name: "Confirmar agendamento" }));
+      const footer = () => within(d).getAllByRole("button").map((b) => b.textContent).filter((n) => ["Cancelar", "Agendar", "Enviar Agora", "Voltar", "Confirmar Agendamento"].includes(n ?? ""));
+      await user.click(within(d).getByRole("button", { name: /^Agendar$/i }));
+      expect(footer()).toEqual(["Voltar", "Confirmar Agendamento"]);
+      await user.type(within(d).getByLabelText("Data e Hora do Envio"), "2026-03-12T19:01");
+      await user.click(within(d).getByRole("button", { name: /^Confirmar Agendamento$/i }));
       expect(await within(d).findByText("Escolha uma data e hora entre agora e o início da aula.")).toBeInTheDocument();
       expect(creates).toHaveLength(0);
-      await user.click(within(d).getAllByRole("button", { name: "Voltar" }).find((b) => b.textContent === "Voltar")!);
-      expect(footer()).toEqual(["Cancelar", "Agendar", "Enviar agora"]);
-      await user.click(within(d).getByRole("button", { name: "Agendar" }));
-      await user.type(within(d).getByLabelText("Data e hora do envio"), "2026-03-12T18:59");
-      await user.click(within(d).getByRole("button", { name: "Confirmar agendamento" }));
+      await user.click(within(d).getAllByRole("button", { name: /^Voltar$/i }).find((b) => b.textContent === "Voltar")!);
+      expect(footer()).toEqual(["Cancelar", "Agendar", "Enviar Agora"]);
+      await user.click(within(d).getByRole("button", { name: /^Agendar$/i }));
+      await user.type(within(d).getByLabelText("Data e Hora do Envio"), "2026-03-12T18:59");
+      await user.click(within(d).getByRole("button", { name: /^Confirmar Agendamento$/i }));
       await vi.waitFor(() => expect(creates).toHaveLength(1));
       expect(creates[0]).toMatchObject({ targetKind: "UNIT", unitId: "u1", type: "EXTRA_CLASS", aboutDate: "2026-03-12", aboutTime: "19:00", sendAt: new Date("2026-03-12T18:59").toISOString() });
     });
@@ -131,24 +131,24 @@ describe("AnnounceLessonDialog", () => {
       open();
       await ready();
       const d = dialog();
-      const footer = () => within(d).getAllByRole("button").map((b) => b.textContent).filter((n) => ["Cancelar", "Agendar", "Enviar agora", "Voltar", "Confirmar agendamento"].includes(n ?? ""));
-      expect(footer()).toEqual(["Cancelar", "Agendar", "Enviar agora"]);
-      await user.click(within(d).getByRole("button", { name: "Agendar" }));
-      expect(footer()).toEqual(["Voltar", "Confirmar agendamento"]);
-      const confirm = within(d).getByRole("button", { name: "Confirmar agendamento" });
+      const footer = () => within(d).getAllByRole("button").map((b) => b.textContent).filter((n) => ["Cancelar", "Agendar", "Enviar Agora", "Voltar", "Confirmar Agendamento"].includes(n ?? ""));
+      expect(footer()).toEqual(["Cancelar", "Agendar", "Enviar Agora"]);
+      await user.click(within(d).getByRole("button", { name: /^Agendar$/i }));
+      expect(footer()).toEqual(["Voltar", "Confirmar Agendamento"]);
+      const confirm = within(d).getByRole("button", { name: /^Confirmar Agendamento$/i });
       expect(confirm).toBeDisabled();
-      const field = within(d).getByLabelText("Data e hora do envio");
+      const field = within(d).getByLabelText("Data e Hora do Envio");
       expect(field).toHaveAttribute("max", "2026-03-12T19:00");
       await user.type(field, "2026-03-12T19:30");
       await user.click(confirm);
       expect(await within(d).findByText("Escolha uma data e hora entre agora e o início da aula.")).toBeInTheDocument();
       expect(creates).toHaveLength(0);
-      await user.click(within(d).getAllByRole("button", { name: "Voltar" }).find((b) => b.textContent === "Voltar")!);
-      expect(footer()).toEqual(["Cancelar", "Agendar", "Enviar agora"]);
-      expect(within(d).queryByLabelText("Data e hora do envio")).toBeNull();
-      await user.click(within(d).getByRole("button", { name: "Agendar" }));
-      await user.type(within(d).getByLabelText("Data e hora do envio"), "2026-03-11T08:30");
-      await user.click(within(d).getByRole("button", { name: "Confirmar agendamento" }));
+      await user.click(within(d).getAllByRole("button", { name: /^Voltar$/i }).find((b) => b.textContent === "Voltar")!);
+      expect(footer()).toEqual(["Cancelar", "Agendar", "Enviar Agora"]);
+      expect(within(d).queryByLabelText("Data e Hora do Envio")).toBeNull();
+      await user.click(within(d).getByRole("button", { name: /^Agendar$/i }));
+      await user.type(within(d).getByLabelText("Data e Hora do Envio"), "2026-03-11T08:30");
+      await user.click(within(d).getByRole("button", { name: /^Confirmar Agendamento$/i }));
       await vi.waitFor(() => expect(creates).toHaveLength(1));
       expect(creates[0]).toMatchObject({ sendAt: new Date("2026-03-11T08:30").toISOString(), aboutDate: "2026-03-12", aboutTime: "19:00" });
     });
@@ -162,11 +162,11 @@ describe("AnnounceLessonDialog", () => {
     await user.type(within(d).getByLabelText("Título"), "!");
     await user.selectOptions(within(d).getByLabelText("Tipo"), "GENERAL");
     expect(within(d).getByRole("alert")).toHaveTextContent("substitui o título e o texto que você escreveu");
-    await user.click(within(d).getByRole("button", { name: "Manter meu texto" }));
-    expect(within(d).getByLabelText("Título")).toHaveValue("Aula cancelada!");
+    await user.click(within(d).getByRole("button", { name: /^Manter Meu Texto$/i }));
+    expect(within(d).getByLabelText("Título")).toHaveValue("Aula Cancelada!");
     await user.selectOptions(within(d).getByLabelText("Tipo"), "GENERAL");
-    await user.click(within(d).getByRole("button", { name: "Trocar o texto" }));
-    expect(within(d).getByLabelText("Título")).toHaveValue("Aviso geral");
+    await user.click(within(d).getByRole("button", { name: /^Trocar o Texto$/i }));
+    expect(within(d).getByLabelText("Título")).toHaveValue("Aviso Geral");
   });
 
   it("CA9: aula não cancelada sem grupo, de unidade: sem WhatsApp, sem a nota e com destino Unidade", async () => {
@@ -174,11 +174,11 @@ describe("AnnounceLessonDialog", () => {
     await ready();
     const d = dialog();
     expect(within(d).getByText("Aberto a partir da aula Quinta, 12/03")).toBeInTheDocument();
-    const dest = within(d).getByRole("combobox", { name: "Unidade" });
+    const dest = within(d).getByRole("combobox", { name: /^Unidade$/i });
     expect(dest).toBeDisabled();
     expect(dest).toHaveValue("u1");
     expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Centro"]);
-    expect(within(d).queryByRole("checkbox", { name: "Abrir o grupo no WhatsApp" })).not.toBeInTheDocument();
+    expect(within(d).queryByRole("checkbox", { name: /^Abrir o Grupo no WhatsApp$/i })).not.toBeInTheDocument();
     expect(await within(d).findByText(/Vai para 12 pessoas/)).toBeInTheDocument();
     expect(within(d).queryByText(/não envia aviso sozinho/)).not.toBeInTheDocument();
     expect(previews[0]).toMatchObject({ targetKind: "UNIT", unitId: "u1" });
@@ -190,13 +190,13 @@ describe("AnnounceLessonDialog", () => {
     open(notice(), () => next());
     await ready();
     const d = dialog();
-    await user.click(within(d).getByRole("button", { name: "Enviar agora" }));
+    await user.click(within(d).getByRole("button", { name: /^Enviar Agora$/i }));
     expect(await within(d).findByText(/limite de 20 comunicados por dia/)).toBeInTheDocument();
     next = () => failure(403, "FORBIDDEN");
-    await user.click(within(d).getByRole("button", { name: "Enviar agora" }));
+    await user.click(within(d).getByRole("button", { name: /^Enviar Agora$/i }));
     expect(await within(d).findByText("Você não pode enviar comunicado para este destino.")).toBeInTheDocument();
     next = () => failure(400, "VALIDATION");
-    await user.click(within(d).getByRole("button", { name: "Enviar agora" }));
+    await user.click(within(d).getByRole("button", { name: /^Enviar Agora$/i }));
     expect(await within(d).findByText("Confira os dados do comunicado.")).toBeInTheDocument();
   });
 
@@ -204,10 +204,10 @@ describe("AnnounceLessonDialog", () => {
     const user = userEvent.setup();
     open();
     server.use(http.get("/api/v1/announcements/templates", () => failure(500, "X")));
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     server.use(http.get("/api/v1/announcements/templates", () => failure(403, "FORBIDDEN")));
     await user.click(retry);
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([false, true])("CA13: sem violação de acessibilidade (tema escuro: %s)", async (dark) => {

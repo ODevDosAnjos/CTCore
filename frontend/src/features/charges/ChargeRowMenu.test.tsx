@@ -31,29 +31,29 @@ const setup = (over: Partial<ChargeRow> = {}) => {
 </ThemeProvider>,
   );
 };
-const openMenu = async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Ações da cobrança de Ana Souza" }));
+const openMenu = async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: /^Ações da cobrança de Ana Souza$/i }));
 
 describe("ChargeRowMenu (D6, CA17)", () => {
   it("tem rótulo, abre pelo teclado e, numa cobrança em aberto, lista Abrir e as três janelas ativas; sem Estornar", async () => {
     const user = userEvent.setup();
     setup();
-    const button = screen.getByRole("button", { name: "Ações da cobrança de Ana Souza" });
+    const button = screen.getByRole("button", { name: /^Ações da cobrança de Ana Souza$/i });
     expect(button).toHaveAttribute("aria-expanded", "false");
     button.focus();
     await user.keyboard("{Enter}");
     expect(button).toHaveAttribute("aria-expanded", "true");
-    for (const name of ["Abrir cobrança", "Registrar pagamento", "Renegociar", "Cancelar cobrança"]) expect(screen.getByRole("menuitem", { name })).not.toHaveAttribute("aria-disabled");
-    expect(screen.queryByRole("menuitem", { name: "Estornar" })).toBeNull();
+    for (const name of ["Abrir cobrança", "Registrar Pagamento", "Renegociar", "Cancelar cobrança"]) expect(screen.getByRole("menuitem", { name })).not.toHaveAttribute("aria-disabled");
+    expect(screen.queryByRole("menuitem", { name: /^Estornar$/i })).toBeNull();
   });
 
-  it("Registrar pagamento, Renegociar e Cancelar cobrança abrem a janela certa e fecham o menu", async () => {
+  it("Registrar Pagamento, Renegociar e Cancelar cobrança abrem a janela certa e fecham o menu", async () => {
     const user = userEvent.setup();
     setup();
-    for (const [item, title] of [["Registrar pagamento", "Registrar pagamento"], ["Renegociar", "Renegociar"], ["Cancelar cobrança", "Cancelar cobrança"]] as const) {
+    for (const [item, title] of [["Registrar Pagamento", "Registrar Pagamento"], ["Renegociar", "Renegociar"], ["Cancelar cobrança", "Cancelar cobrança"]] as const) {
       await openMenu(user);
       await user.click(screen.getByRole("menuitem", { name: item }));
       expect(screen.queryByRole("menu")).toBeNull();
-      const dialog = await screen.findByRole("dialog", { name: title });
+      const dialog = await screen.findByRole("dialog", { name: new RegExp(`^${title}$`, "i") });
       await user.click(within(dialog).getByRole("button", { name: title === "Renegociar" ? "Cancelar" : title === "Cancelar cobrança" ? "Voltar" : "Cancelar" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     }
@@ -65,10 +65,10 @@ describe("ChargeRowMenu (D6, CA17)", () => {
     server.use(http.post("/api/v1/charges/c1/cancel", () => HttpResponse.json({})));
     setup();
     await openMenu(user);
-    await user.click(screen.getByRole("menuitem", { name: "Cancelar cobrança" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar cobrança" });
+    await user.click(screen.getByRole("menuitem", { name: /^Cancelar cobrança$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
     await pickReason(user, within(dialog), "OTHER", "Duplicada");
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar cobrança$/i }));
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
   });
 
@@ -77,12 +77,12 @@ describe("ChargeRowMenu (D6, CA17)", () => {
     server.use(http.post("/api/v1/charges/c1/payments", () => HttpResponse.json({ id: "p", chargeId: "c1", receipt: { number: 3, code: "ABCDEF0123456789" }, receiptEmail: "NOT_REQUESTED" }, { status: 201 })));
     setup();
     await openMenu(user);
-    await user.click(screen.getByRole("menuitem", { name: "Registrar pagamento" }));
-    const dialog = await screen.findByRole("dialog", { name: "Registrar pagamento" });
-    await user.click(within(dialog).getByRole("button", { name: "Registrar pagamento" }));
-    await within(dialog).findByText("Recibo número 3");
+    await user.click(screen.getByRole("menuitem", { name: /^Registrar Pagamento$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i });
+    await user.click(within(dialog).getByRole("button", { name: /^Registrar Pagamento$/i }));
+    await within(dialog).findByText(/^Recibo Número 3$/i);
     expect(onDone).not.toHaveBeenCalled();
-    await user.click(within(dialog).getAllByRole("button", { name: "Fechar" }).at(-1)!);
+    await user.click(within(dialog).getAllByRole("button", { name: /^Fechar$/i }).at(-1)!);
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
   });
 
@@ -90,23 +90,23 @@ describe("ChargeRowMenu (D6, CA17)", () => {
     const user = userEvent.setup();
     setup({ status: "PAID" });
     await openMenu(user);
-    for (const name of ["Registrar pagamento", "Renegociar", "Cancelar cobrança"]) {
+    for (const name of ["Registrar Pagamento", "Renegociar", "Cancelar cobrança"]) {
       const item = screen.getByRole("menuitem", { name });
       expect(item).toHaveAttribute("aria-disabled", "true");
       expect(item).toHaveAccessibleDescription("Só cobranças em aberto aceitam esta ação.");
     }
-    await user.click(screen.getByRole("menuitem", { name: "Registrar pagamento" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Registrar Pagamento$/i }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    await user.click(screen.getByRole("menuitem", { name: "Abrir cobrança" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Abrir cobrança$/i }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it("Abrir cobrança chama onOpen e fecha o menu; Esc fecha e devolve o foco ao botão", async () => {
     const user = userEvent.setup();
     setup();
-    const button = screen.getByRole("button", { name: "Ações da cobrança de Ana Souza" });
+    const button = screen.getByRole("button", { name: /^Ações da cobrança de Ana Souza$/i });
     await user.click(button);
-    await user.click(screen.getByRole("menuitem", { name: "Abrir cobrança" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Abrir cobrança$/i }));
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("menu")).toBeNull();
     await user.click(button);

@@ -101,7 +101,7 @@ describe("Sidebar", () => {
 
   it("CA3 (issue 786): o rodapé tem só Recolher; sem Ajuda, Novidades, Tema nem \"feito com ctcore\"", () => {
     render(<Sidebar groups={groups} activeId="home" onToggle={() => {}} />);
-    expect(screen.getByRole("button", { name: "Recolher menu" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recolher Menu" })).toBeInTheDocument();
     expect(screen.queryByText(/Ajuda|Novidades|feito com ctcore|Tema/)).toBeNull();
   });
 
@@ -114,7 +114,7 @@ describe("Sidebar", () => {
     expect(pessoas).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("link", { name: "Alunos" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Planos" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Expandir menu" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Expandir Menu" })).toBeInTheDocument();
   });
 
   it("CA8: no recolhido Início é link direto, sem painel", async () => {
@@ -161,7 +161,7 @@ describe("useSidebarCollapsed", () => {
     const user = userEvent.setup();
     const onLogout = vi.fn();
     const { rerender } = render(<Sidebar groups={groups} activeId="home" onLogout={onLogout} />);
-    expect(screen.queryByRole("button", { name: "Sair da conta" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sair da Conta" })).toBeNull();
     rerender(
       <ThemeProvider>
         <Sidebar groups={groups} activeId="home" onLogout={onLogout} variant="menu" unitSlot={<span>Tijuca</span>} collapsed />
@@ -170,19 +170,19 @@ describe("useSidebarCollapsed", () => {
     expect(screen.getByText("Tijuca")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Financeiro" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: "Planos" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Minha conta" })).toHaveAttribute("href", "/conta");
-    const tema = screen.getByRole("switch", { name: "Tema escuro" });
+    expect(screen.getByRole("link", { name: "Minha Conta" })).toHaveAttribute("href", "/conta");
+    const tema = screen.getByRole("switch", { name: "Tema Escuro" });
     const before = tema.getAttribute("aria-checked");
     await user.click(tema);
     expect(tema.getAttribute("aria-checked")).not.toBe(before);
-    expect(screen.queryByRole("button", { name: "Trocar academia ou área" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Sair da conta" }));
+    expect(screen.queryByRole("button", { name: "Trocar Academia ou Área" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Sair da Conta" }));
     expect(onLogout).toHaveBeenCalledTimes(1);
     rerender(
       <ThemeProvider>
         <Sidebar groups={groups} activeId="home" variant="menu" />
       </ThemeProvider>,
     );
-    expect(screen.queryByRole("button", { name: "Sair da conta" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sair da Conta" })).toBeNull();
   });
 });

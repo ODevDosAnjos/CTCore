@@ -13,9 +13,9 @@ test("@critical Coordenador filtra a lista de turmas", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   // A modalidade só aparece no filtro depois de ativa na organização.
   await open(page, "/configuracoes/modalidades");
-  await page.locator("section", { has: page.getByRole("heading", { name: "Disponíveis para ativar" }) }).getByRole("button", { name: /Ativar\s*Judô/ }).click();
+  await page.locator("section", { has: page.getByRole("heading", { name: "Disponíveis para Ativar" }) }).getByRole("button", { name: /Ativar\s*Judô/ }).click();
   await expect(page.getByRole("button", { name: "Ações de Judô" })).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await nav.getByText("Operação", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Turmas" })).toBeVisible();
   await open(page, "/turmas"); // o link recarrega a página e a sessão simulada se perderia
@@ -47,10 +47,10 @@ test("@critical Coordenador abre e desativa uma turma", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Jiu-Jitsu Adulto", level: 1 })).toBeVisible(); // RNF-59: ficha em tela
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Resumo", selected: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Abrir grupo" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abrir Grupo" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Desativar" })).toBeEnabled();
   await page.getByRole("button", { name: "Desativar" }).click();
-  await page.getByRole("dialog", { name: "Desativar turma" }).getByRole("button", { name: "Desativar turma" }).click();
+  await page.getByRole("dialog", { name: "Desativar Turma" }).getByRole("button", { name: "Desativar turma" }).click();
   await expect(page.getByText("Turma desativada.")).toBeVisible();
   await expect(page.getByText("Desativada", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Desativar" })).toBeDisabled();
@@ -67,21 +67,21 @@ test("@critical Coordenador cria uma turma", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Turmas", level: 1 })).toBeVisible();
 
   await page.getByRole("link", { name: "Nova turma" }).click(); // RNF-59: tela na moldura, não janela
-  await expect(page.getByRole("heading", { name: "Nova turma", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nova Turma", level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/turmas\/nova$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const dialog = page;
   await dialog.getByLabel("Modalidade").selectOption({ label: "Judô" });
-  await dialog.getByLabel("Professor titular").selectOption({ label: "João Pereira" });
+  await dialog.getByLabel("Professor Titular").selectOption({ label: "João Pereira" });
   // Issue 647: a capacidade vai de 1 a 30; o dígito que passa não entra.
   await dialog.getByLabel("Capacidade").pressSequentially("31");
   await expect(dialog.getByLabel("Capacidade")).toHaveValue("3");
   await dialog.getByLabel("Capacidade").fill("25");
-  await dialog.getByRole("button", { name: "Adicionar horário" }).click();
-  await dialog.getByLabel("Dia do horário de Segunda-feira").selectOption({ label: "Sexta-feira" });
+  await dialog.getByRole("button", { name: "Adicionar Horário" }).click();
+  await dialog.getByLabel("Dia do Horário de Segunda-feira").selectOption({ label: "Sexta-feira" });
   // Issue 656: sem campo de nome; a janela mostra o nome gerado.
-  await expect(dialog.getByRole("textbox", { name: "Nome da turma" })).toHaveCount(0);
-  await expect(dialog.getByRole("status", { name: "Nome da turma" })).toHaveText("Judô · Sex 19h");
+  await expect(dialog.getByRole("textbox", { name: "Nome da Turma" })).toHaveCount(0);
+  await expect(dialog.getByRole("status", { name: "Nome da Turma" })).toHaveText("Judô · Sex 19h");
   await dialog.getByRole("button", { name: "Salvar turma" }).click();
 
   await expect(page.getByRole("heading", { name: "Judô · Sex 19h" })).toBeVisible();
@@ -101,14 +101,14 @@ test("@critical Ficha da turma com abas, trilha e edição em tela", async ({ pa
   await expect(page).toHaveURL(/\/turmas\/[^/?]+\?status=ACTIVE$/);
   await page.getByRole("tab", { name: "Alunos" }).click();
   await expect(page).toHaveURL(/aba=alunos/);
-  await expect(page.getByRole("link", { name: "Ver todos os alunos" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver Todos os Alunos" })).toBeVisible();
   await page.getByRole("button", { name: "Editar" }).click();
   await expect(page).toHaveURL(/\/turmas\/[^/]+\/editar\?status=ACTIVE$/);
-  await expect(page.getByRole("heading", { name: "Editar turma", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Editar Turma", level: 1 })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(page.getByRole("heading", { name: "Jiu-Jitsu Adulto", level: 1 })).toBeVisible();
-  await page.getByRole("navigation", { name: "Você está em" }).getByRole("link", { name: "Turmas" }).click();
+  await page.getByRole("navigation", { name: "Você Está em" }).getByRole("link", { name: "Turmas" }).click();
   await expect(page.getByRole("heading", { name: "Turmas", level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/turmas\?status=ACTIVE$/);
 });
@@ -137,7 +137,7 @@ test("Desativar turma com bloqueio a 360 px sem rolagem lateral", async ({ page 
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/turmas/00000000-0000-0000-0000-000000000602");
   await page.getByRole("button", { name: "Desativar turma", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Desativar turma" });
+  const dialog = page.getByRole("dialog", { name: "Desativar Turma" });
   await expect(dialog.getByText("Ainda há alunos com esta turma como principal")).toBeVisible();
   await expect(dialog.getByText("Davi Nogueira · Judô")).toBeVisible();
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
@@ -173,7 +173,7 @@ test("Nova turma e ficha da turma a 360 px sem rolagem lateral", async ({ page }
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/turmas/nova");
-  await expect(page.getByRole("heading", { name: "Nova turma", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nova Turma", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Salvar turma" })).toBeVisible();
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   await open(page, "/turmas/00000000-0000-0000-0000-000000000602?aba=alunos");

@@ -17,7 +17,7 @@ const tabs = [
 describe("MobileTabs e MobileMenu", () => {
   it("CA9: abas com a ativa em aria-current, e Menu por último", () => {
     render(<MobileTabs tabs={tabs} groups={groups} activeId="agenda" />);
-    const nav = screen.getByRole("navigation", { name: "Abas principais" });
+    const nav = screen.getByRole("navigation", { name: "Abas Principais" });
     expect(nav).toHaveClass("md:hidden");
     expect(within(nav).getByRole("link", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Início" })).not.toHaveAttribute("aria-current");
@@ -36,9 +36,9 @@ describe("MobileTabs e MobileMenu", () => {
     await user.click(aba);
     const menu = screen.getByRole("dialog", { name: "Menu" });
     expect(menu).toHaveClass("inset-0", "w-full");
-    expect(within(menu).getByRole("switch", { name: "Tema escuro" })).toBeInTheDocument();
-    expect(within(menu).getByRole("link", { name: "Minha conta" })).toBeInTheDocument();
-    expect(within(menu).getByRole("button", { name: "Sair da conta" })).toBeInTheDocument();
+    expect(within(menu).getByRole("switch", { name: "Tema Escuro" })).toBeInTheDocument();
+    expect(within(menu).getByRole("link", { name: "Minha Conta" })).toBeInTheDocument();
+    expect(within(menu).getByRole("button", { name: "Sair da Conta" })).toBeInTheDocument();
     expect(within(menu).getByRole("link", { name: "Início" })).toBeInTheDocument();
     expect(menu).toContainElement(document.activeElement as HTMLElement);
     await user.keyboard("{Escape}");

@@ -110,7 +110,7 @@ describe("AgendaPage", () => {
     expect(screen.getByText("Judô Infantil")).toHaveClass("line-through");
     expect(within(cancelled).getByText("Cancelada")).toBeInTheDocument();
     expect(screen.getByText("Substituição")).toBeInTheDocument();
-    const off = screen.getByText("Sem aula").closest("li")!;
+    const off = screen.getByText("Sem Aula").closest("li")!;
     expect(off).toHaveAttribute("data-no-class");
     expect(within(off).getByText("Feriado local")).toBeInTheDocument();
     expect(screen.getByLabelText("Dom " + Number(sunday().slice(8)))).toBeInTheDocument();
@@ -181,13 +181,13 @@ describe("AgendaPage", () => {
     const columns = screen.getAllByRole("list").filter((l) => l.hasAttribute("data-day"));
     expect(columns[0]).toHaveAccessibleName("Dom 22");
     expect(columns[6]).toHaveAccessibleName("Sáb 28");
-    await user.click(screen.getByRole("radio", { name: "Próxima semana" }));
+    await user.click(screen.getByRole("radio", { name: "Próxima Semana" }));
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-29"));
-    await user.click(screen.getByRole("button", { name: "Próxima semana" }));
+    await user.click(screen.getByRole("button", { name: "Próxima Semana" }));
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-12-06"));
-    await user.click(screen.getByRole("radio", { name: "Esta semana" }));
+    await user.click(screen.getByRole("radio", { name: "Esta Semana" }));
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-22"));
-    await user.click(screen.getByRole("button", { name: "Semana anterior" }));
+    await user.click(screen.getByRole("button", { name: "Semana Anterior" }));
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-15"));
   });
 
@@ -210,17 +210,17 @@ describe("AgendaPage", () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Substituição");
-    expect(screen.getByRole("radio", { name: "Esta semana" })).toBeChecked();
-    await user.click(screen.getByRole("radio", { name: "Próxima semana" }));
+    expect(screen.getByRole("radio", { name: "Esta Semana" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Próxima Semana" }));
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(sunday(), 7)));
-    expect(screen.getByRole("radio", { name: "Próxima semana" })).toBeChecked();
-    await user.click(screen.getByRole("button", { name: "Próxima semana" }));
+    expect(screen.getByRole("radio", { name: "Próxima Semana" })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Próxima Semana" }));
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(sunday(), 14)));
-    expect(screen.getByRole("radio", { name: "Esta semana" })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Próxima semana" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Esta Semana" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Próxima Semana" })).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: "Hoje" }));
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(sunday()));
-    await user.click(screen.getByRole("button", { name: "Semana anterior" }));
+    await user.click(screen.getByRole("button", { name: "Semana Anterior" }));
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(sunday(), -7)));
     expect(screen.getByText("1 a 7 de novembro de 2026")).toBeInTheDocument();
   });
@@ -255,7 +255,7 @@ describe("AgendaPage", () => {
     await check(user, dialog, "Modalidade", "Jiu-Jitsu");
     await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
     await user.keyboard("{Escape}");
-    await user.click(screen.getAllByRole("button", { name: /Unidade ativa/ })[0]);
+    await user.click(screen.getAllByRole("button", { name: /Unidade ativa/i })[0]);
     await user.click(screen.getByRole("button", { name: "Norte" }));
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
     expect(calls.at(-1)!.get("modalityId")).toBeNull();
@@ -277,13 +277,13 @@ describe("AgendaPage", () => {
     const today = todayIso();
     expect(await screen.findByRole("region", { name: new RegExp(brShort(today)) })).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Dia anterior" }));
-    await user.click(screen.getByRole("button", { name: "Dia anterior" }));
+    await user.click(screen.getByRole("button", { name: "Dia Anterior" }));
+    await user.click(screen.getByRole("button", { name: "Dia Anterior" }));
     await user.click(screen.getByRole("button", { name: "Hoje" }));
-    expect(screen.getByRole("button", { name: "Próximo dia" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Próximo dia" }));
+    expect(screen.getByRole("button", { name: "Próximo Dia" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Próximo Dia" }));
     expect(await screen.findByRole("region", { name: new RegExp(brShort(addDays(today, 1))) })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Esta semana" }));
+    await user.click(screen.getByRole("button", { name: "Esta Semana" }));
     expect(await screen.findByRole("region", { name: new RegExp(brShort(addDays(today, 1))) })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Hoje" }));
     expect(await screen.findByRole("region", { name: new RegExp(brShort(today)) })).toBeInTheDocument();
@@ -324,7 +324,7 @@ describe("AgendaPage", () => {
     expect(screen.getByText(/^1 aula · Centro$/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Filtros/ })).toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Próximo dia" }));
+    await user.click(screen.getByRole("button", { name: "Próximo Dia" }));
     expect(await screen.findByText(/sem aula · Feriado local/)).toBeInTheDocument();
     const buttons = screen.getAllByRole("button", { name: "Nova aula avulsa" });
     expect(buttons).toHaveLength(1);
@@ -349,35 +349,35 @@ describe("AgendaPage", () => {
     expect(within(screen.getByText("Boxe").closest("li")!).getByText("Substituição")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Filtros/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Hoje" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Dia anterior" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dia Anterior" })).toBeInTheDocument();
   });
 
   it("CA14: dia sem aulas na lista mostra o estado vazio", async () => {
     setup({ width: 360, view: data({ lessons: [], noClassDays: [] }) });
-    expect(await screen.findByText("Nenhuma aula neste período")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma Aula Neste Período")).toBeInTheDocument();
   });
 
   it("CA15: carregando, vazio, erro com Tentar de novo e sem permissão", async () => {
     const user = userEvent.setup();
     let fail = true;
     let release!: () => void;
-    const gate = new Promise<void>((r) => (release = r)); // segura a resposta até o "Carregando..." ser visto
+    const gate = new Promise<void>((r) => (release = r)); // segura a resposta até o "Carregando…" ser visto
     const view = async () => {
       await gate;
       return fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(data({ lessons: [], noClassDays: [] }));
     };
     setup({ body: view });
-    expect(await screen.findByText("Carregando...")).toBeInTheDocument();
+    expect(await screen.findByText("Carregando…")).toBeInTheDocument();
     release();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByText("Nenhuma aula neste período")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma Aula Neste Período")).toBeInTheDocument();
   });
 
   it("CA15: sem permissão quando o servidor responde 403", async () => {
     setup({ body: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each(["COORDINATOR", "ADMINISTRATOR", "TEACHER"])("%s vê Agenda em Operação e chega à tela", async (role) => {
@@ -398,7 +398,7 @@ describe("AgendaPage", () => {
     setDevicePrefersDark(dark);
     const { container } = setup({ width: 360 });
     await ready();
-    await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
     expect(await axeViolations(container)).toEqual([]);
   });
 

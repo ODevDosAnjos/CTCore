@@ -27,7 +27,7 @@ describe("PublicReceiptPage (RN-COB-16)", () => {
       setDevicePrefersDark(dark);
       server.use(http.get("/api/v1/public/receipts/:code", () => HttpResponse.json(receipt)), http.get("/api/v1/auth/session", () => HttpResponse.json({}, { status: 401 })));
       const { unmount } = open("ABCDEF0123456789");
-      expect(await screen.findByRole("heading", { name: "Recibo número 7" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Recibo Número 7" })).toBeInTheDocument();
       for (const text of ["Centro", "Jiu-Jitsu · nov/2026", "R$ 120,00", "A. S."]) expect(screen.getByText(text)).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Baixar PDF" })).toHaveAttribute("href", "/api/v1/public/receipts/ABCDEF0123456789/pdf");
       expect(await axeViolations(document.body)).toEqual([]);
@@ -39,7 +39,7 @@ describe("PublicReceiptPage (RN-COB-16)", () => {
     server.use(http.get("/api/v1/public/receipts/:code", async () => (await delay(50), HttpResponse.json({ code: "NOT_FOUND", message: "x", changed: false, fields: [], traceId: "t" }, { status: 404 }))));
     const first = open("XXXX");
     expect(screen.getByRole("status")).toBeInTheDocument();
-    expect(await screen.findByText("Recibo não encontrado")).toBeInTheDocument();
+    expect(await screen.findByText("Recibo Não Encontrado")).toBeInTheDocument();
     expect(await axeViolations(document.body)).toEqual([]);
     first.unmount();
 
@@ -47,7 +47,7 @@ describe("PublicReceiptPage (RN-COB-16)", () => {
     server.use(http.get("/api/v1/public/receipts/:code", () => (++calls === 1 ? HttpResponse.error() : HttpResponse.json(receipt))));
     open("ABCDEF0123456789");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: /Tentar de novo|Tentar novamente/ }));
-    expect(await screen.findByRole("heading", { name: "Recibo número 7" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /Tentar de novo|Tentar novamente/i }));
+    expect(await screen.findByRole("heading", { name: "Recibo Número 7" })).toBeInTheDocument();
   });
 });

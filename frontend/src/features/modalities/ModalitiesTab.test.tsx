@@ -126,9 +126,9 @@ function setup(
 }
 
 const ready = async () => {
-  await screen.findByRole("heading", { name: "Organização", level: 1 });
+  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
   // O título é o mesmo em todas as abas: espera o conteúdo da aba.
-  await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
 const block = (name: string) =>
   screen.getByRole("heading", { name }).closest("section")!;
@@ -141,20 +141,20 @@ describe("ModalitiesTab", () => {
     setup("COORDINATOR");
     await ready();
     expect(screen.queryByText(/O Coordenador ativa para a organização/)).toBeNull();
-    expect(names("Suas modalidades")).toEqual(["Boxe"]);
-    expect(within(block("Suas modalidades")).getByText("2 unidades · 6 turmas · 84 alunos")).toBeInTheDocument();
-    expect(within(block("Suas modalidades")).getByRole("button", { name: "Ações de Boxe" })).toBeInTheDocument();
-    expect(names("Disponíveis para ativar")).toEqual(["Judô", "Jiu-Jitsu"]);
-    expect(within(block("Disponíveis para ativar")).getAllByText("Catálogo ctcore")).toHaveLength(2);
+    expect(names("Suas Modalidades")).toEqual(["Boxe"]);
+    expect(within(block("Suas Modalidades")).getByText("2 unidades · 6 turmas · 84 alunos")).toBeInTheDocument();
+    expect(within(block("Suas Modalidades")).getByRole("button", { name: /^Ações de Boxe$/i })).toBeInTheDocument();
+    expect(names("Disponíveis para Ativar")).toEqual(["Judô", "Jiu-Jitsu"]);
+    expect(within(block("Disponíveis para Ativar")).getAllByText("Catálogo ctcore")).toHaveLength(2);
     expect(screen.queryByText(/Variações como No-Gi, Kids ou Competição ficam no nome da turma\./)).toBeNull();
-    expect(screen.getByRole("button", { name: "Não achei minha modalidade" })).toBeInTheDocument();
-    await user.click(within(block("Disponíveis para ativar")).getByRole("button", { name: /Ativar\s*Judô/ }));
-    await waitFor(() => expect(names("Suas modalidades")).toEqual(["Boxe", "Judô"]));
-    expect(names("Disponíveis para ativar")).toEqual(["Jiu-Jitsu"]);
+    expect(screen.getByRole("button", { name: /^Não Achei Minha Modalidade$/i })).toBeInTheDocument();
+    await user.click(within(block("Disponíveis para Ativar")).getByRole("button", { name: /Ativar\s*Judô/ }));
+    await waitFor(() => expect(names("Suas Modalidades")).toEqual(["Boxe", "Judô"]));
+    expect(names("Disponíveis para Ativar")).toEqual(["Jiu-Jitsu"]);
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Judô ativada.");
   });
 
-  it("issue 633 CA2, CA3, CA4: contagens no plural certo, selo só com graduação ligada, 'Sem turmas' só sem turma, botão Graduação e menu só com Desativar", async () => {
+  it("issue 633 CA2, CA3, CA4: contagens no plural certo, selo só com graduação ligada, 'Sem Turmas' só sem turma, botão Graduação e menu só com Desativar", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     items = [
@@ -166,17 +166,17 @@ describe("ModalitiesTab", () => {
       http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: true, items: [], lastChange: null })),
     );
     await ready();
-    const card = (name: string) => within(block("Suas modalidades")).getByText(name, { selector: "p" }).closest("li")!;
+    const card = (name: string) => within(block("Suas Modalidades")).getByText(name, { selector: "p" }).closest("li")!;
     const bjj = card("Jiu-Jitsu");
     const judo = card("Judô");
     expect(bjj).toHaveTextContent("2 unidades · 6 turmas · 84 alunos");
     expect(judo).toHaveTextContent("1 unidade · 0 turmas · 0 alunos");
-    expect(within(judo).getByText("Sem turmas")).toBeInTheDocument();
-    expect(within(bjj).queryByText("Sem turmas")).toBeNull();
+    expect(within(judo).getByText("Sem Turmas")).toBeInTheDocument();
+    expect(within(bjj).queryByText("Sem Turmas")).toBeNull();
     expect(within(bjj).getByText("Graduação · 19 níveis")).toBeInTheDocument();
     expect(within(judo).queryAllByText(/Graduação/).map((e) => e.closest("button")?.textContent)).toEqual(["Graduação Judô"]);
     expect(within(bjj).getByRole("button", { name: /Graduação\s*Jiu-Jitsu/ })).toBeInTheDocument();
-    await user.click(within(judo).getByRole("button", { name: "Ações de Judô" }));
+    await user.click(within(judo).getByRole("button", { name: /^Ações de Judô$/i }));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Desativar"]);
   });
 
@@ -188,23 +188,23 @@ describe("ModalitiesTab", () => {
       http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: true, items: [], lastChange: null })),
     );
     await ready();
-    await user.click(within(block("Suas modalidades")).getByRole("button", { name: /Graduação\s*Boxe/ }));
-    expect(await screen.findByRole("dialog", { name: "Graduação · Boxe" })).toBeInTheDocument();
+    await user.click(within(block("Suas Modalidades")).getByRole("button", { name: /Graduação\s*Boxe/ }));
+    expect(await screen.findByRole("dialog", { name: /^Graduação · Boxe$/i })).toBeInTheDocument();
   });
 
   it("CA4: o Administrador vê a faixa e a tabela só de consulta, sem os botões do Coordenador", async () => {
     setup("ADMINISTRATOR");
     await ready();
     expect(screen.queryByText(/Catálogo da organização · só consulta/)).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("Quem ativa e desativa modalidades e edita a graduação é o Coordenador.");
-    const table = screen.getByRole("table", { name: "Modalidades da organização" });
+    expect(screen.getByRole("status")).toHaveTextContent("Só o Coordenador ativa modalidades e edita a graduação.");
+    const table = screen.getByRole("table", { name: /^Modalidades da Organização$/i });
     const boxe = within(table).getByRole("row", { name: /Boxe/ });
     expect(boxe).toHaveTextContent("Ligada · 19 níveis");
     expect(boxe).toHaveTextContent("Tijuca e Barra");
     expect(boxe).toHaveTextContent("Ativa");
     expect(within(table).getByRole("row", { name: /Judô/ })).toHaveTextContent("Disponível");
     expect(screen.queryByRole("button", { name: /Ativar|Desativar|Não achei/ })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Suas modalidades" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Suas Modalidades$/i })).toBeNull();
   });
 
   it("CA1: 'Suas modalidades' vazio orienta a ativar; carregando e erro com nova tentativa", async () => {
@@ -217,23 +217,23 @@ describe("ModalitiesTab", () => {
           : HttpResponse.json([modality("m2", "Judô", false)]),
     });
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
-    expect(screen.getByRole("tablist", { name: "Seções da organização" })).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
+    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
     await user.click(retry);
     await ready();
-    expect(within(block("Suas modalidades")).getByText(/Ative uma da lista/)).toBeInTheDocument();
+    expect(within(block("Suas Modalidades")).getByText(/Ative uma da lista/)).toBeInTheDocument();
   });
 
   it("CA12: catálogo sem itens mostra o estado vazio", async () => {
     setup("COORDINATOR", { list: () => HttpResponse.json([]) });
-    expect(await screen.findByRole("heading", { name: "Nenhuma modalidade no catálogo" })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: "Seções da organização" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Nenhuma Modalidade no Catálogo$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
   });
 
   it("CA12: o 403 do servidor mostra o estado sem permissão", async () => {
     setup("COORDINATOR", { list: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: "Seções da organização" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
   });
 
   it("#747 CA5, CA6: o endereço antigo leva à aba Modalidades, com Organização marcada no menu; Professor não entra", async () => {
@@ -241,9 +241,9 @@ describe("ModalitiesTab", () => {
       const view = setup(role, { at: "/configuracoes/modalidades" });
       await ready();
       expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/organizacao?aba=modalidades");
-      expect(screen.getByRole("tab", { name: "Modalidades" })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getAllByRole("link", { name: "Organização" })[0]).toHaveAttribute("aria-current", "page");
-      expect(screen.queryByRole("link", { name: "Modalidades" })).toBeNull();
+      expect(screen.getByRole("tab", { name: /^Modalidades$/i })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getAllByRole("link", { name: /^Organização$/i })[0]).toHaveAttribute("aria-current", "page");
+      expect(screen.queryByRole("link", { name: /^Modalidades$/i })).toBeNull();
       view.unmount();
     }
     for (const at of ["/configuracoes/modalidades", "/configuracoes/organizacao?aba=modalidades"]) {
@@ -258,16 +258,16 @@ describe("ModalitiesTab", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await rowAction(user, block("Suas modalidades"), "Ações de Boxe", "Desativar");
-    const dialog = await screen.findByRole("dialog", { name: "Desativar modalidade" });
+    await rowAction(user, block("Suas Modalidades"), "Ações de Boxe", "Desativar");
+    const dialog = await screen.findByRole("dialog", { name: /^Desativar Modalidade$/i });
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Não dá para desativar o Boxe agora");
     expect(dialog).toHaveTextContent("3 turmas ativas: Boxe Adulto · Noite (Tijuca), Boxe Iniciante e Boxe Avançado (Barra)");
     expect(dialog).toHaveTextContent("63 alunos com Boxe ativo");
     expect(dialog).toHaveTextContent("Desative as turmas e encerre ou transfira as matrículas de Boxe antes.");
     expect(dialog.textContent).not.toMatch(/\(s\)/);
-    await user.click(within(dialog).getByRole("button", { name: "Entendi" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Entendi$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(names("Suas modalidades")).toEqual(["Boxe"]);
+    expect(names("Suas Modalidades")).toEqual(["Boxe"]);
   });
 
   it("CA5: com uma turma e um aluno o texto fica no singular", async () => {
@@ -276,7 +276,7 @@ describe("ModalitiesTab", () => {
     blockers = ["Boxe Adulto (Tijuca)"];
     blockedStudents = 1;
     await ready();
-    await rowAction(user, block("Suas modalidades"), "Ações de Boxe", "Desativar");
+    await rowAction(user, block("Suas Modalidades"), "Ações de Boxe", "Desativar");
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("1 turma ativa: Boxe Adulto (Tijuca)");
     expect(dialog).toHaveTextContent("1 aluno com Boxe ativo");
@@ -287,9 +287,9 @@ describe("ModalitiesTab", () => {
     setup("COORDINATOR");
     server.use(http.put("/api/v1/modalities/:id/activation", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     await ready();
-    await user.click(within(block("Disponíveis para ativar")).getByRole("button", { name: /Ativars*Judô/ }));
+    await user.click(within(block("Disponíveis para Ativar")).getByRole("button", { name: /Ativars*Judô/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível alterar Judô.");
-    expect(names("Suas modalidades")).toEqual(["Boxe"]);
+    expect(names("Suas Modalidades")).toEqual(["Boxe"]);
   });
 
   it("CA2: sem impedimento desativa direto, move o cartão e avisa", async () => {
@@ -297,8 +297,8 @@ describe("ModalitiesTab", () => {
     setup("COORDINATOR");
     items = [modality("m1", "Boxe", true), modality("m2", "Judô", true)];
     await ready();
-    await rowAction(user, block("Suas modalidades"), "Ações de Judô", "Desativar");
-    await waitFor(() => expect(names("Disponíveis para ativar")).toEqual(["Judô"]));
+    await rowAction(user, block("Suas Modalidades"), "Ações de Judô", "Desativar");
+    await waitFor(() => expect(names("Disponíveis para Ativar")).toEqual(["Judô"]));
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Judô desativada.");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -307,25 +307,25 @@ describe("ModalitiesTab", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    expect(screen.queryByRole("heading", { name: "Pedidos enviados" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Não achei minha modalidade" }));
+    expect(screen.queryByRole("heading", { name: /^Pedidos enviados$/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Não Achei Minha Modalidade$/i }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Nome da modalidade"), "a");
-    await user.click(within(dialog).getByRole("button", { name: "Enviar pedido" }));
+    await user.type(within(dialog).getByLabelText("Nome da Modalidade"), "a");
+    await user.click(within(dialog).getByRole("button", { name: /^Enviar Pedido$/i }));
     expect(within(dialog).getByRole("alert")).toHaveTextContent("2 a 60 caracteres");
     expect(posts).toEqual([]);
-    const name = within(dialog).getByLabelText("Nome da modalidade");
+    const name = within(dialog).getByLabelText("Nome da Modalidade");
     await user.clear(name);
     await user.type(name, "Judo");
-    await user.click(within(dialog).getByRole("button", { name: "Enviar pedido" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Enviar Pedido$/i }));
     expect(await within(dialog).findByText(/já existe no catálogo/)).toBeInTheDocument();
     await user.clear(name);
     await user.type(name, "Sambo");
-    await user.type(within(dialog).getByLabelText("Observação (opcional)"), "Temos turma");
-    await user.click(within(dialog).getByRole("button", { name: "Enviar pedido" }));
+    await user.type(within(dialog).getByLabelText("Observação (Opcional)"), "Temos turma");
+    await user.click(within(dialog).getByRole("button", { name: /^Enviar Pedido$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posts.at(-1)).toEqual({ name: "Sambo", note: "Temos turma" });
-    expect(screen.getByText("Pedido enviado")).toBeInTheDocument();
+    expect(screen.getByText("Pedido Enviado")).toBeInTheDocument();
     expect(screen.queryByText("Sambo")).toBeNull();
   });
 
@@ -341,13 +341,13 @@ describe("ModalitiesTab", () => {
       const { container } = setup("COORDINATOR");
       await ready();
       expect(await axeViolations(container)).toEqual([]);
-      await user.click(screen.getByRole("button", { name: "Não achei minha modalidade" }));
+      await user.click(screen.getByRole("button", { name: /^Não Achei Minha Modalidade$/i }));
       await screen.findByRole("dialog");
       expect(await axeViolations(document.body)).toEqual([]);
-      await user.click(screen.getByRole("button", { name: "Cancelar" }));
+      await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      await rowAction(user, block("Suas modalidades"), "Ações de Boxe", "Desativar");
-      await screen.findByRole("dialog", { name: "Desativar modalidade" });
+      await rowAction(user, block("Suas Modalidades"), "Ações de Boxe", "Desativar");
+      await screen.findByRole("dialog", { name: /^Desativar Modalidade$/i });
       expect(await axeViolations(document.body)).toEqual([]);
     },
   );

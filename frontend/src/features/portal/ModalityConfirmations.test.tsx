@@ -20,7 +20,7 @@ describe("ModalityConfirmations (RN-MAT-13, CA9)", () => {
       }),
     );
     render(<ToastProvider><ModalityConfirmations /></ToastProvider>);
-    const dialog = await screen.findByRole("dialog", { name: "Nova modalidade" });
+    const dialog = await screen.findByRole("dialog", { name: "Nova Modalidade" });
     expect(within(dialog).queryByText("Não bloqueia o portal e não tem prazo.")).not.toBeInTheDocument();
     expect(within(dialog).getByRole("columnheader", { name: "Mensalidade" })).toBeInTheDocument();
     expect(within(dialog).getByText("Judô Mensal")).toBeInTheDocument();
@@ -41,7 +41,7 @@ describe("ModalityConfirmations (RN-MAT-13, CA9)", () => {
     render(<ToastProvider><ModalityConfirmations /></ToastProvider>);
     await userEvent.click(await screen.findByRole("checkbox", { name: "Confirmo o plano e o valor" }));
     await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Nada foi alterado");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nada foi salvo");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
@@ -79,11 +79,11 @@ describe("ModalityConfirmations: falha da busca (RF-POR-08, CA6)", () => {
     let fail = true;
     server.use(http.get("/api/v1/portal/modality-confirmations", () => (fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([item]))));
     const { container } = render(<ToastProvider><ModalityConfirmations /></ToastProvider>);
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     expect(await axeViolations(container)).toEqual([]);
     fail = false;
     await userEvent.click(retry);
-    expect(await screen.findByRole("dialog", { name: "Nova modalidade" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Nova Modalidade" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tentar de Novo" })).not.toBeInTheDocument();
   });
 });

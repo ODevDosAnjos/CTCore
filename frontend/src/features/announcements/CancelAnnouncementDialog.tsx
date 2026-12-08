@@ -59,7 +59,7 @@ export function CancelAnnouncementDialog({ announcement, onClose, onDone }: { an
           <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
             {t("announcements.cancel.keep")}
           </Button>
-          <Button type="button" variant="danger" className="min-h-11" loading={busy} onClick={confirm}>
+          <Button type="button" variant="danger" className="min-h-11" loading={busy} onClick={confirm} aria-label={t("announcements.cancel.submitLabel")}>
             {t("announcements.cancel.submit")}
           </Button>
         </>

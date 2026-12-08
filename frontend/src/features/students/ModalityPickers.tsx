@@ -132,6 +132,7 @@ export function ModalityDialog({
   state,
   retry,
   submitLabel,
+  submitAriaLabel,
   canSubmit,
   work,
   onClose,
@@ -154,6 +155,8 @@ export function ModalityDialog({
   state: "loading" | "forbidden" | "error" | "ready";
   retry?: () => void;
   submitLabel: string;
+  /** Rótulo completo para leitor de tela quando o botão é curto (C2). */
+  submitAriaLabel?: string;
   canSubmit: boolean;
   work: () => Promise<unknown>;
   onClose: () => void;
@@ -227,7 +230,7 @@ export function ModalityDialog({
               {cancelLabel ?? t("common.back")}
             </Button>
             {!noSubmit && (
-              <Button type="submit" form={formId} variant={submitVariant} className="min-h-11" loading={busy} disabled={!canSubmit}>
+              <Button type="submit" form={formId} variant={submitVariant} className="min-h-11" loading={busy} disabled={!canSubmit} aria-label={submitAriaLabel}>
                 {submitLabel}
               </Button>
             )}
@@ -254,7 +257,7 @@ export function ModalityDialog({
               <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" className="min-h-11" loading={busy} disabled={!canSubmit}>
+              <Button type="submit" className="min-h-11" loading={busy} disabled={!canSubmit} aria-label={submitAriaLabel}>
                 {submitLabel}
               </Button>
             </div>

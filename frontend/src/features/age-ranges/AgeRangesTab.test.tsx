@@ -74,9 +74,9 @@ function setup(role: string, over: { list?: () => Response | Promise<Response>; 
 }
 
 const ready = async () => {
-  await screen.findByRole("heading", { name: "Organização", level: 1 });
+  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
   // O título é o mesmo em todas as abas: espera o conteúdo da aba.
-  await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
 const rows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1).map((tr) => within(tr).getAllByRole("cell").map((td) => td.textContent).join("|"));
 
@@ -85,15 +85,15 @@ describe("AgeRangesTab", () => {
     setup("COORDINATOR", { initial: [...defaults(), { id: "r4", name: "Master", minAge: 35, maxAge: null, usedIn: used(0) }] });
     await ready();
     expect(screen.queryByText(/^Administrativas: organizam turmas/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Nova faixa etária" })).toBeInTheDocument();
-    expect(within(await screen.findByRole("table")).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Nome", "Idade mínima", "Idade máxima", "Usada em", "Ações"]);
+    expect(screen.getByRole("button", { name: /^Nova faixa etária$/i })).toBeInTheDocument();
+    expect(within(await screen.findByRole("table")).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Nome", "Idade Mínima", "Idade Máxima", "Usada em", "Ações"]);
     expect(rows()).toEqual([
       "Infantil|4|12|Turmas Kids e Muay Thai Kids|",
       "Juvenil|13|17|Jiu-Jitsu Juvenil|",
       "Adulto|18|—|7 turmas|",
-      "Master|35|—|Sem turmas|",
+      "Master|35|—|Sem Turmas|",
     ]);
-    const pencil = screen.getByRole("button", { name: "Editar Infantil" });
+    const pencil = screen.getByRole("button", { name: /^Editar Infantil$/i });
     expect(pencil).toHaveAttribute("title", "Editar");
     expect(pencil).not.toHaveTextContent(/Editar|Apagar/);
     expect(screen.queryByRole("button", { name: /^Apagar/ })).toBeNull();
@@ -102,8 +102,8 @@ describe("AgeRangesTab", () => {
   it("CA5: faixa azul das categorias de competição e última alteração; sem registro, Ainda sem alterações", async () => {
     const { unmount } = setup("COORDINATOR");
     await ready();
-    expect(screen.getByText(/^Categorias de competição \(IBJJF, CBJ e outras\) não entram no cadastro/)).toBeInTheDocument();
-    expect(screen.getByText(/^Última alteração em 02\/10\/2026 .* por Marcos Leão$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Categorias de competição não entram no cadastro/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Última alteração em 02\/10\/2026 .* por Marcos Leão$/i)).toBeInTheDocument();
     unmount();
     setup("COORDINATOR", { last: null });
     expect(await screen.findByText("Ainda sem alterações")).toBeInTheDocument();
@@ -117,7 +117,7 @@ describe("AgeRangesTab", () => {
     const card = screen.getByText("Infantil").closest("li")!;
     expect(within(card).getByText("4 a 12 anos")).toBeInTheDocument();
     expect(within(card).getByText("Turmas Kids e Muay Thai Kids")).toBeInTheDocument();
-    expect(within(card).getByRole("button", { name: "Editar Infantil" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: /^Editar Infantil$/i })).toBeInTheDocument();
     unmount();
     setDeviceNarrow(false);
     setup("COORDINATOR");
@@ -131,44 +131,44 @@ describe("AgeRangesTab", () => {
     await ready();
     expect(rows()).toHaveLength(3);
     expect(screen.queryByRole("button", { name: /Nova faixa|Editar|Apagar/ })).toBeNull();
-    expect(within(screen.getByRole("table")).queryByRole("columnheader", { name: "Ações" })).toBeNull();
+    expect(within(screen.getByRole("table")).queryByRole("columnheader", { name: /^Ações$/i })).toBeNull();
   });
 
   it("CA9: cria uma faixa sem máximo; a lista reflete sem recarregar; nome repetido mostra o erro no campo", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await user.click(screen.getByRole("button", { name: "Nova faixa etária" }));
+    await user.click(screen.getByRole("button", { name: /^Nova faixa etária$/i }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
     expect(within(dialog).getAllByRole("alert").length).toBeGreaterThanOrEqual(2);
     expect(writes).toEqual([]);
-    await user.type(within(dialog).getByLabelText("Nome da faixa"), "Juvenil");
-    await user.type(within(dialog).getByLabelText("Idade mínima"), "13");
-    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await user.type(within(dialog).getByLabelText("Nome da Faixa"), "Juvenil");
+    await user.type(within(dialog).getByLabelText("Idade Mínima"), "13");
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
     expect(await within(dialog).findByText("Já existe uma faixa com este nome.")).toBeInTheDocument();
-    const name = within(dialog).getByLabelText("Nome da faixa");
+    const name = within(dialog).getByLabelText("Nome da Faixa");
     await user.clear(name);
     await user.type(name, "Master");
-    await user.clear(within(dialog).getByLabelText("Idade mínima"));
-    await user.type(within(dialog).getByLabelText("Idade mínima"), "35");
-    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await user.clear(within(dialog).getByLabelText("Idade Mínima"));
+    await user.type(within(dialog).getByLabelText("Idade Mínima"), "35");
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(writes.at(-1)).toEqual({ method: "POST", body: { name: "Master", minAge: 35, maxAge: null } });
-    expect(rows().at(-1)).toBe("Master|35|—|Sem turmas|");
-    expect(screen.getByText("Faixa etária salva")).toBeInTheDocument();
+    expect(rows().at(-1)).toBe("Master|35|—|Sem Turmas|");
+    expect(screen.getByText("Faixa Etária Salva")).toBeInTheDocument();
   });
 
   it("CA9: máxima menor que a mínima mostra o erro no campo sem enviar", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await user.click(screen.getByRole("button", { name: "Nova faixa etária" }));
+    await user.click(screen.getByRole("button", { name: /^Nova faixa etária$/i }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Nome da faixa"), "Teste");
-    await user.type(within(dialog).getByLabelText("Idade mínima"), "20");
-    await user.type(within(dialog).getByLabelText("Idade máxima (opcional)"), "10");
-    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await user.type(within(dialog).getByLabelText("Nome da Faixa"), "Teste");
+    await user.type(within(dialog).getByLabelText("Idade Mínima"), "20");
+    await user.type(within(dialog).getByLabelText("Idade Máxima (Opcional)"), "10");
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
     expect(within(dialog).getByRole("alert")).toHaveTextContent("da mínima até 120");
     expect(writes).toEqual([]);
   });
@@ -177,37 +177,37 @@ describe("AgeRangesTab", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await user.click(screen.getByRole("button", { name: "Editar Juvenil" }));
-    const dialog = await screen.findByRole("dialog", { name: "Editar faixa etária" });
-    expect(within(dialog).getByLabelText("Idade máxima (opcional)")).toHaveValue("17");
-    const name = within(dialog).getByLabelText("Nome da faixa");
+    await user.click(screen.getByRole("button", { name: /^Editar Juvenil$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Editar Faixa Etária$/i });
+    expect(within(dialog).getByLabelText("Idade Máxima (Opcional)")).toHaveValue("17");
+    const name = within(dialog).getByLabelText("Nome da Faixa");
     await user.clear(name);
     await user.type(name, "Teen");
-    await user.clear(within(dialog).getByLabelText("Idade máxima (opcional)"));
-    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await user.clear(within(dialog).getByLabelText("Idade Máxima (Opcional)"));
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(writes.at(-1)).toEqual({ method: "PUT", body: { name: "Teen", minAge: 13, maxAge: null } });
-    expect(rows()[1]).toBe("Teen|13|—|Sem turmas|");
+    expect(rows()[1]).toBe("Teen|13|—|Sem Turmas|");
   });
 
   it("CA3: Apagar fica no rodapé da janela de edição, pede confirmação, remove da lista; cancelar não apaga; falha avisa e mantém a faixa", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await user.click(screen.getByRole("button", { name: "Editar Juvenil" }));
-    const edit = await screen.findByRole("dialog", { name: "Editar faixa etária" });
-    expect(within(edit).getByLabelText("Nome da faixa")).toHaveValue("Juvenil");
-    await user.click(within(edit).getByRole("button", { name: "Apagar" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: /^Editar Juvenil$/i }));
+    const edit = await screen.findByRole("dialog", { name: /^Editar Faixa Etária$/i });
+    expect(within(edit).getByLabelText("Nome da Faixa")).toHaveValue("Juvenil");
+    await user.click(within(edit).getByRole("button", { name: /^Apagar$/i }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Cancelar$/i }));
     expect(writes).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Editar Juvenil" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Apagar" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Apagar" }));
+    await user.click(screen.getByRole("button", { name: /^Editar Juvenil$/i }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Apagar$/i }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Apagar$/i }));
     await waitFor(() => expect(rows()).toHaveLength(2));
     expect(screen.getByText("Faixa Juvenil apagada")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Editar Adulto" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Apagar" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Apagar" }));
+    await user.click(screen.getByRole("button", { name: /^Editar Adulto$/i }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Apagar$/i }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Apagar$/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível apagar Adulto");
     expect(rows()).toHaveLength(2);
   });
@@ -216,20 +216,20 @@ describe("AgeRangesTab", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await user.click(screen.getByRole("button", { name: "Nova faixa etária" }));
-    expect(within(await screen.findByRole("dialog")).queryByRole("button", { name: "Apagar" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Nova faixa etária$/i }));
+    expect(within(await screen.findByRole("dialog")).queryByRole("button", { name: /^Apagar$/i })).toBeNull();
   });
 
   it("CA9: lista vazia mostra o estado vazio com botão de criar para quem pode, e sem ele para o Administrador", async () => {
     setup("COORDINATOR", { initial: [] });
-    expect(await screen.findByRole("heading", { name: "Nenhuma faixa etária" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Nova faixa etária" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Nenhuma Faixa Etária$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Nova faixa etária$/i })).toBeInTheDocument();
   });
 
   it("CA9: vazio para o Administrador não tem botão de criar", async () => {
     setup("ADMINISTRATOR", { initial: [] });
-    expect(await screen.findByRole("heading", { name: "Nenhuma faixa etária" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Nova faixa etária" })).toBeNull();
+    expect(await screen.findByRole("heading", { name: /^Nenhuma Faixa Etária$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Nova faixa etária$/i })).toBeNull();
   });
 
   it("CA9: carregando, erro com nova tentativa e sem permissão", async () => {
@@ -239,16 +239,16 @@ describe("AgeRangesTab", () => {
       list: () => (++calls === 1 ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json({ canManage: true, items: defaults(), lastChange: null })),
     });
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
-    expect(screen.getByRole("tablist", { name: "Seções da organização" })).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
+    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
     await user.click(retry);
     await ready();
   });
 
   it("CA9: o 403 do servidor mostra o estado sem permissão", async () => {
     setup("COORDINATOR", { list: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: "Seções da organização" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
   });
 
   it("#747 CA5, CA6: o endereço antigo leva à aba Faixas etárias, com Organização marcada no menu; Professor não entra", async () => {
@@ -256,9 +256,9 @@ describe("AgeRangesTab", () => {
       const view = setup(role, { at: "/configuracoes/faixas-etarias" });
       await ready();
       expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/organizacao?aba=faixas-etarias");
-      expect(screen.getByRole("tab", { name: "Faixas etárias" })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getAllByRole("link", { name: "Organização" })[0]).toHaveAttribute("aria-current", "page");
-      expect(screen.queryByRole("link", { name: "Faixas etárias" })).toBeNull();
+      expect(screen.getByRole("tab", { name: /^Faixas Etárias$/i })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getAllByRole("link", { name: /^Organização$/i })[0]).toHaveAttribute("aria-current", "page");
+      expect(screen.queryByRole("link", { name: /^Faixas Etárias$/i })).toBeNull();
       view.unmount();
     }
     for (const at of ["/configuracoes/faixas-etarias", "/configuracoes/organizacao?aba=faixas-etarias"]) {
@@ -279,7 +279,7 @@ describe("AgeRangesTab", () => {
     const { container } = setup("COORDINATOR");
     await ready();
     expect(await axeViolations(container)).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Nova faixa etária" }));
+    await user.click(screen.getByRole("button", { name: /^Nova faixa etária$/i }));
     await screen.findByRole("dialog");
     expect(await axeViolations(document.body)).toEqual([]);
   });

@@ -14,18 +14,18 @@ describe("UnitTeacherTab (R6)", () => {
     expect(screen.getAllByRole("switch")).toHaveLength(5);
     expect(screen.getByText("Só para as turmas dele")).toBeInTheDocument();
     expect(screen.getByText("Das turmas dele ou em que é substituto")).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Ver ficha do aluno" })).not.toBeChecked();
-    expect(screen.getByText(/Em qualquer caso, o Professor nunca vê valores, plano, benefício, CPF, endereço nem situação financeira/)).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Ver Ficha do Aluno" })).not.toBeChecked();
+    expect(screen.getByText(/O Professor nunca vê valores, plano, benefício, CPF, endereço nem situação financeira/i)).toBeInTheDocument();
   });
 
   it("CA15: cada interruptor grava a sua permissão no rascunho", async () => {
     const user = userEvent.setup();
     const { draft } = renderTab(tab);
-    await user.click(screen.getByRole("switch", { name: "Enviar comunicado" }));
-    await user.click(screen.getByRole("switch", { name: "Ver contatos" }));
-    await user.click(screen.getByRole("switch", { name: "Ver aulas experimentais" }));
-    await user.click(screen.getByRole("switch", { name: "Ver ficha do aluno" }));
-    await user.click(screen.getByRole("switch", { name: "Editar e cancelar aulas" }));
+    await user.click(screen.getByRole("switch", { name: "Enviar Comunicado" }));
+    await user.click(screen.getByRole("switch", { name: "Ver Contatos" }));
+    await user.click(screen.getByRole("switch", { name: "Ver Aulas Experimentais" }));
+    await user.click(screen.getByRole("switch", { name: "Ver Ficha do Aluno" }));
+    await user.click(screen.getByRole("switch", { name: "Editar e Cancelar Aulas" }));
     expect(draft().teacher).toEqual({ announcements: false, agendaEdit: false, studentContacts: false, trialClasses: false, studentRecord: true });
   });
 

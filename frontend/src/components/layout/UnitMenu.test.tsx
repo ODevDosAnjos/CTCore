@@ -23,11 +23,11 @@ describe("UnitMenu", () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     render(<UnitMenu {...base} onSelect={onSelect} />);
-    const botao = screen.getByRole("button", { name: "Unidade ativa: Todas as unidades" });
+    const botao = screen.getByRole("button", { name: /^Unidade ativa: Todas as unidades$/i });
     await user.click(botao);
     const lista = screen.getByRole("list");
-    expect(within(lista).getByText("Só consulta")).toBeInTheDocument();
-    await user.click(within(lista).getByRole("button", { name: "Barra" }));
+    expect(within(lista).getByText("Só Consulta")).toBeInTheDocument();
+    await user.click(within(lista).getByRole("button", { name: /^Barra$/i }));
     expect(onSelect).toHaveBeenCalledWith("b");
     expect(screen.queryByRole("list")).toBeNull();
     expect(botao).toHaveFocus();
@@ -36,18 +36,18 @@ describe("UnitMenu", () => {
   it("CA8: sem a abrangência a opção Todas não aparece", async () => {
     const user = userEvent.setup();
     render(<UnitMenu {...base} allUnits={false} selected="a" />);
-    await user.click(screen.getByRole("button", { name: /Unidade ativa/ }));
-    expect(screen.queryByText("Todas as unidades")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Unidade ativa/i }));
+    expect(screen.queryByText("Todas as Unidades")).toBeNull();
   });
 
   it("CA9: carregando é aviso acessível; erro mostra a mensagem e Tentar de novo", async () => {
     const user = userEvent.setup();
     const onRetry = vi.fn();
     const { rerender } = render(<UnitMenu {...base} status="loading" />);
-    expect(screen.getByRole("status")).toHaveTextContent("Carregando unidades...");
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando unidades…");
     rerender(<UnitMenu {...base} status="error" onRetry={onRetry} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar as unidades.");
-    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await user.click(screen.getByRole("button", { name: /^Tentar de Novo$/i }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
@@ -55,22 +55,22 @@ describe("UnitMenu", () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     render(<UnitMenu {...base} variant="mobile" onSelect={onSelect} />);
-    const botao = screen.getByRole("button", { name: "Unidade ativa: Todas as unidades" });
+    const botao = screen.getByRole("button", { name: /^Unidade ativa: Todas as unidades$/i });
     await user.click(botao);
-    const folha = screen.getByRole("dialog", { name: "Unidade" });
+    const folha = screen.getByRole("dialog", { name: /^Unidade$/i });
     expect(within(folha).getAllByRole("radio")).toHaveLength(3);
-    expect(within(folha).getByText("Só consulta · Coordenador")).toBeInTheDocument();
-    expect(within(folha).getByRole("radio", { name: /Todas as unidades/ })).toBeChecked();
-    expect(within(folha).getByRole("button", { name: "Fechar" })).toBeInTheDocument();
+    expect(within(folha).getByText("Só Consulta · Coordenador")).toBeInTheDocument();
+    expect(within(folha).getByRole("radio", { name: /Todas as unidades/i })).toBeChecked();
+    expect(within(folha).getByRole("button", { name: /^Fechar$/i })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(botao).toHaveFocus();
     await user.click(botao);
-    await user.click(screen.getByRole("radio", { name: "Barra" }));
+    await user.click(screen.getByRole("radio", { name: /^Barra$/i }));
     expect(onSelect).toHaveBeenCalledWith("b");
     expect(screen.queryByRole("dialog")).toBeNull();
     await user.click(botao);
-    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    await user.click(screen.getByRole("button", { name: /^Fechar$/i }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

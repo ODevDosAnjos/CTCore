@@ -42,7 +42,7 @@ class ReceiptPdfTest {
         String t = text(render(data("12345678000190", "Rua das Flores, 10, Centro, São Paulo/SP", "João Conceição", "12345678901", "João Conceição", "Jiu-Jitsu · nov/2026"), png()));
         assertThat(t).contains("Academia Centro", "CNPJ: 12.345.678/0001-90", "Rua das Flores, 10, Centro, São Paulo/SP", "Recibo nº 7",
                 "Pago por: João Conceição · CPF 123.456.789-01", "Aluno: João Conceição", "Referente a: Jiu-Jitsu · nov/2026", "Valor: R$ 150,00",
-                "Taxa repassada: R$ 0,00", "Meio: Pix na chave", "Data e hora: 05/11/2026 às 10:30", ReceiptPdf.NOT_INVOICE, "Código ABCDEFGHJKLMNPQR · ctcore.com.br/recibo/ABCDEFGHJKLMNPQR");
+                "Taxa Repassada: R$ 0,00", "Meio: Pix na Chave", "Data e Hora: 05/11/2026 às 10:30", ReceiptPdf.NOT_INVOICE, "Código ABCDEFGHJKLMNPQR · ctcore.com.br/recibo/ABCDEFGHJKLMNPQR");
     }
 
     @Test

@@ -122,7 +122,7 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     const create = screen.getAllByRole("button", { name: "Novo plano" });
     expect(create).toHaveLength(1);
     await user.click(create[0]);
-    expect(await screen.findByRole("dialog", { name: "Novo plano" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Novo Plano" })).toBeInTheDocument();
   });
 
   it("CA11: cada linha mostra a faixa (ou —), Sim ou Não em Outras unidades e Editar; o filtro Modalidade leva modalityId", async () => {
@@ -130,7 +130,7 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     setup();
     const table = within(await screen.findByRole("table"));
     expect(table.getAllByRole("row")).toHaveLength(6);
-    expect(table.getByRole("columnheader", { name: "Faixa etária" })).toBeInTheDocument();
+    expect(table.getByRole("columnheader", { name: "Faixa Etária" })).toBeInTheDocument();
     const livre = within(table.getByText("Jiu-Jitsu · Livre").closest("tr")!);
     expect(livre.getByText("—")).toBeInTheDocument();
     expect(livre.getByText("R$ 220,00")).toBeInTheDocument();
@@ -154,7 +154,7 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     const user = userEvent.setup();
     setup({ cross: "plan" });
     await screen.findByText("Jiu-Jitsu · 2x por semana · Infantil");
-    await check(user, await openFilters(user), "Outras unidades", "Sim");
+    await check(user, await openFilters(user), "Outras Unidades", "Sim");
     await waitFor(() => expect(listCalls.at(-1)!.get("validOtherUnits")).toBe("true"));
     await waitFor(() => expect(screen.queryByText("Jiu-Jitsu · 2x por semana · Infantil")).toBeNull());
     expect(screen.getByText("Jiu-Jitsu · 3x por semana · Adulto")).toBeInTheDocument();
@@ -165,10 +165,10 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     const user = userEvent.setup();
     setup({ cross });
     await screen.findByRole("table");
-    await waitFor(() => expect(screen.queryByRole("columnheader", { name: "Outras unidades" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("columnheader", { name: "Outras Unidades" })).toBeNull());
     const dialog = await openFilters(user);
     expect(within(dialog).getByRole("group", { name: "Modalidade" })).toBeInTheDocument();
-    expect(within(dialog).queryByRole("group", { name: "Outras unidades" })).toBeNull();
+    expect(within(dialog).queryByRole("group", { name: "Outras Unidades" })).toBeNull();
   });
 
   it("CA4: o endereço antigo leva a /planos", async () => {
@@ -195,7 +195,7 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
 
   it("acesso: a lista com 403 mostra sem permissão", async () => {
     setup({ list: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("acesso: com PLANS = NONE a rota mostra 'sem acesso' e não consulta a lista (D1 da issue 675)", async () => {
@@ -214,10 +214,10 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     const user = userEvent.setup();
     let fail = true;
     setup({ list: () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json({ items: [], page: 1, size: 25, total: 0 })) });
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByText("Nenhum plano ainda")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Plano Ainda")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Novo plano" })).toHaveLength(1);
   });
 
@@ -228,8 +228,8 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     const drawer = within(await screen.findByRole("dialog", { name: "Jiu-Jitsu · 2x por semana · Adulto" }));
     expect(await drawer.findByText("Desativado em 01/08/2026 por Carla Mendes")).toBeInTheDocument();
     expect(drawer.getByText("Plano desativado: só consulta. Reative para editar ou voltar a oferecer.")).toBeInTheDocument();
-    expect(drawer.getByText("Alunos que ainda usam")).toBeInTheDocument();
-    expect(drawer.getByText("Vale em outras unidades").nextSibling).toHaveTextContent("Não");
+    expect(drawer.getByText("Alunos que Ainda Usam")).toBeInTheDocument();
+    expect(drawer.getByText("Vale em Outras Unidades").nextSibling).toHaveTextContent("Não");
     const history = drawer.getAllByRole("row").slice(1);
     expect(history[0]).toHaveTextContent("01/03/2025R$ 150,00Carla Mendes");
     expect(history[1]).toHaveTextContent("01/01/2024R$ 130,00—");

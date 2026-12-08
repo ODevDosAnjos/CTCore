@@ -68,7 +68,7 @@ export function EndBenefitDialog({ benefit, onClose, onDone, onBack }: { benefit
             <Button type="button" variant="ghost" className="min-h-11" onClick={onBack ?? onClose}>
               {t(`${k}back`)}
             </Button>
-            <Button type="submit" form={formId} variant="dangerSolid" className="min-h-11" disabled={!valid} loading={busy}>
+            <Button type="submit" form={formId} variant="dangerSolid" className="min-h-11" disabled={!valid} loading={busy} aria-label={t(`${k}submitLabel`)}>
               {t(`${k}submit`)}
             </Button>
           </>

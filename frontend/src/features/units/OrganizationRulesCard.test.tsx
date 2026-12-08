@@ -33,16 +33,16 @@ describe("OrganizationRulesCard (RF-ORG-04, issue 635)", () => {
   it("CA1: Cobrança mostra o prazo para bloquear por atraso em dias", () => {
     show("payments");
     expect(screen.getByRole("heading", { name: "Vale para todas as unidades", level: 2 })).toBeInTheDocument();
-    expect(within(card()).getByText("Prazo para bloquear por atraso")).toBeInTheDocument();
+    expect(within(card()).getByText("Prazo para Bloquear por Atraso")).toBeInTheDocument();
     expect(within(card()).getByText("30 dias")).toBeInTheDocument();
   });
 
   it("CA2: Divulgação mostra a guarda das experimentais em meses e o treino em outra unidade", () => {
     show("links");
-    expect(within(card()).getByText("Guardar aulas experimentais sem matrícula")).toBeInTheDocument();
+    expect(within(card()).getByText("Guardar Aulas Experimentais sem Matrícula")).toBeInTheDocument();
     expect(within(card()).getByText("6 meses")).toBeInTheDocument();
-    expect(within(card()).getByText("Treinar em outra unidade")).toBeInTheDocument();
-    expect(within(card()).getByText("Depende do plano")).toBeInTheDocument();
+    expect(within(card()).getByText("Treinar em Outra Unidade")).toBeInTheDocument();
+    expect(within(card()).getByText("Depende do Plano")).toBeInTheDocument();
   });
 
   it.each([
@@ -64,7 +64,7 @@ describe("OrganizationRulesCard (RF-ORG-04, issue 635)", () => {
     for (const coordinator of [true, false]) {
       const { unmount } = show("teacher", ready(), coordinator);
       expect(screen.getByText(/A tabela de permissões dos perfis é fixa/)).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Ver tabela de permissões" })).toHaveAttribute("href", "/configuracoes/unidades/u1/permissoes");
+      expect(screen.getByRole("link", { name: "Ver Tabela de Permissões" })).toHaveAttribute("href", "/configuracoes/unidades/u1/permissoes");
       expect(screen.queryByRole("link", { name: "Alterar em Organização" })).not.toBeInTheDocument();
       unmount();
     }
@@ -100,7 +100,7 @@ describe("OrganizationRulesCard (RF-ORG-04, issue 635)", () => {
     const retry = vi.fn();
     show("payments", { status: "error", retry });
     expect(within(card()).getByRole("alert")).toHaveTextContent("Não foi possível carregar as regras da organização.");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de Novo" }));
     expect(retry).toHaveBeenCalledOnce();
   });
 

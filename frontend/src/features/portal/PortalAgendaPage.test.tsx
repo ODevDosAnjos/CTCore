@@ -109,37 +109,37 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     expect(screen.getByText("Alterada")).toBeInTheDocument();
     expect(screen.getByText("Era em 26/10/2026 às 18:00")).toBeInTheDocument();
     expect(screen.getByText("Prof. Carlos Teste · turma principal · Centro")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver aviso sobre Jiu-Jitsu Adulto" })).toHaveAttribute("href", "/portal/avisos?aviso=n1");
-    expect(screen.queryByText("Já aconteceu")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Ver aviso sobre Jiu-Jitsu Adulto$/i })).toHaveAttribute("href", "/portal/avisos?aviso=n1");
+    expect(screen.queryByText("Já Aconteceu")).not.toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Modalidade/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Sem presença nem frequência. Para mudar de turma, faça um pedido em Minhas informações.")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Dia anterior" }));
-    expect(screen.getByText("Já aconteceu")).toBeInTheDocument();
-    expect(screen.getByText("Outro horário · Prof. Carlos Teste · Centro")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Dia Anterior$/i }));
+    expect(screen.getByText("Já Aconteceu")).toBeInTheDocument();
+    expect(screen.getByText(/^Outro horário · Prof\. Carlos Teste · Centro$/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Próximo dia" }));
-    await user.click(screen.getByRole("button", { name: "Próximo dia" }));
-    expect(screen.getByText("Sem aula")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Próximo Dia$/i }));
+    await user.click(screen.getByRole("button", { name: /^Próximo Dia$/i }));
+    expect(screen.getByText("Sem Aula")).toBeInTheDocument();
     expect(screen.getByText(/Feriado municipal/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Próximo dia" }));
+    await user.click(screen.getByRole("button", { name: /^Próximo Dia$/i }));
     expect(screen.getByText("Cancelada")).toBeInTheDocument();
     expect(screen.getByText("Motivo: Feriado")).toBeInTheDocument();
     expect(screen.getByText("Judô Adulto")).toHaveClass("line-through");
-    expect(screen.queryByRole("link", { name: /Ver aviso/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Ver Aviso/ })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Próximo dia" }));
+    await user.click(screen.getByRole("button", { name: /^Próximo Dia$/i }));
     expect(screen.getByText("Motivo: Reforma <b>do</b> tatame")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Próximo dia" }));
-    expect(screen.getByText("Aula avulsa · Centro")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Próximo Dia$/i }));
+    expect(screen.getByText("Aula Avulsa · Centro")).toBeInTheDocument();
     expect(screen.getByText("Professor substituto: Prof. Marta Teste")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/presen[^ç]|frequ[^ê]|progress|espera|R\$/i);
 
     // issue 655 CA4: do sábado, a seta leva ao domingo da semana seguinte.
-    await user.click(screen.getByRole("button", { name: "Próximo dia" }));
+    await user.click(screen.getByRole("button", { name: /^Próximo Dia$/i }));
     await waitFor(() => expect(asked.at(-1)).toBe("?week=2026-11-01"));
   });
 
@@ -160,20 +160,20 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     const user = userEvent.setup();
     setup();
     expect(await screen.findByText("25 a 31 de outubro")).toBeInTheDocument();
-    expect(screen.getByText("Só consulta")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Todos os meus horários" })).toBeChecked();
-    expect(screen.queryByRole("button", { name: "Hoje" })).not.toBeInTheDocument();
+    expect(screen.getByText("Só Consulta")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Todos os Meus Horários$/i })).toBeChecked();
+    expect(screen.queryByRole("button", { name: /^Hoje$/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Semana de/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Próxima semana" }));
+    await user.click(screen.getByRole("button", { name: /^Próxima Semana$/i }));
     await waitFor(() => expect(asked.at(-1)).toBe("?week=2026-11-01"));
-    await user.click(screen.getByRole("radio", { name: "Só minha turma" }));
+    await user.click(screen.getByRole("radio", { name: /^Só Minha Turma$/i }));
     await waitFor(() => expect(asked.at(-1)).toBe("?week=2026-11-01&scope=MAIN"));
-    expect(screen.getByRole("radio", { name: "Só minha turma" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Só Minha Turma$/i })).toBeChecked();
     await user.selectOptions(screen.getByLabelText("Aluno"), "s2");
     await waitFor(() => expect(asked.at(-1)).toBe("?studentId=s2&week=2026-11-01&scope=MAIN"));
-    await user.click(screen.getByRole("button", { name: "Semana anterior" }));
+    await user.click(screen.getByRole("button", { name: /^Semana Anterior$/i }));
     await waitFor(() => expect(asked.at(-1)).toBe("?studentId=s2&week=2026-10-18&scope=MAIN"));
-    await user.click(screen.getByRole("radio", { name: "Todos os meus horários" }));
+    await user.click(screen.getByRole("radio", { name: /^Todos os Meus Horários$/i }));
     await waitFor(() => expect(asked.at(-1)).toBe("?studentId=s2&week=2026-10-18"));
   });
 
@@ -186,14 +186,14 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     });
     const user = userEvent.setup();
     setup();
-    await screen.findByRole("region", { name: "Qua 28/10" });
+    await screen.findByRole("region", { name: /^Qua 28\/10$/i });
     await user.click(screen.getByRole("button", { name: /Modalidade/ }));
     expect(within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent)).toEqual(["Todas", "Jiu-Jitsu", "Judô"]);
-    await user.click(screen.getByRole("option", { name: "Judô" }));
+    await user.click(screen.getByRole("option", { name: /^Judô$/i }));
     expect(screen.queryByText("Jiu-Jitsu Adulto")).not.toBeInTheDocument();
     expect(screen.getByText("Judô Adulto")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Modalidade/ }));
-    await user.click(screen.getByRole("option", { name: "Todas" }));
+    await user.click(screen.getByRole("option", { name: /^Todas$/i }));
     expect(screen.getByText("Jiu-Jitsu Adulto")).toBeInTheDocument();
     expect(asked).toHaveLength(1);
   });
@@ -202,23 +202,23 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     viewport(true);
     serve(schedule());
     setup();
-    const wed = await screen.findByRole("region", { name: "Qua 28/10" });
+    const wed = await screen.findByRole("region", { name: /^Qua 28\/10$/i });
     expect(screen.getAllByRole("region")).toHaveLength(7);
-    expect(within(wed).getByText("Sem aula")).toBeInTheDocument();
+    expect(within(wed).getByText("Sem Aula")).toBeInTheDocument();
     expect(within(wed).getByText("Feriado municipal")).toBeInTheDocument();
-    const tue = screen.getByRole("region", { name: "Ter 27/10" });
+    const tue = screen.getByRole("region", { name: /^Ter 27\/10$/i });
     expect(within(tue).getByText("19h")).toBeInTheDocument();
     expect(within(tue).getByText("Alterada")).toBeInTheDocument();
     expect(within(tue).getByText("Era em 26/10/2026 às 18:00")).toBeInTheDocument();
-    expect(within(tue).getByRole("link", { name: "Ver aviso sobre Jiu-Jitsu Adulto" })).toHaveAttribute("href", "/portal/avisos?aviso=n1");
-    const mon = screen.getByRole("region", { name: "Seg 26/10" });
-    expect(within(mon).getByText("Já aconteceu")).toBeInTheDocument();
-    expect(within(mon).getByText("Outro horário · Prof. Carlos Teste")).toBeInTheDocument();
-    const thu = screen.getByRole("region", { name: "Qui 29/10" });
-    expect(within(thu).getByText("Judô Adulto")).toHaveClass("line-through");
+    expect(within(tue).getByRole("link", { name: /^Ver aviso sobre Jiu-Jitsu Adulto$/i })).toHaveAttribute("href", "/portal/avisos?aviso=n1");
+    const mon = screen.getByRole("region", { name: /^Seg 26\/10$/i });
+    expect(within(mon).getByText("Já Aconteceu")).toBeInTheDocument();
+    expect(within(mon).getByText(/^Outro horário · Prof\. Carlos Teste$/i)).toBeInTheDocument();
+    const thu = screen.getByRole("region", { name: /^Qui 29\/10$/i });
+    expect(within(thu).getByText(/^Judô Adulto$/i)).toHaveClass("line-through");
     expect(within(thu).getByText("Cancelada")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Sáb 31/10" })).getByText("Aula avulsa")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Dom 25/10" })).getByText("—")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: /^Sáb 31\/10$/i })).getByText("Aula Avulsa")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: /^Dom 25\/10$/i })).getByText("—")).toBeInTheDocument();
     expect(screen.getAllByRole("region")[0]).toHaveAccessibleName("Dom 25/10"); // issue 655 CA4: a semana começa no domingo
     expect(screen.queryByText("Legenda")).not.toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
@@ -239,7 +239,7 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
   it("estados: semana sem aulas mostra o vazio; a semana sem hoje abre no domingo (issue 655 CA4)", async () => {
     serve(schedule({ lessons: [], noClassDays: [] }));
     const empty = setup();
-    expect(await screen.findByText("Nenhuma aula nesta semana")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma Aula Nesta Semana")).toBeInTheDocument();
     empty.unmount();
     serve(schedule({ today: "2026-10-20" }));
     setup();
@@ -256,14 +256,14 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     serve(() => (++calls === 1 ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(schedule())));
     const user = userEvent.setup();
     const failed = setup();
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await screen.findByRole("button", { name: /^Tentar de Novo$/i }));
     expect(await screen.findByRole("heading", { name: /terça, 27\/10/ })).toBeInTheDocument();
     expect(calls).toBe(2);
     failed.unmount();
 
     serve(() => new HttpResponse(null, { status: 403 }));
     setup();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   for (const dark of [false, true]) {
@@ -273,7 +273,7 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
         viewport(wide);
         serve(schedule());
         const { container } = setup();
-        await screen.findByRole(wide ? "region" : "heading", wide ? { name: "Sáb 31/10" } : { name: /terça, 27\/10/ });
+        await screen.findByRole(wide ? "region" : "heading", wide ? { name: /^Sáb 31\/10$/i } : { name: /terça, 27\/10/ });
         await waitFor(async () => expect(await axeViolations(container)).toEqual([]));
       });
     }

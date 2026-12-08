@@ -182,7 +182,7 @@ function Editor({ model, canManage, api }: { model: TextModel; canManage: boolea
               </>
             )}
           </p>
-          <Button type="submit" className="min-h-11" loading={busy} disabled={!canManage || !changed}>
+          <Button type="submit" className="min-h-11" loading={busy} disabled={!canManage || !changed} aria-label={t("texts.saveLabel")}>
             {t("texts.save")}
           </Button>
         </div>

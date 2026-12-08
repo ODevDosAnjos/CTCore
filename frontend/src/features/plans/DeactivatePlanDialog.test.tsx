@@ -37,7 +37,7 @@ describe("DeactivatePlanDialog (RN-PLA-06)", () => {
   it("CA10: mostra subtítulo, o texto com os alunos, o resumo e o botão de perigo; Cancelar não chama a API", async () => {
     const user = userEvent.setup();
     const { calls, onClose } = setup();
-    const d = within(await screen.findByRole("dialog", { name: "Desativar plano" }));
+    const d = within(await screen.findByRole("dialog", { name: "Desativar Plano" }));
     expect(d.getByText("Jiu-Jitsu · Adulto livre · R$ 220,00")).toBeInTheDocument();
     expect(d.getByText(/Os 21 alunos que já usam continuam com ele até trocar\./)).toBeInTheDocument();
     expect(d.getByText("Resumo")).toBeInTheDocument();
@@ -71,7 +71,7 @@ describe("DeactivatePlanDialog (RN-PLA-06)", () => {
     const user = userEvent.setup();
     const { onClose, onDone } = setup(21, () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
     await user.click(await screen.findByRole("button", { name: "Desativar plano" }));
-    expect(await screen.findByText("Você não tem permissão para isto. Nada foi alterado.")).toBeInTheDocument();
+    expect(await screen.findByText("Você não tem permissão para isto. Nada foi salvo.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();
   });

@@ -94,7 +94,7 @@ describe("PortalCardPage (RF-POR-03)", () => {
     expect(within(article).getByText("feito com ctcore")).toBeInTheDocument();
     expect(within(article).getByText("Jiu-Jitsu")).toBeInTheDocument();
     expect(within(article).getByText("Azul, grau 2")).toBeInTheDocument();
-    expect(within(article).getByText("Sem faixa registrada")).toBeInTheDocument();
+    expect(within(article).getByText("Sem Faixa Registrada")).toBeInTheDocument();
     expect(screen.queryByText(/^Sem conexão · Atualizada em/)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Sem conexão/)).not.toBeInTheDocument();
     expect(container.querySelector("canvas, svg[aria-label*='QR' i]")).toBeNull();
@@ -135,7 +135,7 @@ describe("PortalCardPage (RF-POR-03)", () => {
     setup();
     const article = await screen.findByRole("article");
     expect(within(article).getByText("Inativo")).toBeInTheDocument();
-    expect(within(article).getByText("Nenhuma modalidade ativa")).toBeInTheDocument();
+    expect(within(article).getByText("Nenhuma Modalidade Ativa")).toBeInTheDocument();
   });
 
   it("CA4: recepção, sem Baixar imagem (RNF-57) e Voltar sem histórico vai para Minhas informações", async () => {
@@ -143,12 +143,12 @@ describe("PortalCardPage (RF-POR-03)", () => {
     const user = userEvent.setup();
     setup();
     await screen.findByRole("article");
-    expect(screen.getByText("Minhas informações", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText("Minhas Informações", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText(/Mostre na recepção quando pedirem. Não tem QR code/)).toBeInTheDocument();
     expect(screen.queryByText(/No app instalado, a carteirinha abre mesmo sem internet/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Baixar imagem" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Voltar" }));
-    expect(await screen.findByRole("heading", { name: "Minhas informações" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Minhas Informações" })).toBeInTheDocument();
   });
 
   it("CA4: no celular o texto é o curto e Voltar fica no topo", async () => {
@@ -212,13 +212,13 @@ describe("PortalCardPage (RF-POR-03)", () => {
 
     serve(() => new HttpResponse(null, { status: 500 }));
     const failed = setup();
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
     failed.unmount();
 
     serve(() => new HttpResponse(null, { status: 403 }));
     setup();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 
@@ -227,7 +227,7 @@ describe("PortalCardPage (RF-POR-03)", () => {
     serve(() => (++calls === 1 ? HttpResponse.error() : HttpResponse.json(card())));
     const user = userEvent.setup();
     setup();
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     expect(await screen.findByRole("article")).toBeInTheDocument();
     expect(calls).toBe(2);
   });

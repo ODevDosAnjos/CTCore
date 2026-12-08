@@ -12,7 +12,7 @@ async function loginAs(page: Page, email: string) {
 test("@critical menu da gestão por perfil", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await expect(nav.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
 
   await page.evaluate('fetch("/api/v1/auth/logout", { method: "POST" })');

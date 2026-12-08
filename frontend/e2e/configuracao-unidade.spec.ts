@@ -22,29 +22,29 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
   await expect(page.getByRole("heading", { name: /^Unidade /, level: 1 })).toBeVisible();
 
   await page.getByLabel("Telefone").fill("21999998888");
-  await page.getByLabel("Razão social (opcional)").fill("Dojo Centro Ltda.");
+  await page.getByLabel("Razão Social (Opcional)").fill("Dojo Centro Ltda.");
   // RNF-56: a tela abre dentro da moldura.
   await expect(page.getByRole("navigation").first()).toBeVisible();
   await page.getByRole("tab", { name: "Cobrança" }).click();
-  await page.getByRole("switch", { name: "Cobrar taxa de matrícula" }).click();
-  await page.getByLabel("Valor da taxa").fill("");
-  await page.getByLabel("Valor da taxa").pressSequentially("15000");
+  await page.getByRole("switch", { name: "Cobrar Taxa de Matrícula" }).click();
+  await page.getByLabel("Valor da Taxa").fill("");
+  await page.getByLabel("Valor da Taxa").pressSequentially("15000");
   // RN-AEX-02: o limite é salvo na unidade.
   await page.getByRole("tab", { name: "Divulgação" }).click();
   await expect(page.getByRole("switch", { name: /Aparecer no diretório/ })).toHaveCount(0);
-  await page.getByLabel("Limite de aulas experimentais por pessoa").selectOption("3");
-  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await page.getByLabel("Limite de Aulas Experimentais por Pessoa").selectOption("3");
+  await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   await open(page, "/");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, UNIT);
   await expect(page.getByLabel("Telefone")).toHaveValue("(21) 99999-8888");
-  await expect(page.getByLabel("Razão social (opcional)")).toHaveValue("Dojo Centro Ltda.");
+  await expect(page.getByLabel("Razão Social (Opcional)")).toHaveValue("Dojo Centro Ltda.");
   await page.getByRole("tab", { name: "Cobrança" }).click();
-  await expect(page.getByLabel("Valor da taxa")).toHaveValue("R$ 150,00");
+  await expect(page.getByLabel("Valor da Taxa")).toHaveValue("R$ 150,00");
   await page.getByRole("tab", { name: "Divulgação" }).click();
-  await expect(page.getByLabel("Limite de aulas experimentais por pessoa")).toHaveValue("3");
+  await expect(page.getByLabel("Limite de Aulas Experimentais por Pessoa")).toHaveValue("3");
 
   // A 360 px nenhuma aba faz a página rolar na horizontal.
   await page.setViewportSize({ width: 360, height: 740 });
@@ -76,18 +76,18 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
 
   await page.getByRole("switch", { name: "3 dias depois" }).click();
   await expect(page.getByRole("switch", { name: "3 dias depois" })).not.toBeChecked();
-  await page.getByLabel("Dias depois no 1º lembrete").fill("5");
+  await page.getByLabel("Dias Depois no 1º Lembrete").fill("5");
   await page.getByRole("switch", { name: "5 dias depois" }).click();
-  await page.getByRole("switch", { name: "No dia do vencimento" }).click();
-  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await page.getByRole("switch", { name: "No Dia do Vencimento" }).click();
+  await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   await open(page, "/");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=reminders`);
   await expect(page.getByRole("switch", { name: "5 dias depois" })).toBeChecked();
-  await expect(page.getByLabel("Dias depois no 1º lembrete")).toHaveValue("5");
-  await expect(page.getByRole("switch", { name: "No dia do vencimento" })).not.toBeChecked();
+  await expect(page.getByLabel("Dias Depois no 1º Lembrete")).toHaveValue("5");
+  await expect(page.getByRole("switch", { name: "No Dia do Vencimento" })).not.toBeChecked();
 
   await page.setViewportSize({ width: 390, height: 844 });
   const rows = page.getByRole("listitem").filter({ has: page.getByRole("switch") });
@@ -97,7 +97,7 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
     const box = (await text.boundingBox())!;
     const title = await text.locator("p").first().innerText();
     expect(box.width, title).toBeGreaterThanOrEqual(150);
-    // A chave, o "E-mail" e o "Sempre ligado": tudo o que não é o bloco de texto.
+    // A chave, o "E-mail" e o "Sempre Ligado": tudo o que não é o bloco de texto.
     for (const other of await row.locator(":scope > :not(:nth-child(2))").all()) {
       const o = (await other.boundingBox())!;
       const overlaps = o.x < box.x + box.width && box.x < o.x + o.width && o.y < box.y + box.height && box.y < o.y + o.height;
@@ -113,17 +113,17 @@ test("@critical pedidos pelo portal da unidade: desligar a troca de turma, salva
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=links`);
   await expect(page.getByRole("navigation").first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Pedidos pelo portal" })).toBeVisible();
-  await page.getByRole("switch", { name: "Troca de turma" }).click();
-  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(page.getByRole("heading", { name: "Pedidos pelo Portal" })).toBeVisible();
+  await page.getByRole("switch", { name: "Troca de Turma" }).click();
+  await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   await open(page, "/");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=links`);
-  await expect(page.getByRole("switch", { name: "Troca de turma" })).not.toBeChecked();
-  await expect(page.getByRole("switch", { name: "Nova modalidade" })).toBeChecked();
-  await expect(page.getByRole("switch", { name: "Troca de plano" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Troca de Turma" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Nova Modalidade" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Troca de Plano" })).toBeChecked();
   await page.setViewportSize({ width: 360, height: 740 });
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
 });
@@ -134,24 +134,24 @@ test("@critical configurações da unidade: horário, apresentação e foto de c
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, UNIT);
   await expect(page.getByRole("navigation").first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Horário de funcionamento", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Horário de Funcionamento", level: 2 })).toBeVisible();
 
   await page.getByRole("button", { name: "Adicionar período em Segunda" }).click();
   await page.getByRole("button", { name: "Adicionar período em Segunda" }).click();
   await page.getByLabel("Início do período 2 de Segunda").fill("11:00");
   await expect(page.getByText("Este período se sobrepõe a outro do mesmo dia.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Salvar" })).toBeDisabled();
   await page.getByLabel("Início do período 2 de Segunda").fill("16:00");
   await page.getByLabel("Fim do período 2 de Segunda").fill("22:00");
   await page.getByLabel("Apresentação", { exact: true }).fill("Dojo com tatame de 200 m².");
-  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   // PNG de 1 pixel: o navegador abre, o corte gera 1200 x 900 e o mock devolve a miniatura.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==", "base64");
-  await page.getByLabel("Arquivo da foto").first().setInputFiles({ name: "capa.png", mimeType: "image/png", buffer: png });
-  const dialog = page.getByRole("dialog", { name: "Cortar a foto" });
-  await dialog.getByRole("button", { name: "Usar este corte" }).click();
+  await page.getByLabel("Arquivo da Foto").first().setInputFiles({ name: "capa.png", mimeType: "image/png", buffer: png });
+  const dialog = page.getByRole("dialog", { name: "Cortar a Foto" });
+  await dialog.getByRole("button", { name: "Usar Este Corte" }).click();
   await expect(page.getByRole("img", { name: "Foto de capa da unidade" })).toBeVisible();
 
   await open(page, "/");
@@ -171,21 +171,21 @@ test("@critical tabela de permissões: selos, estado das chaves e volta à aba P
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=teacher`);
-  await page.getByRole("link", { name: "Ver tabela de permissões" }).click();
-  await expect(page.getByRole("heading", { name: "Tabela de permissões", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Ver Tabela de Permissões" }).click();
+  await expect(page.getByRole("heading", { name: "Tabela de Permissões", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation").first()).toBeVisible();
 
-  const ficha = page.getByRole("row", { name: /^Alunos: abrir a ficha/ });
+  const ficha = page.getByRole("row", { name: /^Alunos: abrir a ficha/i });
   await expect(ficha.getByText("Tudo", { exact: true })).toBeVisible();
-  await expect(ficha.getByRole("link", { name: "Desligada nesta unidade" })).toBeVisible();
-  await expect(page.getByRole("row", { name: /^Comunicados/ }).getByRole("link", { name: "Ligada nesta unidade" })).toBeVisible();
+  await expect(ficha.getByRole("link", { name: "Desligada Nesta Unidade" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /^Comunicados/ }).getByRole("link", { name: "Ligada Nesta Unidade" })).toBeVisible();
 
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(page.getByRole("heading", { name: "Alunos", level: 2 })).toBeVisible();
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
   await page.setViewportSize({ width: 1280, height: 720 });
 
-  await page.getByRole("link", { name: "Voltar à unidade" }).click();
+  await page.getByRole("link", { name: "Voltar à Unidade" }).click();
   await expect(page.getByRole("tab", { name: "Permissões do Professor" })).toHaveAttribute("aria-selected", "true");
 });
 
@@ -196,12 +196,12 @@ test("@critical configurações da unidade: cartão Vale para todas as unidades 
   await open(page, `${UNIT}?aba=payments`);
   await expect(page.getByRole("navigation").first()).toBeVisible();
   const card = page.getByRole("region", { name: "Vale para todas as unidades" });
-  await expect(card.getByText("Prazo para bloquear por atraso")).toBeVisible();
-  await expect(card.getByText("30 dias")).toBeVisible();
+  await expect(card.getByText("Prazo para Bloquear por Atraso")).toBeVisible();
+  await expect(card.getByText("30 Dias")).toBeVisible();
 
   await page.getByRole("tab", { name: "Divulgação" }).click();
   await expect(card.getByText("6 meses")).toBeVisible();
-  await expect(card.getByText("Depende do plano")).toBeVisible();
+  await expect(card.getByText("Depende do Plano")).toBeVisible();
 
   await page.setViewportSize({ width: 360, height: 740 });
   for (const name of ["Dados", "Cobrança", "Lembretes", "Divulgação", "Permissões do Professor"]) {

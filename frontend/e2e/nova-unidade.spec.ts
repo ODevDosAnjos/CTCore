@@ -19,13 +19,13 @@ test("@critical nova unidade: Coordenador cria com convite, Administrador sem ac
   await open(page, "/configuracoes/unidades");
   await page.getByRole("link", { name: "Nova unidade" }).click();
   // Issue 788 (CA7): trilha Configurações › Unidades › Nova unidade e botões do assistente fixos embaixo.
-  const trail = page.getByRole("navigation", { name: "Você está em" });
+  const trail = page.getByRole("navigation", { name: "Você Está em" });
   await expect(trail).toContainText("Configurações");
   await expect(trail.getByRole("link", { name: "Unidades" })).toHaveAttribute("href", "/configuracoes/unidades");
   await expect(trail.getByText("Nova unidade")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("button", { name: "Continuar" })).toBeInViewport();
-  await page.getByLabel(/Nome da unidade/).fill("Academia Tijuca");
-  await expect(page.getByLabel("Nome curto")).toHaveValue("academia-tijuca");
+  await page.getByLabel(/Nome da unidade/i).fill("Academia Tijuca");
+  await expect(page.getByLabel("Nome Curto")).toHaveValue("academia-tijuca");
   await page.getByLabel("CEP").fill("01001000");
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByRole("button", { name: "Continuar" }).click();

@@ -11,18 +11,18 @@ test("@critical Coordenador cria uma faixa etária", async ({ page }) => {
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await nav.getByText("Configurações", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Organização" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Faixas etárias" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Faixas Etárias" })).toHaveCount(0);
   await open(page, "/configuracoes/organizacao?aba=faixas-etarias"); // o link recarrega a página e a sessão simulada se perderia
-  await expect(page.getByRole("tab", { name: "Faixas etárias", selected: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Faixas Etárias", selected: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Adulto", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Nova faixa etária" }).click();
   const dialog = page.getByRole("dialog", { name: "Nova faixa etária" });
-  await dialog.getByLabel("Nome da faixa").fill("Master");
-  await dialog.getByLabel("Idade mínima").fill("35");
+  await dialog.getByLabel("Nome da Faixa").fill("Master");
+  await dialog.getByLabel("Idade Mínima").fill("35");
   await dialog.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("cell", { name: "Master", exact: true })).toBeVisible();
 

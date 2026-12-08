@@ -113,14 +113,14 @@ describe("AdministratorsPage", () => {
     ];
     setup();
     await ready();
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Unidades", "Último acesso", "Situação", "Custo", "Ações"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Unidades", "Último Acesso", "Situação", "Custo", "Ações"]);
     expect(within(card("Ana")).getByText("R$ 100,00/mês")).toBeInTheDocument();
     expect(within(card("Bia")).getByText("Sem custo até aceitar o convite")).toBeInTheDocument();
     expect(within(card("Cris")).getByText("Não ocupa vaga")).toBeInTheDocument();
     const total = screen.getByText("Vagas ativas: R$ 100,00/mês");
     expect(screen.getByRole("heading", { name: "Administradores", level: 1 }).closest("header")).not.toContainElement(total);
     expect(screen.queryByText(/Quem gere as unidades com você/)).not.toBeInTheDocument();
-    expect(screen.queryByText("Tabela de permissões")).toBeNull();
+    expect(screen.queryByText("Tabela de Permissões")).toBeNull();
   });
 
   it("CA9: os filtros vêm do endereço e mudar um filtro muda o endereço; Limpar filtros limpa", async () => {
@@ -137,11 +137,11 @@ describe("AdministratorsPage", () => {
     expect(names()).toEqual(["Ana"]);
     expect(screen.getByRole("searchbox", { name: "Buscar" })).toHaveValue("ana");
     const dialog = await openFilters(u);
-    await check(u, dialog, "Situação", "Convite enviado");
+    await check(u, dialog, "Situação", "Convite Enviado");
     await check(u, dialog, "Situação", "Ativos");
     await u.keyboard("{Escape}");
     await u.type(screen.getByRole("searchbox"), "zzz");
-    await u.click(await screen.findByRole("button", { name: "Limpar filtros" }));
+    await u.click(await screen.findByRole("button", { name: "Limpar Filtros" }));
     expect(names()).toEqual(["Ana", "Ana Pendente", "Bruno"]);
     expect(screen.getByRole("searchbox")).toHaveValue("");
   });
@@ -155,12 +155,12 @@ describe("AdministratorsPage", () => {
     expect(within(bruno).getByText("Unidade Centro")).toBeInTheDocument();
     expect(within(bruno).getByText("Ativo")).toBeInTheDocument();
     await u.click(within(bruno).getByRole("button", { name: /^Ações de/ }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Alterar unidades", "Desativar"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Alterar Unidades", "Desativar"]);
     await u.keyboard("{Escape}");
     const carla = card("Carla");
-    expect(within(carla).getByText("Convite enviado")).toBeInTheDocument();
+    expect(within(carla).getByText("Convite Enviado")).toBeInTheDocument();
     await u.click(within(carla).getByRole("button", { name: /^Ações de/ }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Reenviar convite", "Alterar unidades", "Desativar"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Reenviar Convite", "Alterar Unidades", "Desativar"]);
     expect(within(card("Diego")).queryByRole("button", { name: /^Ações de/ })).toBeNull();
   });
 
@@ -169,11 +169,11 @@ describe("AdministratorsPage", () => {
     let n = 0;
     const { unmount } = setup("COORDINATOR", () => (++n === 1 ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json([])));
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     expect(await screen.findByRole("heading", { name: "Nenhum administrador" })).toBeInTheDocument();
     unmount();
     setup("COORDINATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
   });
 
   it("CA20: valida os campos sem enviar; com dados válidos fecha, avisa e a nova linha aparece como Convite enviado", async () => {
@@ -183,7 +183,7 @@ describe("AdministratorsPage", () => {
     await u.click(screen.getByRole("button", { name: "Convidar" }));
     const dialog = await screen.findByRole("dialog");
     await u.type(within(dialog).getByLabelText(/^E-mail/), "invalido");
-    await u.click(within(dialog).getByRole("button", { name: "Enviar convite" }));
+    await u.click(within(dialog).getByRole("button", { name: "Enviar Convite" }));
     expect(within(dialog).getByText("Informe o nome.")).toBeInTheDocument();
     expect(within(dialog).getByText("Informe um e-mail válido.")).toBeInTheDocument();
     expect(within(dialog).getByText("Escolha ao menos uma unidade.")).toBeInTheDocument();
@@ -193,12 +193,12 @@ describe("AdministratorsPage", () => {
     await u.clear(within(dialog).getByLabelText(/^E-mail/));
     await u.type(within(dialog).getByLabelText(/^E-mail/), "fabio@alfa.test");
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
-    await u.click(within(dialog).getByRole("button", { name: "Enviar convite" }));
+    await u.click(within(dialog).getByRole("button", { name: "Enviar Convite" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls).toEqual([{ method: "POST", path: "invite", body: { email: "fabio@alfa.test", name: "Fabio", unitIds: ["u2"] } }]);
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Convite enviado.");
     await screen.findByText("fabio@alfa.test");
-    expect(within(card("Fabio")).getByText("Convite enviado")).toBeInTheDocument();
+    expect(within(card("Fabio")).getByText("Convite Enviado")).toBeInTheDocument();
   });
 
   it("CA20: e-mail já ligado (409) mostra a mensagem e mantém a janela", async () => {
@@ -210,7 +210,7 @@ describe("AdministratorsPage", () => {
     await u.type(within(dialog).getByLabelText(/^Nome/), "Ele");
     await u.type(within(dialog).getByLabelText(/^E-mail/), "existente@x.com");
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Centro" }));
-    await u.click(within(dialog).getByRole("button", { name: "Enviar convite" }));
+    await u.click(within(dialog).getByRole("button", { name: "Enviar Convite" }));
     expect(await within(dialog).findByText(/já está ligada/)).toBeInTheDocument();
   });
 
@@ -218,7 +218,7 @@ describe("AdministratorsPage", () => {
     const u = userEvent.setup();
     setup();
     await ready();
-    await rowAction(u, card("Carla"), /^Ações de/, /Reenviar convite/);
+    await rowAction(u, card("Carla"), /^Ações de/, /Reenviar convite/i);
     expect(await screen.findByText("Convite reenviado.")).toBeInTheDocument();
     expect(calls).toEqual([{ method: "POST", path: "resend", body: undefined }]);
   });
@@ -228,7 +228,7 @@ describe("AdministratorsPage", () => {
     setup();
     server.use(http.post("/api/v1/users/:id/resend", () => HttpResponse.json({ code: "TOO_MANY_REQUESTS" }, { status: 429 })));
     await ready();
-    await rowAction(u, card("Carla"), /^Ações de/, /Reenviar convite/);
+    await rowAction(u, card("Carla"), /^Ações de/, /Reenviar convite/i);
     expect(await screen.findByRole("alert")).toHaveTextContent(/reenviar/i);
   });
 
@@ -236,7 +236,7 @@ describe("AdministratorsPage", () => {
     const u = userEvent.setup();
     setup();
     await ready();
-    await rowAction(u, card("Bruno"), /^Ações de/, /Alterar unidades/);
+    await rowAction(u, card("Bruno"), /^Ações de/, /Alterar unidades/i);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("checkbox", { name: "Unidade Centro" })).toBeChecked();
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
@@ -250,7 +250,7 @@ describe("AdministratorsPage", () => {
     const u = userEvent.setup();
     setup();
     await ready();
-    await rowAction(u, card("Bruno"), /^Ações de/, /Alterar unidades/);
+    await rowAction(u, card("Bruno"), /^Ações de/, /Alterar unidades/i);
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Centro" }));
     await u.click(within(dialog).getByRole("button", { name: "Salvar" }));
@@ -268,7 +268,7 @@ describe("AdministratorsPage", () => {
     await u.click(within(dialog).getByRole("button", { name: "Desativar" }));
     expect(await within(dialog).findByText("Estas unidades ficariam sem Administrador ativo:")).toBeInTheDocument();
     expect(within(dialog).getByText("Unidade Centro")).toBeInTheDocument();
-    await u.click(within(dialog).getByRole("button", { name: "Nomear a mim mesmo" }));
+    await u.click(within(dialog).getByRole("button", { name: "Nomear a Mim Mesmo" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls.map((c) => c.path)).toEqual(["deactivate", "appointment", "deactivate"]);
     expect(calls[1].body).toEqual({ unitIds: ["u1"] });
@@ -284,9 +284,9 @@ describe("AdministratorsPage", () => {
     expect(screen.queryByRole("table")).toBeNull();
     const item = (name: string) => screen.getAllByRole("listitem").find((l) => l.querySelector("span.font-medium")?.textContent === name)!;
     const carla = item("Carla");
-    expect(within(carla).getByText("Convite enviado")).toBeInTheDocument();
+    expect(within(carla).getByText("Convite Enviado")).toBeInTheDocument();
     await u.click(within(carla).getByRole("button", { name: /^Ações de/ }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Reenviar convite", "Alterar unidades", "Desativar"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Reenviar Convite", "Alterar Unidades", "Desativar"]);
     expect(within(item("Diego")).queryByRole("button", { name: /^Ações de/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Convidar" })).toBeInTheDocument();
   });
@@ -311,7 +311,7 @@ describe("AdministratorsPage", () => {
     const u = userEvent.setup();
     setup();
     await ready();
-    await rowAction(u, card("Bruno"), /^Ações de/, /Alterar unidades/);
+    await rowAction(u, card("Bruno"), /^Ações de/, /Alterar unidades/i);
     let dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByText(/pelas unidades incluídas/)).toBeNull();
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
@@ -319,7 +319,7 @@ describe("AdministratorsPage", () => {
     expect(within(dialog).getByText("+R$ 50,00/mês pelas unidades incluídas")).toBeInTheDocument();
     expect(within(dialog).getByText(/não gera devolução no ciclo/)).toBeInTheDocument();
     await u.click(within(dialog).getByRole("button", { name: "Cancelar" }));
-    await rowAction(u, card("Carla"), /^Ações de/, /Alterar unidades/);
+    await rowAction(u, card("Carla"), /^Ações de/, /Alterar unidades/i);
     dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
     expect(within(dialog).queryByText(/pelas unidades incluídas/)).toBeNull();

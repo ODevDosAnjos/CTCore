@@ -452,7 +452,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
         <Button type="button" variant="ghost" className="min-h-11" onClick={onClose} disabled={busy}>
           {t("common.cancel")}
         </Button>
-        <Button type="submit" form={FORM_ID} className="min-h-11" loading={busy}>
+        <Button type="submit" form={FORM_ID} className="min-h-11" loading={busy} aria-label={t("classes.form.saveLabel")}>
           {t("classes.form.save")}
         </Button>
       </FormFooter>

@@ -40,19 +40,19 @@ describe("TwoFactorSetupDialog (CA22)", () => {
     const user = userEvent.setup();
     const onEnabled = vi.fn();
     wrap(<TwoFactorSetupDialog open onClose={() => {}} onEnabled={onEnabled} />);
-    expect(await screen.findByAltText("QR code para ativar as duas etapas")).toHaveAttribute("src", expect.stringContaining("data:image/png"));
+    expect(await screen.findByAltText("QR Code para Ativar as Duas Etapas")).toHaveAttribute("src", expect.stringContaining("data:image/png"));
     expect(screen.getByText("JBSW Y3DP EHPK 3PXP")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Digite o código de 6 números que aparece no app"), "111111");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     expect(await screen.findByText("Código incorreto. Confira o app e tente de novo.")).toBeInTheDocument();
     expect(screen.getByLabelText("Digite o código de 6 números que aparece no app")).toHaveValue("111111");
 
     await user.clear(screen.getByLabelText("Digite o código de 6 números que aparece no app"));
     await user.type(screen.getByLabelText("Digite o código de 6 números que aparece no app"), "123456");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    expect(within(await screen.findByRole("list", { name: "Seus códigos de reserva" })).getAllByRole("listitem")).toHaveLength(10);
-    const done = screen.getByRole("button", { name: "Concluir" });
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
+    expect(within(await screen.findByRole("list", { name: /^Seus Códigos de Reserva$/i })).getAllByRole("listitem")).toHaveLength(10);
+    const done = screen.getByRole("button", { name: /^Concluir$/i });
     expect(done).toBeDisabled();
     await user.click(screen.getByLabelText("Guardei os códigos em lugar seguro"));
     await user.click(done);
@@ -63,16 +63,16 @@ describe("TwoFactorSetupDialog (CA22)", () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     const first = wrap(<TwoFactorSetupDialog open onClose={onClose} onEnabled={() => {}} />);
-    await screen.findByAltText("QR code para ativar as duas etapas");
-    expect(screen.getByRole("list", { name: "Etapas" }).textContent).toMatch(/Ler o QR code.*Confirmar código.*Guardar códigos/);
+    await screen.findByAltText("QR Code para Ativar as Duas Etapas");
+    expect(screen.getByRole("list", { name: /^Etapas$/i }).textContent).toMatch(/Ler o QR Code.*Confirmar Código.*Guardar Códigos/);
     expect(screen.getByPlaceholderText("000 000")).toBeInTheDocument();
     expect(screen.getByText(/Não existe código por e-mail ou SMS/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Agora não" }));
+    await user.click(screen.getByRole("button", { name: /^Agora Não$/i }));
     expect(onClose).toHaveBeenCalled();
     first.unmount();
     wrap(<TwoFactorSetupDialog open required onClose={() => {}} onEnabled={() => {}} />);
-    await screen.findByAltText("QR code para ativar as duas etapas");
-    expect(screen.queryByRole("button", { name: "Agora não" })).toBeNull();
+    await screen.findByAltText("QR Code para Ativar as Duas Etapas");
+    expect(screen.queryByRole("button", { name: /^Agora Não$/i })).toBeNull();
   });
 
   it("429 e 403 ao confirmar; o passo 3 não fecha com Esc nem tem botão de fechar (CA7, CA8)", async () => {
@@ -81,15 +81,15 @@ describe("TwoFactorSetupDialog (CA22)", () => {
     server.use(http.post("/api/v1/auth/two-factor/enable", () => err(429, "TOO_MANY_REQUESTS")));
     wrap(<TwoFactorSetupDialog open onClose={onClose} onEnabled={() => {}} />);
     await user.type(await screen.findByLabelText("Digite o código de 6 números que aparece no app"), "123456");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     expect(await screen.findByText(/Muitas tentativas/)).toBeInTheDocument();
     server.use(http.post("/api/v1/auth/two-factor/enable", () => HttpResponse.json({ backupCodes: tenCodes })));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    await screen.findByRole("list", { name: "Seus códigos de reserva" });
-    expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
+    await screen.findByRole("list", { name: /^Seus Códigos de Reserva$/i });
+    expect(screen.queryByRole("button", { name: /^Fechar$/i })).toBeNull();
     await user.keyboard("{Escape}");
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByText(/Sem o celular e sem códigos/)).toBeInTheDocument();
+    expect(screen.getByText(/Sem celular e sem códigos/i)).toBeInTheDocument();
   });
 
   it("copia e baixa os códigos", async () => {
@@ -99,16 +99,16 @@ describe("TwoFactorSetupDialog (CA22)", () => {
     URL.revokeObjectURL = vi.fn();
     wrap(<TwoFactorSetupDialog open onClose={() => {}} onEnabled={() => {}} />);
     await user.type(await screen.findByLabelText("Digite o código de 6 números que aparece no app"), "123456");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    await screen.findByRole("list", { name: "Seus códigos de reserva" });
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
+    await screen.findByRole("list", { name: /^Seus Códigos de Reserva$/i });
     const writes: string[] = [];
     Object.defineProperty(navigator, "clipboard", { value: { writeText: (v: string) => { writes.push(v); return Promise.resolve(); } }, configurable: true });
-    await user.click(screen.getByRole("button", { name: "Copiar" }));
+    await user.click(screen.getByRole("button", { name: /^Copiar$/i }));
     expect(await screen.findByText("Códigos copiados.")).toBeInTheDocument();
     const lines = writes[0].split("\n");
     expect(lines).toHaveLength(10);
     expect(lines[0]).toMatch(/^[A-Z0-9]{5}-[A-Z0-9]{5}$/);
-    await user.click(screen.getByRole("button", { name: "Baixar .txt" }));
+    await user.click(screen.getByRole("button", { name: /^Baixar \.txt$/i }));
     expect(click).toHaveBeenCalled();
     click.mockRestore();
   });
@@ -116,7 +116,7 @@ describe("TwoFactorSetupDialog (CA22)", () => {
   it("código incompleto não chama a API; erro e 403 têm estados próprios", async () => {
     const user = userEvent.setup();
     wrap(<TwoFactorSetupDialog open onClose={() => {}} onEnabled={() => {}} />);
-    await user.click(await screen.findByRole("button", { name: "Confirmar" }));
+    await user.click(await screen.findByRole("button", { name: /^Confirmar$/i }));
     expect(screen.getByText("Informe o código de 6 dígitos.")).toBeInTheDocument();
   });
 
@@ -124,7 +124,7 @@ describe("TwoFactorSetupDialog (CA22)", () => {
     const user = userEvent.setup();
     server.use(http.post("/api/v1/auth/two-factor/setup", () => err(500, "INTERNAL_ERROR")));
     const { unmount } = wrap(<TwoFactorSetupDialog open onClose={() => {}} onEnabled={() => {}} />);
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     server.use(http.post("/api/v1/auth/two-factor/setup", () => HttpResponse.json({ secret: "ABC", otpauthUri: "otpauth://totp/x?secret=ABC" })));
     await user.click(retry);
     expect(await screen.findByText("ABC")).toBeInTheDocument();
@@ -132,13 +132,13 @@ describe("TwoFactorSetupDialog (CA22)", () => {
 
     server.use(http.post("/api/v1/auth/two-factor/setup", () => err(403, "FORBIDDEN")));
     wrap(<TwoFactorSetupDialog open onClose={() => {}} onEnabled={() => {}} />);
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("mostra o carregando enquanto prepara", async () => {
     server.use(http.post("/api/v1/auth/two-factor/setup", () => new Promise(() => {})));
     wrap(<TwoFactorSetupDialog open onClose={() => {}} onEnabled={() => {}} />);
-    expect(await screen.findByText("Preparando as duas etapas...")).toBeInTheDocument();
+    expect(await screen.findByText("Preparando as duas etapas…")).toBeInTheDocument();
   });
 
   it.each([
@@ -149,11 +149,11 @@ describe("TwoFactorSetupDialog (CA22)", () => {
     window.innerWidth = 360;
     const user = userEvent.setup();
     wrap(<TwoFactorSetupDialog open onClose={() => {}} onEnabled={() => {}} />);
-    await screen.findByAltText("QR code para ativar as duas etapas");
+    await screen.findByAltText("QR Code para Ativar as Duas Etapas");
     expect(await axeViolations(document.body)).toEqual([]);
     await user.type(screen.getByLabelText("Digite o código de 6 números que aparece no app"), "123456");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    await screen.findByRole("list", { name: "Seus códigos de reserva" });
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
+    await screen.findByRole("list", { name: /^Seus Códigos de Reserva$/i });
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });
@@ -169,9 +169,9 @@ describe("TwoFactorSetupDialog: trocar de aparelho (issue 764 CA6)", () => {
   async function fill(user: ReturnType<typeof userEvent.setup>, password: string, code: string) {
     await user.clear(screen.getByLabelText("Senha"));
     await user.type(screen.getByLabelText("Senha"), password);
-    await user.clear(screen.getByLabelText("Código do app ou de reserva"));
-    await user.type(screen.getByLabelText("Código do app ou de reserva"), code);
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.clear(screen.getByLabelText("Código do App ou de Reserva"));
+    await user.type(screen.getByLabelText("Código do App ou de Reserva"), code);
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
   }
 
   it("pede senha e código sem chamar o setup, mostra erros sem fechar, depois QR, chave e código novo, e conclui sem códigos de reserva", async () => {
@@ -180,8 +180,8 @@ describe("TwoFactorSetupDialog: trocar de aparelho (issue 764 CA6)", () => {
     const setupCalls = vi.fn();
     server.use(http.post("/api/v1/auth/two-factor/setup", () => (setupCalls(), err(409, "CONFLICT"))));
     wrap(<TwoFactorSetupDialog open replace onClose={() => {}} onEnabled={onEnabled} />);
-    expect(screen.getByRole("dialog", { name: "Trocar de aparelho" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByRole("dialog", { name: /^Trocar de Aparelho$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     expect(screen.getByText("Preencha a senha e o código.")).toBeInTheDocument();
     await fill(user, "errada", "123456");
     expect(await screen.findByText("Senha incorreta.")).toBeInTheDocument();
@@ -193,19 +193,19 @@ describe("TwoFactorSetupDialog: trocar de aparelho (issue 764 CA6)", () => {
 
     expect(await screen.findByAltText("QR code para o aparelho novo")).toHaveAttribute("src", expect.stringContaining("data:image/png"));
     expect(screen.getByText("NOVO APAR ELHO FAKE")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Etapas" }).textContent).not.toContain("Guardar códigos");
-    expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: /^Etapas$/i }).textContent).not.toContain("Guardar Códigos");
+    expect(screen.getByRole("button", { name: /^Cancelar$/i })).toBeInTheDocument();
     await user.type(screen.getByLabelText(NEW_CODE), "111111");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     expect(await screen.findByText("Código incorreto. Confira o app e tente de novo.")).toBeInTheDocument();
     server.use(http.post("/api/v1/auth/two-factor/replace/confirm", () => err(429, "TOO_MANY_REQUESTS"), { once: true }));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     expect(await screen.findByText(/Muitas tentativas/)).toBeInTheDocument();
     await user.clear(screen.getByLabelText(NEW_CODE));
     await user.type(screen.getByLabelText(NEW_CODE), "123456");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     await waitFor(() => expect(onEnabled).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole("list", { name: "Seus códigos de reserva" })).toBeNull();
+    expect(screen.queryByRole("list", { name: /^Seus Códigos de Reserva$/i })).toBeNull();
     expect(setupCalls).not.toHaveBeenCalled();
   });
 
@@ -215,16 +215,16 @@ describe("TwoFactorSetupDialog: trocar de aparelho (issue 764 CA6)", () => {
     wrap(<TwoFactorSetupDialog open replace onClose={() => {}} onEnabled={() => {}} />);
     await fill(user, "certa", "123456");
     await user.type(await screen.findByLabelText(NEW_CODE), "123456");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     expect(await screen.findByText("O pedido de troca venceu. Confirme a senha e o código de novo.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Código do app ou de reserva")).toHaveValue("");
+    expect(screen.getByLabelText("Código do App ou de Reserva")).toHaveValue("");
 
     server.use(http.post("/api/v1/auth/two-factor/replace", () => err(500, "INTERNAL_ERROR"), { once: true }));
     await fill(user, "certa", "123456");
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await screen.findByRole("button", { name: /^Tentar de Novo$/i }));
     server.use(http.post("/api/v1/auth/two-factor/replace", () => err(403, "FORBIDDEN")));
     await fill(user, "certa", "123456");
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([
@@ -250,11 +250,11 @@ describe("BackupCodesDialog (CA22)", () => {
     const onClose = vi.fn();
     wrap(<BackupCodesDialog open codes={["AAAAABBBBB", "CCCCCDDDDD"]} onClose={onClose} />);
     expect(await screen.findByText("AAAAA-BBBBB")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Fechar$/i })).toBeNull();
     await user.keyboard("{Escape}");
     expect(onClose).not.toHaveBeenCalled();
     await user.click(screen.getByLabelText("Guardei os códigos em lugar seguro"));
-    await user.click(screen.getByRole("button", { name: "Concluir" }));
+    await user.click(screen.getByRole("button", { name: /^Concluir$/i }));
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -275,7 +275,7 @@ describe("BackupCodesDialog (CA22)", () => {
     );
     expect(await screen.findAllByRole("listitem")).toHaveLength(10);
     expect(screen.queryByLabelText("Senha")).toBeNull();
-    expect(screen.queryByLabelText("Código do app ou de reserva")).toBeNull();
+    expect(screen.queryByLabelText("Código do App ou de Reserva")).toBeNull();
     expect(calls).toHaveBeenCalledTimes(1);
     expect(calls).toHaveBeenCalledWith("");
   });
@@ -284,18 +284,18 @@ describe("BackupCodesDialog (CA22)", () => {
     const user = userEvent.setup();
     server.use(http.post("/api/v1/auth/two-factor/backup-codes", () => err(429, "TOO_MANY_REQUESTS")));
     const first = wrap(<BackupCodesDialog open onClose={() => {}} />);
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
     server.use(http.post("/api/v1/auth/two-factor/backup-codes", () => err(500, "INTERNAL_ERROR")));
-    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Tentar de Novo$/i }));
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
     server.use(http.post("/api/v1/auth/two-factor/backup-codes", () => HttpResponse.json({ backupCodes: ["AAAAABBBBB"] })));
-    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await user.click(screen.getByRole("button", { name: /^Tentar de Novo$/i }));
     expect(await screen.findByText("AAAAA-BBBBB")).toBeInTheDocument();
     first.unmount();
 
     server.use(http.post("/api/v1/auth/two-factor/backup-codes", () => err(403, "FORBIDDEN")));
     wrap(<BackupCodesDialog open onClose={() => {}} />);
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("axe a 360 px nos dois temas", async () => {
@@ -304,7 +304,7 @@ describe("BackupCodesDialog (CA22)", () => {
       window.innerWidth = 360;
       server.use(http.post("/api/v1/auth/two-factor/backup-codes", () => HttpResponse.json({ backupCodes: tenCodes })));
       const { unmount } = wrap(<BackupCodesDialog open onClose={() => {}} />);
-      await screen.findByRole("list", { name: "Seus códigos de reserva" });
+      await screen.findByRole("list", { name: /^Seus Códigos de Reserva$/i });
       expect(await axeViolations(document.body)).toEqual([]);
       unmount();
     }
@@ -320,11 +320,11 @@ describe("ReauthDialog (CA23)", () => {
     const onConfirmed = vi.fn();
     wrap(<ReauthDialog open action="FULL_EXPORT" onClose={() => {}} onConfirmed={onConfirmed} />);
     await screen.findByText(/Confirme a sua senha para continuar/);
-    expect(screen.queryByLabelText("Código do app ou de reserva")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(screen.queryByLabelText("Código do App ou de Reserva")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     expect(screen.getByText("Preencha todos os campos.")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Senha"), "certa");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     await waitFor(() => expect(onConfirmed).toHaveBeenCalledWith("token-de-confirmacao"));
   });
 
@@ -340,15 +340,15 @@ describe("ReauthDialog (CA23)", () => {
       }),
     );
     wrap(<ReauthDialog open action="DEACTIVATE_UNIT" onClose={() => {}} onConfirmed={onConfirmed} />);
-    const code = await screen.findByLabelText("Código do app ou de reserva");
+    const code = await screen.findByLabelText("Código do App ou de Reserva");
     await user.type(screen.getByLabelText("Senha"), "errada");
     await user.type(code, "123456");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     expect(await screen.findByText("Senha incorreta.")).toBeInTheDocument();
     expect(body).toEqual({ action: "DEACTIVATE_UNIT", password: "errada", code: "123456" });
     await user.clear(screen.getByLabelText("Senha"));
     await user.type(screen.getByLabelText("Senha"), "certa");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     expect(await screen.findByText("Código incorreto.")).toBeInTheDocument();
     expect(onConfirmed).not.toHaveBeenCalled();
   });
@@ -360,22 +360,22 @@ describe("ReauthDialog (CA23)", () => {
     server.use(http.post("/api/v1/auth/reauth", () => err(429, "TOO_MANY_REQUESTS")));
     const first = wrap(<ReauthDialog open action="FULL_EXPORT" onClose={onClose} onConfirmed={() => {}} />);
     await user.type(await screen.findByLabelText("Senha"), "x");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Muitas tentativas");
     server.use(http.post("/api/v1/auth/reauth", () => err(500, "INTERNAL_ERROR")));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
     first.unmount();
 
     server.use(http.post("/api/v1/auth/reauth", () => err(403, "FORBIDDEN")));
     const second = wrap(<ReauthDialog open action="FULL_EXPORT" onClose={onClose} onConfirmed={() => {}} />);
     await user.type(await screen.findByLabelText("Senha"), "x");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     second.unmount();
 
     wrap(<ReauthDialog open action="FULL_EXPORT" onClose={onClose} onConfirmed={() => {}} />);
-    await user.click(await screen.findByRole("button", { name: "Cancelar" }));
+    await user.click(await screen.findByRole("button", { name: /^Cancelar$/i }));
     expect(onClose).toHaveBeenCalled();
   });
 

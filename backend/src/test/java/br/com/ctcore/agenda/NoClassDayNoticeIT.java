@@ -138,7 +138,7 @@ class NoClassDayNoticeIT extends NoClassDayBase {
 
         UUID again = created(day(14, "Outro", "NOW", s.t().unitId(), s.a()), coord);
         assertThat(delete(again, "?notify=true", coord).getStatus()).isEqualTo(204);
-        List<Map<String, Object>> all = adminJdbc().queryForList("select type, title, target_kind, sent_at, no_class_day_id from announcement where title = 'Aulas de volta'");
+        List<Map<String, Object>> all = adminJdbc().queryForList("select type, title, target_kind, sent_at, no_class_day_id from announcement where title = 'Aulas de Volta'");
         assertThat(all).hasSize(1);
         assertThat(all.get(0).get("type")).isEqualTo("GENERAL");
         assertThat(all.get(0).get("target_kind")).isEqualTo("CLASSES");

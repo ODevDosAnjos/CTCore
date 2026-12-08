@@ -37,7 +37,7 @@ async function setup(initial?: Initial) {
       </MemoryRouter>
     </ThemeProvider>,
   );
-  await screen.findByLabelText(/Nome completo/);
+  await screen.findByLabelText(/Nome completo/i);
 }
 
 const adult: Initial = { unitId: CENTRO, name: "Adulto Novo", birthDate: "1990-01-10", email: "adulto@exemplo.example", phone: "21999990000", postalCode: "01001000", street: "Rua A", number: "10", district: "Centro", city: "Rio", state: "RJ", cpf: NEW_CPF };
@@ -65,7 +65,7 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     const user = userEvent.setup();
     capture();
     await setup();
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     expect((await screen.findAllByText("Campo obrigatório.")).length).toBeGreaterThanOrEqual(5);
     expect(body).toBeUndefined();
     expect(onConfirm).not.toHaveBeenCalled();
@@ -76,7 +76,7 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     capture();
     await setup({ ...adult, state: "" });
     expect(screen.queryByText("Campo obrigatório.")).toBeNull(); // antes de tentar avançar não acusa
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     const estado = screen.getByLabelText("Estado");
     expect(estado).toHaveAttribute("aria-invalid", "true");
     expect(screen.getAllByText("Campo obrigatório.")).toHaveLength(1);
@@ -89,7 +89,7 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     const user = userEvent.setup();
     capture();
     await setup({ ...adult, referral: "INSTAGRAM", emergencyName: "Contato Fictício", emergencyRelationship: "Irmã", emergencyPhone: "21988887777" });
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
     expect(body).toMatchObject({ cpf: NEW_CPF, referral: "INSTAGRAM", emergencyName: "Contato Fictício", emergencyRelationship: "Irmã", emergencyPhone: "21988887777", registeredUnitId: CENTRO });
     expect(body).not.toHaveProperty("guardians");
@@ -100,11 +100,11 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     const user = userEvent.setup();
     capture();
     await setup({ ...adult, emergencyName: "Só o nome" });
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     expect(await screen.findAllByText("Informe nome, parentesco e telefone do contato, ou deixe os três em branco.")).not.toHaveLength(0);
     expect(body).toBeUndefined();
-    await user.clear(screen.getByLabelText("Nome do contato"));
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.clear(screen.getByLabelText("Nome do Contato"));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalled());
     expect(body).toMatchObject({ emergencyName: null, emergencyRelationship: null, emergencyPhone: null });
   });
@@ -116,13 +116,13 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
       if (request.url.includes("/students/lookup")) asked.push(new URL(request.url).searchParams.get("cpf")!);
     });
     await setup();
-    expect(screen.queryByRole("button", { name: "Buscar" })).toBeNull();
-    await user.type(screen.getByLabelText(/CPF do aluno/), NEW_CPF.slice(0, 10));
-    await user.type(screen.getByLabelText(/CPF do aluno/), "0"); // 11 dígitos, dígito verificador errado
+    expect(screen.queryByRole("button", { name: /^Buscar$/i })).toBeNull();
+    await user.type(screen.getByLabelText(/CPF do aluno/i), NEW_CPF.slice(0, 10));
+    await user.type(screen.getByLabelText(/CPF do aluno/i), "0"); // 11 dígitos, dígito verificador errado
     expect(asked).toEqual([]);
-    await user.clear(screen.getByLabelText(/CPF do aluno/));
-    await user.type(screen.getByLabelText(/CPF do aluno/), NEW_CPF);
-    expect(await screen.findByText("CPF novo")).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(/CPF do aluno/i));
+    await user.type(screen.getByLabelText(/CPF do aluno/i), NEW_CPF);
+    expect(await screen.findByText("CPF Novo")).toBeInTheDocument();
     expect(asked).toEqual([NEW_CPF]);
     server.events.removeAllListeners();
   });
@@ -130,16 +130,16 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
   it("CA7: CPF existente mostra só nome e situação, esconde o cadastro e confirma; CPF novo mantém o cadastro", async () => {
     const user = userEvent.setup();
     await setup();
-    await user.type(screen.getByLabelText(/CPF do aluno/), NEW_CPF);
-    expect(await screen.findByText("CPF novo")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Nome completo/)).toBeInTheDocument();
-    await user.clear(screen.getByLabelText(/CPF do aluno/));
-    await user.type(screen.getByLabelText(/CPF do aluno/), ADULT_CPF);
+    await user.type(screen.getByLabelText(/CPF do aluno/i), NEW_CPF);
+    expect(await screen.findByText("CPF Novo")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Nome completo/i)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(/CPF do aluno/i));
+    await user.type(screen.getByLabelText(/CPF do aluno/i), ADULT_CPF);
     expect(await screen.findByText("Aluno Adulto Fictício")).toBeInTheDocument();
-    expect(screen.getByText("Aluno encontrado", { selector: ".sr-only" })).toBeInTheDocument();
-    expect(screen.getByText("Matrícula nova")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Nome completo/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "É este aluno, continuar" }));
+    expect(screen.getByText("Aluno Encontrado", { selector: ".sr-only" })).toBeInTheDocument();
+    expect(screen.getByText("Matrícula Nova")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Nome completo/i)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^É Este Aluno, Continuar$/i }));
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ name: "Aluno Adulto Fictício" }));
   });
 
@@ -151,11 +151,11 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
       ),
     );
     await setup();
-    await user.type(screen.getByLabelText(/CPF do aluno/), ADULT_CPF);
-    await user.click(await screen.findByRole("button", { name: "Continuar matrícula" }));
+    await user.type(screen.getByLabelText(/CPF do aluno/i), ADULT_CPF);
+    await user.click(await screen.findByRole("button", { name: /^Continuar matrícula$/i }));
     expect(onConfirm).toHaveBeenLastCalledWith(expect.objectContaining({ draftStep: "SUMMARY" }));
-    expect(screen.queryByRole("button", { name: "É este aluno, continuar" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Começar de novo" }));
+    expect(screen.queryByRole("button", { name: /^É Este Aluno, Continuar$/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Começar de novo$/i }));
     expect(onConfirm).toHaveBeenLastCalledWith(expect.objectContaining({ draftStep: null }), false, true);
   });
 
@@ -163,7 +163,7 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     const user = userEvent.setup();
     server.use(http.post("/api/v1/students", () => HttpResponse.json({ code: "VALIDATION", message: "x", fields: [{ field: "state", message: "Estado inválido." }] }, { status: 400 })));
     await setup(adult);
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     expect(await screen.findByText("Estado inválido.")).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Estado"), "SP");
     expect(screen.queryByText("Estado inválido.")).toBeNull();
@@ -175,10 +175,10 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     URL.revokeObjectURL = vi.fn();
     HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn() })) as never;
     await setup(adult);
-    await user.upload(screen.getByLabelText("Arquivo da foto"), new File(["x"], "foto.png", { type: "image/png" }));
-    expect(await screen.findByRole("slider", { name: "Ampliação" })).toBeInTheDocument();
-    expect(screen.queryByRole("slider", { name: "Posição horizontal" })).toBeNull();
-    expect(screen.queryByRole("slider", { name: "Posição vertical" })).toBeNull();
+    await user.upload(screen.getByLabelText("Arquivo da Foto"), new File(["x"], "foto.png", { type: "image/png" }));
+    expect(await screen.findByRole("slider", { name: /^Ampliação$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: /^Posição Horizontal$/i })).toBeNull();
+    expect(screen.queryByRole("slider", { name: /^Posição Vertical$/i })).toBeNull();
   });
 
   it("CA5 (item 659): a foto escolhida vai com o cadastro e não avisa falha quando o envio dá certo", async () => {
@@ -186,7 +186,7 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     capture();
     photo.mockResolvedValue({ ...created, photoUrl: "/foto.png" });
     await setup({ ...adult, photo: new Blob(["x"], { type: "image/png" }) });
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ id: created.id, photoUrl: "/foto.png" }), false));
     expect(photo).toHaveBeenCalledWith(created.id, expect.any(Blob));
   });
@@ -195,9 +195,9 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     const user = userEvent.setup();
     capture();
     await setup();
-    await user.type(screen.getByLabelText(/CPF do aluno/), ADULT_CPF);
+    await user.type(screen.getByLabelText(/CPF do aluno/i), ADULT_CPF);
     expect(await screen.findByText("Aluno Adulto Fictício")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     expect(body).toBeUndefined();
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ name: "Aluno Adulto Fictício" }));
   });
@@ -213,14 +213,14 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
       ),
     );
     await setup({ ...adult, cpf: "", birthDate: "2018-04-05", name: "Criança Igual" });
-    await user.type(screen.getByLabelText("Nome do responsável"), "Mãe Fictícia");
-    await user.type(screen.getByLabelText("CPF do responsável"), NEW_CPF);
-    await user.type(screen.getByLabelText("E-mail do responsável"), "mae@exemplo.example");
-    await user.type(screen.getByLabelText("Celular do responsável"), "21999990000");
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
-    expect(await screen.findByText(/Já existe um aluno chamado Criança Igual/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cadastrar mesmo assim" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Usar o aluno existente" }));
+    await user.type(screen.getByLabelText("Nome do Responsável"), "Mãe Fictícia");
+    await user.type(screen.getByLabelText("CPF do Responsável"), NEW_CPF);
+    await user.type(screen.getByLabelText("E-mail do Responsável"), "mae@exemplo.example");
+    await user.type(screen.getByLabelText("Celular do Responsável"), "21999990000");
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
+    expect(await screen.findByText(/Já existe Criança Igual com esta data de nascimento/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Cadastrar Mesmo Assim$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Usar o Aluno Existente$/i }));
     expect(await screen.findByText("Criança Igual")).toBeInTheDocument();
   });
 
@@ -229,9 +229,9 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     capture();
     photo.mockRejectedValue(new Error("falhou"));
     await setup({ ...adult, photo: new Blob(["x"], { type: "image/png" }) });
-    await user.upload(screen.getByLabelText("Arquivo da foto"), new File(["x"], "doc.pdf", { type: "application/pdf" }));
+    await user.upload(screen.getByLabelText("Arquivo da Foto"), new File(["x"], "doc.pdf", { type: "application/pdf" }));
     expect(await screen.findByText("Use uma imagem PNG, JPG ou WebP.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ id: created.id }), true));
     expect(photo).toHaveBeenCalledWith(created.id, expect.any(Blob));
   });
@@ -240,29 +240,29 @@ describe("etapa 1 do assistente: cadastro completo (RF-MAT-01, RN-ALU-06)", () =
     const user = userEvent.setup();
     await setup({ ...adult, cpf: "", birthDate: "2018-04-05" });
     expect(screen.getByText("Menor de idade: vincule ao menos um responsável.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
-    expect(screen.getByLabelText(/CPF do aluno \(opcional para menor\)/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Nome do responsável"), "Mãe Fictícia");
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Continuar$/i })).toBeDisabled();
+    expect(screen.getByLabelText(/CPF do aluno \(opcional para menor\)/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Nome do Responsável"), "Mãe Fictícia");
+    expect(screen.getByRole("button", { name: /^Continuar$/i })).toBeEnabled();
     expect(screen.queryByText("Menor de idade: vincule ao menos um responsável.")).toBeNull();
-    await user.type(screen.getByLabelText("CPF do responsável"), ADULT_CPF);
+    await user.type(screen.getByLabelText("CPF do Responsável"), ADULT_CPF);
     expect(screen.getByText("CPF ***.982.***-25")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Adicionar segundo responsável" }));
-    expect(screen.getAllByLabelText("Nome do responsável")).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: "Adicionar segundo responsável" })).toBeNull();
-    const [first, second] = screen.getAllByRole("checkbox", { name: "Responsável financeira" });
+    await user.click(screen.getByRole("button", { name: /^Adicionar Segundo Responsável$/i }));
+    expect(screen.getAllByLabelText("Nome do Responsável")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /^Adicionar Segundo Responsável$/i })).toBeNull();
+    const [first, second] = screen.getAllByRole("checkbox", { name: /^Responsável Financeira$/i });
     expect(first).toBeChecked();
     await user.click(second);
     expect(second).toBeChecked();
     expect(first).not.toBeChecked();
-    await user.click(screen.getByRole("button", { name: "Remover responsável" }));
-    expect(screen.getAllByLabelText("Nome do responsável")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: /^Remover Responsável$/i }));
+    expect(screen.getAllByLabelText("Nome do Responsável")).toHaveLength(1);
   });
 
   it("Cancelar volta à lista", async () => {
     const user = userEvent.setup();
     await setup();
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
     expect(onCancel).toHaveBeenCalled();
   });
 });

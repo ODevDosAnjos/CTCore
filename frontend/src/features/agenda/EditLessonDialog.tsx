@@ -101,7 +101,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
             <Button type="button" variant="outline" className="min-h-11" onClick={onClose} disabled={busy}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" form={formId} className="min-h-11" loading={busy}>
+            <Button type="submit" form={formId} className="min-h-11" loading={busy} aria-label={following && lesson.followingCount > 1 ? undefined : t("agenda.edit.saveLabel")}>
               {busy ? t("agenda.edit.saving") : following && lesson.followingCount > 1 ? t("agenda.edit.saveFollowing", { count: lesson.followingCount }) : t("agenda.edit.save")}
             </Button>
           </>

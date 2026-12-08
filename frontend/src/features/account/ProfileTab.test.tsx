@@ -39,7 +39,7 @@ async function open(email = "a@b.c") {
       </MemoryRouter>
     </ThemeProvider>,
   );
-  await screen.findByRole("heading", { name: "Meus vínculos" });
+  await screen.findByRole("heading", { name: "Meus Vínculos" });
   return view;
 }
 
@@ -50,7 +50,7 @@ describe("ProfileTab (#763 CA6, CA7)", () => {
   it("mostra os dados preenchidos acima de Meus vínculos; salva, avisa e atualiza o topo", async () => {
     const user = userEvent.setup();
     await open();
-    expect(within(screen.getByRole("tabpanel")).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Foto", "Seus dados", "Meus vínculos"]);
+    expect(within(screen.getByRole("tabpanel")).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Foto", "Seus Dados", "Meus Vínculos"]);
     const name = screen.getByRole("textbox", { name: /^Nome/ });
     expect(name).toHaveValue("Ana");
     expect(screen.getByRole("textbox", { name: "Telefone/WhatsApp" })).toHaveValue("");
@@ -92,16 +92,16 @@ describe("ProfileTab (#763 CA6, CA7)", () => {
     const user = userEvent.setup();
     await open();
     expect(header().querySelector("img[src^='data:']")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Remover foto" })).not.toBeInTheDocument();
-    await user.upload(screen.getByLabelText("Arquivo da foto"), png());
-    await user.click(screen.getByRole("button", { name: "Cortar a foto" }));
+    expect(screen.queryByRole("button", { name: "Remover Foto" })).not.toBeInTheDocument();
+    await user.upload(screen.getByLabelText("Arquivo da Foto"), png());
+    await user.click(screen.getByRole("button", { name: "Cortar a Foto" }));
     expect(await screen.findByText("Foto salva.")).toBeInTheDocument();
     expect(header().querySelector("img[src^='data:']")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Trocar foto" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Remover foto" }));
+    expect(screen.getByRole("button", { name: "Trocar Foto" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remover Foto" }));
     expect(await screen.findByText("Foto removida.")).toBeInTheDocument();
     expect(header().querySelector("img[src^='data:']")).toBeNull();
-    expect(screen.getByRole("button", { name: "Enviar foto" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enviar Foto" })).toBeInTheDocument();
   });
 
   it("durante o envio os botões ficam desabilitados; 422 do arquivo vira aviso", async () => {
@@ -115,12 +115,12 @@ describe("ProfileTab (#763 CA6, CA7)", () => {
         return HttpResponse.json({ code: "UNPROCESSABLE", fields: [{ field: "file", message: "x" }] }, { status: 422 });
       }),
     );
-    await user.upload(screen.getByLabelText("Arquivo da foto"), png());
-    await user.click(screen.getByRole("button", { name: "Cortar a foto" }));
-    expect(screen.getByRole("button", { name: "Enviar foto" })).toBeDisabled();
+    await user.upload(screen.getByLabelText("Arquivo da Foto"), png());
+    await user.click(screen.getByRole("button", { name: "Cortar a Foto" }));
+    expect(screen.getByRole("button", { name: "Enviar Foto" })).toBeDisabled();
     release();
     expect(await screen.findByText(/A foto não foi aceita/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Enviar foto" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Enviar Foto" })).toBeEnabled();
   });
 
   it.each([
@@ -128,15 +128,15 @@ describe("ProfileTab (#763 CA6, CA7)", () => {
     [new File([new Uint8Array(5 * 1024 * 1024 + 1)], "foto.png", { type: "image/png" }), "A foto precisa ter até 5 MB."],
   ])("arquivo recusado antes do corte (%#)", async (file, text) => {
     await open();
-    await userEvent.setup({ applyAccept: false }).upload(screen.getByLabelText("Arquivo da foto"), file);
+    await userEvent.setup({ applyAccept: false }).upload(screen.getByLabelText("Arquivo da Foto"), file);
     expect(await screen.findByText(text)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cortar a foto" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cortar a Foto" })).not.toBeInTheDocument();
   });
 
   it("no portal o Perfil é só Meus vínculos", async () => {
     await open("aluno@exemplo.com");
-    expect(within(screen.getByRole("tabpanel")).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Meus vínculos"]);
-    expect(screen.queryByLabelText("Arquivo da foto")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("tabpanel")).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Meus Vínculos"]);
+    expect(screen.queryByLabelText("Arquivo da Foto")).not.toBeInTheDocument();
   });
 
   it.each([false, true])("sem violações no axe (escuro: %s)", async (dark) => {

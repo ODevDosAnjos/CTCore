@@ -7,7 +7,7 @@ test("@critical login com duas etapas: senha, segundo passo, código e área", a
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
 
-  await expect(page.getByRole("heading", { name: "Duas etapas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Duas Etapas" })).toBeVisible();
   await page.getByLabel("Código").fill("000000");
   await expect(page.getByRole("alert")).toContainText("Código incorreto");
 
@@ -27,31 +27,31 @@ test("@critical exigir duas etapas dos Administradores: o Coordenador liga e o A
   await login("ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await nav.getByText("Configurações", { exact: true }).click();
-  await nav.getByRole("link", { name: "Dados e segurança" }).click();
+  await nav.getByRole("link", { name: "Dados e Segurança" }).click();
   await expect(page).toHaveURL(/\/configuracoes\/dados-e-seguranca$/);
   await expect(nav).toBeVisible();
-  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Dados e segurança" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Duas etapas", selected: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Dados e Segurança" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Duas Etapas", selected: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Auditoria" })).toHaveCount(0);
 
-  const required = page.getByRole("switch", { name: "Exigir duas etapas dos Administradores" });
+  const required = page.getByRole("switch", { name: "Exigir Duas Etapas dos Administradores" });
   await required.click();
-  await page.getByRole("dialog").getByRole("button", { name: "Exigir duas etapas" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Exigir Duas Etapas" }).click();
   await expect(required).toBeChecked();
 
-  await page.getByRole("banner").getByRole("button", { name: /Menu da conta/ }).click();
-  await page.getByRole("menuitem", { name: "Sair da conta" }).click();
+  await page.getByRole("banner").getByRole("button", { name: /Menu da conta/i }).click();
+  await page.getByRole("menuitem", { name: "Sair da Conta" }).click();
   await expect(page).toHaveURL(/\/entrar$/);
   await login("admin@exemplo.com");
 
   await expect(page.getByRole("heading", { name: "Ative as duas etapas para continuar" })).toBeVisible();
   await expect(page.getByText("A sua organização exige a verificação em duas etapas dos Administradores.")).toBeVisible();
   await expect(nav).toHaveCount(0);
-  await page.getByRole("button", { name: "Ativar duas etapas" }).click();
+  await page.getByRole("button", { name: "Ativar Duas Etapas" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("button", { name: "Agora não" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Agora Não" })).toHaveCount(0);
   await dialog.getByLabel("Digite o código de 6 números que aparece no app").fill("123456");
   await dialog.getByRole("button", { name: "Confirmar" }).click();
   await dialog.getByLabel("Guardei os códigos em lugar seguro").check();
@@ -68,8 +68,8 @@ test("Segurança: contagem de códigos de reserva e troca de aparelho, também a
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.getByLabel("Código").fill("123456");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await page.getByRole("button", { name: /Menu da conta/ }).click();
-  await page.getByRole("menuitem", { name: "Minha conta" }).click();
+  await page.getByRole("button", { name: /Menu da conta/i }).click();
+  await page.getByRole("menuitem", { name: "Minha Conta" }).click();
   const main = page.getByRole("main");
   await main.getByRole("tab", { name: "Segurança" }).click();
   await expect(page.getByRole("banner").first()).toBeVisible();
@@ -78,10 +78,10 @@ test("Segurança: contagem de códigos de reserva e troca de aparelho, também a
   await page.setViewportSize({ width: 360, height: 800 });
   const noScroll = () => page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
   expect(await noScroll()).toBeLessThanOrEqual(0);
-  await main.getByRole("button", { name: "Trocar de aparelho" }).click();
-  const dialog = page.getByRole("dialog", { name: "Trocar de aparelho" });
+  await main.getByRole("button", { name: "Trocar de Aparelho" }).click();
+  const dialog = page.getByRole("dialog", { name: "Trocar de Aparelho" });
   await dialog.getByLabel("Senha").fill("segredo123");
-  await dialog.getByLabel("Código do app ou de reserva").fill("RESERVA001");
+  await dialog.getByLabel("Código do App ou de Reserva").fill("RESERVA001");
   await dialog.getByRole("button", { name: "Continuar" }).click();
   await expect(dialog.getByAltText("QR code para o aparelho novo")).toBeVisible();
   expect(await noScroll()).toBeLessThanOrEqual(0);

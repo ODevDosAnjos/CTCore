@@ -27,15 +27,15 @@ test.describe("financeiro do portal a 360 px", () => {
       await login(page, "familia@exemplo.com");
       await page.getByRole("link", { name: "Financeiro", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Financeiro", level: 1 })).toBeVisible();
-      await expect(page.getByText("Nenhuma cobrança em aberto")).toBeVisible();
-      await expect(page.getByRole("region", { name: "Débito automático" })).toHaveCount(0);
-      await expect(page.getByRole("region", { name: "Recibos por e-mail" })).toContainText("familia@exemplo.com");
+      await expect(page.getByRole("heading", { name: "Nenhuma Cobrança em Aberto" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Débito Automático" })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Recibos por E-mail" })).toContainText("familia@exemplo.com");
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
 
       await page.getByRole("group", { name: "Aluno" }).getByRole("button", { name: "Filho Fictício Dois" }).click();
       await expect(page).toHaveURL(/aluno=/);
-      const open = page.getByRole("region", { name: "Em aberto" });
+      const open = page.getByRole("region", { name: "Em Aberto" });
       await expect(open.getByText("Kimono", { exact: true })).toBeVisible();
       await expect(open.getByText("Composição")).toHaveCount(0);
       await open.getByRole("checkbox", { name: "Selecionar Mensalidade de Judô" }).check();
@@ -45,8 +45,8 @@ test.describe("financeiro do portal a 360 px", () => {
       expect(await violations(page)).toEqual([]);
 
       await expect(open.getByRole("button", { name: /^Pagar R\$/ })).toHaveCount(0);
-      await open.getByRole("button", { name: "Enviar comprovante de Pix" }).click();
-      const dialog = page.getByRole("dialog", { name: "Pix na chave da unidade" });
+      await open.getByRole("button", { name: "Enviar Comprovante de Pix" }).click();
+      const dialog = page.getByRole("dialog", { name: "Pix na Chave da Unidade" });
       await expect(dialog.getByText("pix@alfa.example")).toBeVisible();
       await expect(dialog.getByText(/R\$\s80,00/).first()).toBeVisible();
       expect(await violations(page)).toEqual([]);
@@ -54,7 +54,7 @@ test.describe("financeiro do portal a 360 px", () => {
       await dialog.getByRole("button", { name: "Enviar comprovante" }).click();
       await expect(page.getByText("Comprovante enviado. A cobrança ficou em conferência.")).toBeVisible();
       await expect(dialog).toBeHidden();
-      await expect(open.getByText("Em conferência")).toHaveCount(2);
+      await expect(open.getByText("Em Conferência")).toHaveCount(2);
       await expect(open.getByRole("button", { name: /^Pagar R\$/ })).toHaveCount(0);
 
       const history = page.getByRole("region", { name: "Histórico" });
@@ -66,7 +66,7 @@ test.describe("financeiro do portal a 360 px", () => {
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
 
-      await page.getByRole("group", { name: "Aluno" }).getByRole("button", { name: "Toda a família" }).click();
+      await page.getByRole("group", { name: "Aluno" }).getByRole("button", { name: "Toda a Família" }).click();
       await expect(page).toHaveURL(/visao=familia/);
       await expect(page.getByText(/R\$\s80,00 em aberto/)).toBeVisible();
       await expect(page.getByRole("region", { name: "Histórico" })).toHaveCount(0);
@@ -82,9 +82,9 @@ test.describe("financeiro do portal a 360 px", () => {
     await expect(page.getByRole("heading", { name: /^Olá/, level: 1 })).toBeVisible();
     await expect(page.getByText("Vencida", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Pagar / })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Fale com a academia" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Fale com a Academia" })).toBeVisible();
     await expect(page.getByRole("region", { name: /^(Histórico e recibos|Recibos)$/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Débito automático" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Débito Automático" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Agenda", exact: true })).toHaveCount(0);
     expect(await noOverflow(page)).toBe(true);
     expect(await violations(page)).toEqual([]);
@@ -100,7 +100,7 @@ test.describe("financeiro do portal a 1024 px", () => {
       await login(page, "familia@exemplo.com");
       await page.getByRole("link", { name: "Financeiro", exact: true }).click();
       await page.getByRole("group", { name: "Aluno" }).getByRole("button", { name: "Filho Fictício Dois" }).click();
-      await expect(page.getByRole("region", { name: "Em aberto" }).getByText("Kimono", { exact: true })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Em Aberto" }).getByText("Kimono", { exact: true })).toBeVisible();
       await expect(page.getByRole("region", { name: "Histórico" })).toBeVisible();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);

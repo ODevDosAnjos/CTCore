@@ -20,7 +20,7 @@ describe("groupLevels (issue 633 D4, CA10)", () => {
     ]);
   });
 
-  it("sem sobreposição ou sem faixas da organização, vai para 'Sem faixa etária'; só idade máxima conta de 0", () => {
+  it("sem sobreposição ou sem faixas da organização, vai para 'Sem Faixa Etária'; só idade máxima conta de 0", () => {
     expect(shape([lv(0, 2), lv(null, 10)])).toEqual([
       ["Infantil", [1]],
       [null, [0]],

@@ -40,19 +40,19 @@ function setup(role: string, reachable: () => Response | Promise<Response>) {
 }
 const two = (allUnits: boolean) => () => HttpResponse.json({ allUnits, units: [unit(A, "Unidade A"), unit(B, "Unidade B")] });
 // A barra tem a versão do desktop e a do celular no DOM (o CSS esconde uma delas); a primeira é a do desktop.
-const switcher = async () => (await screen.findAllByRole("button", { name: /^Unidade ativa/ }))[0];
+const switcher = async () => (await screen.findAllByRole("button", { name: /^Unidade ativa/i }))[0];
 const open = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await switcher());
-  return screen.getByRole("list", { name: "Unidade ativa" });
+  return screen.getByRole("list", { name: /^Unidade Ativa$/i });
 };
 const names = (list: HTMLElement) => within(list).getAllByRole("button").map((o) => o.textContent);
 
 describe("seletor de unidade (RF-ORG-05)", () => {
   it("D6 / CA8: com uma unidade é só rótulo, sem botão nem lista; com duas há botão", async () => {
     const one = setup("ADMINISTRATOR", () => HttpResponse.json({ allUnits: false, units: [unit(A, "Unidade A")] }));
-    expect((await screen.findAllByRole("group", { name: "Unidade ativa: Unidade A" })).length).toBeGreaterThan(0);
-    expect(screen.queryByText("Unidade: Unidade A")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Unidade ativa/ })).not.toBeInTheDocument();
+    expect((await screen.findAllByRole("group", { name: /^Unidade ativa: Unidade A$/i })).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Unidade: Unidade A$/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Unidade ativa/i })).not.toBeInTheDocument();
     one.unmount();
     setup("ADMINISTRATOR", two(false));
     expect(await switcher()).toBeInTheDocument();
@@ -62,7 +62,7 @@ describe("seletor de unidade (RF-ORG-05)", () => {
     const user = userEvent.setup();
     const coordinator = setup("COORDINATOR", two(true));
     const list = await open(user);
-    expect(names(list)).toEqual(["Todas as unidadesSó consulta", "Unidade A", "Unidade B"]);
+    expect(names(list)).toEqual(["Todas as UnidadesSó Consulta", "Unidade A", "Unidade B"]);
     expect(within(list).getAllByRole("button")[0]).toHaveAttribute("aria-current", "true");
     expect(screen.queryByText(/todas as unidades, só para consulta/)).not.toBeInTheDocument();
     coordinator.unmount();
@@ -79,7 +79,7 @@ describe("seletor de unidade (RF-ORG-05)", () => {
       return within(list).getAllByRole("button").findIndex((o) => o.getAttribute("aria-current") === "true");
     };
     const first = setup("COORDINATOR", two(true));
-    await user.click(within(await open(user)).getByRole("button", { name: "Unidade B" }));
+    await user.click(within(await open(user)).getByRole("button", { name: /^Unidade B$/i }));
     expect(localStorage.getItem(KEY)).toBe(B);
     first.unmount();
     const second = setup("COORDINATOR", two(true));
@@ -98,19 +98,19 @@ describe("seletor de unidade (RF-ORG-05)", () => {
   it("CA9: carregando e erro com Tentar de novo sem derrubar a página; 403 sem seletor", async () => {
     const user = userEvent.setup();
     const loading = setup("COORDINATOR", () => new Promise<Response>(() => {}));
-    expect((await screen.findAllByText("Carregando unidades..."))[0]).toBeInTheDocument();
+    expect((await screen.findAllByText("Carregando unidades…"))[0]).toBeInTheDocument();
     loading.unmount();
     let fail = true;
     const failing = setup("COORDINATOR", () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : two(true)()));
     expect((await screen.findAllByText("Não foi possível carregar as unidades."))[0]).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Início", hidden: true })[0]).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /^Início$/i, hidden: true })[0]).toBeInTheDocument();
     fail = false;
-    await user.click(screen.getAllByRole("button", { name: "Tentar de novo" })[0]);
+    await user.click(screen.getAllByRole("button", { name: /^Tentar de Novo$/i })[0]);
     expect(await switcher()).toBeInTheDocument();
     failing.unmount();
     setup("COORDINATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    await screen.findAllByRole("link", { name: "Início", hidden: true });
-    expect(screen.queryByRole("button", { name: /^Unidade ativa/ })).not.toBeInTheDocument();
+    await screen.findAllByRole("link", { name: /^Início$/i, hidden: true });
+    expect(screen.queryByRole("button", { name: /^Unidade ativa/i })).not.toBeInTheDocument();
   });
 
   it.each([

@@ -86,16 +86,16 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   await expect(panel.getByText("Jiu-Jitsu Adulto · Unidade Centro")).toBeVisible();
 
   await panel.getByRole("tab", { name: "Matrícula" }).click();
-  await panel.getByRole("button", { name: "Trocar turma" }).click();
-  const classDialog = page.getByRole("dialog", { name: "Trocar turma" });
+  await panel.getByRole("button", { name: "Trocar Turma" }).click();
+  const classDialog = page.getByRole("dialog", { name: "Trocar Turma" });
   await expect(classDialog.getByText(/A troca vale agora/)).toBeVisible();
-  await pick(classDialog.getByLabel("Nova turma principal"), "Jiu-Jitsu · Ter 19h");
-  await classDialog.getByRole("button", { name: "Trocar turma" }).click();
+  await pick(classDialog.getByLabel("Nova Turma Principal"), "Jiu-Jitsu · Ter 19h");
+  await classDialog.getByRole("button", { name: "Trocar Turma" }).click();
   await expect(classDialog).toHaveCount(0);
   await expect(panel.getByText("Jiu-Jitsu · Ter 19h")).toBeVisible();
 
   await panel.getByRole("button", { name: "Transferir" }).click();
-  const transfer = page.getByRole("dialog", { name: "Transferir modalidade" });
+  const transfer = page.getByRole("dialog", { name: "Transferir Modalidade" });
   await transfer.getByLabel("Para").selectOption({ label: "Unidade Leste" });
   await pick(transfer.getByLabel(/^Turma principal na/), "Jiu-Jitsu · Qui 19h");
   await pick(transfer.getByLabel(/^Plano na/), "Jiu-Jitsu · Livre");
@@ -136,45 +136,45 @@ test("@critical Coordenador conclui a nova matrícula em quatro etapas", async (
   // Issue 788 (CA10): no celular, onde a trilha não aparece, a seta leva a Alunos.
   await expect(page.getByRole("banner").getByRole("link", { name: "Voltar", exact: true })).toHaveAttribute("href", "/alunos");
   await noOverflow();
-  await expect(page.getByRole("status").filter({ hasText: "Carregando unidades..." })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Carregando unidades…" })).toHaveCount(0);
   await noOverflow();
   // R1 (item 659): sem "Buscar"; o CPF completo é conferido sozinho.
   await expect(page.locator("#conteudo").getByRole("button", { name: "Buscar", exact: true })).toHaveCount(0);
-  await page.getByLabel("CPF do aluno").fill(CPF_ADULTO);
-  await expect(page.getByText("Matrícula nova")).toBeVisible();
-  await page.getByRole("button", { name: "É este aluno, continuar" }).click();
+  await page.getByLabel("CPF do Aluno").fill(CPF_ADULTO);
+  await expect(page.getByText("Matrícula Nova")).toBeVisible();
+  await page.getByRole("button", { name: "É Este Aluno, Continuar" }).click();
 
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
   await noOverflow();
   await page.getByLabel("Unidade", { exact: true }).selectOption({ label: "Unidade Centro" });
   await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
   // CA7 (item 659, RN-MAT-23): o adulto vê a turma infantil desabilitada, com o motivo, e não pode escolhê-la; sem estourar a 360 px.
-  const infantil = page.getByLabel("Turma principal").locator("option", { hasText: "Infantil" });
+  const infantil = page.getByLabel("Turma Principal").locator("option", { hasText: "Infantil" });
   await expect(infantil).toBeDisabled();
   await expect(infantil).toContainText("fora da faixa etária");
   await noOverflow();
-  await pick(page.getByLabel("Turma principal"), "Jiu-Jitsu Adulto");
+  await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
   await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
   // Issue 647: o benefício respeita os limites (percentual até 100, desconto até o valor do plano) e sai sem deixar rastro.
-  await page.getByLabel("Benefício (opcional)").selectOption({ label: "Bolsa em porcentagem" });
+  await page.getByLabel("Benefício (Opcional)").selectOption({ label: "Bolsa em Porcentagem" });
   await page.getByLabel(/Porcentagem/).fill("999");
   await expect(page.getByLabel(/Porcentagem/)).toHaveValue("99");
-  await page.getByLabel("Benefício (opcional)").selectOption({ label: "Desconto em valor" });
-  await page.getByLabel("Valor do desconto").pressSequentially("20001");
-  await expect(page.getByLabel("Valor do desconto")).toHaveValue("R$ 20,00");
-  await page.getByLabel("Benefício (opcional)").selectOption({ label: "Nenhum" });
+  await page.getByLabel("Benefício (Opcional)").selectOption({ label: "Desconto em Valor" });
+  await page.getByLabel("Valor do Desconto").pressSequentially("20001");
+  await expect(page.getByLabel("Valor do Desconto")).toHaveValue("R$ 20,00");
+  await page.getByLabel("Benefício (Opcional)").selectOption({ label: "Nenhum" });
   await page.getByRole("button", { name: "Continuar" }).click();
 
   // CA14 (item 659): sem a etapa Vencimento, Continuar leva direto ao Resumo.
   await expect(page.getByText(/Etapa 3 de 4 · Resumo/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Termo de matrícula" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Termo de Matrícula" })).toBeVisible();
   await expect(page.getByRole("table").getByText("R$ 200,00").first()).toBeVisible();
   await noOverflow();
-  await page.getByRole("button", { name: "Concluir matrícula" }).click();
+  await page.getByRole("button", { name: "Concluir Matrícula" }).click();
 
   await expect(page.getByRole("heading", { name: /está matriculado/ })).toBeVisible();
   await noOverflow();
-  await expect(page.getByRole("button", { name: "Registrar pagamento", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Registrar Pagamento", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Abrir ficha de" }).click();
   await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -199,21 +199,21 @@ test("@critical Matrícula com primeira cobrança", async ({ page }) => {
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
   await page.getByLabel("Unidade", { exact: true }).selectOption({ label: "Unidade Centro" });
   await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
-  await pick(page.getByLabel("Turma principal"), "Jiu-Jitsu Adulto");
+  await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
   await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByText(/Etapa 3 de 4/)).toBeVisible();
-  await expect(page.getByRole("table").getByText("Taxa de matrícula")).toBeVisible();
-  await page.getByRole("button", { name: "Concluir matrícula" }).click();
+  await expect(page.getByRole("table").getByText("Taxa de Matrícula")).toBeVisible();
+  await page.getByRole("button", { name: "Concluir Matrícula" }).click();
 
-  const charges = page.getByRole("region", { name: "Registrar pagamento agora" });
+  const charges = page.getByRole("region", { name: "Registrar Pagamento Agora" });
   await expect(charges.getByText("Mensalidade: R$ 200,00")).toBeVisible();
   await expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
-  await charges.getByRole("button", { name: "Registrar pagamento" }).click();
-  const dialog = page.getByRole("dialog", { name: "Registrar pagamento" });
+  await charges.getByRole("button", { name: "Registrar Pagamento" }).click();
+  const dialog = page.getByRole("dialog", { name: "Registrar Pagamento" });
   await dialog.getByRole("radio", { name: "Dinheiro" }).check();
-  await dialog.getByRole("button", { name: "Registrar pagamento" }).click();
-  await expect(dialog.getByText("Recibo número 1")).toBeVisible();
+  await dialog.getByRole("button", { name: "Registrar Pagamento" }).click();
+  await expect(dialog.getByText("Recibo Número 1")).toBeVisible();
   await expect(dialog.getByText(/Código de conferência: [A-Z0-9]{16}/)).toBeVisible();
   await dialog.getByRole("button", { name: "Fechar" }).first().click();
   await expect(charges.getByText(/Recibo nº 1/)).toBeVisible();
@@ -239,23 +239,23 @@ test("@critical Matrícula interrompida volta na mesma etapa, com os mesmos dado
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
   await page.getByLabel("Unidade", { exact: true }).selectOption({ label: "Unidade Centro" });
   await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
-  await pick(page.getByLabel("Turma principal"), "Jiu-Jitsu Adulto");
+  await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
   await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
   await expect.poll(async () => (await draftOf(page, ALUNO_ADULTO))?.data.modalities?.[0]?.planId).toBe(PLANO_LIVRE);
   await reopen();
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
-  await expect(page.getByLabel("Turma principal")).toHaveValue(TURMA_ADULTO);
+  await expect(page.getByLabel("Turma Principal")).toHaveValue(TURMA_ADULTO);
   await expect(page.getByLabel("Plano", { exact: true })).toHaveValue(PLANO_LIVRE);
 
-  // Resumo: retomado pela busca do CPF, com "Continuar matrícula".
+  // Resumo: retomado pela busca do CPF, com "Continuar Matrícula".
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByText(/Etapa 3 de 4 · Resumo/)).toBeVisible();
   await expect.poll(async () => (await draftOf(page, ALUNO_ADULTO))?.step).toBe("SUMMARY");
   await open(page, "/alunos");
   await expect(page.getByRole("heading", { name: "Alunos", level: 1 })).toBeVisible();
   await open(page, "/alunos/nova-matricula");
-  await page.getByLabel("CPF do aluno").fill(CPF_ADULTO);
-  await page.getByRole("button", { name: "Continuar matrícula" }).click();
+  await page.getByLabel("CPF do Aluno").fill(CPF_ADULTO);
+  await page.getByRole("button", { name: "Continuar Matrícula" }).click();
   await expect(page.getByText(/Etapa 3 de 4 · Resumo/)).toBeVisible();
   await expect(page.getByText(/Jiu-Jitsu Adulto/).first()).toBeVisible();
 
@@ -267,11 +267,11 @@ test("@critical Matrícula interrompida volta na mesma etapa, com os mesmos dado
   await reopen();
   await expect(page.getByText(/Etapa 1 de 4/)).toBeVisible();
   await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
-  await page.getByRole("button", { name: "É este aluno, continuar" }).click();
+  await page.getByRole("button", { name: "É Este Aluno, Continuar" }).click();
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
-  await expect(page.getByLabel("Turma principal")).toHaveValue(TURMA_ADULTO);
+  await expect(page.getByLabel("Turma Principal")).toHaveValue(TURMA_ADULTO);
   await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByRole("button", { name: "Concluir matrícula" }).click();
+  await page.getByRole("button", { name: "Concluir Matrícula" }).click();
   await expect(page.getByRole("heading", { name: /está matriculado/ })).toBeVisible();
   await expect.poll(() => draftOf(page, ALUNO_ADULTO)).toBeNull();
 });
@@ -285,11 +285,11 @@ test("@critical Foto do aluno novo chega à ficha", async ({ page }) => {
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
   await open(page, "/alunos/nova-matricula");
   await expect(page.getByText(/Etapa 1 de 4/)).toBeVisible();
-  await page.getByLabel("CPF do aluno").fill("24681357928");
-  await expect(page.getByRole("status").filter({ hasText: "CPF novo" })).toBeAttached();
-  await page.getByLabel("Unidade de cadastro").selectOption({ label: "Unidade Centro" });
-  await page.getByLabel("Nome completo").fill("Aluna Nova Fictícia");
-  await page.getByLabel("Data de nascimento").fill("1995-04-20");
+  await page.getByLabel("CPF do Aluno").fill("24681357928");
+  await expect(page.getByRole("status").filter({ hasText: "CPF Novo" })).toBeAttached();
+  await page.getByLabel("Unidade de Cadastro").selectOption({ label: "Unidade Centro" });
+  await page.getByLabel("Nome Completo").fill("Aluna Nova Fictícia");
+  await page.getByLabel("Data de Nascimento").fill("1995-04-20");
   await page.getByLabel("E-mail").fill("aluna.nova@ficticia.example");
   await page.getByLabel("Celular").fill("21987654321");
   await page.getByLabel("CEP").fill("01001000");
@@ -300,22 +300,22 @@ test("@critical Foto do aluno novo chega à ficha", async ({ page }) => {
   await page.getByLabel("Estado").selectOption("SP");
   // PNG de 1 x 1 pixel, só para o corte.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  await page.getByLabel("Arquivo da foto").setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: png });
-  const crop = page.getByRole("dialog", { name: "Cortar a foto" });
+  await page.getByLabel("Arquivo da Foto").setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: png });
+  const crop = page.getByRole("dialog", { name: "Cortar a Foto" });
   await expect(crop.getByLabel("Ampliação")).toBeVisible();
-  await expect(crop.getByLabel("Posição horizontal")).toHaveCount(0);
-  await expect(crop.getByLabel("Posição vertical")).toHaveCount(0);
-  await crop.getByRole("button", { name: "Usar este corte" }).click();
+  await expect(crop.getByLabel("Posição Horizontal")).toHaveCount(0);
+  await expect(crop.getByLabel("Posição Vertical")).toHaveCount(0);
+  await crop.getByRole("button", { name: "Usar Este Corte" }).click();
   await expect(crop).toHaveCount(0);
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
   await expect(page.getByText(/a foto não foi enviada/)).toHaveCount(0);
   await page.getByLabel("Unidade", { exact: true }).selectOption({ label: "Unidade Centro" });
   await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
-  await pick(page.getByLabel("Turma principal"), "Jiu-Jitsu Adulto");
+  await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
   await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
   await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByRole("button", { name: "Concluir matrícula" }).click();
+  await page.getByRole("button", { name: "Concluir Matrícula" }).click();
   await expect(page.getByRole("heading", { name: /está matriculad/ })).toBeVisible();
   await page.getByRole("button", { name: "Abrir ficha de" }).click();
   await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);

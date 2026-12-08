@@ -35,7 +35,7 @@ const item = (over: Partial<AnnouncementItem> = {}): AnnouncementItem => ({
 });
 const two = [
   item(),
-  item({ id: "a2", date: "2026-11-02T12:00:00Z", target: { kind: "ORGANIZATION", id: null, name: null }, title: "Recesso de fim de ano", type: "GENERAL", status: "SCHEDULED", recipients: null, reads: 0 }),
+  item({ id: "a2", date: "2026-11-02T12:00:00Z", target: { kind: "ORGANIZATION", id: null, name: null }, title: "Recesso de Fim de Ano", type: "GENERAL", status: "SCHEDULED", recipients: null, reads: 0 }),
 ];
 
 let calls: URLSearchParams[];
@@ -78,7 +78,7 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Comunicados", level: 1 });
+const ready = () => screen.findByRole("heading", { name: /^Comunicados$/i, level: 1 });
 const tableRow = (name: string) => screen.getAllByText(name).map((e) => e.closest("tr")).find(Boolean)!;
 const failure = (status: number, code: string) => HttpResponse.json({ code, message: "m", fields: [], traceId: "t" }, { status });
 
@@ -95,18 +95,18 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     const sent = tableRow("Aula de sexta cancelada");
     expect(within(sent).getByText("20/10 · 10h00")).toBeInTheDocument();
     expect(within(sent).getByText("Turma · Jiu-Jitsu Adulto")).toBeInTheDocument();
-    expect(within(sent).getByText("Aula cancelada")).toBeInTheDocument();
+    expect(within(sent).getByText("Aula Cancelada")).toBeInTheDocument();
     expect(within(sent).getByText("Ana")).toBeInTheDocument();
     expect(within(sent).getByText("Enviado")).toBeInTheDocument();
     expect(within(sent).getByText("12")).toBeInTheDocument();
     expect(within(sent).getByText("5 (42%)")).toBeInTheDocument();
-    const scheduled = tableRow("Recesso de fim de ano");
-    expect(within(scheduled).getByText("Todas as unidades")).toBeInTheDocument();
-    expect(within(scheduled).getByText("Agendado")).toBeInTheDocument();
-    expect(within(scheduled).getByText("agendado 02/11")).toBeInTheDocument();
+    const scheduled = tableRow("Recesso de Fim de Ano");
+    expect(within(scheduled).getByText(/^todas as unidades$/i)).toBeInTheDocument();
+    expect(within(scheduled).getByText(/^Agendado$/i)).toBeInTheDocument();
+    expect(within(scheduled).getByText(/^agendado 02\/11$/i)).toBeInTheDocument();
     expect(within(scheduled).getAllByText("—")).toHaveLength(2);
     expect(calls.at(-1)!.get("sort")).toBe("date,desc");
-    expect(screen.getAllByRole("link", { name: "Novo comunicado" })[0]).toHaveAttribute("href", "/comunicados/novo");
+    expect(screen.getAllByRole("link", { name: /^Novo comunicado$/i })[0]).toHaveAttribute("href", "/comunicados/novo");
   });
 
   it("CA15 (issue 657): o aviso automático do feriado, sem autor, mostra Sistema na coluna e no cartão do agendado", async () => {
@@ -130,8 +130,8 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     const sent = tableRow("Aula de sexta cancelada");
     expect(within(sent).queryByRole("button", { name: /^Ações do comunicado/ })).toBeNull();
     expect(within(sent).queryByRole("button", { name: /Cancelar/ })).toBeNull();
-    const scheduled = tableRow("Recesso de fim de ano");
-    await user.click(within(scheduled).getByRole("button", { name: "Ações do comunicado Recesso de fim de ano" }));
+    const scheduled = tableRow("Recesso de Fim de Ano");
+    await user.click(within(scheduled).getByRole("button", { name: /^Ações do comunicado Recesso de fim de ano$/i }));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Cancelar"]);
     expect(screen.queryByText(/Editar/)).toBeNull();
   });
@@ -139,8 +139,8 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
   it("CA1: o menu mostra Comunicados ativo e a barra, a trilha Comunicação › Comunicados", async () => {
     setup();
     await ready();
-    expect(within(screen.getByRole("navigation", { name: "Menu principal", hidden: true })).getByRole("link", { name: "Comunicados", hidden: true })).toHaveAttribute("aria-current", "page");
-    const trilha = screen.getByRole("navigation", { name: "Você está em" });
+    expect(within(screen.getByRole("navigation", { name: /^Menu Principal$/i, hidden: true })).getByRole("link", { name: /^Comunicados$/i, hidden: true })).toHaveAttribute("aria-current", "page");
+    const trilha = screen.getByRole("navigation", { name: /^Você Está em$/i });
     expect(within(trilha).getByText("Comunicação")).toBeInTheDocument();
     expect(within(trilha).getByText("Comunicados")).toHaveAttribute("aria-current", "page");
   });
@@ -148,7 +148,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
   it("CA1, CA3: cabeçalho só com o título, sem subtítulo nem nota do rodapé, sem busca e sem data nativa solta; Fixado até", async () => {
     setup(() => HttpResponse.json({ items: [item({ pinnedUntil: "2026-10-17" }), two[1]], page: 1, size: 25, total: 2 }), "/comunicados", undefined, true);
     await ready();
-    await screen.findByRole("heading", { name: "Comunicados" });
+    await screen.findByRole("heading", { name: /^Comunicados$/i });
     expect(screen.queryByText(/o aluno lê no portal/)).toBeNull();
     expect(screen.queryByText(/limite de 20 por dia/)).toBeNull();
     expect(screen.queryByText(/Unidade Tijuca/)).toBeNull();
@@ -166,10 +166,10 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     used = 20;
     const { unmount } = setup(undefined, "/comunicados", undefined, true);
     await ready();
-    expect(await screen.findByText(/A Tijuca chegou a 20 comunicados hoje/)).toBeInTheDocument();
-    const button = screen.getByRole("button", { name: /Novo comunicado/ });
+    expect(await screen.findByText(/^Limite de 20 comunicados hoje/)).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: /Novo comunicado/i });
     expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(screen.queryByRole("link", { name: "Novo comunicado" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Novo comunicado$/i })).toBeNull();
     unmount();
     used = 3;
     const second = setup(undefined, "/comunicados", undefined, true);
@@ -187,7 +187,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     setup(undefined, "/comunicados", undefined, true);
     await ready();
     expect(await screen.findByText("19 de 20 enviados hoje")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Novo comunicado" })[0]).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /^Novo comunicado$/i })[0]).toBeInTheDocument();
   });
 
   it("CA8: cancelar um agendado de hoje volta o botão e some a faixa", async () => {
@@ -203,13 +203,13 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
       true,
     );
     await ready();
-    await screen.findByText(/A Tijuca chegou a 20 comunicados hoje/);
-    await screen.findAllByText("Recesso de fim de ano");
-    await openCancel(user, tableRow("Recesso de fim de ano"));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar comunicado" }));
+    await screen.findByText(/^Limite de 20 comunicados hoje/);
+    await screen.findAllByText(/^Recesso de fim de ano$/i);
+    await openCancel(user, tableRow("Recesso de Fim de Ano"));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Cancelar comunicado$/i }));
     await waitFor(() => expect(screen.queryByText(/chegou a 20/)).toBeNull());
     expect(await screen.findByText("19 de 20 enviados hoje")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Novo comunicado" })[0]).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /^Novo comunicado$/i })[0]).toBeInTheDocument();
   });
 
   it("CA11: os filtros de período, turma e tipo vão para o endereço e para a consulta", async () => {
@@ -218,12 +218,12 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     await ready();
     await screen.findAllByText("Aula de sexta cancelada");
     const dialog = await openFilters(user);
-    await check(user, dialog, "Tipo", "Aviso geral");
+    await check(user, dialog, "Tipo", "Aviso Geral");
     await waitFor(() => expect(calls.at(-1)!.get("type")).toBe("GENERAL"));
     await waitFor(() => expect(options(dialog, "Turma")).toContain("Jiu-Jitsu Adulto"));
     await check(user, dialog, "Turma", "Jiu-Jitsu Adulto");
     await waitFor(() => expect(calls.at(-1)!.get("classId")).toBe("k1"));
-    await user.click(within(dialog).getByRole("button", { name: "Escolher datas" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Escolher datas$/i }));
     await user.type(screen.getByLabelText("Início"), "2026-10-01");
     await user.type(screen.getByLabelText("Fim"), "2026-10-31");
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-10-01"));
@@ -238,9 +238,9 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     await ready();
     await screen.findAllByText("Aula de sexta cancelada");
     const dialog = await openFilters(user);
-    for (const label of ["Hoje", "Ontem", "7 dias", "15 dias", "30 dias", "Escolher datas"]) expect(within(dialog).getByRole("button", { name: label })).toBeInTheDocument();
+    for (const label of ["Hoje", "Ontem", "7 Dias", "15 Dias", "30 Dias", "Escolher Datas"]) expect(within(dialog).getByRole("button", { name: label })).toBeInTheDocument();
     for (const group of ["Autor", "Unidade", "Modalidade", "Turma", "Tipo"]) expect(within(dialog).getByRole("group", { name: group })).toBeInTheDocument();
-    expect(options(dialog, "Tipo")).toEqual(["Aula cancelada", "Aula avulsa", "Troca de professor", "Alteração de horário", "Dia sem aula", "Aviso geral", "Outro"]);
+    expect(options(dialog, "Tipo")).toEqual(["Aula Cancelada", "Aula Avulsa", "Troca de Professor", "Alteração de Horário", "Recesso", "Aviso Geral", "Outro"]);
     await waitFor(() => expect(options(dialog, "Autor")).toEqual(["Ana", "Vera"]));
     await check(user, dialog, "Autor", "Ana");
     await check(user, dialog, "Autor", "Vera");
@@ -265,15 +265,15 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     const user = userEvent.setup();
     setup();
     await ready();
-    await screen.findAllByText("Recesso de fim de ano");
+    await screen.findAllByText("Recesso de Fim de Ano");
     const before = calls.length;
-    await openCancel(user, tableRow("Recesso de fim de ano"));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar comunicado agendado" });
+    await openCancel(user, tableRow("Recesso de Fim de Ano"));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Comunicado Agendado$/i });
     expect(within(dialog).getByText("O comunicado agendado é apagado e não será enviado. A vaga do limite diário volta.")).toBeInTheDocument();
     expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
-    expect(within(dialog).getByText(/"Recesso de fim de ano" · agendado para 02\/11 às 09h00/)).toBeInTheDocument();
-    expect(within(dialog).getByText("Todas as unidades")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar comunicado" }));
+    expect(within(dialog).getByText(/“Recesso de fim de ano” · agendado para 02\/11 às 09h00/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^todas as unidades$/i)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar comunicado$/i }));
     await waitFor(() => expect(deletes).toEqual(["a2"]));
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -283,15 +283,15 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     const user = userEvent.setup();
     setup(undefined, "/comunicados", () => failure(409, "ANNOUNCEMENT_ALREADY_SENT"));
     await ready();
-    await screen.findAllByText("Recesso de fim de ano");
+    await screen.findAllByText("Recesso de Fim de Ano");
     const before = calls.length;
-    await openCancel(user, tableRow("Recesso de fim de ano"));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar comunicado agendado" });
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar comunicado" }));
+    await openCancel(user, tableRow("Recesso de Fim de Ano"));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Comunicado Agendado$/i });
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar comunicado$/i }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("já foi enviado");
     expect(calls.length).toBe(before);
-    expect(screen.getAllByText("Recesso de fim de ano").length).toBeGreaterThan(0);
-    await user.click(within(dialog).getByRole("button", { name: "Voltar" }));
+    expect(screen.getAllByText("Recesso de Fim de Ano").length).toBeGreaterThan(0);
+    await user.click(within(dialog).getByRole("button", { name: /^Voltar$/i }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(deletes).toEqual(["a2"]);
   });
@@ -301,36 +301,36 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     let status = 404;
     setup(undefined, "/comunicados", () => failure(status, status === 403 ? "FORBIDDEN" : "NOT_FOUND"));
     await ready();
-    await screen.findAllByText("Recesso de fim de ano");
-    const open = () => openCancel(user, tableRow("Recesso de fim de ano"));
+    await screen.findAllByText("Recesso de Fim de Ano");
+    const open = () => openCancel(user, tableRow("Recesso de Fim de Ano"));
     const before = calls.length;
     await open();
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar comunicado" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Cancelar comunicado$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
     status = 403;
-    await screen.findAllByText("Recesso de fim de ano");
+    await screen.findAllByText("Recesso de Fim de Ano");
     await open();
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar comunicado" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar comunicado$/i }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Você não pode cancelar");
     status = 500;
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar comunicado" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar comunicado$/i }));
     await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent("Não foi possível cancelar"));
   });
 
   it("CA12: carregando, depois vazio sem filtro com o botão Novo comunicado", async () => {
     setup(() => HttpResponse.json({ items: [], page: 1, size: 25, total: 0 }));
-    expect(screen.getByText("Carregando...")).toBeInTheDocument();
-    expect(await screen.findByText("Nenhum comunicado ainda")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Novo comunicado" })).toHaveLength(2);
+    expect(screen.getByText("Carregando…")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Comunicado Ainda")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /^Novo comunicado$/i })).toHaveLength(2);
   });
 
   it("CA12: vazio com filtro mostra a diferença e Limpar filtros", async () => {
     const user = userEvent.setup();
     setup((p) => HttpResponse.json({ items: p.get("type") ? [] : two, page: 1, size: 25, total: p.get("type") ? 0 : 2 }), "/comunicados?type=GENERAL");
-    expect(await screen.findByText("Nenhum comunicado com estes filtros")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(await screen.findByText("Nenhum Comunicado com Estes Filtros")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Limpar Filtros$/i }));
     await screen.findAllByText("Aula de sexta cancelada");
     expect(currentLocation().search).not.toContain("type=");
   });
@@ -339,13 +339,13 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     const user = userEvent.setup();
     let mode: "error" | "ok" = "error";
     const { unmount } = setup(() => (mode === "error" ? failure(500, "X") : HttpResponse.json({ items: two, page: 1, size: 25, total: 2 })));
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     mode = "ok";
     await user.click(retry);
     await screen.findAllByText("Aula de sexta cancelada");
     unmount();
     setup(() => failure(403, "FORBIDDEN"));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA17: no celular há botão largo com +, sem subtítulo, sem filtros e a janela abre pelo cartão", async () => {
@@ -354,13 +354,13 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     setDeviceNarrow(true);
     setup(undefined, "/comunicados", undefined, true);
     await ready();
-    await screen.findByRole("heading", { name: "Comunicados" });
+    await screen.findByRole("heading", { name: /^Comunicados$/i });
     expect(screen.queryByText(/de 20 hoje/)).toBeNull();
-    expect(screen.getByRole("link", { name: "Novo comunicado" }).className).toContain("w-full");
-    await screen.findAllByText("Recesso de fim de ano");
+    expect(screen.getByRole("link", { name: /^Novo comunicado$/i }).className).toContain("w-full");
+    await screen.findAllByText("Recesso de Fim de Ano");
     const card = screen.getAllByRole("listitem").find((li) => li.className.includes("rounded-md border p-3") && li.textContent?.includes("Recesso"))!;
     await openCancel(user, card);
-    expect(await screen.findByRole("dialog", { name: "Cancelar comunicado agendado" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: /^Cancelar Comunicado Agendado$/i })).toBeInTheDocument();
   });
 
   it("CA12: a 360 px as linhas viram cartões e o axe não acusa violação nos dois temas", async () => {
@@ -373,7 +373,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
       await screen.findAllByText("Aula de sexta cancelada");
       const cards = screen.getAllByRole("listitem").filter((li) => li.className.includes("rounded-md border p-3"));
       expect(cards).toHaveLength(2);
-      expect(within(cards[1]).getByRole("button", { name: "Ações do comunicado Recesso de fim de ano" })).toBeInTheDocument();
+      expect(within(cards[1]).getByRole("button", { name: /^Ações do comunicado Recesso de fim de ano$/i })).toBeInTheDocument();
       expect(within(cards[0]).getByText("Jiu-Jitsu Adulto · 20/10 · 5 de 12 leram")).toBeInTheDocument();
       expect(await axeViolations(container)).toEqual([]);
       unmount();

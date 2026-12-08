@@ -14,26 +14,26 @@ async function login(page: Page) {
 test("@critical Início do Administrador: resumo na moldura, Em atraso abre os atrasados e Avisar turma abre o comunicado", async ({ page }) => {
   await login(page);
   // RNF-56: dentro da moldura da gestão.
-  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
   await expect(page.getByText("Bem-vindo ao ctcore")).toHaveCount(0);
-  for (const label of ["Alunos ativos", "Recebido no mês", "Em atraso"]) await expect(page.getByText(label, { exact: true })).toBeVisible();
-  const lessons = page.getByRole("region", { name: "Aulas de hoje" });
+  for (const label of ["Alunos Ativos", "Recebido no Mês", "Em Atraso"]) await expect(page.getByText(label, { exact: true })).toBeVisible();
+  const lessons = page.getByRole("region", { name: "Aulas de Hoje" });
   await expect(lessons.getByText("Jiu-Jitsu Adulto")).toBeVisible();
 
-  await lessons.getByRole("button", { name: "Avisar turma" }).first().click();
-  await expect(page.getByRole("dialog", { name: "Avisar turma" })).toBeVisible();
+  await lessons.getByRole("button", { name: "Avisar Turma" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Avisar Turma" })).toBeVisible();
   await page.keyboard.press("Escape");
 
   await page.getByRole("link", { name: /cobranças$/ }).click();
   await expect(page).toHaveURL(/\/cobrancas\/atrasados$/);
-  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
 });
 
 for (const width of [360, 1440]) {
   test(`Início do Administrador a ${width} px não rola para o lado`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await login(page);
-    await expect(page.getByRole("region", { name: "Aulas de hoje" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Aulas de Hoje" })).toBeVisible();
     expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   });
 }

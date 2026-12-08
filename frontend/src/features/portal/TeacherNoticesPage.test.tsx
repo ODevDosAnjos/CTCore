@@ -67,7 +67,7 @@ describe("TeacherNoticesPage: Avisos do Professor (#789)", () => {
     const { reads } = setup({ items: [notification("n1"), notification("n2", { group: "WEEK" })] });
     expect(await screen.findByRole("heading", { level: 1, name: "Avisos" })).toBeInTheDocument();
     expect(await screen.findByText("Hoje")).toBeInTheDocument();
-    expect(screen.getByText("Esta semana")).toBeInTheDocument();
+    expect(screen.getByText("Esta Semana")).toBeInTheDocument();
     expect(await screen.findByText("Aula especial")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Comunicados das suas turmas" })).toBeInTheDocument();
     await waitFor(() => expect(tab()).toHaveTextContent("2"));
@@ -82,7 +82,7 @@ describe("TeacherNoticesPage: Avisos do Professor (#789)", () => {
     const user = userEvent.setup();
     setup({ items: [notification("n1"), notification("n2")] });
     await waitFor(() => expect(tab()).toHaveTextContent("2"));
-    await user.click(await screen.findByRole("button", { name: "Marcar todas como lidas" }));
+    await user.click(await screen.findByRole("button", { name: "Marcar Todas Como Lidas" }));
     await waitFor(() => expect(tab()).not.toHaveTextContent(/\d/));
   });
 
@@ -97,9 +97,9 @@ describe("TeacherNoticesPage: Avisos do Professor (#789)", () => {
 
   it("CA6: sem nada, estados vazios das duas partes", async () => {
     setup({ announcements: () => HttpResponse.json({ items: [], total: 0 }) });
-    expect(await screen.findByText("Nenhuma notificação")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma Notificação")).toBeInTheDocument();
     expect(await screen.findByText("Nenhum comunicado")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Marcar todas como lidas" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Marcar Todas Como Lidas" })).toBeNull();
   });
 
   it("CA6: falha de leitura mostra o erro com Tentar de novo e 403 mostra o estado sem permissão, em cada parte", async () => {
@@ -109,8 +109,8 @@ describe("TeacherNoticesPage: Avisos do Professor (#789)", () => {
       announcements: () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json({ items: [announcement], total: 1 })),
       notifications: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }),
     });
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
+    expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
     fail = false;
     await user.click(retry);
     expect(await screen.findByText("Aula especial")).toBeInTheDocument();

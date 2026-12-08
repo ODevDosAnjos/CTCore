@@ -93,7 +93,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(within(dialog).queryByText(/Lançado por/)).toBeNull();
     expect(within(dialog).queryByRole("combobox", { name: /Decidido por/ })).toBeNull();
     expect(within(dialog).queryByLabelText(/Desconto de professor/)).toBeNull();
-    expect(within(dialog).getByRole("option", { name: "Professor da academia" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("option", { name: "Professor da Academia" })).toBeInTheDocument();
     expect(grant()).toBeDisabled();
     await fill(user);
     expect(await screen.findByText("Plano: Kids 2x · R$ 150,00")).toBeInTheDocument();
@@ -112,7 +112,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     setup();
     await fill(user, "30");
     await screen.findByText("Benefício: bolsa de 30%");
-    await user.click(screen.getByRole("radio", { name: /Desconto em reais/ }));
+    await user.click(screen.getByRole("radio", { name: /Desconto em reais/i }));
     await user.type(screen.getByLabelText("Valor"), "3000");
     expect(await screen.findByText("Benefício: desconto de R$ 30,00")).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: /Bolsa/ }));
@@ -128,7 +128,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     await screen.findByText("Kids 2x · R$ 150,00");
     await user.type(screen.getByLabelText("Percentual"), "999");
     expect(screen.getByLabelText("Percentual")).toHaveValue("99");
-    await user.click(screen.getByRole("radio", { name: /Desconto em reais/ }));
+    await user.click(screen.getByRole("radio", { name: /Desconto em reais/i }));
     const valor = screen.getByLabelText("Valor");
     expect(valor).toHaveValue("");
     expect(valor).toHaveAttribute("placeholder", "R$ 0,00");
@@ -141,7 +141,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(await screen.findByText("Benefício: desconto de R$ 150,00")).toBeInTheDocument();
   });
 
-  it.each([["Bolsa"], ["Desconto em reais"]])("#654 CA10: Integral em %s desabilita o valor, resume bolsa de 100% e mensalidade zero e envia PERCENT/100", async (tipo) => {
+  it.each([["Bolsa"], ["Desconto em Reais"]])("#654 CA10: Integral em %s desabilita o valor, resume bolsa de 100% e mensalidade zero e envia PERCENT/100", async (tipo) => {
     const user = userEvent.setup();
     setup(previewOf({ newMonthlyValueCents: 0 }));
     await screen.findByText("Kids 2x · R$ 150,00");
@@ -162,8 +162,8 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(await screen.findByText("Este aluno já tem um benefício em Jiu-Jitsu.")).toBeInTheDocument();
     expect(grant()).toBeDisabled();
     expect(screen.queryByRole("dialog", { name: "Substituir benefício?" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Editar o benefício atual" }));
-    const edit = await screen.findByRole("dialog", { name: "Editar benefício" });
+    await user.click(screen.getByRole("button", { name: "Editar o Benefício Atual" }));
+    const edit = await screen.findByRole("dialog", { name: "Editar Benefício" });
     expect(screen.queryByRole("dialog", { name: /Conceder benefício/ })).toBeNull();
     expect(within(edit).getByLabelText("Percentual")).toHaveValue("50");
     expect(within(edit).getByRole("combobox", { name: /Motivo/ })).toHaveValue("FAMILY");
@@ -198,7 +198,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     server.use(http.post("/api/v1/benefits/preview", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     await pickReason(user, screen, "OTHER", "Atleta");
     await user.type(screen.getByLabelText("Percentual"), "70");
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
     expect(grant()).toBeDisabled();
   });
 
@@ -265,7 +265,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     server.use(http.get("/api/v1/students", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
     setup(previewOf(), undefined, {});
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "da");
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([

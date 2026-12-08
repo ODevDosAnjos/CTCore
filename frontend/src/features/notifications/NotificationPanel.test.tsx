@@ -112,25 +112,25 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     expect(await screen.findByRole("button", { name: "Notificações, 2 não lidas" })).toBeInTheDocument();
     const panel = await openPanel(user);
     expect(await within(panel).findByRole("heading", { name: "Hoje" })).toBeInTheDocument();
-    expect(within(panel).getByRole("heading", { name: "Esta semana" })).toBeInTheDocument();
+    expect(within(panel).getByRole("heading", { name: "Esta Semana" })).toBeInTheDocument();
     expect(within(panel).getByText(/Maria Souza pagou R\$.*150,00/)).toBeInTheDocument();
-    // CA3/CA4: a linha inteira é o link; título, detalhe e "Não lida" só no item não lido; sem botão de ação
-    const paid = within(panel).getByRole("link", { name: /Pagamento recebido.*Maria Souza pagou.*Não lida/ });
+    // CA3/CA4: a linha inteira é o link; título, detalhe e "Não Lida" só no item não lido; sem botão de ação
+    const paid = within(panel).getByRole("link", { name: /Pagamento recebido.*Maria Souza pagou.*Não lida/i });
     expect(paid).toHaveAttribute("href", "/cobrancas");
-    const invite = within(panel).getByRole("link", { name: /Convite sem aceite/ });
+    const invite = within(panel).getByRole("link", { name: /Convite sem aceite/i });
     expect(invite).toHaveAttribute("href", "/administradores");
-    expect(invite).not.toHaveTextContent("Não lida");
+    expect(invite).not.toHaveTextContent("Não Lida");
     expect(within(panel).queryByRole("link", { name: "Ver cobranças" })).not.toBeInTheDocument();
     expect(within(panel).queryByRole("switch")).not.toBeInTheDocument();
     expect(within(panel).getByText("As notificações somem depois de 30 dias")).toBeInTheDocument();
 
-    await user.click(within(panel).getByRole("button", { name: /^Não lidas/ }));
-    expect(within(panel).getByRole("button", { name: /^Não lidas/ })).toHaveTextContent("2");
+    await user.click(within(panel).getByRole("button", { name: /^Não lidas/i }));
+    expect(within(panel).getByRole("button", { name: /^Não lidas/i })).toHaveTextContent("2");
     expect(within(panel).getAllByRole("listitem")).toHaveLength(2);
     expect(within(panel).queryByText(/João Lima/)).not.toBeInTheDocument();
 
-    await user.click(within(panel).getByRole("button", { name: "Marcar todas como lidas" }));
-    expect(await within(panel).findByText("Tudo lido")).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: "Marcar Todas Como Lidas" }));
+    expect(await within(panel).findByText("Tudo Lido")).toBeInTheDocument();
     expect(within(panel).getByText("As notificações somem depois de 30 dias")).toBeInTheDocument();
     expect(readAlls).toBe(1);
     await waitFor(() => expect(screen.getByRole("button", { name: "Notificações", hidden: true })).toBeInTheDocument());
@@ -140,7 +140,7 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     const user = userEvent.setup();
     setup("ADMINISTRATOR");
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("link", { name: /Pagamento recebido/ }));
+    await user.click(await within(panel).findByRole("link", { name: /Pagamento recebido/i }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Notificações" })).not.toBeInTheDocument());
   });
 
@@ -149,13 +149,13 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     setup("ADMINISTRATOR", { count: () => HttpResponse.json({ count: 2 - readOne.length }) });
     expect(await screen.findByRole("button", { name: "Notificações, 2 não lidas" })).toBeInTheDocument();
     let panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("link", { name: /Pagamento recebido/ }));
+    await user.click(await within(panel).findByRole("link", { name: /Pagamento recebido/i }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Notificações" })).not.toBeInTheDocument());
     expect(readOne).toEqual(["1"]);
     expect(await screen.findByRole("button", { name: "Notificações, 1 não lidas" })).toBeInTheDocument();
 
     panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("link", { name: /Convite sem aceite/ }));
+    await user.click(await within(panel).findByRole("link", { name: /Convite sem aceite/i }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Notificações" })).not.toBeInTheDocument());
     expect(readOne).toEqual(["1"]);
   });
@@ -175,7 +175,7 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     const button = await bell();
     const panel = await openPanel(user);
     expect(panel).toHaveClass("fixed", "inset-0");
-    expect(await within(panel).findByRole("button", { name: "Marcar lidas" })).toBeInTheDocument();
+    expect(await within(panel).findByRole("button", { name: "Marcar Lidas" })).toBeInTheDocument();
     await user.click(within(panel).getByRole("button", { name: "Voltar" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(button).toHaveFocus();
@@ -196,9 +196,9 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     const panel = await openPanel(user);
-    expect(await within(panel).findByRole("button", { name: "Marcar todas como lidas" })).toBeInTheDocument();
-    expect(within(panel).getByRole("group", { name: "Filtrar notificações" })).toBeInTheDocument();
-    expect(within(panel).queryByText("Receber tudo")).not.toBeInTheDocument();
+    expect(await within(panel).findByRole("button", { name: "Marcar Todas Como Lidas" })).toBeInTheDocument();
+    expect(within(panel).getByRole("group", { name: "Filtrar Notificações" })).toBeInTheDocument();
+    expect(within(panel).queryByText("Receber Tudo")).not.toBeInTheDocument();
     expect(within(panel).queryByRole("switch")).not.toBeInTheDocument();
     expect(prefsCalls).toBe(0);
   });
@@ -211,21 +211,21 @@ describe("NotificationPanel (RF-NOT-01)", () => {
 
     const empty = setup("ADMINISTRATOR", { list: () => HttpResponse.json({ items: [], unreadCount: 0 }) });
     const emptyPanel = await openPanel(user);
-    expect(await within(emptyPanel).findByRole("heading", { name: "Nenhuma notificação" })).toBeInTheDocument();
+    expect(await within(emptyPanel).findByRole("heading", { name: "Nenhuma Notificação" })).toBeInTheDocument();
     expect(within(emptyPanel).getByText("As notificações somem depois de 30 dias")).toBeInTheDocument();
     empty.unmount();
 
     let fail = true;
     const broken = setup("ADMINISTRATOR", { list: () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(initial())) });
     const panel = await openPanel(user);
-    const retry = await within(panel).findByRole("button", { name: "Tentar de novo" });
+    const retry = await within(panel).findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
     expect(await within(panel).findByRole("heading", { name: "Hoje" })).toBeInTheDocument();
     broken.unmount();
 
     setup("ADMINISTRATOR", { list: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await within(await openPanel(user)).findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    expect(await within(await openPanel(user)).findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
   });
 
   it("CA17: perfil sem permissão não mostra o sino", async () => {
@@ -284,19 +284,19 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     // Começa em Todas as unidades: sem unitId e com o nome da unidade só nos itens que têm unidade.
     await waitFor(() => expect(asked.at(-1)).toBe(""));
     let panel = await openPanel(user);
-    const unitA = await within(panel).findByRole("link", { name: /Pagamento recebido/ });
+    const unitA = await within(panel).findByRole("link", { name: /Pagamento recebido/i });
     expect(unitA).toHaveTextContent("Unidade: Unidade A");
-    expect(within(panel).getByRole("link", { name: /E-mail com problema/ })).toHaveTextContent("Unidade: Unidade B");
-    expect(within(panel).getByRole("link", { name: /Convite sem aceite/ })).not.toHaveTextContent("Unidade");
+    expect(within(panel).getByRole("link", { name: /E-mail com problema/i })).toHaveTextContent("Unidade: Unidade B");
+    expect(within(panel).getByRole("link", { name: /Convite sem aceite/i })).not.toHaveTextContent("Unidade");
     await user.keyboard("{Escape}");
     // Trocar a unidade busca o contador de novo com unitId; o nome da unidade sai dos itens.
-    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/ }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/i }))[0]);
     await user.click(screen.getByRole("button", { name: "Unidade B" }));
     await waitFor(() => expect(asked.at(-1)).toBe(`?unitId=${B}`));
-    await waitFor(() => expect(screen.getByRole("button", { name: /^Notificações, 1 não lidas/ })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Notificações, 1 não lidas/i })).toBeInTheDocument());
     panel = await openPanel(user);
-    expect(await within(panel).findByRole("link", { name: /E-mail com problema/ })).toBeInTheDocument();
-    expect(within(panel).queryByRole("link", { name: /Pagamento recebido/ })).not.toBeInTheDocument();
+    expect(await within(panel).findByRole("link", { name: /E-mail com problema/i })).toBeInTheDocument();
+    expect(within(panel).queryByRole("link", { name: /Pagamento recebido/i })).not.toBeInTheDocument();
     expect(within(panel).queryByText(/Unidade B/)).not.toBeInTheDocument();
   });
 });

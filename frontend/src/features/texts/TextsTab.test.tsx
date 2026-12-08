@@ -30,9 +30,9 @@ const model = (key: string, group: TextModel["group"], fields: string[], subject
   updatedBy: custom ? "Ana" : null,
 });
 const initial = (): TextModel[] => [
-  model("REMINDER_DUE", "REMINDERS", REMINDER, "Vence hoje", "Sua cobrança {descricao} de {valor} vence hoje."),
+  model("REMINDER_DUE", "REMINDERS", REMINDER, "Vence Hoje", "Sua cobrança {descricao} de {valor} vence hoje."),
   model("WELCOME", "WELCOME", ["nome", "unidade"], "Bem-vindo(a)", "Olá, {nome}!"),
-  model("ANNOUNCEMENT_GENERAL", "ANNOUNCEMENTS", ["unidade"], "Comunicado: Aviso geral", "Aviso de {unidade}.", { subject: "Meu aviso", body: "Texto próprio de {unidade}." }),
+  model("ANNOUNCEMENT_GENERAL", "ANNOUNCEMENTS", ["unidade"], "Comunicado: Aviso Geral", "Aviso de {unidade}.", { subject: "Meu aviso", body: "Texto próprio de {unidade}." }),
 ];
 
 let models: TextModel[];
@@ -79,9 +79,9 @@ function setup(role: string, over: { get?: () => Response | Promise<Response>; p
 }
 
 const ready = async () => {
-  await screen.findByRole("heading", { name: "Organização", level: 1 });
+  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
   // O título é o mesmo em todas as abas: espera o conteúdo da aba.
-  await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
 const open = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
   await user.click(await screen.findByRole("button", { name: new RegExp(`^${name}`) }));
@@ -93,12 +93,12 @@ describe("TextsTab", () => {
     setup("COORDINATOR");
     await ready();
     expect(screen.queryByText(/Nove modelos que a organização edita/)).not.toBeInTheDocument();
-    const items = within(screen.getByRole("navigation", { name: "Modelos de texto" })).getAllByRole("button");
-    expect(items.map((b) => b.textContent)).toEqual(["Boas-vindasTexto da plataforma", "Lembrete: no diaTexto da plataforma", "Comunicado: Aviso geralEditado"]);
+    const items = within(screen.getByRole("navigation", { name: /^Modelos de Texto$/i })).getAllByRole("button");
+    expect(items.map((b) => b.textContent)).toEqual(["Boas-vindasTexto da Plataforma", "Lembrete: no DiaTexto da Plataforma", "Comunicado: Aviso GeralEditado"]);
     expect(screen.queryByRole("button", { name: /^Editar/ })).toBeNull();
     expect(items[0]).toHaveAttribute("aria-current", "true");
-    expect(await screen.findByLabelText("Texto do e-mail")).toHaveValue("Olá, {nome}!");
-    expect(screen.queryByRole("button", { name: "Voltar ao texto da plataforma" })).toBeNull();
+    expect(await screen.findByLabelText("Texto do E-mail")).toHaveValue("Olá, {nome}!");
+    expect(screen.queryByRole("button", { name: /^Voltar ao Texto da Plataforma$/i })).toBeNull();
     expect(screen.queryByText(/Última alteração/)).toBeNull();
     await user.click(items[2]);
     expect(items[2]).toHaveAttribute("aria-current", "true");
@@ -111,45 +111,45 @@ describe("TextsTab", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await open(user, "Lembrete: no dia");
-    const body = await screen.findByLabelText("Texto do e-mail");
+    await open(user, "Lembrete: no Dia");
+    const body = await screen.findByLabelText("Texto do E-mail");
     expect(body).toHaveValue("Sua cobrança {descricao} de {valor} vence hoje.");
-    const preview = screen.getByRole("region", { name: "Prévia" });
+    const preview = screen.getByRole("region", { name: /^Prévia$/i });
     expect(preview).toHaveTextContent("Sua cobrança Jiu-Jitsu de R$ 180,00 vence hoje.");
-    expect(screen.getByRole("button", { name: "Salvar texto" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Salvar texto$/i })).toBeDisabled();
 
     await user.clear(body);
     await user.type(body, "Oi ");
-    await user.click(screen.getByRole("button", { name: "Inserir o campo nome" }));
+    await user.click(screen.getByRole("button", { name: /^Inserir o campo nome$/i }));
     expect(body).toHaveValue("Oi {nome}");
     expect(preview).toHaveTextContent("Oi Marina");
     expect(within(preview).getByText("feito com ctcore")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Salvar texto" }));
+    await user.click(screen.getByRole("button", { name: /^Salvar texto$/i }));
     expect(await screen.findByText("Texto salvo.")).toBeInTheDocument();
-    expect(puts).toEqual([{ key: "REMINDER_DUE", body: { subject: "Vence hoje", body: "Oi {nome}" } }]);
-    expect(screen.getByRole("button", { name: /^Lembrete: no dia/ })).toHaveTextContent("Editado");
-    expect(screen.getByRole("button", { name: "Salvar texto" })).toBeDisabled();
+    expect(puts).toEqual([{ key: "REMINDER_DUE", body: { subject: "Vence Hoje", body: "Oi {nome}" } }]);
+    expect(screen.getByRole("button", { name: /^Lembrete: no dia/i })).toHaveTextContent("Editado");
+    expect(screen.getByRole("button", { name: /^Salvar texto$/i })).toBeDisabled();
   });
 
   it("CA15: voltar ao texto da plataforma só envia o DELETE depois de confirmar; cancelar não envia nada", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await open(user, "Comunicado: Aviso geral");
-    const body = await screen.findByLabelText("Texto do e-mail");
+    await open(user, "Comunicado: Aviso Geral");
+    const body = await screen.findByLabelText("Texto do E-mail");
     expect(body).toHaveValue("Texto próprio de {unidade}.");
-    await user.click(screen.getByRole("button", { name: "Voltar ao texto da plataforma" }));
-    await user.click(await screen.findByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: /^Voltar ao Texto da Plataforma$/i }));
+    await user.click(await screen.findByRole("button", { name: /^Cancelar$/i }));
     expect(deletes).toEqual([]);
     expect(body).toHaveValue("Texto próprio de {unidade}.");
 
-    await user.click(screen.getByRole("button", { name: "Voltar ao texto da plataforma" }));
-    await user.click(await screen.findByRole("button", { name: "Voltar ao padrão" }));
+    await user.click(screen.getByRole("button", { name: /^Voltar ao Texto da Plataforma$/i }));
+    await user.click(await screen.findByRole("button", { name: /^Voltar ao Padrão$/i }));
     await waitFor(() => expect(deletes).toEqual(["ANNOUNCEMENT_GENERAL"]));
     expect(await screen.findByText("O texto da plataforma voltou a valer.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Texto do e-mail")).toHaveValue("Aviso de {unidade}.");
-    expect(screen.queryByRole("button", { name: "Voltar ao texto da plataforma" })).toBeNull();
+    expect(screen.getByLabelText("Texto do E-mail")).toHaveValue("Aviso de {unidade}.");
+    expect(screen.queryByRole("button", { name: /^Voltar ao Texto da Plataforma$/i })).toBeNull();
   });
 
   it("CA16: o 400 do servidor aparece junto do campo e o foco vai a ele", async () => {
@@ -157,9 +157,9 @@ describe("TextsTab", () => {
     setup("COORDINATOR", { put: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "body", message: "campo automático desconhecido: {cpf}" }] }, { status: 400 }) });
     await ready();
     await open(user, "Boas-vindas");
-    const body = await screen.findByLabelText("Texto do e-mail");
+    const body = await screen.findByLabelText("Texto do E-mail");
     await user.type(body, " {{cpf}");
-    await user.click(screen.getByRole("button", { name: "Salvar texto" }));
+    await user.click(screen.getByRole("button", { name: /^Salvar texto$/i }));
     expect(await screen.findByText(/Confira o texto/)).toBeInTheDocument();
     expect(body).toHaveFocus();
     expect(body).toHaveAccessibleDescription(/Confira o texto/);
@@ -170,20 +170,20 @@ describe("TextsTab", () => {
     setup("COORDINATOR", { put: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "body", message: "igual ao texto da plataforma" }] }, { status: 400 }) });
     await ready();
     await open(user, "Boas-vindas");
-    await user.type(await screen.findByLabelText("Texto do e-mail"), "x");
-    await user.click(screen.getByRole("button", { name: "Salvar texto" }));
+    await user.type(await screen.findByLabelText("Texto do E-mail"), "x");
+    await user.click(screen.getByRole("button", { name: /^Salvar texto$/i }));
     expect(await screen.findByText(/igual ao da plataforma/)).toBeInTheDocument();
   });
 
   it("CA11: o Administrador vê o mesmo layout com campos e Salvar texto desabilitados e o aviso de somente leitura", async () => {
     setup("ADMINISTRATOR");
     await ready();
-    expect(await screen.findByLabelText("Texto do e-mail")).toBeDisabled();
+    expect(await screen.findByLabelText("Texto do E-mail")).toBeDisabled();
     expect(screen.getByLabelText("Assunto")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Salvar texto" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Salvar texto$/i })).toBeDisabled();
     expect(screen.getByText(/só o Coordenador altera/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Voltar ao texto da plataforma" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Inserir o campo nome" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /^Voltar ao Texto da Plataforma$/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Inserir o campo nome$/i })).toBeDisabled();
   });
 
   it("CA17: carregando, erro com nova tentativa, vazio e sem permissão", async () => {
@@ -191,15 +191,15 @@ describe("TextsTab", () => {
     let calls = 0;
     const first = setup("COORDINATOR", { get: () => (++calls === 1 ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json({ canManage: true, models: [] })) });
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
-    expect(screen.getByRole("tablist", { name: "Seções da organização" })).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
+    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
     await user.click(retry);
-    expect(await screen.findByRole("heading", { name: "Nenhum modelo de texto" })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: "Seções da organização" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Nenhum Modelo de Texto$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
     first.unmount();
     setup("COORDINATOR", { get: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: "Seções da organização" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
   });
 
   it("#747 CA5, CA6: o endereço antigo leva à aba Textos, com Organização marcada no menu; Professor não entra", async () => {
@@ -207,9 +207,9 @@ describe("TextsTab", () => {
       const view = setup(role, { at: "/configuracoes/textos" });
       await ready();
       expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/organizacao?aba=textos");
-      expect(screen.getByRole("tab", { name: "Textos" })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getAllByRole("link", { name: "Organização" })[0]).toHaveAttribute("aria-current", "page");
-      expect(screen.queryByRole("link", { name: "Textos" })).toBeNull();
+      expect(screen.getByRole("tab", { name: /^Textos$/i })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getAllByRole("link", { name: /^Organização$/i })[0]).toHaveAttribute("aria-current", "page");
+      expect(screen.queryByRole("link", { name: /^Textos$/i })).toBeNull();
       view.unmount();
     }
     for (const at of ["/configuracoes/textos", "/configuracoes/organizacao?aba=textos"]) {
@@ -229,14 +229,14 @@ describe("TextsTab", () => {
     window.innerWidth = 360;
     const first = setup("COORDINATOR");
     await ready();
-    await open(user, "Lembrete: no dia");
-    await screen.findByLabelText("Texto do e-mail");
+    await open(user, "Lembrete: no Dia");
+    await screen.findByLabelText("Texto do E-mail");
     expect(await axeViolations(first.container)).toEqual([]);
     first.unmount();
     const second = setup("ADMINISTRATOR");
     await ready();
-    await open(user, "Comunicado: Aviso geral");
-    await screen.findByLabelText("Texto do e-mail");
+    await open(user, "Comunicado: Aviso Geral");
+    await screen.findByLabelText("Texto do E-mail");
     expect(await axeViolations(second.container)).toEqual([]);
   });
 });

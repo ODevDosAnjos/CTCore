@@ -70,7 +70,7 @@ const open = async (user: User) => {
   await rowAction(user, undefined, "Ações de Barra", "Desativar");
   return screen.findByRole("dialog", { name: "Desativar a Barra" });
 };
-const WORD = "Digite DESATIVAR para confirmar";
+const WORD = "Digite DESATIVAR para Confirmar";
 const reauth = async (user: User) => {
   await user.click(screen.getByRole("button", { name: "Desativar unidade" }));
   await user.type(await screen.findByLabelText("Senha"), "segredo123");
@@ -82,14 +82,14 @@ describe("DeactivateUnitDialog (RF-ORG-07)", () => {
     const user = userEvent.setup();
     setup({ check: () => HttpResponse.json({ ...free, activeStudents: 83, activeClasses: 5, canDeactivate: false }) });
     const dialog = await open(user);
-    expect(await within(dialog).findByText("Desativar exige que não haja alunos com modalidade ativa nem turmas ativas. O histórico fica para consulta.")).toBeInTheDocument();
-    expect(within(dialog).getByText("O que impede agora")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Só dá para desativar sem alunos nem turmas ativas. O histórico fica.")).toBeInTheDocument();
+    expect(within(dialog).getByText("O que Impede Agora")).toBeInTheDocument();
     expect(dialog).toHaveTextContent("83 alunos com modalidade ativa");
     expect(dialog).toHaveTextContent("5 turmas ativas");
-    expect(dialog).toHaveTextContent("Nenhuma cobrança em conferência");
-    expect(within(dialog).getByRole("link", { name: "Ver alunos" })).toHaveAttribute("href", "/alunos?unitId=u2&status=ACTIVE");
-    expect(within(dialog).getByRole("link", { name: "Ver turmas" })).toHaveAttribute("href", "/turmas?unitId=u2&status=ACTIVE");
-    expect(within(dialog).getByText("Transfira ou encerre as modalidades antes. Depois volte aqui para confirmar digitando DESATIVAR e sua senha.")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Nenhuma Cobrança em Conferência");
+    expect(within(dialog).getByRole("link", { name: "Ver Alunos" })).toHaveAttribute("href", "/alunos?unitId=u2&status=ACTIVE");
+    expect(within(dialog).getByRole("link", { name: "Ver Turmas" })).toHaveAttribute("href", "/turmas?unitId=u2&status=ACTIVE");
+    expect(within(dialog).getByText("Transfira ou encerre as modalidades antes.")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Desativar unidade" })).toBeDisabled();
     expect(within(dialog).queryByLabelText(WORD)).toBeNull();
   });
@@ -114,7 +114,7 @@ describe("DeactivateUnitDialog (RF-ORG-07)", () => {
     await user.type(screen.getByLabelText(WORD), " desativar ");
     expect(next).toBeEnabled();
     await user.click(next);
-    await screen.findByRole("dialog", { name: "Confirme que é você" });
+    await screen.findByRole("dialog", { name: "Confirme que É Você" });
     expect(calls).toEqual([]);
     await user.type(screen.getByLabelText("Senha"), "segredo123");
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
@@ -158,21 +158,21 @@ describe("DeactivateUnitDialog (RF-ORG-07)", () => {
       deactivate: () => HttpResponse.json({ code: "X" }, { status }),
     });
     await open(user);
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     await user.type(await screen.findByLabelText(WORD), "DESATIVAR");
     await reauth(user);
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     status = 403;
     await user.type(await screen.findByLabelText("Senha"), "segredo123");
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
   });
 
   it("CA13: 403 na consulta mostra o estado sem permissão", async () => {
     const user = userEvent.setup();
     setup({ check: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     await open(user);
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
   });
 
   it("CA14: o Administrador não vê o botão", async () => {

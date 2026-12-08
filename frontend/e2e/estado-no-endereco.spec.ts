@@ -47,9 +47,9 @@ test("@critical Alunos: filtro, ficha, aba, voltar e F5 ficam no endereço", asy
   await expect(page.getByText("Aluno Adulto Fictício")).toHaveCount(0);
 
   // RNF-59 (issue 788): a ficha é tela na moldura, com trilha; não há painel sobre a lista.
-  await page.getByRole("link", { name: "Abrir a ficha de Aluno Menor Fictício" }).click();
+  await page.getByRole("link", { name: "Abrir a Ficha de Aluno Menor Fictício" }).click();
   const record = page.getByRole("main");
-  const trail = page.getByRole("navigation", { name: "Você está em" });
+  const trail = page.getByRole("navigation", { name: "Você Está em" });
   await expect(page).toHaveURL(/\/alunos\/00000000-0000-0000-0000-000000000702\?q=menor$/);
   await record.getByRole("tab", { name: "Responsáveis" }).click();
   await expect(page).toHaveURL(/\?q=menor&aba=responsaveis$/);
@@ -62,7 +62,7 @@ test("@critical Alunos: filtro, ficha, aba, voltar e F5 ficam no endereço", asy
   // D2 da issue 788: voltar pela trilha remonta a lista (que busca de novo) com o mesmo filtro.
   await trail.getByRole("link", { name: "Alunos" }).click();
   await expect(page).toHaveURL(/\/alunos\?q=menor$/);
-  await expect(page.getByRole("link", { name: "Abrir a ficha de Aluno Menor Fictício" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abrir a Ficha de Aluno Menor Fictício" })).toBeVisible();
   await expect(page.getByText("Aluno Adulto Fictício")).toHaveCount(0);
 
   await page.goBack(); // a ficha reabre, na aba que estava (a troca de aba não entrou no histórico)
@@ -86,7 +86,7 @@ test("@critical Turmas: filtro, ficha em tela, trilha de volta, voltar, F5 e lin
   await expect(ficha).toBeVisible();
   await expect(page).toHaveURL(/\/turmas\/[^/?]+\?q=Jiu$/);
 
-  await page.getByRole("navigation", { name: "Você está em" }).getByRole("link", { name: "Turmas" }).click();
+  await page.getByRole("navigation", { name: "Você Está em" }).getByRole("link", { name: "Turmas" }).click();
   await expect(page).toHaveURL(/\/turmas\?q=Jiu$/);
   await expect(page.getByRole("heading", { name: "Turmas", level: 1 })).toBeVisible();
 
@@ -96,10 +96,10 @@ test("@critical Turmas: filtro, ficha em tela, trilha de volta, voltar, F5 e lin
   await expect(page).toHaveURL(/\/turmas\?q=Jiu$/);
   await expect(ficha).toHaveCount(0);
 
-  // Link para outra lista com filtro: "Ver todos os alunos" da ficha da turma, na aba Alunos.
+  // Link para outra lista com filtro: "Ver Todos os Alunos" da ficha da turma, na aba Alunos.
   await page.getByRole("link", { name: "Jiu-Jitsu Adulto" }).first().click();
   await page.getByRole("tab", { name: "Alunos" }).click();
-  await page.getByRole("link", { name: "Ver todos os alunos" }).click();
+  await page.getByRole("link", { name: "Ver Todos os Alunos" }).click();
   await expect(page).toHaveURL(/\/alunos\?classId=[^&]+$/);
   await expect(page.getByRole("heading", { name: "Alunos", level: 1 })).toBeVisible();
 });
@@ -119,7 +119,7 @@ test("@critical Professores: filtro, ficha em tela, trilha de volta, voltar e F5
   await expect(ficha).toBeVisible();
   await expect(page).toHaveURL(/\/professores\/[^/?]+\?q=Jo$/);
 
-  await page.getByRole("navigation", { name: "Você está em" }).getByRole("link", { name: "Professores" }).click();
+  await page.getByRole("navigation", { name: "Você Está em" }).getByRole("link", { name: "Professores" }).click();
   await expect(page).toHaveURL(/\/professores\?q=Jo$/);
   await expect(link).toBeVisible();
 

@@ -41,6 +41,7 @@ export function OneOffChargeDialog({ onClose, onDone, student }: { onClose: () =
       state="ready"
       size="sm"
       submitLabel={t(`${k}submit`)}
+      submitAriaLabel={t(`${k}submitLabel`)}
       canSubmit={canSubmit}
       errorPrefix={`${k}errors.`}
       work={() => createOneOff(studentId, { requestId: requestId.current, unitId, description: description.trim(), amountCents: amount!, dueOn })}

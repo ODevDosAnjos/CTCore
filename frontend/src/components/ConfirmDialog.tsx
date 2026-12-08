@@ -21,6 +21,7 @@ export function ConfirmDialog({
   reasonContext,
   typedText,
   confirmLabel,
+  confirmAriaLabel,
   onConfirm,
   tone,
   size,
@@ -43,6 +44,8 @@ export function ConfirmDialog({
   reasonContext?: ReasonContext;
   typedText?: string;
   confirmLabel?: string;
+  /** Rótulo completo para leitor de tela quando o botão é curto (C2). */
+  confirmAriaLabel?: string;
   onConfirm: (reason: string, reasonText?: string) => void | Promise<void>;
   /** "danger": ação principal em vermelho e "Cancelar" fantasma (canvas). Sem ele, o visual de sempre. */
   tone?: "danger";
@@ -106,7 +109,7 @@ export function ConfirmDialog({
           <Button variant={tone === "danger" ? "ghost" : "secondary"} onClick={() => handleOpenChange(false)}>
             {cancelLabel ?? t("common.cancel")}
           </Button>
-          <Button variant={tone === "danger" ? "danger" : undefined} loading={busy} disabled={!reasonOk || !typedOk || confirmDisabled} onClick={confirm}>
+          <Button variant={tone === "danger" ? "danger" : undefined} loading={busy} disabled={!reasonOk || !typedOk || confirmDisabled} onClick={confirm} aria-label={confirmAriaLabel}>
             {confirmLabel ?? t("common.confirm")}
           </Button>
         </>

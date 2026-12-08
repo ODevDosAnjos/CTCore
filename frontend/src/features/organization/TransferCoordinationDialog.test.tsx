@@ -92,19 +92,19 @@ function setup({ users = USERS as unknown[], twoFactor = true, reauth, transfer,
 
 type User = ReturnType<typeof userEvent.setup>;
 const open = async (user: User) => {
-  await user.click(await screen.findByRole("button", { name: "Transferir coordenação" }));
-  const dialog = await screen.findByRole("dialog", { name: "Transferir coordenação" });
+  await user.click(await screen.findByRole("button", { name: /^Transferir Coordenação$/i }));
+  const dialog = await screen.findByRole("dialog", { name: /^Transferir Coordenação$/i });
   await within(dialog).findByLabelText("Novo Coordenador");
   return dialog;
 };
-const submitButton = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: "Transferir coordenação" });
+const submitButton = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: /^Transferir coordenação$/i });
 const done = "Coordenação transferida. Você não tem mais acesso à gestão desta organização.";
 const fill = async (user: User, dialog: HTMLElement, { word = "transferir", password = "segredo123", code = "123456", pick = true, keep = [] as string[] } = {}) => {
   if (pick) await user.selectOptions(within(dialog).getByLabelText("Novo Coordenador"), "l-carla");
   for (const name of keep) await user.click(within(dialog).getByRole("checkbox", { name }));
   await user.type(within(dialog).getByLabelText("Digite TRANSFERIR"), word);
-  await user.type(within(dialog).getByLabelText("Sua senha"), password);
-  const field = within(dialog).queryByLabelText("Código de duas etapas");
+  await user.type(within(dialog).getByLabelText("Sua Senha"), password);
+  const field = within(dialog).queryByLabelText("Código de Duas Etapas");
   if (field) await user.type(field, code);
 };
 
@@ -121,7 +121,7 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     expect(submitButton(dialog)).toBeDisabled();
     await user.selectOptions(within(dialog).getByLabelText("Novo Coordenador"), "l-carla");
     const items = within(dialog).getAllByRole("listitem").map((li) => li.textContent);
-    expect(items[0]).toContain("Carla recebe um e-mail para confirmar");
+    expect(items[0]).toContain("Carla recebe um e-mail e ativa as duas etapas");
     expect(items[1]).toContain("passam para Carla");
     expect(items[2]).toContain("Você perde o acesso à gestão desta organização");
   });
@@ -150,11 +150,11 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     const user = userEvent.setup();
     setup({ users: [CARLA, staff({ linkId: "l-edu", name: "Edu", email: "edu@alfa.test", units: [{ id: "u2", name: "Barra" }] })] });
     const dialog = await open(user);
-    expect(within(dialog).queryByText(/administra esta unidade sozinho/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/é a única pessoa que administra esta unidade/)).not.toBeInTheDocument();
     await user.selectOptions(within(dialog).getByLabelText("Novo Coordenador"), "l-carla");
-    expect(within(dialog).getAllByText(/Carla administra esta unidade sozinho\(a\)/)).toHaveLength(1);
-    await user.click(within(dialog).getByRole("checkbox", { name: "Tijuca" }));
-    expect(within(dialog).queryByText(/administra esta unidade sozinho/)).not.toBeInTheDocument();
+    expect(within(dialog).getAllByText(/Carla é a única pessoa que administra esta unidade/i)).toHaveLength(1);
+    await user.click(within(dialog).getByRole("checkbox", { name: /^Tijuca$/i }));
+    expect(within(dialog).queryByText(/é a única pessoa que administra esta unidade/i)).not.toBeInTheDocument();
   });
 
   it("CA14: 409 do servidor cita as unidades que ficariam sem Administrador", async () => {
@@ -175,14 +175,14 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     expect(await screen.findByText("Coordenação transferida.")).toBeInTheDocument();
     expect(transfers).toEqual([{ token: "tok", body: { email: "carla@alfa.test", confirmation: "transferir", keepUnitIds: ["u1", "u2"] } }]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Organização", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Organização$/i, level: 1 })).toBeInTheDocument();
   });
 
   it("CA9: sem Administrador ativo o seletor mostra Nenhum Administrador ativo e o botão não habilita", async () => {
     const user = userEvent.setup();
     setup({ users: [USERS[1], USERS[2]] });
     const dialog = await open(user);
-    expect(within(dialog).getByRole("option", { name: "Nenhum Administrador ativo" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("option", { name: /^Nenhum Administrador Ativo$/i })).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Novo Coordenador")).toBeDisabled();
     await fill(user, dialog, { pick: false });
     expect(submitButton(dialog)).toBeDisabled();
@@ -193,18 +193,18 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     setup();
     const dialog = await open(user);
     await user.type(within(dialog).getByLabelText("Digite TRANSFERIR"), "errado");
-    await user.type(within(dialog).getByLabelText("Sua senha"), "segredo123");
-    await user.type(within(dialog).getByLabelText("Código de duas etapas"), "123456");
+    await user.type(within(dialog).getByLabelText("Sua Senha"), "segredo123");
+    await user.type(within(dialog).getByLabelText("Código de Duas Etapas"), "123456");
     expect(submitButton(dialog)).toBeDisabled();
     await user.selectOptions(within(dialog).getByLabelText("Novo Coordenador"), "l-carla");
     expect(submitButton(dialog)).toBeDisabled();
     await user.clear(within(dialog).getByLabelText("Digite TRANSFERIR"));
     await user.type(within(dialog).getByLabelText("Digite TRANSFERIR"), " transferir ");
     expect(submitButton(dialog)).toBeEnabled();
-    await user.clear(within(dialog).getByLabelText("Código de duas etapas"));
+    await user.clear(within(dialog).getByLabelText("Código de Duas Etapas"));
     expect(submitButton(dialog)).toBeDisabled();
-    await user.clear(within(dialog).getByLabelText("Sua senha"));
-    await user.type(within(dialog).getByLabelText("Código de duas etapas"), "123456");
+    await user.clear(within(dialog).getByLabelText("Sua Senha"));
+    await user.type(within(dialog).getByLabelText("Código de Duas Etapas"), "123456");
     expect(submitButton(dialog)).toBeDisabled();
   });
 
@@ -212,7 +212,7 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     const user = userEvent.setup();
     setup({ twoFactor: false });
     const dialog = await open(user);
-    expect(within(dialog).queryByLabelText("Código de duas etapas")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Código de Duas Etapas")).not.toBeInTheDocument();
     await fill(user, dialog);
     await user.click(submitButton(dialog));
     expect(await screen.findByText(done)).toBeInTheDocument();
@@ -229,7 +229,7 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     expect(reauths).toEqual([{ action: "TRANSFER_COORDINATION", password: "segredo123", code: "123456" }]);
     expect(transfers).toEqual([{ token: "tok", body: { email: "carla@alfa.test", confirmation: "transferir", keepUnitIds: [] } }]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Transferir coordenação" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Transferir Coordenação$/i })).not.toBeInTheDocument();
   });
 
   it("CA11: senha errada aparece no campo da senha e a transferência não é chamada; código errado, no campo do código", async () => {
@@ -240,12 +240,12 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     await fill(user, dialog);
     await user.click(submitButton(dialog));
     expect(await within(dialog).findByText("Senha incorreta.")).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Sua senha")).toHaveAttribute("aria-invalid", "true");
+    expect(within(dialog).getByLabelText("Sua Senha")).toHaveAttribute("aria-invalid", "true");
     expect(transfers).toEqual([]);
     apiCode = "INVALID_TWO_FACTOR_CODE";
     await user.click(submitButton(dialog));
     expect(await within(dialog).findByText("Código incorreto.")).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Código de duas etapas")).toHaveAttribute("aria-invalid", "true");
+    expect(within(dialog).getByLabelText("Código de Duas Etapas")).toHaveAttribute("aria-invalid", "true");
     expect(transfers).toEqual([]);
   });
 
@@ -290,7 +290,7 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     const dialog = await open(user);
     await fill(user, dialog);
     await user.click(submitButton(dialog));
-    expect(await within(dialog).findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    expect(await within(dialog).findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
   });
 
   it("CA12: falha de rede mostra o erro com Tentar de novo, que repete a sequência", async () => {
@@ -300,10 +300,10 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     const dialog = await open(user);
     await fill(user, dialog);
     await user.click(submitButton(dialog));
-    await user.click(await within(dialog).findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Tentar de Novo$/i }));
     await waitFor(() => expect(reauths).toHaveLength(2));
     fail = false;
-    await user.click(await within(dialog).findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Tentar de Novo$/i }));
     await waitFor(() => expect(transfers).toHaveLength(3));
   });
 
@@ -313,18 +313,18 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     const dialog = await open(user);
     await fill(user, dialog);
     await user.click(submitButton(dialog));
-    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeDisabled());
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: /^Cancelar$/i })).toBeDisabled());
     await user.keyboard("{Escape}");
-    expect(screen.getByRole("dialog", { name: "Transferir coordenação" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: /^Transferir Coordenação$/i })).toBeInTheDocument();
   });
 
   it("CA14: carregando a lista e erro ao carregar com Tentar de novo", async () => {
     const user = userEvent.setup();
     let fail = true;
     setup({ usersHandler: () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(USERS)) });
-    await user.click(await screen.findByRole("button", { name: "Transferir coordenação" }));
-    const dialog = await screen.findByRole("dialog", { name: "Transferir coordenação" });
-    const retry = await within(dialog).findByRole("button", { name: "Tentar de novo" });
+    await user.click(await screen.findByRole("button", { name: /^Transferir Coordenação$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Transferir Coordenação$/i });
+    const retry = await within(dialog).findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
     expect(await within(dialog).findByLabelText("Novo Coordenador")).toBeInTheDocument();
@@ -333,15 +333,15 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
   it("CA14: lista com 403 mostra sem permissão", async () => {
     const user = userEvent.setup();
     setup({ usersHandler: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    await user.click(await screen.findByRole("button", { name: "Transferir coordenação" }));
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /^Transferir Coordenação$/i }));
+    expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
   });
 
   it("CA7: Administrador não vê o botão", async () => {
     setup();
     role = "ADMINISTRATOR";
-    expect(await screen.findByRole("heading", { name: "Organização", level: 1 })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Transferir coordenação" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Organização$/i, level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Transferir Coordenação$/i })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -352,7 +352,7 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     const { container } = setup();
-    await screen.findByRole("button", { name: "Transferir coordenação" });
+    await screen.findByRole("button", { name: /^Transferir Coordenação$/i });
     expect(await axeViolations(container)).toEqual([]);
     const dialog = await open(user);
     await user.selectOptions(within(dialog).getByLabelText("Novo Coordenador"), "l-carla");

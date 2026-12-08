@@ -50,7 +50,7 @@ function Where() {
   return <output data-testid="where">{l.pathname + l.search}</output>;
 }
 
-const ready = () => screen.findByRole("heading", { name: "Minha conta", level: 1 });
+const ready = () => screen.findByRole("heading", { name: /^Minha Conta$/i, level: 1 });
 const strong = "NovaSenha123";
 const SEGURANCA = "/conta?aba=seguranca";
 
@@ -61,8 +61,8 @@ const TAB_COUNT = { ADMINISTRATOR: 4, STUDENT: 3 };
 const OFF: TwoFactor = { enabled: false, required: false };
 // Um título que só existe dentro de cada aba, por área.
 const CONTENT = {
-  ADMINISTRATOR: ["Meus vínculos", "Sessões ativas", "Sino da gestão", "Baixar meus dados"],
-  STUDENT: ["Meus vínculos", "Sessões ativas", "Preferências de e-mail"],
+  ADMINISTRATOR: ["Meus Vínculos", "Sessões Ativas", "Sino da Gestão", "Baixar Meus Dados"],
+  STUDENT: ["Meus Vínculos", "Sessões Ativas", "Preferências de E-mail"],
 };
 
 describe("AccountPage: abas (#762 CA1, CA2)", () => {
@@ -80,31 +80,31 @@ describe("AccountPage: abas (#762 CA1, CA2)", () => {
     await setup("ADMINISTRATOR", OFF, "/conta");
     await ready();
     expect(screen.queryByText("X · Administrador da Centro")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Notificações" }));
+    await user.click(screen.getByRole("tab", { name: /^Notificações$/i }));
     expect(screen.getByTestId("where")).toHaveTextContent("/conta?aba=notificacoes");
-    expect(await screen.findByText("Sino da gestão")).toBeInTheDocument();
-    screen.getByRole("tab", { name: "Notificações" }).focus();
+    expect(await screen.findByText("Sino da Gestão")).toBeInTheDocument();
+    screen.getByRole("tab", { name: /^Notificações$/i }).focus();
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tab", { name: "Privacidade" })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: /^Privacidade$/i })).toHaveFocus();
     await user.keyboard("{Home}");
-    expect(screen.getByRole("tab", { name: "Perfil" })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: /^Perfil$/i })).toHaveFocus();
     await user.keyboard("{End}");
-    expect(screen.getByRole("tab", { name: "Privacidade" })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: /^Privacidade$/i })).toHaveFocus();
   });
 
   it.each(["ADMINISTRATOR", "STUDENT"].flatMap((role) => ["", "?aba=xyz", "?aba=acesso", "?aba=duas-etapas", "?aba=sessoes"].map((q) => [role, q] as const)))("%s com '%s' abre o Perfil", async (role, query) => {
     await setup(role, OFF, `/conta${query}`);
     await ready();
-    expect(screen.getByRole("tab", { name: "Perfil", selected: true })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Perfil$/i, selected: true })).toBeInTheDocument();
   });
 
   it("no portal há o Voltar e o rótulo; o Perfil mostra só Meus vínculos", async () => {
     await setup("STUDENT", OFF, "/conta");
     await ready();
-    expect(screen.getByText("Minhas informações", { selector: "p" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Minhas informações", current: "page" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Voltar" })).toHaveAttribute("href", "/portal/minhas-informacoes");
-    expect(within(screen.getByRole("tabpanel")).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Meus vínculos"]);
+    expect(screen.getByText("Minhas Informações", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Minhas Informações$/i, current: "page" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Voltar$/i })).toHaveAttribute("href", "/portal/minhas-informacoes");
+    expect(within(screen.getByRole("tabpanel")).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Meus Vínculos"]);
   });
 });
 
@@ -112,11 +112,11 @@ describe("AccountPage: Segurança (#762 CA6, CA7)", () => {
   it("junta Acesso, duas etapas e sessões; no portal, sem coluna de local", async () => {
     await setup("STUDENT");
     await ready();
-    for (const name of ["Acesso", "Verificação em duas etapas", "Sessões ativas"]) expect(screen.getByRole("heading", { name })).toBeInTheDocument();
-    expect(screen.getByText("Opcional para alunos")).toBeInTheDocument();
-    expect(await screen.findByText("Este aparelho")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Sessões ativas" })).queryByRole("columnheader", { name: "Local" })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Senha atual")).not.toBeInTheDocument();
+    for (const name of ["Acesso", "Verificação em Duas Etapas", "Sessões Ativas"]) expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    expect(screen.getByText("Opcional para Alunos")).toBeInTheDocument();
+    expect(await screen.findByText("Este Aparelho")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: /^Sessões Ativas$/i })).queryByRole("columnheader", { name: /^Local$/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Senha Atual")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -129,8 +129,8 @@ describe("AccountPage: Segurança (#762 CA6, CA7)", () => {
   ])("%s (obrigado: %s) vê Desligar: %s", async (role, required, visible) => {
     await setup(role, { enabled: true, required, enabledAt: "2026-08-12T15:00:00Z" });
     await ready();
-    await screen.findByRole("button", { name: "Ver códigos de reserva novos" });
-    expect(!!screen.queryByRole("button", { name: "Desligar" })).toBe(visible);
+    await screen.findByRole("button", { name: /^Ver Códigos de Reserva Novos$/i });
+    expect(!!screen.queryByRole("button", { name: /^Desligar$/i })).toBe(visible);
   });
 });
 
@@ -153,21 +153,21 @@ describe("AccountPage: senha (CA3)", () => {
     const user = userEvent.setup();
     await setup();
     await ready();
-    expect(screen.queryByLabelText("Senha atual")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Trocar senha" }));
+    expect(screen.queryByLabelText("Senha Atual")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Trocar Senha$/i }));
     const dialog = await screen.findByRole("dialog");
-    const submit = within(dialog).getByRole("button", { name: "Trocar senha" });
+    const submit = within(dialog).getByRole("button", { name: /^Trocar Senha$/i });
     expect(submit).toBeDisabled();
 
-    await user.type(within(dialog).getByLabelText("Senha atual"), "errada");
+    await user.type(within(dialog).getByLabelText("Senha Atual"), "errada");
     await user.type(within(dialog).getByLabelText("Senha", { selector: "#acc-senha" }), strong);
-    await user.type(within(dialog).getByLabelText("Confirmar senha"), strong);
+    await user.type(within(dialog).getByLabelText("Confirmar Senha"), strong);
     await user.click(submit);
     expect(await within(dialog).findByText("A senha atual está incorreta.")).toBeInTheDocument();
 
-    await user.clear(within(dialog).getByLabelText("Senha atual"));
-    await user.type(within(dialog).getByLabelText("Senha atual"), "Atual12345");
-    await user.click(within(dialog).getByRole("button", { name: "Trocar senha" }));
+    await user.clear(within(dialog).getByLabelText("Senha Atual"));
+    await user.type(within(dialog).getByLabelText("Senha Atual"), "Atual12345");
+    await user.click(within(dialog).getByRole("button", { name: /^Trocar Senha$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Senha alterada.");
   });
@@ -176,17 +176,17 @@ describe("AccountPage: senha (CA3)", () => {
     const user = userEvent.setup();
     await setup();
     await ready();
-    await user.click(screen.getByRole("button", { name: "Trocar senha" }));
+    await user.click(screen.getByRole("button", { name: /^Trocar Senha$/i }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Senha atual"), "Atual12345");
+    await user.type(within(dialog).getByLabelText("Senha Atual"), "Atual12345");
     await user.type(within(dialog).getByLabelText("Senha", { selector: "#acc-senha" }), "Password1");
-    await user.type(within(dialog).getByLabelText("Confirmar senha"), "Password1");
-    await user.click(within(dialog).getByRole("button", { name: "Trocar senha" }));
-    expect(await within(dialog).findByText("Essa senha é muito conhecida. Escolha outra.")).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("Confirmar Senha"), "Password1");
+    await user.click(within(dialog).getByRole("button", { name: /^Trocar Senha$/i }));
+    expect(await within(dialog).findByText(/^Essa senha é muito conhecida\. Escolha outra\.$/i)).toBeInTheDocument();
 
-    await user.clear(within(dialog).getByLabelText("Senha atual"));
-    await user.type(within(dialog).getByLabelText("Senha atual"), "limite");
-    await user.click(within(dialog).getByRole("button", { name: "Trocar senha" }));
+    await user.clear(within(dialog).getByLabelText("Senha Atual"));
+    await user.type(within(dialog).getByLabelText("Senha Atual"), "limite");
+    await user.click(within(dialog).getByRole("button", { name: /^Trocar Senha$/i }));
     expect(await within(dialog).findByText("Muitas tentativas. Espere alguns minutos e tente de novo.")).toBeInTheDocument();
   });
 
@@ -194,13 +194,13 @@ describe("AccountPage: senha (CA3)", () => {
     const user = userEvent.setup();
     await setup();
     await ready();
-    await user.click(screen.getByRole("button", { name: "Trocar senha" }));
+    await user.click(screen.getByRole("button", { name: /^Trocar Senha$/i }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Senha atual"), "Atual12345");
+    await user.type(within(dialog).getByLabelText("Senha Atual"), "Atual12345");
     await user.type(within(dialog).getByLabelText("Senha", { selector: "#acc-senha" }), strong);
-    await user.type(within(dialog).getByLabelText("Confirmar senha"), "Outra12345");
+    await user.type(within(dialog).getByLabelText("Confirmar Senha"), "Outra12345");
     expect(within(dialog).getByText("As senhas não são iguais.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Trocar senha" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: /^Trocar Senha$/i })).toBeDisabled();
   });
 
   it("o Aluno troca a senha pela janela da própria página, e as outras sessões saem da lista", async () => {
@@ -208,31 +208,31 @@ describe("AccountPage: senha (CA3)", () => {
     await setup("STUDENT");
     await ready();
     expect(await screen.findByText("Safari em iOS")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Trocar senha" }));
-    const dialog = await screen.findByRole("dialog", { name: "Trocar senha" });
-    await user.type(within(dialog).getByLabelText("Senha atual"), "Atual12345");
+    await user.click(screen.getByRole("button", { name: /^Trocar Senha$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Trocar Senha$/i });
+    await user.type(within(dialog).getByLabelText("Senha Atual"), "Atual12345");
     await user.type(within(dialog).getByLabelText("Senha", { selector: "#acc-senha" }), strong);
-    await user.type(within(dialog).getByLabelText("Confirmar senha"), strong);
-    await user.click(within(dialog).getByRole("button", { name: "Trocar senha" }));
+    await user.type(within(dialog).getByLabelText("Confirmar Senha"), strong);
+    await user.click(within(dialog).getByRole("button", { name: /^Trocar Senha$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.queryByText("Safari em iOS")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/^Safari em iOS$/i)).not.toBeInTheDocument());
     expect(await screen.findByText("Chrome em Windows")).toBeInTheDocument();
   });
 });
 
 describe("AccountPage: atividade recente (RN-ACE-25)", () => {
-  it.each(["COORDINATOR", "STUDENT"])("CA8: %s vê o cartão e 'Não fui eu' abre a mesma janela de Trocar senha", async (role) => {
+  it.each(["COORDINATOR", "STUDENT"])("CA8: %s vê o cartão e 'Não Fui Eu' abre a mesma janela de Trocar Senha", async (role) => {
     const user = userEvent.setup();
     await setup(role);
     await ready();
-    expect(screen.getByRole("heading", { name: "Atividade recente" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Atividade Recente$/i })).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: /^Não fui eu: Opera em Android/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Trocar senha" });
-    expect(within(dialog).getByLabelText("Senha atual")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: /^Trocar Senha$/i });
+    expect(within(dialog).getByLabelText("Senha Atual")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Trocar senha" }));
-    expect(await screen.findByRole("dialog", { name: "Trocar senha" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Trocar Senha$/i }));
+    expect(await screen.findByRole("dialog", { name: /^Trocar Senha$/i })).toBeInTheDocument();
   });
 });
 
@@ -241,33 +241,33 @@ describe("AccountPage: e-mail (CA3)", () => {
     const user = userEvent.setup();
     await setup();
     await ready();
-    await user.click(screen.getByRole("button", { name: "Trocar e-mail" }));
+    await user.click(screen.getByRole("button", { name: /^Trocar E-mail$/i }));
     const dialog = await screen.findByRole("dialog");
-    const send = within(dialog).getByRole("button", { name: "Enviar link de confirmação" });
+    const send = within(dialog).getByRole("button", { name: /^Enviar Link de Confirmação$/i });
     await user.click(send);
     expect(await within(dialog).findByText("Preencha todos os campos.")).toBeInTheDocument();
 
-    await user.type(within(dialog).getByLabelText(/^Novo e-mail/), "ana@exemplo.com");
-    await user.type(within(dialog).getByLabelText(/^Senha atual/), "Atual12345");
+    await user.type(within(dialog).getByLabelText(/^Novo e-mail/i), "ana@exemplo.com");
+    await user.type(within(dialog).getByLabelText(/^Senha atual/i), "Atual12345");
     await user.click(send);
     expect(await within(dialog).findByText("Informe outro e-mail válido.")).toBeInTheDocument();
 
-    await user.clear(within(dialog).getByLabelText(/^Novo e-mail/));
-    await user.type(within(dialog).getByLabelText(/^Novo e-mail/), "novo@x.com");
-    await user.clear(within(dialog).getByLabelText(/^Senha atual/));
-    await user.type(within(dialog).getByLabelText(/^Senha atual/), "errada");
+    await user.clear(within(dialog).getByLabelText(/^Novo e-mail/i));
+    await user.type(within(dialog).getByLabelText(/^Novo e-mail/i), "novo@x.com");
+    await user.clear(within(dialog).getByLabelText(/^Senha atual/i));
+    await user.type(within(dialog).getByLabelText(/^Senha atual/i), "errada");
     await user.click(send);
     expect(await within(dialog).findByText("Senha incorreta.")).toBeInTheDocument();
 
-    await user.clear(within(dialog).getByLabelText(/^Senha atual/));
-    await user.type(within(dialog).getByLabelText(/^Senha atual/), "Atual12345");
+    await user.clear(within(dialog).getByLabelText(/^Senha atual/i));
+    await user.type(within(dialog).getByLabelText(/^Senha atual/i), "Atual12345");
     await user.click(send);
     expect(await screen.findByText(/novo@x\.com puder ser usado/)).toBeInTheDocument();
     expect(within(dialog).getByText("Senha errada conta para a trava de 5 tentativas.")).toBeInTheDocument();
-    expect(within(dialog).queryByLabelText(/^Código do app autenticador/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/^Código do App Autenticador/)).not.toBeInTheDocument();
     expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(4);
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -280,18 +280,18 @@ describe("AccountPage: e-mail (CA3)", () => {
       }),
     ]);
     await ready();
-    await user.click(screen.getByRole("button", { name: "Trocar e-mail" }));
+    await user.click(screen.getByRole("button", { name: /^Trocar E-mail$/i }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText(/^Novo e-mail/), "novo@x.com");
-    await user.type(within(dialog).getByLabelText(/^Senha atual/), "Atual12345");
-    await user.click(within(dialog).getByRole("button", { name: "Enviar link de confirmação" }));
+    await user.type(within(dialog).getByLabelText(/^Novo e-mail/i), "novo@x.com");
+    await user.type(within(dialog).getByLabelText(/^Senha atual/i), "Atual12345");
+    await user.click(within(dialog).getByRole("button", { name: /^Enviar Link de Confirmação$/i }));
     expect(await within(dialog).findByText("Preencha todos os campos.")).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText(/^Código do app autenticador/), "000000");
-    await user.click(within(dialog).getByRole("button", { name: "Enviar link de confirmação" }));
+    await user.type(within(dialog).getByLabelText(/^Código do App Autenticador/), "000000");
+    await user.click(within(dialog).getByRole("button", { name: /^Enviar Link de Confirmação$/i }));
     expect(await within(dialog).findByText("Código incorreto.")).toBeInTheDocument();
-    await user.clear(within(dialog).getByLabelText(/^Código do app autenticador/));
-    await user.type(within(dialog).getByLabelText(/^Código do app autenticador/), "123456");
-    await user.click(within(dialog).getByRole("button", { name: "Enviar link de confirmação" }));
+    await user.clear(within(dialog).getByLabelText(/^Código do App Autenticador/));
+    await user.type(within(dialog).getByLabelText(/^Código do App Autenticador/), "123456");
+    await user.click(within(dialog).getByRole("button", { name: /^Enviar Link de Confirmação$/i }));
     expect(await screen.findByText(/novo@x\.com puder ser usado/)).toBeInTheDocument();
   });
 });
@@ -300,16 +300,16 @@ describe("ConfirmEmailPage (CA7, CA8)", () => {
   it("confirma com o link válido e mostra o e-mail novo", async () => {
     const user = userEvent.setup();
     await setup("COORDINATOR", { enabled: false, required: false }, "/confirmar-email/valido");
-    await screen.findByRole("heading", { name: "Confirmar novo e-mail" });
-    await user.click(screen.getByRole("button", { name: "Confirmar troca" }));
+    await screen.findByRole("heading", { name: /^Confirmar Novo E-mail$/i });
+    await user.click(screen.getByRole("button", { name: /^Confirmar Troca$/i }));
     expect(await screen.findByText("E-mail alterado. Use o endereço novo para entrar.")).toBeInTheDocument();
   });
 
   it("link vencido, usado ou de outra conta mostra o aviso", async () => {
     const user = userEvent.setup();
     await setup("STUDENT", { enabled: false, required: false }, "/confirmar-email/vencido");
-    await user.click(await screen.findByRole("button", { name: "Confirmar troca" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Este link venceu");
+    await user.click(await screen.findByRole("button", { name: /^Confirmar Troca$/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Link vencido, já usado ou de outra conta");
   });
 
   it("sem sessão leva ao login e guarda o link para voltar", async () => {
@@ -322,7 +322,7 @@ describe("ConfirmEmailPage (CA7, CA8)", () => {
         </MemoryRouter>
       </ThemeProvider>,
     );
-    expect(await screen.findByRole("heading", { name: "Entrar" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Entrar$/i })).toBeInTheDocument();
   });
 });
 
@@ -334,9 +334,9 @@ describe("AccountPage: duas etapas (CA5, CA9)", () => {
     expect(screen.getByText("Ativa")).toBeInTheDocument();
     expect(screen.getByText("app autenticador · ativada em 12/08/2026")).toBeInTheDocument();
     expect(screen.queryByText("Opcional para Administradores. Obrigatória para o Coordenador.")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Desligar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Desligar$/i })).not.toBeInTheDocument();
     server.use(http.post("/api/v1/auth/two-factor/backup-codes", () => HttpResponse.json({ backupCodes: Array.from({ length: 10 }, (_, i) => `ABCDE0000${i}`) })));
-    await user.click(screen.getByRole("button", { name: "Ver códigos de reserva novos" }));
+    await user.click(screen.getByRole("button", { name: /^Ver Códigos de Reserva Novos$/i }));
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findAllByRole("listitem")).toHaveLength(10);
     expect(within(dialog).getByText("ABCDE-00000")).toBeInTheDocument();
@@ -348,18 +348,18 @@ describe("AccountPage: duas etapas (CA5, CA9)", () => {
     const { setSession } = await setup("ADMINISTRATOR", { enabled: false, required: false }, SEGURANCA);
     await ready();
     expect(screen.getByText("Desligada")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Ativar duas etapas" }));
-    await user.click(await screen.findByRole("button", { name: "Agora não" }));
+    await user.click(screen.getByRole("button", { name: /^Ativar Duas Etapas$/i }));
+    await user.click(await screen.findByRole("button", { name: /^Agora Não$/i }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Ativar duas etapas" }));
+    await user.click(screen.getByRole("button", { name: /^Ativar Duas Etapas$/i }));
     await user.type(await screen.findByLabelText("Digite o código de 6 números que aparece no app"), "123456");
     expect(screen.queryByText("Obrigatória para o Coordenador · configurada no primeiro acesso")).not.toBeInTheDocument();
     setSession(session("ADMINISTRATOR", { enabled: true, required: false, enabledAt: "2026-11-18T15:00:00Z" }));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    expect(within(await screen.findByRole("list", { name: "Seus códigos de reserva" })).getAllByRole("listitem")).toHaveLength(10);
+    await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
+    expect(within(await screen.findByRole("list", { name: /^Seus Códigos de Reserva$/i })).getAllByRole("listitem")).toHaveLength(10);
     await user.click(screen.getByLabelText("Guardei os códigos em lugar seguro"));
-    await user.click(screen.getByRole("button", { name: "Concluir" }));
+    await user.click(screen.getByRole("button", { name: /^Concluir$/i }));
     expect(await screen.findByText("Ativa")).toBeInTheDocument();
   });
 
@@ -374,23 +374,23 @@ describe("AccountPage: duas etapas (CA5, CA9)", () => {
     const { setSession } = await setup(role, { ...on, backupCodesRemaining: 9 }, SEGURANCA, routes);
     await ready();
     expect(screen.getByText("códigos de reserva: 9 de 10")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Trocar de aparelho" }));
-    const dialog = await screen.findByRole("dialog", { name: "Trocar de aparelho" });
+    await user.click(screen.getByRole("button", { name: /^Trocar de aparelho$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Trocar de Aparelho$/i });
     await user.type(within(dialog).getByLabelText("Senha"), "Atual12345");
-    await user.type(within(dialog).getByLabelText("Código do app ou de reserva"), "RESERVA001");
-    await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
+    await user.type(within(dialog).getByLabelText("Código do App ou de Reserva"), "RESERVA001");
+    await user.click(within(dialog).getByRole("button", { name: /^Continuar$/i }));
     await user.type(await within(dialog).findByLabelText("Digite o código de 6 números que aparece no app"), "123456");
     setSession(session(role, { ...on, backupCodesRemaining: 8 }));
-    await user.click(within(dialog).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Confirmar$/i }));
     expect(await screen.findByText("Aparelho trocado. Use o app novo no próximo acesso.")).toBeInTheDocument();
     expect(await screen.findByText("códigos de reserva: 8 de 10")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Ver códigos de reserva novos" }));
+    await user.click(screen.getByRole("button", { name: /^Ver Códigos de Reserva Novos$/i }));
     await screen.findByText("ABCDE-00000");
     setSession(session(role, { ...on, backupCodesRemaining: 10 }));
     await user.click(screen.getByLabelText("Guardei os códigos em lugar seguro"));
-    await user.click(screen.getByRole("button", { name: "Concluir" }));
+    await user.click(screen.getByRole("button", { name: /^Concluir$/i }));
     expect(await screen.findByText("códigos de reserva: 10 de 10")).toBeInTheDocument();
   });
 
@@ -398,26 +398,26 @@ describe("AccountPage: duas etapas (CA5, CA9)", () => {
     await setup("ADMINISTRATOR", { enabled: false, required: false, backupCodesRemaining: 0 }, SEGURANCA);
     await ready();
     expect(screen.queryByText(/códigos de reserva:/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Trocar de aparelho" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Trocar de aparelho$/i })).not.toBeInTheDocument();
   });
 
   it("desliga com senha e código; erros aparecem nos campos", async () => {
     const user = userEvent.setup();
     const { setSession } = await setup("ADMINISTRATOR", { enabled: true, required: false, enabledAt: "2026-08-12T15:00:00Z" }, SEGURANCA);
     await ready();
-    await user.click(screen.getByRole("button", { name: "Desligar" }));
+    await user.click(screen.getByRole("button", { name: /^Desligar$/i }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Desligar" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Desligar$/i }));
     expect(await within(dialog).findByText("Preencha a senha e o código.")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Senha"), "errada");
-    await user.type(within(dialog).getByLabelText("Código do app ou de reserva"), "123456");
-    await user.click(within(dialog).getByRole("button", { name: "Desligar" }));
+    await user.type(within(dialog).getByLabelText("Código do App ou de Reserva"), "123456");
+    await user.click(within(dialog).getByRole("button", { name: /^Desligar$/i }));
     expect(await within(dialog).findByText("Senha incorreta.")).toBeInTheDocument();
 
     setSession(session("ADMINISTRATOR"));
     await user.clear(within(dialog).getByLabelText("Senha"));
     await user.type(within(dialog).getByLabelText("Senha"), "Atual12345");
-    await user.click(within(dialog).getByRole("button", { name: "Desligar" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Desligar$/i }));
     expect(await screen.findByText("Desligada")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -426,15 +426,15 @@ describe("AccountPage: duas etapas (CA5, CA9)", () => {
     const user = userEvent.setup();
     await setup("ADMINISTRATOR", { enabled: true, required: false, enabledAt: "2026-08-12T15:00:00Z" }, SEGURANCA);
     await ready();
-    await user.click(screen.getByRole("button", { name: "Desligar" }));
+    await user.click(screen.getByRole("button", { name: /^Desligar$/i }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Senha"), "limite");
-    await user.type(within(dialog).getByLabelText("Código do app ou de reserva"), "123456");
-    await user.click(within(dialog).getByRole("button", { name: "Desligar" }));
+    await user.type(within(dialog).getByLabelText("Código do App ou de Reserva"), "123456");
+    await user.click(within(dialog).getByRole("button", { name: /^Desligar$/i }));
     expect(await within(dialog).findByText("Muitas tentativas. Espere alguns minutos e tente de novo.")).toBeInTheDocument();
     server.use(http.delete("/api/v1/auth/two-factor", () => new HttpResponse(null, { status: 403 })));
-    await user.click(within(dialog).getByRole("button", { name: "Desligar" }));
-    expect(await within(dialog).findByText("Você não tem acesso")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /^Desligar$/i }));
+    expect(await within(dialog).findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 });
 
@@ -443,27 +443,27 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
     const user = userEvent.setup();
     await setup("COORDINATOR", { enabled: false, required: false }, SEGURANCA);
     await ready();
-    expect(await screen.findByText("Este aparelho")).toBeInTheDocument();
-    const table = within(screen.getByRole("region", { name: "Sessões ativas" })).getByRole("table");
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aparelho", "Local", "Último uso", "Ações"]);
-    expect(screen.getAllByText("Este aparelho")).toHaveLength(1);
+    expect(await screen.findByText("Este Aparelho")).toBeInTheDocument();
+    const table = within(screen.getByRole("region", { name: /^Sessões Ativas$/i })).getByRole("table");
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aparelho", "Local", "Último Uso", "Ações"]);
+    expect(screen.getAllByText("Este Aparelho")).toHaveLength(1);
     expect(screen.queryByText("Sessões da gestão duram 12 horas; do portal, 30 dias.")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^Encerrar a sessão em/ })).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: "Encerrar a sessão em Safari em iOS" }));
+    expect(screen.getAllByRole("button", { name: /^Encerrar a sessão em/i })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: /^Encerrar a sessão em Safari em iOS$/i }));
     await waitFor(() => expect(screen.queryByText("Safari em iOS")).not.toBeInTheDocument());
     expect(await screen.findByText("Não há outras sessões ativas.")).toBeInTheDocument();
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Sessão encerrada.");
-    expect(screen.queryByRole("button", { name: "Encerrar todas as outras" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Encerrar Todas as Outras$/i })).not.toBeInTheDocument();
   });
 
   it("encerra todas as outras só depois da confirmação", async () => {
     const user = userEvent.setup();
     await setup("COORDINATOR", { enabled: false, required: false }, SEGURANCA);
     await ready();
-    await user.click(await screen.findByRole("button", { name: "Encerrar todas as outras" }));
+    await user.click(await screen.findByRole("button", { name: /^Encerrar Todas as Outras$/i }));
     const dialog = await screen.findByRole("dialog");
     expect(screen.getByText("Safari em iOS")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Encerrar todas as outras" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Encerrar Todas as Outras$/i }));
     await waitFor(() => expect(screen.queryByText("Safari em iOS")).not.toBeInTheDocument());
     expect(screen.getByText("Chrome em Windows")).toBeInTheDocument();
   });
@@ -472,7 +472,7 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
     const user = userEvent.setup();
     await setup("COORDINATOR", { enabled: false, required: false }, SEGURANCA, [http.delete("/api/v1/auth/sessions/:id", () => new HttpResponse(null, { status: 500 }))]);
     await ready();
-    await user.click(await screen.findByRole("button", { name: "Encerrar a sessão em Safari em iOS" }));
+    await user.click(await screen.findByRole("button", { name: /^Encerrar a sessão em Safari em iOS$/i }));
     expect(await screen.findByText("Não conseguimos encerrar a sessão. Tente de novo.")).toBeInTheDocument();
   });
 
@@ -481,9 +481,9 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
     window.innerWidth = 360;
     await setup("COORDINATOR", { enabled: false, required: false }, SEGURANCA);
     await ready();
-    expect(await screen.findByRole("list", { name: "Sessões ativas" })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: /^Sessões Ativas$/i })).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Encerrar a sessão em Safari em iOS" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Encerrar a sessão em Safari em iOS$/i })).toBeInTheDocument();
   });
 
   it("carregando, erro com Tentar de novo e sessão expirada", async () => {
@@ -498,12 +498,12 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
       }),
     ]);
     await ready();
-    expect(screen.getByText("Carregando...")).toBeInTheDocument();
+    expect(screen.getByText("Carregando…")).toBeInTheDocument();
     release();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Tentar de Novo$/i })).not.toBeInTheDocument());
   });
 
   it("401 na lista volta ao login", async () => {
@@ -512,7 +512,7 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
       http.get("/api/v1/auth/sessions", () => HttpResponse.json({ code: "UNAUTHENTICATED" }, { status: 401 })),
       http.get("/api/v1/auth/session", () => (calls++ === 0 ? HttpResponse.json(session("COORDINATOR")) : HttpResponse.json({ code: "UNAUTHENTICATED" }, { status: 401 }))),
     ]);
-    expect(await screen.findByRole("heading", { name: "Entrar" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Entrar$/i })).toBeInTheDocument();
   });
 });
 
@@ -528,12 +528,12 @@ describe("AccountPage: lista do celular (CA12, #762 CA2)", () => {
     expect(screen.getByText("Ligada")).toBeInTheDocument();
     expect(screen.getByText(/alterada há \d+ meses?/)).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Sair/ }).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole("link", { name: /Sessões ativas/ }));
+    await user.click(screen.getByRole("link", { name: /Sessões ativas/i }));
     expect(screen.getByTestId("where")).toHaveTextContent("/conta?aba=seguranca");
-    expect(await screen.findByText("Este aparelho")).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "Voltar para Minha conta" }));
+    expect(await screen.findByText("Este Aparelho")).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: /^Voltar para Minha Conta$/i }));
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/conta$/);
-    expect(await screen.findByText("Duas etapas")).toBeInTheDocument();
+    expect(await screen.findByText("Duas Etapas")).toBeInTheDocument();
   });
 
   it("as linhas abrem a aba correspondente", async () => {
@@ -545,7 +545,7 @@ describe("AccountPage: lista do celular (CA12, #762 CA2)", () => {
     const list = screen.getAllByRole("list").find((l) => within(l).queryByRole("link", { name: /^Privacidade/ }))!;
     const rows = within(list).getAllByRole("link");
     expect(rows.map((a) => a.getAttribute("href"))).toEqual(["perfil", "seguranca", "seguranca", "seguranca", "seguranca", "notificacoes", "privacidade"].map((id) => `/conta?aba=${id}`));
-    ["Perfil", "Senha", "E-mail", "Duas etapas", "Sessões ativas", "Notificações", "Privacidade"].forEach((label, i) => expect(rows[i]).toHaveTextContent(label));
+    ["Perfil", "Senha", "E-mail", "Duas Etapas", "Sessões Ativas", "Notificações", "Privacidade"].forEach((label, i) => expect(rows[i]).toHaveTextContent(label));
   });
 
   it("Sair encerra a sessão e volta ao login", async () => {
@@ -555,8 +555,8 @@ describe("AccountPage: lista do celular (CA12, #762 CA2)", () => {
     await setup("COORDINATOR", OFF, "/conta");
     await ready();
     server.use(http.get("/api/v1/auth/session", () => HttpResponse.json({ code: "UNAUTHENTICATED" }, { status: 401 })));
-    await user.click(screen.getByRole("button", { name: "Sair" }));
-    expect(await screen.findByRole("heading", { name: "Entrar" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Sair$/i }));
+    expect(await screen.findByRole("heading", { name: /^Entrar$/i })).toBeInTheDocument();
   });
 
   it("a partir de 768 px não existe a lista", async () => {
@@ -564,7 +564,7 @@ describe("AccountPage: lista do celular (CA12, #762 CA2)", () => {
     await setup("COORDINATOR");
     await ready();
     expect(screen.getAllByRole("tab")).toHaveLength(4);
-    expect(screen.queryByRole("link", { name: /Sessões ativas/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Sessões ativas/i })).not.toBeInTheDocument();
   });
 });
 
@@ -615,10 +615,10 @@ describe("AccountPage: acessibilidade em 360 px (CA13, #762 CA10)", () => {
 
 describe("AccountPage do portal: janelas sem violações no axe (CA13)", () => {
   it.each([
-    ["Trocar e-mail", false],
-    ["Trocar e-mail", true],
-    ["Trocar senha", false],
-    ["Trocar senha", true],
+    ["Trocar E-mail", false],
+    ["Trocar E-mail", true],
+    ["Trocar Senha", false],
+    ["Trocar Senha", true],
   ])("janela %s (escuro: %s)", async (name, dark) => {
     setDevicePrefersDark(dark);
     await setup("STUDENT", { enabled: true, required: false, enabledAt: "2026-08-12T15:00:00Z" });
@@ -645,20 +645,20 @@ describe("AccountPage: Perfil, Meus vínculos (#762 CA5)", () => {
     const user = userEvent.setup();
     await setup("ADMINISTRATOR", OFF, "/conta", [many()]);
     await ready();
-    const panel = screen.getByRole("region", { name: "Meus vínculos" });
-    const items = within(within(panel).getByRole("list", { name: "Meus vínculos" })).getAllByRole("listitem");
+    const panel = screen.getByRole("region", { name: /^Meus vínculos$/i });
+    const items = within(within(panel).getByRole("list", { name: /^Meus vínculos$/i })).getAllByRole("listitem");
     expect(items.map((i) => i.querySelector("p")?.textContent)).toEqual(["Alfa", "Beta", "Gama", "Delta", "Épsilon"]);
     expect(items.map(fields)).toEqual([
       ["Papel: Administrador", "Unidades: Centro e Norte", "Desde: 10/02/2026"],
-      ["Papel: Responsável", "Alunos ligados: Ana Fictícia e Beto Fictício", "Desde: 10/02/2026"],
+      ["Papel: Responsável", "Alunos Ligados: Ana Fictícia e Beto Fictício", "Desde: 10/02/2026"],
       ["Papel: Professor", "Unidades: Centro e Norte"],
       ["Papel: Aluno", "Desde: 10/02/2026"],
       ["Papel: Coordenador", "Desde: 10/02/2026"],
     ]);
-    expect(within(panel).getAllByRole("button").map((b) => b.textContent)).toEqual(["Trocar academia ou área"]);
+    expect(within(panel).getAllByRole("button").map((b) => b.textContent)).toEqual(["Trocar Academia ou Área"]);
     expect(within(panel).queryByRole("link")).not.toBeInTheDocument();
-    await user.click(within(panel).getByRole("button", { name: "Trocar academia ou área" }));
-    expect(await screen.findByRole("dialog", { name: "Onde você quer entrar?" })).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: /^Trocar Academia ou Área$/i }));
+    expect(await screen.findByRole("dialog", { name: /^Onde você quer entrar\?$/i })).toBeInTheDocument();
   });
 
   it("com um vínculo só não há atalho; no portal o Perfil não tem outro cartão", async () => {
@@ -688,7 +688,7 @@ describe("AccountPage: Notificações do portal (#762 CA8)", () => {
       }),
     ]);
     await ready();
-    const toggle = await screen.findByRole("switch", { name: "Comunicados da academia" });
+    const toggle = await screen.findByRole("switch", { name: /^Comunicados da Academia$/i });
     expect(toggle).not.toBeChecked();
     expect(screen.getByText(ALWAYS)).toBeInTheDocument();
     expect(within(screen.getByRole("tabpanel")).getAllByRole("switch")).toHaveLength(1);
@@ -700,7 +700,7 @@ describe("AccountPage: Notificações do portal (#762 CA8)", () => {
   it("falha ao gravar avisa e mantém o valor", async () => {
     await setup("STUDENT", OFF, PATH, [http.put(URL, () => new HttpResponse(null, { status: 500 }))]);
     await ready();
-    const toggle = await screen.findByRole("switch", { name: "Comunicados da academia" });
+    const toggle = await screen.findByRole("switch", { name: /^Comunicados da Academia$/i });
     await userEvent.setup().click(toggle);
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar a preferência.");
     expect(toggle).toBeChecked();
@@ -718,18 +718,18 @@ describe("AccountPage: Notificações do portal (#762 CA8)", () => {
       }),
     ]);
     await ready();
-    expect(within(screen.getByRole("tabpanel")).getByRole("status")).toHaveTextContent("Carregando...");
+    expect(within(screen.getByRole("tabpanel")).getByRole("status")).toHaveTextContent("Carregando…");
     release();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByRole("switch", { name: "Comunicados da academia" })).toBeChecked();
+    expect(await screen.findByRole("switch", { name: /^Comunicados da Academia$/i })).toBeChecked();
   });
 
   it("403 mostra sem permissão", async () => {
     await setup("STUDENT", OFF, PATH, [http.get(URL, () => new HttpResponse(null, { status: 403 }))]);
     await ready();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 });
@@ -742,8 +742,8 @@ describe("AccountPage: Privacidade no portal (RNF-57)", () => {
     setDeviceNarrow(narrow);
     await setup(role, OFF, "/conta?aba=privacidade");
     await ready();
-    expect(screen.queryByRole("tab", { name: "Privacidade" })).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Perfil", selected: true })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /^Privacidade$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Perfil$/i, selected: true })).toBeInTheDocument();
     expect(screen.queryByText(/Baixar meus dados|Excluir minha conta/)).not.toBeInTheDocument();
   });
 });

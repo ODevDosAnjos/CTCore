@@ -19,7 +19,7 @@ test("@critical Coordenador filtra a lista de alunos", async ({ page }) => {
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await nav.getByText("Pessoas", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Alunos" })).toBeVisible();
   await open(page, "/alunos"); // o link recarrega a página e a sessão simulada se perderia
@@ -32,7 +32,7 @@ test("@critical Coordenador filtra a lista de alunos", async ({ page }) => {
   await expect(page.getByText("Aluno Adulto Fictício")).toHaveCount(0);
 });
 
-// RF-ALU-02: o Coordenador filtra a lista pelo selo "Cadastro incompleto" e vê só o aluno esperado, com a etiqueta.
+// RF-ALU-02: o Coordenador filtra a lista pelo selo "Cadastro Incompleto" e vê só o aluno esperado, com a etiqueta.
 test("@critical Coordenador filtra alunos por selo", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
@@ -43,11 +43,11 @@ test("@critical Coordenador filtra alunos por selo", async ({ page }) => {
   await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
 
   await page.getByRole("button", { name: /^Filtros/ }).click();
-  await page.getByRole("group", { name: "Selos" }).getByRole("checkbox", { name: "Cadastro incompleto" }).click();
+  await page.getByRole("group", { name: "Selos" }).getByRole("checkbox", { name: "Cadastro Incompleto" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByText("Aluno Menor Fictício")).toHaveCount(0);
   await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
-  await expect(page.getByRole("table").getByText("Cadastro incompleto", { exact: true })).toBeVisible();
+  await expect(page.getByRole("table").getByText("Cadastro Incompleto", { exact: true })).toBeVisible();
 });
 
 // RF-ALU-03 e RNF-59 (issue 788): a ficha abre como tela na moldura, com trilha; a trilha volta à lista na mesma página e filtro.
@@ -60,25 +60,25 @@ test("@critical Coordenador abre a ficha do aluno", async ({ page, msw }) => {
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/alunos?pagina=2&status=ACTIVE");
-  await page.getByRole("link", { name: "Abrir a ficha de Aluno Menor Fictício" }).click();
+  await page.getByRole("link", { name: "Abrir a Ficha de Aluno Menor Fictício" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/alunos/${MENOR}[?]pagina=2&status=ACTIVE$`));
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const trail = page.getByRole("navigation", { name: "Você está em" });
+  const trail = page.getByRole("navigation", { name: "Você Está em" });
   await expect(trail).toContainText("Pessoas");
   await expect(trail.getByText("Aluno Menor Fictício")).toHaveAttribute("aria-current", "page");
 
   await main.getByRole("tab", { name: "Responsáveis" }).click();
   await expect(main.getByText("Responsável Um Fictício")).toBeVisible();
-  await expect(main.getByRole("button", { name: "Vincular responsável" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Vincular Responsável" })).toBeVisible();
   await expect(page).toHaveURL(/aba=responsaveis/);
 
   await trail.getByRole("link", { name: "Alunos" }).click();
   await expect(page).toHaveURL(/\/alunos[?]pagina=2&status=ACTIVE$/);
   await expect(page.getByRole("heading", { name: "Alunos", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Abrir a ficha de Aluno Menor Fictício" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abrir a Ficha de Aluno Menor Fictício" })).toBeVisible();
 });
 
 // RF-ALU-04 e RNF-59 (issue 788): Editar dados pessoais é tela com trilha até a ficha e rodapé fixo; Cancelar volta à ficha.
@@ -89,11 +89,11 @@ test("Coordenador edita os dados pessoais em tela e cancela de volta à ficha", 
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `/alunos/${MENOR}?q=menor`);
-  await page.getByRole("button", { name: "Editar dados pessoais" }).click();
+  await page.getByRole("button", { name: "Editar Dados Pessoais" }).click();
   await expect(page).toHaveURL(new RegExp(`/alunos/${MENOR}/editar[?]q=menor$`));
-  await expect(page.getByRole("heading", { name: "Editar dados pessoais", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Editar Dados Pessoais", level: 1 })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const trail = page.getByRole("navigation", { name: "Você está em" });
+  const trail = page.getByRole("navigation", { name: "Você Está em" });
   await expect(trail.getByRole("link", { name: "Aluno Menor Fictício" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Salvar" })).toBeInViewport();
   await page.getByRole("button", { name: "Cancelar" }).click();
@@ -107,8 +107,8 @@ test("Ficha e edição a 360 px: sem rolagem lateral e seta de voltar pela trilh
   await open(page, `/alunos/${MENOR}?pagina=2`);
   await expect(page.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
   expect(await noOverflow(page)).toBe(true);
-  await page.getByRole("button", { name: "Editar dados pessoais" }).click();
-  await expect(page.getByRole("heading", { name: "Editar dados pessoais", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Editar Dados Pessoais" }).click();
+  await expect(page.getByRole("heading", { name: "Editar Dados Pessoais", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Salvar" })).toBeInViewport();
   expect(await noOverflow(page)).toBe(true);
   const back = page.getByRole("banner").getByRole("link", { name: "Voltar", exact: true });
@@ -164,9 +164,9 @@ test("Cancelar cobrança a 360 px sem rolagem lateral", async ({ page }) => {
   await open(page, "/cobrancas");
   await page.getByRole("button", { name: /^Abrir cobrança de Aluno Adulto/ }).first().click();
   await page.getByRole("button", { name: "Cancelar cobrança" }).click();
-  const dialog = page.getByRole("dialog", { name: "Cancelar cobrança" });
+  const dialog = page.getByRole("dialog", { name: "Cancelar Cobrança" });
   await dialog.getByLabel("Motivo *", { exact: true }).selectOption("OTHER");
-  await expect(dialog.getByLabel("Descreva o motivo")).toBeVisible();
+  await expect(dialog.getByLabel("Descreva o Motivo")).toBeVisible();
   expect(await noOverflow(page)).toBe(true);
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
@@ -180,7 +180,7 @@ test("Encerrar modalidade a 360 px sem rolagem lateral", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: /^Encerrar / });
   await dialog.getByLabel("Motivo *", { exact: true }).selectOption("SCHEDULE");
   await dialog.getByRole("combobox").nth(1).selectOption("cancel");
-  await expect(dialog.getByLabel("Motivo do cancelamento")).toBeVisible();
+  await expect(dialog.getByLabel("Motivo do Cancelamento")).toBeVisible();
   expect(await noOverflow(page)).toBe(true);
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
@@ -191,7 +191,7 @@ test("Erro ao carregar a lista a 360 px sem rolagem lateral", async ({ page, msw
   await loginAna(page);
   await page.setViewportSize({ width: 360, height: 740 });
   await open(page, "/alunos");
-  await expect(page.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tentar de Novo" })).toBeVisible();
   expect(await noOverflow(page)).toBe(true);
 });
 
@@ -203,11 +203,11 @@ test("@critical Coordenador combina faixas etárias no endereço e limpa os filt
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/alunos");
-  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
   await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Resultados" })).toBeVisible();
   await page.getByRole("button", { name: /^Filtros/ }).click();
-  const faixa = page.getByRole("group", { name: "Faixa etária" });
+  const faixa = page.getByRole("group", { name: "Faixa Etária" });
   await faixa.getByRole("checkbox", { name: "Adulto" }).click();
   await expect(page).toHaveURL(/ageRangeId=[^&,%]+$/);
   await faixa.getByRole("checkbox", { name: "Infantil" }).click();
@@ -215,6 +215,6 @@ test("@critical Coordenador combina faixas etárias no endereço e limpa os filt
   await expect(page.getByRole("button", { name: "Filtros 1" })).toBeVisible();
   await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
   await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
-  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  await page.getByRole("button", { name: "Limpar Filtros" }).click();
   await expect(page).not.toHaveURL(/ageRangeId/);
 });

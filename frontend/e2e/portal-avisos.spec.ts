@@ -21,8 +21,8 @@ async function login(page: Page, email: string) {
 async function acceptTerm(page: Page) {
   await login(page, "termo@exemplo.com");
   await page.getByLabel("Li e aceito o termo de matrícula").check();
-  await page.getByRole("button", { name: "Aceitar e continuar" }).click();
-  await expect(page.getByText("Tudo em dia")).toBeVisible();
+  await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
+  await expect(page.getByText("Tudo em Dia")).toBeVisible();
 }
 const goTo = (page: Page, path: string) => page.evaluate(`window.history.pushState({}, '', '${path}'); window.dispatchEvent(new PopStateEvent('popstate'))`);
 
@@ -36,13 +36,13 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 1024, height: 768 
         await page.emulateMedia({ colorScheme: scheme });
         await acceptTerm(page);
         await expect(page.getByRole("link", { name: /^Avisos 3 não lidos$/ })).toBeVisible();
-        await page.getByRole("link", { name: /Ver todos/ }).click();
+        await page.getByRole("link", { name: /Ver todos/i }).click();
         await expect(page.getByRole("heading", { name: "Avisos", level: 1 })).toBeVisible();
 
-        const list = page.getByRole("list", { name: "Lista de avisos" });
+        const list = page.getByRole("list", { name: "Lista de Avisos" });
         await expect(list.getByRole("listitem")).toHaveCount(3);
         await expect(list.getByRole("listitem").first()).toContainText("Fixado");
-        await expect(list.getByRole("listitem").first().getByText("Não lido")).toBeVisible();
+        await expect(list.getByRole("listitem").first().getByText("Não Lido")).toBeVisible();
         await expect(list.getByRole("listitem").first()).toContainText("Unidade Centro");
         await expect(list.getByRole("listitem").first()).toContainText("Coordenação Fictícia");
         expect(await noOverflow(page)).toBe(true);
@@ -50,14 +50,14 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 1024, height: 768 
 
         await list.getByRole("button", { name: /Mudança de horário no sábado/ }).click();
         await expect(page.getByRole("heading", { name: "Mudança de horário no sábado", level: 1 })).toBeVisible();
-        await expect(page.getByRole("list", { name: "Lista de avisos" })).toHaveCount(0);
+        await expect(page.getByRole("list", { name: "Lista de Avisos" })).toHaveCount(0);
         await expect(page.getByText(/A aula de sábado será às 10h/)).toBeVisible();
         await expect(page.getByText("sem HTML", { exact: false })).toBeVisible();
         await expect(page).toHaveURL(/aviso=/);
         expect(await noOverflow(page)).toBe(true);
         expect(await violations(page)).toEqual([]);
-        await page.getByRole("button", { name: /^(Voltar aos avisos|Avisos)$/ }).click();
-        await expect(page.getByRole("list", { name: "Lista de avisos" })).toBeVisible();
+        await page.getByRole("button", { name: /^(Voltar aos avisos|Avisos)$/i }).click();
+        await expect(page.getByRole("list", { name: "Lista de Avisos" })).toBeVisible();
         await expect(page).not.toHaveURL(/aviso=/);
         await expect(page.getByRole("link", { name: /^Avisos 2 não lidos$/ })).toBeVisible();
 
@@ -70,12 +70,12 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 1024, height: 768 
         await page.emulateMedia({ colorScheme: scheme });
         await login(page, "familia@exemplo.com");
         await page.getByRole("link", { name: /^Avisos 4 não lidos$/ }).click();
-        const list = page.getByRole("list", { name: "Lista de avisos" });
+        const list = page.getByRole("list", { name: "Lista de Avisos" });
         await expect(list.getByRole("listitem")).toHaveCount(3);
 
-        await page.getByRole("button", { name: /^Não lidos \d+$/ }).click();
+        await page.getByRole("button", { name: /^Não lidos \d+$/i }).click();
         await expect(page).toHaveURL(/filtro=nao-lidos/);
-        await expect(page.getByRole("button", { name: /^Não lidos \d+$/ })).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("button", { name: /^Não lidos \d+$/i })).toHaveAttribute("aria-pressed", "true");
         await page.getByRole("button", { name: /^Judô \d+$/ }).click();
         await expect(page).toHaveURL(/filtro=modalidade/);
         await expect(list.getByRole("listitem")).toHaveCount(2);
@@ -88,10 +88,10 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 1024, height: 768 
         expect(await noOverflow(page)).toBe(true);
         expect(await violations(page)).toEqual([]);
 
-        await page.getByRole("button", { name: /^Marcar (todos como )?lidos$/ }).click();
+        await page.getByRole("button", { name: /^Marcar (todos como )?lidos$/i }).click();
         await expect(page.getByText("4 avisos marcados como lidos.")).toBeVisible();
-        await expect(page.getByRole("button", { name: /^Marcar (todos como )?lidos$/ })).toBeDisabled();
-        await expect(list.getByText("Não lido")).toHaveCount(0);
+        await expect(page.getByRole("button", { name: /^Marcar (todos como )?lidos$/i })).toBeDisabled();
+        await expect(list.getByText("Não Lido")).toHaveCount(0);
         await expect(page.getByRole("link", { name: /não lidos?$/ })).toHaveCount(0);
         expect(await violations(page)).toEqual([]);
       });

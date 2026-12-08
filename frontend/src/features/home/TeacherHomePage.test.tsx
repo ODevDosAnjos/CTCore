@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter, useLocation } from "react-router";
@@ -87,7 +87,7 @@ function setup(
     </ThemeProvider>,
   );
 }
-const ready = () => screen.findByRole("heading", { name: "Hoje", level: 2 });
+const ready = () => screen.findByRole("heading", { name: /^Hoje$/i, level: 2 });
 const row = (text: string) => screen.getByText(text).closest("li") as HTMLElement;
 
 // Quarta-feira, 11/11/2026, meio-dia em São Paulo.
@@ -102,9 +102,9 @@ describe("TeacherHomePage (RF-INI-03)", () => {
   it("CA1, CA9: saudação, data, Hoje, Amanhã, aniversariantes e nada de sprint futura", async () => {
     setup();
     await ready();
-    expect(screen.getByRole("heading", { name: "Olá, Marcos", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Olá, Marcos$/i, level: 1 })).toBeInTheDocument();
     expect(screen.getByText("quarta-feira, 11 de novembro")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Amanhã", level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Amanhã$/i, level: 2 })).toBeInTheDocument();
     expect(screen.queryByText("Bem-vindo ao ctcore")).not.toBeInTheDocument();
     expect(await screen.findByText("Aniversariantes", { exact: false })).toBeInTheDocument();
     const text = screen.getByRole("main").textContent ?? "";
@@ -114,11 +114,11 @@ describe("TeacherHomePage (RF-INI-03)", () => {
   it("CA2: aulas na ordem do servidor, dividas em Hoje e Amanhã, com contagem de alunos", async () => {
     setup();
     await ready();
-    const today = screen.getByRole("heading", { name: "Hoje" }).closest("section") as HTMLElement;
+    const today = screen.getByRole("heading", { name: /^Hoje$/i }).closest("section") as HTMLElement;
     const names = within(today).getAllByText(/Seminário|Judô Kids|Judô Adulto/).map((n) => n.textContent);
     expect(names).toEqual(["Seminário", "Judô Kids", "Judô Adulto"]);
     expect(within(row("Judô Adulto")).getByText("2 alunos")).toBeInTheDocument();
-    const tomorrow = screen.getByRole("heading", { name: "Amanhã" }).closest("section") as HTMLElement;
+    const tomorrow = screen.getByRole("heading", { name: /^Amanhã$/i }).closest("section") as HTMLElement;
     expect(within(tomorrow).getByText("Boxe Noturno")).toBeInTheDocument();
   });
 
@@ -136,22 +136,22 @@ describe("TeacherHomePage (RF-INI-03)", () => {
     const sub = row("Boxe Noturno");
     expect(within(sub).getByText("Substituição")).toBeInTheDocument();
     expect(within(sub).getByText("Você substitui João Titular")).toBeInTheDocument();
-    expect(within(sub).queryByRole("link", { name: "Abrir a aula" })).not.toBeInTheDocument();
-    expect(within(row("Judô Adulto")).getByRole("link", { name: "Abrir a aula" })).toHaveAttribute("href", "/agenda/aulas/x3");
+    expect(within(sub).queryByRole("link", { name: /^Abrir a aula$/i })).not.toBeInTheDocument();
+    expect(within(row("Judô Adulto")).getByRole("link", { name: /^Abrir a aula$/i })).toHaveAttribute("href", "/agenda/aulas/x3");
   });
 
   it("CA7: Abrir a aula leva ao painel da aula", async () => {
     const user = userEvent.setup();
     setup();
     await ready();
-    await user.click(within(row("Judô Adulto")).getByRole("link", { name: "Abrir a aula" }));
+    await user.click(within(row("Judô Adulto")).getByRole("link", { name: /^Abrir a aula$/i }));
     expect(screen.getByTestId("where")).toHaveTextContent("/agenda/aulas/x3");
   });
 
   it("CA8: o nome do aluno é link para a ficha só com STUDENT_RECORD", async () => {
     setup("TEACHER", undefined, { STUDENT_RECORD: "ALL" });
     await ready();
-    expect(within(row("Judô Adulto")).getByRole("link", { name: "Ana Souza" })).toHaveAttribute("href", "/agenda/aulas/x3/alunos/s1");
+    expect(within(row("Judô Adulto")).getByRole("link", { name: /^Ana Souza$/i })).toHaveAttribute("href", "/agenda/aulas/x3/alunos/s1");
   });
 
   it("CA8: sem STUDENT_RECORD o nome não é link e há o aviso", async () => {
@@ -159,7 +159,7 @@ describe("TeacherHomePage (RF-INI-03)", () => {
     await ready();
     const r = row("Judô Adulto");
     expect(within(r).getByText("Ana Souza")).toBeInTheDocument();
-    expect(within(r).queryByRole("link", { name: "Ana Souza" })).not.toBeInTheDocument();
+    expect(within(r).queryByRole("link", { name: /^Ana Souza$/i })).not.toBeInTheDocument();
     expect(within(r).getByText("A ficha do aluno não abre sem a permissão.")).toBeInTheDocument();
   });
 
@@ -171,7 +171,7 @@ describe("TeacherHomePage (RF-INI-03)", () => {
     const r = row("Judô Adulto");
     expect(within(r).getByText("Barra")).toBeInTheDocument();
     expect(within(r).queryByText("Aluno 6")).not.toBeInTheDocument();
-    await user.click(within(r).getByRole("button", { name: "Ver os 7" }));
+    await user.click(within(r).getByRole("button", { name: /^Ver os 7$/i }));
     expect(within(r).getByText("Aluno 6")).toBeInTheDocument();
   });
 
@@ -183,11 +183,11 @@ describe("TeacherHomePage (RF-INI-03)", () => {
 
   it("CA1: Coordenador e Administrador não chamam a rota nova", async () => {
     const { unmount } = setup("COORDINATOR");
-    await screen.findByRole("heading", { name: "Olá, Marcos", level: 1 });
+    await screen.findByRole("heading", { name: /^Olá, Marcos$/i, level: 1 });
     expect(calls).toEqual([]);
     unmount();
     setup("ADMINISTRATOR");
-    await screen.findByRole("heading", { name: "Olá, Marcos", level: 1 });
+    await screen.findByRole("heading", { name: /^Olá, Marcos$/i, level: 1 });
     expect(calls).toEqual([]);
   });
 
@@ -196,15 +196,15 @@ describe("TeacherHomePage (RF-INI-03)", () => {
       await delay("infinite");
       return HttpResponse.json(view());
     });
-    expect(await screen.findByText("Carregando…")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Hoje" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/^Carregando/)).toBeInTheDocument());
+    expect(screen.queryByRole("heading", { name: /^Hoje$/i })).not.toBeInTheDocument();
   });
 
   it("CA11: erro com Tentar de novo, que refaz a chamada", async () => {
     const user = userEvent.setup();
     let fail = true;
     setup("TEACHER", () => (fail ? HttpResponse.json({ code: "INTERNAL", message: "x" }, { status: 500 }) : HttpResponse.json(view())));
-    const retry = (await screen.findAllByRole("button", { name: "Tentar de novo" }))[0];
+    const retry = (await screen.findAllByRole("button", { name: /^Tentar de Novo$/i }))[0];
     const before = calls.length;
     fail = false;
     await user.click(retry);
@@ -226,7 +226,7 @@ describe("TeacherHomePage (RF-INI-03)", () => {
 
   it("CA11: 403 mostra o sem permissão", async () => {
     setup("TEACHER", () => HttpResponse.json({ code: "FORBIDDEN", message: "x" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([

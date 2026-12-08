@@ -316,7 +316,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 791 | RF-COM-02 · Destino do comunicado em cascata, com resumo de quem recebe | issue #791 | Sprint 10.5 | — | agente | feito |
 | 798 | RF-ORG-01 · Organização › aba Regras agrupada por tema | issue #798 | Sprint 10.5 | #781 | agente | feito |
 | 801 | RNF-59 · Ficha do professor e demais registros com abas como tela | issue #801 | Sprint 10.5 | #788 | agente | feito |
-| 664 | RNF-55 · Revisão de textos: maiúsculas, botões curtos, frases simples e vocabulário único | issue #664 | Sprint 10.5 | #643 a #661, #122 a #124 | agente | a fazer |
+| 664 | RNF-55 · Revisão de textos: maiúsculas, botões curtos, frases simples e vocabulário único | issue #664 | Sprint 10.5 | #643 a #661, #122 a #124 | agente | feito |
 | 96 | Porta de pagamento com o simulador: baixa, webhook e conciliação | issue #96 | Sprint 11 | — | agente | a fazer |
 | 97 | RF-PAG-01 · Configurações › Unidade › Pagamentos | issue #97 | Sprint 11 | — | agente | a fazer |
 | 98 | RF-PAG-02 · Janela de pagamento no portal | issue #98 | Sprint 11 | — | agente | a fazer |

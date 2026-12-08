@@ -37,10 +37,10 @@ describe("DeactivateClassDialog (CA8)", () => {
     let calls = 0;
     server.use(http.post("/api/v1/classes/c1/deactivate", () => { calls += 1; return HttpResponse.json({}); }));
     const { dialog, onDone, onClose } = open(klass());
-    expect(within(dialog).getByRole("heading", { name: "Desativar turma" })).toHaveClass("uppercase");
+    expect(within(dialog).getByRole("heading", { name: /^Desativar Turma$/i })).toHaveClass("uppercase");
     expect(within(dialog).getByText("Judô Infantil · Tijuca")).toBeInTheDocument();
-    expect(within(dialog).getByText(/não pode ser reativada nem editada/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Desativar turma" }));
+    expect(within(dialog).getByText(/Não dá para reativar/i)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /^Desativar turma$/i }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(calls).toBe(1);
     expect(onClose).toHaveBeenCalled();
@@ -62,9 +62,9 @@ describe("DeactivateClassDialog (CA8)", () => {
     expect(within(dialog).getByText("Nicolas Pereira · Jiu-Jitsu")).toBeInTheDocument();
     expect(within(dialog).getByText("e mais 20 alunos")).toBeInTheDocument();
     expect(within(dialog).getByText("Troque a turma principal desses alunos e tente de novo.")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: "Desativar turma" })).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: "Cancelar" })).toBeNull();
-    expect(within(dialog).getAllByRole("button", { name: "Fechar" }).length).toBeGreaterThan(0);
+    expect(within(dialog).queryByRole("button", { name: /^Desativar turma$/i })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Cancelar$/i })).toBeNull();
+    expect(within(dialog).getAllByRole("button", { name: /^Fechar$/i }).length).toBeGreaterThan(0);
   });
 
   it("409 HAS_PRIMARY_STUDENTS: a janela passa a mostrar a lista que veio nele, sem nova chamada", async () => {
@@ -86,10 +86,10 @@ describe("DeactivateClassDialog (CA8)", () => {
       }),
     );
     const { dialog, onDone } = open(klass());
-    await user.click(within(dialog).getByRole("button", { name: "Desativar turma" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Desativar turma$/i }));
     expect(await within(dialog).findByText("Davi Nogueira · Judô")).toBeInTheDocument();
     expect(within(dialog).queryByText(/e mais/)).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: "Desativar turma" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Desativar turma$/i })).toBeNull();
     expect(calls).toBe(1);
     expect(onDone).not.toHaveBeenCalled();
   });
@@ -97,12 +97,12 @@ describe("DeactivateClassDialog (CA8)", () => {
   it.each([
     [403, "FORBIDDEN", "Você não tem permissão para desativar esta turma."],
     [409, "CONFLICT", "A turma já está desativada."],
-    [500, "INTERNAL_ERROR", "Não foi possível desativar. Nada foi alterado."],
+    [500, "INTERNAL_ERROR", "Não foi possível desativar. Nada foi salvo."],
   ])("erro %i aparece na janela", async (status, code, text) => {
     const user = userEvent.setup();
     server.use(http.post("/api/v1/classes/c1/deactivate", () => HttpResponse.json({ code }, { status })));
     const { dialog } = open(klass());
-    await user.click(within(dialog).getByRole("button", { name: "Desativar turma" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Desativar turma$/i }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(text);
   });
 

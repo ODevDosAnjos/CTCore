@@ -46,12 +46,12 @@ describe("SettingsIndexPage (R8, GMConfig)", () => {
     setup("COORDINATOR");
     const items = await list();
     expect(items.getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "Visão geral", "Organização", "Unidades", "Dados e segurança",
+      "Visão Geral", "Organização", "Unidades", "Dados e Segurança",
     ]);
     expect(items.getByRole("link", { name: "Unidades" })).toHaveAttribute("href", "/configuracoes/unidades");
-    expect(items.getByRole("link", { name: "Visão geral" })).toHaveAttribute("href", "/configuracoes/visao-geral");
+    expect(items.getByRole("link", { name: "Visão Geral" })).toHaveAttribute("href", "/configuracoes/visao-geral");
     expect(items.getByRole("link", { name: "Organização" })).toHaveAttribute("href", "/configuracoes/organizacao");
-    expect(items.getByRole("link", { name: "Dados e segurança" })).toHaveAttribute("href", "/configuracoes/dados-e-seguranca");
+    expect(items.getByRole("link", { name: "Dados e Segurança" })).toHaveAttribute("href", "/configuracoes/dados-e-seguranca");
     expect(items.queryByText("Assinatura")).not.toBeInTheDocument();
     expect(screen.queryByText("Assinatura e Unidades aparecem só para o Coordenador.")).not.toBeInTheDocument();
     await user.click(items.getByRole("link", { name: "Organização" }));
@@ -65,8 +65,8 @@ describe("SettingsIndexPage (R8, GMConfig)", () => {
     expect(screen.queryByText("Assinatura e Unidades aparecem só para o Coordenador.")).not.toBeInTheDocument();
     expect(items.queryByText("Assinatura")).not.toBeInTheDocument();
     expect(items.getByRole("link", { name: "Unidades" })).toBeInTheDocument();
-    expect(items.getAllByRole("link")[0]).toHaveTextContent("Visão geral");
-    expect(items.queryByText("Dados e segurança")).not.toBeInTheDocument();
+    expect(items.getAllByRole("link")[0]).toHaveTextContent("Visão Geral");
+    expect(items.queryByText("Dados e Segurança")).not.toBeInTheDocument();
   });
 
   it("CA17: o Professor recebe a tela de área indisponível", async () => {
@@ -78,7 +78,7 @@ describe("SettingsIndexPage (R8, GMConfig)", () => {
     server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     setup("COORDINATOR");
     server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
-    expect((await screen.findAllByRole("button", { name: "Tentar de novo" })).length).toBeGreaterThan(0);
+    expect((await screen.findAllByRole("button", { name: "Tentar de Novo" })).length).toBeGreaterThan(0);
   });
 
   it.each([

@@ -102,7 +102,7 @@ function setup(path = "/alunos", opts: { record?: () => Response | Promise<Respo
 
 // Visão do Professor: tela irmã da agenda, sem janela nem gaveta (RNF-59, issue 801).
 const panel = async () => {
-  await screen.findByRole("link", { name: "Voltar para a aula" });
+  await screen.findByRole("link", { name: /^Voltar para a aula$/i });
   expect(screen.queryByRole("dialog")).toBeNull();
   return document.body;
 };
@@ -111,7 +111,7 @@ const ficha = async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   return document.body;
 };
-const trilha = () => screen.getByRole("navigation", { name: "Você está em" });
+const trilha = () => screen.getByRole("navigation", { name: /^Você Está em$/i });
 
 describe("ficha do aluno (RF-ALU-03)", () => {
   beforeEach(() => localStorage.clear());
@@ -119,38 +119,38 @@ describe("ficha do aluno (RF-ALU-03)", () => {
   it("CA1 (issue 788): clicar no nome abre a ficha como tela em /alunos/:id, com a trilha Pessoas › Alunos › nome; Alunos volta à lista com a consulta", async () => {
     const user = userEvent.setup();
     setup("/alunos?pagina=2&status=ACTIVE");
-    await user.click(await screen.findByRole("link", { name: "Abrir a ficha de Ana Souza" }));
+    await user.click(await screen.findByRole("link", { name: /^Abrir a ficha de Ana Souza$/i }));
     expect(await screen.findByText("Contato Um (Mãe) · (21) 91111-2222")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByTestId("where").textContent).toBe("/alunos/s1");
     await waitFor(() => expect(within(trilha()).getByText("Ana Souza")).toHaveAttribute("aria-current", "page"));
     expect(within(trilha()).getByText("Pessoas")).toBeInTheDocument();
-    expect(within(trilha()).getByRole("link", { name: "Alunos" })).toHaveAttribute("href", "/alunos?pagina=2&status=ACTIVE");
-    await user.click(within(trilha()).getByRole("link", { name: "Alunos" }));
-    expect(await screen.findByRole("link", { name: "Abrir a ficha de Ana Souza" })).toBeInTheDocument();
+    expect(within(trilha()).getByRole("link", { name: /^Alunos$/i })).toHaveAttribute("href", "/alunos?pagina=2&status=ACTIVE");
+    await user.click(within(trilha()).getByRole("link", { name: /^Alunos$/i }));
+    expect(await screen.findByRole("link", { name: /^Abrir a ficha de Ana Souza$/i })).toBeInTheDocument();
     expect(screen.getByTestId("where").textContent).toBe("/alunos");
   });
 
   it("CA2 (issue 788): F5 na ficha com aba e busca reabre a aba e a trilha volta à lista sem a aba", async () => {
     setup("/alunos/s1?q=menor&aba=responsaveis");
-    expect(await screen.findByRole("tab", { name: "Responsáveis" })).toHaveAttribute("aria-selected", "true");
-    await waitFor(() => expect(within(trilha()).getByRole("link", { name: "Alunos" })).toHaveAttribute("href", "/alunos?q=menor"));
+    expect(await screen.findByRole("tab", { name: /^Responsáveis$/i })).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(within(trilha()).getByRole("link", { name: /^Alunos$/i })).toHaveAttribute("href", "/alunos?q=menor"));
   });
 
   it("CA3 (issue 788): ficha que não carrega termina a trilha em Ficha do aluno", async () => {
     setup("/alunos/zzz");
     expect(await screen.findByText("Aluno não encontrado.")).toBeInTheDocument();
-    expect(within(trilha()).getByText("Ficha do aluno")).toHaveAttribute("aria-current", "page");
+    expect(within(trilha()).getByText("Ficha do Aluno")).toHaveAttribute("aria-current", "page");
     cleanup();
     setup("/alunos/s1", { record: () => HttpResponse.json({ code: "X" }, { status: 500 }) });
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
-    expect(within(trilha()).getByText("Ficha do aluno")).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
+    expect(within(trilha()).getByText("Ficha do Aluno")).toHaveAttribute("aria-current", "page");
   });
 
   it("CA4 (issue 788): Editar dados pessoais abre a tela de edição levando a consulta da lista", async () => {
     const user = userEvent.setup();
     setup("/alunos/s1?pagina=2&aba=resumo");
-    await user.click(await screen.findByRole("button", { name: "Editar dados pessoais" }));
+    await user.click(await screen.findByRole("button", { name: /^Editar Dados Pessoais$/i }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/alunos/s1/editar"));
   });
 
@@ -161,10 +161,10 @@ describe("ficha do aluno (RF-ALU-03)", () => {
 
   it("CA8: F5 mantém a aba (?aba=) e aba inválida vale o Resumo, sem erro", async () => {
     setup("/alunos/s1?aba=responsaveis");
-    expect(await within(await ficha()).findByRole("tab", { name: "Responsáveis" })).toHaveAttribute("aria-selected", "true");
+    expect(await within(await ficha()).findByRole("tab", { name: /^Responsáveis$/i })).toHaveAttribute("aria-selected", "true");
     cleanup();
     setup("/alunos/s1?aba=nada");
-    expect(await within(await ficha()).findByRole("tab", { name: "Resumo" })).toHaveAttribute("aria-selected", "true");
+    expect(await within(await ficha()).findByRole("tab", { name: /^Resumo$/i })).toHaveAttribute("aria-selected", "true");
   });
 
   it("CA9: aluno inexistente mostra Aluno não encontrado", async () => {
@@ -177,7 +177,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const dialog = await ficha();
     expect(await within(dialog).findByText("AS")).toBeInTheDocument();
     expect(await within(dialog).findByText("12 anos · aluno desde 01/2026 · Centro")).toBeInTheDocument();
-    expect(within(dialog).getByText("E-mail com problema")).toBeInTheDocument();
+    expect(within(dialog).getByText("E-mail com Problema")).toBeInTheDocument();
     expect(within(dialog).getByText("ana@alfa.test")).toBeInTheDocument();
     expect(within(dialog).getByText("Marta Souza")).toBeInTheDocument();
     expect(within(dialog).getByText("Rua Um, 1 · Centro · Rio/RJ")).toBeInTheDocument();
@@ -200,24 +200,24 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     setup("/alunos/s1");
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    const first = within(dialog).getByRole("tab", { name: "Resumo" });
+    const first = within(dialog).getByRole("tab", { name: /^Resumo$/i });
     first.focus();
     await user.keyboard("{ArrowRight}");
-    expect(within(dialog).getByRole("tab", { name: "Matrícula", selected: true })).toHaveFocus();
+    expect(within(dialog).getByRole("tab", { name: /^Matrícula$/i, selected: true })).toHaveFocus();
     expect(await within(dialog).findByText("Jiu-Jitsu")).toBeInTheDocument();
     await user.keyboard("{ArrowRight}");
     expect(await within(dialog).findByText("Este aluno ainda não tem cobranças.")).toBeInTheDocument();
     await user.keyboard("{ArrowRight}");
-    expect(within(dialog).getByText(/Registros nunca são apagados/)).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: "Registrar graduação" })).toBeNull();
+    expect(within(dialog).getByText(/Um erro vira um registro de “Correção”/i)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /^Registrar graduação$/i })).toBeNull();
     await user.keyboard("{End}");
-    expect(within(dialog).getByRole("tab", { name: "Histórico", selected: true })).toHaveFocus();
+    expect(within(dialog).getByRole("tab", { name: /^Histórico$/i, selected: true })).toHaveFocus();
     await user.keyboard("{ArrowRight}");
-    expect(within(dialog).getByRole("tab", { name: "Resumo", selected: true })).toHaveFocus();
+    expect(within(dialog).getByRole("tab", { name: /^Resumo$/i, selected: true })).toHaveFocus();
     await user.keyboard("{ArrowLeft}");
-    expect(within(dialog).getByRole("tab", { name: "Histórico", selected: true })).toBeInTheDocument();
+    expect(within(dialog).getByRole("tab", { name: /^Histórico$/i, selected: true })).toBeInTheDocument();
     await user.keyboard("{Home}");
-    expect(within(dialog).getByRole("tab", { name: "Resumo", selected: true })).toBeInTheDocument();
+    expect(within(dialog).getByRole("tab", { name: /^Resumo$/i, selected: true })).toBeInTheDocument();
   });
 
   it("CA33: o cabeçalho traz a situação e o Resumo as modalidades ativas com unidade e turma", async () => {
@@ -244,8 +244,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const dialog = await ficha();
     expect(await within(dialog).findByText("10/10/2026 · R$ 340,00 (2 modalidades)")).toBeInTheDocument();
     for (const name of ["Mais ações", "Baixar dados do aluno", "Anonimizar aluno", "Ver termo"]) expect(within(dialog).queryByRole(name === "Mais ações" ? "button" : "link", { name })).toBeNull();
-    await user.click(within(dialog).getByRole("button", { name: "Cobrar" }));
-    const charge = await screen.findByRole("dialog", { name: "Nova cobrança avulsa" });
+    await user.click(within(dialog).getByRole("button", { name: /^Cobrar$/i }));
+    const charge = await screen.findByRole("dialog", { name: /^Nova Cobrança Avulsa$/i });
     expect(within(charge).queryByLabelText(/Buscar aluno/)).toBeNull();
     expect(within(charge).getByText("Ana Souza")).toBeInTheDocument();
   });
@@ -254,8 +254,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     setup("/alunos/s1", { role: "TEACHER", direct: true });
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    for (const name of ["Cobrar", "Editar dados pessoais", "Baixar dados do aluno"]) expect(within(dialog).queryByRole("button", { name })).toBeNull();
-    expect(within(dialog).queryByText("Próximo vencimento")).toBeNull();
+    for (const name of ["Cobrar", "Editar Dados Pessoais", "Baixar dados do aluno"]) expect(within(dialog).queryByRole("button", { name })).toBeNull();
+    expect(within(dialog).queryByText("Próximo Vencimento")).toBeNull();
   });
 
   it("CA33: aluno sem matrícula mostra Sem matrícula no cabeçalho e o estado vazio na aba", async () => {
@@ -264,8 +264,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
     expect(await within(dialog).findByText("Nenhuma modalidade ativa.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("tab", { name: "Matrícula" }));
-    expect(within(dialog).getAllByText("Sem matrícula")).toHaveLength(2);
+    await user.click(within(dialog).getByRole("tab", { name: /^Matrícula$/i }));
+    expect(within(dialog).getAllByText("Sem Matrícula")).toHaveLength(2);
   });
 
   it("CA33: a aba Matrícula mostra a modalidade com plano, vencimento e ações; Encerrar habilitado", async () => {
@@ -273,12 +273,12 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     setup("/alunos/s1");
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    await user.click(within(dialog).getByRole("tab", { name: "Matrícula" }));
+    await user.click(within(dialog).getByRole("tab", { name: /^Matrícula$/i }));
     expect(await within(dialog).findByText("Plano Mensal")).toBeInTheDocument();
     expect(within(dialog).getByText("Dia 5")).toBeInTheDocument();
     expect(within(dialog).getByText("Turma Noite")).toBeInTheDocument();
-    for (const name of ["Trocar turma", "Trocar plano", "Transferir"]) expect(within(dialog).getByRole("button", { name })).toBeEnabled();
-    expect(within(dialog).getByRole("button", { name: "Encerrar" })).toBeEnabled();
+    for (const name of ["Trocar Turma", "Trocar Plano", "Transferir"]) expect(within(dialog).getByRole("button", { name })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: /^Encerrar$/i })).toBeEnabled();
     expect(within(dialog).queryByText("Disponível em breve")).toBeNull();
   });
 
@@ -287,11 +287,11 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     setup("/alunos/s1", { enrollment: () => HttpResponse.json(enrollmentOf([modalityRow({ canEdit: false, nextPlan: { id: "p2", name: "Plano Trimestral" } })])) });
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    await user.click(within(dialog).getByRole("tab", { name: "Matrícula" }));
+    await user.click(within(dialog).getByRole("tab", { name: /^Matrícula$/i }));
     expect(await within(dialog).findByText("A partir da próxima cobrança: Plano Trimestral")).toBeInTheDocument();
     expect(within(dialog).getByText("Modalidade de outra unidade: só leitura.")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: "Trocar turma" })).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: "Encerrar" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Trocar turma$/i })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Encerrar$/i })).toBeNull();
   });
 
   it("CA34: Trocar turma pela ficha chama a rota e atualiza a matrícula", async () => {
@@ -299,11 +299,11 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     setup("/alunos/s1");
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    await user.click(within(dialog).getByRole("tab", { name: "Matrícula" }));
-    await user.click(await within(dialog).findByRole("button", { name: "Trocar turma" }));
-    const janela = await screen.findByRole("dialog", { name: "Trocar turma" });
-    await user.selectOptions(await within(janela).findByLabelText("Nova turma principal"), "k3");
-    await user.click(within(janela).getByRole("button", { name: "Trocar turma" }));
+    await user.click(within(dialog).getByRole("tab", { name: /^Matrícula$/i }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Trocar Turma$/i }));
+    const janela = await screen.findByRole("dialog", { name: /^Trocar Turma$/i });
+    await user.selectOptions(await within(janela).findByLabelText("Nova Turma Principal"), "k3");
+    await user.click(within(janela).getByRole("button", { name: /^Trocar turma$/i }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0].url).toBe("/api/v1/students/s1/modalities/m1/class");
     expect(await within(dialog).findByText("Turma Tarde")).toBeInTheDocument();
@@ -315,14 +315,14 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const first = setup("/alunos/s1", { enrollment: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     let dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    await user.click(within(dialog).getByRole("tab", { name: "Matrícula" }));
-    expect(await within(dialog).findByText("Você não tem acesso")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("tab", { name: /^Matrícula$/i }));
+    expect(await within(dialog).findByText("Você Não Tem Acesso")).toBeInTheDocument();
     first.unmount();
     setup("/alunos/s1", { enrollment: () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) });
     dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    await user.click(within(dialog).getByRole("tab", { name: "Matrícula" }));
-    expect(await within(dialog).findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("tab", { name: /^Matrícula$/i }));
+    expect(await within(dialog).findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
   });
 
   it("CA35: a ficha do Professor só tem Resumo e Responsáveis, sem botões de escrita, sem Histórico e sem pedir a matrícula", async () => {
@@ -331,22 +331,22 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
     expect(within(dialog).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Resumo", "Responsáveis"]);
-    expect(within(dialog).queryByRole("button", { name: "Editar dados pessoais" })).toBeNull();
-    await user.click(within(dialog).getByRole("tab", { name: "Responsáveis" }));
+    expect(within(dialog).queryByRole("button", { name: /^Editar Dados Pessoais$/i })).toBeNull();
+    await user.click(within(dialog).getByRole("tab", { name: /^Responsáveis$/i }));
     expect(await within(dialog).findByText("Marta Souza")).toBeInTheDocument();
-    for (const name of ["Tornar financeiro", "Desligar", "Reenviar convite", "Vincular responsável"]) expect(within(dialog).queryByRole("button", { name })).toBeNull();
+    for (const name of ["Tornar Financeiro", "Desligar", "Reenviar Convite", "Vincular Responsável"]) expect(within(dialog).queryByRole("button", { name })).toBeNull();
     expect(enrollmentCalls).toBe(0);
     expect(chargeCalls).toBe(0);
-    expect(within(dialog).queryByText("Em dia")).toBeNull();
+    expect(within(dialog).queryByText("Em Dia")).toBeNull();
   });
 
   it("801 CA10: a ficha do Professor abre como tela (nome é o título), sem agenda por baixo e sem trilha, com Voltar para a aula", async () => {
     setup("/agenda/aulas/les1/alunos/s1?semana=2026-03-09", { role: "TEACHER" });
     const page = await panel();
     await within(page).findByText(/Visão do Professor/);
-    expect(await within(page).findByRole("heading", { name: "Ana Souza", level: 1 })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Agenda", level: 1 })).toBeNull();
-    expect(screen.getByRole("link", { name: "Voltar para a aula" })).toHaveAttribute("href", "/agenda/aulas/les1?semana=2026-03-09");
+    expect(await within(page).findByRole("heading", { name: /^Ana Souza$/i, level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Agenda$/i, level: 1 })).toBeNull();
+    expect(screen.getByRole("link", { name: /^Voltar para a aula$/i })).toHaveAttribute("href", "/agenda/aulas/les1?semana=2026-03-09");
   });
 
   it("443 CA3, CA5: a ficha do Professor abre pela aula, mostra a Visão do Professor e fecha de volta à aula; a gestão e o Professor em /alunos/:id não a abrem", async () => {
@@ -354,8 +354,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     setup("/agenda/aulas/les1/alunos/s1", { role: "TEACHER" });
     const dialog = await panel();
     expect(await within(dialog).findByText(/Visão do Professor/)).toBeInTheDocument();
-    expect(within(dialog).queryByText("Em dia")).toBeNull();
-    await user.click(within(dialog).getByRole("link", { name: "Voltar para a aula" }));
+    expect(within(dialog).queryByText("Em Dia")).toBeNull();
+    await user.click(within(dialog).getByRole("link", { name: /^Voltar para a aula$/i }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/agenda/aulas/les1"));
     cleanup();
     setup("/agenda/aulas/les1/alunos/s1", { role: "COORDINATOR" });
@@ -369,13 +369,13 @@ describe("ficha do aluno (RF-ALU-03)", () => {
 
   it("443 CA4: a ficha do Professor mostra sem permissão, não encontrado e erro com nova tentativa", async () => {
     setup("/agenda/aulas/les1/alunos/s1", { role: "TEACHER", record: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await within(await panel()).findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await within(await panel()).findByText("Você Não Tem Acesso")).toBeInTheDocument();
     cleanup();
     setup("/agenda/aulas/les1/alunos/s1", { role: "TEACHER", record: () => HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 }) });
     expect(await within(await panel()).findByText("Aluno não encontrado.")).toBeInTheDocument();
     cleanup();
     setup("/agenda/aulas/les1/alunos/s1", { role: "TEACHER", record: () => HttpResponse.json({ code: "X" }, { status: 500 }) });
-    expect(await within(await panel()).findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await within(await panel()).findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
   });
 
   it("CA35: a ficha da gestão mantém os botões de escrita", async () => {
@@ -383,8 +383,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     setup("/alunos/s1");
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    await user.click(within(dialog).getByRole("tab", { name: "Responsáveis" }));
-    for (const name of ["Desligar", "Reenviar convite", "Vincular responsável"]) expect(await within(dialog).findByRole("button", { name })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("tab", { name: /^Responsáveis$/i }));
+    for (const name of ["Desligar", "Reenviar Convite", "Vincular Responsável"]) expect(await within(dialog).findByRole("button", { name })).toBeInTheDocument();
   });
 
   it("CA12: carregando enquanto a ficha não chega", async () => {
@@ -392,7 +392,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const gate = new Promise<void>((r) => (release = r));
     setup("/alunos/s1", { record: async () => (await gate, HttpResponse.json(baseRecord())) });
     const dialog = await ficha();
-    expect(within(dialog).getByRole("status")).toHaveTextContent("Carregando...");
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Carregando…");
     release();
     expect(await within(dialog).findByText("Marta Souza")).toBeInTheDocument();
   });
@@ -403,7 +403,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
     history = [];
-    await user.click(within(dialog).getByRole("tab", { name: "Histórico" }));
+    await user.click(within(dialog).getByRole("tab", { name: /^Histórico$/i }));
     expect(await within(dialog).findByText("Ainda não há ações registradas para este aluno.")).toBeInTheDocument();
   });
 
@@ -412,7 +412,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     let fail = true;
     setup("/alunos/s1", { record: () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(baseRecord())) });
     const dialog = await ficha();
-    const retry = await within(dialog).findByRole("button", { name: "Tentar de novo" });
+    const retry = await within(dialog).findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
     expect(await within(dialog).findByText("Marta Souza")).toBeInTheDocument();
@@ -420,7 +420,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
 
   it("CA12: 403 mostra sem permissão; o Histórico com 403 também", async () => {
     setup("/alunos/s1", { record: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await within(await ficha()).findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await within(await ficha()).findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA12: Histórico lista a ação em texto com ator e data no fuso da unidade; ação desconhecida mostra o código; erro e 403 do Histórico", async () => {
@@ -433,8 +433,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     ];
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    await user.click(within(dialog).getByRole("tab", { name: "Histórico" }));
-    expect(await within(dialog).findByText("Responsável desligado")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("tab", { name: /^Histórico$/i }));
+    expect(await within(dialog).findByText("Responsável Desligado")).toBeInTheDocument();
     expect(within(dialog).getByText(/10\/01\/2026 23:30|10\/01\/2026 23h30/)).toBeInTheDocument();
     expect(within(dialog).getByText("Ana Coordenadora · Coordenador")).toBeInTheDocument();
     expect(within(dialog).getByText("Sistema")).toBeInTheDocument();
@@ -447,8 +447,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     setup("/alunos/s1", { history: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    await user.click(within(dialog).getByRole("tab", { name: "Histórico" }));
-    expect(await within(dialog).findByText("Você não tem acesso")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("tab", { name: /^Histórico$/i }));
+    expect(await within(dialog).findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA12: Histórico com erro 500 mostra Tentar de novo", async () => {
@@ -456,8 +456,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     setup("/alunos/s1", { history: () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) });
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    await user.click(within(dialog).getByRole("tab", { name: "Histórico" }));
-    expect(await within(dialog).findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("tab", { name: /^Histórico$/i }));
+    expect(await within(dialog).findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
   });
 
   it.each([

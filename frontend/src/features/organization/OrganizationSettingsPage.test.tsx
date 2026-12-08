@@ -85,9 +85,9 @@ function setup(role: string, initial: OrganizationView = empty, read?: () => Res
 }
 
 const ready = async () => {
-  await screen.findByRole("heading", { name: "Organização", level: 1 });
+  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
   // O título aparece antes dos dados: espera o conteúdo da aba.
-  await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
 const tab = (name: string) => screen.getByRole("tab", { name });
 
@@ -96,57 +96,57 @@ describe("OrganizationSettingsPage", () => {
     const user = userEvent.setup();
     setup("COORDINATOR", full);
     await ready();
-    expect(screen.getByLabelText(/^Nome da organização/)).toHaveValue("Academia Alfa");
+    expect(screen.getByLabelText(/^Nome da organização/i)).toHaveValue("Academia Alfa");
     expect(screen.queryByLabelText("Cor principal")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Usar a cor/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Prévia no portal|Contraste/)).not.toBeInTheDocument();
-    expect(screen.getByLabelText("CNPJ ou CPF do titular")).toHaveValue("11.222.333/0001-81");
-    await user.type(screen.getByLabelText("Titular (razão social ou nome)"), " Leão Ltda. ");
-    await user.clear(screen.getByLabelText(/^Nome da organização/));
-    await user.type(screen.getByLabelText(/^Nome da organização/), "Dojo Novo");
-    await user.clear(screen.getByLabelText("CNPJ ou CPF do titular"));
-    await user.type(screen.getByLabelText("CNPJ ou CPF do titular"), "52998224725");
-    expect(screen.getByLabelText("CNPJ ou CPF do titular")).toHaveValue("529.982.247-25");
-    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    expect(screen.getByLabelText("CNPJ ou CPF do Titular")).toHaveValue("11.222.333/0001-81");
+    await user.type(screen.getByLabelText("Titular (Razão Social ou Nome)"), " Leão Ltda. ");
+    await user.clear(screen.getByLabelText(/^Nome da organização/i));
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "Dojo Novo");
+    await user.clear(screen.getByLabelText("CNPJ ou CPF do Titular"));
+    await user.type(screen.getByLabelText("CNPJ ou CPF do Titular"), "52998224725");
+    expect(screen.getByLabelText("CNPJ ou CPF do Titular")).toHaveValue("529.982.247-25");
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     expect(writes).toEqual([{ method: "PATCH", body: { name: "Dojo Novo", holderName: "Leão Ltda.", holderDocument: "52998224725", rules, ...noLinks } }]);
-    expect(screen.getByLabelText(/^Nome da organização/)).toHaveValue("Dojo Novo");
+    expect(screen.getByLabelText(/^Nome da organização/i)).toHaveValue("Dojo Novo");
   });
 
   it("CA15: erro do servidor aparece junto do campo", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await user.clear(screen.getByLabelText(/^Nome da organização/));
-    await user.type(screen.getByLabelText(/^Nome da organização/), "Recusado");
-    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await user.clear(screen.getByLabelText(/^Nome da organização/i));
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "Recusado");
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
     expect(await screen.findByText("nome recusado pelo servidor")).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Nome da organização/)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText(/^Nome da organização/i)).toHaveAttribute("aria-invalid", "true");
   });
 
   it("nome em branco e titular inválido bloqueiam o salvar", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await user.clear(screen.getByLabelText(/^Nome da organização/));
+    await user.clear(screen.getByLabelText(/^Nome da organização/i));
     expect(screen.getByText("Informe o nome da organização.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
-    await user.type(screen.getByLabelText(/^Nome da organização/), "Dojo");
-    await user.type(screen.getByLabelText("CNPJ ou CPF do titular"), "52998224726");
+    expect(screen.getByRole("button", { name: /^Salvar$/i })).toBeDisabled();
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "Dojo");
+    await user.type(screen.getByLabelText("CNPJ ou CPF do Titular"), "52998224726");
     await user.tab();
     expect(screen.getByText(/o CPF ou CNPJ digitado não é válido/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Salvar$/i })).toBeDisabled();
   });
 
   it("CA16: tipo não aceito e arquivo acima de 5 MB são recusados no navegador, sem abrir o corte", async () => {
     const user = userEvent.setup({ applyAccept: false });
     setup("COORDINATOR");
     await ready();
-    await user.upload(screen.getByLabelText("Arquivo da logo"), new File(["x"], "logo.gif", { type: "image/gif" }));
+    await user.upload(screen.getByLabelText("Arquivo da Logo"), new File(["x"], "logo.gif", { type: "image/gif" }));
     expect(await screen.findByText("Use uma imagem PNG, JPG ou WebP.")).toBeInTheDocument();
     const big = new File(["x"], "grande.png", { type: "image/png" });
     Object.defineProperty(big, "size", { value: 5 * 1024 * 1024 + 1 });
-    await user.upload(screen.getByLabelText("Arquivo da logo"), big);
+    await user.upload(screen.getByLabelText("Arquivo da Logo"), big);
     expect(await screen.findByText("A imagem tem mais de 5 MB. Escolha uma menor.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(writes).toEqual([]);
@@ -170,14 +170,14 @@ describe("OrganizationSettingsPage", () => {
     try {
       setup("COORDINATOR");
       await ready();
-      expect(screen.queryByRole("img", { name: "Logo da organização" })).not.toBeInTheDocument();
-      await user.upload(screen.getByLabelText("Arquivo da logo"), new File(["x"], "logo.png", { type: "image/png" }));
-      const confirm = await screen.findByRole("button", { name: "Usar este corte" });
+      expect(screen.queryByRole("img", { name: /^Logo da Organização$/i })).not.toBeInTheDocument();
+      await user.upload(screen.getByLabelText("Arquivo da Logo"), new File(["x"], "logo.png", { type: "image/png" }));
+      const confirm = await screen.findByRole("button", { name: /^Usar Este Corte$/i });
       await waitFor(() => expect(confirm).toBeEnabled());
       await user.click(confirm);
       expect(await screen.findByText("Logo atualizada.")).toBeInTheDocument();
       expect(writes).toEqual([{ method: "PUT" }]);
-      expect(screen.getByRole("img", { name: "Logo da organização" })).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: /^Logo da Organização$/i })).toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
@@ -188,31 +188,31 @@ describe("OrganizationSettingsPage", () => {
     const user = userEvent.setup();
     setup("COORDINATOR", full);
     await ready();
-    await user.click(screen.getByRole("button", { name: "Remover logo" }));
-    await screen.findByRole("dialog", { name: "Remover logo" });
+    await user.click(screen.getByRole("button", { name: /^Remover Logo$/i }));
+    await screen.findByRole("dialog", { name: /^Remover Logo$/i });
     expect(writes).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
     expect(writes).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Remover logo" }));
-    const again = await screen.findByRole("dialog", { name: "Remover logo" });
-    await user.click(within(again).getByRole("button", { name: "Remover logo" }));
+    await user.click(screen.getByRole("button", { name: /^Remover Logo$/i }));
+    const again = await screen.findByRole("dialog", { name: /^Remover Logo$/i });
+    await user.click(within(again).getByRole("button", { name: /^Remover Logo$/i }));
     expect(await screen.findByText("Logo removida.")).toBeInTheDocument();
     expect(writes).toEqual([{ method: "DELETE" }]);
-    expect(screen.queryByRole("img", { name: "Logo da organização" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Enviar logo" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /^Logo da Organização$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Enviar Logo$/i })).toBeInTheDocument();
   });
 
   it("CA17: o Administrador vê os dados com campos desabilitados e sem salvar, enviar nem remover", async () => {
     setup("ADMINISTRATOR", full);
     await ready();
     expect(screen.getByText("Você pode ver estes dados, mas só o Coordenador altera.")).toBeInTheDocument();
-    for (const label of [/^Nome da organização/, "Titular (razão social ou nome)", "CNPJ ou CPF do titular"]) {
+    for (const label of [/^Nome da organização/i, "Titular (Razão Social ou Nome)", "CNPJ ou CPF do Titular"]) {
       expect(screen.getByLabelText(label)).toBeDisabled();
     }
-    for (const name of ["Salvar alterações", "Descartar", "Enviar logo", "Trocar logo", "Remover logo", "Transferir coordenação"]) {
+    for (const name of ["Salvar", "Descartar", "Enviar Logo", "Trocar Logo", "Remover Logo", "Transferir Coordenação"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
-    expect(screen.queryByLabelText("Arquivo da logo")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Arquivo da Logo")).not.toBeInTheDocument();
     expect(screen.queryByText(/\bcor\b/i)).not.toBeInTheDocument();
   });
 
@@ -220,30 +220,30 @@ describe("OrganizationSettingsPage", () => {
     const user = userEvent.setup();
     setup("COORDINATOR", { ...full, holderName: "Leão Ltda." });
     await ready();
-    await user.clear(screen.getByLabelText("Titular (razão social ou nome)"));
-    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await user.clear(screen.getByLabelText("Titular (Razão Social ou Nome)"));
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     expect(writes[0]?.body).toMatchObject({ holderName: null, holderDocument: "11222333000181" });
     server.use(
       http.patch("/api/v1/organization", () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "holderName", message: "no máximo 160 caracteres" }] }, { status: 400 })),
     );
-    await user.type(screen.getByLabelText("Titular (razão social ou nome)"), "x");
-    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await user.type(screen.getByLabelText("Titular (Razão Social ou Nome)"), "x");
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
     expect(await screen.findByText("no máximo 160 caracteres")).toBeInTheDocument();
-    expect(screen.getByLabelText("Titular (razão social ou nome)")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Titular (Razão Social ou Nome)")).toHaveAttribute("aria-invalid", "true");
   });
 
   it("CA18: carregando, erro com Tentar de novo e Professor veem os estados certos", async () => {
     const user = userEvent.setup();
     const first = setup("COORDINATOR", empty, () => new Promise<Response>(() => {}));
     // #519: o aviso de carregando da sessão e o da tela têm o mesmo texto; findBy sozinho devolvia um nó que já tinha sido trocado.
-    await waitFor(() => expect(screen.getByText("Carregando...")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Carregando…")).toBeInTheDocument());
     first.unmount();
 
     let fail = true;
     setup("COORDINATOR", empty, () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(empty)));
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
-    expect(screen.getByRole("tablist", { name: "Seções da organização" })).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
+    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
     fail = false;
     await user.click(retry);
     await ready();
@@ -254,16 +254,16 @@ describe("OrganizationSettingsPage", () => {
     await expectTeacherAtHome();
     first.unmount();
     setup("ADMINISTRATOR", empty, () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Modalidades" })).toBeEnabled();
+    expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Modalidades$/i })).toBeEnabled();
   });
 
   it("CA18: organização sem logo e titular mostra os campos vazios", async () => {
     setup("COORDINATOR");
     await ready();
-    expect(screen.getByLabelText("Titular (razão social ou nome)")).toHaveValue("");
-    expect(screen.queryByRole("img", { name: "Logo da organização" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Enviar logo" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Titular (Razão Social ou Nome)")).toHaveValue("");
+    expect(screen.queryByRole("img", { name: /^Logo da Organização$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Enviar Logo$/i })).toBeInTheDocument();
   });
 
   it.each([
@@ -276,7 +276,7 @@ describe("OrganizationSettingsPage", () => {
     const { container } = setup("COORDINATOR", full);
     await ready();
     expect(await axeViolations(container)).toEqual([]);
-    await user.clear(screen.getByLabelText(/^Nome da organização/));
+    await user.clear(screen.getByLabelText(/^Nome da organização/i));
     expect(screen.getByText("Informe o nome da organização.")).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);
   });
@@ -295,7 +295,7 @@ describe("OrganizationSettingsPage", () => {
 
 const BIA = { at: "2026-05-20T15:30:00Z", by: "Bia" };
 const DIALOG = "Estes dados foram alterados por outra pessoa";
-const saveButton = () => screen.getByRole("button", { name: "Salvar alterações" });
+const saveButton = () => screen.getByRole("button", { name: /^Salvar$/i });
 
 // A outra pessoa já salvou: o servidor está na versão 3 com outro nome; o primeiro PATCH responde 409.
 function conflicting(patchStatuses: number[] = [409]) {
@@ -335,7 +335,7 @@ describe("OrganizationSettingsPage: última alteração e edição simultânea (
     const user = userEvent.setup();
     const { sent } = conflicting([200]);
     await ready();
-    await user.type(screen.getByLabelText(/^Nome da organização/), "!");
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "!");
     await user.click(saveButton());
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     expect(sent[0]?.version).toBe("3");
@@ -345,67 +345,67 @@ describe("OrganizationSettingsPage: última alteração e edição simultânea (
     const user = userEvent.setup();
     conflicting();
     await ready();
-    await user.clear(screen.getByLabelText(/^Nome da organização/));
-    await user.type(screen.getByLabelText(/^Nome da organização/), "Meu nome");
-    await user.type(screen.getByLabelText("Titular (razão social ou nome)"), "Minha Ltda.");
-    await user.clear(screen.getByLabelText("CNPJ ou CPF do titular"));
+    await user.clear(screen.getByLabelText(/^Nome da organização/i));
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "Meu nome");
+    await user.type(screen.getByLabelText("Titular (Razão Social ou Nome)"), "Minha Ltda.");
+    await user.clear(screen.getByLabelText("CNPJ ou CPF do Titular"));
     await user.click(saveButton());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     expect(await within(dialog).findByText("Última alteração em 20/05/2026 12h30 por Bia")).toBeInTheDocument();
-    const item = within(dialog).getByText("Nome da organização").closest("li")!;
-    expect(item).toHaveTextContent("Seu valor: Meu nome");
-    expect(item).toHaveTextContent("Valor atual: Nome da outra pessoa");
-    expect(within(dialog).getByText("Titular (razão social ou nome)").closest("li")).toHaveTextContent("Seu valor: Minha Ltda.");
-    expect(within(dialog).getByText("CNPJ ou CPF do titular").closest("li")).toHaveTextContent("Valor atual: 11.222.333/0001-81");
+    const item = within(dialog).getByText("Nome da Organização").closest("li")!;
+    expect(item).toHaveTextContent("Seu Valor: Meu nome");
+    expect(item).toHaveTextContent("Valor Atual: Nome da outra pessoa");
+    expect(within(dialog).getByText("Titular (Razão Social ou Nome)").closest("li")).toHaveTextContent("Seu Valor: Minha Ltda.");
+    expect(within(dialog).getByText("CNPJ ou CPF do Titular").closest("li")).toHaveTextContent("Valor Atual: 11.222.333/0001-81");
     expect(within(dialog).queryByText("Cor principal")).not.toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Recarregar" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Sobrescrever" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Recarregar$/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Sobrescrever$/i })).toBeInTheDocument();
   });
 
   it("CA10: Recarregar descarta a edição, mostra o atual e devolve o foco ao primeiro campo", async () => {
     const user = userEvent.setup();
     conflicting();
     await ready();
-    await user.clear(screen.getByLabelText(/^Nome da organização/));
-    await user.type(screen.getByLabelText(/^Nome da organização/), "Meu nome");
+    await user.clear(screen.getByLabelText(/^Nome da organização/i));
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "Meu nome");
     await user.click(saveButton());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
-    await user.click(await within(dialog).findByRole("button", { name: "Recarregar" }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Recarregar$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(screen.getByLabelText(/^Nome da organização/)).toHaveValue("Nome da outra pessoa");
+    expect(screen.getByLabelText(/^Nome da organização/i)).toHaveValue("Nome da outra pessoa");
     expect(screen.getByText("Última alteração em 20/05/2026 12h30 por Bia")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText(/^Nome da organização/)).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText(/^Nome da organização/i)).toHaveFocus());
   });
 
   it("CA10: Sobrescrever regrava com a versão atual, mantém a edição e mostra 'Dados salvos.'", async () => {
     const user = userEvent.setup();
     const { sent } = conflicting([409, 200]);
     await ready();
-    await user.clear(screen.getByLabelText(/^Nome da organização/));
-    await user.type(screen.getByLabelText(/^Nome da organização/), "Meu nome");
+    await user.clear(screen.getByLabelText(/^Nome da organização/i));
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "Meu nome");
     await user.click(saveButton());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
-    await user.click(await within(dialog).findByRole("button", { name: "Sobrescrever" }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Sobrescrever$/i }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(sent.map((s) => s.version)).toEqual(["3", "3"]);
     expect(sent[1]?.body.name).toBe("Meu nome");
-    expect(screen.getByLabelText(/^Nome da organização/)).toHaveValue("Meu nome");
-    await waitFor(() => expect(screen.getByLabelText(/^Nome da organização/)).toHaveFocus());
+    expect(screen.getByLabelText(/^Nome da organização/i)).toHaveValue("Meu nome");
+    await waitFor(() => expect(screen.getByLabelText(/^Nome da organização/i)).toHaveFocus());
   });
 
   it("CA10: novo 409 durante o Sobrescrever consulta de novo e mantém o aviso aberto", async () => {
     const user = userEvent.setup();
     const { sent, reads } = conflicting([409, 409]);
     await ready();
-    await user.type(screen.getByLabelText(/^Nome da organização/), "!");
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "!");
     await user.click(saveButton());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
-    await user.click(await within(dialog).findByRole("button", { name: "Sobrescrever" }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Sobrescrever$/i }));
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(await screen.findByRole("dialog", { name: DIALOG })).toBeInTheDocument();
     await waitFor(() => expect(reads.count).toBe(3));
-    expect(await within(screen.getByRole("dialog")).findByRole("button", { name: "Sobrescrever" })).toBeEnabled();
+    expect(await within(screen.getByRole("dialog")).findByRole("button", { name: /^Sobrescrever$/i })).toBeEnabled();
     expect(screen.queryByText("Dados salvos.")).not.toBeInTheDocument();
   });
 
@@ -413,13 +413,13 @@ describe("OrganizationSettingsPage: última alteração e edição simultânea (
     const user = userEvent.setup();
     conflicting();
     await ready();
-    await user.type(screen.getByLabelText(/^Nome da organização/), "!");
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "!");
     server.use(http.get("/api/v1/organization", () => HttpResponse.error(), { once: true }));
     await user.click(saveButton());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
-    expect(await within(dialog).findByText("Não foi possível consultar o estado atual. Nada foi alterado.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Tentar de novo" }));
-    expect(await within(dialog).findByRole("button", { name: "Sobrescrever" })).toBeInTheDocument();
+    expect(await within(dialog).findByText("Não foi possível consultar o estado atual. Nada foi salvo.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /^Tentar de Novo$/i }));
+    expect(await within(dialog).findByRole("button", { name: /^Sobrescrever$/i })).toBeInTheDocument();
   });
 
   it.each([
@@ -431,10 +431,10 @@ describe("OrganizationSettingsPage: última alteração e edição simultânea (
     window.innerWidth = 360;
     conflicting();
     await ready();
-    await user.type(screen.getByLabelText(/^Nome da organização/), "!");
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "!");
     await user.click(saveButton());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
-    await within(dialog).findByRole("button", { name: "Sobrescrever" });
+    await within(dialog).findByRole("button", { name: /^Sobrescrever$/i });
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });
@@ -445,7 +445,7 @@ describe("OrganizationSettingsPage: canvas, regras e Coordenação (R1, R5 a R8)
     await ready();
     expect(screen.queryByText("Marca e regras que valem para todas as unidades · só o Coordenador altera")).not.toBeInTheDocument();
     for (const name of ["Marca", "Coordenação"]) expect(screen.getByRole("heading", { name, level: 2 })).toBeInTheDocument();
-    for (const gone of ["Dados da organização", "Logo", "Regras da organização", "Cobrança", "Alunos", "Aulas experimentais"]) expect(screen.queryByRole("heading", { name: gone })).not.toBeInTheDocument();
+    for (const gone of ["Dados da organização", "Logo", "Regras da organização", "Cobrança", "Alunos", "Aulas Experimentais"]) expect(screen.queryByRole("heading", { name: gone })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("E-mail do novo Coordenador")).not.toBeInTheDocument();
   });
 
@@ -454,14 +454,14 @@ describe("OrganizationSettingsPage: canvas, regras e Coordenação (R1, R5 a R8)
     await ready();
     expect(screen.getByText("Marcos Leão")).toBeInTheDocument();
     expect(screen.getByText("Coordenador · marcos@academialeao.example · duas etapas ativa")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Transferir coordenação" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Transferir Coordenação$/i })).toBeInTheDocument();
   });
 
   it("CA7: duas etapas inativa e sem Coordenador ativo; o Administrador vê o cartão sem o botão", async () => {
     const first = setup("ADMINISTRATOR", { ...full, coordinator: { ...coordinator, twoFactorEnabled: false } });
     await ready();
     expect(screen.getByText("Coordenador · marcos@academialeao.example · duas etapas inativa")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Transferir coordenação" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Transferir Coordenação$/i })).not.toBeInTheDocument();
     first.unmount();
     setup("ADMINISTRATOR", { ...full, coordinator: null });
     expect(await screen.findByText("Esta organização não tem Coordenador ativo.")).toBeInTheDocument();
@@ -472,10 +472,10 @@ describe("OrganizationSettingsPage: canvas, regras e Coordenação (R1, R5 a R8)
     const custom = { ...rules, deactivationDays: 45, crossUnitTraining: "denied" } as const;
     setup("COORDINATOR", { ...full, rules: custom });
     await ready();
-    for (const label of ["Prazo para bloquear por atraso", "Acesso de ex-aluno ao histórico", "Guardar aulas experimentais sem matrícula"]) expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    for (const label of ["Prazo para Bloquear por Atraso", "Acesso de Ex-aluno ao Histórico", "Guardar Aulas Experimentais sem Matrícula"]) expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText(/^Nome da organização/), "!");
-    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "!");
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     expect(writes).toEqual([{ method: "PATCH", body: { name: "Academia Alfa!", holderName: null, holderDocument: "11222333000181", rules: custom, ...noLinks } }]);
   });
@@ -484,13 +484,13 @@ describe("OrganizationSettingsPage: canvas, regras e Coordenação (R1, R5 a R8)
     const user = userEvent.setup();
     setup("COORDINATOR", full);
     await ready();
-    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Descartar" })).toBeDisabled();
-    await user.type(screen.getByLabelText(/^Nome da organização/), "!");
-    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: "Descartar" }));
-    expect(screen.getByLabelText(/^Nome da organização/)).toHaveValue("Academia Alfa");
-    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Salvar$/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Descartar$/i })).toBeDisabled();
+    await user.type(screen.getByLabelText(/^Nome da organização/i), "!");
+    expect(screen.getByRole("button", { name: /^Salvar$/i })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: /^Descartar$/i }));
+    expect(screen.getByLabelText(/^Nome da organização/i)).toHaveValue("Academia Alfa");
+    expect(screen.getByRole("button", { name: /^Salvar$/i })).toBeDisabled();
     expect(writes).toEqual([]);
   });
 });
@@ -499,25 +499,25 @@ describe("OrganizationSettingsPage: abas (#747)", () => {
   it.each(["/configuracoes/organizacao", "/configuracoes/organizacao?aba=nada"])("CA2: %s mostra a aba Geral, com as seis abas na ordem e o h1 Organização", async (at) => {
     setup("COORDINATOR", full, undefined, at);
     await ready();
-    const list = screen.getByRole("tablist", { name: "Seções da organização" });
-    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Geral", "Regras", "Modalidades", "Faixas etárias", "Termos", "Textos"]);
+    const list = screen.getByRole("tablist", { name: /^Seções da Organização$/i });
+    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Geral", "Regras", "Modalidades", "Faixas Etárias", "Termos", "Textos"]);
     expect(tab("Geral")).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByLabelText(/^Nome da organização/)).toHaveValue("Academia Alfa");
+    expect(screen.getByLabelText(/^Nome da organização/i)).toHaveValue("Academia Alfa");
   });
 
   it("issue 627 CA14: Instagram sem https mostra o erro e recusa o Salvar; corrigido salva, o PATCH leva as redes e o valor fica depois de recarregar", async () => {
     const user = userEvent.setup();
     const first = setup("COORDINATOR", empty);
     await ready();
-    expect(screen.getByRole("heading", { name: "Site e redes sociais", level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Site e Redes Sociais$/i, level: 2 })).toBeInTheDocument();
     const instagram = screen.getByLabelText("Instagram");
     await user.type(instagram, "instagram.com/x");
     expect(instagram).toHaveAccessibleDescription("Use um endereço completo, começando com https://");
-    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Salvar$/i })).toBeDisabled();
     await user.clear(instagram);
     await user.type(instagram, "https://instagram.com/x");
     expect(instagram).not.toHaveAttribute("aria-invalid");
-    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
     await screen.findByText("Dados salvos.");
     expect(writes.at(-1)!.body).toMatchObject({ website: null, instagram: "https://instagram.com/x", facebook: null, youtube: null });
     first.unmount();
@@ -537,9 +537,9 @@ describe("OrganizationSettingsPage: abas (#747)", () => {
     );
     await ready();
     await user.type(screen.getByLabelText("Site"), "https://alfa.example");
-    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
     expect(await screen.findByText("URL recusada pelo servidor")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Descartar" }));
+    await user.click(screen.getByRole("button", { name: /^Descartar$/i }));
     expect(screen.getByLabelText("Site")).toHaveValue("");
     expect(screen.getByLabelText("Facebook")).toHaveValue("https://facebook.com/alfa");
     first.unmount();
@@ -553,7 +553,7 @@ describe("OrganizationSettingsPage: abas (#747)", () => {
     const user = userEvent.setup();
     const first = setup("COORDINATOR", full);
     await ready();
-    for (const [name, id] of [["Regras", "regras"], ["Modalidades", "modalidades"], ["Faixas etárias", "faixas-etarias"], ["Termos", "termos"], ["Textos", "textos"], ["Geral", "geral"], ["Faixas etárias", "faixas-etarias"]]) {
+    for (const [name, id] of [["Regras", "regras"], ["Modalidades", "modalidades"], ["Faixas Etárias", "faixas-etarias"], ["Termos", "termos"], ["Textos", "textos"], ["Geral", "geral"], ["Faixas Etárias", "faixas-etarias"]]) {
       await user.click(tab(name));
       await ready();
       expect(currentLocation().search).toBe(`?aba=${id}`);
@@ -565,6 +565,6 @@ describe("OrganizationSettingsPage: abas (#747)", () => {
     first.unmount();
     setup("COORDINATOR", full, undefined, "/configuracoes/organizacao?aba=faixas-etarias");
     await ready();
-    expect(tab("Faixas etárias")).toHaveAttribute("aria-selected", "true");
+    expect(tab("Faixas Etárias")).toHaveAttribute("aria-selected", "true");
   });
 });

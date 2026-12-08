@@ -52,7 +52,7 @@ describe("janela Encerrar benefício (RF-BEN-03, CA10, CA11)", () => {
   it("CA13: mostra o resumo e a nota do valor da próxima cobrança, só habilita com motivo e fecha ao confirmar", async () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json({ ...benefit, status: "ENDED" }));
-    expect(screen.getByRole("dialog", { name: "Encerrar benefício" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Encerrar Benefício" })).toBeInTheDocument();
     expect(screen.getByText("Marina Teixeira · Jiu-Jitsu · desconto de R$ 30,00 · até 11/2026")).toBeInTheDocument();
     expect(screen.getByText("A próxima cobrança gerada (nov/2026) volta a R$ 180,00. A de out/2026 não muda.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Voltar" })).toBeInTheDocument();
@@ -91,18 +91,18 @@ describe("janela Encerrar benefício (RF-BEN-03, CA10, CA11)", () => {
     const user = userEvent.setup();
     const view = setup(() => HttpResponse.json({ code: "CONFLICT" }, { status: 409 }));
     await send(user);
-    expect(await screen.findByText("Benefício já encerrado")).toBeInTheDocument();
+    expect(await screen.findByText("Benefício Já Encerrado")).toBeInTheDocument();
     view.unmount();
     setup(() => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
     await send(user);
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("falha mostra Tentar de novo e volta ao formulário", async () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }));
     await send(user);
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     expect(screen.getByLabelText(/^Motivo/)).toBeInTheDocument();
   });
 

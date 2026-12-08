@@ -22,9 +22,9 @@ test.describe("aceite do termo no portal a 360 px", () => {
       await page.getByRole("button", { name: "Entrar" }).click();
 
       await expect(page).toHaveURL(/\/portal\/termo$/);
-      await expect(page.getByRole("heading", { name: "Termo de matrícula", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Termo de Matrícula", level: 1 })).toBeVisible();
       // RN-MAT-21: o termo vem preenchido com a unidade da matrícula.
-      const text = page.getByRole("region", { name: /^Termo de matrícula · versão/ });
+      const text = page.getByRole("region", { name: /^Termo de matrícula · versão/i });
       await expect(text).toContainText("Unidade: Unidade Centro");
       await expect(text).not.toContainText("{");
       const image = page.getByLabel(/Autorizo o uso de imagem/);
@@ -32,7 +32,7 @@ test.describe("aceite do termo no portal a 360 px", () => {
       expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
       expect(await violations(page)).toEqual([]);
 
-      const submit = page.getByRole("button", { name: "Aceitar e continuar" });
+      const submit = page.getByRole("button", { name: "Aceitar e Continuar" });
       await expect(submit).toBeDisabled();
       await page.getByLabel("Li e aceito o termo de matrícula").check();
       await submit.click();

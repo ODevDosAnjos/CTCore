@@ -39,6 +39,7 @@ export function ChangePlanDialog({ studentId, row, initial, onClose, onDone }: {
       retry={retry}
       cancelLabel={t("common.cancel")}
       submitLabel={t(`${k}plan.submit`)}
+      submitAriaLabel={t(`${k}plan.submitLabel`)}
       canSubmit={changes && reasonValid(reason)}
       summary={summary}
       reason={{ label: t(`${k}reasonLabel`), value: reason, onChange: setReason }}

@@ -56,6 +56,7 @@ export function RefuseProofDialog({ proof, onClose, onDone }: Props) {
       effect={t("paymentProofs.refuse.effect")}
       state="ready"
       submitLabel={t("paymentProofs.refuse.submit")}
+      submitAriaLabel={t("paymentProofs.refuse.submitLabel")}
       canSubmit={reasonValid(reason)}
       reason={{ label: t("paymentProofs.refuse.reason"), value: reason, onChange: setReason, context: "REFUSE_PROOF" }}
       work={() => refuseProof(proof.id, reasonBody(reason))}

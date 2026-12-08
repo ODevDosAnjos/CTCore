@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { casos, larguras, temas, type Caso, type Passo } from "./casos";
 
+// Rótulo exato, sem diferenciar maiúsculas (RNF-55): "Unidade *" não casa com "Unidade ativa".
+const rotulo = (texto: string) => new RegExp(`^${texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
+
 // R3: relógio fixo em 29/10/2026 12:00 (America/Sao_Paulo, -03:00).
 const AGORA = new Date("2026-10-29T12:00:00-03:00");
 
@@ -760,14 +763,14 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   // só serve para evitar a rolagem errada no clique: com a página ainda crescendo, a rolagem automática fica menor e o fundo do print oscila (#530)
   if (passos.length > 0) await assentar(page, perfil);
   // Minha conta (#490, #762): o conteúdo da aba pedida
-  if (perfil && rota.startsWith("/conta")) await expect(page.getByRole("button", { name: /^Encerrar a sessão em/ }).or(page.getByText(/alterada (em|há)|nunca alterada|^Ativa$|^Desligada$|Sino da gestão|^Meus vínculos$|^Comunicados da academia$|^Baixar meus dados$/)).first()).toBeVisible();
+  if (perfil && rota.startsWith("/conta")) await expect(page.getByRole("button", { name: /^Encerrar a sessão em/ }).or(page.getByText(/alterada (em|há)|nunca alterada|^Ativa$|^Desligada$|Sino da gestão|^Meus vínculos$|^Comunicados da academia$|^Baixar meus dados$/i)).first()).toBeVisible();
   for (const p of passos) {
-    if ("preencher" in p) await page.getByLabel(p.preencher[0], { exact: true }).fill(p.preencher[1]);
+    if ("preencher" in p) await page.getByLabel(rotulo(p.preencher[0])).fill(p.preencher[1]);
     else if ("escolher" in p) {
-      const campo = page.getByLabel(p.escolher[0], { exact: true });
+      const campo = page.getByLabel(rotulo(p.escolher[0]));
       await campo.selectOption({ label: (await campo.locator("option").filter({ hasText: p.escolher[1] }).first().textContent())! });
     } else {
-      const botao = page.getByRole(p.papel ?? "button", { name: new RegExp(`^${p.clicar}`) }).first();
+      const botao = page.getByRole(p.papel ?? "button", { name: new RegExp(`^${p.clicar}`, "i") }).first();
       if (!p.seExistir || (await botao.count()) > 0) await botao.click({ force: p.papel === "radio" || p.papel === "checkbox" });
     }
   }

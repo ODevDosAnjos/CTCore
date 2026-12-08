@@ -85,7 +85,7 @@ function Content() {
               </Button>
             )}
             {canCreate && !isNarrow && (
-              <Button className="min-h-11" onClick={() => setCreating(true)}>
+              <Button className="min-h-11" onClick={() => setCreating(true)} aria-label={t("agenda.new.openLabel")}>
                 <Plus aria-hidden="true" />
                 {t("agenda.new.open")}
               </Button>

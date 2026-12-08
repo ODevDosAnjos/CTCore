@@ -64,7 +64,7 @@ export function CancelChargeDialog({ charge, onClose, onDone }: { charge: Charge
           <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
             {t("common.back")}
           </Button>
-          <Button type="submit" form={formId} variant="dangerSolid" className="min-h-11" loading={busy} disabled={!reasonValid(reason)}>
+          <Button type="submit" form={formId} variant="dangerSolid" className="min-h-11" loading={busy} disabled={!reasonValid(reason)} aria-label={t("charges.cancel.submitLabel")}>
             {t("charges.cancel.submit")}
           </Button>
         </>
