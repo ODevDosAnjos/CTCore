@@ -186,6 +186,8 @@ jobs:
         run: bash infra/scripts/gitleaks-rules.test.sh ./gitleaks
       - name: Prova do filtro de severidade do OSV
         run: bash infra/scripts/osv-high.test.sh
+      - name: Prova da seleção por pasta
+        run: bash infra/scripts/changed-areas.test.sh
       - name: Dependências com falha conhecida (OSV-Scanner, severidade alta, crítica ou sem nota)
         run: |
           curl -sSfL -o osv-scanner "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"

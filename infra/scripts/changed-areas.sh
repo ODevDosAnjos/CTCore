@@ -10,7 +10,7 @@ if [ "$target" = "main" ]; then
 fi
 
 files="$(git diff --name-only "$base" "$head")"
-has() { printf '%s\n' "$files" | grep -Eq "$1"; }
+has() { grep -Eq "$1" <<<"$files"; }
 shared='^(docs/openapi\.yaml|\.github/|infra/ci/|infra/scripts/changed-areas)'
 
 be=false; fe=false
