@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -13,6 +14,12 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** Apoio das rotas de /units: unidades e Administradores criados direto no banco, fora da RLS. */
 abstract class UnitBase extends OrganizationBase {
     @Autowired ObjectMapper json;
+
+    /** unit.short_name é único no banco inteiro: cada teste começa limpo, sem depender da ordem das classes. */
+    @BeforeEach
+    void cleanDatabase() {
+        truncateCascade(adminJdbc(), "organization", "account");
+    }
 
     protected static MockHttpServletRequestBuilder list() {
         return MockMvcRequestBuilders.get("/api/v1/units");
