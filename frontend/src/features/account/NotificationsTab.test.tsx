@@ -36,14 +36,14 @@ function setup(role: "COORDINATOR" | "ADMINISTRATOR", over: Parameters<typeof se
   );
 }
 
-const save = () => screen.getByRole("button", { name: "Salvar alterações" });
+const save = () => screen.getByRole("button", { name: "Salvar" });
 const discard = () => screen.getByRole("button", { name: "Descartar" });
 
 describe("NotificationsTab (CA10)", () => {
   it("o Coordenador liga Receber tudo, salva com o PUT e o botão volta a desabilitado; Descartar desfaz", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
-    const toggle = await screen.findByRole("switch", { name: "Receber tudo" });
+    const toggle = await screen.findByRole("switch", { name: "Receber Tudo" });
     expect(save()).toBeDisabled();
     expect(discard()).toBeDisabled();
     await user.click(toggle);
@@ -63,10 +63,10 @@ describe("NotificationsTab (CA10)", () => {
 
   it("o Administrador vê Receber tudo desabilitado com o motivo; nenhum PUT; sem os itens futuros (RNF-57)", async () => {
     setup("ADMINISTRATOR");
-    const toggle = await screen.findByRole("switch", { name: "Receber tudo" });
+    const toggle = await screen.findByRole("switch", { name: "Receber Tudo" });
     expect(toggle).toBeDisabled();
     expect(screen.getByText("Só o Coordenador muda. Recebe também o que é das unidades.")).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Notificações da minha unidade" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Notificações da Minha Unidade" })).toBeDisabled();
     expect(screen.queryByText(/Resumo diário|boas-vindas|Precisa de atenção|Dicas dos primeiros dias/)).not.toBeInTheDocument();
     expect(screen.getByText("Sempre enviamos: avisos de segurança da conta e da assinatura")).toBeInTheDocument();
     expect(screen.getAllByRole("switch")).toHaveLength(2);
@@ -76,7 +76,7 @@ describe("NotificationsTab (CA10)", () => {
   it("falha ao salvar mostra o aviso e mantém a mudança", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", [http.put("/api/v1/notifications/preferences", () => new HttpResponse(null, { status: 500 }))]);
-    const toggle = await screen.findByRole("switch", { name: "Receber tudo" });
+    const toggle = await screen.findByRole("switch", { name: "Receber Tudo" });
     await user.click(toggle);
     await user.click(save());
     expect(await screen.findByRole("alert")).toHaveTextContent(/Não foi possível salvar/);
@@ -88,15 +88,15 @@ describe("NotificationsTab (CA10)", () => {
     const user = userEvent.setup();
     let fail = true;
     const first = setup("COORDINATOR", [http.get("/api/v1/notifications/preferences", () => (fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json({ receiveAll: false, canReceiveAll: true })))]);
-    expect(screen.getByText("Carregando...")).toBeInTheDocument();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    expect(screen.getByText("Carregando…")).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByRole("switch", { name: "Receber tudo" })).toBeInTheDocument();
+    expect(await screen.findByRole("switch", { name: "Receber Tudo" })).toBeInTheDocument();
     first.unmount();
 
     setup("COORDINATOR", [http.get("/api/v1/notifications/preferences", () => new HttpResponse(null, { status: 403 }))]);
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([
@@ -106,7 +106,7 @@ describe("NotificationsTab (CA10)", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     const { container } = setup("COORDINATOR");
-    await screen.findByRole("switch", { name: "Receber tudo" });
+    await screen.findByRole("switch", { name: "Receber Tudo" });
     expect(await axeViolations(container)).toEqual([]);
   });
 });

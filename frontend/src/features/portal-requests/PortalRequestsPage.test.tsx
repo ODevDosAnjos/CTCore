@@ -95,7 +95,7 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>) 
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Pedidos", level: 1 });
+const ready = () => screen.findByRole("heading", { name: /^Pedidos$/i, level: 1 });
 
 describe("PortalRequestsPage (RF-MAT-04)", () => {
   it("RNF-58 CA2: com unidade escolhida no topo a consulta leva a dela e não há filtro Unidade", async () => {
@@ -103,31 +103,31 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     setup();
     await screen.findAllByText("Aluno Adulto Fictício");
     expect(calls.at(-1)!.get("unitId")).toBe("u2");
-    expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: "Unidade" })).toBeNull();
+    expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: /^Unidade$/i })).toBeNull();
   });
 
   it("CA1, CA3, CA4, CA5: cabeçalho, abas, colunas, detalhe, prazo e ações", async () => {
     setup();
     await ready();
     expect(screen.queryByText(/Tudo que chegou pelo portal/)).toBeNull();
-    const nav = screen.getByRole("navigation", { name: "Pedidos" });
-    await waitFor(() => expect(within(nav).getByText("Pedidos do portal").closest("[aria-current]")).toHaveTextContent("4"));
+    const nav = screen.getByRole("navigation", { name: /^Pedidos$/i });
+    await waitFor(() => expect(within(nav).getByText("Pedidos do Portal").closest("[aria-current]")).toHaveTextContent("4"));
     expect(within(nav).queryByText(/Aguardando aprovação/)).toBeNull();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aluno", "Pedido", "Detalhe", "Recebido em", "Prazo", "Ações"]);
     const row = (await screen.findAllByText("Aluno Adulto Fictício"))[0].closest("tr")!;
     expect(within(row).getByText("AF")).toBeInTheDocument();
     expect(within(row).getByText("Centro")).toBeInTheDocument();
-    expect(within(row).getByText("Troca de turma")).toBeInTheDocument();
+    expect(within(row).getByText("Troca de Turma")).toBeInTheDocument();
     expect(within(row).getByText("Judô: Judô Manhã → Judô Noite")).toBeInTheDocument();
     expect(within(row).getByText("20/10/2026")).toBeInTheDocument();
     expect(within(row).getByText("expira em 29 dias")).toBeInTheDocument();
-    expect(within(row).getByRole("link", { name: "Aluno Adulto Fictício" })).toHaveAttribute("href", "/alunos/s1");
-    expect(within(row).getByRole("button", { name: "Ações do pedido de Aluno Adulto Fictício" })).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: /^Aluno Adulto Fictício$/i })).toHaveAttribute("href", "/alunos/s1");
+    expect(within(row).getByRole("button", { name: /^Ações do pedido de Aluno Adulto Fictício$/i })).toBeInTheDocument();
     const closure = screen.getAllByText("Aluno Menor Fictício")[0].closest("tr")!;
     expect(within(closure).getByText(/^Judô · motivo: horário · encerra sozinho em \d\d\/\d\d se ninguém agir$/)).toBeInTheDocument();
     expect(within(closure).getByText("faltam 6 dias")).toBeInTheDocument();
     expect(within(closure).queryByRole("button", { name: /^Aprovar/ })).toBeNull();
-    expect(within(closure).getByRole("button", { name: "Ações do pedido de Aluno Menor Fictício" })).toBeInTheDocument();
+    expect(within(closure).getByRole("button", { name: /^Ações do pedido de Aluno Menor Fictício$/i })).toBeInTheDocument();
     expect(screen.queryByText("Pedidos sem resposta expiram em 30 dias e o aluno é avisado. Ao recusar, você escreve a mensagem que o aluno vai ver.")).toBeNull();
     expect(calls.at(-1)!.get("status")).toBeNull();
     expect(screen.queryByLabelText("Situação")).toBeNull();
@@ -152,11 +152,11 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     const user = userEvent.setup();
     setup();
     await screen.findAllByText("Aluno Adulto Fictício");
-    const pills = ["Todos, 4", "Troca de turma, 1", "Nova modalidade, 1", "Troca de plano, 1", "Encerramento, 1"];
+    const pills = ["Todos, 4", "Troca de Turma, 1", "Nova Modalidade, 1", "Troca de Plano, 1", "Encerramento, 1"];
     for (const name of pills) expect(screen.getByRole("button", { name })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Encerramento, 1" }));
+    await user.click(screen.getByRole("button", { name: /^Encerramento, 1$/i }));
     await waitFor(() => expect(calls.at(-1)!.get("kind")).toBe("CLOSURE"));
-    expect(screen.getByRole("button", { name: "Todos, 4" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Todos, 4$/i })).toBeInTheDocument();
     const dialog = await openFilters(user, /^Filtros/);
     await waitFor(() => expect(options(dialog, "Unidade")).toContain("Centro"));
     await check(user, dialog, "Unidade", "Centro");
@@ -167,12 +167,12 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     const user = userEvent.setup();
     setup();
     await rowAction(user, undefined, "Ações do pedido de Aluno Adulto Fictício", "Recusar");
-    const dialog = await screen.findByRole("dialog", { name: "Recusar pedido" });
-    const submit = within(dialog).getByRole("button", { name: "Recusar pedido" });
+    const dialog = await screen.findByRole("dialog", { name: /^Recusar Pedido$/i });
+    const submit = within(dialog).getByRole("button", { name: /^Recusar pedido$/i });
     expect(submit).toBeDisabled();
     await pickReason(user, within(dialog), "OTHER", "ab");
     expect(submit).toBeDisabled();
-    await user.type(within(dialog).getByLabelText(/Descreva o motivo/), "c");
+    await user.type(within(dialog).getByLabelText(/Descreva o Motivo/), "c");
     server.use(http.get("/api/v1/portal-requests", () => HttpResponse.json({ items: [all[1]], page: 1, size: 25, total: 1 })));
     await user.click(submit);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -185,19 +185,19 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     const user = userEvent.setup();
     setup();
     await rowAction(user, undefined, "Ações do pedido de Aluno Adulto Fictício", "Recusar");
-    let dialog = await screen.findByRole("dialog", { name: "Recusar pedido" });
+    let dialog = await screen.findByRole("dialog", { name: /^Recusar Pedido$/i });
     expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
     expect(within(dialog).getByText("O pedido fica Recusado.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("option", { name: "Sem vaga" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("option", { name: /^Sem vaga$/i })).toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox")).toBeNull();
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar$/i }));
     await rowAction(user, undefined, "Ações do pedido de Aluno Menor Fictício", "Recusar");
-    dialog = await screen.findByRole("dialog", { name: "Recusar encerramento" });
+    dialog = await screen.findByRole("dialog", { name: /^Recusar Encerramento$/i });
     expect(within(dialog).getByText(/^Aluno Menor Fictício · Judô · pedido de \d\d\/\d\d · encerra sozinho em \d\d\/\d\d$/)).toBeInTheDocument();
     expect(within(dialog).getByText("Judô volta a ficar Ativa.")).toBeInTheDocument();
     expect(within(dialog).getByText("Aluno recebe a sua mensagem por e-mail e no portal.")).toBeInTheDocument();
-    expect(within(dialog).getAllByRole("button", { name: "Voltar" }).at(-1)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Recusar e enviar mensagem" })).toBeDisabled();
+    expect(within(dialog).getAllByRole("button", { name: /^Voltar$/i }).at(-1)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Recusar e Enviar Mensagem$/i })).toBeDisabled();
   });
 
   // Pedido aprovado devolvido pelo servidor e a matrícula do aluno, para a janela do fluxo.
@@ -223,12 +223,12 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     setup();
     approving({});
     await approve(user);
-    const dialog = await flow("Trocar turma");
+    const dialog = await flow("Trocar Turma");
     await waitFor(() => expect(decisions).toEqual([{ url: expect.stringContaining("/portal-requests/r1/approve"), body: {} }]));
     expect(await screen.findByText("Pedido aprovado.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "Trocar turma" })).toBeInTheDocument();
-    expect(await within(dialog).findByLabelText("Nova turma principal")).toHaveValue("k2");
-    expect(screen.getByRole("heading", { name: "Pedidos", level: 1, hidden: true })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: /^Trocar Turma$/i })).toBeInTheDocument();
+    expect(await within(dialog).findByLabelText("Nova Turma Principal")).toHaveValue("k2");
+    expect(screen.getByRole("heading", { name: /^Pedidos$/i, level: 1, hidden: true })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/pedidos");
   });
 
@@ -237,7 +237,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     setup();
     approving({ kind: "PLAN_CHANGE", targetClassId: null, targetPlanId: "p2" });
     await approve(user);
-    const dialog = await flow("Trocar plano");
+    const dialog = await flow("Trocar Plano");
     expect(await within(dialog).findByRole("radio", { name: /Plano Trimestral/ })).toBeChecked();
   });
 
@@ -247,10 +247,10 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     approving({});
     server.use(http.put("/api/v1/students/s1/modalities/m1/class", () => HttpResponse.json(enrollmentOf([modalityRow()]))));
     await approve(user);
-    const dialog = await flow("Trocar turma");
-    await within(dialog).findByLabelText("Nova turma principal");
+    const dialog = await flow("Trocar Turma");
+    await within(dialog).findByLabelText("Nova Turma Principal");
     const before = calls.length;
-    await user.click(within(dialog).getByRole("button", { name: "Confirmar troca" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Confirmar Troca$/i }));
     expect(await screen.findByText("Turma trocada.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
@@ -262,11 +262,11 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     setup();
     approving({});
     await approve(user);
-    const dialog = await flow("Trocar turma");
-    await within(dialog).findByLabelText("Nova turma principal");
-    await user.click(within(dialog).getByRole("button", { name: "Desistir" }));
+    const dialog = await flow("Trocar Turma");
+    await within(dialog).findByLabelText("Nova Turma Principal");
+    await user.click(within(dialog).getByRole("button", { name: /^Desistir$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByRole("heading", { name: "Pedidos", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Pedidos$/i, level: 1 })).toBeInTheDocument();
   });
 
   it("CA8 (#661): modalidade já encerrada mostra o erro na janela, sem travar a lista", async () => {
@@ -274,8 +274,8 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     setup();
     approving({}, enrollmentOf([modalityRow({ status: "ENDED", endedAt: "2026-10-21T12:00:00Z" })]));
     await approve(user);
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Pedidos", level: 1, hidden: true })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Pedidos$/i, level: 1, hidden: true })).toBeInTheDocument();
   });
 
   it("CA5/CA7 (#661): falha de aprovar mostra o aviso de erro, não abre janela de fluxo e a lista recarrega", async () => {
@@ -294,19 +294,19 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     const user = userEvent.setup();
     let fail = true;
     const view = setup("COORDINATOR", () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json({ items: [], page: 1, size: 25, total: 0 })));
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByText("Nenhum pedido")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Pedido")).toBeInTheDocument();
     view.unmount();
     setup("COORDINATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA19: o item Pedidos aparece no menu Pessoas", async () => {
     setup("ADMINISTRATOR");
     await ready();
-    expect(screen.getAllByRole("link", { name: "Pedidos" })[0]).toHaveAttribute("href", "/pedidos");
+    expect(screen.getAllByRole("link", { name: /^Pedidos$/i })[0]).toHaveAttribute("href", "/pedidos");
   });
 
   it.each([
@@ -328,7 +328,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     window.innerWidth = 360;
     setup();
     await rowAction(userEvent.setup(), undefined, "Ações do pedido de Aluno Adulto Fictício", "Recusar");
-    const dialog = await screen.findByRole("dialog", { name: "Recusar pedido" });
+    const dialog = await screen.findByRole("dialog", { name: /^Recusar Pedido$/i });
     expect(await axeViolations(dialog)).toEqual([]);
   });
 });

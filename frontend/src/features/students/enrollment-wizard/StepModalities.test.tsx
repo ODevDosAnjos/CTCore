@@ -63,7 +63,7 @@ async function open() {
   const pick = async (label: string, option: RegExp | string) => user.selectOptions(await screen.findByLabelText(label), await screen.findByRole("option", { name: option }));
   await pick("Unidade", /Centro/);
   await pick("Modalidade", "Jiu-Jitsu");
-  await pick("Turma principal", /^Jiu-Jitsu Adulto/);
+  await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
   await pick("Plano", /Jiu-Jitsu Livre/);
   return { user, pick };
 }
@@ -78,31 +78,31 @@ describe("etapa 2: cartão da modalidade (CA10 a CA12)", () => {
   it("CA10: turma acima da capacidade mostra o banner âmbar e não bloqueia", async () => {
     server.use(http.get("/api/v1/students/:id/enrollment/class-warnings", () => HttpResponse.json({ studentAge: 30, ageRange: null, ageOutOfRange: false, capacity: 25, activeStudents: 25, overCapacity: true })));
     await open();
-    expect(await screen.findByText("Turma acima da capacidade com esta matrícula: 26 de 25. Você pode seguir; a capacidade só avisa.")).toBeInTheDocument();
+    expect(await screen.findByText("Com esta matrícula, a turma fica com 26 de 25.")).toBeInTheDocument();
   });
 
   it("CA11 e CA12: benefício em porcentagem e em valor recalculam a mensalidade e pedem motivo, sem Decidido por", async () => {
     const { user, pick } = await open();
     expect(clean((await screen.findByText(/^Mensalidade:/)).textContent)).toBe("Mensalidade: R$ 200,00");
-    await pick("Benefício (opcional)", "Bolsa em porcentagem");
+    await pick("Benefício (Opcional)", "Bolsa em Porcentagem");
     await user.type(screen.getByLabelText(/Porcentagem/), "10");
     expect(clean(screen.getByText(/^Mensalidade:/).textContent)).toBe("Mensalidade: R$ 200,00 − 10% = R$ 180,00");
     expect(screen.getByRole("combobox", { name: "Motivo" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Decidido por")).toBeNull();
-    await pick("Benefício (opcional)", "Desconto em valor");
-    await user.type(screen.getByLabelText("Valor do desconto"), "2000");
+    await pick("Benefício (Opcional)", "Desconto em Valor");
+    await user.type(screen.getByLabelText("Valor do Desconto"), "2000");
     expect(clean(screen.getByText(/^Mensalidade:/).textContent)).toBe("Mensalidade: R$ 200,00 − R$ 20,00 = R$ 180,00");
-    await pick("Benefício (opcional)", "Nenhum");
+    await pick("Benefício (Opcional)", "Nenhum");
     expect(clean(screen.getByText(/^Mensalidade:/).textContent)).toBe("Mensalidade: R$ 200,00");
   });
 
   it("CA6 e CA7: porcentagem não passa de 100 e o desconto em valor não passa do valor do plano", async () => {
     const { user, pick } = await open();
-    await pick("Benefício (opcional)", "Bolsa em porcentagem");
+    await pick("Benefício (Opcional)", "Bolsa em Porcentagem");
     await user.type(screen.getByLabelText(/Porcentagem/), "999");
     expect(screen.getByLabelText(/Porcentagem/)).toHaveValue("99");
-    await pick("Benefício (opcional)", "Desconto em valor");
-    const valor = screen.getByLabelText("Valor do desconto");
+    await pick("Benefício (Opcional)", "Desconto em Valor");
+    const valor = screen.getByLabelText("Valor do Desconto");
     await user.type(valor, "20001");
     expect(valor).toHaveValue("R$ 20,00");
     await user.clear(valor);
@@ -114,7 +114,7 @@ describe("etapa 2: cartão da modalidade (CA10 a CA12)", () => {
     const { user } = await open();
     await user.click(screen.getByRole("button", { name: "Remover" }));
     expect(screen.queryByRole("heading", { name: "Jiu-Jitsu" })).toBeNull();
-    expect(within(document.body).getByRole("button", { name: "Adicionar outra modalidade" })).toBeEnabled();
+    expect(within(document.body).getByRole("button", { name: "Adicionar Outra Modalidade" })).toBeEnabled();
   });
 });
 
@@ -128,9 +128,9 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     await pick("Modalidade", "Jiu-Jitsu");
     expect(await screen.findByRole("option", { name: /^Jiu-Jitsu Adulto \(Ter 19h\) · 18 de 25/ })).toBeInTheDocument();
     expect(screen.queryByLabelText("Plano")).toBeNull();
-    expect(screen.queryByLabelText("Benefício (opcional)")).toBeNull();
-    expect(screen.queryByText("Outros horários")).toBeNull();
-    await pick("Turma principal", /^Jiu-Jitsu Adulto/);
+    expect(screen.queryByLabelText("Benefício (Opcional)")).toBeNull();
+    expect(screen.queryByText("Outros Horários")).toBeNull();
+    await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
     expect(await screen.findByLabelText("Plano")).toBeInTheDocument();
   });
 
@@ -149,9 +149,9 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     const { user, pick } = await mount({ age: 30 });
     await pick("Unidade", /Centro/);
     await pick("Modalidade", "Jiu-Jitsu");
-    await pick("Turma principal", /^Jiu-Jitsu Adulto/);
+    await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
     await user.click(await screen.findByRole("button", { name: "Escolha" }));
-    const dialog = screen.getByRole("dialog", { name: "Outros horários" });
+    const dialog = screen.getByRole("dialog", { name: "Outros Horários" });
     expect(within(dialog).getByLabelText(/Jiu-Jitsu Livre/)).toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Jiu-Jitsu Kids/)).toBeNull();
     await user.click(within(dialog).getByLabelText(/Jiu-Jitsu Livre/));
@@ -163,9 +163,9 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     const { pick } = await mount({ age: 30 });
     await pick("Unidade", /Centro/);
     await pick("Modalidade", "Jiu-Jitsu");
-    await pick("Turma principal", /^Jiu-Jitsu Adulto/);
+    await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
     await screen.findByLabelText("Plano");
-    expect(screen.queryByText("Outros horários")).toBeNull();
+    expect(screen.queryByText("Outros Horários")).toBeNull();
   });
 
   it.each([
@@ -177,8 +177,8 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     const { pick } = await mount({ age: 30 });
     await pick("Unidade", /Centro/);
     await pick("Modalidade", "Jiu-Jitsu");
-    await pick("Turma principal", /^Jiu-Jitsu Adulto/);
-    await pick("Graduação de origem", "Azul");
+    await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
+    await pick("Graduação de Origem", "Azul");
     expect(screen.queryAllByText("Arraste o arquivo aqui ou escolha")).toHaveLength(count);
   });
 
@@ -189,10 +189,10 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     const { pick } = await mount({ age: 30 });
     await pick("Unidade", /Centro/);
     await pick("Modalidade", "Jiu-Jitsu");
-    await pick("Turma principal", /^Jiu-Jitsu Adulto/);
-    await pick("Graduação de origem", "Azul");
+    await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
+    await pick("Graduação de Origem", "Azul");
     expect(screen.queryByText("Envie JPG, PNG, WebP ou PDF de até 5 MB.")).toBeNull();
-    await user.upload(screen.getByLabelText("Comprovante da graduação (obrigatório)"), new File([new Uint8Array(5 * 1024 * 1024 + 1)], "grande.pdf", { type: "application/pdf" }));
+    await user.upload(screen.getByLabelText("Comprovante da Graduação (Obrigatório)"), new File([new Uint8Array(5 * 1024 * 1024 + 1)], "grande.pdf", { type: "application/pdf" }));
     expect(await screen.findByText("Envie JPG, PNG, WebP ou PDF de até 5 MB.")).toBeInTheDocument();
   });
 });
@@ -206,7 +206,7 @@ describe("Outros horários em popover", () => {
     };
     render(<Wrap />);
     await user.click(screen.getByRole("button", { name: "Escolha" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Outros horários" })).getByLabelText("B"));
+    await user.click(within(screen.getByRole("dialog", { name: "Outros Horários" })).getByLabelText("B"));
     expect(screen.getByRole("button", { name: "Selecionados: 1" })).toBeInTheDocument();
   });
 });

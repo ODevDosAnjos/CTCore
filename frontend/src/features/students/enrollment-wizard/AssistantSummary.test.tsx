@@ -12,6 +12,6 @@ describe("AssistantSummary", () => {
     render(<AssistantSummary name="Aluno Teste" />);
     expect(screen.getByText("Aluno Teste")).toBeInTheDocument();
     expect(screen.queryByText("Unidade")).toBeNull();
-    expect(screen.queryByText("Responsável financeira")).toBeNull();
+    expect(screen.queryByText("Responsável Financeira")).toBeNull();
   });
 });

@@ -128,7 +128,7 @@ export function DeactivateUnitDialog({ unit, onlyActive, onClose, onDone }: { un
               <Button type="button" variant="ghost" className="min-h-11" onClick={close} disabled={phase === "sending"}>
                 {t("common.close")}
               </Button>
-              <Button type="submit" form="deactivate-unit-form" variant="danger" className="min-h-11" loading={phase === "sending"} disabled={!ready}>
+              <Button type="submit" form="deactivate-unit-form" variant="danger" className="min-h-11" loading={phase === "sending"} disabled={!ready} aria-label={t("units.deactivate.confirmLabel")}>
                 {t("units.deactivate.confirm")}
               </Button>
             </>

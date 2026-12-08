@@ -68,6 +68,7 @@ export function ChargeRowMenu({
             type="button"
             role="menuitem"
             className={item}
+            aria-label={t("charges.menu.openLabel")}
             onClick={() => {
               setOpen(false);
               onOpen();
@@ -82,6 +83,7 @@ export function ChargeRowMenu({
                 type="button"
                 role="menuitem"
                 className={item}
+                aria-label={d === "cancel" ? t("charges.menu.cancelLabel") : undefined}
                 onClick={(e) => {
                   // O menu some antes do clique chegar à linha; sem isto a linha abriria o painel por cima da janela.
                   e.stopPropagation();
@@ -96,6 +98,7 @@ export function ChargeRowMenu({
                 role="menuitem"
                 tabIndex={0}
                 aria-disabled="true"
+                aria-label={d === "cancel" ? t("charges.menu.cancelLabel") : undefined}
                 aria-describedby={`why-${row.id}`}
                 className={muted}
               >

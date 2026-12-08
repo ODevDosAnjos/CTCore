@@ -4,7 +4,7 @@ async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
 }
 
-// RF-AGE-01: o Coordenador abre Operação › Agenda, vê a grade da semana com aula e "Sem aula", troca de semana e volta por "Hoje".
+// RF-AGE-01: o Coordenador abre Operação › Agenda, vê a grade da semana com aula e "Sem Aula", troca de semana e volta por "Hoje".
 // #688: o mock lê o relógio do navegador; segunda, terça e quarta provam que a agenda não depende do dia da semana.
 for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Coordenador abre a Agenda (${dia})`, async ({ page }) => {
   await page.clock.install({ time: new Date(`${dia}T12:00:00`) });
@@ -13,33 +13,33 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await nav.getByText("Operação", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Agenda" })).toBeVisible();
   await open(page, "/agenda"); // o link recarrega a página e a sessão simulada se perderia
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();
-  await expect(page.getByText("Sem aula").first()).toBeVisible();
+  await expect(page.getByText("Sem Aula").first()).toBeVisible();
   await expect(page.getByText("Jiu-Jitsu Adulto").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Próxima semana" }).click();
-  await expect(page.getByText("Sem aula", { exact: true })).toHaveCount(0); // exato: o menu tem outros textos com "sem aula"
+  await page.getByRole("button", { name: "Próxima Semana" }).click();
+  await expect(page.getByText("Sem Aula", { exact: true })).toHaveCount(0); // exato: o menu tem outros textos com "sem aula"
   await expect(page.getByText("Jiu-Jitsu Adulto").first()).toBeVisible();
   await page.getByRole("button", { name: "Hoje" }).click();
-  await expect(page.getByText("Sem aula").first()).toBeVisible();
+  await expect(page.getByText("Sem Aula").first()).toBeVisible();
 
   // RF-AGE-02: clicar numa aula abre o painel dela em gaveta sobre a agenda.
-  await page.getByRole("button", { name: "Próxima semana" }).click();
+  await page.getByRole("button", { name: "Próxima Semana" }).click();
   await page.getByRole("link", { name: /Jiu-Jitsu Adulto/ }).first().click();
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Jiu-Jitsu Adulto" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ver turma" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Avisar turma" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver Turma" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Avisar Turma" })).toBeVisible();
 
   // RF-AGE-03: edita o horário desta aula e, em seguida, cancela outra.
   await page.getByRole("button", { name: "Editar aula" }).click();
-  const edit = page.getByRole("dialog", { name: "Editar aula" });
+  const edit = page.getByRole("dialog", { name: "Editar Aula" });
   await expect(edit.getByRole("option", { name: "João Pereira" })).toBeAttached();
   // RNF-59 (issue 801): a janela abre sozinha; a gaveta da aula sai de cena (nem na árvore oculta).
-  await expect(page.getByRole("button", { name: "Avisar turma", includeHidden: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Avisar Turma", includeHidden: true })).toHaveCount(0);
   await edit.getByLabel("Início").fill("06:15");
   await edit.getByLabel("Término").fill("07:15");
   await edit.getByRole("button", { name: "Salvar" }).click();
@@ -49,16 +49,16 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();
   await page.getByRole("link", { name: /Jiu-Jitsu Adulto/ }).last().click();
   await page.getByRole("button", { name: "Cancelar aula" }).click();
-  const cancel = page.getByRole("dialog", { name: "Cancelar aula" });
+  const cancel = page.getByRole("dialog", { name: "Cancelar Aula" });
   await cancel.getByLabel("Motivo *", { exact: true }).selectOption("HOLIDAY");
   await cancel.getByRole("button", { name: "Cancelar aula" }).click();
-  await expect(page.getByText("Aviso pronto")).toBeVisible();
+  await expect(page.getByText("Aviso Pronto")).toBeVisible();
   await expect(page.getByText("Cancelada").first()).toBeVisible();
 
   // RF-AGE-04: o Coordenador cria uma aula avulsa e a vê na agenda.
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await page.getByRole("button", { name: "Nova aula avulsa" }).click();
-  const adhoc = page.getByRole("dialog", { name: "Nova aula avulsa" });
+  const adhoc = page.getByRole("dialog", { name: "Nova Aula Avulsa" });
   await adhoc.getByLabel("Modalidade").selectOption({ label: "Jiu-Jitsu" });
   await adhoc.getByLabel("Início").fill("06:30");
   await adhoc.getByLabel("Término").fill("07:30");
@@ -81,14 +81,14 @@ test("Janelas avulsas a 360 px sem rolagem lateral", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/agenda");
   await page.getByRole("button", { name: "Nova aula avulsa" }).click();
-  const dlg = page.getByRole("dialog", { name: "Nova aula avulsa" });
+  const dlg = page.getByRole("dialog", { name: "Nova Aula Avulsa" });
   await expect(dlg.getByRole("button", { name: "Criar aula" })).toBeVisible();
   expect((await dlg.boundingBox())!.width).toBeLessThanOrEqual(360);
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   await dlg.getByRole("button", { name: "Cancelar" }).click();
   await open(page, "/cobrancas");
   await page.getByRole("button", { name: "Nova cobrança", exact: true }).click();
-  const c = page.getByRole("dialog", { name: "Nova cobrança avulsa" });
+  const c = page.getByRole("dialog", { name: "Nova Cobrança Avulsa" });
   await expect(c.getByRole("button", { name: "Criar cobrança" })).toBeVisible();
   expect((await c.boundingBox())!.width).toBeLessThanOrEqual(360);
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);

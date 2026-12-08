@@ -33,16 +33,16 @@ async function call(page: Page, method: string, path: string, body?: unknown): P
 
 async function chooseLink(page: Page, name: RegExp) {
   const modal = page.getByRole("heading", { name: "Onde você quer entrar?" });
-  const avatar = page.getByRole("button", { name: /Menu da conta/ });
+  const avatar = page.getByRole("button", { name: /Menu da conta/i });
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   await modal.or(avatar).or(menu).first().waitFor();
   if (!(await modal.isVisible())) {
     if (await avatar.isVisible()) {
       await avatar.click();
-      await page.getByRole("menuitem", { name: "Trocar academia ou área" }).click();
+      await page.getByRole("menuitem", { name: "Trocar Academia ou Área" }).click();
     } else {
       await menu.click();
-      await page.getByRole("dialog").getByRole("button", { name: "Trocar academia ou área" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Trocar Academia ou Área" }).click();
     }
   }
   await page.getByRole("button", { name }).click();
@@ -70,8 +70,8 @@ async function scenario(page: Page) {
   await chooseLink(page, /Academia Alfa Portal · Aluno/);
   await expect(page).toHaveURL(/\/portal\/termo$/);
   await page.getByLabel("Li e aceito o termo de matrícula").check();
-  await page.getByRole("button", { name: "Aceitar e continuar" }).click();
-  await page.getByRole("dialog", { name: "Nova modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {});
+  await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
+  await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {});
   await open(page, "/portal/pedidos");
   await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
   await call(page, "POST", `/portal/students/${ALUNO_ADULTO}/requests`, { kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: klass.id });
@@ -85,7 +85,7 @@ async function scenario(page: Page) {
 
 // Filtra pelo tipo e abre o menu do único pedido aberto dele.
 async function approve(page: Page, kind: string) {
-  await page.getByRole("button", { name: new RegExp(`^${kind}`) }).click();
+  await page.getByRole("button", { name: new RegExp(`^${kind}`, "i") }).click();
   const actions = page.getByRole("button", { name: /^Ações do pedido de/ });
   await expect(actions).toHaveCount(1);
   await actions.click();
@@ -102,22 +102,22 @@ test.describe("aprovar pedido sem sair da tela a 360 px", () => {
       await scenario(page);
 
       // Troca de turma: abre com a turma pedida e, ao confirmar, avisa e volta à lista.
-      await approve(page, "Troca de turma");
-      const change = page.getByRole("dialog", { name: "Trocar turma" });
-      await expect(change.getByLabel("Nova turma principal").locator("option:checked")).toHaveText(/^Jiu-Jitsu · Ter 19h/);
+      await approve(page, "Troca de Turma");
+      const change = page.getByRole("dialog", { name: "Trocar Turma" });
+      await expect(change.getByLabel("Nova Turma Principal").locator("option:checked")).toHaveText(/^Jiu-Jitsu · Ter 19h/);
       await expect(page).toHaveURL(/\/pedidos/);
       await expect(page.getByRole("heading", { name: "Pedidos", level: 1, includeHidden: true })).toBeAttached();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
-      await change.getByRole("button", { name: "Confirmar troca" }).click();
+      await change.getByRole("button", { name: "Confirmar Troca" }).click();
       await expect(page.getByText("Turma trocada.")).toBeVisible();
       await expect(change).toHaveCount(0);
       await expect(page).toHaveURL(/\/pedidos/);
       await expect(page.getByRole("button", { name: /^Ações do pedido de/ })).toHaveCount(0);
 
       // Troca de plano: abre com o plano pedido; desistir só fecha e a lista continua.
-      await approve(page, "Troca de plano");
-      const plan = page.getByRole("dialog", { name: "Trocar plano" });
+      await approve(page, "Troca de Plano");
+      const plan = page.getByRole("dialog", { name: "Trocar Plano" });
       await expect(plan.getByRole("radio", { name: /2x por semana/ })).toBeChecked();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
@@ -127,8 +127,8 @@ test.describe("aprovar pedido sem sair da tela a 360 px", () => {
       await expect(page.getByRole("button", { name: /^Ações do pedido de/ })).toHaveCount(0);
 
       // Nova modalidade: o assistente abre no aluno, na etapa Modalidades, com unidade e modalidade pedidas.
-      await approve(page, "Nova modalidade");
-      const wizard = page.getByRole("dialog", { name: "Nova matrícula" });
+      await approve(page, "Nova Modalidade");
+      const wizard = page.getByRole("dialog", { name: "Nova Matrícula" });
       await expect(wizard.getByText(/Etapa 2 de 4/)).toBeVisible();
       await expect(wizard.getByLabel("Unidade")).toHaveValue(CENTRO);
       await expect(wizard.getByLabel("Modalidade", { exact: true })).toHaveValue(NOVA);

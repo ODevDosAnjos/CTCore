@@ -210,7 +210,7 @@ function SecondaryActions({ d, studentLink, open, narrow }: { d: ChargeDetail; s
         </Button>
       )}
       {actions.cancel && (
-        <Button type="button" variant="danger" className={`min-h-11 ${narrow ? "w-full" : "sm:ml-auto"}`} onClick={() => open("cancel")}>
+        <Button type="button" variant="danger" className={`min-h-11 ${narrow ? "w-full" : "sm:ml-auto"}`} onClick={() => open("cancel")} aria-label={t("charges.panel.cancelLabel")}>
           {t("charges.panel.cancel")}
         </Button>
       )}

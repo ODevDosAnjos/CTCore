@@ -97,14 +97,14 @@ function setup(opts: { role?: string; path?: string; klass?: ClassDetail; option
 // RNF-59 (issue 801): Nova turma e Editar turma são telas; o "dialog" dos testes antigos é o corpo da página.
 const openNew = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole("link", { name: "Nova turma" }));
-  await screen.findByRole("heading", { name: "Nova turma", level: 1 });
+  await screen.findByRole("heading", { name: "Nova Turma", level: 1 });
   return document.body;
 };
 const openEdit = async (user: ReturnType<typeof userEvent.setup>) => {
   await screen.findByRole("heading", { name: current.name });
   await waitFor(() => expect(screen.getByRole("button", { name: "Editar" })).toBeEnabled());
   await user.click(screen.getByRole("button", { name: "Editar" }));
-  await screen.findByRole("heading", { name: "Editar turma", level: 1 });
+  await screen.findByRole("heading", { name: "Editar Turma", level: 1 });
   await screen.findByRole("button", { name: "Salvar turma" });
   return document.body;
 };
@@ -115,8 +115,8 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     setup();
     const dialog = await openNew(user);
     // issue 656 CA8: sem campo de nome; a prévia espera a modalidade e os horários.
-    expect(await within(dialog).findByRole("status", { name: "Nome da turma" })).toHaveTextContent("Escolha a modalidade e os horários para ver o nome");
-    expect(within(dialog).queryByRole("textbox", { name: "Nome da turma" })).toBeNull();
+    expect(await within(dialog).findByRole("status", { name: "Nome da Turma" })).toHaveTextContent("Escolha a modalidade e os horários para ver o nome");
+    expect(within(dialog).queryByRole("textbox", { name: "Nome da Turma" })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     for (const text of ["Escolha a unidade.", "Escolha a modalidade.", "Escolha o professor titular.", "Marque ao menos um dia com horário.", "Informe um número de 1 a 30."]) {
       expect(within(dialog).getByText(text)).toBeInTheDocument();
@@ -125,10 +125,10 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
 
     await user.selectOptions(within(dialog).getByLabelText("Unidade"), "Centro");
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
-    await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Ana Souza");
-    await user.type(within(dialog).getByLabelText("Professores auxiliares"), "joão");
+    await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
+    await user.type(within(dialog).getByLabelText("Professores Auxiliares"), "joão");
     await user.click(within(dialog).getByRole("button", { name: "João Lima" }));
-    await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
+    await user.click(within(dialog).getByRole("button", { name: "Adicionar Horário" }));
     await user.selectOptions(within(dialog).getByLabelText("Dia do horário de Segunda-feira"), "Sexta-feira");
     await user.type(within(dialog).getByLabelText("Capacidade"), "25");
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
@@ -159,13 +159,13 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const dialog = await openNew(user);
     await user.selectOptions(await within(dialog).findByLabelText("Unidade"), "Centro");
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Jiu-Jitsu");
-    await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Ana Souza");
+    await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
     await user.selectOptions(within(dialog).getByLabelText("Unidade"), "Norte");
     expect(within(dialog).getByLabelText("Modalidade")).toHaveValue("");
-    expect(within(dialog).getByLabelText("Professor titular")).toHaveValue("");
+    expect(within(dialog).getByLabelText("Professor Titular")).toHaveValue("");
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
-    await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Marcos Dias");
-    await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
+    await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Marcos Dias");
+    await user.click(within(dialog).getByRole("button", { name: "Adicionar Horário" }));
     await user.clear(within(dialog).getByLabelText("Término de Segunda-feira"));
     await user.type(within(dialog).getByLabelText("Término de Segunda-feira"), "18:00");
     const capacidade = within(dialog).getByLabelText("Capacidade");
@@ -173,14 +173,14 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(capacidade).toHaveValue("3"); // o dígito que passa de 30 não entra
     await user.clear(capacidade);
     await user.type(capacidade, "0");
-    await user.type(within(dialog).getByLabelText("Link do grupo de WhatsApp (opcional)"), "javascript:alert(1)");
+    await user.type(within(dialog).getByLabelText("Link do Grupo de WhatsApp (Opcional)"), "javascript:alert(1)");
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     expect(within(dialog).getByText("O término deve ser depois do início.")).toBeInTheDocument();
     expect(within(dialog).getByText("Informe um número de 1 a 30.")).toBeInTheDocument();
     expect(within(dialog).getByText("Informe um link começando com http:// ou https://.")).toBeInTheDocument();
     expect(sent).toEqual([]);
     // CA14: o erro some ao corrigir, sem novo envio
-    const link = within(dialog).getByLabelText("Link do grupo de WhatsApp (opcional)");
+    const link = within(dialog).getByLabelText("Link do Grupo de WhatsApp (Opcional)");
     await user.clear(link);
     await user.type(link, "https://chat.example.com/x");
     expect(within(dialog).queryByText("Informe um link começando com http:// ou https://.")).toBeNull();
@@ -193,60 +193,60 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
       await user.selectOptions(await within(dialog).findByLabelText("Unidade"), "Centro");
       await user.type(within(dialog).getByLabelText("Capacidade"), "20");
       await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
-      await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Ana Souza");
-      await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
+      await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
+      await user.click(within(dialog).getByRole("button", { name: "Adicionar Horário" }));
     };
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "headTeacherId", message: "professor inativo" }] }, { status: 400 })));
     const dialog = await openNew(user);
     await fill(dialog);
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     expect(await within(dialog).findByText("professor inativo")).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Professor titular")).toHaveAttribute("aria-invalid", "true");
+    expect(within(dialog).getByLabelText("Professor Titular")).toHaveAttribute("aria-invalid", "true");
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    expect(await within(dialog).findByText("Já existe uma turma ativa com este nome na unidade. Mude a faixa etária, a variação ou o horário. Nada foi alterado.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Nova turma", level: 1 })).toBeInTheDocument();
+    expect(await within(dialog).findByText("Já existe uma turma ativa com este nome na unidade. Mude a faixa etária, a variação ou o horário. Nada foi salvo.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Nova Turma", level: 1 })).toBeInTheDocument();
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    expect(await within(dialog).findByText("Não foi possível salvar. Nada foi alterado. Tente de novo.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Não foi possível salvar. Nada foi salvo. Tente de novo.")).toBeInTheDocument();
   });
 
   it("edita: abre preenchido com a unidade fixa; mudar horário mostra Avisar a turma marcada e voltar esconde; salva e o painel atualiza", async () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1" });
     const dialog = await openEdit(user);
-    expect(await within(dialog).findByRole("status", { name: "Nome da turma" })).toHaveTextContent("Jiu-Jitsu Adulto");
+    expect(await within(dialog).findByRole("status", { name: "Nome da Turma" })).toHaveTextContent("Jiu-Jitsu Adulto");
     expect(within(dialog).queryByRole("combobox", { name: "Unidade" })).toBeNull();
-    expect(within(dialog).getByRole("heading", { name: "Editar turma" })).toHaveClass("uppercase");
+    expect(within(dialog).getByRole("heading", { name: "Editar Turma" })).toHaveClass("uppercase");
     expect(within(dialog).getByLabelText("Variação")).toHaveValue("");
     expect(within(dialog).getByText(/Última alteração em .* por Ana/)).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Modalidade")).toHaveValue("Jiu-Jitsu");
     expect(within(dialog).getByLabelText("Modalidade")).toHaveAttribute("readonly");
     expect(within(dialog).queryByText("A unidade não muda depois de criada.")).toBeNull();
-    expect(within(dialog).getByLabelText("Faixa etária")).toHaveValue("r1");
+    expect(within(dialog).getByLabelText("Faixa Etária")).toHaveValue("r1");
     expect(within(dialog).getByLabelText("Capacidade")).toHaveValue("30");
-    expect(within(dialog).getByLabelText("Professor titular")).toHaveValue("t1");
+    expect(within(dialog).getByLabelText("Professor Titular")).toHaveValue("t1");
     expect(within(dialog).getByRole("button", { name: "Remover João Lima" })).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Link do grupo de WhatsApp (opcional)")).toHaveValue("https://chat.example.com/grupo");
+    expect(within(dialog).getByLabelText("Link do Grupo de WhatsApp (Opcional)")).toHaveValue("https://chat.example.com/grupo");
     expect(within(dialog).getByLabelText("Início de Segunda-feira")).toHaveValue("19:00");
-    expect(within(dialog).queryByRole("checkbox", { name: "Avisar a turma" })).toBeNull();
+    expect(within(dialog).queryByRole("checkbox", { name: "Avisar a Turma" })).toBeNull();
     expect(within(dialog).queryByText(/Você mudou os horários/)).toBeNull();
 
     const end = within(dialog).getByLabelText("Término de Segunda-feira");
     await user.clear(end);
     await user.type(end, "21:00");
-    expect(within(dialog).getByRole("checkbox", { name: "Avisar a turma" })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: "Avisar a Turma" })).toBeChecked();
     expect(within(dialog).getByText("Você mudou os horários. As aulas futuras serão refeitas, menos as alteradas à mão.")).toBeInTheDocument();
     await user.clear(end);
     await user.type(end, "20:00");
-    expect(within(dialog).queryByRole("checkbox", { name: "Avisar a turma" })).toBeNull();
+    expect(within(dialog).queryByRole("checkbox", { name: "Avisar a Turma" })).toBeNull();
     await user.clear(end);
     await user.type(end, "21:00");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Avisar a turma" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Avisar a Turma" }));
     // Horários mudaram: a prévia passa ao nome gerado.
-    expect(within(dialog).getByRole("status", { name: "Nome da turma" })).toHaveTextContent("Jiu-Jitsu · Adulto · Seg 19h");
+    expect(within(dialog).getByRole("status", { name: "Nome da Turma" })).toHaveTextContent("Jiu-Jitsu · Adulto · Seg 19h");
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     expect(await screen.findByRole("heading", { name: "Jiu-Jitsu · Adulto · Seg 19h" })).toBeInTheDocument();
     expect(sent[0].body).not.toHaveProperty("name");
@@ -258,7 +258,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1" });
     const dialog = await openEdit(user);
-    await within(dialog).findByRole("status", { name: "Nome da turma" });
+    await within(dialog).findByRole("status", { name: "Nome da Turma" });
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].body).not.toHaveProperty("notifyClass");
@@ -268,19 +268,19 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1", klass: detail({ head: { id: "t9", name: "Sérgio Lopes" } }) });
     const dialog = await openEdit(user);
-    expect(await within(dialog).findByLabelText("Professor titular")).toHaveValue("");
+    expect(await within(dialog).findByLabelText("Professor Titular")).toHaveValue("");
     expect(within(dialog).getByText("Para salvar, troque o titular")).toBeInTheDocument();
     expect(within(dialog).queryByRole("option", { name: "Sérgio Lopes" })).toBeNull();
-    expect(within(dialog).getByText("Sérgio Lopes está inativo e não pode ser titular. Escolha outro professor que ensine Jiu-Jitsu na Centro.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Sérgio Lopes está inativo. Escolha outro titular.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Modalidade")).toHaveAttribute("readonly");
-    expect(within(dialog).getByLabelText("Professores auxiliares")).toBeInTheDocument();
-    for (const hidden of ["Faixa etária", "Capacidade", "Link do grupo de WhatsApp (opcional)"]) expect(within(dialog).queryByLabelText(hidden)).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: "Adicionar horário" })).toBeNull();
+    expect(within(dialog).getByLabelText("Professores Auxiliares")).toBeInTheDocument();
+    for (const hidden of ["Faixa Etária", "Capacidade", "Link do Grupo de WhatsApp (Opcional)"]) expect(within(dialog).queryByLabelText(hidden)).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Adicionar Horário" })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    expect(within(dialog).getByLabelText("Professor titular")).toHaveAttribute("aria-invalid", "true");
+    expect(within(dialog).getByLabelText("Professor Titular")).toHaveAttribute("aria-invalid", "true");
     expect(sent).toEqual([]);
 
-    await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Ana Souza");
+    await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
     expect(within(dialog).getByLabelText("Capacidade")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     await waitFor(() => expect(sent).toHaveLength(1));
@@ -298,12 +298,12 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup({ single: true });
     const dialog = await openNew(user);
-    await within(dialog).findByRole("status", { name: "Nome da turma" });
+    await within(dialog).findByRole("status", { name: "Nome da Turma" });
     expect(within(dialog).queryByLabelText("Unidade")).toBeNull();
     await user.type(within(dialog).getByLabelText("Capacidade"), "20");
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
-    await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Ana Souza");
-    await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
+    await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
+    await user.click(within(dialog).getByRole("button", { name: "Adicionar Horário" }));
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].body).toMatchObject({ unitId: "u1" });
@@ -315,8 +315,8 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const dialog = await openNew(user);
     await user.selectOptions(await within(dialog).findByLabelText("Unidade"), "Centro");
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
-    await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Ana Souza");
-    const search = within(dialog).getByLabelText("Professores auxiliares");
+    await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
+    const search = within(dialog).getByLabelText("Professores Auxiliares");
     await user.type(search, "a");
     expect(within(dialog).queryByRole("button", { name: "Ana Souza" })).toBeNull();
     await user.clear(search);
@@ -330,7 +330,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1" });
     const dialog = await openEdit(user);
-    await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
+    await user.click(within(dialog).getByRole("button", { name: "Adicionar Horário" }));
     const second = within(dialog).getByLabelText("Dia do horário de Terça-feira");
     expect(within(second).queryByRole("option", { name: "Segunda-feira" })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Remover horário de Terça-feira" }));
@@ -342,25 +342,25 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     let fail = true;
     const { unmount } = setup({ optionsResponse: () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(options)) });
     const dialog = await openNew(user);
-    const retry = await within(dialog).findByRole("button", { name: "Tentar de novo" });
+    const retry = await within(dialog).findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
-    expect(await within(dialog).findByRole("status", { name: "Nome da turma" })).toBeInTheDocument();
+    expect(await within(dialog).findByRole("status", { name: "Nome da Turma" })).toBeInTheDocument();
     unmount();
 
     const second = setup({ optionsResponse: () => new Promise(() => undefined) });
     const loading = await openNew(user);
-    expect(within(loading).getByText("Carregando...")).toBeInTheDocument();
+    expect(within(loading).getByText("Carregando…")).toBeInTheDocument();
     second.unmount();
 
     setup({ optionsResponse: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     const denied = await openNew(user);
-    expect(await within(denied).findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await within(denied).findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("quem não tem CLASSES_MANAGE não vê Nova turma", async () => {
     setup({ role: "TEACHER" });
-    await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
     expect(screen.queryByRole("link", { name: "Nova turma" })).toBeNull();
   });
 
@@ -368,9 +368,9 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup({ path: "/turmas?pagina=2&status=ACTIVE" });
     await user.click(await screen.findByRole("link", { name: "Nova turma" }));
-    await screen.findByRole("heading", { name: "Nova turma", level: 1 });
+    await screen.findByRole("heading", { name: "Nova Turma", level: 1 });
     expect(screen.getByTestId("where").textContent).toBe("/turmas/nova?pagina=2&status=ACTIVE");
-    const trail = screen.getByRole("navigation", { name: "Você está em" });
+    const trail = screen.getByRole("navigation", { name: "Você Está em" });
     expect(within(trail).getByRole("link", { name: "Turmas" })).toHaveAttribute("href", "/turmas?pagina=2&status=ACTIVE");
     expect(screen.queryByRole("dialog")).toBeNull();
     await user.click(await screen.findByRole("button", { name: "Cancelar" }));
@@ -384,7 +384,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     setup({ path: "/turmas/c1?pagina=2" });
     await openEdit(user);
     expect(screen.getByTestId("where").textContent).toBe("/turmas/c1/editar?pagina=2");
-    const trail = screen.getByRole("navigation", { name: "Você está em" });
+    const trail = screen.getByRole("navigation", { name: "Você Está em" });
     await waitFor(() => expect(within(trail).getByRole("link", { name: "Jiu-Jitsu Adulto" })).toHaveAttribute("href", "/turmas/c1?pagina=2"));
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(await screen.findByRole("heading", { name: "Jiu-Jitsu Adulto", level: 1 })).toBeInTheDocument();
@@ -407,7 +407,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1" });
     const dialog = await openEdit(user);
-    await within(dialog).findByRole("status", { name: "Nome da turma" });
+    await within(dialog).findByRole("status", { name: "Nome da Turma" });
     expect(await axeViolations(dialog)).toEqual([]);
   });
 
@@ -415,17 +415,17 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup({ single: true });
     const dialog = await openNew(user);
-    const name = await within(dialog).findByRole("status", { name: "Nome da turma" });
+    const name = await within(dialog).findByRole("status", { name: "Nome da Turma" });
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Jiu-Jitsu");
-    await user.selectOptions(within(dialog).getByLabelText("Faixa etária"), "Adulto");
+    await user.selectOptions(within(dialog).getByLabelText("Faixa Etária"), "Adulto");
     await user.selectOptions(within(dialog).getByLabelText("Variação"), "No-Gi");
     expect(name).toHaveTextContent("Escolha a modalidade e os horários para ver o nome");
-    await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
-    await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
+    await user.click(within(dialog).getByRole("button", { name: "Adicionar Horário" }));
+    await user.click(within(dialog).getByRole("button", { name: "Adicionar Horário" }));
     await user.selectOptions(within(dialog).getByLabelText("Dia do horário de Terça-feira"), "Quarta-feira");
     expect(name).toHaveTextContent("Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h");
     await user.type(within(dialog).getByLabelText("Capacidade"), "20");
-    await user.selectOptions(within(dialog).getByLabelText("Professor titular"), "Ana Souza");
+    await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].body).toMatchObject({ variation: "NO_GI", ageRangeId: "r1" });
@@ -435,8 +435,8 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup({ single: true });
     const dialog = await openNew(user);
-    await within(dialog).findByRole("status", { name: "Nome da turma" });
-    await user.click(within(dialog).getByRole("button", { name: "Adicionar horário" }));
+    await within(dialog).findByRole("status", { name: "Nome da Turma" });
+    await user.click(within(dialog).getByRole("button", { name: "Adicionar Horário" }));
     expect(within(dialog).queryByText(/Tiradentes/)).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText("Dia do horário de Segunda-feira"), "Terça-feira");
     expect(within(dialog).getByText("Feriados nos dias da turma nas próximas 8 semanas: Tiradentes · ter, 21/04")).toBeInTheDocument();
@@ -446,7 +446,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1", klass: detail({ schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }] }) });
     const dialog = await openEdit(user);
-    await within(dialog).findByRole("status", { name: "Nome da turma" });
+    await within(dialog).findByRole("status", { name: "Nome da Turma" });
     expect(within(dialog).queryByText(/Tiradentes/)).toBeNull();
     const end = within(dialog).getByLabelText("Término de Terça-feira");
     await user.clear(end);

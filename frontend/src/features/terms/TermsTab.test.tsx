@@ -72,21 +72,21 @@ function setup(role: string, over: { get?: () => Response | Promise<Response>; p
 }
 
 const ready = async () => {
-  await screen.findByRole("heading", { name: "Organização", level: 1 });
+  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
   // O título é o mesmo em todas as abas: espera o conteúdo da aba.
-  await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
-const editor = () => screen.findByLabelText("Texto do termo");
-const publishButton = () => screen.getByRole("button", { name: /^Publicar versão [0-9]+$/ });
+const editor = () => screen.findByLabelText("Texto do Termo");
+const publishButton = () => screen.getByRole("button", { name: /^Publicar versão [0-9]+$/i });
 
 describe("TermsTab", () => {
   it("CA9: sem versão publicada mostra o histórico vazio e o texto padrão no editor; publicar começa desabilitado", async () => {
     setup("COORDINATOR");
     await ready();
     expect(await editor()).toHaveValue(MODEL.body);
-    expect(screen.getByRole("heading", { name: "Nenhuma versão publicada ainda" })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Só para novos alunos/)).not.toBeChecked();
-    expect(screen.getByLabelText(/Todos aceitam de novo/)).not.toBeChecked();
+    expect(screen.getByRole("heading", { name: /^Nenhuma versão publicada ainda$/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Só para novos alunos/i)).not.toBeChecked();
+    expect(screen.getByLabelText(/Todos aceitam de novo/i)).not.toBeChecked();
     expect(publishButton()).toBeDisabled();
   });
 
@@ -99,15 +99,15 @@ describe("TermsTab", () => {
     await user.clear(box);
     await user.type(box, "Segunda versão do termo, com mais texto.");
     expect(publishButton()).toBeDisabled();
-    await user.click(screen.getByLabelText(/Todos aceitam de novo/));
+    await user.click(screen.getByLabelText(/Todos aceitam de novo/i));
     expect(publishButton()).toBeEnabled();
     await user.click(publishButton());
     expect(await screen.findByText("Nova versão publicada.")).toBeInTheDocument();
     expect(posts).toEqual([{ kind: "ENROLLMENT", body: { body: "Segunda versão do termo, com mais texto.", reaccept: true } }]);
-    expect(screen.getByText(/Versão 2 publicada em/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Publicar versão 3" })).toBeDisabled();
-    expect(screen.getByRole("cell", { name: "2" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "96" })).toBeInTheDocument();
+    expect(screen.getByText(/Versão 2 publicada em/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Publicar Versão 3$/i })).toBeDisabled();
+    expect(screen.getByRole("cell", { name: /^2$/i })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: /^96$/i })).toBeInTheDocument();
     expect(publishButton()).toBeDisabled();
   });
 
@@ -115,12 +115,12 @@ describe("TermsTab", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await user.click(screen.getByRole("tab", { name: "Uso de imagem" }));
+    await user.click(screen.getByRole("tab", { name: /^Uso de Imagem$/i }));
     const box = await editor();
     await user.clear(box);
     await user.type(box, "Texto novo do termo de imagem.");
-    await user.click(screen.getByLabelText(/Só para novos alunos/));
-    await user.click(screen.getByRole("button", { name: "Publicar versão 1" }));
+    await user.click(screen.getByLabelText(/Só para novos alunos/i));
+    await user.click(screen.getByRole("button", { name: /^Publicar Versão 1$/i }));
     await screen.findByText("Nova versão publicada.");
     expect(posts[0].kind).toBe("IMAGE_USE");
   });
@@ -133,9 +133,9 @@ describe("TermsTab", () => {
     const box = await editor();
     await user.clear(box);
     await user.type(box, "Texto novo com mais de vinte letras.");
-    await user.click(screen.getByLabelText(/Só para novos alunos/));
+    await user.click(screen.getByLabelText(/Só para novos alunos/i));
     await user.click(publishButton());
-    expect(await screen.findByRole("alert")).toHaveTextContent("de 20 a 20000 caracteres");
+    expect(await screen.findByRole("alert")).toHaveTextContent("de 20 a 20.000 caracteres");
     await user.click(publishButton());
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Outra pessoa publicou"));
     expect(versions).toEqual([]);
@@ -146,17 +146,17 @@ describe("TermsTab", () => {
     setup("COORDINATOR", { initial: [{ ...v1, body: "Contratante: XXX. Fim do termo." }] });
     const box = (await editor()) as HTMLTextAreaElement;
     box.setSelectionRange(13, 16);
-    await user.click(screen.getByRole("button", { name: "Inserir o campo Razão social" }));
+    await user.click(screen.getByRole("button", { name: /^Inserir o campo Razão social$/i }));
     expect(box).toHaveValue("Contratante: {razao_social}. Fim do termo.");
     await waitFor(() => expect(box.selectionStart).toBe(27));
     box.setSelectionRange(0, 0);
-    await user.click(screen.getByRole("button", { name: "Inserir o campo Nome da unidade" }));
+    await user.click(screen.getByRole("button", { name: /^Inserir o campo Nome da unidade$/i }));
     expect(box).toHaveValue("{unidade}Contratante: {razao_social}. Fim do termo.");
     expect(screen.getByTestId("terms-preview")).toHaveTextContent("CentroContratante: Centro Ltda. Fim do termo.");
     expect(screen.queryByText(/sai como “não informado”/)).toBeNull();
-    await user.selectOptions(screen.getByLabelText("Unidade da prévia"), "Norte");
+    await user.selectOptions(screen.getByLabelText("Unidade da Prévia"), "Norte");
     expect(screen.getByTestId("terms-preview")).toHaveTextContent("NorteContratante: não informado. Fim do termo.");
-    expect(screen.getByText("Nesta unidade sai como “não informado”: Razão social.")).toBeInTheDocument();
+    expect(screen.getByText("Nesta unidade sai como “não informado”: Razão Social.")).toBeInTheDocument();
   });
 
   it("769 CA4: campo recusado pelo servidor avisa sobre o campo; uso de imagem não tem campos nem prévia", async () => {
@@ -165,13 +165,13 @@ describe("TermsTab", () => {
     const box = await editor();
     await user.clear(box);
     await user.type(box, "Texto com campo que o servidor recusa.");
-    await user.click(screen.getByLabelText(/Só para novos alunos/));
+    await user.click(screen.getByLabelText(/Só para novos alunos/i));
     await user.click(publishButton());
     expect(await screen.findByRole("alert")).toHaveTextContent("campo automático que não existe");
-    await user.click(screen.getByRole("tab", { name: "Uso de imagem" }));
-    await screen.findByRole("tab", { name: "Uso de imagem", selected: true });
+    await user.click(screen.getByRole("tab", { name: /^Uso de Imagem$/i }));
+    await screen.findByRole("tab", { name: /^Uso de Imagem$/i, selected: true });
     await editor();
-    expect(screen.queryByRole("heading", { name: "Prévia por unidade" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Prévia por Unidade$/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Inserir o campo/ })).toBeNull();
   });
 
@@ -187,8 +187,8 @@ describe("TermsTab", () => {
   it("CA9: o Administrador vê o texto e o histórico, sem editor, rascunho, botão nem escolha", async () => {
     setup("ADMINISTRATOR", { initial: [v1] });
     await ready();
-    expect(await screen.findByRole("cell", { name: "96" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("Texto do termo")).toBeNull();
+    expect(await screen.findByRole("cell", { name: /^96$/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Texto do Termo")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Publicar versão/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Salvar rascunho/ })).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
@@ -201,14 +201,14 @@ describe("TermsTab", () => {
     setup("COORDINATOR", { initial: [v1] });
     await ready();
     expect(screen.queryByText(/cada alteração vira uma nova versão/)).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Termo de matrícula" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.queryByRole("toolbar", { name: "Formatação do texto" })).toBeNull();
-    expect(screen.getByText(/Versão 1 publicada em .+ por Ana/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Salvar rascunho" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Publicar versão 2" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Termo de Matrícula$/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("toolbar", { name: /^Formatação do Texto$/i })).toBeNull();
+    expect(screen.getByText(/Versão 1 publicada em .+ por Ana/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Salvar rascunho$/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Publicar Versão 2$/i })).toBeInTheDocument();
     expect(screen.queryByText(/O uso de imagem é uma caixa separada/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Uso de imagem" }));
-    expect(await screen.findByRole("tab", { name: "Uso de imagem", selected: true })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /^Uso de Imagem$/i }));
+    expect(await screen.findByRole("tab", { name: /^Uso de Imagem$/i, selected: true })).toBeInTheDocument();
     expect(screen.queryByText(/O uso de imagem é uma caixa separada/)).not.toBeInTheDocument();
   });
 
@@ -216,8 +216,8 @@ describe("TermsTab", () => {
     setup("COORDINATOR");
     await ready();
     expect(await screen.findByText(/Ainda não há versão publicada/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Publicar versão 1" })).toBeDisabled();
-    expect(screen.getByText("Ao publicar a versão 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Publicar Versão 1$/i })).toBeDisabled();
+    expect(screen.getByText("Ao Publicar a Versão 1")).toBeInTheDocument();
   });
 
   it("CA5, CA13: a tabela mostra versão, data e aceites; as opções são botões de opção do componente base", async () => {
@@ -235,35 +235,35 @@ describe("TermsTab", () => {
     let calls = 0;
     setup("COORDINATOR", { get: () => (++calls === 1 ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(view("COORDINATOR"))) });
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
-    expect(screen.getByRole("tablist", { name: "Seções da organização" })).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
+    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
     await user.click(retry);
     expect(await editor()).toBeInTheDocument();
   });
 
   it("CA9: o 403 do servidor mostra o estado sem permissão", async () => {
     setup("COORDINATOR", { get: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: "Seções da organização" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
   });
 
   it("#747 CA4: o tipo de termo fica em ?termo= sem sair da aba, vale depois de recarregar e o inválido é o de matrícula", async () => {
     const user = userEvent.setup();
     const first = setup("COORDINATOR");
     await ready();
-    await user.click(screen.getByRole("tab", { name: "Uso de imagem" }));
+    await user.click(screen.getByRole("tab", { name: /^Uso de Imagem$/i }));
     expect(currentLocation().search).toBe("?aba=termos&termo=IMAGE_USE");
-    expect(screen.getByRole("tab", { name: "Termos" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /^Termos$/i })).toHaveAttribute("aria-selected", "true");
     first.unmount();
     for (const [at, kind] of [
-      ["/configuracoes/organizacao?aba=termos&termo=IMAGE_USE", "Uso de imagem"],
-      ["/configuracoes/organizacao?aba=termos&termo=nada", "Termo de matrícula"],
-      ["/configuracoes/termos?aba=IMAGE_USE", "Termo de matrícula"], // D4: a busca do endereço antigo é descartada
+      ["/configuracoes/organizacao?aba=termos&termo=IMAGE_USE", "Uso de Imagem"],
+      ["/configuracoes/organizacao?aba=termos&termo=nada", "Termo de Matrícula"],
+      ["/configuracoes/termos?aba=IMAGE_USE", "Termo de Matrícula"], // D4: a busca do endereço antigo é descartada
     ]) {
       const view = setup("COORDINATOR", { at });
       await ready();
       expect(screen.getByRole("tab", { name: kind })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getByRole("tab", { name: "Termos" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("tab", { name: /^Termos$/i })).toHaveAttribute("aria-selected", "true");
       view.unmount();
     }
   });
@@ -273,9 +273,9 @@ describe("TermsTab", () => {
       const view = setup(role, { at: "/configuracoes/termos" });
       await ready();
       expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/organizacao?aba=termos");
-      expect(screen.getByRole("tab", { name: "Termos" })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getAllByRole("link", { name: "Organização" })[0]).toHaveAttribute("aria-current", "page");
-      expect(screen.queryByRole("link", { name: "Termos" })).toBeNull();
+      expect(screen.getByRole("tab", { name: /^Termos$/i })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getAllByRole("link", { name: /^Organização$/i })[0]).toHaveAttribute("aria-current", "page");
+      expect(screen.queryByRole("link", { name: /^Termos$/i })).toBeNull();
       view.unmount();
     }
     for (const at of ["/configuracoes/termos", "/configuracoes/organizacao?aba=termos"]) {
@@ -297,7 +297,7 @@ describe("TermsTab", () => {
     expect(await axeViolations(first.container)).toEqual([]);
     first.unmount();
     const second = setup("ADMINISTRATOR", { initial: [v1] });
-    await screen.findByRole("cell", { name: "96" });
+    await screen.findByRole("cell", { name: /^96$/i });
     expect(await axeViolations(second.container)).toEqual([]);
   });
 });

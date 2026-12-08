@@ -51,9 +51,9 @@ export function CancelNextDialog({ line, onClose, onDone }: { line: PreviewLine;
         <ReasonSelect context="CANCEL_CHARGE" label={t("charges.actions.reason")} value={reason} onChange={setReason} error={err.fields.reason} textError={err.fields.reasonText} />
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
-            {t("common.cancel")}
+            {t("common.back")}
           </Button>
-          <Button type="submit" className="min-h-11" loading={busy}>
+          <Button type="submit" className="min-h-11" loading={busy} aria-label={t("charges.preview.cancel.submitLabel")}>
             {t("charges.preview.cancel.submit")}
           </Button>
         </div>

@@ -26,13 +26,13 @@ test.describe("carteirinha do portal a 360 px", () => {
       await page.emulateMedia({ colorScheme: scheme });
       await login(page, "termo@exemplo.com");
       await page.getByLabel("Li e aceito o termo de matrícula").check();
-      await page.getByRole("button", { name: "Aceitar e continuar" }).click();
-      await page.getByRole("link", { name: "Ver carteirinha" }).click();
+      await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
+      await page.getByRole("link", { name: "Ver Carteirinha" }).click();
 
       const card = page.getByRole("article");
       await expect(card.getByText("Ativo", { exact: true })).toBeVisible();
       await expect(card.getByText("Azul, grau 2")).toBeVisible();
-      await expect(card.getByText("Sem faixa registrada")).toBeVisible();
+      await expect(card.getByText("Sem Faixa Registrada")).toBeVisible();
       await expect(card.getByText(/^Válida em /)).toBeVisible();
       await expect(page.getByText("Sem conexão")).toHaveCount(0);
       expect(await noOverflow(page)).toBe(true);
@@ -42,7 +42,7 @@ test.describe("carteirinha do portal a 360 px", () => {
     test(`@critical responsável troca de aluno e, sem conexão, vê a última carteirinha (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await login(page, "familia@exemplo.com");
-      await page.getByRole("link", { name: "Ver carteirinha" }).click();
+      await page.getByRole("link", { name: "Ver Carteirinha" }).click();
       await expect(page.getByRole("heading", { name: "Carteirinhas" })).toBeVisible();
 
       await page.getByRole("button", { name: "Filho Fictício Dois" }).click();
@@ -64,9 +64,9 @@ test.describe("carteirinha do portal a 360 px", () => {
 
   test("@critical portal reduzido continua com a carteirinha e o selo Inativo", async ({ page }) => {
     await login(page, "reduzido@exemplo.com");
-    await page.getByRole("link", { name: "Ver carteirinha" }).click();
+    await page.getByRole("link", { name: "Ver Carteirinha" }).click();
     await expect(page.getByRole("article").getByText("Inativo", { exact: true })).toBeVisible();
-    await expect(page.getByText("Nenhuma modalidade ativa")).toBeVisible();
+    await expect(page.getByText("Nenhuma Modalidade Ativa")).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
     expect(await violations(page)).toEqual([]);
   });

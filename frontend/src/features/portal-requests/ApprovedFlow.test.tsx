@@ -53,8 +53,8 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
 
   it("CA1: troca de turma abre a janela com a turma pedida escolhida; Desistir só fecha", async () => {
     show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
-    const dialog = await screen.findByRole("dialog", { name: "Trocar turma" });
-    expect(await within(dialog).findByLabelText("Nova turma principal")).toHaveValue("k3");
+    const dialog = await screen.findByRole("dialog", { name: "Trocar Turma" });
+    expect(await within(dialog).findByLabelText("Nova Turma Principal")).toHaveValue("k3");
     expect(within(dialog).getByText(/· pedido do portal de 07\/10$/)).toBeInTheDocument();
     await userEvent.setup().click(within(dialog).getByRole("button", { name: "Desistir" }));
     expect(onClose).toHaveBeenCalled();
@@ -64,9 +64,9 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
   it("CA4: confirmar a troca de turma mostra o aviso, recarrega a lista e fecha", async () => {
     server.use(http.put("/api/v1/students/s1/modalities/m1/class", () => HttpResponse.json(enrollmentOf([modalityRow()]))));
     show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
-    const dialog = await screen.findByRole("dialog", { name: "Trocar turma" });
-    await within(dialog).findByLabelText("Nova turma principal");
-    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Confirmar troca" }));
+    const dialog = await screen.findByRole("dialog", { name: "Trocar Turma" });
+    await within(dialog).findByLabelText("Nova Turma Principal");
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Confirmar Troca" }));
     expect(await screen.findByText("Turma trocada.")).toBeInTheDocument();
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(onClose).toHaveBeenCalled();
@@ -74,29 +74,29 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
 
   it("CA2: troca de plano abre a janela com o plano pedido escolhido", async () => {
     show({ kind: "PLAN_CHANGE", targetPlanId: "p2" });
-    const dialog = await screen.findByRole("dialog", { name: "Trocar plano" });
+    const dialog = await screen.findByRole("dialog", { name: "Trocar Plano" });
     expect(await within(dialog).findByRole("radio", { name: /Plano Trimestral/ })).toBeChecked();
   });
 
   it("CA8: modalidade que já não está ativa mostra o erro com Tentar de novo, sem fechar", async () => {
     show({ kind: "PLAN_CHANGE", targetPlanId: "p2" }, enrollmentOf([modalityRow({ status: "ENDED", endedAt: "2026-10-09T12:00:00Z" })]));
     const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await within(dialog).findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 
   it("matrícula que não carrega mostra o erro; sem permissão mostra o estado próprio", async () => {
     const first = show({ kind: "PLAN_CHANGE", targetPlanId: "p2" }, 500);
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
     first.unmount();
     show({ kind: "PLAN_CHANGE", targetPlanId: "p2" }, 403);
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA3, CA5: nova modalidade abre o assistente embutido no aluno e na unidade e modalidade pedidas; concluir avisa e fecha, sair sem concluir só fecha", async () => {
     const user = userEvent.setup();
     const first = show({ kind: "NEW_MODALITY", modalityRowId: null, targetUnitId: "u1", targetModalityId: "mod1" });
-    const dialog = await screen.findByRole("dialog", { name: "Nova matrícula" });
+    const dialog = await screen.findByRole("dialog", { name: "Nova Matrícula" });
     expect(within(dialog).getByText("s1/u1/mod1")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "sair" }));
     expect(onClose).toHaveBeenCalledTimes(1);

@@ -47,11 +47,11 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     expect(dialog.getAllByText("R$ 160,00").length).toBeGreaterThan(0);
     const submit = dialog.getByRole("button", { name: "Renegociar" });
     expect(submit).toBeDisabled();
-    const value = dialog.getByLabelText(/Novo valor/);
+    const value = dialog.getByLabelText(/Novo valor/i);
     expect(value).toHaveValue("R$ 160,00");
     await user.clear(value);
     await user.type(value, "8000");
-    fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/), { target: { value: "2099-01-10" } });
+    fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/i), { target: { value: "2099-01-10" } });
     await pickReason(user, dialog, "OTHER", "Acordo");
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -63,7 +63,7 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     setup();
     const dialog = await open();
     const user = userEvent.setup();
-    const value = dialog.getByLabelText(/Novo valor/);
+    const value = dialog.getByLabelText(/Novo valor/i);
     await user.clear(value);
     await user.type(value, "10000001");
     expect(value).toHaveValue("R$ 10.000,00");
@@ -74,10 +74,10 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     const dialog = await open();
     const user = userEvent.setup();
     await user.selectOptions(dialog.getByLabelText("Parcelas"), "3");
-    expect(dialog.queryByLabelText(/Novo valor/)).toBeNull();
-    fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/), { target: { value: "2099-01-31" } });
+    expect(dialog.queryByLabelText(/Novo valor/i)).toBeNull();
+    fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/i), { target: { value: "2099-01-31" } });
     await pickReason(user, dialog, "OTHER", "Acordo");
-    const table = within(dialog.getByRole("table", { name: "Prévia das parcelas" }));
+    const table = within(dialog.getByRole("table", { name: "Prévia das Parcelas" }));
     const rows = table.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell").map((c) => c.textContent));
     expect(rows).toEqual([
       ["1 de 3", "31/01/2099", "R$ 53,34"],
@@ -93,7 +93,7 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     setup();
     const dialog = await open();
     expect(dialog.getByText("Resumo")).toBeInTheDocument();
-    expect(dialog.getByText('A cobrança original fica "Renegociada".')).toBeInTheDocument();
+    expect(dialog.getByText('A cobrança original fica “Renegociada”.')).toBeInTheDocument();
     expect(dialog.getByText("As parcelas contam para o bloqueio por atraso de Muay Thai.")).toBeInTheDocument();
     expect(dialog.getByText("Gabriel recebe as parcelas no portal e por e-mail.")).toBeInTheDocument();
   });
@@ -104,7 +104,7 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     fireEvent.submit(form(dialog));
     expect(await dialog.findByText("Informe o primeiro vencimento.")).toBeInTheDocument();
     expect(dialog.getByText("Informe o motivo.")).toBeInTheDocument();
-    fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/), { target: { value: "2020-01-01" } });
+    fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/i), { target: { value: "2020-01-01" } });
     expect(await dialog.findByText("O vencimento não pode ser anterior a hoje.")).toBeInTheDocument();
     fireEvent.submit(form(dialog));
     expect(sent).toEqual([]);
@@ -114,7 +114,7 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
     const { onClose } = setup({}, 400, { code: "VALIDATION_ERROR", fields: [{ field: "firstDueOn", message: "não pode ser anterior a hoje" }] });
     const dialog = await open();
     const user = userEvent.setup();
-    fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/), { target: { value: "2099-01-10" } });
+    fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/i), { target: { value: "2099-01-10" } });
     await pickReason(user, dialog, "OTHER", "Acordo");
     await user.click(dialog.getByRole("button", { name: "Renegociar" }));
     expect(await dialog.findByText("não pode ser anterior a hoje")).toBeInTheDocument();
@@ -128,13 +128,13 @@ describe("RenegotiateDialog (RN-COB-09)", () => {
       const { sent } = setup();
       const dialog = await open();
       const user = userEvent.setup();
-      expect(dialog.getByRole("radio", { name: "Alterar valor e vencimento" })).toBeChecked();
-      expect(dialog.getByLabelText(/Novo valor/)).toBeInTheDocument();
-      await user.click(dialog.getByRole("radio", { name: "Dividir em parcelas" }));
-      expect(dialog.queryByLabelText(/Novo valor/)).toBeNull();
+      expect(dialog.getByRole("radio", { name: "Alterar Valor e Vencimento" })).toBeChecked();
+      expect(dialog.getByLabelText(/Novo valor/i)).toBeInTheDocument();
+      await user.click(dialog.getByRole("radio", { name: "Dividir em Parcelas" }));
+      expect(dialog.queryByLabelText(/Novo valor/i)).toBeNull();
       expect(within(dialog.getByLabelText("Parcelas")).getAllByRole("option").map((o) => o.textContent)).toEqual(["2x de R$ 80,00", "3x de R$ 53,33", "4x de R$ 40,00", "5x de R$ 32,00", "6x de R$ 26,66"]);
       await user.selectOptions(dialog.getByLabelText("Parcelas"), "3");
-      fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/), { target: { value: "2099-01-10" } });
+      fireEvent.change(dialog.getByLabelText(/Primeiro vencimento/i), { target: { value: "2099-01-10" } });
       await pickReason(user, dialog, "OTHER", "Acordo");
       await user.click(dialog.getByRole("button", { name: "Renegociar" }));
       await waitFor(() => expect(sent).toHaveLength(1));

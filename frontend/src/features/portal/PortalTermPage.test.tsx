@@ -57,7 +57,7 @@ function setup(over: { role?: string; name?: string; initial?: PortalTermPending
     </ThemeProvider>,
   );
 }
-const heading = () => screen.findByRole("heading", { name: "Termo de matrícula", level: 1 });
+const heading = () => screen.findByRole("heading", { name: "Termo de Matrícula", level: 1 });
 
 describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
   it("mostra o termo, aceita com a caixa de imagem separada e segue para o início", async () => {
@@ -67,7 +67,7 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     const read = screen.getByLabelText("Li e aceito o termo de matrícula");
     const image = screen.getByLabelText(/Autorizo o uso de imagem/);
     expect(image).not.toBeChecked();
-    const submit = screen.getByRole("button", { name: "Aceitar e continuar" });
+    const submit = screen.getByRole("button", { name: "Aceitar e Continuar" });
     expect(submit).toBeDisabled();
     await userEvent.click(read);
     await userEvent.click(image);
@@ -79,10 +79,10 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
   it("mostra marca, abertura, termo rolável com versão, sem Baixar PDF (RNF-57) e as dicas (R1 a R4)", async () => {
     setup();
     await heading();
-    expect(screen.getByText("Antes de começar")).toBeInTheDocument();
+    expect(screen.getByText("Antes de Começar")).toBeInTheDocument();
     expect(screen.getByTestId("term-bar")).toHaveClass("md:hidden"); // barra só no celular (R1)
     expect(screen.getByText("Leia e aceite o termo de matrícula da Alfa para liberar o portal.")).toBeInTheDocument();
-    const region = await screen.findByRole("region", { name: "Termo de matrícula · versão 1" });
+    const region = await screen.findByRole("region", { name: "Termo de Matrícula · Versão 1" });
     expect(region).toHaveAttribute("tabindex", "0");
     expect(screen.getByText("Versão 1")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Baixar PDF" })).not.toBeInTheDocument();
@@ -90,7 +90,7 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     expect(screen.getByLabelText("Autorizo o uso de imagem de Aluno Fictício (opcional)")).toHaveAccessibleDescription(/Texto do uso de imagem. Você pode revogar depois em Minhas informações./);
     expect(screen.queryByRole("heading", { name: /Uso de imagem/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByLabelText(/Autorizo o uso de imagem/));
-    expect(screen.getByRole("button", { name: "Aceitar e continuar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Aceitar e Continuar" })).toBeDisabled();
   });
 
   it("responsável com um aluno recebe a abertura personalizada", async () => {
@@ -111,20 +111,20 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     const davi = { ...pending, id: "s1", name: "Davi Nogueira" };
     setup({ role: "GUARDIAN", name: "Juliana Souza", initial: [davi, lia] });
     expect(await screen.findByText("0 de 2 aceitos")).toBeInTheDocument();
-    expect(screen.getByText("Você é responsável por 2 alunos com termo pendente. O portal libera depois que você aceitar por todos.")).toBeInTheDocument();
-    expect(screen.getAllByText("Falta aceitar")).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: "Aceitar e continuar" })).toHaveLength(1);
+    expect(screen.getByText("Aceite o termo por cada um dos 2 alunos para liberar o portal.")).toBeInTheDocument();
+    expect(screen.getAllByText("Falta Aceitar")).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Aceitar e Continuar" })).toHaveLength(1);
     expect(screen.getByRole("region", { name: "Termo de matrícula · Davi Nogueira · versão 1" })).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText("Li e aceito o termo de matrícula"));
     await userEvent.click(screen.getByLabelText(/Autorizo o uso de imagem de Davi/));
-    await userEvent.click(screen.getByRole("button", { name: "Aceitar e continuar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Aceitar e Continuar" }));
     expect(await screen.findByText("1 de 2 aceitos")).toBeInTheDocument();
-    expect(screen.getByText("Aceito agora")).toBeInTheDocument();
+    expect(screen.getByText("Aceito Agora")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Termo de matrícula · Lia Nogueira · versão 1" })).toBeInTheDocument();
     expect(screen.getByLabelText("Li e aceito o termo de matrícula")).not.toBeChecked();
     expect(screen.getByLabelText(/Autorizo o uso de imagem de Lia/)).not.toBeChecked();
     await userEvent.click(screen.getByLabelText("Li e aceito o termo de matrícula"));
-    await userEvent.click(screen.getByRole("button", { name: "Aceitar e continuar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Aceitar e Continuar" }));
     await screen.findByRole("heading", { name: /^Olá/, level: 1 });
     expect(posts.map((p) => p.id)).toEqual(["s1", "s2"]);
   });
@@ -133,7 +133,7 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     setup();
     await heading();
     await userEvent.click(await screen.findByLabelText("Li e aceito o termo de matrícula"));
-    await userEvent.click(screen.getByRole("button", { name: "Aceitar e continuar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Aceitar e Continuar" }));
     await screen.findByRole("heading", { name: /^Olá/, level: 1 });
     expect(posts[0].body.imageUse).toBe(false);
   });
@@ -150,17 +150,17 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
 
   it("vazio, erro com nova tentativa e sem permissão", async () => {
     const empty = setup({ initial: [] });
-    expect(await screen.findByRole("heading", { name: "Nenhum termo para aceitar" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nenhum Termo para Aceitar" })).toBeInTheDocument();
     empty.unmount();
 
     let calls = 0;
     const failing = setup({ get: () => (++calls === 1 ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([pending])) });
-    await userEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     await screen.findByText(/Texto do termo\./);
     failing.unmount();
 
     setup({ role: "GUARDIAN", get: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
   });
 
   it("769 CA9: texto que mudou (409) avisa, é lido de novo com a caixa desmarcada, e o novo aceite funciona", async () => {
@@ -174,14 +174,14 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     });
     await heading();
     await userEvent.click(await screen.findByLabelText("Li e aceito o termo de matrícula"));
-    await userEvent.click(screen.getByRole("button", { name: "Aceitar e continuar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Aceitar e Continuar" }));
     expect(await screen.findByText("Texto do termo atualizado.")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("O termo mudou");
     const read = screen.getByLabelText("Li e aceito o termo de matrícula");
     expect(read).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Aceitar e continuar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Aceitar e Continuar" })).toBeDisabled();
     await userEvent.click(read);
-    await userEvent.click(screen.getByRole("button", { name: "Aceitar e continuar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Aceitar e Continuar" }));
     await screen.findByRole("heading", { name: /^Olá/, level: 1 });
     expect(posts).toEqual([{ id: "s1", body: { version: 1, hash: "h2", imageUse: false } }]);
   });
@@ -190,9 +190,9 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     setup({ post: () => new HttpResponse(null, { status: 500 }) });
     await heading();
     await userEvent.click(await screen.findByLabelText("Li e aceito o termo de matrícula"));
-    await userEvent.click(screen.getByRole("button", { name: "Aceitar e continuar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Aceitar e Continuar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Não conseguimos registrar");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Aceitar e continuar" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Aceitar e Continuar" })).toBeEnabled());
   });
 
   it.each([false, true])("passa no axe (escuro: %s)", async (dark) => {

@@ -62,12 +62,12 @@ async function open() {
   // A ficha é tela na moldura (RNF-59, issue 788): o conteúdo fica na área central.
   await screen.findByText("Marta Souza");
   const dialog = screen.getByRole("main");
-  await user.click(within(dialog).getByRole("tab", { name: "Responsáveis" }));
+  await user.click(within(dialog).getByRole("tab", { name: /^Responsáveis$/i }));
   return { user, dialog };
 }
 const type = (user: ReturnType<typeof userEvent.setup>, label: string, value: string) => user.type(screen.getByLabelText(label), value);
 async function fillLink(user: ReturnType<typeof userEvent.setup>, cpf: string) {
-  await screen.findByRole("dialog", { name: "Vincular responsável" });
+  await screen.findByRole("dialog", { name: /^Vincular Responsável$/i });
   await type(user, "Nome", "Paulo Souza");
   await type(user, "CPF", cpf);
   await type(user, "E-mail", "paulo@alfa.test");
@@ -82,11 +82,11 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     setup();
     record = baseRecord([guardian(), guardian({ guardianId: "g2", name: "Paulo Souza", financial: false, access: "ACTIVE" })]);
     const { user, dialog } = await open();
-    expect(within(screen.getByRole("tabpanel")).getByText("Responsável financeiro")).toBeInTheDocument();
-    expect(within(dialog).getByText("Acesso pendente")).toBeInTheDocument();
-    expect(within(dialog).getByText("Com acesso")).toBeInTheDocument();
-    expect(within(dialog).getAllByRole("button", { name: "Reenviar convite" })).toHaveLength(1);
-    await user.click(within(dialog).getByRole("button", { name: "Reenviar convite" }));
+    expect(within(screen.getByRole("tabpanel")).getByText("Responsável Financeiro")).toBeInTheDocument();
+    expect(within(dialog).getByText("Acesso Pendente")).toBeInTheDocument();
+    expect(within(dialog).getByText("Com Acesso")).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button", { name: /^Reenviar Convite$/i })).toHaveLength(1);
+    await user.click(within(dialog).getByRole("button", { name: /^Reenviar Convite$/i }));
     expect(await screen.findByText("Convite reenviado para Marta Souza.")).toBeInTheDocument();
     expect(calls.at(-1)).toEqual({ url: "/api/v1/students/s1/guardians/g1/invite", method: "POST" });
   });
@@ -103,22 +103,22 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
       }),
     );
     const { user, dialog } = await open();
-    await user.click(within(dialog).getByRole("button", { name: "Tornar financeiro" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Tornar Financeiro$/i }));
     expect(await screen.findByText("Paulo Souza agora é o responsável financeiro.")).toBeInTheDocument();
     expect(sent).toEqual({ financial: true });
-    await waitFor(() => expect(within(screen.getByRole("tabpanel")).getAllByText("Responsável financeiro")).toHaveLength(1));
+    await waitFor(() => expect(within(screen.getByRole("tabpanel")).getAllByText("Responsável Financeiro")).toHaveLength(1));
   });
 
   it("CA10, CA11: Desligar pede o motivo e a recusa do servidor aparece no painel sem fechar", async () => {
     setup();
     server.use(http.post("/api/v1/students/:id/guardians/:gid/unlink", () => HttpResponse.json({ code: "MINOR_NEEDS_GUARDIAN" }, { status: 409 })));
     const { user, dialog } = await open();
-    await user.click(within(dialog).getByRole("button", { name: "Desligar" }));
-    const confirm = await screen.findByRole("dialog", { name: "Desligar responsável" });
+    await user.click(within(dialog).getByRole("button", { name: /^Desligar$/i }));
+    const confirm = await screen.findByRole("dialog", { name: /^Desligar Responsável$/i });
     await pickReason(user, within(confirm), "OTHER", "saiu da família");
-    await user.click(within(confirm).getByRole("button", { name: "Desligar" }));
-    expect(await screen.findByText(/precisa de ao menos um responsável/)).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Responsáveis" })).toBeInTheDocument();
+    await user.click(within(confirm).getByRole("button", { name: /^Desligar$/i }));
+    expect(await screen.findByText(/Menor de 18 anos precisa de um responsável/i)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Responsáveis$/i })).toBeInTheDocument();
     expect(screen.getByTestId("where").textContent).toBe("/alunos/s1");
   });
 
@@ -126,8 +126,8 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     setup();
     record = baseRecord([guardian(), guardian({ guardianId: "g2", name: "Paulo Souza", financial: false })]);
     const { user, dialog } = await open();
-    await user.click(within(dialog).getAllByRole("button", { name: "Desligar" })[1]);
-    const confirm = await screen.findByRole("dialog", { name: "Desligar responsável" });
+    await user.click(within(dialog).getAllByRole("button", { name: /^Desligar$/i })[1]);
+    const confirm = await screen.findByRole("dialog", { name: /^Desligar Responsável$/i });
     expect(within(confirm).getByText("Paulo Souza · responsável")).toBeInTheDocument();
     expect(within(confirm).queryByText(/passa a ser o responsável financeiro/)).toBeNull();
     expect(within(confirm).getByText("O motivo vai para a auditoria.")).toBeInTheDocument();
@@ -145,14 +145,14 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
       }),
     );
     const { user, dialog } = await open();
-    await user.click(within(dialog).getAllByRole("button", { name: "Desligar" })[0]);
-    const confirm = await screen.findByRole("dialog", { name: "Desligar responsável" });
-    expect(within(confirm).getByText("Marta Souza · responsável financeiro(a)")).toBeInTheDocument();
-    expect(within(confirm).getByText(/Paulo Souza, o outro responsável, passa a ser o responsável financeiro/)).toBeInTheDocument();
-    expect(within(confirm).getByText("Ana não fica sem responsável.")).toBeInTheDocument();
-    expect(within(confirm).getByRole("button", { name: "Desligar" })).toBeDisabled();
+    await user.click(within(dialog).getAllByRole("button", { name: /^Desligar$/i })[0]);
+    const confirm = await screen.findByRole("dialog", { name: /^Desligar Responsável$/i });
+    expect(within(confirm).getByText("Marta Souza · responsável financeiro")).toBeInTheDocument();
+    expect(within(confirm).getByText(/Paulo Souza passa a ser o responsável financeiro/i)).toBeInTheDocument();
+    expect(within(confirm).getByText(/^Ana não fica sem responsável\.$/i)).toBeInTheDocument();
+    expect(within(confirm).getByRole("button", { name: /^Desligar$/i })).toBeDisabled();
     await pickReason(user, within(confirm), "OTHER", "mudou de cidade");
-    await user.click(within(confirm).getByRole("button", { name: "Desligar" }));
+    await user.click(within(confirm).getByRole("button", { name: /^Desligar$/i }));
     expect(await screen.findByText("Marta Souza foi desligado.")).toBeInTheDocument();
     expect(sent).toEqual({ reason: "OTHER", reasonText: "mudou de cidade" });
     await waitFor(() => expect(screen.queryByText("Marta Souza", { selector: "span" })).toBeNull());
@@ -162,7 +162,7 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     setup();
     server.use(http.post("/api/v1/students/:id/guardians/:gid/invite", () => HttpResponse.json({ code: "TOO_MANY_REQUESTS" }, { status: 429 })));
     const { user, dialog } = await open();
-    await user.click(within(dialog).getByRole("button", { name: "Reenviar convite" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Reenviar Convite$/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Muitos reenvios hoje");
   });
 
@@ -171,9 +171,9 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     let posted = 0;
     server.use(http.post("/api/v1/students/:id/guardians", () => (posted++, HttpResponse.json({}))));
     const { user, dialog } = await open();
-    await user.click(within(dialog).getByRole("button", { name: "Vincular responsável" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Vincular Responsável$/i }));
     await fillLink(user, "11111111111");
-    await user.click(screen.getByRole("button", { name: "Vincular" }));
+    await user.click(screen.getByRole("button", { name: /^Vincular$/i }));
     expect(screen.getAllByText("Preencha este campo.").length).toBeGreaterThan(0);
     expect(posted).toBe(0);
   });
@@ -189,9 +189,9 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
       }),
     );
     const { user, dialog } = await open();
-    await user.click(within(dialog).getByRole("button", { name: "Vincular responsável" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Vincular Responsável$/i }));
     await fillLink(user, "52998224725");
-    await user.click(screen.getByRole("button", { name: "Vincular" }));
+    await user.click(screen.getByRole("button", { name: /^Vincular$/i }));
     expect(await screen.findByText("Paulo Souza foi vinculado ao aluno.")).toBeInTheDocument();
     expect(sent).toMatchObject({ name: "Paulo Souza", cpf: "52998224725", email: "paulo@alfa.test", phone: "21987654321", financial: false, reason: "OTHER", reasonText: "novo responsável" });
     expect(await screen.findByText("Paulo Souza", { selector: "span" })).toBeInTheDocument();
@@ -206,26 +206,26 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
       ),
     );
     const { user, dialog } = await open();
-    await user.click(within(dialog).getByRole("button", { name: "Vincular responsável" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Vincular Responsável$/i }));
     await fillLink(user, "52998224725");
-    const link = screen.getByRole("dialog", { name: "Vincular responsável" });
-    await user.click(within(link).getByRole("button", { name: "Vincular" }));
+    const link = screen.getByRole("dialog", { name: /^Vincular Responsável$/i });
+    await user.click(within(link).getByRole("button", { name: /^Vincular$/i }));
     expect(await within(link).findByRole("alert")).toHaveTextContent("no máximo dois responsáveis");
     limit = false;
-    await user.click(within(link).getByRole("button", { name: "Vincular" }));
+    await user.click(within(link).getByRole("button", { name: /^Vincular$/i }));
     await waitFor(() => expect(within(link).getAllByText("Confira os dados informados.").length).toBeGreaterThan(0));
-    await user.click(within(link).getByRole("button", { name: "Cancelar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Vincular responsável" })).toBeNull());
+    await user.click(within(link).getByRole("button", { name: /^Cancelar$/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Vincular Responsável$/i })).toBeNull());
   });
 
   it("CA13, CA14: menor com 2 responsáveis tem o aviso, os selos, o limite e a regra; Vincular fica desabilitado", async () => {
     setup();
     record = baseRecord([guardian(), guardian({ guardianId: "g2", name: "Paulo Souza", financial: false, access: "ACTIVE" })]);
     const { dialog } = await open();
-    expect(within(dialog).getByText("Ana tem 12 anos. Só os responsáveis entram no portal dele. Até 2 responsáveis, um deles o financeiro.")).toBeInTheDocument();
-    expect(within(dialog).getAllByRole("button", { name: "Desligar" })).toHaveLength(2);
-    expect(within(dialog).getByRole("button", { name: "Vincular responsável" })).toBeDisabled();
-    expect(within(dialog).getByText("Limite de 2 responsáveis atingido")).toBeInTheDocument();
+    expect(within(dialog).getByText("Ana tem 12 anos: o portal é dos responsáveis (até 2, um financeiro).")).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button", { name: /^Desligar$/i })).toHaveLength(2);
+    expect(within(dialog).getByRole("button", { name: /^Vincular Responsável$/i })).toBeDisabled();
+    expect(within(dialog).getByText("Limite de 2 Responsáveis Atingido")).toBeInTheDocument();
     expect(within(dialog).getByText("Até dois responsáveis com acesso. O menor nunca fica sem responsável.")).toBeInTheDocument();
   });
 
@@ -234,7 +234,7 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     record = { ...baseRecord(), minor: false, age: 30 };
     const { dialog } = await open();
     expect(within(dialog).queryByText(/Só os responsáveis entram no portal/)).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Vincular responsável" })).toBeEnabled();
-    expect(within(dialog).queryByText("Limite de 2 responsáveis atingido")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: /^Vincular Responsável$/i })).toBeEnabled();
+    expect(within(dialog).queryByText("Limite de 2 Responsáveis Atingido")).toBeNull();
   });
 });

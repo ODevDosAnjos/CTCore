@@ -52,17 +52,17 @@ async function enroll(page: Page): Promise<string> {
 
 const noSideScroll = (page: Page) => page.evaluate("document.documentElement.scrollWidth <= window.innerWidth");
 
-// RF-COB-01 (issue 652, CA1): "Ver atrasados" fica no cabeçalho, ao lado de Recebimentos e Prévia, e leva à tela dentro da moldura.
+// RF-COB-01 (issue 652, CA1): "Ver Atrasados" fica no cabeçalho, ao lado de Recebimentos e Prévia, e leva à tela dentro da moldura.
 test("Cobranças: Ver atrasados no cabeçalho leva aos atrasados dentro da moldura", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await open(page, "/cobrancas");
   const header = page.locator("header").filter({ has: page.getByRole("heading", { name: "Cobranças", level: 1 }) });
-  for (const name of ["Recebimentos do dia", "Prévia da geração", "Ver atrasados"]) await expect(header.getByRole("link", { name })).toBeVisible();
-  await header.getByRole("link", { name: "Ver atrasados" }).click();
+  for (const name of ["Recebimentos do Dia", "Prévia da Geração", "Ver Atrasados"]) await expect(header.getByRole("link", { name })).toBeVisible();
+  await header.getByRole("link", { name: "Ver Atrasados" }).click();
   await expect(page).toHaveURL(/\/cobrancas\/atrasados$/);
-  await expect(page.getByRole("heading", { name: "Em atraso", level: 1 })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Em Atraso", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
 });
 
 // RF-COB-08 (issue 652, CA10): o calendário vai até hoje da unidade; data futura digitada mostra o aviso e não troca o dia.
@@ -75,7 +75,7 @@ test("Recebimentos do dia: data futura é recusada", async ({ page }) => {
   const field = page.getByLabel("Data", { exact: true });
   await expect(field).toHaveValue("2026-10-20");
   await expect(field).toHaveAttribute("max", "2026-10-20");
-  await expect(page.getByRole("button", { name: "Próximo dia" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Próximo Dia" })).toHaveCount(0);
   await field.fill("2026-10-21");
   await expect(page.getByRole("alert").filter({ hasText: "Escolha uma data entre" })).toContainText("e hoje.");
   await expect(page.getByText("Terça, 20 de outubro de 2026")).toBeVisible();
@@ -83,14 +83,14 @@ test("Recebimentos do dia: data futura é recusada", async ({ page }) => {
   await expect(page.getByText("Domingo, 18 de outubro de 2026")).toBeVisible();
 });
 
-// RF-COB-03 (issue 652, CA13): "Ver alunos" mostra os valores em reais numa coluna à direita.
+// RF-COB-03 (issue 652, CA13): "Ver Alunos" mostra os valores em reais numa coluna à direita.
 test("Prévia da geração: Ver alunos com os valores em reais", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await enroll(page);
   await open(page, "/cobrancas/previa");
   await pickUnit(page);
-  const view = page.getByRole("button", { name: /^Ver alunos do dia/ }).first();
+  const view = page.getByRole("button", { name: /^Ver alunos do dia/i }).first();
   await view.click();
   const lines = page.locator(`#${await view.getAttribute("aria-controls")}`);
   await expect(lines.getByRole("columnheader", { name: "Valor" })).toBeVisible();
@@ -106,8 +106,8 @@ test("Cobranças, Recebimentos, Prévia e painel dentro da moldura e sem rolagem
   const charge = await enroll(page);
   for (const [path, title] of [
     ["/cobrancas", "Cobranças"],
-    ["/cobrancas/recebimentos", "Recebimentos do dia"],
-    ["/cobrancas/previa", "Prévia da geração"],
+    ["/cobrancas/recebimentos", "Recebimentos do Dia"],
+    ["/cobrancas/previa", "Prévia da Geração"],
   ]) {
     await open(page, path);
     await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
@@ -116,6 +116,6 @@ test("Cobranças, Recebimentos, Prévia e painel dentro da moldura e sem rolagem
   }
   await open(page, `/cobrancas/${charge}`);
   const panel = page.getByRole("dialog").first();
-  await expect(panel.getByRole("heading", { name: "Origem e histórico", level: 3 })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Origem e Histórico", level: 3 })).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);
 });

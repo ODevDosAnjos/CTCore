@@ -44,17 +44,17 @@ async function call(page: Page, method: string, path: string, body?: unknown, ex
 
 async function chooseLink(page: Page, name: RegExp) {
   const modal = page.getByRole("heading", { name: "Onde você quer entrar?" });
-  const avatar = page.getByRole("button", { name: /Menu da conta/ });
+  const avatar = page.getByRole("button", { name: /Menu da conta/i });
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   await modal.or(avatar).or(menu).first().waitFor(); // o estado que vier primeiro, sem esperar 3 s pelo diálogo que não vem
   if (!(await modal.isVisible())) {
-    // "Trocar academia ou área" só existe no menu do avatar; a gestão a 360 px não tem avatar na barra e usa o menu em tela cheia.
+    // "Trocar Academia ou Área" só existe no menu do avatar; a gestão a 360 px não tem avatar na barra e usa o menu em tela cheia.
     if (await avatar.isVisible()) {
       await avatar.click();
-      await page.getByRole("menuitem", { name: "Trocar academia ou área" }).click();
+      await page.getByRole("menuitem", { name: "Trocar Academia ou Área" }).click();
     } else {
       await menu.click();
-      await page.getByRole("dialog").getByRole("button", { name: "Trocar academia ou área" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Trocar Academia ou Área" }).click();
     }
   }
   await page.getByRole("button", { name }).click();
@@ -64,8 +64,8 @@ async function chooseLink(page: Page, name: RegExp) {
 // Janela da modalidade nova (#493) cobre a página.
 async function dismissNewModality(page: Page) {
   // O aviso (#778) fica embaixo e cobre o "Depois" a 360 px: fecha antes de clicar.
-  await page.getByTestId("toast-live").getByRole("button", { name: "Fechar aviso" }).click({ timeout: 1000 }).catch(() => {});
-  await page.getByRole("dialog", { name: "Nova modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {});
+  await page.getByTestId("toast-live").getByRole("button", { name: "Fechar Aviso" }).click({ timeout: 1000 }).catch(() => {});
+  await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {});
 }
 
 // RF-COB-05 (#87): o aluno envia o comprovante (feito pela API, a janela do portal entra com a #92); a gestão recusa um e confirma outro.
@@ -92,7 +92,7 @@ test.describe("comprovantes em conferência a 360 px", () => {
       await chooseLink(page, /Academia Alfa Portal · Aluno/);
       await expect(page).toHaveURL(/\/portal\/termo$/);
       await page.getByLabel("Li e aceito o termo de matrícula").check();
-      await page.getByRole("button", { name: "Aceitar e continuar" }).click();
+      await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
       await expect(page).not.toHaveURL(/\/portal\/termo$/);
       await dismissNewModality(page);
       await call(page, "POST", `/portal/charges/${chargeId}/proof`, undefined, {}, true);
@@ -100,18 +100,18 @@ test.describe("comprovantes em conferência a 360 px", () => {
       // Gestão: a cobrança está em conferência e o sino avisa.
       await chooseLink(page, /Academia Alfa Gestão · Administrador/);
       await open(page, "/cobrancas/conferencia");
-      await expect(page.getByRole("heading", { name: "Em conferência", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Em Conferência", level: 1 })).toBeVisible();
       await expect(page.getByRole("button", { name: /^Confirmar comprovante de/ })).toBeVisible();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
 
       await page.getByRole("button", { name: /^Recusar comprovante de/ }).click();
-      const refuse = page.getByRole("dialog", { name: "Recusar comprovante" });
-      await refuse.getByLabel(/Motivo da recusa/).selectOption("WRONG_VALUE");
+      const refuse = page.getByRole("dialog", { name: "Recusar Comprovante" });
+      await refuse.getByLabel(/Motivo da Recusa/).selectOption("WRONG_VALUE");
       expect(await violations(page)).toEqual([]);
       await refuse.getByRole("button", { name: "Recusar comprovante" }).click();
       await expect(refuse).toHaveCount(0);
-      await expect(page.getByText("Nenhum comprovante em conferência")).toBeVisible();
+      await expect(page.getByText("Nenhum Comprovante em Conferência")).toBeVisible();
 
       // O aluno envia outro; a gestão confirma com o recibo.
       await chooseLink(page, /Academia Alfa Portal · Aluno/);
@@ -120,12 +120,12 @@ test.describe("comprovantes em conferência a 360 px", () => {
       await chooseLink(page, /Academia Alfa Gestão · Administrador/);
       await open(page, "/cobrancas/conferencia");
       await page.getByRole("button", { name: /^Confirmar comprovante de/ }).click();
-      const confirm = page.getByRole("dialog", { name: "Confirmar comprovante" });
-      await expect(confirm.getByLabel("Enviar o recibo por e-mail")).toBeChecked();
+      const confirm = page.getByRole("dialog", { name: "Confirmar Comprovante" });
+      await expect(confirm.getByLabel("Enviar o Recibo por E-mail")).toBeChecked();
       expect(await violations(page)).toEqual([]);
-      await confirm.getByRole("button", { name: "Confirmar pagamento" }).click();
+      await confirm.getByRole("button", { name: "Confirmar Pagamento" }).click();
       await expect(confirm).toHaveCount(0);
-      await expect(page.getByText("Nenhum comprovante em conferência")).toBeVisible();
+      await expect(page.getByText("Nenhum Comprovante em Conferência")).toBeVisible();
       expect(await noOverflow(page)).toBe(true);
     });
   }

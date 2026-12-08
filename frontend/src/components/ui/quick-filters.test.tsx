@@ -12,12 +12,12 @@ describe("QuickFilters (CA12)", () => {
         onChange={onChange}
         options={[
           { key: "all", label: "Todos", count: 12 },
-          { key: "late", label: "Em atraso", count: 3 },
+          { key: "late", label: "Em Atraso", count: 3 },
         ]}
       />,
     );
     expect(screen.getByRole("button", { name: "Todos, 12" })).toHaveAttribute("aria-pressed", "true");
-    const late = screen.getByRole("button", { name: "Em atraso, 3" });
+    const late = screen.getByRole("button", { name: /^em atraso, 3$/i });
     expect(late).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(late);
     expect(onChange).toHaveBeenCalledWith("late");

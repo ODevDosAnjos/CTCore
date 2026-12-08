@@ -48,25 +48,25 @@ test("@critical Registrar pagamento no balcão", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await open(page, `/cobrancas/${done.charges[0].id}`);
   const panel = page.getByRole("dialog").first();
-  await panel.getByRole("button", { name: "Registrar pagamento" }).click();
-  const dialog = page.getByRole("dialog", { name: "Registrar pagamento" });
+  await panel.getByRole("button", { name: "Registrar Pagamento" }).click();
+  const dialog = page.getByRole("dialog", { name: "Registrar Pagamento" });
   await expect(dialog.getByLabel("Valor")).toHaveValue("R$ 200,00");
-  await dialog.getByRole("radio", { name: "Pix na chave da unidade" }).check();
-  await dialog.getByLabel("Observação (opcional)").fill("Pago no balcão");
-  await dialog.getByRole("button", { name: "Registrar pagamento" }).click();
-  await expect(dialog.getByText("Recibo número 1")).toBeVisible();
+  await dialog.getByRole("radio", { name: "Pix na Chave da Unidade" }).check();
+  await dialog.getByLabel("Observação (Opcional)").fill("Pago no balcão");
+  await dialog.getByRole("button", { name: "Registrar Pagamento" }).click();
+  await expect(dialog.getByText("Recibo Número 1")).toBeVisible();
   const code = (await dialog.getByText(/Código de conferência: [A-Z0-9]{16}/).innerText()).split(": ")[1];
-  await downloads(page, dialog.getByRole("button", { name: "Baixar recibo" }), "recibo-1.pdf");
+  await downloads(page, dialog.getByRole("button", { name: "Baixar Recibo" }), "recibo-1.pdf");
   await dialog.getByRole("button", { name: "Fechar" }).first().click();
 
   await downloads(page, panel.getByRole("button", { name: "Nº 0001" }), "recibo-1.pdf");
-  await expect(panel.getByRole("button", { name: "Registrar pagamento" })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Registrar Pagamento" })).toBeDisabled();
   await expect(panel.getByText("Pago no balcão")).toBeVisible();
 
   await open(page, `/recibo/${code}`);
-  await expect(page.getByRole("heading", { name: "Recibo número 1" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recibo Número 1" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Baixar PDF" })).toBeVisible();
   await expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   await open(page, "/recibo/INEXISTENTE000000");
-  await expect(page.getByText("Recibo não encontrado")).toBeVisible();
+  await expect(page.getByText("Recibo Não Encontrado")).toBeVisible();
 });

@@ -151,10 +151,10 @@ describe("tema (CA5 a CA7)", () => {
   it("botão alterna, tem nome acessível e salva; o salvo vence o aparelho ao recarregar", async () => {
     const user = userEvent.setup();
     const { unmount } = app();
-    await user.click(screen.getByRole("button", { name: "Usar tema escuro" }));
+    await user.click(screen.getByRole("button", { name: "Usar Tema Escuro" }));
     expect(document.documentElement).toHaveClass("dark");
     expect(window.localStorage.getItem(THEME_KEY)).toBe("dark");
-    await user.click(screen.getByRole("button", { name: "Usar tema claro" }));
+    await user.click(screen.getByRole("button", { name: "Usar Tema Claro" }));
     expect(document.documentElement).not.toHaveClass("dark");
     expect(window.localStorage.getItem(THEME_KEY)).toBe("light");
 
@@ -175,7 +175,7 @@ describe("tema (CA5 a CA7)", () => {
     });
     app();
     expect(document.documentElement).toHaveClass("dark");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Usar tema claro" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Usar Tema Claro" }));
     expect(document.documentElement).not.toHaveClass("dark");
     get.mockRestore();
     set.mockRestore();

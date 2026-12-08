@@ -33,7 +33,7 @@ function setup(activeId = "cob", extra: Partial<React.ComponentProps<typeof AppL
 describe("AppLayout", () => {
   it("CA1: item ativo com aria-current e grupo dele aberto; menu só no desktop", () => {
     setup();
-    const nav = screen.getByRole("navigation", { name: "Menu principal", hidden: true });
+    const nav = screen.getByRole("navigation", { name: "Menu Principal", hidden: true });
     expect(within(nav).getByRole("link", { name: "Cobranças", hidden: true })).toHaveAttribute("aria-current", "page");
     expect(within(nav).queryByRole("link", { name: "Lista", hidden: true })).not.toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: "Financeiro", hidden: true })).toHaveAttribute("aria-expanded", "true");
@@ -62,7 +62,7 @@ describe("AppLayout", () => {
     const user = userEvent.setup();
     setup();
     await user.tab();
-    expect(screen.getByRole("link", { name: "Ir para o conteúdo" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Ir para o Conteúdo" })).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.getByRole("main")).toHaveFocus();
   });
@@ -70,7 +70,7 @@ describe("AppLayout", () => {
   it("CA6 (issue 786): topbar só com trilha, unidade, sino e conta: sem busca, ajuda nem tema", () => {
     setup();
     const header = screen.getByRole("banner");
-    const trilha = screen.getByRole("navigation", { name: "Você está em" });
+    const trilha = screen.getByRole("navigation", { name: "Você Está em" });
     expect(within(trilha).getByText("Financeiro")).toBeInTheDocument();
     expect(within(trilha).getByText("Cobranças")).toHaveAttribute("aria-current", "page");
     const ordem = [trilha, screen.getByTestId("unit-desktop"), screen.getByRole("button", { name: "Sino" }), screen.getByRole("button", { name: "Conta" })];
@@ -95,7 +95,7 @@ describe("AppLayout", () => {
   });
 
   it("CA10 (issue 788): com trilha, a seta do celular vai ao trecho anterior; sem trecho com link, à lista com a consulta", () => {
-    const a = setup("lista", { trail: [{ label: "Ana", to: "/alunos/1?pagina=2" }, { label: "Editar dados pessoais" }], list: "/alunos?pagina=2" });
+    const a = setup("lista", { trail: [{ label: "Ana", to: "/alunos/1?pagina=2" }, { label: "Editar Dados Pessoais" }], list: "/alunos?pagina=2" });
     expect(within(screen.getByRole("banner")).getByRole("link", { name: "Voltar" })).toHaveAttribute("href", "/alunos/1?pagina=2");
     a.unmount();
     const b = setup("lista", { trail: [{ label: "Ana" }], list: { pathname: "/alunos", search: "?pagina=2" } });

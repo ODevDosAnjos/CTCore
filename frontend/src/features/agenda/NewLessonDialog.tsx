@@ -88,7 +88,7 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
             <Button type="button" variant="outline" className="min-h-11" onClick={onClose} disabled={busy}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" form={formId} className="min-h-11" loading={busy}>
+            <Button type="submit" form={formId} className="min-h-11" loading={busy} aria-label={t("agenda.new.saveLabel")}>
               {busy ? t("agenda.new.saving") : t("agenda.new.save")}
             </Button>
           </>

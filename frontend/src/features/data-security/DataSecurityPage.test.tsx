@@ -26,7 +26,7 @@ const open = (url = "/configuracoes/dados-e-seguranca") =>
       </MemoryRouter>
     </ThemeProvider>,
   );
-const toggle = () => screen.findByRole("switch", { name: "Exigir duas etapas dos Administradores" });
+const toggle = () => screen.findByRole("switch", { name: "Exigir Duas Etapas dos Administradores" });
 
 describe("Dados e segurança › Duas etapas (#628)", () => {
   beforeEach(() => login("ana@exemplo.com"));
@@ -34,9 +34,9 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
   it.each(["?aba=auditoria", "?aba=duas-etapas"])("CA4 (RNF-57): uma aba só, Duas etapas, ativa com %s", async (query) => {
     open(`/configuracoes/dados-e-seguranca${query}`);
     await toggle();
-    expect(screen.getByRole("heading", { level: 1, name: "Dados e segurança" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Dados e Segurança" })).toBeInTheDocument();
     const tabs = within(screen.getByRole("tablist", { name: "Seções de Dados e segurança" })).getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Duas etapas"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["Duas Etapas"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByText(/Auditoria|Importar e exportar|Acesso do suporte/)).toBeNull();
     expect(screen.getByRole("switch")).toBeInTheDocument();
@@ -54,7 +54,7 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
 
     await user.click(await toggle());
     expect(screen.getByRole("dialog")).toHaveTextContent("são desconectados agora e configuram no próximo login");
-    await user.click(screen.getByRole("button", { name: "Exigir duas etapas" }));
+    await user.click(screen.getByRole("button", { name: "Exigir Duas Etapas" }));
     await waitFor(() => expect(screen.getByRole("switch")).toBeChecked());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByText("Exigência ligada.")).toBeInTheDocument();
@@ -71,7 +71,7 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
     const user = userEvent.setup();
     server.use(http.get(POLICY, () => err(500), { once: true }));
     const first = open();
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     expect(await toggle()).toBeInTheDocument();
     first.unmount();
 
@@ -85,7 +85,7 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
     server.use(http.get(POLICY, () => err(403)));
     open();
     await screen.findByRole("tablist", { name: "Seções de Dados e segurança" });
-    await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent("Você não tem acesso"));
+    await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent("Você Não Tem Acesso"));
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
@@ -94,7 +94,7 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
     server.use(http.put(POLICY, () => err(500)));
     const first = open();
     await user.click(await toggle());
-    await user.click(screen.getByRole("button", { name: "Exigir duas etapas" }));
+    await user.click(screen.getByRole("button", { name: "Exigir Duas Etapas" }));
     const dialog = screen.getByRole("dialog");
     expect(await within(dialog).findByText("Não foi possível salvar. Tente de novo.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
@@ -131,7 +131,7 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
     open("/alunos");
     expect(await screen.findByRole("heading", { name: "Ative as duas etapas para continuar" })).toBeInTheDocument();
     expect(screen.getByText("A sua organização exige a verificação em duas etapas dos Administradores. Ative para usar o sistema.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Agora não" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Agora Não" })).not.toBeInTheDocument();
   });
 
   it("CA5: o Coordenador obrigado segue com o texto do perfil", async () => {
@@ -145,7 +145,7 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
     await login("admin@exemplo.com");
     await send("POST", "/auth/two-factor/enable", { code: "123456" });
     open("/conta?aba=seguranca");
-    expect(await screen.findByRole("heading", { name: "Verificação em duas etapas" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Verificação em Duas Etapas" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Desligar/ })).not.toBeInTheDocument();
   });
 });

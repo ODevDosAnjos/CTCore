@@ -125,15 +125,15 @@ export function setup(opts: { role?: string; path?: string; optionsResponse?: ()
 }
 
 export const fillNew = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) => {
-  await user.type(await within(dialog).findByLabelText("Nome completo *"), "Nova Pessoa");
-  await user.type(within(dialog).getByLabelText("E-mail *"), "nova@alfa.test");
-  await user.type(within(dialog).getByLabelText("Celular *"), "11988887777");
+  await user.type(await within(dialog).findByLabelText(/^Nome completo \*$/i), "Nova Pessoa");
+  await user.type(within(dialog).getByLabelText(/^E-mail \*$/i), "nova@alfa.test");
+  await user.type(within(dialog).getByLabelText(/^Celular \*$/i), "11988887777");
   await user.click(within(dialog).getByRole("checkbox", { name: "Centro" }));
 };
 
 export const openNew = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole("link", { name: "Novo professor" }));
-  await screen.findByRole("heading", { name: "Novo professor", level: 1 });
+  await screen.findByRole("heading", { name: /^Novo Professor$/i, level: 1 });
   return document.body;
 };
 

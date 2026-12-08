@@ -38,20 +38,20 @@ for (const width of [360, 1440]) {
 test("@critical a pessoa com os dois vínculos troca entre Administrador e Professor pelo menu do avatar", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page, "doisvinculos@exemplo.com");
-  const gestao = page.getByRole("navigation", { name: "Menu principal" });
+  const gestao = page.getByRole("navigation", { name: "Menu Principal" });
   const portal = page.getByRole("navigation", { name: "Portal" });
   await expect(gestao).toBeVisible();
   await expect(portal).toHaveCount(0);
 
-  await page.getByRole("button", { name: /Menu da conta/ }).click();
-  await page.getByRole("menuitem", { name: "Trocar academia ou área" }).click();
+  await page.getByRole("button", { name: /Menu da conta/i }).click();
+  await page.getByRole("menuitem", { name: "Trocar Academia ou Área" }).click();
   await page.getByRole("button", { name: /Academia Alfa Gestão · Professor/ }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(portal).toBeVisible();
   await expect(gestao).toHaveCount(0);
 
-  await page.getByRole("button", { name: /Menu da conta/ }).click();
-  await page.getByRole("menuitem", { name: "Trocar academia ou área" }).click();
+  await page.getByRole("button", { name: /Menu da conta/i }).click();
+  await page.getByRole("menuitem", { name: "Trocar Academia ou Área" }).click();
   await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(gestao).toBeVisible();

@@ -64,7 +64,7 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
   const footer =
     data ? (
       narrow ? (
-        <Button type="submit" form={formId} className="min-h-11 w-full" loading={busy} disabled={!file}>
+        <Button type="submit" form={formId} className="min-h-11 w-full" loading={busy} disabled={!file} aria-label={t("pixProof.submitLabel")}>
           {t("pixProof.submit")}
         </Button>
       ) : (
@@ -72,7 +72,7 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" form={formId} className="min-h-11" loading={busy} disabled={!file}>
+          <Button type="submit" form={formId} className="min-h-11" loading={busy} disabled={!file} aria-label={t("pixProof.submitLabel")}>
             {t("pixProof.submit")}
           </Button>
         </>

@@ -70,7 +70,7 @@ function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?:
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Recebimentos do dia", level: 1 });
+const ready = () => screen.findByRole("heading", { name: "Recebimentos do Dia", level: 1 });
 
 describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
   afterEach(() => setDeviceNarrow(false));
@@ -81,7 +81,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     expect(await screen.findByText("Terça, 20 de outubro de 2026")).toBeInTheDocument();
     expect(calls[0].has("date")).toBe(false);
     expect(screen.queryByText(/sem abertura ou fechamento/)).toBeNull();
-    expect(await screen.findByRole("button", { name: "Dia anterior" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Dia Anterior" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Exportar CSV/ })).toBeNull();
     expect(screen.queryByRole("link", { name: "Voltar às cobranças" })).toBeNull();
     await screen.findByText("Total");
@@ -92,12 +92,12 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     setup();
     await ready();
     await screen.findByText("Total");
-    expect(screen.queryByRole("button", { name: "Próximo dia" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Dia anterior" }));
+    expect(screen.queryByRole("button", { name: "Próximo Dia" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Dia Anterior" }));
     await waitFor(() => expect(calls.at(-1)!.get("date")).toBe("2026-10-19"));
-    await user.click(await screen.findByRole("button", { name: "Próximo dia" }));
+    await user.click(await screen.findByRole("button", { name: "Próximo Dia" }));
     await waitFor(() => expect(calls.at(-1)!.get("date")).toBe(TODAY));
-    expect(screen.queryByRole("button", { name: "Próximo dia" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Próximo Dia" })).toBeNull();
   });
 
   it("#652 CA9: o calendário vai da criação da unidade a hoje; escolher 18/10 carrega o dia; Dia anterior some no primeiro dia", async () => {
@@ -113,11 +113,11 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     expect(await screen.findByText("Domingo, 18 de outubro de 2026")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-10-16" } });
     await waitFor(() => expect(calls.at(-1)!.get("date")).toBe("2026-10-16"));
-    await user.click(await screen.findByRole("button", { name: "Dia anterior" }));
+    await user.click(await screen.findByRole("button", { name: "Dia Anterior" }));
     await waitFor(() => expect(calls.at(-1)!.get("date")).toBe(SINCE));
     await screen.findByText("Quinta, 15 de outubro de 2026");
-    expect(screen.queryByRole("button", { name: "Dia anterior" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Próximo dia" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dia Anterior" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Próximo Dia" })).toBeInTheDocument();
   });
 
   it.each(["2026-10-21", "2026-10-14"])("#652 CA10: digitar %s (fora da faixa) mostra o aviso e não faz o pedido", async (value) => {
@@ -138,8 +138,8 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     await screen.findByText("Total");
     const [byMethod, byRegistrar] = screen.getAllByRole("table");
     expect(screen.getAllByRole("table")).toHaveLength(2);
-    expect(within(byMethod).getAllByRole("row").slice(1, -1).map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Pix pelo portal", "Cartão pelo portal", "Boleto", "Dinheiro"]);
-    expect(within(byMethod).getByText("Cartão pelo portal").closest("tr")).toHaveTextContent(/2.*110,00.*2,30/);
+    expect(within(byMethod).getAllByRole("row").slice(1, -1).map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Pix pelo Portal", "Cartão pelo Portal", "Boleto", "Dinheiro"]);
+    expect(within(byMethod).getByText("Cartão pelo Portal").closest("tr")).toHaveTextContent(/2.*110,00.*2,30/);
     expect(within(byMethod).getByText("Dinheiro").closest("tr")).toHaveTextContent(/2.*182,00.*—/);
     expect(within(byMethod).getByText("Total").closest("tr")).toHaveTextContent(/6.*410,00.*6,29/);
     expect(within(byRegistrar).getByText("Sistema").closest("tr")).toHaveTextContent(/4.*228,00/);
@@ -152,7 +152,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     const user = userEvent.setup();
     setup({ allUnits: true });
     await ready();
-    expect(await screen.findByText("Escolha uma unidade", { selector: "p, h2, h3" })).toBeInTheDocument();
+    expect(await screen.findByText("Escolha uma Unidade", { selector: "p, h2, h3" })).toBeInTheDocument();
     expect(calls).toHaveLength(0);
     await user.selectOptions(screen.getByRole("combobox", { name: "Unidade" }), "u2");
     await screen.findByText("Total");
@@ -165,16 +165,16 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     setup({ receipts: () => (mode === "error" ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json(data({ count: 0, totalCents: 0, byMethod: [], byRegistrar: [], payments: [] }))) });
     await ready();
     expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     mode = "empty";
     await user.click(retry);
-    expect(await screen.findByText("Nenhum recebimento neste dia")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Recebimento Neste Dia")).toBeInTheDocument();
   });
 
   it("CA7: 403 da rota vira sem permissão", async () => {
     setup({ receipts: () => HttpResponse.json({}, { status: 403 }) });
     await ready();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([["claro", false], ["escuro", true]] as const)("CA13: a 360 px vira cartões, sem tabela, e o axe não acusa violação no tema %s", async (_n, dark) => {

@@ -24,24 +24,24 @@ describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
       entry("charge.reminder_sent", ago(10), null),
       entry("student.created", ago(500)),
     ]);
-    expect(await screen.findByText("Dados pessoais alterados")).toBeInTheDocument();
+    expect(await screen.findByText("Dados Pessoais Alterados")).toBeInTheDocument();
     expect(screen.getByText("Carla Mendes · Administrador")).toBeInTheDocument();
     expect(screen.getByText("Sistema")).toBeInTheDocument();
     expect(screen.getByText("Motivo: telefone novo")).toBeInTheDocument();
-    expect(screen.queryByText("Cadastro do aluno")).toBeNull();
+    expect(screen.queryByText("Cadastro do Aluno")).toBeNull();
     expect(screen.queryByText("Ver na auditoria")).toBeNull();
     await pick(user, "Área", "Financeiro");
-    expect(screen.queryByText("Dados pessoais alterados")).toBeNull();
+    expect(screen.queryByText("Dados Pessoais Alterados")).toBeNull();
     expect(screen.getByText("charge.reminder_sent")).toBeInTheDocument();
     await pick(user, "Área", "Todas");
-    await pick(user, "Período", "Todo o período");
-    expect(screen.getByText("Cadastro do aluno")).toBeInTheDocument();
+    await pick(user, "Período", "Todo o Período");
+    expect(screen.getByText("Cadastro do Aluno")).toBeInTheDocument();
   });
 
   it("CA12: sem registros, filtro sem resultado, 403 e erro com Tentar de novo", async () => {
     const user = userEvent.setup();
     serve([entry("student.updated", ago(1))]);
-    await screen.findByText("Dados pessoais alterados");
+    await screen.findByText("Dados Pessoais Alterados");
     await pick(user, "Área", "Financeiro");
     expect(screen.getByText("Nenhuma ação neste filtro.")).toBeInTheDocument();
   });
@@ -53,12 +53,12 @@ describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
 
   it("CA12: 403 mostra sem permissão", async () => {
     serve(HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA12: erro mostra Tentar de novo", async () => {
     serve(HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
   });
 
   it("pagina no front: 30 registros, 25 por página", async () => {
@@ -67,7 +67,7 @@ describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
     const table = await screen.findByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(26);
     expect(screen.getByText("1–25 de 30")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Próxima página" }));
+    await user.click(screen.getByRole("button", { name: "Próxima Página" }));
     expect(within(table).getAllByRole("row")).toHaveLength(6);
   });
 });

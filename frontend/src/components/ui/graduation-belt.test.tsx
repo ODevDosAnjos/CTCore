@@ -15,10 +15,10 @@ describe("GraduationBelt", () => {
     expect(screen.queryByTestId("belt-tip")).toBeNull();
   });
   it("CA2: rótulo opcional", () => {
-    const { rerender } = render(<GraduationBelt name="Preta" color="#000" degree={1} label="Faixa preta · 1 grau" />);
-    expect(screen.getByText("Faixa preta · 1 grau")).toBeInTheDocument();
+    const { rerender } = render(<GraduationBelt name="Preta" color="#000" degree={1} label="Faixa preta · 1 Grau" />);
+    expect(screen.getByText("Faixa preta · 1 Grau")).toBeInTheDocument();
     rerender(<GraduationBelt name="Preta" color="#000" degree={1} />);
-    expect(screen.queryByText("Faixa preta · 1 grau")).toBeNull();
+    expect(screen.queryByText("Faixa preta · 1 Grau")).toBeNull();
   });
   it.each(["light", "dark"])("CA8: axe no tema %s", async (theme) => {
     document.documentElement.dataset.theme = theme;

@@ -27,8 +27,8 @@ test("Listas migradas abrem dentro da moldura, no modelo único", async ({ page 
   for (const tela of TELAS) {
     await open(page, tela.path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeVisible();
-    if (tela.rodape) await expect(page.getByText("Por página").first()).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+    if (tela.rodape) await expect(page.getByText("Por Página").first()).toBeVisible();
     expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), tela.path).toBe(true);
   }
 });

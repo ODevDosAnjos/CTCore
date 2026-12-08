@@ -24,10 +24,10 @@ describe("ReasonSelect (CA1, CA2)", () => {
   it("lista o contexto com Outro por último e sem texto até escolher Outro", async () => {
     render(<Harness />);
     const options = screen.getAllByRole("option").map((o) => o.textContent);
-    expect(options).toEqual(["Selecione o motivo", "Lançada por engano", "Não é devida", "Acordo com o aluno", "Duplicada", "Outro"]);
+    expect(options).toEqual(["Selecione o Motivo", "Lançada por Engano", "Não É Devida", "Acordo com o Aluno", "Duplicada", "Outro"]);
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: /Motivo/ }), "OTHER");
-    expect(screen.getByRole("textbox", { name: /Descreva o motivo/ })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Descreva o Motivo/ })).toBeInTheDocument();
     expect(screen.getByText("0/200")).toBeInTheDocument();
   });
 

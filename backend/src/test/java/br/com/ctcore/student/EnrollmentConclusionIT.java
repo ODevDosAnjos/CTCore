@@ -441,7 +441,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         ok(post(adult, "conclude", body(modality(o, 10)), c), 201);
         var mails = adminJdbc().queryForList("select subject from email_message where template = 'WELCOME' and to_email = ?", email);
         assertThat(mails).hasSize(1);
-        assertThat(mails.get(0).get("subject")).isEqualTo("Bem-vindo(a) à " + unit);
+        assertThat(mails.get(0).get("subject")).isEqualTo("Boas-vindas à " + unit);
 
         // texto próprio da organização
         adminJdbc().update("insert into text_model (id, organization_id, key, subject, body, updated_by_account_id) values (?, ?, 'WELCOME', 'Oi {nome}', 'Corpo {unidade}', ?)",

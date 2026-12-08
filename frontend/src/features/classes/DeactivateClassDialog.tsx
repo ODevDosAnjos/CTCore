@@ -65,7 +65,7 @@ function Body({ klass, onClose, onDone }: { klass: ClassDetail; onClose: () => v
             <Button type="button" variant="outline" className="min-h-11" onClick={onClose} disabled={busy}>
               {t("common.cancel")}
             </Button>
-            <Button type="button" variant="dangerSolid" className="min-h-11" loading={busy} onClick={() => void confirm()}>
+            <Button type="button" variant="dangerSolid" className="min-h-11" loading={busy} onClick={() => void confirm()} aria-label={t(`${k}.confirmLabel`)}>
               {t(`${k}.confirm`)}
             </Button>
           </>

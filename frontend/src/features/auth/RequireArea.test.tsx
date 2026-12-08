@@ -75,7 +75,7 @@ describe("RequireArea", () => {
 
   it("CA8: erro de sessão mostra ErrorState, não a tela", async () => {
     setup(new Response(null, { status: 500 }));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument();
   });
 });

@@ -36,10 +36,10 @@ test("@critical Início do Coordenador: resumo na moldura, atalho de Comprovante
   await msw.override(home);
   await login(page);
   // RNF-56: dentro da moldura da gestão.
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await expect(nav).toBeVisible();
-  const pendings = page.getByRole("region", { name: "Pendências por unidade" });
-  await expect(pendings.getByRole("row", { name: /Todas as unidades/ })).toBeVisible();
+  const pendings = page.getByRole("region", { name: "Pendências por Unidade" });
+  await expect(pendings.getByRole("row", { name: /Todas as Unidades/ })).toBeVisible();
   await expect(page.getByText("Bem-vindo ao ctcore")).toHaveCount(0);
 
   await pendings.getByRole("button", { name: "Comprovantes da Unidade Norte: 1" }).click();
@@ -58,7 +58,7 @@ for (const width of [360, 1440]) {
     await msw.override(reachable);
     await msw.override(home);
     await login(page);
-    await expect(page.getByRole("region", { name: "Pendências por unidade" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Pendências por Unidade" })).toBeVisible();
     expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   });
 }

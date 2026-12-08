@@ -80,7 +80,7 @@ describe("TeachersPage", () => {
     setup("COORDINATOR", undefined, "/professores?unitId=u1");
     await screen.findByText("Ana Souza");
     expect(calls.at(-1)!.get("unitId")).toBe("u2");
-    expect(screen.queryByRole("button", { name: /^Unidade(?! ativa)/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Unidade(?! ativa)/i })).toBeNull();
   });
 
   it("#801 CA1: a ficha abre como tela (sem gaveta), mantém o filtro no endereço; \"Professores\" na trilha e voltar levam à lista com o filtro", async () => {
@@ -93,7 +93,7 @@ describe("TeachersPage", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("link", { name: "João Pereira" })).toBeNull();
     expect(currentLocation()).toMatchObject({ pathname: "/professores/t2", search: "?status=INACTIVE" });
-    await user.click(within(screen.getByRole("navigation", { name: "Você está em" })).getByRole("link", { name: "Professores" }));
+    await user.click(within(screen.getByRole("navigation", { name: "Você Está em" })).getByRole("link", { name: "Professores" }));
     expect(await screen.findByRole("link", { name: "João Pereira" })).toBeInTheDocument();
     expect(currentLocation()).toMatchObject({ pathname: "/professores", search: "?status=INACTIVE" });
     await user.click(screen.getByRole("link", { name: "João Pereira" }));
@@ -149,7 +149,7 @@ describe("TeachersPage", () => {
     expect(link).toHaveClass("font-bold");
     expect(link).not.toHaveClass("underline");
     const row = link.closest("tr")!;
-    expect(within(row).getByText("Convite enviado")).toBeInTheDocument();
+    expect(within(row).getByText("Convite Enviado")).toBeInTheDocument();
     await user.click(within(row).getByText("Centro"));
     expect(await screen.findByRole("heading", { name: "Ana Souza", level: 1 })).toBeInTheDocument();
   });
@@ -167,7 +167,7 @@ describe("TeachersPage", () => {
     server.use(http.get("/api/v1/teachers/t1", () => HttpResponse.json({ ...all[0], bio: null, email: null, phone: null, classes: [], upcomingClasses: [], substitutions: [], lastAccessAt: null, management: { canChange: true, units: [] } })));
     await user.click(await screen.findByRole("link", { name: "Ana Souza" }));
     expect(await screen.findByRole("heading", { name: "Ana Souza", level: 1 })).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Turmas e aulas" }));
+    await user.click(screen.getByRole("tab", { name: "Turmas e Aulas" }));
     expect(screen.getByText("Nenhuma turma ainda.")).toBeInTheDocument();
   });
 
@@ -204,21 +204,21 @@ describe("TeachersPage", () => {
     await user.click(screen.getByRole("button", { name: "Ordenar por Professor" }));
     await waitFor(() => expect(calls.at(-1)!.get("sort")).toBe("name,desc"));
     await user.type(screen.getByRole("searchbox", { name: "Buscar" }), "zzz");
-    expect(await screen.findByText("Nenhum resultado")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(await screen.findByText("Nenhum Resultado")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Limpar Filtros" }));
     expect(await screen.findByText("Ana Souza")).toBeInTheDocument();
   });
 
   it("CA8: vazio sem professores", async () => {
     setup("COORDINATOR", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0 }));
-    expect(await screen.findByText("Nada por aqui ainda")).toBeInTheDocument();
+    expect(await screen.findByText("Nada por Aqui Ainda")).toBeInTheDocument();
   });
 
   it("CA8: erro com Tentar de novo refaz a consulta", async () => {
     const user = userEvent.setup();
     let fail = true;
     setup("COORDINATOR", () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json({ items: all, page: 1, size: 25, total: 2 })));
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
     expect(await screen.findByText("Ana Souza")).toBeInTheDocument();
@@ -226,7 +226,7 @@ describe("TeachersPage", () => {
 
   it("CA8: sem permissão quando o servidor responde 403", async () => {
     setup("COORDINATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each(["COORDINATOR", "ADMINISTRATOR"])("CA9: %s vê Professores no menu e chega à tela", async (role) => {
@@ -239,7 +239,7 @@ describe("TeachersPage", () => {
 
   it("CA9: Professor não vê o item no menu", async () => {
     setup("TEACHER");
-    await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
     expect(screen.queryByRole("link", { name: "Professores" })).toBeNull();
   });
 

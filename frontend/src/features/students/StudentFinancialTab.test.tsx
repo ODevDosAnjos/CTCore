@@ -82,9 +82,9 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     expect(within(dialog).getByText("Pago em 2026")).toBeInTheDocument();
     expect(within(dialog).getByText("1 pagamento")).toBeInTheDocument();
     expect(within(dialog).getByText("As taxas do meio de pagamento são somadas quando o aluno paga online.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: /Registrar pagamento: Jiu-Jitsu · 03\/2026/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /Registrar pagamento: Jiu-Jitsu · 03\/2026/i })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /Recibo: Jiu-Jitsu · 02\/2026/ })).toBeInTheDocument();
-    expect(within(dialog).getAllByText("Em atraso").length).toBeGreaterThanOrEqual(2);
+    expect(within(dialog).getAllByText("Em Atraso").length).toBeGreaterThanOrEqual(2);
     expect(within(dialog).getByText("Paga")).toBeInTheDocument();
     expect(queries).toEqual(["?studentId=s1&size=100"]);
   });
@@ -96,10 +96,10 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     );
     setup();
     const dialog = await openTab(user);
-    await user.click(await within(dialog).findByRole("button", { name: /Registrar pagamento: Jiu-Jitsu · 03\/2026/ }));
-    const pay = await screen.findByRole("dialog", { name: "Registrar pagamento" });
+    await user.click(await within(dialog).findByRole("button", { name: /Registrar pagamento: Jiu-Jitsu · 03\/2026/i }));
+    const pay = await screen.findByRole("dialog", { name: "Registrar Pagamento" });
     await user.click(within(pay).getByRole("button", { name: "Registrar pagamento" }));
-    expect(await within(pay).findByText("Recibo número 7")).toBeInTheDocument();
+    expect(await within(pay).findByText("Recibo Número 7")).toBeInTheDocument();
     expect(within(screen.getByTestId("toast-live")).getByText("Pagamento registrado.")).toBeInTheDocument();
     await user.click(within(pay).getAllByRole("button", { name: "Fechar" }).at(-1)!);
     await waitFor(() => expect(queries).toHaveLength(2));
@@ -111,7 +111,7 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     const dialog = await openTab(user);
     await user.click(await within(dialog).findByRole("button", { name: /Abrir: Jiu-Jitsu · 03\/2026/ }));
     const panelCharge = await screen.findByRole("dialog", { name: /Jiu-Jitsu · 03\/2026/i });
-    expect(within(panelCharge).queryByRole("link", { name: "Ver aluno" })).toBeNull();
+    expect(within(panelCharge).queryByRole("link", { name: "Ver Aluno" })).toBeNull();
     expect(currentLocation().search).toBe("?aba=financeiro&cobranca=c1");
     act(() => history(-1));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Jiu-Jitsu · 03\/2026/i })).toBeNull());
@@ -120,15 +120,15 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
 
   it("CA9: Paga com atraso aparece com selo próprio", async () => {
     setup({ charges: () => HttpResponse.json(list([{ ...paid, status: "PAID_LATE" }])) });
-    expect(await within(await openTab()).findByText("Paga com atraso")).toBeInTheDocument();
+    expect(await within(await openTab()).findByText("Paga com Atraso")).toBeInTheDocument();
   });
 
   it("CA8: Nova cobrança avulsa abre a cobrança com o aluno; Professor nem tem a aba", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await openTab(user);
-    await user.click(await within(dialog).findByRole("button", { name: "Nova cobrança avulsa" }));
-    expect(await screen.findByRole("dialog", { name: "Nova cobrança avulsa" })).toBeInTheDocument();
+    await user.click(await within(dialog).findByRole("button", { name: "Nova Cobrança Avulsa" }));
+    expect(await screen.findByRole("dialog", { name: "Nova Cobrança Avulsa" })).toBeInTheDocument();
   });
 
   it("CA10: a 390 px as cobranças viram cartões em Em aberto e Pagos", async () => {
@@ -137,7 +137,7 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     try {
       setup();
       const dialog = await openTab();
-      expect(await within(dialog).findByRole("heading", { name: "Em aberto" })).toBeInTheDocument();
+      expect(await within(dialog).findByRole("heading", { name: "Em Aberto" })).toBeInTheDocument();
       expect(within(dialog).getByRole("heading", { name: "Pagos" })).toBeInTheDocument();
       expect(within(dialog).queryByRole("table")).toBeNull();
       expect(within(dialog).getByText(/^Pix · 04\/02$/)).toBeInTheDocument();
@@ -150,7 +150,7 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
   it("CA18: sem cobrança em atraso o cabeçalho mostra Em dia", async () => {
     setup({ charges: () => HttpResponse.json(list([paid])) });
     const dialog = document.body;
-    expect(await within(dialog).findByText("Em dia")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Em Dia")).toBeInTheDocument();
   });
 
   it("CA18: Professor não vê a aba nem o selo, e a chamada de cobranças nem é feita", async () => {
@@ -158,7 +158,7 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     const dialog = document.body;
     await within(dialog).findByText("Ana Souza");
     expect(within(dialog).queryByRole("tab", { name: "Financeiro" })).toBeNull();
-    expect(within(dialog).queryByText("Em dia")).toBeNull();
+    expect(within(dialog).queryByText("Em Dia")).toBeNull();
     expect(queries).toEqual([]);
   });
 
@@ -175,9 +175,9 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     const gate = new Promise<void>((r) => { release = r; });
     setup({ charges: async () => (await gate, fail ? HttpResponse.json({ code: "X" }, { status: 500 }) : HttpResponse.json(list([charge()]))) });
     const dialog = await openTab(user);
-    expect(await within(dialog).findByText("Carregando...")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Carregando…")).toBeInTheDocument();
     release();
-    const retry = await within(dialog).findByRole("button", { name: "Tentar de novo" });
+    const retry = await within(dialog).findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
     expect(await within(dialog).findByText("Jiu-Jitsu · 03/2026")).toBeInTheDocument();
@@ -185,7 +185,7 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
 
   it("CA20: 403 mostra sem permissão", async () => {
     setup({ charges: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await within(await openTab()).findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await within(await openTab()).findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA20: a 360 px a aba passa no axe nos dois temas", async () => {

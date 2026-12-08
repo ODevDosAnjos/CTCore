@@ -27,10 +27,10 @@ const links = [
 const account = { id: "a", email: "x@x.com", name: "X" };
 const off = { enabled: false, required: false };
 // A troca fica no menu do avatar da moldura (RF-ACE-10).
-const avatar = () => screen.findByRole("button", { name: /Menu da conta/ });
+const avatar = () => screen.findByRole("button", { name: /Menu da conta/i });
 const openSwitch = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await avatar());
-  await user.click(screen.getByRole("menuitem", { name: "Trocar academia ou área" }));
+  await user.click(screen.getByRole("menuitem", { name: "Trocar Academia ou Área" }));
 };
 let view: SessionView;
 let puts: unknown[];
@@ -113,7 +113,7 @@ describe("ChooseLink", () => {
     await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
     expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument();
     await user.click(await avatar());
-    expect(screen.queryByRole("menuitem", { name: "Trocar academia ou área" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Trocar Academia ou Área" })).not.toBeInTheDocument();
   });
 
   it("CA3: escolher chama o PUT, atualiza a sessão, fecha e fica na página", async () => {
@@ -132,7 +132,7 @@ describe("ChooseLink", () => {
       await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ }),
     ).toBeInTheDocument();
     await user.click(await avatar());
-    expect(screen.getByRole("menuitem", { name: "Trocar academia ou área" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Trocar Academia ou Área" })).toBeInTheDocument();
   });
 
   it("CA5: o gatilho reabre com o vínculo atual marcado; Esc fecha sem API e devolve o foco; escolher outro troca", async () => {
@@ -186,7 +186,7 @@ describe("ChooseLink", () => {
     const opt = await screen.findByRole("button", { name: /Alfa Portal/ });
     await user.click(opt);
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Enviando a escolha...",
+      "Enviando a escolha…",
     );
     for (const li of screen.getAllByRole("listitem")) expect(within(li).getByRole("button")).toBeDisabled();
     await user.click(opt);
@@ -197,7 +197,7 @@ describe("ChooseLink", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(5);
     expect(puts).toHaveLength(1);
     fail = false;
-    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await user.click(screen.getByRole("button", { name: "Tentar de Novo" }));
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument(),
     );
@@ -211,7 +211,7 @@ describe("ChooseLink", () => {
       await screen.findByRole("button", { name: /Alfa Portal/ }),
     );
     expect(
-      await screen.findByRole("button", { name: "Tentar de novo" }),
+      await screen.findByRole("button", { name: "Tentar de Novo" }),
     ).toBeInTheDocument();
   });
 
@@ -231,7 +231,7 @@ describe("ChooseLink", () => {
       expect(screen.getAllByRole("listitem")).toHaveLength(2),
     );
     expect(
-      screen.queryByRole("button", { name: "Tentar de novo" }),
+      screen.queryByRole("button", { name: "Tentar de Novo" }),
     ).not.toBeInTheDocument();
   });
 
@@ -312,10 +312,10 @@ describe("ChooseLinkPage: dados do canvas (R12, D2, D6)", () => {
     });
     await screen.findByRole("heading", { name: TITLE });
     expect(screen.getByText(/Olá, Carla\./)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Academia Leão Gestão · Administrador · Tijuca e Barra Último acesso em 02\/10\/2026/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Dojô Kaizen Gestão · Professor · Méier Nunca entrou/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Academia Leão Gestão · Administrador · Tijuca e Barra Último acesso em 02\/10\/2026/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Dojô Kaizen Gestão · Professor · Méier Nunca entrou/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sair" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Lembrar esta escolha neste aparelho")).not.toBeChecked();
+    expect(screen.getByLabelText("Lembrar Esta Escolha Neste Aparelho")).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: "Sair" }));
     await waitFor(() => expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument());
   });
@@ -323,7 +323,7 @@ describe("ChooseLinkPage: dados do canvas (R12, D2, D6)", () => {
   it("CA12: com Lembrar marcado guarda só o id e a próxima entrada aplica o vínculo sem a página; 404 limpa e mostra a lista", async () => {
     const user = userEvent.setup();
     const first = setup();
-    await user.click(await screen.findByLabelText("Lembrar esta escolha neste aparelho"));
+    await user.click(await screen.findByLabelText("Lembrar Esta Escolha Neste Aparelho"));
     await user.click(screen.getByRole("button", { name: /Beta Gestão · Professor/ }));
     await waitFor(() => expect(puts).toEqual([{ linkId: "l4" }]));
     expect(localStorage.getItem("ctcore.rememberedLink")).toBe("l4");

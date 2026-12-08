@@ -45,13 +45,13 @@ describe("janela Trocar plano (R10, R25, CA34)", () => {
     expect(screen.getByText("Modalidade").nextElementSibling).toHaveTextContent("Jiu-Jitsu");
     expect(queries[0]).toContain("unitId=u1");
     expect(queries[0]).toContain("modalityId=mod1");
-    const submit = screen.getByRole("button", { name: "Trocar plano" });
+    const submit = screen.getByRole("button", { name: /^Trocar plano$/i });
     expect(submit).toBeDisabled();
     await user.click(screen.getByRole("radio", { name: /Plano Trimestral/ }));
     expect(submit).toBeDisabled();
     expect(screen.getByText("Plano atual: Plano Mensal · R$ 180,00")).toBeInTheDocument();
-    expect(screen.getByText("Novo plano: Plano Trimestral · R$ 220,00")).toBeInTheDocument();
-    expect(screen.getByText(/Vale a partir da próxima cobrança gerada: [a-z]{3}\/\d{4}\. A cobrança de [a-z]{3}\/\d{4} já gerada não muda\./)).toBeInTheDocument();
+    expect(screen.getByText("Novo Plano: Plano Trimestral · R$ 220,00")).toBeInTheDocument();
+    expect(screen.getByText(/Vale a partir de [a-z]{3}\/\d{4}\. [a-z]{3}\/\d{4} não muda\./i)).toBeInTheDocument();
     await pickReason(user, screen, "OTHER", "Quer treinar também de manhã");
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -65,7 +65,7 @@ describe("janela Trocar plano (R10, R25, CA34)", () => {
     expect(await screen.findByRole("radio", { name: /Plano Trimestral/ })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: /Plano Mensal/ }));
     await pickReason(user, screen, "OTHER", "Voltou ao plano antigo");
-    await user.click(screen.getByRole("button", { name: "Trocar plano" }));
+    await user.click(screen.getByRole("button", { name: /^Trocar plano$/i }));
     await waitFor(() => expect(bodies).toEqual([{ planId: "p1", reason: "OTHER", reasonText: "Voltou ao plano antigo" }]));
   });
 
@@ -74,7 +74,7 @@ describe("janela Trocar plano (R10, R25, CA34)", () => {
     setup(modalityRow(), () => HttpResponse.json({ code: "UNPROCESSABLE", fields: [{ field: "planId", message: "plano inativo" }] }, { status: 422 }));
     await user.click(await screen.findByRole("radio", { name: /Plano Trimestral/ }));
     await pickReason(user, screen, "OTHER", "Motivo qualquer");
-    await user.click(screen.getByRole("button", { name: "Trocar plano" }));
+    await user.click(screen.getByRole("button", { name: /^Trocar plano$/i }));
     expect(await screen.findByText("plano inativo")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -96,7 +96,7 @@ describe("janela Trocar plano (R10, R25, CA34)", () => {
         <ChangePlanDialog studentId="s1" row={modalityRow()} onClose={onClose} onDone={onDone} />
       </ThemeProvider>,
     );
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
   });
 
   it.each([

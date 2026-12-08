@@ -368,7 +368,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
             <Clock aria-hidden />
             {t("announcements.new.scheduleShort")}
           </Button>
-          <Button type="submit" className="min-h-11 flex-1" disabled={!targetPart || uploading} loading={busy}>
+          <Button type="submit" className="min-h-11 flex-1" disabled={!targetPart || uploading} loading={busy} aria-label={t("announcements.new.sendLabel")}>
             <Send aria-hidden />
             {busy ? t("announcements.new.sending") : t("announcements.new.sendShort")}
           </Button>
@@ -415,7 +415,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
           body={body}
           actions={
             <>
-              <Button type="submit" className="min-h-11" disabled={!targetPart || uploading || (scheduled && !sendAt)} loading={busy}>
+              <Button type="submit" className="min-h-11" disabled={!targetPart || uploading || (scheduled && !sendAt)} loading={busy} aria-label={scheduled ? t("announcements.new.scheduleSendLabel") : t("announcements.new.sendLabel")}>
                 <Send aria-hidden />
                 {busy ? t("announcements.new.sending") : t(scheduled ? "announcements.new.scheduleSend" : "announcements.new.send")}
               </Button>

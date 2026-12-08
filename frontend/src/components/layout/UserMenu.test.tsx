@@ -22,8 +22,8 @@ describe("UserMenu", () => {
     expect(botao).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText("Coordenador")).toBeInTheDocument();
     await user.click(botao);
-    expect(screen.getByRole("menuitem", { name: "Minha conta" })).toHaveAttribute("href", "/conta");
-    await user.click(screen.getByRole("menuitem", { name: "Sair da conta" }));
+    expect(screen.getByRole("menuitem", { name: "Minha Conta" })).toHaveAttribute("href", "/conta");
+    await user.click(screen.getByRole("menuitem", { name: "Sair da Conta" }));
     expect(onLogout).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("menu")).toBeNull();
   });
@@ -54,7 +54,7 @@ describe("UserMenu", () => {
     setup();
     const botao = screen.getByRole("button", { name: /Ana Souza/ });
     await user.click(botao);
-    expect(screen.queryByRole("menuitem", { name: "Sair da conta" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Sair da Conta" })).toBeNull();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).toBeNull();
     expect(botao).toHaveFocus();
@@ -67,9 +67,9 @@ describe("UserMenu", () => {
     const user = userEvent.setup();
     setup(() => {});
     await user.click(screen.getByRole("button", { name: /Ana Souza/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Usar tema escuro" }));
+    await user.click(screen.getByRole("menuitem", { name: "Usar Tema Escuro" }));
     expect(document.documentElement).toHaveClass("dark");
-    expect(screen.getByRole("menuitem", { name: "Usar tema claro" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Usar Tema Claro" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: /Ajuda|Novidades/ })).toBeNull();
   });
 
@@ -77,10 +77,10 @@ describe("UserMenu", () => {
     const user = userEvent.setup();
     const { unmount } = setup(() => {}, false);
     await user.click(screen.getByRole("button", { name: /Ana Souza/ }));
-    expect(screen.queryByRole("menuitem", { name: "Trocar academia ou área" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Trocar Academia ou Área" })).toBeNull();
     unmount();
     setup(() => {}, true);
     await user.click(screen.getByRole("button", { name: /Ana Souza/ }));
-    expect(screen.getByRole("menuitem", { name: "Trocar academia ou área" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Trocar Academia ou Área" })).toBeInTheDocument();
   });
 });

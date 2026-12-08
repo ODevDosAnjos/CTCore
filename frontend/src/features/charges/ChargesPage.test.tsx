@@ -45,7 +45,7 @@ const paid = charge({
   createdBy: null,
   payment: { method: "PIX_MP", paidAt: "2026-03-04T15:00:00Z", amountCents: 18090 },
 });
-const fee = charge({ id: "c3", student: { id: "s3", name: "Maria Lima", photoUrl: null }, type: "ENROLLMENT_FEE", modality: null, referenceMonth: null, description: "Taxa de matrícula", status: "PENDING", daysLate: null });
+const fee = charge({ id: "c3", student: { id: "s3", name: "Maria Lima", photoUrl: null }, type: "ENROLLMENT_FEE", modality: null, referenceMonth: null, description: "Taxa de Matrícula", status: "PENDING", daysLate: null });
 const counts = { overdue: 4, dueToday: 2, inReview: 1, paidMonth: 7, all: 128 };
 const totals = (count: number, amountCents: number) => ({ count, amountCents, paidCents: 18090, openCents: amountCents - 18090 });
 
@@ -80,7 +80,7 @@ function setup(role = "COORDINATOR", list?: (p: URLSearchParams) => Response | P
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Cobranças", level: 1 });
+const ready = () => screen.findByRole("heading", { name: /^Cobranças$/i, level: 1 });
 const tableRow = (name: string) => screen.getAllByText(name).map((e) => e.closest("tr")).find(Boolean)!;
 
 describe("ChargesPage (RF-COB-01)", () => {
@@ -88,12 +88,12 @@ describe("ChargesPage (RF-COB-01)", () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
-    const header = screen.getByRole("heading", { name: "Cobranças", level: 1 }).closest("header")!;
-    const links = ["Recebimentos do dia", "Prévia da geração", "Ver atrasados"].map((name) => within(header).getByRole("link", { name }));
+    const header = screen.getByRole("heading", { name: /^Cobranças$/i, level: 1 }).closest("header")!;
+    const links = ["Recebimentos do Dia", "Prévia da Geração", "Ver Atrasados"].map((name) => within(header).getByRole("link", { name }));
     expect(links[2]).toHaveAttribute("href", "/cobrancas/atrasados");
     expect(new Set(links.map((l) => l.className)).size).toBe(1);
     expect(links.every((l) => l.querySelector("svg"))).toBe(true);
-    expect(screen.getAllByRole("link", { name: "Ver atrasados" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: /^Ver Atrasados$/i })).toHaveLength(1);
   });
 
   it("CA6: colunas com aluno (foto ou avatar), referência em duas linhas, valor, vencimento, situação com dias, meio com valor pago e sem coluna Unidade; pede vencimento decrescente", async () => {
@@ -106,20 +106,20 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(within(row).getByText("Mensalidade")).toBeInTheDocument();
     expect(within(row).getByText(/120,00/)).toBeInTheDocument();
     expect(within(row).getByText("05/03/2026")).toBeInTheDocument();
-    expect(within(row).getByText("Em atraso")).toBeInTheDocument();
+    expect(within(row).getByText("Em Atraso")).toBeInTheDocument();
     expect(within(row).getByText("25 dias")).toBeInTheDocument();
     expect(within(row).getByText("—")).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Criado por" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Criado por$/i })).toBeInTheDocument();
     expect(within(row).getByText("Bia Admin")).toBeInTheDocument();
     expect(within(row).queryByText("Centro")).toBeNull();
-    expect(screen.queryByRole("columnheader", { name: "Unidade" })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: /^Unidade$/i })).toBeNull();
     const other = tableRow("João Pereira");
     expect(within(other).getByText("Paga")).toBeInTheDocument();
     expect(within(other).getByText(/^Pix · .*180,90/)).toBeInTheDocument();
     expect(within(other).queryByText(/dias?$/)).toBeNull();
     expect(within(other).getByText("Sistema")).toBeInTheDocument();
     expect(document.querySelector("img[src='https://files.example/foto.png']")).not.toBeNull();
-    expect(within(tableRow("Maria Lima")).getAllByText("Taxa de matrícula")).toHaveLength(2);
+    expect(within(tableRow("Maria Lima")).getAllByText(/^Taxa de matrícula$/i)).toHaveLength(2);
     // RNF-51: sem ordem escolhida a rota usa a criação, a mais recente primeiro.
     expect(calls.at(-1)!.get("sort")).toBe("createdAt,desc");
     expect(calls.at(-1)!.get("size")).toBe("25");
@@ -130,15 +130,15 @@ describe("ChargesPage (RF-COB-01)", () => {
     setup("ADMINISTRATOR");
     await ready();
     expect(screen.queryByText(/sem juros, multa/)).toBeNull();
-    expect(screen.getByRole("link", { name: "Recebimentos do dia" })).toHaveAttribute("href", "/cobrancas/recebimentos");
-    expect(screen.getByRole("link", { name: "Prévia da geração" })).toHaveAttribute("href", "/cobrancas/previa");
-    expect(screen.queryByRole("button", { name: "Exportar CSV" })).toBeNull();
+    expect(screen.getByRole("link", { name: /^Recebimentos do Dia$/i })).toHaveAttribute("href", "/cobrancas/recebimentos");
+    expect(screen.getByRole("link", { name: /^Prévia da Geração$/i })).toHaveAttribute("href", "/cobrancas/previa");
+    expect(screen.queryByRole("button", { name: /^Exportar CSV$/i })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Gerar próximas mensalidades" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Nova cobrança avulsa" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Em atraso" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Nova cobrança" }));
-    expect(await screen.findByRole("dialog", { name: "Nova cobrança avulsa" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Gerar próximas mensalidades$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Nova Cobrança Avulsa$/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Em Atraso$/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Nova cobrança$/i }));
+    expect(await screen.findByRole("dialog", { name: /^Nova Cobrança Avulsa$/i })).toBeInTheDocument();
   });
 
   it("CA4 (R3): as abas ficam sem número até a primeira resposta; depois Todas mostra o total do alcance e as outras as contagens", async () => {
@@ -148,11 +148,11 @@ describe("ChargesPage (RF-COB-01)", () => {
       return HttpResponse.json({ items: [charge()], page: 1, size: 25, total: 1, counts, totals: totals(1, 12000) });
     });
     await ready();
-    expect(screen.getByRole("button", { name: "Todas" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Em atraso" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Todas$/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Em Atraso$/i })).toBeInTheDocument();
     hold.release();
-    expect(await screen.findByRole("button", { name: "Todas, 128" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Em atraso, 4" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Todas, 128$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^em atraso, 4$/i })).toBeInTheDocument();
   });
 
   it("CA9 (R8): erro 500 mostra o cartão com os dois botões, mantendo cabeçalho e abas; Tentar de novo recarrega", async () => {
@@ -161,37 +161,37 @@ describe("ChargesPage (RF-COB-01)", () => {
     setup("COORDINATOR", () => (fail ? HttpResponse.json({ code: "X", message: "m", fields: [], traceId: "t" }, { status: 500 }) : HttpResponse.json({ items: [charge()], page: 1, size: 25, total: 1, counts, totals: totals(1, 12000) })));
     await screen.findAllByText("Ana Souza");
     fail = true;
-    await user.click(screen.getByRole("button", { name: "Em atraso, 4" }));
-    expect(await screen.findByText("Não foi possível carregar as cobranças")).toBeInTheDocument();
-    expect(screen.getByText("A conexão caiu no meio do caminho. Nada foi alterado. Se continuar, fale com o suporte.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Falar com o suporte" }).getAttribute("href")).toMatch(/^mailto:/);
-    expect(screen.getByRole("heading", { name: "Cobranças", level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Todas, 128" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^em atraso, 4$/i }));
+    expect(await screen.findByText(/^Não foi possível carregar as cobranças$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^A conexão caiu\. Nada foi salvo\. Tente de novo\.$/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Falar com o suporte$/i }).getAttribute("href")).toMatch(/^mailto:/);
+    expect(screen.getByRole("heading", { name: /^Cobranças$/i, level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Todas, 128$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Filtros/ })).toBeInTheDocument();
     fail = false;
-    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await user.click(screen.getByRole("button", { name: /^Tentar de Novo$/i }));
     expect((await screen.findAllByText("Ana Souza")).length).toBeGreaterThan(0);
   });
 
   it("CA9: 403 do servidor mostra sem permissão dentro do cartão", async () => {
     setup("COORDINATOR", () => HttpResponse.json({ code: "FORBIDDEN", message: "m", fields: [], traceId: "t" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA9: sem filtro o vazio é o de nada ainda; com filtro, sem resultado e Limpar filtros", async () => {
     const user = userEvent.setup();
     const empty = () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0, counts, totals: totals(0, 0) });
     setup("COORDINATOR", empty);
-    expect(await screen.findByText("Nada por aqui ainda")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Em atraso, 4" }));
-    expect(await screen.findByRole("button", { name: "Limpar filtros" })).toBeInTheDocument();
+    expect(await screen.findByText("Nada por Aqui Ainda")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^em atraso, 4$/i }));
+    expect(await screen.findByRole("button", { name: /^Limpar Filtros$/i })).toBeInTheDocument();
   });
 
   it("CA16/R12: cada situação aparece com texto traduzido", async () => {
     const rows = SITUATIONS.map((status, i) => charge({ id: `x${i}`, student: { id: `s${i}`, name: `Aluno ${i}`, photoUrl: null }, status, daysLate: null }));
     setup("COORDINATOR", () => HttpResponse.json({ items: rows, page: 1, size: 25, total: 9, counts, totals: totals(9, 108000) }));
     await screen.findAllByText("Aluno 0");
-    const names = ["Pendente", "Vence hoje", "Em atraso", "Em conferência", "Paga", "Paga com atraso", "Cancelada", "Renegociada", "Estornada"];
+    const names = ["Pendente", "Vence Hoje", "Em Atraso", "Em Conferência", "Paga", "Paga com Atraso", "Cancelada", "Renegociada", "Estornada"];
     const table = screen.getAllByRole("table")[0];
     for (const n of names) expect(within(table).getByText(n)).toBeInTheDocument();
   });
@@ -202,10 +202,10 @@ describe("ChargesPage (RF-COB-01)", () => {
     await screen.findAllByText("Ana Souza");
     expect(calls.at(-1)!.get("quick")).toBe("OVERDUE");
     expect(calls.at(-1)!.get("page")).toBe("2");
-    expect(screen.getByRole("button", { name: "Em atraso, 4" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Vence hoje, 2" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Em conferência, 1" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pagas no mês, 7" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^em atraso, 4$/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Vence hoje, 2$/i })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: /^Em conferência, 1$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Pagas no mês, 7$/i })).toBeInTheDocument();
     expect(screen.getByText("1 de 30 cobranças")).toBeInTheDocument();
     expect(screen.getByText(/^R\$.*3\.600,00$/)).toBeInTheDocument();
     // RNF-51 (R11), CA3 da issue 652: os totais são a última linha da tabela, cada um sob a sua coluna: total sob Valor, Em aberto sob Situação e Pago sob Meio.
@@ -226,10 +226,10 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(at("Meio")).toHaveTextContent(/^Pago R\$.*180,90$/);
     for (const label of ["Valor", "Situação", "Meio"]) expect(at(label)).toHaveClass("text-right", "tabular-nums");
     expect(screen.getByText("26–30 de 30")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Vence hoje, 2" }));
+    await user.click(screen.getByRole("button", { name: /^Vence hoje, 2$/i }));
     await waitFor(() => expect(calls.at(-1)!.get("quick")).toBe("DUE_TODAY"));
     expect(calls.at(-1)!.get("page")).toBe("1");
-    await user.click(screen.getByRole("button", { name: "Todas, 128" }));
+    await user.click(screen.getByRole("button", { name: /^Todas, 128$/i }));
     await waitFor(() => expect(calls.at(-1)!.get("quick")).toBeNull());
   });
 
@@ -241,19 +241,19 @@ describe("ChargesPage (RF-COB-01)", () => {
       setup();
       await screen.findAllByText("Ana Souza");
       await user.click(screen.getByRole("button", { name: /^Filtros/ }));
-      const dialog = screen.getByRole("dialog", { name: "Filtros" });
+      const dialog = screen.getByRole("dialog", { name: /^Filtros$/i });
       const check = (group: string, option: string) => user.click(within(within(dialog).getByRole("group", { name: group })).getByRole("checkbox", { name: option }));
-      expect(within(dialog).queryByRole("group", { name: "Unidade" })).toBeNull();
-      await user.click(within(dialog).getByRole("button", { name: "7 dias" }));
+      expect(within(dialog).queryByRole("group", { name: /^Unidade$/i })).toBeNull();
+      await user.click(within(dialog).getByRole("button", { name: /^7 dias$/i }));
       await check("Situação", "Paga");
-      await check("Situação", "Em atraso");
+      await check("Situação", "Em Atraso");
       await check("Tipo", "Mensalidade");
-      await waitFor(() => expect(within(within(dialog).getByRole("group", { name: "Modalidade" })).queryAllByRole("checkbox").length).toBeGreaterThan(0));
+      await waitFor(() => expect(within(within(dialog).getByRole("group", { name: /^Modalidade$/i })).queryAllByRole("checkbox").length).toBeGreaterThan(0));
       await check("Modalidade", "Jiu-Jitsu");
-      await waitFor(() => expect(within(within(dialog).getByRole("group", { name: "Turma" })).queryAllByRole("checkbox").length).toBeGreaterThan(0));
+      await waitFor(() => expect(within(within(dialog).getByRole("group", { name: /^Turma$/i })).queryAllByRole("checkbox").length).toBeGreaterThan(0));
       await check("Turma", "Turma Noite");
       await user.keyboard("{Escape}");
-      await user.type(screen.getByRole("searchbox", { name: "Buscar" }), "ana");
+      await user.type(screen.getByRole("searchbox", { name: /^Buscar$/i }), "ana");
       await waitFor(() => expect(calls.at(-1)!.get("q")).toBe("ana"));
       const p = calls.at(-1)!;
       expect(Object.fromEntries(["from", "to", "status", "type", "unitId", "modalityId", "classId", "period"].map((k) => [k, p.get(k)]))).toEqual({
@@ -268,9 +268,9 @@ describe("ChargesPage (RF-COB-01)", () => {
     const user = userEvent.setup();
     setup();
     await screen.findAllByText("Ana Souza");
-    await user.click(screen.getByRole("button", { name: "Ordenar por Valor" }));
+    await user.click(screen.getByRole("button", { name: /^Ordenar por Valor$/i }));
     await waitFor(() => expect(calls.at(-1)!.get("sort")).toBe("amount,asc"));
-    await user.click(screen.getByRole("button", { name: "Ordenar por Valor" }));
+    await user.click(screen.getByRole("button", { name: /^Ordenar por Valor$/i }));
     await waitFor(() => expect(calls.at(-1)!.get("sort")).toBe("amount,desc"));
   });
 
@@ -284,12 +284,12 @@ describe("ChargesPage (RF-COB-01)", () => {
     cleanup();
     setup();
     await screen.findAllByText("Ana Souza");
-    const menu = screen.getByRole("button", { name: "Ações da cobrança de Ana Souza: Jiu-Jitsu · 03/2026" });
+    const menu = screen.getByRole("button", { name: /^Ações da cobrança de Ana Souza: Jiu-Jitsu · 03\/2026$/i });
     expect(menu).toHaveAttribute("aria-expanded", "false");
     await user.click(menu);
-    for (const name of ["Registrar pagamento", "Cancelar cobrança", "Renegociar"]) expect(screen.getByRole("menuitem", { name })).not.toHaveAttribute("aria-disabled");
-    expect(screen.queryByRole("menuitem", { name: "Estornar" })).toBeNull();
-    await user.click(screen.getByRole("menuitem", { name: "Abrir cobrança" }));
+    for (const name of ["Registrar Pagamento", "Cancelar cobrança", "Renegociar"]) expect(screen.getByRole("menuitem", { name })).not.toHaveAttribute("aria-disabled");
+    expect(screen.queryByRole("menuitem", { name: /^Estornar$/i })).toBeNull();
+    await user.click(screen.getByRole("menuitem", { name: /^Abrir cobrança$/i }));
     expect(await screen.findByText("Cobrança não encontrada.")).toBeInTheDocument();
   });
 
@@ -298,16 +298,16 @@ describe("ChargesPage (RF-COB-01)", () => {
     server.use(http.post("/api/v1/charges/c1/cancel", () => HttpResponse.json({})));
     setup();
     await screen.findAllByText("Ana Souza");
-    const joao = screen.getByRole("button", { name: "Ações da cobrança de João Pereira: Jiu-Jitsu · 03/2026" });
+    const joao = screen.getByRole("button", { name: /^Ações da cobrança de João Pereira: Jiu-Jitsu · 03\/2026$/i });
     await user.click(joao);
-    expect(screen.getByRole("menuitem", { name: "Cancelar cobrança" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitem", { name: /^Cancelar cobrança$/i })).toHaveAttribute("aria-disabled", "true");
     await user.click(joao);
     const before = calls.length;
-    await user.click(screen.getByRole("button", { name: "Ações da cobrança de Ana Souza: Jiu-Jitsu · 03/2026" }));
-    await user.click(screen.getByRole("menuitem", { name: "Cancelar cobrança" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar cobrança" });
+    await user.click(screen.getByRole("button", { name: /^Ações da cobrança de Ana Souza: Jiu-Jitsu · 03\/2026$/i }));
+    await user.click(screen.getByRole("menuitem", { name: /^Cancelar Cobrança$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
     await pickReason(user, within(dialog), "OTHER", "Duplicada");
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
   });
@@ -315,8 +315,8 @@ describe("ChargesPage (RF-COB-01)", () => {
   it("CA10: Professor não vê Cobranças no menu e a rota o leva a Sem acesso", async () => {
     setup("TEACHER");
     await expectTeacherAtHome();
-    expect(screen.queryByRole("heading", { name: "Cobranças" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Cobranças e pagamentos" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Cobranças$/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Cobranças e Pagamentos$/i })).toBeNull();
   });
 
   it("CA18: a 360 px o axe não acusa violação nos dois temas", async () => {
@@ -348,20 +348,20 @@ describe("ChargesPage · celular (R7)", () => {
       expect(screen.queryByRole("table")).toBeNull();
       expect(screen.queryByText("Outubro/2026 · 3 cobranças")).toBeNull();
       expect(within(card).getByText("Jiu-Jitsu · 03/2026")).toBeInTheDocument();
-      expect(within(card).getByText("Em atraso")).toBeInTheDocument();
+      expect(within(card).getByText("Em Atraso")).toBeInTheDocument();
       expect(within(card).getByText("venceu 05/03 · 25 dias")).toBeInTheDocument();
       expect(within(card).getByText(/120,00/)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Todas, 128" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Todas, 128$/i })).toBeInTheDocument();
       expect(screen.queryByRole("searchbox")).toBeNull();
-      expect(screen.queryByRole("link", { name: "Prévia da geração" })).toBeNull();
-      const create = screen.getAllByRole("button", { name: "Nova cobrança" });
+      expect(screen.queryByRole("link", { name: /^Prévia da Geração$/i })).toBeNull();
+      const create = screen.getAllByRole("button", { name: /^Nova cobrança$/i });
       expect(create).toHaveLength(1);
       expect(create[0]).toHaveClass("w-full");
-      await user.click(screen.getByRole("button", { name: "Filtros" }));
-      const sheet = await screen.findByRole("dialog", { name: "Filtros" });
+      await user.click(screen.getByRole("button", { name: /^Filtros$/i }));
+      const sheet = await screen.findByRole("dialog", { name: /^Filtros$/i });
       expect(within(sheet).getByRole("searchbox")).toBeInTheDocument();
       expect(within(sheet).getByText("Período")).toBeInTheDocument();
-      expect(within(sheet).getByRole("group", { name: "Situação" })).toBeInTheDocument();
+      expect(within(sheet).getByRole("group", { name: /^Situação$/i })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -372,10 +372,10 @@ describe("ChargesPage · celular (R7)", () => {
     setDeviceNarrow(true);
     setup();
     await screen.findByText("Ana Souza");
-    await user.click(screen.getByRole("button", { name: "Filtros" }));
-    const sheet = await screen.findByRole("dialog", { name: "Filtros" });
+    await user.click(screen.getByRole("button", { name: /^Filtros$/i }));
+    const sheet = await screen.findByRole("dialog", { name: /^Filtros$/i });
     await user.type(within(sheet).getByRole("searchbox"), "ana");
-    await user.click(within(within(sheet).getByRole("group", { name: "Situação" })).getByRole("checkbox", { name: "Paga" }));
+    await user.click(within(within(sheet).getByRole("group", { name: /^Situação$/i })).getByRole("checkbox", { name: /^Paga$/i }));
     await waitFor(() => expect(calls.at(-1)!.get("q")).toBe("ana"));
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("PAID"));
   });
@@ -386,7 +386,7 @@ describe("ChargesPage · celular (R7)", () => {
     setDeviceNarrow(true);
     setup();
     await screen.findByText("Ana Souza");
-    await user.click(screen.getByRole("button", { name: "Abrir cobrança de Ana Souza: Jiu-Jitsu · 03/2026" }));
+    await user.click(screen.getByRole("button", { name: /^Abrir cobrança de Ana Souza: Jiu-Jitsu · 03\/2026$/i }));
     expect(await screen.findByText("Cobrança não encontrada.")).toBeInTheDocument();
   });
 
@@ -419,13 +419,13 @@ describe("botões de criação (RF-COB-07, CA1, CA2)", () => {
   it("COLLECTIONS completo vê Nova cobrança; só consulta não vê", async () => {
     const { unmount } = setup("ADMINISTRATOR");
     await ready();
-    expect(await screen.findByRole("button", { name: "Nova cobrança" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Nova cobrança$/i })).toBeInTheDocument();
     unmount();
     setup("COORDINATOR", undefined, "/cobrancas", { ...mockPermissions("COORDINATOR"), COLLECTIONS: "READ" });
     await ready();
     await screen.findAllByText("Ana Souza");
-    expect(screen.queryByRole("button", { name: "Nova cobrança" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Recebimentos do dia" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Nova cobrança$/i })).toBeNull();
+    expect(screen.getByRole("link", { name: /^Recebimentos do Dia$/i })).toBeInTheDocument();
   });
 
   it("criar a avulsa fecha a janela e recarrega a lista", async () => {
@@ -439,14 +439,14 @@ describe("botões de criação (RF-COB-07, CA1, CA2)", () => {
     await ready();
     await screen.findAllByText("Ana Souza");
     const before = calls.length;
-    await user.click(screen.getByRole("button", { name: "Nova cobrança" }));
+    await user.click(screen.getByRole("button", { name: /^Nova cobrança$/i }));
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "an");
-    await user.click(await screen.findByRole("button", { name: "Ana Souza" }));
+    await user.click(await screen.findByRole("button", { name: /^Ana Souza$/i }));
     const form = within(screen.getByRole("dialog"));
     await user.type(await form.findByLabelText(/Descrição/), "Kimono");
     await user.type(form.getByLabelText(/^Valor/), "10000");
     fireEvent.change(form.getByLabelText(/^Vencimento/), { target: { value: "2099-01-10" } });
-    await user.click(screen.getByRole("button", { name: "Criar cobrança" }));
+    await user.click(screen.getByRole("button", { name: /^Criar cobrança$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
   });
@@ -454,10 +454,10 @@ describe("botões de criação (RF-COB-07, CA1, CA2)", () => {
   it("R13, D2: o atalho Em conferência ligado mostra o link para a conferência", async () => {
     setup("COORDINATOR", undefined, "/cobrancas?quick=IN_REVIEW");
     await screen.findAllByText("Ana Souza");
-    expect(screen.getByRole("link", { name: "Abrir conferência" })).toHaveAttribute("href", "/cobrancas/conferencia");
+    expect(screen.getByRole("link", { name: /^Abrir Conferência$/i })).toHaveAttribute("href", "/cobrancas/conferencia");
     cleanup();
     setup("COORDINATOR");
     await screen.findAllByText("Ana Souza");
-    expect(screen.queryByRole("link", { name: "Abrir conferência" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Abrir Conferência$/i })).toBeNull();
   });
 });

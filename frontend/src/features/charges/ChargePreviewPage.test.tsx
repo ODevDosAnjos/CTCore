@@ -78,10 +78,10 @@ function setup(opts: { role?: string; preview?: () => Response | Promise<Respons
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Prévia da geração", level: 1 });
-// "Ver alunos" abre as linhas do dia (D9); as ações vivem nelas.
+const ready = () => screen.findByRole("heading", { name: /^Prévia da Geração$/i, level: 1 });
+// "Ver Alunos" abre as linhas do dia (D9); as ações vivem nelas.
 const openAll = async (user: ReturnType<typeof userEvent.setup>) => {
-  for (const b of await screen.findAllByRole("button", { name: /^Ver alunos do dia/ })) await user.click(b);
+  for (const b of await screen.findAllByRole("button", { name: /^Ver alunos do dia/i })) await user.click(b);
 };
 
 describe("ChargePreviewPage (RF-COB-03)", () => {
@@ -90,12 +90,12 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
   it("#651 CA8, CA10: sem período e sem Gerar próximas mensalidades; mostra o que nasce em 1º do mês seguinte e só pede a unidade; sem Voltar", async () => {
     setup();
     await ready();
-    await screen.findByText("Total previsto");
+    await screen.findByText("Total Previsto");
     expect(screen.getByText("Nascem em 1º de dezembro, com vencimento no dia da unidade.")).toBeInTheDocument();
     expect(screen.queryByText(/a geração é automática/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Gerar próximas mensalidades" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Período" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Voltar às cobranças" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Gerar próximas mensalidades$/i })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /^Período$/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Voltar às cobranças$/i })).toBeNull();
     expect([...calls.at(-1)!.keys()]).toEqual(["unitId"]);
     expect(calls.at(-1)!.get("unitId")).toBe("u1");
   });
@@ -103,8 +103,8 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
   it("CA9: dois cartões com total e diferença para o mês corrente e quantidade com pulados; sem já gerado", async () => {
     setup();
     await ready();
-    await screen.findByText("Total previsto");
-    expect(screen.getByText("Total previsto").nextElementSibling).toHaveTextContent(/480,00/);
+    await screen.findByText("Total Previsto");
+    expect(screen.getByText("Total Previsto").nextElementSibling).toHaveTextContent(/480,00/);
     expect(screen.getByText(/em relação a novembro/)).toHaveTextContent(/^\+\s.*150,00 em relação a novembro$/);
     expect(screen.getByText("Mensalidades", { selector: "p" }).nextElementSibling).toHaveTextContent("5");
     expect(screen.getByText("1 aluno não será cobrado")).toBeInTheDocument();
@@ -124,20 +124,20 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
   it("#651 CA10: um dia de vencimento só, que gera no dia 1º, com total, diferença e Ver alunos", async () => {
     setup();
     await ready();
-    const table = (await screen.findByRole("heading", { name: "Por dia de vencimento" })).closest("section")!;
+    const table = (await screen.findByRole("heading", { name: /^Por Dia de Vencimento$/i })).closest("section")!;
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent(/Dia 10 · gera em 01\/12.*5.*480,00.*\+ .*150,00/);
-    expect(within(table).getAllByRole("button", { name: /^Ver alunos do dia/ })).toHaveLength(1);
-    expect(within(table).getByRole("columnheader", { name: "Diferença para novembro" })).toBeInTheDocument();
+    expect(within(table).getAllByRole("button", { name: /^Ver alunos do dia/i })).toHaveLength(1);
+    expect(within(table).getByRole("columnheader", { name: /^Diferença para novembro$/i })).toBeInTheDocument();
   });
 
   it("CA11: Ver alunos abre as linhas do dia com o desconto e clicar de novo recolhe", async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText("Total previsto");
+    await screen.findByText("Total Previsto");
     expect(screen.queryByText("Aluno 1")).toBeNull();
-    const button = screen.getByRole("button", { name: "Ver alunos do dia 10" });
+    const button = screen.getByRole("button", { name: /^Ver alunos do dia 10$/i });
     await user.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Aluno 1")).toBeInTheDocument();
@@ -150,11 +150,11 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
   it("#652 CA13: a 1440 px, Ver alunos mostra colunas com o valor à direita, em reais e alinhado; a 360 px, cada aluno é um cartão", async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText("Total previsto");
-    await user.click(screen.getByRole("button", { name: "Ver alunos do dia 10" }));
+    await screen.findByText("Total Previsto");
+    await user.click(screen.getByRole("button", { name: /^Ver alunos do dia 10$/i }));
     const lines = document.getElementById("lines-2099-12-10")!;
     expect(lines.tagName).toBe("TABLE");
-    expect(within(lines).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aluno", "Modalidade · plano", "Desconto", "Valor", "Ações"]);
+    expect(within(lines).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aluno", "Modalidade · Plano", "Desconto", "Valor", "Ações"]);
     const amounts = within(lines)
       .getAllByRole("row")
       .slice(1)
@@ -166,7 +166,7 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
 
   it("CA12: os motivos do canvas, motivo sem texto vira Não será cobrado sem quebrar a tela (B14) e a nota de rodapé", async () => {
     const reasons = ["INVENTADO", "FULL_BENEFIT", "OVERDUE_BLOCK", "END_REQUESTED", "MODALITY_ENDED"];
-    const texts = ["Não será cobrado", "Bolsa de 100%", "Modalidade bloqueada por atraso", "Encerramento solicitado", "Modalidade encerrada"];
+    const texts = ["Não Será Cobrado", "Bolsa de 100%", "Modalidade Bloqueada por Atraso", "Encerramento Solicitado", "Modalidade Encerrada"];
     setup({
       preview: () =>
         HttpResponse.json(
@@ -174,24 +174,24 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
         ),
     });
     await ready();
-    const table = (await screen.findByRole("heading", { name: "Quem não será cobrado e por quê" })).closest("section")!;
+    const table = (await screen.findByRole("heading", { name: /^Quem Não Será Cobrado e por Quê$/i })).closest("section")!;
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aluno", "Modalidade", "Motivo"]);
     for (const [i, text] of texts.entries()) {
       const row = within(table).getByText(`Fulano ${i}`).closest("tr")!;
       expect(row).toHaveTextContent(text);
       expect(row).toHaveTextContent("Judô");
     }
-    expect(screen.getByText(/abra "Ver alunos"/)).toBeInTheDocument();
+    expect(screen.getByText(/abra “Ver alunos”/i)).toBeInTheDocument();
   });
 
   it("CA13: com todas as unidades pede a escolha e só chama a rota depois dela", async () => {
     const user = userEvent.setup();
     setup({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] });
     await ready();
-    expect(await screen.findByText("Escolha uma unidade", { selector: "p, h2, h3" })).toBeInTheDocument();
+    expect(await screen.findByText("Escolha uma Unidade", { selector: "p, h2, h3" })).toBeInTheDocument();
     expect(calls).toHaveLength(0);
-    await user.selectOptions(screen.getByRole("combobox", { name: "Unidade" }), "u2");
-    await screen.findByText("Total previsto");
+    await user.selectOptions(screen.getByRole("combobox", { name: /^Unidade$/i }), "u2");
+    await screen.findByText("Total Previsto");
     expect(calls.at(-1)!.get("unitId")).toBe("u2");
   });
 
@@ -201,7 +201,7 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
     setup({ preview: () => (mode === "error" ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json(data({ days: [], count: 0, totalCents: 0, skipped: [] }))) });
     await ready();
     expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     mode = "empty";
     await user.click(retry);
     expect(await screen.findByText("Nada a gerar em 1º de dezembro")).toBeInTheDocument();
@@ -210,10 +210,10 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
   it("CA15: 403 da rota vira sem permissão; quem só lê vê os dados sem os botões de ajuste", async () => {
     const { unmount } = setup({ preview: () => HttpResponse.json({}, { status: 403 }) });
     await ready();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     unmount();
     setup({ level: "READ" });
-    await screen.findByText("Total previsto");
+    await screen.findByText("Total Previsto");
     await openAll(userEvent.setup());
     expect(screen.getByText("Aluno 1")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Trocar vencimento/ })).toBeNull();
@@ -224,27 +224,27 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
   it("#651 CA9, CA11: só a linha ajustável tem as ações, e são duas: cancelar e aplicar benefício; não há Trocar vencimento", async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText("Total previsto");
+    await screen.findByText("Total Previsto");
     await openAll(user);
-    expect(screen.getAllByRole("button", { name: /^Cancelar mensalidade de / })).toHaveLength(4);
-    expect(screen.getAllByRole("button", { name: /^Aplicar benefício a / })).toHaveLength(4);
+    expect(screen.getAllByRole("button", { name: /^Cancelar mensalidade de /i })).toHaveLength(4);
+    expect(screen.getAllByRole("button", { name: /^Aplicar benefício a /i })).toHaveLength(4);
     expect(screen.queryByRole("button", { name: /Trocar vencimento/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cancelar mensalidade de Aluno 5" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Cancelar Mensalidade de Aluno 5$/i })).toBeNull();
   });
 
   it("CA14: cancelar sem motivo não envia e mostra o erro; com motivo envia o mês da linha e recarrega", async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText("Total previsto");
+    await screen.findByText("Total Previsto");
     await openAll(user);
     const before = calls.length;
-    await user.click(screen.getByRole("button", { name: "Cancelar mensalidade de Aluno 3" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar mensalidade" });
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar mensalidade" }));
+    await user.click(screen.getByRole("button", { name: /^Cancelar mensalidade de Aluno 3$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Mensalidade$/i });
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar mensalidade$/i }));
     expect(await within(dialog).findByText("Escolha o motivo.")).toBeInTheDocument();
     expect(writes).toHaveLength(0);
     await pickReason(user, within(dialog), "OTHER", "  Aluno viajando ");
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar mensalidade" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar mensalidade$/i }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toMatchObject({ method: "POST", body: { reason: "OTHER", reasonText: "Aluno viajando", referenceMonth: "2099-12-01" } });
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
@@ -255,14 +255,14 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
     const user = userEvent.setup();
     setup();
     server.use(http.post("/api/v1/students/:id/modalities/:row/next-charge/cancel", () => HttpResponse.json({ code: "CONFLICT", message: "x", fields: [] }, { status: 409 })));
-    await screen.findByText("Total previsto");
+    await screen.findByText("Total Previsto");
     await openAll(user);
-    await user.click(screen.getByRole("button", { name: "Cancelar mensalidade de Aluno 1" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar mensalidade" });
+    await user.click(screen.getByRole("button", { name: /^Cancelar mensalidade de Aluno 1$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Mensalidade$/i });
     await pickReason(user, within(dialog), "OTHER", "xyz");
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar mensalidade" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar mensalidade$/i }));
     expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Voltar$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -275,9 +275,9 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
       http.get("/api/v1/teachers", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })),
     );
     setup();
-    await screen.findByText("Total previsto");
+    await screen.findByText("Total Previsto");
     await openAll(user);
-    await user.click(screen.getByRole("button", { name: "Aplicar benefício a Aluno 2" }));
+    await user.click(screen.getByRole("button", { name: /^Aplicar benefício a Aluno 2$/i }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getAllByText(/Jiu-Jitsu/).length).toBeGreaterThan(0);
     expect(within(dialog).getAllByText(/Aluno 2/).length).toBeGreaterThan(0);
@@ -289,7 +289,7 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
       window.innerWidth = 360;
       const { container, unmount } = setup();
       await ready();
-      await screen.findByText("Total previsto");
+      await screen.findByText("Total Previsto");
       expect(screen.queryAllByRole("table")).toHaveLength(0);
       await openAll(userEvent.setup());
       expect(screen.getByText("Aluno 1")).toBeInTheDocument();
@@ -303,7 +303,7 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
   it("cancelar ignora o segundo envio enquanto grava e Esc fecha a janela", async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText("Total previsto");
+    await screen.findByText("Total Previsto");
     await openAll(user);
     const hold = gate();
     server.use(
@@ -313,17 +313,17 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
         return HttpResponse.json({ chargeId: "c1", referenceMonth: "2099-12-01" });
       }),
     );
-    await user.click(screen.getByRole("button", { name: "Cancelar mensalidade de Aluno 3" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar mensalidade" });
+    await user.click(screen.getByRole("button", { name: /^Cancelar mensalidade de Aluno 3$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Mensalidade$/i });
     await pickReason(user, within(dialog), "OTHER", "Viagem");
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar mensalidade" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar mensalidade$/i }));
     await waitFor(() => expect(writes).toHaveLength(1));
     fireEvent.submit(dialog.querySelector("form")!);
     hold.release();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(writes).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: "Cancelar mensalidade de Aluno 2" }));
-    await screen.findByRole("dialog", { name: "Cancelar mensalidade" });
+    await user.click(screen.getByRole("button", { name: /^Cancelar mensalidade de Aluno 2$/i }));
+    await screen.findByRole("dialog", { name: /^Cancelar Mensalidade$/i });
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });

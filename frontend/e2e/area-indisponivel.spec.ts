@@ -19,7 +19,7 @@ test("@critical área indisponível para o perfil", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Ir para o Início" })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.getByRole("navigation", { name: "Portal" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Menu principal" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toHaveCount(0);
   await page.getByRole("link", { name: "Ir para o Início" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();

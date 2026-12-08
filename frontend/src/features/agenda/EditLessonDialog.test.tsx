@@ -27,7 +27,7 @@ function open(lesson: LessonDetail = lessonFixture(), opts: { agenda?: number; p
   const onClose = vi.fn();
   const onSaved = vi.fn();
   render(<EditLessonDialog lesson={lesson} onClose={onClose} onSaved={onSaved} />);
-  return { onClose, onSaved, dialog: screen.getByRole("dialog", { name: "Editar aula" }) };
+  return { onClose, onSaved, dialog: screen.getByRole("dialog", { name: "Editar Aula" }) };
 }
 const ready = () => screen.findByRole("option", { name: "João Pereira" });
 
@@ -38,7 +38,7 @@ describe("EditLessonDialog", () => {
     await ready();
     expect(within(dialog).getByText("Jiu-Jitsu · Jiu-Jitsu Kids · Terça · 19:00–20:00 · Centro")).toBeInTheDocument();
     for (const l of ["Data", "Início", "Término"]) expect(within(dialog).getByLabelText(l)).toBeInTheDocument();
-    expect(within(dialog).getByText("Pode ser de outra unidade, se ensina Jiu-Jitsu. Ele vê a turma só no dia da aula.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Pode ser de outra unidade, se ensina Jiu-Jitsu.")).toBeInTheDocument();
     expect(within(dialog).getByText("A aula fica marcada como alterada à mão e vira substituição")).toBeInTheDocument();
     expect(within(dialog).getByText("Muda as próximas aulas desta turma, sem mexer no titular")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Observação para a equipe (opcional)" })).toBeNull(); // RNF-57
@@ -58,7 +58,7 @@ describe("EditLessonDialog", () => {
     expect(sent).toEqual([]);
     fireEvent.change(within(dialog).getByLabelText("Término"), { target: { value: "20:00" } });
     await user.click(within(dialog).getByRole("button", { name: "Salvar aula" }));
-    expect(await within(dialog).findByText(/já existe aula da turma neste dia e horário/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/já existe aula da turma neste horário/i)).toBeInTheDocument();
   });
 
   it("CA5: Esta e as seguintes mostra alerta, resumo e Salvar N aulas; Só esta aula esconde tudo", async () => {
@@ -66,7 +66,7 @@ describe("EditLessonDialog", () => {
     const { dialog } = open(lessonFixture({ followingEdited: 3, followingCount: 22, followingUntil: "2026-12-03" }));
     await ready();
     expect(within(dialog).queryByText("Resumo")).toBeNull();
-    await user.click(within(dialog).getByRole("radio", { name: /Esta e as seguintes/ }));
+    await user.click(within(dialog).getByRole("radio", { name: /Esta e as seguintes/i }));
     expect(within(dialog).getByText("3 aulas já alteradas à mão serão atingidas.")).toBeInTheDocument();
     expect(within(dialog).getByText("Nelas a data e o horário mudam; as que já têm substituto mantêm o substituto.")).toBeInTheDocument();
     expect(within(dialog).getByText("Data e horário das seguintes ficam como estão.")).toBeInTheDocument();
@@ -74,9 +74,9 @@ describe("EditLessonDialog", () => {
     expect(within(dialog).queryByText(/vira "Substituição"/)).toBeNull();
     fireEvent.change(within(dialog).getByLabelText("Data"), { target: { value: "2026-03-11" } });
     expect(within(dialog).getByText("As seguintes se deslocam 1 dia, mantendo o ritmo semanal.")).toBeInTheDocument();
-    await user.selectOptions(within(dialog).getByLabelText("Professor da aula"), "t2");
-    expect(within(dialog).getByText('O titular da turma não muda; a aula vira "Substituição".')).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Salvar 22 aulas" }));
+    await user.selectOptions(within(dialog).getByLabelText("Professor da Aula"), "t2");
+    expect(within(dialog).getByText('O titular da turma não muda; a aula vira “Substituição”.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Salvar 22 Aulas" }));
     await vi.waitFor(() => expect(sent).toEqual([{ scope: "FOLLOWING", date: "2026-03-11", startsAt: "19:00", endsAt: "20:00", teacherId: "t2" }]));
   });
 
@@ -84,25 +84,25 @@ describe("EditLessonDialog", () => {
     const user = userEvent.setup();
     const { dialog } = open(lessonFixture({ followingCount: 5, followingUntil: "2026-04-07" }));
     await ready();
-    await user.click(within(dialog).getByRole("radio", { name: /Esta e as seguintes/ }));
+    await user.click(within(dialog).getByRole("radio", { name: /Esta e as seguintes/i }));
     expect(within(dialog).queryByText(/já alteradas à mão/)).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Salvar 5 aulas" })).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("radio", { name: /Só esta aula/ }));
+    expect(within(dialog).getByRole("button", { name: "Salvar 5 Aulas" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: /Só esta aula/i }));
     expect(within(dialog).getByRole("button", { name: "Salvar aula" })).toBeInTheDocument();
   });
 
   it("CA4: avulsa não oferece Esta e as seguintes", async () => {
     const { dialog } = open(lessonFixture({ class: null, title: "Seminário" }));
     await ready();
-    expect(within(dialog).queryByRole("radio", { name: /Esta e as seguintes/ })).toBeNull();
+    expect(within(dialog).queryByRole("radio", { name: /Esta e as seguintes/i })).toBeNull();
   });
 
   it("CA10: troca de professor com Avisar a turma ligado devolve o que mudou", async () => {
     const user = userEvent.setup();
     const { dialog, onSaved } = open();
     await ready();
-    await user.selectOptions(within(dialog).getByLabelText("Professor da aula"), "t2");
-    await user.click(within(dialog).getByRole("switch", { name: "Avisar a turma" }));
+    await user.selectOptions(within(dialog).getByLabelText("Professor da Aula"), "t2");
+    await user.click(within(dialog).getByRole("switch", { name: "Avisar a Turma" }));
     await user.click(within(dialog).getByRole("button", { name: "Salvar aula" }));
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith({ teacherChanged: true, timeChanged: false, notify: true, date: "2026-03-10", startsAt: "19:00" }));
   });
@@ -110,10 +110,10 @@ describe("EditLessonDialog", () => {
   it("CA13: erro 500 tem Tentar de novo e 403 mostra sem permissão", async () => {
     const user = userEvent.setup();
     open(lessonFixture(), { agenda: 500 });
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     server.use(http.get("/api/v1/agenda", () => HttpResponse.json({ code: "X" }, { status: 403 })));
     await user.click(retry);
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([
@@ -124,7 +124,7 @@ describe("EditLessonDialog", () => {
     setDevicePrefersDark(dark);
     const { dialog } = open(lessonFixture({ followingEdited: 1, followingCount: 4, followingUntil: "2026-04-07" }));
     await ready();
-    await user.click(within(dialog).getByRole("radio", { name: /Esta e as seguintes/ }));
+    await user.click(within(dialog).getByRole("radio", { name: /Esta e as seguintes/i }));
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });

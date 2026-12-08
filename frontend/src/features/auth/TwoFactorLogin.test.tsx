@@ -45,8 +45,8 @@ describe("login com duas etapas (CA21)", () => {
     const user = userEvent.setup();
     open();
     const code = await toSecondStep(user);
-    expect(screen.getByRole("heading", { name: "Duas etapas" })).toBeInTheDocument();
-    expect(screen.getByText(/O código vale 5 minutos depois da senha/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Duas Etapas" })).toBeInTheDocument();
+    expect(screen.getByText(/O código vale 5 minutos/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
     await user.type(code, "123456");
     expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
@@ -83,13 +83,13 @@ describe("login com duas etapas (CA21)", () => {
     const user = userEvent.setup();
     open();
     await toSecondStep(user);
-    await user.click(screen.getByRole("button", { name: "Usar um código de reserva" }));
-    expect(screen.getByRole("heading", { name: "Código de reserva" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Usar um Código de Reserva" }));
+    expect(screen.getByRole("heading", { name: "Código de Reserva" })).toBeInTheDocument();
     expect(screen.getByText("Use um dos 10 códigos que você guardou ao ativar as duas etapas.")).toBeInTheDocument();
     expect(screen.getByText("Cada código vale uma vez.")).toBeInTheDocument();
     expect(screen.getByText("Depois de entrar, gere códigos novos em Minha conta: restam 8.")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Código de reserva"), "RESERVA001");
-    await user.click(screen.getByRole("button", { name: "Voltar para o código do app" }));
+    await user.type(screen.getByLabelText("Código de Reserva"), "RESERVA001");
+    await user.click(screen.getByRole("button", { name: "Voltar para o Código do App" }));
     expect(screen.getByLabelText("Código")).toHaveValue("");
   });
 
@@ -97,8 +97,8 @@ describe("login com duas etapas (CA21)", () => {
     const user = userEvent.setup();
     open();
     await toSecondStep(user);
-    await user.click(screen.getByRole("button", { name: "Usar um código de reserva" }));
-    await user.type(screen.getByLabelText("Código de reserva"), "RESERVA001");
+    await user.click(screen.getByRole("button", { name: "Usar um Código de Reserva" }));
+    await user.type(screen.getByLabelText("Código de Reserva"), "RESERVA001");
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
     expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
   });
@@ -124,7 +124,7 @@ describe("login com duas etapas (CA21)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Muitas tentativas");
     server.use(http.post("/api/v1/auth/login/two-factor", () => err(500, "INTERNAL_ERROR")));
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
   });
 
   it.each([
@@ -153,9 +153,9 @@ describe("Coordenador sem duas etapas (CA24)", () => {
     await user.click(screen.getByRole("button", { name: "Entrar" }));
     expect(await screen.findByRole("heading", { name: "Ative as duas etapas para continuar" })).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent("/configurar-duas-etapas");
-    expect(await screen.findByRole("button", { name: "Sair da conta" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Sair da Conta" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Ativar duas etapas" }));
+    await user.click(screen.getByRole("button", { name: "Ativar Duas Etapas" }));
     await user.type(await screen.findByLabelText("Digite o código de 6 números que aparece no app"), "123456");
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
     await user.click(await screen.findByLabelText("Guardei os códigos em lugar seguro"));
@@ -170,7 +170,7 @@ describe("Coordenador sem duas etapas (CA24)", () => {
     await user.type(await screen.findByLabelText("E-mail"), "coord@exemplo.com");
     await user.type(screen.getByLabelText("Senha"), "segredo123");
     await user.click(screen.getByRole("button", { name: "Entrar" }));
-    await user.click(await screen.findByRole("button", { name: "Sair da conta" }));
+    await user.click(await screen.findByRole("button", { name: "Sair da Conta" }));
     expect(await screen.findByLabelText("Senha")).toBeInTheDocument();
   });
 

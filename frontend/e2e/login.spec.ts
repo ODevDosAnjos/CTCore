@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 test("@critical login: redireciona, recusa senha errada e entra", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/entrar\?next=%2F$/);
-  await expect(page.getByRole("link", { name: "Esqueci minha senha" })).toHaveAttribute("href", "/esqueci-senha");
+  await expect(page.getByRole("link", { name: "Esqueci Minha Senha" })).toHaveAttribute("href", "/esqueci-senha");
 
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("errada");

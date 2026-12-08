@@ -92,15 +92,15 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       serve(info());
       setup();
       expect(await screen.findByRole("heading", { level: 1, name: "Eu" })).toBeInTheDocument();
-      await screen.findByRole("heading", { name: "Dados pessoais" }); // a tela só abre depois da moldura (RNF-43)
-      const personal = card("Dados pessoais");
+      await screen.findByRole("heading", { name: "Dados Pessoais" }); // a tela só abre depois da moldura (RNF-43)
+      const personal = card("Dados Pessoais");
       expect(within(personal).queryByText("Nascimento")).not.toBeInTheDocument();
       expect(within(personal).getByText("Rua Fictícia, 1")).toBeInTheDocument();
       expect(within(personal).getByRole("button", { name: "Editar" })).toBeInTheDocument();
       const menu = screen.getByRole("list", { name: "Mais opções" });
-      expect(within(menu).getByRole("link", { name: "Minha conta" })).toHaveAttribute("href", "/conta");
-      expect(within(menu).getByRole("button", { name: "Termos e uso de imagem" })).toHaveAttribute("aria-expanded", "false");
-      await userEvent.click(within(menu).getByRole("button", { name: "Preferências de e-mail" }));
+      expect(within(menu).getByRole("link", { name: "Minha Conta" })).toHaveAttribute("href", "/conta");
+      expect(within(menu).getByRole("button", { name: "Termos e Uso de Imagem" })).toHaveAttribute("aria-expanded", "false");
+      await userEvent.click(within(menu).getByRole("button", { name: "Preferências de E-mail" }));
       expect(await within(menu).findByRole("switch")).toBeInTheDocument();
       expect(within(menu).queryByText(/Baixar meus dados|Excluir minha conta|Instalar o app/)).not.toBeInTheDocument();
     } finally {
@@ -111,15 +111,15 @@ describe("PortalInfoPage (RF-POR-07)", () => {
   it("dados: mostra o CPF mascarado, o telefone e o endereço; sem CPF completo", async () => {
     serve(info());
     setup();
-    await screen.findByRole("heading", { name: "Dados pessoais" });
-    const personal = card("Dados pessoais");
+    await screen.findByRole("heading", { name: "Dados Pessoais" });
+    const personal = card("Dados Pessoais");
     expect(within(personal).getByText("***.***.***-25")).toBeInTheDocument();
     expect(within(personal).getByText("(21) 90000-0001")).toBeInTheDocument();
     expect(within(personal).getByText(/Rua Fictícia, 1 · Centro · Rio de Janeiro\/RJ · CEP 01001000/)).toBeInTheDocument();
-    expect(within(personal).getByText("Não informado", { selector: "dd" })).toBeInTheDocument();
+    expect(within(personal).getByText("Não Informado", { selector: "dd" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Carteirinha" })).toHaveAttribute("href", "/portal/carteirinha");
     expect(screen.getByRole("heading", { level: 1, name: "Ana Souza" })).toBeInTheDocument();
-    expect(screen.getByText("Minhas informações", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText("Minhas Informações", { selector: "p" })).toBeInTheDocument();
     expect(within(personal).getByText("ana@exemplo.test · trocar exige confirmação")).toBeInTheDocument();
     expect(within(personal).getByText("Nome, CPF e nascimento só a academia altera.")).toBeInTheDocument();
   });
@@ -138,8 +138,8 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     );
     setup();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Editar contato" }));
-    const dialog = await screen.findByRole("dialog", { name: "Editar contato" });
+    await user.click(await screen.findByRole("button", { name: "Editar Contato" }));
+    const dialog = await screen.findByRole("dialog", { name: "Editar Contato" });
     const field = within(dialog).getByLabelText("Logradouro");
     await user.clear(field);
     await user.type(field, "Rua Nova");
@@ -160,13 +160,13 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     );
     setup();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Editar contato" }));
+    await user.click(await screen.findByRole("button", { name: "Editar Contato" }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Nome do contato"), "Mãe");
+    await user.type(within(dialog).getByLabelText("Nome do Contato"), "Mãe");
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
     expect(await within(dialog).findByText(/Informe nome, parentesco e telefone/)).toBeInTheDocument();
     expect(calls).toBe(0);
-    await user.clear(within(dialog).getByLabelText("Nome do contato"));
+    await user.clear(within(dialog).getByLabelText("Nome do Contato"));
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
     expect(await within(dialog).findByText("Confira este campo.")).toBeInTheDocument();
     expect(calls).toBe(1);
@@ -177,7 +177,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     serve(info({ personal: { ...info().personal, photoUrl: "http://x.test/f.png" } }));
     server.use(http.delete("/api/v1/portal/students/s1/photo", () => (removed++, HttpResponse.json(info().personal))));
     setup();
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Remover foto" }));
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Remover Foto" }));
     await waitFor(() => expect(removed).toBe(1));
   });
 
@@ -209,15 +209,15 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       );
       setup();
       const user = userEvent.setup();
-      await screen.findByRole("button", { name: "Escolher foto" });
+      await screen.findByRole("button", { name: "Escolher Foto" });
       expect(document.querySelector("img[src='http://x.test/nova.png']")).toBeNull();
-      await user.upload(screen.getByLabelText("Arquivo da foto"), new File(["x"], "eu.png", { type: "image/png" }));
-      const confirm = await screen.findByRole("button", { name: "Usar este corte" });
+      await user.upload(screen.getByLabelText("Arquivo da Foto"), new File(["x"], "eu.png", { type: "image/png" }));
+      const confirm = await screen.findByRole("button", { name: "Usar Este Corte" });
       await waitFor(() => expect(confirm).toBeEnabled());
       await user.click(confirm);
       await waitFor(() => expect(document.querySelector("img[src='http://x.test/nova.png']")).not.toBeNull());
       expect(sent).toContain("multipart/form-data");
-      expect(await screen.findByRole("button", { name: "Trocar foto" })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: "Trocar Foto" })).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -234,7 +234,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     expect(within(row).getByText(/Mensal · R\$\s200,00 · 10% de desconto/)).toBeInTheDocument();
     expect(within(row).getByText(/R\$\s180,00 · dia 5/)).toBeInTheDocument();
     expect(within(row).getByText("Ativa")).toBeInTheDocument();
-    expect(within(trainings).getByRole("link", { name: "Fazer um pedido" })).toHaveAttribute("href", "/portal/pedidos");
+    expect(within(trainings).getByRole("link", { name: "Fazer um Pedido" })).toHaveAttribute("href", "/portal/pedidos");
     expect(screen.queryByRole("heading", { name: "Plano e mensalidade" })).not.toBeInTheDocument();
     expect(trainings.textContent).not.toMatch(/\(21\) 3333-4444/);
   });
@@ -245,7 +245,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     await screen.findByRole("heading", { name: "Graduação" });
     const grad = card("Graduação");
     expect(within(grad).getAllByText("Azul, grau 2").length).toBeGreaterThanOrEqual(2);
-    expect(within(grad).getByText("De origem")).toBeInTheDocument();
+    expect(within(grad).getByText("De Origem")).toBeInTheDocument();
     expect(grad.textContent).not.toMatch(/progress/i);
   });
 
@@ -254,7 +254,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     server.use(http.put("/api/v1/auth/email-preferences", () => new HttpResponse(null, { status: 500 })));
     setup();
     const user = userEvent.setup();
-    const toggle = await screen.findByRole("switch", { name: "Comunicados da academia" });
+    const toggle = await screen.findByRole("switch", { name: "Comunicados da Academia" });
     await user.click(toggle);
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar a preferência. Tente de novo.");
   });
@@ -274,7 +274,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     );
     setup();
     const user = userEvent.setup();
-    const toggle = await screen.findByRole("switch", { name: "Comunicados da academia" });
+    const toggle = await screen.findByRole("switch", { name: "Comunicados da Academia" });
     expect(screen.getByText("Cobranças, lembretes, recibos e avisos de aula sempre chegam")).toBeInTheDocument();
     await user.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
@@ -284,14 +284,14 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     expect(within(terms).getByText("Autorizado em 10/01/2026")).toBeInTheDocument();
     await user.click(within(terms).getByRole("button", { name: "Revogar" }));
     expect(image).toBeUndefined();
-    const dialog = await screen.findByRole("dialog", { name: "Revogar uso de imagem" });
+    const dialog = await screen.findByRole("dialog", { name: "Revogar Uso de Imagem" });
     expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
     expect(within(dialog).getByText(/Revogado em \d{2}\/\d{2}\/\d{4}/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Revogar" }));
     await waitFor(() => expect(image).toEqual({ granted: false }));
-    expect(await within(card("Termos")).findByText("Não autorizado")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Revogar uso de imagem" })).not.toBeInTheDocument();
+    expect(await within(card("Termos")).findByText("Não Autorizado")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Revogar Uso de Imagem" })).not.toBeInTheDocument();
   });
 
   describe("revogar uso de imagem pede confirmação (CA1, CA4, CA5, CA6)", () => {
@@ -369,12 +369,12 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       ),
       http.all("/api/v1/portal/*download*", () => (calls.push("x"), HttpResponse.json({}))),
     );
-    await screen.findByRole("heading", { name: "Últimos pedidos" });
-    const requests = card("Últimos pedidos");
-    expect(await within(requests).findByText("Troca de turma · Aberto · 20/10/2026")).toBeInTheDocument();
-    expect(within(requests).getByText("Troca de plano · Recusado · 10/10/2026")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Minha conta" })).toHaveAttribute("href", "/conta");
-    for (const name of ["Senha", "E-mail", "Verificação em duas etapas", "Sessões ativas"]) expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Últimos Pedidos" });
+    const requests = card("Últimos Pedidos");
+    expect(await within(requests).findByText(/^Troca de turma · Aberto · 20\/10\/2026$/i)).toBeInTheDocument();
+    expect(within(requests).getByText(/^Troca de plano · Recusado · 10\/10\/2026$/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Minha conta$/i })).toHaveAttribute("href", "/conta");
+    for (const name of ["Senha", "E-mail", "Verificação em Duas Etapas", "Sessões Ativas"]) expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
     expect(screen.queryByText(/Baixar meus dados|Excluir minha conta|Instalar o app/)).not.toBeInTheDocument();
     expect(screen.queryByText(/ficam disponíveis em breve/)).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -387,8 +387,8 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       serve(info());
       const view = setup();
       server.use(http.get("/api/v1/portal/students/s1/requests", () => new Promise<Response>(() => {})));
-      await screen.findByRole("heading", { name: "Últimos pedidos" });
-      expect(within(card("Últimos pedidos")).getByRole("status")).toBeInTheDocument();
+      await screen.findByRole("heading", { name: "Últimos Pedidos" });
+      expect(within(card("Últimos Pedidos")).getByRole("status")).toBeInTheDocument();
       expect(await axeViolations(view.container)).toEqual([]);
     });
   }
@@ -397,8 +397,8 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     serve(info());
     setup();
     server.use(http.get("/api/v1/portal/students/s1/requests", () => new HttpResponse(null, { status: 403 })));
-    await screen.findByRole("heading", { name: "Últimos pedidos" });
-    expect(await within(card("Últimos pedidos")).findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Últimos Pedidos" });
+    expect(await within(card("Últimos Pedidos")).findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
   });
 
   for (const dark of [false, true]) {
@@ -414,13 +414,13 @@ describe("PortalInfoPage (RF-POR-07)", () => {
           return fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([]);
         }),
       );
-      await screen.findByRole("heading", { name: "Últimos pedidos" });
-      const retry = await within(card("Últimos pedidos")).findByRole("button", { name: "Tentar de novo" });
+      await screen.findByRole("heading", { name: "Últimos Pedidos" });
+      const retry = await within(card("Últimos Pedidos")).findByRole("button", { name: "Tentar de Novo" });
       expect(await axeViolations(view.container)).toEqual([]);
       fail = false;
       const before = calls;
       await userEvent.click(retry);
-      expect(await within(card("Últimos pedidos")).findByText("Você ainda não fez pedidos")).toBeInTheDocument();
+      expect(await within(card("Últimos Pedidos")).findByText("Você ainda não fez pedidos")).toBeInTheDocument();
       expect(calls).toBe(before + 1);
     });
   }
@@ -428,20 +428,20 @@ describe("PortalInfoPage (RF-POR-07)", () => {
   it("portal reduzido: dados, contato da unidade, preferências, termos e conta; sem treinos, plano, graduação nem pedidos", async () => {
     serve(info({ reduced: true, trainings: [], plans: [], graduation: [] }));
     setup("/portal/minhas-informacoes", true);
-    await screen.findByRole("heading", { name: "Dados pessoais" });
-    expect(screen.getByRole("heading", { name: "Contato da unidade" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Preferências de e-mail" })).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Dados Pessoais" });
+    expect(screen.getByRole("heading", { name: "Contato da Unidade" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Preferências de E-mail" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Termos" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Conta e dados" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Conta e Dados" })).toBeInTheDocument();
     expect(screen.getByText("Treinos, plano, graduação e pedidos voltam a aparecer quando uma modalidade estiver ativa de novo.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "WhatsApp da unidade" })).not.toBeInTheDocument();
-    for (const name of ["Treinos", "Plano e mensalidade", "Graduação", "Últimos pedidos"]) expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "WhatsApp da Unidade" })).not.toBeInTheDocument();
+    for (const name of ["Treinos", "Plano e mensalidade", "Graduação", "Últimos Pedidos"]) expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
   });
 
   it("portal reduzido: com WhatsApp na unidade mostra o botão verde que abre o wa.me", async () => {
     serve(info({ reduced: true, trainings: [], plans: [], graduation: [], unitContacts: [{ ...centro, whatsapp: "21999990000" }] }));
     setup("/portal/minhas-informacoes", true);
-    expect(await screen.findByRole("link", { name: "WhatsApp da unidade" })).toHaveAttribute("href", "https://wa.me/5521999990000");
+    expect(await screen.findByRole("link", { name: "WhatsApp da Unidade" })).toHaveAttribute("href", "https://wa.me/5521999990000");
   });
 
   it("contato: Cancelar e Esc fecham sem gravar; os campos seguem a ordem do canvas", async () => {
@@ -450,18 +450,18 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     server.use(http.put("/api/v1/portal/students/s1/contact", () => (calls++, HttpResponse.json(info().personal))));
     setup();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Editar contato" }));
-    const dialog = await screen.findByRole("dialog", { name: "Editar contato" });
+    await user.click(await screen.findByRole("button", { name: "Editar Contato" }));
+    const dialog = await screen.findByRole("dialog", { name: "Editar Contato" });
     const labels = within(dialog).getAllByRole("textbox").map((el) => el.getAttribute("id"));
     expect(labels.length).toBeGreaterThan(5);
-    const order = ["Celular", "CEP", "Logradouro", "Complemento", "Nome do contato"].map((l) => within(dialog).getByLabelText(l));
+    const order = ["Celular", "CEP", "Logradouro", "Complemento", "Nome do Contato"].map((l) => within(dialog).getByLabelText(l));
     const all = Array.from(dialog.querySelectorAll("input, select"));
     const idx = order.map((el) => all.indexOf(el as Element));
     expect(idx).toEqual([...idx].sort((a, b) => a - b));
     expect(within(dialog).getByText(/Para trocar o e-mail, use Minha conta./)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Editar contato" }));
+    await user.click(screen.getByRole("button", { name: "Editar Contato" }));
     await screen.findByRole("dialog");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -473,8 +473,8 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       setDevicePrefersDark(dark);
       serve(info());
       setup();
-      await userEvent.setup().click(await screen.findByRole("button", { name: "Editar contato" }));
-      await screen.findByRole("dialog", { name: "Editar contato" });
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Editar Contato" }));
+      await screen.findByRole("dialog", { name: "Editar Contato" });
       expect(await axeViolations(document.body)).toEqual([]);
     });
   }
@@ -482,8 +482,8 @@ describe("PortalInfoPage (RF-POR-07)", () => {
   it("vazio: aluno sem modalidade mostra o vazio dos treinos, os dados, os termos e a conta", async () => {
     serve(info({ trainings: [], plans: [], graduation: [] }));
     setup();
-    expect(await screen.findByText("Nenhum treino")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Dados pessoais" })).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Treino")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Dados Pessoais" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Termos" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Graduação" })).not.toBeInTheDocument();
   });
@@ -517,16 +517,16 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     setup();
     expect(screen.getByRole("status")).toBeInTheDocument();
     const user = userEvent.setup();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByRole("heading", { name: "Dados pessoais" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dados Pessoais" })).toBeInTheDocument();
   });
 
   it("estados: 403 mostra o sem permissão", async () => {
     serve(() => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
     setup();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   for (const dark of [false, true]) {

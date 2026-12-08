@@ -13,8 +13,8 @@ const ui = () => (
 describe("FileField (CA3, CA4, CA10)", () => {
   it("mostra botão e estado vazio; depois o nome do arquivo", async () => {
     render(ui());
-    expect(screen.getByRole("button", { name: "Escolher arquivo" })).toBeInTheDocument();
-    expect(screen.getByText("Nenhum arquivo escolhido")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Escolher Arquivo" })).toBeInTheDocument();
+    expect(screen.getByText("Nenhum Arquivo Escolhido")).toBeInTheDocument();
     await userEvent.upload(screen.getByLabelText("Imagem"), new File(["a"], "foto.png", { type: "image/png" }));
     expect(screen.getByText("foto.png")).toBeInTheDocument();
   });
@@ -24,7 +24,7 @@ describe("FileField (CA3, CA4, CA10)", () => {
     expect(input).toHaveAttribute("accept", "image/*");
     expect(input).toHaveAttribute("aria-describedby", "x");
     const click = vi.spyOn(input as HTMLInputElement, "click");
-    await userEvent.click(screen.getByRole("button", { name: "Escolher arquivo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Escolher Arquivo" }));
     expect(click).toHaveBeenCalled();
   });
   it("axe nos dois temas", async () => {

@@ -60,16 +60,16 @@ describe("PortalHomePage (RF-POR-02)", () => {
     view();
     expect(await screen.findByRole("heading", { name: "Olá, Bruno", level: 1 })).toBeInTheDocument();
     await screen.findByText("Vencida");
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Jiu-Jitsu", "Próximas aulas", "Avisos", "Graduação"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Jiu-Jitsu", "Próximas Aulas", "Avisos", "Graduação"]);
     expect(screen.getByText("Nova")).toBeInTheDocument();
     expect(screen.getByText("Fixado")).toBeInTheDocument();
-    expect(screen.getByText("Não lido")).toBeInTheDocument();
+    expect(screen.getByText("Não Lido")).toBeInTheDocument();
     expect(screen.getByText("25/10")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Ver todos/ })).toHaveAttribute("href", "/portal/avisos");
-    expect(screen.getByRole("link", { name: /Ver agenda/ })).toHaveAttribute("href", "/portal/agenda");
+    expect(screen.getByRole("link", { name: /Ver todos/i })).toHaveAttribute("href", "/portal/avisos");
+    expect(screen.getByRole("link", { name: /Ver agenda/i })).toHaveAttribute("href", "/portal/agenda");
     expect(screen.getByText("Faixa azul · 2 graus")).toBeInTheDocument();
     expect(screen.queryByText(/Meus pedidos/)).not.toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Ver carteirinha" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "Ver Carteirinha" })).toHaveLength(1);
   });
 
   it("CA5: dia e hora curtos, Sem aula com o motivo e a data a partir de 7 dias", async () => {
@@ -90,7 +90,7 @@ describe("PortalHomePage (RF-POR-02)", () => {
       expect(await screen.findByText("Hoje 19h30")).toBeInTheDocument();
       expect(screen.getByText("Sex 7h")).toBeInTheDocument();
       expect(screen.getByText("Qui 05/11")).toBeInTheDocument();
-      expect(screen.getByText("Sem aula")).toBeInTheDocument();
+      expect(screen.getByText("Sem Aula")).toBeInTheDocument();
       expect(screen.getByText("Motivo: Feriado")).toBeInTheDocument();
       expect(screen.getAllByText("Centro · Jiu-Jitsu")).toHaveLength(4);
     } finally {
@@ -102,21 +102,21 @@ describe("PortalHomePage (RF-POR-02)", () => {
     serve(home({ students: [{ id: "s1", name: "Ana Silva", photoUrl: null, self: true, openCents: 0 }, { id: "s2", name: "Beto Silva", photoUrl: null, self: false, openCents: 0 }], selectedStudentId: "s1" }));
     const user = userEvent.setup();
     view();
-    await waitFor(() => expect(screen.getByRole("link", { name: "Ver carteirinha" })).toHaveAttribute("href", "/portal/carteirinha?aluno=s1"));
+    await waitFor(() => expect(screen.getByRole("link", { name: "Ver Carteirinha" })).toHaveAttribute("href", "/portal/carteirinha?aluno=s1"));
     await user.click(await screen.findByRole("button", { name: /Beto Silva/ }));
-    await waitFor(() => expect(screen.getByRole("link", { name: "Ver carteirinha" })).toHaveAttribute("href", "/portal/carteirinha?aluno=s2"));
+    await waitFor(() => expect(screen.getByRole("link", { name: "Ver Carteirinha" })).toHaveAttribute("href", "/portal/carteirinha?aluno=s2"));
   });
 
   it("CA2: sem cobrança que peça ação mostra Tudo em dia, com a data do próximo vencimento quando houver", async () => {
     serve(home({ charges: { items: [], nextDueOn: "2026-11-10" } }));
     const { unmount } = view();
-    expect(await screen.findByText("Tudo em dia")).toBeInTheDocument();
+    expect(await screen.findByText("Tudo em Dia")).toBeInTheDocument();
     expect(screen.getByText("Próximo vencimento: 10/11/2026")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver financeiro" })).toHaveAttribute("href", "/portal/financeiro");
+    expect(screen.getByRole("link", { name: "Ver Financeiro" })).toHaveAttribute("href", "/portal/financeiro");
     unmount();
     serve(home({ charges: { items: [], nextDueOn: null } }));
     view();
-    expect(await screen.findByText("Tudo em dia")).toBeInTheDocument();
+    expect(await screen.findByText("Tudo em Dia")).toBeInTheDocument();
     expect(screen.queryByText(/Próximo vencimento/)).not.toBeInTheDocument();
   });
 
@@ -140,7 +140,7 @@ describe("PortalHomePage (RF-POR-02)", () => {
       }),
     );
     view();
-    expect(await screen.findByText("Sem aula")).toBeInTheDocument();
+    expect(await screen.findByText("Sem Aula")).toBeInTheDocument();
     expect(screen.getByText("Motivo: Feriado")).toBeInTheDocument();
     expect(screen.getByText("Alterada")).toBeInTheDocument();
     expect(screen.getByText("Avulsa")).toBeInTheDocument();
@@ -156,21 +156,21 @@ describe("PortalHomePage (RF-POR-02)", () => {
     );
     const user = userEvent.setup();
     const { unmount } = view();
-    await user.click(await screen.findByRole("button", { name: /Modalidade e unidade/ }));
+    await user.click(await screen.findByRole("button", { name: /Modalidade e unidade/i }));
     expect(screen.getByRole("option", { name: "Judô · Norte" })).toBeInTheDocument();
     expect(screen.getByText("Faixa amarela · 0 grau")).toBeInTheDocument();
     expect(screen.getByText("Também em aberto: R$ 150,00")).toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: "Jiu-Jitsu · Centro" }));
     expect(screen.queryByText(/Também em aberto/)).not.toBeInTheDocument();
     expect(screen.queryByText("Judô Adulto")).not.toBeInTheDocument();
-    expect(screen.queryByText("Faixa amarela · 0 grau")).not.toBeInTheDocument();
-    expect(screen.getByText("Faixa azul · 2 graus")).toBeInTheDocument();
+    expect(screen.queryByText("Faixa amarela · 0 Grau")).not.toBeInTheDocument();
+    expect(screen.getByText(/^Faixa azul · 2 Graus$/i)).toBeInTheDocument();
     unmount();
 
     serve(home());
     view();
     await screen.findByText("Vencida");
-    expect(screen.queryByRole("button", { name: /Modalidade e unidade/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Modalidade e unidade/i })).not.toBeInTheDocument();
   });
 
   it("CA9: nada de presença, frequência nem progresso na tela", async () => {
@@ -198,7 +198,7 @@ describe("PortalHomePage (RF-POR-02)", () => {
     );
     const user = userEvent.setup();
     const { unmount } = view();
-    const strip = await screen.findByRole("region", { name: "Alunos da família" });
+    const strip = await screen.findByRole("region", { name: "Alunos da Família" });
     expect(within(strip).getByRole("button", { name: /^Você/ })).toHaveAttribute("aria-pressed", "true");
     expect(within(strip).getByText("Em aberto na família R$ 150,00")).toBeInTheDocument();
     expect(within(strip).getByText("R$ 100,00 vencendo")).toBeInTheDocument();
@@ -206,17 +206,17 @@ describe("PortalHomePage (RF-POR-02)", () => {
     expect(await screen.findByText("Mensalidade da Bia")).toBeInTheDocument();
     expect(seen).toEqual([null, "s2"]);
     expect(screen.getByRole("button", { name: /^Bia Silva/ })).toHaveAttribute("aria-pressed", "true");
-    await user.click(screen.getByRole("button", { name: /Toda a família/ }));
-    expect(screen.getByRole("button", { name: /Toda a família/ })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: /Toda a família/i }));
+    expect(screen.getByRole("button", { name: /Toda a família/i })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("Mensalidade da Bia")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver financeiro da família" })).toHaveAttribute("href", "/portal/financeiro?visao=familia");
+    expect(screen.getByRole("link", { name: "Ver Financeiro da Família" })).toHaveAttribute("href", "/portal/financeiro?visao=familia");
     expect(seen).toEqual([null, "s2"]);
     unmount();
 
     serve(home());
     view();
     await screen.findByText("Vencida");
-    expect(screen.queryByRole("region", { name: "Alunos da família" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Alunos da Família" })).not.toBeInTheDocument();
   });
 
   it("CA12: portal reduzido não tem Início e vai ao Financeiro", async () => {
@@ -232,16 +232,16 @@ describe("PortalHomePage (RF-POR-02)", () => {
     const user = userEvent.setup();
     const { unmount } = view();
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByText("Nenhuma aula por enquanto")).toBeInTheDocument();
-    expect(screen.getByText("Nenhum aviso novo")).toBeInTheDocument();
-    expect(screen.getByText("Nenhuma faixa registrada")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
+    expect(await screen.findByText("Nenhuma Aula por Enquanto")).toBeInTheDocument();
+    expect(screen.getByText("Nenhum Aviso Novo")).toBeInTheDocument();
+    expect(screen.getByText("Nenhuma Faixa Registrada")).toBeInTheDocument();
     expect(calls).toBe(2);
     unmount();
 
     serve(() => new HttpResponse(null, { status: 403 }));
     view();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   for (const dark of [false, true]) {

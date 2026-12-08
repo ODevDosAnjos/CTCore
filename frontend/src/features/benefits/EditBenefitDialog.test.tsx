@@ -57,13 +57,13 @@ describe("janela Editar benefício (RF-BEN-03, RN-BEN-03)", () => {
   it("#654 CA13: vem preenchida, com aluno, unidade, modalidade e plano só para leitura; salvar chama PUT, avisa e recarrega", async () => {
     const user = userEvent.setup();
     setup();
-    const dialog = screen.getByRole("dialog", { name: "Editar benefício" });
+    const dialog = screen.getByRole("dialog", { name: "Editar Benefício" });
     expect(within(dialog).getByText("Marina Teixeira")).toBeInTheDocument();
     expect(within(dialog).getByText("Tijuca")).toBeInTheDocument();
     expect(within(dialog).getByText("Kids 2x · R$ 150,00")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Percentual")).toHaveValue("30");
     expect(within(dialog).getByRole("combobox", { name: /Motivo/ })).toHaveValue("FAMILY");
-    await user.click(screen.getByRole("radio", { name: /Desconto em reais/ }));
+    await user.click(screen.getByRole("radio", { name: /Desconto em reais/i }));
     await user.type(screen.getByLabelText("Valor"), "5000");
     await pickReason(user, screen, "PROMOTION");
     expect(await screen.findByText("Benefício: desconto de R$ 50,00")).toBeInTheDocument();
@@ -91,7 +91,7 @@ describe("janela Editar benefício (RF-BEN-03, RN-BEN-03)", () => {
     const view = setup(() => HttpResponse.json({ code: "CONFLICT" }, { status: 409 }));
     await screen.findByText("Nova mensalidade: R$ 105,00");
     await user.click(save());
-    expect(await screen.findByText("Outra pessoa encerrou este benefício. Nada foi alterado.")).toBeInTheDocument();
+    expect(await screen.findByText("Outra pessoa encerrou este benefício. Nada foi salvo.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     view.unmount();
     setup(() => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "validUntil", message: "validade no passado" }] }, { status: 400 }));
@@ -104,14 +104,14 @@ describe("janela Editar benefício (RF-BEN-03, RN-BEN-03)", () => {
   it("#654 CA12: Encerrar benefício troca pela janela de encerrar (sem janela sobre janela) e Voltar reabre a edição", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole("button", { name: "Encerrar benefício" }));
-    const end = await screen.findByRole("dialog", { name: "Encerrar benefício" });
-    expect(screen.queryByRole("dialog", { name: "Editar benefício" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Encerrar Benefício" }));
+    const end = await screen.findByRole("dialog", { name: "Encerrar Benefício" });
+    expect(screen.queryByRole("dialog", { name: "Editar Benefício" })).toBeNull();
     expect(within(end).getByRole("combobox", { name: /Motivo/ })).toBeInTheDocument();
     expect(within(end).getByText(/A próxima cobrança gerada \(nov\/2026\) volta a R\$ 150,00/)).toBeInTheDocument();
     await user.click(within(end).getByRole("button", { name: "Voltar" }));
-    expect(await screen.findByRole("dialog", { name: "Editar benefício" })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Encerrar benefício" })).toBeNull();
+    expect(await screen.findByRole("dialog", { name: "Editar Benefício" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Encerrar Benefício" })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });
 

@@ -88,6 +88,7 @@ export function PlanInspectDrawer({
           disabled={loaded.status !== "ready"}
           loading={busy}
           onClick={() => void reactivate()}
+          aria-label={t(`${k}reactivateLabel`)}
         >
           {t(`${k}reactivate`)}
         </Button>

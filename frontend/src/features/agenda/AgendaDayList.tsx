@@ -40,7 +40,7 @@ export function AgendaDayList({ data, day, onStep, teacherView, onNew }: { data:
         </ul>
       )}
       {onNew && (
-        <Button className="min-h-11" onClick={onNew}>
+        <Button className="min-h-11" onClick={onNew} aria-label={t("agenda.new.openLabel")}>
           <Plus aria-hidden="true" />
           {t("agenda.new.open")}
         </Button>

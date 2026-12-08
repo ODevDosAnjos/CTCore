@@ -33,6 +33,7 @@ export function RefuseRequestDialog({ request, onClose, onDone }: Props) {
       effect={closure ? t(`${k}closureSubtitle`, { student: request.studentName, modality, date: formatDate(request.createdAt).slice(0, 5), expires: request.expiresAt.slice(8, 10) + "/" + request.expiresAt.slice(5, 7) }) : undefined}
       state="ready"
       submitLabel={t(closure ? `${k}closureSubmit` : `${k}submit`)}
+      submitAriaLabel={closure ? undefined : t(`${k}submitLabel`)}
       canSubmit={reasonValid(reason)}
       summary={summary}
       reason={{ label: t(`${k}reason`), value: reason, onChange: setReason, context: "REFUSE_REQUEST" }}

@@ -26,7 +26,7 @@ final class ReceiptPdf {
             String method, OffsetDateTime paidAt, String studentName, String payerName, String payerCpf, String reference) {}
 
     static final String NOT_INVOICE = "Este recibo não é nota fiscal.";
-    private static final Map<String, String> METHODS = Map.of("CASH", "Dinheiro", "PIX_KEY", "Pix na chave", "CARD_MACHINE", "Cartão na maquininha", "TRANSFER", "Transferência");
+    private static final Map<String, String> METHODS = Map.of("CASH", "Dinheiro", "PIX_KEY", "Pix na Chave", "CARD_MACHINE", "Cartão na Maquininha", "TRANSFER", "Transferência");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm", Locale.of("pt", "BR"));
     private static final float LEFT = 50;
     private static final float WIDTH = PDRectangle.A4.getWidth() - 2 * LEFT;
@@ -72,8 +72,8 @@ final class ReceiptPdf {
                 y -= 8;
                 String payerLine = d.payerCpf() == null ? d.payerName() : d.payerName() + " · CPF " + (fullCpf ? cpf(d.payerCpf()) : maskedCpf(d.payerCpf()));
                 String[][] rows = {{"Pago por", payerLine}, {"Aluno", d.studentName()}, {"Referente a", d.reference()}, {"Valor", money(d.amountCents())},
-                    {"Taxa repassada", money(d.feePassedCents())}, {"Meio", METHODS.getOrDefault(d.method(), d.method())},
-                    {"Data e hora", WHEN.format(d.paidAt().atZoneSameInstant(ZoneId.of(d.timezone())))}};
+                    {"Taxa Repassada", money(d.feePassedCents())}, {"Meio", METHODS.getOrDefault(d.method(), d.method())},
+                    {"Data e Hora", WHEN.format(d.paidAt().atZoneSameInstant(ZoneId.of(d.timezone())))}};
                 for (String[] r : rows) y = line(out, regular, 11, y, r[0] + ": " + r[1]);
                 y -= 18;
                 y = line(out, bold, 11, y, NOT_INVOICE);

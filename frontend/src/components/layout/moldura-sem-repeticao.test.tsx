@@ -36,12 +36,12 @@ function setup(role: string) {
 }
 
 const FUNCOES = {
-  tema: /^Usar tema (escuro|claro)$|^Tema escuro$/,
-  sair: /^Sair da conta$/,
-  conta: /^Minha conta$/,
-  trocar: /^Trocar academia ou área$/,
-  notificacoes: /^(Notificações|Avisos)(,| \d|$)/,
-  recolher: /^(Recolher|Expandir) menu$/,
+  tema: /^Usar tema (escuro|claro)$|^Tema escuro$/i,
+  sair: /^Sair da conta$/i,
+  conta: /^Minha conta$/i,
+  trocar: /^Trocar academia ou área$/i,
+  notificacoes: /^(Notificações|Avisos)(,| \d|$)/i,
+  recolher: /^(Recolher|Expandir) menu$/i,
 };
 const CONTROLES = ["button", "menuitem", "link", "switch"] as const;
 const quantos = (re: RegExp) => CONTROLES.flatMap((r) => screen.queryAllByRole(r, { name: re, hidden: true })).length;
@@ -53,11 +53,11 @@ describe("moldura sem repetição (issue 786 CA8)", () => {
   it("gestão: fechada, com o menu do avatar aberto e com o menu do celular aberto", async () => {
     const user = userEvent.setup();
     const { unmount } = setup("ADMINISTRATOR");
-    await screen.findByRole("button", { name: /Menu da conta/ });
+    await screen.findByRole("button", { name: /Menu da conta/i });
     expectNoMaximoUma();
     expect(quantos(FUNCOES.recolher)).toBe(1);
     expect(quantos(FUNCOES.tema) + quantos(FUNCOES.sair) + quantos(FUNCOES.conta) + quantos(FUNCOES.trocar)).toBe(0);
-    await user.click(screen.getByRole("button", { name: /Menu da conta/ }));
+    await user.click(screen.getByRole("button", { name: /Menu da conta/i }));
     expectNoMaximoUma();
     for (const re of [FUNCOES.tema, FUNCOES.sair, FUNCOES.conta, FUNCOES.trocar]) expect(quantos(re)).toBe(1);
     await user.keyboard("{Escape}");
@@ -70,11 +70,11 @@ describe("moldura sem repetição (issue 786 CA8)", () => {
   it("portal: sem sino na barra; Avisos só como aba; Tema, Sair, Minha conta e Trocar só no menu do avatar", async () => {
     const user = userEvent.setup();
     setup("STUDENT");
-    await screen.findByRole("button", { name: /Menu da conta/ });
+    await screen.findByRole("button", { name: /Menu da conta/i });
     // Avisos: a aba da barra e a de baixo são a mesma função em duas larguras (uma delas fica oculta pelo CSS).
     expect(screen.queryAllByRole("link", { name: /^Avisos/, hidden: true }).every((a) => a.closest("nav"))).toBe(true);
     expect(quantos(FUNCOES.tema) + quantos(FUNCOES.sair) + quantos(FUNCOES.conta) + quantos(FUNCOES.trocar)).toBe(0);
-    await user.click(screen.getByRole("button", { name: /Menu da conta/ }));
+    await user.click(screen.getByRole("button", { name: /Menu da conta/i }));
     for (const re of [FUNCOES.tema, FUNCOES.sair, FUNCOES.conta, FUNCOES.trocar]) expect(quantos(re)).toBe(1);
     expect(screen.queryByRole("contentinfo")).toBeNull();
   });

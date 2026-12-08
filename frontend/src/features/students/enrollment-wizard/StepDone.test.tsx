@@ -40,11 +40,11 @@ function setup(r: EnrollmentConcluded, payNow = false, collections = "FULL") {
 describe("StepDone (CA19, CA20)", () => {
   it("mostra título, turma, convite com validade e os dois cartões", async () => {
     const { onBack, onRecord } = setup(result("SENT"));
-    expect(screen.getByRole("heading", { name: "Ana Souza está matriculado" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Ana Souza está matriculado$/i })).toBeInTheDocument();
     expect(screen.getByText(/Ativo desde hoje na turma Jiu-Jitsu Adulto\. O convite do portal foi enviado para ana@aluno\.example \(vale 7 dias\)\./)).toBeInTheDocument();
     expect(screen.getByText("A cobrança de R$ 230,00 já está no portal com Pix, cartão e boleto.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Pronto, voltar aos alunos" }));
-    await userEvent.click(screen.getByRole("button", { name: "Abrir ficha de Ana Souza" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Pronto, Voltar aos Alunos$/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^Abrir Ficha de Ana Souza$/i }));
     expect(onBack).toHaveBeenCalled();
     expect(onRecord).toHaveBeenCalled();
   });
@@ -57,13 +57,13 @@ describe("StepDone (CA19, CA20)", () => {
 
   it("payNow abre a janela da primeira cobrança sozinho", async () => {
     setup(result("MINOR"), true);
-    expect(await screen.findByRole("dialog", { name: "Registrar pagamento" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i })).toBeInTheDocument();
   });
 
   it("sem COLLECTIONS completo não oferece o botão", async () => {
     setup(result("MINOR"), true, "NONE");
-    expect(await screen.findByText(/não tem permissão para registrar pagamentos/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Registrar pagamento" })).toBeNull();
+    expect(await screen.findByText(/Sem permissão para registrar pagamentos/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 

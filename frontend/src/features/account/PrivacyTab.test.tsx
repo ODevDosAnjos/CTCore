@@ -25,7 +25,7 @@ async function setup() {
     </ThemeProvider>,
   );
 }
-const button = () => screen.getByRole("button", { name: "Baixar meus dados" });
+const button = () => screen.getByRole("button", { name: "Baixar Meus Dados" });
 
 // issue 764, CA10 e CA11
 describe("PrivacyTab: Baixar meus dados", () => {
@@ -76,7 +76,7 @@ describe("PrivacyTab: Baixar meus dados", () => {
     server.use(http.get(URL_EXPORT, () => new HttpResponse(null, { status: 403 })));
     await setup();
     await userEvent.setup().click(button());
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     expect(saved).toEqual([]);
   });
 

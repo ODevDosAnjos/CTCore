@@ -20,7 +20,7 @@ describe("avisos da turma (RF-MAT-02, #68)", () => {
   it("CA13 (item 659): mostra só o aviso de capacidade; a faixa etária não vira aviso (ela bloqueia na lista)", async () => {
     server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: range, ageOutOfRange: true, capacity: 2, activeStudents: 2, overCapacity: true })));
     view();
-    expect(await screen.findByText("Turma acima da capacidade com esta matrícula: 3 de 2. Você pode seguir; a capacidade só avisa.")).toBeInTheDocument();
+    expect(await screen.findByText("Com esta matrícula, a turma fica com 3 de 2.")).toBeInTheDocument();
     expect(screen.queryByText(/fora da faixa etária/)).toBeNull();
     expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
@@ -44,14 +44,14 @@ describe("avisos da turma (RF-MAT-02, #68)", () => {
     server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: range, ageOutOfRange: false, capacity: 1, activeStudents: 1, overCapacity: true })));
     server.use(http.get(URL, () => HttpResponse.json({}, { status: 500 }), { once: true }));
     view();
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByText(/acima da capacidade/)).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /^Tentar de Novo$/i }));
+    expect(await screen.findByText(/a turma fica com/i)).toBeInTheDocument();
   });
 
   it("CA9: sem permissão mostra o estado padrão", async () => {
     server.use(http.get(URL, () => HttpResponse.json({}, { status: 403 })));
     view();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([
@@ -61,7 +61,7 @@ describe("avisos da turma (RF-MAT-02, #68)", () => {
     setDevicePrefersDark(dark);
     server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: range, ageOutOfRange: true, capacity: 2, activeStudents: 2, overCapacity: true })));
     const { container } = view();
-    await screen.findByText(/acima da capacidade/);
+    await screen.findByText(/a turma fica com/i);
     expect(await axeViolations(container)).toEqual([]);
   });
 });

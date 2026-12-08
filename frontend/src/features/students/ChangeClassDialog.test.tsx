@@ -37,12 +37,12 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
   it("o motivo curto (menos de 3 caracteres) mantém o botão desabilitado; sem motivo não envia reason", async () => {
     const user = userEvent.setup();
     setup();
-    await user.selectOptions(await screen.findByLabelText("Nova turma principal"), "k3");
+    await user.selectOptions(await screen.findByLabelText("Nova Turma Principal"), "k3");
     const submit = screen.getByRole("button", { name: "Trocar turma" });
     expect(submit).toBeEnabled();
     await pickReason(user, screen, "OTHER", "ab");
     expect(submit).toBeDisabled();
-    await user.selectOptions(screen.getByLabelText("Motivo (opcional)"), "");
+    await user.selectOptions(screen.getByLabelText("Motivo (Opcional)"), "");
     await user.click(submit);
     await waitFor(() => expect(bodies).toEqual([{ primaryClassId: "k3", otherClassIds: ["k2"] }]));
   });
@@ -52,13 +52,13 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
     setup();
     expect(await screen.findByText("A troca vale agora: o aluno aparece na nova turma a partir da próxima aula.")).toBeInTheDocument();
     expect(screen.getByText("Plano e mensalidade não mudam.")).toBeInTheDocument();
-    expect(screen.getByText("Turma principal atual").nextElementSibling).toHaveTextContent("Turma Manhã");
+    expect(screen.getByText("Turma Principal Atual").nextElementSibling).toHaveTextContent("Turma Manhã");
     const submit = screen.getByRole("button", { name: "Trocar turma" });
     expect(submit).toBeDisabled();
     expect(screen.getByRole("option", { name: "Turma Tarde (Qua 15h) · 18 de 25" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /Turma Manhã/ })).toBeNull();
     expect(screen.getByText("O aluno pode treinar também nesses horários")).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Nova turma principal"), "k3");
+    await user.selectOptions(screen.getByLabelText("Nova Turma Principal"), "k3");
     await user.click(screen.getByRole("checkbox", { name: "Turma Manhã" }));
     await user.click(screen.getByRole("checkbox", { name: "Turma Noite" }));
     await pickReason(user, screen, "OTHER", "Mudou o horário de trabalho");
@@ -75,13 +75,13 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
       </ThemeProvider>,
     );
     server.use(...choiceRoutes());
-    expect(await screen.findByLabelText("Nova turma principal")).toHaveValue("k3");
+    expect(await screen.findByLabelText("Nova Turma Principal")).toHaveValue("k3");
   });
 
   it("mostra o 422 do servidor no campo e não fecha", async () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json({ code: "UNPROCESSABLE", fields: [{ field: "primaryClassId", message: "turma inativa" }] }, { status: 422 }));
-    await user.selectOptions(await screen.findByLabelText("Nova turma principal"), "k3");
+    await user.selectOptions(await screen.findByLabelText("Nova Turma Principal"), "k3");
     await user.click(screen.getByRole("button", { name: "Trocar turma" }));
     expect(await screen.findByText("turma inativa")).toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
@@ -91,7 +91,7 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
   it("403 do servidor aparece no alto, sem fechar", async () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    await user.selectOptions(await screen.findByLabelText("Nova turma principal"), "k3");
+    await user.selectOptions(await screen.findByLabelText("Nova Turma Principal"), "k3");
     await user.click(screen.getByRole("button", { name: "Trocar turma" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Você não tem permissão para alterar esta modalidade.");
     expect(onClose).not.toHaveBeenCalled();
@@ -100,11 +100,11 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
   it("falha ao carregar as turmas pede nova tentativa; 403 mostra o estado sem permissão", async () => {
     server.use(http.get("/api/v1/classes", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     const first = render(dialog());
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
     first.unmount();
     server.use(http.get("/api/v1/classes", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
     render(dialog());
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([
@@ -114,7 +114,7 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     setup();
-    await screen.findByLabelText("Nova turma principal");
+    await screen.findByLabelText("Nova Turma Principal");
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });

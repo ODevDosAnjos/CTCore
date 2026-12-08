@@ -16,16 +16,16 @@ test("@critical Coordenador convida um Administrador e desativa outro", async ({
   await invite.getByLabel(/^Nome/).fill("Fabio");
   await invite.getByLabel(/^E-mail/).fill("fabio@exemplo.com");
   await invite.getByRole("checkbox", { name: "Unidade Centro" }).check();
-  await invite.getByRole("button", { name: "Enviar convite" }).click();
+  await invite.getByRole("button", { name: "Enviar Convite" }).click();
   const fabio = page.getByRole("row").filter({ hasText: "fabio@exemplo.com" });
-  await expect(fabio.getByText("Convite enviado")).toBeVisible();
+  await expect(fabio.getByText("Convite Enviado")).toBeVisible();
 
   await page.getByRole("row").filter({ hasText: "Bruno" }).getByRole("button", { name: /^Ações de/ }).click();
   await page.getByRole("menuitem", { name: "Desativar" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Desativar" }).click();
   await expect(dialog.getByText("Estas unidades ficariam sem Administrador ativo:")).toBeVisible();
-  await dialog.getByRole("button", { name: "Nomear a mim mesmo" }).click();
+  await dialog.getByRole("button", { name: "Nomear a Mim Mesmo" }).click();
   await expect(page.getByTestId("toast-live").getByText("Administrador desativado.")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Bruno" })).toHaveCount(0);
 });

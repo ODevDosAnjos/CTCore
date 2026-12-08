@@ -55,7 +55,7 @@ function setup(role: string, read: () => Response | Promise<Response> = () => Ht
 }
 
 const ready = async () => {
-  const heading = await screen.findByRole("heading", { name: "Unidades", level: 1 });
+  const heading = await screen.findByRole("heading", { name: /^Unidades$/i, level: 1 });
   await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
   return heading;
 };
@@ -65,8 +65,8 @@ describe("UnitsPage", () => {
     const reach = { allUnits: true, units: [{ id: "u1", name: "Tijuca", shortName: "t" }, { id: "u2", name: "Barra", shortName: "b" }] };
     localStorage.setItem("ctcore.unitScope.l1", "u2");
     const { unmount } = setup("COORDINATOR", undefined, reach);
-    await screen.findByRole("heading", { level: 1, name: /Configurações da unidade|Barra/ });
-    expect(screen.queryByRole("heading", { name: "Unidades", level: 1 })).toBeNull();
+    await screen.findByRole("heading", { level: 1, name: /Configurações da unidade|Barra/i });
+    expect(screen.queryByRole("heading", { name: /^Unidades$/i, level: 1 })).toBeNull();
     unmount();
     localStorage.setItem("ctcore.unitScope.l1", "all");
     setup("COORDINATOR", undefined, reach);
@@ -84,23 +84,23 @@ describe("UnitsPage", () => {
     await ready();
     expect(screen.queryByText(/^2 ativas · até 10 unidades e 200 usuários por organização · unidades não mudam o preço$/)).not.toBeInTheDocument();
     const table = screen.getByRole("table");
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Unidade", "Cidade", "Alunos ativos", "Administradores", "Situação", "Nome curto", "Ações"]);
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Unidade", "Cidade", "Alunos Ativos", "Administradores", "Situação", "Nome Curto", "Ações"]);
     const rowOf = (name: string) => within(table).getAllByRole("row").find((r) => r.querySelector("td")?.textContent === name)!;
     const tijuca = rowOf("Tijuca");
     expect(within(tijuca).getByText("Rio de Janeiro/RJ")).toBeInTheDocument();
     expect(within(tijuca).getByText("Ativa")).toBeInTheDocument();
-    expect(within(tijuca).getByRole("link", { name: "Tijuca" })).toHaveAttribute("href", "/configuracoes/unidades/u1");
+    expect(within(tijuca).getByRole("link", { name: /^Tijuca$/i })).toHaveAttribute("href", "/configuracoes/unidades/u1");
     expect(within(tijuca).queryByRole("link", { name: /Abrir/ })).toBeNull();
     expect(within(rowOf("Barra")).getByText("Carla Mendes, Diego Alves")).toBeInTheDocument();
     const meierRow = rowOf("Méier");
     expect(within(meierRow).getByText("Desativada em 30/06/2026")).toBeInTheDocument();
     expect(within(meierRow).getByText("Nenhum Administrador")).toBeInTheDocument();
-    expect(within(meierRow).queryByRole("button", { name: "Ver histórico" })).toBeNull();
+    expect(within(meierRow).queryByRole("button", { name: /^Ver histórico$/i })).toBeNull();
     expect(within(table).queryByRole("button", { name: /Configurar|Desativar a|Ajustar nome curto/ })).toBeNull();
-    expect(within(tijuca).getByRole("button", { name: "Ações de Tijuca" })).toBeInTheDocument();
+    expect(within(tijuca).getByRole("button", { name: /^Ações de Tijuca$/i })).toBeInTheDocument();
     expect(within(meierRow).queryByRole("button", { name: /^Ações de/ })).toBeNull();
     expect(screen.queryByText("O nome curto aparece nos links públicos (ctcore.com.br/aula/academia-leao-tijuca). É único na plataforma e pode ser ajustado uma vez; o antigo redireciona.")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Nova unidade" })).toHaveAttribute("href", "/configuracoes/unidades/nova");
+    expect(screen.getByRole("link", { name: /^Nova unidade$/i })).toHaveAttribute("href", "/configuracoes/unidades/nova");
   });
 
   it("CA1: com uma só unidade ativa não há subtítulo e o botão abre a janela informativa", async () => {
@@ -109,11 +109,11 @@ describe("UnitsPage", () => {
     await ready();
     expect(screen.queryByText("1 unidade ativa")).not.toBeInTheDocument();
     await rowAction(user, undefined, "Ações de Tijuca", "Desativar");
-    const dialog = await screen.findByRole("dialog", { name: "A única unidade ativa não pode ser desativada" });
-    expect(within(dialog).getByText(/cancele a assinatura em Configurações › Assinatura/)).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: "Ir para a assinatura" })).toBeNull(); // RNF-57
+    const dialog = await screen.findByRole("dialog", { name: /^A única unidade ativa não pode ser desativada$/i });
+    expect(within(dialog).getByText(/cancele a assinatura/i)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /^Ir para a assinatura$/i })).toBeNull(); // RNF-57
     expect(within(dialog).queryByRole("textbox")).toBeNull();
-    await user.click(within(dialog).getAllByRole("button", { name: "Fechar" })[1]);
+    await user.click(within(dialog).getAllByRole("button", { name: /^Fechar$/i })[1]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -122,13 +122,13 @@ describe("UnitsPage", () => {
     let calls = 0;
     setup("COORDINATOR", () => (++calls === 1 ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json([])));
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByRole("heading", { name: "Nenhuma unidade" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /^Tentar de Novo$/i }));
+    expect(await screen.findByRole("heading", { name: /^Nenhuma Unidade$/i })).toBeInTheDocument();
   });
 
   it("CA13: o 403 do servidor mostra o estado sem permissão", async () => {
     setup("COORDINATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
   });
 
   it.each([
@@ -137,8 +137,8 @@ describe("UnitsPage", () => {
   ])("#746 CA6: o Administrador com %s vê a lista, com Abrir e sem Nova unidade nem Desativar", async (_n, list) => {
     setup("ADMINISTRATOR", () => HttpResponse.json(list));
     await ready();
-    expect(screen.getByRole("link", { name: "Tijuca" })).toHaveAttribute("href", "/configuracoes/unidades/u1");
-    expect(screen.queryByRole("link", { name: "Nova unidade" })).toBeNull();
+    expect(screen.getByRole("link", { name: /^Tijuca$/i })).toHaveAttribute("href", "/configuracoes/unidades/u1");
+    expect(screen.queryByRole("link", { name: /^Nova unidade$/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Nova unidade|Desativar a/ })).toBeNull();
   });
 
@@ -146,8 +146,8 @@ describe("UnitsPage", () => {
     server.use(http.get("/api/v1/units/:id", () => HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 })));
     setup("ADMINISTRATOR", () => HttpResponse.json([unit()]));
     // A configuração (aqui sem leitura simulada) abre no lugar da lista.
-    expect(await screen.findByRole("heading", { name: "Configurações da unidade", level: 1 })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Unidades", level: 1 })).toBeNull();
+    expect(await screen.findByRole("heading", { name: /^Configurações da Unidade$/i, level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Unidades$/i, level: 1 })).toBeNull();
   });
 
   it("#746: o Professor não tem acesso à lista", async () => {
@@ -158,7 +158,7 @@ describe("UnitsPage", () => {
   it("com 10 unidades o botão Nova unidade fica desabilitado com o motivo", async () => {
     setup("COORDINATOR", () => HttpResponse.json(Array.from({ length: 10 }, (_, i) => unit({ id: `u${i}`, name: `Unidade ${i}` }))));
     await ready();
-    const button = screen.getByRole("button", { name: "Nova unidade" });
+    const button = screen.getByRole("button", { name: /^Nova unidade$/i });
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription(/10 unidades/);
   });

@@ -90,7 +90,7 @@ export const casos: Caso[] = [
   { nome: "portal-avisos", rota: "/portal/avisos", perfil: aluno, avisosCanvas: true },
   { nome: "portal-aviso-aberto", rota: "/portal/avisos?aviso=00000000-0000-0000-0000-0000000007d2", perfil: aluno, avisosCanvas: true },
   { nome: "portal-financeiro", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }] },
-  { nome: "portal-pix-chave", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Enviar comprovante de Pix" }], aguardar: "[role=dialog] button[aria-label='Copiar chave'], [role=dialog] button:has-text('Copiar chave')" },
+  { nome: "portal-pix-chave", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Enviar comprovante de Pix" }], aguardar: "[role=dialog] button[aria-label='Copiar chave' i], [role=dialog] button:has-text('Copiar chave')" },
   { nome: "portal-informacoes", rota: "/portal/minhas-informacoes", perfil: aluno, informacoesCanvas: true },
   { nome: "portal-informacoes-aviso", rota: "/portal/minhas-informacoes", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Preferências de e-mail", seExistir: true }, { clicar: "Comunicados da academia", papel: "switch" }] }, // #778: o aviso de sucesso aberto depois de desligar os comunicados por e-mail (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "portal-carteirinha", rota: "/portal/carteirinha", perfil: aluno },
@@ -123,9 +123,10 @@ export const casos: Caso[] = [
   { nome: "pedidos", rota: "/pedidos", perfil: ana },
   { nome: "pedido-recusar", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }] }, // #471: primeira linha (troca de turma)
   // #661: Aprovar abre o fluxo já preenchido numa janela sobre a lista (turma, plano e o assistente da nova modalidade).
-  { nome: "pedido-aprovar-turma", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Troca de turma" }, { clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
-  { nome: "pedido-aprovar-plano", rota: "/pedidos", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Troca de plano" }, { clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
-  { nome: "pedido-aprovar-modalidade", rota: "/pedidos", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Nova modalidade" }, { clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
+  // o filtro vai no endereço: clicando no chip, o menu abria a linha da lista ainda sem filtro
+  { nome: "pedido-aprovar-turma", rota: "/pedidos?kind=CLASS_CHANGE", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
+  { nome: "pedido-aprovar-plano", rota: "/pedidos?kind=PLAN_CHANGE", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
+  { nome: "pedido-aprovar-modalidade", rota: "/pedidos?kind=NEW_MODALITY", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
   { nome: "pedidos-aviso", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   // Comunicados (#491): lista, formulário, janelas de cancelar e da organização inteira, faixa do limite e os dois de celular (390 px)
   { nome: "comunicados", rota: "/comunicados", perfil: ana, comunicadosCanvas: "lista" },

@@ -40,7 +40,7 @@ function setup(opts: { post?: () => Response | Promise<Response>; modalities?: R
 
 const fill = async (user: ReturnType<typeof userEvent.setup>, description = "Kimono A2") => {
   await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "mar");
-  await user.click(await screen.findByRole("button", { name: "Maria Lima" }));
+  await user.click(await screen.findByRole("button", { name: /^Maria Lima$/i }));
   await screen.findByText("Unidade: Centro");
   await user.type(screen.getByLabelText(/Descrição/), description);
   await user.type(screen.getByLabelText(/Valor/), "25000");
@@ -53,7 +53,7 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     setup({ post: async () => (await gate, HttpResponse.json(created, { status: 201 })) });
-    const submit = screen.getByRole("button", { name: "Criar cobrança" });
+    const submit = screen.getByRole("button", { name: /^Criar cobrança$/i });
     expect(submit).toBeDisabled();
     await fill(user);
     expect(submit).toBeEnabled();
@@ -92,7 +92,7 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     const user = userEvent.setup();
     setup();
     await fill(user);
-    const submit = screen.getByRole("button", { name: "Criar cobrança" });
+    const submit = screen.getByRole("button", { name: /^Criar cobrança$/i });
     expect(submit).toBeEnabled();
     const value = screen.getByLabelText(/Valor/);
     await user.clear(value);
@@ -116,13 +116,13 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     const user = userEvent.setup();
     setup({ modalities: [modalityRow(), modalityRow({ id: "m2", unit: { id: "u2", name: "Norte" } })] });
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "mar");
-    await user.click(await screen.findByRole("button", { name: "Maria Lima" }));
+    await user.click(await screen.findByRole("button", { name: /^Maria Lima$/i }));
     await user.type(await screen.findByLabelText(/Descrição/), "Exame");
     await user.type(screen.getByLabelText(/Valor/), "5000");
     fireEvent.change(screen.getByLabelText(/Vencimento/), { target: { value: DUE } });
-    expect(screen.getByRole("button", { name: "Criar cobrança" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Criar cobrança$/i })).toBeDisabled();
     await user.selectOptions(screen.getByLabelText("Unidade"), "u2");
-    await user.click(screen.getByRole("button", { name: "Criar cobrança" }));
+    await user.click(screen.getByRole("button", { name: /^Criar cobrança$/i }));
     await waitFor(() => expect(sent[0]?.body).toMatchObject({ unitId: "u2", amountCents: 5000 }));
   });
 
@@ -133,18 +133,18 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     expect(screen.getByLabelText(/Descrição/)).toHaveValue("x".repeat(80));
     expect(screen.getByText("80 de 80 caracteres · aparece no portal e no recibo")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Vencimento/), { target: { value: "2000-01-01" } });
-    expect(screen.getByRole("button", { name: "Criar cobrança" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Criar cobrança$/i })).toBeDisabled();
   });
 
   it.each([
-    [422, "O aluno precisa ter matrícula na unidade"],
-    [404, "O aluno ou a unidade não existe"],
-    [409, "Este pedido já foi usado com outros dados"],
+    [422, "O aluno precisa de matrícula na unidade"],
+    [404, "Aluno ou unidade fora do seu alcance"],
+    [409, "Feche a janela e abra de novo"],
   ])("erro %s aparece em texto, a janela continua aberta e os dados ficam", async (status, text) => {
     const user = userEvent.setup();
     setup({ post: () => HttpResponse.json({ code: "X" }, { status }) });
     await fill(user);
-    await user.click(screen.getByRole("button", { name: "Criar cobrança" }));
+    await user.click(screen.getByRole("button", { name: /^Criar cobrança$/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/Descrição/)).toHaveValue("Kimono A2");
@@ -155,7 +155,7 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     const user = userEvent.setup();
     setup({ post: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "dueOn", message: "não pode ser anterior a hoje" }] }, { status: 400 }) });
     await fill(user);
-    await user.click(screen.getByRole("button", { name: "Criar cobrança" }));
+    await user.click(screen.getByRole("button", { name: /^Criar cobrança$/i }));
     expect(await screen.findByText("não pode ser anterior a hoje")).toBeInTheDocument();
   });
 
@@ -164,28 +164,28 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     const students = gate();
     setup({ students: async () => (await students.opened, HttpResponse.json({ items: [], page: 1, size: 25, total: 0 })) });
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "zz");
-    expect(await screen.findByText("Carregando...")).toBeInTheDocument();
+    expect(await screen.findByText("Carregando…")).toBeInTheDocument();
     students.release();
     expect(await screen.findByText("Nenhum aluno encontrado.")).toBeInTheDocument();
     server.use(http.get("/api/v1/students", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "z");
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
     server.use(http.get("/api/v1/students", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "z");
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("aluno sem matrícula mostra o vazio e a falha na matrícula pede nova tentativa", async () => {
     const user = userEvent.setup();
     setup({ modalities: [] });
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "mar");
-    await user.click(await screen.findByRole("button", { name: "Maria Lima" }));
+    await user.click(await screen.findByRole("button", { name: /^Maria Lima$/i }));
     expect(await screen.findByText("Este aluno não tem matrícula em nenhuma unidade.")).toBeInTheDocument();
     server.use(http.get("/api/v1/students/:id/enrollment", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     await user.click(screen.getByRole("button", { name: /Trocar/ }));
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "ma");
-    await user.click(await screen.findByRole("button", { name: "Mariana Costa" }));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /^Mariana Costa$/i }));
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
   });
 
   it.each([

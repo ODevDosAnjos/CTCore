@@ -31,25 +31,25 @@ function open(path: string) {
 }
 
 type User = ReturnType<typeof userEvent.setup>;
-const submitBtn = () => screen.getByRole("button", { name: "Criar senha e entrar" });
+const submitBtn = () => screen.getByRole("button", { name: /^Criar Senha e Entrar$/i });
 async function fill(user: User, password = "Senha123", confirm = password) {
-  await user.type(await screen.findByLabelText("Nova senha"), password);
-  await user.type(screen.getByLabelText("Repita a nova senha"), confirm);
+  await user.type(await screen.findByLabelText("Nova Senha"), password);
+  await user.type(screen.getByLabelText("Repita a Nova Senha"), confirm);
 }
 
 describe("ResetPasswordPage", () => {
   it("CA6: exigências trocam ao digitar, confirmação divergente avisa e o botão só habilita com senha válida e igual", async () => {
     const user = userEvent.setup();
     open("/redefinir-senha/valido");
-    expect(await screen.findByLabelText("Nova senha")).toHaveAttribute("autocomplete", "new-password");
+    expect(await screen.findByLabelText("Nova Senha")).toHaveAttribute("autocomplete", "new-password");
     await fill(user, "Senha123", "Senha124");
     expect(screen.getByText("As senhas não são iguais.")).toBeInTheDocument();
     expect(submitBtn()).toBeDisabled();
-    await user.clear(screen.getByLabelText("Repita a nova senha"));
-    await user.type(screen.getByLabelText("Repita a nova senha"), "Senha123");
+    await user.clear(screen.getByLabelText("Repita a Nova Senha"));
+    await user.type(screen.getByLabelText("Repita a Nova Senha"), "Senha123");
     expect(submitBtn()).toBeEnabled();
-    await user.clear(screen.getByLabelText("Nova senha"));
-    await user.type(screen.getByLabelText("Nova senha"), "fraca");
+    await user.clear(screen.getByLabelText("Nova Senha"));
+    await user.type(screen.getByLabelText("Nova Senha"), "fraca");
     expect(submitBtn()).toBeDisabled();
   });
 
@@ -68,12 +68,12 @@ describe("ResetPasswordPage", () => {
     await fill(user, "Password1");
     await user.click(submitBtn());
     expect(await screen.findByText("Essa senha é muito conhecida. Escolha outra.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Nova senha")).toHaveFocus();
-    expect(screen.getByText(/vazamentos conhecidos/).closest("li")).toHaveTextContent("não atendida");
+    expect(screen.getByLabelText("Nova Senha")).toHaveFocus();
+    expect(screen.getByText(/vazamentos conhecidos/i).closest("li")).toHaveTextContent("não atendida");
     expect(screen.getByText("As sessões abertas em outros aparelhos serão encerradas.")).toBeInTheDocument();
     expect(screen.getByText("Depois de criar, você entra direto.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Nova senha")).toHaveValue("Password1");
-    expect(screen.getByLabelText("Repita a nova senha")).toHaveValue("Password1");
+    expect(screen.getByLabelText("Nova Senha")).toHaveValue("Password1");
+    expect(screen.getByLabelText("Repita a Nova Senha")).toHaveValue("Password1");
   });
 
   it("CA7: senha fraca para o servidor mostra o erro com as exigências e o mesmo link serve de novo", async () => {
@@ -82,7 +82,7 @@ describe("ResetPasswordPage", () => {
     await fill(user);
     await user.click(submitBtn());
     expect(await screen.findByText("A senha não atende às exigências abaixo.")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Regras da senha" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: /^Regras da Senha$/i })).toBeInTheDocument();
     expect(submitBtn()).toBeEnabled();
   });
 
@@ -91,13 +91,13 @@ describe("ResetPasswordPage", () => {
     open(`/redefinir-senha/${code}`);
     await fill(user);
     await user.click(submitBtn());
-    expect(await screen.findByRole("heading", { name: "Este link venceu" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("Nova senha")).toBeNull();
+    expect(await screen.findByRole("heading", { name: /^Este Link Venceu$/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nova Senha")).toBeNull();
     expect(screen.getByText("O link de nova senha vale 1 hora e só funciona uma vez.")).toBeInTheDocument();
     await user.type(screen.getByLabelText("E-mail"), "a@exemplo.com");
-    await user.click(screen.getByRole("button", { name: "Enviar um link novo" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Confira também a caixa de spam.");
-    expect(screen.getByRole("link", { name: "Voltar para o login" })).toHaveAttribute("href", "/entrar");
+    await user.click(screen.getByRole("button", { name: /^Enviar um Link Novo$/i }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Confira o spam.");
+    expect(screen.getByRole("link", { name: /^Voltar para o Login$/i })).toHaveAttribute("href", "/entrar");
   });
 
   it("CA10: durante o envio o botão fica desabilitado, sem envio duplo; rede fora mostra erro e repete com os dados", async () => {
@@ -115,11 +115,11 @@ describe("ResetPasswordPage", () => {
     open("/redefinir-senha/valido");
     await fill(user);
     await user.click(submitBtn());
-    const botao = await screen.findByRole("button", { name: "Entrando..." });
+    const botao = await screen.findByRole("button", { name: /^Entrando…$/i });
     expect(botao).toBeDisabled();
     await user.click(botao);
     release();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     server.resetHandlers();
     await user.click(retry);
     expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
@@ -153,7 +153,7 @@ describe("ResetPasswordPage", () => {
     window.innerWidth = 360;
     const user = userEvent.setup();
     const { container, unmount } = open("/redefinir-senha/valido");
-    await screen.findByLabelText("Nova senha");
+    await screen.findByLabelText("Nova Senha");
     expect(await axeViolations(container)).toEqual([]);
     unmount();
     const second = open("/redefinir-senha/vazada");
@@ -165,7 +165,7 @@ describe("ResetPasswordPage", () => {
     const third = open("/redefinir-senha/vencido");
     await fill(user, "Senha123");
     await user.click(submitBtn());
-    await screen.findByRole("heading", { name: "Este link venceu" });
+    await screen.findByRole("heading", { name: /^Este Link Venceu$/i });
     expect(await axeViolations(third.container)).toEqual([]);
   });
 });

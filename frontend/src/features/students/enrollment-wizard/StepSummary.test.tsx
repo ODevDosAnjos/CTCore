@@ -87,7 +87,7 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
   it("CA15: cartões com dados reais, primeira cobrança com a taxa, segunda data, termo e sem valores por meio", async () => {
     stub();
     render(<Host />);
-    expect(await screen.findByRole("heading", { name: "Termo de matrícula" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Termo de Matrícula" })).toBeInTheDocument();
     const student = within(screen.getByRole("region", { name: "Aluno" }));
     expect(student.getByText("Theo Andrade")).toBeInTheDocument();
     expect(student.getByText("Rua Uruguai, 410, casa 2 · Tijuca")).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     expect(screen.getByText("Vence em 10/11/2026: o dia de vencimento da unidade, com pelo menos 15 dias depois da matrícula.")).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Por meio, com a taxa" })).toBeNull();
     expect(screen.queryByText(/^Pix /)).toBeNull();
-    expect(screen.queryByText("Dia de vencimento")).toBeNull();
+    expect(screen.queryByText("Dia de Vencimento")).toBeNull();
     expect(screen.getByText(/Juliana aceita o termo no primeiro acesso ao portal/)).toBeInTheDocument();
     expect(screen.getByText("Débito anterior: 1 cobrança em aberto, R$ 250,00")).toBeInTheDocument();
   });
@@ -110,8 +110,8 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     const user = userEvent.setup();
     render(<Host />);
     await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)");
-    await user.click(screen.getByRole("switch", { name: "Isentar a taxa de matrícula" }));
-    await pickReason(user, screen, "OTHER", "bolsa", /Motivo da isenção/);
+    await user.click(screen.getByRole("switch", { name: "Isentar a Taxa de Matrícula" }));
+    await pickReason(user, screen, "OTHER", "bolsa", /Motivo da Isenção/);
     expect(await screen.findByText("Isenta")).toBeInTheDocument();
     await waitFor(() => expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 135,00"));
   });
@@ -135,8 +135,8 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     render(<Host initial={{ feeExempt: true, feeExemptReason: { code: "", text: "" } }} />);
     expect(await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)")).toBeInTheDocument();
     expect(asked[0].units[0].feeExempt).toBeUndefined();
-    expect(screen.getByRole("switch", { name: "Isentar a taxa de matrícula" })).toBeChecked();
-    await pickReason(user, screen, "OTHER", "bolsa", /Motivo da isenção/);
+    expect(screen.getByRole("switch", { name: "Isentar a Taxa de Matrícula" })).toBeChecked();
+    await pickReason(user, screen, "OTHER", "bolsa", /Motivo da Isenção/);
     expect(await screen.findByText("Isenta")).toBeInTheDocument();
   });
 
@@ -145,15 +145,15 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     render(<Host />);
     await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)");
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.queryByText("Taxa de matrícula")).toBeNull();
+    expect(screen.queryByText("Taxa de Matrícula")).toBeNull();
   });
 
   it("o bloco Pagamento grava só a intenção", async () => {
     stub();
     render(<Host />);
-    await screen.findByRole("heading", { name: "Termo de matrícula" });
-    expect(screen.getByRole("radio", { name: /^Responsável paga pelo portal/ })).toBeChecked();
-    await userEvent.click(screen.getByRole("radio", { name: /^Registrar pagamento agora/ }));
+    await screen.findByRole("heading", { name: "Termo de Matrícula" });
+    expect(screen.getByRole("radio", { name: /^Responsável paga pelo portal/i })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: /^Registrar pagamento agora/i }));
     expect(onPayNow).toHaveBeenCalledWith(true);
   });
 
@@ -165,6 +165,6 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     unmount();
     server.use(http.post("/api/v1/students/:id/enrollment/preview", () => HttpResponse.error()));
     render(<Host studentDetail={undefined as unknown as StudentDetail} />);
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
   });
 });

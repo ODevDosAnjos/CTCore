@@ -33,13 +33,13 @@ function setup(role: string, path = "/endereco-que-nao-existe") {
     </ThemeProvider>,
   );
 }
-const TITLE = "Página não encontrada";
+const TITLE = "Página Não Encontrada";
 
 describe("NotFoundPage (#675, CA7)", () => {
   it("gestão: aparece dentro da moldura, com o menu e sem item marcado, e o botão leva ao Início", async () => {
     setup("COORDINATOR");
     expect(await screen.findByRole("heading", { level: 1, name: TITLE })).toBeInTheDocument();
-    const menu = screen.getByRole("navigation", { name: "Menu principal" });
+    const menu = screen.getByRole("navigation", { name: "Menu Principal" });
     expect(menu.querySelector("[aria-current=page]")).toBeNull();
     expect(screen.getByRole("link", { name: "Ir para o Início" })).toHaveAttribute("href", "/");
   });

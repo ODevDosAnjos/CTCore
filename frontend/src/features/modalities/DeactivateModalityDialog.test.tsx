@@ -24,11 +24,11 @@ describe("DeactivateModalityDialog (RN-MOD-06)", () => {
       students: 63,
     };
     render(ui(blocker));
-    const dialog = await screen.findByRole("dialog", { name: "Desativar modalidade" });
+    const dialog = await screen.findByRole("dialog", { name: /^Desativar Modalidade$/i });
     expect(screen.getByRole("alert")).toHaveTextContent("Não dá para desativar o Muay Thai agora");
     expect(dialog).toHaveTextContent("3 turmas ativas: Muay Thai Adulto · Noite (Tijuca), Muay Thai Iniciante e Muay Thai Avançado (Barra)");
     expect(dialog).toHaveTextContent("63 alunos com Muay Thai ativo");
-    expect(dialog).toHaveTextContent("As marcações das unidades ficam guardadas e voltam se a modalidade for reativada.");
+    expect(dialog).toHaveTextContent("Desative as turmas e encerre ou transfira as matrículas de Muay Thai antes.");
     expect(dialog.textContent).not.toContain("(s)");
     expect(await axeViolations(document.body)).toEqual([]);
   });
@@ -46,7 +46,7 @@ describe("DeactivateModalityDialog (RN-MOD-06)", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("1 aluno com Boxe ativo");
     expect(dialog.textContent).not.toMatch(/turma ativa/);
-    await userEvent.click(screen.getByRole("button", { name: "Entendi" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Entendi$/i }));
     expect(onClose).toHaveBeenCalled();
   });
 });

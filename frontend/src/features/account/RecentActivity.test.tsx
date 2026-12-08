@@ -19,19 +19,19 @@ function show(props: Partial<Parameters<typeof RecentActivity>[0]> = {}) {
 }
 
 describe("RecentActivity (RN-ACE-25)", () => {
-  it("CA6: mostra os cinco resultados, data e hora, aparelho e local; sem cidade, 'Local não identificado'", () => {
+  it("CA6: mostra os cinco resultados, data e hora, aparelho e local; sem cidade, 'Local Não Identificado'", () => {
     show();
-    expect(screen.getByRole("heading", { name: "Atividade recente" })).toBeInTheDocument();
-    for (const label of ["Entrou", "Senha errada", "Código de duas etapas errado", "Conta travada", "Sessão encerrada por outro aparelho"])
+    expect(screen.getByRole("heading", { name: "Atividade Recente" })).toBeInTheDocument();
+    for (const label of ["Entrou", "Senha Errada", "Código de Duas Etapas Errado", "Conta Travada", "Sessão Encerrada por Outro Aparelho"])
       expect(screen.getByText(label)).toBeInTheDocument();
     expect(screen.getByText("18/10/2026 09h00")).toBeInTheDocument();
     expect(screen.getByText("São Paulo · 203.0.113")).toBeInTheDocument();
-    expect(screen.getByText("Local não identificado · 2001:db8:abcd::/48")).toBeInTheDocument();
-    expect(screen.getAllByText("Local não identificado")).toHaveLength(3);
+    expect(screen.getByText("Local Não Identificado · 2001:db8:abcd::/48")).toBeInTheDocument();
+    expect(screen.getAllByText("Local Não Identificado")).toHaveLength(3);
     expect(screen.getByText("Aparelho desconhecido")).toBeInTheDocument();
   });
 
-  it("CA8: cada linha tem 'Não fui eu', com o aparelho e a hora no rótulo, e ele chama a troca de senha", async () => {
+  it("CA8: cada linha tem 'Não Fui Eu', com o aparelho e a hora no rótulo, e ele chama a troca de senha", async () => {
     const { onNotMe } = show();
     const buttons = screen.getAllByRole("button", { name: /^Não fui eu/ });
     expect(buttons).toHaveLength(ITEMS.length);
@@ -46,14 +46,14 @@ describe("RecentActivity (RN-ACE-25)", () => {
     render(<RecentActivity status="loading" items={[]} reload={reload} onNotMe={() => {}} />);
     expect(screen.getByRole("status")).toBeInTheDocument();
     render(<RecentActivity status="error" items={[]} reload={reload} onNotMe={() => {}} />);
-    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de Novo" }));
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("CA9: abaixo de 640 px as linhas viram cartões, sem tabela", () => {
     setDeviceNarrow(true);
     show();
-    const list = screen.getByRole("list", { name: "Atividade recente" });
+    const list = screen.getByRole("list", { name: "Atividade Recente" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(ITEMS.length);
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });

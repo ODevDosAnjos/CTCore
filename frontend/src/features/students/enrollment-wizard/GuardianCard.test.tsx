@@ -9,14 +9,14 @@ describe("GuardianCard", () => {
     render(<GuardianCard index={1} value={{ ...newGuardian(false), name: "Pai Fictício", cpf: "52998224725" }} errors={{ guardian1Name: "Erro do nome" }} alone={false} onChange={() => undefined} onFinancial={() => undefined} onRemove={onRemove} />);
     expect(screen.getByText("CPF ***.982.***-25")).toBeInTheDocument();
     expect(screen.getByText("Erro do nome")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "Responsável financeira" })).toBeEnabled();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Remover responsável" }));
+    expect(screen.getByRole("checkbox", { name: "Responsável Financeira" })).toBeEnabled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Remover Responsável" }));
     expect(onRemove).toHaveBeenCalled();
   });
 
   it("sozinho, o responsável é sempre o financeiro e não tem remoção", () => {
     render(<GuardianCard index={0} value={newGuardian(true)} errors={{}} alone onChange={() => undefined} onFinancial={() => undefined} />);
-    expect(screen.getByRole("checkbox", { name: "Responsável financeira" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Remover responsável" })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Responsável Financeira" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Remover Responsável" })).toBeNull();
   });
 });

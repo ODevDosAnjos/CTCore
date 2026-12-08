@@ -97,36 +97,36 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Turmas", level: 1 });
+const ready = () => screen.findByRole("heading", { name: /^Turmas$/i, level: 1 });
 
 describe("ClassesPage", () => {
   it("#801 CA6: a ficha abre como tela (sem gaveta) com o filtro no endereço; \"Turmas\" na trilha e voltar levam à lista com o filtro", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", undefined, undefined, "/turmas?status=INACTIVE&pagina=1");
-    await screen.findByRole("link", { name: "Boxe Antigo" });
+    await screen.findByRole("link", { name: /^Boxe Antigo$/i });
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
     server.use(http.get("/api/v1/classes/c3", () => HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 })));
-    await user.click(await screen.findByRole("link", { name: "Boxe Antigo" }));
-    expect(await screen.findByText("Turma não encontrada")).toBeInTheDocument();
+    await user.click(await screen.findByRole("link", { name: /^Boxe Antigo$/i }));
+    expect(await screen.findByText("Turma Não Encontrada")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByRole("link", { name: "Boxe Antigo" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Boxe Antigo$/i })).toBeNull();
     expect(currentLocation()).toMatchObject({ pathname: "/turmas/c3", search: "?status=INACTIVE&pagina=1" });
-    await user.click(within(screen.getByRole("navigation", { name: "Você está em" })).getByRole("link", { name: "Turmas" }));
-    expect(await screen.findByRole("link", { name: "Boxe Antigo" })).toBeInTheDocument();
+    await user.click(within(screen.getByRole("navigation", { name: /^Você Está em$/i })).getByRole("link", { name: /^Turmas$/i }));
+    expect(await screen.findByRole("link", { name: /^Boxe Antigo$/i })).toBeInTheDocument();
     expect(currentLocation()).toMatchObject({ pathname: "/turmas", search: "?status=INACTIVE&pagina=1" });
-    await user.click(screen.getByRole("link", { name: "Boxe Antigo" }));
-    await screen.findByText("Turma não encontrada");
+    await user.click(screen.getByRole("link", { name: /^Boxe Antigo$/i }));
+    await screen.findByText("Turma Não Encontrada");
     act(() => history(-1));
-    expect(await screen.findByRole("link", { name: "Boxe Antigo" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /^Boxe Antigo$/i })).toBeInTheDocument();
   });
 
   it("CA1: cabeçalho sem subtítulo, contagem nem unidade, Nova turma com ícone, sem introdução e sem filtro de unidade", async () => {
     setup();
     expect(screen.queryByText(/carregando…/)).toBeNull();
-    await screen.findByRole("link", { name: "Nova turma" });
+    await screen.findByRole("link", { name: /^Nova turma$/i });
     expect(screen.queryByText(/ativas · a turma não guarda presença/)).toBeNull();
     expect(screen.queryByText(/^Unidade Tijuca/)).toBeNull();
-    const novo = screen.getByRole("link", { name: "Nova turma" });
+    const novo = screen.getByRole("link", { name: /^Nova turma$/i });
     expect(novo.querySelector("svg")).not.toBeNull();
     expect(screen.queryByText(/Turmas das suas unidades/)).toBeNull();
     expect(within(screen.getByRole("search")).queryByRole("button", { name: /^Unidade/ })).toBeNull();
@@ -138,7 +138,7 @@ describe("ClassesPage", () => {
       { id: "u1", name: "Tijuca", shortName: "t" },
       { id: "u2", name: "Barra", shortName: "b" },
     ]);
-    await screen.findByRole("link", { name: "Nova turma" });
+    await screen.findByRole("link", { name: /^Nova turma$/i });
     expect(screen.queryByText(/Todas as unidades · /)).toBeNull();
     await waitFor(() => expect(calls.at(-1)!.has("unitId")).toBe(false));
   });
@@ -147,7 +147,7 @@ describe("ClassesPage", () => {
     const user = userEvent.setup();
     setup();
     await ready();
-    const link = await screen.findByRole("link", { name: "Jiu-Jitsu Adulto · Noite" });
+    const link = await screen.findByRole("link", { name: /^Jiu-Jitsu Adulto · Noite$/i });
     expect(link).toHaveClass("font-bold");
     expect(link).not.toHaveClass("underline");
     const row = link.closest("tr")!;
@@ -158,19 +158,19 @@ describe("ClassesPage", () => {
     expect(within(row).getByText("Rafael Duarte")).toBeInTheDocument();
     expect(within(row).getByText("aux. Thiago Moreira")).toBeInTheDocument();
     expect(within(row).getByText(/^31 \/ 30/)).toBeInTheDocument();
-    expect(within(row).getByText("Acima da capacidade (31/30)")).toHaveAttribute("data-tone", "warn");
+    expect(within(row).getByText("Acima da Capacidade (31/30)")).toHaveAttribute("data-tone", "warn");
     expect(within(row).getByText("Ativa")).toBeInTheDocument();
     const free = screen.getByText("No-Gi Adulto").closest("tr")!;
     expect(within(free).getByText("14 · sem limite")).toBeInTheDocument();
     expect(within(free).getByText("—")).toBeInTheDocument();
     expect(within(free).getByText("Sáb · 10h–11h30")).toBeInTheDocument();
     expect(within(free).queryByText(/Acima/)).toBeNull();
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Turma", "Modalidade", "Faixa etária", "Dias e horários", "Professor", "Alunos ativos", "Situação"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Turma", "Modalidade", "Faixa Etária", "Dias e Horários", "Professor", "Alunos Ativos", "Situação"]);
     expect(calls.at(-1)!.get("page")).toBe("1");
     expect(calls.at(-1)!.get("size")).toBe("25");
     server.use(http.get("/api/v1/classes/c1", () => HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 })));
     await user.click(within(row).getByText("Adulto"));
-    expect(await screen.findByText("Turma não encontrada")).toBeInTheDocument();
+    expect(await screen.findByText("Turma Não Encontrada")).toBeInTheDocument();
   });
 
   it("CA3, CA4: a desativada fica esmaecida com o selo Desativada; horários diferentes entre dias viram trechos", async () => {
@@ -202,16 +202,16 @@ describe("ClassesPage", () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("No-Gi Adulto");
-    expect(screen.getByRole("searchbox", { name: "Buscar" })).toHaveAttribute("placeholder", "Nome da turma");
+    expect(screen.getByRole("searchbox", { name: /^Buscar$/i })).toHaveAttribute("placeholder", "Nome da Turma");
     const dialog = await openFilters(user);
     await waitFor(() => expect(options(dialog, "Modalidade")).toEqual(["Jiu-Jitsu"]));
     await check(user, dialog, "Modalidade", "Jiu-Jitsu");
     await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
-    await check(user, dialog, "Faixa etária", "Adulto");
+    await check(user, dialog, "Faixa Etária", "Adulto");
     await waitFor(() => expect(calls.at(-1)!.get("ageRangeId")).toBe("a1"));
     await check(user, dialog, "Dia", "Quarta-feira");
     await waitFor(() => expect(calls.at(-1)!.get("weekday")).toBe("3"));
-    await user.type(screen.getByRole("searchbox", { name: "Buscar" }), "box");
+    await user.type(screen.getByRole("searchbox", { name: /^Buscar$/i }), "box");
     await waitFor(() => expect(calls.at(-1)!.get("q")).toBe("box"));
     expect(calls.at(-1)!.get("modalityId")).toBe("m1");
   });
@@ -220,24 +220,24 @@ describe("ClassesPage", () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("No-Gi Adulto");
-    await user.click(screen.getByRole("button", { name: "Ordenar por Turma" }));
+    await user.click(screen.getByRole("button", { name: /^Ordenar por Turma$/i }));
     await waitFor(() => expect(calls.at(-1)!.get("sort")).toBe("name,asc"));
-    await user.type(screen.getByRole("searchbox", { name: "Buscar" }), "zzz");
-    expect(await screen.findByText("Nenhum resultado")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    await user.type(screen.getByRole("searchbox", { name: /^Buscar$/i }), "zzz");
+    expect(await screen.findByText("Nenhum Resultado")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Limpar Filtros$/i }));
     expect(await screen.findByText("No-Gi Adulto")).toBeInTheDocument();
   });
 
   it("CA13: vazio sem turmas", async () => {
     setup("COORDINATOR", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0, counts: { active: 0, inactive: 0 } }));
-    expect(await screen.findByText("Nada por aqui ainda")).toBeInTheDocument();
+    expect(await screen.findByText("Nada por Aqui Ainda")).toBeInTheDocument();
   });
 
   it("CA13: erro com Tentar de novo refaz a consulta", async () => {
     const user = userEvent.setup();
     let fail = true;
     setup("COORDINATOR", () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json({ items: all, page: 1, size: 25, total: 3, counts: { active: 5, inactive: 1 } })));
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
     expect(await screen.findByText("No-Gi Adulto")).toBeInTheDocument();
@@ -245,20 +245,20 @@ describe("ClassesPage", () => {
 
   it("CA13: sem permissão quando o servidor responde 403", async () => {
     setup("COORDINATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each(["COORDINATOR", "ADMINISTRATOR"])("%s vê Turmas em Operação e chega à tela", async (role) => {
     setup(role);
     await ready();
-    const links = screen.getAllByRole("link", { name: "Turmas" });
+    const links = screen.getAllByRole("link", { name: /^Turmas$/i });
     expect(links[0]).toHaveAttribute("href", "/turmas");
   });
 
   it("Professor não vê o item no menu", async () => {
     setup("TEACHER");
-    await waitFor(() => expect(screen.queryByText("Carregando...")).toBeNull());
-    expect(screen.queryByRole("link", { name: "Turmas" })).toBeNull();
+    await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
+    expect(screen.queryByRole("link", { name: /^Turmas$/i })).toBeNull();
   });
 
   it("RN-TUR-06: o arquivo de tradução da tela não fala de presença nem frequência", () => {
@@ -303,16 +303,16 @@ describe("ClassesPage · celular", () => {
     expect(within(card).getByText("Jiu-Jitsu")).toBeInTheDocument();
     expect(within(card).getByText("Seg, Qua e Sex · 19h30–21h · Rafael Duarte")).toBeInTheDocument();
     expect(within(card).getByText(/^31\/30/)).toBeInTheDocument();
-    expect(within(card).getByText("Acima da capacidade (31/30)")).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "Ver Jiu-Jitsu Adulto · Noite" }).getAttribute("href")).toBe("/turmas/c1");
+    expect(within(card).getByText("Acima da Capacidade (31/30)")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: /^Ver Jiu-Jitsu Adulto · Noite$/i }).getAttribute("href")).toBe("/turmas/c1");
     const free = screen.getByText("No-Gi Adulto").closest("li")!;
     expect(within(free).getByText("14/—")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Ativas, 5" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Desativadas, 1" })).toBeInTheDocument();
-    const buttons = screen.getAllByRole("link", { name: "Nova turma" });
+    expect(screen.getByRole("button", { name: /^Ativas, 5$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Desativadas, 1$/i })).toBeInTheDocument();
+    const buttons = screen.getAllByRole("link", { name: /^Nova turma$/i });
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toHaveClass("w-full");
-    await user.click(screen.getByRole("button", { name: "Desativadas, 1" }));
+    await user.click(screen.getByRole("button", { name: /^Desativadas, 1$/i }));
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("INACTIVE"));
   });
 });

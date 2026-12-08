@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { Undo2 } from "lucide-react";
+import { Plus, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -106,6 +106,7 @@ function Content() {
   );
   const newButton = canManage && (
     <Button className={narrow ? "w-full min-h-11" : "min-h-11"} onClick={() => setDialog({ kind: "new" })}>
+      <Plus aria-hidden="true" />
       {t("noClassDays.new")}
     </Button>
   );

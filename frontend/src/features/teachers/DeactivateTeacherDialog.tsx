@@ -63,6 +63,7 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
       title={t("teachers.panel.deactivateDialog.title", { name: teacher.name })}
       summary={t("teachers.panel.deactivateDialog.accessEnds")}
       confirmLabel={t("teachers.panel.deactivateDialog.confirm")}
+      confirmAriaLabel={t("teachers.panel.deactivateDialog.confirmLabel")}
       confirmDisabled={!preview?.canDeactivate}
       onConfirm={confirm}
     >

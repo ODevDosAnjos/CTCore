@@ -11,8 +11,8 @@ test("@critical Sino na moldura da gestão segue a unidade escolhida no topo", a
   await expect(page.getByRole("group", { name: "Unidade ativa: Unidade Centro" })).toBeVisible();
   await page.getByRole("button", { name: /^Notificações/ }).click();
   const panel = page.getByRole("dialog", { name: "Notificações" });
-  await expect(panel.getByRole("link", { name: /Pagamento recebido/ })).toBeVisible();
-  await expect(panel.getByRole("link", { name: /Convite sem aceite/ })).toBeVisible();
+  await expect(panel.getByRole("link", { name: /Pagamento recebido/i })).toBeVisible();
+  await expect(panel.getByRole("link", { name: /Convite sem aceite/i })).toBeVisible();
   await expect(panel.getByRole("link", { name: /Aluno fez 18 anos/ })).toHaveCount(0);
   await expect(panel.getByText("Unidade Centro")).toHaveCount(0);
 });

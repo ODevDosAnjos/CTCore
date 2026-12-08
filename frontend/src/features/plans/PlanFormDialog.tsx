@@ -175,7 +175,7 @@ function Form({
       footer={
         <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
           {plan && onDeactivate && (
-            <Button type="button" variant="danger" className="min-h-11" disabled={busy} onClick={() => onDeactivate(plan)}>
+            <Button type="button" variant="danger" className="min-h-11" disabled={busy} onClick={() => onDeactivate(plan)} aria-label={t(`${k}deactivateLabel`)}>
               {t(`${k}deactivate`)}
             </Button>
           )}
@@ -184,7 +184,7 @@ function Form({
             <Button type="button" variant="outline" className="min-h-11" onClick={onClose} disabled={busy}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" form={FORM_ID} className="min-h-11" loading={busy}>
+            <Button type="submit" form={FORM_ID} className="min-h-11" loading={busy} aria-label={t(plan ? `${k}saveLabel` : `${k}createLabel`)}>
               {t(plan ? `${k}save` : `${k}create`)}
             </Button>
           </div>

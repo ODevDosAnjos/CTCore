@@ -87,12 +87,12 @@ describe("ClassPanel (RF-TUR-02)", () => {
     expect(within(dialog).getByText("Rafael Duarte (titular) · Thiago Moreira (auxiliar)")).toBeInTheDocument();
     expect(within(dialog).getByText("30 · só avisa")).toBeInTheDocument();
     expect(within(dialog).getByText("chat.example.com/…Lp2A")).toBeInTheDocument();
-    expect(within(dialog).getByText("Sem próxima aula")).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "Próxima aula", level: 2 })).toBeInTheDocument();
+    expect(within(dialog).getByText("Sem Próxima Aula")).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Próxima Aula", level: 2 })).toBeInTheDocument();
     expect(within(dialog).queryByText("Nenhum aluno ativo nesta turma.")).toBeNull();
-    expect(screen.getByRole("link", { name: "Abrir grupo" })).toHaveAttribute("href", "https://chat.example.com/invite/AbCdLp2A");
-    expect(screen.getByRole("link", { name: "Abrir grupo" })).toHaveAttribute("target", "_blank");
-    expect(screen.getByRole("link", { name: "Abrir grupo" })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("link", { name: "Abrir Grupo" })).toHaveAttribute("href", "https://chat.example.com/invite/AbCdLp2A");
+    expect(screen.getByRole("link", { name: "Abrir Grupo" })).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: "Abrir Grupo" })).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
   });
 
@@ -104,7 +104,7 @@ describe("ClassPanel (RF-TUR-02)", () => {
     await user.click(screen.getByRole("tab", { name: "Alunos" }));
     expect(screen.getByTestId("where").textContent).toBe("/turmas/c1?aba=alunos");
     expect(screen.getByText("Nenhum aluno ativo nesta turma.")).toBeInTheDocument();
-    expect(screen.queryByText("Sem próxima aula")).toBeNull();
+    expect(screen.queryByText("Sem Próxima Aula")).toBeNull();
     unmount();
     const second = setup(undefined, "COORDINATOR", "/turmas/c1?aba=alunos");
     await ready();
@@ -118,7 +118,7 @@ describe("ClassPanel (RF-TUR-02)", () => {
   it("CA6 (issue 801): a trilha é Operação › Turmas › Nome e \"Turmas\" volta à lista com a consulta, sem a aba", async () => {
     setup(undefined, "COORDINATOR", "/turmas/c1?pagina=2&status=ACTIVE&aba=alunos");
     await ready();
-    const trail = screen.getByRole("navigation", { name: "Você está em" });
+    const trail = screen.getByRole("navigation", { name: "Você Está em" });
     await waitFor(() => expect(within(trail).getByText("Jiu-Jitsu Adulto")).toHaveAttribute("aria-current", "page"));
     expect(within(trail).getByRole("link", { name: "Turmas" })).toHaveAttribute("href", "/turmas?pagina=2&status=ACTIVE");
   });
@@ -135,48 +135,48 @@ describe("ClassPanel (RF-TUR-02)", () => {
   it("CA8: Ver alunos é link para a lista filtrada, também em turma desativada; Editar e Desativar estão ativos (CA13)", async () => {
     setup(undefined, "COORDINATOR", "/turmas/c1?aba=alunos");
     await ready();
-    expect(screen.getByRole("link", { name: "Ver todos os alunos" })).toHaveAttribute("href", "/alunos?classId=c1");
+    expect(screen.getByRole("link", { name: "Ver Todos os Alunos" })).toHaveAttribute("href", "/alunos?classId=c1");
     await enabled();
     cleanup();
     setup(() => HttpResponse.json(detail({ status: "INACTIVE" })), "COORDINATOR", "/turmas/c1?aba=alunos");
     await ready();
-    expect(screen.getByRole("link", { name: "Ver todos os alunos" })).toHaveAttribute("href", "/alunos?classId=c1");
+    expect(screen.getByRole("link", { name: "Ver Todos os Alunos" })).toHaveAttribute("href", "/alunos?classId=c1");
   });
 
   it("CA26 (#82): Avisar turma abre o comunicado já com a turma; sem a permissão ou com a turma desativada fica desativado", async () => {
     setup();
     await ready();
-    expect(await screen.findByRole("link", { name: "Avisar turma" })).toHaveAttribute("href", "/comunicados/novo?classId=c1");
+    expect(await screen.findByRole("link", { name: "Avisar Turma" })).toHaveAttribute("href", "/comunicados/novo?classId=c1");
     cleanup();
     setup(() => HttpResponse.json(detail({ status: "INACTIVE" })));
     await ready();
     await enabled().catch(() => undefined);
-    expect(screen.getByRole("button", { name: "Avisar turma" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Avisar Turma" })).toBeDisabled();
   });
 
   it("CA7: sem a permissão de comunicados Avisar turma fica desativado", async () => {
     setup();
     server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), ANNOUNCEMENTS: "NONE" } })));
     await ready();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Avisar turma" })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Avisar Turma" })).toBeDisabled());
   });
 
   it.each([[null], ["javascript:alert(1)"], ["data:text/html,x"], ["nao e url"]])("CA6: link de grupo %s não vira botão e mostra Sem grupo", async (link) => {
     setup(() => HttpResponse.json(detail({ groupLink: link })));
     await ready();
-    expect(screen.queryByRole("link", { name: "Abrir grupo" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Abrir grupo" })).toBeDisabled();
-    expect(screen.getByText("Sem grupo")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Abrir Grupo" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Abrir Grupo" })).toBeDisabled();
+    expect(screen.getByText("Sem Grupo")).toBeInTheDocument();
   });
 
   it("CA6: capacidade excedida vira selo âmbar ao lado do nome; sem capacidade diz Sem limite", async () => {
     const { unmount } = setup(() => HttpResponse.json(detail({ activeStudents: 31, overCapacity: true })));
     await ready();
-    expect(screen.getByText("Acima da capacidade (31/30)")).toHaveAttribute("data-tone", "warn");
+    expect(screen.getByText("Acima da Capacidade (31/30)")).toHaveAttribute("data-tone", "warn");
     unmount();
     setup(() => HttpResponse.json(detail({ activeStudents: 4, capacity: null })));
     await ready();
-    expect(screen.getByText("Sem limite")).toBeInTheDocument();
+    expect(screen.getByText("Sem Limite")).toBeInTheDocument();
   });
 
   it("CA6, CA8: próxima aula com professor, resumo, avatar, papel e faixa com graus; sem graduação só nome e papel; até 10 alunos", async () => {
@@ -206,10 +206,10 @@ describe("ClassPanel (RF-TUR-02)", () => {
     const items = screen.getAllByRole("listitem");
     const bia = items.find((li) => /Bia Lima/.test(li.textContent ?? ""))!;
     expect(within(bia).getByText("BL")).toBeInTheDocument();
-    expect(within(bia).getByText("Turma principal")).toBeInTheDocument();
+    expect(within(bia).getByText("Turma Principal")).toBeInTheDocument();
     expect(within(bia).getByText("Faixa Azul · 2 graus")).toBeInTheDocument();
     const caio = items.find((li) => /Caio Reis/.test(li.textContent ?? ""))!;
-    expect(within(caio).getByText("Outro horário")).toBeInTheDocument();
+    expect(within(caio).getByText("Outro Horário")).toBeInTheDocument();
     expect(within(caio).queryByRole("img")).toBeNull();
     expect(screen.queryByText("Aluno J")).toBeNull();
     expect(screen.getByText("Aluno H")).toBeInTheDocument();
@@ -249,7 +249,7 @@ describe("ClassPanel (RF-TUR-02)", () => {
     await ready();
     await enabled();
     await user.click(screen.getByRole("button", { name: "Desativar" }));
-    const dialog = await screen.findByRole("dialog", { name: "Desativar turma" });
+    const dialog = await screen.findByRole("dialog", { name: "Desativar Turma" });
     await user.click(within(dialog).getByRole("button", { name: "Desativar turma" }));
     await waitFor(() => expect(deactivated).toBe(1));
     expect(await screen.findByText("Turma desativada.")).toBeInTheDocument();
@@ -263,16 +263,16 @@ describe("ClassPanel (RF-TUR-02)", () => {
     let fail = true;
     const first = setup(() => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(detail())));
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
     await ready();
     first.unmount();
     const second = setup(() => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     second.unmount();
     setup(() => HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 }));
-    expect(await screen.findByText("Turma não encontrada")).toBeInTheDocument();
+    expect(await screen.findByText("Turma Não Encontrada")).toBeInTheDocument();
   });
 
   it.each([

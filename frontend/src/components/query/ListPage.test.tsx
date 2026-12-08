@@ -22,7 +22,7 @@ type Row = { id: string; nome: string };
 const all: Row[] = Array.from({ length: 60 }, (_, i) => ({ id: String(i), nome: `Aluno ${i}` }));
 const columns = [{ key: "nome", label: "Nome", sortable: true, render: (r: Row) => <Link to={`/a/${r.id}`}>{r.nome}</Link> }];
 const pager = (q: Query): Promise<Page<Row>> => Promise.resolve({ rows: all.slice((q.pagina - 1) * q.tamanho, q.pagina * q.tamanho), total: all.length });
-const sections = [{ key: "ageRangeId", label: "Faixa etária", options: [{ id: "a", name: "Adulto" }, { id: "m", name: "Master" }] }];
+const sections = [{ key: "ageRangeId", label: "Faixa Etária", options: [{ id: "a", name: "Adulto" }, { id: "m", name: "Master" }] }];
 
 describe("ListPage", () => {
   it("CA1, CA9: tem busca, Filtros, Colunas, tabela em cartão com borda e o rodapé único de paginação", async () => {
@@ -36,7 +36,7 @@ describe("ListPage", () => {
     expect(screen.getAllByRole("row")[1]).toHaveAttribute("data-clickable");
     expect(screen.getByRole("link", { name: "Aluno 0" })).toBeInTheDocument();
     expect(screen.getByText("1–25 de 60")).toBeInTheDocument();
-    expect(screen.getByText("Por página")).toBeInTheDocument();
+    expect(screen.getByText("Por Página")).toBeInTheDocument();
     // o rodapé é fixo (sticky) no fim da área central
     expect(screen.getByRole("navigation", { name: "Resultados" }).parentElement).toHaveClass("sticky", "bottom-0");
   });
@@ -51,7 +51,7 @@ describe("ListPage", () => {
     await waitFor(() => expect(currentLocation().search).toBe("?ageRangeId=a%2Cm"));
     expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ filtros: { ageRangeId: "a,m" } }));
     expect(screen.getByRole("button", { name: "Filtros 1" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    await userEvent.click(screen.getByRole("button", { name: "Limpar Filtros" }));
     await waitFor(() => expect(currentLocation().search).toBe(""));
   });
 
@@ -68,7 +68,7 @@ describe("ListPage", () => {
     await screen.findByText("Aluno 0");
     const box = screen.getByRole("table").closest("div.rounded-card") as HTMLElement;
     box.scrollTop = 300;
-    await userEvent.click(screen.getByRole("button", { name: "Próxima página" }));
+    await userEvent.click(screen.getByRole("button", { name: "Próxima Página" }));
     expect(box.scrollTop).toBe(0);
     await screen.findByText("Aluno 25");
     expect(screen.getByText("26–50 de 60")).toBeInTheDocument();
@@ -83,7 +83,7 @@ describe("ListPage", () => {
     render(<ListPage columns={columns} fetchPage={pager} rowKey={(r) => r.id} selectable />);
     await screen.findByText("Aluno 0");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    await userEvent.click(screen.getAllByRole("checkbox", { name: "Selecionar linha" })[0]);
+    await userEvent.click(screen.getAllByRole("checkbox", { name: "Selecionar Linha" })[0]);
     expect(screen.getByRole("status")).toHaveTextContent("1 selecionado");
     expect(within(screen.getByRole("status")).queryByRole("button")).not.toBeInTheDocument();
   });
@@ -105,12 +105,12 @@ describe("PeriodFilter", () => {
     expect(shortcutRange("d30", "2026-10-15")).toEqual(["2026-09-16", "2026-10-15"]);
   });
 
-  it("CA4: '7 dias' entrega from e to com o relógio fixo; 'Escolher datas' abre os dois campos e recusa fim antes do início", async () => {
+  it("CA4: '7 Dias' entrega from e to com o relógio fixo; 'Escolher Datas' abre os dois campos e recusa fim antes do início", async () => {
     const onChange = vi.fn();
     const { rerender } = rtlRender(<PeriodFilter from="" to="" onChange={onChange} now={now} />);
-    await userEvent.click(screen.getByRole("button", { name: "7 dias" }));
+    await userEvent.click(screen.getByRole("button", { name: "7 Dias" }));
     expect(onChange).toHaveBeenCalledWith("2026-10-09", "2026-10-15");
-    await userEvent.click(screen.getByRole("button", { name: "Escolher datas" }));
+    await userEvent.click(screen.getByRole("button", { name: "Escolher Datas" }));
     expect(screen.getByLabelText("Início")).toBeInTheDocument();
     expect(screen.getByLabelText("Fim")).toBeInTheDocument();
     rerender(<PeriodFilter from="2026-10-10" to="2026-10-01" onChange={onChange} now={now} />);

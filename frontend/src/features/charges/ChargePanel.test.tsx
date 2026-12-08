@@ -83,7 +83,7 @@ const drawerBack = async () => {
 };
 
 async function openPanel(user = userEvent.setup()) {
-  await user.click((await screen.findAllByRole("button", { name: /Abrir cobrança de Ana Souza/ }))[0]);
+  await user.click((await screen.findAllByRole("button", { name: /Abrir cobrança de Ana Souza/i }))[0]);
   return screen.findByRole("dialog");
 }
 
@@ -104,7 +104,7 @@ function watchDownloads() {
 }
 
 const sectionTitles = (panel: HTMLElement) => within(panel).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-const SECTIONS = ["Composição", "Pagamentos e recibos", "Lembretes enviados", "Origem e histórico"];
+const SECTIONS = ["Composição", "Pagamentos e Recibos", "Lembretes Enviados", "Origem e Histórico"];
 
 describe("ChargePanel (RF-COB-02)", () => {
   it.each([
@@ -116,7 +116,7 @@ describe("ChargePanel (RF-COB-02)", () => {
   ])("#652 CA4: %s mostra as quatro seções sempre na mesma ordem", async (_name, d) => {
     setup({ detail: () => HttpResponse.json(d) });
     const panel = await openPanel();
-    await within(panel).findByText("Origem e histórico");
+    await within(panel).findByText("Origem e Histórico");
     expect(sectionTitles(panel)).toEqual(SECTIONS);
   });
 
@@ -138,7 +138,7 @@ describe("ChargePanel (RF-COB-02)", () => {
       setup({ detail: () => HttpResponse.json(paidDetail) });
       const user = userEvent.setup();
       const panel = await openPanel(user);
-      await user.click(await within(panel).findByRole("button", { name: "Nº 0007" }));
+      await user.click(await within(panel).findByRole("button", { name: /^Nº 0007$/i }));
       await waitFor(() => expect(dl.files).toHaveLength(1));
       expect(dl.files[0].name).toBe("recibo-7.pdf");
       expect(await dl.files[0].blob.text()).toMatch(/^%PDF/);
@@ -154,7 +154,7 @@ describe("ChargePanel (RF-COB-02)", () => {
       setup({ detail: () => HttpResponse.json(paidDetail) });
       const user = userEvent.setup();
       const panel = await openPanel(user);
-      await user.click(await within(panel).findByRole("button", { name: "Nº 0007" }));
+      await user.click(await within(panel).findByRole("button", { name: /^Nº 0007$/i }));
       expect(await screen.findByText("Não foi possível baixar o recibo. Tente de novo.")).toBeInTheDocument();
       expect(dl.files).toHaveLength(0);
     } finally {
@@ -165,17 +165,17 @@ describe("ChargePanel (RF-COB-02)", () => {
   it("#676 CA3, CA5: abrir e fechar mantém o filtro, sem nova listagem; voltar fecha o painel e a lista continua", async () => {
     const user = userEvent.setup();
     setup({ entry: "/cobrancas?quick=OVERDUE" });
-    await screen.findAllByRole("button", { name: /Abrir cobrança de Ana Souza/ });
+    await screen.findAllByRole("button", { name: /Abrir cobrança de Ana Souza/i });
     const before = listCalls;
     await openPanel(user);
     expect(currentLocation()).toMatchObject({ pathname: "/cobrancas/c1", search: "?quick=OVERDUE" });
-    await user.click(await screen.findByRole("button", { name: "Fechar" }));
+    await user.click(await screen.findByRole("button", { name: /^Fechar$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(currentLocation()).toMatchObject({ pathname: "/cobrancas", search: "?quick=OVERDUE" });
     await openPanel(user);
     act(() => history(-1));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getAllByRole("button", { name: /Abrir cobrança de Ana Souza/ })[0]).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Abrir cobrança de Ana Souza/i })[0]).toBeInTheDocument();
     expect(listCalls).toBe(before);
   });
 
@@ -194,33 +194,33 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(panel).getByText("− R$ 30,00")).toBeInTheDocument();
     expect(within(panel).getByText(/Vencimento 05\/03\/2026 · gerada em 20\/02\/2026/)).toBeInTheDocument();
     expect(within(panel).queryByText(/a composição não muda/)).toBeNull();
-    expect(within(panel).getByText("Nenhum pagamento registrado")).toBeInTheDocument();
-    expect(within(panel).getByText("Nenhum lembrete enviado")).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: "Cancelar cobrança" })).toBeEnabled();
-    expect(within(panel).getByRole("button", { name: "Renegociar" })).toBeEnabled();
-    for (const [name, why] of [["Registrar pagamento", /recebem pagamento/], ["Enviar lembrete", /recebem lembrete/]] as const) {
+    expect(within(panel).getByText("Nenhum Pagamento Registrado")).toBeInTheDocument();
+    expect(within(panel).getByText("Nenhum Lembrete Enviado")).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /^Cancelar Cobrança$/i })).toBeEnabled();
+    expect(within(panel).getByRole("button", { name: /^Renegociar$/i })).toBeEnabled();
+    for (const [name, why] of [["Registrar Pagamento", /recebem pagamento/], ["Enviar Lembrete", /recebem lembrete/]] as const) {
       const button = within(panel).getByRole("button", { name });
       expect(button).toBeDisabled();
       expect(button).toHaveAccessibleDescription(why);
     }
-    expect(within(panel).queryByRole("button", { name: "Estornar" })).toBeNull();
-    expect(within(panel).getByRole("heading", { name: "Composição" })).toBeInTheDocument();
-    expect(within(panel).getByRole("link", { name: "Ver aluno" })).toHaveAttribute("href", "/alunos/s1");
+    expect(within(panel).queryByRole("button", { name: /^Estornar$/i })).toBeNull();
+    expect(within(panel).getByRole("heading", { name: /^Composição$/i })).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: /^Ver Aluno$/i })).toHaveAttribute("href", "/alunos/s1");
   });
 
-  it("CA5: a 390 px só Registrar pagamento fica fixo ao pé; as outras ações seguem no conteúdo, em largura total", async () => {
+  it("CA5: a 390 px só Registrar Pagamento fica fixo ao pé; as outras ações seguem no conteúdo, em largura total", async () => {
     const original = window.matchMedia;
     window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
     try {
       setup({ detail: () => HttpResponse.json(detail({ actions: { cancel: true, renegotiate: true, registerPayment: true, sendReminder: true, refund: false } })) });
       const panel = await openPanel();
-      const pay = await within(panel).findByRole("button", { name: "Registrar pagamento" });
+      const pay = await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i });
       const footer = pay.closest(".border-t") as HTMLElement;
       expect(within(footer).getAllByRole("button")).toEqual([pay]);
-      const cancel = within(panel).getByRole("button", { name: "Cancelar cobrança" });
+      const cancel = within(panel).getByRole("button", { name: /^Cancelar Cobrança$/i });
       expect(footer.contains(cancel)).toBe(false);
       expect(cancel).toHaveClass("w-full");
-      const back = within(panel).getByRole("button", { name: "Voltar" });
+      const back = within(panel).getByRole("button", { name: /^Voltar$/i });
       await userEvent.click(back);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     } finally {
@@ -235,9 +235,9 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(line.getByText("R$ 120,00")).toBeInTheDocument();
     expect(line.getByText("Criado por Bia Admin")).toBeInTheDocument();
     expect(line.getByText(/No balcão/)).toBeInTheDocument();
-    expect(line.getByRole("button", { name: "Nº 0007" })).toBeInTheDocument();
-    expect(within(panel).queryByRole("button", { name: "Cancelar cobrança" })).toBeNull();
-    expect(within(panel).queryByRole("button", { name: "Renegociar" })).toBeNull();
+    expect(line.getByRole("button", { name: /^Nº 0007$/i })).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /^Cancelar Cobrança$/i })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /^Renegociar$/i })).toBeNull();
   });
 
   it("CA2: mostra a origem da parcela e as cobranças que substituíram a original, com o motivo e quem cancelou", async () => {
@@ -249,9 +249,9 @@ describe("ChargePanel (RF-COB-02)", () => {
     const panel = await openPanel();
     expect(await within(panel).findByText("Substituída por:")).toBeInTheDocument();
     expect(within(panel).getByText("Substitui a cobrança:")).toBeInTheDocument();
-    expect(within(panel).getByText("Parcela · R$ 60,00 · vence em 05/04/2026 · Em aberto")).toBeInTheDocument();
-    expect(within(panel).queryByText("Motivo: Acordo")).toBeNull();
-    expect(within(panel).getByText("Cancelado por Bia em 10/03/2026 12h00 · motivo: Acordo")).toBeInTheDocument();
+    expect(within(panel).getByText(/^Parcela · R\$ 60,00 · vence em 05\/04\/2026 · em aberto$/i)).toBeInTheDocument();
+    expect(within(panel).queryByText(/^Motivo: Acordo$/i)).toBeNull();
+    expect(within(panel).getByText(/^Cancelado por Bia em 10\/03\/2026 12h00 · motivo: Acordo$/i)).toBeInTheDocument();
     expect(within(panel).getByText("Renegociado por Carla em 09/03/2026 12h00 · motivo: Acordo")).toBeInTheDocument();
     expect(within(panel).getByText("Criada por Sistema em 20/02/2026")).toBeInTheDocument();
   });
@@ -262,9 +262,9 @@ describe("ChargePanel (RF-COB-02)", () => {
     const loading = gate();
     setup({ detail: async () => (await loading.opened, fail ? HttpResponse.json({ code: "X" }, { status: 500 }) : HttpResponse.json(detail())) });
     const panel = await openPanel(user);
-    expect(within(panel).getByText("Carregando...")).toBeInTheDocument();
+    expect(within(panel).getByText("Carregando…")).toBeInTheDocument();
     loading.release();
-    const retry = await within(panel).findByRole("button", { name: "Tentar de novo" });
+    const retry = await within(panel).findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
     expect(await within(panel).findByText("Plano Mensal")).toBeInTheDocument();
@@ -272,7 +272,7 @@ describe("ChargePanel (RF-COB-02)", () => {
 
   it("CA20: 403 e 404 do servidor", async () => {
     setup({ detail: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await within(await openPanel()).findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await within(await openPanel()).findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA20: 404 mostra cobrança não encontrada", async () => {
@@ -284,7 +284,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     const user = userEvent.setup();
     setup();
     const panel = await openPanel(user);
-    await user.click(within(panel).getByRole("button", { name: "Fechar" }));
+    await user.click(within(panel).getByRole("button", { name: /^Fechar$/i }));
     await waitFor(() => expect(currentLocation().search).toBe(""));
   });
 
@@ -292,15 +292,15 @@ describe("ChargePanel (RF-COB-02)", () => {
     const user = userEvent.setup();
     setup();
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: "Cancelar cobrança" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar cobrança" });
-    const confirm = within(dialog).getByRole("button", { name: "Cancelar cobrança" });
+    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
+    const confirm = within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i });
     expect(confirm).toBeDisabled();
     await pickReason(user, within(dialog), "OTHER", "  Mudou de cidade ");
     expect(within(dialog).getByText("18/200")).toBeInTheDocument();
     const before = listCalls;
     await user.click(confirm);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cancelar cobrança" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Cancelar Cobrança$/i })).toBeNull());
     expect(posts).toEqual([{ url: "/api/v1/charges/c1/cancel", body: { reason: "OTHER", reasonText: "Mudou de cidade" } }]);
     await waitFor(() => expect(listCalls).toBeGreaterThan(before));
   });
@@ -309,27 +309,27 @@ describe("ChargePanel (RF-COB-02)", () => {
     const user = userEvent.setup();
     setup();
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: "Cancelar cobrança" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar cobrança" });
-    expect(within(dialog).getByText("Cobrança")).toHaveClass("uppercase");
+    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
+    expect(within(dialog).getByText(/^Cobrança$/i)).toHaveClass("uppercase");
     expect(within(dialog).getByText(/vence \d{2}\/\d{2}\/\d{4}/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/A cobrança sai do portal do aluno/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("combobox", { name: "Motivo" })).toHaveAttribute("aria-required", "true");
-    await user.click(within(dialog).getByRole("button", { name: "Voltar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cancelar cobrança" })).toBeNull());
+    expect(within(dialog).getByText(/A cobrança sai do portal e fica no relatório/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("combobox", { name: /^Motivo$/i })).toHaveAttribute("aria-required", "true");
+    await user.click(within(dialog).getByRole("button", { name: /^Voltar$/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Cancelar Cobrança$/i })).toBeNull());
     expect(posts).toEqual([]);
   });
 
   it.each([
     ["claro", false],
     ["escuro", true],
-  ])("CA8 (#461): a janela Cancelar cobrança não tem violações no axe no tema %s", async (_n, dark) => {
+  ])("CA8 (#461): a janela Cancelar Cobrança não tem violações no axe no tema %s", async (_n, dark) => {
     const user = userEvent.setup();
     setDevicePrefersDark(dark);
     setup();
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: "Cancelar cobrança" }));
-    await screen.findByRole("dialog", { name: "Cancelar cobrança" });
+    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
@@ -338,17 +338,17 @@ describe("ChargePanel (RF-COB-02)", () => {
     let status = 400;
     setup({ post: () => HttpResponse.json(status === 400 ? { code: "VALIDATION_ERROR", fields: [{ field: "reasonText", message: "de 3 a 200 caracteres" }] } : { code: "CONFLICT", fields: [] }, { status }) });
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: "Cancelar cobrança" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar cobrança" });
+    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
     await pickReason(user, within(dialog), "OTHER", "xyz");
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
     expect(await within(dialog).findByText("de 3 a 200 caracteres")).toBeInTheDocument();
     status = 409;
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("já foi alterada por outra pessoa");
     status = 500;
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
-    await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent("Nada foi alterado"));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
+    await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent("Nada foi salvo"));
     status = 404;
   });
 
@@ -361,17 +361,17 @@ describe("ChargePanel (RF-COB-02)", () => {
       const panel = await openPanel(user);
       await within(panel).findByText("Plano Mensal");
       expect(await axeViolations(panel)).toEqual([]);
-      await user.click(within(panel).getByRole("button", { name: "Renegociar" }));
-      expect(await axeViolations(await screen.findByRole("dialog", { name: "Renegociar" }))).toEqual([]);
+      await user.click(within(panel).getByRole("button", { name: /^Renegociar$/i }));
+      expect(await axeViolations(await screen.findByRole("dialog", { name: /^Renegociar$/i }))).toEqual([]);
       expect(screen.getAllByRole("dialog")).toHaveLength(1);
-      await user.click(screen.getByRole("button", { name: "Cancelar" }));
-      await user.click(await within(await drawerBack()).findByRole("button", { name: "Cancelar cobrança" }));
-      expect(await axeViolations(await screen.findByRole("dialog", { name: "Cancelar cobrança" }))).toEqual([]);
+      await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
+      await user.click(await within(await drawerBack()).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+      expect(await axeViolations(await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i }))).toEqual([]);
       unmount();
     }
   });
 
-  it("CA12/CA13: cobrança aberta habilita Registrar pagamento; confirma com meio, observação e e-mail; mostra o recibo e recarrega ao fechar", async () => {
+  it("CA12/CA13: cobrança aberta habilita Registrar Pagamento; confirma com meio, observação e e-mail; mostra o recibo e recarrega ao fechar", async () => {
     let paid = false;
     setup({ detail: () => HttpResponse.json(paid ? paidDetail : detail({ actions: { ...detail().actions, registerPayment: true } })) });
     server.use(
@@ -383,42 +383,42 @@ describe("ChargePanel (RF-COB-02)", () => {
     );
     const user = userEvent.setup();
     const panel = await openPanel(user);
-    const button = await within(panel).findByRole("button", { name: "Registrar pagamento" });
+    const button = await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i });
     expect(button).toBeEnabled();
     await user.click(button);
-    const dialog = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
+    const dialog = within(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i }));
     expect(dialog.getByLabelText("Valor")).toHaveValue("R$ 120,00");
     expect(dialog.getByLabelText("Valor")).toBeDisabled();
-    expect(dialog.getByLabelText("Enviar recibo por e-mail")).toBeChecked();
+    expect(dialog.getByLabelText("Enviar Recibo por E-mail")).toBeChecked();
     expect(dialog.getByText(/Para ana@example.test · recibo da Centro/)).toBeInTheDocument();
     expect(dialog.queryByText(/Lançado por/)).toBeNull();
-    await user.click(dialog.getByRole("radio", { name: "Pix na chave da unidade" }));
-    await user.type(dialog.getByLabelText("Observação (opcional)"), "No balcão");
+    await user.click(dialog.getByRole("radio", { name: /^Pix na Chave da Unidade$/i }));
+    await user.type(dialog.getByLabelText("Observação (Opcional)"), "No balcão");
     expect(dialog.getByText("9 de 200 caracteres")).toBeInTheDocument();
-    await user.click(dialog.getByRole("button", { name: "Registrar pagamento" }));
-    expect(await dialog.findByText("Recibo número 7")).toBeInTheDocument();
-    expect(dialog.getByText(/não tem e-mail cadastrado/)).toBeInTheDocument();
-    expect(dialog.getByRole("button", { name: "Baixar recibo" })).toBeEnabled();
+    await user.click(dialog.getByRole("button", { name: /^Registrar Pagamento$/i }));
+    expect(await dialog.findByText(/^Recibo Número 7$/i)).toBeInTheDocument();
+    expect(dialog.getByText(/não tem e-mail cadastrado/i)).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: /^Baixar Recibo$/i })).toBeEnabled();
     expect(posts[0].body).toEqual({ method: "PIX_KEY", amountCents: 12000, sendReceipt: true, observation: "No balcão" });
-    await user.click(dialog.getAllByRole("button", { name: "Fechar" })[0]);
+    await user.click(dialog.getAllByRole("button", { name: /^Fechar$/i })[0]);
     const back = await drawerBack();
-    expect(await within(back).findByRole("button", { name: "Nº 0007" })).toBeInTheDocument();
-    expect(within(back).getByRole("button", { name: "Registrar pagamento" })).toBeDisabled();
+    expect(await within(back).findByRole("button", { name: /^Nº 0007$/i })).toBeInTheDocument();
+    expect(within(back).getByRole("button", { name: /^Registrar Pagamento$/i })).toBeDisabled();
   });
 
   it("R1/CA2: data futura não é enviada; 400, 409 e 422 mostram a mensagem e a janela segue aberta", async () => {
     setup({ detail: () => HttpResponse.json(detail({ actions: { ...detail().actions, registerPayment: true } })) });
     const user = userEvent.setup();
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: "Registrar pagamento" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
-    fireEvent.change(dialog.getByLabelText("Data do pagamento"), { target: { value: "2999-01-01" } });
-    await user.click(dialog.getByRole("button", { name: "Registrar pagamento" }));
+    await user.click(await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i }));
+    const dialog = within(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i }));
+    fireEvent.change(dialog.getByLabelText("Data do Pagamento"), { target: { value: "2999-01-01" } });
+    await user.click(dialog.getByRole("button", { name: /^Registrar Pagamento$/i }));
     expect(await dialog.findByRole("alert")).toHaveTextContent(/não pode ser futura/);
-    fireEvent.change(dialog.getByLabelText("Data do pagamento"), { target: { value: "2026-01-02" } });
+    fireEvent.change(dialog.getByLabelText(/^Data do Pagamento$/i), { target: { value: "2026-01-02" } });
     for (const [status, text] of [[400, /Confira a data/], [409, /não pode receber pagamento/], [422, /valor da cobrança mudou/]] as const) {
       server.use(http.post("/api/v1/charges/c1/payments", () => HttpResponse.json({ code: "X", message: "x", changed: false, fields: [], traceId: "t" }, { status })));
-      await user.click(dialog.getByRole("button", { name: "Registrar pagamento" }));
+      await user.click(dialog.getByRole("button", { name: /^Registrar Pagamento$/i }));
       expect(await dialog.findByText(text)).toBeInTheDocument();
     }
   });
@@ -429,8 +429,8 @@ describe("ChargePanel (RF-COB-02)", () => {
       const { unmount } = setup({ detail: () => HttpResponse.json(detail({ actions: { ...detail().actions, registerPayment: true } })) });
       const user = userEvent.setup();
       const panel = await openPanel(user);
-      await user.click(await within(panel).findByRole("button", { name: "Registrar pagamento" }));
-      expect(await axeViolations(await screen.findByRole("dialog", { name: "Registrar pagamento" }))).toEqual([]);
+      await user.click(await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i }));
+      expect(await axeViolations(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i }))).toEqual([]);
       unmount();
     }
   });
@@ -439,8 +439,8 @@ describe("ChargePanel (RF-COB-02)", () => {
     const user = userEvent.setup();
     setup();
     await openPanel(user);
-    for (const [button, title] of [["Cancelar cobrança", "Cancelar cobrança"], ["Renegociar", "Renegociar"]] as const) {
-      await user.click(await within(await drawerBack()).findByRole("button", { name: button }));
+    for (const [button, title] of [["Cancelar Cobrança", "Cancelar Cobrança"], ["Renegociar", "Renegociar"]] as const) {
+      await user.click(await within(await drawerBack()).findByRole("button", { name: new RegExp(`^${button}$`, "i") }));
       const dialog = await screen.findByRole("dialog", { name: title });
       expect(screen.getAllByRole("dialog")).toHaveLength(1);
       fireEvent.submit(dialog.querySelector("form")!);
@@ -471,23 +471,23 @@ describe("ChargePanel (RF-COB-02)", () => {
       },
     });
     const panel = await openPanel(user);
-    expect(await within(panel).findByText("Nenhum lembrete enviado")).toBeInTheDocument();
-    await user.click(within(panel).getByRole("button", { name: "Enviar lembrete" }));
-    const dialog = await screen.findByRole("dialog", { name: "Enviar lembrete" });
-    await user.click(within(dialog).getByRole("button", { name: "Enviar" }));
+    expect(await within(panel).findByText("Nenhum Lembrete Enviado")).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: /^Enviar Lembrete$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Enviar Lembrete$/i });
+    await user.click(within(dialog).getByRole("button", { name: /^Enviar$/i }));
     expect(await within(dialog).findByText("Enviado")).toBeInTheDocument();
     expect(posts).toEqual([{ url: "/api/v1/charges/reminders", body: { chargeIds: ["c1"] } }]);
-    await user.click(within(dialog).getAllByRole("button", { name: "Fechar" })[0]);
+    await user.click(within(dialog).getAllByRole("button", { name: /^Fechar$/i })[0]);
     const back = await drawerBack();
     expect(await within(back).findByText(/Enviado por Bia Admin · E-mail/)).toBeInTheDocument();
-    expect(within(back).queryByText("Nenhum lembrete enviado")).toBeNull();
+    expect(within(back).queryByText("Nenhum Lembrete Enviado")).toBeNull();
   });
 
   it("CA28: o histórico mostra o motivo de quem não recebeu e o botão não habilita em cobrança paga", async () => {
     setup({ detail: () => HttpResponse.json(detail({ reminders: [{ kind: "SCHEDULED", channel: "EMAIL", status: "SKIPPED", reason: "NO_ADDRESS", createdAt: "2026-03-02T12:00:00Z", sentBy: null }], actions: { ...detail().actions, sendReminder: false } })) });
     const panel = await openPanel();
-    expect(await within(panel).findByText(/3 dias antes do vencimento · E-mail · Sem e-mail/)).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: "Enviar lembrete" })).toBeDisabled();
+    expect(await within(panel).findByText(/3 dias antes do vencimento · E-mail · Sem e-mail/i)).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /^Enviar Lembrete$/i })).toBeDisabled();
   });
 
   it("CA28: erro do servidor no envio mostra a mensagem e a janela segue aberta; a janela passa no axe nos dois temas", async () => {
@@ -496,10 +496,10 @@ describe("ChargePanel (RF-COB-02)", () => {
       const { unmount } = setup({ detail: () => HttpResponse.json(detail({ actions: { ...detail().actions, sendReminder: true } })), post: () => HttpResponse.json({ code: "X", fields: [] }, { status: 500 }) });
       const user = userEvent.setup();
       const panel = await openPanel(user);
-      await user.click(await within(panel).findByRole("button", { name: "Enviar lembrete" }));
-      const dialog = await screen.findByRole("dialog", { name: "Enviar lembrete" });
-      await user.click(within(dialog).getByRole("button", { name: "Enviar" }));
-      expect(await within(dialog).findByRole("alert")).toHaveTextContent("Nada foi alterado");
+      await user.click(await within(panel).findByRole("button", { name: /^Enviar Lembrete$/i }));
+      const dialog = await screen.findByRole("dialog", { name: /^Enviar Lembrete$/i });
+      await user.click(within(dialog).getByRole("button", { name: /^Enviar$/i }));
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent("Nada foi salvo");
       expect(await axeViolations(dialog)).toEqual([]);
       unmount();
     }
@@ -509,6 +509,6 @@ describe("ChargePanel (RF-COB-02)", () => {
     setup({ detail: () => HttpResponse.json(detail({ charge: row({ status: "IN_REVIEW" }), actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false } })) });
     const panel = await openPanel();
     expect(await within(panel).findByText(/comprovante de Pix aguardando conferência/)).toBeInTheDocument();
-    expect(within(panel).getByRole("link", { name: "Abrir conferência" })).toHaveAttribute("href", "/cobrancas/conferencia");
+    expect(within(panel).getByRole("link", { name: /^Abrir Conferência$/i })).toHaveAttribute("href", "/cobrancas/conferencia");
   });
 });

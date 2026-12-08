@@ -8,7 +8,7 @@ describe("FirstChargeTable", () => {
         total={13500}
         rows={[
           { key: "m", label: "Jiu-Jitsu · out/2026 (primeiro mês)", due: "08/10/2026", cents: 13500 },
-          { key: "f", label: "Taxa de matrícula", badge: "Isenta", due: "08/10/2026", struck: 8000, cents: 0 },
+          { key: "f", label: "Taxa de Matrícula", badge: "Isenta", due: "08/10/2026", struck: 8000, cents: 0 },
         ]}
       />,
     );

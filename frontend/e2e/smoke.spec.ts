@@ -12,9 +12,9 @@ test("@critical abre o app em pt-BR e alterna o tema", async ({ page }) => {
   const html = page.locator("html");
   const isDark = async () => (await html.getAttribute("class"))?.includes("dark") ?? false;
   const antes = await isDark();
-  await page.getByRole("button", { name: /Menu da conta/ }).click();
-  await page.getByRole("menuitem", { name: /Usar tema (escuro|claro)/ }).click();
+  await page.getByRole("button", { name: /Menu da conta/i }).click();
+  await page.getByRole("menuitem", { name: /Usar tema (escuro|claro)/i }).click();
   expect(await isDark()).toBe(!antes);
-  await page.getByRole("menuitem", { name: /Usar tema (escuro|claro)/ }).click(); // o menu fica aberto
+  await page.getByRole("menuitem", { name: /Usar tema (escuro|claro)/i }).click(); // o menu fica aberto
   expect(await isDark()).toBe(antes);
 });

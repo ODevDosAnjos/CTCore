@@ -62,13 +62,13 @@ describe("lista simples da turma e da aula (R22, CA31, CA32)", () => {
     let fail = true;
     const first = setup(() => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json([])));
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByText("Nenhum aluno ativo")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Aluno Ativo")).toBeInTheDocument();
     first.unmount();
     setup(() => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([

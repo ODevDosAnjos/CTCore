@@ -28,7 +28,7 @@ describe("BodyEditor (RN-COM-05, CA11)", () => {
     const user = userEvent.setup();
     render(<Harness start={"Primeira\nSegunda"} />);
     field().setSelectionRange(12, 12);
-    await user.click(screen.getByRole("button", { name: "Lista com marcador" }));
+    await user.click(screen.getByRole("button", { name: "Lista com Marcador" }));
     expect(field()).toHaveValue("Primeira\n- Segunda");
   });
 

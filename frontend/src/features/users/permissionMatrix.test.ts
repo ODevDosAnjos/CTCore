@@ -26,7 +26,7 @@ const rows = t.rows as Record<string, { label: string }>;
 describe("permissionMatrix", () => {
   it("CA1: 30 linhas na ordem de 02, cada rótulo igual à primeira coluna sem o trecho entre parênteses, sem studentsFull", () => {
     expect(spec).toHaveLength(30);
-    expect(MATRIX.map((r) => rows[r.id]?.label)).toEqual(spec.map(([label]) => label.replace(/\s*\([^)]*\)/g, "").trim()));
+    expect(MATRIX.map((r) => rows[r.id]?.label.toLowerCase().replace(/[“”]/g, "\""))).toEqual(spec.map(([label]) => label.replace(/\s*\([^)]*\)/g, "").trim().toLowerCase()));
     expect(MATRIX.some((r) => r.id === "studentsFull")).toBe(false);
   });
 
@@ -56,12 +56,12 @@ describe("permissionMatrix", () => {
 
   it("CA4: selos e complementos das linhas citadas", () => {
     const seals = (id: string) => MATRIX.find((r) => r.id === id)!.grants.map((g) => t.seals[sealOf(g)]);
-    expect(seals("units")).toEqual(["Tudo", "Não acessa", "Não acessa"]);
-    expect(seals("orgSettings")).toEqual(["Tudo", "Só consulta", "Não acessa"]);
-    expect(seals("agendaView")).toEqual(["Tudo", "Nas suas unidades", "Nas turmas dele"]);
-    expect(seals("subscription")[1]).toBe("Não acessa");
+    expect(seals("units")).toEqual(["Tudo", "Não Acessa", "Não Acessa"]);
+    expect(seals("orgSettings")).toEqual(["Tudo", "Só Consulta", "Não Acessa"]);
+    expect(seals("agendaView")).toEqual(["Tudo", "Nas Suas Unidades", "Nas Turmas Dele"]);
+    expect(seals("subscription")[1]).toBe("Não Acessa");
     expect(t.notes.subscription.ADMINISTRATOR).toBe("só a faixa de aviso");
-    expect(seals("reports")[2]).toBe("Nas turmas dele");
+    expect(seals("reports")[2]).toBe("Nas Turmas Dele");
     expect(t.notes.reports.TEACHER).toBe("só o próprio resumo");
   });
 

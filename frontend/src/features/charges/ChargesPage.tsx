@@ -44,7 +44,7 @@ function Content() {
   const open = (id: string) => void navigate({ pathname: `/cobrancas/${id}`, search: listSearch(search) });
   const quick = get("quick");
   const create = (
-    <Button className={narrow ? "min-h-11 w-full" : "min-h-11"} onClick={() => setCreating(true)}>
+    <Button className={narrow ? "min-h-11 w-full" : "min-h-11"} onClick={() => setCreating(true)} aria-label={t("charges.creation.openLabel")}>
       <Plus aria-hidden="true" />
       {t("charges.creation.open")}
     </Button>

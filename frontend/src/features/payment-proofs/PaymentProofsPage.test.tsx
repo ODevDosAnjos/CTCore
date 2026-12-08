@@ -71,8 +71,8 @@ function setup(list?: () => Response | Promise<Response>, role = "COORDINATOR") 
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Em conferência", level: 1 });
-const featured = () => screen.findByRole("region", { name: /em destaque/ });
+const ready = () => screen.findByRole("heading", { name: "Em Conferência", level: 1 });
+const featured = () => screen.findByRole("region", { name: /em destaque/i });
 const grouped = () => HttpResponse.json({ items: pair, page: 1, size: 100, total: 3 });
 
 describe("PaymentProofsPage (RF-COB-05)", () => {
@@ -83,14 +83,14 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     expect(screen.queryByText(/Comprovantes de Pix na chave da unidade/)).toBeNull();
     expect(box.getByText("Centro · Jiu-Jitsu · mar/2026")).toBeInTheDocument();
     expect(box.getByRole("img", { name: "Comprovante de Ana Souza" })).toHaveAttribute("src", IMAGE);
-    expect(box.getByText("Em conferência")).toBeInTheDocument();
+    expect(box.getByText("Em Conferência")).toBeInTheDocument();
     expect(box.getByText(/120,00/)).toBeInTheDocument();
     expect(box.getByText(/^06\/03\/2026 às \d{2}h\d{2} pelo portal$/)).toBeInTheDocument();
     expect(box.getByText("12.345.678/0002-90")).toBeInTheDocument();
     expect(box.getByText("pausado enquanto estiver em conferência")).toBeInTheDocument();
     expect(box.getByText("Confira no extrato do banco da Centro se o valor entrou antes de confirmar.")).toBeInTheDocument();
-    expect(box.getByRole("button", { name: "Confirmar comprovante de Ana Souza" })).toHaveTextContent("Confirmar pagamento");
-    expect(screen.getByRole("heading", { name: "Também aguardando" })).toBeInTheDocument();
+    expect(box.getByRole("button", { name: "Confirmar comprovante de Ana Souza" })).toHaveTextContent("Confirmar Pagamento");
+    expect(screen.getByRole("heading", { name: "Também Aguardando" })).toBeInTheDocument();
     const waiting = screen.getByRole("table");
     expect(within(waiting).getByText("João Pereira")).toBeInTheDocument();
     expect(within(waiting).getByText("Kimono")).toBeInTheDocument();
@@ -101,7 +101,7 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
   it("CA9: comprovante sem imagem mostra Imagem indisponível e os botões continuam", async () => {
     setup(() => HttpResponse.json({ items: [proof({ imageUrl: null })], page: 1, size: 100, total: 1 }));
     const box = within(await featured());
-    expect(box.getByText("Imagem indisponível")).toBeInTheDocument();
+    expect(box.getByText("Imagem Indisponível")).toBeInTheDocument();
     expect(box.getByRole("button", { name: "Recusar comprovante de Ana Souza" })).toBeInTheDocument();
   });
 
@@ -109,11 +109,11 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     const user = userEvent.setup();
     setup();
     await user.click(within(await featured()).getByRole("button", { name: "Confirmar comprovante de Ana Souza" }));
-    const dialog = await screen.findByRole("dialog", { name: "Confirmar comprovante" });
-    const box = within(dialog).getByRole("checkbox", { name: "Enviar o recibo por e-mail" });
+    const dialog = await screen.findByRole("dialog", { name: "Confirmar Comprovante" });
+    const box = within(dialog).getByRole("checkbox", { name: "Enviar o Recibo por E-mail" });
     expect(box).toBeChecked();
     await user.click(box);
-    await user.click(within(dialog).getByRole("button", { name: "Confirmar pagamento" }));
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar Pagamento" }));
     await waitFor(() => expect(posts).toEqual([{ url: "/api/v1/payment-proofs/p1/confirm", body: { sendReceipt: false } }]));
     expect(await screen.findByText("Pagamento registrado. Recibo 5.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -123,12 +123,12 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     const user = userEvent.setup();
     setup();
     await user.click(within(await featured()).getByRole("button", { name: "Recusar comprovante de Ana Souza" }));
-    const dialog = await screen.findByRole("dialog", { name: "Recusar comprovante" });
+    const dialog = await screen.findByRole("dialog", { name: "Recusar Comprovante" });
     const submit = within(dialog).getByRole("button", { name: "Recusar comprovante" });
     expect(submit).toBeDisabled();
-    await pickReason(user, within(dialog), "OTHER", "ab", /Motivo da recusa/);
+    await pickReason(user, within(dialog), "OTHER", "ab", /Motivo da Recusa/);
     expect(submit).toBeDisabled();
-    await user.type(within(dialog).getByLabelText(/Descreva o motivo/), "c  ");
+    await user.type(within(dialog).getByLabelText(/Descreva o Motivo/), "c  ");
     await user.click(submit);
     await waitFor(() => expect(posts).toEqual([{ url: "/api/v1/payment-proofs/p1/refuse", body: { reason: "OTHER", reasonText: "abc" } }]));
   });
@@ -138,8 +138,8 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     setup();
     server.use(http.post("/api/v1/payment-proofs/:id/confirm", () => HttpResponse.json({ code: "PROOF_NOT_PENDING", message: "m", fields: [], traceId: "t" }, { status: 409 })));
     await user.click(within(await featured()).getByRole("button", { name: "Confirmar comprovante de Ana Souza" }));
-    const dialog = await screen.findByRole("dialog", { name: "Confirmar comprovante" });
-    await user.click(within(dialog).getByRole("button", { name: "Confirmar pagamento" }));
+    const dialog = await screen.findByRole("dialog", { name: "Confirmar Comprovante" });
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar Pagamento" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("já foi decidido");
   });
 
@@ -148,7 +148,7 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     setup();
     await featured();
     await user.click(screen.getByRole("button", { name: "Conferir comprovante de João Pereira" }));
-    const dialog = await screen.findByRole("dialog", { name: "Conferir comprovante" });
+    const dialog = await screen.findByRole("dialog", { name: "Conferir Comprovante" });
     expect(within(dialog).getByText("1 comprovante · 1 cobrança")).toBeInTheDocument();
     expect(within(dialog).getByText("Comprovante Pix · R$ 90,00")).toBeInTheDocument();
   });
@@ -162,23 +162,23 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     expect(box.getByText("Barra · Jiu-Jitsu e Muay Thai · out/2026")).toBeInTheDocument();
     expect(box.getByText(/360,00/)).toBeInTheDocument();
     await user.click(box.getByRole("button", { name: "Conferir comprovante de Lucas Almeida" }));
-    const dialog = await screen.findByRole("dialog", { name: "Conferir comprovante" });
+    const dialog = await screen.findByRole("dialog", { name: "Conferir Comprovante" });
     expect(within(dialog).getByText("1 comprovante · 2 cobranças")).toBeInTheDocument();
     expect(within(dialog).getByText("Comprovante Pix · R$ 360,00")).toBeInTheDocument();
     expect(within(dialog).getAllByText("vence 10/10")).toHaveLength(2);
     // Confirma uma: a outra segue pendente e a janela fica aberta.
     await user.click(within(dialog).getByRole("button", { name: "Confirmar Jiu-Jitsu · out/2026" }));
-    const confirm = await screen.findByRole("dialog", { name: "Confirmar comprovante" });
-    await user.click(within(confirm).getByRole("button", { name: "Confirmar pagamento" }));
+    const confirm = await screen.findByRole("dialog", { name: "Confirmar Comprovante" });
+    await user.click(within(confirm).getByRole("button", { name: "Confirmar Pagamento" }));
     await waitFor(() => expect(posts.map((x) => x.url)).toEqual(["/api/v1/payment-proofs/g1/confirm"]));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Confirmar comprovante" })).toBeNull());
-    const still = screen.getByRole("dialog", { name: "Conferir comprovante" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Confirmar Comprovante" })).toBeNull());
+    const still = screen.getByRole("dialog", { name: "Conferir Comprovante" });
     expect(within(still).queryByRole("button", { name: "Confirmar Jiu-Jitsu · out/2026" })).toBeNull();
     expect(within(still).getByText("Decidida")).toBeInTheDocument();
     // Recusa a outra: pede o motivo e, sendo a última, a janela fecha.
     await user.click(within(still).getByRole("button", { name: "Recusar Muay Thai · out/2026" }));
-    const refuse = await screen.findByRole("dialog", { name: "Recusar comprovante" });
-    await pickReason(user, within(refuse), "WRONG_VALUE", undefined, /Motivo da recusa/);
+    const refuse = await screen.findByRole("dialog", { name: "Recusar Comprovante" });
+    await pickReason(user, within(refuse), "WRONG_VALUE", undefined, /Motivo da Recusa/);
     await user.click(within(refuse).getByRole("button", { name: "Recusar comprovante" }));
     await waitFor(() => expect(posts.map((x) => x.url)).toEqual(["/api/v1/payment-proofs/g1/confirm", "/api/v1/payment-proofs/g2/refuse"]));
     expect(await screen.findByText("Comprovante recusado.")).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     const user = userEvent.setup();
     setup(grouped);
     await user.click(within(await featured()).getByRole("button", { name: "Conferir comprovante de Lucas Almeida" }));
-    const dialog = await screen.findByRole("dialog", { name: "Conferir comprovante" });
+    const dialog = await screen.findByRole("dialog", { name: "Conferir Comprovante" });
     await user.click(within(dialog).getAllByRole("button", { name: "Fechar" }).at(-1)!);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posts).toEqual([]);
@@ -199,15 +199,15 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     const user = userEvent.setup();
     let fail = true;
     setup(() => (fail ? HttpResponse.json({ code: "X", message: "m", fields: [], traceId: "t" }, { status: 500 }) : HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })));
-    const retry = await waitFor(() => within(screen.getByRole("main")).getByRole("button", { name: "Tentar de novo" }));
+    const retry = await waitFor(() => within(screen.getByRole("main")).getByRole("button", { name: "Tentar de Novo" }));
     fail = false;
     await user.click(retry);
-    expect(await screen.findByText("Nenhum comprovante em conferência")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Comprovante em Conferência")).toBeInTheDocument();
   });
 
   it("CA29: 403 do servidor mostra sem permissão", async () => {
     setup(() => HttpResponse.json({ code: "FORBIDDEN", message: "m", fields: [], traceId: "t" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA13: a 360 px a lista são os cartões do canvas (Comprovante, Confirmar e Recusar) e o axe não acusa violação nos dois temas", async () => {
@@ -235,7 +235,7 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
       setDeviceNarrow(false, dark);
       const { unmount } = setup(grouped);
       await user.click(within(await featured()).getByRole("button", { name: "Conferir comprovante de Lucas Almeida" }));
-      await screen.findByRole("dialog", { name: "Conferir comprovante" });
+      await screen.findByRole("dialog", { name: "Conferir Comprovante" });
       expect(await axeViolations(document.body)).toEqual([]);
       unmount();
     }

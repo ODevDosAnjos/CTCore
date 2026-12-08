@@ -13,12 +13,12 @@ describe("UnitLinksTab (R7)", () => {
     const { draft } = renderTab(tab);
     expect(screen.getAllByText("Ligado")).toHaveLength(2);
     expect(screen.getByText("Página com a marca da organização")).toBeInTheDocument();
-    expect(screen.getByText(/Desligado, o link mostra "Esta unidade não está recebendo pedidos por aqui"/)).toBeInTheDocument();
-    await user.click(screen.getByRole("switch", { name: "Pedido de aula experimental" }));
+    expect(screen.getByText(/Desligado, o link mostra o contato da unidade/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: /^Pedido de Aula Experimental$/i }));
     expect(draft().trialLinkEnabled).toBe(false);
     expect(draft().selfRegistrationLinkEnabled).toBe(true);
     expect(screen.getAllByText("Ligado")).toHaveLength(1);
-    await user.click(screen.getByRole("switch", { name: "Autocadastro de matrícula" }));
+    await user.click(screen.getByRole("switch", { name: /^Autocadastro de Matrícula$/i }));
     expect(draft().selfRegistrationLinkEnabled).toBe(false);
     expect(screen.queryByText("Ligado")).not.toBeInTheDocument();
   });
@@ -26,10 +26,10 @@ describe("UnitLinksTab (R7)", () => {
   it("RN-MAT-16a: as três chaves dos pedidos pelo portal ligam e desligam no rascunho; o encerramento não tem chave", async () => {
     const user = userEvent.setup();
     const { draft } = renderTab(tab);
-    expect(screen.getByRole("heading", { name: "Pedidos pelo portal" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Pedidos pelo Portal$/i })).toBeInTheDocument();
     expect(screen.getByText(/O pedido de encerramento fica sempre disponível/)).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: /encerramento/i })).not.toBeInTheDocument();
-    for (const [name, key] of [["Troca de turma", "classChange"], ["Nova modalidade", "newModality"], ["Troca de plano", "planChange"]] as const) {
+    for (const [name, key] of [["Troca de Turma", "classChange"], ["Nova Modalidade", "newModality"], ["Troca de Plano", "planChange"]] as const) {
       const toggle = screen.getByRole("switch", { name });
       expect(toggle).toBeChecked();
       await user.click(toggle);

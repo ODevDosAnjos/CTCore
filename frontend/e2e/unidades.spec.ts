@@ -16,7 +16,7 @@ async function open(page: Page, path: string) {
 test("@critical configurações das unidades: Coordenador abre pela lista e ajusta, Administrador cai direto na dele", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await nav.getByText("Configurações", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Unidades" })).toBeVisible();
   await open(page, "/configuracoes/unidades"); // o link recarrega a página e a sessão simulada se perderia
@@ -29,12 +29,12 @@ test("@critical configurações das unidades: Coordenador abre pela lista e ajus
   await expect(page).toHaveURL(/\/configuracoes\/unidades\/[\w-]+$/);
   await expect(page.getByRole("heading", { name: "Unidade Centro", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Unidades" })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("button", { name: "Ajustar nome curto" }).click();
-  await page.getByLabel("Novo nome curto").fill("centro-novo");
+  await page.getByRole("button", { name: "Ajustar Nome Curto" }).click();
+  await page.getByLabel("Novo Nome Curto").fill("centro-novo");
   await page.getByRole("dialog").getByRole("button", { name: "Ajustar" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0); // com a janela ainda fechando, "Novo nome curto" e o título dela também casam
-  await expect(page.getByLabel("Nome curto", { exact: true })).toHaveValue("centro-novo");
-  await expect(page.getByRole("button", { name: "Ajustar nome curto" })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0); // com a janela ainda fechando, "Novo Nome Curto" e o título dela também casam
+  await expect(page.getByLabel("Nome Curto", { exact: true })).toHaveValue("centro-novo");
+  await expect(page.getByRole("button", { name: "Ajustar Nome Curto" })).toHaveCount(0);
 
   await page.evaluate('fetch("/api/v1/auth/logout", { method: "POST" })');
   await page.goto("/entrar");
@@ -73,6 +73,6 @@ test("Desativar unidade a 360 px sem rolagem lateral", async ({ page }) => {
   await page.getByRole("button", { name: "Ações de Unidade Centro" }).click();
   await page.getByRole("menuitem", { name: "Desativar" }).click();
   const dialog = page.getByRole("dialog", { name: "Desativar a Unidade Centro" });
-  await expect(dialog.getByText("O que impede agora")).toBeVisible();
+  await expect(dialog.getByText("O que Impede Agora")).toBeVisible();
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 });

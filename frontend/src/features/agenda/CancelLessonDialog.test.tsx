@@ -21,7 +21,7 @@ function open(lesson: LessonDetail = lessonFixture(), status = 200) {
   const onClose = vi.fn();
   const onSaved = vi.fn();
   render(<CancelLessonDialog lesson={lesson} onClose={onClose} onSaved={onSaved} />);
-  return { onClose, onSaved, dialog: screen.getByRole("dialog", { name: "Cancelar aula" }) };
+  return { onClose, onSaved, dialog: screen.getByRole("dialog", { name: "Cancelar Aula" }) };
 }
 
 describe("CancelLessonDialog", () => {
@@ -29,7 +29,7 @@ describe("CancelLessonDialog", () => {
     const user = userEvent.setup();
     const { dialog } = open();
     expect(within(dialog).getByText("Jiu-Jitsu Kids · Terça, 10/03/2026 · 19:00–20:00 · Ana Souza · 14 alunos")).toBeInTheDocument();
-    for (const m of ["Professor indisponível", "Feriado", "Evento na academia", "Outro"]) expect(within(dialog).getByRole("option", { name: m })).toBeInTheDocument();
+    for (const m of ["Professor Indisponível", "Feriado", "Evento na Academia", "Outro"]) expect(within(dialog).getByRole("option", { name: m })).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
     expect(await within(dialog).findByText("Escolha o motivo.")).toBeInTheDocument();
     expect(sent).toEqual([]);
@@ -38,11 +38,11 @@ describe("CancelLessonDialog", () => {
   it("CA1: Outro pede o motivo escrito; com motivo válido chama o servidor, fecha e avisa o painel", async () => {
     const user = userEvent.setup();
     const { dialog, onClose, onSaved } = open();
-    expect(within(dialog).queryByLabelText(/Descreva o motivo/)).toBeNull();
+    expect(within(dialog).queryByLabelText(/Descreva o Motivo/)).toBeNull();
     await pickReason(user, within(dialog), "OTHER");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
     expect(await within(dialog).findByText("Descreva o motivo em 3 a 200 caracteres.")).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText(/Descreva o motivo/), "Chuva forte");
+    await user.type(within(dialog).getByLabelText(/Descreva o Motivo/), "Chuva forte");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(onClose).toHaveBeenCalled();
@@ -65,7 +65,7 @@ describe("CancelLessonDialog", () => {
     const { dialog } = open();
     expect(within(dialog).getByRole("checkbox", { name: "Portal" })).toBeDisabled();
     expect(within(dialog).queryByRole("switch", { name: "Push" })).toBeNull();
-    expect(within(dialog).getByText('Cancelar não avisa ninguém sozinho. Depois, use "Avisar turma" para mandar o aviso já preenchido.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Cancelar não avisa ninguém sozinho. Depois, use “Avisar turma” para mandar o aviso já preenchido.')).toBeInTheDocument();
     expect(within(dialog).queryByText(/chega em breve/)).toBeNull();
     await pickReason(user, within(dialog), "HOLIDAY");
     await user.click(within(dialog).getByRole("checkbox", { name: "E-mail" }));

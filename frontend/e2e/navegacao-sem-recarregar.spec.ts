@@ -39,7 +39,7 @@ async function percorre(page: Page, nav: ReturnType<Page["locator"]>, grupos = f
 test("@critical gestão no desktop: menu, voltar e avançar sem recarregar", async ({ page }) => {
   await login(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  const hrefs = await percorre(page, page.getByRole("navigation", { name: "Menu principal" }), true);
+  const hrefs = await percorre(page, page.getByRole("navigation", { name: "Menu Principal" }), true);
   expect(hrefs.length).toBeGreaterThan(1);
   await page.goBack();
   await expect(page).toHaveURL((u) => u.pathname === hrefs[hrefs.length - 2]);
@@ -54,9 +54,9 @@ test.describe("a 360 px", () => {
   test("@critical gestão: abas do celular e Minha conta sem recarregar", async ({ page }) => {
     await login(page, "ana@exemplo.com");
     await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-    await percorre(page, page.getByRole("navigation", { name: "Abas principais" }));
+    await percorre(page, page.getByRole("navigation", { name: "Abas Principais" }));
     await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("link", { name: "Minha conta" }).click();
+    await page.getByRole("link", { name: "Minha Conta" }).click();
     await expect(page).toHaveURL(/\/conta$/);
     expect(await viva(page)).toBe("viva");
   });
@@ -64,8 +64,8 @@ test.describe("a 360 px", () => {
   test("@critical portal: itens do menu sem recarregar", async ({ page }) => {
     await login(page, "termo@exemplo.com");
     await page.getByLabel("Li e aceito o termo de matrícula").check();
-    await page.getByRole("button", { name: "Aceitar e continuar" }).click();
-    await expect(page.getByText("Tudo em dia")).toBeVisible();
-    await percorre(page, page.getByRole("navigation", { name: "Portal, abas" }));
+    await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
+    await expect(page.getByText("Tudo em Dia")).toBeVisible();
+    await percorre(page, page.getByRole("navigation", { name: "Portal, Abas" }));
   });
 });

@@ -45,19 +45,19 @@ describe("PixProofDialog (RF-COB-05)", () => {
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     view(onClose, onSent);
-    const dialog = within(await screen.findByRole("dialog", { name: "Pix na chave com comprovante" }));
+    const dialog = within(await screen.findByRole("dialog", { name: /^Pix na Chave com Comprovante$/i }));
     expect(await dialog.findByText("pix@alfa.test")).toBeInTheDocument();
     expect(dialog.getByText(/120,00/)).toBeInTheDocument();
     expect(dialog.queryByText(/sem taxa/)).toBeNull();
-    expect(dialog.getByText("O pagamento online da Centro está fora do ar agora. Pague na chave Pix da unidade e envie o comprovante.")).toBeInTheDocument();
+    expect(dialog.getByText("O pagamento online está fora do ar. Pague na chave Pix e envie o comprovante.")).toBeInTheDocument();
     expect(dialog.getByText("Chave Pix (e-mail)")).toBeInTheDocument();
     expect(dialog.getByText("Titular: Centro")).toBeInTheDocument();
     expect(dialog.getByText("JPG, PNG ou PDF · até 5 MB")).toBeInTheDocument();
-    expect(dialog.getByText(/lembretes e prazo de bloqueio param/)).toBeInTheDocument();
-    await user.click(dialog.getByRole("button", { name: "Copiar chave" }));
+    expect(dialog.getByText(/As cobranças ficam em conferência até a academia confirmar/i)).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: /^Copiar chave$/i }));
     expect(write).toHaveBeenCalledWith("pix@alfa.test");
     expect(await dialog.findByText("Chave copiada.")).toBeInTheDocument();
-    const submit = dialog.getByRole("button", { name: "Enviar comprovante" });
+    const submit = dialog.getByRole("button", { name: /^Enviar comprovante$/i });
     expect(submit).toBeDisabled();
     await user.upload(dialog.getByLabelText(/Comprovante \(JPG/), png());
     await user.click(submit);
@@ -72,9 +72,9 @@ describe("PixProofDialog (RF-COB-05)", () => {
     send.reply = () => Promise.reject(new ApiError(422, "UNPROCESSABLE", [{ field: "file", message: "use JPG, PNG, WebP ou PDF" }]));
     const user = userEvent.setup();
     view();
-    const dialog = within(await screen.findByRole("dialog", { name: "Pix na chave com comprovante" }));
+    const dialog = within(await screen.findByRole("dialog", { name: /^Pix na Chave com Comprovante$/i }));
     await user.upload(await dialog.findByLabelText(/Comprovante \(JPG/, undefined, { timeout: 3000 }), png());
-    await user.click(dialog.getByRole("button", { name: "Enviar comprovante" }));
+    await user.click(dialog.getByRole("button", { name: /^Enviar comprovante$/i }));
     expect(await dialog.findByText("use JPG, PNG, WebP ou PDF")).toBeInTheDocument();
     expect(dialog.getByLabelText(/Comprovante \(JPG/)).toBeInvalid();
   });
@@ -94,13 +94,13 @@ describe("PixProofDialog (RF-COB-05)", () => {
     pixGet(() => (calls++ === 0 ? HttpResponse.json({ code: "X", message: "m", fields: [], traceId: "t" }, { status: 500 }) : HttpResponse.json(instructions)));
     const user = userEvent.setup();
     const third = view();
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+    await user.click(await screen.findByRole("button", { name: /^Tentar de Novo$/i }));
     expect(await screen.findByText("pix@alfa.test")).toBeInTheDocument();
     third.unmount();
 
     pixGet(() => HttpResponse.json({ code: "FORBIDDEN", message: "m", fields: [], traceId: "t" }, { status: 403 }));
     view();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA5 (#92): várias cobranças de unidades diferentes mostram que não podem ser pagas juntas", async () => {
@@ -135,15 +135,15 @@ describe("PixProofDialog (RF-COB-05)", () => {
           </ToastProvider>
         </ThemeProvider>,
       );
-      const dialog = within(await screen.findByRole("dialog", { name: "Pix na chave da unidade" }));
+      const dialog = within(await screen.findByRole("dialog", { name: /^Pix na Chave da Unidade$/i }));
       expect(await dialog.findByText("Chave Pix (CNPJ)")).toBeInTheDocument();
       expect(dialog.getByText("Muay Thai · out/2026 e Jiu-Jitsu · out/2026")).toBeInTheDocument();
       expect(dialog.getByText("Resumo")).toBeInTheDocument();
-      expect(dialog.getByText("Enviar foto ou PDF do comprovante")).toBeInTheDocument();
-      expect(dialog.getByRole("button", { name: "Copiar chave" })).toHaveTextContent("");
+      expect(dialog.getByText("Enviar Foto ou PDF do Comprovante")).toBeInTheDocument();
+      expect(dialog.getByRole("button", { name: /^Copiar chave$/i })).toHaveTextContent("");
       expect(dialog.queryByText(/fora do ar/)).not.toBeInTheDocument();
-      expect(dialog.getByRole("button", { name: "Enviar comprovante" })).toBeDisabled();
-      await user.click(dialog.getByRole("button", { name: "Voltar" }));
+      expect(dialog.getByRole("button", { name: /^Enviar comprovante$/i })).toBeDisabled();
+      await user.click(dialog.getByRole("button", { name: /^Voltar$/i }));
       expect(onClose).toHaveBeenCalled();
     } finally {
       setDevicePrefersDark(false);

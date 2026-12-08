@@ -44,7 +44,7 @@ describe("ManagementShell", () => {
     const user = userEvent.setup();
     let fail = true;
     setup("COORDINATOR", () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })));
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
     expect((await screen.findAllByRole("link", { name: "Início", hidden: true })).length).toBeGreaterThan(0);
@@ -57,7 +57,7 @@ describe("ManagementShell", () => {
 
   it("R7: Coordenador vê o menu com o Início e o conteúdo da tela", async () => {
     setup("COORDINATOR");
-    const nav = await screen.findByRole("navigation", { name: "Menu principal", hidden: true });
+    const nav = await screen.findByRole("navigation", { name: "Menu Principal", hidden: true });
     expect(within(nav).getByRole("link", { name: "Início", hidden: true })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
   });
@@ -70,10 +70,10 @@ describe("ManagementShell", () => {
     expect(screen.getByText("Alfa")).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Pessoas" }));
     await waitFor(() => expect(screen.getByRole("link", { name: "Pedidos" })).toHaveTextContent("3"));
-    const conta = screen.getByRole("button", { name: /Menu da conta/ });
+    const conta = screen.getByRole("button", { name: /Menu da conta/i });
     expect(conta).toHaveTextContent("Coordenador");
     await userEvent.setup().click(conta);
-    expect(screen.getByRole("menuitem", { name: "Minha conta" })).toHaveAttribute("href", "/conta");
+    expect(screen.getByRole("menuitem", { name: "Minha Conta" })).toHaveAttribute("href", "/conta");
   });
 
   it.each([
@@ -112,9 +112,9 @@ describe("ManagementShell", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
-    expect(screen.queryByRole("button", { name: "Sair da conta" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: /Menu da conta/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Sair da conta" }));
+    expect(screen.queryByRole("button", { name: "Sair da Conta" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Menu da conta/i }));
+    await user.click(screen.getByRole("menuitem", { name: "Sair da Conta" }));
     await waitFor(() => expect(n).toBe(1));
   });
 
@@ -125,13 +125,13 @@ describe("ManagementShell", () => {
     await user.click(await screen.findByRole("button", { name: "Menu" }));
     const menu = screen.getByRole("dialog", { name: "Menu" });
     expect(await within(menu).findByText("Tijuca")).toBeInTheDocument();
-    expect(within(menu).getByRole("link", { name: "Minha conta" })).toBeInTheDocument();
-    expect(within(menu).getByRole("button", { name: "Sair da conta" })).toBeInTheDocument();
+    expect(within(menu).getByRole("link", { name: "Minha Conta" })).toBeInTheDocument();
+    expect(within(menu).getByRole("button", { name: "Sair da Conta" })).toBeInTheDocument();
   });
 
   // RNF-43: a moldura é a rota-pai; navegar só troca a área central.
   describe("moldura fixa na rota (#675)", () => {
-    const menu = () => screen.getByRole("navigation", { name: "Menu principal", hidden: true });
+    const menu = () => screen.getByRole("navigation", { name: "Menu Principal", hidden: true });
     const go = (name: string) => userEvent.setup().click(within(menu()).getByRole("link", { name, hidden: true }));
 
     it("CA1/CA2: menu, barra e grupo aberto continuam os mesmos e /permissions é lido uma vez", async () => {
@@ -177,7 +177,7 @@ describe("ManagementShell", () => {
       expect(within(menu()).queryAllByRole("link", { hidden: true }).filter((l) => l.getAttribute("aria-current") === "page")).toEqual([]);
       expect(calls).toBe(0);
       // Celular (D7): o Início fica marcado na aba e no cabeçalho, sem seta de voltar, como no canvas SemAcessoM.
-      const tabs = screen.getByRole("navigation", { name: "Abas principais", hidden: true });
+      const tabs = screen.getByRole("navigation", { name: "Abas Principais", hidden: true });
       expect(within(tabs).getByRole("link", { name: "Início", hidden: true })).toHaveAttribute("aria-current", "page");
       const header = document.querySelector("header") as HTMLElement;
       expect(within(header).queryByRole("link", { name: "Voltar ao Início", hidden: true })).toBeNull();

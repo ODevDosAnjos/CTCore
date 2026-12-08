@@ -79,9 +79,9 @@ describe("StudentSearch (R9, CA16)", () => {
     expect(await screen.findByText("Nenhum aluno encontrado.")).toBeInTheDocument();
     status = 500;
     await user.type(box(), "z");
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
     status = 403;
     await user.type(box(), "z");
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 });

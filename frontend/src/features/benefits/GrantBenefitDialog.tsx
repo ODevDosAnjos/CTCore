@@ -72,6 +72,7 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
       scrim="canvas"
       cancelLabel={t(`${k}cancel`)}
       submitLabel={t(`${k}submit`)}
+      submitAriaLabel={t(`${k}submitLabel`)}
       canSubmit={canSubmit}
       errorPrefix={`${k}errors.`}
       work={() => grantBenefit({ studentId, modalityRowId: row, ...draftBody(draft, planCents) })}

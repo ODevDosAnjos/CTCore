@@ -64,35 +64,35 @@ describe("cartão Aniversariantes de hoje (RF-ALU-06)", () => {
       `https://wa.me/5521912345678?text=${encodeURIComponent("Parabéns, Ana Souza! A equipe da unidade Centro deseja a você um feliz aniversário!")}`,
     );
     expect(links[1].getAttribute("href")).toBe(
-      `https://wa.me/5521987654321?text=${encodeURIComponent("Olá, Marta Lima! Hoje é aniversário de Pedro Lima. A equipe da unidade Centro deseja a ele(a) um feliz aniversário!")}`,
+      `https://wa.me/5521987654321?text=${encodeURIComponent("Olá, Marta Lima! Hoje é aniversário de Pedro Lima. A equipe da unidade Centro deseja um feliz aniversário a Pedro Lima!")}`,
     );
   });
 
   it("CA8: Professor vê o cartão; Coordenador não", async () => {
     const { unmount } = setup("TEACHER", () => HttpResponse.json([]));
-    expect(await screen.findByRole("heading", { name: "Aniversariantes de hoje" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Aniversariantes de Hoje$/i })).toBeInTheDocument();
     unmount();
     setup("COORDINATOR", () => HttpResponse.json([]));
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("heading", { name: "Aniversariantes de hoje" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Aniversariantes de Hoje$/i })).toBeNull();
   });
 
   it("CA9: erro com Tentar de novo, vazio e sem permissão", async () => {
     const user = userEvent.setup();
     let fail = true;
     const { unmount } = setup("ADMINISTRATOR", () => (fail ? HttpResponse.json({ code: "X" }, { status: 500 }) : HttpResponse.json([])));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
     fail = false;
-    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByText("Ninguém faz aniversário hoje")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Tentar de Novo$/i }));
+    expect(await screen.findByText("Ninguém Faz Aniversário Hoje")).toBeInTheDocument();
     unmount();
     setup("ADMINISTRATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA9: mostra o carregamento enquanto espera", async () => {
     setup("ADMINISTRATOR", () => new Promise<Response>(() => undefined));
-    await waitFor(() => expect(screen.getAllByText("Carregando...").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Carregando…").length).toBeGreaterThan(0));
   });
 
   it.each([
