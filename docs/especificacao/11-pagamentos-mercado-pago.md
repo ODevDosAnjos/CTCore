@@ -8,7 +8,7 @@ Receber online, direto na conta do Mercado Pago de cada unidade, com baixa autom
 
 ## Dados
 
-- **Conexão de pagamento:** unidade, provedor (Mercado Pago), identificador da conta, tokens (criptografados), conectado em, conectado por, situação (Conectada, Desconectada, Token expirado).
+- **Conexão de pagamento:** unidade, provedor (Mercado Pago), identificador da conta, tokens (criptografados), conectado em, conectado por, situação (Conectada, Desconectada, Token expirado). Na unidade (`unit_settings`): a situação é derivada (referência da conta preenchida é Conectada; sem ela, o motivo da perda, Desconectada ou Token expirado; sem os dois, nunca conectada), com a data da última mudança e quem conectou; a referência da conta nunca sai do servidor (nem em resposta, auditoria ou log). Também por unidade: um interruptor por meio online (RN-PAG-04a) e o interruptor da chave Pix de contingência (RN-PAG-17a). (Issue 97.)
 - **Taxas da unidade:** percentual e/ou valor fixo por meio (até a #97, só valor fixo em centavos) (Pix, crédito, débito, boleto, débito automático).
 - **Tentativa de pagamento:** cobrança(s), meio, valor com taxa, identificador no provedor, situação (Criada, Aprovada, Recusada, Expirada, Estornada, Contestada), resposta do provedor.
 - **Débito automático:** aluno ou responsável, unidade, cartão (código do provedor e 4 últimos dígitos), ativo, falhas seguidas.

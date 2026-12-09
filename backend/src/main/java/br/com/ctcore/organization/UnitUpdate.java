@@ -63,10 +63,25 @@ public record UnitUpdate(String name, String postalCode, String address, String 
         }
     }
 
+    /** RN-PAG-04a: meio online ligado na unidade; ao menos um fica ligado. Mesmo molde de {@link PortalRequestSwitches}. */
+    public record OnlineMethodSwitches(Object pix, Object creditCard, Object debitCard, Object bankSlip, Object automaticDebit) {
+        private static OnlineMethodSwitches validated(OnlineMethodSwitches o) {
+            String path = "settings.onlineMethods";
+            required(path, o);
+            var checked = new OnlineMethodSwitches(PortalRequestSwitches.bool(path + ".pix", o.pix()), PortalRequestSwitches.bool(path + ".creditCard", o.creditCard()),
+                    PortalRequestSwitches.bool(path + ".debitCard", o.debitCard()), PortalRequestSwitches.bool(path + ".bankSlip", o.bankSlip()),
+                    PortalRequestSwitches.bool(path + ".automaticDebit", o.automaticDebit()));
+            if (java.util.stream.Stream.of(checked.pix(), checked.creditCard(), checked.debitCard(), checked.bankSlip(), checked.automaticDebit()).noneMatch(Boolean.TRUE::equals)) {
+                throw new ApiValidationException(path, "mantenha ao menos um meio ligado");
+            }
+            return checked;
+        }
+    }
+
     public record Settings(Object dueDay, Boolean enrollmentFeeEnabled, Long enrollmentFeeCents, Map<String, Long> feesCents,
             String pixKey, Reminders reminders, TeacherPermissions teacherPermissions, Boolean directoryEnabled,
             Boolean trialLinkEnabled, Boolean selfRegistrationLinkEnabled, Boolean remindersEnabled, Integer remindersHour, Integer trialLimit,
-            PortalRequestSwitches portalRequests) {
+            PortalRequestSwitches portalRequests, OnlineMethodSwitches onlineMethods, Object pixKeyFallbackEnabled) {
 
         Settings validated() {
             boolean remindersOn = required("settings.remindersEnabled", remindersEnabled);
@@ -100,7 +115,8 @@ public record UnitUpdate(String name, String postalCode, String address, String 
             return new Settings(due, feeOn, enrollment, fees, pix, checked, teacher, required("settings.directoryEnabled", directoryEnabled),
                     required("settings.trialLinkEnabled", trialLinkEnabled),
                     required("settings.selfRegistrationLinkEnabled", selfRegistrationLinkEnabled), remindersOn, hour, limit,
-                    PortalRequestSwitches.validated(portalRequests));
+                    PortalRequestSwitches.validated(portalRequests), OnlineMethodSwitches.validated(onlineMethods),
+                    PortalRequestSwitches.bool("settings.pixKeyFallbackEnabled", pixKeyFallbackEnabled));
         }
     }
 

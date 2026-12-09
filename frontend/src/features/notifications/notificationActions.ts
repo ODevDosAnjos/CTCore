@@ -4,7 +4,7 @@ import type { Tone } from "@/components/ui/status-tone";
 import type { AppNotification, NotificationType } from "./useNotifications";
 
 // D5: a ação de cada notificação é o botão que leva à tela do objeto; sem tela própria do objeto, a lista da área.
-export function notificationTarget(n: Pick<AppNotification, "type" | "refType" | "refId">): string {
+export function notificationTarget(n: Pick<AppNotification, "type" | "refType" | "refId"> & { unitId?: string | null }): string {
   const student = n.refType === "student" && n.refId ? hrefOf("studentRecord", { id: n.refId }) : hrefOf("students");
   const routes: Record<NotificationType, string> = {
     PAYMENT_RECEIVED: hrefOf("collections"),
@@ -15,7 +15,8 @@ export function notificationTarget(n: Pick<AppNotification, "type" | "refType" |
     PORTAL_REQUEST: hrefOf("requests"),
     PAYMENT_PROOF: hrefOf("paymentProofs"),
     PAYMENT_REFUSED: hrefOf("collections"),
-    MP_DISCONNECTED: hrefOf("organizationSettings"),
+    // RF-PAG-01: a conexão é da unidade; o aviso leva à aba Cobrança dela (sem unidade, à lista).
+    MP_DISCONNECTED: n.unitId ? `${hrefOf("unitSettings", { id: n.unitId })}?aba=payments` : hrefOf("units"),
     SUBSCRIPTION_OVERDUE: hrefOf("organizationSettings"),
   };
   return routes[n.type];

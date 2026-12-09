@@ -18,7 +18,7 @@ async function sairDaMoldura(page: Page) {
   await expect(page.locator("[data-vitrine]").first()).toBeVisible();
 }
 
-async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: { path: string; status: number }, planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: "conectada" | "desconectada", unidadesCanvas?: "lista" | "unica", modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, textosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false) {
+async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: { path: string; status: number }, planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], unidadesCanvas?: "lista" | "unica", modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, textosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false) {
   if (perfil) {
     await page.goto("/entrar");
     await page.getByLabel("E-mail").fill(perfil);
@@ -174,10 +174,16 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
               enrollmentFeeCents: 8000,
               feesCents: { cash: 0, pix: 90, bankSlip: 349, creditCard: 630, debitCard: 359, automaticDebit: 630, manualPix: 0, terminalCard: 0, transfer: 0 },
               pixKey: "11222333000181",
-              paymentAccount: conta === "conectada" ? "CONNECTED" : "NOT_CONNECTED",
+              paymentAccount: { conectada: "CONNECTED", desconectada: "DISCONNECTED", expirada: "TOKEN_EXPIRED" }[conta],
+              // Issue 97: conectada mostra quando e por quem; desconectada ou expirada, a data da queda
+              paymentAccountAt: conta === "conectada" ? "2026-10-05T19:22:00Z" : "2026-12-02T15:00:00Z",
+              paymentAccountBy: conta === "conectada" ? "Carla Mendes" : null,
             },
           },
         });
+        // Issue 97: a faixa vermelha da moldura lê as unidades da pessoa
+        override({ method: "get", path: "/units/mine", status: 200, body: [{ id: sul.id, name: "Tijuca", shortName: "Tijuca", city: "Rio de Janeiro", active: true, paymentAccount: { conectada: "CONNECTED", desconectada: "DISCONNECTED", expirada: "TOKEN_EXPIRED" }[conta] }] });
+        (globalThis as unknown as EventTarget).dispatchEvent(new Event("ctcore:payment-connection-changed")); // a moldura já abriu: a faixa lê as unidades de novo
         override({
           method: "get",
           path: `/units/${sul.id}/modalities`,

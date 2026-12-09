@@ -380,6 +380,8 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
           selfRegistrationLinkEnabled: true,
           trialLimit: 2,
           portalRequests: { classChange: true, newModality: true, planChange: true },
+          onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true, automaticDebit: true },
+          pixKeyFallbackEnabled: true,
         },
       }),
     });

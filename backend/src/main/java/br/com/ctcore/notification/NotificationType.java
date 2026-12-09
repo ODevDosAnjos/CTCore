@@ -2,7 +2,7 @@ package br.com.ctcore.notification;
 
 /**
  * RN-NOT-04 (D2): catálogo fixo. {@code UNIT_ADMINS}: Administradores com acesso à unidade (e Coordenador em "receber tudo");
- * {@code COORDINATORS}: Coordenadores da organização. Urgente (RN-NOT-02) também manda e-mail na hora.
+ * {@code COORDINATORS}: Coordenadores da organização; {@code UNIT_MANAGERS}: Administradores com acesso à unidade e todos os Coordenadores. Urgente (RN-NOT-02) também manda e-mail na hora.
  */
 public enum NotificationType {
     PAYMENT_RECEIVED(Audience.UNIT_ADMINS, false),
@@ -10,7 +10,8 @@ public enum NotificationType {
     EMAIL_PROBLEM(Audience.UNIT_ADMINS, false),
     INVITE_PENDING(Audience.COORDINATORS, false),
     CLOSURE_REQUEST(Audience.COORDINATORS, true),
-    MP_DISCONNECTED(Audience.COORDINATORS, true),
+    /** RN-PAG-17: unidade sem conexão de pagamentos; vai para os Administradores da unidade e para os Coordenadores da organização. O texto de tela é do front. */
+    MP_DISCONNECTED(Audience.UNIT_MANAGERS, true),
     SUBSCRIPTION_OVERDUE(Audience.COORDINATORS, true),
     /** RF-MAT-04: pedido do portal (troca de turma, nova modalidade, troca de plano ou encerramento); o texto de tela é do front. */
     PORTAL_REQUEST(Audience.UNIT_ADMINS, false),
@@ -19,7 +20,7 @@ public enum NotificationType {
     /** RN-PAG-13: tentativa de pagamento online recusada pelo provedor; a cobrança segue em aberto. O texto de tela é do front. */
     PAYMENT_REFUSED(Audience.UNIT_ADMINS, false);
 
-    public enum Audience { UNIT_ADMINS, COORDINATORS }
+    public enum Audience { UNIT_ADMINS, COORDINATORS, UNIT_MANAGERS }
 
     private final Audience audience;
     private final boolean urgent;

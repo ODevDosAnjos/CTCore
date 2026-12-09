@@ -28,6 +28,7 @@ export function AppLayout({
   tabs = [],
   onLogout,
   switchLink,
+  banners,
   children,
 }: {
   groups: NavGroup[];
@@ -47,6 +48,8 @@ export function AppLayout({
   onLogout?: () => void;
   /** Mais de um vínculo: o menu do celular traz "Trocar academia ou área". */
   switchLink?: boolean;
+  /** Faixas de aviso entre a barra do topo e a tela (ex.: pagamentos desconectados). */
+  banners?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -71,6 +74,7 @@ export function AppLayout({
       </aside>
       <div className="min-w-0 flex-1">
         <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} unit={unit} bell={bell} userMenu={userMenu} trail={trail} list={list} />
+        {banners}
         <main id="conteudo" ref={main} tabIndex={-1} className="px-4 py-6 pb-20 focus:outline-none md:pb-6">
           {children}
         </main>

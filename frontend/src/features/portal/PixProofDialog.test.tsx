@@ -38,6 +38,17 @@ describe("PixProofDialog (RF-COB-05)", () => {
     send.reply = () => Promise.resolve({ id: "p1", chargeId: "c1", status: "PENDING", sentAt: "2026-03-06T10:00:00Z" });
   });
 
+  it("RN-PAG-17a: sem chave e com o contato da unidade, mostra o aviso e o contato, sem formulário de comprovante", async () => {
+    pixGet(() => HttpResponse.json({ ...instructions, pixKey: null, contact: { phone: "(21) 99999-0000", whatsapp: null, email: "contato@centro.example" } }));
+    view();
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText("Pagamento Online Indisponível")).toBeInTheDocument();
+    expect(dialog.getByText("Telefone: (21) 99999-0000")).toBeInTheDocument();
+    expect(dialog.getByText("E-mail: contato@centro.example")).toBeInTheDocument();
+    expect(dialog.queryByText(/WhatsApp:/)).toBeNull();
+    expect(dialog.queryByRole("button", { name: /^Enviar comprovante$/i })).toBeNull();
+  });
+
   it("CA16: mostra a chave, o valor e a unidade, copia a chave e envia o arquivo; no sucesso avisa da conferência", async () => {
     pixGet(() => HttpResponse.json(instructions));
     const onSent = vi.fn();

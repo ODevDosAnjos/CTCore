@@ -14,6 +14,7 @@ import { LogoutError } from "@/features/auth/LogoutButton";
 import { useLogout } from "@/features/auth/useLogout";
 import { useSession } from "@/features/auth/SessionProvider";
 import { BellButton } from "@/features/notifications/BellButton";
+import { PaymentBanners } from "@/features/units/PaymentBanners";
 import { UnitScopeProvider } from "@/features/units/UnitScopeProvider";
 import { UnitSwitcher } from "@/features/units/UnitSwitcher";
 import { activeItemOf, canAccess, findRoute } from "@/routes";
@@ -70,6 +71,7 @@ export function ManagementShell() {
           tabs={buildTabs(permissions, t)}
           onLogout={side.logout}
           switchLink={many}
+          banners={allowed ? <PaymentBanners /> : undefined}
           unit={(variant) => <UnitSwitcher variant={variant} />}
           bell={<BellButton />}
           userMenu={<UserMenu name={accountName} roleLabel={roleLabel} onLogout={side.logout} switchLink={many} {...photo} />}

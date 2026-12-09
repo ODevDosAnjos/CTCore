@@ -86,6 +86,17 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
       {state.status === "error" && <ErrorState onRetry={reload} />}
       {state.status === "notFound" && <EmptyState title={t("pixProof.errors.404")} />}
       {state.status === "noKey" && <EmptyState title={t("pixProof.noKeyTitle")} text={t("pixProof.noKeyText")} />}
+      {state.status === "unavailable" && (
+        <EmptyState
+          title={t("pixProof.unavailableTitle")}
+          text={t("pixProof.unavailableText", { unit: state.unit })}
+          action={
+            <ul aria-label={t("pixProof.contact")} className="flex flex-col gap-1 text-sm">
+              {(["phone", "whatsapp", "email"] as const).map((k) => state.contact?.[k] && <li key={k}>{t(`pixProof.contactLine.${k}`, { value: state.contact[k] })}</li>)}
+            </ul>
+          }
+        />
+      )}
       {state.status === "badSelection" && <EmptyState title={t("pixProof.badSelectionTitle")} text={t("pixProof.badSelectionText")} />}
       {state.status === "notPayable" && <EmptyState title={t("pixProof.notPayableTitle")} text={t("pixProof.notPayableText")} />}
       {data && (

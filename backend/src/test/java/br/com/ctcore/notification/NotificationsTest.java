@@ -30,10 +30,13 @@ class NotificationsTest {
             assertThat(t.audience()).isEqualTo(NotificationType.Audience.COORDINATORS);
             assertThat(t.urgent()).isFalse();
         }
-        for (var t : new NotificationType[] {NotificationType.CLOSURE_REQUEST, NotificationType.MP_DISCONNECTED, NotificationType.SUBSCRIPTION_OVERDUE}) {
+        for (var t : new NotificationType[] {NotificationType.CLOSURE_REQUEST, NotificationType.SUBSCRIPTION_OVERDUE}) {
             assertThat(t.audience()).isEqualTo(NotificationType.Audience.COORDINATORS);
             assertThat(t.urgent()).isTrue();
         }
+        // RN-PAG-17 (issue 97): a desconexão é de unidade e vai para os Administradores dela e os Coordenadores.
+        assertThat(NotificationType.MP_DISCONNECTED.audience()).isEqualTo(NotificationType.Audience.UNIT_MANAGERS);
+        assertThat(NotificationType.MP_DISCONNECTED.urgent()).isTrue();
     }
 
     @Test

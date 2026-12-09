@@ -626,7 +626,9 @@ const defaultUnitSettings = () => ({
   enrollmentFeeCents: 0,
   feesCents: { cash: 0, pix: 0, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
   pixKey: null as string | null,
-  paymentAccount: "NOT_CONNECTED" as "CONNECTED" | "NOT_CONNECTED",
+  paymentAccount: "NOT_CONNECTED" as "CONNECTED" | "NOT_CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED",
+  paymentAccountAt: null as string | null,
+  paymentAccountBy: null as string | null,
   reminders: {
     before: { enabled: true, days: 3 },
     due: { enabled: true },
@@ -641,6 +643,8 @@ const defaultUnitSettings = () => ({
   trialLinkEnabled: true,
   selfRegistrationLinkEnabled: true,
   portalRequests: { classChange: true, newModality: true, planChange: true },
+  onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true, automaticDebit: true },
+  pixKeyFallbackEnabled: true,
 });
 /** RN-MAT-16a: os três pedidos pelo portal com chave por unidade (o encerramento não tem). */
 const PORTAL_SWITCHES = ["classChange", "newModality", "planChange"] as const;
@@ -651,6 +655,15 @@ const portalSwitchError = (p: any): { field: string; message: string } | undefin
   if (p == null || typeof p !== "object") return { field: path, message: "obrigatório" };
   const key = PORTAL_SWITCHES.find((k) => typeof p[k] !== "boolean");
   return key ? { field: `${path}.${key}`, message: p[key] == null ? "obrigatório" : "use verdadeiro ou falso" } : undefined;
+};
+/** RN-PAG-04a: mesmo campo e mesma ordem do servidor (UnitUpdate.OnlineMethodSwitches): ausente ou não booleano, depois "nenhum ligado". */
+const ONLINE_METHODS = ["pix", "creditCard", "debitCard", "bankSlip", "automaticDebit"] as const;
+const onlineMethodsError = (o: any): { field: string; message: string } | undefined => { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const path = "settings.onlineMethods";
+  if (o == null || typeof o !== "object") return { field: path, message: "obrigatório" };
+  const key = ONLINE_METHODS.find((k) => typeof o[k] !== "boolean");
+  if (key) return { field: `${path}.${key}`, message: o[key] == null ? "obrigatório" : "use verdadeiro ou falso" };
+  return ONLINE_METHODS.some((k) => o[k]) ? undefined : { field: path, message: "mantenha ao menos um meio ligado" };
 };
 /** RN-COB-17: mesma ordem e mesmos campos de erro do servidor (UnitUpdate.Reminders). */
 const unitReminderError = (r: any): { field: string; message: string } | undefined => { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -2008,6 +2021,14 @@ const financeBatch = (ids: string[]) => {
   if (!financeKey(charges[0])) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
   return charges;
 };
+// RN-PAG-17a: sem conexão e com a chave 17a desligada o portal recebe o contato da unidade, nunca a chave, e o envio de comprovante é recusado.
+const pixAvailable = (unitId: string) => unitDetail(unitId).settings.paymentAccount === "CONNECTED" || unitDetail(unitId).settings.pixKeyFallbackEnabled;
+const pixDelivery = (unitId: string, key: string | null) => {
+  if (pixAvailable(unitId)) return { pixKey: key, contact: null };
+  const u = unitDetail(unitId);
+  return { pixKey: null, contact: { phone: u.phone, whatsapp: u.whatsapp, email: u.email } };
+};
+const pixUnavailable = () => error(422, "PIX_KEY_UNAVAILABLE", "O pagamento por Pix está indisponível no momento.");
 // As cobranças fixas do simulado (fora de `mockCharges`) trazem a chave delas, para a tela poder ser provada sem a gestão cadastrar uma.
 const fixedId = (id: string) => !mockCharges.some((x) => x.id === id) && financeOpen().some((c) => c.id === id);
 const financeKey = (c: { id: string; unitId: string }) => unitPixKey(c.unitId) ?? (fixedId(c.id) ? "pix@alfa.example" : null);
@@ -2015,6 +2036,7 @@ const financeKey = (c: { id: string; unitId: string }) => unitPixKey(c.unitId) ?
 const financeSend = (ids: string[], text: string) => {
   const charges = financeBatch(ids);
   if (charges instanceof Response) return charges;
+  if (charges.some((c) => !pixAvailable(c.unitId))) return pixUnavailable();
   const part = /Content-Type:\s*(\S+)\r?\n\r?\n([\s\S]*?)\r?\n--/i.exec(text);
   if (!part || part[2].length === 0) return rule("file", "envie o comprovante");
   if (part[2].length > 5 * 1024 * 1024) return rule("file", "até 5 MB");
@@ -3251,7 +3273,35 @@ export const routes: Route[] = [
       const denied = unitSettingsRole();
       if (denied) return denied;
       const own = activeRole() === "COORDINATOR" ? units : units.filter((u) => u.id === ADMIN_UNIT);
-      return HttpResponse.json(own.map(({ id, name, shortName, city, active }) => ({ id, name, shortName, city, active })));
+      return HttpResponse.json(own.map(({ id, name, shortName, city, active }) => ({ id, name, shortName, city, active, paymentAccount: unitDetail(id).settings.paymentAccount })));
+    },
+  },
+  {
+    // RF-PAG-01: conecta ou reconecta a conta de pagamentos (simulador). Não muda a versão da unidade; a referência da conta não existe aqui.
+    method: "post",
+    path: "/units/{id}/payment-connection",
+    resolver: ({ params }) => {
+      const id = String(params.id);
+      const denied = unitSettingsAccess(id);
+      if (denied) return denied;
+      const settings = unitDetail(id).settings;
+      Object.assign(settings, { paymentAccount: "CONNECTED", paymentAccountAt: new Date().toISOString(), paymentAccountBy: session.account.name });
+      return HttpResponse.json({ paymentAccount: settings.paymentAccount, paymentAccountAt: settings.paymentAccountAt, paymentAccountBy: settings.paymentAccountBy });
+    },
+  },
+  {
+    // RF-PAG-01: desconecta com a reautenticação (RN-ACE-21); unidade que já não está conectada, 409.
+    method: "delete",
+    path: "/units/{id}/payment-connection",
+    resolver: ({ request, params }) => {
+      const id = String(params.id);
+      const denied = unitSettingsAccess(id);
+      if (denied) return denied;
+      const settings = unitDetail(id).settings;
+      if (settings.paymentAccount !== "CONNECTED") return error(409, "CONFLICT", "Conflito.");
+      if (!request.headers.get("X-Reauth-Token")) return error(403, "REAUTH_REQUIRED", "Confirme sua senha para continuar.");
+      Object.assign(settings, { paymentAccount: "DISCONNECTED", paymentAccountAt: new Date().toISOString(), paymentAccountBy: null });
+      return new HttpResponse(null, { status: 204 });
     },
   },
   {
@@ -3410,6 +3460,9 @@ export const routes: Route[] = [
       if (!Number.isInteger(s.trialLimit) || s.trialLimit < 1 || s.trialLimit > 3) bad.push({ field: "settings.trialLimit", message: "use um valor de 1 a 3" });
       const switchError = portalSwitchError(s.portalRequests);
       if (switchError) bad.push(switchError);
+      const onlineError = onlineMethodsError(s.onlineMethods);
+      if (onlineError) bad.push(onlineError);
+      if (typeof s.pixKeyFallbackEnabled !== "boolean") bad.push({ field: "settings.pixKeyFallbackEnabled", message: s.pixKeyFallbackEnabled == null ? "obrigatório" : "use verdadeiro ou falso" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const stale = precondition(request, unitDetail(id).version);
       if (stale) return stale;
@@ -3437,6 +3490,8 @@ export const routes: Route[] = [
           enrollmentFeeCents: s.enrollmentFeeEnabled ? s.enrollmentFeeCents : 0,
           pixKey: s.pixKey || null,
           paymentAccount: current.settings.paymentAccount,
+          paymentAccountAt: current.settings.paymentAccountAt,
+          paymentAccountBy: current.settings.paymentAccountBy,
         },
       };
       const { version, lastChange, ...rest } = next;
@@ -5739,7 +5794,7 @@ export const routes: Route[] = [
       const charges = financeBatch(ids);
       if (charges instanceof Response) return charges;
       return HttpResponse.json({
-        pixKey: financeKey(charges[0]),
+        ...pixDelivery(charges[0].unitId, financeKey(charges[0])),
         totalCents: charges.reduce((n, c) => n + c.amountCents, 0),
         unit: units.find((u) => u.id === charges[0].unitId)?.name ?? "",
         charges: charges.map((c) => ({ chargeId: c.id, studentName: c.studentName, amountCents: c.amountCents, dueOn: c.dueOn })),
@@ -6135,14 +6190,14 @@ export const routes: Route[] = [
         const fixed = financeBatch([params.id as string]);
         if (fixed instanceof Response) return fixed;
         const [f] = fixed;
-        return HttpResponse.json({ chargeId: f.id, pixKey: financeKey(f), amountCents: f.amountCents, dueOn: f.dueOn, unit: units.find((u) => u.id === f.unitId)?.name ?? "" });
+        return HttpResponse.json({ chargeId: f.id, ...pixDelivery(f.unitId, financeKey(f)), amountCents: f.amountCents, dueOn: f.dueOn, unit: units.find((u) => u.id === f.unitId)?.name ?? "" });
       }
       const c = portalCharge(params.id as string);
       if (c instanceof Response) return c;
       if (c.status !== "OPEN") return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
       const pixKey = unitPixKey(c.unitId);
       if (!pixKey) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
-      return HttpResponse.json({ chargeId: c.id, pixKey, amountCents: c.amountCents, dueOn: c.dueOn, unit: units.find((u) => u.id === c.unitId)?.name ?? "" });
+      return HttpResponse.json({ chargeId: c.id, ...pixDelivery(c.unitId, pixKey), amountCents: c.amountCents, dueOn: c.dueOn, unit: units.find((u) => u.id === c.unitId)?.name ?? "" });
     },
   },
   {
@@ -6163,6 +6218,7 @@ export const routes: Route[] = [
       if (!PROOF_TYPES.includes(part[1])) return rule("file", "use JPG, PNG, WebP ou PDF");
       if (c.status !== "OPEN") return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
       if (!unitPixKey(c.unitId)) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
+      if (!pixAvailable(c.unitId)) return pixUnavailable();
       const proof: MockPaymentProof = { id: crypto.randomUUID(), chargeId: c.id, studentId: c.studentId, unitId: c.unitId, sentAt: new Date().toISOString(), status: "PENDING", contentType: part[1], refusalReason: null, decidedAt: null };
       mockProofsSent.push(proof);
       c.status = "IN_REVIEW";

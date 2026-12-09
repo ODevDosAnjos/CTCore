@@ -924,6 +924,40 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /units/{id}/payment-connection:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Conecta ou reconecta a conta de pagamentos da unidade (RF-PAG-01, RN-PAG-01). Coordenador e Administrador da unidade.
+      description: |
+        Sem corpo. Liga a conta pela porta de pagamentos (simulador até a Sprint 23): a unidade fica `CONNECTED` com a data e o nome de quem conectou,
+        e o motivo da perda anterior some. Reconectar (unidade `DISCONNECTED`, `TOKEN_EXPIRED` ou já conectada) usa a mesma rota. A referência da conta e qualquer token
+        nunca saem do servidor. Professor, portal e Administrador de outra unidade: 403; unidade de outra organização ou inexistente: 404; provedor desligado:
+        503 `PAYMENT_UNAVAILABLE`, sem mudar nada. Grava `unit.payment_connected` na auditoria, sem a referência. Não altera a versão da unidade.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        '200':
+          description: A conexão.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentConnection' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    delete:
+      summary: Desconecta a conta de pagamentos da unidade (RF-PAG-01, RN-PAG-02). Coordenador e Administrador da unidade.
+      description: |
+        Exige `X-Reauth-Token` da ação `DISCONNECT_MERCADO_PAGO` (uso único; sem token válido, 403 `REAUTH_REQUIRED`). A unidade fica `DISCONNECTED` com a data e a
+        referência da conta é apagada. Unidade que já não está conectada: 409 `CONFLICT`, sem gastar o token. Os Administradores da unidade e os Coordenadores
+        recebem a notificação urgente `MP_DISCONNECTED`, com e-mail na hora. Grava `unit.payment_disconnected` na auditoria. Perfis e unidade como no POST.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: X-Reauth-Token, in: header, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Unidade desconectada. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /units/{unitId}/modalities:
     parameters:
       - { name: unitId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3664,7 +3698,7 @@ paths:
       description: |
         `ids` com 1 a 20 cobranças abertas da mesma unidade, todas de alunos que a conta paga. Devolve a chave Pix, o total e as cobranças. Lista vazia, mais de 20,
         repetida ou de unidades diferentes: 422 no campo `ids`. Cobrança de aluno não ligado à conta ou de outra organização: 404; responsável não financeiro: 403;
-        fora de aberta: 409 `CHARGE_NOT_PAYABLE`; unidade sem chave Pix: 422 `PIX_KEY_MISSING`. Com termo pendente: 403 `TERM_PENDING`. Só lê; não audita.
+        fora de aberta: 409 `CHARGE_NOT_PAYABLE`; unidade sem chave Pix: 422 `PIX_KEY_MISSING`. Com termo pendente: 403 `TERM_PENDING`. Só lê; não audita. Unidade não conectada com a chave "Aceitar Pix na chave" desligada (RN-PAG-17a): `pixKey` nula e `contact` com o contato da unidade.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: ids, in: query, required: true, style: form, explode: false, schema: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid } } }
@@ -3685,7 +3719,7 @@ paths:
         conteúdo). Grava um comprovante pendente por cobrança com o mesmo arquivo, põe todas em `IN_REVIEW` e audita cada envio (`payment_proof.sent`, sem a chave do
         arquivo), tudo ou nada. Seleção inválida (vazia, mais de 20, repetida ou de unidades diferentes): 422 em `chargeIds`; arquivo ausente, vazio, grande demais ou
         de outro tipo: 422 em `file`. Cobrança fora de aberta: 409 `CHARGE_NOT_PAYABLE`; aluno não ligado: 404; responsável não financeiro: 403; unidade sem chave Pix:
-        422 `PIX_KEY_MISSING`. Cada comprovante é decidido um a um pela gestão.
+        422 `PIX_KEY_MISSING`; unidade não conectada com a chave "Aceitar Pix na chave" desligada: 422 `PIX_KEY_UNAVAILABLE`. Cada comprovante é decidido um a um pela gestão.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -3705,7 +3739,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '422': { description: 'Seleção ou arquivo inválido, ou unidade sem chave Pix (PIX_KEY_MISSING). Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'Seleção ou arquivo inválido, unidade sem chave Pix (PIX_KEY_MISSING) ou chave indisponível (PIX_KEY_UNAVAILABLE). Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /portal/card:
     get:
       summary: Carteirinha do aluno (RF-POR-03, RN-POR-01, RN-INA-08). Responsável e Aluno.
@@ -4218,7 +4252,7 @@ paths:
         Multipart com o campo `file` (JPG, PNG, WebP ou PDF, até 5 MB; o tipo é conferido pelo conteúdo, nunca pela extensão). Arquivo ausente, vazio, grande demais ou de outro tipo:
         422 com o campo `file`, sem gravar. A cobrança passa de `OPEN` a `IN_REVIEW` (sem lembretes, fora de "Em atraso") e o arquivo fica na pasta da organização, sem link público.
         Cobrança que não está aberta (inclusive já em conferência): 409 `CHARGE_NOT_PAYABLE`; duas chamadas simultâneas gravam um só comprovante. Unidade sem chave Pix: 422
-        `PIX_KEY_MISSING`. Aluno não ligado à conta ou de outra organização: 404; responsável não financeiro: 403; termo pendente: 403 `TERM_PENDING`.
+        `PIX_KEY_MISSING`; unidade não conectada com a chave "Aceitar Pix na chave" desligada: 422 `PIX_KEY_UNAVAILABLE`. Aluno não ligado à conta ou de outra organização: 404; responsável não financeiro: 403; termo pendente: 403 `TERM_PENDING`.
         Grava `payment_proof.sent` (sem a chave do arquivo) e avisa os Administradores da unidade (`PAYMENT_PROOF`).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4240,7 +4274,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '422': { description: 'Arquivo inválido (campo `file`) ou unidade sem chave Pix (PIX_KEY_MISSING). Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'Arquivo inválido (campo `file`), unidade sem chave Pix (PIX_KEY_MISSING) ou chave indisponível (PIX_KEY_UNAVAILABLE). Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /payment-proofs:
     get:
       summary: Comprovantes pendentes de conferência (RF-COB-05). Coordenador e Administrador.
@@ -4724,6 +4758,8 @@ components:
             - SESSION_CURRENT
             - PAYMENT_ACCOUNT_NOT_CONNECTED
             - PAYMENT_UNAVAILABLE
+            - PAYMENT_METHOD_DISABLED
+            - PIX_KEY_UNAVAILABLE
             - INTERNAL_ERROR
         message: { type: string }
         changed: { type: boolean }
@@ -6193,6 +6229,28 @@ components:
         shortName: { type: string }
         city: { type: string, nullable: true }
         active: { type: boolean }
+        paymentAccount: { $ref: '#/components/schemas/PaymentAccountState' }
+    PaymentAccountState:
+      type: string
+      enum: [NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED]
+      description: 'RF-PAG-01: situação da conexão de pagamentos da unidade. Só leitura; a referência da conta nunca é devolvida.'
+    PaymentConnection:
+      type: object
+      required: [paymentAccount, paymentAccountAt, paymentAccountBy]
+      properties:
+        paymentAccount: { $ref: '#/components/schemas/PaymentAccountState' }
+        paymentAccountAt: { type: string, format: date-time, nullable: true, description: Data da última mudança de situação. }
+        paymentAccountBy: { type: string, nullable: true, description: Nome de quem conectou (só conectada). }
+    OnlineMethodSwitches:
+      type: object
+      description: 'RN-PAG-04a: meios online ligados na unidade (padrão: todos). No PUT as cinco são obrigatórias e booleanas, e ao menos uma fica ligada; senão 400 em `settings.onlineMethods` ou `settings.onlineMethods.<chave>`.'
+      required: [pix, creditCard, debitCard, bankSlip, automaticDebit]
+      properties:
+        pix: { type: boolean }
+        creditCard: { type: boolean }
+        debitCard: { type: boolean }
+        bankSlip: { type: boolean }
+        automaticDebit: { type: boolean }
     FeesCents:
       type: object
       description: Taxa fixa por meio de pagamento, em centavos (0 a 100000).
@@ -6244,15 +6302,17 @@ components:
         afterSecond: { $ref: '#/components/schemas/UnitReminderAfter' }
     UnitSettingsView:
       type: object
-      required: [dueDay, enrollmentFeeEnabled, enrollmentFeeCents, feesCents, pixKey, paymentAccount, reminders, teacherPermissions,
-        directoryEnabled, trialLinkEnabled, selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit, portalRequests]
+      required: [dueDay, enrollmentFeeEnabled, enrollmentFeeCents, feesCents, pixKey, paymentAccount, paymentAccountAt, paymentAccountBy, reminders, teacherPermissions,
+        directoryEnabled, trialLinkEnabled, selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit, portalRequests, onlineMethods, pixKeyFallbackEnabled]
       properties:
         dueDay: { type: integer, minimum: 5, maximum: 28, description: 'RN-COB-01: o dia de vencimento único da unidade (padrão 10).' }
         enrollmentFeeEnabled: { type: boolean }
         enrollmentFeeCents: { type: integer, format: int64, minimum: 0 }
         feesCents: { $ref: '#/components/schemas/FeesCents' }
         pixKey: { type: string, nullable: true }
-        paymentAccount: { type: string, enum: [CONNECTED, NOT_CONNECTED], description: Só leitura; o PUT não altera. }
+        paymentAccount: { $ref: '#/components/schemas/PaymentAccountState' }
+        paymentAccountAt: { type: string, format: date-time, nullable: true, description: 'Só leitura: data da última mudança de situação da conexão.' }
+        paymentAccountBy: { type: string, nullable: true, description: 'Só leitura: nome de quem conectou (só com a conta conectada).' }
         reminders: { $ref: '#/components/schemas/UnitReminders' }
         teacherPermissions: { $ref: '#/components/schemas/TeacherPermissions' }
         directoryEnabled: { type: boolean }
@@ -6262,6 +6322,8 @@ components:
         remindersHour: { type: integer, minimum: 0, maximum: 23, description: Hora cheia de envio dos lembretes (hora da unidade). }
         trialLimit: { type: integer, minimum: 1, maximum: 3, description: Limite de aulas experimentais por pessoa nesta unidade (RN-AEX-02). }
         portalRequests: { $ref: '#/components/schemas/PortalRequestSwitches' }
+        onlineMethods: { $ref: '#/components/schemas/OnlineMethodSwitches' }
+        pixKeyFallbackEnabled: { type: boolean, description: 'RN-PAG-17a: aceitar Pix na chave quando o pagamento online estiver fora (padrão ligado).' }
     UnitDetail:
       type: object
       required: [id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, whatsapp, cnpj, legalName, active, timezone, settings, version, lastChange,
@@ -6300,7 +6362,7 @@ components:
     UnitUpdateSettings:
       type: object
       required: [dueDay, enrollmentFeeEnabled, feesCents, reminders, teacherPermissions, directoryEnabled, trialLinkEnabled,
-        selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit, portalRequests]
+        selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit, portalRequests, onlineMethods, pixKeyFallbackEnabled]
       properties:
         dueDay: { type: integer, minimum: 5, maximum: 28, description: 'RN-COB-01: o dia de vencimento único da unidade (padrão 10).' }
         enrollmentFeeEnabled: { type: boolean }
@@ -6316,6 +6378,8 @@ components:
         remindersHour: { type: integer, minimum: 0, maximum: 23, description: Hora cheia de envio dos lembretes (hora da unidade). }
         trialLimit: { type: integer, minimum: 1, maximum: 3, description: Limite de aulas experimentais por pessoa nesta unidade (RN-AEX-02). }
         portalRequests: { $ref: '#/components/schemas/PortalRequestSwitches' }
+        onlineMethods: { $ref: '#/components/schemas/OnlineMethodSwitches' }
+        pixKeyFallbackEnabled: { type: boolean, description: 'RN-PAG-17a: obrigatória e booleana; senão 400 em `settings.pixKeyFallbackEnabled`.' }
     PortalRequestSwitches:
       type: object
       description: 'RN-MAT-16a: pedidos pelo portal ligados na unidade (padrão: todos). O encerramento não tem chave. No PUT, as três são obrigatórias; ausente ou não booleana, 400 em `settings.portalRequests` ou `settings.portalRequests.<chave>`.'
@@ -7404,11 +7468,20 @@ components:
                 properties:
                   number: { type: integer }
                   code: { type: string }
+    UnitContact:
+      type: object
+      description: 'Contato da unidade (nunca o da pessoa), para o portal quando a chave Pix não pode ser entregue (RN-PAG-17a).'
+      required: [phone, whatsapp, email]
+      properties:
+        phone: { type: string, nullable: true }
+        whatsapp: { type: string, nullable: true }
+        email: { type: string, nullable: true }
     PixBatchInstructions:
       type: object
-      required: [pixKey, totalCents, unit, charges]
+      required: [pixKey, contact, totalCents, unit, charges]
       properties:
-        pixKey: { type: string }
+        pixKey: { type: string, nullable: true, description: 'Nula quando a unidade não está conectada e a chave 17a está desligada; então `contact` traz o contato da unidade.' }
+        contact: { allOf: [{ $ref: '#/components/schemas/UnitContact' }], nullable: true, description: 'Só quando `pixKey` é nula.' }
         totalCents: { type: integer, format: int64, minimum: 0 }
         unit: { type: string }
         charges:
@@ -7894,10 +7967,11 @@ components:
             counts: { $ref: '#/components/schemas/PortalRequestCounts' }
     PixInstructions:
       type: object
-      required: [chargeId, pixKey, amountCents, dueOn, unit]
+      required: [chargeId, pixKey, contact, amountCents, dueOn, unit]
       properties:
         chargeId: { type: string, format: uuid }
-        pixKey: { type: string }
+        pixKey: { type: string, nullable: true, description: 'Nula quando a unidade não está conectada e a chave 17a está desligada; então `contact` traz o contato da unidade.' }
+        contact: { allOf: [{ $ref: '#/components/schemas/UnitContact' }], nullable: true, description: 'Só quando `pixKey` é nula.' }
         amountCents: { type: integer, format: int64 }
         dueOn: { type: string, format: date }
         unit: { type: string }

@@ -215,3 +215,32 @@ test("@critical configurações da unidade: cartão Vale para todas as unidades 
   await card.getByRole("link", { name: "Alterar em Organização" }).click();
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
 });
+
+// RF-PAG-01 (issue 97): conectar, desconectar com a senha, faixa vermelha na moldura e Reconectar; tudo dentro da moldura e a 360 px sem rolagem horizontal.
+test("@critical conexão de pagamentos da unidade: conectar, desconectar com a senha, faixa vermelha e reconectar", async ({ page }) => {
+  await loginAs(page, "ana@exemplo.com");
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, `${UNIT}?aba=payments`);
+  await expect(page.getByRole("navigation").first()).toBeVisible();
+  const banner = page.getByRole("region", { name: "Avisos de pagamentos" });
+  await expect(banner).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Conectar" }).click();
+  await expect(page.getByText("Conectado", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Conectado em .* por /)).toBeVisible();
+
+  await page.getByRole("button", { name: "Desconectar" }).click();
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.getByText("Desconectado", { exact: true })).toBeVisible();
+  await expect(banner.getByText(/Mercado Pago desconectado/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Enquanto Estiver Desconectado" })).toBeVisible();
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await page.getByRole("button", { name: "Reconectar" }).first().click();
+  await expect(page.getByText("Conectado", { exact: true })).toBeVisible();
+  await expect(banner).toHaveCount(0);
+});

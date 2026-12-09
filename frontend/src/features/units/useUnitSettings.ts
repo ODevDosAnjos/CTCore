@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { LastChangeValue } from "@/components/LastChange";
 import type { OpeningPeriod } from "@/features/organization/publicData";
 import { api, ApiError } from "@/lib/api";
+import { notifyPaymentConnection } from "./paymentConnectionEvents";
 
 // Espelham UnitDetail e UnitUpdate do OpenAPI (RF-ORG-04, docs/openapi.yaml). Valores em centavos.
 export interface UnitChoice {
@@ -10,7 +11,13 @@ export interface UnitChoice {
   shortName: string;
   city: string | null;
   active: boolean;
+  paymentAccount: PaymentAccountState;
 }
+/** Situação da conexão de pagamentos da unidade (RF-PAG-01); a referência da conta nunca chega ao navegador. */
+export type PaymentAccountState = "NOT_CONNECTED" | "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED";
+/** Meios online que a unidade liga e desliga (RN-PAG-04a); as chaves são as mesmas das taxas. */
+export const ONLINE_KEYS = ["pix", "creditCard", "debitCard", "bankSlip", "automaticDebit"] as const;
+export type OnlineKey = (typeof ONLINE_KEYS)[number];
 export const FEE_KEYS = ["cash", "pix", "bankSlip", "creditCard", "debitCard", "automaticDebit", "manualPix", "terminalCard", "transfer"] as const;
 export type FeeKey = (typeof FEE_KEYS)[number];
 export const TEACHER_KEYS = ["announcements", "agendaEdit", "studentContacts", "trialClasses", "studentRecord"] as const;
@@ -33,7 +40,10 @@ export interface UnitSettingsData {
   enrollmentFeeCents: number;
   feesCents: Record<FeeKey, number>;
   pixKey: string | null;
-  paymentAccount: "CONNECTED" | "NOT_CONNECTED";
+  paymentAccount: PaymentAccountState;
+  /** Data da última mudança da conexão e quem conectou (só conectada). */
+  paymentAccountAt: string | null;
+  paymentAccountBy: string | null;
   reminders: UnitReminders;
   remindersEnabled: boolean;
   remindersHour: number;
@@ -43,6 +53,9 @@ export interface UnitSettingsData {
   trialLinkEnabled: boolean;
   selfRegistrationLinkEnabled: boolean;
   portalRequests: Record<PortalRequestKey, boolean>;
+  onlineMethods: Record<OnlineKey, boolean>;
+  /** RN-PAG-17a: aceitar Pix na chave quando o pagamento online estiver fora. */
+  pixKeyFallbackEnabled: boolean;
 }
 export interface UnitDetail {
   id: string;
@@ -75,7 +88,7 @@ export interface UnitPhoto {
   url: string;
 }
 export type UnitUpdate = Omit<UnitDetail, "id" | "shortName" | "active" | "timezone" | "settings" | "version" | "lastChange" | "coverPhoto" | "photos"> & {
-  settings: Omit<UnitSettingsData, "paymentAccount" | "enrollmentFeeCents"> & { enrollmentFeeCents: number | null };
+  settings: Omit<UnitSettingsData, "paymentAccount" | "paymentAccountAt" | "paymentAccountBy" | "enrollmentFeeCents"> & { enrollmentFeeCents: number | null };
 };
 
 export type PhotoApi = ReturnType<typeof useUnitDetail>["photos"];
@@ -122,6 +135,19 @@ export function useUnitDetail(id: string) {
     },
     fetchCurrent: () => api<UnitDetail>(`/units/${id}`),
     adopt: (detail: UnitDetail) => setDone({ tick, id, detail }),
+    // Conexão de pagamentos (RF-PAG-01): grava na hora e não muda a versão; depois a unidade é lida de novo, sem desmontar o formulário.
+    payment: {
+      connect: async () => {
+        await api(`/units/${id}/payment-connection`, { method: "POST" });
+        setDone({ tick, id, detail: await api<UnitDetail>(`/units/${id}`) });
+        notifyPaymentConnection();
+      },
+      disconnect: async (reauthToken: string) => {
+        await api(`/units/${id}/payment-connection`, { method: "DELETE", headers: { "X-Reauth-Token": reauthToken } });
+        setDone({ tick, id, detail: await api<UnitDetail>(`/units/${id}`) });
+        notifyPaymentConnection();
+      },
+    },
     // Fotos (issue 627): gravam na hora e não mudam a versão; a resposta é a unidade inteira.
     photos: {
       uploadCover: (photo: Blob) => apply(api<UnitDetail>(`/units/${id}/photos/cover`, { method: "PUT", body: photoForm(photo) })),

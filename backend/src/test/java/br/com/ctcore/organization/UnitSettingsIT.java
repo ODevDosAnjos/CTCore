@@ -46,7 +46,7 @@ class UnitSettingsIT extends UnitBase {
         assertThat(unit.path("coverPhoto").isNull()).isTrue();
         var s = unit.path("settings");
         assertThat(fieldNames(s)).containsExactlyInAnyOrder("dueDay", "enrollmentFeeEnabled", "enrollmentFeeCents", "feesCents", "pixKey",
-                "paymentAccount", "reminders", "teacherPermissions", "directoryEnabled", "trialLinkEnabled", "selfRegistrationLinkEnabled", "remindersEnabled", "remindersHour", "trialLimit", "portalRequests");
+                "paymentAccount", "reminders", "teacherPermissions", "directoryEnabled", "trialLinkEnabled", "selfRegistrationLinkEnabled", "remindersEnabled", "remindersHour", "trialLimit", "portalRequests", "paymentAccountAt", "paymentAccountBy", "onlineMethods", "pixKeyFallbackEnabled");
         assertThat(s.path("portalRequests")).isEqualTo(json.readTree("{\"classChange\":true,\"newModality\":true,\"planChange\":true}"));
         assertThat(s.path("dueDay").asInt()).isEqualTo(10);
         assertThat(s.path("reminders")).isEqualTo(json.readTree(STANDARD_REMINDERS));
@@ -78,6 +78,7 @@ class UnitSettingsIT extends UnitBase {
         var all = body(call(mine(), coordinator(a)).getResponse());
         assertThat(all).hasSize(3);
         assertThat(all.get(0).fieldNames().next()).isNotNull();
+        assertThat(all.get(0).path("paymentAccount").asText()).isEqualTo("NOT_CONNECTED");
         var admin = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, Set.of(second));
         var own = body(call(mine(), admin).getResponse());
         assertThat(own).hasSize(1);
@@ -162,6 +163,12 @@ class UnitSettingsIT extends UnitBase {
                 Map.entry("settings.portalRequests", n -> ((ObjectNode) n.path("settings")).remove("portalRequests")),
                 Map.entry("settings.portalRequests.classChange", n -> portal(n).remove("classChange")),
                 Map.entry("settings.portalRequests.planChange", n -> portal(n).put("planChange", "sim")),
+                Map.entry("settings.onlineMethods", n -> ((ObjectNode) n.path("settings")).remove("onlineMethods")),
+                Map.entry("settings.onlineMethods", n -> online(n).put("pix", false).put("creditCard", false).put("debitCard", false).put("bankSlip", false).put("automaticDebit", false)),
+                Map.entry("settings.onlineMethods.pix", n -> online(n).put("pix", "sim")),
+                Map.entry("settings.onlineMethods.bankSlip", n -> online(n).remove("bankSlip")),
+                Map.entry("settings.pixKeyFallbackEnabled", n -> ((ObjectNode) n.path("settings")).put("pixKeyFallbackEnabled", 1)),
+                Map.entry("settings.pixKeyFallbackEnabled", n -> ((ObjectNode) n.path("settings")).remove("pixKeyFallbackEnabled")),
                 Map.entry("settings.portalRequests.newModality", n -> portal(n).put("newModality", 1)))) {
             ObjectNode body = payload();
             change.getValue().accept(body);
@@ -227,6 +234,34 @@ class UnitSettingsIT extends UnitBase {
         assertThat(json.readTree(row.get("now").toString())).isEqualTo(json.readTree("{\"portalRequests.newModality\":false}"));
         assertThat(adminJdbc().queryForObject("select portal_new_modality_enabled from unit_settings where unit_id = ?", Boolean.class, other))
                 .isTrue();
+    }
+
+    private static ObjectNode online(ObjectNode body) {
+        return (ObjectNode) body.path("settings").path("onlineMethods");
+    }
+
+    @Test
+    @DisplayName("RF-PAG-01 CA7 / CA10: unidade nova nasce com cinco meios e a chave 17a ligados; desligar o boleto e a 17a relê e audita só essas chaves")
+    void onlineMethodSwitches() throws Exception {
+        var a = tenant();
+        var first = get(a, a.unitId(), coordinator(a)).path("settings");
+        assertThat(first.path("onlineMethods")).isEqualTo(json.readTree("{\"pix\":true,\"creditCard\":true,\"debitCard\":true,\"bankSlip\":true,\"automaticDebit\":true}"));
+        assertThat(first.path("pixKeyFallbackEnabled").asBoolean()).isTrue();
+        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o nome muda
+        int audits = audit(a, "unit.update").size();
+        ObjectNode body = payload();
+        online(body).put("bankSlip", false);
+        ((ObjectNode) body.path("settings")).put("pixKeyFallbackEnabled", false);
+        var response = call(put(a.unitId(), body), coordinator(a)).getResponse();
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        var s = get(a, a.unitId(), coordinator(a)).path("settings");
+        assertThat(s.path("onlineMethods")).isEqualTo(json.readTree("{\"pix\":true,\"creditCard\":true,\"debitCard\":true,\"bankSlip\":false,\"automaticDebit\":true}"));
+        assertThat(s.path("pixKeyFallbackEnabled").asBoolean()).isFalse();
+        assertThat(audit(a, "unit.update")).hasSize(audits + 1);
+        var row = adminJdbc().queryForMap("select before_data::text as was, after_data::text as now from audit_log "
+                + "where organization_id = ? and action = 'unit.update' order by occurred_at desc limit 1", a.orgId());
+        assertThat(json.readTree(row.get("was").toString())).isEqualTo(json.readTree("{\"onlineMethods.bankSlip\":true,\"pixKeyFallbackEnabled\":true}"));
+        assertThat(json.readTree(row.get("now").toString())).isEqualTo(json.readTree("{\"onlineMethods.bankSlip\":false,\"pixKeyFallbackEnabled\":false}"));
     }
 
     private String unitSnapshot(Tenant t) {

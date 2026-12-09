@@ -80,6 +80,23 @@ class MonthlyGenerationIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("RF-PAG-01 CA14 (RN-PAG-17): unidade desconectada ou com token expirado gera a mensalidade como a conectada")
+    void generatesWithoutPaymentConnection() {
+        var t = tenant();
+        var u = tenant();
+        UUID connected = row(t, 10, 20000), disconnected = row(u, 10, 20000);
+        adminJdbc().update("update unit_settings set payment_account_reference = 'conta-sintetica' where unit_id = ?", t.unitId());
+        adminJdbc().update("update unit_settings set payment_lost_reason = 'TOKEN_EXPIRED', payment_status_at = now() where unit_id = ?", u.unitId());
+        assertThat(run(at("2027-03-01T05:00:00Z"), t).created()).isEqualTo(1);
+        assertThat(run(at("2027-03-01T05:00:00Z"), u).created()).isEqualTo(1);
+        assertThat(charges(disconnected)).hasSize(1);
+        assertThat(charges(disconnected).get(0)).containsEntry("due_on", charges(connected).get(0).get("due_on")).containsEntry("amount_cents", 20000L).containsEntry("status", "OPEN");
+        adminJdbc().update("update unit_settings set payment_lost_reason = 'DISCONNECTED' where unit_id = ?", u.unitId());
+        assertThat(run(at("2027-04-01T05:00:00Z"), u).created()).isEqualTo(1);
+        assertThat(charges(disconnected)).hasSize(2);
+    }
+
+    @Test
     @DisplayName("#651 CA5: rodar de novo no mesmo dia e no dia 2 não muda o número de mensalidades")
     void sameMonthAgain() {
         var t = tenant();

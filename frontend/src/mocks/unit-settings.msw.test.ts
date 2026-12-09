@@ -21,7 +21,7 @@ const put = async (id: string, body: unknown, ifMatch?: string | null) => {
 const declared = (path: string, method: string) => Object.keys(openapi.paths[path][method].responses);
 const keys = (name: string) => Object.keys(openapi.components.schemas[name].properties).sort();
 
-type Body = { name: string; cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; feesCents: Record<string, number>; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number; portalRequests?: Record<string, unknown> } };
+type Body = { name: string; cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; feesCents: Record<string, number>; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number; portalRequests?: Record<string, unknown>; onlineMethods?: Record<string, unknown>; pixKeyFallbackEnabled?: boolean } };
 const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) => {
   const b = {
     name: "Unidade Centro",
@@ -45,6 +45,8 @@ const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) =>
       trialLinkEnabled: true,
       selfRegistrationLinkEnabled: true,
       portalRequests: { classChange: true, newModality: true, planChange: true },
+      onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true, automaticDebit: true },
+      pixKeyFallbackEnabled: true,
     },
   } as Body & Record<string, unknown>;
   change(b);
@@ -89,6 +91,12 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     const off = { classChange: true, newModality: false, planChange: true };
     expect((await (await put(FIRST, body((b) => (b.settings.portalRequests = off)))).json()).settings.portalRequests).toEqual(off);
     expect((await (await read(SECOND)).json()).settings.portalRequests).toEqual({ classChange: true, newModality: true, planChange: true });
+    // RN-PAG-04a e 17a: meios online e chave Pix de contingência, de cada unidade.
+    expect(Object.keys(next.settings.onlineMethods).sort()).toEqual(keys("OnlineMethodSwitches"));
+    const onlinePix = { pix: true, creditCard: false, debitCard: false, bankSlip: true, automaticDebit: false };
+    const withOnline = await (await put(FIRST, body((b) => { b.settings.onlineMethods = onlinePix; b.settings.pixKeyFallbackEnabled = false; }))).json();
+    expect(withOnline.settings).toMatchObject({ onlineMethods: onlinePix, pixKeyFallbackEnabled: false });
+    expect((await (await read(SECOND)).json()).settings).toMatchObject({ pixKeyFallbackEnabled: true });
   });
 
   it("#638 CA4: os limites 1, 30 e 60 passam", async () => {
@@ -130,6 +138,10 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
       [(b) => (b.settings.trialLimit = 1.5), "settings.trialLimit"],
       [(b) => delete b.settings.trialLimit, "settings.trialLimit"],
       [(b) => delete b.settings.portalRequests, "settings.portalRequests"],
+      [(b) => delete b.settings.onlineMethods, "settings.onlineMethods"],
+      [(b) => (b.settings.onlineMethods = { pix: false, creditCard: false, debitCard: false, bankSlip: false, automaticDebit: false }), "settings.onlineMethods"],
+      [(b) => (b.settings.onlineMethods = { pix: 1, creditCard: true, debitCard: true, bankSlip: true, automaticDebit: true }), "settings.onlineMethods.pix"],
+      [(b) => delete b.settings.pixKeyFallbackEnabled, "settings.pixKeyFallbackEnabled"],
       [(b) => (b.settings.portalRequests = { newModality: true, planChange: true }), "settings.portalRequests.classChange"],
       [(b) => (b.settings.portalRequests = { classChange: true, newModality: 1, planChange: true }), "settings.portalRequests.newModality"],
       [(b) => (b.settings.portalRequests = { classChange: true, newModality: true, planChange: "sim" }), "settings.portalRequests.planChange"],
