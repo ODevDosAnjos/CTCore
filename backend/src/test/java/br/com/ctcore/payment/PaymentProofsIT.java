@@ -137,6 +137,34 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
     }
 
     @Test
+    @DisplayName("RF-PAG-01 CA11: unidade não conectada com a chave 17a ligada entrega a chave; desligada entrega o contato da unidade e o envio dá 422 PIX_KEY_UNAVAILABLE; conectada com a 17a desligada segue entregando")
+    void pixKeyFallback() {
+        Tenant t = tenant();
+        Fx f = adult(t, "Aluno Dezessete", "dezessete@portal.example");
+        adminJdbc().update("update unit set phone = '+552130000000', whatsapp = '+5521999990000', email = 'contato@unidade.example' where id = ?", t.unitId());
+
+        assertThat(as(f.who(), () -> proofs.instructions(f.who(), f.charge())).pixKey()).as("não conectada, 17a ligada").isEqualTo("+5511987654321");
+        adminJdbc().update("update unit_settings set pix_key_fallback_enabled = false where unit_id = ?", t.unitId());
+        var single = as(f.who(), () -> proofs.instructions(f.who(), f.charge()));
+        assertThat(single.pixKey()).isNull();
+        assertThat(single.contact()).isEqualTo(new PaymentProofs.Contact("+552130000000", "+5521999990000", "contato@unidade.example"));
+        assertThat(single.amountCents()).isEqualTo(15000);
+        var batch = as(f.who(), () -> proofs.instructions(f.who(), List.of(f.charge())));
+        assertThat(batch.pixKey()).isNull();
+        assertThat(batch.contact().email()).isEqualTo("contato@unidade.example");
+        assertThat(code(() -> send(f, png(500)))).isEqualTo(ErrorCode.PIX_KEY_UNAVAILABLE);
+        assertThat(code(() -> as(f.who(), () -> proofs.send(f.who(), List.of(f.charge()), png(500), IP)))).isEqualTo(ErrorCode.PIX_KEY_UNAVAILABLE);
+        assertThat(count("select count(*) from payment_proof")).isZero();
+        assertThat(chargeStatus(f.charge())).isEqualTo("OPEN");
+
+        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", t.unitId());
+        var connected = as(f.who(), () -> proofs.instructions(f.who(), f.charge()));
+        assertThat(connected.pixKey()).as("conectada, 17a desligada").isEqualTo("+5511987654321");
+        assertThat(connected.contact()).isNull();
+        assertThat(send(f, png(500)).status()).isEqualTo("PENDING");
+    }
+
+    @Test
     @DisplayName("CA2: menor com dois responsáveis, o financeiro envia, o outro recebe 403, conta de outro aluno e de outra organização recebem 404")
     void whoPays() {
         Tenant t = tenant();

@@ -61,11 +61,14 @@ public class PaymentProofs {
     static final String PREFIX = "payment-proof-";
     private static final int MAX_BATCH = 20;
 
-    public record Instructions(UUID chargeId, String pixKey, long amountCents, LocalDate dueOn, String unit) {}
+    /** RN-PAG-17a: contato da unidade (nunca o da pessoa), entregue no lugar da chave Pix quando ela não pode ser mostrada. */
+    public record Contact(String phone, String whatsapp, String email) {}
+
+    public record Instructions(UUID chargeId, String pixKey, Contact contact, long amountCents, LocalDate dueOn, String unit) {}
 
     public record BatchItem(UUID chargeId, String studentName, long amountCents, LocalDate dueOn) {}
 
-    public record BatchInstructions(String pixKey, long totalCents, String unit, List<BatchItem> charges) {}
+    public record BatchInstructions(String pixKey, Contact contact, long totalCents, String unit, List<BatchItem> charges) {}
 
     public record Sent(UUID id, UUID chargeId, String status, Instant sentAt) {}
 
@@ -128,18 +131,30 @@ public class PaymentProofs {
 
     // ---- portal (aluno adulto e responsável financeiro) ----
 
-    private record Charge(UUID id, UUID unitId, UUID studentId, long amountCents, LocalDate dueOn, String status, String studentName, String unit, String pixKey) {}
+    private record Charge(UUID id, UUID unitId, UUID studentId, long amountCents, LocalDate dueOn, String status, String studentName, String unit, String pixKey,
+            boolean pixAvailable, Contact contact) {
+        /** RN-PAG-17 / 17a: unidade não conectada só entrega a chave com a chave 17a ligada. */
+        String shownKey() {
+            return pixAvailable ? pixKey : null;
+        }
+
+        Contact shownContact() {
+            return pixAvailable ? null : contact;
+        }
+    }
 
     /** Cobrança travada (se {@code lock}), com a chave Pix da unidade; 404 se não existe na organização. Dentro da transação. */
     private Charge charge(UUID org, UUID chargeId, boolean lock) {
-        return jdbc.sql("select c.id, c.unit_id, c.student_id, c.amount_cents, c.due_on, c.status, s.name, u.name, us.pix_key from charge c "
+        return jdbc.sql("select c.id, c.unit_id, c.student_id, c.amount_cents, c.due_on, c.status, s.name, u.name, us.pix_key, "
+                + "(us.payment_account_reference is not null or us.pix_key_fallback_enabled), u.phone, u.whatsapp, u.email from charge c "
                 + "join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                 + "join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                 + "left join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
                 + "where c.id = :id and c.organization_id = :org" + (lock ? " for update of c" : ""))
                 .param("id", chargeId).param("org", org)
                 .query((rs, n) -> new Charge(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getLong(4), rs.getObject(5, LocalDate.class),
-                        rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9)))
+                        rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9), rs.getBoolean(10),
+                        new Contact(rs.getString(11), rs.getString(12), rs.getString(13))))
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 
@@ -169,7 +184,7 @@ public class PaymentProofs {
         terms.requireAccepted(who);
         return transactions.execute(() -> {
             Charge c = payable(who, chargeId, false);
-            return new Instructions(chargeId, c.pixKey(), c.amountCents(), c.dueOn(), c.unit());
+            return new Instructions(chargeId, c.shownKey(), c.shownContact(), c.amountCents(), c.dueOn(), c.unit());
         });
     }
 
@@ -178,7 +193,7 @@ public class PaymentProofs {
         List<UUID> sorted = selection(ids, "ids");
         return transactions.execute(() -> {
             List<Charge> all = payableAll(who, sorted, false, "ids");
-            return new BatchInstructions(all.get(0).pixKey(), all.stream().mapToLong(Charge::amountCents).sum(), all.get(0).unit(),
+            return new BatchInstructions(all.get(0).shownKey(), all.get(0).shownContact(), all.stream().mapToLong(Charge::amountCents).sum(), all.get(0).unit(),
                     all.stream().map(c -> new BatchItem(c.id(), c.studentName(), c.amountCents(), c.dueOn())).toList());
         });
     }
@@ -203,6 +218,8 @@ public class PaymentProofs {
         List<Saved> saved = transactions.execute(() -> {
             // A trava das cobranças faz a segunda chamada esperar e ver "Em conferência" (R2).
             List<Charge> all = payableAll(who, sorted, true, field);
+            // RN-PAG-17a: sem a chave para mostrar, o envio de comprovante também é recusado.
+            if (all.stream().anyMatch(c -> !c.pixAvailable())) throw new ApiStatusException(ErrorCode.PIX_KEY_UNAVAILABLE);
             String key = PREFIX + all.get(0).studentId() + "-" + UUID.randomUUID() + "." + kind.extension();
             storage.put(key, content, kind.contentType());
             OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);

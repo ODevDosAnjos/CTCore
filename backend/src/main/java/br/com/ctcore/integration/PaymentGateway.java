@@ -19,6 +19,9 @@ public interface PaymentGateway {
     PaymentCharge refund(String id);
     PaymentCharge dispute(String id);
 
+    /** Liga a conta de recebimento da unidade (RN-PAG-01) e devolve a referência dela, que nunca sai do servidor. Cada chamada devolve uma referência nova. */
+    String connectAccount(java.util.UUID unitId);
+
     /** Repete o aviso do estado atual, sem alterá-lo. */
     PaymentCharge resendNotice(String id);
 }

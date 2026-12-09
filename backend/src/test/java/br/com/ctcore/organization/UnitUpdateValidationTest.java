@@ -8,6 +8,7 @@ import br.com.ctcore.organization.UnitUpdate.DueReminder;
 import br.com.ctcore.organization.UnitUpdate.PortalRequestSwitches;
 import br.com.ctcore.organization.UnitUpdate.Reminder;
 import br.com.ctcore.organization.UnitUpdate.Reminders;
+import br.com.ctcore.organization.UnitUpdate.OnlineMethodSwitches;
 import br.com.ctcore.organization.UnitUpdate.Settings;
 import br.com.ctcore.organization.UnitUpdate.TeacherPermissions;
 import java.util.LinkedHashMap;
@@ -33,7 +34,7 @@ class UnitUpdateValidationTest {
 
     private static Settings settings() {
         return new Settings(10, false, 0L, fees(), null, four(true, 3, 3, 10), new TeacherPermissions(true, true, true, true, false),
-                false, true, true, true, 9, 2, ON);
+                false, true, true, true, 9, 2, ON, new OnlineMethodSwitches(true, true, true, true, true), true);
     }
 
     private static UnitUpdate valid(UnaryOperator<Settings> change) {
@@ -89,7 +90,7 @@ class UnitUpdateValidationTest {
 
     private static Settings with(Settings s, Object due, boolean feeOn, Long fee, Map<String, Long> fees, String pix, Reminders reminders,
             TeacherPermissions teacher, Boolean directory) {
-        return new Settings(due, feeOn, fee, fees, pix, reminders, teacher, directory, true, true, true, 9, 2, s.portalRequests());
+        return new Settings(due, feeOn, fee, fees, pix, reminders, teacher, directory, true, true, true, 9, 2, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled());
     }
 
     @Test
@@ -207,14 +208,14 @@ class UnitUpdateValidationTest {
     void reminderSwitch() {
         for (int ok : new int[] {0, 23}) {
             assertThat(valid(s -> new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
-                    false, ok, 2, s.portalRequests())).validated().settings().remindersHour()).isEqualTo(ok);
+                    false, ok, 2, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled())).validated().settings().remindersHour()).isEqualTo(ok);
         }
         for (Integer bad : new Integer[] {24, -1, null}) {
             refuses(valid(s -> new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
-                    true, bad, 2, s.portalRequests())), "settings.remindersHour");
+                    true, bad, 2, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled())), "settings.remindersHour");
         }
         refuses(valid(s -> new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true,
-                null, 9, 2, s.portalRequests())), "settings.remindersEnabled");
+                null, 9, 2, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled())), "settings.remindersEnabled");
     }
 
     @Test
@@ -229,7 +230,7 @@ class UnitUpdateValidationTest {
     }
 
     private static Settings switches(Settings s, PortalRequestSwitches p) {
-        return new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, 2, p);
+        return new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, 2, p, s.onlineMethods(), s.pixKeyFallbackEnabled());
     }
 
     @Test
@@ -244,6 +245,27 @@ class UnitUpdateValidationTest {
     }
 
     private static Settings limited(Settings s, Integer limit) {
-        return new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, limit, s.portalRequests());
+        return new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, limit, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled());
+    }
+
+    private static Settings online(Settings s, OnlineMethodSwitches o, Object fallback) {
+        return new Settings(s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, 2, s.portalRequests(), o, fallback);
+    }
+
+    @Test
+    @DisplayName("RF-PAG-01 CA7 / CA10: cinco chaves por meio e a chave 17a booleanas passam; nenhum meio ligado, valor não booleano ou ausente apontam o campo")
+    void onlineMethods() {
+        var oneOn = new OnlineMethodSwitches(false, false, false, true, false);
+        assertThat(valid(s -> online(s, oneOn, false)).validated().settings().onlineMethods()).isEqualTo(oneOn);
+        assertThat(valid(s -> online(s, oneOn, false)).validated().settings().pixKeyFallbackEnabled()).isEqualTo(false);
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(false, false, false, false, false), true)), "settings.onlineMethods");
+        refuses(valid(s -> online(s, null, true)), "settings.onlineMethods");
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(null, true, true, true, true), true)), "settings.onlineMethods.pix");
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, "sim", true, true, true), true)), "settings.onlineMethods.creditCard");
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, true, 1, true, true), true)), "settings.onlineMethods.debitCard");
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, true, true, null, true), true)), "settings.onlineMethods.bankSlip");
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, true, true, true, "x"), true)), "settings.onlineMethods.automaticDebit");
+        refuses(valid(s -> online(s, s.onlineMethods(), null)), "settings.pixKeyFallbackEnabled");
+        refuses(valid(s -> online(s, s.onlineMethods(), "sim")), "settings.pixKeyFallbackEnabled");
     }
 }

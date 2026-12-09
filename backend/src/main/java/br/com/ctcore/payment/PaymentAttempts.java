@@ -51,6 +51,15 @@ public class PaymentAttempts {
             boolean connected = jdbc.sql("select coalesce(btrim(payment_account_reference), '') <> '' from unit_settings where unit_id = :u and organization_id = :org")
                     .param("u", unitId).param("org", org).query(Boolean.class).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             if (!connected) throw new ApiStatusException(ErrorCode.PAYMENT_ACCOUNT_NOT_CONNECTED);
+            // RN-PAG-04a (RF-PAG-01): meio desligado na unidade; tentativa já criada segue sendo confirmada, pois só a criação passa por aqui.
+            String column = switch (PaymentMethod.valueOf(method)) {
+                case PIX -> "online_pix_enabled";
+                case CREDIT_CARD -> "online_credit_card_enabled";
+                case DEBIT_CARD -> "online_debit_card_enabled";
+                case BOLETO -> "online_bank_slip_enabled";
+            };
+            boolean enabled = jdbc.sql("select " + column + " from unit_settings where unit_id = :u and organization_id = :org").param("u", unitId).param("org", org).query(Boolean.class).single();
+            if (!enabled) throw new ApiStatusException(ErrorCode.PAYMENT_METHOD_DISABLED);
             var charges = jdbc.sql("select id, unit_id, status, amount_cents from charge where organization_id = :org and id in (:ids)")
                     .param("org", org).param("ids", chargeIds)
                     .query((rs, n) -> new Object[] {rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getObject(1, UUID.class)}).list();

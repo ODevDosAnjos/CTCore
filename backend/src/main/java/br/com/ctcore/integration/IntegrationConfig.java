@@ -40,6 +40,7 @@ public class IntegrationConfig {
             @Override public PaymentCharge refund(String id) { return off(); }
             @Override public PaymentCharge dispute(String id) { return off(); }
             @Override public PaymentCharge resendNotice(String id) { return off(); }
+            @Override public String connectAccount(java.util.UUID unitId) { off(); return null; }
         };
     }
 

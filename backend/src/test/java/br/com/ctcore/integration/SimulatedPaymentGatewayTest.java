@@ -83,6 +83,13 @@ class SimulatedPaymentGatewayTest {
         assertThatThrownBy(() -> gw.createCharge("kn", 700, null)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void connectAccountReturnsAFreshReferenceAndNeedsTheUnit() {
+        java.util.UUID unit = java.util.UUID.randomUUID();
+        assertThat(gw.connectAccount(unit)).isNotBlank().isNotEqualTo(gw.connectAccount(unit));
+        assertThatThrownBy(() -> gw.connectAccount(null)).isInstanceOf(IllegalArgumentException.class);
+    }
+
     private String pending() {
         return gw.createCharge(java.util.UUID.randomUUID().toString(), 100, PaymentMethod.PIX).id();
     }

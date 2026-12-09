@@ -2801,6 +2801,24 @@
     "disconnected": "Desconectado",
     "connectedText": "A conta de recebimento da unidade está conectada.",
     "disconnectedText": "A unidade ainda não tem conta conectada.",
+    "connectedBy": "Conectado em {{date}} por {{name}}.",
+    "connectedOn": "Conectado em {{date}}.",
+    "lostDisconnected": "A conta foi desconectada em {{date}}.",
+    "tokenExpired": "Acesso expirado",
+    "lostTokenExpired": "O acesso à conta expirou em {{date}}. Reconecte para voltar a receber online.",
+    "connect": "Conectar",
+    "reconnect": "Reconectar",
+    "disconnect": "Desconectar",
+    "connectDone": "Conta conectada.",
+    "disconnectDone": "Conta desconectada.",
+    "connectError": "Não foi possível conectar a conta agora. Tente de novo.",
+    "connectUnavailable": "A conexão com o provedor de pagamentos está indisponível no momento.",
+    "disconnectError": "Não foi possível desconectar a conta agora. Tente de novo.",
+    "onlineColumn": "Aceitar",
+    "onlineSwitch": "Aceitar {{method}} online",
+    "onlineNone": "Deixe ao menos um meio online ligado.",
+    "pixFallback": "Aceitar Pix na Chave Quando o Pagamento Online Estiver Fora",
+    "pixFallbackHelp": "Com a conexão fora do ar, o portal mostra a chave Pix e pede o comprovante. Desligada, o portal mostra só o contato da unidade e não aceita comprovante.",
     "whileDisconnected": "Enquanto Estiver Desconectado",
     "disconnectedEffects": {
       "1": "As cobranças continuam sendo geradas.",
@@ -2816,6 +2834,7 @@
     "portalSees": "No portal, o aluno vê:",
     "portalCard": "Cartão",
     "portalLine": "{{label}}: {{value}}",
+    "portalNone": "nenhum meio online",
     "fees": {
       "cash": "Dinheiro",
       "pix": "Pix",
@@ -3078,6 +3097,13 @@
     }
   },
   "layout": {
+    "paymentBanner": {
+      "disconnected": "Mercado Pago desconectado",
+      "tokenExpired": "Mercado Pago com acesso expirado",
+      "text": "{{unit}}: o recebimento online está fora do ar.",
+      "action": "Reconectar",
+      "label": "Avisos de pagamentos"
+    },
     "menu": "Menu",
     "openMenu": "Abrir Menu",
     "closeMenu": "Fechar Menu",
@@ -4522,7 +4548,7 @@
       },
       "MP_DISCONNECTED": {
         "title": "Pagamentos Desconectados",
-        "text": "A conexão de pagamentos da academia caiu."
+        "text": "A conexão de pagamentos da unidade {{unitName}} não está ativa."
       },
       "SUBSCRIPTION_OVERDUE": {
         "title": "Assinatura em Atraso",
@@ -4690,6 +4716,14 @@
     "submit": "Enviar",
     "submitLabel": "Enviar comprovante",
     "done": "Comprovante enviado. A cobrança ficou em conferência.",
+    "unavailableTitle": "Pagamento Online Indisponível",
+    "unavailableText": "A unidade {{unit}} não está recebendo pagamentos online neste momento. Fale com a academia pelo contato abaixo para pagar de outra forma.",
+    "contact": "Contato da unidade",
+    "contactLine": {
+      "phone": "Telefone: {{value}}",
+      "whatsapp": "WhatsApp: {{value}}",
+      "email": "E-mail: {{value}}"
+    },
     "noKeyTitle": "Esta unidade não tem chave Pix cadastrada",
     "noKeyText": "Fale com a academia para pagar de outra forma.",
     "charges": "Cobranças Deste Pagamento",

@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 
 // Espelham PixInstructions, PixBatchInstructions e PaymentProofSent do OpenAPI (RF-COB-05, RF-POR-05).
+/** Contato da unidade (RN-PAG-17a), nunca o da pessoa. */
+export interface UnitContact {
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+}
 export interface PixInstructions {
   pixKey: string;
   amountCents: number;
@@ -9,12 +15,16 @@ export interface PixInstructions {
   /** Só ao pagar várias juntas: as cobranças que somam `amountCents`. */
   charges?: { chargeId: string; studentName: string; amountCents: number; dueOn: string }[];
 }
-interface SingleInstructions extends PixInstructions {
+// Com a unidade desconectada e a chave 17a desligada, `pixKey` vem nula e `contact` traz o contato da unidade.
+interface SingleInstructions extends Omit<PixInstructions, "pixKey"> {
   chargeId: string;
   dueOn: string;
+  pixKey: string | null;
+  contact: UnitContact | null;
 }
 interface BatchInstructions {
-  pixKey: string;
+  pixKey: string | null;
+  contact: UnitContact | null;
   totalCents: number;
   unit: string;
   charges: NonNullable<PixInstructions["charges"]>;
@@ -24,6 +34,7 @@ type Sent = { id: string; chargeId: string; status: "PENDING"; sentAt: string };
 export type PixInstructionsState =
   | { status: "loading" }
   | { status: "ready"; data: PixInstructions }
+  | { status: "unavailable"; unit: string; contact: UnitContact | null }
   | { status: "noKey" | "badSelection" | "notPayable" | "forbidden" | "notFound" | "error" };
 
 // Chave Pix da unidade para pagar uma cobrança (rota dela) ou várias juntas (D2 da #92). 422 é unidade sem chave (ou seleção inválida); 409, cobrança que não está mais aberta.
@@ -34,12 +45,12 @@ export function usePixInstructions(chargeIds: string[]) {
   const key = `${ids}|${tick}`;
   useEffect(() => {
     let alive = true;
-    const request: Promise<PixInstructions> =
+    const request: Promise<Omit<PixInstructions, "pixKey"> & { pixKey: string | null; contact: UnitContact | null }> =
       chargeIds.length === 1
         ? api<SingleInstructions>(`/portal/charges/${chargeIds[0]}/pix-instructions`)
-        : api<BatchInstructions>(`/portal/charges/pix-instructions?ids=${ids}`).then((b) => ({ pixKey: b.pixKey, amountCents: b.totalCents, unit: b.unit, charges: b.charges }));
+        : api<BatchInstructions>(`/portal/charges/pix-instructions?ids=${ids}`).then((b) => ({ pixKey: b.pixKey, contact: b.contact, amountCents: b.totalCents, unit: b.unit, charges: b.charges }));
     request.then(
-      (data) => alive && setDone({ key, state: { status: "ready", data } }),
+      ({ pixKey, contact, ...rest }) => alive && setDone({ key, state: pixKey === null ? { status: "unavailable", unit: rest.unit, contact } : { status: "ready", data: { ...rest, pixKey } } }),
       (e) => {
         const status = e instanceof ApiError ? e.status : 0;
         const selection = e instanceof ApiError && e.fields.some((f) => f.field === "ids" || f.field === "chargeIds");

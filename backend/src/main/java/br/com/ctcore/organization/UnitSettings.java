@@ -21,6 +21,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,14 +43,18 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class UnitSettings {
-    public record UnitChoice(UUID id, String name, String shortName, String city, boolean active) {}
+    public record UnitChoice(UUID id, String name, String shortName, String city, boolean active, PaymentAccount paymentAccount) {}
 
-    public enum PaymentAccount { CONNECTED, NOT_CONNECTED }
+    /** RF-PAG-01 (D2): derivada da referência da conta e do motivo da perda; a referência nunca sai do servidor. */
+    public enum PaymentAccount { NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED }
+
+    /** RN-PAG-04a: meios online ligados na unidade. */
+    public record OnlineMethods(boolean pix, boolean creditCard, boolean debitCard, boolean bankSlip, boolean automaticDebit) {}
 
     public record Settings(int dueDay, boolean enrollmentFeeEnabled, long enrollmentFeeCents, Map<String, Long> feesCents,
-            String pixKey, PaymentAccount paymentAccount, Reminders reminders, TeacherPermissions teacherPermissions,
+            String pixKey, PaymentAccount paymentAccount, OffsetDateTime paymentAccountAt, String paymentAccountBy, Reminders reminders, TeacherPermissions teacherPermissions,
             boolean directoryEnabled, boolean trialLinkEnabled, boolean selfRegistrationLinkEnabled, boolean remindersEnabled,
-            int remindersHour, int trialLimit, PortalRequests portalRequests) {}
+            int remindersHour, int trialLimit, PortalRequests portalRequests, OnlineMethods onlineMethods, boolean pixKeyFallbackEnabled) {}
 
     /** RN-MAT-16a: pedidos pelo portal ligados na unidade. */
     public record PortalRequests(boolean classChange, boolean newModality, boolean planChange) {}
@@ -90,7 +95,9 @@ public class UnitSettings {
                    s.reminder_before_days, s.reminder_due_enabled, s.reminder_after_first_enabled, s.reminder_after_first_days,
                    s.reminder_after_second_enabled, s.reminder_after_second_days,
                    u.about as unit_about, u.instagram as unit_instagram, u.opening_hours::text as unit_hours, u.cover_photo as unit_cover,
-                   u.photos as unit_photos, s.portal_class_change_enabled, s.portal_new_modality_enabled, s.portal_plan_change_enabled
+                   u.photos as unit_photos, s.portal_class_change_enabled, s.portal_new_modality_enabled, s.portal_plan_change_enabled,
+                   s.payment_lost_reason, s.payment_status_at, s.payment_connected_by, s.online_pix_enabled, s.online_credit_card_enabled,
+                   s.online_debit_card_enabled, s.online_bank_slip_enabled, s.online_automatic_debit_enabled, s.pix_key_fallback_enabled
             from unit u join unit_settings s on s.unit_id = u.id and s.organization_id = u.organization_id
             """.formatted(String.join(", ", UnitUpdate.FEE_COLUMNS.values().stream().map(c -> "s." + c).toList()));
 
@@ -115,9 +122,12 @@ public class UnitSettings {
     public List<UnitChoice> mine(AccountPrincipal who) {
         requireRole(who);
         List<UnitChoice> all = transactions.execute(() -> jdbc
-                .sql("select id, name, short_name, city, active from unit where organization_id = :org order by name, id")
+                .sql("select u.id, u.name, u.short_name, u.city, u.active, s.payment_account_reference is not null, s.payment_lost_reason "
+                        + "from unit u join unit_settings s on s.unit_id = u.id and s.organization_id = u.organization_id "
+                        + "where u.organization_id = :org order by u.name, u.id")
                 .param("org", who.organizationId())
-                .query((rs, i) -> new UnitChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getBoolean(5)))
+                .query((rs, i) -> new UnitChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getBoolean(5),
+                        account(rs.getBoolean(6), rs.getString(7))))
                 .list());
         return all.stream().filter(u -> permissions.grant(who, Permission.UNIT_SETTINGS, u.id()) != Access.NONE).toList();
     }
@@ -171,7 +181,9 @@ public class UnitSettings {
                         directory_enabled = :directory, trial_link_enabled = :trial, self_registration_link_enabled = :self,
                         reminders_enabled = :remOn, reminders_hour = :remHour, trial_limit = :trialLimit,
                         portal_class_change_enabled = :portalClass, portal_new_modality_enabled = :portalModality,
-                        portal_plan_change_enabled = :portalPlan"""
+                        portal_plan_change_enabled = :portalPlan, online_pix_enabled = :onPix, online_credit_card_enabled = :onCredit,
+                        online_debit_card_enabled = :onDebit, online_bank_slip_enabled = :onSlip, online_automatic_debit_enabled = :onAuto,
+                        pix_key_fallback_enabled = :pixFallback"""
                     + fees + " where unit_id = :id")
                     .param("due", s.dueDay()).param("feeOn", s.enrollmentFeeEnabled()).param("fee", s.enrollmentFeeCents())
                     .param("pixKey", s.pixKey()).param("beforeOn", s.reminders().before().enabled()).param("beforeDays", s.reminders().before().days())
@@ -182,7 +194,10 @@ public class UnitSettings {
                     .param("directory", s.directoryEnabled()).param("trial", s.trialLinkEnabled())
                     .param("self", s.selfRegistrationLinkEnabled()).param("remOn", s.remindersEnabled()).param("remHour", s.remindersHour()).param("trialLimit", s.trialLimit()).param("id", unitId)
                     .param("portalClass", s.portalRequests().classChange()).param("portalModality", s.portalRequests().newModality())
-                    .param("portalPlan", s.portalRequests().planChange());
+                    .param("portalPlan", s.portalRequests().planChange())
+                    .param("onPix", s.onlineMethods().pix()).param("onCredit", s.onlineMethods().creditCard()).param("onDebit", s.onlineMethods().debitCard())
+                    .param("onSlip", s.onlineMethods().bankSlip()).param("onAuto", s.onlineMethods().automaticDebit())
+                    .param("pixFallback", s.pixKeyFallbackEnabled());
             for (var fee : s.feesCents().entrySet()) statement = statement.param(fee.getKey(), fee.getValue());
             statement.update();
             UnitDetail after = load(unitId).orElseThrow();
@@ -252,8 +267,10 @@ public class UnitSettings {
         int column = 17;
         for (String key : UnitUpdate.FEE_COLUMNS.keySet()) fees.put(key, rs.getLong(column++));
         Boolean[] teacher = (Boolean[]) rs.getArray(29).getArray();
+        PaymentAccount account = account(rs.getBoolean(27), rs.getString("payment_lost_reason"));
         Settings settings = new Settings(rs.getInt(14), rs.getBoolean(15), rs.getLong(16), fees, rs.getString(26),
-                rs.getBoolean(27) ? PaymentAccount.CONNECTED : PaymentAccount.NOT_CONNECTED, reminders(rs),
+                account, rs.getObject("payment_status_at", OffsetDateTime.class), account == PaymentAccount.CONNECTED ? rs.getString("payment_connected_by") : null,
+                reminders(rs),
                 new TeacherPermissions(teacher[PermissionTable.teacherFlag(Permission.ANNOUNCEMENTS)],
                         teacher[PermissionTable.teacherFlag(Permission.AGENDA_EDIT)],
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_CONTACTS)],
@@ -261,13 +278,22 @@ public class UnitSettings {
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_RECORD)]),
                 rs.getBoolean(30), rs.getBoolean(31), rs.getBoolean(32), rs.getBoolean(34), rs.getInt(35), rs.getInt(37),
                 new PortalRequests(rs.getBoolean("portal_class_change_enabled"), rs.getBoolean("portal_new_modality_enabled"),
-                        rs.getBoolean("portal_plan_change_enabled")));
+                        rs.getBoolean("portal_plan_change_enabled")),
+                new OnlineMethods(rs.getBoolean("online_pix_enabled"), rs.getBoolean("online_credit_card_enabled"), rs.getBoolean("online_debit_card_enabled"),
+                        rs.getBoolean("online_bank_slip_enabled"), rs.getBoolean("online_automatic_debit_enabled")),
+                rs.getBoolean("pix_key_fallback_enabled"));
         return new UnitDetail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
                 number(rs.getBigDecimal(7)), number(rs.getBigDecimal(8)), rs.getString(9), rs.getString(10), rs.getString(11),
                 rs.getString(12), rs.getString(38), rs.getBoolean(13), rs.getString(36), settings, rs.getInt(33), null,
                 rs.getString("unit_about"), rs.getString("unit_instagram"), OpeningHours.parse(rs.getString("unit_hours")),
                 rs.getString("unit_cover") == null ? null : Photo.of(rs.getString("unit_cover")),
                 Arrays.stream((String[]) rs.getArray("unit_photos").getArray()).map(Photo::of).toList());
+    }
+
+    /** D2: referência preenchida é conectada; senão vale o motivo da perda; senão nunca conectada. */
+    private static PaymentAccount account(boolean hasReference, String lostReason) {
+        if (hasReference) return PaymentAccount.CONNECTED;
+        return lostReason == null ? PaymentAccount.NOT_CONNECTED : PaymentAccount.valueOf(lostReason);
     }
 
     private static Reminders reminders(ResultSet rs) throws SQLException {
@@ -342,6 +368,12 @@ public class UnitSettings {
         m.put("portalRequests.classChange", s.portalRequests().classChange());
         m.put("portalRequests.newModality", s.portalRequests().newModality());
         m.put("portalRequests.planChange", s.portalRequests().planChange());
+        m.put("onlineMethods.pix", s.onlineMethods().pix());
+        m.put("onlineMethods.creditCard", s.onlineMethods().creditCard());
+        m.put("onlineMethods.debitCard", s.onlineMethods().debitCard());
+        m.put("onlineMethods.bankSlip", s.onlineMethods().bankSlip());
+        m.put("onlineMethods.automaticDebit", s.onlineMethods().automaticDebit());
+        m.put("pixKeyFallbackEnabled", s.pixKeyFallbackEnabled());
         return m;
     }
 }

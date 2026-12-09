@@ -15,6 +15,7 @@ function Row({ n, onOpen, showUnit }: { n: AppNotification; onOpen: (n: AppNotif
   const text = t(`notifications.types.${n.type}.text`, {
     studentName: String(p.studentName ?? ""),
     personName: String(p.personName ?? ""),
+    unitName: String(p.unitName ?? n.unitName ?? ""),
     amount: typeof p.amountCents === "number" ? formatCurrency(p.amountCents) : "",
   });
   return (

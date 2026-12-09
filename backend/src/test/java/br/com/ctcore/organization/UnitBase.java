@@ -62,6 +62,8 @@ abstract class UnitBase extends OrganizationBase {
         s.put("remindersEnabled", true).put("remindersHour", 9);
         s.put("trialLimit", 2);
         s.putObject("portalRequests").put("classChange", true).put("newModality", true).put("planChange", true);
+        s.putObject("onlineMethods").put("pix", true).put("creditCard", true).put("debitCard", true).put("bankSlip", true).put("automaticDebit", true);
+        s.put("pixKeyFallbackEnabled", true);
         return n;
     }
 

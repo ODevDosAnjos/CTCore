@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { toDraft, type Draft, type SetDraft, type TabProps } from "./unitDraft";
 import type { UnitDetail } from "./useUnitSettings";
@@ -36,6 +37,8 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
     feesCents: { cash: 0, pix: 0, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
     pixKey: null,
     paymentAccount: "NOT_CONNECTED",
+    paymentAccountAt: null,
+    paymentAccountBy: null,
     reminders: {
       before: { enabled: true, days: 3 },
       due: { enabled: true },
@@ -50,6 +53,8 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
     selfRegistrationLinkEnabled: true,
     trialLimit: 2,
     portalRequests: { classChange: true, newModality: true, planChange: true },
+    onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true, automaticDebit: true },
+    pixKeyFallbackEnabled: true,
     ...settings,
   },
 });
@@ -64,9 +69,11 @@ export function renderTab(tab: (p: TabProps) => ReactNode, unit: UnitDetail = un
   }
   const view = render(
     <ThemeProvider>
-      <MemoryRouter>
-        <Harness />
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter>
+          <Harness />
+        </MemoryRouter>
+      </ToastProvider>
     </ThemeProvider>,
   );
   return { ...view, draft: () => current };

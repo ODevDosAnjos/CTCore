@@ -49,6 +49,26 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
     }
 
     @Test
+    @DisplayName("RF-PAG-01 CA8: meio desligado na unidade é recusado com PAYMENT_METHOD_DISABLED sem gravar nem chamar o provedor; os outros seguem; tentativa já criada continua confirmada")
+    void disabledMethod() {
+        var t = connected();
+        UUID a = charge(t, "Maria Souza", 10000, "OPEN");
+        var kept = start(t, "CREDIT_CARD", a);
+        adminJdbc().update("update unit_settings set online_credit_card_enabled = false, online_debit_card_enabled = false, online_bank_slip_enabled = false where unit_id = ?", t.unitId());
+        org.mockito.Mockito.clearInvocations(gateway);
+        for (String method : new String[] {"CREDIT_CARD", "DEBIT_CARD", "BOLETO"}) {
+            assertThatThrownBy(() -> attempts.start(t.orgId(), t.unitId(), List.of(a), method, UUID.randomUUID()))
+                    .as(method).isInstanceOfSatisfying(ApiStatusException.class, e -> assertThat(e.code).isEqualTo(ErrorCode.PAYMENT_METHOD_DISABLED));
+        }
+        verify(gateway, never()).createCharge(any(), org.mockito.ArgumentMatchers.anyLong(), any());
+        assertThat(count("select count(*) from payment_attempt where organization_id = ?", t.orgId())).isEqualTo(1);
+        assertThat(start(t, "PIX", a).method()).isEqualTo("PIX");
+        sim().approve(kept.providerId());
+        assertThat(confirmations.apply(t.orgId(), kept.providerId())).isEqualTo(PaymentConfirmations.Result.APPLIED);
+        assertThat(attemptStatus(kept.id())).isEqualTo("APPROVED");
+    }
+
+    @Test
     @DisplayName("CA2: meio fora da lista, sem cobranças ou repetidas é recusado como entrada inválida e nada é gravado")
     void invalidInput() {
         var t = connected();

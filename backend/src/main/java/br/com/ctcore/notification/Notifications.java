@@ -90,8 +90,10 @@ public class Notifications {
                         .param("org", organizationId).param("ids", links).query(String.class).list();
             });
             if (!urgentTo.isEmpty()) {
-                String subject = messages.getMessage("notification." + type + ".subject", null, PT_BR);
-                String body = messages.getMessage("notification." + type + ".body", null, PT_BR);
+                // Só o tipo de unidade com nome leva argumento: os demais textos ficam sem formatação.
+                Object[] args = params != null && params.get("unitName") != null ? new Object[] {params.get("unitName")} : null;
+                String subject = messages.getMessage("notification." + type + ".subject", args, PT_BR);
+                String body = messages.getMessage("notification." + type + ".body", args, PT_BR);
                 for (String to : urgentTo) email.sendText(organizationId, to, EmailTemplate.NOTIFICATION_URGENT, subject, body);
             }
         } catch (JsonProcessingException | RuntimeException e) {
@@ -102,6 +104,8 @@ public class Notifications {
     /** R2: Administrador com acesso à unidade (tipo de unidade) ou Coordenador (da organização; ou "receber tudo" no de unidade). Só vínculo ativo. */
     private static String recipientsSql(NotificationType type) {
         String who = type.audience() == NotificationType.Audience.COORDINATORS ? "l.role = 'COORDINATOR'"
+                : type.audience() == NotificationType.Audience.UNIT_MANAGERS
+                ? "l.role = 'COORDINATOR' or (l.role = 'ADMINISTRATOR' and exists (select 1 from account_link_unit u where u.link_id = l.id and u.unit_id = :unit))"
                 : "(l.role = 'ADMINISTRATOR' and exists (select 1 from account_link_unit u where u.link_id = l.id and u.unit_id = :unit)) "
                         + "or (l.role = 'COORDINATOR' and coalesce((select p.receive_all from notification_preference p "
                         + "where p.organization_id = l.organization_id and p.link_id = l.id), false))";

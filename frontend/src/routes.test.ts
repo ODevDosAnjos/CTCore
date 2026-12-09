@@ -24,6 +24,7 @@ describe("mapa de rotas (CA4)", () => {
         expect(findRoute(to.split("?")[0]), to).toBeDefined();
       }
     }
+    expect(notificationTarget({ type: "MP_DISCONNECTED", refType: null, refId: null, unitId: "u1" })).toBe("/configuracoes/unidades/u1?aba=payments");
     expect(notificationTarget({ type: "EMAIL_PROBLEM", refType: "student", refId: "7" })).toBe("/alunos/7");
   });
 

@@ -87,6 +87,13 @@ class OverdueChargesIT extends ChargeActionsBase {
         assertThat(items.get(0).get("daysToBlock").asInt()).isEqualTo(5);
         assertThat(items.get(1).get("daysToBlock").asInt()).isZero();
         assertThat(items.get(2).get("daysToBlock").isNull()).as(oneOff.toString()).isTrue();
+        // RN-PAG-18 (RF-PAG-01): desconectar e expirar tiram a data de bloqueio; reconectar devolve.
+        for (String reason : new String[] {"DISCONNECTED", "TOKEN_EXPIRED"}) {
+            adminJdbc().update("update unit_settings set payment_account_reference = null, payment_lost_reason = ?, payment_status_at = now() where unit_id = ?", reason, t.unitId());
+            assertThat(items("?sort=amount,asc", admin).get(0).get("daysToBlock").isNull()).as(reason).isTrue();
+            adminJdbc().update("update unit_settings set payment_account_reference = 'conta-sintetica', payment_lost_reason = null where unit_id = ?", t.unitId());
+            assertThat(items("?sort=amount,asc", admin).get(0).get("daysToBlock").asInt()).as("reconectada").isEqualTo(5);
+        }
         adminJdbc().update("update unit_settings set payment_account_reference = null where unit_id = ?", t.unitId());
         assertThat(items("?sort=amount,asc", admin).get(0).get("daysToBlock").isNull()).isTrue();
     }

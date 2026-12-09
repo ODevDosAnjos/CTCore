@@ -52,6 +52,10 @@ const detail = (id: string, name: string): UnitDetail => ({
     feesCents: { cash: 0, pix: 0, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
     pixKey: null,
     paymentAccount: "NOT_CONNECTED",
+    paymentAccountAt: null,
+    paymentAccountBy: null,
+    onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true, automaticDebit: true },
+    pixKeyFallbackEnabled: true,
     reminders: {
       before: { enabled: true, days: 3 },
       due: { enabled: true },
@@ -98,6 +102,7 @@ function setup(
     // Issue 635: o cartão "Vale para todas as unidades" lê só as regras de GET /organization.
     http.get("/api/v1/organization", opts.organization ?? (() => HttpResponse.json({ rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" } }))),
     http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "m1", name: "Judô", offered: true, classCount: 1, planCount: 3, graduationEnabled: true }] })),
+    http.get("/api/v1/units/mine", () => HttpResponse.json([])), // a faixa de pagamentos da moldura (issue 97) lê as unidades; não é leitura da unidade aberta
     http.get("/api/v1/units/:id", opts.read ?? (({ params }) => HttpResponse.json(stored[String(params.id)]))),
     http.put("/api/v1/units/:id", async ({ request, params }) => {
       const body = (await request.json()) as Sent;

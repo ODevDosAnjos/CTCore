@@ -6,7 +6,8 @@ import { UnitPaymentsTab } from "./UnitPaymentsTab";
 import type { TabProps } from "./unitDraft";
 import { renderTab, unitFixture } from "./unitTabKit";
 
-const tab = (connected: boolean) => (p: TabProps) => <UnitPaymentsTab {...p} connected={connected} />;
+const stub = { at: null, by: null, connect: async () => {}, disconnect: async () => {} };
+const tab = (connected: boolean) => (p: TabProps) => <UnitPaymentsTab {...p} connection={{ ...stub, status: connected ? "CONNECTED" : "NOT_CONNECTED" }} />;
 
 describe("UnitPaymentsTab (R4)", () => {
   it("#748 CA2: vencimento e taxa de matrícula ficam no último cartão, depois da chave Pix; o valor só é editável com a taxa ligada", async () => {
@@ -39,19 +40,21 @@ describe("UnitPaymentsTab (R4)", () => {
     expect(taxa).toHaveValue("R$ 1.000.000,00");
   });
 
-  it("CA9: desconectado mostra Desconectado, sem Reconectar (RNF-57) e as quatro consequências", () => {
+  it("CA9: nunca conectado mostra Desconectado, Conectar e as quatro consequências", () => {
     renderTab(tab(false));
     expect(screen.getByText("Desconectado")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Reconectar|Desconectar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Conectar" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desconectar" })).not.toBeInTheDocument();
     const effects = screen.getByRole("heading", { name: "Enquanto Estiver Desconectado" }).closest("section")!;
     expect(effects.querySelectorAll("li")).toHaveLength(4);
     expect(effects).toHaveTextContent("Ninguém desta unidade é bloqueado por atraso.");
   });
 
-  it("CA9: conectado mostra Conectado, sem Reconectar nem Desconectar (RNF-57) e nenhum cartão de consequências", () => {
+  it("CA9: conectado mostra Conectado, Reconectar e Desconectar e nenhum cartão de consequências", () => {
     renderTab(tab(true));
     expect(screen.getByText("Conectado")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Reconectar|Desconectar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reconectar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Desconectar" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Enquanto Estiver Desconectado" })).not.toBeInTheDocument();
   });
 
@@ -66,6 +69,24 @@ describe("UnitPaymentsTab (R4)", () => {
     expect(draft().fees.bankSlip).toBe(349);
     expect(row("Boleto")).toHaveTextContent("R$ 183,49");
     expect(screen.getByText(/No portal, o aluno vê:/).parentElement).toHaveTextContent("Boleto: R$ 183,49");
+  });
+
+  it("RN-PAG-04a: cada meio online tem o seu interruptor; a faixa do portal lista só os ligados e o erro aparece sem nenhum ligado", async () => {
+    const user = userEvent.setup();
+    const { draft } = renderTab(tab(true), unitFixture(), {}, { onlineMethods: "Deixe ao menos um meio online ligado." });
+    expect(screen.getByText("Deixe ao menos um meio online ligado.")).toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "Aceitar Boleto online" }));
+    expect(draft().onlineMethods.bankSlip).toBe(false);
+    expect(screen.getByText(/No portal, o aluno vê:/).parentElement).not.toHaveTextContent("Boleto:");
+    await user.click(screen.getByRole("switch", { name: "Aceitar Pix online" }));
+    expect(draft().onlineMethods.pix).toBe(false);
+  });
+
+  it("RN-PAG-17a: o interruptor da chave Pix grava no rascunho", async () => {
+    const user = userEvent.setup();
+    const { draft } = renderTab(tab(false));
+    await user.click(screen.getByRole("switch", { name: "Aceitar Pix na Chave Quando o Pagamento Online Estiver Fora" }));
+    expect(draft().pixKeyFallbackEnabled).toBe(false);
   });
 
   it("CA10: os quatro meios de balcão continuam editáveis em Outros meios e o erro do servidor aparece no campo", () => {

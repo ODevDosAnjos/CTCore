@@ -1,6 +1,6 @@
 import { formatCep, formatCpfCnpj, onlyDigits } from "@/components/fields/masks";
 import type { OpeningPeriod } from "@/features/organization/publicData";
-import { FEE_KEYS, type FeeKey, type PortalRequestKey, type TeacherKey, type UnitDetail, type UnitReminders, type UnitUpdate } from "./useUnitSettings";
+import { FEE_KEYS, type FeeKey, type OnlineKey, type PortalRequestKey, type TeacherKey, type UnitDetail, type UnitReminders, type UnitUpdate } from "./useUnitSettings";
 
 // Rascunho único das cinco abas: textos como o usuário vê; a conversão para o corpo do PUT fica em toBody.
 export type Draft = {
@@ -29,6 +29,8 @@ export type Draft = {
   selfRegistrationLinkEnabled: boolean;
   trialLimit: number;
   portalRequests: Record<PortalRequestKey, boolean>;
+  onlineMethods: Record<OnlineKey, boolean>;
+  pixKeyFallbackEnabled: boolean;
   about: string;
   instagram: string;
   hours: OpeningPeriod[];
@@ -56,7 +58,7 @@ export const isReminderDay = (key: ReminderDayKey, text: string) => /^\d+$/.test
 export type SetDraft = <K extends keyof Draft>(key: K) => (value: Draft[K]) => void;
 /** Erros por campo: do que o usuário digitou (`problems`) ou da resposta 400 (`errors`, pela chave do servidor). */
 export type Problems = Partial<
-  Record<"name" | "cnpj" | "postalCode" | "coordinates" | "phone" | "whatsapp" | "email" | "dueDay" | `reminders.${ReminderDayKey}` | "about" | "instagram" | `openingHours[${number}]`, string>
+  Record<"name" | "cnpj" | "postalCode" | "coordinates" | "phone" | "whatsapp" | "email" | "dueDay" | "onlineMethods" | `reminders.${ReminderDayKey}` | "about" | "instagram" | `openingHours[${number}]`, string>
 >;
 export type TabProps = { d: Draft; set: SetDraft; problems: Problems; errors: Record<string, string> };
 
@@ -92,6 +94,8 @@ export function toDraft(d: UnitDetail): Draft {
     selfRegistrationLinkEnabled: s.selfRegistrationLinkEnabled,
     trialLimit: s.trialLimit,
     portalRequests: s.portalRequests,
+    onlineMethods: s.onlineMethods,
+    pixKeyFallbackEnabled: s.pixKeyFallbackEnabled,
     about: d.about ?? "",
     instagram: d.instagram ?? "",
     hours: d.openingHours,
@@ -139,6 +143,8 @@ export function toBody(d: Draft, base: Draft): UnitUpdate {
       selfRegistrationLinkEnabled: d.selfRegistrationLinkEnabled,
       trialLimit: d.trialLimit,
       portalRequests: d.portalRequests,
+      onlineMethods: d.onlineMethods,
+      pixKeyFallbackEnabled: d.pixKeyFallbackEnabled,
     },
   };
 }

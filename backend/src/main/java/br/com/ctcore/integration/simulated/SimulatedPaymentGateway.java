@@ -42,6 +42,12 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     public synchronized PaymentCharge resendNotice(String id) { return get(id); }
 
     @Override
+    public String connectAccount(UUID unitId) {
+        if (unitId == null) throw new IllegalArgumentException("unitId is required");
+        return "sim-account-" + UUID.randomUUID();
+    }
+
+    @Override
     public synchronized PaymentCharge consult(String id) { return get(id); }
 
     private synchronized PaymentCharge move(String id, PaymentStatus from, PaymentStatus to) {
