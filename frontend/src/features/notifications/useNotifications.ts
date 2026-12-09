@@ -11,7 +11,8 @@ export type NotificationType =
   | "MP_DISCONNECTED"
   | "SUBSCRIPTION_OVERDUE"
   | "PORTAL_REQUEST"
-  | "PAYMENT_PROOF";
+  | "PAYMENT_PROOF"
+  | "PAYMENT_REFUSED";
 export interface AppNotification {
   id: string;
   type: NotificationType;

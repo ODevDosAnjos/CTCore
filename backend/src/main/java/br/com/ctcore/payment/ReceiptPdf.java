@@ -26,7 +26,8 @@ final class ReceiptPdf {
             String method, OffsetDateTime paidAt, String studentName, String payerName, String payerCpf, String reference) {}
 
     static final String NOT_INVOICE = "Este recibo não é nota fiscal.";
-    private static final Map<String, String> METHODS = Map.of("CASH", "Dinheiro", "PIX_KEY", "Pix na Chave", "CARD_MACHINE", "Cartão na Maquininha", "TRANSFER", "Transferência");
+    private static final Map<String, String> METHODS = Map.of("CASH", "Dinheiro", "PIX_KEY", "Pix na Chave", "CARD_MACHINE", "Cartão na Maquininha", "TRANSFER", "Transferência",
+            "PIX_MP", "Pix", "CREDIT_CARD", "Cartão de Crédito", "DEBIT_CARD", "Cartão de Débito", "BOLETO", "Boleto");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm", Locale.of("pt", "BR"));
     private static final float LEFT = 50;
     private static final float WIDTH = PDRectangle.A4.getWidth() - 2 * LEFT;

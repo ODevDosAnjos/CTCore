@@ -75,4 +75,14 @@ class ReceiptPdfTest {
         var d = new ReceiptPdf.Data(null, "U", null, null, "UTC", 1, "C", 1, 0, "OUTRO", PAID, "A", "A", null, "r");
         assertThat(text(render(d, null))).contains("Meio: OUTRO");
     }
+
+    @Test
+    @DisplayName("RN-COB-16: os meios online saem em português no recibo")
+    void onlineMethodsInPortuguese() throws Exception {
+        var names = java.util.Map.of("PIX_MP", "Pix", "CREDIT_CARD", "Cartão de Crédito", "DEBIT_CARD", "Cartão de Débito", "BOLETO", "Boleto");
+        for (var m : names.entrySet()) {
+            var d = new ReceiptPdf.Data(null, "U", null, null, "UTC", 1, "C", 1, 0, m.getKey(), PAID, "A", "A", null, "r");
+            assertThat(text(render(d, null))).contains("Meio: " + m.getValue()).doesNotContain(m.getKey());
+        }
+    }
 }
