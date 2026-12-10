@@ -8,7 +8,15 @@ public interface PaymentGateway {
     default boolean isEnabled() { return true; }
 
     /** Idempotente: mesma chave devolve a mesma cobrança; mesma chave com outro valor lança IllegalArgumentException. */
-    PaymentCharge createCharge(String idempotencyKey, long amountCents, PaymentMethod method);
+    default PaymentCharge createCharge(String idempotencyKey, long amountCents, PaymentMethod method) {
+        return createCharge(idempotencyKey, amountCents, method, null);
+    }
+
+    /**
+     * RN-PAG-08: {@code cardToken} vem do formulário seguro do provedor, no navegador, e é de uso único; só nos cartões (nulo no Pix). Nunca é guardado
+     * nem registrado. Com ele, a cobrança do cartão pode nascer aprovada ou recusada; quem chama confirma pela {@link #consult}.
+     */
+    PaymentCharge createCharge(String idempotencyKey, long amountCents, PaymentMethod method, String cardToken);
 
     /** Estado atual no provedor, sem alterá-lo (confirmação do aviso e conciliação, RN-PAG-10). */
     PaymentCharge consult(String id);

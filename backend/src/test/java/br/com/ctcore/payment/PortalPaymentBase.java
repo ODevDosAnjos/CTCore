@@ -59,9 +59,18 @@ abstract class PortalPaymentBase extends PortalRequestBaseAccess {
         }), who).getResponse();
     }
 
+    /** Cartão (issue 100) com o código de teste aprovado; Pix sem código. */
     MockHttpServletResponse pay(AccountPrincipal who, UUID id, String method, UUID... charges) throws Exception {
+        return pay(who, id, method, "PIX".equals(method) || method == null ? null : APPROVED_CARD, charges);
+    }
+
+    static final String APPROVED_CARD = "sim-card-4242-00000000-0000-4000-8000-000000000001";
+    static final String REFUSED_CARD = "sim-card-0002-00000000-0000-4000-8000-000000000002";
+
+    MockHttpServletResponse pay(AccountPrincipal who, UUID id, String method, String cardToken, UUID... charges) throws Exception {
         String list = Arrays.stream(charges).map(c -> "\"" + c + "\"").collect(Collectors.joining(","));
-        return pay(who, "{\"id\":" + (id == null ? "null" : "\"" + id + "\"") + ",\"chargeIds\":[" + list + "],\"method\":" + (method == null ? "null" : "\"" + method + "\"") + "}");
+        return pay(who, "{\"id\":" + (id == null ? "null" : "\"" + id + "\"") + ",\"chargeIds\":[" + list + "],\"method\":" + (method == null ? "null" : "\"" + method + "\"")
+                + (cardToken == null ? "" : ",\"cardToken\":\"" + cardToken + "\"") + "}");
     }
 
     MockHttpServletResponse link(AccountPrincipal who, UUID charge) throws Exception {

@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { ApiError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { CardPayment } from "./CardPayment";
+import type { CardToken } from "./CardForm";
 import { PixPayment } from "./PixPayment";
 import { PixProofDialog } from "./PixProofDialog";
 import { startPayment, usePaymentOptions, type PaymentMethod, type PaymentOptions, type PaymentStarted } from "./usePortalPayment";
@@ -40,22 +42,30 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
   const [failure, setFailure] = useState<string>();
   const [gone, setGone] = useState(false);
   const [started, setStarted] = useState<PaymentStarted>();
+  // Issue 100: cartão escolhido abre o passo do cartão; o final do cartão enviado vai para a recusa.
+  const [card, setCard] = useState<Exclude<PaymentMethod, "PIX">>();
+  const [last4, setLast4] = useState<string>();
   const data: PaymentOptions | undefined = state.status === "ready" && !gone ? state.data : undefined;
   const method = picked ?? (data?.methods.includes("PIX") ? "PIX" : data?.methods[0]);
   const value = formatCurrency(data?.totalCents ?? 0);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (method) await pay(key, method);
+    if (method === "PIX") await pay(key, method);
+    else if (method) {
+      setFailure(undefined);
+      setCard(method);
+    }
   }
 
-  async function pay(id: string, method: PaymentMethod) {
+  async function pay(id: string, method: PaymentMethod, cardToken?: string) {
     if (busy) return;
     setBusy(true);
     setFailure(undefined);
     try {
-      setStarted(await startPayment(id, chargeIds, method));
-      onChanged?.();
+      setStarted(await startPayment(id, chargeIds, method, cardToken));
+      // No cartão, o Financeiro recarrega só na confirmação (CardPayment).
+      if (method === "PIX") onChanged?.();
     } catch (err) {
       const error = err instanceof ApiError ? err : null;
       if (error?.status === 409) {
@@ -80,9 +90,29 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
     setKey(crypto.randomUUID());
     setStarted(undefined);
     setFailure(undefined);
+    setCard(undefined);
   }
 
-  // Issue 99: o Pix iniciado vira o passo "Pagar com Pix"; o cartão segue em "Pagamento iniciado" até a issue 100.
+  function payCard({ token, last4 }: CardToken) {
+    if (!card) return;
+    setLast4(last4);
+    void pay(key, card, token);
+  }
+
+  // Issue 100 (D5): outro cartão e o Pix depois da recusa usam uma tentativa nova.
+  function tryAnother() {
+    setKey(crypto.randomUUID());
+    setStarted(undefined);
+    setFailure(undefined);
+  }
+
+  function pixAfterRefusal() {
+    const next = crypto.randomUUID();
+    setKey(next);
+    void pay(next, "PIX");
+  }
+
+  // Issue 99: o Pix iniciado vira o passo "Pagar com Pix".
   if (started?.method === "PIX" && !gone) {
     return (
       <PixPayment
@@ -98,11 +128,27 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
     );
   }
 
-  const footer = started ? (
-    <Button type="button" className="min-h-11" onClick={onClose}>
-      {t("portalPayment.close")}
-    </Button>
-  ) : data && method ? (
+  if (card && data) {
+    return (
+      <CardPayment
+        amountCents={data.totalCents}
+        chargeCount={data.charges.length}
+        pixOn={data.methods.includes("PIX")}
+        started={started}
+        last4={last4}
+        busy={busy}
+        failure={failure}
+        onPay={payCard}
+        onBack={otherWay}
+        onTryAnother={tryAnother}
+        onPix={pixAfterRefusal}
+        onClose={onClose}
+        onConfirmed={onChanged}
+      />
+    );
+  }
+
+  const footer = data && method ? (
     <>
       <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
         {t("common.cancel")}
@@ -121,13 +167,7 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
       {state.status === "notFound" && <EmptyState title={t("portalPayment.notFound")} />}
       {state.status === "badSelection" && <EmptyState title={t("portalPayment.badSelectionTitle")} text={t("portalPayment.badSelectionText")} />}
       {(state.status === "notPayable" || gone) && <EmptyState title={t("portalPayment.notPayableTitle")} text={t("portalPayment.notPayableText")} />}
-      {started && (
-        <div role="status" className="flex flex-col gap-2">
-          <p className="font-heading text-2xl font-semibold">{t("portalPayment.startedTitle")}</p>
-          <p>{t("portalPayment.startedText", { method: t(`portalPayment.methods.${started.method}`), value: formatCurrency(started.amountCents) })}</p>
-        </div>
-      )}
-      {data && !started && (
+      {data && (
         <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-4">
           <ul aria-label={t("portalPayment.charges")} className="flex flex-col gap-1 text-sm">
             {data.charges.map((c) => (

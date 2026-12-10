@@ -17,7 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 /** RF-PAG-02, RN-COB-21: pagamento online pelo portal e situação da cobrança do link do e-mail, depois do portão do termo. */
 @RestController
 class PortalPaymentController {
-    record PaymentStart(UUID id, List<UUID> chargeIds, String method) {}
+    /** {@code cardToken}: só nos cartões (RN-PAG-08). */
+    record PaymentStart(UUID id, List<UUID> chargeIds, String method, String cardToken) {}
 
     private final PortalPayments payments;
 
@@ -33,7 +34,7 @@ class PortalPaymentController {
     @PostMapping("/api/v1/portal/payments")
     @ResponseStatus(HttpStatus.CREATED)
     PortalPayments.Started start(@AuthenticationPrincipal AccountPrincipal who, @RequestBody PaymentStart body, HttpServletRequest request) {
-        return payments.start(who, body.id(), body.chargeIds(), body.method(), request.getRemoteAddr());
+        return payments.start(who, body.id(), body.chargeIds(), body.method(), body.cardToken(), request.getRemoteAddr());
     }
 
     @GetMapping("/api/v1/portal/payments/{id}")

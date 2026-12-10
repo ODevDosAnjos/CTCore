@@ -22,7 +22,7 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         int before = count("select count(*) from payment_attempt");
         assertThatThrownBy(() -> start(t, "PIX", charges)).isInstanceOfSatisfying(ApiStatusException.class, e -> assertThat(e.code).isEqualTo(code));
         assertThat(count("select count(*) from payment_attempt")).isEqualTo(before);
-        verify(gateway, never()).createCharge(any(), org.mockito.ArgumentMatchers.anyLong(), any());
+        verify(gateway, never()).createCharge(any(), org.mockito.ArgumentMatchers.anyLong(), any(), any());
     }
 
     @Test
@@ -60,7 +60,7 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
             assertThatThrownBy(() -> attempts.start(t.orgId(), t.unitId(), List.of(a), method, UUID.randomUUID(), SYSTEM, null))
                     .as(method).isInstanceOfSatisfying(ApiStatusException.class, e -> assertThat(e.code).isEqualTo(ErrorCode.PAYMENT_METHOD_DISABLED));
         }
-        verify(gateway, never()).createCharge(any(), org.mockito.ArgumentMatchers.anyLong(), any());
+        verify(gateway, never()).createCharge(any(), org.mockito.ArgumentMatchers.anyLong(), any(), any());
         assertThat(count("select count(*) from payment_attempt where organization_id = ?", t.orgId())).isEqualTo(1);
         assertThat(start(t, "PIX", a).method()).isEqualTo("PIX");
         sim().approve(kept.providerId());
@@ -80,7 +80,7 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         assertThatThrownBy(() -> attempts.start(t.orgId(), t.unitId(), null, "PIX", UUID.randomUUID(), SYSTEM, null)).isInstanceOf(ApiValidationException.class);
         assertThatThrownBy(() -> start(t, "PIX", a, a)).isInstanceOf(ApiValidationException.class);
         assertThat(count("select count(*) from payment_attempt")).isZero();
-        verify(gateway, never()).createCharge(any(), org.mockito.ArgumentMatchers.anyLong(), any(PaymentMethod.class));
+        verify(gateway, never()).createCharge(any(), org.mockito.ArgumentMatchers.anyLong(), any(PaymentMethod.class), any());
     }
 
     @Test

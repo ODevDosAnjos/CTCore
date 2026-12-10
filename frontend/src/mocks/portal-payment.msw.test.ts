@@ -12,7 +12,8 @@ const SECOND = "00000000-0000-0000-0000-0000000007c1";
 const THIRD = "00000000-0000-0000-0000-0000000007c3";
 const keys = (o: object) => Object.keys(o).sort();
 const required = (name: string): string[] => [...openapi.components.schemas[name].required].sort();
-const pay = (id: string | null, chargeIds: string[], method: string | null) => send("POST", "/portal/payments", { id, chargeIds, method });
+const pay = (id: string | null, chargeIds: string[], method: string | null, cardToken?: string) => send("POST", "/portal/payments", { id, chargeIds, method, cardToken });
+const CARD_OK = "sim-card-4242-00000000-0000-4000-8000-000000000001";
 const code = async (res: Response) => ((await res.json()) as { code: string; fields: { field: string }[] });
 
 // RF-PAG-02 e RN-COB-21 (issue 98): o simulado responde como o contrato, com o pagamento online fora por padrão (unidade não conectada).
@@ -89,8 +90,23 @@ describe("pagamento pelo portal x OpenAPI", () => {
     expect(status.status).toBe(200);
     expect(await status.json()).toEqual(started);
     expect((await send("GET", `/portal/payments/${crypto.randomUUID()}`)).status).toBe(404);
-    const card = await (await pay(crypto.randomUUID(), [SECOND], "CREDIT_CARD")).json();
-    expect(card).toMatchObject({ method: "CREDIT_CARD", pixCode: null, expiresAt: null });
+    const card = await (await pay(crypto.randomUUID(), [SECOND], "CREDIT_CARD", CARD_OK)).json();
+    expect(card).toMatchObject({ method: "CREDIT_CARD", status: "APPROVED", pixCode: null, expiresAt: null });
+
+    // Issue 100 (CA6): o cartão exige cardToken (até 200); o Pix não leva; final 0002 é recusado, os outros aprovados, e o mesmo id repete.
+    expect(openapi.components.schemas.PaymentStart.properties.cardToken).toMatchObject({ type: "string", maxLength: 200 });
+    const tokenCases: [string, string | undefined][] = [["CREDIT_CARD", undefined], ["DEBIT_CARD", " "], ["CREDIT_CARD", "x".repeat(201)], ["PIX", CARD_OK]];
+    for (const [method, token] of tokenCases) {
+      const res = await pay(crypto.randomUUID(), [SECOND], method, token);
+      expect(res.status).toBe(400);
+      expect((await code(res)).fields[0].field).toBe("cardToken");
+    }
+    const refusedId = crypto.randomUUID();
+    const refused = await (await pay(refusedId, [SECOND, THIRD], "DEBIT_CARD", "sim-card-0002-x")).json();
+    expect(keys(refused)).toEqual(required("PaymentStarted"));
+    expect(refused).toEqual({ id: refusedId, status: "REFUSED", method: "DEBIT_CARD", amountCents: 8000, pixCode: null, expiresAt: null });
+    expect(await (await pay(refusedId, [SECOND, THIRD], "DEBIT_CARD", "sim-card-0002-x")).json()).toEqual(refused);
+    expect((await (await pay(crypto.randomUUID(), [SECOND], "DEBIT_CARD", "sim-card-1111-y")).json()).status).toBe("APPROVED");
 
     for (const [body, field] of [[pay(crypto.randomUUID(), [SECOND], "BOLETO"), "method"], [pay(crypto.randomUUID(), [SECOND], null), "method"], [pay(null, [SECOND], "PIX"), "id"]] as const) {
       const res = await body;
