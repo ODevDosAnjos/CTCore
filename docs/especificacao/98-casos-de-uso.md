@@ -45,7 +45,7 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 **Quem:** aluno ou responsável. **Antes:** unidade com Mercado Pago conectado.
 
 1. No Início do portal, toca em "Pagar" no cartão da cobrança.
-2. Vê o total por meio, com a taxa repassada (RN-PAG-05), e escolhe Pix.
+2. Vê o total a pagar (RN-PAG-05) e escolhe Pix.
 3. Copia o código ou lê o QR Code e paga no banco.
 4. A tela confirma sozinha. O recibo chega por e-mail e fica para baixar. Os lembretes param.
 

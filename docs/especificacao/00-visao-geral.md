@@ -154,7 +154,7 @@ Conexão externa é todo serviço de terceiro que uma funcionalidade usa para fu
 | **E-mail** | Convites, nova senha, cobranças, lembretes, recibos, comunicados, resumo da equipe | Caixa de saída | A gestão copia o link do convite ou da nova senha e envia por conta própria; os avisos ficam só no portal e no sino. Na prática, o caso real é trocar de fornecedor |
 | **SMS** | Código de confirmação de telefone (cadastro da organização, autocadastro, troca de telefone) e aviso 5 dias antes do bloqueio para quem não abriu os e-mails | Caixa de saída, com o código visível | O telefone deixa de ser confirmado por código (vale o e-mail confirmado); o aviso antes do bloqueio vai só por e-mail e portal |
 | **Push** | Cobrança vencendo, pagamento confirmado, aviso novo e aula cancelada no app instalado | Caixa de saída | Os avisos seguem por e-mail e portal |
-| **WhatsApp** | Botões que abrem a conversa ou o grupo com a mensagem pronta (cobrar, lembrete, aniversariante, aula experimental, avisar turma) e o contato da unidade no portal | Não precisa: é só um link e funciona em qualquer ambiente, sem API | Os botões somem (RNF-42); a pessoa usa telefone ou e-mail |
+| **WhatsApp** | Fora da 1.0 (RNF-42, decisão do dono de 09/12/2026). Volta depois da 1.0, com botões que abrem a conversa ou o grupo com a mensagem pronta | Não precisa: é só um link, sem API | Não se aplica na 1.0: a comunicação é pelo portal e por e-mail |
 | **Desafio invisível** (Cloudflare Turnstile) | Login, recuperação de senha, cadastro e formulários públicos | Sempre aprova | Ficam o limite por IP e o bloqueio por tentativas |
 | **Mapa e localização** | Coordenadas do endereço da unidade, busca por CEP e mapa do diretório | Coordenadas fixas para os CEPs do script de dados | O diretório busca por cidade e bairro, em lista, sem mapa nem distância |
 | **Métricas de uso** (Plausible ou Umami) | Uso do site e da gestão | Nada é enviado | O painel usa só os próprios contadores da demonstração e do cadastro (RN-DEM-08) |
@@ -167,7 +167,7 @@ Para retirar uma conexão de vez: desligá-la (RNF-41), marcar como **Retirado**
 | E-mail | RN-COM-10, RN-COM-14, RN-ALU-10, RNF-28 | Toda regra que diz "por e-mail" (convites, lembretes, recibos, comunicados, notificações) |
 | SMS | RN-COB-20, RF-CAD-02 | RN-COB-17, RN-INA-03, `00` §11 (SMS) |
 | Push | RN-POR-12 | RN-COB-17, RN-COM-03 |
-| WhatsApp | RNF-42 | RF-PRO-02, RF-TUR-02, RF-ALU-03, RF-ALU-06, RF-COB-06, RN-COM-03, RN-POR-06, RF-INI-02, RN-SUP-01, RN-AEX-03, RF-AEX-01, RF-AEX-03, RF-AEX-04, RN-DEM-06; campos "WhatsApp" da unidade e "link do grupo" da turma |
+| WhatsApp | RNF-42 | Fora da 1.0 (decisão do dono de 09/12/2026). Volta depois com RN-SUP-01, RN-AEX-03, RF-AEX-01, RF-AEX-03, RF-AEX-04 e RN-DEM-06 |
 | Desafio invisível | nenhum | RNF-10, RN-ACE-10, RN-CAD-01, RN-AEX-10 |
 | Mapa e localização | nenhum | RN-ORG-14, RN-DIR-03, RN-DIR-04 |
 | Métricas de uso | RN-SIT-07 | RF-PNL-01 |
@@ -267,7 +267,7 @@ Testes são indispensáveis em todo o sistema. Toda mudança vem com teste.
 - **RNF-39.** Toda conexão externa (pagamento, e-mail, SMS, push, desafio invisível, mapa e localização, métricas) fica atrás de uma porta: uma interface no back-end, ou um componente único no front-end, com uma versão simulada e uma real. Regras de negócio, telas e testes falam com a porta e nunca citam o fornecedor.
 - **RNF-40.** Até a conexão real existir, e sempre no ambiente de teste, vale a versão simulada: e-mails, SMS e push vão para a "Caixa de saída", uma tela da equipe da plataforma que só existe no ambiente de teste; o simulador de pagamento permite aprovar, recusar, expirar, estornar, contestar e repetir o aviso. Os testes ponta a ponta rodam contra a versão simulada; a real tem os próprios testes contra o sandbox do fornecedor.
 - **RNF-41.** Cada conexão pode ser desligada por configuração da plataforma. Desligada, o sistema segue o comportamento "Sem esta conexão" de `00` §9 (Conexões externas), sem erro para quem usa.
-- **RNF-42.** Os botões de WhatsApp são um único componente que abre a conversa ou o grupo com a mensagem pronta (link `wa.me`), sem API. Com o WhatsApp desligado pela plataforma, os botões somem e o resto da tela não muda.
+- **RNF-42.** Não há WhatsApp na versão 1.0: a comunicação com alunos, responsáveis e equipe é pelo portal e por e-mail. Saem os botões de conversa, as mensagens prontas, o link do grupo da turma e o campo de WhatsApp da unidade, e nenhuma tela cita o WhatsApp. Ele volta depois da 1.0, junto das funções que dependem dele (aula experimental, suporte, demonstração), como um único componente que abre a conversa ou o grupo com a mensagem pronta (link `wa.me`), sem API. (Decisão do dono de 09/12/2026; o código atual sai na Sprint 11.5.)
 
 Fluxos críticos de ponta a ponta: login com duas etapas; convite e criação de senha; matrícula com primeira cobrança; pagamento por Pix com baixa automática (simulador na Entrega 1, sandbox do Mercado Pago na Entrega 2); atraso até a inativação e reativação pelo pagamento; responsável pagando dois filhos; cancelamento de aula com aviso; graduação; troca de senha encerrando sessões.
 
@@ -312,7 +312,7 @@ Campos de texto mostram um contador perto do limite.
 ## 12. Pendências fora do código
 
 1. CNPJ da empresa titular, antes da primeira cobrança real e da conta da plataforma no Mercado Pago.
-2. Revisão de advogado: Termos de uso, contrato de tratamento de dados, política de privacidade, reembolso de 7 dias (Decreto 7.962/2013), repasse da taxa ao aluno, prazos de 30 dias após cancelamento e 60 dias de encerramento da plataforma.
+2. Revisão de advogado: Termos de uso, contrato de tratamento de dados, política de privacidade, reembolso de 7 dias (Decreto 7.962/2013), prazos de 30 dias após cancelamento e 60 dias de encerramento da plataforma.
 3. Confirmar na documentação do Mercado Pago, antes da conexão real: conexão por autorização (OAuth) em nome da unidade, cartão de débito, débito automático no cartão, webhooks, estorno parcial pela API. Se algum item não existir, a regra correspondente muda ou a conexão é retirada (§9 Conexões externas).
 4. Nome definitivo e domínio (o domínio é preciso para autenticar o remetente dos e-mails).
 5. Fornecedores de infraestrutura: hospedagem, arquivos, monitoramento. Decisão do dono em 13/10/2026: tudo o que depende dele fica no fim do plano; a contratação e a publicação automática foram para a Sprint 22 (issues #192 e #193). Até lá, o projeto roda com o docker-compose e o CI do GitHub.

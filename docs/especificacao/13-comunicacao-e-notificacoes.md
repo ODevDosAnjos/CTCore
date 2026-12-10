@@ -4,7 +4,7 @@ Entrega 1 · Fase 13 · Depende de: 06, 08, 10 · Código: COM, NOT
 
 ## Objetivo
 
-Avisar alunos e equipe do que importa, pelos canais certos, sem o aluno responder e sem envio automático pelo WhatsApp.
+Avisar alunos e equipe do que importa, pelos canais certos, sem o aluno responder. Na 1.0 não há WhatsApp (RNF-42).
 
 ## Dados
 
@@ -21,7 +21,7 @@ Avisar alunos e equipe do que importa, pelos canais certos, sem o aluno responde
 
 - **RN-COM-01.** Destinos: o Professor envia para as suas turmas (com a permissão "enviar comunicado"); o Administrador para turma, modalidade ou a unidade; só o Coordenador envia para a organização inteira (todas as unidades de uma vez), e o servidor recusa o envio do Administrador. Modalidade como destino exige a unidade. A lista de comunicados mostra ao Coordenador tudo, ao Administrador as unidades dele (sem a opção "todas as unidades") e ao Professor o que ele enviou e o destinado às suas turmas, desde que tenha a permissão "enviar comunicado". Cancelar um agendado: o Coordenador e o Administrador da unidade cancelam qualquer um; o Professor, só o seu.
 - **RN-COM-02.** Recebem os alunos com a modalidade Ativa que têm a turma como principal ou como outro horário. Para menores, os responsáveis. "Encerramento solicitado" e as situações bloqueadas voltam a valer como critério na Sprint 12, quando a situação existir.
-- **RN-COM-03.** Canais: portal sempre; e-mail para quem não desligou os avisos da academia; push quando existir; WhatsApp abre o grupo da turma (se houver link) ou a conversa com a mensagem pronta, e a pessoa envia.
+- **RN-COM-03.** Canais: portal sempre; e-mail para quem não desligou os avisos da academia; push quando existir. Não há WhatsApp na 1.0 (RNF-42).
 - **RN-COM-04.** Tipos com título e texto iniciais prontos e editáveis: Aula cancelada, Aula avulsa, Troca de professor, Alteração de horário, Dia sem aula, Aviso geral e Outro (que começa com título e texto vazios, escritos por quem envia). (Alterado em 20/11/2026.)
 - **RN-COM-05.** Título, texto com negrito, listas e links (até 2.000 caracteres) e uma imagem opcional. Pode ficar fixado no topo do portal até uma data.
 - **RN-COM-06.** Comunicado pode ser agendado. Agendado pode ser editado ou cancelado até sair. Enviado não é editado nem apagado. Hoje só existe cancelar, que apaga o agendado; a edição do agendado vem no item #375 (Sprint 13). O horário agendado segue a RNF-53: nunca no passado nem depois da aula ou do dia de que o comunicado trata.

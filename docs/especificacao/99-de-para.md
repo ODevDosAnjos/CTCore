@@ -42,7 +42,7 @@ Liga cada fase e código dos documentos antigos ao arquivo novo. Os códigos for
 | 04 Agenda | AGP | 14 | |
 | 05 Avisos | AVI | 13, 14 | Lido só ao abrir |
 | 06 Financeiro | FNP | 10, 14 | |
-| 07 Pagamento online | PGO | 11 | Mercado Pago; taxa repassada |
+| 07 Pagamento online | PGO | 11 | Mercado Pago; sem taxa repassada |
 | 08 Início | INP | 14 | |
 
 ## Guia do Site e acesso (S)
