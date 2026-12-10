@@ -39,12 +39,20 @@ public class PortalPayments {
 
     public record Options(boolean online, Unit unit, long totalCents, List<String> methods, List<Item> charges) {}
 
-    /** {@code pixCode} e {@code expiresAt}: só no Pix (RN-PAG-06); nulos no cartão. */
-    public record Started(UUID id, String status, String method, long amountCents, String pixCode, OffsetDateTime expiresAt) {
+    /**
+     * {@code pixCode} e {@code expiresAt}: só no Pix (RN-PAG-06); nulos no cartão. {@code paidAt}, {@code timezone} (da unidade) e {@code receipts} (RF-PAG-06,
+     * issue 102): só na tentativa aprovada, com as cobranças baixadas por ela; nulos e lista vazia nas demais.
+     */
+    public record Started(UUID id, String status, String method, long amountCents, String pixCode, OffsetDateTime expiresAt, OffsetDateTime paidAt, String timezone,
+            List<Receipt> receipts) {
         static Started of(PaymentAttempts.Attempt a) {
-            return new Started(a.id(), a.status(), a.method(), a.amountCents(), a.pixCode(), a.expiresAt());
+            return new Started(a.id(), a.status(), a.method(), a.amountCents(), a.pixCode(), a.expiresAt(), null, null, List.of());
         }
     }
+
+    public record Receipt(UUID chargeId, String reference, int number, String code) {}
+
+    private record Paid(Receipt receipt, OffsetDateTime paidAt, String timezone) {}
 
     public record Link(UUID id, UUID studentId, String status, boolean canPay, PortalFinance.Receipt receipt) {}
 
@@ -118,12 +126,25 @@ public class PortalPayments {
             Started s = jdbc.sql("select id, status, method, amount_cents, pix_code, expires_at from payment_attempt where id = :id and organization_id = :org")
                     .param("id", id).param("org", org)
                     .query((rs, n) -> new Started(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getString(5),
-                            rs.getObject(6, OffsetDateTime.class)))
+                            rs.getObject(6, OffsetDateTime.class), null, null, List.of()))
                     .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             List<UUID> students = jdbc.sql("select distinct c.student_id from payment_attempt_charge pc join charge c on c.organization_id = pc.organization_id "
                     + "and c.id = pc.charge_id where pc.organization_id = :org and pc.attempt_id = :id").param("org", org).param("id", id).query(UUID.class).list();
             for (UUID student : students) terms.requirePayer(who, student);
-            return s;
+            if (!"APPROVED".equals(s.status())) return s;
+            // RF-PAG-06 (issue 102, D5): só os pagamentos desta tentativa (external_id), então a cobrança paga por outro meio (duplicidade) não aparece.
+            List<Paid> paid = jdbc.sql("select p.charge_id, " + PortalFinance.REFERENCE + ", r.number, r.code, p.paid_at, u.timezone from payment_attempt pa "
+                    + "join payment_attempt_charge pc on pc.organization_id = pa.organization_id and pc.attempt_id = pa.id "
+                    + "join payment p on p.organization_id = pa.organization_id and p.charge_id = pc.charge_id and p.external_id = pa.provider_id || ':' || pc.charge_id "
+                    + "join receipt r on r.organization_id = p.organization_id and r.payment_id = p.id "
+                    + "join charge c on c.organization_id = p.organization_id and c.id = p.charge_id" + PortalFinance.JOIN
+                    + "join unit u on u.organization_id = pa.organization_id and u.id = pa.unit_id where pa.organization_id = :org and pa.id = :id order by 2, r.number")
+                    .param("org", org).param("id", id)
+                    .query((rs, n) -> new Paid(new Receipt(rs.getObject(1, UUID.class), rs.getString(2), rs.getInt(3), rs.getString(4)), rs.getObject(5, OffsetDateTime.class),
+                            rs.getString(6))).list();
+            if (paid.isEmpty()) return s;
+            return new Started(s.id(), s.status(), s.method(), s.amountCents(), s.pixCode(), s.expiresAt(), paid.get(0).paidAt(), paid.get(0).timezone(),
+                    paid.stream().map(Paid::receipt).toList());
         });
     }
 

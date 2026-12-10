@@ -2030,7 +2030,11 @@ const portalMethods = (unitId: string) => {
   return s.paymentAccount === "CONNECTED" ? PORTAL_METHODS.filter(([, k]) => s.onlineMethods[k]).map(([m]) => m) : [];
 };
 // Tentativas criadas pelo portal, pela chave de idempotência (o id escolhido ao abrir a janela).
-type PortalAttempt = { id: string; status: "CREATED" | "APPROVED" | "REFUSED" | "EXPIRED"; method: string; amountCents: number; pixCode: string | null; expiresAt: string | null };
+// RF-PAG-06 (issue 102): `paidAt`, `timezone` e `receipts` só na aprovada; nulos e lista vazia nas demais.
+type PortalAttempt = {
+  id: string; status: "CREATED" | "APPROVED" | "REFUSED" | "EXPIRED"; method: string; amountCents: number; pixCode: string | null; expiresAt: string | null;
+  paidAt: string | null; timezone: string | null; receipts: { chargeId: string; reference: string; number: number; code: string }[];
+};
 const portalAttempts = new Map<string, PortalAttempt>();
 // RF-PAG-03 (issue 99): no Pix, código do simulador e validade de 30 min do relógio (RN-PAG-06); no cartão, nulos.
 const PIX_VALIDITY_MS = 30 * 60_000;
@@ -2060,6 +2064,10 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown; method?: unknown; car
     amountCents: charges.reduce((n, c) => n + c.amountCents, 0),
     pixCode: pix ? `SIMULADOR-PIX-${b.id}` : null,
     expiresAt: pix ? new Date(Date.now() + PIX_VALIDITY_MS).toISOString() : null,
+    paidAt: status === "APPROVED" ? new Date(Date.now()).toISOString() : null,
+    timezone: status === "APPROVED" ? unitDetail(charges[0].unitId).timezone : null,
+    // Recibo simulado de cada cobrança, na ordem da seleção; o código RC-MOCK- abre o PDF do portal.
+    receipts: status === "APPROVED" ? charges.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${b.id}-${i + 1}` })) : [],
   };
   portalAttempts.set(b.id, started);
   return HttpResponse.json(started, { status: 201 });

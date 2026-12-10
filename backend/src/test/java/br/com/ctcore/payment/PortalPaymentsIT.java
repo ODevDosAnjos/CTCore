@@ -395,4 +395,73 @@ class PortalPaymentsIT extends PortalPaymentBase {
     private String attemptState(UUID id) {
         return adminJdbc().queryForObject("select status from payment_attempt where id = ?", String.class, id);
     }
+
+    @org.springframework.beans.factory.annotation.Autowired br.com.ctcore.integration.Outbox outbox;
+
+    @Test
+    @DisplayName("issue 102 CA2, CA6: cartão aprovado devolve data e hora, fuso da unidade e o recibo de cada cobrança; um e-mail por recibo vai à conta de quem pagou")
+    void cardApprovedReceipts() throws Exception {
+        Fx f = family("recibo@portal.example");
+        adminJdbc().update("update student set email = 'outro-endereco@example.com' where id in (?, ?)", f.kidA(), f.kidB());
+        UUID id = UUID.randomUUID();
+        JsonNode s = json(pay(f.who(), id, "CREDIT_CARD", APPROVED_CARD, f.a(), f.b()));
+        assertThat(s.get("status").asText()).isEqualTo("APPROVED");
+        assertThat(java.time.Instant.parse(s.get("paidAt").asText())).isEqualTo(PaymentOnlineBase.NOW);
+        assertThat(s.get("timezone").asText()).isEqualTo("America/Sao_Paulo");
+        var receipts = adminJdbc().queryForList("select p.charge_id::text as charge, r.number, r.code from receipt r join payment p on p.id = r.payment_id order by r.number");
+        assertThat(s.get("receipts")).hasSize(2);
+        for (int i = 0; i < 2; i++) {
+            JsonNode r = s.get("receipts").get(i);
+            assertThat(r.get("chargeId").asText()).isEqualTo(receipts.get(i).get("charge"));
+            assertThat(r.get("reference").asText()).isEqualTo("Kimono");
+            assertThat(r.get("number").asInt()).isEqualTo(receipts.get(i).get("number"));
+            assertThat(r.get("code").asText()).isEqualTo(receipts.get(i).get("code"));
+        }
+        assertThat(json(status(f.who(), id))).isEqualTo(s);
+        assertThat(adminJdbc().queryForList("select to_email from email_message where template = 'PAYMENT_CONFIRMED'", String.class))
+                .containsExactly("recibo@portal.example", "recibo@portal.example");
+        var bodies = outbox.list().stream().filter(m -> m.recipient().equals("recibo@portal.example")).map(br.com.ctcore.integration.Outbox.Message::content).toList();
+        assertThat(bodies).hasSize(2).allSatisfy(b -> assertThat(b).contains("Cartão de Crédito", "08/12/2026 às 09:00", "Kimono").doesNotContain("Taxa", "WhatsApp"));
+        assertThat(String.join(" ", bodies)).contains("R$ 100,00", "R$ 80,00");
+        var audits = adminJdbc().queryForList("select after_data::text from audit_log where action = 'payment.registered'", String.class);
+        assertThat(audits).hasSize(2).allSatisfy(a -> assertThat(a).contains("\"receiptRequested\": true"));
+    }
+
+    @Test
+    @DisplayName("issue 102 CA6: Criada e Recusada sem data nem recibos; na duplicidade só a cobrança baixada pela tentativa aparece; toda duplicada fica sem data nem recibos")
+    void receiptsOnlyWhenSettledByTheAttempt() throws Exception {
+        Fx f = family("resp@portal.example");
+        UUID pix = UUID.randomUUID();
+        JsonNode created = json(pay(f.who(), pix, "PIX", f.a(), f.b()));
+        assertThat(created.get("paidAt").isNull()).isTrue();
+        assertThat(created.get("timezone").isNull()).isTrue();
+        assertThat(created.get("receipts")).isEmpty();
+        JsonNode refused = json(pay(f.who(), UUID.randomUUID(), "CREDIT_CARD", REFUSED_CARD, f.a()));
+        assertThat(refused.get("status").asText()).isEqualTo("REFUSED");
+        assertThat(refused.get("paidAt").isNull()).isTrue();
+        assertThat(refused.get("receipts")).isEmpty();
+
+        // A cobrança A é paga no balcão antes do aviso: duplicidade; só B recebe a baixa desta tentativa.
+        adminJdbc().update("update charge set status = 'PAID' where id = ?", f.a());
+        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at) "
+                + "select gen_random_uuid(), organization_id, id, student_id, unit_id, amount_cents, 'CASH', 'MANAGEMENT', now() from charge where id = ?", f.a());
+        sim().approve(providerId(pix));
+        assertThat(notice(providerId(pix))).isEqualTo(200);
+        JsonNode approved = json(status(f.who(), pix));
+        assertThat(approved.get("status").asText()).isEqualTo("APPROVED");
+        assertThat(approved.get("paidAt").isNull()).isFalse();
+        assertThat(approved.get("receipts")).singleElement().satisfies(r -> assertThat(r.get("chargeId").asText()).isEqualTo(f.b().toString()));
+
+        UUID c = BillingFixtures.oneOff(adminJdbc(), f.t().orgId(), f.t().unitId(), f.kidA(), 5000, "OPEN");
+        UUID dup = UUID.randomUUID();
+        pay(f.who(), dup, "PIX", c);
+        adminJdbc().update("update charge set status = 'PAID' where id = ?", c);
+        sim().approve(providerId(dup));
+        assertThat(notice(providerId(dup))).isEqualTo(200);
+        JsonNode allDuplicate = json(status(f.who(), dup));
+        assertThat(allDuplicate.get("status").asText()).isEqualTo("APPROVED");
+        assertThat(allDuplicate.get("paidAt").isNull()).isTrue();
+        assertThat(allDuplicate.get("timezone").isNull()).isTrue();
+        assertThat(allDuplicate.get("receipts")).isEmpty();
+    }
 }

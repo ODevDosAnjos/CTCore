@@ -37,14 +37,14 @@ const started =
   (method = "PIX", id = "x") =>
   () =>
     HttpResponse.json(
-      { id, status: "CREATED", method, amountCents: 8000, pixCode: method === "PIX" ? `SIMULADOR-PIX-${id}` : null, expiresAt: method === "PIX" ? "2026-12-08T12:30:00Z" : null },
+      { id, status: "CREATED", method, amountCents: 8000, pixCode: method === "PIX" ? `SIMULADOR-PIX-${id}` : null, expiresAt: method === "PIX" ? "2026-12-08T12:30:00Z" : null, paidAt: null, timezone: null, receipts: [] },
       { status: 201 },
     );
 // Issue 100: resposta do cartão, já com a situação que o servidor leu do provedor.
 const cardReply =
   (status: string, method = "CREDIT_CARD", id = "x") =>
   () =>
-    HttpResponse.json({ id, status, method, amountCents: 8000, pixCode: null, expiresAt: null }, { status: 201 });
+    HttpResponse.json({ id, status, method, amountCents: 8000, pixCode: null, expiresAt: null, paidAt: null, timezone: null, receipts: [] }, { status: 201 });
 const fail = (status: number, code: string) => () => HttpResponse.json({ code, message: "x", changed: false, fields: [], traceId: "t" }, { status });
 const view = (onChanged = vi.fn(), onClose = vi.fn()) =>
   render(
@@ -160,10 +160,10 @@ describe("PaymentDialog (RF-PAG-02)", () => {
     await waitFor(() => expect(card.getByRole("button", { name: /Pagar R\$/ })).toHaveAttribute("aria-busy", "true"));
     release();
     expect(await card.findByText("Pagamento Confirmado")).toBeInTheDocument();
-    expect(card.getByText(/^Recebemos R\$\s80,00\./)).toBeInTheDocument();
+    expect(card.getByText("Meio").nextElementSibling).toHaveTextContent("Cartão de crédito");
     expect(posts).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/), chargeIds: ["c1", "c2"], method: "CREDIT_CARD", cardToken: expect.stringMatching(/^sim-card-4242-[0-9a-f-]{36}$/) }]);
     expect(JSON.stringify(posts)).not.toMatch(/4242424242424242|4242 4242|12\/30|Fulano/);
-    expect(onChanged).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
   });
 
   it("issue 100 CA9: recusado mostra o final do cartão e o plural; Tentar outro cartão volta ao formulário vazio com outro id; Pagar com Pix gera o Pix com outro id", async () => {
@@ -297,7 +297,7 @@ describe("PaymentDialog (RF-PAG-02)", () => {
   it("CA9 (issue 99): o Pix aprovado mostra Pagamento Confirmado e recarrega o Financeiro", async () => {
     serveOptions(() => HttpResponse.json(options()));
     servePay(started("PIX"));
-    server.use(http.get("/api/v1/portal/payments/x", () => HttpResponse.json({ id: "x", status: "APPROVED", method: "PIX", amountCents: 8000, pixCode: "SIMULADOR-PIX-x", expiresAt: "2026-12-08T12:30:00Z" })));
+    server.use(http.get("/api/v1/portal/payments/x", () => HttpResponse.json({ id: "x", status: "APPROVED", method: "PIX", amountCents: 8000, pixCode: "SIMULADOR-PIX-x", expiresAt: "2026-12-08T12:30:00Z", paidAt: null, timezone: null, receipts: [] })));
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(NOW);
     const onChanged = vi.fn();
@@ -308,6 +308,8 @@ describe("PaymentDialog (RF-PAG-02)", () => {
     const calls = onChanged.mock.calls.length;
     act(() => vi.advanceTimersByTime(5_000));
     expect(await screen.findByText("Pagamento Confirmado")).toBeInTheDocument();
+    // o aviso de confirmado sai de um efeito, depois do texto: deixa os efeitos rodarem antes de contar
+    await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(onChanged.mock.calls.length).toBe(calls + 1);
   });
 

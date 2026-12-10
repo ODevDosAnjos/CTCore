@@ -4782,8 +4782,6 @@
     "autoConfirm": "Esta tela confirma sozinha quando o pagamento chegar.",
     "expired": "Este Pix expirou. Gere um novo para pagar.",
     "refused": "O pagamento não foi aprovado. Nada foi cobrado.",
-    "confirmedTitle": "Pagamento Confirmado",
-    "confirmedText": "Recebemos {{value}}. A lista do Financeiro foi atualizada.",
     "renew": "Gerar novo",
     "otherWay": "Pagar de outro jeito",
     "close": "Fechar"
@@ -4806,8 +4804,6 @@
     "pay": "Pagar {{value}}",
     "confirmingTitle": "Confirmando o Pagamento",
     "confirmingText": "Esta tela confirma sozinha quando o banco responder.",
-    "confirmedTitle": "Pagamento Confirmado",
-    "confirmedText": "Recebemos {{value}}. A lista do Financeiro foi atualizada.",
     "refusedTitle": "Cartão Recusado",
     "stillOpen_one": "Nada foi cobrado. A mensalidade continua em aberto.",
     "stillOpen_other": "Nada foi cobrado. As mensalidades continuam em aberto.",
@@ -4817,6 +4813,16 @@
     "payPix": "Pagar com Pix",
     "tryAnother": "Tentar outro cartão",
     "close": "Fechar"
+  },
+  "portalPaymentConfirmed": {
+    "title": "Pagamento Confirmado",
+    "amount": "Valor",
+    "method": "Meio",
+    "paidAt": "Data e hora",
+    "reference": "Referência",
+    "receipts": "Recibos",
+    "download": "Baixar Recibo Nº {{number}}",
+    "updated": "A lista do Financeiro foi atualizada."
   },
   "portalChargeLink": {
     "title": "Cobrança",

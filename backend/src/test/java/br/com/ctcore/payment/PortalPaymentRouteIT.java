@@ -50,12 +50,17 @@ class PortalPaymentRouteIT extends PortalPaymentBase {
     }
 
     @Test
-    @DisplayName("issue 99 CA5: situação da tentativa: não financeiro e gestão 403; outra família, outra organização e inexistente 404 iguais; sem sessão 401; nada exposto")
+    @DisplayName("issue 99 CA5, issue 102 CA7: situação da tentativa aprovada: não financeiro e gestão 403; outra família, outra organização e inexistente 404 iguais; sem sessão 401; nada exposto, nem recibos")
     void attemptStatusProfilesAndIsolation() throws Exception {
         Fx f = family("resp@portal.example");
         UUID attempt = UUID.randomUUID();
         assertThat(pay(f.who(), attempt, "PIX", f.a(), f.b()).getStatus()).isEqualTo(201);
-        assertThat(status(f.who(), attempt).getStatus()).isEqualTo(200);
+        // Issue 102 (CA7): aprovada, a resposta de quem paga traz os recibos; nenhuma recusa os expõe.
+        sim().approve(providerId(attempt));
+        assertThat(notice(providerId(attempt))).isEqualTo(200);
+        var payer = status(f.who(), attempt);
+        assertThat(payer.getStatus()).isEqualTo(200);
+        assertThat(json(payer).get("receipts")).hasSize(2);
 
         UUID notFinancial = account("naofinanceiro@portal.example");
         guardian(f.t(), notFinancial, "11144477735", false, f.kidA(), f.kidB());
@@ -63,7 +68,7 @@ class PortalPaymentRouteIT extends PortalPaymentBase {
         accepted(f.t(), f.kidB(), notFinancial);
         var denied = status(portal(f.t(), notFinancial, Role.GUARDIAN), attempt);
         assertThat(denied.getStatus()).isEqualTo(403);
-        assertThat(denied.getContentAsString()).doesNotContain("SIMULADOR").doesNotContain("18000");
+        assertThat(denied.getContentAsString()).doesNotContain("SIMULADOR").doesNotContain("18000").doesNotContain("receipts");
         for (Role role : new Role[] {Role.TEACHER, Role.ADMINISTRATOR, Role.COORDINATOR}) {
             assertThat(status(manager(f.t(), role, f.t().unitId()), attempt).getStatus()).as(role.name()).isEqualTo(403);
         }
@@ -78,7 +83,7 @@ class PortalPaymentRouteIT extends PortalPaymentBase {
         for (var r : new org.springframework.mock.web.MockHttpServletResponse[] {otherFamily, otherOrg, missing}) {
             assertThat(r.getStatus()).isEqualTo(404);
             assertThat(json(r).get("code")).isEqualTo(json(missing).get("code"));
-            assertThat(r.getContentAsString()).doesNotContain("SIMULADOR").doesNotContain("18000");
+            assertThat(r.getContentAsString()).doesNotContain("SIMULADOR").doesNotContain("18000").doesNotContain("receipts");
         }
         assertThat(status(null, attempt).getStatus()).isEqualTo(401);
         assertThat(attempts()).isEqualTo(1);

@@ -6,6 +6,7 @@ import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { formatCurrency } from "@/lib/format";
+import { PaymentConfirmed } from "./PaymentConfirmed";
 import { usePaymentStatus, type PaymentStarted } from "./usePortalPayment";
 
 type Props = {
@@ -100,12 +101,7 @@ export function PixPayment({ started, renewing, failure, onRenew, onOtherWay, on
             {failure}
           </p>
         )}
-        {phase === "confirmed" && (
-          <div role="status" className="flex flex-col gap-2">
-            <p className="font-heading text-2xl font-semibold">{t("portalPix.confirmedTitle")}</p>
-            <p>{t("portalPix.confirmedText", { value })}</p>
-          </div>
-        )}
+        {phase === "confirmed" && <PaymentConfirmed started={seen ?? started} />}
         {phase === "expired" && (
           <p role="status" className="font-medium">
             {t("portalPix.expired")}

@@ -37,12 +37,13 @@ class ReceiptPdfTest {
     }
 
     @Test
-    @DisplayName("CA5: mensalidade de adulto traz unidade, CNPJ, endereço, número, pagador com CPF, aluno, referência, valor, taxa, meio, data e hora no fuso, aviso e código")
+    @DisplayName("CA5: mensalidade de adulto traz unidade, CNPJ, endereço, número, pagador com CPF, aluno, referência, valor, meio, data e hora no fuso, sem taxa, aviso e código")
     void adult() throws Exception {
         String t = text(render(data("12345678000190", "Rua das Flores, 10, Centro, São Paulo/SP", "João Conceição", "12345678901", "João Conceição", "Jiu-Jitsu · nov/2026"), png()));
         assertThat(t).contains("Academia Centro", "CNPJ: 12.345.678/0001-90", "Rua das Flores, 10, Centro, São Paulo/SP", "Recibo nº 7",
                 "Pago por: João Conceição · CPF 123.456.789-01", "Aluno: João Conceição", "Referente a: Jiu-Jitsu · nov/2026", "Valor: R$ 150,00",
-                "Taxa Repassada: R$ 0,00", "Meio: Pix na Chave", "Data e Hora: 05/11/2026 às 10:30", ReceiptPdf.NOT_INVOICE, "Código ABCDEFGHJKLMNPQR · ctcore.com.br/recibo/ABCDEFGHJKLMNPQR");
+                "Meio: Pix na Chave", "Data e Hora: 05/11/2026 às 10:30", ReceiptPdf.NOT_INVOICE, "Código ABCDEFGHJKLMNPQR · ctcore.com.br/recibo/ABCDEFGHJKLMNPQR")
+                .doesNotContain("Taxa"); // RN-PAG-05, RN-COB-16 (issue 102): sem linha de taxa
     }
 
     @Test

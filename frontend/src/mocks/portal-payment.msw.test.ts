@@ -82,7 +82,7 @@ describe("pagamento pelo portal x OpenAPI", () => {
     expect(first.status).toBe(201);
     const started = await first.json();
     expect(keys(started)).toEqual(required("PaymentStarted"));
-    expect(started).toEqual({ id, status: "CREATED", method: "PIX", amountCents: 8000, pixCode: `SIMULADOR-PIX-${id}`, expiresAt: "2026-12-08T12:30:00.000Z" });
+    expect(started).toEqual({ id, status: "CREATED", method: "PIX", amountCents: 8000, pixCode: `SIMULADOR-PIX-${id}`, expiresAt: "2026-12-08T12:30:00.000Z", paidAt: null, timezone: null, receipts: [] });
     expect(await (await pay(id, [SECOND, THIRD], "PIX")).json()).toEqual(started);
 
     // Issue 99: a situação devolve a tentativa; cartão sem código nem validade; id desconhecido 404.
@@ -92,6 +92,12 @@ describe("pagamento pelo portal x OpenAPI", () => {
     expect((await send("GET", `/portal/payments/${crypto.randomUUID()}`)).status).toBe(404);
     const card = await (await pay(crypto.randomUUID(), [SECOND], "CREDIT_CARD", CARD_OK)).json();
     expect(card).toMatchObject({ method: "CREDIT_CARD", status: "APPROVED", pixCode: null, expiresAt: null });
+    // Issue 102 (CA8): a aprovada traz data e hora, fuso da unidade e um recibo por cobrança, no formato do contrato.
+    expect(keys(card)).toEqual(required("PaymentStarted"));
+    expect(card).toMatchObject({ paidAt: "2026-12-08T12:00:00.000Z", timezone: "America/Sao_Paulo" });
+    expect(card.receipts).toHaveLength(1);
+    expect(keys(card.receipts[0])).toEqual([...openapi.components.schemas.PaymentStarted.properties.receipts.items.required].sort());
+    expect(card.receipts[0]).toMatchObject({ chargeId: SECOND });
 
     // Issue 100 (CA6): o cartão exige cardToken (até 200); o Pix não leva; final 0002 é recusado, os outros aprovados, e o mesmo id repete.
     expect(openapi.components.schemas.PaymentStart.properties.cardToken).toMatchObject({ type: "string", maxLength: 200 });
@@ -104,7 +110,7 @@ describe("pagamento pelo portal x OpenAPI", () => {
     const refusedId = crypto.randomUUID();
     const refused = await (await pay(refusedId, [SECOND, THIRD], "DEBIT_CARD", "sim-card-0002-x")).json();
     expect(keys(refused)).toEqual(required("PaymentStarted"));
-    expect(refused).toEqual({ id: refusedId, status: "REFUSED", method: "DEBIT_CARD", amountCents: 8000, pixCode: null, expiresAt: null });
+    expect(refused).toEqual({ id: refusedId, status: "REFUSED", method: "DEBIT_CARD", amountCents: 8000, pixCode: null, expiresAt: null, paidAt: null, timezone: null, receipts: [] });
     expect(await (await pay(refusedId, [SECOND, THIRD], "DEBIT_CARD", "sim-card-0002-x")).json()).toEqual(refused);
     expect((await (await pay(crypto.randomUUID(), [SECOND], "DEBIT_CARD", "sim-card-1111-y")).json()).status).toBe("APPROVED");
 
