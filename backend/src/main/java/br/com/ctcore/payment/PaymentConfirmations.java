@@ -48,9 +48,10 @@ public class PaymentConfirmations {
     private final AuditService audit;
     private final Notifications notifications;
     private final Clock clock;
+    private final ReceiptMailer mailer;
 
     public PaymentConfirmations(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PaymentGateway gateway, Payments payments, AuditService audit,
-            Notifications notifications, Clock clock) {
+            Notifications notifications, Clock clock, ReceiptMailer mailer) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.gateway = gateway;
@@ -58,6 +59,7 @@ public class PaymentConfirmations {
         this.audit = audit;
         this.notifications = notifications;
         this.clock = clock;
+        this.mailer = mailer;
     }
 
     /** Roda no escopo da organização (sem sessão: aviso e agendador), com o contexto aberto para a auditoria. */
@@ -114,6 +116,9 @@ public class PaymentConfirmations {
     private void settle(UUID org, Attempt a, String providerId, List<Runnable> after) {
         OffsetDateTime now = OffsetDateTime.now(clock);
         String method = "PIX".equals(a.method()) ? "PIX_MP" : a.method();
+        // RN-RSP-02 (issue 102, D1): o recibo vai para a conta que iniciou o pagamento; tentativa sem conta usa o pagador da cobrança, como no balcão.
+        String payer = jdbc.sql("select acc.email from payment_attempt pa join account acc on acc.id = pa.created_by_account_id where pa.id = :a")
+                .param("a", a.id()).query(String.class).optional().orElse(null);
         for (var link : jdbc.sql("select charge_id, amount_cents from payment_attempt_charge where attempt_id = :a order by charge_id")
                 .param("a", a.id()).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getLong(2))).list()) {
             UUID chargeId = link.getKey();
@@ -126,9 +131,12 @@ public class PaymentConfirmations {
                 alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor aprovou, mas o valor da cobrança mudou depois da tentativa");
             } else if ("OPEN".equals(status)) {
                 var done = payments.recordConfirmed(org, chargeId, a.unitId(), (UUID) charge[0], link.getValue(), method, "PORTAL", now, null, null,
-                        providerId + ":" + chargeId, SYSTEM, false, null);
+                        providerId + ":" + chargeId, SYSTEM, true, null);
                 after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", chargeId,
                         Map.of("studentName", done.studentName(), "amountCents", done.registered().amountCents())));
+                // RF-PAG-06 (issue 102, D2): um e-mail por recibo, depois do commit; falha vira FAILED no ReceiptMailer e nunca desfaz o pagamento.
+                String to = payer != null ? payer : done.email();
+                after.add(() -> mailer.send(org, to, done.registered().receipt().code()));
             } else if ("PAID".equals(status)) {
                 jdbc.sql("insert into payment_duplicate (id, organization_id, charge_id, attempt_id, unit_id, amount_cents, method, provider_id, detected_at) "
                         + "values (:id, :org, :charge, :attempt, :unit, :amount, :method, :provider, :now) on conflict (attempt_id, charge_id) do nothing")

@@ -7,7 +7,9 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 import { CardPayment } from "./CardPayment";
 import type { PaymentStarted } from "./usePortalPayment";
 
-const attempt = (status: PaymentStarted["status"]): PaymentStarted => ({ id: "x", status, method: "CREDIT_CARD", amountCents: 5000, pixCode: null, expiresAt: null });
+const attempt = (status: PaymentStarted["status"]): PaymentStarted => ({
+  id: "x", status, method: "CREDIT_CARD", amountCents: 5000, pixCode: null, expiresAt: null, paidAt: null, timezone: null, receipts: [],
+});
 const noop = () => {};
 const view = (over: Partial<Parameters<typeof CardPayment>[0]> = {}) =>
   render(

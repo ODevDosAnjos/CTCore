@@ -49,6 +49,20 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
     }
 
     @Test
+    @DisplayName("Issue 102 (D1): a tentativa guarda a conta que iniciou o pagamento; sem conta (sistema), fica nula")
+    void storesPayerAccount() {
+        var t = connected();
+        UUID account = UUID.randomUUID();
+        adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Pagador Sintético', 'ACTIVE')", account, "att-" + account + "@example.com");
+        UUID key = UUID.randomUUID();
+        attempts.start(t.orgId(), t.unitId(), List.of(charge(t, "Maria Souza", 10000, "OPEN")), "PIX", key,
+                new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.ACCOUNT, account, "STUDENT"), null);
+        assertThat(adminJdbc().queryForObject("select created_by_account_id from payment_attempt where id = ?", UUID.class, key)).isEqualTo(account);
+        UUID system = start(t, "PIX", charge(t, "João Lima", 8000, "OPEN")).id();
+        assertThat(adminJdbc().queryForObject("select created_by_account_id from payment_attempt where id = ?", UUID.class, system)).isNull();
+    }
+
+    @Test
     @DisplayName("RF-PAG-01 CA8: meio desligado na unidade é recusado com PAYMENT_METHOD_DISABLED sem gravar nem chamar o provedor; os outros seguem; tentativa já criada continua confirmada")
     void disabledMethod() {
         var t = connected();

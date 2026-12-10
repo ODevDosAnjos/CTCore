@@ -36,7 +36,7 @@ public class Payments {
     public record Registered(UUID id, UUID chargeId, long amountCents, String method, OffsetDateTime paidAt, UUID registeredBy, String observation,
             Receipt receipt, String receiptEmail) {}
 
-    record Done(Registered registered, String email, String reference, UUID unitId, String studentName) {}
+    record Done(Registered registered, String email, UUID unitId, String studentName) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -117,8 +117,7 @@ public class Payments {
         String to = !send ? null : jdbc.sql("select coalesce(ga.email, s.email) from charge c join student s on s.id = c.student_id "
                 + "left join guardian g on g.id = c.payer_guardian_id left join account ga on ga.id = g.account_id where c.id = :id")
                 .param("id", chargeId).query(String.class).optional().orElse(null);
-        String reference = !send ? null : jdbc.sql("select reference from public_receipt(:code)").param("code", code).query(String.class).single();
-        return new Done(new Registered(paymentId, chargeId, amount, method, paidAt, by, observation, new Receipt(number, code), "NOT_REQUESTED"), to, reference, unit,
+        return new Done(new Registered(paymentId, chargeId, amount, method, paidAt, by, observation, new Receipt(number, code), "NOT_REQUESTED"), to, unit,
                 jdbc.sql("select name from student where id = :id").param("id", student).query(String.class).single());
     }
 
@@ -129,7 +128,7 @@ public class Payments {
         notifications.publish(who.organizationId(), done.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", r.chargeId(),
                 Map.of("studentName", done.studentName(), "amountCents", r.amountCents()));
         if (!send) return r;
-        String status = mailer.send(who.organizationId(), done.email(), r.receipt().code(), done.reference(), r.receipt().number());
+        String status = mailer.send(who.organizationId(), done.email(), r.receipt().code());
         return new Registered(r.id(), r.chargeId(), r.amountCents(), r.method(), r.paidAt(), r.registeredBy(), r.observation(), r.receipt(), status);
     }
 }

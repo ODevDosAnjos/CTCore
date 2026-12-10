@@ -4,6 +4,7 @@ import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
 import { CardForm, type CardToken } from "./CardForm";
+import { PaymentConfirmed } from "./PaymentConfirmed";
 import { usePaymentStatus, type PaymentStarted } from "./usePortalPayment";
 
 type Props = {
@@ -96,12 +97,7 @@ export function CardPayment({ amountCents, chargeCount, pixOn, started, last4, b
             <p>{t("portalCardPayment.confirmingText")}</p>
           </div>
         )}
-        {phase === "confirmed" && (
-          <div role="status" className="flex flex-col gap-2">
-            <p className="font-heading text-2xl font-semibold">{t("portalCardPayment.confirmedTitle")}</p>
-            <p>{t("portalCardPayment.confirmedText", { value })}</p>
-          </div>
-        )}
+        {phase === "confirmed" && started && <PaymentConfirmed started={seen ?? started} />}
         {phase === "refused" && (
           <div role="alert" className="flex flex-col gap-2">
             <p className="font-heading text-2xl font-semibold">{t("portalCardPayment.refusedTitle")}</p>

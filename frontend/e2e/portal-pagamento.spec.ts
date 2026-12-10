@@ -103,7 +103,7 @@ test.describe("pagamento pelo portal a 360 px", () => {
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride(spec);
         const finance = (await (await fetch(`/api/v1/portal/finance?studentId=${student}`)).json()) as { open: { id: string; amountCents: number; referenceLabel: string }[] } & Record<string, unknown>;
         const first = finance.open.find((c) => c.id === chargeId)!;
-        const body = { id: attempt, status: "CREATED", method: "PIX", amountCents: first.amountCents, pixCode: "SIMULADOR-PIX-e2e", expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() };
+        const body = { id: attempt, status: "CREATED", method: "PIX", amountCents: first.amountCents, pixCode: "SIMULADOR-PIX-e2e", expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(), paidAt: null, timezone: null, receipts: [] };
         override({ method: "post", path: "/portal/payments", status: 201, body });
         override({ method: "get", path: `/portal/payments/${attempt}`, status: 200, body });
         return { id: first.id, label: first.referenceLabel, finance };
@@ -127,12 +127,21 @@ test.describe("pagamento pelo portal a 360 px", () => {
       // O provedor aprova e o aviso dá a baixa: a situação passa a aprovada e a cobrança sai das abertas.
       await page.evaluate(({ attempt, charge }) => {
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride(spec);
-        override({ method: "get", path: `/portal/payments/${attempt}`, status: 200, body: { id: attempt, status: "APPROVED", method: "PIX", amountCents: charge.finance.open.find((c) => c.id === charge.id)!.amountCents, pixCode: "SIMULADOR-PIX-e2e", expiresAt: null } });
+        const receipts = [{ chargeId: charge.id, reference: charge.label, number: 7, code: "RC-MOCK-e2e" }];
+        override({ method: "get", path: `/portal/payments/${attempt}`, status: 200, body: { id: attempt, status: "APPROVED", method: "PIX", amountCents: charge.finance.open.find((c) => c.id === charge.id)!.amountCents, pixCode: "SIMULADOR-PIX-e2e", expiresAt: null, paidAt: "2026-12-08T12:05:00Z", timezone: "America/Sao_Paulo", receipts } });
         override({ method: "get", path: "/portal/finance", status: 200, body: { ...charge.finance, open: charge.finance.open.filter((c) => c.id !== charge.id) } });
       }, { attempt: ATTEMPT, charge });
       const url = page.url();
       await page.clock.runFor(5_000);
       await expect(pix.getByText("Pagamento Confirmado")).toBeVisible();
+      // Issue 102 (CA10): meio, data e hora, referência e o recibo para baixar.
+      const done = pix.getByRole("status").filter({ hasText: "Pagamento Confirmado" });
+      await expect(done).toContainText("Pix");
+      await expect(done).toContainText("08/12/2026 09h05");
+      await expect(done).toContainText(charge.label);
+      await expect(done.getByRole("link", { name: "Baixar Recibo Nº 7" })).toHaveAttribute("href", "/api/v1/portal/receipts/RC-MOCK-e2e/pdf");
+      await expect(pix).not.toContainText(/taxa|boleto|débito automático|whatsapp/i);
+      expect(await noOverflow(page)).toBe(true);
       expect(page.url()).toBe(url);
       expect(await violations(page)).toEqual([]);
       await pix.getByRole("button", { name: "Fechar" }).last().click();
@@ -186,7 +195,18 @@ test.describe("pagamento pelo portal a 360 px", () => {
     await expect(card.getByRole("textbox", { name: /^Número do cartão/ })).toHaveValue("");
     await fill("4242 4242 4242 4242");
     await expect(card.getByText("Pagamento Confirmado")).toBeVisible();
-    expect(await violations(page)).toEqual([]);
+    // Issue 102 (CA10): meio, data e hora no fuso da unidade, referência e o recibo de cada cobrança para baixar.
+    const done = card.getByRole("status").filter({ hasText: "Pagamento Confirmado" });
+    await expect(done).toContainText("Cartão de crédito");
+    await expect(done).toContainText("08/12/2026 09h00");
+    await expect(done).toContainText(/Mensalidade de Judô/);
+    await expect(done.getByRole("link", { name: /^Baixar Recibo Nº \d+$/ })).toHaveAttribute("href", /^\/api\/v1\/portal\/receipts\/RC-MOCK-/);
+    await expect(card).not.toContainText(/taxa|boleto|débito automático|whatsapp/i);
+    expect(await noOverflow(page)).toBe(true);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      expect(await violations(page)).toEqual([]);
+    }
     expect(sent.filter((r) => /4000\s?0000\s?0000\s?0002|4242\s?4242\s?4242\s?4242|Fulano/.test(r))).toEqual([]);
     expect(sent.some((r) => r.includes("/portal/payments") && r.includes("sim-card-0002-"))).toBe(true);
   });

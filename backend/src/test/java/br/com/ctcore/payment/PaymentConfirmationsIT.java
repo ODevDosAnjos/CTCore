@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.integration.PaymentCharge;
 import br.com.ctcore.integration.PaymentStatus;
@@ -234,5 +235,80 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         assertThat(chargeStatus(c)).isEqualTo("PAID");
         verify(gateway, never()).approve(any());
         verify(gateway, never()).refund(any());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired br.com.ctcore.integration.Outbox outbox;
+
+    @Test
+    @DisplayName("Issue 102 CA2, CA3: responsável que paga duas cobranças de dois filhos recebe um e-mail por recibo, com link, valor, meio, data e hora, referência e número; repetir não reenvia")
+    void receiptMailToWhoPaid() {
+        var t = connected();
+        UUID first = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2016-01-01");
+        UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), first, true);
+        UUID second = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Ana Souza", "2018-01-01");
+        UUID account = adminJdbc().queryForObject("select account_id from guardian where id = ?", UUID.class, guardian);
+        String email = adminJdbc().queryForObject("select email from account where id = ?", String.class, account);
+        // O cadastro da cobrança aponta outro endereço: vale a conta que iniciou o pagamento (D1).
+        adminJdbc().update("update student set email = 'outro-endereco@example.com' where id in (?, ?)", first, second);
+        UUID a = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), first, 15000, "OPEN");
+        UUID b = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), second, 15000, "OPEN");
+        var attempt = attempts.start(t.orgId(), t.unitId(), List.of(a, b), "CREDIT_CARD", UUID.randomUUID(),
+                new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.ACCOUNT, account, "GUARDIAN"), null);
+        sim().approve(attempt.providerId());
+        assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
+        assertThat(apply(t, attempt)).isEqualTo(Result.DUPLICATE);
+        var receipts = adminJdbc().queryForList("select r.number, r.code from receipt r join payment p on p.id = r.payment_id where p.charge_id in (?, ?)", a, b);
+        assertThat(adminJdbc().queryForList("select to_email || ':' || status from email_message where template = 'PAYMENT_CONFIRMED'", String.class))
+                .containsExactly(email + ":SENT", email + ":SENT");
+        // O corpo sai da tabela depois de entregue; o texto é conferido na caixa de saída do simulador.
+        var bodies = outbox.list().stream().filter(m -> m.recipient().equals(email)).map(br.com.ctcore.integration.Outbox.Message::content).toList();
+        assertThat(bodies).hasSize(2).allSatisfy(body -> assertThat(body).contains("R$ 150,00", "Cartão de Crédito", "08/12/2026 às 09:00", "Kimono")
+                .doesNotContain("Taxa", "WhatsApp"));
+        for (var r : receipts) {
+            assertThat(bodies).anySatisfy(body -> assertThat(body).contains("/api/v1/public/receipts/" + r.get("code") + "/pdf", "nº " + r.get("number")));
+        }
+        var audits = adminJdbc().queryForList("select after_data::text from audit_log where organization_id = ? and action = 'payment.registered'", String.class, t.orgId());
+        assertThat(audits).hasSize(2).allSatisfy(x -> assertThat(x).contains("\"receiptRequested\": true").doesNotContain("@"));
+    }
+
+    @Test
+    @DisplayName("Issue 102 CA3, CA4: sem conta na tentativa vai ao pagador da cobrança; endereço com problema fica SKIPPED; cobrança já paga não gera recibo nem e-mail")
+    void receiptMailFallbackProblemAndDuplicate() {
+        var t = connected();
+        UUID ok = charge(t, "Maria Souza", 10000, "OPEN");
+        UUID problem = charge(t, "João Lima", 8000, "OPEN");
+        UUID paid = charge(t, "Rita Alves", 5000, "OPEN");
+        adminJdbc().update("update student set email = 'pagador-ok@example.com' where id = (select student_id from charge where id = ?)", ok);
+        adminJdbc().update("update student set email = 'pagador-problema@example.com', email_problem_at = now() where id = (select student_id from charge where id = ?)", problem);
+        adminJdbc().update("update student set email = 'pagador-pago@example.com' where id = (select student_id from charge where id = ?)", paid);
+        var attempt = start(t, "PIX", ok, problem, paid);
+        adminJdbc().update("update charge set status = 'PAID' where id = ?", paid);
+        sim().approve(attempt.providerId());
+        assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
+        assertThat(chargeStatus(ok)).isEqualTo("PAID");
+        assertThat(chargeStatus(problem)).isEqualTo("PAID");
+        assertThat(adminJdbc().queryForList("select to_email || ':' || status from email_message where template = 'PAYMENT_CONFIRMED'", String.class))
+                .containsExactlyInAnyOrder("pagador-ok@example.com:SENT", "pagador-problema@example.com:SKIPPED");
+        assertThat(count("select count(*) from receipt r join payment p on p.id = r.payment_id where p.charge_id = ?", problem)).isEqualTo(1);
+        assertThat(count("select count(*) from receipt r join payment p on p.id = r.payment_id where p.charge_id = ?", paid)).isZero();
+    }
+
+    @Test
+    @DisplayName("Issue 102 CA4: e-mail que falha não desfaz o pagamento nem o recibo")
+    void receiptMailFailureKeepsPayment() {
+        var t = connected();
+        UUID c = charge(t, "Maria Souza", 10000, "OPEN");
+        adminJdbc().update("update student set email = 'pagador-ok@example.com' where id = (select student_id from charge where id = ?)", c);
+        var attempt = start(t, "PIX", c);
+        sim().approve(attempt.providerId());
+        adminJdbc().execute("alter table email_message add constraint email_message_broken check (false) not valid");
+        try {
+            assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
+        } finally {
+            adminJdbc().execute("alter table email_message drop constraint email_message_broken");
+        }
+        assertThat(chargeStatus(c)).isEqualTo("PAID");
+        assertThat(count("select count(*) from receipt where unit_id = ?", t.unitId())).isEqualTo(1);
+        assertThat(count("select count(*) from email_message where template = 'PAYMENT_CONFIRMED'")).isZero();
     }
 }

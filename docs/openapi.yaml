@@ -7619,7 +7619,7 @@ components:
         cardToken: { type: string, maxLength: 200, description: "Cartão (RN-PAG-08): código de uso único do formulário seguro do provedor, gerado no navegador. Obrigatório em `CREDIT_CARD` e `DEBIT_CARD`, ausente no `PIX`. Nunca é guardado. Número, validade e código de segurança do cartão nunca chegam ao servidor." }
     PaymentStarted:
       type: object
-      required: [id, status, method, amountCents, pixCode, expiresAt]
+      required: [id, status, method, amountCents, pixCode, expiresAt, paidAt, timezone, receipts]
       properties:
         id: { type: string, format: uuid }
         status: { type: string, enum: [CREATED, APPROVED, REFUSED, EXPIRED, REFUNDED, DISPUTED] }
@@ -7627,6 +7627,19 @@ components:
         amountCents: { type: integer, format: int64 }
         pixCode: { type: string, nullable: true, description: 'Pix: código copia e cola do provedor (o portal desenha o QR Code a partir dele). Nulo no cartão.' }
         expiresAt: { type: string, format: date-time, nullable: true, description: 'Pix: fim da validade, 30 minutos depois da criação (RN-PAG-06). Nulo no cartão.' }
+        paidAt: { type: string, format: date-time, nullable: true, description: 'RF-PAG-06: data e hora do pagamento. Preenchido só na tentativa aprovada que baixou alguma cobrança; nulo nas demais.' }
+        timezone: { type: string, nullable: true, description: 'Fuso da unidade (ex.: America/Sao_Paulo), para mostrar paidAt como no recibo. Preenchido junto com paidAt.' }
+        receipts:
+          type: array
+          description: 'RF-PAG-06: recibo de cada cobrança baixada por esta tentativa, na ordem da referência. Vazia fora da tentativa aprovada; na duplicidade, a cobrança já paga por outro meio não aparece.'
+          items:
+            type: object
+            required: [chargeId, reference, number, code]
+            properties:
+              chargeId: { type: string, format: uuid }
+              reference: { type: string }
+              number: { type: integer }
+              code: { type: string }
     PortalChargeLink:
       type: object
       required: [id, studentId, status, canPay, receipt]

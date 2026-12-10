@@ -17,6 +17,9 @@ const pix = (over: Partial<PaymentStarted> = {}): PaymentStarted => ({
   amountCents: 8000,
   pixCode: "SIMULADOR-PIX-a1",
   expiresAt: "2026-12-08T12:30:00Z",
+  paidAt: null,
+  timezone: null,
+  receipts: [],
   ...over,
 });
 let polls = 0;
@@ -109,8 +112,9 @@ describe("PixPayment (RF-PAG-03)", () => {
     expect(dialog.getByRole("button", { name: /Gerar novo/ })).toHaveAttribute("aria-busy", "true");
   });
 
-  it("CA9: consulta a cada 5 s; erro numa consulta não muda a tela; Aprovada mostra Pagamento Confirmado com o valor, avisa o Financeiro uma vez e para de consultar", async () => {
-    serveStatus(reply(), () => HttpResponse.json({ code: "X" }, { status: 500 }), reply({ status: "APPROVED" }));
+  it("CA9: consulta a cada 5 s; erro numa consulta não muda a tela; Aprovada mostra Pagamento Confirmado com data, hora e recibo, avisa o Financeiro uma vez e para de consultar", async () => {
+    const receipts = [{ chargeId: "c1", reference: "Mensalidade · dez/2026", number: 12, code: "RC1" }];
+    serveStatus(reply(), () => HttpResponse.json({ code: "X" }, { status: 500 }), reply({ status: "APPROVED", paidAt: "2026-12-08T12:05:00Z", timezone: "America/Sao_Paulo", receipts }));
     const { onConfirmed } = view();
     const dialog = within(await screen.findByRole("dialog", { name: "Pagar com Pix" }));
     tick(PAYMENT_POLL_MS - 1);
@@ -122,7 +126,9 @@ describe("PixPayment (RF-PAG-03)", () => {
     expect(dialog.getByRole("timer")).toBeInTheDocument();
     tick(PAYMENT_POLL_MS);
     expect(await dialog.findByText("Pagamento Confirmado")).toBeInTheDocument();
-    expect(dialog.getByText(/^Recebemos R\$\s80,00\./)).toBeInTheDocument();
+    // Issue 102: o passo confirmado usa a situação consultada, com data, hora e recibo.
+    expect(dialog.getByText("08/12/2026 09h05")).toBeInTheDocument();
+    expect(dialog.getByRole("link", { name: "Baixar Recibo Nº 12" })).toHaveAttribute("href", "/api/v1/portal/receipts/RC1/pdf");
     expect(dialog.queryByRole("timer")).toBeNull();
     expect(dialog.getAllByRole("button", { name: "Fechar" })).toHaveLength(2);
     expect(onConfirmed).toHaveBeenCalledTimes(1);

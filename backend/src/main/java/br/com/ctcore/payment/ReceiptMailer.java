@@ -2,6 +2,7 @@ package br.com.ctcore.payment;
 
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
+import java.time.OffsetDateTime;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,7 +10,10 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** RF-COB-04 (D2, D7): manda o link do PDF ao pagador depois do commit; falha do envio nunca desfaz o pagamento. Nem o endereço nem o texto vão a log. */
+/**
+ * RF-COB-04 (D2, D7), RF-PAG-06 (issue 102): manda o link do PDF ao pagador depois do commit, com valor, meio, data e hora no fuso da unidade, referência e
+ * número, sem taxa (RN-COB-16); falha do envio nunca desfaz o pagamento. Nem o endereço nem o texto vão a log.
+ */
 @Component
 class ReceiptMailer {
     private final EmailService email;
@@ -23,10 +27,14 @@ class ReceiptMailer {
     }
 
     /** SENT, NO_ADDRESS ou FAILED (mensagem guardada mas ainda não entregue: o {@code EmailRetryJob} tenta de novo). */
-    String send(java.util.UUID organizationId, String to, String code, String reference, int number) {
+    String send(UUID organizationId, String to, String code) {
         if (to == null || !to.contains("@")) return "NO_ADDRESS";
         try {
-            UUID id = email.send(organizationId, to.strip(), EmailTemplate.PAYMENT_CONFIRMED, baseUrl + "/api/v1/public/receipts/" + code + "/pdf", reference, number);
+            // Mesmos dados e textos do PDF (receipt_pdf_data, V41): referência, número, valor, meio e data e hora no fuso da unidade.
+            Object[] args = jdbc.sql("select reference, number, amount_cents, method, paid_at, timezone from receipt_pdf_data(:code)").param("code", code)
+                    .query((rs, n) -> new Object[] {baseUrl + "/api/v1/public/receipts/" + code + "/pdf", rs.getString(1), rs.getInt(2), ReceiptPdf.money(rs.getLong(3)),
+                        ReceiptPdf.method(rs.getString(4)), ReceiptPdf.when(rs.getObject(5, OffsetDateTime.class), rs.getString(6))}).single();
+            UUID id = email.send(organizationId, to.strip(), EmailTemplate.PAYMENT_CONFIRMED, args);
             String status = jdbc.sql("select status from email_message where id = :id").param("id", id).query(String.class).single();
             if (status.equals("SKIPPED")) return "NO_ADDRESS"; // RN-ALU-10 (D7): endereço "Com problema"
             return Set.of("PENDING", "FAILED").contains(status) ? "FAILED" : "SENT";

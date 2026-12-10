@@ -86,10 +86,11 @@ public class PaymentAttempts {
             boolean pix = "PIX".equals(method);
             OffsetDateTime expiresAt = pix ? now.plus(PIX_VALIDITY) : null;
             String pixCode = pix ? provider.pixCode() : null;
-            jdbc.sql("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, created_at, pix_code, expires_at) "
-                    + "values (:id, :org, :unit, :method, :amount, :provider, :now, :pixCode, :expiresAt)")
+            // RN-RSP-02 (issue 102, D1): a conta que iniciou o pagamento recebe o recibo; nula quando quem chama não é uma conta.
+            jdbc.sql("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, created_at, pix_code, expires_at, created_by_account_id) "
+                    + "values (:id, :org, :unit, :method, :amount, :provider, :now, :pixCode, :expiresAt, :by)")
                     .param("id", key).param("org", org).param("unit", unitId).param("method", method).param("amount", total).param("provider", provider.id())
-                    .param("now", now).param("pixCode", pixCode).param("expiresAt", expiresAt).update();
+                    .param("now", now).param("pixCode", pixCode).param("expiresAt", expiresAt).param("by", actor.accountId(), java.sql.Types.OTHER).update();
             for (var c : charges) {
                 jdbc.sql("insert into payment_attempt_charge (organization_id, attempt_id, charge_id, amount_cents) values (:org, :attempt, :charge, :amount)")
                         .param("org", org).param("attempt", key).param("charge", c[3]).param("amount", c[2]).update();

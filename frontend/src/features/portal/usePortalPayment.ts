@@ -19,6 +19,11 @@ export interface PaymentStarted {
   /** Pix (issue 99): código copia e cola e fim da validade de 30 min (RN-PAG-06); nulos no cartão. */
   pixCode: string | null;
   expiresAt: string | null;
+  /** RF-PAG-06 (issue 102): data e hora do pagamento e fuso da unidade, só na aprovada; nulos nas demais. */
+  paidAt: string | null;
+  timezone: string | null;
+  /** Recibo de cada cobrança baixada pela tentativa, na ordem da referência; vazia fora da aprovada. */
+  receipts: { chargeId: string; reference: string; number: number; code: string }[];
 }
 export interface PortalChargeLink {
   id: string;

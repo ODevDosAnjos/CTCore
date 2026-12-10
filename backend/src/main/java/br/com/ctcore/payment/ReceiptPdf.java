@@ -21,7 +21,7 @@ import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 
 /** RN-COB-16: recibo em PDF (A4, uma página). Fonte padrão WinAnsi cobre o pt-BR; o que ela não cobre vira "?". Não guarda nada: só monta os bytes. */
 final class ReceiptPdf {
-    /** Linha da função {@code receipt_pdf_data}. */
+    /** Linha da função {@code receipt_pdf_data}. {@code feePassedCents} não é impresso (RN-PAG-05, issue 102 D6); sai com o resto da taxa na Sprint 11.5. */
     record Data(String logo, String unitName, String cnpj, String address, String timezone, int number, String code, long amountCents, long feePassedCents,
             String method, OffsetDateTime paidAt, String studentName, String payerName, String payerCpf, String reference) {}
 
@@ -36,6 +36,16 @@ final class ReceiptPdf {
 
     static String money(long cents) {
         return "R$ " + new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.of("pt", "BR"))).format(cents / 100.0);
+    }
+
+    /** Nome do meio no recibo e no e-mail (issue 102); código desconhecido sai como está. */
+    static String method(String code) {
+        return METHODS.getOrDefault(code, code);
+    }
+
+    /** Data e hora no fuso da unidade (RN-COB-16), no recibo e no e-mail. */
+    static String when(OffsetDateTime paidAt, String zone) {
+        return WHEN.format(paidAt.atZoneSameInstant(ZoneId.of(zone)));
     }
 
     static String cpf(String digits) {
@@ -73,8 +83,7 @@ final class ReceiptPdf {
                 y -= 8;
                 String payerLine = d.payerCpf() == null ? d.payerName() : d.payerName() + " · CPF " + (fullCpf ? cpf(d.payerCpf()) : maskedCpf(d.payerCpf()));
                 String[][] rows = {{"Pago por", payerLine}, {"Aluno", d.studentName()}, {"Referente a", d.reference()}, {"Valor", money(d.amountCents())},
-                    {"Taxa Repassada", money(d.feePassedCents())}, {"Meio", METHODS.getOrDefault(d.method(), d.method())},
-                    {"Data e Hora", WHEN.format(d.paidAt().atZoneSameInstant(ZoneId.of(d.timezone())))}};
+                    {"Meio", method(d.method())}, {"Data e Hora", when(d.paidAt(), d.timezone())}};
                 for (String[] r : rows) y = line(out, regular, 11, y, r[0] + ": " + r[1]);
                 y -= 18;
                 y = line(out, bold, 11, y, NOT_INVOICE);
