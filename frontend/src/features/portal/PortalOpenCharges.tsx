@@ -9,18 +9,20 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { PaymentDialog } from "./PaymentDialog";
 import { PixProofDialog } from "./PixProofDialog";
 import type { FinanceCharge } from "./usePortalFinance";
 
 type Props = { items: FinanceCharge[]; showStudent: boolean; onChanged: () => void };
 
-// RF-POR-05, RN-POR-02: cobranças em aberto (vencidas primeiro, ordem do servidor) em tabela com seleção. A barra "N selecionadas" manda
-// o Pix na chave com comprovante (real). Só da mesma unidade; em conferência não se marca (RN-COB-13).
+// RF-POR-05, RN-POR-02: cobranças em aberto (vencidas primeiro, ordem do servidor) em tabela com seleção. A barra "N selecionadas" paga online
+// (RF-PAG-02, issue 98; cai no Pix na chave com o online fora) ou manda o Pix na chave com comprovante. Só da mesma unidade; em conferência não se marca (RN-COB-13).
 function Group({ items, showStudent, onChanged }: Props) {
   const { t } = useTranslation();
   const narrow = useBelowSm();
   const [picked, setPicked] = useState<string[]>([]);
   const [paying, setPaying] = useState<string[]>();
+  const [payingOnline, setPayingOnline] = useState<string[]>();
   const chosen = items.filter((c) => c.canPay && picked.includes(c.id));
   const mixed = new Set(chosen.map((c) => c.unit.id)).size > 1;
   const total = formatCurrency(chosen.reduce((n, c) => n + c.amountCents, 0));
@@ -82,11 +84,26 @@ function Group({ items, showStudent, onChanged }: Props) {
             </p>
           )}
           <div className="flex flex-wrap items-center gap-3">
-            <Button className="min-h-11" disabled={mixed} onClick={() => setPaying(chosen.map((c) => c.id))}>
+            <Button className="min-h-11" disabled={mixed} onClick={() => setPayingOnline(chosen.map((c) => c.id))}>
+              {t("portalFinance.open.pay", { value: total })}
+            </Button>
+            <Button variant="outline" className="min-h-11" disabled={mixed} onClick={() => setPaying(chosen.map((c) => c.id))}>
               {t("portalFinance.open.sendProof")}
             </Button>
           </div>
         </div>
+      )}
+      {payingOnline && (
+        <PaymentDialog
+          chargeIds={payingOnline}
+          showStudent={showStudent}
+          description={items.filter((c) => payingOnline.includes(c.id)).map((c) => c.referenceLabel).join(" e ")}
+          onClose={() => setPayingOnline(undefined)}
+          onChanged={() => {
+            setPicked([]);
+            onChanged();
+          }}
+        />
       )}
       {paying && (
         <PixProofDialog

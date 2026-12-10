@@ -44,7 +44,7 @@ test.describe("financeiro do portal a 360 px", () => {
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
 
-      await expect(open.getByRole("button", { name: /^Pagar R\$/ })).toHaveCount(0);
+      await expect(open.getByRole("button", { name: /^Pagar R\$\s80,00$/ })).toBeVisible(); // issue 98: pagar online ao lado do Pix na chave
       await open.getByRole("button", { name: "Enviar Comprovante de Pix" }).click();
       const dialog = page.getByRole("dialog", { name: "Pix na Chave da Unidade" });
       await expect(dialog.getByText("pix@alfa.example")).toBeVisible();

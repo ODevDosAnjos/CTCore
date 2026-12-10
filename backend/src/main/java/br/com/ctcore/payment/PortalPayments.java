@@ -1,0 +1,134 @@
+package br.com.ctcore.payment;
+
+import br.com.ctcore.api.error.ApiError;
+import br.com.ctcore.api.error.ApiStatusException;
+import br.com.ctcore.api.error.ApiValidationException;
+import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.audit.AuditActor;
+import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.integration.PaymentGateway;
+import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.student.PortalFinance;
+import br.com.ctcore.student.PortalTerms;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+
+/**
+ * RF-PAG-02 (RN-COB-14, RN-PAG-04a, RN-PAG-05, RN-PAG-17, RN-COB-21): pagamento online pelo portal. Quem paga ({@link PortalTerms#requirePayer}) consulta as
+ * opções (total único, sem taxa, e os meios da 1.0 ligados na unidade) e inicia a tentativa ({@link PaymentAttempts}); o link dos e-mails mostra a situação da cobrança.
+ */
+@Service
+public class PortalPayments {
+    /** Meios da 1.0 oferecidos no portal, nesta ordem; boleto e débito automático ficam de fora (RNF-57). */
+    private static final List<String> METHODS = List.of("PIX", "CREDIT_CARD", "DEBIT_CARD");
+
+    public record Unit(UUID id, String name) {}
+
+    public record Item(UUID chargeId, UUID studentId, String studentName, String referenceLabel, LocalDate dueOn, long amountCents) {}
+
+    public record Options(boolean online, Unit unit, long totalCents, List<String> methods, List<Item> charges) {}
+
+    public record Started(UUID id, String status, String method, long amountCents) {}
+
+    public record Link(UUID id, UUID studentId, String status, boolean canPay, PortalFinance.Receipt receipt) {}
+
+    private record Charge(Item item, UUID unitId, String unit, String status) {}
+
+    private final JdbcClient jdbc;
+    private final OrganizationTransactions transactions;
+    private final PortalTerms terms;
+    private final PaymentAttempts attempts;
+    private final PaymentGateway gateway;
+
+    public PortalPayments(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PortalTerms terms, PaymentAttempts attempts, PaymentGateway gateway) {
+        this.jdbc = jdbc;
+        this.transactions = transactions;
+        this.terms = terms;
+        this.attempts = attempts;
+        this.gateway = gateway;
+    }
+
+    public Options options(AccountPrincipal who, List<UUID> ids) {
+        terms.requireAccepted(who);
+        List<UUID> sorted = PaymentProofs.selection(ids, "ids");
+        return transactions.execute(() -> {
+            List<Charge> all = payable(who, sorted, "ids");
+            List<String> methods = methods(who.organizationId(), all.get(0).unitId());
+            return new Options(!methods.isEmpty(), new Unit(all.get(0).unitId(), all.get(0).unit()), all.stream().mapToLong(c -> c.item().amountCents()).sum(), methods,
+                    all.stream().map(Charge::item).toList());
+        });
+    }
+
+    /** A tentativa nasce só depois de conferido o pagador de cada cobrança; o valor é sempre recalculado no servidor (o corpo não traz valor). */
+    public Started start(AccountPrincipal who, UUID id, List<UUID> chargeIds, String method, String ip) {
+        terms.requireAccepted(who);
+        if (id == null) throw new ApiValidationException("id", "obrigatório");
+        if (method == null || !METHODS.contains(method)) throw new ApiValidationException("method", "valor inválido");
+        List<UUID> sorted = PaymentProofs.selection(chargeIds, "chargeIds");
+        UUID unit = transactions.execute(() -> payable(who, sorted, "chargeIds").get(0).unitId());
+        var a = attempts.start(who.organizationId(), unit, sorted, method, id, new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), ip);
+        return new Started(a.id(), a.status(), a.method(), a.amountCents());
+    }
+
+    /** RN-COB-21: situação da cobrança do link do e-mail, para qualquer conta ligada ao aluno; 404 fora do vínculo (igual a inexistente). */
+    public Link link(AccountPrincipal who, UUID chargeId) {
+        terms.requireAccepted(who);
+        return transactions.execute(() -> {
+            Charge c = charge(who.organizationId(), chargeId);
+            UUID student = c.item().studentId();
+            if (!terms.linked(who, student)) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+            String status = switch (c.status()) {
+                case "OPEN", "IN_REVIEW", "PAID" -> c.status();
+                default -> "CLOSED";
+            };
+            PortalFinance.Receipt receipt = "PAID".equals(status) ? jdbc.sql("select r.number, r.code from payment p join receipt r on r.organization_id = p.organization_id "
+                    + "and r.payment_id = p.id where p.organization_id = :org and p.charge_id = :id order by (p.status = 'CONFIRMED') desc, p.paid_at desc limit 1")
+                    .param("org", who.organizationId()).param("id", chargeId).query((rs, n) -> new PortalFinance.Receipt(rs.getInt(1), rs.getString(2))).optional().orElse(null)
+                    : null;
+            return new Link(chargeId, student, status, "OPEN".equals(status) && terms.pays(who, student), receipt);
+        });
+    }
+
+    /** Dentro da transação: 404 fora do vínculo, 403 sem direito de pagar, 409 fora de aberta, 422 em {@code field} se de unidades diferentes. */
+    private List<Charge> payable(AccountPrincipal who, List<UUID> sorted, String field) {
+        List<Charge> all = new ArrayList<>();
+        for (UUID id : sorted) {
+            Charge c = charge(who.organizationId(), id);
+            terms.requirePayer(who, c.item().studentId());
+            if (!"OPEN".equals(c.status())) throw new ApiStatusException(ErrorCode.CHARGE_NOT_PAYABLE);
+            all.add(c);
+        }
+        if (all.stream().map(Charge::unitId).distinct().count() > 1) {
+            throw new ApiStatusException(ErrorCode.UNPROCESSABLE, List.of(new ApiError.Field(field, "cobranças de unidades diferentes")));
+        }
+        return all;
+    }
+
+    private Charge charge(UUID org, UUID id) {
+        return jdbc.sql("select c.id, c.student_id, s.name, " + PortalFinance.REFERENCE + ", c.due_on, c.amount_cents, c.unit_id, u.name, c.status from charge c "
+                + "join student s on s.organization_id = c.organization_id and s.id = c.student_id join unit u on u.organization_id = c.organization_id and u.id = c.unit_id"
+                + PortalFinance.JOIN + "where c.id = :id and c.organization_id = :org")
+                .param("id", id).param("org", org)
+                .query((rs, n) -> new Charge(new Item(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getObject(5, LocalDate.class),
+                        rs.getLong(6)), rs.getObject(7, UUID.class), rs.getString(8), rs.getString(9)))
+                .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+    }
+
+    /** RN-PAG-17, RN-PAG-04a (D5): vazio com o provedor desligado, a unidade não conectada ou nenhum meio da 1.0 ligado. */
+    private List<String> methods(UUID org, UUID unit) {
+        if (!gateway.isEnabled()) return List.of();
+        return jdbc.sql("select coalesce(btrim(payment_account_reference), '') <> '', online_pix_enabled, online_credit_card_enabled, online_debit_card_enabled "
+                + "from unit_settings where unit_id = :u and organization_id = :org").param("u", unit).param("org", org)
+                .query((rs, n) -> {
+                    List<String> on = new ArrayList<>();
+                    if (!rs.getBoolean(1)) return on;
+                    for (int i = 0; i < METHODS.size(); i++) if (rs.getBoolean(i + 2)) on.add(METHODS.get(i));
+                    return on;
+                }).optional().orElse(List.of());
+    }
+}

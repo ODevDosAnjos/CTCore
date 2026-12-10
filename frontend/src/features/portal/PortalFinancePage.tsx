@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -16,16 +16,23 @@ import { PortalHeading } from "./PortalHeading";
 import { PortalReceiptsCard } from "./PortalReceiptsCard";
 import { PortalOpenCharges } from "./PortalOpenCharges";
 import { usePortalFinance, type PortalFinanceData } from "./usePortalFinance";
+import { PaymentDialog } from "./PaymentDialog";
+import { PortalChargeLinkDialog } from "./PortalChargeLinkDialog";
+import { usePortalChargeLink } from "./usePortalPayment";
 
 const FAMILY = "FAMILY";
 
 // RF-POR-05: Financeiro do aluno em `?aluno=`, `?visao=familia` e `?aba=` (o ano, D5) (padrão: primeiro cartão, só ele, ano de hoje). Abre também no portal reduzido (RN-POR-08).
+// RN-COB-21 (issue 98): `?cobranca=` é o link "Pagar agora" dos e-mails; aberta de quem paga abre a janela "Pagar" com o aluno dela, o resto mostra a situação.
 export function PortalFinancePage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const student = params.get("aluno");
   const family = params.get("visao") === "familia";
   const year = params.get("aba");
+  const charge = params.get("cobranca");
+  const link = usePortalChargeLink(charge);
+  const payable = link.status === "ready" && link.data?.status === "OPEN" && link.data.canPay ? link.data : undefined;
   const { status, data, reload } = usePortalFinance(student, family ? FAMILY : "STUDENT", year);
   const shell = usePortalShell();
   const { state } = useSession();
@@ -46,6 +53,13 @@ export function PortalFinancePage() {
     }
     setParams(next, { replace: true });
   };
+  const closeLink = () => change({ cobranca: null });
+  // A cobrança aberta do link abre com o aluno dela escolhido.
+  const linkStudent = payable && !family && student !== payable.studentId ? payable.studentId : null;
+  useEffect(() => {
+    if (linkStudent) change({ aluno: linkStudent, aba: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando o link chega
+  }, [linkStudent]);
   const choose = (value: string) => (value === FAMILY ? change({ visao: "familia", aba: null }) : change({ aluno: value, visao: null, aba: null }));
 
   return (
@@ -106,6 +120,7 @@ export function PortalFinancePage() {
       ) : (
         <ErrorState variant="card" title={t("portalFinance.states.errorTitle")} onRetry={reload} />
       )}
+      {charge && (payable ? <PaymentDialog chargeIds={[charge]} onClose={closeLink} onChanged={reload} /> : <PortalChargeLinkDialog link={link} onClose={closeLink} />)}
     </>
   );
 }

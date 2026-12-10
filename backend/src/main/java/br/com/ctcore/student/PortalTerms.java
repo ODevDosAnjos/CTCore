@@ -149,6 +149,11 @@ public class PortalTerms {
         return candidates(who, studentId, false).stream().anyMatch(this::canAccept);
     }
 
+    /** Aluno ligado à conta (pague ou não por ele), como no Financeiro. Dentro da transação. */
+    public boolean linked(AccountPrincipal who, UUID studentId) {
+        return !candidates(who, studentId, false).isEmpty();
+    }
+
     boolean canAccept(Linked c) {
         return c.minor(LocalDate.ofInstant(clock.instant(), ZoneId.of(c.zone()))) ? c.financial() : c.self();
     }

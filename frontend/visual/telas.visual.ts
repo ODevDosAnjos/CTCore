@@ -536,6 +536,19 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             charges: open.slice(0, 2).map((c) => ({ chargeId: c.id, studentName: c.studentName, amountCents: c.amountCents, dueOn: c.dueOn })),
           },
         });
+        // issue 98: a janela "Pagar" com a unidade conectada e os três meios da 1.0 ligados
+        override({
+          method: "get",
+          path: "/portal/payments/options",
+          status: 200,
+          body: {
+            online: true,
+            unit: tijuca,
+            totalCents: 34000,
+            methods: ["PIX", "CREDIT_CARD", "DEBIT_CARD"],
+            charges: open.slice(0, 2).map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.referenceLabel, dueOn: c.dueOn, amountCents: c.amountCents })),
+          },
+        });
       });
     }
     if (informacoesCanvas) {

@@ -120,8 +120,9 @@ describe("PortalHomePage (RF-POR-02)", () => {
     expect(screen.queryByText(/Próximo vencimento/)).not.toBeInTheDocument();
   });
 
-  it("CA3: em conferência não tem Pagar; Pagar numa aberta abre o diálogo do Pix", async () => {
+  it("CA3: em conferência não tem Pagar; Pagar numa aberta com o online fora abre o diálogo do Pix (issue 98, CA12)", async () => {
     serve(home({ charges: { items: [charge({ id: "c1" }), charge({ id: "c2", description: "Mensalidade", situation: "IN_REVIEW", canPay: false })], nextDueOn: null } }));
+    server.use(http.get("/api/v1/portal/payments/options", () => HttpResponse.json({ online: false, unit: { id: "u1", name: "Centro" }, totalCents: 15000, methods: [], charges: [] })));
     server.use(http.get("/api/v1/portal/charges/c1/pix-instructions", () => HttpResponse.json({ chargeId: "c1", pixKey: "pix@alfa.test", amountCents: 15000, dueOn: "2026-10-20", unit: "Centro" })));
     const user = userEvent.setup();
     view();

@@ -168,7 +168,7 @@ public class PaymentProofs {
     }
 
     /** RN-COB-13: 1 a 20 cobranças sem repetição, em ordem de id (a trava sempre na mesma ordem não trava em cruz). */
-    private static List<UUID> selection(List<UUID> ids, String field) {
+    static List<UUID> selection(List<UUID> ids, String field) {
         if (ids == null || ids.isEmpty() || ids.size() > MAX_BATCH || new HashSet<>(ids).size() != ids.size()) throw rule(field, "de 1 a " + MAX_BATCH + " cobranças, sem repetir");
         return ids.stream().sorted().toList();
     }

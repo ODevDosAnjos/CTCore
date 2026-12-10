@@ -23,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 abstract class PaymentOnlineBase extends OrganizationBase {
     /** 09:00 de 08/12 em Brasília. */
     static final Instant NOW = Instant.parse("2026-12-08T12:00:00Z");
+    static final br.com.ctcore.audit.AuditActor SYSTEM = new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.SYSTEM, null, null);
 
     @TestConfiguration
     static class FixedClock {
@@ -54,7 +55,7 @@ abstract class PaymentOnlineBase extends OrganizationBase {
     }
 
     PaymentAttempts.Attempt start(Tenant t, String method, UUID... charges) {
-        return attempts.start(t.orgId(), t.unitId(), List.of(charges), method, UUID.randomUUID());
+        return attempts.start(t.orgId(), t.unitId(), List.of(charges), method, UUID.randomUUID(), SYSTEM, null);
     }
 
     int count(String sql, Object... args) {

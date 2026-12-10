@@ -5,12 +5,12 @@ import { Card } from "@/components/Card";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { PixProofDialog } from "./PixProofDialog";
+import { PaymentDialog } from "./PaymentDialog";
 import type { HomeCharge } from "./usePortalHome";
 
 type Props = { items: HomeCharge[]; nextDueOn: string | null; onChanged: () => void };
 
-// RF-POR-02, RN-POR-04: a cobrança que pede ação em destaque ("Pagar" abre o Pix com comprovante, D10) ou "Tudo em dia".
+// RF-POR-02, RN-POR-04: a cobrança que pede ação em destaque ("Pagar" abre a janela de pagamento, que cai no Pix com comprovante com o online fora; issue 98) ou "Tudo em dia".
 export function PortalChargeCard({ items, nextDueOn, onChanged }: Props) {
   const { t } = useTranslation();
   const [paying, setPaying] = useState<string>();
@@ -40,7 +40,7 @@ export function PortalChargeCard({ items, nextDueOn, onChanged }: Props) {
           {t("portalHome.charges.pay")}
         </Button>
       )}
-      {paying && <PixProofDialog chargeIds={[paying]} onClose={() => setPaying(undefined)} onSent={onChanged} />}
+      {paying && <PaymentDialog chargeIds={[paying]} onClose={() => setPaying(undefined)} onChanged={onChanged} />}
     </Card>
   );
 }

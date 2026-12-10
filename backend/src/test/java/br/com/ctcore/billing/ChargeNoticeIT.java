@@ -22,6 +22,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** RN-COM-11 (D3, D4): "Cobrança gerada" e "Diferença de reajuste" saem uma vez, ao pagador, quando faltam até 10 dias para o vencimento. */
 class ChargeNoticeIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.integration.Outbox outbox;
     @Autowired OrganizationTransactions transactions;
     @Autowired EmailService email;
 
@@ -33,7 +34,7 @@ class ChargeNoticeIT extends OrganizationBase {
     }
 
     private ChargeNoticeJob job() {
-        return new ChargeNoticeJob(transactions, jdbc, email, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC));
+        return new ChargeNoticeJob(transactions, jdbc, email, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/");
     }
 
     private UUID charge(Tenant t, UUID student, String due, String status) {
@@ -147,6 +148,22 @@ class ChargeNoticeIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("RN-COB-21 (issue 98, CA8): cobrança gerada e diferença de reajuste trazem o botão \"Pagar agora\" com o link da cobrança no portal, sem taxa nem WhatsApp")
+    void payLink() {
+        var t = tenant();
+        outbox.clear();
+        UUID created = charge(t, adult(t, "notice-link@example.com"), "2100-01-10", "OPEN");
+        UUID diff = charge(t, adult(t, "notice-link-diff@example.com"), "2100-01-12", "OPEN");
+        adminJdbc().update("update charge set type = 'READJUSTMENT_DIFF', description = 'Diferença de reajuste' where id = ?", diff);
+        job().runOnce();
+        for (var c : new Object[][] {{"notice-link@example.com", created, "Kimono"}, {"notice-link-diff@example.com", diff, "Diferença de reajuste"}}) {
+            var m = outbox.list().stream().filter(o -> o.type() == br.com.ctcore.integration.Outbox.Type.EMAIL && o.recipient().equals(c[0])).findFirst().orElseThrow();
+            assertThat(m.content()).contains("Pagar agora", "https://app.test/portal/financeiro?cobranca=" + c[1], (String) c[2], "150,00", "/01/2100")
+                    .doesNotContain("Abrir o Link").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp").doesNotContain("{");
+        }
+    }
+
+    @Test
     @DisplayName("Erro em uma cobrança vai ao log sem endereço, desfaz o notified_at dela e não impede as outras")
     void errorIsolated() {
         var t = tenant();
@@ -154,13 +171,13 @@ class ChargeNoticeIT extends OrganizationBase {
         UUID good = charge(t, adult(t, "notice-boa@example.com"), "2100-01-10", "OPEN");
         EmailService failing = org.mockito.Mockito.mock(EmailService.class);
         org.mockito.Mockito.when(failing.send(org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.eq("notice-erro@example.com"),
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenThrow(new IllegalStateException("fora do ar notice-erro@example.com"));
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenThrow(new IllegalStateException("fora do ar notice-erro@example.com"));
         Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
         ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();
         root.addAppender(logs);
         try {
-            new ChargeNoticeJob(transactions, jdbc, failing, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC)).runOnce();
+            new ChargeNoticeJob(transactions, jdbc, failing, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/").runOnce();
         } finally {
             root.detachAppender(logs);
         }
