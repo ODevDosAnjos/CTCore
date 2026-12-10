@@ -3773,6 +3773,9 @@ paths:
         aberta: 409 `CHARGE_NOT_PAYABLE`; unidades diferentes: 422 em `chargeIds`; provedor desligado: 503 `PAYMENT_UNAVAILABLE`; unidade não conectada: 422
         `PAYMENT_ACCOUNT_NOT_CONNECTED`; meio desligado na unidade: 422 `PAYMENT_METHOD_DISABLED`. Termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403. Nada é
         gravado nas recusas.
+        No Pix (RF-PAG-03, RN-PAG-06), `pixCode` traz o código copia e cola do provedor e `expiresAt` o fim da validade, 30 minutos depois da criação da
+        tentativa; no cartão, os dois vêm nulos. "Gerar novo" é outro `POST` com um `id` novo e as mesmas cobranças: cria outra tentativa, com código e validade
+        novos, e a anterior não muda.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -3788,6 +3791,24 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { description: 'Seleção inválida (campo `chargeIds`), unidade não conectada (PAYMENT_ACCOUNT_NOT_CONNECTED) ou meio desligado (PAYMENT_METHOD_DISABLED).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /portal/payments/{id}:
+    get:
+      summary: Situação de uma tentativa de pagamento online (RF-PAG-03, RN-PAG-06, RN-PAG-10). Aluno adulto e responsável financeiro.
+      description: |
+        Devolve a tentativa como no início (`status`, `method`, `amountCents`, `pixCode` e `expiresAt`), para o portal saber, sem recarregar, quando o Pix foi
+        aprovado, recusado ou expirou. A situação vem só do nosso registro, atualizado pelo aviso do provedor e pela conciliação; a consulta não chama o provedor,
+        não grava e não audita. Tentativa inexistente, de outra organização ou com cobrança de aluno não ligado à conta: 404; responsável não financeiro: 403.
+        Termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Situação da tentativa.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentStarted' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /portal/charges/{id}:
     get:
       summary: Situação de uma cobrança, para o link "Pagar agora" dos e-mails (RN-COB-21). Responsável e Aluno ligados ao aluno da cobrança.
@@ -7593,12 +7614,14 @@ components:
         method: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD] }
     PaymentStarted:
       type: object
-      required: [id, status, method, amountCents]
+      required: [id, status, method, amountCents, pixCode, expiresAt]
       properties:
         id: { type: string, format: uuid }
         status: { type: string, enum: [CREATED, APPROVED, REFUSED, EXPIRED, REFUNDED, DISPUTED] }
         method: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD] }
         amountCents: { type: integer, format: int64 }
+        pixCode: { type: string, nullable: true, description: 'Pix: código copia e cola do provedor (o portal desenha o QR Code a partir dele). Nulo no cartão.' }
+        expiresAt: { type: string, format: date-time, nullable: true, description: 'Pix: fim da validade, 30 minutos depois da criação (RN-PAG-06). Nulo no cartão.' }
     PortalChargeLink:
       type: object
       required: [id, studentId, status, canPay, receipt]

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { ToastProvider } from "@/components/ui/toast";
@@ -31,7 +31,15 @@ const servePay = (...replies: (() => Response)[]) => {
     }),
   );
 };
-const started = (method = "PIX") => () => HttpResponse.json({ id: "x", status: "CREATED", method, amountCents: 8000 }, { status: 201 });
+// Issue 99: no Pix, código e validade de 30 min (o relógio é fixo em NOW nos testes do Pix); no cartão, nulos.
+const NOW = new Date("2026-12-08T12:00:00Z");
+const started =
+  (method = "PIX", id = "x") =>
+  () =>
+    HttpResponse.json(
+      { id, status: "CREATED", method, amountCents: 8000, pixCode: method === "PIX" ? `SIMULADOR-PIX-${id}` : null, expiresAt: method === "PIX" ? "2026-12-08T12:30:00Z" : null },
+      { status: 201 },
+    );
 const fail = (status: number, code: string) => () => HttpResponse.json({ code, message: "x", changed: false, fields: [], traceId: "t" }, { status });
 const view = (onChanged = vi.fn(), onClose = vi.fn()) =>
   render(
@@ -46,7 +54,10 @@ const view = (onChanged = vi.fn(), onClose = vi.fn()) =>
 describe("PaymentDialog (RF-PAG-02)", () => {
   beforeEach(() => {
     posts.length = 0;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
   });
+  afterEach(() => vi.useRealTimers());
 
   it("CA10: cobranças com o nome de cada filho, total único, meios ligados com Pix escolhido, quem processa e o botão com o valor; sem taxa, boleto nem WhatsApp", async () => {
     serveOptions(() => HttpResponse.json(options()));
@@ -78,7 +89,7 @@ describe("PaymentDialog (RF-PAG-02)", () => {
     expect(dialog.queryByRole("radio", { name: "Cartão de débito" })).toBeNull();
   });
 
-  it("CA11: confirmar envia o id da janela, as cobranças e o meio; o botão fica ocupado e a janela passa a Pagamento Iniciado", async () => {
+  it("CA11 (issue 98), CA7 (issue 99): confirmar envia o id da janela, as cobranças e o meio; o botão fica ocupado e a janela passa ao passo do Pix", async () => {
     serveOptions(() => HttpResponse.json(options()));
     let release: () => void = () => {};
     server.use(
@@ -95,11 +106,86 @@ describe("PaymentDialog (RF-PAG-02)", () => {
     await user.click(await dialog.findByRole("button", { name: /^Gerar Pix/ }));
     await waitFor(() => expect(dialog.getByRole("button", { name: /Gerar Pix/ })).toHaveAttribute("aria-busy", "true"));
     release();
-    expect(await dialog.findByText("Pagamento Iniciado")).toBeInTheDocument();
-    expect(dialog.getByText(/^Pix de R\$\s80,00\. A confirmação aparece aqui/)).toBeInTheDocument();
+    const pix = within(await screen.findByRole("dialog", { name: "Pagar com Pix" }));
+    expect(pix.getByRole("textbox", { name: "Código Pix copia e cola" })).toHaveValue("SIMULADOR-PIX-x");
+    expect(pix.getByRole("timer")).toHaveTextContent("Vale por 30:00");
+    expect(pix.getByText(/^R\$\s80,00$/)).toBeInTheDocument();
     expect(posts).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/), chargeIds: ["c1", "c2"], method: "PIX" }]);
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("CA11 (issue 98): no cartão a janela passa a Pagamento Iniciado (o formulário do cartão é da issue 100)", async () => {
+    serveOptions(() => HttpResponse.json(options()));
+    servePay(started("CREDIT_CARD"));
+    const user = userEvent.setup();
+    view();
+    const dialog = within(await screen.findByRole("dialog", { name: "Pagar" }));
+    await user.click(await dialog.findByRole("radio", { name: "Cartão de crédito" }));
+    await user.click(dialog.getByRole("button", { name: /^Pagar R\$\s80,00 no cartão$/ }));
+    expect(await dialog.findByText("Pagamento Iniciado")).toBeInTheDocument();
+    expect(dialog.getByText(/^Cartão de crédito de R\$\s80,00\. A confirmação aparece aqui/)).toBeInTheDocument();
     expect(dialog.getAllByRole("button", { name: "Fechar" })).toHaveLength(2);
+    expect(screen.queryByRole("dialog", { name: "Pagar com Pix" })).toBeNull();
+  });
+
+  it("CA8 (issue 99): Gerar novo envia outro id com as mesmas cobranças, fica ocupado até a resposta e mostra o código novo com Vale por 30:00", async () => {
+    serveOptions(() => HttpResponse.json(options()));
+    let release: () => void = () => {};
+    let n = 0;
+    server.use(
+      http.post("/api/v1/portal/payments", async ({ request }) => {
+        posts.push(await request.json());
+        if (n++ === 0) return started("PIX", "x")();
+        await new Promise<void>((r) => (release = r));
+        return started("PIX", "y")();
+      }),
+    );
+    const user = userEvent.setup();
+    view();
+    await user.click(await screen.findByRole("button", { name: /^Gerar Pix/ }));
+    const pix = within(await screen.findByRole("dialog", { name: "Pagar com Pix" }));
+    await user.click(pix.getByRole("button", { name: "Gerar novo" }));
+    await waitFor(() => expect(pix.getByRole("button", { name: /Gerar novo/ })).toHaveAttribute("aria-busy", "true"));
+    release();
+    expect(await screen.findByDisplayValue("SIMULADOR-PIX-y")).toBeInTheDocument();
+    expect(screen.getByRole("timer")).toHaveTextContent("Vale por 30:00");
+    const [first, second] = posts as { id: string; chargeIds: string[]; method: string }[];
+    expect(second).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), chargeIds: ["c1", "c2"], method: "PIX" });
+    expect(second.id).not.toBe(first.id);
+  });
+
+  it("CA10 (issue 99): Pagar de outro jeito volta à escolha do meio e confirmar de novo usa outro id", async () => {
+    serveOptions(() => HttpResponse.json(options()));
+    servePay(started("PIX"), started("CREDIT_CARD", "z"));
+    const user = userEvent.setup();
+    view();
+    await user.click(await screen.findByRole("button", { name: /^Gerar Pix/ }));
+    const pix = within(await screen.findByRole("dialog", { name: "Pagar com Pix" }));
+    await user.click(pix.getByRole("button", { name: "Pagar de outro jeito" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Pagar" }));
+    await user.click(dialog.getByRole("radio", { name: "Cartão de crédito" }));
+    await user.click(dialog.getByRole("button", { name: /^Pagar R\$\s80,00 no cartão$/ }));
+    expect(await dialog.findByText("Pagamento Iniciado")).toBeInTheDocument();
+    const [first, second] = posts as { id: string; method: string }[];
+    expect(second.method).toBe("CREDIT_CARD");
+    expect(second.id).not.toBe(first.id);
+  });
+
+  it("CA9 (issue 99): o Pix aprovado mostra Pagamento Confirmado e recarrega o Financeiro", async () => {
+    serveOptions(() => HttpResponse.json(options()));
+    servePay(started("PIX"));
+    server.use(http.get("/api/v1/portal/payments/x", () => HttpResponse.json({ id: "x", status: "APPROVED", method: "PIX", amountCents: 8000, pixCode: "SIMULADOR-PIX-x", expiresAt: "2026-12-08T12:30:00Z" })));
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(NOW);
+    const onChanged = vi.fn();
+    const user = userEvent.setup();
+    view(onChanged);
+    await user.click(await screen.findByRole("button", { name: /^Gerar Pix/ }));
+    await screen.findByRole("dialog", { name: "Pagar com Pix" });
+    const calls = onChanged.mock.calls.length;
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(await screen.findByText("Pagamento Confirmado")).toBeInTheDocument();
+    expect(onChanged.mock.calls.length).toBe(calls + 1);
   });
 
   it("CA11: 503 e 422 mostram a mensagem sem fechar; tentar de novo usa o mesmo id", async () => {
@@ -113,7 +199,7 @@ describe("PaymentDialog (RF-PAG-02)", () => {
     await user.click(dialog.getByRole("button", { name: /^Gerar Pix/ }));
     expect(await dialog.findByText("Este meio de pagamento foi desligado pela unidade. Escolha outro.")).toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: /^Gerar Pix/ }));
-    expect(await dialog.findByText("Pagamento Iniciado")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Pagar com Pix" })).toBeInTheDocument();
     expect(new Set(posts.map((p) => (p as { id: string }).id)).size).toBe(1);
   });
 

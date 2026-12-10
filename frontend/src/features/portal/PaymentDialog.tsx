@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { ApiError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { PixPayment } from "./PixPayment";
 import { PixProofDialog } from "./PixProofDialog";
 import { startPayment, usePaymentOptions, type PaymentMethod, type PaymentOptions, type PaymentStarted } from "./usePortalPayment";
 
@@ -31,8 +32,9 @@ export function PaymentDialog(props: Props) {
 function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reload }: Props & ReturnType<typeof usePaymentOptions>) {
   const { t } = useTranslation();
   const formId = useId();
-  // D2: a chave de idempotência nasce com a janela; tentar de novo na mesma janela devolve a mesma tentativa.
-  const [key] = useState(() => crypto.randomUUID());
+  // D2: a chave de idempotência nasce com a janela; tentar de novo na mesma janela devolve a mesma tentativa. "Gerar novo" e "Pagar de outro jeito"
+  // trocam a chave (issue 99, D3 e D8): a tentativa Pix nunca é reaproveitada para outro meio.
+  const [key, setKey] = useState(() => crypto.randomUUID());
   const [picked, setPicked] = useState<PaymentMethod>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -44,11 +46,15 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || !method) return;
+    if (method) await pay(key, method);
+  }
+
+  async function pay(id: string, method: PaymentMethod) {
+    if (busy) return;
     setBusy(true);
     setFailure(undefined);
     try {
-      setStarted(await startPayment(key, chargeIds, method));
+      setStarted(await startPayment(id, chargeIds, method));
       onChanged?.();
     } catch (err) {
       const error = err instanceof ApiError ? err : null;
@@ -62,6 +68,34 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
     } finally {
       setBusy(false);
     }
+  }
+
+  function renew() {
+    const next = crypto.randomUUID();
+    setKey(next);
+    void pay(next, "PIX");
+  }
+
+  function otherWay() {
+    setKey(crypto.randomUUID());
+    setStarted(undefined);
+    setFailure(undefined);
+  }
+
+  // Issue 99: o Pix iniciado vira o passo "Pagar com Pix"; o cartão segue em "Pagamento iniciado" até a issue 100.
+  if (started?.method === "PIX" && !gone) {
+    return (
+      <PixPayment
+        key={started.id}
+        started={started}
+        renewing={busy}
+        failure={failure}
+        onRenew={renew}
+        onOtherWay={otherWay}
+        onClose={onClose}
+        onConfirmed={onChanged}
+      />
+    );
   }
 
   const footer = started ? (

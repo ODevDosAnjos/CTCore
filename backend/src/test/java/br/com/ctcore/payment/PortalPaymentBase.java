@@ -68,6 +68,25 @@ abstract class PortalPaymentBase extends PortalRequestBaseAccess {
         return call(MockMvcRequestBuilders.get("/api/v1/portal/charges/" + charge), who).getResponse();
     }
 
+    /** Issue 99: situação da tentativa pelo portal. */
+    MockHttpServletResponse status(AccountPrincipal who, UUID attempt) throws Exception {
+        return call(MockMvcRequestBuilders.get("/api/v1/portal/payments/" + attempt), who).getResponse();
+    }
+
+    String providerId(UUID attempt) {
+        return adminJdbc().queryForObject("select provider_id from payment_attempt where id = ?", String.class, attempt);
+    }
+
+    br.com.ctcore.integration.simulated.SimulatedPaymentGateway sim() {
+        return (br.com.ctcore.integration.simulated.SimulatedPaymentGateway) org.springframework.test.util.AopTestUtils.getUltimateTargetObject(gateway);
+    }
+
+    /** Aviso do provedor, sem sessão, como chega de verdade. */
+    int notice(String providerId) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.post("/api/v1/webhooks/payments").secure(true).contentType("application/json").content("{\"id\":\"" + providerId + "\"}"))
+                .andReturn().getResponse().getStatus();
+    }
+
     JsonNode json(MockHttpServletResponse response) throws Exception {
         return mapper.readTree(response.getContentAsString());
     }

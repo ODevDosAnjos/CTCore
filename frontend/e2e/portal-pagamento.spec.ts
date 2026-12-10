@@ -21,16 +21,17 @@ async function login(page: Page, email: string) {
 
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const SECOND_CHARGE = "00000000-0000-0000-0000-0000000007c1";
+const CHILD_TWO = "00000000-0000-0000-0000-000000000703";
 
 // A Coordenação conecta a unidade Centro ao pagamento online e a família entra de novo (o MSW começa com a unidade não conectada).
-async function connectCentro(page: Page) {
-  await page.evaluate(async (unit) => {
+async function connectCentro(page: Page, email = "familia@exemplo.com") {
+  await page.evaluate(async ([unit, back]) => {
     const post = (path: string, body?: unknown) => fetch(`/api/v1${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     await post("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
     const r = await post(`/units/${unit}/payment-connection`);
     if (!r.ok) throw new Error(`conexão do caso: ${r.status}`);
-    await post("/auth/login", { email: "familia@exemplo.com", password: "segredo123" });
-  }, CENTRO);
+    await post("/auth/login", { email: back, password: "segredo123" });
+  }, [CENTRO, email]);
 }
 
 // RF-PAG-02, RN-COB-21 (issue 98): janela "Pagar" do portal a 360 px, nos dois temas, e o link "Pagar agora" do e-mail.
@@ -59,7 +60,8 @@ test.describe("pagamento pelo portal a 360 px", () => {
           status: 200,
           body: { online: true, unit: centro, totalCents: 14000, methods: ["PIX", "CREDIT_CARD", "DEBIT_CARD"], charges: open.map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.referenceLabel, dueOn: c.dueOn, amountCents: c.amountCents })) },
         });
-        override({ method: "post", path: "/portal/payments", status: 201, body: { id: "00000000-0000-0000-0000-0000000007a9", status: "CREATED", method: "PIX", amountCents: 14000 } });
+        const expiresAt = new Date(Date.now() + 30 * 60_000).toISOString();
+        override({ method: "post", path: "/portal/payments", status: 201, body: { id: "00000000-0000-0000-0000-0000000007a9", status: "CREATED", method: "PIX", amountCents: 14000, pixCode: "SIMULADOR-PIX-dois-filhos", expiresAt } });
       });
       await go(page, "/portal/financeiro?visao=familia");
 
@@ -80,9 +82,62 @@ test.describe("pagamento pelo portal a 360 px", () => {
       expect(await violations(page)).toEqual([]);
 
       await dialog.getByRole("button", { name: /^Gerar Pix de R\$\s140,00$/ }).click();
-      await expect(dialog.getByText("Pagamento Iniciado")).toBeVisible();
-      await expect(dialog.getByText(/^Pix de R\$\s140,00\./)).toBeVisible();
+      // Issue 99: o Pix iniciado vira o passo "Pagar com Pix", com o total único.
+      const pix = page.getByRole("dialog", { name: "Pagar com Pix" });
+      await expect(pix.getByText(/^R\$\s140,00$/)).toBeVisible();
+      await expect(pix.getByRole("textbox", { name: "Código Pix copia e cola" })).toHaveValue("SIMULADOR-PIX-dois-filhos");
       expect(await violations(page)).toEqual([]);
+    });
+  }
+
+  // RF-PAG-03, RN-PAG-06 (issue 99): quem paga (no MSW, o responsável financeiro do Filho Dois; o aluno adulto do cenário não tem cobrança aberta) paga por Pix e a janela confirma sozinha quando o provedor aprova (no MSW, pelo __mswOverride da situação).
+  for (const scheme of ["light", "dark"] as const) {
+    test(`@critical Pagamento por Pix com baixa automática (simulador) (${scheme})`, async ({ page }) => {
+      await page.clock.install({ time: new Date("2026-12-08T12:00:00Z") });
+      await page.emulateMedia({ colorScheme: scheme });
+      await login(page, "familia@exemplo.com");
+      await connectCentro(page);
+      await page.waitForFunction("window.__mswOverride");
+      const ATTEMPT = "00000000-0000-0000-0000-0000000007b9";
+      const charge = await page.evaluate(async ({ attempt, student, chargeId }) => {
+        const override = (spec: unknown) => (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride(spec);
+        const finance = (await (await fetch(`/api/v1/portal/finance?studentId=${student}`)).json()) as { open: { id: string; amountCents: number; referenceLabel: string }[] } & Record<string, unknown>;
+        const first = finance.open.find((c) => c.id === chargeId)!;
+        const body = { id: attempt, status: "CREATED", method: "PIX", amountCents: first.amountCents, pixCode: "SIMULADOR-PIX-e2e", expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() };
+        override({ method: "post", path: "/portal/payments", status: 201, body });
+        override({ method: "get", path: `/portal/payments/${attempt}`, status: 200, body });
+        return { id: first.id, label: first.referenceLabel, finance };
+      }, { attempt: ATTEMPT, student: CHILD_TWO, chargeId: SECOND_CHARGE });
+      await go(page, `/portal/financeiro?aluno=${CHILD_TWO}`);
+
+      const open = page.getByRole("region", { name: "Em Aberto" });
+      await open.getByRole("checkbox", { name: new RegExp(`^Selecionar ${charge.label}`) }).check();
+      await open.getByRole("button", { name: /^Pagar R\$/ }).click();
+      await page.getByRole("dialog", { name: "Pagar" }).getByRole("button", { name: /^Gerar Pix de R\$/ }).click();
+
+      const pix = page.getByRole("dialog", { name: "Pagar com Pix" });
+      await expect(pix.getByRole("img", { name: /^QR Code do Pix de R\$/ })).toBeVisible();
+      await expect(pix.getByRole("textbox", { name: "Código Pix copia e cola" })).toHaveValue("SIMULADOR-PIX-e2e");
+      await expect(pix.getByRole("timer")).toHaveText(/^Vale por (30:00|29:\d\d)$/);
+      await expect(pix.getByText("Esta tela confirma sozinha quando o pagamento chegar.")).toBeVisible();
+      await expect(pix).not.toContainText(/taxa|boleto|débito automático|whatsapp/i);
+      expect(await noOverflow(page)).toBe(true);
+      expect(await violations(page)).toEqual([]);
+
+      // O provedor aprova e o aviso dá a baixa: a situação passa a aprovada e a cobrança sai das abertas.
+      await page.evaluate(({ attempt, charge }) => {
+        const override = (spec: unknown) => (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride(spec);
+        override({ method: "get", path: `/portal/payments/${attempt}`, status: 200, body: { id: attempt, status: "APPROVED", method: "PIX", amountCents: charge.finance.open.find((c) => c.id === charge.id)!.amountCents, pixCode: "SIMULADOR-PIX-e2e", expiresAt: null } });
+        override({ method: "get", path: "/portal/finance", status: 200, body: { ...charge.finance, open: charge.finance.open.filter((c) => c.id !== charge.id) } });
+      }, { attempt: ATTEMPT, charge });
+      const url = page.url();
+      await page.clock.runFor(5_000);
+      await expect(pix.getByText("Pagamento Confirmado")).toBeVisible();
+      expect(page.url()).toBe(url);
+      expect(await violations(page)).toEqual([]);
+      await pix.getByRole("button", { name: "Fechar" }).last().click();
+      await expect(pix).toBeHidden();
+      await expect(open.getByRole("checkbox", { name: new RegExp(charge.label) })).toHaveCount(0);
     });
   }
 

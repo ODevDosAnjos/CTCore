@@ -50,7 +50,42 @@ class PortalPaymentRouteIT extends PortalPaymentBase {
     }
 
     @Test
-    @DisplayName("CA7: com o termo pendente, as três rotas recusam com TERM_PENDING e nada é gravado")
+    @DisplayName("issue 99 CA5: situação da tentativa: não financeiro e gestão 403; outra família, outra organização e inexistente 404 iguais; sem sessão 401; nada exposto")
+    void attemptStatusProfilesAndIsolation() throws Exception {
+        Fx f = family("resp@portal.example");
+        UUID attempt = UUID.randomUUID();
+        assertThat(pay(f.who(), attempt, "PIX", f.a(), f.b()).getStatus()).isEqualTo(201);
+        assertThat(status(f.who(), attempt).getStatus()).isEqualTo(200);
+
+        UUID notFinancial = account("naofinanceiro@portal.example");
+        guardian(f.t(), notFinancial, "11144477735", false, f.kidA(), f.kidB());
+        accepted(f.t(), f.kidA(), notFinancial);
+        accepted(f.t(), f.kidB(), notFinancial);
+        var denied = status(portal(f.t(), notFinancial, Role.GUARDIAN), attempt);
+        assertThat(denied.getStatus()).isEqualTo(403);
+        assertThat(denied.getContentAsString()).doesNotContain("SIMULADOR").doesNotContain("18000");
+        for (Role role : new Role[] {Role.TEACHER, Role.ADMINISTRATOR, Role.COORDINATOR}) {
+            assertThat(status(manager(f.t(), role, f.t().unitId()), attempt).getStatus()).as(role.name()).isEqualTo(403);
+        }
+
+        UUID stranger = account("outrafamilia@portal.example");
+        UUID own = enrolledAdult(f.t(), "Outro Aluno", stranger);
+        accepted(f.t(), own, stranger);
+        var otherFamily = status(portal(f.t(), stranger, Role.STUDENT), attempt);
+        Fx other = family("resp2@portal.example");
+        var otherOrg = status(other.who(), attempt);
+        var missing = status(f.who(), UUID.randomUUID());
+        for (var r : new org.springframework.mock.web.MockHttpServletResponse[] {otherFamily, otherOrg, missing}) {
+            assertThat(r.getStatus()).isEqualTo(404);
+            assertThat(json(r).get("code")).isEqualTo(json(missing).get("code"));
+            assertThat(r.getContentAsString()).doesNotContain("SIMULADOR").doesNotContain("18000");
+        }
+        assertThat(status(null, attempt).getStatus()).isEqualTo(401);
+        assertThat(attempts()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("CA7: com o termo pendente, as quatro rotas recusam com TERM_PENDING e nenhuma tentativa nova é gravada")
     void termPending() throws Exception {
         Tenant t = tenant();
         adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", t.unitId());
@@ -60,11 +95,13 @@ class PortalPaymentRouteIT extends PortalPaymentBase {
         UUID charge = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), student, 9000, "OPEN");
         AccountPrincipal who = portal(t, acc, Role.STUDENT);
         assertThat(options(who, ids(charge)).getStatus()).isEqualTo(200);
+        UUID attempt = UUID.randomUUID();
+        assertThat(pay(who, attempt, "PIX", charge).getStatus()).isEqualTo(201);
         publish(t, "ENROLLMENT", 2, true);
-        for (var r : new org.springframework.mock.web.MockHttpServletResponse[] {options(who, ids(charge)), pay(who, UUID.randomUUID(), "PIX", charge), link(who, charge)}) {
+        for (var r : new org.springframework.mock.web.MockHttpServletResponse[] {options(who, ids(charge)), pay(who, UUID.randomUUID(), "PIX", charge), link(who, charge), status(who, attempt)}) {
             assertThat(r.getStatus()).isEqualTo(403);
             assertThat(json(r).get("code").asText()).isEqualTo("TERM_PENDING");
         }
-        assertThat(attempts()).isZero();
+        assertThat(attempts()).isEqualTo(1);
     }
 }

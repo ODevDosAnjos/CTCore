@@ -325,7 +325,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 96 | Porta de pagamento com o simulador: baixa, webhook e conciliação | issue #96 | Sprint 11 | — | agente | feito |
 | 97 | RF-PAG-01 · Configurações › Unidade › Pagamentos | issue #97 | Sprint 11 | — | agente | feito |
 | 98 | RF-PAG-02 · Janela de pagamento no portal | issue #98 | Sprint 11 | — | agente | feito |
-| 99 | RF-PAG-03 · Pagamento por Pix | issue #99 | Sprint 11 | — | agente | a fazer |
+| 99 | RF-PAG-03 · Pagamento por Pix | issue #99 | Sprint 11 | — | agente | feito |
 | 100 | RF-PAG-04 · Pagamento por cartão | issue #100 | Sprint 11 | — | agente | a fazer |
 | 102 | RF-PAG-06 · Pagamento confirmado e recibo | issue #102 | Sprint 11 | — | agente | a fazer |
 | 104 | RF-PAG-08 · Estorno total ou parcial | issue #104 | Sprint 11 | — | agente | a fazer |

@@ -17,9 +17,12 @@ const code = async (res: Response) => ((await res.json()) as { code: string; fie
 
 // RF-PAG-02 e RN-COB-21 (issue 98): o simulado responde como o contrato, com o pagamento online fora por padrão (unidade não conectada).
 describe("pagamento pelo portal x OpenAPI", () => {
+  afterEach(() => vi.useRealTimers());
+
   it("o contrato declara as três rotas com os erros e sem taxa, boleto nem dado de cartão", () => {
     expect(Object.keys(openapi.paths["/portal/payments/options"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404", "409", "422"]));
     expect(Object.keys(openapi.paths["/portal/payments"].post.responses)).toEqual(expect.arrayContaining(["201", "400", "401", "403", "404", "409", "422", "503"]));
+    expect(Object.keys(openapi.paths["/portal/payments/{id}"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404"]));
     expect(Object.keys(openapi.paths["/portal/charges/{id}"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404"]));
     expect(openapi.components.schemas.PaymentOptions.properties.methods.items.enum).toEqual(["PIX", "CREDIT_CARD", "DEBIT_CARD"]);
     expect(required("PaymentStart")).toEqual(["chargeIds", "id", "method"]);
@@ -31,10 +34,12 @@ describe("pagamento pelo portal x OpenAPI", () => {
     expect((await send("GET", `/portal/payments/options?ids=${SECOND}`)).status).toBe(401);
     expect((await pay(crypto.randomUUID(), [SECOND], "PIX")).status).toBe(401);
     expect((await send("GET", `/portal/charges/${SECOND}`)).status).toBe(401);
+    expect((await send("GET", `/portal/payments/${SECOND}`)).status).toBe(401);
     await login("ana@exemplo.com");
     expect((await send("GET", `/portal/payments/options?ids=${SECOND}`)).status).toBe(403);
     expect((await pay(crypto.randomUUID(), [SECOND], "PIX")).status).toBe(403);
     expect((await send("GET", `/portal/charges/${SECOND}`)).status).toBe(403);
+    expect((await send("GET", `/portal/payments/${SECOND}`)).status).toBe(403);
   });
 
   it("unidade não conectada: online falso, sem meios, total da soma; iniciar dá 422 PAYMENT_ACCOUNT_NOT_CONNECTED", async () => {
@@ -63,6 +68,8 @@ describe("pagamento pelo portal x OpenAPI", () => {
   });
 
   it("unidade conectada: Pix, crédito e débito; inicia uma vez pelo id; entradas inválidas 400 e 422; em conferência 409", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-08T12:00:00Z"));
     await login("ana@exemplo.com");
     expect((await send("POST", `/units/${CENTRO}/payment-connection`)).status).toBe(200);
     await login("familia@exemplo.com");
@@ -74,8 +81,16 @@ describe("pagamento pelo portal x OpenAPI", () => {
     expect(first.status).toBe(201);
     const started = await first.json();
     expect(keys(started)).toEqual(required("PaymentStarted"));
-    expect(started).toEqual({ id, status: "CREATED", method: "PIX", amountCents: 8000 });
+    expect(started).toEqual({ id, status: "CREATED", method: "PIX", amountCents: 8000, pixCode: `SIMULADOR-PIX-${id}`, expiresAt: "2026-12-08T12:30:00.000Z" });
     expect(await (await pay(id, [SECOND, THIRD], "PIX")).json()).toEqual(started);
+
+    // Issue 99: a situação devolve a tentativa; cartão sem código nem validade; id desconhecido 404.
+    const status = await send("GET", `/portal/payments/${id}`);
+    expect(status.status).toBe(200);
+    expect(await status.json()).toEqual(started);
+    expect((await send("GET", `/portal/payments/${crypto.randomUUID()}`)).status).toBe(404);
+    const card = await (await pay(crypto.randomUUID(), [SECOND], "CREDIT_CARD")).json();
+    expect(card).toMatchObject({ method: "CREDIT_CARD", pixCode: null, expiresAt: null });
 
     for (const [body, field] of [[pay(crypto.randomUUID(), [SECOND], "BOLETO"), "method"], [pay(crypto.randomUUID(), [SECOND], null), "method"], [pay(null, [SECOND], "PIX"), "id"]] as const) {
       const res = await body;

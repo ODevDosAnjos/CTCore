@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 /** RF-PAG-02 (RN-COB-14, RN-PAG-04a, RN-PAG-05, RN-PAG-17) e RN-COB-21: opções, início do pagamento e situação da cobrança pelo portal, com banco real. */
+@org.springframework.context.annotation.Import(PaymentOnlineBase.FixedClock.class)
 class PortalPaymentsIT extends PortalPaymentBase {
 
     private void noAttempt() {
@@ -200,5 +201,87 @@ class PortalPaymentsIT extends PortalPaymentBase {
             assertThat(l.get("canPay").asBoolean()).isFalse();
             assertThat(l.get("receipt").isNull()).isTrue();
         }
+    }
+
+    private static java.time.Instant instant(JsonNode node) {
+        return java.time.OffsetDateTime.parse(node.asText()).toInstant();
+    }
+
+    private int created() {
+        return adminJdbc().queryForObject("select count(*) from audit_log where action = 'payment_attempt.created'", Integer.class);
+    }
+
+    @Test
+    @DisplayName("issue 99 CA1, CA2: Pix devolve o código e a validade de 30 min, guardados na tentativa; o mesmo id repete; outro id gera outro código e a primeira não muda")
+    void pix() throws Exception {
+        Fx f = family("resp@portal.example");
+        UUID id = UUID.randomUUID();
+        JsonNode first = json(pay(f.who(), id, "PIX", f.a(), f.b()));
+        String code = first.get("pixCode").asText();
+        assertThat(code).isNotBlank();
+        assertThat(instant(first.get("expiresAt"))).isEqualTo(PaymentOnlineBase.NOW.plus(java.time.Duration.ofMinutes(30)));
+        var row = adminJdbc().queryForMap("select pix_code, expires_at, status from payment_attempt where id = ?", id);
+        assertThat(row.get("pix_code")).isEqualTo(code);
+        assertThat(((java.sql.Timestamp) row.get("expires_at")).toInstant()).isEqualTo(instant(first.get("expiresAt")));
+        assertThat(json(pay(f.who(), id, "PIX", f.a(), f.b()))).isEqualTo(first);
+        assertThat(attempts()).isEqualTo(1);
+        assertThat(created()).isEqualTo(1);
+
+        UUID again = UUID.randomUUID();
+        var r = pay(f.who(), again, "PIX", f.a(), f.b());
+        assertThat(r.getStatus()).isEqualTo(201);
+        JsonNode second = json(r);
+        assertThat(second.get("pixCode").asText()).isNotBlank().isNotEqualTo(code);
+        assertThat(instant(second.get("expiresAt"))).isEqualTo(PaymentOnlineBase.NOW.plus(java.time.Duration.ofMinutes(30)));
+        assertThat(adminJdbc().queryForMap("select pix_code, status from payment_attempt where id = ?", id)).containsEntry("pix_code", code).containsEntry("status", "CREATED");
+        assertThat(attempts()).isEqualTo(2);
+        assertThat(created()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("issue 99 CA3: crédito e débito devolvem pixCode e expiresAt nulos")
+    void cardHasNoPixCode() throws Exception {
+        Fx f = family("resp@portal.example");
+        for (String method : new String[] {"CREDIT_CARD", "DEBIT_CARD"}) {
+            UUID id = UUID.randomUUID();
+            var r = pay(f.who(), id, method, f.a());
+            assertThat(r.getStatus()).as(method).isEqualTo(201);
+            assertThat(json(r).get("pixCode").isNull()).as(method).isTrue();
+            assertThat(json(r).get("expiresAt").isNull()).as(method).isTrue();
+            assertThat(adminJdbc().queryForObject("select pix_code is null and expires_at is null from payment_attempt where id = ?", Boolean.class, id)).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("issue 99 CA4: a situação vem do registro: Criada, Aprovada depois do aviso (cobranças pagas) e Expirada depois do aviso; a consulta não grava nem chama o provedor")
+    void attemptStatus() throws Exception {
+        Fx f = family("resp@portal.example");
+        UUID id = UUID.randomUUID();
+        JsonNode started = json(pay(f.who(), id, "PIX", f.a(), f.b()));
+        Mockito.clearInvocations(gateway);
+        int audits = adminJdbc().queryForObject("select count(*) from audit_log", Integer.class);
+        var r = status(f.who(), id);
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+        JsonNode s = json(r);
+        assertThat(s).isEqualTo(started);
+        assertThat(s.get("status").asText()).isEqualTo("CREATED");
+        assertThat(s.get("method").asText()).isEqualTo("PIX");
+        assertThat(s.get("amountCents").asLong()).isEqualTo(18000);
+        assertThat(r.getContentAsString()).doesNotContain(providerId(id)).doesNotContain("acct-test");
+        Mockito.verifyNoInteractions(gateway);
+        assertThat(adminJdbc().queryForObject("select count(*) from audit_log", Integer.class)).isEqualTo(audits);
+
+        sim().approve(providerId(id));
+        assertThat(status(f.who(), id).getContentAsString()).contains("\"CREATED\"");
+        assertThat(notice(providerId(id))).isEqualTo(200);
+        assertThat(json(status(f.who(), id)).get("status").asText()).isEqualTo("APPROVED");
+        assertThat(adminJdbc().queryForObject("select count(*) from charge where id in (?, ?) and status = 'PAID'", Integer.class, f.a(), f.b())).isEqualTo(2);
+
+        UUID c = BillingFixtures.oneOff(adminJdbc(), f.t().orgId(), f.t().unitId(), f.kidA(), 5000, "OPEN");
+        UUID late = UUID.randomUUID();
+        pay(f.who(), late, "PIX", c);
+        sim().expire(providerId(late));
+        assertThat(notice(providerId(late))).isEqualTo(200);
+        assertThat(json(status(f.who(), late)).get("status").asText()).isEqualTo("EXPIRED");
     }
 }

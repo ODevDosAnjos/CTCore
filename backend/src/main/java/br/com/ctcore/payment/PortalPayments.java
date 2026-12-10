@@ -11,6 +11,7 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.student.PortalFinance;
 import br.com.ctcore.student.PortalTerms;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -33,7 +34,12 @@ public class PortalPayments {
 
     public record Options(boolean online, Unit unit, long totalCents, List<String> methods, List<Item> charges) {}
 
-    public record Started(UUID id, String status, String method, long amountCents) {}
+    /** {@code pixCode} e {@code expiresAt}: só no Pix (RN-PAG-06); nulos no cartão. */
+    public record Started(UUID id, String status, String method, long amountCents, String pixCode, OffsetDateTime expiresAt) {
+        static Started of(PaymentAttempts.Attempt a) {
+            return new Started(a.id(), a.status(), a.method(), a.amountCents(), a.pixCode(), a.expiresAt());
+        }
+    }
 
     public record Link(UUID id, UUID studentId, String status, boolean canPay, PortalFinance.Receipt receipt) {}
 
@@ -72,7 +78,27 @@ public class PortalPayments {
         List<UUID> sorted = PaymentProofs.selection(chargeIds, "chargeIds");
         UUID unit = transactions.execute(() -> payable(who, sorted, "chargeIds").get(0).unitId());
         var a = attempts.start(who.organizationId(), unit, sorted, method, id, new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), ip);
-        return new Started(a.id(), a.status(), a.method(), a.amountCents());
+        return Started.of(a);
+    }
+
+    /**
+     * RF-PAG-03, RN-PAG-06, RN-PAG-10 (issue 99, D4): situação de uma tentativa para quem paga todas as cobranças dela. Só lê o nosso registro, atualizado pelo aviso e
+     * pela conciliação; não chama o provedor nem audita. 404 para inexistente, de outra organização ou de aluno não ligado; 403 para quem não paga.
+     */
+    public Started status(AccountPrincipal who, UUID id) {
+        terms.requireAccepted(who);
+        return transactions.execute(() -> {
+            UUID org = who.organizationId();
+            Started s = jdbc.sql("select id, status, method, amount_cents, pix_code, expires_at from payment_attempt where id = :id and organization_id = :org")
+                    .param("id", id).param("org", org)
+                    .query((rs, n) -> new Started(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getString(5),
+                            rs.getObject(6, OffsetDateTime.class)))
+                    .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            List<UUID> students = jdbc.sql("select distinct c.student_id from payment_attempt_charge pc join charge c on c.organization_id = pc.organization_id "
+                    + "and c.id = pc.charge_id where pc.organization_id = :org and pc.attempt_id = :id").param("org", org).param("id", id).query(UUID.class).list();
+            for (UUID student : students) terms.requirePayer(who, student);
+            return s;
+        });
     }
 
     /** RN-COB-21: situação da cobrança do link do e-mail, para qualquer conta ligada ao aluno; 404 fora do vínculo (igual a inexistente). */

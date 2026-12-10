@@ -13,9 +13,12 @@ export interface PaymentOptions {
 }
 export interface PaymentStarted {
   id: string;
-  status: string;
+  status: "CREATED" | "APPROVED" | "REFUSED" | "EXPIRED" | "REFUNDED" | "DISPUTED";
   method: PaymentMethod;
   amountCents: number;
+  /** Pix (issue 99): código copia e cola e fim da validade de 30 min (RN-PAG-06); nulos no cartão. */
+  pixCode: string | null;
+  expiresAt: string | null;
 }
 export interface PortalChargeLink {
   id: string;
@@ -60,3 +63,32 @@ export const startPayment = (id: string, chargeIds: string[], method: PaymentMet
 
 /** Situação da cobrança do link "Pagar agora" dos e-mails (RN-COB-21). */
 export const usePortalChargeLink = (chargeId: string | null) => useResource<PortalChargeLink>(chargeId ? `/portal/charges/${encodeURIComponent(chargeId)}` : null);
+
+/** Intervalo da consulta da situação do Pix (issue 99, D5). */
+export const PAYMENT_POLL_MS = 5_000;
+
+/**
+ * Situação da tentativa (RF-PAG-03, RN-PAG-06): consulta a cada 5 s só com `active` e até a situação deixar de ser Criada; erro numa consulta não muda nada
+ * e a seguinte tenta de novo.
+ * A situação vem só do servidor, atualizado pelo provedor (RN-PAG-10).
+ */
+export function usePaymentStatus(id: string, active: boolean) {
+  const [seen, setSeen] = useState<PaymentStarted>();
+  const current = seen?.id === id ? seen : undefined;
+  const polling = active && (!current || current.status === "CREATED");
+  useEffect(() => {
+    if (!polling) return;
+    let alive = true;
+    const timer = setInterval(() => {
+      api<PaymentStarted>(`/portal/payments/${encodeURIComponent(id)}`).then(
+        (v) => alive && setSeen(v),
+        () => undefined,
+      );
+    }, PAYMENT_POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [id, polling]);
+  return current;
+}
