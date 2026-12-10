@@ -49,7 +49,7 @@ function setup(opts: { role?: string; charges?: () => Response | Promise<Respons
     http.get("/api/v1/charges/c1", () =>
       HttpResponse.json({
         charge: charge(), toleranceDays: 5, composition: { plan: null, planCents: 12000, benefitType: null, benefitCents: 0, amountCents: 12000 },
-        payer: { id: "s1", name: "Ana Souza", kind: "STUDENT" }, origin: null, replacedBy: [], reason: null, canceledAt: null, canceledBy: null, payments: [], reminders: [],
+        payer: { id: "s1", name: "Ana Souza", kind: "STUDENT" }, origin: null, replacedBy: [], reason: null, canceledAt: null, canceledBy: null, payments: [], reminders: [], refunds: [],
         actions: { cancel: true, renegotiate: true, registerPayment: false, sendReminder: false, refund: false },
       }),
     ),

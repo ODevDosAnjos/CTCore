@@ -115,6 +115,15 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     expect(link).toHaveAttribute("href", "/cobrancas");
   });
 
+  it("RN-PAG-16 (issue 104): a contestação mostra título, aluno e valor, e leva a Cobranças", async () => {
+    const user = userEvent.setup();
+    const disputed = { ...note("10", "PAYMENT_DISPUTED", "TODAY", false, { studentName: "Maria Souza", amountCents: 15000 }), createdAt: "2026-10-24T10:00:00Z" };
+    setup("COORDINATOR", { list: () => HttpResponse.json({ items: [disputed], unreadCount: 1 }) });
+    const panel = await openPanel(user);
+    const link = await within(panel).findByRole("link", { name: /Pagamento contestado.*O pagamento de R\$.*150,00 de Maria Souza foi contestado no cartão/i });
+    expect(link).toHaveAttribute("href", "/cobrancas");
+  });
+
   it("CA15: mostra os grupos, filtra as não lidas, leva ao objeto e marca todas como lidas", async () => {
     const user = userEvent.setup();
     setup("ADMINISTRATOR");

@@ -23,12 +23,24 @@ import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 final class ReceiptPdf {
     /** Linha da função {@code receipt_pdf_data}. {@code feePassedCents} não é impresso (RN-PAG-05, issue 102 D6); sai com o resto da taxa na Sprint 11.5. */
     record Data(String logo, String unitName, String cnpj, String address, String timezone, int number, String code, long amountCents, long feePassedCents,
-            String method, OffsetDateTime paidAt, String studentName, String payerName, String payerCpf, String reference) {}
+            String method, OffsetDateTime paidAt, String studentName, String payerName, String payerCpf, String reference, String suffix, String note,
+            OffsetDateTime canceledAt) {
+        Data(String logo, String unitName, String cnpj, String address, String timezone, int number, String code, long amountCents, long feePassedCents,
+                String method, OffsetDateTime paidAt, String studentName, String payerName, String payerCpf, String reference) {
+            this(logo, unitName, cnpj, address, timezone, number, code, amountCents, feePassedCents, method, paidAt, studentName, payerName, payerCpf, reference, "", null, null);
+        }
+
+        /** Issue 104: o número com o sufixo do estorno parcial (153-A); sem sufixo, só o número. */
+        String fullNumber() {
+            return suffix == null || suffix.isEmpty() ? String.valueOf(number) : number + "-" + suffix;
+        }
+    }
 
     static final String NOT_INVOICE = "Este recibo não é nota fiscal.";
     private static final Map<String, String> METHODS = Map.of("CASH", "Dinheiro", "PIX_KEY", "Pix na Chave", "CARD_MACHINE", "Cartão na Maquininha", "TRANSFER", "Transferência",
             "PIX_MP", "Pix", "CREDIT_CARD", "Cartão de Crédito", "DEBIT_CARD", "Cartão de Débito", "BOLETO", "Boleto");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm", Locale.of("pt", "BR"));
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final float LEFT = 50;
     private static final float WIDTH = PDRectangle.A4.getWidth() - 2 * LEFT;
 
@@ -79,12 +91,15 @@ final class ReceiptPdf {
                 if (d.cnpj() != null && !d.cnpj().isBlank()) y = line(out, regular, 10, y, "CNPJ: " + cnpj(d.cnpj()));
                 if (d.address() != null && !d.address().isBlank()) y = line(out, regular, 10, y, d.address());
                 y -= 18;
-                y = line(out, bold, 14, y, "Recibo nº " + d.number());
+                y = line(out, bold, 14, y, "Recibo nº " + d.fullNumber());
+                // Issue 104 (D6): quem guardou o link sabe que este recibo não vale mais.
+                if (d.canceledAt() != null) y = line(out, bold, 12, y, "Recibo cancelado em " + DAY.format(d.canceledAt().atZoneSameInstant(ZoneId.of(d.timezone()))));
                 y -= 8;
                 String payerLine = d.payerCpf() == null ? d.payerName() : d.payerName() + " · CPF " + (fullCpf ? cpf(d.payerCpf()) : maskedCpf(d.payerCpf()));
                 String[][] rows = {{"Pago por", payerLine}, {"Aluno", d.studentName()}, {"Referente a", d.reference()}, {"Valor", money(d.amountCents())},
                     {"Meio", method(d.method())}, {"Data e Hora", when(d.paidAt(), d.timezone())}};
                 for (String[] r : rows) y = line(out, regular, 11, y, r[0] + ": " + r[1]);
+                if (d.note() != null && !d.note().isBlank()) y = line(out, regular, 11, y, "Observação: " + d.note());
                 y -= 18;
                 y = line(out, bold, 11, y, NOT_INVOICE);
                 y = line(out, regular, 10, y, "Código " + d.code() + " · ctcore.com.br/recibo/" + d.code());

@@ -32,7 +32,8 @@ public class PortalFinance {
     public record Open(UUID id, UUID studentId, String studentName, String type, String description, String referenceLabel, LocalDate referenceMonth, LocalDate dueOn,
             String situation, long amountCents, long planCents, long benefitCents, boolean canPay, PortalHome.Ref modality, PortalHome.Ref unit) {}
 
-    public record Receipt(int number, String code) {}
+    /** O recibo vigente do pagamento (issue 104): {@code suffix} vazio no original, A, B, ... depois de cada estorno parcial. */
+    public record Receipt(int number, String code, String suffix) {}
 
     public record History(UUID id, String referenceLabel, LocalDate dueOn, long amountCents, String status, OffsetDateTime paidAt, String method, Receipt receipt) {}
 
@@ -120,14 +121,14 @@ public class PortalFinance {
 
     // D1: só situações finais, para a cobrança nunca aparecer nas duas listas. Meio e data vêm do pagamento (o confirmado primeiro); recibo só da paga.
     private List<History> history(UUID org, UUID student, int year) {
-        return jdbc.sql("select c.id, " + REFERENCE + ", c.due_on, c.amount_cents, c.status, p.paid_at, p.method, r.number, r.code from charge c" + JOIN
+        return jdbc.sql("select c.id, " + REFERENCE + ", c.due_on, c.amount_cents, c.status, p.paid_at, p.method, r.number, r.code, r.suffix from charge c" + JOIN
                 + "left join lateral (select x.id, x.paid_at, x.method from payment x where x.organization_id = c.organization_id and x.charge_id = c.id "
                 + "order by (x.status = 'CONFIRMED') desc, x.paid_at desc limit 1) p on c.status in ('PAID', 'REFUNDED') "
-                + "left join receipt r on r.organization_id = c.organization_id and r.payment_id = p.id and c.status = 'PAID' "
+                + "left join payment_latest_receipt r on r.organization_id = c.organization_id and r.payment_id = p.id and c.status = 'PAID' "
                 + "where c.organization_id = :org and c.student_id = :sid and " + FINAL + " and extract(year from c.due_on) = :year order by c.due_on desc, c.id")
                 .param("org", org).param("sid", student).param("year", year)
                 .query((rs, n) -> new History(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, LocalDate.class), rs.getLong(4), rs.getString(5),
-                        rs.getObject(6, OffsetDateTime.class), rs.getString(7), rs.getString(9) == null ? null : new Receipt(rs.getInt(8), rs.getString(9)))).list();
+                        rs.getObject(6, OffsetDateTime.class), rs.getString(7), rs.getString(9) == null ? null : new Receipt(rs.getInt(8), rs.getString(9), rs.getString(10)))).list();
     }
 
     private List<Integer> years(UUID org, UUID student) {

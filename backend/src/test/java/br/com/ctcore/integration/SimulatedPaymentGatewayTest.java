@@ -114,6 +114,43 @@ class SimulatedPaymentGatewayTest {
         assertThat(gw.createCharge("kpix", 900, PaymentMethod.PIX, "sim-card-4242-z").status()).isEqualTo(PaymentStatus.PENDING);
     }
 
+    @Test
+    @org.junit.jupiter.api.DisplayName("issue 104, CA15: estorno parcial soma o devolvido, só vira REFUNDED no total, não repete pela chave e recusa valor acima do restante")
+    void partialRefundIsIdempotentByKey() {
+        String id = gw.createCharge("kr", 15000, PaymentMethod.PIX).id();
+        assertThatThrownBy(() -> gw.refund(id, 100, "r0")).isInstanceOf(IllegalStateException.class);
+        gw.approve(id);
+        assertThat(gw.refund(id, 5000, "r1").status()).isEqualTo(PaymentStatus.APPROVED);
+        assertThat(gw.refund(id, 5000, "r1").status()).isEqualTo(PaymentStatus.APPROVED);
+        assertThat(gw.refundedCents(id)).isEqualTo(5000);
+        assertThatThrownBy(() -> gw.refund(id, 10001, "r2")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> gw.refund(id, 0, "r3")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> gw.refund(id, 1, " ")).isInstanceOf(IllegalArgumentException.class);
+        String other = gw.createCharge("kr2", 100, PaymentMethod.PIX).id();
+        gw.approve(other);
+        assertThatThrownBy(() -> gw.refund(other, 1, "r1")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(gw.refund(id, 10000, "r4").status()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(gw.refundedCents(id)).isEqualTo(15000);
+        assertThat(gw.consult(id).status()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThatThrownBy(() -> gw.refund(id, 1, "r5")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> gw.refundedCents("nope")).isInstanceOf(NoSuchElementException.class);
+    }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("issue 104, CA15: contestação só sai de DISPUTED, para CHARGED_BACK (quem pagou ganha) ou de volta a APPROVED")
+    void resolveDispute() {
+        String lost = pending();
+        assertThatThrownBy(() -> gw.resolveDispute(lost, true)).isInstanceOf(IllegalStateException.class);
+        gw.approve(lost);
+        gw.dispute(lost);
+        assertThat(gw.resolveDispute(lost, true).status()).isEqualTo(PaymentStatus.CHARGED_BACK);
+        assertThatThrownBy(() -> gw.resolveDispute(lost, false)).isInstanceOf(IllegalStateException.class);
+        String won = pending();
+        gw.approve(won);
+        gw.dispute(won);
+        assertThat(gw.resolveDispute(won, false).status()).isEqualTo(PaymentStatus.APPROVED);
+    }
+
     private String pending() {
         return gw.createCharge(java.util.UUID.randomUUID().toString(), 100, PaymentMethod.PIX).id();
     }

@@ -12,7 +12,8 @@ export type NotificationType =
   | "SUBSCRIPTION_OVERDUE"
   | "PORTAL_REQUEST"
   | "PAYMENT_PROOF"
-  | "PAYMENT_REFUSED";
+  | "PAYMENT_REFUSED"
+  | "PAYMENT_DISPUTED";
 export interface AppNotification {
   id: string;
   type: NotificationType;

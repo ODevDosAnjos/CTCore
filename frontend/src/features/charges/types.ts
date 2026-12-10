@@ -54,7 +54,27 @@ export interface ChargePayment {
   registeredBy: { id: string; name: string | null } | null;
   observation: string | null;
   status: "CONFIRMED" | "REFUNDED";
-  receipt: { number: number; code: string } | null;
+  /** Recibo vigente (RF-PAG-08): sufixo A, B… depois de cada estorno parcial; `canceled` no estorno total. */
+  receipt: { number: number; code: string; suffix: string; canceled: boolean } | null;
+  /** Soma dos estornos deste pagamento (o líquido é amountCents menos isto). */
+  refundedCents: number;
+}
+// Espelha os itens de `ChargeDetail.refunds` (RF-PAG-08): estornos em ordem; `CHARGEBACK` vem do banco, sem motivo nem pessoa.
+export interface ChargeRefund {
+  amountCents: number;
+  kind: "TOTAL" | "PARTIAL";
+  origin: "MANAGEMENT" | "CHARGEBACK";
+  reason: string | null;
+  reasonText: string | null;
+  refundedAt: string;
+  refundedBy: { id: string; name: string | null } | null;
+}
+export interface RefundInput {
+  key: string;
+  kind: "TOTAL" | "PARTIAL";
+  amountCents: number;
+  reason?: string;
+  reasonText?: string;
 }
 export interface ChargeReminder {
   kind: "SCHEDULED" | "BLOCK_WARNING" | "MANUAL";
@@ -86,6 +106,7 @@ export interface ChargeDetail {
   renegotiatedBy: { id: string; name: string | null } | null;
   renegotiatedAt: string | null;
   payments: ChargePayment[];
+  refunds: ChargeRefund[];
   reminders: ChargeReminder[];
   actions: { cancel: boolean; renegotiate: boolean; registerPayment: boolean; sendReminder: boolean; refund: boolean };
 }
@@ -165,6 +186,8 @@ export interface DailyReceipts {
     registeredBy: DailyReceiptsPerson | null;
     amountCents: number;
     receiptNumber: number;
+    /** Sufixo do recibo vigente (RF-PAG-08); vazio no original. */
+    receiptSuffix: string;
   }[];
 }
 

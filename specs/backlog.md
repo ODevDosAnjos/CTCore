@@ -329,7 +329,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 100 | RF-PAG-04 · Pagamento por cartão | issue #100 | Sprint 11 | — | agente | feito |
 | 882 | Técnica · EnrollmentIT falha no verify do CI: linha em account_link sobra dos StaffUsers*IT | issue #882 | Sprint 11 | — | agente | feito |
 | 102 | RF-PAG-06 · Pagamento confirmado e recibo | issue #102 | Sprint 11 | — | agente | feito |
-| 104 | RF-PAG-08 · Estorno total ou parcial | issue #104 | Sprint 11 | — | agente | a fazer |
+| 104 | RF-PAG-08 · Estorno total ou parcial | issue #104 | Sprint 11 | — | agente | feito |
 | 105 | RF-GRA-01 · Operação › Graduações (lista) | issue #105 | Sprint 12 | — | agente | a fazer |
 | 106 | RF-GRA-02 · Registrar graduação | issue #106 | Sprint 12 | — | agente | a fazer |
 | 107 | RF-GRA-03 · Graduar vários alunos | issue #107 | Sprint 12 | — | agente | a fazer |

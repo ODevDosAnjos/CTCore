@@ -61,7 +61,7 @@ const finance = (over: Partial<PortalFinanceData> = {}): PortalFinanceData => ({
     charge({ id: "c4", referenceLabel: "Seminário", situation: "DUE_SOON", amountCents: 4000, planCents: 4000, benefitCents: 0, unit: norte }),
   ],
   history: [
-    { id: "h1", referenceLabel: "Jiu-Jitsu · 03/2026", dueOn: "2026-03-05", amountCents: 12000, status: "PAID", paidAt: "2026-03-04T15:00:00Z", method: "PIX_KEY", receipt: { number: 7, code: "RC-7" } },
+    { id: "h1", referenceLabel: "Jiu-Jitsu · 03/2026", dueOn: "2026-03-05", amountCents: 12000, status: "PAID", paidAt: "2026-03-04T15:00:00Z", method: "PIX_KEY", receipt: { number: 7, code: "RC-7", suffix: "" } },
     { id: "h2", referenceLabel: "Jiu-Jitsu · 02/2026", dueOn: "2026-02-05", amountCents: 12000, status: "CANCELED", paidAt: null, method: null, receipt: null },
   ],
   ...over,
@@ -304,7 +304,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
   });
 
   const reducedHistory = [
-    { id: "h1", referenceLabel: "Muay Thai · jul/2026", dueOn: "2026-07-10", amountCents: 16560, status: "PAID" as const, paidAt: "2026-07-15T15:00:00Z", method: "PIX_KEY" as const, receipt: { number: 7, code: "RC-7" } },
+    { id: "h1", referenceLabel: "Muay Thai · jul/2026", dueOn: "2026-07-10", amountCents: 16560, status: "PAID" as const, paidAt: "2026-07-15T15:00:00Z", method: "PIX_KEY" as const, receipt: { number: 7, code: "RC-7", suffix: "" } },
     { id: "h2", referenceLabel: "Muay Thai · jun/2026", dueOn: "2026-06-10", amountCents: 16000, status: "CANCELED" as const, paidAt: null, method: null, receipt: null },
   ];
 
@@ -411,7 +411,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
   it("CA13 (issue 98): ?cobranca= paga mostra o recibo; desconhecida mostra não encontrada", async () => {
     serve(finance());
     server.use(
-      http.get("/api/v1/portal/charges/h1", () => HttpResponse.json({ id: "h1", studentId: "s1", status: "PAID", canPay: false, receipt: { number: 7, code: "RC-7" } })),
+      http.get("/api/v1/portal/charges/h1", () => HttpResponse.json({ id: "h1", studentId: "s1", status: "PAID", canPay: false, receipt: { number: 7, code: "RC-7", suffix: "" } })),
       http.get("/api/v1/portal/charges/zz", () => HttpResponse.json({ code: "NOT_FOUND", message: "x", changed: false, fields: [], traceId: "t" }, { status: 404 })),
     );
     const paid = setup("/portal/financeiro?cobranca=h1");

@@ -1446,7 +1446,7 @@ paths:
       description: |
         Os campos da linha de `GET /charges` (`charge`, com a situação calculada) mais tolerância, composição (plano, benefício e valor final, em centavos),
         pagador (aluno ou responsável financeiro), cobrança de origem, as parcelas que a substituíram, motivo, quem cancelou e quando, pagamentos (com recibo),
-        `reminders` (histórico de lembretes, o mais recente primeiro) e `actions` (`cancel`, `renegotiate`, `registerPayment` e `sendReminder` são verdadeiros só na cobrança em aberto; `refund` fica `false` até o item que o entrega).
+        `reminders` (histórico de lembretes, o mais recente primeiro) e `actions` (`cancel`, `renegotiate`, `registerPayment` e `sendReminder` são verdadeiros só na cobrança em aberto; `refund` só na cobrança paga, RF-PAG-08). Cada pagamento traz o recibo vigente (o de maior sufixo; `canceled` quando um estorno total ou a contestação o cancelou) e `refundedCents`; `refunds` lista os estornos, do mais antigo ao mais novo.
         Professor, Aluno e Responsável: 403. Cobrança inexistente, de outra organização ou de unidade fora do alcance: 404. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -1480,6 +1480,34 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /charges/{id}/refund:
+    post:
+      summary: Estorno total ou parcial do pagamento da cobrança paga (RF-PAG-08). Coordenador e Administrador da unidade.
+      description: |
+        `key` (uuid do cliente) é o id do estorno e a chave no provedor: repetir o mesmo pedido devolve o painel sem estornar de novo; a mesma chave em outra
+        cobrança dá 409. `kind` TOTAL ou PARTIAL; `amountCents` é obrigatório nos dois: no total tem de ser o líquido do momento (pago menos o já estornado;
+        senão 409), no parcial de 1 centavo até o líquido menos 1 (senão 400). `reason` da lista de estornar (STUDENT_REQUEST, DUPLICATE_PAYMENT, WRONG_VALUE,
+        AGREEMENT, SERVICE_NOT_PROVIDED ou OTHER) e `reasonText` como no cancelamento. Pagamento online é devolvido no provedor antes de gravar (desligado ou
+        falhando: 503 `PAYMENT_UNAVAILABLE` e nada é gravado); Pix na chave, dinheiro, maquininha e transferência são devolvidos por fora e só registrados
+        (RN-PAG-15). Total: pagamento e cobrança `REFUNDED` e o recibo vigente cancelado. Parcial: cobrança e pagamento continuam pagos, o recibo vigente é
+        cancelado e nasce outro com o mesmo número, o próximo sufixo (A, B, ...), o valor líquido e a observação do estorno. Cobrança fora de `PAID`: 409.
+        Professor, Aluno e Responsável: 403. Outra organização ou unidade fora do alcance: 404. Grava `payment.refunded` na auditoria.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ChargeRefundInput' } } }
+      responses:
+        '200':
+          description: O painel atualizado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ChargeDetail' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { description: '`PAYMENT_UNAVAILABLE`: o provedor de pagamento está desligado ou não respondeu; nada foi gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /charges/renegotiate:
     post:
       summary: Renegocia cobranças em aberto do mesmo aluno em parcelas mensais (RN-COB-09). Coordenador e Administrador da unidade.
@@ -5225,7 +5253,7 @@ components:
         reaccept: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]
@@ -5339,14 +5367,18 @@ components:
         receiptEmail: { type: string, enum: [SENT, NO_ADDRESS, NOT_REQUESTED, FAILED], description: 'SENT: mensagem entregue ou guardada; NO_ADDRESS: pagador sem e-mail; NOT_REQUESTED: sendReceipt falso; FAILED: o envio não saiu (nova tentativa automática).' }
     PublicReceipt:
       type: object
-      required: [unit, number, reference, amountCents, paidAt, payerInitials]
+      required: [unit, number, suffix, reference, amountCents, paidAt, payerInitials, note, canceled, canceledAt]
       properties:
         unit: { type: string }
         number: { type: integer, minimum: 1 }
+        suffix: { type: string, pattern: '^[A-Z]?$', description: 'Vazio no original; A, B e assim por diante no recibo emitido por estorno parcial (RF-PAG-08).' }
         reference: { type: string, description: '"Jiu-Jitsu · nov/2026" na mensalidade; a descrição nos demais tipos.' }
-        amountCents: { type: integer, format: int64 }
+        amountCents: { type: integer, format: int64, description: 'No recibo com sufixo, o valor líquido depois do estorno.' }
         paidAt: { type: string, format: date-time }
         payerInitials: { type: string, example: M. S. }
+        note: { type: string, nullable: true, description: 'Observação do recibo com sufixo ("Estorno parcial de R$ 50,00 em 08/12/2026"); sem o motivo.' }
+        canceled: { type: boolean, description: Um estorno cancelou este recibo; ele não vale mais. }
+        canceledAt: { type: string, format: date-time, nullable: true }
     OneOffInput:
       type: object
       required: [unitId, description, amountCents, dueOn]
@@ -5451,7 +5483,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, paidAt, student, reference, method, registeredBy, amountCents, receiptNumber]
+            required: [id, paidAt, student, reference, method, registeredBy, amountCents, receiptNumber, receiptSuffix]
             properties:
               id: { type: string, format: uuid }
               paidAt: { type: string, format: date-time }
@@ -5461,6 +5493,7 @@ components:
               registeredBy: { allOf: [{ $ref: '#/components/schemas/DailyReceiptsPerson' }], nullable: true }
               amountCents: { type: integer, format: int64 }
               receiptNumber: { type: integer }
+              receiptSuffix: { type: string, pattern: '^[A-Z]?$', description: 'Do recibo vigente (issue 104); amountCents segue o pago, sem descontar estornos.' }
     TeacherRow:
       type: object
       description: Cada item de `modalities` traz as cores do nível (RN-PRO-03), nulas sem nível.
@@ -6727,6 +6760,15 @@ components:
       properties:
         reason: { type: string, enum: [ENTERED_BY_MISTAKE, NOT_OWED, AGREEMENT, DUPLICATE, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`, sem espaços nas pontas; ignorado nos demais." }
+    ChargeRefundInput:
+      type: object
+      required: [key, kind, amountCents, reason]
+      properties:
+        key: { type: string, format: uuid, description: Id do estorno e chave de idempotência; gerada ao abrir a janela e reaproveitada nas tentativas. }
+        kind: { type: string, enum: [TOTAL, PARTIAL] }
+        amountCents: { type: integer, format: int64, minimum: 1, description: "No total, o líquido do momento; no parcial, até o líquido menos 1 centavo." }
+        reason: { type: string, enum: [STUDENT_REQUEST, DUPLICATE_PAYMENT, WRONG_VALUE, AGREEMENT, SERVICE_NOT_PROVIDED, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`, sem espaços nas pontas; ignorado nos demais." }
     ChargeRenegotiateInput:
       type: object
       required: [chargeIds, firstDueOn, installments, reason]
@@ -6948,7 +6990,7 @@ components:
               result: { type: string, enum: [SENT, NO_ADDRESS, EMAIL_PROBLEM, NOT_OPEN, RECENT] }
     ChargeDetail:
       type: object
-      required: [charge, createdOn, toleranceDays, composition, payer, origin, replacedBy, reason, reasonText, canceledAt, canceledBy, renegotiatedBy, renegotiatedAt, payments, reminders, actions]
+      required: [charge, createdOn, toleranceDays, composition, payer, origin, replacedBy, reason, reasonText, canceledAt, canceledBy, renegotiatedBy, renegotiatedAt, payments, refunds, reminders, actions]
       properties:
         charge: { $ref: '#/components/schemas/ChargeRow' }
         createdOn: { type: string, format: date, description: "Data em que a cobrança foi gerada, no fuso da unidade." }
@@ -6982,7 +7024,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, amountCents, method, origin, paidAt, registeredBy, observation, status, receipt]
+            required: [id, amountCents, method, origin, paidAt, registeredBy, observation, status, receipt, refundedCents]
             properties:
               id: { type: string, format: uuid }
               amountCents: { type: integer, format: int64 }
@@ -6992,7 +7034,31 @@ components:
               registeredBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
               observation: { type: string, nullable: true }
               status: { type: string, enum: [CONFIRMED, REFUNDED] }
-              receipt: { type: object, nullable: true, required: [number, code], properties: { number: { type: integer }, code: { type: string } } }
+              receipt:
+                type: object
+                nullable: true
+                description: O recibo vigente (o de maior sufixo). `canceled` quando um estorno total ou a contestação perdida o cancelou.
+                required: [number, code, suffix, canceled]
+                properties:
+                  number: { type: integer }
+                  code: { type: string }
+                  suffix: { type: string, pattern: '^[A-Z]?$', description: 'Vazio no recibo original; A, B e assim por diante a cada estorno parcial.' }
+                  canceled: { type: boolean }
+              refundedCents: { type: integer, format: int64, minimum: 0, description: Soma dos estornos do pagamento. }
+        refunds:
+          type: array
+          description: Os estornos da cobrança, do mais antigo ao mais novo (RF-PAG-08).
+          items:
+            type: object
+            required: [amountCents, kind, origin, reason, reasonText, refundedAt, refundedBy]
+            properties:
+              amountCents: { type: integer, format: int64, minimum: 1 }
+              kind: { type: string, enum: [TOTAL, PARTIAL] }
+              origin: { type: string, enum: [MANAGEMENT, CHARGEBACK], description: 'CHARGEBACK: contestação no cartão decidida a favor de quem pagou (RN-PAG-16), feita pelo sistema, sem motivo nem pessoa.' }
+              reason: { type: string, nullable: true }
+              reasonText: { type: string, nullable: true }
+              refundedAt: { type: string, format: date-time }
+              refundedBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
         reminders: { type: array, items: { $ref: '#/components/schemas/ChargeReminder' }, description: "Histórico de lembretes, o mais recente primeiro." }
         actions:
           type: object
@@ -7554,10 +7620,11 @@ components:
               receipt:
                 nullable: true
                 type: object
-                required: [number, code]
+                required: [number, code, suffix]
                 properties:
                   number: { type: integer }
                   code: { type: string }
+                  suffix: { type: string, pattern: '^[A-Z]?$', description: 'Recibo vigente: vazio no original; A, B e assim por diante depois de cada estorno parcial (issue 104).' }
     UnitContact:
       type: object
       description: 'Contato da unidade (nunca o da pessoa), para o portal quando a chave Pix não pode ser entregue (RN-PAG-17a).'
@@ -7634,12 +7701,13 @@ components:
           description: 'RF-PAG-06: recibo de cada cobrança baixada por esta tentativa, na ordem da referência. Vazia fora da tentativa aprovada; na duplicidade, a cobrança já paga por outro meio não aparece.'
           items:
             type: object
-            required: [chargeId, reference, number, code]
+            required: [chargeId, reference, number, code, suffix]
             properties:
               chargeId: { type: string, format: uuid }
               reference: { type: string }
               number: { type: integer }
               code: { type: string }
+              suffix: { type: string, pattern: '^[A-Z]?$', description: 'Recibo vigente: vazio no original; A, B e assim por diante depois de cada estorno parcial (issue 104).' }
     PortalChargeLink:
       type: object
       required: [id, studentId, status, canPay, receipt]
@@ -7648,7 +7716,14 @@ components:
         studentId: { type: string, format: uuid }
         status: { type: string, enum: [OPEN, IN_REVIEW, PAID, CLOSED] }
         canPay: { type: boolean }
-        receipt: { type: object, nullable: true, required: [number, code], properties: { number: { type: integer }, code: { type: string } } }
+        receipt:
+          type: object
+          nullable: true
+          required: [number, code, suffix]
+          properties:
+            number: { type: integer }
+            code: { type: string }
+            suffix: { type: string, pattern: '^[A-Z]?$', description: 'Recibo vigente: vazio no original; A, B e assim por diante depois de cada estorno parcial (issue 104).' }
     PortalCard:
       type: object
       required: [organization, student, students, status, today, generatedAt, timezone, modalities, memberSince]

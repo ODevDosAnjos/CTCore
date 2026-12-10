@@ -25,8 +25,11 @@ class ChargeController {
 
     private final OneOffCharges oneOff;
     private final OverdueCharges overdue;
+    private final br.com.ctcore.payment.Refunds refunds;
 
-    ChargeController(MonthlyGeneration generation, Charges charges, ChargeActions actions, OneOffCharges oneOff, OverdueCharges overdue) {
+    ChargeController(MonthlyGeneration generation, Charges charges, ChargeActions actions, OneOffCharges oneOff, OverdueCharges overdue,
+            br.com.ctcore.payment.Refunds refunds) {
+        this.refunds = refunds;
         this.overdue = overdue;
         this.oneOff = oneOff;
         this.actions = actions;
@@ -70,6 +73,14 @@ class ChargeController {
     @PostMapping("/api/v1/charges/{id}/cancel")
     ChargeActions.Detail cancel(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody CancelInput input, HttpServletRequest request) {
         return actions.cancel(who, id, input.reason(), input.reasonText(), request.getRemoteAddr());
+    }
+
+    /** RF-PAG-08 (issue 104): estorno total ou parcial do pagamento da cobrança paga; devolve o painel. A mesma chave repetida não estorna de novo. */
+    @PostMapping("/api/v1/charges/{id}/refund")
+    ChargeActions.Detail refund(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody br.com.ctcore.payment.Refunds.Input input,
+            HttpServletRequest request) {
+        refunds.refund(who, id, input, request.getRemoteAddr());
+        return actions.detail(who, id);
     }
 
     @PostMapping("/api/v1/charges/renegotiate")

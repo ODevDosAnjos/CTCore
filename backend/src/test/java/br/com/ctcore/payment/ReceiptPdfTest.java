@@ -57,6 +57,20 @@ class ReceiptPdfTest {
     }
 
     @Test
+    @DisplayName("issue 104, CA10: recibo de estorno parcial traz o número com sufixo, o valor líquido e a observação; o cancelado diz desde quando, no fuso da unidade")
+    void refunded() throws Exception {
+        var a = new ReceiptPdf.Data(null, "Academia Centro", null, null, "America/Sao_Paulo", 153, "ABCDEFGHJKLMNPQR", 10000, 0, "PIX_MP", PAID, "Ana", "Ana", null, "Kimono",
+                "A", "Estorno parcial de R$ 50,00 em 08/12/2026", null);
+        assertThat(text(render(a, null))).contains("Recibo nº 153-A", "Valor: R$ 100,00", "Observação: Estorno parcial de R$ 50,00 em 08/12/2026")
+                .doesNotContain("cancelado");
+        assertThat(a.fullNumber()).isEqualTo("153-A");
+        var canceled = new ReceiptPdf.Data(null, "Academia Centro", null, null, "America/Sao_Paulo", 153, "ABCDEFGHJKLMNPQR", 15000, 0, "CASH", PAID, "Ana", "Ana", null,
+                "Kimono", "", null, OffsetDateTime.parse("2026-12-09T01:30:00Z"));
+        assertThat(text(render(canceled, null))).contains("Recibo nº 153 ", "Recibo cancelado em 08/12/2026").doesNotContain("Observação");
+        assertThat(canceled.fullNumber()).isEqualTo("153");
+    }
+
+    @Test
     @DisplayName("CA6: responsável financeiro aparece como pagador e o aluno à parte; avulsa mostra a descrição; sem CNPJ, sem CPF e sem logo o PDF sai sem essas linhas")
     void guardianAndBlanks() throws Exception {
         String t = text(render(data(null, null, "Ana Lima", "98765432100", "Pedro Lima", "Kimono"), null));

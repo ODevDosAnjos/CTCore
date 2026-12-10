@@ -18,7 +18,9 @@ public enum NotificationType {
     /** RF-COB-05: comprovante de Pix para conferir; não é urgente (RN-NOT-02), sem e-mail na hora. */
     PAYMENT_PROOF(Audience.UNIT_ADMINS, false),
     /** RN-PAG-13: tentativa de pagamento online recusada pelo provedor; a cobrança segue em aberto. O texto de tela é do front. */
-    PAYMENT_REFUSED(Audience.UNIT_ADMINS, false);
+    PAYMENT_REFUSED(Audience.UNIT_ADMINS, false),
+    /** RN-PAG-16 (issue 104, D8): contestação no cartão; vai para os Administradores da unidade e os Coordenadores, sem e-mail na hora. O texto de tela é do front. */
+    PAYMENT_DISPUTED(Audience.UNIT_MANAGERS, false);
 
     public enum Audience { UNIT_ADMINS, COORDINATORS, UNIT_MANAGERS }
 

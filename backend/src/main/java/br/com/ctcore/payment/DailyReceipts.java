@@ -26,7 +26,9 @@ import org.springframework.stereotype.Service;
 public class DailyReceipts {
     public record Person(UUID id, String name) {}
 
-    public record Line(UUID id, OffsetDateTime paidAt, Person student, String reference, String method, Person registeredBy, long amountCents, int receiptNumber) {}
+    /** {@code receiptNumber} e {@code receiptSuffix}: o recibo vigente do pagamento (issue 104); o valor é o pago, sem descontar estornos (D13). */
+    public record Line(UUID id, OffsetDateTime paidAt, Person student, String reference, String method, Person registeredBy, long amountCents, int receiptNumber,
+            String receiptSuffix) {}
 
     public record ByMethod(String method, int count, long totalCents, long feePassedCents) {}
 
@@ -76,17 +78,17 @@ public class DailyReceipts {
                     + "case when c.type = 'MONTHLY' and c.reference_month is not null "
                     + "then m.name || ' · ' || (array['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'])[extract(month from c.reference_month)::int] "
                     + "|| '/' || extract(year from c.reference_month)::int else coalesce(c.description, '') end, "
-                    + "p.method, a.id, coalesce(nullif(btrim(a.name), ''), a.email), p.amount_cents, r.number, p.fee_passed_cents "
+                    + "p.method, a.id, coalesce(nullif(btrim(a.name), ''), a.email), p.amount_cents, r.number, p.fee_passed_cents, r.suffix "
                     + "from payment p join charge c on c.id = p.charge_id and c.organization_id = p.organization_id "
                     + "join student s on s.id = p.student_id and s.organization_id = p.organization_id "
-                    + "join receipt r on r.payment_id = p.id left join enrollment_modality em on em.id = c.enrollment_modality_id "
+                    + "join payment_latest_receipt r on r.payment_id = p.id left join enrollment_modality em on em.id = c.enrollment_modality_id "
                     + "left join modality m on m.id = em.modality_id left join account a on a.id = p.registered_by_account_id "
                     + "where p.organization_id = :org and p.unit_id = :unit and p.status = 'CONFIRMED' and (p.paid_at at time zone :zone)::date = :day "
                     + "order by p.paid_at desc, p.id desc")
                     .param("org", who.organizationId()).param("unit", unitId).param("zone", zone).param("day", day)
                     .query((rs, n) -> new Row(new Line(rs.getObject(1, UUID.class), rs.getObject(2, OffsetDateTime.class),
                             new Person(rs.getObject(3, UUID.class), rs.getString(4)), rs.getString(5), rs.getString(6),
-                            rs.getObject(7, UUID.class) == null ? null : new Person(rs.getObject(7, UUID.class), rs.getString(8)), rs.getLong(9), rs.getInt(10)), rs.getLong(11)))
+                            rs.getObject(7, UUID.class) == null ? null : new Person(rs.getObject(7, UUID.class), rs.getString(8)), rs.getLong(9), rs.getInt(10), rs.getString(12)), rs.getLong(11)))
                     .list();
             List<Line> lines = rows.stream().map(Row::line).toList();
             Map<String, long[]> methods = new LinkedHashMap<>();

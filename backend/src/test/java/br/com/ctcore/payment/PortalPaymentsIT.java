@@ -170,6 +170,16 @@ class PortalPaymentsIT extends PortalPaymentBase {
         return code;
     }
 
+    /** Issue 104: estorno parcial direto no banco; o recibo {@code code} fica cancelado e nasce o A (código terminado em Z, fora do hexadecimal). Devolve o código do A. */
+    private String partial(String code) {
+        String a = code.substring(0, 15) + "Z";
+        adminJdbc().update("insert into receipt (id, organization_id, payment_id, unit_id, number, code, suffix, amount_cents, note) select ?, organization_id, payment_id, unit_id, number, ?, 'A', 100, 'n' from receipt where code = ?", UUID.randomUUID(), a, code);
+        adminJdbc().update("insert into payment_refund (id, organization_id, payment_id, charge_id, unit_id, amount_cents, kind, origin, reason_code, refunded_at, canceled_receipt_id, new_receipt_id) "
+                + "select ?, r.organization_id, r.payment_id, p.charge_id, r.unit_id, 1, 'PARTIAL', 'MANAGEMENT', 'STUDENT_REQUEST', now(), r.id, (select id from receipt where code = ?) "
+                + "from receipt r join payment p on p.id = r.payment_id where r.code = ?", UUID.randomUUID(), a, code);
+        return a;
+    }
+
     @Test
     @DisplayName("CA9: situação pelo link: aberta (canPay só para quem paga), em conferência, paga com recibo e encerrada")
     void link() throws Exception {
@@ -193,6 +203,13 @@ class PortalPaymentsIT extends PortalPaymentBase {
         assertThat(paid.get("canPay").asBoolean()).isFalse();
         assertThat(paid.get("receipt").get("code").asText()).isEqualTo(code);
         assertThat(paid.get("receipt").get("number").asInt()).isEqualTo(7);
+        assertThat(paid.get("receipt").get("suffix").asText()).isEmpty();
+        // Issue 104 (CA11): depois do estorno parcial o link traz o recibo vigente, 7-A.
+        String a = partial(code);
+        JsonNode refunded = json(link(f.who(), f.b()));
+        assertThat(refunded.get("receipt").get("code").asText()).isEqualTo(a);
+        assertThat(refunded.get("receipt").get("suffix").asText()).isEqualTo("A");
+        assertThat(refunded.get("receipt").get("number").asInt()).isEqualTo(7);
 
         String[][] cases = {{"IN_REVIEW", "IN_REVIEW"}, {"CANCELED", "CLOSED"}, {"RENEGOTIATED", "CLOSED"}, {"REFUNDED", "CLOSED"}};
         for (String[] c : cases) {

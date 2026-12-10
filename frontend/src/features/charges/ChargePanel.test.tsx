@@ -27,12 +27,12 @@ const row = (over: Partial<ChargeRow> = {}): ChargeRow => ({
 const detail = (over: Partial<ChargeDetail> = {}): ChargeDetail => ({
   charge: row(), createdOn: "2026-02-20", toleranceDays: 5,
   composition: { plan: { id: "p1", name: "Plano Mensal" }, planCents: 15000, benefitType: "PERCENT", benefitCents: 3000, amountCents: 12000 },
-  payer: { id: "s1", name: "Ana Souza", kind: "STUDENT", email: "ana@example.test" }, origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, renegotiatedBy: null, renegotiatedAt: null, payments: [], reminders: [],
+  payer: { id: "s1", name: "Ana Souza", kind: "STUDENT", email: "ana@example.test" }, origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, renegotiatedBy: null, renegotiatedAt: null, payments: [], refunds: [], reminders: [],
   actions: { cancel: true, renegotiate: true, registerPayment: false, sendReminder: false, refund: false }, ...over,
 });
 const paidDetail = detail({
   charge: row({ status: "PAID", payment: { method: "CASH", paidAt: "2026-03-04T15:00:00Z", amountCents: 12000 } }),
-  payments: [{ id: "p1", amountCents: 12000, method: "CASH", origin: "MANAGEMENT", paidAt: "2026-03-04T15:00:00Z", registeredBy: { id: "a", name: "Bia Admin" }, observation: "No balcão", status: "CONFIRMED", receipt: { number: 7, code: "ABC123" } }],
+  payments: [{ id: "p1", amountCents: 12000, method: "CASH", origin: "MANAGEMENT", paidAt: "2026-03-04T15:00:00Z", registeredBy: { id: "a", name: "Bia Admin" }, observation: "No balcão", status: "CONFIRMED", receipt: { number: 7, code: "ABC123", suffix: "", canceled: false }, refundedCents: 0 }],
   actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false },
 });
 
@@ -238,6 +238,34 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(line.getByRole("button", { name: /^Nº 0007$/i })).toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: /^Cancelar Cobrança$/i })).toBeNull();
     expect(within(panel).queryByRole("button", { name: /^Renegociar$/i })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /^Estornar$/i })).toBeNull();
+  });
+
+  it("RF-PAG-08 CA1: paga com estorno liberado mostra Estornar, que abre a janela", async () => {
+    setup({ detail: () => HttpResponse.json({ ...paidDetail, actions: { ...paidDetail.actions, refund: true } }) });
+    const panel = await openPanel();
+    await userEvent.setup().click(await within(panel).findByRole("button", { name: /^Estornar$/i }));
+    expect(await screen.findByRole("dialog", { name: "Estornar" })).toBeInTheDocument();
+  });
+
+  it("RF-PAG-08 CA12: os estornos entram no histórico e o recibo traz sufixo e Cancelado", async () => {
+    const refunded = {
+      ...paidDetail,
+      charge: row({ status: "REFUNDED" }),
+      payments: [{ ...paidDetail.payments[0], status: "REFUNDED" as const, refundedCents: 12000, receipt: { number: 153, code: "ABC123", suffix: "A", canceled: true } }],
+      refunds: [
+        { amountCents: 5000, kind: "PARTIAL" as const, origin: "MANAGEMENT" as const, reason: "STUDENT_REQUEST", reasonText: null, refundedAt: "2026-03-06T15:00:00Z", refundedBy: { id: "a", name: "Bia Admin" } },
+        { amountCents: 7000, kind: "TOTAL" as const, origin: "MANAGEMENT" as const, reason: "OTHER", reasonText: "Mudou de cidade", refundedAt: "2026-03-07T15:00:00Z", refundedBy: { id: "a", name: "Bia Admin" } },
+      ],
+    };
+    setup({ detail: () => HttpResponse.json(refunded) });
+    const again = await openPanel();
+    expect(await within(again).findByText("Estorno parcial de R$ 50,00 por Bia Admin em 06/03/2026 12h00 · motivo: Pedido do Aluno")).toBeInTheDocument();
+    expect(within(again).getByText("Estorno total de R$ 70,00 por Bia Admin em 07/03/2026 12h00 · motivo: Mudou de cidade")).toBeInTheDocument();
+    const line = within(within(again).getByRole("row", { name: /Dinheiro/ }));
+    expect(line.getByRole("button", { name: /^Nº 0153-A$/i })).toBeInTheDocument();
+    expect(line.getByText("Cancelado")).toBeInTheDocument();
+    expect(within(again).queryByRole("button", { name: /^Estornar$/i })).toBeNull();
   });
 
   it("CA2: mostra a origem da parcela e as cobranças que substituíram a original, com o motivo e quem cancelou", async () => {

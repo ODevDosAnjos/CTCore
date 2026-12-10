@@ -24,8 +24,18 @@ public interface PaymentGateway {
     PaymentCharge approve(String id);
     PaymentCharge refuse(String id);
     PaymentCharge expire(String id);
+    /** Estorno feito no provedor, fora do sistema (o aviso vira alerta de divergência). */
     PaymentCharge refund(String id);
     PaymentCharge dispute(String id);
+
+    /**
+     * RN-PAG-14 (issue 104): devolve {@code amountCents} da cobrança aprovada, no todo ou em parte. Idempotente pela chave: a mesma chave não devolve de novo e
+     * devolve o estado atual. Só fica REFUNDED quando o devolvido soma o valor da cobrança. Valor acima do que resta: IllegalArgumentException.
+     */
+    PaymentCharge refund(String id, long amountCents, String idempotencyKey);
+
+    /** RN-PAG-16: decide a contestação; {@code payerWins} leva a CHARGED_BACK, senão volta a APPROVED. Só sai de DISPUTED. */
+    PaymentCharge resolveDispute(String id, boolean payerWins);
 
     /** Liga a conta de recebimento da unidade (RN-PAG-01) e devolve a referência dela, que nunca sai do servidor. Cada chamada devolve uma referência nova. */
     String connectAccount(java.util.UUID unitId);

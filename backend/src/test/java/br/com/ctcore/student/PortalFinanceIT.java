@@ -148,6 +148,16 @@ class PortalFinanceIT extends PortalTermBase {
         assertThat(one.get("selectedStudentId").asText()).isEqualTo(b.toString());
     }
 
+    /** Issue 104: estorno parcial direto no banco; o recibo {@code code} fica cancelado e nasce o A (código terminado em Z, fora do hexadecimal). Devolve o código do A. */
+    private String partial(String code) {
+        String a = code.substring(0, 15) + "Z";
+        adminJdbc().update("insert into receipt (id, organization_id, payment_id, unit_id, number, code, suffix, amount_cents, note) select ?, organization_id, payment_id, unit_id, number, ?, 'A', 100, 'n' from receipt where code = ?", UUID.randomUUID(), a, code);
+        adminJdbc().update("insert into payment_refund (id, organization_id, payment_id, charge_id, unit_id, amount_cents, kind, origin, reason_code, refunded_at, canceled_receipt_id, new_receipt_id) "
+                + "select ?, r.organization_id, r.payment_id, p.charge_id, r.unit_id, 1, 'PARTIAL', 'MANAGEMENT', 'STUDENT_REQUEST', now(), r.id, (select id from receipt where code = ?) "
+                + "from receipt r join payment p on p.id = r.payment_id where r.code = ?", UUID.randomUUID(), a, code);
+        return a;
+    }
+
     @Test
     @DisplayName("CA3: histórico por ano só com as situações finais, meio e data nas pagas, recibo na paga, years; ano inválido 400")
     void history() throws Exception {
@@ -174,6 +184,7 @@ class PortalFinanceIT extends PortalTermBase {
         assertThat(paidRow.get("method").asText()).isEqualTo("CASH");
         assertThat(paidRow.get("paidAt").asText()).startsWith(year + "-01-12T15:00");
         assertThat(paidRow.get("receipt").get("number").asInt()).isEqualTo(2);
+        assertThat(paidRow.get("receipt").get("suffix").asText()).isEmpty();
         assertThat(def.get("history").get(1).get("method").isNull()).isTrue();
         assertThat(def.get("history").get(1).get("receipt").isNull()).isTrue();
         assertThat(def.get("open")).hasSize(1);
@@ -183,6 +194,12 @@ class PortalFinanceIT extends PortalTermBase {
         assertThat(ids(old.get("history"))).containsExactly(paid25.toString());
         assertThat(old.get("history").get(0).get("receipt").get("code").asText()).isEqualTo(code25);
         assertThat(old.get("history").get(0).get("method").asText()).isEqualTo("PIX_KEY");
+        // Issue 104 (CA11): depois do estorno parcial, uma linha só, com o recibo vigente (sufixo A).
+        String a = partial(code25);
+        JsonNode after = finance(t, acc, Role.STUDENT, "?year=2025");
+        assertThat(after.get("history")).hasSize(1);
+        assertThat(after.get("history").get(0).get("receipt").get("code").asText()).isEqualTo(a);
+        assertThat(after.get("history").get(0).get("receipt").get("suffix").asText()).isEqualTo("A");
 
         assertThat(get(portal(t, acc, Role.STUDENT), "/finance?year=1999").getStatus()).isEqualTo(400);
         assertThat(get(portal(t, acc, Role.STUDENT), "/finance?year=abc").getStatus()).isEqualTo(400);

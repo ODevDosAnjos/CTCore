@@ -1342,10 +1342,22 @@ const mockProofs = new Map<string, string>();
 const mockStartedUnits: { studentId: string; unitId: string; feeCents: number; feeExemptReason: string | null; secondDueOn: string }[] = [];
 // RN-COB-12, RN-MAT-05 (#71): cobranças, pagamentos e recibos em memória (o simulado paga só no balcão, uma cobrança por vez).
 // RF-COB-02 (#73): cancelar e renegociar acrescentam as situações CANCELED e RENEGOTIATED, a parcela (INSTALLMENT) e os campos do painel.
-export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
+export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED" | "REFUNDED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
 let mockCharges: MockCharge[] = [];
-export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; feeCents?: number; observation?: string | null; by?: { id: string; name: string } };
+// RF-PAG-08 (issue 104): um MockReceipt por pagamento; `code`, `suffix` e `note` são do recibo vigente e `canceled` guarda os recibos que os estornos parciais cancelaram.
+export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } };
+export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; feeCents?: number; observation?: string | null; by?: { id: string; name: string }; suffix?: string; note?: string; refunds?: MockRefund[]; canceled?: { code: string; suffix: string; amountCents: number; note?: string; canceledAt: string }[] };
 let mockReceipts: MockReceipt[] = [];
+const refundedOf = (r: MockReceipt) => (r.refunds ?? []).reduce((t, f) => t + f.amountCents, 0);
+const totalRefund = (r: MockReceipt) => r.refunds?.find((f) => f.kind === "TOTAL");
+// Recibo pelo código: o vigente ou um que o estorno cancelou (continua abrindo, com "cancelado").
+const receiptByCode = (code: string) => {
+  const r = mockReceipts.find((x) => x.code === code || x.canceled?.some((o) => o.code === code));
+  if (!r) return null;
+  const old = r.canceled?.find((o) => o.code === code);
+  if (old) return { r, suffix: old.suffix, amountCents: old.amountCents, note: old.note ?? null, canceledAt: old.canceledAt as string | null };
+  return { r, suffix: r.suffix ?? "", amountCents: r.amountCents - refundedOf(r) + (totalRefund(r)?.amountCents ?? 0), note: r.note ?? null, canceledAt: totalRefund(r)?.refundedAt ?? null };
+};
 // RF-COB-06 (#79): histórico de lembretes por cobrança, em memória; só o envio manual por e-mail existe no simulado.
 export type MockReminder = { chargeId: string; kind: "MANUAL"; channel: "EMAIL"; status: "SENT" | "SKIPPED"; reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | null; createdAt: string; sentBy: { id: string; name: string | null } };
 let mockReminders: MockReminder[] = [];
@@ -1393,9 +1405,13 @@ const chargeDetail = (c: MockCharge) => {
     reason: c.reason ?? null, reasonText: c.reasonText ?? null, canceledAt: c.canceledAt ?? null, canceledBy: c.canceledAt ? { id: session.account.id, name: session.account.name } : null,
     renegotiatedBy: c.renegotiatedBy ?? null, renegotiatedAt: c.renegotiatedAt ?? null,
     payments: receipt
-      ? [{ id: receipt.code, amountCents: receipt.amountCents, method: receipt.method ?? "CASH", origin: "MANAGEMENT", paidAt: receipt.paidAt, registeredBy: { id: session.account.id, name: session.account.name }, observation: receipt.observation ?? null, status: "CONFIRMED", receipt: { number: receipt.number, code: receipt.code } }]
+      ? [{
+          id: receipt.canceled?.[0]?.code ?? receipt.code, amountCents: receipt.amountCents, method: receipt.method ?? "CASH", origin: "MANAGEMENT", paidAt: receipt.paidAt, registeredBy: { id: session.account.id, name: session.account.name },
+          observation: receipt.observation ?? null, status: c.status === "REFUNDED" ? "REFUNDED" : "CONFIRMED", receipt: { number: receipt.number, code: receipt.code, suffix: receipt.suffix ?? "", canceled: !!totalRefund(receipt) }, refundedCents: refundedOf(receipt),
+        }]
       : [],
-    reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, sendReminder: open, refund: false },
+    refunds: (receipt?.refunds ?? []).map((f) => ({ amountCents: f.amountCents, kind: f.kind, origin: "MANAGEMENT", reason: f.reason, reasonText: f.reasonText, refundedAt: f.refundedAt, refundedBy: f.by })),
+    reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, sendReminder: open, refund: c.status === "PAID" },
   };
 };
 const cancelMock = (c: MockCharge, body: { reason?: unknown; reasonText?: unknown }) => {
@@ -1413,7 +1429,7 @@ const addDays = (day: string, n: number) => isoDay(new Date(Date.parse(`${day}T0
 // RF-COB-01 (R2, D1, D2): situação calculada na leitura; o simulado só grava aberta e paga, então as demais situações não aparecem aqui.
 const chargeSituation = (c: MockCharge, today: string) => {
   const limit = addDays(c.dueOn, c.toleranceDays);
-  if (c.status === "CANCELED" || c.status === "RENEGOTIATED" || c.status === "IN_REVIEW") return c.status;
+  if (c.status === "CANCELED" || c.status === "RENEGOTIATED" || c.status === "IN_REVIEW" || c.status === "REFUNDED") return c.status;
   if (c.status === "PAID") {
     const paidAt = mockReceipts.find((r) => r.chargeId === c.id)?.paidAt ?? `${today}T00:00:00Z`;
     return paidAt.slice(0, 10) > limit ? "PAID_LATE" : "PAID";
@@ -1966,7 +1982,7 @@ const financeHistory = (studentId: string, year: number) => {
     id: `00000000-0000-0000-0000-0000${String(y).slice(-2)}00000${n}${studentId.slice(-1)}`,
     referenceLabel: `Mensalidade · 0${n}/${y}`, dueOn: `${y}-0${n}-05`, amountCents, status,
     paidAt: status === "PAID" ? `${y}-0${n}-04T15:00:00Z` : null, method: status === "PAID" ? "PIX_KEY" : null,
-    receipt: status === "PAID" ? { number: 100 * (y % 100) + n, code: `RC-MOCK-${y}-${n}` } : null,
+    receipt: status === "PAID" ? { number: 100 * (y % 100) + n, code: `RC-MOCK-${y}-${n}`, suffix: "" } : null,
   });
   const all = [row(3, cy, "PAID", 12000), row(2, cy, "PAID", 12000), row(1, cy - 1, "PAID", 11000), row(2, cy - 1, "CANCELED", 11000)];
   return all.filter((r) => r.dueOn.startsWith(String(year)));
@@ -2067,7 +2083,7 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown; method?: unknown; car
     paidAt: status === "APPROVED" ? new Date(Date.now()).toISOString() : null,
     timezone: status === "APPROVED" ? unitDetail(charges[0].unitId).timezone : null,
     // Recibo simulado de cada cobrança, na ordem da seleção; o código RC-MOCK- abre o PDF do portal.
-    receipts: status === "APPROVED" ? charges.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${b.id}-${i + 1}` })) : [],
+    receipts: status === "APPROVED" ? charges.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${b.id}-${i + 1}`, suffix: "" })) : [],
   };
   portalAttempts.set(b.id, started);
   return HttpResponse.json(started, { status: 201 });
@@ -2095,7 +2111,7 @@ const portalChargeLink = (id: string) => {
   const c = mockCharges.find((x) => x.id === id && portalMine().some((s) => s.id === x.studentId));
   if (!c) return error(404, "NOT_FOUND", "Não encontrado.");
   const r = mockReceipts.find((x) => x.chargeId === id);
-  return HttpResponse.json({ id, studentId: c.studentId, status: c.status === "PAID" ? "PAID" : "CLOSED", canPay: false, receipt: c.status === "PAID" && r ? { number: r.number, code: r.code } : null });
+  return HttpResponse.json({ id, studentId: c.studentId, status: c.status === "PAID" ? "PAID" : "CLOSED", canPay: false, receipt: c.status === "PAID" && r ? { number: r.number, code: r.code, suffix: r.suffix ?? "" } : null });
 };
 // RN-PAG-17a: sem conexão e com a chave 17a desligada o portal recebe o contato da unidade, nunca a chave, e o envio de comprovante é recusado.
 const pixAvailable = (unitId: string) => unitDetail(unitId).settings.paymentAccount === "CONNECTED" || unitDetail(unitId).settings.pixKeyFallbackEnabled;
@@ -5251,6 +5267,40 @@ export const routes: Route[] = [
     },
   },
   {
+    // RF-PAG-08 (issue 104): estorno total ou parcial da cobrança paga, com as validações do servidor; a mesma `key` devolve o painel sem novo estorno.
+    method: "post",
+    path: "/charges/{id}/refund",
+    resolver: async ({ request, params }) => {
+      const c = chargeFor(params.id as string);
+      if (c instanceof Response) return c;
+      const b = ((await request.json().catch(() => ({}))) as { key?: string; kind?: string; amountCents?: number; reason?: string; reasonText?: string }) ?? {};
+      if (!/^[0-9a-f-]{36}$/i.test(b.key ?? "")) return studentBad("key", "obrigatório");
+      if (b.kind !== "TOTAL" && b.kind !== "PARTIAL") return studentBad("kind", "TOTAL ou PARTIAL");
+      if (!Number.isInteger(b.amountCents) || b.amountCents! <= 0) return studentBad("amountCents", "maior que zero");
+      const bad = reasonCheck("REFUND", b.reason, b.reasonText);
+      if (bad) return studentBad(bad.field, bad.message);
+      const used = mockReceipts.find((r) => r.refunds?.some((f) => f.key === b.key));
+      if (used) return used.chargeId === c.id ? HttpResponse.json(chargeDetail(c)) : conflict();
+      const r = mockReceipts.find((x) => x.chargeId === c.id);
+      if (c.status !== "PAID" || !r) return conflict();
+      const net = r.amountCents - refundedOf(r);
+      if (b.kind === "TOTAL" && b.amountCents !== net) return conflict();
+      if (b.kind === "PARTIAL" && b.amountCents! >= net) return studentBad("amountCents", "menor que o valor líquido");
+      const now = new Date().toISOString();
+      const why = reasonStored(b.reason, b.reasonText);
+      r.refunds = [...(r.refunds ?? []), { key: b.key!, kind: b.kind, amountCents: b.amountCents!, reason: why.reason, reasonText: why.reasonText, refundedAt: now, by: { id: session.account.id, name: session.account.name } }];
+      if (b.kind === "TOTAL") c.status = "REFUNDED";
+      else {
+        r.canceled = [...(r.canceled ?? []), { code: r.code, suffix: r.suffix ?? "", amountCents: net, note: r.note, canceledAt: now }];
+        r.code = crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase();
+        r.suffix = String.fromCharCode(65 + r.canceled.length - 1);
+        const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(b.amountCents! / 100);
+        r.note = `Estorno parcial de ${money} em ${new Date(now).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`;
+      }
+      return HttpResponse.json(chargeDetail(c));
+    },
+  },
+  {
     // RN-COB-09 (#73): renegocia cobranças em aberto do mesmo aluno e unidade em 1 a 6 parcelas mensais; o resto dos centavos vai para a primeira.
     method: "post",
     path: "/charges/renegotiate",
@@ -5302,12 +5352,13 @@ export const routes: Route[] = [
     method: "get",
     path: "/public/receipts/{code}",
     resolver: ({ params }) => {
-      const r = mockReceipts.find((x) => x.code === params.code);
-      if (!r) return error(404, "NOT_FOUND", "Não encontrado.");
+      const found = receiptByCode(params.code as string);
+      if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
+      const { r } = found;
       const c = mockCharges.find((x) => x.id === r.chargeId)!;
       const row = mockEnrollments[c.studentId]?.modalities.find((x) => x.id === c.modalityRowId);
       const reference = c.type === "MONTHLY" ? `${modalityCatalog.find((m) => m.id === row?.modalityId)?.name ?? ""} · ${c.referenceMonth!.slice(5, 7)}/${c.referenceMonth!.slice(0, 4)}` : c.description;
-      return HttpResponse.json({ unit: units.find((u) => u.id === r.unitId)?.name ?? "", number: r.number, reference, amountCents: r.amountCents, paidAt: r.paidAt, payerInitials: initials(r.studentName) });
+      return HttpResponse.json({ unit: units.find((u) => u.id === r.unitId)?.name ?? "", number: r.number, suffix: found.suffix, reference, amountCents: found.amountCents, paidAt: r.paidAt, payerInitials: initials(r.studentName), note: found.note, canceled: found.canceledAt !== null, canceledAt: found.canceledAt });
     },
   },
   {
@@ -5315,7 +5366,7 @@ export const routes: Route[] = [
     method: "get",
     path: "/public/receipts/{code}/pdf",
     resolver: ({ params }) => {
-      if (!mockReceipts.some((x) => x.code === params.code)) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (!receiptByCode(params.code as string)) return error(404, "NOT_FOUND", "Não encontrado.");
       return new HttpResponse("%PDF-1.4\n%%EOF\n", { headers: { "Content-Type": "application/pdf" } });
     },
   },
@@ -5326,7 +5377,7 @@ export const routes: Route[] = [
     resolver: ({ params }) => {
       const denied = studentAccess();
       if (denied) return denied;
-      if (!mockReceipts.some((x) => x.code === params.code)) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (!receiptByCode(params.code as string)) return error(404, "NOT_FOUND", "Não encontrado.");
       return new HttpResponse("%PDF-1.4\n%%EOF\n", { headers: { "Content-Type": "application/pdf" } });
     },
   },
@@ -5392,7 +5443,7 @@ export const routes: Route[] = [
           const c = mockCharges.find((x) => x.id === r.chargeId)!;
           const row = mockEnrollments[c.studentId]?.modalities.find((x) => x.id === c.modalityRowId);
           const reference = c.type === "MONTHLY" ? `${modalityCatalog.find((m) => m.id === row?.modalityId)?.name ?? ""} · ${c.referenceMonth!.slice(5, 7)}/${c.referenceMonth!.slice(0, 4)}` : c.description;
-          return { id: r.code, paidAt: r.paidAt, student: { id: c.studentId, name: r.studentName }, reference, method: r.method ?? "CASH", registeredBy: r.by ?? null, amountCents: r.amountCents, receiptNumber: r.number };
+          return { id: r.code, paidAt: r.paidAt, student: { id: c.studentId, name: r.studentName }, reference, method: r.method ?? "CASH", registeredBy: r.by ?? null, amountCents: r.amountCents, receiptNumber: r.number, receiptSuffix: r.suffix ?? "" };
         });
       const sum = <K,>(key: (p: (typeof payments)[number]) => K, id: (k: K) => string) => {
         const groups = new Map<string, { key: K; count: number; totalCents: number }>();
@@ -5856,7 +5907,7 @@ export const routes: Route[] = [
       const denied = portalAccess();
       if (denied) return denied;
       if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
-      const known = String(params.code).startsWith("RC-MOCK-") || mockReceipts.some((r) => r.code === params.code && portalMine().some((s) => mockCharges.find((c) => c.id === r.chargeId)?.studentId === s.id));
+      const known = String(params.code).startsWith("RC-MOCK-") || mockReceipts.some((r) => r === receiptByCode(params.code as string)?.r && portalMine().some((s) => mockCharges.find((c) => c.id === r.chargeId)?.studentId === s.id));
       if (!known) return error(404, "NOT_FOUND", "Não encontrado.");
       return new HttpResponse("%PDF-1.4\n%%EOF", { headers: { "Content-Type": "application/pdf", "Cache-Control": "private, no-store" } });
     },
