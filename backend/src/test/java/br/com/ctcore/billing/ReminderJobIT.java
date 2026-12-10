@@ -11,6 +11,8 @@ import org.mockito.Mockito;
 
 /** RN-COB-17 a RN-COB-19 (#79): lembretes automáticos, pelo relógio fixo de 2026-10-05 (9h na unidade, que é a hora padrão). */
 class ReminderJobIT extends ReminderBase {
+    @org.springframework.beans.factory.annotation.Autowired br.com.ctcore.integration.Outbox outbox;
+
     @Test
     @DisplayName("CA1, CA24: vence em 3 dias: REMINDER_BEFORE ao aluno e uma linha SCHEDULED; rodar de novo não repete; log sem endereço")
     void before() {
@@ -35,12 +37,19 @@ class ReminderJobIT extends ReminderBase {
         var t = tenant();
         UUID s = adult(t, "rem-dias@example.com");
         UUID due = charge(t, s, "2026-10-05", "OPEN"), three = charge(t, s, "2026-10-02", "OPEN"), ten = charge(t, s, "2026-09-25", "OPEN"), none = charge(t, s, "2026-10-07", "OPEN");
+        outbox.clear();
         assertThat(job().runOnce()).isEqualTo(3);
         assertThat(mails("rem-dias%")).extracting(m -> m.get("template")).containsExactlyInAnyOrder("REMINDER_DUE", "REMINDER_OVERDUE", "REMINDER_OVERDUE");
         assertThat(history(due)).hasSize(1);
         assertThat(history(three)).singleElement().satisfies(h -> assertThat(h).containsEntry("offset_days", 3));
         assertThat(history(ten)).singleElement().satisfies(h -> assertThat(h).containsEntry("offset_days", 10));
         assertThat(history(none)).isEmpty();
+        // RN-COB-21 (issue 98, CA8): no dia e depois do vencimento, o botão "Pagar agora" leva à cobrança no portal.
+        var contents = outbox.list().stream().filter(m -> m.recipient().equals("rem-dias@example.com")).map(m -> m.content()).toList();
+        for (UUID c : new UUID[] {due, three, ten}) {
+            assertThat(contents).filteredOn(x -> x.contains("https://app.test/portal/financeiro?cobranca=" + c)).singleElement()
+                    .satisfies(x -> assertThat(x).contains("Pagar agora").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
+        }
     }
 
     @Test
@@ -147,7 +156,7 @@ class ReminderJobIT extends ReminderBase {
         UUID bad = charge(t, adult(t, "rem-erro@example.com"), "2026-10-08", "OPEN");
         UUID good = charge(t, adult(t, "rem-boa@example.com"), "2026-10-08", "OPEN");
         var clock = java.time.Clock.fixed(java.time.Instant.parse(NOON), java.time.ZoneOffset.UTC);
-        var real = new ReminderSender(jdbc, email, clock, texts);
+        var real = new ReminderSender(jdbc, email, clock, texts, "https://app.test/");
         var failing = Mockito.spy(real);
         Mockito.doThrow(new IllegalStateException("rem-erro@example.com")).when(failing).send(ArgumentMatchers.any(), ArgumentMatchers.eq(bad),
                 ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(EmailTemplate.class), ArgumentMatchers.any(), ArgumentMatchers.any());

@@ -47,10 +47,10 @@ public class PortalFinance {
     private static final String FINAL = "c.status in ('PAID', 'REFUNDED', 'CANCELED', 'RENEGOTIATED')";
 
     /** Igual à referência do recibo (receipt_pdf_data): mensalidade "Modalidade · mês/ano"; senão a descrição. Alias {@code c} e {@code md}. */
-    private static final String REFERENCE = "(case when c.type = 'MONTHLY' and c.reference_month is not null then md.name || ' · ' || (array['jan','fev','mar','abr','mai','jun',"
+    public static final String REFERENCE = "(case when c.type = 'MONTHLY' and c.reference_month is not null then md.name || ' · ' || (array['jan','fev','mar','abr','mai','jun',"
             + "'jul','ago','set','out','nov','dez'])[extract(month from c.reference_month)::int] || '/' || extract(year from c.reference_month)::int "
             + "else coalesce(c.description, '') end)";
-    private static final String JOIN = " left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id "
+    public static final String JOIN = " left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id "
             + "left join modality md on md.id = em.modality_id ";
 
     private final JdbcClient jdbc;

@@ -32,12 +32,12 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         UUID a = charge(t, "Maria Souza", 10000, "OPEN");
         UUID b = charge(t, "João Lima", 8000, "OPEN");
         UUID key = UUID.randomUUID();
-        var first = attempts.start(t.orgId(), t.unitId(), List.of(a, b), "PIX", key);
+        var first = attempts.start(t.orgId(), t.unitId(), List.of(a, b), "PIX", key, SYSTEM, null);
         assertThat(first.status()).isEqualTo("CREATED");
         assertThat(first.amountCents()).isEqualTo(18000);
         assertThat(first.providerId()).isNotBlank();
         assertThat(count("select count(*) from payment_attempt_charge where attempt_id = ?", key)).isEqualTo(2);
-        assertThat(attempts.start(t.orgId(), t.unitId(), List.of(a, b), "PIX", key)).isEqualTo(first);
+        assertThat(attempts.start(t.orgId(), t.unitId(), List.of(a, b), "PIX", key, SYSTEM, null)).isEqualTo(first);
         assertThat(count("select count(*) from payment_attempt where organization_id = ?", t.orgId())).isEqualTo(1);
         assertThat(gateway.consult(first.providerId()).amountCents()).isEqualTo(18000);
         var audits = adminJdbc().queryForList("select actor_type, after_data::text as after from audit_log where action = 'payment_attempt.created' and entity_id = ?", key.toString());
@@ -57,7 +57,7 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         adminJdbc().update("update unit_settings set online_credit_card_enabled = false, online_debit_card_enabled = false, online_bank_slip_enabled = false where unit_id = ?", t.unitId());
         org.mockito.Mockito.clearInvocations(gateway);
         for (String method : new String[] {"CREDIT_CARD", "DEBIT_CARD", "BOLETO"}) {
-            assertThatThrownBy(() -> attempts.start(t.orgId(), t.unitId(), List.of(a), method, UUID.randomUUID()))
+            assertThatThrownBy(() -> attempts.start(t.orgId(), t.unitId(), List.of(a), method, UUID.randomUUID(), SYSTEM, null))
                     .as(method).isInstanceOfSatisfying(ApiStatusException.class, e -> assertThat(e.code).isEqualTo(ErrorCode.PAYMENT_METHOD_DISABLED));
         }
         verify(gateway, never()).createCharge(any(), org.mockito.ArgumentMatchers.anyLong(), any());
@@ -76,8 +76,8 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         for (String method : new String[] {"CASH", null}) {
             assertThatThrownBy(() -> start(t, method, a)).isInstanceOf(ApiValidationException.class);
         }
-        assertThatThrownBy(() -> attempts.start(t.orgId(), t.unitId(), List.of(), "PIX", UUID.randomUUID())).isInstanceOf(ApiValidationException.class);
-        assertThatThrownBy(() -> attempts.start(t.orgId(), t.unitId(), null, "PIX", UUID.randomUUID())).isInstanceOf(ApiValidationException.class);
+        assertThatThrownBy(() -> attempts.start(t.orgId(), t.unitId(), List.of(), "PIX", UUID.randomUUID(), SYSTEM, null)).isInstanceOf(ApiValidationException.class);
+        assertThatThrownBy(() -> attempts.start(t.orgId(), t.unitId(), null, "PIX", UUID.randomUUID(), SYSTEM, null)).isInstanceOf(ApiValidationException.class);
         assertThatThrownBy(() -> start(t, "PIX", a, a)).isInstanceOf(ApiValidationException.class);
         assertThat(count("select count(*) from payment_attempt")).isZero();
         verify(gateway, never()).createCharge(any(), org.mockito.ArgumentMatchers.anyLong(), any(PaymentMethod.class));
@@ -114,7 +114,7 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
                 br.com.ctcore.billing.BillingFixtures.student(adminJdbc(), t.orgId(), second, "Outra Unidade"), 10000, "OPEN");
         refused(t, ErrorCode.CONFLICT, open, elsewhere);
         refused(t, ErrorCode.NOT_FOUND, open, UUID.randomUUID());
-        assertThatThrownBy(() -> attempts.start(t.orgId(), UUID.randomUUID(), List.of(open), "PIX", UUID.randomUUID()))
+        assertThatThrownBy(() -> attempts.start(t.orgId(), UUID.randomUUID(), List.of(open), "PIX", UUID.randomUUID(), SYSTEM, null))
                 .isInstanceOfSatisfying(ApiStatusException.class, e -> assertThat(e.code).isEqualTo(ErrorCode.NOT_FOUND));
         adminJdbc().update("update unit_settings set payment_account_reference = null where unit_id = ?", t.unitId());
         refused(t, ErrorCode.PAYMENT_ACCOUNT_NOT_CONNECTED, open);

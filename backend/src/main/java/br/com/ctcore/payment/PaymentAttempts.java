@@ -19,7 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
- * RN-PAG-03, RN-PAG-04 (D3, D4): cria a tentativa de pagamento online de uma ou mais cobranças da mesma unidade. Sem rota: quem expõe é o portal (#98 em diante),
+ * RN-PAG-03, RN-PAG-04 (D3, D4): cria a tentativa de pagamento online de uma ou mais cobranças da mesma unidade. Quem expõe é o portal ({@link PortalPayments}),
  * que já conferiu que a pessoa pode pagar aquelas cobranças. A chave de idempotência é o id da tentativa, escolhido por quem chama.
  */
 @Service
@@ -40,7 +40,8 @@ public class PaymentAttempts {
         this.clock = clock;
     }
 
-    public Attempt start(UUID org, UUID unitId, List<UUID> chargeIds, String method, UUID key) {
+    /** {@code actor} e {@code ip}: quem pediu o pagamento, gravados na auditoria da criação. */
+    public Attempt start(UUID org, UUID unitId, List<UUID> chargeIds, String method, UUID key, AuditActor actor, String ip) {
         if (method == null || Arrays.stream(PaymentMethod.values()).noneMatch(m -> m.name().equals(method))) throw new ApiValidationException("method", "valor inválido");
         if (chargeIds == null || chargeIds.isEmpty() || chargeIds.stream().distinct().count() != chargeIds.size()) throw new ApiValidationException("chargeIds", "valor inválido");
         if (!gateway.isEnabled()) throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
@@ -77,9 +78,8 @@ public class PaymentAttempts {
                 jdbc.sql("insert into payment_attempt_charge (organization_id, attempt_id, charge_id, amount_cents) values (:org, :attempt, :charge, :amount)")
                         .param("org", org).param("attempt", key).param("charge", c[3]).param("amount", c[2]).update();
             }
-            // ponytail: ator de sistema; o portal (issue 98), que expõe a rota, passa a informar quem pagou.
-            audit.record(new AuditEntry(new AuditActor(AuditActor.Type.SYSTEM, null, null), "payment_attempt.created", "payment_attempt", key.toString(), unitId,
-                    Map.of(), Map.of("status", "CREATED", "amountCents", total, "method", method), null, null));
+            audit.record(new AuditEntry(actor, "payment_attempt.created", "payment_attempt", key.toString(), unitId,
+                    Map.of(), Map.of("status", "CREATED", "amountCents", total, "method", method), null, ip));
             return new Attempt(key, provider.id(), "CREATED", total, method);
         });
     }

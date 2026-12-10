@@ -33,7 +33,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         adminJdbc().update("insert into receipt_counter (unit_id, organization_id, last_number) values (?, ?, 4)", t.unitId(), t.orgId());
         UUID a = charge(t, "Maria Souza", 10000, "OPEN");
         UUID b = charge(t, "João Lima", 8000, "OPEN");
-        var attempt = attempts.start(t.orgId(), t.unitId(), List.of(a, b), "PIX", UUID.randomUUID());
+        var attempt = attempts.start(t.orgId(), t.unitId(), List.of(a, b), "PIX", UUID.randomUUID(), SYSTEM, null);
         sim().approve(attempt.providerId());
         assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
         assertThat(attemptStatus(attempt.id())).isEqualTo("APPROVED");
