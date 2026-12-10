@@ -167,7 +167,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     }
   });
 
-  it("abertas: marcar duas da mesma unidade soma o total, sem Pagar (RNF-57) e Enviar comprovante abre a janela; o arquivo único é enviado e a lista relida (CA2)", async () => {
+  it("abertas: marcar duas da mesma unidade soma o total, com Pagar R$ X (issue 98) e Enviar comprovante abre a janela; o arquivo único é enviado e a lista relida (CA2)", async () => {
     let reads = 0;
     serve(() => HttpResponse.json((reads++, finance())));
     server.use(http.get("/api/v1/portal/charges/pix-instructions", ({ request }) => (new URL(request.url).searchParams.get("ids") === "c1,c2" ? HttpResponse.json(batch) : HttpResponse.json({}, { status: 404 }))));
@@ -177,7 +177,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     await user.click(open.getByRole("checkbox", { name: "Selecionar Jiu-Jitsu · 10/2026" }));
     await user.click(open.getByRole("checkbox", { name: "Selecionar Kimono" }));
     expect(open.getByRole("status")).toHaveTextContent("2 selecionadas · R$ 120,00");
-    expect(open.queryByRole("button", { name: /^Pagar/ })).not.toBeInTheDocument();
+    expect(open.getByRole("button", { name: /^Pagar R\$\s120,00$/ })).toBeEnabled();
     await user.click(open.getByRole("button", { name: "Enviar Comprovante de Pix" }));
 
     const dialog = within(await screen.findByRole("dialog", { name: "Pix na Chave com Comprovante" }));
@@ -200,6 +200,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     await user.click(open.getByRole("checkbox", { name: "Selecionar Seminário" }));
     expect(open.getByRole("alert")).toHaveTextContent("Escolha cobranças da mesma unidade para pagar juntas.");
     expect(open.getByRole("button", { name: "Enviar Comprovante de Pix" })).toBeDisabled();
+    expect(open.getByRole("button", { name: /^Pagar R\$/ })).toBeDisabled();
     await user.click(open.getByRole("checkbox", { name: "Selecionar Seminário" }));
     expect(open.queryByRole("alert")).not.toBeInTheDocument();
     expect(open.getByRole("button", { name: "Enviar Comprovante de Pix" })).toBeEnabled();
@@ -382,6 +383,44 @@ describe("PortalFinancePage (RF-POR-05)", () => {
       await waitFor(async () => expect(await axeViolations(view.container)).toEqual([]));
       view.unmount();
     }
+  });
+
+  it("CA13 (issue 98): ?cobranca= aberta de quem paga escolhe o aluno dela e abre Pagar; fechar tira ?cobranca=", async () => {
+    const two = [
+      { id: "s1", name: "Ana Souza", photoUrl: null, self: true, openCents: 12000 },
+      { id: "s2", name: "Davi Souza", photoUrl: null, self: false, openCents: 9000 },
+    ];
+    serve(({ request }) => HttpResponse.json(finance({ students: two, selectedStudentId: new URL(request.url).searchParams.get("studentId") ?? "s1" })));
+    server.use(
+      http.get("/api/v1/portal/charges/c9", () => HttpResponse.json({ id: "c9", studentId: "s2", status: "OPEN", canPay: true, receipt: null })),
+      http.get("/api/v1/portal/payments/options", () =>
+        HttpResponse.json({ online: true, unit: centro, totalCents: 9000, methods: ["PIX"], charges: [{ chargeId: "c9", studentId: "s2", studentName: "Davi Souza", referenceLabel: "Judô · 10/2026", dueOn: "2026-10-05", amountCents: 9000 }] }),
+      ),
+    );
+    const user = userEvent.setup();
+    setup("/portal/financeiro?cobranca=c9");
+    const dialog = within(await screen.findByRole("dialog", { name: "Pagar" }));
+    expect(await dialog.findByRole("button", { name: /^Gerar Pix de R\$\s90,00$/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("aluno=s2"));
+    expect(screen.getByTestId("where")).toHaveTextContent("cobranca=c9");
+    await user.click(dialog.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/portal/financeiro?aluno=s2"));
+    expect(screen.getByTestId("where")).not.toHaveTextContent("cobranca");
+  });
+
+  it("CA13 (issue 98): ?cobranca= paga mostra o recibo; desconhecida mostra não encontrada", async () => {
+    serve(finance());
+    server.use(
+      http.get("/api/v1/portal/charges/h1", () => HttpResponse.json({ id: "h1", studentId: "s1", status: "PAID", canPay: false, receipt: { number: 7, code: "RC-7" } })),
+      http.get("/api/v1/portal/charges/zz", () => HttpResponse.json({ code: "NOT_FOUND", message: "x", changed: false, fields: [], traceId: "t" }, { status: 404 })),
+    );
+    const paid = setup("/portal/financeiro?cobranca=h1");
+    const dialog = within(await screen.findByRole("dialog", { name: "Cobrança" }));
+    expect(await dialog.findByText("Cobrança Paga")).toBeInTheDocument();
+    expect(dialog.getByRole("link", { name: "Baixar Recibo" })).toBeInTheDocument();
+    paid.unmount();
+    setup("/portal/financeiro?cobranca=zz");
+    expect(await within(await screen.findByRole("dialog", { name: "Cobrança" })).findByText("Cobrança Não Encontrada")).toBeInTheDocument();
   });
 
   it("CA11: o axe não acusa violação nos dois temas", async () => {

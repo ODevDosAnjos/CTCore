@@ -92,7 +92,7 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
           text={t("pixProof.unavailableText", { unit: state.unit })}
           action={
             <ul aria-label={t("pixProof.contact")} className="flex flex-col gap-1 text-sm">
-              {(["phone", "whatsapp", "email"] as const).map((k) => state.contact?.[k] && <li key={k}>{t(`pixProof.contactLine.${k}`, { value: state.contact[k] })}</li>)}
+              {(["phone", "email"] as const).map((k) => state.contact?.[k] && <li key={k}>{t(`pixProof.contactLine.${k}`, { value: state.contact[k] })}</li>)}
             </ul>
           }
         />

@@ -2006,20 +2006,63 @@ const portalFinance = (url: URL) => {
     history: family ? [] : financeHistory(selected, year),
   });
 };
-// Várias cobranças abertas da mesma unidade, de alunos da conta.
-const financeBatch = (ids: string[]) => {
+// Várias cobranças abertas da mesma unidade, de alunos da conta. `field`: o campo da seleção; `pix`: exige a chave Pix (o pagamento online não exige).
+const financeBatch = (ids: string[], field = "ids", pix = true) => {
   const denied = portalAccess();
   if (denied) return denied;
   if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
-  if (ids.length === 0 || ids.length > 20 || new Set(ids).size !== ids.length) return rule("ids", "de 1 a 20 cobranças, sem repetir");
+  if (ids.length === 0 || ids.length > 20 || new Set(ids).size !== ids.length) return rule(field, "de 1 a 20 cobranças, sem repetir");
   const all = financeOpen();
   const found = ids.map((id) => all.find((c) => c.id === id));
+  // Paga, cancelada ou renegociada sai das abertas, mas ainda é da conta: 409 como no servidor.
+  if (found.some((c, i) => !c && mockCharges.some((x) => x.id === ids[i] && portalMine().some((s) => s.id === x.studentId)))) return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
   if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
   const charges = found as NonNullable<(typeof found)[number]>[];
   if (charges.some((c) => c.status !== "OPEN")) return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
-  if (new Set(charges.map((c) => c.unitId)).size > 1) return rule("ids", "escolha cobranças da mesma unidade");
-  if (!financeKey(charges[0])) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
+  if (new Set(charges.map((c) => c.unitId)).size > 1) return rule(field, "escolha cobranças da mesma unidade");
+  if (pix && !financeKey(charges[0])) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
   return charges;
+};
+// RF-PAG-02, RN-PAG-04a, RN-PAG-17 (issue 98): meios da 1.0 ligados na unidade conectada, nesta ordem; vazio é "pagamento online fora" (o portal cai no Pix na chave).
+const PORTAL_METHODS = [["PIX", "pix"], ["CREDIT_CARD", "creditCard"], ["DEBIT_CARD", "debitCard"]] as const;
+const portalMethods = (unitId: string) => {
+  const s = unitDetail(unitId).settings;
+  return s.paymentAccount === "CONNECTED" ? PORTAL_METHODS.filter(([, k]) => s.onlineMethods[k]).map(([m]) => m) : [];
+};
+// Tentativas criadas pelo portal, pela chave de idempotência (o id escolhido ao abrir a janela).
+const portalAttempts = new Map<string, { id: string; status: "CREATED"; method: string; amountCents: number }>();
+const portalPay = (b: { id?: unknown; chargeIds?: unknown; method?: unknown }) => {
+  const denied = portalAccess();
+  if (denied) return denied;
+  if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
+  if (typeof b.id !== "string" || !/^[0-9a-f-]{36}$/i.test(b.id)) return studentBad("id", "obrigatório");
+  if (!PORTAL_METHODS.some(([m]) => m === b.method)) return studentBad("method", "valor inválido");
+  const charges = financeBatch(Array.isArray(b.chargeIds) ? b.chargeIds.map(String) : [], "chargeIds", false);
+  if (charges instanceof Response) return charges;
+  const known = portalAttempts.get(b.id);
+  if (known) return HttpResponse.json(known, { status: 201 });
+  const s = unitDetail(charges[0].unitId).settings;
+  if (s.paymentAccount !== "CONNECTED") return error(422, "PAYMENT_ACCOUNT_NOT_CONNECTED", "A unidade não está conectada para pagamentos online.");
+  if (!(portalMethods(charges[0].unitId) as string[]).includes(b.method as string)) return error(422, "PAYMENT_METHOD_DISABLED", "Este meio de pagamento está desligado na unidade.");
+  const started = { id: b.id, status: "CREATED" as const, method: b.method as string, amountCents: charges.reduce((n, c) => n + c.amountCents, 0) };
+  portalAttempts.set(b.id, started);
+  return HttpResponse.json(started, { status: 201 });
+};
+// RN-COB-21 (issue 98): situação da cobrança do link do e-mail; o histórico fixo vale como paga, com o recibo dele.
+const portalChargeLink = (id: string) => {
+  const denied = portalNoticeGate();
+  if (denied) return denied;
+  const open = financeOpen().find((c) => c.id === id);
+  if (open) return HttpResponse.json({ id, studentId: open.studentId, status: open.status, canPay: open.status === "OPEN", receipt: null });
+  const cy = new Date().getFullYear();
+  for (const card of homeCards()) {
+    const paid = [cy, cy - 1].flatMap((y) => financeHistory(card.id, y)).find((h) => h.id === id);
+    if (paid) return HttpResponse.json({ id, studentId: card.id, status: paid.status === "PAID" ? "PAID" : "CLOSED", canPay: false, receipt: paid.receipt });
+  }
+  const c = mockCharges.find((x) => x.id === id && portalMine().some((s) => s.id === x.studentId));
+  if (!c) return error(404, "NOT_FOUND", "Não encontrado.");
+  const r = mockReceipts.find((x) => x.chargeId === id);
+  return HttpResponse.json({ id, studentId: c.studentId, status: c.status === "PAID" ? "PAID" : "CLOSED", canPay: false, receipt: c.status === "PAID" && r ? { number: r.number, code: r.code } : null });
 };
 // RN-PAG-17a: sem conexão e com a chave 17a desligada o portal recebe o contato da unidade, nunca a chave, e o envio de comprovante é recusado.
 const pixAvailable = (unitId: string) => unitDetail(unitId).settings.paymentAccount === "CONNECTED" || unitDetail(unitId).settings.pixKeyFallbackEnabled;
@@ -5810,6 +5853,36 @@ export const routes: Route[] = [
       const sent = financeSend([...text.matchAll(/name="chargeIds"\r?\n\r?\n([^\r\n]*)/gi)].map((m) => m[1].trim()), text);
       return sent instanceof Response ? sent : HttpResponse.json(sent, { status: 201 });
     },
+  },
+  {
+    // RF-PAG-02 (issue 98): opções do pagamento online. Total único sem taxa; `online` falso com a unidade não conectada ou sem Pix, crédito e débito ligados.
+    method: "get",
+    path: "/portal/payments/options",
+    resolver: ({ request }) => {
+      const ids = (new URL(request.url).searchParams.get("ids") ?? "").split(",").filter(Boolean);
+      const charges = financeBatch(ids, "ids", false);
+      if (charges instanceof Response) return charges;
+      const methods = portalMethods(charges[0].unitId);
+      return HttpResponse.json({
+        online: methods.length > 0,
+        unit: homeUnit(charges[0].unitId),
+        totalCents: charges.reduce((n, c) => n + c.amountCents, 0),
+        methods,
+        charges: charges.map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.description || "Cobrança", dueOn: c.dueOn, amountCents: c.amountCents })),
+      });
+    },
+  },
+  {
+    // Inicia o pagamento: idempotente pelo `id`; 400 no `id` ou `method`, 422 sem conexão ou com o meio desligado.
+    method: "post",
+    path: "/portal/payments",
+    resolver: async ({ request }) => portalPay(((await request.json().catch(() => ({}))) as Record<string, unknown>) ?? {}),
+  },
+  {
+    // RN-COB-21: link "Pagar agora" dos e-mails. Depois das rotas fixas de /portal/charges, para `{id}` não pegar "pix-instructions".
+    method: "get",
+    path: "/portal/charges/{id}",
+    resolver: ({ params }) => portalChargeLink(String(params.id)),
   },
   {
     // RF-POR-07 (#94): Minhas informações. Mesmas contas do Início; "reduzido@exemplo.com" vem com `reduced` e sem treinos, planos e graduação; gestão 403, `studentId` fora da conta 404.

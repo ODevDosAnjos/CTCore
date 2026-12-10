@@ -4721,7 +4721,6 @@
     "contact": "Contato da unidade",
     "contactLine": {
       "phone": "Telefone: {{value}}",
-      "whatsapp": "WhatsApp: {{value}}",
       "email": "E-mail: {{value}}"
     },
     "noKeyTitle": "Esta unidade não tem chave Pix cadastrada",
@@ -4738,6 +4737,55 @@
       "422": "A unidade não tem chave Pix cadastrada.",
       "generic": "Não foi possível enviar. Nada foi salvo; tente de novo."
     }
+  },
+  "portalPayment": {
+    "title": "Pagar",
+    "loading": "Carregando as opções de pagamento…",
+    "charges": "Cobranças Deste Pagamento",
+    "unit": "Unidade {{unit}}",
+    "total": "Total a pagar",
+    "method": "Meio de pagamento",
+    "methods": {
+      "PIX": "Pix",
+      "CREDIT_CARD": "Cartão de crédito",
+      "DEBIT_CARD": "Cartão de débito"
+    },
+    "processor": "Pagamento processado pelo Mercado Pago",
+    "submit": {
+      "PIX": "Gerar Pix de {{value}}",
+      "CREDIT_CARD": "Pagar {{value}} no cartão",
+      "DEBIT_CARD": "Pagar {{value}} no cartão"
+    },
+    "startedTitle": "Pagamento Iniciado",
+    "startedText": "{{method}} de {{value}}. A confirmação aparece aqui quando o pagamento for aprovado.",
+    "close": "Fechar",
+    "notPayableTitle": "Esta Cobrança Não Está Mais em Aberto",
+    "notPayableText": "Ela foi paga ou está em conferência. A lista do Financeiro foi atualizada.",
+    "badSelectionTitle": "Estas Cobranças Não Podem Ser Pagas Juntas",
+    "badSelectionText": "Escolha até 20 cobranças da mesma unidade, sem repetir.",
+    "notFound": "Cobrança não encontrada",
+    "errors": {
+      "403": "Você não tem permissão para pagar esta cobrança.",
+      "PAYMENT_ACCOUNT_NOT_CONNECTED": "A unidade não está recebendo pagamentos online neste momento. Fale com a academia.",
+      "PAYMENT_METHOD_DISABLED": "Este meio de pagamento foi desligado pela unidade. Escolha outro.",
+      "PAYMENT_UNAVAILABLE": "O pagamento online está fora do ar. Tente de novo em alguns minutos.",
+      "generic": "Não foi possível iniciar o pagamento. Nada foi cobrado; tente de novo."
+    }
+  },
+  "portalChargeLink": {
+    "title": "Cobrança",
+    "paidTitle": "Cobrança Paga",
+    "paidText": "Esta cobrança já foi paga. O recibo nº {{number}} está disponível.",
+    "download": "Baixar Recibo",
+    "reviewTitle": "Cobrança em Conferência",
+    "reviewText": "O comprovante desta cobrança está com a academia para conferência.",
+    "closedTitle": "Cobrança Encerrada",
+    "closedText": "Esta cobrança foi cancelada ou renegociada. As cobranças em aberto estão na lista.",
+    "notPayerTitle": "Pagamento pelo Responsável Financeiro",
+    "notPayerText": "Quem paga esta cobrança é o responsável financeiro do aluno.",
+    "notFoundTitle": "Cobrança Não Encontrada",
+    "notFoundText": "Ela não existe ou não está ligada a esta conta.",
+    "close": "Fechar"
   },
   "portalShell": {
     "logoAlt": "Logo da Organização",
@@ -4941,6 +4989,7 @@
       },
       "dueShort": "vence {{date}}",
       "dueShortPast": "venceu {{date}}",
+      "pay": "Pagar {{value}}",
       "sendProof": "Enviar Comprovante de Pix",
       "select": "Selecionar {{what}}",
       "selected": "{{count}} selecionadas · {{value}}",
