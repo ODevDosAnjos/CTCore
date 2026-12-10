@@ -16,7 +16,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     private final Map<String, String> idByKey = new HashMap<>();
 
     @Override
-    public synchronized PaymentCharge createCharge(String idempotencyKey, long amountCents, PaymentMethod method) {
+    public synchronized PaymentCharge createCharge(String idempotencyKey, long amountCents, PaymentMethod method, String cardToken) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) throw new IllegalArgumentException("idempotencyKey is required");
         if (method == null) throw new IllegalArgumentException("method is required");
         if (amountCents <= 0) throw new IllegalArgumentException("amountCents must be positive");
@@ -28,10 +28,19 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         }
         String id = UUID.randomUUID().toString();
         // issue 99 (D6): lê como QR Code, mas não é um Pix válido em banco nenhum, de propósito; não leva o id do provedor, que não sai para o portal.
-        PaymentCharge c = new PaymentCharge(id, amountCents, PaymentStatus.PENDING, method == PaymentMethod.PIX ? "SIMULADOR-PIX-" + UUID.randomUUID() : null);
+        PaymentCharge c = new PaymentCharge(id, amountCents, cardStatus(method, cardToken), method == PaymentMethod.PIX ? "SIMULADOR-PIX-" + UUID.randomUUID() : null);
         byId.put(c.id(), c);
         idByKey.put(idempotencyKey, c.id());
         return c;
+    }
+
+    /**
+     * Issue 100 (D2): cartão com código responde na hora; o do formulário simulado ({@code sim-card-<4 últimos>-<uuid>}) de final 0002 é recusado, como o
+     * cartão de teste. Sem código (ou no Pix), fica pendente.
+     */
+    private static PaymentStatus cardStatus(PaymentMethod method, String cardToken) {
+        if (cardToken == null || (method != PaymentMethod.CREDIT_CARD && method != PaymentMethod.DEBIT_CARD)) return PaymentStatus.PENDING;
+        return cardToken.startsWith("sim-card-0002-") ? PaymentStatus.REFUSED : PaymentStatus.APPROVED;
     }
 
     @Override public PaymentCharge approve(String id) { return move(id, PaymentStatus.PENDING, PaymentStatus.APPROVED); }

@@ -45,8 +45,15 @@ public class PaymentAttempts {
         this.clock = clock;
     }
 
-    /** {@code actor} e {@code ip}: quem pediu o pagamento, gravados na auditoria da criação. */
     public Attempt start(UUID org, UUID unitId, List<UUID> chargeIds, String method, UUID key, AuditActor actor, String ip) {
+        return start(org, unitId, chargeIds, method, key, actor, ip, null);
+    }
+
+    /**
+     * {@code actor} e {@code ip}: quem pediu o pagamento, gravados na auditoria da criação. {@code cardToken} (RN-PAG-08): código de uso único do cartão,
+     * só repassado ao provedor; nunca gravado, auditado nem registrado.
+     */
+    public Attempt start(UUID org, UUID unitId, List<UUID> chargeIds, String method, UUID key, AuditActor actor, String ip, String cardToken) {
         if (method == null || Arrays.stream(PaymentMethod.values()).noneMatch(m -> m.name().equals(method))) throw new ApiValidationException("method", "valor inválido");
         if (chargeIds == null || chargeIds.isEmpty() || chargeIds.stream().distinct().count() != chargeIds.size()) throw new ApiValidationException("chargeIds", "valor inválido");
         if (!gateway.isEnabled()) throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
@@ -74,7 +81,7 @@ public class PaymentAttempts {
             if (charges.stream().anyMatch(c -> !"OPEN".equals(c[1]))) throw new ApiStatusException(ErrorCode.CHARGE_NOT_PAYABLE);
             long total = charges.stream().mapToLong(c -> (Long) c[2]).sum();
             if (total <= 0) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
-            var provider = gateway.createCharge(key.toString(), total, PaymentMethod.valueOf(method));
+            var provider = gateway.createCharge(key.toString(), total, PaymentMethod.valueOf(method), cardToken);
             OffsetDateTime now = OffsetDateTime.now(clock);
             boolean pix = "PIX".equals(method);
             OffsetDateTime expiresAt = pix ? now.plus(PIX_VALIDITY) : null;

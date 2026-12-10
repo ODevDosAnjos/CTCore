@@ -141,6 +141,56 @@ test.describe("pagamento pelo portal a 360 px", () => {
     });
   }
 
+  // RF-PAG-04, RN-PAG-08 (issue 100): quem paga (no MSW, o responsável financeiro do Filho Dois) paga com cartão; o simulador recusa o final 0002 e aprova os outros.
+  // Os dados do cartão ficam no navegador: nenhuma requisição leva o número digitado.
+  test("@critical Pagamento por cartão: recusado, tentar outro cartão e aprovado", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-12-08T12:00:00Z") });
+    const sent: string[] = [];
+    page.on("request", (r) => sent.push(`${r.url()} ${r.postData() ?? ""}`));
+    await login(page, "familia@exemplo.com");
+    await connectCentro(page);
+    await go(page, `/portal/financeiro?aluno=${CHILD_TWO}`);
+    await expect(page.getByRole("navigation", { name: "Portal" })).toHaveCount(1);
+
+    const open = page.getByRole("region", { name: "Em Aberto" });
+    await open.getByRole("checkbox", { name: /^Selecionar Mensalidade de Judô/ }).check();
+    await open.getByRole("button", { name: /^Pagar R\$/ }).click();
+    const choice = page.getByRole("dialog", { name: "Pagar" });
+    await choice.getByRole("radio", { name: "Cartão de crédito" }).check();
+    await choice.getByRole("button", { name: /^Pagar R\$\s50,00 no cartão$/ }).click();
+
+    const card = page.getByRole("dialog", { name: "Pagar com Cartão" });
+    const fill = async (number: string) => {
+      await card.getByRole("textbox", { name: /^Número do cartão/ }).fill(number);
+      await card.getByRole("textbox", { name: /^Nome impresso no cartão/ }).fill("Fulano de Teste");
+      await card.getByRole("textbox", { name: /^Validade/ }).fill("12/30");
+      await card.getByRole("textbox", { name: /^Código de segurança/ }).fill("123");
+      await card.getByRole("button", { name: /^Pagar R\$\s50,00$/ }).click();
+    };
+    await expect(card.getByText("Pagamento processado pelo Mercado Pago")).toBeVisible();
+    expect(await noOverflow(page)).toBe(true);
+    expect(await violations(page)).toEqual([]);
+
+    await fill("4000 0000 0000 0002");
+    await expect(card.getByText("Cartão Recusado")).toBeVisible();
+    await expect(card.getByText("Nada foi cobrado. A mensalidade continua em aberto.")).toBeVisible();
+    await expect(card.getByText(/^O banco do cartão final 0002 não autorizou\./)).toBeVisible();
+    await expect(card).not.toContainText(/taxa|parcela|boleto|débito automático|whatsapp/i);
+    expect(await noOverflow(page)).toBe(true);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      expect(await violations(page)).toEqual([]);
+    }
+
+    await card.getByRole("button", { name: "Tentar outro cartão" }).click();
+    await expect(card.getByRole("textbox", { name: /^Número do cartão/ })).toHaveValue("");
+    await fill("4242 4242 4242 4242");
+    await expect(card.getByText("Pagamento Confirmado")).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    expect(sent.filter((r) => /4000\s?0000\s?0000\s?0002|4242\s?4242\s?4242\s?4242|Fulano/.test(r))).toEqual([]);
+    expect(sent.some((r) => r.includes("/portal/payments") && r.includes("sim-card-0002-"))).toBe(true);
+  });
+
   test("@critical link do e-mail com sessão: a cobrança aberta abre Pagar com o aluno dela; fechar tira o link do endereço", async ({ page }) => {
     await login(page, "familia@exemplo.com");
     await connectCentro(page);

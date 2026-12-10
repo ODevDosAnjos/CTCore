@@ -4756,8 +4756,6 @@
       "CREDIT_CARD": "Pagar {{value}} no cartão",
       "DEBIT_CARD": "Pagar {{value}} no cartão"
     },
-    "startedTitle": "Pagamento Iniciado",
-    "startedText": "{{method}} de {{value}}. A confirmação aparece aqui quando o pagamento for aprovado.",
     "close": "Fechar",
     "notPayableTitle": "Esta Cobrança Não Está Mais em Aberto",
     "notPayableText": "Ela foi paga ou está em conferência. A lista do Financeiro foi atualizada.",
@@ -4788,6 +4786,36 @@
     "confirmedText": "Recebemos {{value}}. A lista do Financeiro foi atualizada.",
     "renew": "Gerar novo",
     "otherWay": "Pagar de outro jeito",
+    "close": "Fechar"
+  },
+  "portalCardPayment": {
+    "title": "Pagar com Cartão",
+    "total": "Total a pagar",
+    "number": "Número do cartão",
+    "name": "Nome impresso no cartão",
+    "expiry": "Validade (MM/AA)",
+    "cvc": "Código de segurança",
+    "errors": {
+      "number": "Digite de 13 a 19 números.",
+      "name": "Digite o nome impresso no cartão.",
+      "expiry": "Digite a validade no formato MM/AA.",
+      "expired": "Este cartão está vencido.",
+      "cvc": "Digite 3 ou 4 números."
+    },
+    "back": "Voltar",
+    "pay": "Pagar {{value}}",
+    "confirmingTitle": "Confirmando o Pagamento",
+    "confirmingText": "Esta tela confirma sozinha quando o banco responder.",
+    "confirmedTitle": "Pagamento Confirmado",
+    "confirmedText": "Recebemos {{value}}. A lista do Financeiro foi atualizada.",
+    "refusedTitle": "Cartão Recusado",
+    "stillOpen_one": "Nada foi cobrado. A mensalidade continua em aberto.",
+    "stillOpen_other": "Nada foi cobrado. As mensalidades continuam em aberto.",
+    "refusedText": "O banco do cartão final {{last4}} não autorizou. Você pode tentar outro cartão ou pagar com Pix na hora.",
+    "refusedTextNoPix": "O banco do cartão final {{last4}} não autorizou. Você pode tentar outro cartão.",
+    "later": "Pagar depois",
+    "payPix": "Pagar com Pix",
+    "tryAnother": "Tentar outro cartão",
     "close": "Fechar"
   },
   "portalChargeLink": {

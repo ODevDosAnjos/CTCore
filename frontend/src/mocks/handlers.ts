@@ -2034,12 +2034,16 @@ type PortalAttempt = { id: string; status: "CREATED" | "APPROVED" | "REFUSED" | 
 const portalAttempts = new Map<string, PortalAttempt>();
 // RF-PAG-03 (issue 99): no Pix, código do simulador e validade de 30 min do relógio (RN-PAG-06); no cartão, nulos.
 const PIX_VALIDITY_MS = 30 * 60_000;
-const portalPay = (b: { id?: unknown; chargeIds?: unknown; method?: unknown }) => {
+const portalPay = (b: { id?: unknown; chargeIds?: unknown; method?: unknown; cardToken?: unknown }) => {
   const denied = portalAccess();
   if (denied) return denied;
   if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
   if (typeof b.id !== "string" || !/^[0-9a-f-]{36}$/i.test(b.id)) return studentBad("id", "obrigatório");
   if (!PORTAL_METHODS.some(([m]) => m === b.method)) return studentBad("method", "valor inválido");
+  // RF-PAG-04 (issue 100): o cartão exige o código de uso único do formulário (até 200 caracteres); o Pix não leva código.
+  const pix = b.method === "PIX";
+  const badToken = pix ? b.cardToken != null : typeof b.cardToken !== "string" || !b.cardToken.trim() || b.cardToken.length > 200;
+  if (badToken) return studentBad("cardToken", "valor inválido");
   const charges = financeBatch(Array.isArray(b.chargeIds) ? b.chargeIds.map(String) : [], "chargeIds", false);
   if (charges instanceof Response) return charges;
   const known = portalAttempts.get(b.id);
@@ -2047,10 +2051,11 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown; method?: unknown }) =
   const s = unitDetail(charges[0].unitId).settings;
   if (s.paymentAccount !== "CONNECTED") return error(422, "PAYMENT_ACCOUNT_NOT_CONNECTED", "A unidade não está conectada para pagamentos online.");
   if (!(portalMethods(charges[0].unitId) as string[]).includes(b.method as string)) return error(422, "PAYMENT_METHOD_DISABLED", "Este meio de pagamento está desligado na unidade.");
-  const pix = b.method === "PIX";
+  // Simulador (D2): o cartão responde na hora; o de final 0002 é recusado, os outros aprovados.
+  const status = pix ? "CREATED" : String(b.cardToken).startsWith("sim-card-0002-") ? "REFUSED" : "APPROVED";
   const started: PortalAttempt = {
     id: b.id,
-    status: "CREATED",
+    status,
     method: b.method as string,
     amountCents: charges.reduce((n, c) => n + c.amountCents, 0),
     pixCode: pix ? `SIMULADOR-PIX-${b.id}` : null,
@@ -5893,7 +5898,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // Inicia o pagamento: idempotente pelo `id`; 400 no `id` ou `method`, 422 sem conexão ou com o meio desligado.
+    // Inicia o pagamento: idempotente pelo `id`; 400 no `id`, `method` ou `cardToken`, 422 sem conexão ou com o meio desligado.
     method: "post",
     path: "/portal/payments",
     resolver: async ({ request }) => portalPay(((await request.json().catch(() => ({}))) as Record<string, unknown>) ?? {}),

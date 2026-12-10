@@ -3776,6 +3776,10 @@ paths:
         No Pix (RF-PAG-03, RN-PAG-06), `pixCode` traz o código copia e cola do provedor e `expiresAt` o fim da validade, 30 minutos depois da criação da
         tentativa; no cartão, os dois vêm nulos. "Gerar novo" é outro `POST` com um `id` novo e as mesmas cobranças: cria outra tentativa, com código e validade
         novos, e a anterior não muda.
+        No cartão (RF-PAG-04, RN-PAG-08, RN-PAG-10), `cardToken` é obrigatório (ausente, em branco ou com mais de 200 caracteres: 400 em `cardToken`; no Pix, presente: 400
+        em `cardToken`). Os dados do cartão ficam no navegador e só o código de uso único chega ao servidor, que o repassa ao provedor sem guardá-lo. Logo depois
+        de criar a tentativa, o servidor consulta o provedor e aplica a resposta, como no aviso: `status` vem `APPROVED` (cobranças baixadas) ou `REFUSED`
+        (nada muda nas cobranças). Se a consulta falhar, vem `CREATED` e o aviso ou a conciliação resolvem depois.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -7612,6 +7616,7 @@ components:
         id: { type: string, format: uuid, description: 'Chave de idempotência e id da tentativa, gerada pelo portal ao abrir a janela.' }
         chargeIds: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid } }
         method: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD] }
+        cardToken: { type: string, maxLength: 200, description: "Cartão (RN-PAG-08): código de uso único do formulário seguro do provedor, gerado no navegador. Obrigatório em `CREDIT_CARD` e `DEBIT_CARD`, ausente no `PIX`. Nunca é guardado. Número, validade e código de segurança do cartão nunca chegam ao servidor." }
     PaymentStarted:
       type: object
       required: [id, status, method, amountCents, pixCode, expiresAt]

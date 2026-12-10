@@ -57,9 +57,12 @@ export function usePaymentOptions(chargeIds: string[]) {
   return { state, reload: () => setTick((n) => n + 1) };
 }
 
-/** `id`: a chave de idempotência, gerada ao abrir a janela; repetir devolve a mesma tentativa (D2). O corpo não leva valor. */
-export const startPayment = (id: string, chargeIds: string[], method: PaymentMethod) =>
-  api<PaymentStarted>("/portal/payments", { method: "POST", body: { id, chargeIds, method } });
+/**
+ * `id`: a chave de idempotência, gerada ao abrir a janela; repetir devolve a mesma tentativa (D2). O corpo não leva valor. `cardToken` (issue 100, RN-PAG-08):
+ * só o código de uso único do formulário do cartão; número, validade e código de segurança nunca vão ao servidor.
+ */
+export const startPayment = (id: string, chargeIds: string[], method: PaymentMethod, cardToken?: string) =>
+  api<PaymentStarted>("/portal/payments", { method: "POST", body: { id, chargeIds, method, cardToken } });
 
 /** Situação da cobrança do link "Pagar agora" dos e-mails (RN-COB-21). */
 export const usePortalChargeLink = (chargeId: string | null) => useResource<PortalChargeLink>(chargeId ? `/portal/charges/${encodeURIComponent(chargeId)}` : null);

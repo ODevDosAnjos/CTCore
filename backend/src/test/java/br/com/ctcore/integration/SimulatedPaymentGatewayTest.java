@@ -102,6 +102,18 @@ class SimulatedPaymentGatewayTest {
         assertThat(new PaymentCharge("id", 1, PaymentStatus.PENDING).pixCode()).isNull();
     }
 
+    @Test
+    void cardWithTokenAnswersAtOnceAndEndingIn0002IsRefused() {
+        PaymentCharge ok = gw.createCharge("kok", 900, PaymentMethod.CREDIT_CARD, "sim-card-4242-" + java.util.UUID.randomUUID());
+        assertThat(ok.status()).isEqualTo(PaymentStatus.APPROVED);
+        assertThat(gw.consult(ok.id())).isEqualTo(ok);
+        assertThat(gw.createCharge("kok", 900, PaymentMethod.CREDIT_CARD, "sim-card-0002-x")).isEqualTo(ok);
+        assertThat(gw.createCharge("kno", 900, PaymentMethod.DEBIT_CARD, "sim-card-0002-" + java.util.UUID.randomUUID()).status()).isEqualTo(PaymentStatus.REFUSED);
+        assertThat(gw.createCharge("kdeb", 900, PaymentMethod.DEBIT_CARD, "sim-card-1111-y").status()).isEqualTo(PaymentStatus.APPROVED);
+        assertThat(gw.createCharge("kpend", 900, PaymentMethod.CREDIT_CARD).status()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(gw.createCharge("kpix", 900, PaymentMethod.PIX, "sim-card-4242-z").status()).isEqualTo(PaymentStatus.PENDING);
+    }
+
     private String pending() {
         return gw.createCharge(java.util.UUID.randomUUID().toString(), 100, PaymentMethod.PIX).id();
     }

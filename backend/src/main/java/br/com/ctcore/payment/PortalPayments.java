@@ -15,6 +15,8 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -27,6 +29,9 @@ import org.springframework.stereotype.Service;
 public class PortalPayments {
     /** Meios da 1.0 oferecidos no portal, nesta ordem; boleto e débito automático ficam de fora (RNF-57). */
     private static final List<String> METHODS = List.of("PIX", "CREDIT_CARD", "DEBIT_CARD");
+    private static final Logger LOG = LoggerFactory.getLogger(PortalPayments.class);
+    /** RN-PAG-08: tamanho máximo do código de uso único do cartão. */
+    private static final int CARD_TOKEN_MAX = 200;
 
     public record Unit(UUID id, String name) {}
 
@@ -50,13 +55,16 @@ public class PortalPayments {
     private final PortalTerms terms;
     private final PaymentAttempts attempts;
     private final PaymentGateway gateway;
+    private final PaymentConfirmations confirmations;
 
-    public PortalPayments(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PortalTerms terms, PaymentAttempts attempts, PaymentGateway gateway) {
+    public PortalPayments(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PortalTerms terms, PaymentAttempts attempts, PaymentGateway gateway,
+            PaymentConfirmations confirmations) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.terms = terms;
         this.attempts = attempts;
         this.gateway = gateway;
+        this.confirmations = confirmations;
     }
 
     public Options options(AccountPrincipal who, List<UUID> ids) {
@@ -70,15 +78,33 @@ public class PortalPayments {
         });
     }
 
-    /** A tentativa nasce só depois de conferido o pagador de cada cobrança; o valor é sempre recalculado no servidor (o corpo não traz valor). */
-    public Started start(AccountPrincipal who, UUID id, List<UUID> chargeIds, String method, String ip) {
+    /**
+     * A tentativa nasce só depois de conferido o pagador de cada cobrança; o valor é sempre recalculado no servidor (o corpo não traz valor). Cartão (RF-PAG-04,
+     * issue 100, D3 e D4): exige {@code cardToken}, que só vai ao provedor; logo depois de criar, consulta o provedor e aplica a resposta, como o aviso. Se a
+     * consulta falhar, a tentativa fica Criada para o aviso ou a conciliação.
+     */
+    public Started start(AccountPrincipal who, UUID id, List<UUID> chargeIds, String method, String cardToken, String ip) {
         terms.requireAccepted(who);
         if (id == null) throw new ApiValidationException("id", "obrigatório");
         if (method == null || !METHODS.contains(method)) throw new ApiValidationException("method", "valor inválido");
+        boolean card = !"PIX".equals(method);
+        if (card && (cardToken == null || cardToken.isBlank() || cardToken.length() > CARD_TOKEN_MAX)) throw new ApiValidationException("cardToken", "valor inválido");
+        if (!card && cardToken != null) throw new ApiValidationException("cardToken", "só no cartão");
         List<UUID> sorted = PaymentProofs.selection(chargeIds, "chargeIds");
+        // O mesmo id repete a resposta, mesmo com as cobranças já pagas por ele (cartão aprovado na hora).
+        boolean exists = transactions.execute(() -> jdbc.sql("select count(*) > 0 from payment_attempt where id = :id and organization_id = :org")
+                .param("id", id).param("org", who.organizationId()).query(Boolean.class).single());
+        if (exists) return status(who, id);
         UUID unit = transactions.execute(() -> payable(who, sorted, "chargeIds").get(0).unitId());
-        var a = attempts.start(who.organizationId(), unit, sorted, method, id, new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), ip);
-        return Started.of(a);
+        var a = attempts.start(who.organizationId(), unit, sorted, method, id, new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), ip, cardToken);
+        if (!card || !"CREATED".equals(a.status())) return Started.of(a);
+        try {
+            confirmations.apply(who.organizationId(), a.providerId());
+        } catch (RuntimeException e) {
+            // Sem o código do cartão no log (RN-PAG-08).
+            LOG.warn("card payment consult failed org={} attempt={} cause={}", who.organizationId(), a.id(), e.getClass().getSimpleName());
+        }
+        return status(who, id);
     }
 
     /**

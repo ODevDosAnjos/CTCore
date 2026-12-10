@@ -12,7 +12,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-/** RF-PAG-02 (RN-COB-14, RN-PAG-04a, RN-PAG-05, RN-PAG-17) e RN-COB-21: opções, início do pagamento e situação da cobrança pelo portal, com banco real. */
+/** RF-PAG-02 (RN-COB-14, RN-PAG-04a, RN-PAG-05, RN-PAG-17), RF-PAG-04 (issue 100) e RN-COB-21: opções, início do pagamento e situação da cobrança pelo portal, com banco real. */
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 @org.springframework.context.annotation.Import(PaymentOnlineBase.FixedClock.class)
 class PortalPaymentsIT extends PortalPaymentBase {
 
@@ -244,7 +245,7 @@ class PortalPaymentsIT extends PortalPaymentBase {
         Fx f = family("resp@portal.example");
         for (String method : new String[] {"CREDIT_CARD", "DEBIT_CARD"}) {
             UUID id = UUID.randomUUID();
-            var r = pay(f.who(), id, method, f.a());
+            var r = pay(f.who(), id, method, "CREDIT_CARD".equals(method) ? f.a() : f.b());
             assertThat(r.getStatus()).as(method).isEqualTo(201);
             assertThat(json(r).get("pixCode").isNull()).as(method).isTrue();
             assertThat(json(r).get("expiresAt").isNull()).as(method).isTrue();
@@ -283,5 +284,115 @@ class PortalPaymentsIT extends PortalPaymentBase {
         sim().expire(providerId(late));
         assertThat(notice(providerId(late))).isEqualTo(200);
         assertThat(json(status(f.who(), late)).get("status").asText()).isEqualTo("EXPIRED");
+    }
+
+    private int audits(String action, UUID id) {
+        return adminJdbc().queryForObject("select count(*) from audit_log where action = ? and entity_id = ?", Integer.class, action, id.toString());
+    }
+
+    /** RN-PAG-08: o código do cartão não fica em nenhuma coluna da tentativa nem na auditoria. */
+    private void noCardToken(String token) {
+        String prefix = token.substring(0, 14);
+        assertThat(adminJdbc().queryForList("select p::text as row from payment_attempt p", String.class)).isNotEmpty().allSatisfy(r -> assertThat(r).doesNotContain(prefix));
+        assertThat(adminJdbc().queryForList("select a::text as row from audit_log a", String.class)).allSatisfy(r -> assertThat(r).doesNotContain(prefix));
+    }
+
+    @Test
+    @DisplayName("issue 100 CA1, CA5: crédito e débito aprovados respondem APPROVED na hora e baixam as cobranças pelo portal; o mesmo id repete sem outra tentativa, pagamento nem auditoria; o código do cartão não é guardado")
+    void cardApproved() throws Exception {
+        for (String method : new String[] {"CREDIT_CARD", "DEBIT_CARD"}) {
+            Fx f = family(method.toLowerCase() + "@portal.example");
+            UUID id = UUID.randomUUID();
+            var r = pay(f.who(), id, method, APPROVED_CARD, f.a(), f.b());
+            assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+            JsonNode s = json(r);
+            assertThat(s.get("status").asText()).as(method).isEqualTo("APPROVED");
+            assertThat(s.get("amountCents").asLong()).isEqualTo(18000);
+            assertThat(s.get("pixCode").isNull()).isTrue();
+            assertThat(s.get("expiresAt").isNull()).isTrue();
+            for (UUID c : new UUID[] {f.a(), f.b()}) {
+                assertThat(adminJdbc().queryForObject("select status from charge where id = ?", String.class, c)).isEqualTo("PAID");
+                assertThat(adminJdbc().queryForObject("select count(*) from payment where charge_id = ? and origin = 'PORTAL' and method = ?", Integer.class, c, method)).isEqualTo(1);
+            }
+            var created = adminJdbc().queryForMap("select actor_type, actor_id, ip from audit_log where action = 'payment_attempt.created' and entity_id = ?", id.toString());
+            assertThat(created.get("actor_id").toString()).isEqualTo(f.account().toString());
+            assertThat(created.get("ip").toString()).contains("203.0.113.9");
+            assertThat(audits("payment_attempt.approved", id)).isEqualTo(1);
+            int allAudits = adminJdbc().queryForObject("select count(*) from audit_log", Integer.class);
+
+            var again = pay(f.who(), id, method, APPROVED_CARD, f.a(), f.b());
+            assertThat(again.getStatus()).isEqualTo(201);
+            assertThat(json(again).get("status").asText()).isEqualTo("APPROVED");
+            assertThat(attempts()).isEqualTo(1);
+            assertThat(adminJdbc().queryForObject("select count(*) from payment", Integer.class)).isEqualTo(2);
+            assertThat(adminJdbc().queryForObject("select count(*) from audit_log", Integer.class)).isEqualTo(allAudits);
+            noCardToken(APPROVED_CARD);
+            cleanPortalPayments();
+        }
+    }
+
+    @Test
+    @DisplayName("issue 100 CA2, CA5: cartão recusado responde REFUSED, não mexe nas cobranças, audita e avisa só o Administrador da unidade, sem e-mail urgente; o mesmo id não avisa de novo")
+    void cardRefused() throws Exception {
+        Fx f = family("resp@portal.example");
+        var admin = br.com.ctcore.db.PostgresIT.linked(f.t().orgId(), Role.ADMINISTRATOR, "payadm-", f.t().unitId());
+        var teacher = br.com.ctcore.db.PostgresIT.linked(f.t().orgId(), Role.TEACHER, "payteach-", f.t().unitId());
+        UUID id = UUID.randomUUID();
+        var r = pay(f.who(), id, "CREDIT_CARD", REFUSED_CARD, f.a());
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+        assertThat(json(r).get("status").asText()).isEqualTo("REFUSED");
+        assertThat(adminJdbc().queryForObject("select status from charge where id = ?", String.class, f.a())).isEqualTo("OPEN");
+        assertThat(adminJdbc().queryForObject("select count(*) from payment", Integer.class)).isZero();
+        assertThat(audits("payment_attempt.refused", id)).isEqualTo(1);
+        String sql = "select count(*) from notification where link_id = ? and type = 'PAYMENT_REFUSED'";
+        assertThat(adminJdbc().queryForObject(sql, Integer.class, admin.activeLinkId())).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select params::text from notification where link_id = ?", String.class, admin.activeLinkId())).contains("Filho A").contains("10000");
+        assertThat(adminJdbc().queryForObject("select count(*) from notification where link_id = ?", Integer.class, teacher.activeLinkId())).isZero();
+        assertThat(adminJdbc().queryForObject("select count(*) from email_message where template = 'NOTIFICATION_URGENT'", Integer.class)).isZero();
+
+        assertThat(json(pay(f.who(), id, "CREDIT_CARD", REFUSED_CARD, f.a())).get("status").asText()).isEqualTo("REFUSED");
+        assertThat(adminJdbc().queryForObject("select count(*) from notification where type = 'PAYMENT_REFUSED'", Integer.class)).isEqualTo(1);
+        assertThat(attempts()).isEqualTo(1);
+        noCardToken(REFUSED_CARD);
+    }
+
+    @Test
+    @DisplayName("issue 100 CA3: cartão sem código, em branco ou com mais de 200 caracteres, e Pix com código: 400 em cardToken, sem gravar nem chamar o provedor")
+    void cardTokenRequired() throws Exception {
+        Fx f = family("resp@portal.example");
+        Mockito.clearInvocations(gateway);
+        String[][] cases = {{"CREDIT_CARD", null}, {"DEBIT_CARD", null}, {"CREDIT_CARD", " "}, {"DEBIT_CARD", "x".repeat(201)}, {"PIX", APPROVED_CARD}};
+        for (String[] c : cases) {
+            var r = c[1] == null
+                    ? pay(f.who(), "{\"id\":\"" + UUID.randomUUID() + "\",\"chargeIds\":[\"" + f.a() + "\"],\"method\":\"" + c[0] + "\"}")
+                    : pay(f.who(), UUID.randomUUID(), c[0], c[1], f.a());
+            assertThat(r.getStatus()).as(c[0] + " " + c[1]).isEqualTo(400);
+            assertThat(r.getContentAsString()).contains("\"cardToken\"");
+        }
+        noAttempt();
+        Mockito.verify(gateway, Mockito.never()).createCharge(Mockito.any(), Mockito.anyLong(), Mockito.any(), Mockito.any());
+    }
+
+    @Test
+    @DisplayName("issue 100 CA4, CA5: o provedor cria a cobrança e a consulta falha: 201 CREATED, tentativa gravada, log sem o código do cartão; o aviso seguinte resolve")
+    void cardConsultFails(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
+        Fx f = family("resp@portal.example");
+        Mockito.doThrow(new IllegalStateException("provider down")).when(gateway).consult(Mockito.anyString());
+        UUID id = UUID.randomUUID();
+        var r = pay(f.who(), id, "CREDIT_CARD", APPROVED_CARD, f.a());
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+        assertThat(json(r).get("status").asText()).isEqualTo("CREATED");
+        assertThat(attemptState(id)).isEqualTo("CREATED");
+        assertThat(output.getAll()).contains("card payment consult failed").doesNotContain(APPROVED_CARD.substring(0, 14));
+        noCardToken(APPROVED_CARD);
+
+        Mockito.reset(gateway);
+        assertThat(notice(providerId(id))).isEqualTo(200);
+        assertThat(attemptState(id)).isEqualTo("APPROVED");
+        assertThat(adminJdbc().queryForObject("select status from charge where id = ?", String.class, f.a())).isEqualTo("PAID");
+    }
+
+    private String attemptState(UUID id) {
+        return adminJdbc().queryForObject("select status from payment_attempt where id = ?", String.class, id);
     }
 }
