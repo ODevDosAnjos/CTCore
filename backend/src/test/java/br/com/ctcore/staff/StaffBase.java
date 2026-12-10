@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 @AutoConfigureMockMvc
 abstract class StaffBase extends PostgresIT {
     @org.junit.jupiter.api.BeforeEach
+    @org.junit.jupiter.api.AfterEach
     void cleanDatabase() {
         truncateCascade(adminJdbc(), "organization", "account");
     }

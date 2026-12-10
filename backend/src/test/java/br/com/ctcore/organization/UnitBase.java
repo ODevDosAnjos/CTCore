@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -17,6 +18,7 @@ abstract class UnitBase extends OrganizationBase {
 
     /** unit.short_name é único no banco inteiro: cada teste começa limpo, sem depender da ordem das classes. */
     @BeforeEach
+    @AfterEach
     void cleanDatabase() {
         truncateCascade(adminJdbc(), "organization", "account");
     }
