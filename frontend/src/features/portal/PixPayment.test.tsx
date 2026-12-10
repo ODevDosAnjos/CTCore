@@ -131,6 +131,9 @@ describe("PixPayment (RF-PAG-03)", () => {
     expect(dialog.getByRole("link", { name: "Baixar Recibo Nº 12" })).toHaveAttribute("href", "/api/v1/portal/receipts/RC1/pdf");
     expect(dialog.queryByRole("timer")).toBeNull();
     expect(dialog.getAllByRole("button", { name: "Fechar" })).toHaveLength(2);
+    // o aviso de confirmado sai de um efeito, depois do texto; o waitFor não serve (setInterval falso e o efeito não muda o DOM):
+    // espera com setTimeout real, como o polled, antes de contar
+    for (let i = 0; i < 50 && onConfirmed.mock.calls.length === 0; i++) await act(() => new Promise((r) => setTimeout(r, 20)));
     expect(onConfirmed).toHaveBeenCalledTimes(1);
     tick(3 * PAYMENT_POLL_MS);
     expect(polls).toBe(3);

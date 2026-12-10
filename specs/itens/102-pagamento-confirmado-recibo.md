@@ -2,7 +2,7 @@
 
 Origem: issue #102 (Sprint 11 · Pagamentos online, com as alterações de 10/12/2026), `docs/especificacao/11-pagamentos-mercado-pago.md` (RF-PAG-06, RN-PAG-05, RN-PAG-10, RN-PAG-11), `10-cobrancas.md` (RN-COB-16), `08-alunos-e-responsaveis.md` (RN-RSP-02: "o recibo vai para quem pagou"), `13-comunicacao-e-notificacoes.md` (RN-COM-11, RN-COM-13, RN-COM-14), `00-visao-geral.md` (RNF-42, RNF-57) e o canvas `PortalPagamentoOk.dc.html` e `EmailPagamento.dc.html` (só histórico). Branch: `item/102-pagamento-confirmado-recibo`.
 
-Tempos: especificar 4 · construir 27 · verificar 20 (regressão 16) (1 rodada) · entregar 6
+Tempos: especificar 4 · construir 41 (3 rodadas) · verificar 68 (regressão 58) (3 rodadas) · entregar 3
 
 Item feito em duas etapas no mesmo branch e no mesmo PR; cada etapa termina com `lint`, `typecheck` e os testes das suas tarefas verdes, com um commit.
 
@@ -112,6 +112,18 @@ Desvios:
 Referências visuais: `frontend/visual/referencias/portal-pagamento-confirmado-1440-claro.png`, `portal-pagamento-confirmado-1440-escuro.png`, `portal-pagamento-confirmado-390-claro.png`, `portal-pagamento-confirmado-390-escuro.png` (caso novo, conferido a olho: título, valor, meio, data e hora, duas referências, dois recibos e só "Fechar"). Nenhuma outra referência regerada; o container do teste visual não deixou imagem nem container novo.
 Não é do item: nada.
 
+### Correção da entrega
+
+Causa: `teste instável` (corrida no próprio teste, exposta pelo item). CI do PR 881 (run 48615677177, estado e82b0266) vermelho em `frontend` e `backend`.
+- `frontend` (`test:cov`): `PaymentDialog.test.tsx` "CA9 (issue 99): o Pix aprovado mostra Pagamento Confirmado e recarrega o Financeiro" contou `onChanged` (1 em vez de 2) logo depois de o texto aparecer; o aviso sai de um efeito (`PixPayment`, `onConfirmed`), que roda depois da renderização, mais pesada agora com o `PaymentConfirmed`. Mesma causa do desvio já registrado no teste do cartão (issue 100 CA7, CA8). Correção: deixar os efeitos rodarem (`await act(() => new Promise((r) => setTimeout(r, 50)))`, padrão do próprio arquivo) antes de contar; continua exigindo exatamente uma chamada a mais — arquivos: `frontend/src/features/portal/PaymentDialog.test.tsx` — prova: `npx vitest run src/features/portal/PaymentDialog.test.tsx` → 16 passaram, 3 execuções seguidas; `npx vitest run --coverage src/features/portal` (limites zerados só nesta chamada) → 25 arquivos, 293 testes passaram; `npm run lint` e `npm run typecheck` → verdes
+- `backend` (`verify`): `EnrollmentIT` com 10 erros (`delete from account` barrado por `account_link_account_id_fkey`) — não é do item: é a #882, já corrigida na `dev` (0f23fc17) e trazida ao branch pelo merge a4094b24/c095f733; nada a mudar aqui. O CI do PR roda de novo no estado com a correção.
+
+### Correção da rodada 2
+
+Causa: `teste instável` (corrida no próprio teste do item).
+- `PixPayment.test.tsx` "CA9: consulta a cada 5 s; ...": `onConfirmed` era contado logo depois de "Pagamento Confirmado" aparecer, mas o aviso sai de um efeito que roda depois da renderização. O `waitFor` sugerido não serve neste arquivo: o `setInterval` é falso e o efeito não muda o DOM, então o `waitFor` não confere de novo e estoura (testado: 1 falha em 5 execuções). Correção: esperar com `setTimeout` real em `act`, como o `polled` do próprio arquivo (até 50 × 20 ms), até haver a chamada; continua exigindo exatamente uma chamada antes e depois de `tick(3 * PAYMENT_POLL_MS)` — arquivos: `frontend/src/features/portal/PixPayment.test.tsx` — prova: `npx vitest run src/features/portal/PixPayment.test.tsx src/features/portal/CardPayment.test.tsx src/features/portal/PaymentDialog.test.tsx --maxWorkers=2` ×8 → 26 passaram nas 8; `npx vitest run src/features/portal` → 293 passaram; `npm run lint` e `npm run typecheck` → verdes
+- `CardPayment.test.tsx` "CA8" conferido, sem mudança: o `render` e o `rerender` do Testing Library rodam dentro de `act`, que executa os efeitos antes de voltar; a contagem logo depois é determinística (8 de 8 nas execuções acima).
+
 ## Verificação
 
 ### Rodada 1 — OK — 10/12/2026, estado 1fdba470a38eba5edf8dc46280c57cbc70f19955
@@ -145,10 +157,61 @@ Achados:
 
 Instáveis: nenhum.
 
+### Rodada 2 — CORRIGIR_CODIGO — 10/12/2026, estado 4709627b3c74cea507f4d34ea2303332f0ca4ac8
+
+Nova rodada depois da correção da entrega (CI do PR 881). Mudou desde a rodada 1 (estado 1fdba470): `PaymentDialog.test.tsx` (espera os efeitos antes de contar `onChanged`), `specs/backlog.md` (102 "feito") e o merge da `dev` com a #882 (`StaffBase.java`, arquivo do item 882), que não é do item.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA8 | PASSOU | mantido da rodada 1; reconferido: `mvnw test` saída 0 e os 5 IT do item 42 testes, 0 falhas |
+| CA9 | PASSOU | `PaymentConfirmed.test.tsx` e `PaymentDialog.test.tsx` verdes; `PaymentDialog.test.tsx` sozinho 3 de 3 (16 passaram). O teste de CA9 em `PixPayment.test.tsx` é instável (abaixo), mas o critério tem outra evidência |
+| CA10 | PASSOU | mantido da rodada 1 (a mudança é só em teste unitário; e2e não reexecutado nesta rodada) |
+| CA11 | PASSOU | mantido da rodada 1; visual verde também no CI do PR 881 (`visual (1/2)` e `(2/2)` SUCCESS) |
+
+Comandos:
+- `./backend/mvnw -q -f backend/pom.xml test` → saída 0
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=PaymentAttemptsIT,PaymentConfirmationsIT,ReceiptEmailIT,PortalPaymentsIT,PortalPaymentRouteIT -Djacoco.skip=true` → 42 testes, 0 falhas
+- em `frontend/`: `npm run lint`, `npm run typecheck`, `npm run build` → verdes
+- `npx vitest run src/features/portal/PaymentDialog.test.tsx --maxWorkers=2` ×3 → 16 passaram nas 3
+- `npm test` → **vermelho**: 1 falha em 3701 (`PixPayment.test.tsx` "CA9: consulta a cada 5 s; ... avisa o Financeiro uma vez e para de consultar": `expected "vi.fn()" to be called 1 times, but got 0 times`)
+- `npx vitest run src/features/portal/PixPayment.test.tsx --maxWorkers=2` ×3 → passou, falhou (mesma asserção), passou
+- Não reexecutados por já haver achado obrigatório: `npm run e2e -- e2e/portal-pagamento.spec.ts` e o visual das telas do item (rodam na próxima rodada).
+
+Achados:
+- obrigatório, código, `frontend/src/features/portal/PixPayment.test.tsx`, teste "CA9: consulta a cada 5 s; ..." (alterado pelo item), linha `expect(onConfirmed).toHaveBeenCalledTimes(1);` logo depois de `findByText("Pagamento Confirmado")` — esperado: `npm test` verde (regressão local reduzida; AGENTS.md: item não é verificado com a regressão vermelha); observado: o aviso `onConfirmed` sai de um efeito do `PixPayment` (`useEffect` em `phase`, linha 64) que roda depois de o texto aparecer, agora com a renderização mais pesada do `PaymentConfirmed`; a contagem síncrona pega 0. É a mesma corrida já corrigida no `PaymentDialog.test.tsx` (issue 99 CA9 e issue 100 CA7/CA8) e deve derrubar o `test:cov` do CI de novo; evidência: 2 falhas em 4 execuções (1 no `npm test`, 1 em 3 do arquivo sozinho); corrigir: trocar a asserção por `await waitFor(() => expect(onConfirmed).toHaveBeenCalledTimes(1))` (ou deixar os efeitos rodarem como no `PaymentDialog.test.tsx`) antes do `tick(3 * PAYMENT_POLL_MS)`, mantendo a exigência de uma chamada só; conferir o mesmo padrão no `CardPayment.test.tsx` (asserção de `onConfirmed` depois do `rerender`).
+
+Instáveis: `PixPayment.test.tsx` "CA9: consulta a cada 5 s; ..." — 2 falhas em 4 execuções; causa no próprio teste do item (corrida com o efeito), por isso vira achado obrigatório, e não issue técnica.
+
+### Rodada 3 — OK — 10/12/2026, estado bef8fd02af8fd31baedff736ea07cbb005f47361
+
+Nova rodada depois da correção da rodada 2. Mudou desde a rodada 2 (estado 4709627b): só `frontend/src/features/portal/PixPayment.test.tsx` (espera com `setTimeout` real em `act`, até 50 × 20 ms, antes de contar `onConfirmed`; o arquivo falsifica só `setInterval`, `clearInterval` e `Date`, então o `setTimeout` é real, como no `polled`) e este arquivo.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA8 | PASSOU | mantido da rodada 1; reconferido: `mvnw test` saída 0 e os 5 IT do item 42 testes, 0 falhas |
+| CA9 | PASSOU | achado obrigatório da rodada 2 corrigido: `PixPayment.test.tsx`, `CardPayment.test.tsx` e `PaymentDialog.test.tsx` juntos, `--maxWorkers=2`, ×5 → 26 passaram nas 5; `npm test` verde; a asserção continua exigindo exatamente uma chamada antes e depois de `tick(3 * PAYMENT_POLL_MS)` |
+| CA10 | PASSOU | `npm run e2e -- e2e/portal-pagamento.spec.ts` → 6 passaram |
+| CA11 | PASSOU | `npm run test:visual:docker -- -g "portal-pagamento\|portal-pix\|portal-cartao" --workers=2` (sem `--update-snapshots`) → 24 passaram, `portal-pagamento-confirmado` incluso |
+
+Comandos:
+- `./backend/mvnw -q -f backend/pom.xml test` → saída 0
+- `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=PaymentAttemptsIT,PaymentConfirmationsIT,ReceiptEmailIT,PortalPaymentsIT,PortalPaymentRouteIT -Djacoco.skip=true` → 42 testes, 0 falhas (7, 12, 4, 16, 3)
+- em `frontend/`: `npm run lint`, `npm run typecheck`, `npm run build` → verdes; `npm test` → 313 arquivos, 3701 testes passaram
+- `npx vitest run src/features/portal/PixPayment.test.tsx src/features/portal/CardPayment.test.tsx src/features/portal/PaymentDialog.test.tsx --maxWorkers=2` ×5 → 26 passaram nas 5
+- `npm run e2e -- e2e/portal-pagamento.spec.ts` → 6 passaram
+- `npm run test:visual:docker -- -g "portal-pagamento|portal-pix|portal-cartao" --workers=2` → 24 passaram; nenhuma imagem nem container novo deixado
+- Só para o CI (não rodam aqui): `mvnw verify` completo com JaCoCo, `test:cov`, `e2e` inteiro, suíte visual inteira.
+
+Achados:
+- nenhum obrigatório; as sugestões da rodada 1 continuam valendo (corpo de `portal-cartao-recusado` sem os campos novos; `now()` em `receiptsOnlyWhenSettledByTheAttempt`; e-mail único como melhoria futura).
+
+Instáveis: nenhum (o teste instável da rodada 2 passou 5 de 5 e no `npm test`).
+
 ## Entrega
 
 - **O que muda:** back-end grava quem pagou na tentativa (V84, `created_by_account_id`); recibo sem "Taxa Repassada"; e-mail do recibo para quem pagou no pagamento online (um por recibo, com recuo para o pagador da cobrança); situação da tentativa aprovada traz data e hora do pagamento, fuso da unidade e recibos; front-end ganha a tela "Pagamento confirmada" no Pix e no cartão, com meio, data e hora, referência e link do recibo.
-- **Verificação:** rodada 1 `OK` (estado 1fdba470); regressão local reduzida verde (`mvnw test`, `npm test`, build, e2e do spec do portal, visual dos casos do portal).
+- **Verificação:** rodada 3 `OK` (estado bef8fd02), depois de duas correções: rodada 2 (CI do PR 881 vermelho: `PaymentDialog.test.tsx` e `PixPayment.test.tsx` com teste instável, e a `backend` da #882, já corrigida na `dev`); regressão local reduzida verde (`mvnw test`, `npm test`, build, e2e do spec do portal, visual dos casos do portal). A `dev` não avançou desde o último merge (`0f23fc17` já está no branch).
+- **Entrega:** o PR 881 (contra `dev`) recebe este push; o CI do PR é a prova do `mvnw verify` completo, `test:cov`, e2e inteiro e suíte visual.
 - **Decisões:** texto do botão "Baixar Recibo Nº {{number}}" pela régua M1 (desvio registrado na construção); data e hora na tela no formato do sistema, PDF e e-mail seguem o `ReceiptPdf`.
 - **Limitações:** a suíte visual inteira, o `mvnw verify` completo com JaCoCo, o e2e inteiro e o `test:cov` ficam para o CI.
 - **Issues:** nenhuma aberta nem comentada nesta entrega. Achados da verificação (sugestões de código em `portal-cartao-recusado` e `receiptsOnlyWhenSettledByTheAttempt`) ficam como sugestão opcional, sem issue.

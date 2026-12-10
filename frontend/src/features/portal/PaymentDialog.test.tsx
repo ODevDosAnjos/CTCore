@@ -308,6 +308,8 @@ describe("PaymentDialog (RF-PAG-02)", () => {
     const calls = onChanged.mock.calls.length;
     act(() => vi.advanceTimersByTime(5_000));
     expect(await screen.findByText("Pagamento Confirmado")).toBeInTheDocument();
+    // o aviso de confirmado sai de um efeito, depois do texto: deixa os efeitos rodarem antes de contar
+    await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(onChanged.mock.calls.length).toBe(calls + 1);
   });
 
