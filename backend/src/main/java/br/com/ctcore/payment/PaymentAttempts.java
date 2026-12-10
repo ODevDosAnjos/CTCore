@@ -9,6 +9,7 @@ import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.integration.PaymentGateway;
 import br.com.ctcore.integration.PaymentMethod;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -24,7 +25,11 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class PaymentAttempts {
-    public record Attempt(UUID id, String providerId, String status, long amountCents, String method) {}
+    /** {@code pixCode} e {@code expiresAt}: só no Pix (RN-PAG-06); nulos nos outros meios. */
+    public record Attempt(UUID id, String providerId, String status, long amountCents, String method, String pixCode, OffsetDateTime expiresAt) {}
+
+    /** RN-PAG-06: validade do Pix, contada da criação da tentativa. */
+    static final Duration PIX_VALIDITY = Duration.ofMinutes(30);
 
     private final JdbcClient jdbc;
     private final PaymentConfirmations scope;
@@ -46,7 +51,7 @@ public class PaymentAttempts {
         if (chargeIds == null || chargeIds.isEmpty() || chargeIds.stream().distinct().count() != chargeIds.size()) throw new ApiValidationException("chargeIds", "valor inválido");
         if (!gateway.isEnabled()) throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
         return scope.inOrganization(org, () -> {
-            var existing = jdbc.sql("select id, provider_id, status, amount_cents, method from payment_attempt where id = :id and organization_id = :org")
+            var existing = jdbc.sql("select id, provider_id, status, amount_cents, method, pix_code, expires_at from payment_attempt where id = :id and organization_id = :org")
                     .param("id", key).param("org", org).query(PaymentAttempts::row).optional();
             if (existing.isPresent()) return existing.get();
             boolean connected = jdbc.sql("select coalesce(btrim(payment_account_reference), '') <> '' from unit_settings where unit_id = :u and organization_id = :org")
@@ -70,21 +75,26 @@ public class PaymentAttempts {
             long total = charges.stream().mapToLong(c -> (Long) c[2]).sum();
             if (total <= 0) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
             var provider = gateway.createCharge(key.toString(), total, PaymentMethod.valueOf(method));
-            jdbc.sql("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, created_at) "
-                    + "values (:id, :org, :unit, :method, :amount, :provider, :now)")
+            OffsetDateTime now = OffsetDateTime.now(clock);
+            boolean pix = "PIX".equals(method);
+            OffsetDateTime expiresAt = pix ? now.plus(PIX_VALIDITY) : null;
+            String pixCode = pix ? provider.pixCode() : null;
+            jdbc.sql("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, created_at, pix_code, expires_at) "
+                    + "values (:id, :org, :unit, :method, :amount, :provider, :now, :pixCode, :expiresAt)")
                     .param("id", key).param("org", org).param("unit", unitId).param("method", method).param("amount", total).param("provider", provider.id())
-                    .param("now", OffsetDateTime.now(clock)).update();
+                    .param("now", now).param("pixCode", pixCode).param("expiresAt", expiresAt).update();
             for (var c : charges) {
                 jdbc.sql("insert into payment_attempt_charge (organization_id, attempt_id, charge_id, amount_cents) values (:org, :attempt, :charge, :amount)")
                         .param("org", org).param("attempt", key).param("charge", c[3]).param("amount", c[2]).update();
             }
             audit.record(new AuditEntry(actor, "payment_attempt.created", "payment_attempt", key.toString(), unitId,
                     Map.of(), Map.of("status", "CREATED", "amountCents", total, "method", method), null, ip));
-            return new Attempt(key, provider.id(), "CREATED", total, method);
+            return new Attempt(key, provider.id(), "CREATED", total, method, pixCode, expiresAt);
         });
     }
 
     private static Attempt row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
-        return new Attempt(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getString(5));
+        return new Attempt(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getString(5), rs.getString(6),
+                rs.getObject(7, OffsetDateTime.class));
     }
 }

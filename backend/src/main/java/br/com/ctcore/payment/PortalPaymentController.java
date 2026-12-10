@@ -36,6 +36,11 @@ class PortalPaymentController {
         return payments.start(who, body.id(), body.chargeIds(), body.method(), request.getRemoteAddr());
     }
 
+    @GetMapping("/api/v1/portal/payments/{id}")
+    PortalPayments.Started status(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return payments.status(who, id);
+    }
+
     @GetMapping("/api/v1/portal/charges/{id}")
     PortalPayments.Link link(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
         return payments.link(who, id);

@@ -488,7 +488,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
     if (financeiroCanvas) {
       // #497: o Financeiro do canvas (Bruno Carvalho, Tijuca): abertas Muay Thai set/2026 vencida, Jiu-Jitsu e Muay Thai out/2026, histórico de 2026 e a chave Pix CNPJ da unidade
       await page.waitForFunction("window.__mswOverride");
-      await page.evaluate(async () => {
+      await page.evaluate(async (agora) => {
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
         const base = (await (await fetch("/api/v1/portal/finance")).json()) as Record<string, unknown>;
         const jiu = { id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu" };
@@ -549,7 +549,21 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             charges: open.slice(0, 2).map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.referenceLabel, dueOn: c.dueOn, amountCents: c.amountCents })),
           },
         });
-      });
+        // issue 99: o Pix gerado, com código fixo (o QR Code não varia) e "Vale por 29:41", como o canvas
+        override({
+          method: "post",
+          path: "/portal/payments",
+          status: 201,
+          body: {
+            id: "00000000-0000-0000-0000-0000000007e9",
+            status: "CREATED",
+            method: "PIX",
+            amountCents: 34000,
+            pixCode: "SIMULADOR-PIX-00000000-0000-0000-0000-0000000007e9",
+            expiresAt: new Date(agora + (29 * 60 + 41) * 1000).toISOString(),
+          },
+        });
+      }, AGORA.getTime());
     }
     if (informacoesCanvas) {
       // #498: Minhas informações e Minha conta do canvas (Bruno Carvalho, Tijuca): dados, Jiu-Jitsu e Muay Thai com plano e mensalidade, termos e as duas sessões

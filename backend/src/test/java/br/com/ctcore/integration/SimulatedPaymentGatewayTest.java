@@ -90,6 +90,18 @@ class SimulatedPaymentGatewayTest {
         assertThatThrownBy(() -> gw.connectAccount(null)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void pixHasACodeKeptByKeyAndTransitionsOtherMethodsHaveNone() {
+        PaymentCharge pix = gw.createCharge("kp", 900, PaymentMethod.PIX);
+        assertThat(pix.pixCode()).startsWith("SIMULADOR-PIX-").doesNotContain(pix.id());
+        assertThat(gw.createCharge("kp", 900, PaymentMethod.PIX).pixCode()).isEqualTo(pix.pixCode());
+        assertThat(gw.approve(pix.id()).pixCode()).isEqualTo(pix.pixCode());
+        PaymentCharge other = gw.createCharge("kx", 900, PaymentMethod.PIX);
+        assertThat(gw.expire(other.id()).pixCode()).isEqualTo(other.pixCode()).isNotEqualTo(pix.pixCode());
+        assertThat(gw.createCharge("kcard", 900, PaymentMethod.CREDIT_CARD).pixCode()).isNull();
+        assertThat(new PaymentCharge("id", 1, PaymentStatus.PENDING).pixCode()).isNull();
+    }
+
     private String pending() {
         return gw.createCharge(java.util.UUID.randomUUID().toString(), 100, PaymentMethod.PIX).id();
     }

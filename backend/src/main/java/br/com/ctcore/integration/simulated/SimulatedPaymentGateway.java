@@ -26,7 +26,9 @@ public class SimulatedPaymentGateway implements PaymentGateway {
             if (c.amountCents() != amountCents) throw new IllegalArgumentException("idempotency key reused with another amount");
             return c;
         }
-        PaymentCharge c = new PaymentCharge(UUID.randomUUID().toString(), amountCents, PaymentStatus.PENDING);
+        String id = UUID.randomUUID().toString();
+        // issue 99 (D6): lê como QR Code, mas não é um Pix válido em banco nenhum, de propósito; não leva o id do provedor, que não sai para o portal.
+        PaymentCharge c = new PaymentCharge(id, amountCents, PaymentStatus.PENDING, method == PaymentMethod.PIX ? "SIMULADOR-PIX-" + UUID.randomUUID() : null);
         byId.put(c.id(), c);
         idByKey.put(idempotencyKey, c.id());
         return c;
@@ -53,7 +55,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     private synchronized PaymentCharge move(String id, PaymentStatus from, PaymentStatus to) {
         PaymentCharge c = get(id);
         if (c.status() != from) throw new IllegalStateException("cannot move charge from " + c.status() + " to " + to);
-        PaymentCharge n = new PaymentCharge(c.id(), c.amountCents(), to);
+        PaymentCharge n = new PaymentCharge(c.id(), c.amountCents(), to, c.pixCode());
         byId.put(id, n);
         return n;
     }

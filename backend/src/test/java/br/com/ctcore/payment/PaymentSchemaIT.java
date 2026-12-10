@@ -17,7 +17,7 @@ class PaymentSchemaIT extends PaymentOnlineBase {
 
     private UUID attempt(Tenant t, UUID charge, String providerId) {
         UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id) values (?, ?, ?, 'PIX', 100, ?)", id, t.orgId(), t.unitId(), providerId);
+        adminJdbc().update("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, pix_code, expires_at) values (?, ?, ?, 'PIX', 100, ?, 'code', now())", id, t.orgId(), t.unitId(), providerId);
         adminJdbc().update("insert into payment_attempt_charge (organization_id, attempt_id, charge_id, amount_cents) values (?, ?, ?, 100)", t.orgId(), id, charge);
         adminJdbc().update("insert into payment_duplicate (id, organization_id, charge_id, attempt_id, unit_id, amount_cents, method, provider_id) values (?, ?, ?, ?, ?, 100, 'PIX', ?)",
                 UUID.randomUUID(), t.orgId(), charge, id, t.unitId(), providerId);
@@ -68,8 +68,14 @@ class PaymentSchemaIT extends PaymentOnlineBase {
         assertThat(adminJdbc().queryForObject("select payment_attempt_owner('nope')", UUID.class)).isNull();
         String insert = "insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id) values (?, ?, ?, ?, ?, ?)";
         assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), "CASH", 100, "p1")).hasMessageContaining("payment_attempt_method_check");
-        assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), "PIX", 0, "p2")).hasMessageContaining("payment_attempt_amount_cents_check");
-        assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), "PIX", 100, provider)).hasMessageContaining("provider_id");
+        assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), "CREDIT_CARD", 0, "p2")).hasMessageContaining("payment_attempt_amount_cents_check");
+        assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), "CREDIT_CARD", 100, provider)).hasMessageContaining("provider_id");
+        // issue 99 (V83): Pix novo sem código ou sem validade é recusado; cartão com código também.
+        assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), "PIX", 100, "p3")).hasMessageContaining("payment_attempt_pix_check");
+        String withCode = "insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, pix_code, expires_at) values (?, ?, ?, ?, 100, ?, ?, ?)";
+        assertThatThrownBy(() -> adminJdbc().update(withCode, UUID.randomUUID(), t.orgId(), t.unitId(), "PIX", "p4", "code", null)).hasMessageContaining("payment_attempt_pix_check");
+        assertThatThrownBy(() -> adminJdbc().update(withCode, UUID.randomUUID(), t.orgId(), t.unitId(), "CREDIT_CARD", "p5", "code", java.sql.Timestamp.from(NOW)))
+                .hasMessageContaining("payment_attempt_pix_check");
         String alert = "insert into payment_alert (id, organization_id, unit_id, attempt_id, kind, detail) values (?, ?, ?, ?, 'DIVERGENCE', 'y')";
         assertThatThrownBy(() -> adminJdbc().update(alert, UUID.randomUUID(), t.orgId(), t.unitId(), attempt)).hasMessageContaining("payment_alert_open_once");
         adminJdbc().update("update payment_alert set resolved_at = now() where attempt_id = ?", attempt);

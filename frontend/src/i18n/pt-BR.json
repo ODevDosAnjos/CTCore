@@ -4772,6 +4772,24 @@
       "generic": "Não foi possível iniciar o pagamento. Nada foi cobrado; tente de novo."
     }
   },
+  "portalPix": {
+    "title": "Pagar com Pix",
+    "total": "Total a pagar",
+    "qrAlt": "QR Code do Pix de {{value}}",
+    "code": "Código Pix copia e cola",
+    "copy": "Copiar código",
+    "copied": "Código copiado",
+    "copyFailed": "Não foi possível copiar. Selecione o código e copie.",
+    "validFor": "Vale por {{time}}",
+    "autoConfirm": "Esta tela confirma sozinha quando o pagamento chegar.",
+    "expired": "Este Pix expirou. Gere um novo para pagar.",
+    "refused": "O pagamento não foi aprovado. Nada foi cobrado.",
+    "confirmedTitle": "Pagamento Confirmado",
+    "confirmedText": "Recebemos {{value}}. A lista do Financeiro foi atualizada.",
+    "renew": "Gerar novo",
+    "otherWay": "Pagar de outro jeito",
+    "close": "Fechar"
+  },
   "portalChargeLink": {
     "title": "Cobrança",
     "paidTitle": "Cobrança Paga",
