@@ -144,7 +144,7 @@ class PortalRequestControllerIT extends PortalRequestBase {
         assertThat(manage("POST", "/" + w.openId() + "/refuse", admin, "{\"reason\":\"NO_VACANCY\"}").getStatus()).isEqualTo(200);
         assertThat(requests("id = ? and status = 'REFUSED'", UUID.fromString(w.openId()))).isEqualTo(1);
         assertThat(auditsOf("portal_request.refused", w.openId())).isEqualTo(1);
-        assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'portal_request.refused' and reason_code = 'NO_VACANCY'", Integer.class)).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'portal_request.refused' and reason_code = 'NO_VACANCY' and entity_id = ?", Integer.class, w.openId())).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select count(*) from email_message where template = 'PORTAL_REQUEST' and to_email = (select email from account where id = ?)",
                 Integer.class, w.acc())).isEqualTo(1);
 
