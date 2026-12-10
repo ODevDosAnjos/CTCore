@@ -468,7 +468,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 587 | Remover exceção do picomatch (GHSA-fc5q-39xc-vjpf) quando sair a correção | issue #587 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 590 | Testes de comunicados falham no CI: AnnouncementSendJobIT e SeedDataIT.announcementsSeed | issue #590 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 596 | Técnica: construir e verificar rodam os jobs frontend e e2e do CI antes do push (estende a #569) | issue #596 | Manutenção · Dívida técnica | — | agente | a fazer |
-| 621 | Técnica · StudentListIT falha no verify do CI: linha em teacher sobra de outro IT | issue #621 | Manutenção · Dívida técnica | — | agente | a fazer |
+| 621 | Técnica · StudentListIT falha no verify do CI: linha em teacher sobra de outro IT | issue #621 | Manutenção · Dívida técnica | — | agente | feito |
 | 667 | Teste instável: EmailServiceIT.retries falha na regressão completa e passa isolado | issue #667 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 701 | Técnica · Migrar ITs com limpeza por delete para truncate em cascata (medição da #690) | issue #701 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 702 | Técnica · S3FileStorageIT falha com Connection refused em execução local do verify | issue #702 | Manutenção · Dívida técnica | — | agente | a fazer |
