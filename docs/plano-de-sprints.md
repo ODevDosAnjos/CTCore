@@ -1,5 +1,7 @@
 # Plano de sprints
 
+> **Desde 11/12/2026 o trabalho não é mais dividido em sprints** (decisão do dono). A ordem é a fila de issues com a etiqueta `liberada`, com as dependências no "bloqueada por" do GitHub, e o único marco é a versão (`1.0`); as regras estão no `AGENTS.md`, seções "Backlog", "Quando o loop para" e "Trabalho em paralelo". A tabela de sprints abaixo e "Como o plano está no GitHub" ficam como histórico. Continuam valendo as travas de ordem (registradas como "bloqueada por" quando ainda importam), a qualidade e a definição de pronto.
+
 Parte geral do documento "ctcore · Documento da aplicação e plano de sprints · v1.2" (o PDF completo está em `docs/ctcore-especificacao-1.2.pdf`). A regra de cada código está em `docs/especificacao/`; o que fazer em cada item está na issue dele no GitHub.
 
 ## Como o plano está no GitHub
