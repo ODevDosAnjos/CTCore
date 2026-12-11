@@ -33,3 +33,7 @@ docs/design/prints/
 docs/auditoria/imagens/
 
 logs/
+
+# Worktrees das sessões do Claude (trabalho em paralelo) e aprovações locais
+.claude/worktrees/
+.claude/settings.local.json
