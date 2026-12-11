@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Janela · Confirmar pedido de troca de turma</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+.b{height:40px;padding:0 16px;border-radius:8px;border:1px solid #D9D4C9;background:#FFFFFF;color:#1B1B1F;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:background .15s,border-color .15s}
+.b:hover{background:#FAF8F4;border-color:#B8B2A5}
+.bp{background:#1B1B1F;color:#FFFFFF;border-color:#1B1B1F}
+.bp:hover{background:#34343A;border-color:#34343A}
+</style>
+</helmet>
+<div style="width:720px;height:520px;box-sizing:border-box;padding:24px;display:flex;align-items:center;justify-content:center;background:rgba(27,27,31,.42);font-family:'IBM Plex Sans',sans-serif;color:#1B1B1F">
+<div role="dialog" aria-modal="true" aria-labelledby="titulo" style="width:560px;background:#FFFFFF;border-radius:16px;box-shadow:0 24px 48px rgba(27,27,31,.24);display:flex;flex-direction:column;overflow:hidden">
+<div style="padding:22px 24px 0;display:flex;align-items:flex-start;gap:12px">
+<h1 id="titulo" style="margin:0;flex:1;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:26px;line-height:1.1;letter-spacing:.02em;text-transform:uppercase">Trocar Laura Moura de Turma?</h1>
+<button aria-label="Fechar" style="width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#1B1B1F;display:inline-flex;align-items:center;justify-content:center;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+</div>
+<div style="padding:12px 24px 22px;display:flex;flex-direction:column;gap:14px">
+<p style="margin:0;font-size:14px;color:#6B675F">Pedido feito por ela no portal em 08/12/2026.</p>
+<dl style="margin:0;padding:14px 16px;border-radius:10px;background:#FAF8F4;border:1px solid #EEEAE2;display:grid;grid-template-columns:120px 1fr;gap:10px 12px;font-size:14px">
+<dt style="color:#6B675F">Modalidade</dt><dd style="margin:0">Jiu-Jitsu</dd>
+<dt style="color:#6B675F">Sai de</dt><dd style="margin:0">Adulto · Seg e Qua 19h</dd>
+<dt style="color:#6B675F">Entra em</dt><dd style="margin:0;font-weight:600">Adulto · Ter e Qui 20h</dd>
+<dt style="color:#6B675F">Vale a partir de</dt><dd style="margin:0">Hoje, 10/12/2026</dd>
+</dl>
+<p style="margin:0;font-size:14px">Ela recebe o aviso por e-mail e no portal. O plano e a mensalidade não mudam.</p>
+</div>
+<div style="padding:16px 24px;border-top:1px solid #EEEAE2;background:#FAF8F4;display:flex;justify-content:flex-end;gap:8px">
+<button class="b">Não</button>
+<button class="b bp">Sim, Trocar de Turma</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":520}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -2910,5 +2910,89 @@
   "pagina": "Índice",
   "largura": 1440,
   "altura": 2475
+ },
+ {
+  "arquivo": "ModeloListaAlunos.dc.html",
+  "titulo": "Lista · Alunos",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 1440,
+  "altura": 1000
+ },
+ {
+  "arquivo": "ModeloListaCobrancas.dc.html",
+  "titulo": "Lista · Cobranças com Filtros aberto",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 1440,
+  "altura": 1000
+ },
+ {
+  "arquivo": "ModeloFicha.dc.html",
+  "titulo": "Ficha · Aluna",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 1440,
+  "altura": 1000
+ },
+ {
+  "arquivo": "ModeloGaveta.dc.html",
+  "titulo": "Gaveta · Cobrança avulsa",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 560,
+  "altura": 1000
+ },
+ {
+  "arquivo": "ModeloJanela.dc.html",
+  "titulo": "Janela · Confirmar pedido",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 720,
+  "altura": 520
+ },
+ {
+  "arquivo": "ModeloMatriculaAluno.dc.html",
+  "titulo": "Etapas · Nova matrícula 1 (Aluno)",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 1440,
+  "altura": 1250
+ },
+ {
+  "arquivo": "ModeloMatriculaModalidades.dc.html",
+  "titulo": "Etapas · Nova matrícula 2 (Modalidades)",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 1440,
+  "altura": 1150
+ },
+ {
+  "arquivo": "ModeloFormularioProfessor.dc.html",
+  "titulo": "Formulário · Novo professor",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 1440,
+  "altura": 1300
+ },
+ {
+  "arquivo": "ModeloInicioCoordenador.dc.html",
+  "titulo": "Início · Coordenador",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 1440,
+  "altura": 1000
+ },
+ {
+  "arquivo": "ModeloInicioAdministrador.dc.html",
+  "titulo": "Início · Administrador",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 1440,
+  "altura": 900
+ },
+ {
+  "arquivo": "ModeloMenu.dc.html",
+  "titulo": "Peça · Menu lateral com a unidade",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 248,
+  "altura": 1000
+ },
+ {
+  "arquivo": "ModeloBarra.dc.html",
+  "titulo": "Peça · Barra de cima",
+  "pagina": "Modelos aprovados em 10/12/2026 (Sprints 11.5 e 11.6)",
+  "largura": 1192,
+  "altura": 56
  }
 ]
