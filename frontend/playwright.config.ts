@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { portaDoE2e } from "./e2e/porta";
+import { portaDoE2e } from "./playwright.porta";
 
 // #932: porta própria da pasta (E2E_PORT, ou 5200-5299 derivada dela); no CI, 5173.
 const porta = portaDoE2e(process.env, process.cwd());

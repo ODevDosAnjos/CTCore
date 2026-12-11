@@ -2,7 +2,7 @@
 
 Origem: issue #932 (técnica, decisão do dono de 11/12/2026), `AGENTS.md` ("Trabalho em paralelo", "Comandos"). Branch: `item/932-paralelo-porta-e2e-numeracao`.
 
-Tempos: especificar 5 · construir 12 · verificar 33 (regressão 30) (1 rodada) · entregar 3 (estimado)
+Tempos: especificar 5 · construir 17 (1 correção) · verificar 78 (regressão 70) (2 rodadas) · entregar 4 (estimado, sem marca de início)
 
 ## 1. Objetivo
 
@@ -75,6 +75,10 @@ Regressão: não roda nesta fase (AGENTS.md, "Quem roda o quê").
 Desvios: nenhum.
 Não é do item: nenhum.
 
+### Correção da entrega
+- CI do PR #934: `image-frontend` falhou em `npm run build` (`TS2307: Cannot find module '../../e2e/porta'`), porque `frontend/.dockerignore` exclui `e2e/` e o teste em `src/test` e o `playwright.config.ts` importavam `e2e/porta.ts` (causa: produto; o local não pegou por ter `e2e/`). Corrigido movendo o arquivo para `frontend/playwright.porta.ts` (onde o plano e a T3 dizem `frontend/e2e/porta.ts`, vale este caminho) — arquivos: `frontend/playwright.porta.ts` (renomeado), `frontend/playwright.config.ts`, `frontend/src/test/e2ePorta.test.ts`, `frontend/tsconfig.node.json` — prova: `npm run lint`, `npm run typecheck`, `npm run build` limpos; `npx tsc -b --noEmit` com `e2e/` removido temporariamente (como na imagem) → 0 erros; `npx vitest run src/test/e2ePorta.test.ts` → 4 passam.
+- CI pegou o que o local não pegou: build da imagem do front sem a pasta `e2e/`.
+
 ## Verificação
 
 ### Rodada 1 — OK — 2026-12-11, estado 2340d08fc09b5d1f8300b61ee71df619349fffef
@@ -95,10 +99,28 @@ Instáveis: nenhum.
 Achados:
 - sugestão, código, `numeracao.sh` — não cobre versões Flyway com ponto/sublinhado (`V1_1__`); `10#1_1` abortaria. Hoje não existem, e a prova D4 só cobre inteiros.
 
+### Rodada 2 — OK — 2026-12-11, estado 05d21b6d7de317d8b8bb49fe120239ca88b107cd
+
+Escopo: confere a correção da entrega (CI do PR #934: `image-frontend` sem a pasta `e2e/`) e mantém o resto da rodada 1. Diff desde a rodada 1: `e2e/porta.ts` renomeado para `playwright.porta.ts`, imports em `playwright.config.ts` e `e2ePorta.test.ts`, `playwright.porta.ts` no `tsconfig.node.json`; nada mais.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA3 | PASSOU | `npx vitest run src/test/e2ePorta.test.ts` → 4 passam (novo caminho do import) |
+| CA4 | PASSOU | mantido da rodada 1 (duas worktrees, 5270 e 5271); reconferido: `npm run e2e -- e2e/area-indisponivel.spec.ts` → 1 passed |
+| CA5, CA6 | PASSOU | `numeracao.test.sh` 5 casos ok; `numeracao.sh` → "Numeração sem repetição", saída 0 |
+| CA7 | PASSOU | `ci.yml` linhas 190 e 192, job `security` |
+| CA8 | PASSOU | `grep -c "só um agente roda" AGENTS.md` → 0; linhas 66 e 130 citam o comando |
+| Achado do CI | PASSOU | nada em `src/`, `tsconfig*.json` nem `vite.config.ts` importa de `e2e/`; `frontend/.dockerignore` exclui só `e2e`, e `playwright.porta.ts` fica no contexto do build; `npm run build` ok |
+
+Comandos: `npm run lint`, `npm run typecheck`, `npm run build` limpos; `npx vitest run` → 315 arquivos, 3717 testes passam; e2e do spec acima passa; `numeracao.test.sh` e `numeracao.sh` ok. Back-end não tocado. Visual: item sem tela. O build da imagem Docker não foi reproduzido localmente (o CI do PR é a prova).
+Instáveis: nenhum.
+Achados:
+- sugestão (mantida da rodada 1), código, `numeracao.sh` — não cobre versões Flyway com ponto/sublinhado (`V1_1__`); hoje não existem.
+
 ## Entrega
 
 - O que muda: o e2e sobe o Vite numa porta por pasta (faixa 5200 a 5299, `E2E_PORT` para forçar; no CI continua 5173); o job `security` do CI roda `infra/scripts/numeracao.sh` (com a prova `numeracao.test.sh`), que reprova migração Flyway (`V<n>__`) ou seed (`NN-`) com número repetido; `AGENTS.md` perde a frase "só um agente roda" e cita os comandos novos.
-- Verificação: rodada 1 OK, estado `2340d08fc09b5d1f8300b61ee71df619349fffef`. Depois dela não houve correção de código; a entrega só acrescenta esta seção, o campo `entregar` e o commit.
+- Verificação: rodada 2 OK, estado `05d21b6d7de317d8b8bb49fe120239ca88b107cd` (rodada 1 OK antes dela). A rodada 2 é a correção do CI do PR #934 (rename de `e2e/porta.ts` para `playwright.porta.ts`). Depois dela a entrega só acrescenta o campo `entregar`, esta seção e o commit.
 - Decisões (ver "Decisões"): D1 soma módulo 100 da pasta; D2 `reuseExistingServer` continua `!CI`; D3 conferência no job `security`; D4 números comparados como inteiro; D5 conferência só com a árvore do PR.
 - Limitações: duas pastas podem cair na mesma porta (1 em 100); o segundo e2e reaproveita o servidor do primeiro, e a saída é `E2E_PORT=<outra>`. Sugestão da verificação sobre versões com ponto ou sublinhado (`V1_1__`) não aplicada: não existem hoje.
 - Regressão local: a base (`origin/dev`) não avançou desde a rodada 1 (`d1048abd`), então a regressão não roda de novo aqui; a da verificação vale, e a completa roda no CI do PR.

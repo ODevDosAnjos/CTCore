@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { portaDoE2e } from "../../e2e/porta";
+import { portaDoE2e } from "../../playwright.porta";
 
 describe("portaDoE2e (#932)", () => {
   const a = "D:\\VSCode\\Workspace\\ctcore\\.claude\\worktrees\\um\\frontend";
