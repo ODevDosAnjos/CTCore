@@ -14,6 +14,7 @@ Precisa do Node 24 e do npm. Rode os comandos de dentro de `frontend/`.
 | Testes | `npm test` |
 | Testes com cobertura (falha abaixo de 80% de linhas; 100% em `src/features/{billing,payments,subscription,deactivation}`) | `npm run test:cov` |
 | Ponta a ponta, só `@critical` (Playwright; 1ª vez: `npx playwright install chromium`) | `npm run e2e` |
+| Porta do e2e fora do CI: `E2E_PORT=<porta> npm run e2e`; sem ela, 5200 a 5299 derivada da pasta (no CI, 5173) | `npm run e2e` |
 | Ponta a ponta, suíte completa | `npm run e2e:full` |
 | Teste visual, no container do CI (gera/atualiza as referências com `-- --update-snapshots`) | `npm run test:visual:docker` |
 | Teste visual direto (só vale no container do CI; ver "Teste visual") | `npm run test:visual` |
