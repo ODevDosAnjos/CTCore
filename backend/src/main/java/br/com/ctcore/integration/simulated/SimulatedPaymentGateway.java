@@ -9,11 +9,13 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
-/** Simulador (RNF-40). Em memória e sem estorno parcial (D5); tudo sincronizado, pois é ambiente de teste. */
+/** Simulador (RNF-40). Em memória; tudo sincronizado, pois é ambiente de teste. */
 public class SimulatedPaymentGateway implements PaymentGateway {
 
     private final Map<String, PaymentCharge> byId = new HashMap<>();
     private final Map<String, String> idByKey = new HashMap<>();
+    private final Map<String, Long> refundedById = new HashMap<>();
+    private final Map<String, String> refundIdByKey = new HashMap<>();
 
     @Override
     public synchronized PaymentCharge createCharge(String idempotencyKey, long amountCents, PaymentMethod method, String cardToken) {
@@ -48,6 +50,39 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     @Override public PaymentCharge expire(String id) { return move(id, PaymentStatus.PENDING, PaymentStatus.EXPIRED); }
     @Override public PaymentCharge refund(String id) { return move(id, PaymentStatus.APPROVED, PaymentStatus.REFUNDED); }
     @Override public PaymentCharge dispute(String id) { return move(id, PaymentStatus.APPROVED, PaymentStatus.DISPUTED); }
+
+    @Override
+    public PaymentCharge resolveDispute(String id, boolean payerWins) {
+        return move(id, PaymentStatus.DISPUTED, payerWins ? PaymentStatus.CHARGED_BACK : PaymentStatus.APPROVED);
+    }
+
+    /** Issue 104 (D9): estorno parcial e idempotente pela chave; REFUNDED só quando o devolvido soma o valor. */
+    @Override
+    public synchronized PaymentCharge refund(String id, long amountCents, String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) throw new IllegalArgumentException("idempotencyKey is required");
+        PaymentCharge c = get(id);
+        String done = refundIdByKey.get(idempotencyKey);
+        if (done != null) {
+            if (!done.equals(id)) throw new IllegalArgumentException("idempotency key reused with another charge");
+            return c;
+        }
+        if (amountCents <= 0) throw new IllegalArgumentException("amountCents must be positive");
+        if (c.status() != PaymentStatus.APPROVED) throw new IllegalStateException("cannot refund charge in " + c.status());
+        long refunded = refundedById.getOrDefault(id, 0L) + amountCents;
+        if (refunded > c.amountCents()) throw new IllegalArgumentException("amountCents above what is left");
+        refundedById.put(id, refunded);
+        refundIdByKey.put(idempotencyKey, id);
+        if (refunded < c.amountCents()) return c;
+        PaymentCharge n = new PaymentCharge(c.id(), c.amountCents(), PaymentStatus.REFUNDED, c.pixCode());
+        byId.put(id, n);
+        return n;
+    }
+
+    /** Quanto já foi devolvido pelo {@link #refund(String, long, String)} (conferência dos testes e da tela do simulador). */
+    public synchronized long refundedCents(String id) {
+        get(id);
+        return refundedById.getOrDefault(id, 0L);
+    }
 
     @Override
     public synchronized PaymentCharge resendNotice(String id) { return get(id); }

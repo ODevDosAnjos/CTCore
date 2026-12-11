@@ -360,7 +360,13 @@ public class SeedDataIT extends PostgresIT {
         assertThat(count("select count(*) from charge where type = 'ONE_OFF'")).isEqualTo(3);
         assertThat(count("select count(*) from payment")).isEqualTo(15);
         assertThat(count("select count(distinct method) from payment")).isEqualTo(8);
-        assertThat(count("select count(*) from receipt")).isEqualTo(1);
+        // Issue 104: o recibo fixo foi estornado em parte (30-estornos.sql), então há o cancelado e o 1-A.
+        assertThat(count("select count(*) from receipt")).isEqualTo(2);
+        assertThat(count("select count(*) from payment_refund where kind = 'PARTIAL'")).isEqualTo(1);
+        assertThat(jdbc.queryForMap("select suffix, amount_cents, note, canceled_at is not null as canceled from public_receipt('SEEDRECEIPT0001A')"))
+                .containsEntry("suffix", "A").containsEntry("amount_cents", 10000L).containsEntry("canceled", false);
+        assertThat(jdbc.queryForObject("select canceled_at is not null from public_receipt('SEEDRECEIPT00001')", Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject("select suffix from payment_latest_receipt where payment_id = md5('ctcore-seed-payment-1')::uuid", String.class)).isEqualTo("A");
         assertThat(count("select count(*) from enrollment_modality where next_charge_ref is not null")).isEqualTo(1);
         assertThat(jdbc.queryForMap("select unit_name, number, reference, amount_cents, payer_initials from public_receipt('SEEDRECEIPT00001')"))
                 .containsEntry("number", 1).containsEntry("amount_cents", 15000L).containsEntry("reference", "Jiu-Jitsu · out/2026");

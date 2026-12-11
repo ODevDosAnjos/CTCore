@@ -22,6 +22,9 @@ export interface PaymentInput {
 
 export const registerPayment = (chargeId: string, input: PaymentInput) => api<PaymentReceipt>(`/charges/${chargeId}/payments`, { method: "POST", body: input });
 
+/** Número do recibo como a tela mostra: 4 dígitos e, depois de estorno parcial, o sufixo (0153-A, RF-PAG-08). */
+export const receiptNumber = (number: number, suffix = "") => `${String(number).padStart(4, "0")}${suffix ? `-${suffix}` : ""}`;
+
 /** Endereço do PDF do recibo para o link público (RN-COB-16): sem sessão, não expira, CPF mascarado. */
 export const receiptPdfUrl = (code: string) => `/api/v1/public/receipts/${encodeURIComponent(code)}/pdf`;
 
@@ -41,7 +44,7 @@ export function useReceiptDownload() {
   const { t } = useTranslation();
   const toast = useToast();
   const [busy, setBusy] = useState<string>();
-  async function download(code: string, number: number) {
+  async function download(code: string, number: number | string) {
     setBusy(code);
     try {
       await downloadReceipt(code, t("payments.receiptFile", { number }));

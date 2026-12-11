@@ -269,6 +269,8 @@ export const casos: Caso[] = [
   { nome: "cobranca-cancelar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Cancelar cobrança" }] },
   { nome: "cobranca-painel", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }] },
   { nome: "cobranca-registrar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }] },
+  // RF-PAG-08 (issue 104): paga no balcão (dinheiro, o meio padrão), fecha o recibo e abre Estornar no Parcial.
+  { nome: "cobranca-estornar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }, { clicar: "Registrar pagamento" }, { clicar: "Fechar" }, { clicar: "Estornar" }, { clicar: "Parcial", papel: "radio" }] },
   { nome: "cobranca-renegociar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Renegociar" }] },
   { nome: "aluno-encerrar-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Encerrar" }] },
   { nome: "aluno-trocar-turma", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Trocar turma" }] },

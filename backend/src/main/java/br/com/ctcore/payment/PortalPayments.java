@@ -50,7 +50,7 @@ public class PortalPayments {
         }
     }
 
-    public record Receipt(UUID chargeId, String reference, int number, String code) {}
+    public record Receipt(UUID chargeId, String reference, int number, String code, String suffix) {}
 
     private record Paid(Receipt receipt, OffsetDateTime paidAt, String timezone) {}
 
@@ -133,14 +133,14 @@ public class PortalPayments {
             for (UUID student : students) terms.requirePayer(who, student);
             if (!"APPROVED".equals(s.status())) return s;
             // RF-PAG-06 (issue 102, D5): só os pagamentos desta tentativa (external_id), então a cobrança paga por outro meio (duplicidade) não aparece.
-            List<Paid> paid = jdbc.sql("select p.charge_id, " + PortalFinance.REFERENCE + ", r.number, r.code, p.paid_at, u.timezone from payment_attempt pa "
+            List<Paid> paid = jdbc.sql("select p.charge_id, " + PortalFinance.REFERENCE + ", r.number, r.code, p.paid_at, u.timezone, r.suffix from payment_attempt pa "
                     + "join payment_attempt_charge pc on pc.organization_id = pa.organization_id and pc.attempt_id = pa.id "
                     + "join payment p on p.organization_id = pa.organization_id and p.charge_id = pc.charge_id and p.external_id = pa.provider_id || ':' || pc.charge_id "
-                    + "join receipt r on r.organization_id = p.organization_id and r.payment_id = p.id "
+                    + "join payment_latest_receipt r on r.organization_id = p.organization_id and r.payment_id = p.id "
                     + "join charge c on c.organization_id = p.organization_id and c.id = p.charge_id" + PortalFinance.JOIN
                     + "join unit u on u.organization_id = pa.organization_id and u.id = pa.unit_id where pa.organization_id = :org and pa.id = :id order by 2, r.number")
                     .param("org", org).param("id", id)
-                    .query((rs, n) -> new Paid(new Receipt(rs.getObject(1, UUID.class), rs.getString(2), rs.getInt(3), rs.getString(4)), rs.getObject(5, OffsetDateTime.class),
+                    .query((rs, n) -> new Paid(new Receipt(rs.getObject(1, UUID.class), rs.getString(2), rs.getInt(3), rs.getString(4), rs.getString(7)), rs.getObject(5, OffsetDateTime.class),
                             rs.getString(6))).list();
             if (paid.isEmpty()) return s;
             return new Started(s.id(), s.status(), s.method(), s.amountCents(), s.pixCode(), s.expiresAt(), paid.get(0).paidAt(), paid.get(0).timezone(),
@@ -159,9 +159,9 @@ public class PortalPayments {
                 case "OPEN", "IN_REVIEW", "PAID" -> c.status();
                 default -> "CLOSED";
             };
-            PortalFinance.Receipt receipt = "PAID".equals(status) ? jdbc.sql("select r.number, r.code from payment p join receipt r on r.organization_id = p.organization_id "
+            PortalFinance.Receipt receipt = "PAID".equals(status) ? jdbc.sql("select r.number, r.code, r.suffix from payment p join payment_latest_receipt r on r.organization_id = p.organization_id "
                     + "and r.payment_id = p.id where p.organization_id = :org and p.charge_id = :id order by (p.status = 'CONFIRMED') desc, p.paid_at desc limit 1")
-                    .param("org", who.organizationId()).param("id", chargeId).query((rs, n) -> new PortalFinance.Receipt(rs.getInt(1), rs.getString(2))).optional().orElse(null)
+                    .param("org", who.organizationId()).param("id", chargeId).query((rs, n) -> new PortalFinance.Receipt(rs.getInt(1), rs.getString(2), rs.getString(3))).optional().orElse(null)
                     : null;
             return new Link(chargeId, student, status, "OPEN".equals(status) && terms.pays(who, student), receipt);
         });

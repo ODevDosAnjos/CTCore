@@ -28,7 +28,8 @@ public final class Reasons {
         LINK_GUARDIAN("GUARDIAN_ADDED", "GUARDIAN_REPLACED", "DATA_CORRECTION"),
         UNLINK_GUARDIAN("GUARDIAN_REMOVED", "ADDED_BY_MISTAKE", "NO_LONGER_RESPONSIBLE"),
         CHANGE_ENROLLMENT("SCHEDULE_CHANGE", "STUDENT_REQUEST", "LEVEL_CHANGE", "PLAN_CHANGE", "MOVED"),
-        END_MODALITY("CITY_CHANGE", "FINANCIAL", "SCHEDULE", "INJURY", "DISSATISFACTION");
+        END_MODALITY("CITY_CHANGE", "FINANCIAL", "SCHEDULE", "INJURY", "DISSATISFACTION"),
+        REFUND("STUDENT_REQUEST", "DUPLICATE_PAYMENT", "WRONG_VALUE", "AGREEMENT", "SERVICE_NOT_PROVIDED");
 
         private final List<String> codes;
 
@@ -72,7 +73,8 @@ public final class Reasons {
             Map.entry("SCHEDULE_CHANGE", "Mudança de horário"), Map.entry("STUDENT_REQUEST", "Pedido do aluno"), Map.entry("LEVEL_CHANGE", "Mudança de nível"),
             Map.entry("PLAN_CHANGE", "Mudança de plano"), Map.entry("MOVED", "Mudou de endereço"),
             Map.entry("CITY_CHANGE", "Mudança de cidade"), Map.entry("FINANCIAL", "Motivo financeiro"), Map.entry("SCHEDULE", "Horário"),
-            Map.entry("INJURY", "Lesão"), Map.entry("DISSATISFACTION", "Insatisfação"));
+            Map.entry("INJURY", "Lesão"), Map.entry("DISSATISFACTION", "Insatisfação"),
+            Map.entry("DUPLICATE_PAYMENT", "Pagamento em duplicidade"), Map.entry("SERVICE_NOT_PROVIDED", "Serviço não prestado"));
 
     private Reasons() {}
 

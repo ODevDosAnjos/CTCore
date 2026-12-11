@@ -39,6 +39,8 @@ public class IntegrationConfig {
             @Override public PaymentCharge expire(String id) { return off(); }
             @Override public PaymentCharge refund(String id) { return off(); }
             @Override public PaymentCharge dispute(String id) { return off(); }
+            @Override public PaymentCharge refund(String id, long a, String k) { return off(); }
+            @Override public PaymentCharge resolveDispute(String id, boolean payerWins) { return off(); }
             @Override public PaymentCharge resendNotice(String id) { return off(); }
             @Override public String connectAccount(java.util.UUID unitId) { off(); return null; }
         };

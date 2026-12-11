@@ -113,7 +113,7 @@ describe("PixPayment (RF-PAG-03)", () => {
   });
 
   it("CA9: consulta a cada 5 s; erro numa consulta não muda a tela; Aprovada mostra Pagamento Confirmado com data, hora e recibo, avisa o Financeiro uma vez e para de consultar", async () => {
-    const receipts = [{ chargeId: "c1", reference: "Mensalidade · dez/2026", number: 12, code: "RC1" }];
+    const receipts = [{ chargeId: "c1", reference: "Mensalidade · dez/2026", number: 12, code: "RC1", suffix: "" }];
     serveStatus(reply(), () => HttpResponse.json({ code: "X" }, { status: 500 }), reply({ status: "APPROVED", paidAt: "2026-12-08T12:05:00Z", timezone: "America/Sao_Paulo", receipts }));
     const { onConfirmed } = view();
     const dialog = within(await screen.findByRole("dialog", { name: "Pagar com Pix" }));

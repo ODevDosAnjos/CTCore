@@ -70,3 +70,43 @@ test("@critical Registrar pagamento no balcão", async ({ page }) => {
   await open(page, "/recibo/INEXISTENTE000000");
   await expect(page.getByText("Recibo Não Encontrado")).toBeVisible();
 });
+
+// RF-PAG-08 (issue 104): estorno parcial (recibo 0001-A) e depois total (Estornada), pelo painel dentro da moldura; a janela a 360 px não rola de lado.
+test("@critical Estornar parcial e depois o resto", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
+  await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
+  const done = (await call(page, "POST", `/students/${ALUNO_ADULTO}/enrollment/conclude`, {
+    modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, planId: PLANO_LIVRE, dueDay: 5 }],
+    units: [{ unitId: CENTRO }],
+  })) as { charges: { id: string }[] };
+  const id = done.charges[0].id;
+  await call(page, "POST", `/charges/${id}/payments`, { method: "CASH" });
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page, `/cobrancas/${id}`);
+  await expect(page.getByRole("navigation").first()).toBeAttached(); // dentro da moldura
+  const panel = page.getByRole("dialog").first();
+  await panel.getByRole("button", { name: "Estornar" }).click();
+  let dialog = page.getByRole("dialog", { name: "Estornar" });
+  await dialog.getByRole("radio", { name: /Parcial/ }).check({ force: true });
+  await dialog.getByLabel(/Valor a Devolver/).fill("5000");
+  await dialog.getByRole("combobox", { name: /Motivo/ }).selectOption("STUDENT_REQUEST");
+  await expect(dialog.getByText("O recibo nº 0001 é cancelado e nasce o recibo nº 0001-A de R$ 150,00.")).toBeVisible();
+  await expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  await dialog.getByRole("button", { name: "Estornar R$ 50,00" }).click();
+  await expect(panel.getByRole("button", { name: "Nº 0001-A" })).toBeVisible();
+  await expect(panel.getByText(/Estorno parcial de R\$\s50,00/)).toBeVisible();
+
+  await panel.getByRole("button", { name: "Estornar" }).click();
+  dialog = page.getByRole("dialog", { name: "Estornar" });
+  await dialog.getByRole("combobox", { name: /Motivo/ }).selectOption("AGREEMENT");
+  await dialog.getByRole("button", { name: "Estornar R$ 150,00" }).click();
+  await expect(panel.getByText("Estornada").first()).toBeVisible();
+  await expect(panel.getByText("Cancelado")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Estornar" })).toHaveCount(0);
+});

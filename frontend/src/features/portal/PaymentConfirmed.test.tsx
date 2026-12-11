@@ -15,8 +15,8 @@ const approved = (over: Partial<PaymentStarted> = {}): PaymentStarted => ({
   paidAt: "2026-12-08T12:05:00Z",
   timezone: "America/Manaus",
   receipts: [
-    { chargeId: "c1", reference: "Jiu-Jitsu · dez/2026", number: 41, code: "RC41" },
-    { chargeId: "c2", reference: "Muay Thai · dez/2026", number: 42, code: "RC42" },
+    { chargeId: "c1", reference: "Jiu-Jitsu · dez/2026", number: 41, code: "RC41", suffix: "" },
+    { chargeId: "c2", reference: "Muay Thai · dez/2026", number: 42, code: "RC42", suffix: "" },
   ],
   ...over,
 });

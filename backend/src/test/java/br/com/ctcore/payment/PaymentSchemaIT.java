@@ -83,5 +83,65 @@ class PaymentSchemaIT extends PaymentOnlineBase {
         var admin = linked(t.orgId(), Role.ADMINISTRATOR, "payon-", t.unitId());
         assertThat(adminJdbc().update("insert into notification (id, organization_id, link_id, unit_id, type) values (?, ?, ?, ?, 'PAYMENT_REFUSED')",
                 UUID.randomUUID(), t.orgId(), admin.activeLinkId(), t.unitId())).isEqualTo(1);
+        // Issue 104 (V85): contestação perdida, alerta de contestação e notificação nova.
+        adminJdbc().update("update payment_attempt set status = 'CHARGED_BACK' where id = ?", attempt);
+        assertThat(adminJdbc().update("insert into payment_alert (id, organization_id, unit_id, attempt_id, kind, detail) values (?, ?, ?, ?, 'DISPUTE', 'z')",
+                UUID.randomUUID(), t.orgId(), t.unitId(), attempt)).isEqualTo(1);
+        assertThat(adminJdbc().update("insert into notification (id, organization_id, link_id, unit_id, type) values (?, ?, ?, ?, 'PAYMENT_DISPUTED')",
+                UUID.randomUUID(), t.orgId(), admin.activeLinkId(), t.unitId())).isEqualTo(1);
+    }
+
+    /** Pagamento confirmado com o recibo nº 1 (sem sufixo), direto no banco. Devolve {pagamento, recibo}. */
+    private UUID[] paid(Tenant t, UUID charge) {
+        UUID payment = UUID.randomUUID();
+        UUID receipt = UUID.randomUUID();
+        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at) "
+                + "select ?, organization_id, id, student_id, unit_id, amount_cents, 'CASH', 'MANAGEMENT', now() from charge where id = ?", payment, charge);
+        adminJdbc().update("insert into receipt (id, organization_id, payment_id, unit_id, number, code) values (?, ?, ?, ?, 1, 'AAAAAAAAAAAAAAAA')", receipt, t.orgId(), payment, t.unitId());
+        return new UUID[] {payment, receipt};
+    }
+
+    private void refund(Tenant t, UUID charge, UUID[] paid, UUID canceled, UUID created) {
+        adminJdbc().update("insert into payment_refund (id, organization_id, payment_id, charge_id, unit_id, amount_cents, kind, origin, reason_code, refunded_at, "
+                + "canceled_receipt_id, new_receipt_id) values (?, ?, ?, ?, ?, 10, ?, 'MANAGEMENT', 'STUDENT_REQUEST', now(), ?, ?)",
+                UUID.randomUUID(), t.orgId(), paid[0], charge, t.unitId(), created == null ? "TOTAL" : "PARTIAL", canceled, created);
+    }
+
+    @Test
+    @DisplayName("issue 104 (V85): estorno isolado por organização, sem UPDATE nem DELETE; pagamento só muda a situação; recibo cancelado uma vez; sufixo único por número; visão do recibo vigente")
+    void refundSchema() throws Exception {
+        var a = connected();
+        var b = connected();
+        UUID charge = charge(a, "Maria Souza", 15000, "PAID");
+        UUID[] paid = paid(a, charge);
+        UUID suffixed = UUID.randomUUID();
+        adminJdbc().update("insert into receipt (id, organization_id, payment_id, unit_id, number, code, suffix, amount_cents, note) values (?, ?, ?, ?, 1, 'BBBBBBBBBBBBBBBB', 'A', 10000, 'n')",
+                suffixed, a.orgId(), paid[0], a.unitId());
+        refund(a, charge, paid, paid[1], suffixed);
+        String sameSuffix = "insert into receipt (id, organization_id, payment_id, unit_id, number, code, suffix) values (?, ?, ?, ?, 1, ?, ?)";
+        assertThatThrownBy(() -> adminJdbc().update(sameSuffix, UUID.randomUUID(), a.orgId(), paid[0], a.unitId(), "CCCCCCCCCCCCCCCC", "A")).hasMessageContaining("receipt_unit_number_suffix");
+        assertThatThrownBy(() -> adminJdbc().update(sameSuffix, UUID.randomUUID(), a.orgId(), paid[0], a.unitId(), "DDDDDDDDDDDDDDDD", "AB")).hasMessageContaining("receipt_suffix_check");
+        assertThatThrownBy(() -> refund(a, charge, paid, paid[1], null)).hasMessageContaining("payment_refund_canceled_receipt_id_key");
+        try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
+            assertThat(count(sql, "select count(*) from payment_refund")).as("sem contexto").isZero();
+            app.setAutoCommit(false);
+            sql.execute("select set_config('app.organization_id', '" + b.orgId() + "', true)");
+            assertThat(count(sql, "select count(*) from payment_refund")).as("outra organização").isZero();
+            assertThat(count(sql, "select count(*) from payment_latest_receipt")).as("visão em outra organização").isZero();
+            sql.execute("select set_config('app.organization_id', '" + a.orgId() + "', true)");
+            assertThat(count(sql, "select count(*) from payment_refund")).isEqualTo(1);
+            var rs = sql.executeQuery("select suffix, canceled from payment_latest_receipt where payment_id = '" + paid[0] + "'");
+            assertThat(rs.next()).isTrue();
+            assertThat(rs.getString(1)).isEqualTo("A");
+            assertThat(rs.getBoolean(2)).isFalse();
+            for (String forbidden : new String[] {"delete from payment_refund", "update payment_refund set amount_cents = 1", "update payment set amount_cents = 1",
+                    "update receipt set note = 'x'", "delete from receipt"}) {
+                var savepoint = app.setSavepoint();
+                assertThatThrownBy(() -> sql.executeUpdate(forbidden)).as(forbidden).hasMessageContaining("permission denied");
+                app.rollback(savepoint);
+            }
+            assertThat(sql.executeUpdate("update payment set status = 'REFUNDED' where id = '" + paid[0] + "'")).isEqualTo(1);
+            app.rollback();
+        }
     }
 }

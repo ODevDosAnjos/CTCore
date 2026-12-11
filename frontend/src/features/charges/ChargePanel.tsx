@@ -10,7 +10,8 @@ import { formatCurrency, formatDate, formatDateTime, relativeDay } from "@/lib/f
 import { StatusBadge, useReference } from "./ChargeCards";
 import { CancelChargeDialog } from "./CancelChargeDialog";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
-import { useReceiptDownload } from "@/features/payments/usePayment";
+import { receiptNumber, useReceiptDownload } from "@/features/payments/usePayment";
+import { RefundDialog } from "./RefundDialog";
 import { RenegotiateDialog } from "./RenegotiateDialog";
 import { SendReminderDialog } from "./SendReminderDialog";
 import { reasonLabel } from "@/features/reasons/reasonLabel";
@@ -122,15 +123,18 @@ function Body({ d }: { d: ChargeDetail }) {
                 <td className={`${TD} text-right tabular-nums`}>{formatCurrency(p.amountCents)}</td>
                 <td className={TD}>
                   {p.receipt ? (
+                    <>
                     <button
                       type="button"
                       className="min-h-6 whitespace-nowrap text-danger-foreground underline disabled:opacity-50"
                       disabled={receipt.busy === p.receipt.code}
-                      onClick={() => receipt.download(p.receipt!.code, p.receipt!.number)}
+                      onClick={() => receipt.download(p.receipt!.code, p.receipt!.suffix ? `${p.receipt!.number}-${p.receipt!.suffix}` : p.receipt!.number)}
                       title={t("charges.panel.receiptCode", { code: p.receipt.code })}
                     >
-                      {t("charges.panel.receiptLink", { number: String(p.receipt.number).padStart(4, "0") })}
+                      {t("charges.panel.receiptLink", { number: receiptNumber(p.receipt.number, p.receipt.suffix) })}
                     </button>
+                    {p.receipt.canceled && <span className="block text-xs">{t("charges.panel.receiptCanceled")}</span>}
+                    </>
                   ) : (
                     t("format.empty")
                   )}
@@ -181,13 +185,22 @@ function Body({ d }: { d: ChargeDetail }) {
           {d.renegotiatedAt && <p className="break-words">{t(reason ? "charges.panel.renegotiatedReason" : "charges.panel.renegotiated", { at: formatDateTime(d.renegotiatedAt), by: who(d.renegotiatedBy), reason })}</p>}
           {d.canceledAt && <p className="break-words">{t(reason ? "charges.panel.canceledReason" : "charges.panel.canceled", { at: formatDateTime(d.canceledAt), by: who(d.canceledBy), reason })}</p>}
           {reason && !d.renegotiatedAt && !d.canceledAt && <p className="break-words">{t("charges.panel.reason", { reason })}</p>}
+          {/* RF-PAG-08: cada estorno, na ordem; o do banco (contestação) não tem pessoa nem motivo. */}
+          {d.refunds.map((f, i) => (
+            <p key={i} className="break-words">
+              {f.origin === "CHARGEBACK"
+                ? t("charges.panel.chargebackLine", { amount: formatCurrency(f.amountCents), at: formatDateTime(f.refundedAt) })
+                : t("charges.panel.refundLine", { kind: t(`charges.panel.refundKind.${f.kind}`), amount: formatCurrency(f.amountCents), by: who(f.refundedBy), at: formatDateTime(f.refundedAt), reason: reasonLabel(t, f.reason, f.reasonText) })}
+            </p>
+          ))}
         </div>
       </Block>
     </div>
   );
 }
 
-type Open = (dialog: "cancel" | "renegotiate" | "pay" | "remind") => void;
+type Dialog = "cancel" | "renegotiate" | "pay" | "remind" | "refund";
+type Open = (dialog: Dialog) => void;
 
 // Ações que o servidor libera (`actions`); a desabilitada leva o motivo escrito (ver `Footer`).
 function SecondaryActions({ d, studentLink, open, narrow }: { d: ChargeDetail; studentLink: boolean; open: Open; narrow: boolean }) {
@@ -207,6 +220,11 @@ function SecondaryActions({ d, studentLink, open, narrow }: { d: ChargeDetail; s
       {studentLink && (
         <Button asChild variant="ghost" className={`min-h-11 ${full}`}>
           <Link to={`/alunos/${charge.student.id}`}>{t("charges.panel.seeStudent")}</Link>
+        </Button>
+      )}
+      {actions.refund && (
+        <Button type="button" variant="danger" className={`min-h-11 ${narrow ? "w-full" : "sm:ml-auto"}`} onClick={() => open("refund")}>
+          {t("charges.panel.refund")}
         </Button>
       )}
       {actions.cancel && (
@@ -251,7 +269,7 @@ export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id
   const reference = useReference();
   const narrow = useBelowSm();
   const { status, data, reload } = useChargeDetail(id);
-  const [dialog, setDialog] = useState<"cancel" | "renegotiate" | "pay" | "remind">();
+  const [dialog, setDialog] = useState<Dialog>();
   const [paid, setPaid] = useState(false);
   const done = () => {
     reload();
@@ -324,6 +342,7 @@ export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id
         />
       )}
       {data && dialog === "remind" && <SendReminderDialog targets={[{ id: data.charge.id, label: reference(data.charge) }]} onClose={() => setDialog(undefined)} onDone={done} />}
+      {data && dialog === "refund" && <RefundDialog detail={data} onClose={() => setDialog(undefined)} onDone={done} />}
       {data && dialog === "renegotiate" && <RenegotiateDialog charge={data.charge} onClose={() => setDialog(undefined)} onDone={done} />}
     </>
   );

@@ -36,8 +36,8 @@ public class PaymentConfirmations {
     private static final AuditActor SYSTEM = new AuditActor(AuditActor.Type.SYSTEM, null, null);
     /** Estados de partida permitidos para cada estado novo. */
     private static final Map<String, Set<String>> FROM = Map.of(
-            "APPROVED", Set.of("CREATED"), "REFUSED", Set.of("CREATED"), "EXPIRED", Set.of("CREATED"),
-            "REFUNDED", Set.of("APPROVED"), "DISPUTED", Set.of("APPROVED"));
+            "APPROVED", Set.of("CREATED", "DISPUTED"), "REFUSED", Set.of("CREATED"), "EXPIRED", Set.of("CREATED"),
+            "REFUNDED", Set.of("APPROVED"), "DISPUTED", Set.of("APPROVED"), "CHARGED_BACK", Set.of("DISPUTED"));
 
     private record Attempt(UUID id, UUID unitId, String status, long amountCents, String method) {}
 
@@ -49,9 +49,11 @@ public class PaymentConfirmations {
     private final Notifications notifications;
     private final Clock clock;
     private final ReceiptMailer mailer;
+    private final Refunds refunds;
 
     public PaymentConfirmations(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PaymentGateway gateway, Payments payments, AuditService audit,
-            Notifications notifications, Clock clock, ReceiptMailer mailer) {
+            Notifications notifications, Clock clock, ReceiptMailer mailer, Refunds refunds) {
+        this.refunds = refunds;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.gateway = gateway;
@@ -104,10 +106,26 @@ public class PaymentConfirmations {
         audit.record(new AuditEntry(SYSTEM, "payment_attempt." + target.toLowerCase(Locale.ROOT), "payment_attempt", a.id().toString(), a.unitId(),
                 Map.of("status", a.status()), Map.of("status", target, "amountCents", a.amountCents(), "method", a.method()), null, null));
         switch (target) {
-            case "APPROVED" -> settle(org, a, providerId, after);
+            // RN-PAG-16 (issue 104, D8): o banco deu razão à academia; a contestação acaba e nada mais muda.
+            case "APPROVED" -> {
+                if ("DISPUTED".equals(a.status())) resolveDispute(a.id());
+                else settle(org, a, providerId, after);
+            }
             case "REFUSED" -> refuse(org, a, after);
-            // D11: estorno e contestação não mexem na cobrança (issue 104), mas avisam na hora.
-            case "REFUNDED", "DISPUTED" -> alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor mudou para " + target + "; a cobrança continua paga");
+            // D11 da issue 96: estorno feito no provedor, fora do sistema, não mexe na cobrança, mas avisa na hora.
+            case "REFUNDED" -> alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor mudou para REFUNDED; a cobrança continua paga");
+            // RN-PAG-16 (D8): contestação aberta: alerta e aviso no sino; a cobrança continua paga até o banco decidir.
+            case "DISPUTED" -> {
+                alert(org, a.id(), a.unitId(), "DISPUTE", "contestação aberta no cartão; a cobrança continua paga até o banco decidir");
+                String student = studentOf(a.id());
+                after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_DISPUTED, "payment_attempt", a.id(),
+                        Map.of("studentName", student, "amountCents", a.amountCents())));
+            }
+            // RN-PAG-16 (D8): o banco deu razão a quem pagou: estorno de sistema e a cobrança volta a ficar em aberto.
+            case "CHARGED_BACK" -> {
+                refunds.chargeBack(org, a.id(), providerId);
+                resolveDispute(a.id());
+            }
             default -> { }
         }
         return Result.APPLIED;
@@ -151,10 +169,19 @@ public class PaymentConfirmations {
     }
 
     private void refuse(UUID org, Attempt a, List<Runnable> after) {
-        String student = jdbc.sql("select min(s.name) from payment_attempt_charge pc join charge c on c.id = pc.charge_id join student s on s.id = c.student_id "
-                + "where pc.attempt_id = :a").param("a", a.id()).query(String.class).single();
+        String student = studentOf(a.id());
         after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_REFUSED, "payment_attempt", a.id(),
                 Map.of("studentName", student, "amountCents", a.amountCents())));
+    }
+
+    private String studentOf(UUID attempt) {
+        return jdbc.sql("select min(s.name) from payment_attempt_charge pc join charge c on c.id = pc.charge_id join student s on s.id = c.student_id "
+                + "where pc.attempt_id = :a").param("a", attempt).query(String.class).single();
+    }
+
+    private void resolveDispute(UUID attempt) {
+        jdbc.sql("update payment_alert set resolved_at = :now where attempt_id = :a and kind = 'DISPUTE' and resolved_at is null")
+                .param("now", OffsetDateTime.now(clock)).param("a", attempt).update();
     }
 
     /** RN-PAG-12 (D13): um alerta em aberto não se repete para a mesma tentativa e tipo. */

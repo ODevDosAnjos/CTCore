@@ -23,14 +23,14 @@ export interface PaymentStarted {
   paidAt: string | null;
   timezone: string | null;
   /** Recibo de cada cobrança baixada pela tentativa, na ordem da referência; vazia fora da aprovada. */
-  receipts: { chargeId: string; reference: string; number: number; code: string }[];
+  receipts: { chargeId: string; reference: string; number: number; code: string; suffix: string }[];
 }
 export interface PortalChargeLink {
   id: string;
   studentId: string;
   status: "OPEN" | "IN_REVIEW" | "PAID" | "CLOSED";
   canPay: boolean;
-  receipt: { number: number; code: string } | null;
+  receipt: { number: number; code: string; suffix: string } | null;
 }
 
 export type PaymentOptionsState =

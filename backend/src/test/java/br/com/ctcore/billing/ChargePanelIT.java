@@ -44,6 +44,12 @@ class ChargePanelIT extends ChargeActionsBase {
         assertThat(p.get("registeredBy").get("name").asText()).isEqualTo("Gestora Sintética");
         assertThat(p.get("receipt").get("number").asInt()).isEqualTo(1);
         assertThat(p.get("receipt").get("code").asText()).hasSize(16);
+        // Issue 104 (CA1): a paga libera o estorno; recibo vigente sem sufixo, nada estornado ainda.
+        assertThat(p.get("receipt").get("suffix").asText()).isEmpty();
+        assertThat(p.get("receipt").get("canceled").asBoolean()).isFalse();
+        assertThat(p.get("refundedCents").asLong()).isZero();
+        assertThat(d.get("refunds")).isEmpty();
+        assertThat(d.get("actions").get("refund").asBoolean()).isTrue();
         assertThat(d.get("reminders")).isEmpty();
         assertThat(d.get("origin").isNull()).isTrue();
         assertThat(d.get("replacedBy")).isEmpty();
@@ -77,6 +83,8 @@ class ChargePanelIT extends ChargeActionsBase {
         assertThat(p.get("charge").get("type").asText()).isEqualTo("INSTALLMENT");
         assertThat(p.get("replacedBy")).isEmpty();
         assertThat(p.get("actions").get("renegotiate").asBoolean()).isTrue();
+        assertThat(p.get("actions").get("refund").asBoolean()).isFalse();
+        assertThat(o.get("actions").get("refund").asBoolean()).isFalse();
     }
 
     @Test
@@ -92,6 +100,7 @@ class ChargePanelIT extends ChargeActionsBase {
         assertThat(d.get("canceledBy").get("name").asText()).isEqualTo("Gestora Sintética");
         assertThat(d.get("canceledAt").isNull()).isFalse();
         assertThat(d.get("reasonText").asText()).isEqualTo("Mudou");
+        assertThat(d.get("actions").get("refund").asBoolean()).isFalse();
 
         JsonNode list = ok(send(HttpMethod.GET, "/charges?studentId=" + s, null, admin), 200);
         assertThat(list.get("items")).hasSize(1);

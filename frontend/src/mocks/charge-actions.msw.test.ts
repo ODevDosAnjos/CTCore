@@ -127,6 +127,42 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
     expect(single[0]).toMatchObject({ amountCents: 8000, dueOn: "2099-01-31" });
   });
 
+  it("estorna parcial e total (RF-PAG-08, issue 104): validações 400, 409 fora da paga, key repetida, recibo com sufixo e cancelado", async () => {
+    await login("ana@exemplo.com");
+    const { ids } = await charges();
+    const refund = (id: string, body: Record<string, unknown>) => send("POST", `/charges/${id}/refund`, body);
+    const ask = (over: Record<string, unknown> = {}) => ({ key: crypto.randomUUID(), kind: "PARTIAL", amountCents: 5000, reason: "STUDENT_REQUEST", ...over });
+    expect(Object.keys(openapi.paths["/charges/{id}/refund"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409", "503"]));
+    expect((await refund(ids[1], ask())).status).toBe(409);
+    expect((await send("POST", `/charges/${ids[1]}/payments`, { method: "CASH" })).status).toBe(201);
+    expect((await detail(ids[1])).actions.refund).toBe(true);
+    for (const [bad, field] of [[{ key: undefined }, "key"], [{ kind: "X" }, "kind"], [{ amountCents: 0 }, "amountCents"], [{ amountCents: 20000 }, "amountCents"], [{ reason: "HOLIDAY" }, "reason"], [{ reason: "OTHER" }, "reasonText"]] as const) {
+      const res = await refund(ids[1], ask(bad));
+      expect(res.status).toBe(400);
+      expect((await res.json()).fields[0].field).toBe(field);
+    }
+    expect((await refund(ids[1], ask({ kind: "TOTAL", amountCents: 100 }))).status).toBe(409);
+    const first = ask();
+    const res = await refund(ids[1], first);
+    expect(res.status).toBe(200);
+    const panel = await res.json();
+    expect(Object.keys(panel).sort()).toEqual([...openapi.components.schemas.ChargeDetail.required].sort());
+    expect(Object.keys(panel.payments[0]).sort()).toEqual([...openapi.components.schemas.ChargeDetail.properties.payments.items.required].sort());
+    expect(Object.keys(panel.refunds[0]).sort()).toEqual([...openapi.components.schemas.ChargeDetail.properties.refunds.items.required].sort());
+    expect(panel).toMatchObject({ charge: { status: "PAID" }, payments: [{ status: "CONFIRMED", refundedCents: 5000, receipt: { number: 1, suffix: "A", canceled: false } }], refunds: [{ kind: "PARTIAL", amountCents: 5000, reason: "STUDENT_REQUEST" }] });
+    expect((await (await refund(ids[1], first)).json()).refunds).toHaveLength(1);
+    expect((await refund(ids[2], { ...first })).status).toBe(409);
+    const pub = await (await send("GET", `/public/receipts/${panel.payments[0].receipt.code}`)).json();
+    expect(Object.keys(pub).sort()).toEqual([...openapi.components.schemas.PublicReceipt.required].sort());
+    expect(pub).toMatchObject({ suffix: "A", amountCents: 15000, canceled: false });
+    expect(pub.note).toMatch(/^Estorno parcial de R\$\s50,00 em \d{2}\/\d{2}\/\d{4}$/);
+    const total = await (await refund(ids[1], ask({ kind: "TOTAL", amountCents: 15000 }))).json();
+    expect(total).toMatchObject({ charge: { status: "REFUNDED" }, payments: [{ status: "REFUNDED", receipt: { suffix: "A", canceled: true } }], actions: { refund: false } });
+    expect(total.refunds.map((f: { kind: string }) => f.kind)).toEqual(["PARTIAL", "TOTAL"]);
+    expect(await (await send("GET", `/public/receipts/${panel.payments[0].receipt.code}`)).json()).toMatchObject({ canceled: true, amountCents: 15000 });
+    expect((await refund(ids[1], ask())).status).toBe(409);
+  });
+
   it("GET /charges aceita studentId (404 para aluno desconhecido) e o encerramento lista e decide as cobranças em aberto", async () => {
     await login("ana@exemplo.com");
     const { rowId, ids } = await charges();

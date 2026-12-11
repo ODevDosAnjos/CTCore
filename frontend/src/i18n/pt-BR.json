@@ -3196,7 +3196,9 @@
     "FINANCIAL": "Motivo Financeiro",
     "SCHEDULE": "Horário",
     "INJURY": "Lesão",
-    "DISSATISFACTION": "Insatisfação"
+    "DISSATISFACTION": "Insatisfação",
+    "DUPLICATE_PAYMENT": "Pagamento em Duplicidade",
+    "SERVICE_NOT_PROVIDED": "Serviço Não Prestado"
   },
   "counter": {
     "nearLimit": "Faltam poucos caracteres para o limite.",
@@ -3549,6 +3551,13 @@
       "receiptColumn": "Recibo",
       "receiptLink": "Nº {{number}}",
       "receiptCode": "Código de conferência: {{code}}",
+      "receiptCanceled": "Cancelado",
+      "refundLine": "Estorno {{kind}} de {{amount}} por {{by}} em {{at}} · motivo: {{reason}}",
+      "chargebackLine": "Estorno pelo banco (contestação aceita) de {{amount}} em {{at}}",
+      "refundKind": {
+        "TOTAL": "total",
+        "PARTIAL": "parcial"
+      },
       "reminders": "Lembretes Enviados",
       "noReminders": "Nenhum Lembrete Enviado",
       "reminderLine": "{{kind}} · {{channel}}",
@@ -3564,6 +3573,7 @@
       "cancel": "Cancelar",
       "cancelLabel": "Cancelar cobrança",
       "renegotiate": "Renegociar",
+      "refund": "Estornar",
       "seeStudent": "Ver Aluno",
       "registerPayment": "Registrar Pagamento",
       "sendReminder": "Enviar Lembrete",
@@ -3773,6 +3783,25 @@
       "note": "A cobrança sai do portal e fica no relatório como cancelada por você.",
       "submit": "Cancelar",
       "submitLabel": "Cancelar cobrança"
+    },
+    "refund": {
+      "title": "Estornar",
+      "block": "Pagamento",
+      "paidLine": "Pago em {{date}} · {{method}} · {{amount}}",
+      "receipt": "Recibo nº {{number}}",
+      "kind": "Tipo de Estorno",
+      "total": "Total",
+      "totalText": "Devolve tudo o que resta: {{amount}}.",
+      "partial": "Parcial",
+      "partialText": "Devolve parte do valor; a cobrança continua paga.",
+      "amount": "Valor a Devolver",
+      "online": "A devolução sai pelo pagamento online, no mesmo meio que o aluno usou.",
+      "manual": "A devolução é feita por você, fora do sistema; o sistema só registra o estorno.",
+      "effect": "O Que Acontece",
+      "effectTotal": "A cobrança fica Estornada e o recibo nº {{number}} é cancelado.",
+      "effectPartial": "O recibo nº {{number}} é cancelado e nasce o recibo nº {{next}} de {{amount}}.",
+      "submit": "Estornar {{amount}}",
+      "done": "Estorno registrado."
     },
     "renegotiate": {
       "title": "Renegociar",
@@ -4034,6 +4063,8 @@
     "amount": "Valor",
     "paidAt": "Pago em",
     "payer": "Pago por",
+    "note": "Observação",
+    "canceled": "Recibo cancelado em {{date}}. Ele não vale mais como comprovante.",
     "download": "Baixar PDF",
     "leave": "Sair",
     "notFoundTitle": "Recibo Não Encontrado",
@@ -4545,6 +4576,10 @@
       "PAYMENT_REFUSED": {
         "title": "Pagamento Recusado",
         "text": "O pagamento online de {{amount}} de {{studentName}} foi recusado."
+      },
+      "PAYMENT_DISPUTED": {
+        "title": "Pagamento Contestado",
+        "text": "O pagamento de {{amount}} de {{studentName}} foi contestado no cartão. A cobrança continua paga até o banco decidir."
       },
       "MP_DISCONNECTED": {
         "title": "Pagamentos Desconectados",

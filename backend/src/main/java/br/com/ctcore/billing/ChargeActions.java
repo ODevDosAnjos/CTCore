@@ -47,10 +47,14 @@ public class ChargeActions {
 
     public record Payer(UUID id, String name, String kind, String email) {}
 
-    public record Receipt(int number, String code) {}
+    /** Issue 104: o recibo vigente do pagamento (o de maior sufixo); {@code canceled} quando um estorno o cancelou (total ou contestação). */
+    public record Receipt(int number, String code, String suffix, boolean canceled) {}
 
     public record PaymentView(UUID id, long amountCents, String method, String origin, OffsetDateTime paidAt, Named registeredBy, String observation, String status,
-            Receipt receipt) {}
+            Receipt receipt, long refundedCents) {}
+
+    /** RF-PAG-08 (issue 104): um estorno; {@code reason} e {@code reasonText} nulos na contestação perdida (origem CHARGEBACK), feita pelo sistema. */
+    public record RefundView(long amountCents, String kind, String origin, String reason, String reasonText, OffsetDateTime refundedAt, Named refundedBy) {}
 
     public record Actions(boolean cancel, boolean renegotiate, boolean registerPayment, boolean sendReminder, boolean refund) {}
 
@@ -58,7 +62,7 @@ public class ChargeActions {
 
 
     public record Detail(Charges.Row charge, LocalDate createdOn, int toleranceDays, Composition composition, Payer payer, Ref origin, List<Ref> replacedBy, String reason, String reasonText, OffsetDateTime canceledAt,
-            Named canceledBy, Named renegotiatedBy, OffsetDateTime renegotiatedAt, List<PaymentView> payments, List<ReminderView> reminders, Actions actions) {}
+            Named canceledBy, Named renegotiatedBy, OffsetDateTime renegotiatedAt, List<PaymentView> payments, List<RefundView> refunds, List<ReminderView> reminders, Actions actions) {}
 
     public record RenegotiateInput(List<UUID> chargeIds, Long amountCents, String firstDueOn, Integer installments, String reason, String reasonText) {}
 
@@ -127,12 +131,19 @@ public class ChargeActions {
         List<Ref> replaced = !"RENEGOTIATED".equals(x.status()) || x.renegotiation() == null ? List.of()
                 : jdbc.sql(refSql + "renegotiation_id = :r and id <> :id and origin = 'RENEGOTIATION' and status <> 'RENEGOTIATED' order by due_on, id")
                         .param("org", org).param("r", x.renegotiation()).param("id", id).query(ChargeActions::ref).list();
-        List<PaymentView> payments = jdbc.sql("select p.id, p.amount_cents, p.method, p.origin, p.paid_at, p.registered_by_account_id, a.name, p.observation, p.status, r.number, r.code "
-                + "from payment p left join receipt r on r.payment_id = p.id left join account a on a.id = p.registered_by_account_id "
+        List<PaymentView> payments = jdbc.sql("select p.id, p.amount_cents, p.method, p.origin, p.paid_at, p.registered_by_account_id, a.name, p.observation, p.status, r.number, r.code, "
+                + "r.suffix, r.canceled, coalesce((select sum(f.amount_cents) from payment_refund f where f.organization_id = p.organization_id and f.payment_id = p.id), 0) "
+                + "from payment p left join payment_latest_receipt r on r.payment_id = p.id left join account a on a.id = p.registered_by_account_id "
                 + "where p.organization_id = :org and p.charge_id = :id order by p.paid_at, p.id").param("org", org).param("id", id)
                 .query((rs, n) -> new PaymentView(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getObject(5, OffsetDateTime.class),
                         rs.getObject(6, UUID.class) == null ? null : new Named(rs.getObject(6, UUID.class), rs.getString(7)), rs.getString(8), rs.getString(9),
-                        rs.getObject(10) == null ? null : new Receipt(rs.getInt(10), rs.getString(11)))).list();
+                        rs.getObject(10) == null ? null : new Receipt(rs.getInt(10), rs.getString(11), rs.getString(12), rs.getBoolean(13)), rs.getLong(14))).list();
+        List<RefundView> refunds = jdbc.sql("select f.amount_cents, f.kind, f.origin, f.reason_code, f.reason, f.refunded_at, f.refunded_by_account_id, a.name from payment_refund f "
+                + "join receipt r on r.id = f.canceled_receipt_id left join account a on a.id = f.refunded_by_account_id "
+                // No mesmo instante (relógio fixo), a ordem é a da cadeia de recibos do pagamento: cada estorno cancela o sufixo seguinte.
+                + "where f.organization_id = :org and f.charge_id = :id order by f.refunded_at, r.suffix, f.id")
+                .param("org", org).param("id", id).query((rs, n) -> new RefundView(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                        rs.getObject(6, OffsetDateTime.class), rs.getObject(7, UUID.class) == null ? null : new Named(rs.getObject(7, UUID.class), rs.getString(8)))).list();
         List<ReminderView> reminders = jdbc.sql("select r.kind, r.channel, r.status, r.reason, r.created_at, r.sent_by_account_id, a.name from charge_reminder r "
                 + "left join account a on a.id = r.sent_by_account_id where r.organization_id = :org and r.charge_id = :id order by r.created_at desc, r.id")
                 .param("org", org).param("id", id).query((rs, n) -> new ReminderView(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5, OffsetDateTime.class),
@@ -141,7 +152,8 @@ public class ChargeActions {
         return new Detail(row, x.createdOn(), x.tolerance(), new Composition(x.planId() == null ? null : new Named(x.planId(), x.planName()), x.planCents(), x.benefitType(), x.benefitCents(),
                 row.amountCents()), payer, origin, replaced, x.reasonCode(), x.reason(), x.canceledAt(),
                 x.canceledBy() == null ? null : new Named(x.canceledBy(), x.canceledByName()),
-                x.renegotiatedBy() == null ? null : new Named(x.renegotiatedBy(), x.renegotiatedByName()), x.renegotiatedAt(), payments, reminders, new Actions(open, open, open, open, false));
+                x.renegotiatedBy() == null ? null : new Named(x.renegotiatedBy(), x.renegotiatedByName()), x.renegotiatedAt(), payments, refunds, reminders,
+                new Actions(open, open, open, open, "PAID".equals(x.status())));
     }
 
     private static Ref ref(java.sql.ResultSet rs, int n) throws java.sql.SQLException {

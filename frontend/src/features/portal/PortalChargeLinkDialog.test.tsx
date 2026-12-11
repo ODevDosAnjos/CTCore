@@ -16,7 +16,7 @@ const view = (link: Link, onClose = vi.fn()) =>
 // RN-COB-21 (issue 98, CA13): o link do e-mail para uma cobrança que não está para pagar mostra a situação dela.
 describe("PortalChargeLinkDialog (RN-COB-21)", () => {
   it("paga: avisa e baixa o recibo", () => {
-    view(ready({ status: "PAID", receipt: { number: 7, code: "RC-7" } }));
+    view(ready({ status: "PAID", receipt: { number: 7, code: "RC-7", suffix: "" } }));
     const dialog = within(screen.getByRole("dialog", { name: "Cobrança" }));
     expect(dialog.getByText("Cobrança Paga")).toBeInTheDocument();
     expect(dialog.getByText("Esta cobrança já foi paga. O recibo nº 7 está disponível.")).toBeInTheDocument();
