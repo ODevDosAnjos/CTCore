@@ -2,7 +2,7 @@
 
 Origem dos itens: issues do repositório no GitHub (194 issues: 17 fechadas e 177 abertas, nenhuma com responsável; metadados conferidos em 17/10/2026). A ordem das linhas é a ordem de trabalho: marco (sprint) crescente e, dentro dele, número da issue (na Sprint 10.5, as issues #437 a #501 seguem a ordem de execução do plano, ver "Dependências"). As issues prevalecem sobre este arquivo; ele só espelha e aponta, não copia o conteúdo. Regras e fluxo: `AGENTS.md` e `docs/plano-de-sprints.md`.
 
-Sprint liberada: Sprint 11 (Pagamentos online). Em 08/12/2026 o dono informou que a Sprint 10.5 foi fechada (180/180, marco fechado) e liberou a Sprint 11: seguir os marcos numerados na ordem, parando ao fim de cada sprint. "Atualizações · Polimento" e "Atualizações · Funcionalidades" não estão liberados; "Manutenção · Dívida técnica" só entra se algo falhar no CI. O trabalho antigo da #96 está na tag `arquivo/item-96`.
+Sprint liberada: Sprint 11 (Pagamentos online), feita e revisada pelo dono em 11/12/2026 (rodadas 1 e 2 em `specs/revisoes/sprint-11.md`). **Próxima: Sprint 11.5 · Moldura e modelos** (#888 a #898), que o dono libera depois de testar à mão o portal (Pix, cartão e estorno); ela termina com uma parada para o dono revisar os modelos funcionando no staging, antes da **Sprint 11.6 · Telas** (#899 a #922). Decisões de 09 a 11/12/2026 na #888 e em `docs/plano-de-sprints.md`. Em 08/12/2026 o dono informou que a Sprint 10.5 foi fechada (180/180, marco fechado) e liberou a Sprint 11: seguir os marcos numerados na ordem, parando ao fim de cada sprint. "Atualizações · Polimento" e "Atualizações · Funcionalidades" não estão liberados; "Manutenção · Dívida técnica" só entra se algo falhar no CI. O trabalho antigo da #96 está na tag `arquivo/item-96`.
 
 Histórico da liberação anterior (Sprint 10.5): O dono confirmou em 29/10/2026 que a Sprint 10 foi revisada e fechada e liberou a Sprint 10.5 (#414 a #423). Em 30/10/2026 o dono aprovou o plano de issues da auditoria do canvas e as #437 a #501 entraram nessa mesma sprint liberada (plano em `docs/auditoria/plano-de-issues.md`). Em 19/11/2026 o dono trocou a cobrança por alunos ativos pela cobrança por vaga de Administrador e mandou os ajustes no que já foi entregue para a 10.5: #608 a #611 (o resto entrou nas issues das Sprints 13 a 16 que ainda não foram feitas). Na mesma data, o dono reorganizou Configurações, tirou a cor da organização, pediu dados novos da unidade, a exigência de duas etapas para Administradores e o ajuste do menu lateral e da rolagem, e Minha conta em abas com conteúdo: #624 a #628, #630 a #636 e #638 a #640 (decisões 19 a 32 em `docs/auditoria/decisoes-canvas.md`). Em 20/11/2026, a partir das anotações de teste do dono, entraram #643 a #662 (padrões gerais de tela, navegação sem recarregar, movimento, seed e ajustes de Financeiro, Operação, Pessoas e Comunicação; a #643 e a #644 vêm antes da #498) e as #122 a #124 (Início) foram trazidas da Sprint 13, com o que depende de sprint futura em "Em breve" (decisões 33 e 34). Na mesma data entrou a #664, revisão de textos pelo guia `docs/design/textos.md`, por último no lote (decisão 35). Ainda em 20/11/2026 entrou a #671 (seed de homologação recriado automaticamente pela API e conteúdo com cara real, no Rio), logo depois da #499 e antes da #500; ela substitui a #662. Ainda em 20/11/2026 entraram as #675 a #677 (estrutura de rotas e telas do front: moldura montada uma vez na rota-pai, estado da tela no endereço e o padrão escrito e cobrado no CI), logo depois da #501 e antes da #608, porque a #611, a #624, a #625, a #630 e a #645 dependem delas. A 10.5 entra antes da Sprint 11. Só o dono libera a seguinte.
 
@@ -331,6 +331,41 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 102 | RF-PAG-06 · Pagamento confirmado e recibo | issue #102 | Sprint 11 | — | agente | feito |
 | 104 | RF-PAG-08 · Estorno total ou parcial | issue #104 | Sprint 11 | — | agente | feito |
 | 885 | RN-COM-11 · E-mail de pagamento recusado ao pagador | issue #885 | Sprint 11 | — | agente | feito |
+| 888 | Especificação: decisões de 09 a 11/12/2026 (retorno de uso, Sprints 11.5 e 11.6) | issue #888 | Sprint 11.5 | — | agente | a fazer |
+| 889 | Técnica · Cache de consultas no navegador (TanStack Query) | issue #889 | Sprint 11.5 | #888 | agente | a fazer |
+| 890 | Técnica · Tarefas diárias também ao subir o servidor e seed com aulas | issue #890 | Sprint 11.5 | #888 | agente | a fazer |
+| 891 | Moldura: seletor de unidade no menu lateral e menu novo | issue #891 | Sprint 11.5 | #888 | agente | a fazer |
+| 892 | Modelo de Lista nas 13 listas: barra numa linha, Filtros consertado e totais acima | issue #892 | Sprint 11.5 | #888, #891 | agente | a fazer |
+| 893 | Modelo de Ficha: aluno e professor com ações no ⋯, abas que se aplicam e resumo em cartões | issue #893 | Sprint 11.5 | #888, #891 | agente | a fazer |
+| 894 | Modelo de Formulário: blocos, erro na hora, rodapé fixo e CEP que preenche o endereço | issue #894 | Sprint 11.5 | #888, #891 | agente | a fazer |
+| 895 | Gaveta e janela: uma ação no rodapé, resumo estável e confirmação antes da ação | issue #895 | Sprint 11.5 | #888, #891 | agente | a fazer |
+| 896 | Movimento: botões, esqueletos, avisos e transições iguais em todo o sistema | issue #896 | Sprint 11.5 | #892, #893, #894, #895 | agente | a fazer |
+| 897 | Nada técnico e nada do futuro na tela: histórico claro e varredura de textos | issue #897 | Sprint 11.5 | #888 | agente | a fazer |
+| 898 | WhatsApp sai do código (RNF-42) | issue #898 | Sprint 11.5 | #888 | agente | a fazer |
+| 899 | Lista de Alunos: coluna Modalidades e Faixa e menos colunas no padrão | issue #899 | Sprint 11.6 | #892 | agente | a fazer |
+| 900 | Nova matrícula: aluno só nasce ao concluir, etapas por blocos e modalidades em cascata | issue #900 | Sprint 11.6 | #894 | agente | a fazer |
+| 901 | Ficha do aluno: benefícios ativos, aba Matrícula com ações no ⋯ e Responsáveis só para menor | issue #901 | Sprint 11.6 | #893 | agente | a fazer |
+| 902 | Administrador: ficha e edição no modelo, custo fora da lista | issue #902 | Sprint 11.6 | #893, #894 | agente | a fazer |
+| 903 | Pedidos: confirmar antes e aplicar na hora; nova modalidade só aprova ao concluir | issue #903 | Sprint 11.6 | #895 | agente | a fazer |
+| 904 | Professor sem envio de comunicado | issue #904 | Sprint 11.6 | #888 | agente | a fazer |
+| 905 | Portal: Minha conta com a aba Meus dados | issue #905 | Sprint 11.6 | #893 | agente | a fazer |
+| 906 | Portal: aceite de vários termos com uma caixa por termo e Aceitar todos | issue #906 | Sprint 11.6 | #895 | agente | a fazer |
+| 907 | Portal: Início do aluno e do responsável em cartões do modelo | issue #907 | Sprint 11.6 | #893 | agente | a fazer |
+| 908 | Agenda: grade sempre visível, Hoje e setas, modalidades em Filtros | issue #908 | Sprint 11.6 | #892 | agente | a fazer |
+| 909 | Evento no lugar de Aula avulsa, com o tipo Recesso no lugar de Feriados e Recessos | issue #909 | Sprint 11.6 | #894, #895 | agente | a fazer |
+| 910 | Turma com um horário só para os dias escolhidos e nome gerado | issue #910 | Sprint 11.6 | #894, #898 | agente | a fazer |
+| 911 | Comunicados: Data e Horário em colunas, Agendado na Situação e sem imagens | issue #911 | Sprint 11.6 | #892 | agente | a fazer |
+| 912 | Cobranças: Em atraso e Recebimentos no menu, colunas Tipo, Modalidade e Mês | issue #912 | Sprint 11.6 | #891, #892 | agente | a fazer |
+| 913 | Gaveta da cobrança: item da avulsa, avisos enviados e nome do aluno que leva à ficha | issue #913 | Sprint 11.6 | #895 | agente | a fazer |
+| 914 | Renegociar numa tela simples, mantendo as parcelas | issue #914 | Sprint 11.6 | #894, #895 | agente | a fazer |
+| 915 | Prévia da geração sai como tela | issue #915 | Sprint 11.6 | #891 | agente | a fazer |
+| 916 | Em atraso: lembrete por e-mail para vários alunos, sem mensagem pronta | issue #916 | Sprint 11.6 | #892, #898 | agente | a fazer |
+| 917 | Planos: frequência de 1x a 6x mais Livre, Unidade em coluna e avisos estáveis | issue #917 | Sprint 11.6 | #892, #894 | agente | a fazer |
+| 918 | Benefícios: Desconto Familiar, resumo estável e campos da mesma largura | issue #918 | Sprint 11.6 | #892, #895 | agente | a fazer |
+| 919 | Taxas por meio de pagamento e Outros meios saem do servidor e das telas (RN-PAG-05) | issue #919 | Sprint 11.6 | #888 | agente | a fazer |
+| 920 | Configurações › Organização: sem Visão geral e Textos, Regras com opções prontas e Termos sem versões | issue #920 | Sprint 11.6 | #892, #894 | agente | a fazer |
+| 921 | Unidades: lista sem Nome curto e unidade com as abas Dados, Modalidades, Recebimento e Regras | issue #921 | Sprint 11.6 | #892, #894, #919 | agente | a fazer |
+| 922 | Aviso de pagamento em duplicidade e de pagamento recebido que não deu baixa | issue #922 | Sprint 11.6 | #919 | agente | a fazer |
 | 105 | RF-GRA-01 · Operação › Graduações (lista) | issue #105 | Sprint 12 | — | agente | a fazer |
 | 106 | RF-GRA-02 · Registrar graduação | issue #106 | Sprint 12 | — | agente | a fazer |
 | 107 | RF-GRA-03 · Graduar vários alunos | issue #107 | Sprint 12 | — | agente | a fazer |
@@ -338,7 +373,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 109 | RF-INA-01 · Situação por modalidade e data de bloqueio na ficha | issue #109 | Sprint 12 | — | agente | a fazer |
 | 110 | RF-INA-02 · Inativar, reativar e cancelar cobranças acumuladas | issue #110 | Sprint 12 | — | agente | a fazer |
 | 111 | RF-INA-03 · Tarefa diária de bloqueio | issue #111 | Sprint 12 | — | agente | a fazer |
-| 730 | RN-ACE-26 · Convite do portal por link: copiar e enviar pelo WhatsApp | issue #730 | Sprint 12 | — | agente | a fazer |
+| 730 | RN-ACE-26 · Convite do portal por link: copiar link | issue #730 | Sprint 12 | — | agente | a fazer |
 | 113 | Prazos de guarda e procedimento de incidente (LGPD) | issue #113 | Sprint 13 | — | agente | a fazer |
 | 117 | RF-LGP-01 · Baixar dados (portal e ficha) | issue #117 | Sprint 13 | — | agente | a fazer |
 | 118 | RF-LGP-02 · Excluir minha conta no portal | issue #118 | Sprint 13 | — | agente | a fazer |
@@ -347,6 +382,9 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 121 | RF-ALU-05 · Ações de LGPD na ficha do aluno | issue #121 | Sprint 13 | — | agente | a fazer |
 | 125 | RF-BUS-01 · Busca global | issue #125 | Sprint 13 | — | agente | a fazer |
 | 126 | RF-BUS-02 · Busca vazia: telas e ações rápidas | issue #126 | Sprint 13 | — | agente | a fazer |
+| 923 | RF-INI-01 · Início do Coordenador: números do mês, Previsto para o dia 1º e pendências clicáveis | issue #923 | Sprint 13 | — | agente | a fazer |
+| 924 | RF-INI-02 · Início do Administrador: o dia da unidade numa visão pequena | issue #924 | Sprint 13 | — | agente | a fazer |
+| 925 | Envios: histórico dos e-mails enviados em Comunicados e na ficha do aluno | issue #925 | Sprint 13 | — | agente | a fazer |
 | 127 | Pico de alunos, faturas e situações da assinatura no servidor | issue #127 | Sprint 14 | — | agente | a fazer |
 | 128 | RF-ASS-01 · Configurações › Assinatura | issue #128 | Sprint 14 | — | agente | a fazer |
 | 129 | RF-ASS-02 · Pagar fatura da assinatura | issue #129 | Sprint 14 | — | agente | a fazer |
@@ -356,7 +394,8 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 792 | RF-CPG-01 · Contas a pagar no servidor | issue #792 | Sprint 15 | — | agente | a fazer |
 | 793 | RF-CPG-02 · Financeiro › Contas a pagar | issue #793 | Sprint 15 | #792, #650, #784 | agente | a fazer |
 | 794 | RF-CPG-03 · Financeiro › Resumo do mês | issue #794 | Sprint 15 | #792 | agente | a fazer |
-| 795 | Menu Financeiro com Mensalidades e Contas a pagar; Pedidos em Operação | issue #795 | Sprint 15 | #793, #794 | agente | a fazer |
+| 795 | Menu Financeiro: entrada de Contas a pagar | issue #795 | Sprint 15 | #793, #794 | agente | a fazer |
+| 926 | Remuneração do professor: fixo ou variável, gerando a conta a pagar | issue #926 | Sprint 15 | #792 | agente | a fazer |
 | 146 | RF-CAD-01 · Formulário de cadastro da organização | issue #146 | Sprint 16 | — | agente | a fazer |
 | 147 | RF-CAD-02 · Confirmação de telefone e e-mail | issue #147 | Sprint 16 | — | agente | a fazer |
 | 148 | RF-CAD-03 · Aceite e pagamento da primeira fatura | issue #148 | Sprint 16 | — | agente | a fazer |
@@ -390,7 +429,6 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 616 | Aviso aberto do portal no celular: página sem cartão, como o canvas | issue #616 | Atualizações · Polimento | #496 | agente | a fazer |
 | 617 | Aviso aberto do portal: ícone do botão do grupo da turma como o canvas | issue #617 | Atualizações · Polimento | #496 | agente | a fazer |
 | 618 | Avisos do portal: linha de apoio do aviso de unidade como o canvas | issue #618 | Atualizações · Polimento | #496 | agente | a fazer |
-| 534 | Alunos ativos por unidade no seletor de unidade (activeStudents) | issue #534 | Atualizações · Polimento | — | agente | a fazer |
 | 553 | Professores: Inativar e Editar abertos pela lista, no visual do canvas | issue #553 | Atualizações · Polimento | — | agente | a fazer |
 | 556 | Pedidos do portal: Recusar e Trocar turma alinhados ao canvas, sem limiteCanvas | issue #556 | Atualizações · Polimento | — | agente | a fazer |
 | 558 | Ficha do aluno pelo Professor: miolo igual ao canvas, sem limiteCanvas | issue #558 | Atualizações · Polimento | — | agente | a fazer |
@@ -454,7 +492,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 115 | RF-AUD-02 · Painel do registro de auditoria | issue #115 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 116 | RF-AUD-03 · Exportar auditoria em CSV | issue #116 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 335 | Limpar comprovantes de graduação de origem enviados e não usados | issue #335 | Atualizações · Funcionalidades | — | agente | a fazer |
-| 375 | Editar comunicado agendado e limpar imagens de comunicado não usadas | issue #375 | Atualizações · Funcionalidades | — | agente | a fazer |
+| 375 | Editar comunicado agendado | issue #375 | Atualizações · Funcionalidades | — | agente | a fazer |
 | 190 | Ajustes pedidos pela piloto e desconto fixo | issue #190 | Atualizações · Funcionalidades | — | pessoa (dono) | a fazer |
 | 699 | Técnica · Decisão: relógio do banco vs Clock da aplicação (antes das #696 a #698; decisão do dono) | issue #699 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 696 | Técnica · Migrar ITs de organization e terms para Clock fixo (medição da #693) | issue #696 | Manutenção · Dívida técnica | #699 | agente | a fazer |
@@ -478,6 +516,7 @@ Dependências: cada issue declara apenas dependência de sprint ("Depende de: Sp
 | 749 | Teste instável: AgendaPage CA15 falha na suíte completa do front-end | issue #749 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 771 | Técnica · Job frontend do CI estoura o limite de 10 minutos | issue #771 | Manutenção · Dívida técnica | — | agente | a fazer |
 | 805 | e2e recuperar-senha estoura 60 s em waitForResponse no CI | issue #805 | Manutenção · Dívida técnica | — | agente | a fazer |
+| 927 | Teste instável: e2e comprovantes.spec.ts:76 falha 1 vez em 2 execuções | issue #927 | Manutenção · Dívida técnica | — | agente | a fazer |
 
 Situações: `a fazer`, `feito`, `bloqueado (P1)`. Item em andamento não é anotado aqui: é o que tem branch `item/<ID>-...` aberta.
 

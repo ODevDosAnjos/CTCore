@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Formulário · Novo professor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+.b{height:40px;padding:0 16px;border-radius:8px;border:1px solid #D9D4C9;background:#FFFFFF;color:#1B1B1F;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.bp{background:#1B1B1F;color:#FFFFFF;border-color:#1B1B1F}
+.blk{background:#FFFFFF;border:1px solid #E3DFD6;border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.bt{margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;letter-spacing:.02em;text-transform:uppercase}
+.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500}
+.f input,.f select{height:40px;box-sizing:border-box;padding:0 12px;border:1px solid #D9D4C9;border-radius:8px;background:#FFFFFF;font-size:14px;color:#1B1B1F}
+.h{font-size:12px;font-weight:400;color:#6B675F}
+.chip{height:36px;padding:0 14px;border-radius:999px;border:1px solid #D9D4C9;background:#FFFFFF;color:#1B1B1F;font-size:14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.on{border-color:#1B1B1F;background:#1B1B1F;color:#FFFFFF}
+.rc{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid #D9D4C9;border-radius:10px;background:#FFFFFF;cursor:pointer}
+.rc.sel{border-color:#1B1B1F;box-shadow:0 0 0 1px #1B1B1F}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1300px;background:#F4F2ED;color:#1B1B1F;font-family:'IBM Plex Sans',sans-serif">
+<div style="width:248px;background:#17171A">
+<dc-import name="ModeloMenu" ativo="Professores" hint-size="248px,1000px"></dc-import>
+</div>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<dc-import name="ModeloBarra" trilha="Pessoas › Professores › Novo Professor" hint-size="100%,56px"></dc-import>
+<main style="flex:1;padding:28px 32px 0;display:flex;flex-direction:column;gap:20px">
+<h1 style="margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:38px;letter-spacing:.02em;text-transform:uppercase">Novo Professor</h1>
+
+<div style="max-width:960px;display:flex;flex-direction:column;gap:16px">
+<section class="blk">
+<h2 class="bt">Dados</h2>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+<label class="f" style="grid-column:span 2">Nome Completo<input value="Carlos Lima"></label>
+<label class="f">Celular<input value="(21) 90000-0303"></label>
+<label class="f" style="grid-column:span 2">E-mail<input value="carlos.lima@exemplo.test" aria-describedby="email-h"><span id="email-h" class="h">Recebe o convite de acesso, que vale 7 dias.</span></label>
+<label class="f"><span>CPF <span class="h">(opcional)</span></span><input placeholder="000.000.000-00"></label>
+</div>
+</section>
+
+<section class="blk" style="flex-direction:row;align-items:center">
+<h2 class="bt" style="flex:1">Endereço <span style="font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:400;text-transform:none;letter-spacing:0;color:#6B675F">(opcional)</span></h2>
+<button class="b" style="height:32px;font-size:13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Adicionar Endereço</button>
+</section>
+
+<section class="blk">
+<h2 class="bt">Modalidades e Graduação</h2>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button class="chip on" aria-pressed="true"><span style="width:8px;height:8px;border-radius:999px;background:#2F6B4F"></span>Jiu-Jitsu</button>
+<button class="chip" aria-pressed="false"><span style="width:8px;height:8px;border-radius:999px;background:#B7791F"></span>Judô</button>
+<button class="chip on" aria-pressed="true"><span style="width:8px;height:8px;border-radius:999px;background:#C8462C"></span>Muay Thai</button>
+</div>
+<div style="display:flex;flex-direction:column;border:1px solid #EEEAE2;border-radius:10px">
+<div style="display:grid;grid-template-columns:160px minmax(0,320px);gap:16px;align-items:center;padding:8px 14px;border-bottom:1px solid #EEEAE2"><span style="font-size:14px">Jiu-Jitsu</span><select aria-label="Graduação em Jiu-Jitsu" style="height:36px;padding:0 10px;border:1px solid #D9D4C9;border-radius:8px;background:#FFFFFF;font-size:14px;color:#1B1B1F"><option>Preta · 2 graus</option></select></div>
+<div style="display:grid;grid-template-columns:160px minmax(0,320px);gap:16px;align-items:center;padding:8px 14px"><span style="font-size:14px">Muay Thai</span><select aria-label="Graduação em Muay Thai" style="height:36px;padding:0 10px;border:1px solid #D9D4C9;border-radius:8px;background:#FFFFFF;font-size:14px;color:#1B1B1F"><option>Sem graduação</option></select></div>
+</div>
+</section>
+
+<section class="blk">
+<h2 class="bt">Unidades Onde Dá Aula</h2>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+<label class="rc sel" style="align-items:center"><input type="checkbox" checked style="width:18px;height:18px;accent-color:#1B1B1F"><span style="font-size:14px">Maré Alta Tijuca</span></label>
+<label class="rc sel" style="align-items:center"><input type="checkbox" checked style="width:18px;height:18px;accent-color:#1B1B1F"><span style="font-size:14px">Maré Alta Botafogo</span></label>
+<label class="rc" style="align-items:center"><input type="checkbox" style="width:18px;height:18px;accent-color:#1B1B1F"><span style="font-size:14px">Maré Alta Barra</span></label>
+</div>
+</section>
+
+<section class="blk">
+<div style="display:flex;align-items:center;gap:10px"><h2 class="bt">Remuneração</h2><span style="height:22px;padding:0 9px;border-radius:999px;background:#ECE9E2;color:#4A4740;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Só o Coordenador vê</span></div>
+<div role="radiogroup" aria-label="Como o professor recebe" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+<label class="rc"><input type="radio" name="rem" style="width:18px;height:18px;margin:1px 0 0;accent-color:#1B1B1F"><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">Não Recebe pelo Sistema</span><span class="h">Nada é lançado em Contas a pagar.</span></span></label>
+<label class="rc sel"><input type="radio" name="rem" checked style="width:18px;height:18px;margin:1px 0 0;accent-color:#1B1B1F"><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">Valor Fixo Mensal</span><span class="h">O mesmo valor todo mês.</span></span></label>
+<label class="rc"><input type="radio" name="rem" style="width:18px;height:18px;margin:1px 0 0;accent-color:#1B1B1F"><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">Valor Variável</span><span class="h">Todo mês você confirma o valor.</span></span></label>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+<label class="f">Valor Mensal<input value="R$ 1.800,00" style="text-align:right"></label>
+<label class="f">Vence Todo Dia<input value="5" style="text-align:center"></label>
+<label class="f">Lançar na Unidade<select><option>Maré Alta Tijuca</option><option>Maré Alta Botafogo</option></select></label>
+</div>
+<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;background:#E1E8F4;color:#23427A;font-size:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Todo mês nasce em Contas a pagar uma conta de R$ 1.800,00, com vencimento no dia 5, em Maré Alta Tijuca.</div>
+</section>
+</div>
+
+<div style="flex:1"></div>
+<footer style="margin:0 -32px;padding:12px 32px;border-top:1px solid #E3DFD6;background:#F4F2ED;display:flex;align-items:center;gap:12px">
+<div style="flex:1"></div>
+<button class="b" style="border-color:transparent;background:transparent">Cancelar</button>
+<button class="b bp">Salvar e Enviar Convite</button>
+</footer>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
