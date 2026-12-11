@@ -241,11 +241,14 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(panel).queryByRole("button", { name: /^Estornar$/i })).toBeNull();
   });
 
-  it("RF-PAG-08 CA1: paga com estorno liberado mostra Estornar, que abre a janela", async () => {
+  it("RF-PAG-08 CA1: paga com estorno liberado mostra Estornar, que abre a janela, e Esc a fecha", async () => {
     setup({ detail: () => HttpResponse.json({ ...paidDetail, actions: { ...paidDetail.actions, refund: true } }) });
     const panel = await openPanel();
-    await userEvent.setup().click(await within(panel).findByRole("button", { name: /^Estornar$/i }));
+    const user = userEvent.setup();
+    await user.click(await within(panel).findByRole("button", { name: /^Estornar$/i }));
     expect(await screen.findByRole("dialog", { name: "Estornar" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Estornar" })).toBeNull());
   });
 
   it("RF-PAG-08 CA12: os estornos entram no histórico e o recibo traz sufixo e Cancelado", async () => {

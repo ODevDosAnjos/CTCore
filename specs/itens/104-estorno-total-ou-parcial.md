@@ -2,7 +2,7 @@
 
 Origem: issue #104 (Sprint 11 · Pagamentos online), `docs/especificacao/11-pagamentos-mercado-pago.md` (RF-PAG-08, RN-PAG-14, RN-PAG-15, RN-PAG-16), `10-cobrancas.md` (RF-COB-02, RN-COB-16, situação "Estornada"), `02-contas-e-acesso.md` (linha "Estorno, renegociação, cancelar cobrança"), `00-visao-geral.md` (RNF-47, RNF-57, RNF-40) e o canvas `Estornar.dc.html` e `Recibo.dc.html` (só histórico). Branch: `item/104-estorno-total-ou-parcial`.
 
-Tempos: especificar 5 · construir 61 (2 rodadas) · verificar 42 (regressão 38; 2 rodadas) · entregar 2
+Tempos: especificar 5 · construir 64 (3 rodadas) · verificar 62 (regressão 56; 3 rodadas) · entregar 3 (2 rodadas)
 
 Item feito em três etapas no mesmo branch e no mesmo PR; cada etapa termina com `lint`, `typecheck` e os testes das suas tarefas verdes, com um commit.
 
@@ -160,6 +160,12 @@ Causa: `produto` (dado fictício de teste sem o campo novo `refunds` do `ChargeD
 
 Testes do item nesta rodada: os acima; a regressão (`npm test`) é da verificação.
 
+### Correção da entrega
+
+Causa: `produto` (cobertura de 100% de linhas em `src/features/charges/**` no `test:cov` do CI: `ChargePanel.tsx` 345 e `RefundDialog.tsx` 104 sem teste).
+
+- Linhas sem cobertura (fechar a janela "Estornar" pelo Esc: `onOpenChange` do `Modal` e `onClose` do painel) — arquivos: `frontend/src/features/charges/ChargePanel.test.tsx` (caso "RF-PAG-08 CA1" passa a fechar a janela com Esc e conferir que ela some) — prova: `cd frontend && npx vitest run src/features/charges --coverage --coverage.include='src/features/charges/**' --coverage.reporter=text` → 13 arquivos, 148/148; linhas 100% na pasta (`ChargePanel.tsx` 100, `RefundDialog.tsx` 100); `npm run lint` → 0; `npm run typecheck` → 0
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 10/12/2026, estado 5f1bdd138917efe1a7d814a79c5524c9b0ac7c5c
@@ -228,14 +234,41 @@ Achados:
 
 Instáveis: nenhum nesta rodada (`TeacherNewPage.test.tsx` CA5 passou na suíte inteira).
 
+### Rodada 3 — OK — 10/12/2026, estado 04f02c93078a90d114ad8d5cf472a756b129ebf9
+
+Diff desde a rodada 2 (`3922749f…` → `04f02c93…`): `frontend/src/features/charges/ChargePanel.test.tsx` (caso "RF-PAG-08 CA1" fecha a janela "Estornar" com Esc e confere que ela some), `specs/backlog.md` (linha da #104 como feito, da `entregar`) e este arquivo. Nenhum código de produto nem do back-end mudou.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | mantido da rodada 1; o caso "RF-PAG-08 CA1" do `ChargePanel.test.tsx` agora também fecha a janela com Esc, verde |
+| CA2 a CA17 | PASSOU | mantido da rodada 1 (código não mudou); `npm test`, e2e `pagamento.spec.ts` e visual `cobranca-*` rodados de novo e verdes |
+
+Falha do CI da entrega (`test:cov`, 100% de linhas em `src/features/charges/**`, `ChargePanel.tsx` 345 e `RefundDialog.tsx` 104): corrigida; `npx vitest run src/features/charges --coverage --coverage.include='src/features/charges/**'` → 13 arquivos, 148/148, linhas 100% na pasta (`ChargePanel.tsx` 100, `RefundDialog.tsx` 100). A regra do `vite.config.ts` para a pasta é só de linhas. O `test:cov` inteiro fica para o CI.
+
+Comandos (logs em `C:\Users\natha\AppData\Local\Temp\claude\s\788954915605\scratchpad\v104r3\`):
+- `cd frontend && npm run lint` → 0; `npm run typecheck` → 0; `npm run build` → 0
+- `cd frontend && npx vitest run src/features/charges --coverage --coverage.include='src/features/charges/**' --coverage.reporter=text` → 148/148, linhas 100% (`cov.log`)
+- `cd frontend && npm test` → 314 arquivos, 3713/3713
+- `cd frontend && npm run e2e -- e2e/pagamento.spec.ts` → 2/2 (`e2e.log`)
+- `cd frontend && npm run test:visual:docker -- -g "cobranca-" --workers=2` (sem `--update-snapshots`) → 24/24 (`visual.log`)
+- Visual por caso: `cobranca-estornar` → passou; `cobranca-painel` → passou; `cobranca-cancelar` → passou; `cobranca-registrar` → passou; `cobranca-renegociar` → passou; `cobranca-avulsa` → passou. Container com `--rm`; nenhum container nem imagem novo ficou.
+- Back-end: lado não tocado nesta rodada (diff só de teste do front); `mvnw test` e ITs do item mantidos da rodada 2 (mesmo código) e verdes no CI do PR #886.
+
+Achados:
+- nenhum obrigatório. As duas sugestões da rodada 1 continuam opcionais e não aplicadas.
+
+Instáveis: nenhum nesta rodada.
+
 ## Entrega
 
 Muda: estorno total ou parcial de cobrança paga, no painel da cobrança (RF-PAG-08). Pagamento online é devolvido pela porta de pagamento (simulador até a Sprint 23, RN-PAG-14); Pix na chave, dinheiro, maquininha e transferência são só registrados (RN-PAG-15). No total, a cobrança fica "Estornada" e o recibo é cancelado; no parcial, a cobrança segue "Paga", o recibo é cancelado e nasce outro com o valor líquido, sufixo (0153-A) e a observação do estorno. A linha do estorno aparece em "Origem e histórico"; há tipo novo de notificação e a janela "Estornar" (caso visual `cobranca-estornar`).
 
-Verificado (rodada 2, OK, estado 3922749f): `mvnw test` verde; ITs do item 72/72; `npm run lint`, `typecheck` e `build` verdes; `npm test` 3713/3713; e2e `pagamento.spec.ts` 2/2; visual `cobranca-*` 24/24 sem `--update-snapshots`.
+Verificado (rodada 3, OK, estado 04f02c93): `mvnw test` verde e ITs do item 72/72 (rodada 2, código de back-end não mudou desde então); `npm run lint`, `typecheck` e `build` verdes; `npm test` 3713/3713; cobertura da pasta `src/features/charges` 100% de linhas; e2e `pagamento.spec.ts` 2/2; visual `cobranca-*` 24/24 sem `--update-snapshots`.
 
 Decisões que quem lê precisa saber: D10 (o estorno grava na tentativa o estado que a porta devolve, para o aviso seguinte do provedor cair em `DUPLICATE`); D14 (rótulos novos do motivo: "Pagamento em duplicidade" e "Serviço não prestado").
 
 Limitações (fora do escopo, conforme a especificação): totais de Recebimentos do dia, lista de cobranças e relatórios não descontam estornos (D13); sem e-mail de estorno (D7); boleto (#101) e débito automático (#103) de fora; conexão real do provedor só na Sprint 23.
 
-Registro: a rodada 1 (CORRIGIR_CODIGO, `StudentFinancialTab.test.tsx` sem `refunds`) foi corrigida na construção; categoria `produto`.
+Registro: a rodada 1 (CORRIGIR_CODIGO, `StudentFinancialTab.test.tsx` sem `refunds`) foi corrigida na construção; categoria `produto`. A falha do CI do PR #886 no `test:cov` (cobertura de linhas da pasta `charges` em 99,69%: Esc da janela "Estornar" sem teste) foi corrigida na rodada 3 da verificação; categoria `produto`.
+
+CI do PR #886 (commit 18555b3f, run 48669721394): `frontend` falhou no `npm run test:cov`, com a regra de 100% de linhas em `src/features/charges/**` (medido 99,69%). Os 314 arquivos de teste passaram; a falha é só de cobertura. Linhas sem cobertura: `ChargePanel.tsx` 345 (renderização de `RefundDialog` no painel) e `RefundDialog.tsx` 104 (`onOpenChange` do Modal, fechar pelo X ou Esc). Causa: item novo sem teste desses dois caminhos. Demais jobs verdes (`backend`, `e2e`, `visual` 1/2 e 2/2, `image-*`, `security`); `ci-gate` vermelho. Categoria `produto`.
