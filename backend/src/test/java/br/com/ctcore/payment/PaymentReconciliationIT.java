@@ -109,6 +109,25 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
     }
 
     @Test
+    @DisplayName("Issue 885 CA4: recusada no provedor sem aviso: a conciliação da hora manda um e-mail à conta que iniciou; rodar de novo não manda outro")
+    void hourlyRefusedMail() {
+        var t = connected();
+        UUID account = UUID.randomUUID();
+        adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", account, "concilia-" + account + "@example.com");
+        var a = attempts.start(t.orgId(), t.unitId(), java.util.List.of(charge(t, "Maria Souza", 10000, "OPEN")), "CREDIT_CARD", UUID.randomUUID(),
+                new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.ACCOUNT, account, "STUDENT"), null);
+        at(a, "created_at", "2026-12-08T11:00:00Z");
+        sim().refuse(a.providerId());
+
+        reconciliation.runHourly();
+        reconciliation.runHourly();
+
+        assertThat(attemptStatus(a.id())).isEqualTo("REFUSED");
+        assertThat(adminJdbc().queryForList("select to_email from email_message where template = 'PAYMENT_REFUSED'", String.class))
+                .containsExactly("concilia-" + account + "@example.com");
+    }
+
+    @Test
     @DisplayName("CA18: aprovada aqui e estornada no provedor gera um alerta de divergência, que não se repete")
     void divergence() {
         var t = connected();

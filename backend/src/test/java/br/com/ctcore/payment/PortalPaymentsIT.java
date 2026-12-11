@@ -374,6 +374,26 @@ class PortalPaymentsIT extends PortalPaymentBase {
     }
 
     @Test
+    @DisplayName("issue 885 CA3, CA5: cartão recusado na hora manda um e-mail a quem pagou, sem dado do cartão; o mesmo id não manda outro")
+    void cardRefusedMail() throws Exception {
+        Fx f = family("recusa@portal.example");
+        UUID id = UUID.randomUUID();
+        assertThat(json(pay(f.who(), id, "CREDIT_CARD", REFUSED_CARD, f.a())).get("status").asText()).isEqualTo("REFUSED");
+        assertThat(json(pay(f.who(), id, "CREDIT_CARD", REFUSED_CARD, f.a())).get("status").asText()).isEqualTo("REFUSED");
+        assertThat(adminJdbc().queryForList("select to_email || ':' || status from email_message where template = 'PAYMENT_REFUSED'", String.class))
+                .containsExactly("recusa@portal.example:SENT");
+        String subject = adminJdbc().queryForObject("select subject from email_message where template = 'PAYMENT_REFUSED'", String.class);
+        var bodies = outbox.list().stream().filter(m -> m.recipient().equals("recusa@portal.example")).map(br.com.ctcore.integration.Outbox.Message::content).toList();
+        assertThat(bodies).hasSize(1);
+        for (String text : new String[] {subject, bodies.get(0)}) {
+            assertThat(text).doesNotContain(REFUSED_CARD, REFUSED_CARD.substring(0, 14), "4111", "0002", "WhatsApp")
+                    .doesNotContainIgnoringCase("validade").doesNotContainIgnoringCase("cvv").doesNotContainIgnoringCase("final")
+                    .doesNotContainIgnoringCase("boleto").doesNotContainIgnoringCase("débito automático");
+        }
+        assertThat(bodies.get(0)).contains("R$ 100,00", "Cartão de Crédito", "Kimono", "/portal/financeiro");
+    }
+
+    @Test
     @DisplayName("issue 100 CA3: cartão sem código, em branco ou com mais de 200 caracteres, e Pix com código: 400 em cardToken, sem gravar nem chamar o provedor")
     void cardTokenRequired() throws Exception {
         Fx f = family("resp@portal.example");

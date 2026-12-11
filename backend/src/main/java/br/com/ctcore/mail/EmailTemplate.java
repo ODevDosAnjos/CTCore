@@ -38,7 +38,9 @@ public enum EmailTemplate {
     /** RF-MAT-04: resposta ao pedido do portal; assunto e texto vêm prontos (chaves {@code mail.portal-request.*}), via {@code sendText}. */
     PORTAL_REQUEST("mail.portal-request", false, false, Kind.ALWAYS),
     /** RN-COM-11: comprovante de Pix recusado (referência da cobrança, motivo); texto pronto via {@code sendText}. */
-    PROOF_REFUSED("mail.proof-refused", false, false, Kind.ALWAYS);
+    PROOF_REFUSED("mail.proof-refused", false, false, Kind.ALWAYS),
+    /** RN-COM-11 (issue 885): pagamento online recusado (link "Pagar de novo", valor, meio, referências); sem dado do cartão. */
+    PAYMENT_REFUSED("mail.payment-refused", false, true, Kind.ALWAYS);
 
     public enum Kind { ALWAYS, ANNOUNCEMENT }
 
