@@ -5,6 +5,8 @@ import br.com.ctcore.mail.EmailTemplate;
 import java.time.OffsetDateTime;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,10 +14,12 @@ import org.springframework.stereotype.Component;
 
 /**
  * RF-COB-04 (D2, D7), RF-PAG-06 (issue 102): manda o link do PDF ao pagador depois do commit, com valor, meio, data e hora no fuso da unidade, referência e
- * número, sem taxa (RN-COB-16); falha do envio nunca desfaz o pagamento. Nem o endereço nem o texto vão a log.
+ * número, sem taxa (RN-COB-16); e o aviso de pagamento online recusado (RN-COM-11, issue 885). Falha do envio nunca desfaz o pagamento nem a recusa. Nem o
+ * endereço nem o texto vão a log.
  */
 @Component
 class ReceiptMailer {
+    private static final Logger LOG = LoggerFactory.getLogger(ReceiptMailer.class);
     private final EmailService email;
     private final JdbcClient jdbc;
     private final String baseUrl;
@@ -40,6 +44,17 @@ class ReceiptMailer {
             return Set.of("PENDING", "FAILED").contains(status) ? "FAILED" : "SENT";
         } catch (RuntimeException e) {
             return "FAILED";
+        }
+    }
+
+    /** RN-COM-11 (issue 885): "Pagamento não aprovado" com valor, meio e referências da tentativa e o link do Financeiro do portal; sem endereço, nada. */
+    void refused(UUID organizationId, String to, long amountCents, String method, String references) {
+        if (to == null || !to.contains("@")) return;
+        try {
+            email.send(organizationId, to.strip(), EmailTemplate.PAYMENT_REFUSED, baseUrl + "/portal/financeiro", ReceiptPdf.money(amountCents), ReceiptPdf.method(method),
+                    references);
+        } catch (RuntimeException e) {
+            LOG.warn("payment refused email failed: {}", e.getClass().getSimpleName());
         }
     }
 }

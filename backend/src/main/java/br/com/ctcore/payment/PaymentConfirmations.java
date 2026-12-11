@@ -11,6 +11,7 @@ import br.com.ctcore.isolation.OrganizationPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.student.PortalFinance;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -172,6 +173,16 @@ public class PaymentConfirmations {
         String student = studentOf(a.id());
         after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_REFUSED, "payment_attempt", a.id(),
                 Map.of("studentName", student, "amountCents", a.amountCents())));
+        // RN-COM-11 (issue 885, D1 a D3): um e-mail por tentativa à conta que iniciou (senão, ao pagador da primeira cobrança), depois do commit.
+        String to = jdbc.sql("select coalesce((select acc.email from payment_attempt pa join account acc on acc.id = pa.created_by_account_id where pa.id = :a), "
+                + "(select coalesce(ga.email, s.email) from charge c join student s on s.id = c.student_id left join guardian g on g.id = c.payer_guardian_id "
+                + "left join account ga on ga.id = g.account_id where c.id = (select charge_id from payment_attempt_charge where attempt_id = :a order by charge_id limit 1)))")
+                .param("a", a.id()).query(String.class).optional().orElse(null);
+        String references = jdbc.sql("select string_agg(" + PortalFinance.REFERENCE + ", ', ' order by c.reference_month nulls last, c.id) "
+                + "from payment_attempt_charge pc join charge c on c.id = pc.charge_id" + PortalFinance.JOIN + "where pc.attempt_id = :a")
+                .param("a", a.id()).query(String.class).single();
+        String method = "PIX".equals(a.method()) ? "PIX_MP" : a.method();
+        after.add(() -> mailer.refused(org, to, a.amountCents(), method, references));
     }
 
     private String studentOf(UUID attempt) {

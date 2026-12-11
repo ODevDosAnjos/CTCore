@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.EmptyResultDataAccessException;
 
 /** RN-PAG-10, RN-PAG-11, RN-PAG-13, RN-COB-15: baixa sem pessoa, idempotência, duplicidade, recusa e demais estados (CA1 a CA12, CA18). */
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 class PaymentConfirmationsIT extends PaymentOnlineBase {
 
 
@@ -310,5 +311,114 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         assertThat(chargeStatus(c)).isEqualTo("PAID");
         assertThat(count("select count(*) from receipt where unit_id = ?", t.unitId())).isEqualTo(1);
         assertThat(count("select count(*) from email_message where template = 'PAYMENT_CONFIRMED'")).isZero();
+    }
+
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean br.com.ctcore.mail.EmailService email;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean br.com.ctcore.integration.EmailSender sender;
+
+    /** Responsável financeiro de dois filhos que inicia um cartão de débito de R$ 100,00 (Kimono) e R$ 50,00 (Faixa); devolve o e-mail da conta. */
+    private record Refusal(PaymentAttempts.Attempt attempt, String email, UUID account, UUID guardian) {}
+
+    private Refusal guardianRefusal(Tenant t) {
+        UUID first = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2016-01-01");
+        UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), first, true);
+        UUID second = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Ana Souza", "2018-01-01");
+        UUID account = adminJdbc().queryForObject("select account_id from guardian where id = ?", UUID.class, guardian);
+        String to = adminJdbc().queryForObject("select email from account where id = ?", String.class, account);
+        UUID a = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), first, null, null, "Kimono", 10000, "OPEN");
+        UUID b = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), second, null, null, "Faixa", 5000, "OPEN");
+        var attempt = attempts.start(t.orgId(), t.unitId(), List.of(a, b), "DEBIT_CARD", UUID.randomUUID(),
+                new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.ACCOUNT, account, "GUARDIAN"), null);
+        sim().refuse(attempt.providerId());
+        return new Refusal(attempt, to, account, guardian);
+    }
+
+    private List<String> refusedMails() {
+        return adminJdbc().queryForList("select to_email || ':' || status from email_message where template = 'PAYMENT_REFUSED'", String.class);
+    }
+
+    @Test
+    @DisplayName("Issue 885 CA1, CA2, CA10: recusa manda um e-mail ao responsável que pagou, da organização, com valor, meio, referências e link; aviso repetido não reenvia")
+    void refusedMailToWhoPaid() {
+        var t = connected();
+        var r = guardianRefusal(t);
+        assertThat(apply(t, r.attempt())).isEqualTo(Result.APPLIED);
+        assertThat(apply(t, r.attempt())).isEqualTo(Result.DUPLICATE);
+        var row = adminJdbc().queryForMap("select to_email, organization_id, subject, status from email_message where template = 'PAYMENT_REFUSED'");
+        assertThat(row).containsEntry("to_email", r.email()).containsEntry("organization_id", t.orgId()).containsEntry("subject", "Pagamento não aprovado")
+                .containsEntry("status", "SENT");
+        var bodies = outbox.list().stream().filter(m -> m.recipient().equals(r.email())).map(br.com.ctcore.integration.Outbox.Message::content).toList();
+        assertThat(bodies).hasSize(1).allSatisfy(body -> assertThat(body).contains("R$ 150,00", "Cartão de Débito", "Kimono", "Faixa", "http://localhost:5173/portal/financeiro",
+                "Pagar de novo"));
+        assertThat(br.com.ctcore.mail.EmailTemplate.PAYMENT_REFUSED.kind()).isEqualTo(br.com.ctcore.mail.EmailTemplate.Kind.ALWAYS);
+    }
+
+    @Test
+    @DisplayName("Issue 885 CA6: sem conta na tentativa vai ao pagador da cobrança; pagador sem e-mail não grava nada e a tentativa fica recusada")
+    void refusedMailFallbackAndNoAddress() {
+        var t = connected();
+        UUID c = charge(t, "Maria Souza", 10000, "OPEN");
+        adminJdbc().update("update student set email = 'pagador-recusa@example.com' where id = (select student_id from charge where id = ?)", c);
+        var attempt = start(t, "PIX", c);
+        sim().refuse(attempt.providerId());
+        assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
+        assertThat(refusedMails()).containsExactly("pagador-recusa@example.com:SENT");
+        assertThat(outbox.list().stream().filter(m -> m.recipient().equals("pagador-recusa@example.com")).map(br.com.ctcore.integration.Outbox.Message::content).toList())
+                .singleElement().satisfies(body -> assertThat(body).contains("Pix", "R$ 100,00"));
+
+        UUID none = charge(t, "João Lima", 8000, "OPEN");
+        adminJdbc().update("update student set email = null where id = (select student_id from charge where id = ?)", none);
+        var silent = start(t, "CREDIT_CARD", none);
+        sim().refuse(silent.providerId());
+        assertThat(apply(t, silent)).isEqualTo(Result.APPLIED);
+        assertThat(attemptStatus(silent.id())).isEqualTo("REFUSED");
+        assertThat(refusedMails()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Issue 885 CA7, CA9: endereço com problema fica SKIPPED; comunicados desligados não impedem o envio")
+    void refusedMailProblemAndOptOut() {
+        var t = connected();
+        var problem = guardianRefusal(t);
+        adminJdbc().update("update guardian set email_problem_at = now() where id = ?", problem.guardian());
+        assertThat(apply(t, problem.attempt())).isEqualTo(Result.APPLIED);
+        assertThat(adminJdbc().queryForMap("select status, last_error from email_message where template = 'PAYMENT_REFUSED' and to_email = ?", problem.email()))
+                .containsEntry("status", "SKIPPED").containsEntry("last_error", "EMAIL_PROBLEM");
+
+        var optOut = guardianRefusal(t);
+        adminJdbc().update("insert into account_link (account_id, organization_id, role, status, announcement_email) values (?, ?, 'GUARDIAN', 'ACTIVE', false)",
+                optOut.account(), t.orgId());
+        assertThat(apply(t, optOut.attempt())).isEqualTo(Result.APPLIED);
+        assertThat(adminJdbc().queryForObject("select status from email_message where template = 'PAYMENT_REFUSED' and to_email = ?", String.class, optOut.email()))
+                .isEqualTo("SENT");
+    }
+
+    @Test
+    @DisplayName("Issue 885 CA7: EmailService que lança não desfaz a recusa nem a notificação da gestão, e o log não traz endereço nem texto")
+    void refusedMailServiceFailure(org.springframework.boot.test.system.CapturedOutput output) {
+        var t = connected();
+        var admin = linked(t.orgId(), Role.ADMINISTRATOR, "payon-", t.unitId());
+        var r = guardianRefusal(t);
+        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar " + r.email())).when(email)
+                .send(any(UUID.class), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(br.com.ctcore.mail.EmailTemplate.PAYMENT_REFUSED),
+                        any(), any(), any(), any());
+        assertThat(apply(t, r.attempt())).isEqualTo(Result.APPLIED);
+        assertThat(attemptStatus(r.attempt().id())).isEqualTo("REFUSED");
+        assertThat(count("select count(*) from notification where link_id = ? and type = 'PAYMENT_REFUSED'", admin.activeLinkId())).isEqualTo(1);
+        assertThat(refusedMails()).isEmpty();
+        assertThat(output.getAll()).contains("payment refused email failed: IllegalStateException").doesNotContain(r.email()).doesNotContain("Kimono");
+    }
+
+    @Test
+    @DisplayName("Issue 885 CA8: remetente que falha deixa a mensagem PENDING para nova tentativa")
+    void refusedMailSenderFailure() {
+        var t = connected();
+        var r = guardianRefusal(t);
+        org.mockito.Mockito.doThrow(new IllegalStateException("smtp")).when(sender).send(org.mockito.ArgumentMatchers.eq(r.email()), any(), any());
+        assertThat(apply(t, r.attempt())).isEqualTo(Result.APPLIED);
+        var row = adminJdbc().queryForMap("select status, next_attempt_at from email_message where template = 'PAYMENT_REFUSED'");
+        assertThat(row.get("status")).isEqualTo("PENDING");
+        assertThat(row.get("next_attempt_at")).isNotNull();
+        assertThat(attemptStatus(r.attempt().id())).isEqualTo("REFUSED");
     }
 }
