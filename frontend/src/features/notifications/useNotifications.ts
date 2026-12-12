@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 
 // Espelham Notification, NotificationList e NotificationPreferences do OpenAPI (docs/openapi.yaml).
 export type NotificationType =
@@ -59,46 +60,26 @@ export function useUnreadCount(unitId?: string) {
   return { count, forbidden, refresh, setCount } as const;
 }
 
-type Loaded = { tick: number; data?: NotificationList; forbidden?: boolean };
-
-// Painel: lista do vínculo ativo. Só consulta com o painel aberto.
+// Lista do painel (RF-COM-04). Só consulta com o painel aberto; o servidor decide o alcance (403).
 export function useNotificationPanel(open: boolean, unitId?: string) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
+  const q = useApiQuery<NotificationList>(open ? withUnit("/notifications", unitId) : null);
+  const status = q.status === "ready" ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";
 
-  useEffect(() => {
-    if (!open) return;
-    let alive = true;
-    api<NotificationList>(withUnit("/notifications", unitId)).then(
-      (data) => alive && setDone({ tick, data }),
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [open, tick, unitId]);
-
-  const current = done?.tick === tick ? done : undefined;
-  const status = !current ? "loading" : current.data ? "ready" : current.forbidden ? "forbidden" : "error";
   return {
     status,
-    data: current?.data,
-    retry: () => setTick((n) => n + 1),
-    // RN-NOT-07: marca só esta como lida, na hora na tela; a navegação não espera e a falha se corrige no próximo refresh do contador.
+    data: q.data,
+    retry: q.reload,
+    // Marca na hora e avisa o servidor; falha na rede não desfaz.
     markRead: (id: string) => {
       const now = new Date().toISOString();
-      setDone((d) =>
-        d?.data
-          ? { ...d, data: { items: d.data.items.map((n) => (n.id === id && n.readAt === null ? { ...n, readAt: now } : n)), unreadCount: Math.max(0, d.data.unreadCount - 1) } }
-          : d,
-      );
+      q.setData((d) => (d ? { items: d.items.map((n) => (n.id === id && n.readAt === null ? { ...n, readAt: now } : n)), unreadCount: Math.max(0, d.unreadCount - 1) } : d));
       return api(`/notifications/${id}/read`, { method: "POST" }).catch(() => undefined);
     },
-    // Erros sobem (ApiError) para a tela.
+    // Erro sobe para a tela mostrar.
     readAll: async () => {
       await api<{ changed: number }>("/notifications/read-all", { method: "POST" });
       const now = new Date().toISOString();
-      setDone((d) => (d?.data ? { ...d, data: { items: d.data.items.map((n) => ({ ...n, readAt: n.readAt ?? now })), unreadCount: 0 } } : d));
+      q.setData((d) => (d ? { items: d.items.map((n) => ({ ...n, readAt: n.readAt ?? now })), unreadCount: 0 } : d));
     },
   } as const;
 }

@@ -1,3 +1,4 @@
+import { queryClient } from "@/lib/queryClient";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -64,7 +65,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     expect(container.querySelector("header img")).toHaveAttribute("src", "data:image/png;base64,AAAA");
     expect(account()).toHaveTextContent("ASAna SilvaAluno");
     expectNoOrgColor(container);
-    unmount();
+    unmount(); queryClient.clear();
     const guardian = setup("/", { role: "GUARDIAN", data: shell({ organization: { name: "Academia Alfa", logoUrl: null } }) });
     await ready();
     expect(guardian.container.querySelector("header [data-initials]")).toHaveClass("bg-brand");
@@ -113,7 +114,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
       await ready();
       expect(screen.queryByRole("contentinfo")).toBeNull();
       expect(screen.queryByText("feito com ctcore")).toBeNull();
-      unmount();
+      unmount(); queryClient.clear();
     }
   });
 
@@ -246,7 +247,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
       const { container, unmount } = setup("/portal/financeiro");
       await screen.findByRole("heading", { name: /^Financeiro$/i, level: 1 });
       await waitFor(async () => expect(await axeViolations(container)).toEqual([]));
-      unmount();
+      unmount(); queryClient.clear();
     }
   });
 
@@ -334,7 +335,7 @@ describe("PortalShell: Professor na moldura do portal (#789)", () => {
     await ready();
     await waitFor(() => expect(current()).toEqual(["Início"]));
     expect(screen.queryByRole("heading", { name: /^Página Não Encontrada$/i })).toBeNull();
-    first.unmount();
+    first.unmount(); queryClient.clear();
     setup("/endereco-que-nao-existe", { role: "TEACHER" });
     await ready();
     expect(await screen.findByRole("heading", { name: /^Página Não Encontrada$/i })).toBeInTheDocument();

@@ -9,6 +9,7 @@ import {
   type SessionView,
 } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
@@ -73,6 +74,7 @@ type Opts = {
   path?: string;
 };
 function setup(opts: Opts = {}) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   asked = [];
   window.innerWidth = opts.width ?? 1280;
   const path = opts.path ?? "/agenda/aulas/les1";

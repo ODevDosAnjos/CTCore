@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, setSessionReplacedHandler } from "@/lib/api";
+import { clearQueries } from "@/lib/queryClient";
 
 export interface SessionView {
   account: { id: string; email: string; name?: string | null; passwordChangedAt?: string | null; phone?: string | null; photoUrl?: string | null };
@@ -19,7 +20,18 @@ interface Ctx {
 const SessionCtx = createContext<Ctx | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>({ status: "loading" });
+  const [state, setStateRaw] = useState<State>({ status: "loading" });
+  // O cache de consultas vale para um vínculo só: troca de vínculo, saída e sessão substituída o esvaziam (R6).
+  // Esvazia antes de a árvore nova renderizar; a primeira entrada (cache já vazio) e o "carregando" do refresh não esvaziam.
+  const linkRef = useRef<string | null>(null);
+  const setState = useCallback((next: State) => {
+    if (next.status !== "loading") {
+      const link = next.status === "ready" ? (next.session.activeLinkId ?? "") : null;
+      if (link !== linkRef.current && linkRef.current !== null) clearQueries();
+      linkRef.current = link;
+    }
+    setStateRaw(next);
+  }, []);
   const refresh = useCallback(async () => {
     setState({ status: "loading" });
     try {
@@ -27,16 +39,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       setState(e instanceof ApiError && e.status === 401 ? { status: "anon", replaced: e.code === "SESSION_REPLACED" } : { status: "error" });
     }
-  }, []);
+  }, [setState]);
   useEffect(() => {
     setSessionReplacedHandler(() => setState({ status: "anon", replaced: true }));
     return () => setSessionReplacedHandler(undefined);
-  }, []);
+  }, [setState]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial da sessão
     void refresh();
   }, [refresh]);
-  const value = useMemo(() => ({ state, refresh, setSession: (session: SessionView) => setState({ status: "ready", session }), clear: (transferred?: boolean) => setState({ status: "anon", out: true, transferred: transferred === true }) }), [state, refresh]);
+  const value = useMemo(() => ({ state, refresh, setSession: (session: SessionView) => setState({ status: "ready", session }), clear: (transferred?: boolean) => setState({ status: "anon", out: true, transferred: transferred === true }) }), [state, refresh, setState]);
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }
 
@@ -44,4 +56,10 @@ export function useSession() {
   const ctx = useContext(SessionCtx);
   if (!ctx) throw new Error("useSession fora do SessionProvider");
   return ctx;
+}
+
+/** Vínculo ativo para a chave do cache; vazio sem sessão ou fora do provedor. */
+export function useActiveLinkId() {
+  const ctx = useContext(SessionCtx);
+  return ctx?.state.status === "ready" ? (ctx.state.session.activeLinkId ?? "") : "";
 }

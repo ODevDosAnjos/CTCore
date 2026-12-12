@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter, useLocation } from "react-router";
 import { SessionProvider } from "@/features/auth/SessionProvider";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -39,6 +40,7 @@ function Where() {
   return <span data-testid="where">{useLocation().pathname}</span>;
 }
 const view = () => {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   server.use(http.get("/api/v1/auth/session", () => HttpResponse.json(session)));
   return render(
     <ThemeProvider>

@@ -1,36 +1,21 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/components/ui/toast";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import type { NotificationPreferences } from "@/features/notifications/useNotifications";
-
-type Loaded = { tick: number; prefs?: NotificationPreferences; forbidden?: boolean };
 
 /** GET/PUT /notifications/preferences com rascunho local: "Salvar" grava, "Descartar" volta ao gravado. */
 export function useNotificationPrefs() {
   const { t } = useTranslation();
   const toast = useToast();
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
+  const q = useApiQuery<NotificationPreferences>("/notifications/preferences");
   const [draft, setDraft] = useState<boolean>();
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    api<NotificationPreferences>("/notifications/preferences").then(
-      (prefs) => alive && setDone({ tick, prefs }),
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [tick]);
-
-  const current = done?.tick === tick ? done : undefined;
-  const prefs = current?.prefs;
+  const prefs = q.data;
   const receiveAll = draft ?? prefs?.receiveAll ?? false;
   return {
-    status: !current ? ("loading" as const) : prefs ? ("ready" as const) : current.forbidden ? ("forbidden" as const) : ("error" as const),
+    status: prefs ? ("ready" as const) : q.status === "forbidden" ? ("forbidden" as const) : q.status === "loading" ? ("loading" as const) : ("error" as const),
     prefs,
     receiveAll,
     dirty: !!prefs && receiveAll !== prefs.receiveAll,
@@ -41,12 +26,12 @@ export function useNotificationPrefs() {
     discard: () => {
       setDraft(undefined);
     },
-    retry: () => setTick((n) => n + 1),
+    retry: q.reload,
     save: async () => {
       setSaving(true);
       try {
         const saved = await api<NotificationPreferences>("/notifications/preferences", { method: "PUT", body: { receiveAll } });
-        setDone({ tick, prefs: saved });
+        q.setData(() => saved);
         setDraft(undefined);
         toast.success(t("account.notifications.saved"));
       } catch {

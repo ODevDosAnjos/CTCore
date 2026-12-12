@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 
 export type TermsKind = "ENROLLMENT" | "IMAGE_USE";
 
@@ -29,35 +29,19 @@ export interface TermsInput {
   reaccept: boolean;
 }
 
-type Loaded = { tick: number; data?: TermsView; forbidden?: boolean };
-
 // Termo de Configurações › Termos (RF-MAT-05). O servidor decide quem acessa (403) e quem publica (canManage).
 export function useTerms(kind: TermsKind) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-
-  useEffect(() => {
-    let alive = true;
-    api<TermsView>(`/organization/terms/${kind}`).then(
-      (data) => alive && setDone({ tick, data }),
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [kind, tick]);
-
-  const current = done?.tick === tick ? done : undefined;
-  const status = !current ? "loading" : current.data ? "ready" : current.forbidden ? "forbidden" : "error";
+  const q = useApiQuery<TermsView>(`/organization/terms/${kind}`);
+  const status = q.status === "ready" ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" ? "loading" : "error";
 
   return {
     status,
-    data: current?.data,
-    retry: () => setTick((n) => n + 1),
+    data: q.data,
+    retry: q.reload,
     // Erros sobem (ApiError) para a tela mostrar; a atual e o histórico refletem a nova versão sem recarregar.
     publish: async (input: TermsInput) => {
       const created = await api<TermsVersion>(`/organization/terms/${kind}/versions`, { method: "POST", body: input });
-      setDone((d) => (d?.data ? { ...d, data: { ...d.data, current: created, versions: [created, ...d.data.versions] } } : d));
+      q.setData((d) => (d ? { ...d, current: created, versions: [created, ...d.versions] } : d));
     },
   } as const;
 }

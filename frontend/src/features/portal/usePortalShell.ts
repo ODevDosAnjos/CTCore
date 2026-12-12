@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { createContext, useContext, useEffect } from "react";
+import { useApiQuery } from "@/lib/useApiQuery";
 
 // Espelha PortalShell do OpenAPI (docs/openapi.yaml).
 export interface PortalShellData {
@@ -18,44 +18,20 @@ const REFRESH = "portal-shell-refresh";
 /** Quem grava leitura de aviso pede a releitura do sino sem esperar os 60 s. */
 export const refreshPortalShell = () => window.dispatchEvent(new Event(REFRESH));
 
-type Loaded = { tick: number; data?: PortalShellData; forbidden?: boolean; failed?: boolean };
-
-// Marca, contador do sino e portal reduzido (RF-POR-01, RN-POR-08). Falha numa releitura mantém o último valor; a primeira leitura mostra o erro.
-// RNF-43: só a moldura do portal chama este (uma leitura e um relógio de 60 s); as telas e os guardas leem o contexto.
 export function useLoadPortalShell() {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-  const [last, setLast] = useState<PortalShellData>();
-
+  const q = useApiQuery<PortalShellData>("/portal/shell");
+  const { reload } = q;
   useEffect(() => {
-    let alive = true;
-    api<PortalShellData>("/portal/shell").then(
-      (data) => {
-        if (!alive) return;
-        setLast(data);
-        setDone({ tick, data });
-      },
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403, failed: true }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [tick]);
-
-  useEffect(() => {
-    const timer = setInterval(() => setTick((n) => n + 1), SHELL_POLL_MS);
-    const now = () => setTick((n) => n + 1);
-    window.addEventListener(REFRESH, now);
+    const timer = setInterval(reload, SHELL_POLL_MS);
+    window.addEventListener(REFRESH, reload);
     return () => {
       clearInterval(timer);
-      window.removeEventListener(REFRESH, now);
+      window.removeEventListener(REFRESH, reload);
     };
-  }, []);
-
-  const current = done?.tick === tick ? done : undefined;
-  const data = current?.data ?? last;
-  const status = data ? "ready" : !current ? "loading" : current.forbidden ? "forbidden" : "error";
-  return { status, data, retry: useCallback(() => setTick((n) => n + 1), []) } as const;
+  }, [reload]);
+  // O dado guardado fica na tela durante a busca nova (e se ela falhar).
+  const status = q.data ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";
+  return { status, data: q.data, retry: reload } as const;
 }
 
 export type PortalShellState = ReturnType<typeof useLoadPortalShell>;

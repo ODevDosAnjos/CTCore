@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { UnitScopeProvider, useSelectedUnit } from "./UnitScopeProvider";
+import { queryClient } from "@/lib/queryClient";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
@@ -100,6 +101,7 @@ describe("seletor de unidade (RF-ORG-05)", () => {
     const loading = setup("COORDINATOR", () => new Promise<Response>(() => {}));
     expect((await screen.findAllByText("Carregando unidades…"))[0]).toBeInTheDocument();
     loading.unmount();
+    queryClient.clear();
     let fail = true;
     const failing = setup("COORDINATOR", () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : two(true)()));
     expect((await screen.findAllByText("Não foi possível carregar as unidades."))[0]).toBeInTheDocument();
@@ -108,6 +110,7 @@ describe("seletor de unidade (RF-ORG-05)", () => {
     await user.click(screen.getAllByRole("button", { name: /^Tentar de Novo$/i })[0]);
     expect(await switcher()).toBeInTheDocument();
     failing.unmount();
+    queryClient.clear();
     setup("COORDINATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
     await screen.findAllByRole("link", { name: /^Início$/i, hidden: true });
     expect(screen.queryByRole("button", { name: /^Unidade ativa/i })).not.toBeInTheDocument();

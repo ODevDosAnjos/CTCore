@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Banner } from "@/components/ui/banner";
-import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import { hrefOf } from "@/routes";
 import { onPaymentConnectionChange } from "./paymentConnectionEvents";
 import type { UnitChoice } from "./useUnitSettings";
@@ -11,14 +11,9 @@ import type { UnitChoice } from "./useUnitSettings";
 // Lê `/units/mine` (as unidades que a pessoa gere); sem permissão ou com erro, não mostra nada: o aviso é ajuda, não barreira.
 export function PaymentBanners() {
   const { t } = useTranslation();
-  const [units, setUnits] = useState<UnitChoice[]>([]);
-  const load = useCallback(() => {
-    api<UnitChoice[]>("/units/mine").then((list) => setUnits(Array.isArray(list) ? list : []), () => setUnits([]));
-  }, []);
-  useEffect(() => {
-    load();
-    return onPaymentConnectionChange(load);
-  }, [load]);
+  const { data, reload } = useApiQuery<UnitChoice[]>("/units/mine");
+  const units = useMemo(() => (Array.isArray(data) ? data : []), [data]);
+  useEffect(() => onPaymentConnectionChange(reload), [reload]);
   const lost = units.filter((u) => u.active && (u.paymentAccount === "DISCONNECTED" || u.paymentAccount === "TOKEN_EXPIRED"));
   if (lost.length === 0) return null;
   return (

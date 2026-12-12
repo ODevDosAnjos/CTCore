@@ -113,6 +113,7 @@ function Content() {
         <EmptyState title={t("administrators.emptyTitle")} text={t("administrators.emptyText")} action={<Button onClick={() => setInviting(true)}>{t("administrators.invite.button")}</Button>} />
       ) : (
         <ListPage
+          cacheKey="administrators"
           searchPlaceholder={t("administrators.search")}
           columns={columns}
           cards={(u) => (

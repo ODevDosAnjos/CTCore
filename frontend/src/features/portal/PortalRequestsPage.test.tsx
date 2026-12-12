@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import type { PortalRequest } from "@/features/portal-requests/types";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
@@ -39,6 +40,7 @@ const options = (rows = [judo(null)], list = offers, units = unitsWith()) => ({ 
 
 let posted: unknown[];
 function setup(over: { students?: () => Response; requests?: PortalRequest[]; options?: ReturnType<typeof options>; role?: string } = {}) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   posted = [];
   window.history.replaceState(null, "", "/portal/pedidos");
   server.use(

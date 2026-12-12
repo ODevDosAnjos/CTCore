@@ -43,7 +43,7 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await edit.getByLabel("Início").fill("06:15");
   await edit.getByLabel("Término").fill("07:15");
   await edit.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText(/6h15–7h15/)).toBeVisible();
+  await expect(page.getByText(/· 6h15–7h15 ·/)).toBeVisible(); // o painel; a agenda atrás também já mostra o horário novo (cache refeito pela escrita)
   await expect(page.getByTestId("toast-live")).toContainText("Aula salva."); // aviso no canto, fora do main
   await page.getByRole("button", { name: "Fechar", exact: true }).click(); // volta à agenda, na mesma semana
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();

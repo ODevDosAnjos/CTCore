@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -13,6 +14,7 @@ const joao: StudentSimple = { id: "s2", name: "João Pereira", photoUrl: "https:
 
 let query: URLSearchParams;
 function setup(list: () => Response | Promise<Response>, props: { lessonId?: string; classId?: string } = { classId: "k1" }) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   server.use(
     http.get("/api/v1/students/simple", ({ request }) => {
       query = new URL(request.url).searchParams;

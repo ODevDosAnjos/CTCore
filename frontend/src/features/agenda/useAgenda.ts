@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 
 interface Choice {
   id: string;
@@ -51,31 +50,15 @@ export interface AgendaQuery {
   modalityId: string;
 }
 
-type Done = { key: string; data?: AgendaData; failure?: "forbidden" | "error"; last?: AgendaData };
-
 // GET /agenda. O servidor decide o alcance: 403 vira "sem permissão". Os dados anteriores ficam para os filtros não sumirem enquanto carrega.
 export function useAgenda(q: AgendaQuery) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Done>();
   const params = new URLSearchParams({ from: q.from, to: q.to });
   for (const k of ["unitId", "teacherId", "modalityId"] as const) if (q[k]) params.set(k, q[k]);
-  const key = `${params}#${tick}`;
-  useEffect(() => {
-    let alive = true;
-    api<AgendaData>(`/agenda?${params}`).then(
-      (data) => alive && setDone((prev) => ({ key, data, last: data ?? prev?.last })),
-      (e) => alive && setDone((prev) => ({ key, failure: e instanceof ApiError && e.status === 403 ? "forbidden" : "error", last: prev?.last })),
-    );
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` resume params e tick
-  }, [key]);
-  const current = done?.key === key ? done : undefined;
+  const r = useApiQuery<AgendaData>(`/agenda?${params}`, true);
   return {
-    status: !current ? ("loading" as const) : (current.failure ?? ("ready" as const)),
-    data: current?.data,
-    last: done?.last,
-    retry: () => setTick((n) => n + 1),
+    status: r.status === "ready" ? ("ready" as const) : r.status === "forbidden" ? ("forbidden" as const) : r.status === "loading" ? ("loading" as const) : ("error" as const),
+    data: r.data,
+    last: r.last,
+    retry: r.reload,
   };
 }

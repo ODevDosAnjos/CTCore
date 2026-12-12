@@ -1,30 +1,12 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import type { ChargeDecision, EndPreview, Enrollment, StudentDetail, StudentHistoryEntry, StudentRecord, StudentUpdate } from "./types";
 
-type Failure = "forbidden" | "notFound" | "error";
-type Done<T> = { path: string; data?: T; failure?: Failure };
-
-// GET de um recurso da ficha: 403 vira "sem permissão" e 404 "não encontrado"; `reload` busca de novo (ex.: depois de vincular um responsável).
+// GET de um recurso da ficha, guardado em cache: 403 vira "sem permissão" e 404 "não encontrado"; `reload` busca de novo (ex.: depois de vincular um responsável).
+// Ao recarregar, a ficha anterior segue na tela até a nova chegar (as abas e os avisos não se perdem).
 export function useResource<T>(path: string | null) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Done<T>>();
-  useEffect(() => {
-    if (path === null) return;
-    let alive = true;
-    api<T>(path).then(
-      (data) => alive && setDone({ path, data }),
-      (e) =>
-        alive &&
-        setDone({ path, failure: e instanceof ApiError && e.status === 403 ? "forbidden" : e instanceof ApiError && e.status === 404 ? "notFound" : "error" }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [path, tick]);
-  // Ao recarregar, a ficha anterior segue na tela até a nova chegar (as abas e os avisos não se perdem).
-  const current = done?.path === path ? done : undefined;
-  return { status: path === null ? ("idle" as const) : !current ? ("loading" as const) : (current.failure ?? ("ready" as const)), data: current?.data, reload: () => setTick((n) => n + 1) };
+  const { status, data, reload } = useApiQuery<T>(path);
+  return { status, data, reload };
 }
 
 export function useStudentRecord(id: string) {

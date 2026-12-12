@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
@@ -69,6 +70,7 @@ const panel = (over: Partial<LessonDetail> = {}): LessonDetail => ({
 
 let posted: unknown;
 function setup(opts: { role?: string; width?: number; view?: AgendaData; classes?: () => Response; create?: () => Response; path?: string; lesson?: LessonDetail } = {}) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   posted = undefined;
   window.innerWidth = opts.width ?? 1280;
   const path = opts.path ?? "/agenda";

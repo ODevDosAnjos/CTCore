@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
@@ -45,6 +46,7 @@ const TIJUCA = { id: "u1", name: "Tijuca", shortName: "Tij" };
 let used = 0;
 
 function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path = "/comunicados", remove?: () => Response, withUnit = false) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls = [];
   deletes = [];
   server.use(

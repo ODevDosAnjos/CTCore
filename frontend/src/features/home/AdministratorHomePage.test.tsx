@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
@@ -70,6 +71,7 @@ function setup(
   home: (url: URL) => Response | Promise<Response> = () => HttpResponse.json(view()),
   permissions: Record<string, string> = {},
 ) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls.length = 0;
   coordinatorCalls.length = 0;
   server.use(

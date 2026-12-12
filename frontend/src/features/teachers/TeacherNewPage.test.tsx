@@ -239,7 +239,7 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     baseSetup({ path: "/professores/novo?pagina=2&status=ACTIVE" });
     await openNew();
     expect(screen.getByRole("navigation", { name: "Você Está em" })).toHaveTextContent("Pessoas");
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(await screen.findByRole("button", { name: "Cancelar" }));
     expect(await screen.findByRole("heading", { name: "Professores", level: 1 })).toBeInTheDocument();
     expect(screen.getByTestId("where").textContent).toBe("/professores?pagina=2&status=ACTIVE");
     expect(sent).toEqual([]);

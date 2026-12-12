@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
@@ -51,6 +52,7 @@ const counts = { active: 14, closed: 9 };
 let calls: URLSearchParams[];
 
 function setup(opts: { role?: string; list?: () => Response | Promise<Response>; permissions?: Record<string, string> } = {}) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls = [];
   const role = opts.role ?? "COORDINATOR";
   window.history.replaceState(null, "", "/beneficios");

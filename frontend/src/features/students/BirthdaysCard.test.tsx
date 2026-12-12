@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
@@ -30,6 +31,7 @@ const minor: StudentBirthday = {
 const noPhone: StudentBirthday = { ...adult, id: "s3", name: "Zeca Sem Fone", contactName: null, contactPhone: null };
 
 function setup(role: Role, birthdays: () => Response | Promise<Response>) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     // Professor usa a moldura do portal (issue 789).

@@ -52,7 +52,7 @@ export function Showcase({ modal = false, panel = false, confirm = false }: { mo
           />
         </Card>
       </CardGrid>
-      <QueryPage columns={columns} fetchPage={fetchPage} rowKey={(r) => r.id} />
+      <QueryPage cacheKey="test" columns={columns} fetchPage={fetchPage} rowKey={(r) => r.id} />
       <Modal open={modal} onOpenChange={noop} title="Janela">
         <p>Conteúdo</p>
       </Modal>

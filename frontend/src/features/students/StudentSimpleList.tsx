@@ -1,16 +1,15 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, type To } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { api, ApiError } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import type { StudentSimple } from "./types";
 
 const LIMIT = 5;
 
-type Done = { key: string; items?: StudentSimple[]; failure?: "forbidden" | "error" };
 
 const initials = (name: string) =>
   name
@@ -67,25 +66,12 @@ export function StudentSimpleList({
   noRecordNotice?: boolean;
 }) {
   const { t } = useTranslation();
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Done>();
   const [all, setAll] = useState(false);
-  const query = lessonId ? `lessonId=${lessonId}` : `classId=${classId}`;
-  const key = `${query}:${tick}`;
-  useEffect(() => {
-    let alive = true;
-    api<StudentSimple[]>(`/students/simple?${query}`).then(
-      (items) => alive && setDone({ key, items }),
-      (e) => alive && setDone({ key, failure: e instanceof ApiError && e.status === 403 ? "forbidden" : "error" }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [query, key]);
-  const state = done?.key === key ? done : undefined;
-  if (!state) return <LoadingState />;
-  if (state.failure === "forbidden") return <ForbiddenState />;
-  if (!state.items) return <ErrorState onRetry={() => setTick((n) => n + 1)} />;
+  const q = useApiQuery<StudentSimple[]>(`/students/simple?${lessonId ? `lessonId=${lessonId}` : `classId=${classId}`}`);
+  if (q.status === "loading" || q.status === "idle") return <LoadingState />;
+  if (q.status === "forbidden") return <ForbiddenState />;
+  if (!q.data) return <ErrorState onRetry={q.reload} />;
+  const state = { items: q.data };
   if (state.items.length === 0) return <EmptyState title={t("students.simple.emptyTitle")} text={t("students.simple.emptyText")} />;
   return (
     <>

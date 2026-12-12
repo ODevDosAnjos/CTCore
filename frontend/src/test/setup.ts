@@ -1,14 +1,17 @@
 import "@testing-library/jest-dom/vitest";
-import { configure } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import "@/i18n";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { server } from "@/mocks/server";
+import { queryClient } from "@/lib/queryClient";
 import { resetMockSession, setScenarios } from "@/mocks/handlers";
 import { setDevicePrefersDark } from "./device";
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => setDevicePrefersDark(false));
 afterEach(() => {
+  cleanup(); // desmonta antes de esvaziar o cache: uma tela montada recriaria a consulta
+  queryClient.clear();
   server.resetHandlers();
   setScenarios(false);
   resetMockSession();

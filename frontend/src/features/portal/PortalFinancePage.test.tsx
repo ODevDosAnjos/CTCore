@@ -1,3 +1,4 @@
+import { queryClient } from "@/lib/queryClient";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -295,7 +296,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
     await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     expect(await screen.findByRole("region", { name: "Em Aberto" })).toBeInTheDocument();
-    first.unmount();
+    first.unmount(); queryClient.clear();
 
     serve(() => HttpResponse.json({ code: "FORBIDDEN", message: "m", fields: [], traceId: "t" }, { status: 403 }));
     setup();
@@ -336,12 +337,12 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     const contact = within(await screen.findByRole("region", { name: "Fale com a Academia" }));
     expect(contact.queryByRole("link")).not.toBeInTheDocument();
     expect(contact.getByText("tijuca@exemplo.example")).toBeInTheDocument();
-    unmount();
+    unmount(); queryClient.clear();
 
     const gone = setup("/portal/financeiro", { reduced: true, unit: null });
     await screen.findByRole("button", { name: /^Pagar / });
     expect(screen.queryByRole("region", { name: "Fale com a Academia" })).not.toBeInTheDocument();
-    gone.unmount();
+    gone.unmount(); queryClient.clear();
 
     setDeviceNarrow(true);
     setup("/portal/financeiro", { reduced: true, unit });
@@ -368,12 +369,12 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     const { unmount } = setup("/portal/financeiro", { reduced: true, unit });
     await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     await screen.findByRole("region", { name: "Fale com a Academia" });
-    unmount();
+    unmount(); queryClient.clear();
 
     serve(() => new HttpResponse(null, { status: 403 }));
     const denied = setup("/portal/financeiro", { reduced: true, unit });
     expect(await screen.findByText("Esta área não está disponível para você")).toBeInTheDocument();
-    denied.unmount();
+    denied.unmount(); queryClient.clear();
 
     for (const dark of [false, true]) {
       setDevicePrefersDark(dark);
@@ -381,7 +382,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
       const view = setup("/portal/financeiro", { reduced: true, unit });
       await screen.findByRole("region", { name: "Fale com a Academia" });
       await waitFor(async () => expect(await axeViolations(view.container)).toEqual([]));
-      view.unmount();
+      view.unmount(); queryClient.clear();
     }
   });
 
@@ -418,7 +419,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Cobrança" }));
     expect(await dialog.findByText("Cobrança Paga")).toBeInTheDocument();
     expect(dialog.getByRole("link", { name: "Baixar Recibo" })).toBeInTheDocument();
-    paid.unmount();
+    paid.unmount(); queryClient.clear();
     setup("/portal/financeiro?cobranca=zz");
     expect(await within(await screen.findByRole("dialog", { name: "Cobrança" })).findByText("Cobrança Não Encontrada")).toBeInTheDocument();
   });
@@ -430,7 +431,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
       const { container, unmount } = setup();
       await screen.findByRole("region", { name: "Em Aberto" });
       await waitFor(async () => expect(await axeViolations(container)).toEqual([]));
-      unmount();
+      unmount(); queryClient.clear();
     }
   });
 });

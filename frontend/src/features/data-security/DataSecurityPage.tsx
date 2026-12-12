@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -10,45 +10,33 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { useTabParam } from "@/components/ui/useTabParam";
 import { SwitchRow } from "@/features/units/SwitchRow";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 
 /** Espelha AdminTwoFactorPolicy do OpenAPI (RN-ACE-24). */
 type Policy = { required: boolean; lastChange: LastChangeValue | null };
-type Loaded = { tick: number; policy?: Policy; forbidden?: boolean };
 const PATH = "/organization/admin-two-factor";
 
 // RN-ACE-24: uma opção só, gravada na hora (D6). Ligar pede confirmação, porque desconecta pessoas; desligar grava direto (D7).
 function TwoFactorTab() {
   const { t } = useTranslation();
   const toast = useToast();
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<"error">();
 
-  useEffect(() => {
-    let alive = true;
-    api<Policy>(PATH).then(
-      (policy) => alive && setDone({ tick, policy }),
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [tick]);
-
-  const current = done?.tick === tick ? done : undefined;
-  if (!current) return <LoadingState />;
-  if (current.forbidden) return <ForbiddenState />;
-  if (!current.policy) return <ErrorState onRetry={() => setTick((n) => n + 1)} />;
-  const { required, lastChange } = current.policy;
+  const q = useApiQuery<Policy>(PATH);
+  if (q.status === "loading" || q.status === "idle") return <LoadingState />;
+  if (q.status === "forbidden") return <ForbiddenState />;
+  if (!q.data) return <ErrorState onRetry={q.reload} />;
+  const { required, lastChange } = q.data;
 
   async function save(value: boolean) {
     setSaving(true);
     setNotice(undefined);
     try {
-      setDone({ tick, policy: await api<Policy>(PATH, { method: "PUT", body: { required: value } }) });
+      const saved = await api<Policy>(PATH, { method: "PUT", body: { required: value } });
+      q.setData(() => saved);
       toast.success(t(`dataSecurity.twoFactor.saved.${value ? "on" : "off"}`));
     } catch (e) {
       // Com a janela de confirmação aberta (ligar) o erro fica nela; sem janela (desligar) vira aviso.

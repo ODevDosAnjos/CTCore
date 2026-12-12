@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { api, ApiError } from "@/lib/api";
+import { useScopedQuery } from "@/lib/useApiQuery";
 import { useSession, type SessionView } from "@/features/auth/SessionProvider";
 
 // Espelha AccountSession do OpenAPI (docs/openapi.yaml).
@@ -43,35 +44,21 @@ export interface AccountActivityItem {
   ip: string | null;
 }
 
-type Loaded<T> = { tick: number; items?: T[] };
-
 export const useAccountSessions = () => useAccountList<AccountSessionItem>("/auth/sessions");
 export const useAccountActivity = () => useAccountList<AccountActivityItem>("/auth/activity");
 
 function useAccountList<T>(path: string) {
   const { refresh } = useSession();
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded<T>>();
-
+  const q = useScopedQuery<T[]>(["account", path], () => api<T[]>(path));
+  const expired = q.error instanceof ApiError && q.error.status === 401;
   useEffect(() => {
-    let alive = true;
-    api<T[]>(path).then(
-      (items) => alive && setDone({ tick, items }),
-      (e) => {
-        if (!alive) return;
-        if (e instanceof ApiError && e.status === 401) void refresh(); // sessão expirada: volta ao login
-        else setDone({ tick });
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, [path, tick, refresh]);
+    if (expired) void refresh(); // sessão expirada: volta ao login
+  }, [expired, refresh]);
 
-  const current = done?.tick === tick ? done : undefined;
+  const { refetch } = q;
   return {
-    status: !current ? ("loading" as const) : current.items ? ("ready" as const) : ("error" as const),
-    items: current?.items ?? [],
-    reload: () => setTick((n) => n + 1),
+    status: q.data ? ("ready" as const) : q.isError && !expired ? ("error" as const) : ("loading" as const),
+    items: q.data ?? [],
+    reload: () => void refetch(),
   };
 }

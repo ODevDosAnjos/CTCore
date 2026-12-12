@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { useSession } from "@/features/auth/SessionProvider";
 import { api, ApiError } from "@/lib/api";
+import { QueryUnitContext, useScopedQuery } from "@/lib/useApiQuery";
 
 // Espelha ReachableUnits do OpenAPI (RF-ORG-05).
 export interface ReachableUnit {
@@ -43,23 +44,10 @@ export function UnitScopeProvider({ children }: { children: ReactNode }) {
   const { state } = useSession();
   const linkId = state.status === "ready" ? (state.session.activeLinkId ?? "") : "";
   const key = storageKey(linkId);
-  const [tick, setTick] = useState(0);
-  const fetchKey = `${linkId}:${tick}`;
-  const [done, setDone] = useState<{ key: string; allUnits?: boolean; units?: ReachableUnit[]; status?: Status }>();
   const [picked, setPicked] = useState<{ key: string; value: string }>();
-
-  useEffect(() => {
-    let alive = true;
-    api<{ allUnits: boolean; units: ReachableUnit[] }>("/units/reachable").then(
-      (v) => alive && setDone({ key: fetchKey, ...v }),
-      (e) => alive && setDone({ key: fetchKey, status: e instanceof ApiError && e.status === 403 ? "forbidden" : "error" }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [fetchKey]);
-
-  const current = done?.key === fetchKey ? done : undefined;
+  // A chave só leva o vínculo: a unidade ainda não existe neste nível.
+  const query = useScopedQuery<{ allUnits: boolean; units: ReachableUnit[] }>(["units", "reachable"], () => api("/units/reachable"));
+  const current = query.data ? { ...query.data, status: undefined as Status | undefined } : query.isError && !query.isFetching ? { allUnits: undefined, units: undefined, status: (query.error instanceof ApiError && query.error.status === 403 ? "forbidden" : "error") as Status } : undefined;
   const units = current?.units ?? [];
   // "Todas as unidades" só faz sentido com duas ou mais (RN-ORG-04).
   const all = !!current?.allUnits && units.length >= 2;
@@ -77,9 +65,13 @@ export function UnitScopeProvider({ children }: { children: ReactNode }) {
       write(key, v);
       setPicked({ key, value: v });
     },
-    retry: () => setTick((n) => n + 1),
+    retry: () => void query.refetch(),
   };
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  return (
+    <Context.Provider value={value}>
+      <QueryUnitContext.Provider value={status === "loading" ? null : (value.selected ?? "")}>{children}</QueryUnitContext.Provider>
+    </Context.Provider>
+  );
 }
 
 /** A unidade escolhida no topo (RNF-58): `unitId` só com uma unidade; `all` em "Todas" ou sem escolha. */

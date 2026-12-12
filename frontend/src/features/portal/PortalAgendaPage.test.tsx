@@ -1,3 +1,4 @@
+import { queryClient } from "@/lib/queryClient";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -240,7 +241,7 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     serve(schedule({ lessons: [], noClassDays: [] }));
     const empty = setup();
     expect(await screen.findByText("Nenhuma Aula Nesta Semana")).toBeInTheDocument();
-    empty.unmount();
+    empty.unmount(); queryClient.clear();
     serve(schedule({ today: "2026-10-20" }));
     setup();
     expect(await screen.findByRole("heading", { name: /domingo, 25\/10/ })).toBeInTheDocument();
@@ -250,7 +251,7 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     serve(() => new Promise<Response>(() => {}));
     const loading = setup();
     expect((await screen.findAllByRole("status")).length).toBeGreaterThan(0);
-    loading.unmount();
+    loading.unmount(); queryClient.clear();
 
     let calls = 0;
     serve(() => (++calls === 1 ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(schedule())));
@@ -259,7 +260,7 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     await user.click(await screen.findByRole("button", { name: /^Tentar de Novo$/i }));
     expect(await screen.findByRole("heading", { name: /terça, 27\/10/ })).toBeInTheDocument();
     expect(calls).toBe(2);
-    failed.unmount();
+    failed.unmount(); queryClient.clear();
 
     serve(() => new HttpResponse(null, { status: 403 }));
     setup();

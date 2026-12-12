@@ -198,7 +198,7 @@ export function PortalTermPage() {
           </section>
         )}
         <TermBlock
-          key={current.id}
+          key={`${current.id}:${current.term.hash ?? current.term.version}`}
           item={current}
           many={initial.length > 1}
           onAccept={async (imageUse) => {

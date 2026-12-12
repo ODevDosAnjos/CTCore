@@ -149,6 +149,7 @@ function Content({ accountId }: { accountId: string }) {
   return (
     <div className="flex flex-col gap-4">
       <ListPage
+        cacheKey="students"
         header={header}
         searchPlaceholder={t("students.search")}
         cards={studentCard(t, search)}

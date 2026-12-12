@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
@@ -22,6 +23,7 @@ const session = (role: string, twoFactor: TwoFactor = { enabled: false, required
 // A sessão do mock fica ativa para as rotas que exigem login; o GET /auth/session é trocado por `current`.
 type Handler = Parameters<typeof server.use>[number];
 async function setup(role = "COORDINATOR", twoFactor: TwoFactor = { enabled: false, required: false }, path = SEGURANCA, extra: Handler[] = [], passwordChangedAt: string | null = "2026-08-12T15:00:00Z") {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "a@b.c", password: "x" }) });
   let current = session(role, twoFactor, passwordChangedAt);
   server.use(
@@ -498,7 +500,8 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
       }),
     ]);
     await ready();
-    expect(screen.getByText("Carregando…")).toBeInTheDocument();
+    // A atividade recente também carrega; sobra só a das sessões, presa no portão.
+    await waitFor(() => expect(screen.getByText("Carregando…")).toBeInTheDocument());
     release();
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
@@ -679,11 +682,13 @@ describe("AccountPage: Notificações do portal (#762 CA8)", () => {
   it("lê o valor gravado, grava a mudança e mostra a linha Sempre enviamos sem chave", async () => {
     const user = userEvent.setup();
     const puts: unknown[] = [];
+    let saved = false; // o servidor guarda o valor: a busca que a escrita dispara (D2) devolve o gravado
     await setup("GUARDIAN", OFF, PATH, [
-      http.get(URL, () => HttpResponse.json({ announcements: false })),
+      http.get(URL, () => HttpResponse.json({ announcements: saved })),
       http.put(URL, async ({ request }) => {
         const body = (await request.json()) as { announcements: boolean };
         puts.push(body);
+        saved = body.announcements;
         return HttpResponse.json(body);
       }),
     ]);

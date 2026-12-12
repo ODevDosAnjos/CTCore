@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -31,10 +32,14 @@ describe("UnitModalitiesSection (RF-MOD-03)", () => {
   it("CA8, issue 633 CA15: título com a unidade, grade com caixa, nome e 'N turmas · N planos' (sem graduação), link para a organização; marca e desmarca na hora", async () => {
     const user = userEvent.setup();
     const puts: unknown[] = [];
+    // O servidor guarda a marcação: a busca que a escrita dispara (D2) devolve o que foi gravado.
+    const rows = [item("m1", "Boxe", false, false, 5, 4), item("m2", "Judô", true, true, 1, 1)];
     server.use(
-      listing({ [A]: [item("m1", "Boxe", false, false, 5, 4), item("m2", "Judô", true, true, 1, 1)] }),
+      http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: rows })),
       http.put("/api/v1/units/:id/modalities/:mid", async ({ request, params }) => {
-        puts.push([params.id, params.mid, await request.json()]);
+        const body = (await request.json()) as { offered: boolean };
+        puts.push([params.id, params.mid, body]);
+        rows.forEach((r) => r.id === params.mid && (r.offered = body.offered));
         return HttpResponse.json(item(String(params.mid), "x", true));
       }),
     );
@@ -123,6 +128,7 @@ describe("UnitModalitiesSection (RF-MOD-03)", () => {
     expect(await screen.findByText("Nenhuma Modalidade Ativa")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Ir para Configurações › Modalidades$/i })).toHaveAttribute("href", "/configuracoes/organizacao?aba=modalidades");
     first.unmount();
+    queryClient.clear();
 
     let fail = true;
     server.use(http.get("/api/v1/units/:id/modalities", () => (fail ? HttpResponse.error() : HttpResponse.json({ canManage: true, items: [item("m1", "Boxe", false)] }))));

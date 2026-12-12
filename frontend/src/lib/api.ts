@@ -14,6 +14,12 @@ export function setSessionReplacedHandler(fn: (() => void) | undefined) {
   onSessionReplaced = fn;
 }
 
+let onWriteDone: (() => void) | undefined;
+/** Escrita (método diferente de GET) concluída com sucesso: o cache de consultas é invalidado. */
+export function setWriteDoneHandler(fn: (() => void) | undefined) {
+  onWriteDone = fn;
+}
+
 const cookie = (name: string) =>
   document.cookie
     .split("; ")
@@ -60,6 +66,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     throw new ApiError(0, "NETWORK");
   }
   if (!res.ok) throw await failure(res);
+  if (method !== "GET") onWriteDone?.();
   if (res.status === 204) return undefined as T;
   const text = await res.text(); // 202 sem corpo (ex.: pedido de troca de e-mail) também é sucesso
   return (text ? JSON.parse(text) : undefined) as T;

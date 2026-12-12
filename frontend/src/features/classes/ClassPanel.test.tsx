@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -51,6 +52,7 @@ function Where() {
 }
 
 function setup(get: () => Response | Promise<Response> = () => HttpResponse.json(detail()), role = "COORDINATOR", path = "/turmas/c1") {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   deactivated = 0;
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),

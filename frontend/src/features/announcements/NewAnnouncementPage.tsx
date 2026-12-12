@@ -25,6 +25,7 @@ import { nowInput, ScheduleDialog, sendAtProblem } from "./ScheduleDialog";
 import { TypeChips } from "./TypeChips";
 import { templateFor } from "./announcementTemplates";
 import { ANNOUNCEMENT_TYPES, type AnnouncementChannel, type AnnouncementDraft, type AnnouncementTargets, type AnnouncementTemplates, type AnnouncementType } from "./types";
+import { invalidateAll } from "@/lib/queryClient";
 import { createAnnouncement, fetchTargets, fetchTemplates, previewAnnouncement, uploadAnnouncementImage, useDailyLimit } from "./useAnnouncements";
 
 const FIELD_ORDER = ["type", "title", "body", "file", "channels", "pinnedUntil", "sendAt"];
@@ -125,7 +126,6 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [topError, setTopError] = useState("");
   const [focusTick, setFocusTick] = useState(0);
-  const [limitTick, setLimitTick] = useState(0);
   const topRef = useRef<HTMLParagraphElement>(null);
   const [previewed, setPreviewed] = useState<{ key: string; value: PreviewState }>();
 
@@ -133,7 +133,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const scope = useUnitScope();
   const unitId = scope.selected && scope.selected !== ALL ? scope.selected : undefined;
   const unitName = scope.units.find((u) => u.id === unitId)?.name;
-  const daily = useDailyLimit(unitId, limitTick);
+  const daily = useDailyLimit(unitId);
 
   // RNF-53 (issue 658, D2): o fato de que o comunicado trata (a aula ou o primeiro dia sem aula) limita o agendamento; o servidor confere de novo.
   const aboutDate = params.get("date") ?? undefined;
@@ -252,7 +252,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
         if (!err.fields.length) top = t("announcements.new.fields.other");
       } else if (err instanceof ApiError && err.code === "ANNOUNCEMENT_DAILY_LIMIT") {
         top = unitName ? t("announcements.limitBanner", { unit: unitName, limit: daily?.unit.limit ?? DEFAULT_LIMIT }) : t("announcements.new.errorLimit");
-        setLimitTick((n) => n + 1);
+        invalidateAll(); // a recusa não gravou nada, então refaz a contagem do dia
       } else if (err instanceof ApiError && err.status === 403) top = t("announcements.new.errorForbidden");
       else top = t("announcements.new.errorGeneric");
       if (!fields.sendAt) setScheduling(false);

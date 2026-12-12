@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { useMemo } from "react";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import type { Page, Query } from "@/components/query/QueryPage";
 
 interface Choice {
@@ -37,27 +38,12 @@ export async function fetchClasses(q: Query, unitId?: string): Promise<Page<Trai
 }
 
 // Opções dos filtros. Falha deixa a opção vazia; a lista de turmas segue.
+const NO_CHOICES: Choice[] = [];
 export function useClassFilterOptions() {
-  const [options, setOptions] = useState<{ modalities: Choice[]; teachers: Choice[]; ageRanges: Choice[] }>({
-    modalities: [],
-    teachers: [],
-    ageRanges: [],
-  });
-  useEffect(() => {
-    let alive = true;
-    Promise.all([
-      api<(Choice & { active: boolean })[]>("/modalities"),
-      api<{ items: Choice[] }>("/teachers?size=100"),
-      api<{ items: Choice[] }>("/age-ranges"),
-    ]).then(
-      ([m, t, a]) => alive && setOptions({ modalities: m.filter((x) => x.active), teachers: t.items, ageRanges: a.items }),
-      () => undefined,
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return options;
+  const m = useApiQuery<(Choice & { active: boolean })[]>("/modalities").data;
+  const t = useApiQuery<{ items: Choice[] }>("/teachers?size=100").data;
+  const a = useApiQuery<{ items: Choice[] }>("/age-ranges").data;
+  return useMemo(() => ({ modalities: m?.filter((x) => x.active) ?? NO_CHOICES, teachers: t?.items ?? NO_CHOICES, ageRanges: a?.items ?? NO_CHOICES }), [m, t, a]);
 }
 
 // Espelha ClassDetail do OpenAPI (RF-TUR-02): a linha da lista mais link do grupo, próxima aula, alunos e a regra de desativação.
@@ -69,29 +55,15 @@ export interface ClassDetail extends TrainingClass {
   lastChange: { at: string; by: string | null } | null;
 }
 
-type Loaded = { tick: number; id: string; klass?: ClassDetail; failure?: "forbidden" | "notFound" | "error" };
-
 // Painel da turma. O servidor decide o alcance: 403 vira "sem permissão" e 404 "não encontrada".
 export function useClass(id: string) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-  useEffect(() => {
-    let alive = true;
-    api<ClassDetail>(`/classes/${id}`).then(
-      (klass) => alive && setDone({ tick, id, klass }),
-      (e) => alive && setDone({ tick, id, failure: e instanceof ApiError && e.status === 403 ? "forbidden" : e instanceof ApiError && e.status === 404 ? "notFound" : "error" }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [id, tick]);
-  const current = done?.tick === tick && done.id === id ? done : undefined;
+  const q = useApiQuery<ClassDetail>(`/classes/${id}`);
   return {
-    status: !current ? "loading" : (current.failure ?? "ready"),
-    klass: current?.klass,
-    retry: () => setTick((n) => n + 1),
+    status: q.status === "idle" ? "loading" : q.status,
+    klass: q.data,
+    retry: q.reload,
     // Recarrega sem passar por "carregando" (depois de desativar).
-    refresh: async () => setDone({ tick, id, klass: await api<ClassDetail>(`/classes/${id}`) }),
+    refresh: q.refresh,
   } as const;
 }
 
@@ -121,23 +93,10 @@ export const updateClass = (id: string, input: ClassInput) => api<ClassDetail & 
 
 // Opções do formulário; só carregam com a janela aberta. 403 vira "sem permissão".
 export function useClassOptions(enabled: boolean) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<{ tick: number; options?: ClassOptions; forbidden?: boolean }>();
-  useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    api<ClassOptions>("/classes/options").then(
-      (options) => alive && setDone({ tick, options }),
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [enabled, tick]);
-  const current = done?.tick === tick ? done : undefined;
+  const q = useApiQuery<ClassOptions>(enabled ? "/classes/options" : null);
   return {
-    status: !current ? "loading" : current.options ? "ready" : current.forbidden ? "forbidden" : "error",
-    options: current?.options,
-    retry: () => setTick((n) => n + 1),
+    status: q.status === "idle" ? "loading" : q.status === "notFound" ? "error" : q.status,
+    options: q.data,
+    retry: q.reload,
   } as const;
 }
