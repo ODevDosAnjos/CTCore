@@ -23,7 +23,7 @@ export interface ModalityRequest {
 
 // Catálogo com a situação da organização e pedidos de Configurações › Modalidades (RF-MOD-01). O servidor decide quem acessa (403).
 export function useModalities() {
-  const q = useApiQuery<Modality[]>("/modalities");
+  const q = useApiQuery<Modality[]>("/modalities", false, { quiet: true }); // a escrita ajusta a linha na hora; refazer a lista por cima a desfaria
   const status = q.status === "ready" ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";
   const patch = (fn: (items: Modality[]) => Modality[]) => q.setData((d) => (d ? fn(d) : d));
 

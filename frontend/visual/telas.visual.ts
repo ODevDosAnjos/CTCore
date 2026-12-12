@@ -16,6 +16,8 @@ async function assentar(page: Page, perfil?: string) {
 async function sairDaMoldura(page: Page) {
   await page.evaluate(`history.pushState({}, "", "/dev/vitrine"); dispatchEvent(new PopStateEvent("popstate"))`);
   await expect(page.locator("[data-vitrine]").first()).toBeVisible();
+  // o cache de consultas guarda o que a moldura leu antes do override, e a rolagem da vitrine passaria para o caso (antes a moldura nascia vazia e curta)
+  await page.evaluate(`window.__queryDropInactive?.(); window.scrollTo(0, 0)`);
 }
 
 async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: { path: string; status: number }, planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], unidadesCanvas?: "lista" | "unica", modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, textosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false) {
@@ -811,6 +813,8 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   // o mouse fica sobre o botão que abriu a janela e o hover dele muda conforme a carga (CI): tira o mouse da tela
   if (passos.length > 0) await page.mouse.move(0, 0);
   await assentar(page, perfil);
+  // o aceite do termo antes refazia a tela do zero (a rolagem do clique voltava a 0); com o cache ela fica onde o clique deixou
+  if (termoCanvas) await page.evaluate("window.scrollTo(0, 0)");
   if (aguardar) await expect(page.locator(aguardar).first()).toBeVisible();
   // animação infinita (ex.: o spinner do botão em carregamento) nunca termina: o Playwright já a congela no print, então só as finitas contam
   await page.waitForFunction(`[...document.images].every((i) => i.complete && i.naturalWidth > 0) && !document.getAnimations().some((a) => a.playState === "running" && a.effect.getComputedTiming().iterations !== Infinity)`);

@@ -2,7 +2,7 @@
 
 Origem: issue #889 (Sprint 11.5 · Moldura e modelos, item P2 do plano de 10/12/2026; módulo: base; depois de #888) e decisão 69 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/889-cache-consultas-tanstack-query`.
 
-Tempos: especificar 2 · construir 47 + 30 (1 correção) · verificar 62 (regressão 40) (4 rodadas) · entregar 4
+Tempos: especificar 2 · construir 47 + 30 + 41 + 25 (3 correções) · verificar 125 (regressão 90) (6 rodadas) · entregar 4
 
 ## 1. Objetivo
 
@@ -100,6 +100,15 @@ Desvios:
 Não é do item: `permissionMatrix.test.ts` vermelho na `dev` (ver acima).
 Referências visuais: nenhuma regerada.
 
+### Correção da entrega
+CI do PR #940 vermelho: `frontend` (só `permissionMatrix.test.ts` CA1/CA3, falha da base, #938, não volta ao item), `e2e`, `visual (1/2)` e `visual (2/2)`. Causa da rodada: produto (cache), com os ajustes de harness abaixo (exceção 1 do "Escopo das telas": a causa é como o teste tira o print).
+- Modalidades (`modalidades-aviso`, 4 casos): depois de ativar, a escrita refazia a lista e o MSW (lista fixa do caso) desfazia o ajuste local; a lista fica como estava (opção `quiet`, igual a Pedidos) — arquivos: `src/features/modalities/useModalities.ts` — prova: `npm run test:visual:docker -- -g "modalidades" --workers=2` → 36 passaram, sem `--update-snapshots`.
+- Casos que saem da moldura para relê-la (`portal-reduzido`, `conta-*`, `inicio-professor`, `portal-*` a 390 etc., cerca de 40 casos): com o cache a moldura volta com o dado antigo (override do caso não valia) e sem a tela curta de "carregando" que zerava a rolagem da vitrine (diferença de 100 px de rolagem na imagem de diferença de `conta-perfil-390-claro`). `sairDaMoldura` agora descarta as consultas inativas (`window.__queryDropInactive`, gancho do MSW só em dev) e rola para o topo — arquivos: `src/mocks/browser.ts`, `visual/telas.visual.ts` — prova: `-g "(inicio-administrador|portal|conta|configuracoes-unidade-nova|inicio-professor)"` → 216 passaram, 4 falharam (`portal-termo-filhos`, tratado abaixo).
+- `portal-termo-filhos` (4 casos): o aceite antes refazia a tela do zero e a rolagem do clique voltava a 0; com o cache a tela fica 20 px acima. O caso rola para o topo depois dos passos — arquivo: `visual/telas.visual.ts` — prova: `-g "portal-termo"` → 8 passaram.
+- E2E `agenda.spec.ts` (3 falhas): depois de salvar, a agenda atrás do painel já mostra o horário novo (cache refeito pela escrita), e `getByText(/6h15–7h15/)` pegava dois elementos; o teste agora confere o texto do painel (`· 6h15–7h15 ·`) — arquivo: `e2e/agenda.spec.ts` — prova: `npm run e2e -- e2e/agenda.spec.ts e2e/modalidades.spec.ts e2e/alunos.spec.ts` → 9 passaram e 1 falhou (`alunos.spec.ts:199` filtro de faixas, passou 2 de 2 depois sozinho e nas rodadas anteriores).
+- `modalidades.spec.ts` (marcar na unidade) e `sair-da-conta.spec.ts` (axe a 360 px em /alunos): passaram na repetição do CI (instáveis); `modalidades.spec.ts` passou local. Não alterados.
+- Testes: `npm run lint` e `npm run typecheck` → 0; `npx vitest run src/features/modalities src/lib` → 70 passaram. Referências visuais: nenhuma regerada.
+
 ## Verificação
 
 ### Rodada 1 — NAO_CONFERIDO — 2026-12-12, estado ad2478ef081706d96ece45760030d5c478b5da7e
@@ -179,10 +188,50 @@ Achados:
 - sugestão, código, `useAgeRanges.ts` depende da ordem `setData` e `edited.current = true` e de a escrita terminar antes da busca disparada; frágil, mas coberto por teste e visual.
 Faltou: nada.
 
+### Rodada 5 — CORRIGIR_CODIGO — 2026-12-12, estado a3eb8423428d8c497e51b92bb7005b7d256ea010
+
+Nova rodada depois da "Correção da entrega" (CI do PR #940). Li o diff desde o estado da rodada 4 (`useModalities`, `agenda.spec.ts`, `mocks/browser.ts`, `telas.visual.ts`; o resto é o `AGENTS.md` trazido da `dev`). CA1 a CA9 mantidos da rodada 4.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA9 | PASSOU | mantido da rodada 4; vitest inteiro verde fora a falha da base |
+| CA10 | NÃO PASSOU | e2e `modalidades.spec.ts:65` falha; visual não concluído (ver Faltou) |
+
+Comandos: `npm run lint && typecheck && build` -> 0; `npx vitest run` -> 3726 de 3728 (só `permissionMatrix.test.ts` CA1/CA3, falha da base); `npm run e2e -- e2e/agenda.spec.ts e2e/modalidades.spec.ts e2e/alunos.spec.ts` -> 9 passaram, 1 falhou (`modalidades.spec.ts:65` "Coordenador marca uma modalidade na unidade"); só `modalidades.spec.ts` repetido 3 vezes -> falhou nas 3 (4 de 4 no total, determinístico). O mesmo spec numa cópia da `origin/dev` (sem o diff do item) -> 3 passaram: é regressão do item, não instável.
+Instáveis: nenhum (no CI esse spec passou na repetição por sorte de tempo; aqui falha sempre).
+Falha da base: `permissionMatrix.test.ts` CA1 e CA3 (ver rodada 1).
+Achados:
+- obrigatório, código, `src/features/units/useUnitModalities.ts` (`setOffered` + `setData`) com o gancho `invalidateAll` em `src/lib/queryClient.ts` — esperado: marcar "Jiu-Jitsu" na unidade deixa a caixa marcada (como na `dev`); observado: `locator.check: Clicking the checkbox did not change its state` em `e2e/modalidades.spec.ts:79`; evidência: 4 de 4 execuções com o item, 0 de 3 na `dev`; corrigir: dar o mesmo tratamento de `useModalities` (opção `quiet`) ou outra forma de a busca disparada pela escrita não desfazer a marcação, e rodar `npm run e2e -- e2e/modalidades.spec.ts` várias vezes; conferir se outros hooks com `setData` + escrita têm o mesmo problema.
+- sugestão, código, `useApiQuery.ts` `setData` usa a chave sem `scope[1]===null` — sem impacto observado.
+Faltou: visual dos casos do ajuste de harness (`modalidades|portal|conta|inicio|alunos|pedidos|faixas`, 295 casos): interrompido por mim por demora (os 16 primeiros passaram, nenhum falhou); rodar de novo na próxima rodada, depois da correção.
+
+
+### Correção da rodada 5
+- `modalidades.spec.ts:65` (marcar na unidade): o cache só avisa a tela depois do clique (agendador do TanStack), e a caixa controlada ainda aparecia desmarcada quando o navegador a conferia. `useUnitModalities` guarda o valor novo num estado local até a escrita terminar (a rede de segurança `quiet` não era a causa) — arquivos: `src/features/units/useUnitModalities.ts` — prova: `npm run e2e -- e2e/modalidades.spec.ts` x3 → 3 passaram em cada; `e2e/modalidades.spec.ts e2e/agenda.spec.ts` → 6 passaram; `npx vitest run src/features/units` → 205 passaram; `npm run lint` e `typecheck` → 0. Tentativa descartada: trocar o agendador do cache para microtarefa quebrou 21 testes (StudentFinancialTab, StepModalities, StepStudent), revertida.
+- Outros hooks com `setData` gravam o que o servidor devolveu (sem caixa controlada otimista); `useModalities` já passou no e2e. Visual dos casos do harness (295) não rodado nesta correção (demora); fica para a verificação. Referências visuais: nenhuma regerada. Causa da rodada: produto.
+
+### Rodada 6 — OK — 2026-12-12, estado 7ac041d8773a12bd3f561b94217b8156da0371d6
+
+Nova rodada depois da "Correção da rodada 5". Li o diff desde o estado da rodada 5: só `useUnitModalities.ts` (estado local com o valor novo até a escrita terminar). CA1 a CA9 mantidos da rodada 4.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA9 | PASSOU | mantido da rodada 4; vitest inteiro verde fora a falha da base |
+| CA10 | PASSOU | lint, typecheck, build, vitest, e2e e visual sem `--update-snapshots` |
+
+Comandos: `npm run lint && typecheck && build` -> 0; `npx vitest run` -> 3726 de 3728 (só `permissionMatrix.test.ts` CA1/CA3, falha da base); `npm run e2e -- e2e/modalidades.spec.ts` x3 -> passou nas 3; `npm run e2e -- e2e/agenda.spec.ts e2e/alunos.spec.ts e2e/listas-modelo.spec.ts e2e/estado-no-endereco.spec.ts` -> 11 passaram; `npm run test:visual:docker -- -g "(modalidades|portal|conta|inicio|alunos|pedidos|faixas)" --workers=2` (sem `--update-snapshots`) -> 291 passaram, 0 falharam.
+Instáveis: nenhum.
+Falha da base: `permissionMatrix.test.ts` CA1 e CA3 (ver rodada 1; #938).
+Achados:
+- sugestão, código, `useApiQuery.ts` `setData` usa a chave sem `scope[1]===null` — sem impacto observado.
+- sugestão, código, `useUnitModalities.ts` guarda o valor otimista em dois lugares (`local` e `setData`); redundante, mas coberto por e2e.
+Faltou: nada.
+
 ## Entrega
 
 - O que muda: o TanStack Query vira a camada de dados comum do front (`src/lib/queryClient.ts`, `src/lib/useApiQuery.ts`). Voltar a uma tela mostra o dado guardado e atualiza por trás; escrita bem-sucedida invalida o cache (D2); troca de vínculo, saída e sessão substituída esvaziam o cache (T2); a chave leva vínculo e unidade (D3). Nenhuma tela muda de aparência nem de regra de negócio.
-- Verificação: rodada 4 `OK` (estado `6d089f8795d4431ca64bcd1567f7159ee9693cc3`). `lint`, `typecheck`, `build` → 0; `vitest` 3726 de 3728 (só `permissionMatrix.test.ts` CA1 e CA3, falha da base); `e2e` (alunos, listas-modelo, estado-no-endereco) → 8 passaram; visual das telas de lista (Docker, sem `--update-snapshots`) → 135 passaram.
+- Verificação: rodada 6 `OK` (estado `7ac041d8773a12bd3f561b94217b8156da0371d6`). `lint`, `typecheck`, `build` → 0; `vitest` 3726 de 3728 (só `permissionMatrix.test.ts` CA1 e CA3, falha da base); `e2e` (`modalidades` x3, `agenda`, `alunos`, `listas-modelo`, `estado-no-endereco`) → passaram; visual dos casos de modalidades, portal, conta, início, alunos, pedidos e faixas (Docker, sem `--update-snapshots`) → 291 passaram, 0 falharam.
+- Correção da entrega: o CI do PR #940 falhou em `modalidades.spec.ts:65` (marcar modalidade na unidade). Corrigido na rodada 5 com estado local em `useUnitModalities.ts` até a escrita terminar; verificado na rodada 6 (3 de 3 execuções do spec).
 - Base: `origin/dev` trouxe só o `AGENTS.md` (`3c5e7c8c`, `5512e10e`), por merge simples na branch. Sem conflito.
 - Regressão nesta fase: não rodada local; o CI do PR roda sobre a branch já com a base. Falha da base, já registrada: `frontend/src/features/users/permissionMatrix.test.ts`, CA1 (`AssertionError: expected [ 'início da unidade', …(29) ] to deeply equal`) e CA3 (`announcements: expected false to be true`). Reproduzida isolada nesta fase; a issue #938 (dev vermelha) cobre; comentário lá com a evidência.
 - Decisões que o revisor precisa saber: D1 a D6 e os desvios da Construção (`invalidateAll` só em consultas com dado; `useApiQuery` ganhou `keep`, `last`, `refresh` e `setData`).
