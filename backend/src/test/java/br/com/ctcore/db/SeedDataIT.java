@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+/** #890: liga o agendador e a rodada da partida (desligados no perfil de teste) para o caso das aulas. */
+@org.springframework.boot.test.context.SpringBootTest(properties = {"ctcore.scheduler.enabled=true", "ctcore.scheduler.catch-up-on-start=true"})
 public class SeedDataIT extends PostgresIT {
 
     public static final Path SEED_DIR = Path.of("..", "infra", "seed");
@@ -27,6 +29,7 @@ public class SeedDataIT extends PostgresIT {
 
     JdbcTemplate jdbc = adminJdbc();
     @Autowired FeatureFlags flags;
+    @Autowired br.com.ctcore.scheduling.DailyCatchUp catchUp;
 
     @BeforeEach
     void clean() {
@@ -35,7 +38,7 @@ public class SeedDataIT extends PostgresIT {
 
     /** Apaga tudo o que o seed cria: truncate em cascata das raízes (também usada pelo SeedLoginIT e pelos ITs de cobrança). */
     public static void cleanAll(JdbcTemplate jdbc) {
-        truncateCascade(jdbc, "organization", "account", "organization_feature"); // organization_feature não tem FK (SeedDataIT.order grava org inexistente)
+        truncateCascade(jdbc, "organization", "account", "organization_feature", "daily_task_run"); // organization_feature não tem FK (SeedDataIT.order grava org inexistente)
     }
 
     // Os professores do seed referenciam contas: sem apagar, os testes seguintes não conseguem limpar account.
@@ -152,6 +155,19 @@ public class SeedDataIT extends PostgresIT {
             assertThat(jdbc.queryForList("select row_to_json(t)::text from " + entry.getKey() + " t order by 1", String.class))
                     .as(entry.getKey()).isEqualTo(entry.getValue());
         }
+    }
+
+    @Test
+    @DisplayName("#890 CA5: a rodada da partida gera as aulas das turmas do seed e reaplicar o seed não duplica")
+    void lessonsFromCatchUp() throws IOException {
+        apply(jdbc, SEED_DIR);
+        jdbc.update("delete from lesson");
+        catchUp.run();
+        int lessons = count("select count(*) from lesson");
+        assertThat(lessons).isPositive();
+        apply(jdbc, SEED_DIR); // o seed apaga o registro da tarefa: a próxima rodada tenta de novo, sem duplicar
+        catchUp.run();
+        assertThat(count("select count(*) from lesson")).isEqualTo(lessons);
     }
 
     private int count(String sql) {

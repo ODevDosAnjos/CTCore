@@ -90,6 +90,8 @@ Pacote `mail`. Todo e-mail passa por `EmailService.send(para, EmailTemplate, arg
 
 **Agendador.** `@Scheduled` do Spring, com trava no PostgreSQL (ShedLock, tabela `shedlock`, relógio do banco): com vários servidores, só um executa cada tarefa por disparo. A trava expira sozinha (`lockAtMostFor`, padrão 10 min) se o servidor cair. Propriedade `ctcore.scheduler.enabled` (padrão `true`): em `false` não há agendamento nem trava (testes sem banco, ou servidor que não deve rodar tarefas).
 
+**Rodada na partida (#890).** O plano gratuito dorme e perde o horário das tarefas diárias, então `DailyCatchUp` (pacote `scheduling`), ao subir o servidor (`ApplicationReadyEvent`), roda as sete tarefas de cron diário (aulas, mensalidades, retenção de notificações, lembretes de convite, maioridade, pedidos do portal e conciliação noturna) cuja data de última rodada em `daily_task_run`, no fuso da tarefa, é anterior a hoje. Usa a mesma trava do agendador (mesmo nome de trava), uma falha vai para o log e não registra a rodada (tenta de novo na próxima partida), e subir de novo no mesmo dia não repete. O agendador das horas marcadas não grava em `daily_task_run`, então uma partida depois do horário repete a tarefa uma vez, sem duplicar (cada tarefa é idempotente). Propriedade `ctcore.scheduler.catch-up-on-start` (padrão `true`; `false` no perfil de teste, onde o teste chama `run()` com `Clock` fixo); vale só com `ctcore.scheduler.enabled=true`. O seed `31-aulas.sql` apaga o registro da tarefa de aulas, então a partida seguinte ao seed gera as aulas das turmas do seed.
+
 Criar uma tarefa com trava (o `name` é único por tarefa; use fuso explícito no cron):
 
 ```java
@@ -103,7 +105,7 @@ class DailyJob {
 
 O agendador padrão tem um thread: ao ter mais de uma tarefa real, ajuste `spring.task.scheduling.pool.size`.
 
-**Aulas da agenda (RN-AGE-01).** `LessonGenerationJob` (pacote `agenda`) roda às 03:00 UTC e mantém 8 semanas de aulas das turmas ativas, uma organização por vez. Em ambiente local o seed não cria aulas: elas aparecem no próximo disparo das 03:00 UTC ou na hora, ao criar uma turma ou mudar os horários dela pela tela (`ClassScheduleChange`). `runOnce()` dispara a geração de todas as organizações ativas e é o que os testes usam (`LessonGenerationIT`); não há rota para chamá-lo. Ver o README da raiz, "Aulas na Agenda".
+**Aulas da agenda (RN-AGE-01).** `LessonGenerationJob` (pacote `agenda`) roda às 03:00 UTC e mantém 8 semanas de aulas das turmas ativas, uma organização por vez. O seed não cria aulas: elas vêm da rodada na partida (`DailyCatchUp`, acima), do próximo disparo das 03:00 UTC ou da hora ao criar uma turma ou mudar os horários dela pela tela (`ClassScheduleChange`). `runOnce()` dispara a geração de todas as organizações ativas e é o que os testes usam (`LessonGenerationIT`); não há rota para chamá-lo. Ver o README da raiz, "Aulas na Agenda".
 
 **Recursos por organização** (`features/FeatureFlags`, tabela `organization_feature`). Sem linha, o recurso está desligado (RN-PNL-07). Cada recurso tem uma constante de chave (`[a-z][a-z0-9-]*`, até 64) no item que o cria; não há cache, a mudança vale na próxima consulta.
 
