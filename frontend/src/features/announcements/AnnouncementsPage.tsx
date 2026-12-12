@@ -84,7 +84,7 @@ function Content() {
   const { unitId } = useSelectedUnit();
   const sections = useAnnouncementSections(!unitId);
   const unitName = scope.units.find((u) => u.id === unitId)?.name;
-  const daily = useDailyLimit(unitId, version);
+  const daily = useDailyLimit(unitId);
   const limit = daily?.unit.limit ?? DEFAULT_LIMIT;
   const used = daily?.unit.used ?? 0;
   const full = used >= limit;
@@ -150,6 +150,7 @@ function Content() {
         </p>
       )}
       <ListPage
+        cacheKey="announcements"
         key={version}
         columns={columns}
         fetchPage={fetchAnnouncements}

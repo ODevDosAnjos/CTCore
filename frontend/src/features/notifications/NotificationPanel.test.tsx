@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
@@ -46,6 +47,7 @@ let readOne: string[];
 let prefsCalls: number;
 
 function setup(role: string, over: { list?: () => Response | Promise<Response>; count?: () => Response | Promise<Response>; prefs?: boolean } = {}) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   data = initial();
   readAlls = 0;
   readOne = [];

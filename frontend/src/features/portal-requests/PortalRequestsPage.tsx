@@ -151,6 +151,7 @@ function Content() {
   return (
     <div className="flex flex-col gap-4">
       <ListPage
+        cacheKey="portal-requests"
         search={false}
         header={({ counts }) => (
           <>

@@ -13,7 +13,7 @@ describe("ModalityConfirmations (RN-MAT-13, CA9)", () => {
   it("abre sozinha com a tabela; Confirmar só depois da caixa; confirma e fecha", async () => {
     const posts: string[] = [];
     server.use(
-      http.get("/api/v1/portal/modality-confirmations", () => HttpResponse.json([item])),
+      http.get("/api/v1/portal/modality-confirmations", () => HttpResponse.json(posts.length ? [] : [item])),
       http.post("/api/v1/portal/modality-confirmations/:id", ({ params }) => {
         posts.push(params.id as string);
         return HttpResponse.json({ modalityRowId: "m1", studentId: "s1", planId: "p1", planValueCents: 15000 }, { status: 201 });

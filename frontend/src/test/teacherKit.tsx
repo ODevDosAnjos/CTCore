@@ -6,6 +6,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { TeacherDetail, TeacherOptions } from "@/features/teachers/useTeachers";
@@ -83,6 +84,7 @@ function Where() {
 }
 
 export function setup(opts: { role?: string; path?: string; optionsResponse?: () => Response | Promise<Response> } = {}) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   const role = opts.role ?? "COORDINATOR";
   const path = opts.path ?? "/professores";
   sent.length = 0;

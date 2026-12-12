@@ -117,6 +117,7 @@ function Content() {
   return (
     <div className="flex flex-col gap-4">
       <ListPage
+        cacheKey="plans"
         key={version}
         header={() => <PageHeader title={t("plans.title")} actions={!narrow && newButton()} />}
         search={false}

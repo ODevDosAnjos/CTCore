@@ -70,6 +70,7 @@ function Content() {
       {featured && <ProofFeatured group={featured} {...handlers} />}
       {scope.status !== "loading" && (
         <ListPage
+          cacheKey="payment-proofs"
           search={false}
           header={() =>
             featured ? (

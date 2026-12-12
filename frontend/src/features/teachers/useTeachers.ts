@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { useMemo } from "react";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import type { Page, Query } from "@/components/query/QueryPage";
 
 // Espelham TeacherRow do OpenAPI (docs/openapi.yaml). Telefone e e-mail nunca vêm na lista (RN-PRO-04).
@@ -34,25 +35,13 @@ export async function fetchTeachers(q: Query, unitId?: string): Promise<Page<Tea
 }
 
 // Opções dos filtros: modalidades ativas da organização e unidades ao alcance. Falha deixa a lista vazia; a lista de professores segue.
+const NO_CHOICES: Choice[] = [];
 export function useTeacherFilterOptions() {
-  const [options, setOptions] = useState<{ modalities: Choice[]; units: Choice[] }>({ modalities: [], units: [] });
-  useEffect(() => {
-    let alive = true;
-    Promise.all([
-      api<(Choice & { active: boolean })[]>("/modalities"),
-      api<{ units: Choice[] }>("/units/reachable"),
-    ]).then(
-      ([m, u]) => alive && setOptions({ modalities: m.filter((x) => x.active), units: u.units }),
-      () => undefined,
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return options;
+  const m = useApiQuery<(Choice & { active: boolean })[]>("/modalities").data;
+  const u = useApiQuery<{ units: Choice[] }>("/units/reachable").data;
+  return useMemo(() => ({ modalities: m?.filter((x) => x.active) ?? NO_CHOICES, units: u?.units ?? NO_CHOICES }), [m, u]);
 }
 
-// CPF e endereço opcionais do professor (RF-PRO-03, RN-PRO-04): só a gestão os vê, no detalhe e nas respostas de POST e PUT.
 export interface TeacherPersonal {
   cpf: string | null;
   postalCode: string | null;
@@ -94,33 +83,16 @@ export interface TeacherManagement {
 export const grantAccess = (id: string, unitIds: string[]) => api<TeacherDetail>(`/teachers/${id}/access`, { method: "POST", body: { unitIds } });
 export const resendTeacherInvite = (id: string) => api<void>(`/teachers/${id}/access/resend`, { method: "POST" });
 
-type Loaded = { tick: number; id: string; teacher?: TeacherDetail; failure?: "forbidden" | "notFound" | "error" };
-
-// Painel do professor. O servidor decide o alcance: 403 vira "sem permissão" e 404 "não encontrado".
 export function useTeacher(id: string) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-  useEffect(() => {
-    let alive = true;
-    api<TeacherDetail>(`/teachers/${id}`).then(
-      (teacher) => alive && setDone({ tick, id, teacher }),
-      (e) => alive && setDone({ tick, id, failure: e instanceof ApiError && e.status === 403 ? "forbidden" : e instanceof ApiError && e.status === 404 ? "notFound" : "error" }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [id, tick]);
-  const current = done?.tick === tick && done.id === id ? done : undefined;
+  const q = useApiQuery<TeacherDetail>(`/teachers/${id}`);
   return {
-    status: !current ? "loading" : (current.failure ?? "ready"),
-    teacher: current?.teacher,
-    retry: () => setTick((n) => n + 1),
-    // Recarrega sem passar por "carregando" (depois de dar acesso ou reenviar).
-    refresh: async () => setDone({ tick, id, teacher: await api<TeacherDetail>(`/teachers/${id}`) }),
+    status: q.status === "idle" ? "loading" : q.status,
+    teacher: q.data,
+    retry: q.reload,
+    refresh: q.refresh,
   } as const;
 }
 
-// Espelham TeacherInput e TeacherOptions do OpenAPI (RF-PRO-03).
 export interface TeacherInput extends Partial<TeacherPersonal> {
   name: string;
   email: string | null;
@@ -146,24 +118,10 @@ export const removeTeacherPhoto = (id: string) => api<TeacherDetail>(`/teachers/
 
 // Opções do formulário (modalidades ativas e níveis). Só carrega com o formulário aberto.
 export function useTeacherOptions(enabled: boolean) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<{ tick: number; options?: TeacherOptions }>();
-  useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    api<TeacherOptions>("/teachers/options").then(
-      (options) => alive && setDone({ tick, options }),
-      () => alive && setDone({ tick }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [enabled, tick]);
-  const current = done?.tick === tick ? done : undefined;
-  return { status: !current ? "loading" : current.options ? "ready" : "error", options: current?.options, retry: () => setTick((n) => n + 1) } as const;
+  const q = useApiQuery<TeacherOptions>(enabled ? "/teachers/options" : null);
+  return { status: q.status === "ready" ? "ready" : q.status === "loading" || q.status === "idle" ? "loading" : "error", options: q.data, retry: q.reload } as const;
 }
 
-// Espelha TeacherDeactivationPreview do OpenAPI (RF-PRO-04): turmas que ficarão sem titular (com os candidatos a novo titular), as de auxiliar e se quem chama pode inativar.
 export interface DeactivationPreview {
   headClasses: { id: string; name: string; role: "HEAD"; unitName: string; candidates: { id: string; name: string }[] }[];
   assistantClasses: { id: string; name: string; role: "ASSISTANT"; unitName: string }[];

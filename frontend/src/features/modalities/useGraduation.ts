@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import type { AgeRange } from "@/features/age-ranges/useAgeRanges";
 
 // Espelham Graduation, GraduationLevel e GraduationUpdate do OpenAPI (docs/openapi.yaml).
@@ -27,67 +27,24 @@ export interface GraduationUpdate {
   levels: (Omit<GraduationLevel, "id"> & { id?: string })[];
 }
 
-type Loaded = {
-  key: string;
-  data?: Graduation;
-  ageRanges?: AgeRange[];
-  forbidden?: boolean;
-};
+const NO_RANGES: AgeRange[] = [];
 
 // Sistema de graduação de uma modalidade ativa (RF-MOD-02). O servidor decide quem lê e quem grava (403).
 // Com withAgeRanges, quem edita (canManage) recebe também as faixas etárias da organização para agrupar os níveis (issue 633 D6).
-export function useGraduation(
-  modalityId: string | null,
-  { withAgeRanges = false } = {},
-) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-  const key = `${modalityId}:${tick}`;
-
-  useEffect(() => {
-    if (!modalityId) return;
-    let alive = true;
-    api<Graduation>(`/modalities/${modalityId}/graduation`)
-      .then(async (data) => {
-        const ageRanges =
-          withAgeRanges && data.canManage
-            ? (await api<{ items: AgeRange[] }>("/age-ranges")).items
-            : undefined;
-        return { data, ageRanges };
-      })
-      .then(
-        ({ data, ageRanges }) => alive && setDone({ key, data, ageRanges }),
-        (e) =>
-          alive &&
-          setDone({
-            key,
-            forbidden: e instanceof ApiError && e.status === 403,
-          }),
-      );
-    return () => {
-      alive = false;
-    };
-  }, [modalityId, key, withAgeRanges]);
-
-  const current = done?.key === key ? done : undefined;
+export function useGraduation(modalityId: string | null, { withAgeRanges = false } = {}) {
+  const g = useApiQuery<Graduation>(modalityId ? `/modalities/${modalityId}/graduation` : null);
+  const ages = useApiQuery<{ items: AgeRange[] }>(withAgeRanges && g.data?.canManage ? "/age-ranges" : null);
+  const failed = ages.status === "error" || ages.status === "forbidden" || ages.status === "notFound";
+  const status = !modalityId ? "idle" : g.status === "ready" ? (ages.status === "loading" ? "loading" : failed ? (ages.status === "forbidden" ? "forbidden" : "error") : "ready") : g.status === "forbidden" ? "forbidden" : g.status === "loading" ? "loading" : "error";
   return {
-    status: !modalityId
-      ? "idle"
-      : !current
-        ? "loading"
-        : current.data
-          ? "ready"
-          : current.forbidden
-            ? "forbidden"
-            : "error",
-    data: current?.data,
-    ageRanges: current?.ageRanges ?? [],
-    retry: () => setTick((n) => n + 1),
+    status,
+    data: status === "ready" ? g.data : undefined,
+    ageRanges: ages.data?.items ?? NO_RANGES,
+    retry: () => {
+      g.reload();
+      if (failed) ages.reload();
+    },
     // Erros sobem (ApiError) para a janela mostrar no campo apontado.
-    save: (body: GraduationUpdate) =>
-      api<Graduation>(`/modalities/${modalityId}/graduation`, {
-        method: "PUT",
-        body,
-      }),
+    save: (body: GraduationUpdate) => api<Graduation>(`/modalities/${modalityId}/graduation`, { method: "PUT", body }),
   } as const;
 }

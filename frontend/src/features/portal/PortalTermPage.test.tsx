@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { portalShellOk } from "@/test/portalShell";
@@ -31,6 +32,7 @@ let list: PortalTermPending[];
 let posts: { id: string; body: { version: number; hash?: string; imageUse: boolean } }[];
 
 function setup(over: { role?: string; name?: string; initial?: PortalTermPending[]; get?: () => Response; post?: () => Response | undefined; path?: string } = {}) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   list = over.initial ?? [pending];
   posts = [];
   server.use(

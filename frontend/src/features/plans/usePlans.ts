@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { useMemo } from "react";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import type { Page, Query } from "@/components/query/QueryPage";
 
 interface Choice {
@@ -33,35 +34,18 @@ export async function fetchPlans(q: Query, unitId?: string): Promise<Page<PlanRo
 }
 
 // Modalidades ativas para a pílula de filtro da tela de planos; falha deixa a lista vazia.
+const NO_CHOICES: Choice[] = [];
 export function usePlanModalities() {
-  const [modalities, setModalities] = useState<Choice[]>([]);
-  useEffect(() => {
-    let alive = true;
-    api<(Choice & { active: boolean })[]>("/modalities").then(
-      (m) => alive && setModalities(m.filter((x) => x.active)),
-      () => undefined,
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return modalities;
+  const m = useApiQuery<(Choice & { active: boolean })[]>("/modalities").data;
+  return useMemo(() => m?.filter((x) => x.active) ?? NO_CHOICES, [m]);
 }
 
-// Opções dos filtros (modalidades ativas e unidades do alcance). Falha deixa a opção vazia; a lista segue.
+// Opções das pílulas de filtro (modalidades ativas e unidades do alcance). Falha deixa as opções vazias.
+const NO_UNITS: Choice[] = [];
 export function usePlanFilterOptions() {
-  const [options, setOptions] = useState<{ modalities: Choice[]; units: Choice[] }>({ modalities: [], units: [] });
-  useEffect(() => {
-    let alive = true;
-    Promise.all([api<(Choice & { active: boolean })[]>("/modalities"), api<{ units: Choice[] }>("/units/reachable")]).then(
-      ([m, u]) => alive && setOptions({ modalities: m.filter((x) => x.active), units: u.units }),
-      () => undefined,
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return options;
+  const modalities = usePlanModalities();
+  const units = useApiQuery<{ units: Choice[] }>("/units/reachable").data?.units ?? NO_UNITS;
+  return useMemo(() => ({ modalities, units }), [modalities, units]);
 }
 
 // Espelha PlanDetail do OpenAPI (RN-PLA-06): o plano com a última alteração, quem desativou e o histórico de valor (mais novo primeiro).
@@ -74,25 +58,11 @@ export const fetchPlanDetail = (id: string) => api<PlanDetail>(`/plans/${id}`);
 
 // Detalhe do plano; só carrega com id. 403 vira "sem permissão".
 export function usePlanDetail(id: string | undefined) {
-  const [tick, setTick] = useState(0);
-  const key = `${id}:${tick}`;
-  const [done, setDone] = useState<{ key: string; detail?: PlanDetail; forbidden?: boolean }>();
-  useEffect(() => {
-    if (!id) return;
-    let alive = true;
-    fetchPlanDetail(id).then(
-      (detail) => alive && setDone({ key, detail }),
-      (e) => alive && setDone({ key, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [id, key]);
-  const current = id && done?.key === key ? done : undefined;
+  const q = useApiQuery<PlanDetail>(id ? `/plans/${id}` : null);
   return {
-    status: !id ? "idle" : !current ? "loading" : current.detail ? "ready" : current.forbidden ? "forbidden" : "error",
-    detail: current?.detail,
-    retry: () => setTick((n) => n + 1),
+    status: q.status === "notFound" ? "error" : q.status,
+    detail: q.data,
+    retry: q.reload,
   } as const;
 }
 
@@ -127,42 +97,16 @@ export const fetchValueImpact = (id: string, valueCents: number) => api<PlanValu
 
 // Opções da janela; só carregam com a janela aberta. 403 vira "sem permissão".
 export function usePlanOptions(enabled: boolean) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<{ tick: number; options?: PlanOptions; forbidden?: boolean }>();
-  useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    api<PlanOptions>("/plans/options").then(
-      (options) => alive && setDone({ tick, options }),
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [enabled, tick]);
-  const current = done?.tick === tick ? done : undefined;
+  const q = useApiQuery<PlanOptions>(enabled ? "/plans/options" : null);
   return {
-    status: !current ? "loading" : current.options ? "ready" : current.forbidden ? "forbidden" : "error",
-    options: current?.options,
-    retry: () => setTick((n) => n + 1),
+    status: q.status === "idle" ? "loading" : q.status === "notFound" ? "error" : q.status,
+    options: q.data,
+    retry: q.reload,
   } as const;
 }
 
 // Impacto de mudar o valor; refeito a cada valor válido diferente do atual (RN-PLA-04).
 export function usePlanImpact(planId: string | undefined, cents: number | null) {
-  const [done, setDone] = useState<{ key: string; impact?: PlanValueImpact }>();
-  const key = `${planId}:${cents}`;
-  useEffect(() => {
-    if (!planId || cents === null) return;
-    let alive = true;
-    fetchValueImpact(planId, cents).then(
-      (impact) => alive && setDone({ key, impact }),
-      () => alive && setDone({ key }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [planId, cents, key]);
-  const current = planId && cents !== null && done?.key === key ? done : undefined;
-  return { status: !planId || cents === null ? "idle" : !current ? "loading" : current.impact ? "ready" : "error", impact: current?.impact } as const;
+  const q = useApiQuery<PlanValueImpact>(planId && cents !== null ? `/plans/${planId}/value-impact?valueCents=${cents}` : null);
+  return { status: q.status === "idle" ? "idle" : q.status === "ready" ? "ready" : q.status === "loading" ? "loading" : "error", impact: q.data } as const;
 }

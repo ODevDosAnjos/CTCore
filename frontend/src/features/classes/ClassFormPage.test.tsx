@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -56,6 +57,7 @@ function Where() {
 }
 
 function setup(opts: { role?: string; path?: string; klass?: ClassDetail; optionsResponse?: () => Response | Promise<Response>; single?: boolean } = {}) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   const role = opts.role ?? "COORDINATOR";
   const path = opts.path ?? "/turmas";
   sent = [];
@@ -67,7 +69,8 @@ function setup(opts: { role?: string; path?: string; klass?: ClassDetail; option
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
     http.get("/api/v1/teachers", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ items: [] })),
-    http.get("/api/v1/classes", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0 })),
+    // Uma linha em qualquer página: a lista guardada de "pagina=2" não pode estar fora do intervalo ao voltar do formulário.
+    http.get("/api/v1/classes", () => HttpResponse.json({ items: [detail()], page: 1, size: 25, total: 60, counts: { active: 1, inactive: 0 } })),
     http.get("/api/v1/classes/options", () => (opts.optionsResponse ? opts.optionsResponse() : HttpResponse.json(options))),
     http.get("/api/v1/classes/c1", () => HttpResponse.json(current)),
     http.get("/api/v1/classes/n1", () => HttpResponse.json(detail({ id: "n1", name: "Muay Thai Noite" }))),

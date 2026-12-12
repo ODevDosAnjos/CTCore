@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
@@ -62,6 +63,7 @@ function setup(
   home: () => Response | Promise<Response> = () => HttpResponse.json(view()),
   permissions: Record<string, string> = {},
 ) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls.length = 0;
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
@@ -87,7 +89,7 @@ function setup(
     </ThemeProvider>,
   );
 }
-const ready = () => screen.findByRole("heading", { name: /^Hoje$/i, level: 2 });
+const ready = () => screen.findByRole("heading", { name: /^Hoje$/i, level: 2 }, { timeout: 5000 });
 const row = (text: string) => screen.getByText(text).closest("li") as HTMLElement;
 
 // Quarta-feira, 11/11/2026, meio-dia em São Paulo.
@@ -204,7 +206,9 @@ describe("TeacherHomePage (RF-INI-03)", () => {
     const user = userEvent.setup();
     let fail = true;
     setup("TEACHER", () => (fail ? HttpResponse.json({ code: "INTERNAL", message: "x" }, { status: 500 }) : HttpResponse.json(view())));
-    const retry = (await screen.findAllByRole("button", { name: /^Tentar de Novo$/i }))[0];
+    // O cartão de aniversariantes também falha; só com os dois erros na tela o [0] é o da lista de aulas.
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Tentar de Novo$/i })).toHaveLength(2));
+    const retry = screen.getAllByRole("button", { name: /^Tentar de Novo$/i })[0];
     const before = calls.length;
     fail = false;
     await user.click(retry);

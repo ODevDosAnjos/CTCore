@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow } from "@/test/device";
@@ -45,6 +46,7 @@ const data = (over: Partial<DailyReceipts> = {}): DailyReceipts => ({
 let calls: URLSearchParams[];
 
 function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?: boolean } = {}) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls = [];
   window.history.replaceState(null, "", "/cobrancas/recebimentos");
   server.use(
@@ -152,7 +154,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     const user = userEvent.setup();
     setup({ allUnits: true });
     await ready();
-    expect(await screen.findByText("Escolha uma Unidade", { selector: "p, h2, h3" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Escolha uma Unidade", { selector: "p, h2, h3" })).toBeInTheDocument());
     expect(calls).toHaveLength(0);
     await user.selectOptions(screen.getByRole("combobox", { name: "Unidade" }), "u2");
     await screen.findByText("Total");

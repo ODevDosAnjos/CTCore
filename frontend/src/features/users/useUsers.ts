@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 
 // Espelha StaffUser do OpenAPI (docs/openapi.yaml, RF-ACE-06).
 export interface StaffUser {
@@ -23,35 +23,21 @@ export const appointMyself = (unitIds: string[]) => api<StaffUser>("/users/coord
 /** RN-ASS-21: valor mensal da vaga de Administrador, em centavos (só o Coordenador). */
 export const fetchSeatPrice = () => api<{ adminSeatCents: number }>("/organization/admin-seat-price").then((r) => r.adminSeatCents);
 
-type Loaded = { tick: number; users?: StaffUser[]; price?: number; forbidden?: boolean };
-
 // Lista de Pessoas › Administradores com o valor da vaga (D7: falha em qualquer um é erro de tela). O servidor decide quem acessa (403).
 export function useUsers() {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-
-  useEffect(() => {
-    let alive = true;
-    Promise.all([api<StaffUser[]>("/users"), fetchSeatPrice()]).then(
-      ([users, price]) => alive && setDone({ tick, users, price }),
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [tick]);
-
-  const current = done?.tick === tick ? done : undefined;
-  const status = !current ? "loading" : current.users ? "ready" : current.forbidden ? "forbidden" : "error";
+  const users = useApiQuery<StaffUser[]>("/users");
+  const price = useApiQuery<{ adminSeatCents: number }>("/organization/admin-seat-price");
+  const parts = [users.status, price.status];
+  const status = parts.includes("forbidden") ? "forbidden" : parts.some((s) => s === "error" || s === "notFound") ? "error" : parts.every((s) => s === "ready") ? "ready" : "loading";
   return {
     status,
-    users: current?.users,
-    price: current?.price ?? 0,
-    retry: () => setTick((n) => n + 1),
-    // Recarrega a lista sem passar por "carregando" (depois de convidar, trocar unidades ou desativar).
-    refresh: async () => {
-      const users = await api<StaffUser[]>("/users");
-      setDone((d) => ({ ...d, tick, users }));
+    users: status === "ready" ? users.data : undefined,
+    price: price.data?.adminSeatCents ?? 0,
+    retry: () => {
+      users.reload();
+      price.reload();
     },
+    // Recarrega a lista sem passar por "carregando" (depois de convidar, trocar unidades ou desativar).
+    refresh: users.refresh,
   } as const;
 }

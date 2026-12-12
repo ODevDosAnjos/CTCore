@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import type { Page, Query } from "@/components/query/QueryPage";
 import type { AnnouncementCreated, AnnouncementDailyLimit, AnnouncementDraft, AnnouncementImage, AnnouncementItem, AnnouncementList, AnnouncementPreview, AnnouncementTargets, AnnouncementTemplates } from "./types";
 
@@ -37,20 +37,8 @@ export const uploadAnnouncementImage = (file: File) => {
 // RN-COM-07: quantos comunicados a unidade (e, só para o Coordenador, a organização) já usou hoje do limite diário.
 export const fetchDailyLimit = (unitId?: string) => api<AnnouncementDailyLimit>(`/announcements/daily-limit${unitId ? `?unitId=${unitId}` : ""}`);
 
-// Uso do limite do dia da unidade; sem unidade (todas) não consulta. `version` refaz a consulta (depois de cancelar). Erro: sem contagem, a tela segue sem faixa.
-export function useDailyLimit(unitId: string | undefined, version: number) {
-  const [done, setDone] = useState<{ key: string; data: AnnouncementDailyLimit | null }>();
-  const key = `${unitId}:${version}`;
-  useEffect(() => {
-    if (!unitId) return;
-    let alive = true;
-    fetchDailyLimit(unitId).then(
-      (data) => alive && setDone({ key, data }),
-      () => alive && setDone({ key, data: null }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [unitId, key]);
-  return unitId && done?.data?.unit.id === unitId ? done.data : null;
+// Uso do limite do dia da unidade; sem unidade (todas) não consulta. A escrita (cancelar) invalida e a consulta é refeita. Erro: sem contagem, a tela segue sem faixa.
+export function useDailyLimit(unitId: string | undefined) {
+  const q = useApiQuery<AnnouncementDailyLimit>(unitId ? `/announcements/daily-limit?unitId=${unitId}` : null);
+  return unitId && q.data?.unit.id === unitId ? q.data : null;
 }

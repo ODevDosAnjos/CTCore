@@ -70,6 +70,7 @@ export function AgeRangesTab() {
         <EmptyState title={t("ageRanges.emptyTitle")} text={t("ageRanges.emptyText")} action={create || undefined} />
       ) : (
         <ListPage
+          cacheKey="age-ranges"
           search={false}
           columns={columns}
           cards={(r) => (

@@ -6,6 +6,7 @@ import { vi } from "vitest";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
@@ -44,6 +45,7 @@ let writes: { method: string; body?: unknown }[];
 let stored: OrganizationView;
 
 function setup(role: string, initial: OrganizationView = empty, read?: () => Response | Promise<Response>, at = "/configuracoes/organizacao") {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   stored = initial;
   writes = [];
   server.use(

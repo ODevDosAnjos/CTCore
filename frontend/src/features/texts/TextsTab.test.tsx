@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
@@ -40,6 +41,7 @@ let puts: { key: string; body: { subject: string; body: string } }[];
 let deletes: string[];
 
 function setup(role: string, over: { get?: () => Response | Promise<Response>; put?: () => Response | undefined; at?: string } = {}) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   models = initial();
   puts = [];
   deletes = [];

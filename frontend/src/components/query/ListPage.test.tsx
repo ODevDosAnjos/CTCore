@@ -26,7 +26,7 @@ const sections = [{ key: "ageRangeId", label: "Faixa Etária", options: [{ id: "
 
 describe("ListPage", () => {
   it("CA1, CA9: tem busca, Filtros, Colunas, tabela em cartão com borda e o rodapé único de paginação", async () => {
-    render(<ListPage columns={columns} fetchPage={pager} rowKey={(r) => r.id} sections={sections} searchPlaceholder="Nome" columnsMenu={<button type="button">Colunas</button>} onRowClick={() => undefined} />);
+    render(<ListPage cacheKey="test" columns={columns} fetchPage={pager} rowKey={(r) => r.id} sections={sections} searchPlaceholder="Nome" columnsMenu={<button type="button">Colunas</button>} onRowClick={() => undefined} />);
     await screen.findByText("Aluno 0");
     expect(screen.getByRole("searchbox", { name: "Buscar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Filtros" })).toBeInTheDocument();
@@ -43,7 +43,7 @@ describe("ListPage", () => {
 
   it("CA2: escolher duas faixas grava ?ageRangeId=a,m, conta os filtros ativos e Limpar zera tudo", async () => {
     const fetchPage = vi.fn(pager);
-    render(<ListPage columns={columns} fetchPage={fetchPage} rowKey={(r) => r.id} sections={sections} filterKeys={["ageRangeId"]} />);
+    render(<ListPage cacheKey="test" columns={columns} fetchPage={fetchPage} rowKey={(r) => r.id} sections={sections} filterKeys={["ageRangeId"]} />);
     await screen.findByText("Aluno 0");
     await userEvent.click(screen.getByRole("button", { name: "Filtros" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Adulto" }));
@@ -56,7 +56,7 @@ describe("ListPage", () => {
   });
 
   it("CA2: recarregar com o filtro no endereço marca as opções", async () => {
-    render(<ListPage columns={columns} fetchPage={pager} rowKey={(r) => r.id} sections={sections} filterKeys={["ageRangeId"]} />, "/?ageRangeId=a,m");
+    render(<ListPage cacheKey="test" columns={columns} fetchPage={pager} rowKey={(r) => r.id} sections={sections} filterKeys={["ageRangeId"]} />, "/?ageRangeId=a,m");
     await screen.findByText("Aluno 0");
     await userEvent.click(screen.getByRole("button", { name: "Filtros 1" }));
     expect(screen.getByRole("checkbox", { name: "Adulto" })).toBeChecked();
@@ -64,7 +64,7 @@ describe("ListPage", () => {
   });
 
   it("CA8: trocar de página volta o contêiner da tabela ao topo e o rodapé continua à vista", async () => {
-    render(<ListPage columns={columns} fetchPage={pager} rowKey={(r) => r.id} />);
+    render(<ListPage cacheKey="test" columns={columns} fetchPage={pager} rowKey={(r) => r.id} />);
     await screen.findByText("Aluno 0");
     const box = screen.getByRole("table").closest("div.rounded-card") as HTMLElement;
     box.scrollTop = 300;
@@ -76,11 +76,11 @@ describe("ListPage", () => {
   });
 
   it("CA13: a seleção só existe quando ativada e a barra aparece só com linhas marcadas, sem ações", async () => {
-    const { unmount } = render(<ListPage columns={columns} fetchPage={pager} rowKey={(r) => r.id} />);
+    const { unmount } = render(<ListPage cacheKey="test" columns={columns} fetchPage={pager} rowKey={(r) => r.id} />);
     await screen.findByText("Aluno 0");
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     unmount();
-    render(<ListPage columns={columns} fetchPage={pager} rowKey={(r) => r.id} selectable />);
+    render(<ListPage cacheKey="test" columns={columns} fetchPage={pager} rowKey={(r) => r.id} selectable />);
     await screen.findByText("Aluno 0");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     await userEvent.click(screen.getAllByRole("checkbox", { name: "Selecionar Linha" })[0]);

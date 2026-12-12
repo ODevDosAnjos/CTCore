@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
+import { queryClient } from "@/lib/queryClient";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
@@ -42,6 +43,7 @@ let calls: URLSearchParams[];
 
 function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, accountId = "a", url = "/alunos") {
   calls = [];
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role, accountId))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
