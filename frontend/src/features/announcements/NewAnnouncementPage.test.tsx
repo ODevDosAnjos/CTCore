@@ -45,7 +45,7 @@ let previews: AnnouncementDraft[];
 let creates: AnnouncementDraft[];
 
 type Options = { role?: string; templates?: typeof platform; targets?: AnnouncementTargets; targetsResponse?: () => Response; create?: () => Response; path?: string; daily?: number; orgUsed?: number };
-function setup({ role = "COORDINATOR", templates = platform, targets = full, targetsResponse, create, path = "/comunicados/novo", daily, orgUsed }: Options = {}) {
+function setup({ role = "COORDINATOR", templates = platform, targets = full, targetsResponse, create, path = "/operacao/comunicados/novo", daily, orgUsed }: Options = {}) {
   previews = [];
   creates = [];
   window.history.replaceState(null, "", path);
@@ -210,7 +210,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
   it("Issue 658 CA10: Aula avulsa vem pronta com turma, data e horário e editável; Outro começa vazio e o 400 do título vazio aparece no campo", async () => {
     const user = userEvent.setup();
-    setup({ path: "/comunicados/novo?classId=k1&date=2026-11-03&time=19:00", create: () => failure(400, "VALIDATION_ERROR", [{ field: "title", message: "x" }]) });
+    setup({ path: "/operacao/comunicados/novo?classId=k1&date=2026-11-03&time=19:00", create: () => failure(400, "VALIDATION_ERROR", [{ field: "title", message: "x" }]) });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     const chips = within(screen.getByRole("group", { name: /^Tipo$/i })).getAllByRole("radio").map((r) => r.closest("label")?.textContent);
@@ -241,7 +241,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
     it("CA15: aberto da aula, o campo vai de agora ao início da aula; fora disso mostra o erro e não envia; Enviar agora some com o campo", async () => {
       const user = userEvent.setup();
-      setup({ path: "/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00", create: () => HttpResponse.json({ id: "n1", status: "SCHEDULED", recipients: null }, { status: 201 }) });
+      setup({ path: "/operacao/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00", create: () => HttpResponse.json({ id: "n1", status: "SCHEDULED", recipients: null }, { status: 201 }) });
       await ready();
       await screen.findByRole("combobox", { name: /^Unidade$/i });
       await user.click(screen.getByRole("radio", { name: /^Agendar/ }));
@@ -266,7 +266,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     it("CA17: no celular a janela de agendar tem Voltar e um só Agendar, com os mesmos limites", async () => {
       const user = userEvent.setup();
       setDeviceNarrow(true);
-      setup({ path: "/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00", create: () => HttpResponse.json({ id: "n1", status: "SCHEDULED", recipients: null }, { status: 201 }) });
+      setup({ path: "/operacao/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00", create: () => HttpResponse.json({ id: "n1", status: "SCHEDULED", recipients: null }, { status: 201 }) });
       await screen.findByRole("combobox", { name: /^Unidade$/i });
       await user.click(screen.getByRole("button", { name: /^Agendar$/i }));
       const dialog = await screen.findByRole("dialog", { name: /^Agendar Comunicado$/i });
@@ -320,7 +320,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
   it("CA23: escolher o tipo preenche título e texto; mudar depois de editar pergunta antes de trocar", async () => {
     const user = userEvent.setup();
-    setup({ path: "/comunicados/novo?classId=k1" });
+    setup({ path: "/operacao/comunicados/novo?classId=k1" });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     await user.click(screen.getByRole("radio", { name: /^Alteração de Horário$/i }));
@@ -340,7 +340,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
   });
 
   it("CA26: a URL preenche turma, tipo, data e horário no texto pronto", async () => {
-    setup({ path: "/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00" });
+    setup({ path: "/operacao/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00" });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     expect(field("Unidade")).toHaveValue("u1");
@@ -352,7 +352,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
   });
 
   it("CA26: type=GENERAL com a turma abre Aviso geral com a turma escolhida", async () => {
-    setup({ path: "/comunicados/novo?classId=k1&type=GENERAL&date=2026-11-03&time=19:00" });
+    setup({ path: "/operacao/comunicados/novo?classId=k1&type=GENERAL&date=2026-11-03&time=19:00" });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     expect(field("Unidade")).toHaveValue("u1");
@@ -364,7 +364,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
   });
 
   it("CA26: type desconhecido cai em Aviso geral com texto vazio", async () => {
-    setup({ path: "/comunicados/novo?classId=k1&type=INVENTADO" });
+    setup({ path: "/operacao/comunicados/novo?classId=k1&type=INVENTADO" });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     expect(screen.getByRole("radio", { name: /^Aviso Geral$/i })).toBeChecked();
@@ -374,7 +374,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
   it("CA18: o texto próprio do servidor é o inicial do tipo, com {turma}, {data} e {horario} preenchidos e [marcador] no que a tela não sabe", async () => {
     const own = { ...platform, CANCELED_CLASS: { title: "Hoje não tem {turma}", body: "Sem {turma} em {data} às {horario} ({unidade}). {inventado}" } };
-    setup({ templates: own, path: "/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03" });
+    setup({ templates: own, path: "/operacao/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03" });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     expect(screen.getByLabelText("Título")).toHaveValue("Hoje não tem Jiu-Jitsu Adulto");
@@ -383,7 +383,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
   it("CA26: o dia sem aula chega pela URL com a unidade, o período, o motivo e o vínculo ao dia", async () => {
     const user = userEvent.setup();
-    setup({ path: "/comunicados/novo?type=NO_CLASS_DAY&unitId=u1&startsOn=2026-12-24&endsOn=2026-12-26&reason=Recesso&noClassDayId=d1" });
+    setup({ path: "/operacao/comunicados/novo?type=NO_CLASS_DAY&unitId=u1&startsOn=2026-12-24&endsOn=2026-12-26&reason=Recesso&noClassDayId=d1" });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     expect(field("Unidade")).toHaveValue("u1");
@@ -397,7 +397,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
   it("CA25: o campo de agendamento só aparece em Agendar; enviar leva a /comunicados com a confirmação", async () => {
     const user = userEvent.setup();
-    setup({ path: "/comunicados/novo?classId=k1" });
+    setup({ path: "/operacao/comunicados/novo?classId=k1" });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     expect(screen.queryByLabelText("Data e Hora do Envio")).toBeNull();
@@ -419,7 +419,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
   it("CA25: agendar envia o instante escolhido e a confirmação é de agendado", async () => {
     const user = userEvent.setup();
-    setup({ path: "/comunicados/novo?classId=k1", create: () => HttpResponse.json({ id: "n1", status: "SCHEDULED", recipients: null }, { status: 201 }) });
+    setup({ path: "/operacao/comunicados/novo?classId=k1", create: () => HttpResponse.json({ id: "n1", status: "SCHEDULED", recipients: null }, { status: 201 }) });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     await user.type(screen.getByLabelText("Título"), "Aviso");
@@ -435,7 +435,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
   it("CA24: WhatsApp em grupo deixa o link do grupo na confirmação", async () => {
     const user = userEvent.setup();
-    setup({ path: "/comunicados/novo?classId=k1" });
+    setup({ path: "/operacao/comunicados/novo?classId=k1" });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     await user.type(screen.getByLabelText("Título"), "Aviso");
@@ -448,7 +448,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
   it("CA24: 400 com campo mostra a mensagem junto do campo, mantém o formulário e leva o foco ao primeiro erro", async () => {
     const user = userEvent.setup();
-    setup({ path: "/comunicados/novo?classId=k1", create: () => failure(400, "VALIDATION_ERROR", [{ field: "body", message: "x" }, { field: "title", message: "y" }]) });
+    setup({ path: "/operacao/comunicados/novo?classId=k1", create: () => failure(400, "VALIDATION_ERROR", [{ field: "body", message: "x" }, { field: "title", message: "y" }]) });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     await user.type(screen.getByLabelText("Texto"), "Meu texto");
@@ -463,7 +463,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
   it("CA24: 409 do limite e 403 aparecem no topo, sem perder o que foi escrito", async () => {
     const user = userEvent.setup();
     let status = 409;
-    setup({ path: "/comunicados/novo?classId=k1", create: () => (status === 409 ? failure(409, "ANNOUNCEMENT_DAILY_LIMIT") : failure(403, "FORBIDDEN")) });
+    setup({ path: "/operacao/comunicados/novo?classId=k1", create: () => (status === 409 ? failure(409, "ANNOUNCEMENT_DAILY_LIMIT") : failure(403, "FORBIDDEN")) });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     await user.type(screen.getByLabelText("Título"), "Aviso");
@@ -499,7 +499,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     for (const dark of [false, true]) {
       setDevicePrefersDark(dark);
       window.innerWidth = 360;
-      const { container, unmount } = setup({ path: "/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00" });
+      const { container, unmount } = setup({ path: "/operacao/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00" });
       await ready();
       await screen.findByText("8 alunos");
       expect(await axeViolations(container)).toEqual([]);
@@ -531,7 +531,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     });
     const png = () => new File(["x".repeat(100)], "faixa.png", { type: "image/png" });
     const page = async () => {
-      setup({ path: "/comunicados/novo?classId=k1" });
+      setup({ path: "/operacao/comunicados/novo?classId=k1" });
       await ready();
       await screen.findByRole("combobox", { name: /^Unidade$/i });
     };
@@ -579,7 +579,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
   it("R14/R15: a coluna Prévia mostra como aparece no portal; Portal é travado", async () => {
     const user = userEvent.setup();
-    setup({ path: "/comunicados/novo?classId=k1" });
+    setup({ path: "/operacao/comunicados/novo?classId=k1" });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     await user.type(screen.getByLabelText("Título"), "Seminário");
@@ -593,7 +593,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
   it("R14: data de fixação passada mostra o erro no campo", async () => {
     const user = userEvent.setup();
-    setup({ path: "/comunicados/novo?classId=k1", create: () => failure(400, "VALIDATION_ERROR", [{ field: "pinnedUntil", message: "x" }]) });
+    setup({ path: "/operacao/comunicados/novo?classId=k1", create: () => failure(400, "VALIDATION_ERROR", [{ field: "pinnedUntil", message: "x" }]) });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     await user.type(screen.getByLabelText("Título"), "Aviso");
@@ -606,7 +606,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     afterEach(() => setDeviceNarrow(false));
     const mobile = async (create?: () => Response) => {
       setDeviceNarrow(true);
-      setup({ path: "/comunicados/novo?classId=k1", create });
+      setup({ path: "/operacao/comunicados/novo?classId=k1", create });
       await screen.findByRole("combobox", { name: /^Unidade$/i });
     };
 
@@ -614,7 +614,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
       const user = userEvent.setup();
       await mobile();
       expect(screen.getByRole("heading", { name: /^Novo Comunicado$/i, level: 1 })).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: /^Voltar aos Comunicados$/i })).toHaveAttribute("href", "/comunicados");
+      expect(screen.getByRole("link", { name: /^Voltar aos Comunicados$/i })).toHaveAttribute("href", "/operacao/comunicados");
       expect(field("Turma")).toHaveValue("k1");
       expect(screen.getByRole("combobox", { name: /^Tipo$/i })).toHaveValue("GENERAL");
       const order = ["Unidade", "Tipo", "Título", "Texto", "Canais"].map((n) => screen.getByText(n, { selector: "legend, label" }));
@@ -655,7 +655,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
       for (const dark of [false, true]) {
         setDeviceNarrow(true, dark);
         window.innerWidth = 360;
-        const { unmount } = setup({ path: "/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00" });
+        const { unmount } = setup({ path: "/operacao/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00" });
         await screen.findByText("Vai para 8 pessoas, 7 por e-mail.");
         expect(await axeViolations(document.body)).toEqual([]);
         unmount();

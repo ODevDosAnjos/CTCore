@@ -152,7 +152,7 @@ test.describe("pedidos do portal a 360 px", () => {
 
       // Gestão: recusa o encerramento com mensagem e aprova a troca de turma.
       await chooseLink(page, /Academia Alfa Gestão · Administrador/);
-      await open(page, "/pedidos");
+      await open(page, "/operacao/pedidos");
       await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
       await expect(page.getByText("Troca de Turma").first()).toBeVisible();
       expect(await noOverflow(page)).toBe(true);

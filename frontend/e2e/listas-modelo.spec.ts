@@ -11,10 +11,10 @@ const TELAS: { path: string; titulo: string; rodape?: boolean }[] = [
   { path: "/cobrancas/atrasados", titulo: "Atrasados" },
   { path: "/planos", titulo: "Planos" },
   { path: "/beneficios", titulo: "Benefícios" },
-  { path: "/pedidos", titulo: "Pedidos" },
+  { path: "/operacao/pedidos", titulo: "Pedidos" },
   { path: "/professores", titulo: "Professores", rodape: true },
   { path: "/turmas", titulo: "Turmas", rodape: true },
-  { path: "/comunicados", titulo: "Comunicados" },
+  { path: "/operacao/comunicados", titulo: "Comunicados" },
   { path: "/alunos", titulo: "Alunos", rodape: true },
 ];
 

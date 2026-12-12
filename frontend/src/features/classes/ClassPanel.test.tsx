@@ -148,7 +148,7 @@ describe("ClassPanel (RF-TUR-02)", () => {
   it("CA26 (#82): Avisar turma abre o comunicado já com a turma; sem a permissão ou com a turma desativada fica desativado", async () => {
     setup();
     await ready();
-    expect(await screen.findByRole("link", { name: "Avisar Turma" })).toHaveAttribute("href", "/comunicados/novo?classId=c1");
+    expect(await screen.findByRole("link", { name: "Avisar Turma" })).toHaveAttribute("href", "/operacao/comunicados/novo?classId=c1");
     cleanup();
     setup(() => HttpResponse.json(detail({ status: "INACTIVE" })));
     await ready();

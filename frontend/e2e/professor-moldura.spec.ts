@@ -46,7 +46,7 @@ test("@critical Professor: abas Início, Agenda, Avisos e Enviar comunicado na m
 
 test("@critical Professor: endereço de gestão leva ao Início e o que não existe mostra a página não encontrada na moldura", async ({ page }) => {
   await login(page);
-  for (const path of ["/alunos", "/turmas", "/cobrancas", "/professores", "/configuracoes", "/comunicados"]) {
+  for (const path of ["/alunos", "/turmas", "/cobrancas", "/professores", "/configuracoes", "/operacao/comunicados"]) {
     await open(page, path);
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("navigation", { name: "Portal" })).toBeVisible();
@@ -77,7 +77,7 @@ test("@critical Professor sem a permissão de comunicados: a aba some e o endere
   await login(page);
   const bar = page.getByRole("navigation", { name: "Portal" });
   await expect(bar.getByRole("link")).toHaveText(["Início", "Agenda", "Avisos"]);
-  await open(page, "/comunicados/novo");
+  await open(page, "/operacao/comunicados/novo");
   await expect(page.getByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeVisible();
   await expect(page).toHaveURL(/\/comunicados\/novo$/);
   await expect(bar).toBeVisible();

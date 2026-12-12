@@ -12,7 +12,7 @@ const itemIds = (role: string) => buildMenu(mockPermissions(role), t, allAvailab
 
 describe("buildMenu", () => {
   it("CA11: Professor não vê Financeiro nem Configurações; Administrador vê Unidades (#746); Coordenador vê tudo", () => {
-    expect(groupIds("TEACHER")).toEqual(["home", "operation", "communication", "reports"]);
+    expect(groupIds("TEACHER")).toEqual(["home", "operation", "reports"]);
     expect(groupIds("TEACHER")).not.toContain("finance");
     expect(itemIds("ADMINISTRATOR")).toContain("units");
     expect(itemIds("ADMINISTRATOR")).not.toContain("subscription");
@@ -23,7 +23,7 @@ describe("buildMenu", () => {
 
   it("CA11: nível NONE some, grupo vazio some e a ordem é a do catálogo; portal não tem menu", () => {
     const menu = buildMenu(mockPermissions("TEACHER"), t, allAvailable);
-    expect(menu.find((g) => g.id === "operation")!.items.map((i) => i.id)).toEqual(["agenda", "graduation", "trialClasses"]);
+    expect(menu.find((g) => g.id === "operation")!.items.map((i) => i.id)).toEqual(["agenda", "announcements", "graduation", "trialClasses"]);
     expect(buildMenu(mockPermissions("STUDENT"), t, allAvailable)).toEqual([]);
     expect(buildMenu(mockPermissions(undefined), t, allAvailable)).toEqual([]);
   });
@@ -33,18 +33,18 @@ describe("buildMenu", () => {
     const it_ = (id: string, href: string, extra: object = {}) => ({ id, label: `menu.items.${id}`, href, ...extra });
     const grp = (id: string, items: object[]) => ({ id, label: `menu.groups.${id}`, items });
     const agenda = it_("agenda", "/agenda");
-    const communication = grp("communication", [it_("announcements", "/comunicados")]);
-    expect(bare(buildMenu(mockPermissions("TEACHER"), t))).toEqual([home, grp("operation", [agenda]), communication]);
-    const operation = grp("operation", [agenda, it_("classes", "/turmas"), it_("noClassDays", "/feriados-e-recessos")]);
-    const people = grp("people", [it_("students", "/alunos"), it_("requests", "/pedidos"), it_("teachers", "/professores")]);
+    const announcements = it_("announcements", "/operacao/comunicados");
+    expect(bare(buildMenu(mockPermissions("TEACHER"), t))).toEqual([home, grp("operation", [agenda, announcements])]);
+    const operation = grp("operation", [agenda, it_("classes", "/turmas"), it_("requests", "/operacao/pedidos"), announcements, it_("noClassDays", "/feriados-e-recessos")]);
+    const people = grp("people", [it_("students", "/alunos"), it_("teachers", "/professores")]);
     const administrators = it_("administrators", "/administradores");
-    const finance = grp("finance", [it_("collections", "/cobrancas"), it_("plans", "/planos"), it_("benefits", "/beneficios")]);
+    const finance = grp("finance", [it_("collections", "/cobrancas"), it_("overdue", "/cobrancas/atrasados"), it_("dailyReceipts", "/cobrancas/recebimentos"), it_("plans", "/planos"), it_("benefits", "/beneficios")]);
     const dataSecurity = it_("dataSecurity", "/configuracoes/dados-e-seguranca");
     const org = it_("organizationSettings", "/configuracoes/organizacao");
     const units = it_("units", "/configuracoes/unidades");
     const overview = it_("settingsOverview", "/configuracoes/visao-geral");
-    const rest = [home, people, operation, finance, communication];
-    const coordinatorRest = [home, grp("people", [...people.items, administrators]), operation, finance, communication];
+    const rest = [home, people, operation, finance];
+    const coordinatorRest = [home, grp("people", [...people.items, administrators]), operation, finance];
     expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [overview, org, units, dataSecurity])]);
     expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [overview, org, units])]);
   });

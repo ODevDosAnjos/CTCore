@@ -69,3 +69,22 @@ test("@critical rolagem: Minha conta não mostra barra vertical na linha de abas
   await expect(abas).toHaveCSS("scrollbar-width", "thin");
   expect(await abas.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 });
+
+// #891: menu novo (sem Comunicação; Pedidos e Comunicados em Operação; Em atraso e Recebimentos em Financeiro), endereços antigos redirecionam e a unidade fica no alto do menu.
+test("@critical menu novo: grupos, unidade no alto do menu e endereço antigo de Pedidos com consulta", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page, "ana@exemplo.com");
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
+  await expect(nav.getByRole("button", { name: "Comunicação" })).toHaveCount(0);
+  await nav.getByRole("button", { name: "Operação" }).click();
+  for (const nome of ["Agenda", "Turmas", "Pedidos", "Comunicados"]) await expect(nav.getByRole("link", { name: new RegExp(`^${nome}`) })).toBeVisible();
+  await nav.getByRole("button", { name: "Financeiro" }).click();
+  for (const nome of ["Cobranças", "Em Atraso", "Recebimentos", "Planos", "Benefícios"]) await expect(nav.getByRole("link", { name: nome })).toBeVisible();
+  await expect(page.getByRole("complementary").getByRole("group", { name: /^Unidade ativa: /i }).or(page.getByRole("complementary").getByRole("button", { name: /^Unidade ativa: /i }))).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: /^Unidade ativa/i })).toHaveCount(0);
+  // O link recarregaria a página e a sessão simulada se perderia: navega pelo histórico.
+  await page.evaluate(`history.pushState({}, "", "/pedidos?kind=CLASS_CHANGE"); dispatchEvent(new PopStateEvent("popstate"))`);
+  await expect(page).toHaveURL((u) => u.pathname === "/operacao/pedidos" && u.search === "?kind=CLASS_CHANGE");
+  await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Pedidos/ })).toHaveAttribute("aria-current", "page");
+});

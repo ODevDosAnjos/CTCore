@@ -3504,7 +3504,7 @@ export const routes: Route[] = [
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR" && role !== "TEACHER") return error(403, "FORBIDDEN", "Sem permissão.");
       const coordinator = role === "COORDINATOR";
       const own = units.filter((u) => u.active && (coordinator || u.id === ADMIN_UNIT));
-      return HttpResponse.json({ allUnits: coordinator, units: own.map(({ id, name, shortName }) => ({ id, name, shortName })) });
+      return HttpResponse.json({ allUnits: coordinator, units: own.map(({ id, name, shortName }) => ({ id, name, shortName, coverUrl: unitDetails[id] ? (unitDetails[id].coverPhoto?.url ?? null) : id === ADMIN_UNIT ? MOCK_PHOTO : null })) });
     },
   },
   {

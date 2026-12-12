@@ -68,7 +68,7 @@ describe("ManagementShell", () => {
     setup("COORDINATOR");
     expect(await screen.findByText("Gestão · Coordenador")).toBeInTheDocument();
     expect(screen.getByText("Alfa")).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Pessoas" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Operação" }));
     await waitFor(() => expect(screen.getByRole("link", { name: "Pedidos" })).toHaveTextContent("3"));
     const conta = screen.getByRole("button", { name: /Menu da conta/i });
     expect(conta).toHaveTextContent("Coordenador");
@@ -145,6 +145,7 @@ describe("ManagementShell", () => {
       await go("Alunos");
       expect(await screen.findByRole("heading", { name: "Alunos" })).toBeInTheDocument();
       expect(within(menu()).getByRole("link", { name: "Alunos", hidden: true })).toHaveAttribute("aria-current", "page");
+      await userEvent.setup().click(within(nav).getByRole("button", { name: "Operação", hidden: true }));
       await go("Pedidos");
       await screen.findByRole("heading", { name: "Pedidos" });
       await go("Início");
@@ -171,7 +172,7 @@ describe("ManagementShell", () => {
     it("CA5/CA13: sem a chave do servidor mostra 'sem acesso' dentro da moldura, sem item marcado e sem chamar a tela", async () => {
       let calls = 0;
       server.use(http.get("/api/v1/announcements", () => (calls++, HttpResponse.json({ items: [], total: 0 }))));
-      setup("COORDINATOR", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), ANNOUNCEMENTS: "NONE" } }), "/comunicados");
+      setup("COORDINATOR", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), ANNOUNCEMENTS: "NONE" } }), "/operacao/comunicados");
       expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
       expect(menu()).toBeInTheDocument();
       expect(within(menu()).queryAllByRole("link", { hidden: true }).filter((l) => l.getAttribute("aria-current") === "page")).toEqual([]);

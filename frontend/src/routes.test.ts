@@ -135,7 +135,7 @@ describe("equivalência do acesso por permissão com a lista de perfis de hoje (
       expect(teacherGoesHome(r, "TEACHER"), r.id).toBe(!own);
       if (!own) expect(canAccess(r, "TEACHER", perms), r.id).toBe(false);
     }
-    expect(routes.filter((r) => r.teacher).map((r) => r.id)).toEqual(["home", "agenda", "lesson", "teacherRecord", "newAnnouncement", "teacherNotices"]);
+    expect(routes.filter((r) => r.teacher).map((r) => r.id)).toEqual(["home", "agenda", "lesson", "teacherRecord", "newAnnouncement", "newAnnouncementOld", "teacherNotices"]);
     expect(usesManagementShell("TEACHER")).toBe(false);
     expect(usesManagementShell("COORDINATOR") && usesManagementShell("ADMINISTRATOR")).toBe(true);
     expect(teacherGoesHome(routeById("students"), "COORDINATOR")).toBe(false);

@@ -54,7 +54,7 @@ test("@critical gestão no desktop: menu, barra, grupo aberto e menu recolhido f
   await expect(page.getByRole("heading", { name: "Alunos", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Recolher Menu" }).click();
   // Recolhido (#624): só os ícones; o grupo abre um painel com os subitens, Início navega direto.
-  for (const [group, href] of [["", "/"], ["Pessoas", "/pedidos"], ["Operação", "/agenda"]]) {
+  for (const [group, href] of [["", "/"], ["Operação", "/operacao/pedidos"], ["Operação", "/agenda"]]) {
     if (group) {
       await nav.getByRole("button", { name: group }).click();
       await nav.getByRole("dialog", { name: group }).locator(`a[href='${href}']`).click();

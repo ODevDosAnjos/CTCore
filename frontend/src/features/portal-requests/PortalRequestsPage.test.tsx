@@ -67,7 +67,7 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>) 
   queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls = [];
   decisions = [];
-  window.history.replaceState(null, "", "/pedidos");
+  window.history.replaceState(null, "", "/operacao/pedidos");
   const decide =
     (status: string) =>
     async ({ request: req, params }: { request: Request; params: Record<string, unknown> }) => {
@@ -88,7 +88,7 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>) 
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/pedidos"]}>
+      <MemoryRouter initialEntries={["/operacao/pedidos"]}>
         <SessionProvider>
           <App />
         </SessionProvider>
@@ -231,7 +231,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     expect(within(dialog).getByRole("heading", { name: /^Trocar Turma$/i })).toBeInTheDocument();
     expect(await within(dialog).findByLabelText("Nova Turma Principal")).toHaveValue("k2");
     expect(screen.getByRole("heading", { name: /^Pedidos$/i, level: 1, hidden: true })).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/pedidos");
+    expect(window.location.pathname).toBe("/operacao/pedidos");
   });
 
   it("CA2 (#661): troca de plano abre a janela do plano pedido", async () => {
@@ -256,7 +256,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     expect(await screen.findByText("Turma trocada.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
-    expect(window.location.pathname).toBe("/pedidos");
+    expect(window.location.pathname).toBe("/operacao/pedidos");
   });
 
   it("CA6 (#661): desistir fecha a janela e a lista continua", async () => {
@@ -308,7 +308,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
   it("CA19: o item Pedidos aparece no menu Pessoas", async () => {
     setup("ADMINISTRATOR");
     await ready();
-    expect(screen.getAllByRole("link", { name: /^Pedidos$/i })[0]).toHaveAttribute("href", "/pedidos");
+    expect(screen.getAllByRole("link", { name: /^Pedidos$/i })[0]).toHaveAttribute("href", "/operacao/pedidos");
   });
 
   it.each([

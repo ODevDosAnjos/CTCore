@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Navigate, Outlet, Route, Routes } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { ToastProvider } from "@/components/ui/toast";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
@@ -140,13 +140,22 @@ function ToastLayout() {
   );
 }
 
+// Endereço que mudou (R6): vai ao novo e mantém a consulta (?...) do antigo, que links de notificações e e-mails ainda trazem.
+export function Moved({ to }: { to: string }) {
+  const { search } = useLocation();
+  const [pathname, own] = to.split("?");
+  const query = new URLSearchParams(own);
+  new URLSearchParams(search).forEach((v, k) => query.has(k) || query.set(k, v)); // o do destino vale sobre o do endereço antigo
+  return <Navigate to={{ pathname, search: query.size ? `?${query}` : "" }} replace />;
+}
+
 // Uma <Route> por rota da gestão; a rota com `parent` entra dentro da mãe (que tem um <Outlet />). Cada uma passa pelo guarda do mapa (D1).
 function managementRoutes(parent?: string): ReactNode[] {
   return routes
     .filter((r) => r.area === "management" && r.parent === parent && (r.redirect || screens[r.id]))
     .map((r: AppRoute) => {
       const children = managementRoutes(r.id);
-      const element = r.redirect ? <Navigate to={r.redirect} replace /> : <RequireArea route={r}>{screens[r.id]}</RequireArea>;
+      const element = r.redirect ? <Moved to={r.redirect} /> : <RequireArea route={r}>{screens[r.id]}</RequireArea>;
       return (
         <Route key={r.id} path={r.path} element={element}>
           {children}

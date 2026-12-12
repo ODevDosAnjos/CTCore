@@ -126,7 +126,7 @@ function Content() {
     </Button>
   ) : (
     <Button asChild className={narrow ? "min-h-11 w-full" : "min-h-11"}>
-      <Link to="/comunicados/novo" aria-label={t("announcements.newActionLabel")}>
+      <Link to="/operacao/comunicados/novo" aria-label={t("announcements.newActionLabel")}>
         <Plus aria-hidden="true" />
         {t("announcements.newAction")}
       </Link>

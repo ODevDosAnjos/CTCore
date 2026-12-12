@@ -3,7 +3,7 @@ import type { To } from "react-router";
 import { useTranslation } from "react-i18next";
 import { MobileTabs, type NavTab } from "./MobileTabs";
 import { Sidebar } from "./Sidebar";
-import { Topbar, type TopbarProps } from "./Topbar";
+import { Topbar } from "./Topbar";
 import type { TrailPart } from "./screenTrail";
 import { useFocusOnRoute } from "./useFocusOnRoute";
 import { useSidebarCollapsed } from "./useSidebarCollapsed";
@@ -35,7 +35,8 @@ export function AppLayout({
   activeId: string;
   /** Item marcado no celular (cabeçalho e abas); no "sem acesso" fica o Início, como no canvas (D7). */
   mobileActiveId?: string;
-  unit?: TopbarProps["unit"];
+  /** Seletor de unidade, no alto do menu: "side" (aberto), "rail" (recolhido) ou "mobile" (tela cheia). */
+  unit?: (variant: "side" | "rail" | "mobile") => ReactNode;
   bell?: ReactNode;
   userMenu?: ReactNode;
   org?: string;
@@ -56,7 +57,7 @@ export function AppLayout({
   const [collapsed, toggle] = useSidebarCollapsed();
   const main = useRef<HTMLElement>(null);
   useFocusOnRoute(main);
-  const side = { groups, activeId, org, roleLabel, badges, onLogout, switchLink, unitSlot: unit?.("mobile") };
+  const side = { groups, activeId, org, roleLabel, badges, onLogout, switchLink };
   return (
     <div className="min-h-screen md:flex">
       <a
@@ -70,15 +71,15 @@ export function AppLayout({
         {t("layout.skip")}
       </a>
       <aside className="sticky top-0 z-30 hidden h-screen shrink-0 md:block">
-        <Sidebar {...side} collapsed={collapsed} onToggle={toggle} />
+        <Sidebar {...side} collapsed={collapsed} onToggle={toggle} unitSlot={unit?.(collapsed ? "rail" : "side")} />
       </aside>
       <div className="min-w-0 flex-1">
-        <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} unit={unit} bell={bell} userMenu={userMenu} trail={trail} list={list} />
+        <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} bell={bell} userMenu={userMenu} trail={trail} list={list} />
         {banners}
         <main id="conteudo" ref={main} tabIndex={-1} className="px-4 py-6 pb-20 focus:outline-none md:pb-6">
           {children}
         </main>
-        <MobileTabs tabs={tabs} {...side} activeId={mobileActiveId} />
+        <MobileTabs tabs={tabs} {...side} activeId={mobileActiveId} unitSlot={unit?.("mobile")} />
       </div>
     </div>
   );

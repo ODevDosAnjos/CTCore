@@ -87,7 +87,7 @@ function Content() {
     <>
       {canNotify && d.notice.status === "NOT_NOTIFIED" && (
         <Button variant="secondary" className="min-h-11" asChild>
-          <Link aria-label={t("noClassDays.list.notifyLabel", { reason: dayReason(t, d) })} to={`/comunicados/novo?${new URLSearchParams({ type: "NO_CLASS_DAY", unitId: d.unit.id, startsOn: d.startsOn, endsOn: d.endsOn, reason: dayReason(t, d), noClassDayId: d.id })}`}>
+          <Link aria-label={t("noClassDays.list.notifyLabel", { reason: dayReason(t, d) })} to={`/operacao/comunicados/novo?${new URLSearchParams({ type: "NO_CLASS_DAY", unitId: d.unit.id, startsOn: d.startsOn, endsOn: d.endsOn, reason: dayReason(t, d), noClassDayId: d.id })}`}>
             {t("noClassDays.list.notify")}
           </Link>
         </Button>

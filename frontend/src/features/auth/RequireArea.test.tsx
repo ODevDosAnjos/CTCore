@@ -51,14 +51,14 @@ describe("RequireArea", () => {
   });
 
   it("#789: rota do Professor com a permissão abre; sem ela mostra o estado sem acesso, sem redirecionar", async () => {
-    const own: AppRoute = { id: "y", path: "/comunicados/novo", area: "management", permission: "ANNOUNCEMENTS", teacher: true };
+    const own: AppRoute = { id: "y", path: "/operacao/comunicados/novo", area: "management", permission: "ANNOUNCEMENTS", teacher: true };
     const teacher = { account, links: [L("l1", "TEACHER")], activeLinkId: "l1", twoFactor: off };
     const { unmount } = setup(teacher, own);
     expect(await screen.findByText("conteudo protegido")).toBeInTheDocument();
     unmount();
     setup(teacher, own, { ANNOUNCEMENTS: "NONE" });
     expect(await screen.findByRole("heading", { name: TITLE })).toBeInTheDocument();
-    expect(screen.getByTestId("path")).toHaveTextContent("/comunicados/novo");
+    expect(screen.getByTestId("path")).toHaveTextContent("/operacao/comunicados/novo");
   });
 
   it("CA3: administrador vê o conteúdo", async () => {

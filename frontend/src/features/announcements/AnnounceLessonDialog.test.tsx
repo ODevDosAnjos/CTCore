@@ -89,7 +89,7 @@ describe("AnnounceLessonDialog", () => {
     await vi.waitFor(() => expect(creates).toHaveLength(1));
     expect(creates[0]).toMatchObject({ targetKind: "CLASS", classId: "c1", type: "CANCELED_CLASS", title: "Aula Cancelada", channels: ["PORTAL", "EMAIL"] });
     expect(creates[0].sendAt).toBeUndefined();
-    await vi.waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/comunicados"));
+    await vi.waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/operacao/comunicados"));
   });
 
   describe("agendar (issue 658, CA16)", () => {

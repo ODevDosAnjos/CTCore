@@ -258,7 +258,7 @@ function Form({
           : null;
       onClose();
       toast.success(t(created.status === "SENT" ? "announcements.sentNotice" : "announcements.scheduledNotice"));
-      navigate("/comunicados", {
+      navigate("/operacao/comunicados", {
         state: { sent: { groupLink: group } },
       });
     } catch (err) {

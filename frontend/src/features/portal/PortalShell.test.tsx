@@ -311,7 +311,7 @@ describe("PortalShell: Professor na moldura do portal (#789)", () => {
       ["Início", "/"],
       ["Agenda", "/agenda"],
       ["Avisos 3", "/avisos"],
-      ["Enviar Comunicado", "/comunicados/novo"],
+      ["Enviar Comunicado", "/operacao/comunicados/novo"],
     ].map(([n, h]) => [expect.stringContaining(n), h]));
     expect(within(screen.getByRole("navigation", { name: /^Portal, abas$/i, hidden: true })).getAllByRole("link", { hidden: true })).toHaveLength(4);
     expect(current()).toEqual(["Início"]);

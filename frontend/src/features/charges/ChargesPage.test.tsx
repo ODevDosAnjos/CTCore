@@ -89,7 +89,7 @@ describe("ChargesPage (RF-COB-01)", () => {
     await ready();
     await screen.findAllByText("Ana Souza");
     const header = screen.getByRole("heading", { name: /^Cobranças$/i, level: 1 }).closest("header")!;
-    const links = ["Recebimentos do Dia", "Prévia da Geração", "Ver Atrasados"].map((name) => within(header).getByRole("link", { name }));
+    const links = ["Recebimentos", "Prévia da Geração", "Ver Atrasados"].map((name) => within(header).getByRole("link", { name }));
     expect(links[2]).toHaveAttribute("href", "/cobrancas/atrasados");
     expect(new Set(links.map((l) => l.className)).size).toBe(1);
     expect(links.every((l) => l.querySelector("svg"))).toBe(true);
@@ -130,13 +130,13 @@ describe("ChargesPage (RF-COB-01)", () => {
     setup("ADMINISTRATOR");
     await ready();
     expect(screen.queryByText(/sem juros, multa/)).toBeNull();
-    expect(screen.getByRole("link", { name: /^Recebimentos do Dia$/i })).toHaveAttribute("href", "/cobrancas/recebimentos");
+    expect(screen.getAllByRole("link", { name: /^Recebimentos$/i }).map((l) => l.getAttribute("href"))).toContain("/cobrancas/recebimentos");
     expect(screen.getByRole("link", { name: /^Prévia da Geração$/i })).toHaveAttribute("href", "/cobrancas/previa");
     expect(screen.queryByRole("button", { name: /^Exportar CSV$/i })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Gerar próximas mensalidades$/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Nova Cobrança Avulsa$/i })).toBeNull();
-    expect(screen.queryByRole("link", { name: /^Em Atraso$/i })).toBeNull();
+    expect(within(screen.getByRole("heading", { name: /^Cobranças$/i, level: 1 }).closest("header")!).queryByRole("link", { name: /^Em Atraso$/i })).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Nova cobrança$/i }));
     expect(await screen.findByRole("dialog", { name: /^Nova Cobrança Avulsa$/i })).toBeInTheDocument();
   });
@@ -425,7 +425,7 @@ describe("botões de criação (RF-COB-07, CA1, CA2)", () => {
     await ready();
     await screen.findAllByText("Ana Souza");
     expect(screen.queryByRole("button", { name: /^Nova cobrança$/i })).toBeNull();
-    expect(screen.getByRole("link", { name: /^Recebimentos do Dia$/i })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /^Recebimentos$/i }).length).toBeGreaterThan(0);
   });
 
   it("criar a avulsa fecha a janela e recarrega a lista", async () => {

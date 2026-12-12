@@ -80,7 +80,7 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
   );
   const notify = canNotify ? (
     <Button key="notify" variant="whatsapp" className={narrow ? "w-full min-h-11" : "min-h-11"} asChild>
-      <Link to={`/comunicados/novo?classId=${klass.id}`}>{t("classes.panel.notify")}</Link>
+      <Link to={`/operacao/comunicados/novo?classId=${klass.id}`}>{t("classes.panel.notify")}</Link>
     </Button>
   ) : (
     <Button key="notify" variant="whatsapp" className={narrow ? "w-full min-h-11" : "min-h-11"} disabled>

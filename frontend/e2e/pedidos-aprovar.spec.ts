@@ -79,7 +79,7 @@ async function scenario(page: Page) {
   await call(page, "POST", `/portal/students/${ALUNO_ADULTO}/requests`, { kind: "NEW_MODALITY", targetUnitId: CENTRO, targetModalityId: NOVA });
 
   await chooseLink(page, /Academia Alfa Gestão · Administrador/);
-  await open(page, "/pedidos");
+  await open(page, "/operacao/pedidos");
   await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
 }
 

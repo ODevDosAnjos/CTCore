@@ -57,7 +57,9 @@ test.describe("barra superior a 360 px", () => {
     });
     await page.goto("/entrar");
     await login(page);
-    await expect(page.getByRole("button", { name: /^Unidade ativa/i })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: /^Unidade ativa/i })).toHaveCount(0); // 891: a unidade é do menu em tela cheia
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await expect(page.getByRole("dialog").getByRole("button", { name: /^Unidade ativa/i })).toBeVisible();
     await noOverflow(page);
   });
 
@@ -65,6 +67,7 @@ test.describe("barra superior a 360 px", () => {
     await msw.override({ method: "get", path: "/units/reachable", status: 500, body: { code: "INTERNAL", message: "Erro." } });
     await page.goto("/entrar");
     await login(page);
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Não foi possível carregar as unidades." })).toBeVisible();
     await noOverflow(page);
   });
