@@ -23,7 +23,7 @@ public class AnnouncementRecipients {
     record Person(String key, String email, boolean eligible) {}
 
     /** Pessoas distintas e endereços (todos os que existem, para o {@code EmailService} registrar também os pulados). */
-    record Result(int recipients, int emails, List<String> addresses) {}
+    record Result(int recipients, int emails, List<String> addresses, int adults, int guardians, int students) {}
 
     /** S1: hoje só ACTIVE; "Encerramento solicitado" e as bloqueadas entram aqui quando existirem (Sprint 12). */
     private static final String RECEIVING = "('ACTIVE')";
@@ -63,13 +63,13 @@ public class AnnouncementRecipients {
         String adult = "s.birth_date <= ((cast(:now as timestamptz) at time zone coalesce(u.timezone, 'America/Sao_Paulo'))::date - interval '18 years')";
         String base = " from enrollment_modality em join student s on s.organization_id = em.organization_id and s.id = em.student_id "
                 + "join unit u on u.organization_id = em.organization_id and u.id = em.unit_id ";
-        String sql = "select 'S:' || s.id, lower(btrim(s.email)), s.email_problem_at is not null" + base + "where em.organization_id = :org and em.status in " + RECEIVING + where
+        String sql = "select 'S:' || s.id, lower(btrim(s.email)), s.email_problem_at is not null, cast(s.id as text)" + base + "where em.organization_id = :org and em.status in " + RECEIVING + where
                 + " and " + adult
-                + " union all select 'G:' || g.id, lower(btrim(a.email)), g.email_problem_at is not null" + base
+                + " union all select 'G:' || g.id, lower(btrim(a.email)), g.email_problem_at is not null, cast(s.id as text)" + base
                 + "join student_guardian sg on sg.organization_id = s.organization_id and sg.student_id = s.id "
                 + "join guardian g on g.organization_id = sg.organization_id and g.id = sg.guardian_id join account a on a.id = g.account_id "
                 + "where em.organization_id = :org and em.status in " + RECEIVING + where + " and not (" + adult + ")";
-        List<String[]> rows = jdbc.sql(sql).params(params).query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getBoolean(3) ? "1" : "0"}).list();
+        List<String[]> rows = jdbc.sql(sql).params(params).query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getBoolean(3) ? "1" : "0", rs.getString(4)}).list();
         // Quem desligou os avisos da academia (por conta do vínculo da organização).
         List<String> optedOut = jdbc.sql("select lower(a.email) from account_link l join account a on a.id = l.account_id where l.organization_id = :org and not l.announcement_email")
                 .param("org", org).query(String.class).list();
@@ -80,6 +80,7 @@ public class AnnouncementRecipients {
         }
         List<String> addresses = people.values().stream().map(Person::email).filter(e -> e != null).distinct().toList();
         int emails = (int) people.values().stream().filter(Person::eligible).map(Person::email).distinct().count();
-        return new Result(people.size(), emails, new ArrayList<>(addresses));
+        int adults = (int) people.keySet().stream().filter(k -> k.startsWith("S:")).count();
+        return new Result(people.size(), emails, new ArrayList<>(addresses), adults, people.size() - adults, (int) rows.stream().map(r -> r[3]).distinct().count());
     }
 }

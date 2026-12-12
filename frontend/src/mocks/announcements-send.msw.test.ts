@@ -62,7 +62,7 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
   it("prévia: conta pessoas e canais, WhatsApp em grupo ou conversa, PUSH 400, outro destino 404 e turma desativada 400", async () => {
     await login("ana@exemplo.com");
     expect(await (await post("/announcements/preview", { targetKind: "CLASS", classId: CLASS, channels: ["EMAIL", "WHATSAPP"] })).json()).toEqual({
-      recipients: 8, portal: 8, email: 6, whatsapp: { mode: "GROUP", groupLink: "https://chat.example.com/jiu-jitsu-adulto" }, channels: ["PORTAL", "EMAIL", "WHATSAPP"],
+      recipients: 8, students: 8, adults: 6, guardians: 2, portal: 8, email: 6, whatsapp: { mode: "GROUP", groupLink: "https://chat.example.com/jiu-jitsu-adulto" }, channels: ["PORTAL", "EMAIL", "WHATSAPP"],
     });
     const noLink = await (await post("/announcements/preview", { targetKind: "CLASS", classId: OTHER_CLASS, channels: ["WHATSAPP"] })).json();
     expect(noLink.whatsapp).toEqual({ mode: "CONVERSATION", groupLink: null });
@@ -96,7 +96,7 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
       [{ body: "" }, "body"],
       [{ body: "x".repeat(2001) }, "body"],
       [{ body: "[clique](javascript:alert(1))" }, "body"],
-      [{ type: "OTHER" }, "type"],
+      [{ type: "NOPE" }, "type"],
       [{ channels: ["PUSH"] }, "channels"],
       [{ pinnedUntil: "2020-01-01" }, "pinnedUntil"],
       [{ sendAt: "2020-01-01T10:00:00Z" }, "sendAt"],
@@ -155,5 +155,30 @@ ${"a".repeat(size)}
     for (const res of [await send("image/png", 0), await send("text/plain", 10), await send("image/png", 5 * 1024 * 1024 + 1)]) {
       expect([res.status, await fieldOf(res)]).toEqual([400, "file"]);
     }
+  });
+});
+
+describe("comunicados x OpenAPI (issue 658): tipos novos e janela do agendamento", () => {
+  it("o contrato declara aboutDate e aboutTime no rascunho", () => {
+    expect(Object.keys(openapi.components.schemas.AnnouncementDraft.properties)).toEqual(expect.arrayContaining(["aboutDate", "aboutTime"]));
+  });
+
+  it("templates trazem EXTRA_CLASS com texto e OTHER vazio; os dois tipos são aceitos", async () => {
+    await login("ana@exemplo.com");
+    const { templates } = await (await get("/announcements/templates")).json();
+    expect(templates.EXTRA_CLASS.title).toBe("Aula avulsa");
+    expect(templates.EXTRA_CLASS.body).toContain("{turma}");
+    expect(templates.OTHER).toEqual({ title: "", body: "" });
+    for (const type of ["EXTRA_CLASS", "OTHER"]) expect((await post("/announcements", { ...valid, type })).status, type).toBe(201);
+  });
+
+  it("agendar depois do início da aula é 400 em sendAt; antes passa; about mal formado é 400 no campo", async () => {
+    await login("ana@exemplo.com");
+    const lesson = { ...valid, aboutDate: "2099-05-10", aboutTime: "19:00" };
+    expect(await fieldOf(await post("/announcements", { ...lesson, sendAt: "2099-05-10T19:01:00-03:00" }))).toBe("sendAt");
+    expect((await post("/announcements", { ...lesson, sendAt: "2099-05-10T18:59:00-03:00" })).status).toBe(201);
+    expect(await fieldOf(await post("/announcements", { ...valid, aboutDate: "2099-05-10", sendAt: "2099-05-10T00:30:00-03:00" }))).toBe("sendAt");
+    expect(await fieldOf(await post("/announcements", { ...valid, aboutDate: "10/05/2099", sendAt: "2099-05-01T12:00:00-03:00" }))).toBe("aboutDate");
+    expect(await fieldOf(await post("/announcements", { ...valid, aboutTime: "19:00", sendAt: "2099-05-01T12:00:00-03:00" }))).toBe("aboutTime");
   });
 });

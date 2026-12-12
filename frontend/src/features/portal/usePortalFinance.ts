@@ -30,7 +30,8 @@ export interface FinanceHistoryItem {
   status: HistoryStatus;
   paidAt: string | null;
   method: string | null;
-  receipt: { number: number; code: string } | null;
+  /** Recibo vigente; `suffix` A, B… depois de estorno parcial (RF-PAG-08). */
+  receipt: { number: number; code: string; suffix: string } | null;
 }
 export interface PortalFinanceData {
   reduced: boolean;

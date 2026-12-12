@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** RF-AGE-05: dias sem aula. A organização é sempre a do vínculo ativo da sessão. */
+/** RF-AGE-05: feriados e recessos. A organização é sempre a do vínculo ativo da sessão. */
 @RestController
 @RequestMapping("/api/v1/no-class-days")
 class NoClassDayController {
@@ -45,6 +45,13 @@ class NoClassDayController {
     @ResponseStatus(HttpStatus.CREATED)
     List<NoClassDays.Item> create(@AuthenticationPrincipal AccountPrincipal who, @RequestBody NoClassDays.Input body, HttpServletRequest request) {
         return write.create(who, body, request.getRemoteAddr());
+    }
+
+    /** R5 (issue 657): "Não avisar" num feriado com aviso ainda não enviado. */
+    @PostMapping("/{id}/skip-notice")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void skipNotice(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
+        write.skipNotice(who, id, request.getRemoteAddr());
     }
 
     @PutMapping("/{id}")

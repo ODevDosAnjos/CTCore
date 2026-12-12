@@ -89,10 +89,6 @@ class PortalRequestClosureIT extends PortalRequestBase {
         assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, closing.row())).isZero();
         assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, other.row())).isEqualTo(1);
 
-        var advance = call(MockMvcRequestBuilders.post("/api/v1/students/" + s + "/modalities/" + closing.row() + "/charges/advance").contentType("application/json")
-                .content("{\"count\":1}"), coordinator).getResponse();
-        assertThat(advance.getStatus()).isEqualTo(422);
-        assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, closing.row())).isZero();
     }
 
     @Test
@@ -118,7 +114,7 @@ class PortalRequestClosureIT extends PortalRequestBase {
         assertThat(ended.getStatus()).as(ended.getContentAsString()).isEqualTo(200);
 
         assertThat(status(later)).isEqualTo("CANCELED");
-        assertThat(adminJdbc().queryForObject("select reason from charge where id = ?", String.class, later)).isEqualTo(Enrollments.AFTER_REQUEST_REASON);
+        assertThat(adminJdbc().queryForObject("select reason from charge where id = ?", String.class, later)).isEqualTo(Enrollments.AFTER_REQUEST_REASON.text());
         assertThat(status(earlier)).isEqualTo("OPEN");
         assertThat(adminJdbc().queryForObject("select status from portal_request where id = ?::uuid", String.class, requestId)).isEqualTo("CLOSED");
         assertThat(adminJdbc().queryForObject("select decided_by_account_id from portal_request where id = ?::uuid", UUID.class, requestId)).isEqualTo(coordinator.accountId());

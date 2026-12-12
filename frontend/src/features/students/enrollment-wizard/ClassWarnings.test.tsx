@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
@@ -17,12 +17,12 @@ const view = () =>
   );
 
 describe("avisos da turma (RF-MAT-02, #68)", () => {
-  it("CA5: mostra o aviso de faixa etária e o de capacidade em texto visível", async () => {
+  it("CA13 (item 659): mostra só o aviso de capacidade; a faixa etária não vira aviso (ela bloqueia na lista)", async () => {
     server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: range, ageOutOfRange: true, capacity: 2, activeStudents: 2, overCapacity: true })));
     view();
-    expect(await screen.findByText("Aluno com 10 anos, fora da faixa etária da turma Judô Juvenil (Juvenil, 13–17 anos).")).toBeInTheDocument();
-    expect(screen.getByText("Turma Judô Juvenil acima da capacidade com esta matrícula (3/2).")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(await screen.findByText("Com esta matrícula, a turma fica com 3 de 2.")).toBeInTheDocument();
+    expect(screen.queryByText(/fora da faixa etária/)).toBeNull();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
   it("CA8: o simulado devolve o formato do contrato", async () => {
@@ -32,31 +32,26 @@ describe("avisos da turma (RF-MAT-02, #68)", () => {
     expect((await fetch("/api/v1/students/00000000-0000-0000-0000-000000000701/enrollment/class-warnings")).status).toBe(400);
   });
 
-  it("faixa sem máximo usa o texto 'a partir de'", async () => {
-    server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: { ...range, minAge: 18, maxAge: null }, ageOutOfRange: true, capacity: null, activeStudents: 0, overCapacity: false })));
-    view();
-    expect(await screen.findByText(/a partir de 18 anos/)).toBeInTheDocument();
-  });
-
   it("CA5: sem o que avisar nada aparece", async () => {
     server.use(http.get(URL, () => HttpResponse.json({ studentAge: 15, ageRange: range, ageOutOfRange: false, capacity: 5, activeStudents: 1, overCapacity: false })));
-    view();
-    expect(await screen.findByRole("status")).toBeEmptyDOMElement();
+    const { container } = view();
+    await waitFor(() => expect(screen.queryByText(/Conferindo/)).toBeNull());
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("CA9: erro mostra Tentar de novo e a nova tentativa funciona", async () => {
     const user = userEvent.setup();
-    server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: range, ageOutOfRange: true, capacity: null, activeStudents: 0, overCapacity: false })));
+    server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: range, ageOutOfRange: false, capacity: 1, activeStudents: 1, overCapacity: true })));
     server.use(http.get(URL, () => HttpResponse.json({}, { status: 500 }), { once: true }));
     view();
-    await user.click(await screen.findByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByText(/fora da faixa etária/)).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /^Tentar de Novo$/i }));
+    expect(await screen.findByText(/a turma fica com/i)).toBeInTheDocument();
   });
 
   it("CA9: sem permissão mostra o estado padrão", async () => {
     server.use(http.get(URL, () => HttpResponse.json({}, { status: 403 })));
     view();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([
@@ -66,7 +61,7 @@ describe("avisos da turma (RF-MAT-02, #68)", () => {
     setDevicePrefersDark(dark);
     server.use(http.get(URL, () => HttpResponse.json({ studentAge: 10, ageRange: range, ageOutOfRange: true, capacity: 2, activeStudents: 2, overCapacity: true })));
     const { container } = view();
-    await screen.findByText(/fora da faixa etária/);
+    await screen.findByText(/a turma fica com/i);
     expect(await axeViolations(container)).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@ import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
@@ -15,6 +16,9 @@ import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
+import br.com.ctcore.reason.Reasons.Context;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -57,26 +61,32 @@ public class PaymentProofs {
     static final String PREFIX = "payment-proof-";
     private static final int MAX_BATCH = 20;
 
-    public record Instructions(UUID chargeId, String pixKey, long amountCents, LocalDate dueOn, String unit) {}
+    /** RN-PAG-17a: contato da unidade (nunca o da pessoa), entregue no lugar da chave Pix quando ela não pode ser mostrada. */
+    public record Contact(String phone, String whatsapp, String email) {}
+
+    public record Instructions(UUID chargeId, String pixKey, Contact contact, long amountCents, LocalDate dueOn, String unit) {}
 
     public record BatchItem(UUID chargeId, String studentName, long amountCents, LocalDate dueOn) {}
 
-    public record BatchInstructions(String pixKey, long totalCents, String unit, List<BatchItem> charges) {}
+    public record BatchInstructions(String pixKey, Contact contact, long totalCents, String unit, List<BatchItem> charges) {}
 
     public record Sent(UUID id, UUID chargeId, String status, Instant sentAt) {}
 
     public record Proof(UUID id, UUID chargeId, UUID studentId, String studentName, String studentPhotoUrl, UUID unitId, String unit, String reference, long amountCents,
-            LocalDate dueOn, Instant sentAt, String status, String contentType, String imageUrl, String refusalReason, Instant decidedAt) {}
+            LocalDate dueOn, Instant sentAt, String status, String contentType, String imageUrl, String refusalReason, String refusalReasonText, Instant decidedAt,
+            String unitPixKey) {}
 
     public record ProofList(List<Proof> items, int page, int size, long total) {}
 
     public record Confirmed(Proof proof, Payments.Registered payment) {}
 
-    private static final String SELECT = "select p.id, p.charge_id, s.id, s.name, s.photo, u.id, u.name, coalesce(c.description, to_char(c.reference_month, 'MM/YYYY'), 'cobrança'), "
-            + "c.amount_cents, c.due_on, p.sent_at, p.status, p.content_type, p.file_key, p.refusal_reason, p.decided_at "
+    private static final String SELECT = "select p.id, p.charge_id, s.id, s.name, s.photo, u.id, u.name, coalesce(c.description, nullif(concat_ws(' · ', md.name, to_char(c.reference_month, 'MM/YYYY')), ''), 'cobrança'), "
+            + "c.amount_cents, c.due_on, p.sent_at, p.status, p.content_type, p.file_key, p.refusal_reason_code, p.refusal_reason, p.decided_at, us.pix_key "
             + "from payment_proof p join charge c on c.organization_id = p.organization_id and c.id = p.charge_id "
             + "join student s on s.organization_id = p.organization_id and s.id = p.student_id "
-            + "join unit u on u.organization_id = p.organization_id and u.id = p.unit_id ";
+            + "join unit u on u.organization_id = p.organization_id and u.id = p.unit_id "
+            + "left join unit_settings us on us.organization_id = p.organization_id and us.unit_id = p.unit_id "
+            + "left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id left join modality md on md.id = em.modality_id ";
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -121,18 +131,30 @@ public class PaymentProofs {
 
     // ---- portal (aluno adulto e responsável financeiro) ----
 
-    private record Charge(UUID id, UUID unitId, UUID studentId, long amountCents, LocalDate dueOn, String status, String studentName, String unit, String pixKey) {}
+    private record Charge(UUID id, UUID unitId, UUID studentId, long amountCents, LocalDate dueOn, String status, String studentName, String unit, String pixKey,
+            boolean pixAvailable, Contact contact) {
+        /** RN-PAG-17 / 17a: unidade não conectada só entrega a chave com a chave 17a ligada. */
+        String shownKey() {
+            return pixAvailable ? pixKey : null;
+        }
+
+        Contact shownContact() {
+            return pixAvailable ? null : contact;
+        }
+    }
 
     /** Cobrança travada (se {@code lock}), com a chave Pix da unidade; 404 se não existe na organização. Dentro da transação. */
     private Charge charge(UUID org, UUID chargeId, boolean lock) {
-        return jdbc.sql("select c.id, c.unit_id, c.student_id, c.amount_cents, c.due_on, c.status, s.name, u.name, us.pix_key from charge c "
+        return jdbc.sql("select c.id, c.unit_id, c.student_id, c.amount_cents, c.due_on, c.status, s.name, u.name, us.pix_key, "
+                + "(us.payment_account_reference is not null or us.pix_key_fallback_enabled), u.phone, u.whatsapp, u.email from charge c "
                 + "join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                 + "join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                 + "left join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
                 + "where c.id = :id and c.organization_id = :org" + (lock ? " for update of c" : ""))
                 .param("id", chargeId).param("org", org)
                 .query((rs, n) -> new Charge(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getLong(4), rs.getObject(5, LocalDate.class),
-                        rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9)))
+                        rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9), rs.getBoolean(10),
+                        new Contact(rs.getString(11), rs.getString(12), rs.getString(13))))
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 
@@ -146,7 +168,7 @@ public class PaymentProofs {
     }
 
     /** RN-COB-13: 1 a 20 cobranças sem repetição, em ordem de id (a trava sempre na mesma ordem não trava em cruz). */
-    private static List<UUID> selection(List<UUID> ids, String field) {
+    static List<UUID> selection(List<UUID> ids, String field) {
         if (ids == null || ids.isEmpty() || ids.size() > MAX_BATCH || new HashSet<>(ids).size() != ids.size()) throw rule(field, "de 1 a " + MAX_BATCH + " cobranças, sem repetir");
         return ids.stream().sorted().toList();
     }
@@ -162,7 +184,7 @@ public class PaymentProofs {
         terms.requireAccepted(who);
         return transactions.execute(() -> {
             Charge c = payable(who, chargeId, false);
-            return new Instructions(chargeId, c.pixKey(), c.amountCents(), c.dueOn(), c.unit());
+            return new Instructions(chargeId, c.shownKey(), c.shownContact(), c.amountCents(), c.dueOn(), c.unit());
         });
     }
 
@@ -171,7 +193,7 @@ public class PaymentProofs {
         List<UUID> sorted = selection(ids, "ids");
         return transactions.execute(() -> {
             List<Charge> all = payableAll(who, sorted, false, "ids");
-            return new BatchInstructions(all.get(0).pixKey(), all.stream().mapToLong(Charge::amountCents).sum(), all.get(0).unit(),
+            return new BatchInstructions(all.get(0).shownKey(), all.get(0).shownContact(), all.stream().mapToLong(Charge::amountCents).sum(), all.get(0).unit(),
                     all.stream().map(c -> new BatchItem(c.id(), c.studentName(), c.amountCents(), c.dueOn())).toList());
         });
     }
@@ -196,6 +218,8 @@ public class PaymentProofs {
         List<Saved> saved = transactions.execute(() -> {
             // A trava das cobranças faz a segunda chamada esperar e ver "Em conferência" (R2).
             List<Charge> all = payableAll(who, sorted, true, field);
+            // RN-PAG-17a: sem a chave para mostrar, o envio de comprovante também é recusado.
+            if (all.stream().anyMatch(c -> !c.pixAvailable())) throw new ApiStatusException(ErrorCode.PIX_KEY_UNAVAILABLE);
             String key = PREFIX + all.get(0).studentId() + "-" + UUID.randomUUID() + "." + kind.extension();
             storage.put(key, content, kind.contentType());
             OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
@@ -235,19 +259,23 @@ public class PaymentProofs {
         } catch (FileStorage.NotFound e) {
             LOG.warn("Payment proof file is missing from storage");
         }
-        OffsetDateTime decided = rs.getObject(16, OffsetDateTime.class);
+        OffsetDateTime decided = rs.getObject(17, OffsetDateTime.class);
         return new Proof(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getString(4), students.photoUrl(rs.getString(5)),
                 rs.getObject(6, UUID.class), rs.getString(7), rs.getString(8), rs.getLong(9), rs.getObject(10, LocalDate.class), rs.getObject(11, OffsetDateTime.class).toInstant(),
-                rs.getString(12), rs.getString(13), image, rs.getString(15), decided == null ? null : decided.toInstant());
+                rs.getString(12), rs.getString(13), image, rs.getString(15), rs.getString(16), decided == null ? null : decided.toInstant(),
+                rs.getString(18));
     }
 
     /** Pendentes, do mais antigo ao mais novo; Administrador vê o alcance dele e Coordenador todas as unidades. */
-    public ProofList list(AccountPrincipal who, UUID unitId, PageRequest page) {
+    public ProofList list(AccountPrincipal who, List<UUID> unitIds, PageRequest page) {
         requireManager(who);
+        List<UUID> wanted = MultiFilter.of("unitId", unitIds);
         return transactions.execute(() -> {
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-            if (admin && (reach.isEmpty() || unitId != null && !reach.contains(unitId))) return new ProofList(List.of(), page.page(), page.size(), 0);
+            // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
+            List<UUID> unitId = admin ? MultiFilter.within(wanted, reach) : wanted;
+            if (admin && (reach.isEmpty() || unitId != null && unitId.isEmpty())) return new ProofList(List.of(), page.page(), page.size(), 0);
             Map<String, Object> params = new HashMap<>();
             params.put("org", who.organizationId());
             StringBuilder where = new StringBuilder("where p.organization_id = :org and p.status = 'PENDING'");
@@ -256,7 +284,7 @@ public class PaymentProofs {
                 params.put("reach", reach);
             }
             if (unitId != null) {
-                where.append(" and p.unit_id = :unit");
+                where.append(" and p.unit_id in (:unit)");
                 params.put("unit", unitId);
             }
             long total = jdbc.sql("select count(*) from payment_proof p " + where).params(params).query(Long.class).single();
@@ -310,10 +338,9 @@ public class PaymentProofs {
 
     private record Refusal(Proof proof, String to) {}
 
-    public Proof refuse(AccountPrincipal who, UUID id, String reason, String ip) {
+    public Proof refuse(AccountPrincipal who, UUID id, String reason, String reasonText, String ip) {
         requireManager(who);
-        String text = reason == null ? "" : reason.strip();
-        if (text.length() < 3 || text.length() > 200) throw new ApiValidationException("reason", "de 3 a 200 caracteres");
+        Clean why = Reasons.validate(Context.REFUSE_PROOF, reason, reasonText);
         Refusal done = transactions.execute(() -> {
             Proof proof = pending(who, id);
             OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
@@ -326,15 +353,15 @@ public class PaymentProofs {
                     .query(Integer.class).single();
             jdbc.sql("update charge set status = 'OPEN', block_pause_days = block_pause_days + :days where id = :id").param("days", days)
                     .param("id", proof.chargeId()).update();
-            jdbc.sql("update payment_proof set status = 'REFUSED', decided_at = :now, decided_by_account_id = :by, refusal_reason = :reason where id = :id")
-                    .param("now", now).param("by", who.accountId()).param("reason", text).param("id", id).update();
-            audit.record(new AuditEntry(actor(who), "payment_proof.refused", "payment_proof", id.toString(), proof.unitId(), Map.of("status", "PENDING"),
-                    Map.of("chargeId", proof.chargeId().toString(), "chargeStatus", "OPEN", "status", "REFUSED", "pausedDays", days), text, ip));
+            jdbc.sql("update payment_proof set status = 'REFUSED', decided_at = :now, decided_by_account_id = :by, refusal_reason = :reason, refusal_reason_code = :code where id = :id")
+                    .param("now", now).param("by", who.accountId()).param("reason", why.text()).param("code", why.code()).param("id", id).update();
+            audit.record(AuditEntry.coded(actor(who), "payment_proof.refused", "payment_proof", id.toString(), proof.unitId(), Map.of("status", "PENDING"),
+                    Map.of("chargeId", proof.chargeId().toString(), "chargeStatus", "OPEN", "status", "REFUSED", "pausedDays", days), why, ip));
             String to = jdbc.sql("select a.email from payment_proof p join account a on a.id = p.sent_by_account_id where p.id = :id").param("id", id)
                     .query(String.class).optional().orElse(null);
             return new Refusal(one(who, id), to);
         });
-        mailRefused(who.organizationId(), done.to(), done.proof().reference(), text);
+        mailRefused(who.organizationId(), done.to(), done.proof().reference(), why.display());
         return done.proof();
     }
 

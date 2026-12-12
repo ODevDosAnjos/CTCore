@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const CENTRO = "00000000-0000-0000-0000-000000000021";
@@ -15,6 +15,11 @@ const violations = async (page: Page) => {
   return page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations);
 };
 const noOverflow = (page: Page) => page.evaluate("document.documentElement.scrollWidth <= window.innerWidth");
+
+// Select nativo não aceita trecho: escolhe a opção cujo texto contém o trecho.
+async function pick(select: Locator, text: string) {
+  await select.selectOption({ label: (await select.locator("option").filter({ hasText: text }).first().textContent())! });
+}
 
 async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -35,11 +40,71 @@ async function call(page: Page, method: string, path: string, body?: unknown) {
 
 // O simulado guarda o estado na página: a mesma conta tem vínculo de gestão e de portal e troca de um para o outro sem recarregar.
 async function chooseLink(page: Page, name: RegExp) {
-  const modal = page.getByRole("dialog", { name: "Escolher organização e área" });
-  if (!(await modal.waitFor({ timeout: 3000 }).then(() => true, () => false))) await page.getByRole("button", { name: "Trocar organização ou área" }).click();
-  await modal.getByRole("button", { name }).click();
+  const modal = page.getByRole("heading", { name: "Onde você quer entrar?" });
+  const avatar = page.getByRole("button", { name: /Menu da conta/i });
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  await modal.or(avatar).or(menu).first().waitFor(); // o estado que vier primeiro, sem esperar 3 s pelo diálogo que não vem
+  if (!(await modal.isVisible())) {
+    // "Trocar Academia ou Área" só existe no menu do avatar; a gestão a 360 px não tem avatar na barra e usa o menu em tela cheia.
+    if (await avatar.isVisible()) {
+      await avatar.click();
+      await page.getByRole("menuitem", { name: "Trocar Academia ou Área" }).click();
+    } else {
+      await menu.click();
+      await page.getByRole("dialog").getByRole("button", { name: "Trocar Academia ou Área" }).click();
+    }
+  }
+  await page.getByRole("button", { name }).click();
   await expect(modal).toBeHidden();
 }
+
+// RN-MAT-16a (issue 639): com a troca de turma desligada na unidade, a janela mostra "Fale com a Academia" com o contato e não envia; o encerramento continua.
+test.describe("pedido desligado na unidade a 360 px", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test("@critical troca de turma desligada mostra o contato e o encerramento ainda envia", async ({ page }) => {
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill("varios@exemplo.com");
+    await page.getByLabel("Senha").fill("segredo123");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await chooseLink(page, /Academia Alfa Gestão · Administrador/);
+    await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
+    await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: 10, headTeacherId: ANA, assistantIds: [], groupLink: null });
+    await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE, dueDay: 5 }] });
+    // API de teste: a gestão desliga a troca de turma na unidade (PUT completo, com a versão lida).
+    const saved = await page.evaluate(async (unitId) => {
+      const unit = (await (await fetch(`/api/v1/units/${unitId}`)).json()) as { version: number; settings: { portalRequests: object } };
+      const body = { ...unit, settings: { ...unit.settings, portalRequests: { ...unit.settings.portalRequests, classChange: false } } };
+      return (await fetch(`/api/v1/units/${unitId}`, { method: "PUT", headers: { "Content-Type": "application/json", "If-Match": String(unit.version) }, body: JSON.stringify(body) })).status;
+    }, CENTRO);
+    expect(saved).toBe(200);
+
+    await chooseLink(page, /Academia Alfa Portal · Aluno/);
+    await expect(page).toHaveURL(/\/portal\/termo$/);
+    await page.getByLabel("Li e aceito o termo de matrícula").check();
+    await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
+    await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {});
+    await open(page, "/portal/pedidos");
+    await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
+
+    await page.getByRole("button", { name: "Pedir: Trocar de turma" }).click();
+    const dialog = page.getByRole("dialog", { name: "Pedir Troca de Turma" });
+    await expect(dialog.getByText("Fale com a Academia", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("link", { name: "WhatsApp da Unidade" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Enviar Pedido" })).toHaveCount(0);
+    await expect(dialog.getByLabel("Nova Turma Principal *", { exact: true })).toHaveCount(0);
+    expect(await noOverflow(page)).toBe(true);
+    expect(await violations(page)).toEqual([]);
+    await dialog.getByRole("button", { name: "Entendi" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Pedir: Solicitar encerramento" }).click();
+    const closure = page.getByRole("dialog", { name: "Solicitar Encerramento" });
+    await closure.getByLabel("Motivo *", { exact: true }).selectOption("FINANCIAL");
+    await closure.getByRole("button", { name: "Enviar Pedido" }).click();
+    await expect(page.getByText("Encerramento", { exact: true })).toBeVisible();
+  });
+});
 
 // RF-MAT-04 (#86): o aluno pede pelo portal; a gestão recusa um pedido e aprova outro, que abre a troca já preenchida.
 test.describe("pedidos do portal a 360 px", () => {
@@ -52,59 +117,64 @@ test.describe("pedidos do portal a 360 px", () => {
       await page.getByLabel("E-mail").fill("varios@exemplo.com");
       await page.getByLabel("Senha").fill("segredo123");
       await page.getByRole("button", { name: "Entrar" }).click();
-      await chooseLink(page, /Academia Alfa Gestão \(Administrador\)/);
-      await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
-      await call(page, "POST", "/classes", { unitId: CENTRO, name: "Jiu-Jitsu Noite", modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: null, headTeacherId: ANA, assistantIds: [], groupLink: null });
+      await chooseLink(page, /Academia Alfa Gestão · Administrador/);
+      await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
+      await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: 10, headTeacherId: ANA, assistantIds: [], groupLink: null });
       await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE, dueDay: 5 }] });
 
       // Aluno: aceita o termo, abre os pedidos e faz dois.
-      await chooseLink(page, /Academia Alfa Portal \(Aluno\)/);
+      await chooseLink(page, /Academia Alfa Portal · Aluno/);
       await expect(page).toHaveURL(/\/portal\/termo$/);
       await page.getByLabel("Li e aceito o termo de matrícula").check();
-      await page.getByRole("button", { name: "Aceitar e continuar" }).click();
-      await page.getByRole("link", { name: "Meus pedidos" }).click();
-      await expect(page.getByRole("heading", { name: "Meus pedidos", level: 1 })).toBeVisible();
-      await expect(page.getByText("Nenhum pedido ainda")).toBeVisible();
+      await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
+      await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {}); // janela da modalidade nova (#493) cobre a página
+      await open(page, "/portal/pedidos"); // sem link no Início (canvas, #493); a entrada na aba Pedidos é de outra issue
+      await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
+      await expect(page.getByText("Nenhum Pedido Ainda")).toBeVisible();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
 
-      await page.getByRole("button", { name: "Pedir troca de turma" }).click();
-      const dialog = page.getByRole("dialog", { name: "Pedir troca de turma" });
-      await dialog.getByLabel("Turma desejada").selectOption({ label: "Jiu-Jitsu Noite" });
-      await dialog.getByLabel("Mensagem (opcional)").fill("Troco por causa do trabalho");
+      await page.getByRole("button", { name: "Pedir: Trocar de turma" }).click();
+      const dialog = page.getByRole("dialog", { name: "Pedir Troca de Turma" });
+      await pick(dialog.getByLabel("Nova Turma Principal *", { exact: true }), "Jiu-Jitsu · Ter 19h");
+      await dialog.getByLabel("Mensagem para a Academia (Opcional)").fill("Troco por causa do trabalho");
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
-      await dialog.getByRole("button", { name: "Enviar pedido" }).click();
+      await dialog.getByRole("button", { name: "Enviar Pedido" }).click();
       await expect(dialog).toHaveCount(0);
 
-      await page.getByRole("button", { name: "Solicitar encerramento" }).click();
-      const closure = page.getByRole("dialog", { name: "Solicitar encerramento" });
-      await closure.getByLabel("Motivo").selectOption("FINANCIAL");
-      await closure.getByRole("button", { name: "Solicitar encerramento" }).click();
-      await expect(page.getByText(/Encerramento solicitado em/)).toBeVisible();
-      await expect(page.getByText("Judô: para a turma Jiu-Jitsu Noite").or(page.getByText(/para a turma Jiu-Jitsu Noite/))).toBeVisible();
+      await page.getByRole("button", { name: "Pedir: Solicitar encerramento" }).click();
+      const closure = page.getByRole("dialog", { name: "Solicitar Encerramento" });
+      await closure.getByLabel("Motivo *", { exact: true }).selectOption("FINANCIAL");
+      await closure.getByRole("button", { name: "Enviar Pedido" }).click();
+      await expect(page.getByText("Encerramento", { exact: true })).toBeVisible();
+      await expect(page.getByText(/→ Jiu-Jitsu · Ter 19h/)).toBeVisible();
 
       // Gestão: recusa o encerramento com mensagem e aprova a troca de turma.
-      await chooseLink(page, /Academia Alfa Gestão \(Administrador\)/);
+      await chooseLink(page, /Academia Alfa Gestão · Administrador/);
       await open(page, "/pedidos");
-      await expect(page.getByRole("heading", { name: "Pedidos do portal", level: 1 })).toBeVisible();
-      await expect(page.getByText("Troca de turma").first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
+      await expect(page.getByText("Troca de Turma").first()).toBeVisible();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
 
-      await page.getByRole("button", { name: /^Recusar pedido de/ }).last().click();
-      const refuse = page.getByRole("dialog", { name: "Recusar pedido" });
-      await refuse.getByLabel("Mensagem ao aluno").fill("Vamos conversar antes de encerrar.");
+      await page.getByRole("button", { name: /^Ações do pedido de/ }).last().click();
+      await page.getByRole("menuitem", { name: "Recusar" }).click();
+      const refuse = page.getByRole("dialog", { name: "Recusar Encerramento" });
+      await refuse.getByLabel("Motivo da Recusa *", { exact: true }).selectOption("NO_VACANCY");
       expect(await violations(page)).toEqual([]);
-      await refuse.getByRole("button", { name: "Recusar pedido" }).click();
+      await refuse.getByRole("button", { name: "Recusar e Enviar Mensagem" }).click();
       await expect(refuse).toHaveCount(0);
 
-      await page.getByRole("button", { name: /^Aprovar pedido de/ }).click();
-      await page.getByRole("dialog", { name: "Aprovar pedido" }).getByRole("button", { name: "Aprovar e continuar" }).click();
-      await expect(page).toHaveURL(new RegExp(`/alunos/${ALUNO_ADULTO}\\?pedido=`));
-      const change = page.getByRole("dialog", { name: /Trocar turma/ });
-      await expect(change.getByLabel("Turma principal")).toHaveValue(/.+/);
-      await expect(change.getByLabel("Turma principal").locator("option:checked")).toHaveText("Jiu-Jitsu Noite");
+      // Só pedido aberto tem menu: espera a lista reler sem o encerramento recusado antes de aprovar a troca.
+      const actions = page.getByRole("button", { name: /^Ações do pedido de/ });
+      await expect(actions).toHaveCount(1);
+      await actions.click();
+      await page.getByRole("menuitem", { name: "Aprovar" }).click();
+      await expect(page).toHaveURL(/\/pedidos$/); // #661: o fluxo abre numa janela sobre a lista, sem trocar de tela
+      const change = page.getByRole("dialog", { name: /Trocar turma/i });
+      await expect(change.getByLabel("Nova Turma Principal")).toHaveValue(/.+/);
+      await expect(change.getByLabel("Nova Turma Principal").locator("option:checked")).toHaveText(/^Jiu-Jitsu · Ter 19h/);
     });
   }
 });

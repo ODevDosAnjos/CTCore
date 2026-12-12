@@ -50,8 +50,10 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<ApiError> tooLarge(HttpServletRequest req) {
-        // #67: o comprovante da graduação de origem é regra de matrícula (422), não formato.
-        ErrorCode code = req.getRequestURI().endsWith("/enrollment/origin-proof") ? ErrorCode.UNPROCESSABLE : ErrorCode.VALIDATION_ERROR;
+        // #67: o comprovante da graduação de origem é regra de matrícula (422), não formato. #763: a foto da conta também é 422.
+        String uri = req.getRequestURI();
+        ErrorCode code = uri.endsWith("/enrollment/origin-proof") || uri.endsWith("/auth/profile/photo")
+                ? ErrorCode.UNPROCESSABLE : ErrorCode.VALIDATION_ERROR;
         return build(code, req, List.of(new ApiError.Field("file", "arquivo acima de 5 MB")));
     }
 
@@ -119,6 +121,9 @@ public class ApiExceptionHandler {
         };
         // Motivo (usado, vencido, cancelado) só para quem tem o código certo; convite desconhecido não diz nada.
         boolean reason = code == ErrorCode.INVITE_INVALID && List.of("USED", "EXPIRED", "CANCELED").contains(e.detail());
+        if (code == ErrorCode.TOO_MANY_REQUESTS && e.detail() != null) {
+            return build(code, req, List.of(new ApiError.Field("retryAt", e.detail())));
+        }
         return build(code, req, reason ? List.of(new ApiError.Field("reason", e.detail())) : List.of());
     }
 

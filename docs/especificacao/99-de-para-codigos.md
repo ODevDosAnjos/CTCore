@@ -227,7 +227,7 @@ Liga cada código dos documentos antigos aos códigos desta especificação, com
 | `G:RF-MEN-04` | Painel com composição do valor | `RF-COB-02` | Mantido |  |
 | `G:RF-MEN-05` | Ações do painel da cobrança | `RF-COB-02` | Mantido |  |
 | `G:RF-MEN-06` | Registrar pagamento manual | `RF-COB-04`, `RN-COB-12` | Mantido |  |
-| `G:RF-MEN-07` | Gerar cobranças do mês com revisão | `RF-COB-03`, `RN-COB-02` | Alterado | Geração automática diária, com prévia. |
+| `G:RF-MEN-07` | Gerar cobranças do mês com revisão | `RF-COB-03`, `RN-COB-02` | Alterado | Geração automática diária, sem prévia (RF-COB-03 saiu em 09/12/2026). |
 | `G:RF-MEN-08` | Decidir casos antes de gerar | — | Retirado | Sem combinação de benefícios; a geração é automática. |
 | `G:RF-MEN-09` | Total previsto e distribuição por vencimento | `RF-COB-03` | Mantido |  |
 | `G:RF-MEN-10` | Lista de mensalidades em atraso | `RF-COB-06` | Mantido |  |
@@ -486,7 +486,7 @@ Liga cada código dos documentos antigos aos códigos desta especificação, com
 | `P:RN-PGO-09` | Pagamentos e recusas na auditoria e notificação | `RN-PAG-13` | Mantido |  |
 | `P:RN-PGO-10` | Lembretes param com o pagamento | `RN-COB-19` | Mantido |  |
 | `P:RN-PGO-11` | Aluno ou responsável paga; comprovante a quem pagou | `RN-RSP-02`, `RF-PAG-06` | Mantido |  |
-| `P:RN-PGO-12` | Quem arca com a taxa (a definir) | `RN-PAG-05` | Alterado | Decidido: taxa repassada ao aluno, informada pela unidade. |
+| `P:RN-PGO-12` | Quem arca com a taxa (a definir) | `RN-PAG-05` | Alterado | Decidido em 09/12/2026: a taxa fica com a academia, sem repasse ao aluno (antes: repassada ao aluno, informada pela unidade). |
 | `P:RF-INP-01` | Data e saudação | `RF-POR-02` | Absorvido |  |
 | `P:RF-INP-02` | Próxima aula | `RF-POR-02` | Alterado | Mostra as próximas 3 aulas. |
 | `P:RF-INP-03` | Aviso de aula alterada | `RF-POR-02` | Mantido |  |

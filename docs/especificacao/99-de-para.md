@@ -19,7 +19,7 @@ Liga cada fase e código dos documentos antigos ao arquivo novo. Os códigos for
 | 11 Agenda | AGE | 06 | Grade semanal; 8 semanas geradas |
 | 12 Aulas experimentais | EXP | 20 | Situações novas; "Registrar como aluno" existe |
 | 13 Benefícios | BEN | 07 | Um por modalidade; percentual livre |
-| 14 Mensalidades | MEN | 10, 11 | Geração automática com prévia |
+| 14 Mensalidades | MEN | 10, 11 | Geração automática (sem prévia; RF-COB-03 saiu em 09/12/2026) |
 | 15 Despesas | DES | — | **Retirado** da v1 |
 | 16 Visão geral financeira | FIN | 15, 21 | |
 | 17 Início | INI | 15 | |
@@ -42,7 +42,7 @@ Liga cada fase e código dos documentos antigos ao arquivo novo. Os códigos for
 | 04 Agenda | AGP | 14 | |
 | 05 Avisos | AVI | 13, 14 | Lido só ao abrir |
 | 06 Financeiro | FNP | 10, 14 | |
-| 07 Pagamento online | PGO | 11 | Mercado Pago; taxa repassada |
+| 07 Pagamento online | PGO | 11 | Mercado Pago; sem taxa repassada |
 | 08 Início | INP | 14 | |
 
 ## Guia do Site e acesso (S)

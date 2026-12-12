@@ -1,9 +1,9 @@
 package br.com.ctcore.trainingclass;
 
 import br.com.ctcore.api.page.PageRequest;
-import br.com.ctcore.api.page.PageResponse;
 import br.com.ctcore.identity.AccountPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -32,10 +32,10 @@ class TrainingClassController {
     }
 
     @GetMapping
-    PageResponse<TrainingClasses.Row> list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
-            @RequestParam(required = false) UUID modalityId, @RequestParam(required = false) UUID teacherId,
-            @RequestParam(required = false) UUID ageRangeId, @RequestParam(required = false) Integer weekday,
-            @RequestParam(required = false) UUID unitId, @RequestParam(required = false) String status,
+    TrainingClasses.ClassList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
+            @RequestParam(required = false) List<UUID> modalityId, @RequestParam(required = false) List<UUID> teacherId,
+            @RequestParam(required = false) List<UUID> ageRangeId, @RequestParam(required = false) List<Integer> weekday,
+            @RequestParam(required = false) List<UUID> unitId, @RequestParam(required = false) String status,
             @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String sort) {
         String field = "name".equals(sort) ? "name,asc" : sort;

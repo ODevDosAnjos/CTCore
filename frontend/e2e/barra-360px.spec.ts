@@ -11,7 +11,7 @@ async function login(page: Page) {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 }
 
 // #368 CA1: a sobrescrita vale só no teste que a pediu; o teste seguinte vê o padrão do handler.
@@ -57,7 +57,7 @@ test.describe("barra superior a 360 px", () => {
     });
     await page.goto("/entrar");
     await login(page);
-    await expect(page.getByLabel("Unidade ativa")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Unidade ativa/i })).toBeVisible();
     await noOverflow(page);
   });
 

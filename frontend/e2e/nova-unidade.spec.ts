@@ -15,24 +15,32 @@ async function open(page: Page, path: string) {
 // RF-ORG-03: o Coordenador cria a unidade com convite; o Administrador não tem acesso ao assistente.
 test("@critical nova unidade: Coordenador cria com convite, Administrador sem acesso", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/unidades");
   await page.getByRole("link", { name: "Nova unidade" }).click();
-  await page.getByLabel("Nome da unidade").fill("Academia Tijuca");
-  await page.getByRole("button", { name: "Avançar" }).click();
+  // Issue 788 (CA7): trilha Configurações › Unidades › Nova unidade e botões do assistente fixos embaixo.
+  const trail = page.getByRole("navigation", { name: "Você Está em" });
+  await expect(trail).toContainText("Configurações");
+  await expect(trail.getByRole("link", { name: "Unidades" })).toHaveAttribute("href", "/configuracoes/unidades");
+  await expect(trail.getByText("Nova unidade")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "Continuar" })).toBeInViewport();
+  await page.getByLabel(/Nome da unidade/i).fill("Academia Tijuca");
+  await expect(page.getByLabel("Nome Curto")).toHaveValue("academia-tijuca");
   await page.getByLabel("CEP").fill("01001000");
-  await page.getByRole("button", { name: "Avançar" }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByLabel("Nome do Administrador").fill("Ana Nova");
   await page.getByLabel("E-mail do Administrador").fill("nova@exemplo.com");
-  await page.getByRole("button", { name: "Concluir" }).click();
+  await page.getByRole("button", { name: "Criar unidade" }).click();
   await expect(page.getByRole("heading", { name: "Unidades", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Academia Tijuca" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Academia Tijuca", exact: true })).toBeVisible();
 
   await page.evaluate('fetch("/api/v1/auth/logout", { method: "POST" })');
   await page.goto("/entrar");
   await loginAs(page, "varios@exemplo.com");
-  await page.getByRole("dialog").getByRole("button", { name: /Academia Alfa Gestão \(Administrador\)/ }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await open(page, "/configuracoes/unidades/nova");
   await expect(page.getByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeVisible();
 });

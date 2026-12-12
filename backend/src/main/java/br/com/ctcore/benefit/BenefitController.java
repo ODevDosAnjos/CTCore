@@ -1,7 +1,6 @@
 package br.com.ctcore.benefit;
 
 import br.com.ctcore.api.page.PageRequest;
-import br.com.ctcore.api.page.PageResponse;
 import br.com.ctcore.identity.AccountPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Set;
@@ -11,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,11 +30,12 @@ class BenefitController {
     }
 
     @GetMapping
-    PageResponse<Benefits.Row> list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
-            @RequestParam(required = false) String type, @RequestParam(required = false) UUID modalityId, @RequestParam(required = false) UUID unitId,
-            @RequestParam(required = false) String status, @RequestParam(required = false) Boolean high, @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size) {
-        return benefits.list(who, new Benefits.Filter(q, type, modalityId, unitId, status, high), PageRequest.of(page, size, null, Set.of()));
+    Benefits.BenefitList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
+            @RequestParam(required = false) String type, @RequestParam(required = false) java.util.List<UUID> modalityId,
+            @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) String status,
+            @RequestParam(required = false) String from, @RequestParam(required = false) String to,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return benefits.list(who, new Benefits.Filter(q, type, modalityId, unitId, status, from, to), PageRequest.of(page, size, null, Set.of()));
     }
 
     @PostMapping("/preview")
@@ -46,6 +47,12 @@ class BenefitController {
     @ResponseStatus(HttpStatus.CREATED)
     Benefits.Row grant(@AuthenticationPrincipal AccountPrincipal who, @RequestBody BenefitWrite.Input body, HttpServletRequest request) {
         return write.grant(who, body, request.getRemoteAddr());
+    }
+
+    @PutMapping("/{id}")
+    Benefits.Row update(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody(required = false) BenefitWrite.UpdateInput body,
+            HttpServletRequest request) {
+        return write.update(who, id, body, request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/end")

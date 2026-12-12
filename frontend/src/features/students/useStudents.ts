@@ -8,11 +8,14 @@ interface Choice {
   name: string;
 }
 
-// Query da tela (RNF-27) -> GET /students. A ordem é sempre por nome (a rota só aceita sort=name); erro sobe com o status (403 vira "sem permissão").
-export async function fetchStudents(q: Query): Promise<Page<StudentRow>> {
-  const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho), sort: "name" });
+// Query da tela (RNF-27) -> GET /students. `ordem` é a coluna do endereço ("name", "-createdAt"); sem ela vale a criação, a mais recente primeiro (RNF-51).
+// Erro sobe com o status (403 vira "sem permissão").
+export async function fetchStudents(q: Query, unitId?: string): Promise<Page<StudentRow>> {
+  const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho) });
+  if (q.ordem) p.set("sort", `${q.ordem.replace(/^-/, "")},${q.ordem.startsWith("-") ? "desc" : "asc"}`);
   if (q.q) p.set("q", q.q);
   for (const [k, v] of Object.entries(q.filtros)) p.set(k, v);
+  if (unitId) p.set("unitId", unitId);
   const data = await api<StudentList>(`/students?${p}`);
   return { rows: data.items, total: data.total, counts: data.counts };
 }

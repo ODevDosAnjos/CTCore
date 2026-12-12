@@ -90,34 +90,29 @@ public class AuthService {
     /** One answer for every failure: wrong password, unknown e-mail, pending invite, deactivated account. */
     public LoginOutcome login(String email, String password, String challengeToken, String ip, String device) {
         requireChallenge(email, ip, challengeToken);
-        switch (attempts.check(email, ip)) {
-            case EMAIL_LOCKED -> {
-                attempts.record(email, ip, Result.LOCKED);
-                throw new IdentityException(Code.TOO_MANY_REQUESTS, null);
-            }
-            case IP_LIMITED -> {
-                attempts.record(email, ip, Result.IP_LIMITED);
-                throw new IdentityException(Code.TOO_MANY_REQUESTS, null);
-            }
-            default -> { }
+        var status = attempts.check(email, ip);
+        if (status != LoginAttempts.Status.OPEN) {
+            String retryAt = attempts.releaseAt(status, email, ip).toString();
+            attempts.record(email, ip, device, status == LoginAttempts.Status.EMAIL_LOCKED ? Result.LOCKED : Result.IP_LIMITED);
+            throw new IdentityException(Code.TOO_MANY_REQUESTS, retryAt);
         }
         Found account = find(email);
         boolean usable = account != null && account.hash() != null && account.status().equals("ACTIVE");
         boolean matches = encoder.matches(password, usable ? account.hash() : fakeHash);
         if (!usable || !matches) {
-            attempts.record(email, ip, Result.WRONG_PASSWORD);
+            attempts.record(email, ip, device, Result.WRONG_PASSWORD);
             throw new IdentityException(Code.INVALID_CREDENTIALS, null);
         }
         if (twoFactor.enabled(account.id())) {
             // Password right, but no session yet and no SUCCESS (it would reset the failure streak the code attempts feed).
-            return new LoginOutcome(null, newTicket(account.id()));
+            return new LoginOutcome(null, newTicket(account.id()), twoFactor.backupCodesRemaining(account.id()));
         }
         attempts.record(email, ip, Result.SUCCESS);
-        return new LoginOutcome(sessions.create(account.id(), ip, device), null);
+        return new LoginOutcome(sessions.create(account.id(), ip, device), null, 0);
     }
 
     /** Either a session or, when the account has two-step on, a ticket for the second step (RN-ACE-17). */
-    public record LoginOutcome(SessionService.Created session, String ticket) {}
+    public record LoginOutcome(SessionService.Created session, String ticket, int backupCodesRemaining) {}
 
     private String newTicket(UUID accountId) {
         String ticket = Codes.random();
@@ -143,11 +138,11 @@ public class AuthService {
         String email = ticket == null ? "" : ticket.email();
         switch (attempts.check(email, ip)) {
             case EMAIL_LOCKED -> {
-                attempts.record(email, ip, Result.LOCKED);
+                attempts.record(email, ip, device, Result.LOCKED);
                 throw new IdentityException(Code.TOO_MANY_REQUESTS, null);
             }
             case IP_LIMITED -> {
-                attempts.record(email, ip, Result.IP_LIMITED);
+                attempts.record(email, ip, device, Result.IP_LIMITED);
                 throw new IdentityException(Code.TOO_MANY_REQUESTS, null);
             }
             default -> { }
@@ -156,7 +151,7 @@ public class AuthService {
             throw new IdentityException(Code.TWO_FACTOR_TICKET_INVALID, null);
         }
         if (!twoFactor.verify(ticket.accountId(), code, ip)) {
-            attempts.record(email, ip, Result.WRONG_CODE);
+            attempts.record(email, ip, device, Result.WRONG_CODE);
             accountTx.forAccount(ticket.accountId(), () -> jdbc.sql(
                     "update login_ticket set failed_attempts = failed_attempts + 1, "
                     + "used_at = case when failed_attempts + 1 >= :max then :now else used_at end where id = :id")
@@ -221,7 +216,7 @@ public class AuthService {
             }
             jdbc.sql("update password_reset set canceled_at = :now where account_id = :a and used_at is null and canceled_at is null")
                     .param("now", now()).param("a", accountId).update();
-            jdbc.sql("update account set password_hash = :h where id = :a").param("h", hash).param("a", accountId).update();
+            jdbc.sql("update account set password_hash = :h, password_changed_at = now() where id = :a").param("h", hash).param("a", accountId).update();
             sessions.endAll(accountId, null);
             return null;
         });
@@ -257,7 +252,7 @@ public class AuthService {
         requireStrong(policy, next);
         String hash = encoder.encode(next);
         accountTx.forAccount(accountId, () -> {
-            jdbc.sql("update account set password_hash = :h where id = :a").param("h", hash).param("a", accountId).update();
+            jdbc.sql("update account set password_hash = :h, password_changed_at = now() where id = :a").param("h", hash).param("a", accountId).update();
             sessions.endAll(accountId, keepSession);
             return null;
         });

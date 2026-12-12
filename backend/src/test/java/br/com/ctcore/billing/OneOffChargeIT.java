@@ -55,7 +55,7 @@ class OneOffChargeIT extends OrganizationBase {
     }
 
     private static String due(int days) {
-        return LocalDate.now().plusDays(days).toString();
+        return LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(days).toString();
     }
 
     private static String body(UUID requestId, UUID unit, String description, Object amount, Object dueOn) {
@@ -213,10 +213,9 @@ class OneOffChargeIT extends OrganizationBase {
         var t = tenant();
         UUID student = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno", "1990-01-01");
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), student, 15, 20000);
-        adminJdbc().update("update enrollment_modality set next_charge_ref = date '2026-11-01', next_charge_due_on = date '2026-11-15' where id = ?", row);
+        adminJdbc().update("update enrollment_modality set next_charge_ref = date '2026-11-01' where id = ?", row);
         assertThat(post(student, body(null, t.unitId(), "Kimono", 100, due(1)), account(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(201);
         assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(LocalDate.parse("2026-11-01"));
-        assertThat(adminJdbc().queryForObject("select next_charge_due_on from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(LocalDate.parse("2026-11-15"));
 
         var job = new ChargeGenerationJob(transactions, jdbc, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit,
                 Clock.fixed(Instant.parse("2026-11-10T12:00:00Z"), ZoneOffset.UTC)));

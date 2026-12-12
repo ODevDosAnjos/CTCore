@@ -12,11 +12,19 @@ export interface AnnouncementItem {
   pinned: boolean;
   unread: boolean;
   destination: { kind: "ORGANIZATION" | "UNIT" | "MODALITY" | "CLASS" | "CLASSES"; names: string[] };
-  author: string;
+  /** Nulo no aviso automático do sistema (RNF-46): a tela escreve "Sistema". */
+  author: string | null;
+  pinnedUntil: string | null;
+  summary: string;
+  modality: string | null;
+  unit: string | null;
 }
 export interface AnnouncementDetail extends AnnouncementItem {
   body: string;
   imageUrl: string | null;
+  authorRole: "COORDINATOR" | "ADMINISTRATOR" | "TEACHER" | null;
+  groupLink: string | null;
+  timeZone: string;
 }
 export interface PortalAnnouncementsData {
   reduced: boolean;
@@ -24,8 +32,9 @@ export interface PortalAnnouncementsData {
   studentId: string;
   filter: AnnouncementFilter;
   modalityId: string | null;
-  modalities: { id: string; name: string }[];
+  modalities: { id: string; name: string; count: number }[];
   unreadCount: number;
+  allCount: number;
   items: AnnouncementItem[];
   page: number;
   size: number;

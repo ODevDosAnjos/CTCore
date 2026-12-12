@@ -88,6 +88,7 @@ describe("comprovantes em conferência x OpenAPI (RF-COB-05, #87)", () => {
     const list = await (await send("GET", "/payment-proofs")).json();
     expect(list.total).toBe(1);
     expect(Object.keys(list.items[0]).sort()).toEqual(required("PaymentProof"));
+    expect(list.items[0].unitPixKey).toBe("pix@alfa.test");
   });
 
   it("recusa o arquivo inválido no campo `file`, a unidade sem chave e a cobrança de fora", async () => {
@@ -110,10 +111,10 @@ describe("comprovantes em conferência x OpenAPI (RF-COB-05, #87)", () => {
     const proof = await (await upload(chargeId, file("application/pdf"))).json();
     await login("varios@exemplo.com", ADMIN_LINK);
     expect((await send("POST", `/payment-proofs/${MISSING}/confirm`, {})).status).toBe(404);
-    expect((await send("POST", `/payment-proofs/${proof.id}/refuse`, { reason: "ab" })).status).toBe(400);
-    const refused = await send("POST", `/payment-proofs/${proof.id}/refuse`, { reason: "Valor diferente" });
+    expect((await send("POST", `/payment-proofs/${proof.id}/refuse`, { reason: "OTHER", reasonText: "ab" })).status).toBe(400);
+    const refused = await send("POST", `/payment-proofs/${proof.id}/refuse`, { reason: "WRONG_VALUE" });
     expect(refused.status).toBe(200);
-    expect(await refused.json()).toMatchObject({ status: "REFUSED", refusalReason: "Valor diferente" });
+    expect(await refused.json()).toMatchObject({ status: "REFUSED", refusalReason: "WRONG_VALUE" });
     expect((await send("POST", `/payment-proofs/${proof.id}/confirm`, {})).status).toBe(409);
     expect((await (await send("GET", `/charges/${chargeId}`)).json()).charge.status).not.toBe("IN_REVIEW");
 

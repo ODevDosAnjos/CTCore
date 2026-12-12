@@ -63,11 +63,12 @@ class TwoFactorLoginIT extends AuthBase {
     void backupCodeLogin() throws Exception {
         setUpAccount();
         Cookie s = step2(ticket(), nextCode(secret)).getResponse().getCookie("SESSION");
-        var codes = body(post("/api/v1/auth/two-factor/backup-codes", Map.of("password", PASSWORD, "code", nextCode(secret)), s).andReturn()).path("backupCodes");
+        var codes = body(post("/api/v1/auth/two-factor/backup-codes", null, s).andReturn()).path("backupCodes");
         String used = codes.get(0).asText();
         assertThat(step2(ticket(), used).getResponse().getStatus()).isEqualTo(200);
         assertThat(shape(step2(ticket(), used))).startsWith("401|INVALID_TWO_FACTOR_CODE");
         assertThat(count("select count(*) from account_backup_code where used_at is null")).isEqualTo(9);
+        assertThat(body(login("a@x.com", PASSWORD)).path("backupCodesRemaining").asInt()).isEqualTo(9);
         assertThat(step2(ticket(), codes.get(1).asText().toLowerCase()).getResponse().getStatus()).isEqualTo(200);
     }
 

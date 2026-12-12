@@ -1,123 +1,133 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useState } from "react";
+import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import { Card } from "@/components/Card";
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { Link, Navigate, useNavigate } from "react-router";
+import type { Column } from "@/components/query/DataTable";
+import { ListPage } from "@/components/query/ListPage";
+import type { Query } from "@/components/query/QueryPage";
+import { RowCard } from "@/components/query/RowCard";
+import { RowMenu } from "@/components/query/RowMenu";
+import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { ManagementLayout } from "@/features/permissions/ManagementLayout";
+import { StatusBadge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
+import { useSession } from "@/features/auth/SessionProvider";
+import { formatDate } from "@/lib/format";
+import { hrefOf } from "@/routes";
 import { DeactivateUnitDialog } from "./DeactivateUnitDialog";
-import { ShortNameDialog } from "./ShortNameDialog";
+import { useSelectedUnit, useUnitScope } from "./UnitScopeProvider";
 import { MAX_UNITS, useUnits, type UnitSummary } from "./useUnits";
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="break-words">{children}</dd>
-    </div>
-  );
-}
-
-// Cartão em 360 px; em telas largas os campos viram colunas lado a lado.
-function UnitRow({ unit, onAdjust, onDeactivate }: { unit: UnitSummary; onAdjust: (u: UnitSummary) => void; onDeactivate: (u: UnitSummary) => void }) {
-  const { t } = useTranslation();
-  return (
-    <li>
-      <Card heading="h2" title={unit.name}>
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <Field label={t("units.city")}>{unit.city ?? t("units.noCity")}</Field>
-          <Field label={t("units.activeStudents")}>{unit.activeStudents}</Field>
-          <Field label={t("units.administrators")}>
-            {unit.administrators.length ? unit.administrators.map((a) => a.name).join(", ") : t("units.noAdministrators")}
-          </Field>
-          <Field label={t("units.status")}>{unit.active ? t("units.active") : t("units.inactive")}</Field>
-          <Field label={t("units.shortName")}>
-            <span>{unit.shortName}</span>
-            {!unit.shortNameAdjusted && (
-              <Button variant="outline" size="sm" className="mt-1 whitespace-normal" onClick={() => onAdjust(unit)}>
-                {t("units.adjust")}
-                <span className="sr-only"> {unit.name}</span>
-              </Button>
-            )}
-          </Field>
-        </dl>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link to={`/configuracoes/unidade?unidade=${unit.id}`}>
-              {t("units.configure")}
-              <span className="sr-only"> {unit.name}</span>
-            </Link>
-          </Button>
-          {unit.active && (
-            <Button variant="outline" size="sm" onClick={() => onDeactivate(unit)}>
-              {t("units.deactivate.button")}
-              <span className="sr-only"> {unit.name}</span>
-            </Button>
-          )}
-        </div>
-      </Card>
-    </li>
-  );
-}
 
 function Content() {
   const { t } = useTranslation();
   const api = useUnits();
-  const [adjusting, setAdjusting] = useState<UnitSummary | null>(null);
+  const navigate = useNavigate();
+  const { state } = useSession();
+  const session = state.status === "ready" ? state.session : undefined;
+  // RF-ORG-02: criar e desativar são só do Coordenador (a barreira é o servidor).
+  const coordinator = session?.links.find((l) => l.id === session.activeLinkId)?.role === "COORDINATOR";
   const [deactivating, setDeactivating] = useState<UnitSummary | null>(null);
-  const [notice, setNotice] = useState(false);
+  const { unitId: topUnit } = useSelectedUnit();
+  const { allUnits } = useUnitScope();
+  const units = api.units;
+  // A lista é pequena (até 10 unidades) e vem inteira; a página é fatiada aqui.
+  const fetchPage = useCallback(async (q: Query) => ({ rows: (units ?? []).slice((q.pagina - 1) * q.tamanho, q.pagina * q.tamanho), total: (units ?? []).length }), [units]);
   if (api.status === "loading") return <LoadingState />;
   if (api.status === "forbidden") return <ForbiddenState />;
-  if (!api.units) return <ErrorState onRetry={api.retry} />;
+  if (!units) return <ErrorState onRetry={api.retry} />;
+
+  // Item 746 (D6): o Administrador de uma unidade só, e ativa, vai direto a ela, sem a lista no histórico.
+  if (!coordinator && units.length === 1 && units[0].active) return <Navigate to={hrefOf("unitSettings", { id: units[0].id })} replace />;
+  // RF-ORG-02: com uma unidade escolhida no topo, abre direto a configuração dela; a lista é de "Todas as unidades".
+  // Sem "Todas" no seletor (uma só unidade ao alcance, RN-ORG-04) a lista é o único caminho para "Nova unidade": não redireciona.
+  if (allUnits && topUnit && units.some((u) => u.id === topUnit && u.active)) return <Navigate to={hrefOf("unitSettings", { id: topUnit })} replace />;
+  const active = units.filter((u) => u.active);
+  const full = coordinator && units.length >= MAX_UNITS;
+  const statusBadge = (u: UnitSummary) => (
+    <StatusBadge status={u.active ? "ACTIVE" : "INACTIVE"} label={u.active ? t("units.active") : u.deactivatedAt ? t("units.inactiveOn", { date: formatDate(u.deactivatedAt) }) : t("units.inactive")} />
+  );
+  // RNF-51: a linha da unidade ativa abre a configuração; "Desativar" fica no menu "⋯" (só do Coordenador); a desativada não tem ação.
+  const actions = (u: UnitSummary) => u.active && coordinator && <RowMenu always label={t("units.menuLabel", { name: u.name })} actions={[{ key: "deactivate", label: t("units.deactivate.menu"), danger: true, onSelect: () => setDeactivating(u) }]} />;
+  const columns: Column<UnitSummary>[] = [
+    {
+      key: "name",
+      label: t("units.unit"),
+      render: (u) =>
+        u.active ? (
+          <Link to={hrefOf("unitSettings", { id: u.id })} className="inline-flex min-h-11 items-center font-medium underline-offset-2 hover:underline">
+            {u.name}
+          </Link>
+        ) : (
+          <span className="font-medium">{u.name}</span>
+        ),
+    },
+    { key: "city", label: t("units.city"), render: (u) => u.city ?? t("units.noCity") },
+    { key: "activeStudents", label: t("units.activeStudents"), numeric: true, render: (u) => u.activeStudents },
+    { key: "administrators", label: t("units.administrators"), render: (u) => (u.administrators.length ? u.administrators.map((a) => a.name).join(", ") : t("units.noAdministrators")) },
+    { key: "status", label: t("units.status"), render: statusBadge },
+    { key: "shortName", label: t("units.shortName"), render: (u) => <span className="font-mono text-xs">{u.shortName}</span> },
+    { key: "actions", label: t("units.actions"), hideLabel: true, render: actions },
+  ];
+
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t("units.title")}</h1>
-      {notice && (
-        <p role="status" className="text-sm">
-          {t("units.deactivate.done")}
+      <PageHeader
+        title={t("units.title")}
+        actions={
+          !coordinator ? undefined : full ? (
+            <Button disabled aria-describedby="units-limit" aria-label={t("units.newButtonLabel")}>
+              <Plus aria-hidden />
+              {t("units.newButton")}
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link to="/configuracoes/unidades/nova" aria-label={t("units.newButtonLabel")}>
+                <Plus aria-hidden />
+                {t("units.newButton")}
+              </Link>
+            </Button>
+          )
+        }
+      />
+      {full && (
+        <p id="units-limit" className="text-sm text-muted-foreground">
+          {t("units.limitReached")}
         </p>
       )}
-      {api.units.length >= MAX_UNITS ? (
-        <div>
-          <Button disabled aria-describedby="units-limit">
-            {t("units.newButton")}
-          </Button>
-          <p id="units-limit" className="text-sm text-muted-foreground">
-            {t("units.limitReached")}
-          </p>
-        </div>
-      ) : (
-        <Button asChild className="self-start">
-          <Link to="/configuracoes/unidades/nova">{t("units.newButton")}</Link>
-        </Button>
-      )}
-      {api.units.length === 0 ? (
-        <EmptyState title={t("units.emptyTitle")} text={t("units.emptyText")} />
-      ) : (
-        <ul className="flex flex-col gap-4">
-          {api.units.map((u) => (
-            <UnitRow key={u.id} unit={u} onAdjust={setAdjusting} onDeactivate={setDeactivating} />
-          ))}
-        </ul>
-      )}
+      <ListPage
+        search={false}
+        columns={columns}
+        cards={(u) => (
+          <RowCard
+            title={u.active ? <Link to={hrefOf("unitSettings", { id: u.id })} className="inline-flex min-h-11 items-center font-medium">{u.name}</Link> : u.name}
+            meta={
+              <>
+                <span>{u.city ?? t("units.noCity")}</span>
+                <span>{t("units.studentsLine", { count: u.activeStudents })}</span>
+              </>
+            }
+            badge={statusBadge(u)}
+            action={actions(u)}
+          />
+        )}
+        fetchPage={fetchPage}
+        rowKey={(u) => u.id}
+        onRowClick={(u) => u.active && void navigate(hrefOf("unitSettings", { id: u.id }))}
+        texts={{ emptyTitle: t("units.emptyTitle"), emptyText: t("units.emptyText") }}
+      />
       <DeactivateUnitDialog
         unit={deactivating}
+        onlyActive={active.length === 1}
         onClose={() => setDeactivating(null)}
         onDone={() => {
-          setNotice(true);
           void api.refresh();
         }}
       />
-      <ShortNameDialog unit={adjusting} onClose={() => setAdjusting(null)} onSave={api.adjustShortName} />
     </div>
   );
 }
 
-// RF-ORG-02: só o Coordenador (a rota já nega os demais; a barreira de dados é o servidor).
+// RF-ORG-02: Coordenador vê todas; Administrador, só as dele (a rota já nega os demais; a barreira de dados é o servidor).
 export function UnitsPage() {
-  return (
-    <ManagementLayout activeId="units">
-      <Content />
-    </ManagementLayout>
-  );
+  return <Content />;
 }

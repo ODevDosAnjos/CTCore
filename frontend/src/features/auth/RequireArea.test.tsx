@@ -1,7 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { ThemeProvider } from "@/theme/ThemeProvider";
+import type { AppRoute } from "@/routes";
+import { PermissionsContext } from "@/features/permissions/usePermissions";
 import { RequireArea } from "./RequireArea";
 import { RequireSession } from "./RequireSession";
 import { SessionProvider, type SessionView } from "./SessionProvider";
@@ -11,33 +15,50 @@ const account = { id: "a", email: "x@x.com", name: "X" };
 const off = { enabled: false, required: false };
 const TITLE = "Esta área não está disponível para o seu perfil";
 
+const route: AppRoute = { id: "x", path: "/financeiro", area: "management", roles: ["COORDINATOR", "ADMINISTRATOR"] };
+
 function Path() {
   return <span data-testid="path">{useLocation().pathname}</span>;
 }
-function setup(view: SessionView | Response) {
-  server.use(http.get("/api/v1/auth/session", () => (view instanceof Response ? view : HttpResponse.json(view))));
+function setup(view: SessionView | Response, r: AppRoute = route, permissions?: Record<string, string>) {
+  server.use(
+    http.get("/api/v1/auth/session", () => (view instanceof Response ? view : HttpResponse.json(view))),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(view instanceof Response ? undefined : view.links.find((l) => l.id === view.activeLinkId)?.role), ...permissions } })),
+  );
   return render(
-    <MemoryRouter initialEntries={["/financeiro"]}>
+    <ThemeProvider>
+    <MemoryRouter initialEntries={[r.path]}>
       <SessionProvider>
         <Path />
         <Routes>
           <Route element={<RequireSession />}>
-            <Route element={<RequireArea roles={["COORDINATOR", "ADMINISTRATOR"]} />}>
-              <Route path="/financeiro" element={<p>conteudo protegido</p>} />
-            </Route>
+            <Route path={r.path} element={<PermissionsContext.Provider value={{ status: "ready", permissions: { ...mockPermissions("TEACHER"), ...permissions } as never, retry: () => {} }}><RequireArea route={r}><p>conteudo protegido</p></RequireArea></PermissionsContext.Provider>} />
+            <Route path="/" element={<p>inicio</p>} />
           </Route>
         </Routes>
       </SessionProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
+    </ThemeProvider>,
   );
 }
 
 describe("RequireArea", () => {
-  it("CA2: professor vê a tela, a URL não muda e o conteúdo não renderiza", async () => {
+  it("CA2 (#789): professor em rota de gestão vai ao Início e o conteúdo não renderiza", async () => {
     setup({ account, links: [L("l1", "TEACHER")], activeLinkId: "l1", twoFactor: off });
-    expect(await screen.findByRole("heading", { name: TITLE })).toBeInTheDocument();
-    expect(screen.getByTestId("path")).toHaveTextContent("/financeiro");
+    expect(await screen.findByText("inicio")).toBeInTheDocument();
+    expect(screen.getByTestId("path")).toHaveTextContent(/^\/$/);
     expect(screen.queryByText("conteudo protegido")).not.toBeInTheDocument();
+  });
+
+  it("#789: rota do Professor com a permissão abre; sem ela mostra o estado sem acesso, sem redirecionar", async () => {
+    const own: AppRoute = { id: "y", path: "/comunicados/novo", area: "management", permission: "ANNOUNCEMENTS", teacher: true };
+    const teacher = { account, links: [L("l1", "TEACHER")], activeLinkId: "l1", twoFactor: off };
+    const { unmount } = setup(teacher, own);
+    expect(await screen.findByText("conteudo protegido")).toBeInTheDocument();
+    unmount();
+    setup(teacher, own, { ANNOUNCEMENTS: "NONE" });
+    expect(await screen.findByRole("heading", { name: TITLE })).toBeInTheDocument();
+    expect(screen.getByTestId("path")).toHaveTextContent("/comunicados/novo");
   });
 
   it("CA3: administrador vê o conteúdo", async () => {
@@ -54,7 +75,7 @@ describe("RequireArea", () => {
 
   it("CA8: erro de sessão mostra ErrorState, não a tela", async () => {
     setup(new Response(null, { status: 500 }));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument();
   });
 });

@@ -54,7 +54,7 @@ class StudentRecordTeacherIT extends OrganizationBase {
     private UUID unit(Tenant t) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, due_days) values (?, ?, '{5,10}') on conflict do nothing", t.orgId(), id);
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
         return id;
     }
 

@@ -32,13 +32,17 @@ public class IntegrationConfig {
         return new PaymentGateway() {
             private PaymentCharge off() { throw new IllegalStateException("payment connection is off"); }
             @Override public boolean isEnabled() { return false; }
-            @Override public PaymentCharge createCharge(String k, long a) { return off(); }
+            @Override public PaymentCharge createCharge(String k, long a, PaymentMethod m, String card) { return off(); }
+            @Override public PaymentCharge consult(String id) { return off(); }
             @Override public PaymentCharge approve(String id) { return off(); }
             @Override public PaymentCharge refuse(String id) { return off(); }
             @Override public PaymentCharge expire(String id) { return off(); }
             @Override public PaymentCharge refund(String id) { return off(); }
             @Override public PaymentCharge dispute(String id) { return off(); }
+            @Override public PaymentCharge refund(String id, long a, String k) { return off(); }
+            @Override public PaymentCharge resolveDispute(String id, boolean payerWins) { return off(); }
             @Override public PaymentCharge resendNotice(String id) { return off(); }
+            @Override public String connectAccount(java.util.UUID unitId) { off(); return null; }
         };
     }
 

@@ -35,7 +35,8 @@ public class OrganizationScopeFilter extends OncePerRequestFilter {
         }
         // Rotas de conta (/auth) valem para a conta da sessão e conferem a própria conta; não abrem contexto de organização.
         // /permissions também: quem não tem vínculo ativo ou é de portal recebe tudo NONE (200), não 403; a rota decide pelo principal.
-        if (path.startsWith("/api/v1/auth/") || path.equals("/api/v1/permissions")) {
+        // O aviso do provedor de pagamento é sem sessão (RN-PAG-10): quem chega com uma sessão é tratado como sem ela.
+        if (path.startsWith("/api/v1/auth/") || path.equals("/api/v1/permissions") || path.equals("/api/v1/webhooks/payments")) {
             chain.doFilter(request, response);
             return;
         }

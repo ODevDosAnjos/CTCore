@@ -61,7 +61,7 @@ class EnrollmentChangesIT extends OrganizationBase {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, ?)", id, t.orgId(),
                 "u" + id.toString().substring(0, 12), active);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, due_days) values (?, ?, '{5,10}') on conflict do nothing", t.orgId(), id);
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
         return id;
     }
 
@@ -82,8 +82,8 @@ class EnrollmentChangesIT extends OrganizationBase {
 
     private UUID plan(Tenant t, UUID unit, UUID modality, String name, String status) {
         UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, 15000, ?)",
-                id, t.orgId(), unit, modality, name, Modalities.normalize(name), status);
+        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, 15000, ?)",
+                id, t.orgId(), unit, modality, EnrollmentFixtures.planAgeRange(adminJdbc(), t.orgId(), id), name, Modalities.normalize(name), status);
         return id;
     }
 
@@ -235,13 +235,14 @@ class EnrollmentChangesIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA15, CA16, CA17 (RN-MAT-20, RN-ORG-12): a transferência mantém a mesma linha, troca unidade, turma, plano e vencimento, e só toca a matrícula")
+    @DisplayName("CA15, CA16, CA17 (RN-MAT-20, RN-ORG-12): a transferência mantém a mesma linha, troca unidade, turma e plano, vence no dia da unidade nova e só toca a matrícula")
     void transfers() throws Exception {
         Tenant t = tenant(), other = tenant();
         UUID bjj = modality(t, t.unitId(), 0);
         UUID b = unit(t, true);
         Offer here = offerOf(t, t.unitId(), bjj, "A"), there = offerOf(t, b, bjj, "B");
         UUID extra = klass(t, b, bjj, "Extra B", "ACTIVE");
+        adminJdbc().update("update unit_settings set due_day = 12 where unit_id = ?", b); // #651: o dia é o da unidade de destino
         UUID s = student(t, "52998224725");
         AccountPrincipal gestor = coordinator(t);
         UUID row = enroll(s, here, 5, gestor);
@@ -257,8 +258,6 @@ class EnrollmentChangesIT extends OrganizationBase {
         assertThat(send(HttpMethod.POST, "/" + s + "/modalities/" + row + "/transfer", oldClass, gestor).getStatus()).as("turma da unidade antiga").isEqualTo(422);
         ObjectNode oldPlan = oldClass.deepCopy().put("primaryClassId", there.klass().toString()).put("planId", here.plan().toString());
         assertThat(send(HttpMethod.POST, "/" + s + "/modalities/" + row + "/transfer", oldPlan, gestor).getStatus()).as("plano da unidade antiga").isEqualTo(422);
-        assertThat(transfer(s, row, there, 9, gestor).getStatus()).as("vencimento fora da unidade nova").isEqualTo(422);
-        assertThat(transfer(s, row, there, null, gestor).getStatus()).as("vencimento obrigatório na unidade sem outra modalidade").isEqualTo(400);
         Offer foreign = offerOf(other, other.unitId(), modality(other, other.unitId(), 0), "F");
         assertThat(transfer(s, row, foreign, 5, gestor).getStatus()).as("unidade de outra organização").isEqualTo(404);
         assertThat(transfer(s, UUID.randomUUID(), there, 10, gestor).getStatus()).as("modalidade inexistente").isEqualTo(404);
@@ -275,7 +274,7 @@ class EnrollmentChangesIT extends OrganizationBase {
         assertThat(m.get("plan").get("id").asText()).isEqualTo(there.plan().toString());
         assertThat(m.get("nextPlan").isNull()).isTrue();
         assertThat(m.get("otherClasses")).hasSize(1);
-        assertThat(m.get("dueDay").asInt()).isEqualTo(10);
+        assertThat(m.get("dueDay").asInt()).isEqualTo(12);
         assertThat(adminJdbc().queryForObject("select started_at::text from enrollment_modality where id = ?", String.class, row)).isEqualTo(before.startedAt());
         assertThat(adminJdbc().queryForObject("select enrollment_id from enrollment_modality where id = ?", UUID.class, row)).isEqualTo(before.enrollmentId());
         assertThat(count("select count(*) from enrollment_modality where student_id = ?", s)).isEqualTo(1);
@@ -291,12 +290,56 @@ class EnrollmentChangesIT extends OrganizationBase {
         assertThat((String) log.get("b")).contains(t.unitId().toString());
         assertThat((String) log.get("a")).contains(b.toString()).doesNotContain("52998224725", "11900000000");
 
-        // R4 na unidade nova: a segunda modalidade herda o dia dela, e uma transferida para lá recusa dia diferente.
+        // RN-COB-01 (#651): o dueDay enviado na transferência é ignorado; vale o dia da unidade de destino.
         UUID judo = modality(t, t.unitId(), 1);
         Offer judoHere = offerOf(t, t.unitId(), judo, "J"), judoThere = offerOf(t, b, judo, "JB");
         UUID row2 = enroll(s, judoHere, 5, gestor);
-        assertThat(transfer(s, row2, judoThere, 5, gestor).getStatus()).isEqualTo(422);
-        assertThat(modalityOf(ok(transfer(s, row2, judoThere, null, gestor), 200), row2).get("dueDay").asInt()).isEqualTo(10);
+        assertThat(modalityOf(ok(transfer(s, row2, judoThere, 5, gestor), 200), row2).get("dueDay").asInt()).isEqualTo(12);
+        assertThat((String) log.get("a")).doesNotContain("dueDay");
+    }
+
+    @Test
+    @DisplayName("CA8, CA9 (#468, D5): o motivo opcional vai para a auditoria nas três trocas; 2 ou 201 caracteres dão 400 sem mudar nada; ausente segue; outra organização 404")
+    void reasonGoesToAudit() throws Exception {
+        Tenant t = tenant(), other = tenant();
+        UUID bjj = modality(t, t.unitId(), 0);
+        UUID b = unit(t, true);
+        Offer here = offerOf(t, t.unitId(), bjj, "R"), there = offerOf(t, b, bjj, "RB");
+        UUID y = klass(t, t.unitId(), bjj, "Turma Y", "ACTIVE"), p2 = plan(t, t.unitId(), bjj, "Plano 2", "ACTIVE");
+        UUID s = student(t, "52998224725");
+        AccountPrincipal gestor = coordinator(t);
+        UUID row = enroll(s, here, 5, gestor);
+        String path = "/" + s + "/modalities/" + row;
+        ObjectNode klassBody = json.createObjectNode().put("primaryClassId", y.toString());
+        ObjectNode planBody = json.createObjectNode().put("planId", p2.toString());
+        ObjectNode moveBody = json.createObjectNode().put("unitId", b.toString()).put("primaryClassId", there.klass().toString()).put("planId", there.plan().toString()).put("dueDay", 10);
+
+        for (String[] bad : new String[][] {{"NOPE", null}, {"OTHER", null}, {"OTHER", "ab"}, {"OTHER", "x".repeat(201)}}) {
+            for (Object[] c : new Object[][] {{HttpMethod.PUT, "/class", klassBody}, {HttpMethod.PUT, "/plan", planBody}, {HttpMethod.POST, "/transfer", moveBody}}) {
+                var r = send((HttpMethod) c[0], path + c[1], ((ObjectNode) c[2]).deepCopy().put("reason", bad[0]).put("reasonText", bad[1]), gestor);
+                assertThat(r.getStatus()).as(c[1] + " " + bad[0] + bad[1]).isEqualTo(400);
+                assertThat(r.getContentAsString()).contains("reason");
+            }
+        }
+        assertThat(audits(t, "student.class_changed") + audits(t, "student.plan_changed") + audits(t, "student.modality_transferred")).isZero();
+        assertThat(count("select count(*) from enrollment_modality where id = ? and unit_id = ? and primary_class_id = ?", row, t.unitId(), here.klass())).isEqualTo(1);
+
+        // Outra organização: 404 e nenhuma auditoria.
+        AccountPrincipal foreign = coordinator(other);
+        assertThat(send(HttpMethod.PUT, path + "/class", klassBody.deepCopy().put("reason", "STUDENT_REQUEST"), foreign).getStatus()).isEqualTo(404);
+
+        ok(send(HttpMethod.PUT, path + "/class", klassBody.deepCopy().put("reason", "SCHEDULE_CHANGE"), gestor), 200);
+        ok(send(HttpMethod.PUT, path + "/plan", planBody.deepCopy().put("reason", "OTHER").put("reasonText", "Pediu o plano livre"), gestor), 200);
+        ok(send(HttpMethod.POST, path + "/transfer", moveBody.deepCopy().put("reason", "MOVED"), gestor), 200);
+        for (String[] e : new String[][] {{"student.class_changed", "SCHEDULE_CHANGE"}, {"student.plan_changed", "OTHER"}, {"student.modality_transferred", "MOVED"}}) {
+            assertThat(adminJdbc().queryForObject("select reason_code from audit_log where organization_id = ? and action = ?", String.class, t.orgId(), e[0])).as(e[0]).isEqualTo(e[1]);
+        }
+        assertThat(audits(other, "student.class_changed")).isZero();
+
+        // Sem motivo a ação segue como antes (pedido do portal e chamadas antigas), com reason nulo.
+        UUID z = klass(t, b, bjj, "Turma Z", "ACTIVE");
+        ok(send(HttpMethod.PUT, path + "/class", json.createObjectNode().put("primaryClassId", z.toString()), gestor), 200);
+        assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'student.class_changed' and reason_code is null", t.orgId())).isEqualTo(1);
     }
 
     private record OffsetStarted(String startedAt, UUID enrollmentId) {}

@@ -1,14 +1,22 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Receipt } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router";
-import { SidePanel } from "@/components/SidePanel";
+import { Link, useLocation, useNavigate, useParams, type To } from "react-router";
+import { listSearch, useListTo } from "@/components/query/useListTo";
+import { useScreenTrail } from "@/components/layout/screenTrail";
+import { useTabParam } from "@/components/ui/useTabParam";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { WhatsAppButton } from "@/components/whatsapp";
+import { Banner } from "@/components/ui/banner";
+import { Avatar } from "@/components/ui/avatar";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { OneOffChargeDialog } from "@/features/charges/OneOffChargeDialog";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { StudentFinancialTab, isOverdue } from "./StudentFinancialTab";
-import { StudentEditDialog } from "./StudentEditDialog";
+import { hrefOf } from "@/routes";
 import { RecordEnrollment } from "./RecordEnrollment";
+import { RecordGraduations } from "./RecordGraduations";
 import { RecordGuardians } from "./RecordGuardians";
 import { RecordHistory } from "./RecordHistory";
 import { RecordSummary } from "./RecordSummary";
@@ -18,48 +26,38 @@ import type { EnrollmentStatus, StudentRecord } from "./types";
 
 const TABS = ["summary", "enrollment", "financial", "graduations", "guardians", "history"] as const;
 type Tab = (typeof TABS)[number];
-const LATER: Tab[] = ["graduations"];
 // O Professor vê só o Resumo e os Responsáveis (RF-ALU-03, R26): matrícula, histórico e o que vier depois são da gestão.
 const TEACHER_TABS: readonly Tab[] = ["summary", "guardians"];
+// Nome da aba no endereço (`?aba=`, D5).
+const TAB_URL: Record<Tab, string> = { summary: "resumo", enrollment: "matricula", financial: "financeiro", graduations: "graduacoes", guardians: "responsaveis", history: "historico" };
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("");
-
-function Header({ record, status, overdue, onEdit }: { record: StudentRecord; status?: EnrollmentStatus; overdue?: boolean; onEdit?: () => void }) {
+function Header({ record, status, overdue, since, onCharge }: { record: StudentRecord; status?: EnrollmentStatus; overdue?: boolean; since?: string | null; onCharge?: () => void }) {
   const { t } = useTranslation();
+  const line = [t("students.age", { count: record.age }), since && t("students.record.since", { date: `${since.slice(5, 7)}/${since.slice(0, 4)}` }), record.registeredUnit.name].filter(Boolean).join(" · ");
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      {record.photoUrl ? (
-        <img src={record.photoUrl} alt="" className="size-14 shrink-0 rounded-full object-cover" />
-      ) : (
-        <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-muted font-semibold">
-          {initials(record.name)}
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="break-words text-lg font-semibold">{record.name}</p>
-        <p className="text-sm text-muted-foreground">{t("students.age", { count: record.age })}</p>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {status && <span className="rounded-md border px-2 py-0.5 text-sm font-medium">{t(`students.statuses.${status}`)}</span>}
-          {overdue !== undefined && <span className="rounded-md border px-2 py-0.5 text-sm font-medium">{t(overdue ? "students.record.financial.overdue" : "students.record.financial.current")}</span>}
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 sm:items-start sm:pr-10">
+        {record.photoUrl ? <img src={record.photoUrl} alt="" className="size-16 shrink-0 rounded-full object-cover sm:row-span-2" /> : <Avatar name={record.name} size="lg" decorative className="sm:row-span-2" />}
+        <div className="min-w-0">
+          <h1 className="break-normal font-heading text-[28px] font-semibold uppercase leading-none [hyphens:none]">{record.name}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{line}</p>
+        </div>
+        <div className="col-span-2 flex flex-wrap gap-1 sm:col-span-1 sm:col-start-2">
+          {status && <StatusBadge status={status} label={t(`students.statuses.${status}`)} />}
+          {overdue !== undefined && <StatusBadge status={overdue ? "OVERDUE" : "CURRENT"} label={t(overdue ? "students.record.financial.overdue" : "students.record.financial.current")} />}
           {(record.seals ?? []).map((seal) => (
-            <span key={seal} className="rounded-md border px-2 py-0.5 text-sm">
-              {t(`students.seals.${seal}`)}
-            </span>
+            <StatusBadge key={seal} status={seal} label={t(`students.seals.${seal}`)} />
           ))}
         </div>
       </div>
-      <WhatsAppButton phone={record.contact?.phone ?? undefined} />
-      {onEdit && (
-        <Button type="button" variant="outline" className="min-h-11" onClick={onEdit}>
-          {t("students.edit.button")}
-        </Button>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <WhatsAppButton phone={record.contact?.phone ?? undefined} variant="whatsapp" />
+        {onCharge && (
+          <Button type="button" variant="secondary" icon={<Receipt aria-hidden="true" />} className="min-h-11" onClick={onCharge}>
+            {t("students.record.charge")}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -77,7 +75,7 @@ function Tabs({ tab, tabs, onChange }: { tab: Tab; tabs: readonly Tab[]; onChang
     refs.current[tabs[next]]?.focus();
   }
   return (
-    <div role="tablist" aria-label={t("students.record.tabsLabel")} onKeyDown={onKey} className="flex flex-wrap gap-1 border-b">
+    <div role="tablist" aria-label={t("students.record.tabsLabel")} onKeyDown={onKey} className="flex flex-nowrap gap-1 overflow-x-auto overflow-y-hidden border-b">
       {tabs.map((id) => (
         <button
           key={id}
@@ -91,7 +89,7 @@ function Tabs({ tab, tabs, onChange }: { tab: Tab; tabs: readonly Tab[]; onChang
           aria-controls={`record-panel-${id}`}
           tabIndex={tab === id ? 0 : -1}
           onClick={() => onChange(id)}
-          className={`min-h-11 rounded-t-md px-3 text-sm ${tab === id ? "border-b-2 border-primary font-semibold" : "text-muted-foreground"}`}
+          className={`min-h-11 shrink-0 whitespace-nowrap rounded-t-md px-3 text-sm ${tab === id ? "border-b-2 border-brand font-semibold" : "text-muted-foreground"}`}
         >
           {t(`students.record.tabs.${id}`)}
         </button>
@@ -100,42 +98,57 @@ function Tabs({ tab, tabs, onChange }: { tab: Tab; tabs: readonly Tab[]; onChang
   );
 }
 
-function Body({ id, onChanged }: { id: string; onChanged?: () => void }) {
+// Trilha da ficha como tela (RNF-59): "Pessoas › Alunos › Nome"; "Alunos" volta à lista com a consulta que veio no endereço.
+function RecordTrail({ name }: { name?: string }) {
   const { t } = useTranslation();
+  const list = useListTo("/alunos");
+  useScreenTrail({ list, parts: [{ label: name ?? t("students.record.title") }] });
+  return null;
+}
+
+function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue 801): a moldura do portal não tem trilha; o link volta à aula. */ back?: To }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { search } = useLocation();
   const { status, data, reload } = useStudentRecord(id);
   const { permissions, status: permStatus } = usePermissions();
-  // R18: a ficha que chega com `?pedido=` abre na matrícula, onde a troca pedida abre preenchida.
-  const asked = useSearchParams()[0].has("pedido");
-  const [tab, setTab] = useState<Tab>(asked ? "enrollment" : "summary");
-  const [editing, setEditing] = useState(false);
+  const [charging, setCharging] = useState(false);
   // Só a gestão vê o botão; a barreira é o servidor.
   const canEdit = !!permissions && permissions.STUDENT_MANAGE !== "NONE";
   const enrollment = useEnrollment(id, canEdit);
   // D6: só quem tem Cobranças lê as cobranças do aluno; o Professor nem faz o pedido.
   const canCollect = !!permissions && permissions.COLLECTIONS !== "NONE";
   const charges = useStudentCharges(id, canEdit && canCollect);
-  if (status === "loading" || permStatus === "loading") return <LoadingState />;
-  if (status === "forbidden") return <ForbiddenState />;
-  if (status === "notFound") return <EmptyState title={t("students.record.notFound")} text={t("students.record.notFoundText")} />;
-  if (status === "error" || !data) return <ErrorState onRetry={reload} />;
+  const visible = canEdit ? (canCollect ? TABS : TABS.filter((x) => x !== "financial")) : TEACHER_TABS;
+  const [urlTab, setUrlTab] = useTabParam(visible.map((x) => TAB_URL[x]), TAB_URL.summary);
+  const tab = visible.find((x) => TAB_URL[x] === urlTab) ?? "summary";
+  const setTab = (x: Tab) => setUrlTab(TAB_URL[x]);
+  let state: ReactNode = null;
+  if (status === "loading" || permStatus === "loading") state = <LoadingState />;
+  else if (status === "forbidden") state = <ForbiddenState />;
+  else if (status === "notFound") state = <EmptyState title={t("students.record.notFound")} text={t("students.record.notFoundText")} />;
+  else if (status === "error" || !data) state = <ErrorState onRetry={reload} />;
+  const bar = back ? (
+    <Link to={back} className="inline-flex min-h-11 items-center self-start text-sm underline">
+      {t("teacherRecord.backToLesson")}
+    </Link>
+  ) : (
+    <RecordTrail name={data?.name} />
+  );
+  if (state || !data) return <div className="flex flex-col gap-4">{bar}{state}</div>;
   return (
     <div className="flex flex-col gap-4">
-      <Header record={data} status={enrollment.data?.status} overdue={charges.status === "ready" ? isOverdue(charges.data) : undefined} onEdit={canEdit ? () => setEditing(true) : undefined} />
-      <StudentEditDialog
-        studentId={id}
-        open={editing}
-        onClose={() => setEditing(false)}
-        onSaved={() => {
-          reload();
-          onChanged?.();
-        }}
-      />
-      <Tabs tab={tab} tabs={canEdit ? (canCollect ? TABS : TABS.filter((x) => x !== "financial")) : TEACHER_TABS} onChange={setTab} />
+      {bar}
+      <Header record={data} status={enrollment.data?.status} overdue={charges.status === "ready" ? isOverdue(charges.data) : undefined} since={enrollment.data?.status === "NONE" ? null : enrollment.data?.enrolledAt} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />
+      {charging && <OneOffChargeDialog student={{ id, name: data.name }} onClose={() => setCharging(false)} onDone={() => charges.reload()} />}
+
+      {!canEdit && <Banner tone="info">{t("students.record.teacherView")}</Banner>}
+      <Tabs tab={tab} tabs={visible} onChange={setTab} />
       <div role="tabpanel" id={`record-panel-${tab}`} aria-labelledby={`record-tab-${tab}`}>
-        {tab === "summary" && <RecordSummary record={data} modalities={enrollment.data?.modalities} />}
-        {tab === "enrollment" && <RecordEnrollment studentId={id} studentName={data.name} canGrant={!!permissions && permissions.BENEFITS !== "NONE"} enrollment={enrollment} onChanged={() => { reload(); onChanged?.(); }} />}
-        {tab === "financial" && <StudentFinancialTab charges={charges} onChanged={() => onChanged?.()} />}
-        {LATER.includes(tab) && <EmptyState title={t("students.record.empty.title")} text={t(`students.record.empty.${tab}`)} />}
+        {tab === "summary" && <RecordSummary record={data} modalities={enrollment.data?.modalities} charges={charges.status === "ready" ? charges.data : undefined} canCollect={canEdit && canCollect} onEdit={canEdit ? () => void navigate(hrefOf("studentEdit", { id }) + listSearch(search)) : undefined} />}
+        {tab === "enrollment" && <RecordEnrollment studentId={id} studentName={data.name} canGrant={!!permissions && permissions.BENEFITS !== "NONE"} enrollment={enrollment} onChanged={reload} />}
+        {tab === "financial" && <StudentFinancialTab charges={charges} onChanged={() => undefined} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />}
+        {tab === "graduations" && <RecordGraduations />}
         {tab === "guardians" && <RecordGuardians record={data} onChanged={reload} canManage={canEdit} />}
         {tab === "history" && <RecordHistory id={id} />}
       </div>
@@ -143,12 +156,10 @@ function Body({ id, onChanged }: { id: string; onChanged?: () => void }) {
   );
 }
 
-// RF-ALU-03: ficha em painel lateral (tela cheia no celular). O servidor decide o que cada perfil vê; aqui só se mostra o que veio.
-export function StudentRecordPanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged?: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <SidePanel open onOpenChange={(open) => !open && onClose()} title={t("students.record.title")}>
-      <Body key={id} id={id} onChanged={onChanged} />
-    </SidePanel>
-  );
+// RF-ALU-03 e RNF-59: a ficha como tela própria, irmã da lista (modelo Ficha); a trilha leva de volta à lista com os filtros.
+// Com `back` (Visão do Professor, aberta pela aula), o link "Voltar para a aula" no topo substitui a trilha.
+export function StudentRecordPage({ studentId, back }: { studentId?: string; back?: To } = {}) {
+  const params = useParams();
+  const id = studentId ?? params.id ?? "";
+  return <Body key={id} id={id} back={back} />;
 }

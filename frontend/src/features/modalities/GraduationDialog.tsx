@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Plus, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -7,52 +8,47 @@ import { ApiError } from "@/lib/api";
 import {
   useGraduation,
   type Graduation,
+  type GraduationLevel,
   type GraduationUpdate,
 } from "./useGraduation";
+import { Banner } from "@/components/ui/banner";
+import { SwitchRow } from "@/features/units/SwitchRow";
+import type { AgeRange } from "@/features/age-ranges/useAgeRanges";
+import { ColorSequence, groupLevels, LevelGroups, num, type Group, type Row } from "./LevelGroups";
+
+// Cor inicial de um nível novo: o token neutro do tema; o valor final é a cor que a pessoa escolhe.
+const neutralColor = () => getComputedStyle(document.documentElement).getPropertyValue("--subtle").trim();
 
 const MAX_LEVELS = 30;
 const MAX_NAME = 40;
 const LEVELS_ERROR = "graduation-levels-error";
 const LEVELS = "levels";
-const input = "min-h-11 w-full rounded-md border bg-background px-2";
 
-// Linha da tela: números ficam em texto até salvar.
-type Row = {
-  key: string;
-  id?: string;
-  name: string;
-  color: string;
-  secondaryColor: string;
-  maxDegree: string;
-  minAge: string;
-  maxAge: string;
-  kids: boolean;
-};
-
-const toRows = (g: Graduation): Row[] =>
-  g.levels.map((l) => ({
-    key: l.id,
-    id: l.id,
-    name: l.name,
-    color: l.color,
-    secondaryColor: l.secondaryColor ?? "",
-    maxDegree: String(l.maxDegree),
-    minAge: l.minAge === null ? "" : String(l.minAge),
-    maxAge: l.maxAge === null ? "" : String(l.maxAge),
-    kids: l.kids,
-  }));
-
-const num = (s: string) => (s.trim() === "" ? null : Number(s));
+const toRow = (l: Omit<GraduationLevel, "id"> & { id?: string }): Row => ({
+  key: l.id ?? crypto.randomUUID(),
+  id: l.id,
+  name: l.name,
+  color: l.color,
+  secondaryColor: l.secondaryColor ?? "",
+  maxDegree: String(l.maxDegree),
+  minAge: l.minAge === null ? "" : String(l.minAge),
+  maxAge: l.maxAge === null ? "" : String(l.maxAge),
+  kids: l.kids,
+});
 
 function ReadOnly({ data }: { data: Graduation }) {
   const { t } = useTranslation();
+  // R6: desligada, só a situação e a frase; nenhum nível nem comprovante.
+  if (!data.enabled)
+    return (
+      <div className="flex flex-col gap-3">
+        <p>{t("modalities.graduation.statusOff")}</p>
+        <p className="text-sm text-muted-foreground">{t("modalities.graduation.offHint")}</p>
+      </div>
+    );
   return (
     <div className="flex flex-col gap-3">
-      <p>
-        {data.enabled
-          ? t("modalities.graduation.statusOn")
-          : t("modalities.graduation.statusOff")}
-      </p>
+      <p>{t("modalities.graduation.statusOn")}</p>
       <p>
         {data.requireOriginProof
           ? t("modalities.graduation.proofOn")
@@ -84,11 +80,13 @@ function ReadOnly({ data }: { data: Graduation }) {
 
 function Editor({
   data,
+  ageRanges,
   save,
   onSaved,
   onClose,
 }: {
   data: Graduation;
+  ageRanges: AgeRange[];
   save: (body: GraduationUpdate) => Promise<Graduation>;
   onSaved: (g: Graduation) => void;
   onClose: () => void;
@@ -96,27 +94,44 @@ function Editor({
   const { t } = useTranslation();
   const [enabled, setEnabled] = useState(data.enabled);
   const [proof, setProof] = useState(data.requireOriginProof);
-  const [rows, setRows] = useState<Row[]>(() => toRows(data));
+  const [rows, setRows] = useState<Row[]>(() => data.levels.map(toRow));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-
-  const patch = (i: number, change: Partial<Row>) => {
-    setErrors({});
-    setRows((all) => all.map((r, j) => (j === i ? { ...r, ...change } : r)));
+  // A linha aberta fica no grupo em que estava ao abrir, para mudar a idade sem a linha pular de grupo no meio da digitação.
+  const [opened, setOpened] = useState<{ key: string; minAge: number | null; maxAge: number | null } | null>(null);
+  const open = opened?.key ?? null;
+  const setOpen = (key: string | null, all = rows) => {
+    const r = all.find((x) => x.key === key);
+    setOpened(r ? { key: r.key, minAge: num(r.minAge), maxAge: num(r.maxAge) } : null);
   };
-  const move = (i: number, by: number) => {
+
+  // D4 e D5: grupos pelas faixas etárias; a ordem gravada é a mostrada (grupos e, dentro de cada um, a ordem da pessoa).
+  const groups = useMemo(
+    () => groupLevels(rows.map((r) => (r.key === opened?.key ? opened : { minAge: num(r.minAge), maxAge: num(r.maxAge) })), ageRanges),
+    [rows, ageRanges, opened],
+  );
+  const ordered = groups.flatMap((g) => g.indices.map((i) => rows[i]));
+
+  const change = (next: (all: Row[]) => Row[]) => {
     setErrors({});
-    setRows((all) => {
+    setRows(next);
+  };
+  const patch = (key: string, c: Partial<Row>) => change((all) => all.map((r) => (r.key === key ? { ...r, ...c } : r)));
+  // Mesmo caminho do arrastar (mouse) e das setas (teclado): só dentro do grupo (D5).
+  const move = (g: Group, from: number, to: number) =>
+    change((all) => {
+      if (to < 0 || to >= g.indices.length || from === to) return all;
+      const members = g.indices.map((i) => all[i]);
+      members.splice(to, 0, ...members.splice(from, 1));
       const next = [...all];
-      [next[i], next[i + by]] = [next[i + by], next[i]];
+      g.indices.forEach((i, k) => (next[i] = members[k]));
       return next;
     });
-  };
 
   async function submit() {
     if (busy) return;
     const found: Record<string, string> = {};
-    rows.forEach((r, i) => {
+    ordered.forEach((r, i) => {
       const name = r.name.trim();
       if (name.length < 1 || name.length > MAX_NAME)
         found[`levels[${i}].name`] = t("modalities.graduation.nameInvalid");
@@ -124,13 +139,14 @@ function Editor({
     if (enabled && rows.length === 0)
       found[LEVELS] = t("modalities.graduation.needLevel");
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (openFirst(found)) return;
     setBusy(true);
     try {
       const saved = await save({
         enabled,
         requireOriginProof: proof,
-        levels: rows.map((r) => ({
+        // R7: desligada, os níveis vão sem mudança.
+        levels: ordered.map((r) => ({
           ...(r.id ? { id: r.id } : {}),
           name: r.name.trim(),
           color: r.color,
@@ -145,23 +161,27 @@ function Editor({
     } catch (e) {
       const fields = e instanceof ApiError ? e.fields : [];
       const shown = /\.(name|maxDegree|minAge|maxAge)$|^levels$/;
-      setErrors({
+      const next = {
         ...Object.fromEntries(fields.map((f) => [f.field, f.message])),
         ...(fields.length === 0 || fields.some((f) => !shown.test(f.field))
           ? { form: t("modalities.graduation.saveError") }
           : {}),
-      });
+      };
+      setErrors(next);
+      openFirst(next);
     } finally {
       setBusy(false);
     }
   }
 
-  const err = (field: string, id: string) =>
-    errors[field] ? (
-      <p id={id} role="alert" className="mt-1 text-sm text-destructive">
-        {errors[field]}
-      </p>
-    ) : null;
+  // R12: o erro de um nível abre a linha dele. Devolve se há algum erro.
+  function openFirst(found: Record<string, string>) {
+    const at = Object.keys(found)
+      .map((f) => /^levels\[(\d+)\]/.exec(f)?.[1])
+      .find((i) => i !== undefined);
+    if (at !== undefined && ordered[Number(at)]) setOpen(ordered[Number(at)].key);
+    return Object.keys(found).length > 0;
+  }
 
   return (
     <form
@@ -172,211 +192,85 @@ function Editor({
         void submit();
       }}
     >
-      <label className="flex min-h-11 items-center gap-2">
-        <input
-          type="checkbox"
-          role="switch"
-          checked={enabled}
-          onChange={(e) => {
-            setErrors({});
-            setEnabled(e.target.checked);
-          }}
-        />
-        {t("modalities.graduation.enabled")}
-      </label>
-      <label className="flex min-h-11 items-center gap-2">
-        <input
-          type="checkbox"
-          checked={proof}
-          onChange={(e) => setProof(e.target.checked)}
-        />
-        {t("modalities.graduation.requireProof")}
-      </label>
-      {err(LEVELS, LEVELS_ERROR)}
-      {rows.length === 0 && (
-        <p className="text-muted-foreground">
-          {t("modalities.graduation.empty")}
+      <SwitchRow
+        label={t("modalities.graduation.enabled")}
+        description={t("modalities.graduation.enabledHelp")}
+        checked={enabled}
+        onChange={(v) => {
+          setErrors({});
+          setEnabled(v);
+        }}
+      />
+      {errors[LEVELS] && (
+        <p id={LEVELS_ERROR} role="alert" className="text-sm text-danger-foreground">
+          {errors[LEVELS]}
         </p>
       )}
-      <ol className="flex flex-col gap-3">
-        {rows.map((r, i) => {
-          const n = i + 1;
-          const nameField = `levels[${i}].name`;
-          return (
-            <li
-              key={r.key}
-              className="flex flex-col gap-2 rounded-md border p-3"
+      {!enabled ? (
+        <p className="text-sm text-muted-foreground">{t("modalities.graduation.offHint")}</p>
+      ) : (
+        <>
+          {ordered.length > 0 && <ColorSequence rows={ordered} />}
+          {data.catalogLevels.length > 0 && (
+            <div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setOpen(null);
+                  change(() => data.catalogLevels.map(toRow));
+                }}
+              >
+                <RotateCcw aria-hidden />
+                {t("modalities.graduation.backToDefault")}
+              </Button>
+            </div>
+          )}
+          {rows.length === 0 ? (
+            <p className="text-muted-foreground">{t("modalities.graduation.empty")}</p>
+          ) : (
+            <LevelGroups
+              rows={rows}
+              groups={groups}
+              errors={errors}
+              open={open}
+              onOpen={setOpen}
+              onPatch={patch}
+              onMove={move}
+              onRemove={(key) => change((all) => all.filter((r) => r.key !== key))}
+            />
+          )}
+          <div className="self-center">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={rows.length >= MAX_LEVELS}
+              onClick={() => {
+                const row = toRow({ name: "", color: neutralColor(), secondaryColor: null, maxDegree: 4, minAge: null, maxAge: null, kids: false });
+                change((all) => [...all, row]);
+                setOpen(row.key, [row]);
+              }}
             >
-              <div>
-                <label
-                  htmlFor={`level-name-${r.key}`}
-                  className="block text-sm font-medium"
-                >
-                  {t("modalities.graduation.levelName", { n })}
-                </label>
-                <input
-                  id={`level-name-${r.key}`}
-                  className={input}
-                  value={r.name}
-                  autoComplete="off"
-                  aria-invalid={errors[nameField] ? true : undefined}
-                  aria-describedby={
-                    errors[nameField] ? `level-name-error-${r.key}` : undefined
-                  }
-                  onChange={(e) => patch(i, { name: e.target.value })}
-                />
-                {err(nameField, `level-name-error-${r.key}`)}
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div>
-                  <label
-                    htmlFor={`level-color-${r.key}`}
-                    className="block text-sm font-medium"
-                  >
-                    {t("modalities.graduation.color", { n })}
-                  </label>
-                  <input
-                    id={`level-color-${r.key}`}
-                    type="color"
-                    className="min-h-11 w-full rounded-md border bg-background"
-                    value={r.color}
-                    onChange={(e) => patch(i, { color: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor={`level-degree-${r.key}`}
-                    className="block text-sm font-medium"
-                  >
-                    {t("modalities.graduation.maxDegree", { n })}
-                  </label>
-                  <input
-                    id={`level-degree-${r.key}`}
-                    type="number"
-                    min={0}
-                    max={10}
-                    className={input}
-                    value={r.maxDegree}
-                    onChange={(e) => patch(i, { maxDegree: e.target.value })}
-                  />
-                  {err(`levels[${i}].maxDegree`, `level-degree-error-${r.key}`)}
-                </div>
-                <div>
-                  <label
-                    htmlFor={`level-min-${r.key}`}
-                    className="block text-sm font-medium"
-                  >
-                    {t("modalities.graduation.minAge", { n })}
-                  </label>
-                  <input
-                    id={`level-min-${r.key}`}
-                    type="number"
-                    min={0}
-                    max={120}
-                    className={input}
-                    value={r.minAge}
-                    onChange={(e) => patch(i, { minAge: e.target.value })}
-                  />
-                  {err(`levels[${i}].minAge`, `level-min-error-${r.key}`)}
-                </div>
-                <div>
-                  <label
-                    htmlFor={`level-max-${r.key}`}
-                    className="block text-sm font-medium"
-                  >
-                    {t("modalities.graduation.maxAge", { n })}
-                  </label>
-                  <input
-                    id={`level-max-${r.key}`}
-                    type="number"
-                    min={0}
-                    max={120}
-                    className={input}
-                    value={r.maxAge}
-                    onChange={(e) => patch(i, { maxAge: e.target.value })}
-                  />
-                  {err(`levels[${i}].maxAge`, `level-max-error-${r.key}`)}
-                </div>
-              </div>
-              <label className="flex min-h-11 items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={r.kids}
-                  onChange={(e) => patch(i, { kids: e.target.checked })}
-                />
-                {t("modalities.graduation.kids", { n })}
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={i === 0}
-                  onClick={() => move(i, -1)}
-                >
-                  {t("modalities.graduation.up", { n })}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={i === rows.length - 1}
-                  onClick={() => move(i, 1)}
-                >
-                  {t("modalities.graduation.down", { n })}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setErrors({});
-                    setRows((all) => all.filter((_, j) => j !== i));
-                  }}
-                >
-                  {t("modalities.graduation.remove", { n })}
-                </Button>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      <Button
-        type="button"
-        variant="outline"
-        className="self-start"
-        disabled={rows.length >= MAX_LEVELS}
-        onClick={() =>
-          setRows((all) => [
-            ...all,
-            {
-              key: crypto.randomUUID(),
-              name: "",
-              color: "#808080",
-              secondaryColor: "",
-              maxDegree: "4",
-              minAge: "",
-              maxAge: "",
-              kids: false,
-            },
-          ])
-        }
-      >
-        {t("modalities.graduation.add")}
-      </Button>
-      {errors.form && (
-        <p role="alert" className="text-sm text-destructive">
-          {errors.form}
-        </p>
+              <Plus aria-hidden />
+              {t("modalities.graduation.add")}
+            </Button>
+          </div>
+          <SwitchRow
+            label={t("modalities.graduation.requireProof")}
+            description={t("modalities.graduation.requireProofHelp")}
+            checked={proof}
+            onChange={setProof}
+          />
+        </>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose}>
+      {errors.form && <Banner tone="danger">{errors.form}</Banner>}
+      <div className="sticky -bottom-6 -mx-6 -mb-6 mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-divider bg-surface-soft px-6 py-4">
+        <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
           {t("common.cancel")}
         </Button>
-        <Button type="submit" disabled={busy}>
-          {busy
-            ? t("modalities.graduation.saving")
-            : t("modalities.graduation.save")}
+        <Button type="submit" className="min-h-11" loading={busy}>
+          {busy ? t("modalities.graduation.saving") : t("modalities.graduation.save")}
         </Button>
       </div>
     </form>
@@ -393,10 +287,9 @@ function Body({
   onClose: () => void;
   onSaved: (modalityId: string, g: Graduation) => void;
 }) {
-  const g = useGraduation(modality.id);
+  const g = useGraduation(modality.id, { withAgeRanges: true });
   return (
     <>
-      <p className="font-medium">{modality.name}</p>
       {g.status === "loading" && <LoadingState />}
       {g.status === "forbidden" && <ForbiddenState />}
       {g.status === "error" && <ErrorState onRetry={g.retry} />}
@@ -404,6 +297,7 @@ function Body({
         (g.data.canManage ? (
           <Editor
             data={g.data}
+            ageRanges={g.ageRanges}
             save={g.save}
             onClose={onClose}
             onSaved={(saved) => onSaved(modality.id, saved)}
@@ -430,8 +324,10 @@ export function GraduationDialog({
     <Modal
       open={modality !== null}
       onOpenChange={(o) => !o && onClose()}
-      title={t("modalities.graduation.title")}
-      className="max-h-[90vh] overflow-y-auto"
+      title={t("modalities.graduation.dialogTitle", { name: modality?.name ?? "" })}
+      size="lg"
+      scrim="canvas"
+      className="max-w-[720px]"
     >
       {modality && (
         <Body modality={modality} onClose={onClose} onSaved={onSaved} />

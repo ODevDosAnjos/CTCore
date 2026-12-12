@@ -22,6 +22,6 @@ export function templateFor(t: TFunction, templates: AnnouncementTemplates, type
     unidade: p("unit"),
   };
   const fill = (text: string) => text.replace(/\{([a-z_]+)\}/g, (all, k: string) => vars[k] ?? all);
-  const template = templates[type];
+  const template = templates[type] ?? { title: "", body: "" };
   return { title: fill(template.title), body: fill(template.body) };
 }

@@ -38,6 +38,7 @@ class TrainingClassIT extends OrganizationBase {
         adminJdbc().update("delete from training_class_assistant");
         adminJdbc().update("delete from training_class_schedule");
         adminJdbc().update("delete from lesson");
+        adminJdbc().update("delete from announcement_class"); // aviso automático do feriado (issue 657)
         adminJdbc().update("delete from training_class");
         adminJdbc().update("delete from teacher_unit");
         adminJdbc().update("delete from teacher");
@@ -80,7 +81,7 @@ class TrainingClassIT extends OrganizationBase {
     private UUID klass(Tenant t, UUID unit, String name, UUID modality, UUID ageRange, Integer capacity, UUID head, String status) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, capacity, head_teacher_id, status) "
-                + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality, ageRange, capacity, head, status);
+                + "values (?, ?, ?, ?, ?, ?, ?, coalesce(?, 30), ?, ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality, ageRange, capacity, head, status);
         return id;
     }
 
@@ -129,13 +130,46 @@ class TrainingClassIT extends OrganizationBase {
         assertThat(first.get("status").asText()).isEqualTo("ACTIVE");
         var last = data.get("items").get(1);
         assertThat(last.get("ageRange").isNull()).isTrue();
-        assertThat(last.get("capacity").isNull()).isTrue();
+        assertThat(last.get("capacity").asInt()).as("#656: capacidade obrigatória, 30 por padrão").isEqualTo(30);
+        assertThat(last.get("variation").isNull()).isTrue();
         assertThat(last.get("schedule")).isEmpty();
         assertThat(body(get("?sort=name,desc", c)).get("items").get(0).get("id").asText()).isEqualTo(zulu.toString());
         assertThat(body(get("?sort=name", c)).get("items").get(0).get("id").asText()).isEqualTo(alfa.toString());
         for (String bad : new String[] {"?size=10", "?page=0", "?sort=email"}) {
             assertThat(get(bad, c).getStatus()).as(bad).isEqualTo(400);
         }
+    }
+
+    @Test
+    @DisplayName("RNF-51: filtros múltiplos, dias da semana em lista, ordem pela criação e fora do alcance")
+    void multiFilters() throws Exception {
+        var t = tenant();
+        UUID second = unit(t, "Zona Sul");
+        UUID ana = teacher(t, "Ana", t.unitId());
+        UUID kids = ageRange(t, "Infantil");
+        UUID jj = modality("Jiu-Jitsu"), judo = modality("Judô");
+        UUID a = klass(t, t.unitId(), "Alfa", jj, null, null, ana, "ACTIVE");
+        UUID b = klass(t, second, "Beta", judo, kids, null, ana, "ACTIVE");
+        UUID z = klass(t, t.unitId(), "Zeta", judo, null, null, ana, "ACTIVE");
+        slot(t, a, 1, "18:00", "19:00");
+        slot(t, a, 3, "18:00", "19:00");
+        slot(t, b, 3, "10:00", "11:00");
+        slot(t, z, 5, "10:00", "11:00");
+        var c = who(t, Role.COORDINATOR);
+        // D3: sem ordem, a última criada vem primeiro
+        assertThat(names(body(get("", c)).get("items"))).containsExactly("Zeta", "Beta", "Alfa");
+        assertThat(names(body(get("?modalityId=" + jj + "," + judo, c)).get("items"))).containsExactly("Zeta", "Beta", "Alfa");
+        // turma com dois dos dias escolhidos aparece uma vez
+        assertThat(names(body(get("?weekday=1,3", c)).get("items"))).containsExactly("Beta", "Alfa");
+        assertThat(names(body(get("?weekday=1,3&unitId=" + second + "," + t.unitId() + "&modalityId=" + judo, c)).get("items"))).containsExactly("Beta");
+        assertThat(names(body(get("?ageRangeId=" + kids + "," + UUID.randomUUID(), c)).get("items"))).containsExactly("Beta");
+        assertThat(get("?weekday=1,9", c).getStatus()).isEqualTo(400);
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        assertThat(get("?teacherId=" + many, c).getStatus()).isEqualTo(400);
+        var admin = who(t, Role.ADMINISTRATOR);
+        assertThat(names(body(get("?unitId=" + second + "," + t.unitId(), admin)).get("items"))).containsExactly("Zeta", "Alfa");
+        assertThat(body(get("?unitId=" + second, admin)).get("items")).isEmpty();
+        assertThat(body(get("?unitId=" + t.unitId(), who(tenant(), Role.COORDINATOR))).get("items")).isEmpty();
     }
 
     @Test
@@ -159,7 +193,7 @@ class TrainingClassIT extends OrganizationBase {
         assertThat(body(get("?q=_", c)).get("total").asInt()).isZero();
         assertThat(names(body(get("?modalityId=" + jj, c)).get("items"))).containsExactly("Avançado 100%");
         assertThat(names(body(get("?teacherId=" + ana, c)).get("items"))).containsExactly("Avançado 100%");
-        assertThat(names(body(get("?teacherId=" + beto, c)).get("items"))).containsExactly("Avançado 100%", "Pequenos");
+        assertThat(names(body(get("?teacherId=" + beto, c)).get("items"))).containsExactly("Pequenos", "Avançado 100%");
         assertThat(names(body(get("?ageRangeId=" + kids, c)).get("items"))).containsExactly("Pequenos");
         assertThat(names(body(get("?weekday=2", c)).get("items"))).containsExactly("Avançado 100%");
         assertThat(names(body(get("?weekday=5", c)).get("items"))).containsExactly("Pequenos");
@@ -176,7 +210,7 @@ class TrainingClassIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-TUR-02: CA3: overCapacity só com mais alunos que a capacidade; a tabela recusa capacidade 0 e 201")
+    @DisplayName("RN-TUR-02: CA3: overCapacity só com mais alunos que a capacidade; a tabela recusa capacidade 0 e 31 (#656)")
     void capacity() {
         assertThat(TrainingClasses.overCapacity(31, 30)).isTrue();
         assertThat(TrainingClasses.overCapacity(30, 30)).isFalse();
@@ -185,8 +219,8 @@ class TrainingClassIT extends OrganizationBase {
         UUID head = teacher(t, "Ana", t.unitId());
         UUID jj = modality("Jiu-Jitsu");
         assertThatThrownBy(() -> klass(t, t.unitId(), "Zero", jj, null, 0, head, "ACTIVE")).hasMessageContaining("check");
-        assertThatThrownBy(() -> klass(t, t.unitId(), "Muitos", jj, null, 201, head, "ACTIVE")).hasMessageContaining("check");
-        klass(t, t.unitId(), "Cheia", jj, null, 200, head, "ACTIVE");
+        assertThatThrownBy(() -> klass(t, t.unitId(), "Muitos", jj, null, 31, head, "ACTIVE")).hasMessageContaining("check");
+        klass(t, t.unitId(), "Cheia", jj, null, 30, head, "ACTIVE");
         klass(t, t.unitId(), "Uma", jj, null, 1, head, "ACTIVE");
     }
 
@@ -237,8 +271,14 @@ class TrainingClassIT extends OrganizationBase {
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(names(body(get("", admin)).get("items"))).containsExactly("Minha");
         assertThat(body(get("?unitId=" + second, admin)).get("items")).isEmpty();
+        assertThat(body(get("", admin)).get("counts").get("active").asInt()).isEqualTo(1);
+        assertThat(body(get("?unitId=" + second, admin)).get("counts").get("active").asInt()).isZero();
+        assertThat(body(get("", who(t, Role.COORDINATOR))).get("counts").get("active").asInt()).isEqualTo(2);
+        assertThat(body(get("?unitId=" + second + "&q=nada&status=INACTIVE", who(t, Role.COORDINATOR))).get("counts").get("active").asInt()).isEqualTo(1);
         assertThat(body(get("?unitId=" + t.unitId(), admin)).get("total").asInt()).isEqualTo(1);
         assertThat(body(get("", who(t, Role.COORDINATOR))).get("total").asInt()).isEqualTo(2);
+        klass(t, t.unitId(), "Antiga", modality("Judô"), null, null, head, "INACTIVE");
+        assertThat(body(get("", who(t, Role.COORDINATOR))).get("counts").get("inactive").asInt()).isEqualTo(1);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get("", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }
@@ -264,6 +304,7 @@ class TrainingClassIT extends OrganizationBase {
         assertThat(items.get(0).get("id").asText()).isEqualTo(ca.toString());
         assertThat(body(get("?unitId=" + b.unitId(), who(a, Role.COORDINATOR))).get("items")).isEmpty();
         assertThat(body(get("?teacherId=" + headB, who(a, Role.COORDINATOR))).get("items")).isEmpty();
+        assertThat(body(get("", who(a, Role.COORDINATOR))).get("counts").get("active").asInt()).isEqualTo(1);
 
         for (String table : new String[] {"training_class", "training_class_schedule", "training_class_assistant"}) {
             try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {

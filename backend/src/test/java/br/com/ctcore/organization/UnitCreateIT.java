@@ -6,6 +6,10 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.integration.Outbox;
 import br.com.ctcore.isolation.Scopes;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -13,9 +17,26 @@ import java.util.concurrent.Executors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 
 /** RF-ORG-03: criação da unidade pela rota, com o banco real. */
+@Import(UnitCreateIT.FixedClock.class)
 class UnitCreateIT extends UnitBase {
+    /** #652 CA12: a data de criação da unidade vem do relógio do servidor. */
+    @TestConfiguration
+    static class FixedClock {
+        static final Instant NOW = Instant.parse("2026-10-20T15:00:00Z");
+
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+    }
+
     @Autowired UnitShortNames shortNames;
     @Autowired Outbox outbox;
 
@@ -32,7 +53,7 @@ class UnitCreateIT extends UnitBase {
     }
 
     @Test
-    @DisplayName("CA1 / CA3 / CA7: cria com os campos do contrato, na organização do chamador, com unit_settings e fuso padrão; aparece na lista")
+    @DisplayName("CA1 / CA3 / CA7 / #652 CA12: cria com os campos do contrato, na organização do chamador, com unit_settings, fuso padrão e a data do relógio; aparece na lista")
     void creates() throws Exception {
         var a = tenant();
         var b = tenant();
@@ -53,6 +74,7 @@ class UnitCreateIT extends UnitBase {
         assertThat(unitCount(b)).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select count(*) from unit_settings where unit_id = ? and organization_id = ?", Integer.class, id, a.orgId())).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select timezone from unit where id = ?", String.class, id)).isEqualTo("America/Sao_Paulo");
+        assertThat(adminJdbc().queryForObject("select created_at from unit where id = ?", OffsetDateTime.class, id).toInstant()).isEqualTo(FixedClock.NOW);
         var listed = body(call(list(), coordinator(a)).getResponse());
         assertThat(listed.findValuesAsText("id")).contains(id.toString());
     }

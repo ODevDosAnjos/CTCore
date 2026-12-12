@@ -137,6 +137,34 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
     }
 
     @Test
+    @DisplayName("RF-PAG-01 CA11: unidade não conectada com a chave 17a ligada entrega a chave; desligada entrega o contato da unidade e o envio dá 422 PIX_KEY_UNAVAILABLE; conectada com a 17a desligada segue entregando")
+    void pixKeyFallback() {
+        Tenant t = tenant();
+        Fx f = adult(t, "Aluno Dezessete", "dezessete@portal.example");
+        adminJdbc().update("update unit set phone = '+552130000000', whatsapp = '+5521999990000', email = 'contato@unidade.example' where id = ?", t.unitId());
+
+        assertThat(as(f.who(), () -> proofs.instructions(f.who(), f.charge())).pixKey()).as("não conectada, 17a ligada").isEqualTo("+5511987654321");
+        adminJdbc().update("update unit_settings set pix_key_fallback_enabled = false where unit_id = ?", t.unitId());
+        var single = as(f.who(), () -> proofs.instructions(f.who(), f.charge()));
+        assertThat(single.pixKey()).isNull();
+        assertThat(single.contact()).isEqualTo(new PaymentProofs.Contact("+552130000000", "+5521999990000", "contato@unidade.example"));
+        assertThat(single.amountCents()).isEqualTo(15000);
+        var batch = as(f.who(), () -> proofs.instructions(f.who(), List.of(f.charge())));
+        assertThat(batch.pixKey()).isNull();
+        assertThat(batch.contact().email()).isEqualTo("contato@unidade.example");
+        assertThat(code(() -> send(f, png(500)))).isEqualTo(ErrorCode.PIX_KEY_UNAVAILABLE);
+        assertThat(code(() -> as(f.who(), () -> proofs.send(f.who(), List.of(f.charge()), png(500), IP)))).isEqualTo(ErrorCode.PIX_KEY_UNAVAILABLE);
+        assertThat(count("select count(*) from payment_proof")).isZero();
+        assertThat(chargeStatus(f.charge())).isEqualTo("OPEN");
+
+        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", t.unitId());
+        var connected = as(f.who(), () -> proofs.instructions(f.who(), f.charge()));
+        assertThat(connected.pixKey()).as("conectada, 17a desligada").isEqualTo("+5511987654321");
+        assertThat(connected.contact()).isNull();
+        assertThat(send(f, png(500)).status()).isEqualTo("PENDING");
+    }
+
+    @Test
     @DisplayName("CA2: menor com dois responsáveis, o financeiro envia, o outro recebe 403, conta de outro aluno e de outra organização recebem 404")
     void whoPays() {
         Tenant t = tenant();
@@ -269,8 +297,13 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         assertThat(mine.items().get(0).amountCents()).isEqualTo(15000);
         var coordinator = manager(t, Role.COORDINATOR, t.unitId());
         assertThat(as(coordinator, () -> proofs.list(coordinator, null, page)).total()).isEqualTo(3);
-        assertThat(as(coordinator, () -> proofs.list(coordinator, unitB, page)).items()).extracting(PaymentProofs.Proof::id).containsExactly(sentB.id());
-        assertThat(as(admin, () -> proofs.list(admin, unitB, page)).items()).isEmpty();
+        assertThat(as(coordinator, () -> proofs.list(coordinator, java.util.List.of(unitB), page)).items()).extracting(PaymentProofs.Proof::id).containsExactly(sentB.id());
+        assertThat(as(admin, () -> proofs.list(admin, java.util.List.of(unitB), page)).items()).isEmpty();
+        // RNF-51: várias unidades (OU); a de fora do alcance do Administrador some, sem erro; mais de 50 valores é 400
+        assertThat(as(coordinator, () -> proofs.list(coordinator, java.util.List.of(unitB, t.unitId()), page)).total()).isEqualTo(3);
+        assertThat(as(admin, () -> proofs.list(admin, java.util.List.of(unitB, t.unitId()), page)).total()).isEqualTo(2);
+        var many = java.util.stream.Stream.generate(UUID::randomUUID).limit(51).toList();
+        assertThatThrownBy(() -> as(coordinator, () -> proofs.list(coordinator, many, page))).isInstanceOf(br.com.ctcore.api.error.ApiValidationException.class);
         // Arquivo que sumiu do armazenamento (ex.: o seed): a lista segue, sem imagem.
         adminJdbc().update("update payment_proof set file_key = 'missing-gone.png' where id = ?", first.id());
         assertThat(as(admin, () -> proofs.list(admin, null, page)).items().get(0).imageUrl()).isNull();
@@ -312,7 +345,7 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         assertThat(count("select count(*) from audit_log where action = 'payment.registered' and entity_id = ?", done.payment().id().toString())).isEqualTo(1);
 
         assertThat(code(() -> as(admin, () -> proofs.confirm(admin, sent.id(), true, IP)))).isEqualTo(ErrorCode.PROOF_NOT_PENDING);
-        assertThat(code(() -> as(admin, () -> proofs.refuse(admin, sent.id(), "tarde demais", IP)))).isEqualTo(ErrorCode.PROOF_NOT_PENDING);
+        assertThat(code(() -> as(admin, () -> proofs.refuse(admin, sent.id(), "WRONG_VALUE", null, IP)))).isEqualTo(ErrorCode.PROOF_NOT_PENDING);
         assertThat(count("select count(*) from payment")).isEqualTo(1);
         assertThat(count("select count(*) from audit_log where action = 'payment_proof.confirmed' and entity_id = ?", sent.id().toString())).isEqualTo(1);
         assertThat(count("select count(*) from notification where type = 'PAYMENT_RECEIVED'")).isEqualTo(1);
@@ -327,7 +360,7 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         var sent = send(f, png(500));
         var outside = manager(t, Role.ADMINISTRATOR, unitB);
         assertThat(code(() -> as(outside, () -> proofs.confirm(outside, sent.id(), false, IP)))).isEqualTo(ErrorCode.NOT_FOUND);
-        assertThat(code(() -> as(outside, () -> proofs.refuse(outside, sent.id(), "motivo", IP)))).isEqualTo(ErrorCode.NOT_FOUND);
+        assertThat(code(() -> as(outside, () -> proofs.refuse(outside, sent.id(), "WRONG_VALUE", null, IP)))).isEqualTo(ErrorCode.NOT_FOUND);
         assertThat(count("select count(*) from payment_proof where status = 'PENDING'")).isEqualTo(1);
 
         var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
@@ -346,15 +379,16 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         var sent = send(f, png(500));
         var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
 
-        for (String bad : new String[] {null, "", "  ab ", "x".repeat(201)}) {
-            assertThatThrownBy(() -> as(admin, () -> proofs.refuse(admin, sent.id(), bad, IP))).isInstanceOf(ApiValidationException.class);
+        for (String[] bad : new String[][] {{null, null}, {"", null}, {"NOPE", null}, {"OTHER", null}, {"OTHER", "  ab "}, {"OTHER", "x".repeat(201)}}) {
+            assertThatThrownBy(() -> as(admin, () -> proofs.refuse(admin, sent.id(), bad[0], bad[1], IP))).isInstanceOf(ApiValidationException.class);
         }
         assertThat(count("select count(*) from payment_proof where status = 'PENDING'")).isEqualTo(1);
 
-        var refused = as(admin, () -> proofs.refuse(admin, sent.id(), "Valor diferente do combinado", IP));
+        var refused = as(admin, () -> proofs.refuse(admin, sent.id(), "OTHER", "Valor diferente do combinado", IP));
 
         assertThat(refused.status()).isEqualTo("REFUSED");
-        assertThat(refused.refusalReason()).isEqualTo("Valor diferente do combinado");
+        assertThat(refused.refusalReason()).isEqualTo("OTHER");
+        assertThat(refused.refusalReasonText()).isEqualTo("Valor diferente do combinado");
         assertThat(chargeStatus(f.charge())).isEqualTo("OPEN");
         var mail = adminJdbc().queryForMap("select to_email from email_message where template = 'PROOF_REFUSED'");
         assertThat(mail.get("to_email")).isEqualTo("doze@portal.example");
@@ -362,7 +396,7 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         // CA11: e-mail que falha não desfaz a recusa.
         var again = send(f, png(500));
         doThrow(new IllegalStateException("smtp")).when(email).sendText(any(), anyString(), eq(EmailTemplate.PROOF_REFUSED), anyString(), anyString());
-        assertThat(as(admin, () -> proofs.refuse(admin, again.id(), "Sem comprovação", IP)).status()).isEqualTo("REFUSED");
+        assertThat(as(admin, () -> proofs.refuse(admin, again.id(), "NOT_RECEIVED", null, IP)).status()).isEqualTo("REFUSED");
         assertThat(chargeStatus(f.charge())).isEqualTo("OPEN");
         assertThat(count("select count(*) from audit_log where action = 'payment_proof.refused' and entity_id = ?", sent.id().toString())).isEqualTo(1);
         assertThat(count("select count(*) from payment")).isZero();
@@ -377,12 +411,12 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
 
         var first = send(f, png(500));
         adminJdbc().update("update payment_proof set sent_at = sent_at - interval '4 days' where id = ?", first.id());
-        as(admin, () -> proofs.refuse(admin, first.id(), "Ilegível", IP));
+        as(admin, () -> proofs.refuse(admin, first.id(), "UNREADABLE", null, IP));
         assertThat(count("select block_pause_days from charge where id = ?", f.charge())).isEqualTo(4);
 
         var second = send(f, png(500));
         adminJdbc().update("update payment_proof set sent_at = sent_at - interval '2 days' where id = ?", second.id());
-        as(admin, () -> proofs.refuse(admin, second.id(), "Ilegível de novo", IP));
+        as(admin, () -> proofs.refuse(admin, second.id(), "UNREADABLE", null, IP));
         assertThat(count("select block_pause_days from charge where id = ?", f.charge())).isEqualTo(6);
         assertThat(count("select count(*) from audit_log where action = 'payment_proof.refused' and entity_id in (?, ?) and after_data::text like '%pausedDays%'", first.id().toString(), second.id().toString())).isEqualTo(2);
     }

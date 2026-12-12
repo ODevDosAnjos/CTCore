@@ -19,7 +19,11 @@ export interface ChargeRow {
   amountCents: number;
   dueOn: string;
   status: ChargeSituation;
-  payment: { method: PaymentMethod; paidAt: string } | null;
+  payment: { method: PaymentMethod; paidAt: string; amountCents: number } | null;
+  /** Dias de atraso (data do fuso da unidade); nulo fora de OVERDUE. */
+  daysLate: number | null;
+  /** Conta que criou a cobrança; nulo quando o sistema a gerou (a tela escreve "Sistema"). */
+  createdBy?: { id: string; name: string | null } | null;
 }
 
 export interface ChargeList {
@@ -27,8 +31,8 @@ export interface ChargeList {
   page: number;
   size: number;
   total: number;
-  counts: { overdue: number; dueToday: number; inReview: number; paidMonth: number };
-  totals: { count: number; amountCents: number };
+  counts: { overdue: number; dueToday: number; inReview: number; paidMonth: number; all: number };
+  totals: { count: number; amountCents: number; paidCents: number; openCents: number };
 }
 
 // Espelha ChargeDetail do OpenAPI (RF-COB-02). Valores em centavos; `reminders` é o histórico de lembretes (RF-COB-06).
@@ -50,7 +54,27 @@ export interface ChargePayment {
   registeredBy: { id: string; name: string | null } | null;
   observation: string | null;
   status: "CONFIRMED" | "REFUNDED";
-  receipt: { number: number; code: string } | null;
+  /** Recibo vigente (RF-PAG-08): sufixo A, B… depois de cada estorno parcial; `canceled` no estorno total. */
+  receipt: { number: number; code: string; suffix: string; canceled: boolean } | null;
+  /** Soma dos estornos deste pagamento (o líquido é amountCents menos isto). */
+  refundedCents: number;
+}
+// Espelha os itens de `ChargeDetail.refunds` (RF-PAG-08): estornos em ordem; `CHARGEBACK` vem do banco, sem motivo nem pessoa.
+export interface ChargeRefund {
+  amountCents: number;
+  kind: "TOTAL" | "PARTIAL";
+  origin: "MANAGEMENT" | "CHARGEBACK";
+  reason: string | null;
+  reasonText: string | null;
+  refundedAt: string;
+  refundedBy: { id: string; name: string | null } | null;
+}
+export interface RefundInput {
+  key: string;
+  kind: "TOTAL" | "PARTIAL";
+  amountCents: number;
+  reason?: string;
+  reasonText?: string;
 }
 export interface ChargeReminder {
   kind: "SCHEDULED" | "BLOCK_WARNING" | "MANUAL";
@@ -62,6 +86,8 @@ export interface ChargeReminder {
 }
 export interface ChargeDetail {
   charge: ChargeRow;
+  /** Data em que a cobrança foi gerada (fuso da unidade). */
+  createdOn: string;
   toleranceDays: number;
   composition: {
     plan: { id: string; name: string } | null;
@@ -70,13 +96,17 @@ export interface ChargeDetail {
     benefitCents: number;
     amountCents: number;
   };
-  payer: { id: string; name: string; kind: "STUDENT" | "GUARDIAN" };
+  payer: { id: string; name: string; kind: "STUDENT" | "GUARDIAN"; email: string | null };
   origin: ChargeRef | null;
   replacedBy: ChargeRef[];
   reason: string | null;
+  reasonText: string | null;
   canceledAt: string | null;
   canceledBy: { id: string; name: string | null } | null;
+  renegotiatedBy: { id: string; name: string | null } | null;
+  renegotiatedAt: string | null;
   payments: ChargePayment[];
+  refunds: ChargeRefund[];
   reminders: ChargeReminder[];
   actions: { cancel: boolean; renegotiate: boolean; registerPayment: boolean; sendReminder: boolean; refund: boolean };
 }
@@ -86,9 +116,10 @@ export interface RenegotiateInput {
   firstDueOn: string;
   installments: number;
   reason: string;
+  reasonText?: string;
 }
 
-// Espelha GenerationPreview do OpenAPI (RF-COB-03). `adjustable`: só a próxima mensalidade de cada modalidade aceita troca de vencimento e cancelamento.
+// Espelha GenerationPreview do OpenAPI (RF-COB-03). `adjustable`: só a modalidade cujo próximo mês a gerar é o mostrado aceita cancelar.
 export interface PreviewLine {
   studentId: string;
   student: string;
@@ -102,8 +133,10 @@ export interface PreviewLine {
 }
 export interface PreviewDay {
   dueOn: string;
+  generatesOn: string;
   count: number;
   totalCents: number;
+  previousTotalCents: number;
   lines: PreviewLine[];
 }
 export interface PreviewSkipped {
@@ -114,7 +147,7 @@ export interface PreviewSkipped {
   reason: string;
 }
 export interface GenerationPreview {
-  until: string;
+  referenceMonth: string;
   days: PreviewDay[];
   count: number;
   totalCents: number;
@@ -122,7 +155,7 @@ export interface GenerationPreview {
   skipped: PreviewSkipped[];
 }
 
-// Espelha OneOffInput e ChargeCreated do OpenAPI (RN-COB-11, RN-COB-06).
+// Espelha OneOffInput do OpenAPI (RN-COB-11).
 export interface OneOffInput {
   requestId: string;
   unitId: string;
@@ -130,17 +163,6 @@ export interface OneOffInput {
   amountCents: number;
   dueOn: string;
 }
-export interface ChargeCreated {
-  id: string;
-  modalityRowId: string;
-  type: "MONTHLY";
-  unitId: string;
-  referenceMonth: string;
-  dueOn: string;
-  toleranceDays: number;
-  amountCents: number;
-}
-
 // Espelha DailyReceipts do OpenAPI (RF-COB-08).
 export interface DailyReceiptsPerson {
   id: string;
@@ -148,9 +170,12 @@ export interface DailyReceiptsPerson {
 }
 export interface DailyReceipts {
   date: string;
+  /** Hoje e a criação da unidade, no fuso dela: limites do calendário (issue 652). */
+  today: string;
+  since: string;
   totalCents: number;
   count: number;
-  byMethod: { method: string; count: number; totalCents: number }[];
+  byMethod: { method: string; count: number; totalCents: number; feePassedCents: number }[];
   byRegistrar: { registeredBy: DailyReceiptsPerson | null; count: number; totalCents: number }[];
   payments: {
     id: string;
@@ -161,6 +186,8 @@ export interface DailyReceipts {
     registeredBy: DailyReceiptsPerson | null;
     amountCents: number;
     receiptNumber: number;
+    /** Sufixo do recibo vigente (RF-PAG-08); vazio no original. */
+    receiptSuffix: string;
   }[];
 }
 
@@ -177,10 +204,12 @@ export interface OverdueCharge {
   dueOn: string;
   daysLate: number;
   daysToBlock: number | null;
-  lastReminder: { at: string; channel: "EMAIL" | "SMS" } | null;
+  modality: { id: string; name: string } | null;
+  lastReminder: { at: string; channel: "EMAIL" | "SMS"; status: "SENT" | "SKIPPED"; reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | "NO_PHONE" | "SMS_LIMIT" | null } | null;
   payer: { name: string; phone: string | null };
 }
 export interface OverdueList {
+  totalCents: number;
   items: OverdueCharge[];
   page: number;
   size: number;

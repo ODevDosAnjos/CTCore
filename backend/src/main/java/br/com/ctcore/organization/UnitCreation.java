@@ -18,6 +18,8 @@ import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,9 +48,11 @@ public class UnitCreation {
     private final AuditService audit;
     private final MapLocator locator;
     private final InviteService invites;
+    private final Clock clock;
 
     public UnitCreation(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit,
-            MapLocator locator, InviteService invites) {
+            MapLocator locator, InviteService invites, Clock clock) {
+        this.clock = clock;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
@@ -93,9 +97,9 @@ public class UnitCreation {
                         .param("n", n).query(Boolean.class).single());
                 candidate[0] = shortName;
                 UUID id = jdbc.sql("""
-                        insert into unit (organization_id, name, short_name, postal_code, address, city, latitude, longitude, phone, email, whatsapp)
-                        values (:org, :name, :short, :cep, :address, :city, :lat, :lon, :phone, :email, :whatsapp) returning id""")
-                        .param("org", org).param("name", unit.name()).param("short", shortName).param("cep", unit.postalCode())
+                        insert into unit (organization_id, name, short_name, postal_code, address, city, latitude, longitude, phone, email, whatsapp, created_at)
+                        values (:org, :name, :short, :cep, :address, :city, :lat, :lon, :phone, :email, :whatsapp, :now) returning id""")
+                        .param("org", org).param("now", OffsetDateTime.now(clock)).param("name", unit.name()).param("short", shortName).param("cep", unit.postalCode())
                         .param("address", unit.address()).param("city", unit.city())
                         .param("lat", coordinates == null ? null : BigDecimal.valueOf(coordinates[0]))
                         .param("lon", coordinates == null ? null : BigDecimal.valueOf(coordinates[1]))
@@ -110,7 +114,7 @@ public class UnitCreation {
                 if (unit.city() != null) after.put("city", unit.city());
                 audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "unit.create", "unit",
                         id.toString(), id, Map.of(), after, null, ip));
-                return new UnitSummary(id, unit.name(), shortName, false, unit.city(), 0, List.of(), true);
+                return new UnitSummary(id, unit.name(), shortName, false, unit.city(), 0, List.of(), true, null);
             });
         } catch (DuplicateKeyException e) {
             if (candidate[0] != null) rejected.add(candidate[0]);

@@ -24,11 +24,12 @@ class NoClassDayReadIT extends NoClassDayBase {
     }
 
     @Test
-    @DisplayName("CA1: lista dias que não terminaram, com aviso e aulas canceladas; sugestões sem o já confirmado")
+    @DisplayName("CA1: lista dias que não terminaram, com aviso e aulas canceladas; sem sugestões (issue 657)")
     void lists() throws Exception {
         var t = tenant();
         var coord = who(t, Role.COORDINATOR);
-        LocalDate holiday = Holidays.next12Months(TODAY).get(0).date();
+        // RN-AGE-10: só edita antes do dia; feriado de hoje não serve (canEdit falso)
+        LocalDate holiday = Holidays.next12Months(TODAY.plusDays(1)).get(0).date();
         UUID future = UUID.randomUUID();
         day(t, future, holiday, holiday, "Feriado confirmado");
         day(t, UUID.randomUUID(), TODAY.minusDays(3), TODAY.minusDays(1), "Terminou ontem");
@@ -42,15 +43,17 @@ class NoClassDayReadIT extends NoClassDayBase {
         assertThat(v.get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
         assertThat(v.get("days")).hasSize(1);
         JsonNode d = v.get("days").get(0);
-        assertThat(d.get("reason").asText()).isEqualTo("Feriado confirmado");
+        assertThat(d.get("reason").isNull()).isTrue();
+        assertThat(d.get("reasonText").asText()).isEqualTo("Feriado confirmado");
         assertThat(d.get("origin").asText()).isEqualTo("UNIT");
         assertThat(d.get("allClasses").asBoolean()).isTrue();
         assertThat(d.get("notice").get("status").asText()).isEqualTo("NOT_NOTIFIED");
         assertThat(d.get("cancelledLessons").asInt()).isEqualTo(1);
         assertThat(d.get("canEdit").asBoolean()).isTrue();
-        var dates = v.get("suggestions").findValuesAsText("date");
-        assertThat(dates).isNotEmpty().doesNotContain(holiday.toString()).isSorted();
-        assertThat(v.get("suggestions").get(0).get("code").asText()).isNotBlank();
+        assertThat(d.get("unitsInBatch").asInt()).isEqualTo(1);
+        assertThat(d.get("notice").get("sentAt").isNull()).isTrue();
+        assertThat(v.has("suggestions")).isFalse();
+        assertThat(v.get("holidays")).isEmpty();
     }
 
     @Test
@@ -107,16 +110,18 @@ class NoClassDayReadIT extends NoClassDayBase {
         UUID b = klass(t, "Turma B", judo, ana, "ACTIVE");
         allWeekdays(t, a);
         allWeekdays(t, b);
-        LocalDate target = TODAY.plusDays(20);
+        // Issue 657: instante fixo sem feriado entre 12 e 22/03 (o gerador também grava os feriados automáticos).
+        Instant now = Instant.parse("2026-03-10T15:00:00Z");
+        LocalDate target = LocalDate.of(2026, 3, 12);
         UUID onlyA = UUID.randomUUID();
         day(t, onlyA, target, target, "Só a turma A");
         adminJdbc().update("insert into no_class_day_class (organization_id, no_class_day_id, class_id) values (?, ?, ?)", t.orgId(), onlyA, a);
-        LocalDate everyone = TODAY.plusDays(30);
+        LocalDate everyone = LocalDate.of(2026, 3, 22);
         UUID all = UUID.randomUUID();
         day(t, all, everyone, everyone, "Todas");
         adminJdbc().update("update no_class_day set origin = 'HOLIDAY' where id = ?", all);
 
-        transactions.provision(t.orgId(), () -> generator.forOrganization(t.orgId(), Instant.now(), new AuditActor(AuditActor.Type.SYSTEM, null, null), "TEST"));
+        transactions.provision(t.orgId(), () -> generator.forOrganization(t.orgId(), now, new AuditActor(AuditActor.Type.SYSTEM, null, null), "TEST"));
 
         String sql = "select cancelled || '|' || coalesce(cancel_reason_code, '-') || '|' || coalesce(cancel_reason, '-') || '|' || coalesce(no_class_day_id::text, '-') "
                 + "from lesson where class_id = ? and lesson_date = ?";

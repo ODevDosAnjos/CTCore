@@ -60,7 +60,7 @@ class EnrollmentIT extends OrganizationBase {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, ?)", id, t.orgId(),
                 "u" + id.toString().substring(0, 12), active);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, due_days) values (?, ?, '{5,10}') on conflict do nothing", t.orgId(), id);
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
         return id;
     }
 
@@ -155,17 +155,16 @@ class EnrollmentIT extends OrganizationBase {
         assertThat(created.get("status").asText()).isEqualTo("ACTIVE");
         assertThat(created.get("enrolledAt").isNull()).isFalse();
         JsonNode m = created.get("modalities").get(0);
-        assertThat(m.get("dueDay").asInt()).isEqualTo(5);
+        assertThat(m.get("dueDay").asInt()).isEqualTo(10); // #651: o dia da unidade; o dueDay enviado é ignorado
         assertThat(m.get("primaryClass").get("id").asText()).isEqualTo(bjj.klass().toString());
         assertThat(m.get("plan").get("id").asText()).isEqualTo(bjj.plan().toString());
         assertThat(m.get("canEdit").asBoolean()).isTrue();
 
-        // Segunda modalidade na mesma unidade herda o dia; dia diferente é recusado (RN-MAT-03).
-        assertThat(enroll(s, body(input(judo, 10)), coordinator(t)).getStatus()).isEqualTo(422);
-        JsonNode added = ok(enroll(s, body(input(judo, null)), coordinator(t)), 201);
+        // RN-COB-01 (#651): a segunda modalidade também vence no dia da unidade, qualquer que seja o dia enviado.
+        JsonNode added = ok(enroll(s, body(input(judo, 7)), coordinator(t)), 201);
         assertThat(added.get("id").asText()).isEqualTo(created.get("id").asText());
         assertThat(added.get("modalities")).hasSize(2);
-        assertThat(added.get("modalities").get(1).get("dueDay").asInt()).isEqualTo(5);
+        assertThat(added.get("modalities").get(1).get("dueDay").asInt()).isEqualTo(10);
         assertThat(count("select count(*) from enrollment where student_id = ?", s)).isEqualTo(1);
         assertThat(ok(send(HttpMethod.GET, "/" + s + "/enrollment", null, coordinator(t)), 200)).isEqualTo(added);
 
@@ -178,7 +177,7 @@ class EnrollmentIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA3, CA5: turma, plano, modalidade, unidade e dia inválidos dão 422 e nada é gravado; de outra organização, 404")
+    @DisplayName("CA3, CA5: turma, plano, modalidade e unidade inválidos dão 422 e nada é gravado; de outra organização, 404")
     void validatesRules() throws Exception {
         Tenant t = tenant(), other = tenant();
         Offer bjj = offer(t, t.unitId(), 0);
@@ -194,7 +193,7 @@ class EnrollmentIT extends OrganizationBase {
                 input(bjj, 5).put("primaryClassId", inactiveClass.toString()), input(bjj, 5).put("primaryClassId", otherKind.toString()),
                 input(bjj, 5).put("primaryClassId", elsewhere.klass().toString()), input(bjj, 5).put("planId", inactivePlan.toString()),
                 input(bjj, 5).put("planId", elsewhere.plan().toString()), input(bjj, 5).put("otherClassIds", (String) null).set("otherClassIds",
-                        json.createArrayNode().add(bjj.klass().toString())), input(bjj, 9), input(bjj, 5).put("unitId", second.toString()),
+                        json.createArrayNode().add(bjj.klass().toString())), input(bjj, 5).put("unitId", second.toString()),
                 input(bjj, 5).put("modalityId", modalityId(t, 4, false, t.unitId(), true).toString()),
                 input(bjj, 5).put("modalityId", modalityId(t, 5, true, t.unitId(), false).toString())}) {
             MockHttpServletResponse r = enroll(s, body(bad), coordinator(t));
@@ -206,12 +205,11 @@ class EnrollmentIT extends OrganizationBase {
         Offer inactiveUnit = new Offer(closed, bjj.modality(), klass(t, closed, bjj.modality(), "Fechada", "ACTIVE"), plan(t, closed, bjj.modality(), "Plano P", "ACTIVE"));
         adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true)", t.orgId(), closed, bjj.modality());
         assertThat(enroll(s, body(input(inactiveUnit, 5)), coordinator(t)).getStatus()).isEqualTo(422);
-        assertThat(enroll(s, body(input(bjj, null)), coordinator(t)).getStatus()).isEqualTo(400);
         assertThat(enroll(s, body(), coordinator(t)).getStatus()).isEqualTo(400);
         assertThat(count("select count(*) from enrollment")).isZero();
 
-        // Na unidade B o dia é livre entre os dela (CA5).
-        ok(enroll(s, body(input(bjj, 5)), coordinator(t)), 201);
+        // Sem dueDay no pedido (#651) a matrícula é aceita.
+        ok(enroll(s, body(input(bjj, null)), coordinator(t)), 201);
         ok(enroll(s, body(input(elsewhere, 10)), coordinator(t)), 201);
     }
 
@@ -327,7 +325,7 @@ class EnrollmentIT extends OrganizationBase {
             JsonNode found = ok(send(HttpMethod.GET, "/lookup" + query, null, admin(t, unit(t, true))), 200);
             assertThat(found.get("id").asText()).isEqualTo(none.toString());
             assertThat(found.get("enrollmentStatus").asText()).isEqualTo("NONE");
-            assertThat(found.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "enrollmentStatus");
+            assertThat(found.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "enrollmentStatus", "draftStep");
         }
         assertThat(ok(send(HttpMethod.GET, "/lookup?email=ativo@ficticia.example", null, coordinator(t)), 200).get("enrollmentStatus").asText()).isEqualTo("ACTIVE");
         assertThat(send(HttpMethod.GET, "/lookup", null, coordinator(t)).getStatus()).isEqualTo(400);

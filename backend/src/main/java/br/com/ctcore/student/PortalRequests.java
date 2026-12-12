@@ -3,6 +3,7 @@ package br.com.ctcore.student;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
@@ -14,8 +15,13 @@ import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
+import br.com.ctcore.reason.Reasons.Context;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -43,35 +49,54 @@ public class PortalRequests {
     private static final Locale PT_BR = Locale.of("pt", "BR");
     static final Set<String> KINDS = Set.of("CLASS_CHANGE", "NEW_MODALITY", "PLAN_CHANGE", "CLOSURE");
     private static final Set<String> STATUSES = Set.of("OPEN", "APPROVED", "REFUSED", "EXPIRED", "CLOSED");
-    private static final Set<String> REASONS = Set.of("CITY_CHANGE", "FINANCIAL", "SCHEDULE", "INJURY", "DISSATISFACTION", "OTHER");
 
-    public record Input(String kind, UUID modalityRowId, UUID targetClassId, UUID targetPlanId, UUID targetUnitId, UUID targetModalityId, String reason, String note) {}
+
+    public record Input(String kind, UUID modalityRowId, UUID targetClassId, UUID targetPlanId, UUID targetUnitId, UUID targetModalityId, String reason, String reasonText, String note) {}
 
     public record Request(UUID id, String kind, String status, UUID studentId, String studentName, UUID unitId, String unit, UUID modalityRowId, String modality,
-            UUID targetClassId, String targetClass, UUID targetPlanId, String targetPlan, UUID targetModalityId, UUID targetUnitId, String targetUnit, String reason,
-            String note, String response, Instant createdAt, Instant decidedAt) {}
+            UUID targetClassId, String targetClass, UUID targetPlanId, String targetPlan, UUID targetModalityId, UUID targetUnitId, String targetUnit, String reason, String reasonText,
+            String note, String response, String responseCode, Instant createdAt, Instant decidedAt, LocalDate expiresAt, String currentClass, String currentPlan) {}
 
     public record Choice(UUID id, String name) {}
 
-    public record PlanChoice(UUID id, String name, long valueCents) {}
+    /** Dia da semana (1 a 7) e horário "HH:mm" da turma. */
+    public record Slot(int weekday, String startsAt, String endsAt) {}
+
+    /** Turma que o aluno pode pedir: dias, horário e o nome do professor titular, nunca o contato (RN-POR-06). */
+    public record ClassChoice(UUID id, String name, List<Slot> schedule, String teacher) {}
+
+    /** ponytail: o plano ainda não guarda faixa etária (RN-PLA-07), então {@code available} é sempre verdadeiro; ligar à faixa quando o cadastro a tiver. */
+    public record PlanChoice(UUID id, String name, long valueCents, boolean available, String unavailableReason) {}
 
     public record ModalityOption(UUID modalityRowId, UUID modalityId, String modality, UUID unitId, String unit, Choice currentClass, Choice currentPlan,
-            Instant closureRequestedAt, List<Choice> classes, List<PlanChoice> plans) {}
+            Instant closureRequestedAt, List<ClassChoice> classes, List<PlanChoice> plans) {}
 
     public record Offer(UUID unitId, String unit, UUID modalityId, String modality) {}
 
-    public record Options(List<ModalityOption> modalities, List<Offer> offers) {}
+    /** RN-MAT-16a: contato da unidade (nunca o do professor, RN-POR-06) e os pedidos ligados nela. */
+    public record UnitOption(UUID unitId, String unit, String phone, String whatsapp, String email, boolean classChange, boolean newModality,
+            boolean planChange) {}
 
-    public record RequestList(List<Request> items, int page, int size, long total) {}
+    public record Options(List<ModalityOption> modalities, List<Offer> offers, List<UnitOption> units) {}
+
+    /** Pedidos abertos por tipo, do alcance e da unidade pedidos, sem o filtro de tipo. */
+    public record Counts(long total, @JsonProperty("CLASS_CHANGE") long classChange, @JsonProperty("NEW_MODALITY") long newModality,
+            @JsonProperty("PLAN_CHANGE") long planChange, @JsonProperty("CLOSURE") long closure) {}
+
+    public record RequestList(List<Request> items, int page, int size, long total, Counts counts) {}
 
     /** O pedido gravado e o e-mail da conta que pediu, lidos dentro da transação para o aviso depois do commit. */
     record Saved(Request request, String requesterEmail) {}
 
     private static final String SELECT = "select r.id, r.kind, r.status, r.student_id, s.name, r.unit_id, u.name, r.enrollment_modality_id, md.name, r.target_class_id, tc.name, "
-            + "r.target_plan_id, tp.name, r.target_modality_id, r.target_unit_id, tu.name, r.reason, r.note, r.response, r.created_at, r.decided_at "
+            + "r.target_plan_id, tp.name, r.target_modality_id, r.target_unit_id, tu.name, r.reason, r.reason_text, r.note, r.response, r.response_code, r.created_at, r.decided_at, "
+            + "(r.created_at at time zone u.timezone)::date + case when r.kind = 'CLOSURE' then " + PortalRequestJob.CLOSE_DAYS + " else " + PortalRequestJob.EXPIRE_DAYS
+            + " end, cc.name, cp.name "
             + "from portal_request r join student s on s.organization_id = r.organization_id and s.id = r.student_id "
             + "join unit u on u.organization_id = r.organization_id and u.id = r.unit_id "
             + "left join enrollment_modality em on em.organization_id = r.organization_id and em.id = r.enrollment_modality_id "
+            + "left join training_class cc on cc.organization_id = r.organization_id and cc.id = em.primary_class_id "
+            + "left join plan cp on cp.organization_id = r.organization_id and cp.id = em.plan_id "
             + "left join modality md on md.id = coalesce(em.modality_id, r.target_modality_id) "
             + "left join training_class tc on tc.organization_id = r.organization_id and tc.id = r.target_class_id "
             + "left join plan tp on tp.organization_id = r.organization_id and tp.id = r.target_plan_id "
@@ -133,12 +158,14 @@ public class PortalRequests {
                 UUID unit = (UUID) r[3], modality = (UUID) r[1];
                 Choice klass = (Choice) r[5], plan = (Choice) r[6];
                 OffsetDateTime closure = (OffsetDateTime) r[7];
-                List<Choice> classes = jdbc.sql("select id, name from training_class where organization_id = :org and unit_id = :u and modality_id = :m and status = 'ACTIVE' "
-                        + "and id <> :cur order by name, id").param("org", org).param("u", unit).param("m", modality).param("cur", klass.id())
-                        .query((rs, n) -> new Choice(rs.getObject(1, UUID.class), rs.getString(2))).list();
+                List<ClassChoice> classes = jdbc.sql("select c.id, c.name, t.name from training_class c join teacher t on t.organization_id = c.organization_id and t.id = c.head_teacher_id "
+                        + "where c.organization_id = :org and c.unit_id = :u and c.modality_id = :m and c.status = 'ACTIVE' and c.id <> :cur order by c.name, c.id")
+                        .param("org", org).param("u", unit).param("m", modality).param("cur", klass.id())
+                        .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)}).list().stream()
+                        .map(c -> new ClassChoice((UUID) c[0], (String) c[1], slots(org, (UUID) c[0]), (String) c[2])).toList();
                 List<PlanChoice> plans = jdbc.sql("select id, name, value_cents from plan where organization_id = :org and unit_id = :u and modality_id = :m and status = 'ACTIVE' "
                         + "and id <> :cur order by name, id").param("org", org).param("u", unit).param("m", modality).param("cur", plan.id())
-                        .query((rs, n) -> new PlanChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3))).list();
+                        .query((rs, n) -> new PlanChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3), true, null)).list();
                 modalities.add(new ModalityOption((UUID) r[0], modality, (String) r[2], unit, (String) r[4], klass, plan, closure == null ? null : closure.toInstant(), classes, plans));
             }
             List<Offer> offers = jdbc.sql("select u.id, u.name, md.id, md.name from unit u join unit_modality um on um.organization_id = u.organization_id and um.unit_id = u.id and um.offered "
@@ -148,8 +175,23 @@ public class PortalRequests {
                     + "and em.modality_id = md.id) order by u.name, md.name, u.id")
                     .param("org", org).param("s", studentId)
                     .query((rs, n) -> new Offer(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class), rs.getString(4))).list();
-            return new Options(modalities, offers);
+            Set<UUID> unitIds = new java.util.HashSet<>();
+            modalities.forEach(m -> unitIds.add(m.unitId()));
+            offers.forEach(o -> unitIds.add(o.unitId()));
+            List<UnitOption> units = unitIds.isEmpty() ? List.of() : jdbc.sql("select u.id, u.name, u.phone, u.whatsapp, u.email, "
+                    + "coalesce(s.portal_class_change_enabled, true), coalesce(s.portal_new_modality_enabled, true), coalesce(s.portal_plan_change_enabled, true) "
+                    + "from unit u left join unit_settings s on s.organization_id = u.organization_id and s.unit_id = u.id "
+                    + "where u.organization_id = :org and u.id in (:ids) order by u.name, u.id")
+                    .param("org", org).param("ids", unitIds)
+                    .query((rs, n) -> new UnitOption(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                            rs.getBoolean(6), rs.getBoolean(7), rs.getBoolean(8))).list();
+            return new Options(modalities, offers, units);
         });
+    }
+
+    private List<Slot> slots(UUID org, UUID classId) {
+        return jdbc.sql("select weekday, to_char(starts_at, 'HH24:MI'), to_char(ends_at, 'HH24:MI') from training_class_schedule where organization_id = :org and class_id = :c order by weekday")
+                .param("org", org).param("c", classId).query((rs, n) -> new Slot(rs.getInt(1), rs.getString(2), rs.getString(3))).list();
     }
 
     /** Cria o pedido (201). Pedido igual ainda aberto: 409 {@code REQUEST_ALREADY_OPEN}, sem gravar. */
@@ -163,7 +205,7 @@ public class PortalRequests {
             terms.acceptable(who, studentId, true);
             UUID id = UUID.randomUUID();
             UUID unitId, rowId = null, classId = null, planId = null, targetUnit = null, targetModality = null;
-            String reason = null;
+            Clean closing = null;
             switch (in.kind()) {
                 case "NEW_MODALITY" -> {
                     if (in.targetUnitId() == null) throw new ApiValidationException("targetUnitId", "obrigatório");
@@ -173,6 +215,7 @@ public class PortalRequests {
                             + "where u.organization_id = :org and u.id = :u and u.active and um.modality_id = :m").param("org", org).param("u", in.targetUnitId())
                             .param("m", in.targetModalityId()).query(Long.class).single() > 0;
                     if (!offered) throw new ApiValidationException("targetModalityId", "modalidade inativa ou não oferecida pela unidade");
+                    requireEnabled(in.kind(), in.targetUnitId());
                     boolean has = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status = 'ACTIVE' and modality_id = :m")
                             .param("org", org).param("s", studentId).param("m", in.targetModalityId()).query(Long.class).single() > 0;
                     if (has) throw new ApiValidationException("targetModalityId", "o aluno já tem esta modalidade ativa");
@@ -188,6 +231,7 @@ public class PortalRequests {
                             .orElseThrow(() -> new ApiValidationException("modalityRowId", "modalidade ativa do aluno não encontrada"));
                     unitId = row[0];
                     rowId = in.modalityRowId();
+                    requireEnabled(in.kind(), unitId);
                     switch (in.kind()) {
                         case "CLASS_CHANGE" -> {
                             if (in.targetClassId() == null) throw new ApiValidationException("targetClassId", "obrigatório");
@@ -204,20 +248,19 @@ public class PortalRequests {
                             requireNoClosure(rowId);
                         }
                         default -> {
-                            if (in.reason() == null || !REASONS.contains(in.reason())) throw new ApiValidationException("reason", "inválido");
-                            reason = in.reason();
+                            closing = Reasons.validate(Context.END_MODALITY, in.reason(), in.reasonText());
                         }
                     }
                 }
             }
             int inserted = jdbc.sql("insert into portal_request (id, organization_id, student_id, unit_id, kind, enrollment_modality_id, target_class_id, target_plan_id, "
-                    + "target_modality_id, target_unit_id, reason, note, requested_by_account_id, ip) "
-                    + "select cast(:id as uuid), cast(:org as uuid), cast(:s as uuid), cast(:unit as uuid), cast(:kind as text), cast(:row as uuid), cast(:class as uuid), cast(:plan as uuid), cast(:tm as uuid), cast(:tu as uuid), cast(:reason as text), cast(:note as text), cast(:acc as uuid), cast(:ip as text) "
+                    + "target_modality_id, target_unit_id, reason, reason_text, note, requested_by_account_id, ip) "
+                    + "select cast(:id as uuid), cast(:org as uuid), cast(:s as uuid), cast(:unit as uuid), cast(:kind as text), cast(:row as uuid), cast(:class as uuid), cast(:plan as uuid), cast(:tm as uuid), cast(:tu as uuid), cast(:reason as text), cast(:rt as text), cast(:note as text), cast(:acc as uuid), cast(:ip as text) "
                     + "where not exists (select 1 from portal_request where status = 'OPEN' and kind = :kind and (enrollment_modality_id = :row "
                     + "or (kind = 'NEW_MODALITY' and student_id = :s and target_unit_id = :tu and target_modality_id = :tm))) on conflict do nothing")
                     .param("id", id).param("org", org).param("s", studentId).param("unit", unitId).param("kind", in.kind()).param("row", rowId, java.sql.Types.OTHER)
                     .param("class", classId, java.sql.Types.OTHER).param("plan", planId, java.sql.Types.OTHER).param("tm", targetModality, java.sql.Types.OTHER)
-                    .param("tu", targetUnit, java.sql.Types.OTHER).param("reason", reason).param("note", note).param("acc", who.accountId()).param("ip", ip).update();
+                    .param("tu", targetUnit, java.sql.Types.OTHER).param("reason", closing == null ? null : closing.code()).param("rt", closing == null ? null : closing.text()).param("note", note).param("acc", who.accountId()).param("ip", ip).update();
             if (inserted == 0) throw new ApiStatusException(ErrorCode.REQUEST_ALREADY_OPEN);
             Request saved = one(org, id);
             record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "portal_request.created", saved, ip);
@@ -227,15 +270,35 @@ public class PortalRequests {
         return created;
     }
 
+    /** RN-MAT-16a: troca de turma, nova modalidade e troca de plano desligadas na unidade: 409, sem gravar. O encerramento não tem chave. */
+    private void requireEnabled(String kind, UUID unitId) {
+        String column = switch (kind) {
+            case "CLASS_CHANGE" -> "portal_class_change_enabled";
+            case "NEW_MODALITY" -> "portal_new_modality_enabled";
+            case "PLAN_CHANGE" -> "portal_plan_change_enabled";
+            default -> null;
+        };
+        if (column == null) return;
+        // Sem linha de configuração vale o padrão da coluna (ligado), como nas unidades criadas antes da V77.
+        boolean on = jdbc.sql("select coalesce((select " + column + " from unit_settings where unit_id = :u), true)").param("u", unitId)
+                .query(Boolean.class).single();
+        if (!on) throw new ApiStatusException(ErrorCode.PORTAL_REQUEST_DISABLED);
+    }
+
     // ---- gestão ----
 
     /** Lista da gestão: por padrão os abertos; do mais antigo ao mais novo; Administrador só vê as unidades do seu alcance (RN-ALU-07). */
-    public RequestList list(AccountPrincipal who, String status, String kind, UUID unitId, PageRequest page) {
+    public RequestList list(AccountPrincipal who, String status, List<String> kinds, List<UUID> unitIds, String from, String to, PageRequest page) {
         students.requireAccess(who);
+        List<String> kind = MultiFilter.of("kind", kinds);
+        List<UUID> wantedUnits = MultiFilter.of("unitId", unitIds);
+        LocalDate[] period = MultiFilter.period(from, to);
         if (status != null && !status.equals("ALL") && !STATUSES.contains(status)) throw new ApiValidationException("status", "inválido");
-        if (kind != null && !KINDS.contains(kind)) throw new ApiValidationException("kind", "inválido");
+        if (kind != null && !KINDS.containsAll(kind)) throw new ApiValidationException("kind", "inválido");
         Set<UUID> reach = reach(who);
-        if (reach != null && (reach.isEmpty() || unitId != null && !reach.contains(unitId))) return new RequestList(List.of(), page.page(), page.size(), 0);
+        // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
+        List<UUID> unitId = reach == null ? wantedUnits : MultiFilter.within(wantedUnits, reach);
+        if (reach != null && (reach.isEmpty() || unitId != null && unitId.isEmpty())) return new RequestList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0));
         return transactions.execute(() -> {
             StringBuilder where = new StringBuilder("where r.organization_id = :org");
             Map<String, Object> params = new HashMap<>();
@@ -245,22 +308,51 @@ public class PortalRequests {
                 params.put("status", status == null ? "OPEN" : status);
             }
             if (kind != null) {
-                where.append(" and r.kind = :kind");
+                where.append(" and r.kind in (:kind)");
                 params.put("kind", kind);
             }
             if (unitId != null) {
-                where.append(" and r.unit_id = :unit");
+                where.append(" and r.unit_id in (:unit)");
                 params.put("unit", unitId);
             }
             if (reach != null) {
                 where.append(" and r.unit_id in (:reach)");
                 params.put("reach", reach);
             }
+            // D9: o período do pedido é a criação, no fuso da unidade.
+            if (period[0] != null) {
+                where.append(" and (r.created_at at time zone (select u.timezone from unit u where u.id = r.unit_id))::date >= :from");
+                params.put("from", period[0]);
+            }
+            if (period[1] != null) {
+                where.append(" and (r.created_at at time zone (select u.timezone from unit u where u.id = r.unit_id))::date <= :to");
+                params.put("to", period[1]);
+            }
             long total = jdbc.sql("select count(*) from portal_request r " + where).params(params).query(Long.class).single();
-            List<Request> items = jdbc.sql(SELECT + where + " order by r.created_at, r.id limit :limit offset :offset").params(params)
+            List<Request> items = jdbc.sql(SELECT + where + " order by r.created_at" + (status == null || "OPEN".equals(status) ? "" : " desc") + ", r.id limit :limit offset :offset").params(params)
                     .param("limit", page.size()).param("offset", page.offset()).query((rs, n) -> map(rs)).list();
-            return new RequestList(items, page.page(), page.size(), total);
+            return new RequestList(items, page.page(), page.size(), total, counts(who, unitId, reach));
         });
+    }
+
+    /** Dentro da transação: só abertos, com o alcance e a unidade da lista, sem {@code kind} nem {@code status}. */
+    private Counts counts(AccountPrincipal who, List<UUID> unitId, Set<UUID> reach) {
+        StringBuilder where = new StringBuilder("where organization_id = :org and status = 'OPEN'");
+        Map<String, Object> params = new HashMap<>();
+        params.put("org", who.organizationId());
+        if (unitId != null) {
+            where.append(" and unit_id in (:unit)");
+            params.put("unit", unitId);
+        }
+        if (reach != null) {
+            where.append(" and unit_id in (:reach)");
+            params.put("reach", reach);
+        }
+        Map<String, Long> byKind = new HashMap<>();
+        jdbc.sql("select kind, count(*) from portal_request " + where + " group by kind").params(params).query((rs, n) -> byKind.put(rs.getString(1), rs.getLong(2))).list();
+        long c = byKind.getOrDefault("CLASS_CHANGE", 0L), m = byKind.getOrDefault("NEW_MODALITY", 0L), p = byKind.getOrDefault("PLAN_CHANGE", 0L),
+                z = byKind.getOrDefault("CLOSURE", 0L);
+        return new Counts(c + m + p + z, c, m, p, z);
     }
 
     public Request get(AccountPrincipal who, UUID id) {
@@ -270,14 +362,12 @@ public class PortalRequests {
 
     /** Aprovar (troca de turma, nova modalidade e troca de plano): só marca o pedido; a matrícula muda quando a gestão conclui o fluxo (D4). */
     public Request approve(AccountPrincipal who, UUID id, String response, String ip) {
-        return decide(who, id, "APPROVED", optional(response), ip);
+        return decide(who, id, "APPROVED", optional(response), null, ip);
     }
 
-    /** Recusar exige a mensagem ao aluno (3 a 500 caracteres); no encerramento a modalidade volta a Ativa. */
-    public Request refuse(AccountPrincipal who, UUID id, String response, String ip) {
-        String text = response == null ? "" : response.strip();
-        if (text.length() < 3 || text.length() > 500) throw new ApiValidationException("response", "de 3 a 500 caracteres");
-        return decide(who, id, "REFUSED", text, ip);
+    /** Recusar exige o motivo da lista (RNF-47, D4); no encerramento a modalidade volta a Ativa. */
+    public Request refuse(AccountPrincipal who, UUID id, String reason, String reasonText, String ip) {
+        return decide(who, id, "REFUSED", null, Reasons.validate(Context.REFUSE_REQUEST, reason, reasonText), ip);
     }
 
     private static String optional(String response) {
@@ -286,7 +376,7 @@ public class PortalRequests {
         return text.isEmpty() ? null : text;
     }
 
-    private Request decide(AccountPrincipal who, UUID id, String status, String response, String ip) {
+    private Request decide(AccountPrincipal who, UUID id, String status, String message, Clean why, String ip) {
         students.requireAccess(who);
         Saved saved = transactions.execute(() -> {
             Request found = visible(who, id);
@@ -299,11 +389,11 @@ public class PortalRequests {
             if ("APPROVED".equals(status) && "CLOSURE".equals(found.kind())) {
                 throw new ApiValidationException("kind", "o pedido de encerramento não tem aprovação; encerre a modalidade ou recuse");
             }
-            jdbc.sql("update portal_request set status = :status, response = :response, decided_at = :now, decided_by_account_id = :acc where organization_id = :org and id = :id")
-                    .param("status", status).param("response", response).param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+            jdbc.sql("update portal_request set status = :status, response = :response, response_code = :code, decided_at = :now, decided_by_account_id = :acc where organization_id = :org and id = :id")
+                    .param("status", status).param("response", why == null ? message : why.text()).param("code", why == null ? null : why.code()).param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
                     .param("acc", who.accountId()).param("org", who.organizationId()).param("id", id).update();
             Request after = one(who.organizationId(), id);
-            record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "APPROVED".equals(status) ? "portal_request.approved" : "portal_request.refused", after, ip);
+            record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "APPROVED".equals(status) ? "portal_request.approved" : "portal_request.refused", after, why, ip);
             return new Saved(after, requesterEmail(who.organizationId(), id));
         });
         mail(who.organizationId(), saved);
@@ -319,7 +409,8 @@ public class PortalRequests {
         try {
             String prefix = "mail.portal-request." + r.status();
             String body = messages.getMessage(prefix + ".body", new Object[] {messages.getMessage("portal-request.kind." + r.kind(), null, PT_BR)}, PT_BR);
-            if (r.response() != null) body += "\n\n" + messages.getMessage("mail.portal-request.response", new Object[] {r.response()}, PT_BR);
+            String said = r.responseCode() == null ? r.response() : new Clean(r.responseCode(), r.response()).display();
+            if (said != null) body += "\n\n" + messages.getMessage("mail.portal-request.response", new Object[] {said}, PT_BR);
             email.sendText(org, saved.requesterEmail(), EmailTemplate.PORTAL_REQUEST, messages.getMessage(prefix + ".subject", null, PT_BR), body);
         } catch (RuntimeException e) {
             LOG.warn("portal request e-mail not sent status={} cause={}", r.status(), e.getClass().getSimpleName());
@@ -328,11 +419,15 @@ public class PortalRequests {
 
     /** Dentro da transação da organização: auditoria sem o texto livre (ação, aluno, tipo e situação). */
     void record(AuditActor actor, String action, Request r, String ip) {
+        record(actor, action, r, null, ip);
+    }
+
+    void record(AuditActor actor, String action, Request r, Clean why, String ip) {
         var after = new LinkedHashMap<String, Object>();
         after.put("studentId", r.studentId());
         after.put("kind", r.kind());
         after.put("status", r.status());
-        audit.record(new AuditEntry(actor, action, "portal_request", r.id().toString(), r.unitId(), Map.of(), after, null, ip));
+        audit.record(AuditEntry.coded(actor, action, "portal_request", r.id().toString(), r.unitId(), Map.of(), after, why, ip));
     }
 
     /** Dentro da transação: o pedido de encerramento aberto da modalidade, travado, ou {@code null}. */
@@ -404,10 +499,11 @@ public class PortalRequests {
     }
 
     private static Request map(java.sql.ResultSet rs) throws java.sql.SQLException {
-        OffsetDateTime decided = rs.getObject(21, OffsetDateTime.class);
+        OffsetDateTime decided = rs.getObject(23, OffsetDateTime.class);
         return new Request(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, UUID.class), rs.getString(5), rs.getObject(6, UUID.class),
                 rs.getString(7), rs.getObject(8, UUID.class), rs.getString(9), rs.getObject(10, UUID.class), rs.getString(11), rs.getObject(12, UUID.class),
-                rs.getString(13), rs.getObject(14, UUID.class), rs.getObject(15, UUID.class), rs.getString(16), rs.getString(17), rs.getString(18), rs.getString(19),
-                rs.getObject(20, OffsetDateTime.class).toInstant(), decided == null ? null : decided.toInstant());
+                rs.getString(13), rs.getObject(14, UUID.class), rs.getObject(15, UUID.class), rs.getString(16), rs.getString(17), rs.getString(18), rs.getString(19), rs.getString(20), rs.getString(21),
+                rs.getObject(22, OffsetDateTime.class).toInstant(), decided == null ? null : decided.toInstant(),
+                rs.getObject(24, LocalDate.class), rs.getString(25), rs.getString(26));
     }
 }

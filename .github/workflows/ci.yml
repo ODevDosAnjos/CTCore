@@ -40,8 +40,26 @@ jobs:
           java-version: "21"
           cache: maven
       # build + *Test + *IT (Testcontainers) + contrato OpenAPI + cobertura JaCoCo (80% / 100%)
-      - run: ./mvnw -B verify
+      # Limite do passo abaixo do limite do job, para os envios abaixo rodarem se o Maven travar (#763).
+      # shell: bash liga o pipefail (o tee não esconde a falha). A cada 30 s, memória, disco e contêineres vão para o mesmo log.
+      - name: ./mvnw -B verify
+        timeout-minutes: 13
+        shell: bash
         working-directory: backend
+        run: |
+          (while sleep 30; do date -u +%T; free -m; df -h /; docker stats --no-stream --format '{{.Image}} {{.MemUsage}}'; done) 2>&1 | tee resources.log &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          ./mvnw -B verify 2>&1 | tee verify.log
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: backend-test-evidence
+          path: |
+            backend/verify.log
+            backend/resources.log
+            backend/target/surefire-reports
+            backend/target/failsafe-reports
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -53,7 +71,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -99,7 +117,7 @@ jobs:
       - name: Conferir versão do Playwright (lockfile x imagem)
         run: |
           lock=$(node -p "require('@playwright/test/package.json').version")
-          img=$(sed -nE 's/^ *image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-.*/\1/p' "$GITHUB_WORKSPACE/.github/workflows/ci.yml")
+          img=$(sed -nE 's/^ *image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-.*/\1/p' "$GITHUB_WORKSPACE/.github/workflows/ci.yml" | head -n1)
           [ "$lock" = "$img" ] || { echo "::error::@playwright/test $lock no package-lock.json difere da imagem $img em ci.yml"; exit 1; }
       # @critical em todo PR que muda frontend/; suíte completa no PR para main
       - run: npm run ${{ github.base_ref == 'main' && 'e2e:full' || 'e2e' }}
@@ -108,6 +126,46 @@ jobs:
         with:
           name: playwright-report
           path: frontend/playwright-report
+          if-no-files-found: ignore
+
+  visual:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/2", "2/2"]
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+    env:
+      LANG: pt_BR.UTF-8
+      LANGUAGE: pt_BR
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # a tag da imagem acompanha @playwright/test do lockfile; ao atualizar um, atualize o outro
+      - name: Conferir versão do Playwright (lockfile x imagem)
+        run: |
+          lock=$(node -p "require('@playwright/test/package.json').version")
+          img=$(sed -nE 's/^ *image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-.*/\1/p' "$GITHUB_WORKSPACE/.github/workflows/ci.yml" | head -n1)
+          [ "$lock" = "$img" ] || { echo "::error::@playwright/test $lock no package-lock.json difere da imagem $img em ci.yml"; exit 1; }
+      # referências geradas só nesta imagem (frontend/README.md, "Teste visual")
+      - run: npm run test:visual -- --shard=${{ matrix.shard }}
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: visual-diff-${{ strategy.job-index }}
+          path: frontend/test-results
           if-no-files-found: ignore
 
   security:
@@ -128,6 +186,12 @@ jobs:
         run: bash infra/scripts/gitleaks-rules.test.sh ./gitleaks
       - name: Prova do filtro de severidade do OSV
         run: bash infra/scripts/osv-high.test.sh
+      - name: Prova da conferência de numeração
+        run: bash infra/scripts/numeracao.test.sh
+      - name: Numeração de migrações e seeds sem repetição
+        run: bash infra/scripts/numeracao.sh
+      - name: Prova da seleção por pasta
+        run: bash infra/scripts/changed-areas.test.sh
       - name: Dependências com falha conhecida (OSV-Scanner, severidade alta, crítica ou sem nota)
         run: |
           curl -sSfL -o osv-scanner "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
@@ -146,7 +210,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
-      - run: docker build -t ctcore-backend backend
+      - run: docker build -f backend/Dockerfile -t ctcore-backend .
 
   image-frontend:
     needs: changes
@@ -159,7 +223,7 @@ jobs:
 
   ci-gate:
     if: always()
-    needs: [changes, backend, frontend, e2e, image-backend, image-frontend, security]
+    needs: [changes, backend, frontend, e2e, visual, image-backend, image-frontend, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

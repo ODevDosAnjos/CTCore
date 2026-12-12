@@ -48,6 +48,57 @@ class AnnouncementsIT extends AnnouncementBase {
     }
 
     @Test
+    @DisplayName("RNF-51: tipo, turma e unidade em lista (OU, sem repetir), ordem pela criação, período e 50 valores; fora do alcance some")
+    void multiFilters() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal coordinator = account(t, Role.COORDINATOR);
+        UUID second = secondUnit(t);
+        UUID teacher = teacher(t, null);
+        UUID klass = klass(t, "Turma Sintetica", teacher);
+        announcement(t, coordinator, "CLASS", t.unitId(), klass, "CANCELED_CLASS", "Primeiro", null, "2026-10-01T15:00:00Z");
+        announcement(t, coordinator, "UNIT", second, null, "GENERAL", "Segundo", null, "2026-10-09T15:00:00Z");
+        announcement(t, coordinator, "UNIT", t.unitId(), null, "NO_CLASS_DAY", "Terceiro", null, "2026-10-05T15:00:00Z");
+        // D3: sem ordem, o último criado vem primeiro, qualquer que seja a data de envio
+        assertThat(titles("", coordinator)).containsExactly("Terceiro", "Segundo", "Primeiro");
+        assertThat(titles("?type=CANCELED_CLASS,GENERAL", coordinator)).containsExactly("Segundo", "Primeiro");
+        assertThat(titles("?type=CANCELED_CLASS,GENERAL&unitId=" + second + "," + t.unitId() + "&classId=" + klass + "," + UUID.randomUUID(), coordinator)).containsExactly("Primeiro");
+        assertThat(titles("?unitId=" + second + "," + t.unitId(), coordinator)).hasSize(3);
+        // R4: período pelo envio, até 366 dias
+        assertThat(titles("?from=2026-10-02&to=2026-10-06", coordinator)).containsExactly("Terceiro");
+        assertThat(send(HttpMethod.GET, "/announcements?from=2026-10-06&to=2026-10-02", coordinator).getStatus()).isEqualTo(400);
+        assertThat(send(HttpMethod.GET, "/announcements?from=2025-01-01&to=2026-12-31", coordinator).getStatus()).isEqualTo(400);
+        assertThat(send(HttpMethod.GET, "/announcements?type=NOPE,GENERAL", coordinator).getStatus()).isEqualTo(400);
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        assertThat(send(HttpMethod.GET, "/announcements?classId=" + many, coordinator).getStatus()).isEqualTo(400);
+        // R3, R17: unidade fora do alcance do Administrador some do resultado, sem erro; unidade de outra organização é 404
+        AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
+        assertThat(titles("?unitId=" + second + "," + t.unitId() + "&sort=date,desc", admin)).containsExactly("Terceiro", "Primeiro");
+        assertThat(titles("?unitId=" + second, admin)).isEmpty();
+        assertThat(send(HttpMethod.GET, "/announcements?unitId=" + tenant().unitId(), coordinator).getStatus()).isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("CA4 e CA6: pinnedUntil em ISO ou nulo; estimatedRecipients só no agendado (pessoas que receberiam hoje) e nulo no enviado")
+    void pinnedAndEstimate() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal coordinator = account(t, Role.COORDINATOR);
+        UUID teacher = teacher(t, null), klass = klass(t, "Turma Estimada", teacher);
+        enrolled(t, klass, teacher, "1990-01-01", "a@example.test", "ACTIVE");
+        enrolled(t, klass, teacher, "1991-01-01", "b@example.test", "ACTIVE");
+        UUID scheduled = announcement(t, coordinator, "CLASS", t.unitId(), klass, "GENERAL", "Agendado", "2099-01-01T12:00:00Z", null);
+        UUID sent = sentToUnit(t, coordinator, "Enviado", "2026-10-05T15:00:00Z");
+        adminJdbc().update("update announcement set pinned_until = date '2026-10-17' where id = ?", sent);
+
+        JsonNode items = ok(send(HttpMethod.GET, "/announcements?sort=date,desc", coordinator), 200).get("items");
+        assertThat(items.get(0).get("title").asText()).isEqualTo("Agendado");
+        assertThat(items.get(0).get("estimatedRecipients").asInt()).isEqualTo(2);
+        assertThat(items.get(0).get("pinnedUntil").isNull()).isTrue();
+        assertThat(items.get(1).get("estimatedRecipients").isNull()).isTrue();
+        assertThat(items.get(1).get("pinnedUntil").asText()).isEqualTo("2026-10-17");
+        assertThat(scheduled).isNotNull();
+    }
+
+    @Test
     @DisplayName("CA2: filtros por tipo, turma e período no fuso da unidade (inclusive nos extremos); to antes de from e tipo inválido dão 400")
     void filters() throws Exception {
         Tenant t = tenant();
@@ -69,7 +120,7 @@ class AnnouncementsIT extends AnnouncementBase {
         assertThat(titles("?type=GENERAL&classId=" + klass, coordinator)).isEmpty();
         assertThat(send(HttpMethod.GET, "/announcements?from=2026-10-11&to=2026-10-10", coordinator).getStatus()).isEqualTo(400);
         assertThat(send(HttpMethod.GET, "/announcements?from=ontem", coordinator).getStatus()).isEqualTo(400);
-        assertThat(send(HttpMethod.GET, "/announcements?type=OTHER", coordinator).getStatus()).isEqualTo(400);
+        assertThat(send(HttpMethod.GET, "/announcements?type=INVALID", coordinator).getStatus()).isEqualTo(400);
     }
 
     @Test
@@ -97,8 +148,8 @@ class AnnouncementsIT extends AnnouncementBase {
         sentToUnit(t, coordinator, "Unidade 1", "2026-10-05T15:00:00Z");
         announcement(t, coordinator, "UNIT", second, null, "GENERAL", "Unidade 2", null, "2026-10-04T15:00:00Z");
         announcement(t, coordinator, "ORGANIZATION", null, null, "GENERAL", "Todas", null, "2026-10-03T15:00:00Z");
-        assertThat(titles("", coordinator)).containsExactly("Unidade 1", "Unidade 2", "Todas");
-        assertThat(ok(send(HttpMethod.GET, "/announcements", coordinator), 200).get("items").get(2).get("target").get("name").isNull()).isTrue();
+        assertThat(titles("?sort=date,desc", coordinator)).containsExactly("Unidade 1", "Unidade 2", "Todas");
+        assertThat(ok(send(HttpMethod.GET, "/announcements?sort=date,desc", coordinator), 200).get("items").get(2).get("target").get("name").isNull()).isTrue();
         assertThat(titles("", accountIn(t, Role.ADMINISTRATOR, t.unitId()))).containsExactly("Unidade 1");
         assertThat(titles("", accountIn(t, Role.ADMINISTRATOR, second))).containsExactly("Unidade 2");
     }
@@ -117,7 +168,7 @@ class AnnouncementsIT extends AnnouncementBase {
         announcement(t, coordinator, "CLASS", t.unitId(), assisted, "GENERAL", "Da turma auxiliar", null, "2026-10-05T13:00:00Z");
         sentToUnit(t, teacher, "Enviado por mim", "2026-10-05T12:00:00Z");
         sentToUnit(t, coordinator, "Da unidade", "2026-10-05T11:00:00Z");
-        assertThat(titles("", teacher)).containsExactly("Da minha turma", "Da turma auxiliar", "Enviado por mim");
+        assertThat(titles("?sort=date,desc", teacher)).containsExactly("Da minha turma", "Da turma auxiliar", "Enviado por mim");
         assertThat(titles("?classId=" + theirs, teacher)).isEmpty();
         adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", t.unitId());
         assertThat(send(HttpMethod.GET, "/announcements", teacher).getStatus()).isEqualTo(403);
@@ -214,5 +265,54 @@ class AnnouncementsIT extends AnnouncementBase {
         assertThat(titles("?classId=" + UUID.randomUUID(), coordinator)).isEmpty();
         assertThat(titles("", first)).containsExactly("Sem aula");
         assertThat(titles("", stranger)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Issue 658 CA5, CA11: authorId (OU) e modalityId (destino na modalidade e turmas da modalidade); tipos EXTRA_CLASS e OTHER; valor inválido ou mais de 50 é 400")
+    void authorAndModality() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal a = account(t, Role.COORDINATOR), b = account(t, Role.COORDINATOR), c = account(t, Role.COORDINATOR);
+        UUID jiu = modality(t);
+        UUID judo = adminJdbc().queryForObject("select id from modality where name = 'Judô'", UUID.class);
+        UUID teacher = teacher(t, null);
+        UUID jiuClass = klass(t, "Turma Jiu", teacher);
+        UUID judoClass = UUID.randomUUID();
+        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, 'Turma Judo', ?, ?, ?, 'ACTIVE')",
+                judoClass, t.orgId(), t.unitId(), "turma judo " + judoClass, judo, teacher);
+        announcement(t, a, "CLASS", t.unitId(), jiuClass, "EXTRA_CLASS", "Da A na turma Jiu", null, "2026-10-01T15:00:00Z");
+        announcement(t, b, "CLASS", t.unitId(), judoClass, "OTHER", "Da B na turma Judo", null, "2026-10-02T15:00:00Z");
+        UUID mod = announcement(t, c, "UNIT", t.unitId(), null, "GENERAL", "Da C na modalidade Jiu", null, "2026-10-03T15:00:00Z");
+        adminJdbc().update("update announcement set target_kind = 'MODALITY', modality_id = ? where id = ?", jiu, mod);
+        UUID classes = announcement(t, a, "UNIT", t.unitId(), null, "NO_CLASS_DAY", "Da A nas turmas Judo", null, "2026-10-04T15:00:00Z");
+        adminJdbc().update("update announcement set target_kind = 'CLASSES' where id = ?", classes);
+        adminJdbc().update("insert into announcement_class (organization_id, announcement_id, class_id) values (?, ?, ?)", t.orgId(), classes, judoClass);
+
+        assertThat(titles("?authorId=" + a.accountId(), a)).containsExactly("Da A nas turmas Judo", "Da A na turma Jiu");
+        assertThat(titles("?authorId=" + a.accountId() + "," + b.accountId(), a)).hasSize(3);
+        assertThat(titles("?modalityId=" + jiu, a)).containsExactly("Da C na modalidade Jiu", "Da A na turma Jiu");
+        assertThat(titles("?modalityId=" + judo, a)).containsExactly("Da A nas turmas Judo", "Da B na turma Judo");
+        assertThat(titles("?modalityId=" + judo + "&authorId=" + b.accountId(), a)).containsExactly("Da B na turma Judo");
+        assertThat(titles("?type=EXTRA_CLASS,OTHER", a)).containsExactly("Da B na turma Judo", "Da A na turma Jiu");
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        for (String bad : new String[] {"authorId=nope", "modalityId=nope", "authorId=" + many, "modalityId=" + many}) {
+            assertThat(send(HttpMethod.GET, "/announcements?" + bad, a).getStatus()).as(bad).isEqualTo(400);
+        }
+    }
+
+    @Test
+    @DisplayName("Issue 657 CA15: o aviso automático (sem autor) aparece na lista com autor nulo (a tela mostra \"Sistema\"); o filtro de autores não o lista nem quebra")
+    void systemAuthor() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal a = account(t, Role.COORDINATOR);
+        sentToUnit(t, a, "Da A", "2026-10-01T15:00:00Z");
+        UUID system = sentToUnit(t, a, "Do Sistema", "2026-10-02T15:00:00Z");
+        adminJdbc().update("update announcement set author_account_id = null where id = ?", system);
+
+        JsonNode items = ok(send(HttpMethod.GET, "/announcements", a), 200).get("items");
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0).get("title").asText()).isEqualTo("Do Sistema");
+        assertThat(items.get(0).get("author").isNull()).isTrue();
+        assertThat(titles("?authorId=" + a.accountId(), a)).containsExactly("Da A");
+        assertThat(ok(send(HttpMethod.GET, "/announcements/authors", a), 200).get("items").findValuesAsText("id")).containsExactly(a.accountId().toString());
     }
 }

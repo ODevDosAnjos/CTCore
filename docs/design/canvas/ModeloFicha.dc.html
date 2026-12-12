@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ficha · Aluna</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+.b{height:40px;padding:0 14px;border-radius:8px;border:1px solid #D9D4C9;background:#FFFFFF;color:#1B1B1F;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:background .15s,border-color .15s}
+.b:hover{background:#FAF8F4;border-color:#B8B2A5}
+.card{background:#FFFFFF;border:1px solid #E3DFD6;border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.ct{margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;letter-spacing:.02em;text-transform:uppercase}
+.dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 24px;margin:0}
+.dl dt{font-size:12px;color:#6B675F;margin-bottom:2px}
+.dl dd{margin:0;font-size:14px}
+.mi{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 12px;border:0;border-radius:8px;background:transparent;font-size:14px;color:#1B1B1F;cursor:pointer;text-align:left}
+.mi:hover{background:#FAF8F4}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t thead th{font-size:12px;font-weight:600;color:#6B675F;padding:8px 12px;border-bottom:1px solid #E3DFD6}
+.t td,.t tbody th{padding:12px;border-bottom:1px solid #EEEAE2;font-size:14px;font-weight:400;color:#1B1B1F;vertical-align:middle}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1000px;background:#F4F2ED;color:#1B1B1F;font-family:'IBM Plex Sans',sans-serif">
+<div style="width:248px;background:#17171A">
+<dc-import name="ModeloMenu" ativo="Alunos" hint-size="248px,1000px"></dc-import>
+</div>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<dc-import name="ModeloBarra" trilha="Pessoas › Alunos › Manuela Bastos" hint-size="100%,56px"></dc-import>
+<main style="flex:1;padding:28px 32px 32px;display:flex;flex-direction:column;gap:20px">
+
+<div style="position:relative;display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap">
+<span style="width:64px;height:64px;flex:none;border-radius:999px;background:#FAEBC8;color:#7A4E00;font-size:20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">MB</span>
+<div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px">
+<h1 style="margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:38px;line-height:1.05;letter-spacing:.02em;text-transform:uppercase">Manuela Bastos</h1>
+<div style="display:flex;gap:6px;flex-wrap:wrap">
+<span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Ativa</span>
+<span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Dia</span>
+<span style="height:22px;padding:0 9px;border-radius:999px;background:#E1E8F4;color:#23427A;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Bolsista</span>
+</div>
+</div>
+<div style="display:flex;gap:8px">
+<button class="b"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>Editar Dados</button>
+<button class="b" aria-label="Mais ações de Manuela Bastos" aria-expanded="true" style="width:40px;padding:0;justify-content:center;background:#ECE9E2;border-color:#B8B2A5"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+</div>
+<div role="menu" aria-label="Mais ações" style="position:absolute;top:48px;right:0;z-index:5;width:260px;padding:6px;box-sizing:border-box;background:#FFFFFF;border:1px solid #E3DFD6;border-radius:12px;box-shadow:0 12px 32px rgba(27,27,31,.16)">
+<button class="mi" role="menuitem">Nova Cobrança Avulsa</button>
+<button class="mi" role="menuitem">Adicionar Modalidade</button>
+<button class="mi" role="menuitem">Baixar Dados da Aluna</button>
+<div style="height:1px;background:#EEEAE2;margin:6px 4px"></div>
+<button class="mi" role="menuitem" style="color:#9C2516">Inativar Aluna</button>
+</div>
+</div>
+
+<div role="tablist" aria-label="Seções da ficha" style="display:flex;gap:4px;border-bottom:1px solid #E3DFD6">
+<button role="tab" aria-selected="true" style="height:40px;padding:0 14px;border:0;border-bottom:3px solid #C8462C;background:transparent;font-size:14px;font-weight:600;color:#1B1B1F;cursor:pointer">Resumo</button>
+<button role="tab" aria-selected="false" style="height:40px;padding:0 14px;border:0;border-bottom:3px solid transparent;background:transparent;font-size:14px;color:#6B675F;cursor:pointer">Matrícula</button>
+<button role="tab" aria-selected="false" style="height:40px;padding:0 14px;border:0;border-bottom:3px solid transparent;background:transparent;font-size:14px;color:#6B675F;cursor:pointer">Financeiro</button>
+<button role="tab" aria-selected="false" style="height:40px;padding:0 14px;border:0;border-bottom:3px solid transparent;background:transparent;font-size:14px;color:#6B675F;cursor:pointer">Graduações</button>
+<button role="tab" aria-selected="false" style="height:40px;padding:0 14px;border:0;border-bottom:3px solid transparent;background:transparent;font-size:14px;color:#6B675F;cursor:pointer">Histórico</button>
+</div>
+
+<section class="card">
+<h2 class="ct">Modalidades</h2>
+<div style="overflow-x:auto">
+<table class="t">
+<thead><tr>
+<th scope="col" style="width:16%;text-align:left">Modalidade</th>
+<th scope="col" style="width:18%;text-align:left">Unidade</th>
+<th scope="col" style="width:22%;text-align:left">Turma</th>
+<th scope="col" style="width:14%;text-align:left">Plano</th>
+<th scope="col" style="width:18%;text-align:left">Faixa</th>
+<th scope="col" style="width:12%;text-align:left">Situação</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align:left"><span style="display:inline-flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#B7791F"></span>Judô</span></th><td>Maré Alta Tijuca</td><td>Adulto · Seg e Qua 19h</td><td>3x por semana</td><td><span style="display:inline-flex;align-items:center;gap:8px"><span style="width:28px;height:8px;border-radius:2px;background:#2F7D3A"></span>Verde</span></td><td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Ativa</span></td></tr>
+<tr><th scope="row" style="text-align:left"><span style="display:inline-flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#2F6B4F"></span>Jiu-Jitsu</span></th><td>Maré Alta Tijuca</td><td>Adulto · Ter e Qui 20h</td><td>2x por semana</td><td><span style="display:inline-flex;align-items:center;gap:8px"><span style="width:28px;height:8px;border-radius:2px;background:#2453B3"></span>Azul · 2 graus</span></td><td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Ativa</span></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<section class="card">
+<h2 class="ct">Contato</h2>
+<dl class="dl">
+<div><dt>Celular</dt><dd>(21) 90000-0101</dd></div>
+<div><dt>E-mail</dt><dd>manuela.bastos@exemplo.test</dd></div>
+<div style="grid-column:1 / -1"><dt>Endereço</dt><dd>Rua das Laranjeiras, 120 · Laranjeiras · Rio de Janeiro/RJ</dd></div>
+<div><dt>Contato de Emergência</dt><dd style="color:#6B675F">Não informado</dd></div>
+</dl>
+</section>
+<section class="card">
+<h2 class="ct">Dados Pessoais</h2>
+<dl class="dl">
+<div><dt>Nascimento</dt><dd>14/03/1998 · 28 anos</dd></div>
+<div><dt>CPF</dt><dd>***.456.789-**</dd></div>
+<div><dt>Faixa Etária</dt><dd>Adulto</dd></div>
+<div><dt>Aluna Desde</dt><dd>03/2025</dd></div>
+</dl>
+</section>
+<section class="card">
+<h2 class="ct">Financeiro</h2>
+<dl class="dl">
+<div><dt>Próximo Vencimento</dt><dd>10/12/2026</dd></div>
+<div><dt>Valor</dt><dd>R$ 130,00 · Judô</dd></div>
+</dl>
+<div style="display:flex;justify-content:flex-start"><button class="b" style="height:32px;font-size:13px">Ver Financeiro</button></div>
+</section>
+<section class="card">
+<h2 class="ct">Benefícios Ativos</h2>
+<div style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #EEEAE2;border-radius:10px">
+<span style="height:22px;padding:0 9px;border-radius:999px;background:#E1E8F4;color:#23427A;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Bolsa 10%</span>
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Judô · Convênio com empresa parceira</span><span style="font-size:12px;color:#6B675F">Sem validade · concedido por Jorge Almeida</span></div>
+</div>
+</section>
+</div>
+<p style="margin:0;font-size:12px;color:#6B675F">Última alteração em 02/12/2026 por Jorge Almeida</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

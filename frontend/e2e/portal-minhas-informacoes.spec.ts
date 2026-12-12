@@ -17,7 +17,7 @@ async function login(page: Page, email: string) {
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
 }
-const openTab = (page: Page) => page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: "Minhas informações" }).click();
+const openTab = (page: Page) => page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: /^(Minhas informações|Eu)$/i }).click(); // "Eu" nas abas de baixo (#418)
 
 // RF-POR-07 (#94): Minhas informações a 360 px e a 1024 px, nos dois temas.
 for (const [width, height] of [
@@ -32,35 +32,39 @@ for (const [width, height] of [
         await page.emulateMedia({ colorScheme: scheme });
         await login(page, "familia@exemplo.com");
         await openTab(page);
-        await expect(page.getByRole("heading", { name: "Dados pessoais" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Dados Pessoais" })).toBeVisible();
         await expect(page.getByRole("heading", { name: "Treinos" })).toBeVisible();
-        await expect(page.getByRole("heading", { name: "Plano e mensalidade" })).toBeVisible();
         await expect(page.getByRole("heading", { name: "Graduação" })).toBeVisible();
-        await expect(page.getByText("Jiu-Jitsu Mensal · R$ 200,00")).toBeVisible();
+        await expect(page.getByText(/Mensal · R\$\s200,00/).first()).toBeVisible();
         expect(await noOverflow(page)).toBe(true);
         expect(await violations(page)).toEqual([]);
 
-        await page.getByRole("button", { name: "Editar contato" }).click();
-        const dialog = page.getByRole("dialog", { name: "Editar contato" });
+        await page.getByRole("button", { name: width < 640 ? "Editar" : "Editar Contato", exact: true }).click();
+        const dialog = page.getByRole("dialog", { name: "Editar Contato" });
         await dialog.getByLabel("Logradouro").fill("Rua das Flores");
         await dialog.getByRole("button", { name: "Salvar" }).click();
         await expect(dialog).toBeHidden();
         await expect(page.getByText(/Rua das Flores, 2/)).toBeVisible();
 
-        await page.getByRole("combobox", { name: "Aluno" }).selectOption(CHILD_TWO);
+        await page.getByRole("group", { name: "Aluno" }).getByRole("button", { name: "Filho Fictício Dois" }).click();
         await expect(page).toHaveURL(new RegExp(`aluno=${CHILD_TWO}`));
-        await expect(page.locator("dd", { hasText: "Filho Fictício Dois" })).toBeVisible();
+        await expect(page.locator(width < 640 ? "span.font-medium" : "dd", { hasText: "Filho Fictício Dois" })).toBeVisible();
 
-        await expect(page.getByText("Não concedido")).toBeVisible();
-        await page.getByRole("button", { name: "Conceder uso de imagem" }).click();
-        await expect(page.getByText(/^Concedido \(versão/)).toBeVisible();
-        await page.getByRole("button", { name: "Revogar uso de imagem" }).click();
-        await expect(page.getByText("Não concedido")).toBeVisible();
+        // Celular: Termos fica atrás da linha do menu.
+        if (width < 640) await page.getByRole("button", { name: "Termos e Uso de Imagem" }).click();
+        await expect(page.getByText("Não Autorizado")).toBeVisible();
+        await page.getByRole("button", { name: "Conceder", exact: true }).click();
+        await expect(page.getByText(/^Autorizado em/)).toBeVisible();
+        await page.getByRole("button", { name: "Revogar", exact: true }).click();
+        const revoke = page.getByRole("dialog", { name: "Revogar Uso de Imagem" });
+        await revoke.getByRole("button", { name: "Revogar", exact: true }).click();
+        await expect(revoke).toBeHidden();
+        await expect(page.getByText("Não Autorizado")).toBeVisible();
 
-        await expect(page.getByRole("link", { name: "Fazer um pedido" })).toHaveAttribute("href", "/portal/pedidos");
-        await expect(page.getByRole("heading", { name: "Minha conta", level: 2 })).toBeVisible();
-        await expect(page.getByRole("button", { name: "Baixar meus dados" })).toBeDisabled();
-        await expect(page.getByRole("button", { name: "Excluir minha conta" })).toBeDisabled();
+        await expect(page.getByRole("link", { name: "Fazer um Pedido" })).toHaveAttribute("href", "/portal/pedidos");
+        if (width >= 640) await expect(page.getByRole("heading", { name: "Conta e Privacidade", level: 2 })).toBeVisible();
+        await expect(page.getByRole("link", { name: "Minha Conta" }).first()).toHaveAttribute("href", "/conta");
+        await expect(page.getByText(/Baixar meus dados|Excluir minha conta/)).toHaveCount(0);
         expect(await noOverflow(page)).toBe(true);
         expect(await violations(page)).toEqual([]);
       });
@@ -69,10 +73,10 @@ for (const [width, height] of [
     test("@critical portal reduzido abre a aba só com dados, contato da unidade, termos e conta", async ({ page }) => {
       await login(page, "reduzido@exemplo.com");
       await openTab(page);
-      await expect(page.getByRole("heading", { name: "Dados pessoais" })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Contato da academia" })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Termos aceitos" })).toBeVisible();
-      for (const name of ["Treinos", "Plano e mensalidade", "Graduação", "Pedidos à academia"]) await expect(page.getByRole("heading", { name })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Dados Pessoais" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Contato da Unidade" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Termos" })).toBeVisible();
+      for (const name of ["Treinos", "Plano e mensalidade", "Graduação", "Últimos Pedidos"]) await expect(page.getByRole("heading", { name })).toHaveCount(0);
       expect(await noOverflow(page)).toBe(true);
     });
   });

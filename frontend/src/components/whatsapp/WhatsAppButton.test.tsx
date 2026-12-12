@@ -5,7 +5,7 @@ import { WhatsAppButton, WhatsAppProvider } from ".";
 describe("WhatsAppButton (RNF-42)", () => {
   it("CA11 RNF-42: link wa.me com mensagem codificada", () => {
     render(<WhatsAppButton phone="(11) 91234-5678" message="Olá, tudo bem?" />);
-    const a = screen.getByRole("link", { name: "Abrir conversa no WhatsApp" });
+    const a = screen.getByRole("link", { name: "Abrir Conversa no WhatsApp" });
     expect(a).toHaveAttribute("href", "https://wa.me/5511912345678?text=Ol%C3%A1%2C%20tudo%20bem%3F");
     expect(a).toHaveAttribute("target", "_blank");
     expect(a).toHaveAttribute("rel", "noopener noreferrer");

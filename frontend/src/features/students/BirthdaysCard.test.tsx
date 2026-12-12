@@ -6,6 +6,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -31,8 +32,11 @@ const noPhone: StudentBirthday = { ...adult, id: "s3", name: "Zeca Sem Fone", co
 function setup(role: Role, birthdays: () => Response | Promise<Response>) {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    // Professor usa a moldura do portal (issue 789).
+    portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role as "COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [{ id: "u1", name: "Centro", shortName: "centro" }] })),
+    http.get("/api/v1/home/administrator", () => HttpResponse.json({ activeStudents: 1, receivedCents: 0, overdueCents: 0, overdueCount: 0, units: [{ id: "u1", name: "Centro" }], lessonsToday: [] })),
     http.get("/api/v1/students/birthdays", birthdays),
   );
   return render(
@@ -60,35 +64,35 @@ describe("cartão Aniversariantes de hoje (RF-ALU-06)", () => {
       `https://wa.me/5521912345678?text=${encodeURIComponent("Parabéns, Ana Souza! A equipe da unidade Centro deseja a você um feliz aniversário!")}`,
     );
     expect(links[1].getAttribute("href")).toBe(
-      `https://wa.me/5521987654321?text=${encodeURIComponent("Olá, Marta Lima! Hoje é aniversário de Pedro Lima. A equipe da unidade Centro deseja a ele(a) um feliz aniversário!")}`,
+      `https://wa.me/5521987654321?text=${encodeURIComponent("Olá, Marta Lima! Hoje é aniversário de Pedro Lima. A equipe da unidade Centro deseja um feliz aniversário a Pedro Lima!")}`,
     );
   });
 
   it("CA8: Professor vê o cartão; Coordenador não", async () => {
     const { unmount } = setup("TEACHER", () => HttpResponse.json([]));
-    expect(await screen.findByRole("heading", { name: "Aniversariantes de hoje" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Aniversariantes de Hoje$/i })).toBeInTheDocument();
     unmount();
     setup("COORDINATOR", () => HttpResponse.json([]));
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("heading", { name: "Aniversariantes de hoje" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Aniversariantes de Hoje$/i })).toBeNull();
   });
 
   it("CA9: erro com Tentar de novo, vazio e sem permissão", async () => {
     const user = userEvent.setup();
     let fail = true;
     const { unmount } = setup("ADMINISTRATOR", () => (fail ? HttpResponse.json({ code: "X" }, { status: 500 }) : HttpResponse.json([])));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
     fail = false;
-    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByText("Ninguém faz aniversário hoje")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Tentar de Novo$/i }));
+    expect(await screen.findByText("Ninguém Faz Aniversário Hoje")).toBeInTheDocument();
     unmount();
     setup("ADMINISTRATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA9: mostra o carregamento enquanto espera", async () => {
     setup("ADMINISTRATOR", () => new Promise<Response>(() => undefined));
-    await waitFor(() => expect(screen.getAllByText("Carregando...").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Carregando…").length).toBeGreaterThan(0));
   });
 
   it.each([

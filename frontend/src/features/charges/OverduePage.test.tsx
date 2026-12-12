@@ -8,7 +8,7 @@ import { SessionProvider, type SessionView } from "@/features/auth/SessionProvid
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
-import { setDevicePrefersDark } from "@/test/device";
+import { setDeviceNarrow } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { OverdueCharge } from "./types";
 
@@ -22,6 +22,7 @@ const line = (over: Partial<OverdueCharge> = {}): OverdueCharge => ({
   id: "c1",
   student: { id: "s1", name: "Ana Souza", photoUrl: null },
   unit: { id: "u1", name: "Centro" },
+  modality: { id: "m1", name: "Muay Thai" },
   type: "MONTHLY",
   referenceMonth: "2026-03-01",
   description: null,
@@ -35,7 +36,7 @@ const line = (over: Partial<OverdueCharge> = {}): OverdueCharge => ({
 });
 const two = [
   line(),
-  line({ id: "c2", student: { id: "s2", name: "João Pereira", photoUrl: null }, type: "ONE_OFF", referenceMonth: null, description: "Kimono", amountCents: 9000, daysLate: 5, daysToBlock: null, lastReminder: { at: "2026-03-10T15:00:00Z", channel: "EMAIL" }, payer: { name: "João Pereira", phone: null } }),
+  line({ id: "c2", student: { id: "s2", name: "João Pereira", photoUrl: null }, type: "ONE_OFF", referenceMonth: null, description: "Kimono", amountCents: 9000, daysLate: 5, daysToBlock: null, modality: null, lastReminder: { at: "2026-03-10T15:00:00Z", channel: "EMAIL", status: "SENT", reason: null }, payer: { name: "João Pereira", phone: null } }),
 ];
 
 let calls: URLSearchParams[];
@@ -55,7 +56,7 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, what
     http.get("/api/v1/charges/overdue", ({ request }) => {
       const p = new URL(request.url).searchParams;
       calls.push(p);
-      return list ? list(p) : HttpResponse.json({ items: two, page: 1, size: 25, total: 2 });
+      return list ? list(p) : HttpResponse.json({ items: two, page: 1, size: 25, total: 2, totalCents: 21000 });
     }),
     http.post("/api/v1/charges/reminders", async ({ request }) => {
       const body = (await request.json()) as { chargeIds: string[] };
@@ -77,27 +78,107 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, what
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Cobranças em atraso", level: 1 });
+const ready = () => screen.findByRole("heading", { name: "Em Atraso", level: 1 });
 const tableRow = (name: string) => screen.getAllByText(name).map((e) => e.closest("tr")).find(Boolean)!;
 
 describe("OverduePage (RF-COB-06)", () => {
-  it("CA25: mostra aluno, unidade, referência, vencimento, valor, dias de atraso, último lembrete e dias até o bloqueio; pede dias de atraso decrescente", async () => {
+  it("CA1, CA3: sem subtítulo; cada linha traz aluno, atraso, valor, último lembrete e bloqueio; pede dias de atraso decrescente", async () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
+    expect(screen.queryByText(/2 cobranças · R$/)).toBeNull();
     const a = tableRow("Ana Souza");
-    expect(within(a).getByText("Centro")).toBeInTheDocument();
-    expect(within(a).getByText("Mensalidade · 03/2026")).toBeInTheDocument();
-    expect(within(a).getByText("05/03/2026")).toBeInTheDocument();
+    expect(within(a).getByText("Muay Thai · Centro")).toBeInTheDocument();
     expect(within(a).getByText(/120,00/)).toBeInTheDocument();
     expect(within(a).getByText("12 dias")).toBeInTheDocument();
-    expect(within(a).getByText("Nunca")).toBeInTheDocument();
-    expect(within(a).getByText("18 dias")).toBeInTheDocument();
+    expect(within(a).getByText("—")).toBeInTheDocument();
+    expect(within(a).getByText("em 18 dias")).toBeInTheDocument();
     const b = tableRow("João Pereira");
-    expect(within(b).getByText("Kimono")).toBeInTheDocument();
-    expect(within(b).getByText("10/03/2026 · E-mail")).toBeInTheDocument();
+    expect(within(b).getByText("Kimono · Centro")).toBeInTheDocument();
+    expect(within(b).getByText("10/03 · e-mail")).toBeInTheDocument();
     expect(within(b).getByText("—")).toBeInTheDocument();
     expect(calls.at(-1)!.get("sort")).toBe("daysLate,desc");
+  });
+
+  it("CA3: bloqueio em 0 dia, em até 5 dias e depois; último lembrete de hoje e com e-mail com problema", async () => {
+    const now = new Date().toISOString();
+    setup(() =>
+      HttpResponse.json({
+        items: [
+          line({ id: "b0", student: { id: "x0", name: "Gabriel Rocha", photoUrl: null }, daysToBlock: 0, lastReminder: { at: now, channel: "EMAIL", status: "SENT", reason: null } }),
+          line({ id: "b2", student: { id: "x2", name: "Bruno Carvalho", photoUrl: null }, daysToBlock: 2, lastReminder: { at: "2026-09-28T15:00:00Z", channel: "EMAIL", status: "SKIPPED", reason: "EMAIL_PROBLEM" } }),
+        ],
+        page: 1,
+        size: 25,
+        total: 2,
+        totalCents: 24000,
+      }),
+    );
+    await ready();
+    await screen.findAllByText("Gabriel Rocha");
+    const g = tableRow("Gabriel Rocha");
+    expect(within(g).getByText("Bloqueada")).toBeInTheDocument();
+    expect(within(g).getByText("hoje · e-mail")).toBeInTheDocument();
+    const c = tableRow("Bruno Carvalho");
+    expect(within(c).getByText("Bloqueia em 2 dias")).toBeInTheDocument();
+    expect(within(c).getByText("28/09 · e-mail com problema")).toBeInTheDocument();
+  });
+
+  it("CA2, CA5: o aviso tem o link Configurar; a mensagem pronta é a da primeira cobrança e troca ao clicar noutra linha; sem Editar texto", async () => {
+    const user = userEvent.setup();
+    setup();
+    await ready();
+    await screen.findAllByText("Ana Souza");
+    expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", "/configuracoes/unidades"); // "Todas as Unidades"
+    const panel = screen.getByRole("region", { name: "Mensagem Pronta do Lembrete" });
+    expect(within(panel).getByText(/Carla Souza/)).toBeInTheDocument();
+    await user.click(within(tableRow("João Pereira")).getByText("Kimono · Centro"));
+    expect(within(panel).getByText(/João Pereira/)).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /Editar texto/ })).toBeNull();
+  });
+
+  it.each([
+    ["uma unidade escolhida no topo", ["u1", "u2"], "u2", "/configuracoes/unidades/u2?aba=reminders"],
+    ["uma só ao alcance", ["u1"], null, "/configuracoes/unidades/u1?aba=reminders"],
+    ["\"Todas as unidades\" com duas", ["u1", "u2"], "all", "/configuracoes/unidades"],
+  ])("#748 CA6: Configurar com %s", async (_n, ids, chosen, href) => {
+    localStorage.clear();
+    if (chosen) localStorage.setItem("ctcore.unitScope.l1", chosen);
+    setup();
+    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: ids.map((id) => ({ id, name: id, shortName: id })) })));
+    await ready();
+    await screen.findAllByText("Ana Souza");
+    await waitFor(() => expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", href));
+    localStorage.clear();
+  });
+
+  it("CA4: Registrar abre o registro de pagamento; na cobrança bloqueada a linha traz Renegociar no lugar", async () => {
+    const user = userEvent.setup();
+    setup(() =>
+      HttpResponse.json({ items: [line(), line({ id: "c3", student: { id: "s3", name: "Gabriel Rocha", photoUrl: null }, daysToBlock: 0 })], page: 1, size: 25, total: 2, totalCents: 24000 }),
+    );
+    await ready();
+    await screen.findAllByText("Ana Souza");
+    expect(within(tableRow("Gabriel Rocha")).queryByRole("button", { name: /Registrar/ })).toBeNull();
+    expect(within(tableRow("Ana Souza")).queryByRole("button", { name: /Renegociar/ })).toBeNull();
+    await user.click(within(tableRow("Ana Souza")).getByRole("button", { name: "Registrar pagamento de Ana Souza" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(within(tableRow("Gabriel Rocha")).getByRole("button", { name: "Renegociar cobrança de Gabriel Rocha" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("CA4: clicar dentro da janela de Registrar não escolhe a mensagem da linha", async () => {
+    const user = userEvent.setup();
+    setup();
+    await ready();
+    await screen.findAllByText("Ana Souza");
+    const panel = screen.getByRole("region", { name: "Mensagem Pronta do Lembrete" });
+    await user.click(within(tableRow("João Pereira")).getByRole("button", { name: /Registrar pagamento de João Pereira/ }));
+    await user.click(await screen.findByRole("dialog"));
+    expect(within(panel).getByText(/Carla Souza/)).toBeInTheDocument();
+    expect(within(panel).queryByText(/João Pereira/)).toBeNull();
   });
 
   it("CA26: sem seleção o botão fica desabilitado; seleciona 2, envia, mostra o resultado de cada uma e recarrega a lista", async () => {
@@ -105,7 +186,7 @@ describe("OverduePage (RF-COB-06)", () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
-    const send = screen.getByRole("button", { name: "Enviar lembrete" });
+    const send = screen.getByRole("button", { name: "Enviar Lembrete" });
     expect(send).toBeDisabled();
     const table = screen.getAllByRole("table")[0];
     await user.click(within(table).getByRole("checkbox", { name: "Selecionar Ana Souza" }));
@@ -113,12 +194,12 @@ describe("OverduePage (RF-COB-06)", () => {
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
     const before = calls.length;
     await user.click(send);
-    const dialog = await screen.findByRole("dialog", { name: "Enviar lembrete" });
+    const dialog = await screen.findByRole("dialog", { name: "Enviar Lembrete" });
     expect(within(dialog).getByText(/das 2 cobranças selecionadas/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Enviar" }));
     expect(await within(dialog).findByText("Ana Souza · Mensalidade · 03/2026")).toBeInTheDocument();
     expect(within(dialog).getByText("Enviado")).toBeInTheDocument();
-    expect(within(dialog).getByText("Sem e-mail")).toBeInTheDocument();
+    expect(within(dialog).getByText("Sem E-mail")).toBeInTheDocument();
     expect(posts).toEqual([{ chargeIds: ["c1", "c2"] }]);
     await user.click(within(dialog).getAllByRole("button", { name: "Fechar" })[0]);
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
@@ -130,15 +211,15 @@ describe("OverduePage (RF-COB-06)", () => {
     setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : two, page: Number(p.get("page")), size: 25, total: 30 }));
     await ready();
     await screen.findAllByText("Ana Souza");
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar todas da página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Próxima página" }));
+    await user.click(screen.getByRole("button", { name: "Próxima Página" }));
     await screen.findAllByText("Zeca Lima");
-    expect(screen.getByRole("checkbox", { name: "Selecionar todas da página" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" })).not.toBeChecked();
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar todas da página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
     expect(screen.getByText("3 selecionadas")).toBeInTheDocument();
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar todas da página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
   });
 
@@ -148,66 +229,59 @@ describe("OverduePage (RF-COB-06)", () => {
     setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : many, page: Number(p.get("page")), size: 100, total: 101 }), true, "/cobrancas/atrasados?tamanho=100");
     await ready();
     await screen.findAllByText("Aluno 0");
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar todas da página" }));
-    expect(screen.getByRole("button", { name: "Enviar lembrete" })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: "Próxima página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
+    expect(screen.getByRole("button", { name: "Enviar Lembrete" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Próxima Página" }));
     await screen.findAllByText("Zeca Lima");
     await user.click(screen.getAllByRole("checkbox", { name: "Selecionar Zeca Lima" })[0]);
     expect(screen.getByRole("alert")).toHaveTextContent("no máximo 100");
-    expect(screen.getByRole("button", { name: "Enviar lembrete" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Enviar Lembrete" })).toBeDisabled();
   });
 
   it("CA27: o WhatsApp abre wa.me com a mensagem pronta; sem telefone ou com o WhatsApp desligado o botão não aparece", async () => {
     const { unmount } = setup();
     await ready();
     await screen.findAllByText("Ana Souza");
-    const links = within(tableRow("Ana Souza")).getAllByRole("link", { name: "Abrir conversa no WhatsApp" });
+    const links = within(tableRow("Ana Souza")).getAllByRole("link", { name: "Lembrete de Ana Souza por WhatsApp" });
     const url = new URL(links[0].getAttribute("href")!);
     expect(url.origin + url.pathname).toBe("https://wa.me/5521900000011");
     const text = url.searchParams.get("text")!;
     for (const part of ["Carla Souza", "Centro", "Ana Souza", "120,00", "05/03/2026"]) expect(text).toContain(part);
-    expect(within(tableRow("João Pereira")).queryByRole("link", { name: "Abrir conversa no WhatsApp" })).toBeNull();
+    expect(within(tableRow("João Pereira")).queryByRole("link", { name: /por WhatsApp/ })).toBeNull();
     unmount();
     setup(undefined, false);
     await screen.findAllByText("Ana Souza");
-    expect(screen.queryByRole("link", { name: "Abrir conversa no WhatsApp" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /por WhatsApp/ })).toBeNull();
   });
 
   it("CA29: erro com tentar de novo e depois lista vazia", async () => {
     const user = userEvent.setup();
     let mode: "error" | "ok" = "error";
     setup(() => (mode === "error" ? HttpResponse.json({ code: "X", message: "m", fields: [], traceId: "t" }, { status: 500 }) : HttpResponse.json({ items: [], page: 1, size: 25, total: 0 })));
-    expect(screen.getByText("Carregando...")).toBeInTheDocument();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    expect(screen.getByText("Carregando…")).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     mode = "ok";
     await user.click(retry);
-    expect(await screen.findByText("Nada por aqui ainda")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma Cobrança em Atraso")).toBeInTheDocument();
   });
 
   it("CA29: 403 do servidor mostra sem permissão", async () => {
     setup(() => HttpResponse.json({ code: "FORBIDDEN", message: "m", fields: [], traceId: "t" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
-  });
-
-  it("CA29: o filtro de unidade vira unitId na consulta", async () => {
-    const user = userEvent.setup();
-    setup();
-    await ready();
-    await screen.findAllByText("Ana Souza");
-    await user.selectOptions(screen.getByLabelText("Unidade"), "u2");
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA29: a 360 px as linhas viram cartões e o axe não acusa violação nos dois temas", async () => {
     for (const dark of [false, true]) {
-      setDevicePrefersDark(dark);
+      setDeviceNarrow(true, dark);
       window.innerWidth = 360;
       const { container, unmount } = setup();
       await ready();
       await screen.findAllByText("Ana Souza");
       const cards = screen.getAllByRole("listitem").filter((li) => li.className.includes("rounded-md border p-3"));
       expect(cards).toHaveLength(2);
+      expect(container.querySelector("table")).toBeNull();
       expect(within(cards[0]).getByText("12 dias")).toBeInTheDocument();
+      expect(within(cards[0]).getByRole("link", { name: "Lembrete de Ana Souza por WhatsApp" })).toBeInTheDocument();
       expect(await axeViolations(container)).toEqual([]);
       unmount();
     }

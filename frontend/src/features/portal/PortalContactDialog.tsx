@@ -1,9 +1,12 @@
+import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useState } from "react";
+import { Select } from "@/components/ui/field";
 import { useTranslation } from "react-i18next";
 import { PhoneField } from "@/components/fields/fields";
 import { formatCep, isValidPhone, onlyDigits } from "@/components/fields/masks";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
 import { savePortalContact, type InfoPersonal } from "./usePortalInfo";
@@ -14,6 +17,7 @@ type Errors = Record<string, string>;
 // RN-ALU-11, RN-ALU-03: só telefone, endereço e contato de emergência; as mesmas regras do cadastro, conferidas de novo no servidor (422 por campo).
 export function PortalContactDialog({ studentId, personal, onClose, onSaved }: { studentId: string; personal: InfoPersonal; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const k = "portalInfo.contact.";
   const { address: a, emergency: e } = personal;
   const [phone, setPhone] = useState(onlyDigits(personal.phone ?? ""));
@@ -27,10 +31,10 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
   const [emergencyName, setEmergencyName] = useState(e.name ?? "");
   const [emergencyRelationship, setEmergencyRelationship] = useState(e.relationship ?? "");
   const [emergencyPhone, setEmergencyPhone] = useState(onlyDigits(e.phone ?? ""));
-  const [errors, setErrors] = useState<Errors>({});
+  const [serverErrors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
-  async function submit() {
+  function validate(): Errors {
     const found: Errors = {};
     const need = (field: string, value: string) => !value.trim() && (found[field] = t(`${k}required`));
     need("street", street);
@@ -43,8 +47,17 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
     if (emergencyPhone && !isValidPhone(emergencyPhone)) found.emergencyPhone = t("fields.phoneInvalid");
     const filled = [emergencyName.trim(), emergencyRelationship.trim(), emergencyPhone].filter(Boolean).length;
     if (filled > 0 && filled < 3) found.emergencyName = t(`${k}emergencyAll`);
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    return found;
+  }
+
+  // Erro de campo só depois de tentar enviar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Errors = { ...serverErrors, ...form.visible };
+
+  async function submit() {
+    setErrors({});
+    const invalid = form.touchAll();
+    if (invalid) return;
     setBusy(true);
     try {
       await savePortalContact(studentId, {
@@ -60,6 +73,7 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
         emergencyRelationship: emergencyRelationship.trim() || null,
         emergencyPhone: emergencyPhone || null,
       });
+      toast.success(t(`${k}saved`));
       onSaved();
       onClose();
     } catch (err) {
@@ -72,10 +86,27 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
   }
 
   return (
-    <Modal open onOpenChange={(open) => !open && !busy && onClose()} title={t(`${k}title`)} className="max-h-[90vh] overflow-y-auto">
+    <Modal
+      open
+      onOpenChange={(open) => !open && !busy && onClose()}
+      title={t(`${k}title`)}
+      size="md"
+      fullOnMobile
+      footer={
+        <>
+          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+            {t(`${k}cancel`)}
+          </Button>
+          <Button type="submit" form="portal-contact-form" loading={busy}>
+            {t(`${k}save`)}
+          </Button>
+        </>
+      }
+    >
       <form
+        id="portal-contact-form"
         noValidate
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         aria-busy={busy}
         onSubmit={(ev) => {
           ev.preventDefault();
@@ -83,59 +114,57 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
         }}
       >
         {errors.form && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-danger-foreground">
             {errors.form}
           </p>
         )}
         <div>
           <PhoneField label={t(`${k}phone`)} initial={phone} onChange={setPhone} autoComplete="tel" />
           {errors.phone && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-sm text-danger-foreground">
               {errors.phone}
             </p>
           )}
         </div>
         <Text label={t(`${k}postalCode`)} value={postalCode} onChange={(v) => setPostalCode(formatCep(v))} error={errors.postalCode} inputMode="numeric" autoComplete="postal-code" />
-        <Text label={t(`${k}street`)} value={street} onChange={setStreet} error={errors.street} autoComplete="address-line1" />
-        <Text label={t(`${k}number`)} value={number} onChange={setNumber} error={errors.number} />
-        <Text label={t(`${k}complement`)} value={complement} onChange={setComplement} error={errors.complement} />
-        <Text label={t(`${k}district`)} value={district} onChange={setDistrict} error={errors.district} />
-        <Text label={t(`${k}city`)} value={city} onChange={setCity} error={errors.city} />
-        <div>
-          <label htmlFor="pc-state" className="block text-sm font-medium">
-            {t(`${k}state`)}
-          </label>
-          <select id="pc-state" className="min-h-11 w-full rounded-md border bg-background px-2" value={state} aria-invalid={!!errors.state || undefined} onChange={(ev) => setState(ev.target.value)}>
-            <option value="">{t(`${k}stateChoose`)}</option>
-            {STATES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-          {errors.state && <p className="text-sm text-destructive">{errors.state}</p>}
-        </div>
         <fieldset className="flex flex-col gap-3">
-          <legend className="text-sm font-semibold">{t(`${k}emergency`)}</legend>
+          <legend className="text-sm font-medium">{t(`${k}address`)}</legend>
+          <Text label={t(`${k}street`)} value={street} onChange={setStreet} error={errors.street} autoComplete="address-line1" />
+          <div className="grid grid-cols-2 gap-3">
+            <Text label={t(`${k}number`)} value={number} onChange={setNumber} error={errors.number} />
+            <Text label={t(`${k}district`)} value={district} onChange={setDistrict} error={errors.district} />
+            <Text label={t(`${k}city`)} value={city} onChange={setCity} error={errors.city} />
+            <div>
+              <label htmlFor="pc-state" className="block text-sm font-medium">
+                {t(`${k}state`)}
+              </label>
+              <Select id="pc-state" value={state} aria-invalid={!!errors.state || undefined} onChange={(ev) => setState(ev.target.value)}>
+                <option value="">{t(`${k}stateChoose`)}</option>
+                {STATES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+              {errors.state && <p className="text-sm text-danger-foreground">{errors.state}</p>}
+            </div>
+          </div>
+        </fieldset>
+        <Text label={t(`${k}complement`)} value={complement} onChange={setComplement} error={errors.complement} />
+        <fieldset className="flex flex-col gap-3">
+          <legend className="text-sm font-medium">{t(`${k}emergency`)}</legend>
           <Text label={t(`${k}emergencyName`)} value={emergencyName} onChange={setEmergencyName} error={errors.emergencyName} />
           <Text label={t(`${k}emergencyRelationship`)} value={emergencyRelationship} onChange={setEmergencyRelationship} error={errors.emergencyRelationship} />
           <div>
             <PhoneField label={t(`${k}emergencyPhone`)} initial={emergencyPhone} onChange={setEmergencyPhone} />
             {errors.emergencyPhone && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-danger-foreground">
                 {errors.emergencyPhone}
               </p>
             )}
           </div>
         </fieldset>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={onClose}>
-            {t(`${k}cancel`)}
-          </Button>
-          <Button type="submit" className="min-h-11" disabled={busy}>
-            {busy ? t(`${k}saving`) : t(`${k}save`)}
-          </Button>
-        </div>
+        <p className="text-xs text-muted-foreground">{t(`${k}note`)}</p>
       </form>
     </Modal>
   );

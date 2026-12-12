@@ -2,6 +2,7 @@ package br.com.ctcore.student;
 
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.organization.OrganizationProfile;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,7 +14,10 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class PortalShell {
-    public record View(OrganizationProfile.Brand organization, boolean reduced, int unreadAnnouncements) {}
+    public record View(OrganizationProfile.Brand organization, boolean reduced, int unreadAnnouncements, Unit unit) {}
+
+    /** Unidade do rodapé (dado público da academia); campos nulos quando não cadastrados. */
+    public record Unit(String name, String address, String whatsapp, String email) {}
 
     /** Alunos ligados à conta (:acc) na organização (:org); alias {@code s}. Mesma ligação de {@link PortalStudents#cards}. */
     private static final String LINKED = "s.organization_id = :org and (s.account_id = :acc or exists (select 1 from student_guardian sg join guardian g "
@@ -49,8 +53,10 @@ public class PortalShell {
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
     private final OrganizationProfile organization;
+    private final Notifications notifications;
 
-    public PortalShell(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, OrganizationProfile organization) {
+    public PortalShell(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, OrganizationProfile organization, Notifications notifications) {
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.organization = organization;
@@ -62,8 +68,24 @@ public class PortalShell {
         return transactions.execute(() -> {
             boolean reduced = isReduced(who);
             int unread = reduced ? 0 : jdbc.sql("select count(*) " + UNREAD_FROM).param("org", who.organizationId()).param("acc", who.accountId()).query(Integer.class).single();
-            return new View(brand, reduced, unread);
+            return new View(brand, reduced, unread, unit(who, reduced));
         });
+    }
+
+    /** #789: moldura do Professor: marca da organização e contador de notificações não lidas do vínculo; sem portal reduzido nem unidade. */
+    public View teacherView(AccountPrincipal who) {
+        return new View(organization.brand(who), false, (int) notifications.unreadCount(who, null), null);
+    }
+
+    // Reduzido: unidade de cadastro do primeiro aluno ligado (a do contato de Minhas informações). Completo: unidade da primeira modalidade ativa.
+    // Ordem estável; dentro de uma transação da organização.
+    private Unit unit(AccountPrincipal who, boolean reduced) {
+        String sql = reduced
+                ? "select u.name, u.address, u.whatsapp, u.email from student s join unit u on u.organization_id = s.organization_id and u.id = s.registered_unit_id where " + LINKED + " order by s.name, s.id limit 1"
+                : "select u.name, u.address, u.whatsapp, u.email from student s join enrollment_modality em on em.organization_id = s.organization_id and em.student_id = s.id "
+                + "and em.status = 'ACTIVE' join unit u on u.organization_id = em.organization_id and u.id = em.unit_id where " + LINKED + " order by s.name, em.id limit 1";
+        return jdbc.sql(sql).param("org", who.organizationId()).param("acc", who.accountId())
+                .query((rs, n) -> new Unit(rs.getString("name"), rs.getString("address"), rs.getString("whatsapp"), rs.getString("email"))).optional().orElse(null);
     }
 
     /** RN-POR-08: a conta tem aluno matriculado e nenhum aluno ligado tem modalidade ativa. */

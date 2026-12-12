@@ -1,88 +1,102 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import type { TFunction } from "i18next";
 import type { Column } from "@/components/query/DataTable";
-import { QueryPage } from "@/components/query/QueryPage";
+import { ListPage } from "@/components/query/ListPage";
+import type { Query } from "@/components/query/QueryPage";
+import { useBelowSm } from "@/components/query/useBelowSm";
+import { Person } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { StudentCell } from "@/features/charges/ChargeCards";
-import { ManagementLayout } from "@/features/permissions/ManagementLayout";
-import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
+import { PageHeader } from "@/components/ui/page-header";
+import { SupportLink } from "@/features/auth/SupportContact";
+import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { formatCurrency } from "@/lib/format";
+import { groupProofs, type ProofGroup } from "./groupProofs";
 import { ConfirmProofDialog, RefuseProofDialog } from "./ProofDialogs";
-import { ProofImage } from "./ProofImage";
-import type { PaymentProof } from "./types";
-import { fetchPaymentProofs } from "./usePaymentProofs";
-
-type Decision = { proof: PaymentProof; mode: "confirm" | "refuse" };
-
-const student = (p: PaymentProof) => ({ student: { id: p.studentId, name: p.studentName, photoUrl: p.studentPhotoUrl } });
-
-function Actions({ p, onDecide }: { p: PaymentProof; onDecide: (d: Decision) => void }) {
-  const { t } = useTranslation();
-  return (
-    <span className="flex flex-wrap gap-2">
-      <Button className="min-h-11" aria-label={t("paymentProofs.actions.confirmFor", { student: p.studentName })} onClick={() => onDecide({ proof: p, mode: "confirm" })}>
-        {t("paymentProofs.actions.confirm")}
-      </Button>
-      <Button variant="outline" className="min-h-11" aria-label={t("paymentProofs.actions.refuseFor", { student: p.studentName })} onClick={() => onDecide({ proof: p, mode: "refuse" })}>
-        {t("paymentProofs.actions.refuse")}
-      </Button>
-    </span>
-  );
-}
-
-const columns = (t: TFunction, onDecide: (d: Decision) => void): Column<PaymentProof>[] => [
-  { key: "proof", label: t("paymentProofs.columns.proof"), render: (p) => <ProofImage proof={p} /> },
-  { key: "student", label: t("paymentProofs.columns.student"), render: (p) => <StudentCell row={student(p)} /> },
-  { key: "unit", label: t("paymentProofs.columns.unit"), render: (p) => p.unit },
-  { key: "reference", label: t("paymentProofs.columns.reference"), render: (p) => <span className="break-words">{p.reference}</span> },
-  { key: "amount", label: t("paymentProofs.columns.amount"), render: (p) => formatCurrency(p.amountCents) },
-  { key: "dueOn", label: t("paymentProofs.columns.dueOn"), render: (p) => formatDate(p.dueOn) },
-  { key: "sentAt", label: t("paymentProofs.columns.sentAt"), render: (p) => formatDateTime(p.sentAt) },
-  { key: "actions", label: t("paymentProofs.columns.actions"), render: (p) => <Actions p={p} onDecide={onDecide} /> },
-];
+import { ProofFeatured } from "./ProofFeatured";
+import { ProofCard, useSentDay, type Decision } from "./ProofRows";
+import { ProofReviewDialog } from "./ProofReviewDialog";
+import { fetchPendingProofs } from "./usePaymentProofs";
 
 function Content() {
   const { t } = useTranslation();
-  const [decision, setDecision] = useState<Decision>();
+  const narrow = useBelowSm();
+  const day = useSentDay();
+  const scope = useUnitScope();
+  const { unitId } = useSelectedUnit();
   const [version, setVersion] = useState(0);
+  const [featured, setFeatured] = useState<ProofGroup>();
+  const [decision, setDecision] = useState<Decision>();
+  const [reviewing, setReviewing] = useState<ProofGroup>();
+  const reload = () => setVersion((n) => n + 1);
+  const handlers = { onDecide: setDecision, onReview: setReviewing };
+
+  // A fila é pequena (até 100 comprovantes); o servidor devolve tudo e a página é fatiada aqui, agrupando o comprovante de várias cobranças (D7).
+  // No computador o primeiro da fila vai em destaque e o resto na tabela; no celular todos viram cartões.
+  const fetchPage = useCallback(
+    async (q: Query) => {
+      void version;
+      const groups = groupProofs(await fetchPendingProofs(unitId));
+      const top = narrow ? undefined : groups[0];
+      setFeatured(top);
+      const rows = narrow ? groups : groups.slice(1);
+      return { rows: rows.slice((q.pagina - 1) * q.tamanho, q.pagina * q.tamanho), total: rows.length };
+    },
+    [version, unitId, narrow],
+  );
+
+  const columns: Column<ProofGroup>[] = [
+    { key: "student", label: t("paymentProofs.columns.student"), render: (g) => <Person name={g.studentName} size="sm" /> },
+    { key: "reference", label: t("paymentProofs.columns.reference"), render: (g) => <span className="break-words">{g.label}</span> },
+    { key: "amount", label: t("paymentProofs.columns.amount"), numeric: true, render: (g) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(g.totalCents)}</span> },
+    { key: "sentAt", label: t("paymentProofs.columns.sentAt"), render: (g) => day(g.sentAt) },
+    {
+      key: "actions",
+      label: t("paymentProofs.columns.actions"),
+      hideLabel: true,
+      render: (g) => (
+        <span className="flex justify-end">
+          <Button variant="outline" className="min-h-11" aria-label={t("paymentProofs.actions.reviewFor", { student: g.studentName })} onClick={() => setReviewing(g)}>
+            {t("paymentProofs.actions.review")}
+          </Button>
+        </span>
+      ),
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t("paymentProofs.title")}</h1>
-      <p className="text-muted-foreground">{t("paymentProofs.intro")}</p>
-      <div>
-        <Button asChild variant="outline" className="min-h-11">
-          <Link to="/cobrancas">{t("paymentProofs.back")}</Link>
-        </Button>
-      </div>
-      <QueryPage
-        key={version}
-        search={false}
-        columns={columns(t, setDecision)}
-        fetchPage={fetchPaymentProofs}
-        rowKey={(p) => p.id}
-        texts={{ emptyTitle: t("paymentProofs.emptyTitle"), emptyText: t("paymentProofs.emptyText") }}
-        cards={(p) => (
-          <div className="flex flex-col gap-2 text-sm">
-            <StudentCell row={student(p)} />
-            <ProofImage proof={p} />
-            <p className="break-words">{t("paymentProofs.cardLine", { unit: p.unit, reference: p.reference })}</p>
-            <p>{t("paymentProofs.cardDates", { amount: formatCurrency(p.amountCents), dueOn: formatDate(p.dueOn), sentAt: formatDateTime(p.sentAt) })}</p>
-            <Actions p={p} onDecide={setDecision} />
-          </div>
-        )}
-      />
-      {decision?.mode === "confirm" && <ConfirmProofDialog proof={decision.proof} onClose={() => setDecision(undefined)} onDone={() => setVersion((n) => n + 1)} />}
-      {decision?.mode === "refuse" && <RefuseProofDialog proof={decision.proof} onClose={() => setDecision(undefined)} onDone={() => setVersion((n) => n + 1)} />}
+      <PageHeader title={t("paymentProofs.title")} />
+      {!narrow && <p className="text-muted-foreground">{t("paymentProofs.intro")}</p>}
+      {featured && <ProofFeatured group={featured} {...handlers} />}
+      {scope.status !== "loading" && (
+        <ListPage
+          search={false}
+          header={() =>
+            featured ? (
+              <h2 id="proofs-waiting" className="font-heading text-2xl font-semibold uppercase">
+                {t("paymentProofs.waiting")}
+              </h2>
+            ) : null
+          }
+          columns={columns}
+          cards={(g) => <ProofCard group={g} {...handlers} />}
+          fetchPage={fetchPage}
+          rowKey={(g) => g.key}
+          onRowClick={setReviewing}
+          errorTitle={t("charges.errorTitle")}
+          errorText={t("charges.errorText")}
+          errorSecondary={<SupportLink />}
+          texts={{ emptyTitle: featured ? t("paymentProofs.noOthers") : t("paymentProofs.emptyTitle"), emptyText: featured ? undefined : t("paymentProofs.emptyText") }}
+        />
+      )}
+      {decision?.mode === "confirm" && <ConfirmProofDialog proof={decision.proof} onClose={() => setDecision(undefined)} onDone={reload} />}
+      {decision?.mode === "refuse" && <RefuseProofDialog proof={decision.proof} onClose={() => setDecision(undefined)} onDone={reload} />}
+      {reviewing && <ProofReviewDialog group={reviewing} onClose={() => setReviewing(undefined)} onDone={reload} />}
     </div>
   );
 }
 
-// RF-COB-05: comprovantes de Pix na chave em conferência; a barreira de dados é o servidor (403 vira "sem permissão" na própria lista).
+// RF-COB-05: comprovantes de Pix na chave em conferência; a barreira de dados é o servidor (403 vira "sem permissão" na própria tela).
 export function PaymentProofsPage() {
-  return (
-    <ManagementLayout activeId="collections">
-      <Content />
-    </ManagementLayout>
-  );
+  return <Content />;
 }

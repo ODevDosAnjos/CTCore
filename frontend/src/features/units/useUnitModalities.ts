@@ -6,6 +6,9 @@ export interface UnitModality {
   id: string;
   name: string;
   offered: boolean;
+  classCount: number;
+  planCount: number;
+  graduationEnabled: boolean;
 }
 interface Listing {
   canManage: boolean;

@@ -56,6 +56,22 @@ class LogoImageTest {
     }
 
     @Test
+    @DisplayName("#627 CA7 / CA8: foto da unidade aceita 4:3 de 800 a 4000 px nos três formatos; outra proporção ou largura é recusada")
+    void photo() throws Exception {
+        assertThat(LogoImage.photo(image("jpg", 1200, 900)).extension()).isEqualTo("jpg");
+        assertThat(LogoImage.photo(image("png", 800, 600)).extension()).isEqualTo("png");
+        assertThat(LogoImage.photo(webp("X", 4000, 3000)).extension()).isEqualTo("webp");
+        assertThatThrownBy(() -> LogoImage.photo(image("jpg", 1000, 1000))).hasMessageContaining("4:3");
+        assertThatThrownBy(() -> LogoImage.photo(image("jpg", 1200, 901))).hasMessageContaining("4:3");
+        assertThatThrownBy(() -> LogoImage.photo(image("jpg", 600, 450))).hasMessageContaining("800");
+        assertThatThrownBy(() -> LogoImage.photo(webp("X", 4004, 3003))).hasMessageContaining("4000");
+        byte[] jpg = image("jpg", 1200, 900);
+        assertThatThrownBy(() -> LogoImage.photo(Arrays.copyOf(jpg, jpg.length / 2))).hasMessageContaining("corrompida");
+        assertThatThrownBy(() -> LogoImage.photo("%PDF-1.4".getBytes(StandardCharsets.US_ASCII))).hasMessageContaining("PNG");
+        assertThat(LogoImage.parse(image("png", 512, 512)).extension()).isEqualTo("png");
+    }
+
+    @Test
     @DisplayName("CA9: texto com nome .png, GIF, vazio, acima de 5 MB e arquivo cortado são recusados")
     void notAnImage() throws Exception {
         assertThatThrownBy(() -> LogoImage.parse("hello".getBytes(StandardCharsets.UTF_8))).isInstanceOf(IllegalArgumentException.class);

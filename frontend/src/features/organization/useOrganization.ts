@@ -2,19 +2,44 @@ import { useEffect, useState } from "react";
 import type { LastChangeValue } from "@/components/LastChange";
 import { api, ApiError } from "@/lib/api";
 
+export type CrossUnitTraining = "plan" | "allowed" | "denied";
+// RF-ORG-01 / RN-ORG-13: as quatro regras da organização (OrganizationRules do OpenAPI).
+export interface OrganizationRules {
+  deactivationDays: number;
+  formerStudentRetentionMonths: number;
+  trialRetentionMonths: number;
+  crossUnitTraining: CrossUnitTraining;
+}
+export interface Coordinator {
+  name: string | null;
+  email: string;
+  twoFactorEnabled: boolean;
+}
+
 // Espelha OrganizationView do OpenAPI (docs/openapi.yaml). `logoUrl` é a URL temporária assinada.
 export interface OrganizationView {
   name: string;
-  color: string | null;
   holderDocument: string | null;
+  holderName: string | null;
   logoUrl: string | null;
+  website: string | null;
+  instagram: string | null;
+  facebook: string | null;
+  youtube: string | null;
   version: number;
   lastChange: LastChangeValue | null;
+  rules: OrganizationRules;
+  coordinator: Coordinator | null;
 }
 export interface OrganizationUpdate {
   name: string;
-  color: string | null;
   holderDocument: string | null;
+  holderName: string | null;
+  website?: string | null;
+  instagram?: string | null;
+  facebook?: string | null;
+  youtube?: string | null;
+  rules?: OrganizationRules;
 }
 
 type Loaded = { tick: number; view?: OrganizationView; forbidden?: boolean };

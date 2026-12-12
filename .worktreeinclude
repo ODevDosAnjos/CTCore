@@ -1,0 +1,4 @@
+# Arquivos ignorados pelo Git que o Claude copia para cada worktree nova (trabalho em paralelo, AGENTS.md).
+# Mesma sintaxe do .gitignore; só é copiado o que também está ignorado (o .env.example é versionado e já vem no checkout).
+.env
+.env.*

@@ -12,13 +12,13 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
+import br.com.ctcore.reason.Reasons;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,14 +26,12 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 /**
- * RN-COB-01 a 06: a mensalidade de cada modalidade ativa nasce pelo ponteiro da modalidade ({@code next_charge_ref}, {@code next_charge_due_on}).
- * A mesma conta serve à tarefa diária, à prévia (sem gravar) e à geração adiantada; o "hoje" é o do fuso da unidade.
+ * RN-COB-01 e 02: cada unidade tem um dia de vencimento só; a mensalidade de cada modalidade ativa nasce no dia 1º do mês de referência e vence no dia da
+ * unidade. O ponteiro {@code next_charge_ref} é o próximo mês a gerar (nulo = mês corrente). A mesma conta serve à tarefa (mês corrente), à prévia (mês
+ * seguinte, sem gravar) e ao cancelamento pela prévia; o "hoje" é o do fuso da unidade. Nenhum caminho gera mês posterior ao corrente (RN-COB-06 retirada).
  */
 @Service
 public class MonthlyGeneration {
-    static final int HORIZON_DAYS = 10;
-    static final int MAX_PREVIEW_DAYS = 60;
-    static final int MAX_ADVANCE = 12;
     private static final AuditActor SYSTEM = new AuditActor(AuditActor.Type.SYSTEM, null, null);
     private static final String FROM = "from enrollment_modality em join student s on s.id = em.student_id and s.organization_id = em.organization_id "
             + "join modality m on m.id = em.modality_id join plan p on p.id = em.plan_id left join plan np on np.id = em.next_plan_id "
@@ -53,32 +51,21 @@ public class MonthlyGeneration {
     public record Line(UUID studentId, String student, UUID modalityRowId, String modality, String plan, long discountCents, long amountCents, LocalDate referenceMonth,
             boolean adjustable) {}
 
-    public record Day(LocalDate dueOn, int count, long totalCents, List<Line> lines) {}
+    public record Day(LocalDate dueOn, LocalDate generatesOn, int count, long totalCents, long previousTotalCents, List<Line> lines) {}
 
     public record Skipped(UUID studentId, String student, String modality, LocalDate referenceMonth, String reason) {}
 
-    public record Preview(LocalDate until, List<Day> days, int count, long totalCents, long previousMonthTotalCents, List<Skipped> skipped) {}
+    public record Preview(LocalDate referenceMonth, List<Day> days, int count, long totalCents, long previousMonthTotalCents, List<Skipped> skipped) {}
 
-    public record Advance(Integer count) {}
-
-    public record ChangeDue(String dueOn) {}
-
-    public record Adjusted(LocalDate dueOn, LocalDate referenceMonth) {}
-
-    /** {@code referenceMonth} é opcional: o mês que a tela mostrou; se o ponteiro já andou, 409 (duas chamadas não cancelam dois meses). */
-    public record CancelNext(String reason, String referenceMonth) {}
+    /** {@code referenceMonth}: o mês que a prévia mostrou; tem de ser o mês seguinte ao corrente e o próximo a gerar da modalidade, senão 409 (D5). */
+    public record CancelNext(String reason, String reasonText, String referenceMonth) {}
 
     public record Canceled(UUID chargeId, LocalDate referenceMonth) {}
 
     private record Row(UUID id, UUID studentId, String student, String modality, UUID planId, String planName, long planCents, UUID nextPlanId, String nextPlanName,
-            long nextPlanCents, int dueDay, LocalDate ref, LocalDate dueOn, UUID benefitId, String benefitType, long benefitValue, LocalDate benefitUntil,
-            UUID guardianId, boolean minor) {}
+            long nextPlanCents, LocalDate pointer, UUID benefitId, String benefitType, long benefitValue, LocalDate benefitUntil, UUID guardianId, boolean minor) {}
 
     private record Planned(Row row, ChargePricing.Composition value, String planName, UUID payer, LocalDate ref, LocalDate dueOn) {}
-
-    private record Pointer(UUID row, LocalDate ref, LocalDate dueOn, boolean promote) {}
-
-    private record Plan(List<Planned> items, List<Pointer> pointers) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -102,51 +89,45 @@ public class MonthlyGeneration {
         return LocalDate.now(clock.withZone(ZoneId.of(zone)));
     }
 
-    /** Candidatas pelo ponteiro: enquanto a data cair até {@code until} e não passar de {@code count} por modalidade. Com {@code lock}, trava as linhas (duas execuções não repetem). */
-    private Plan plan(UUID org, UUID unit, LocalDate today, LocalDate until, int count, UUID onlyRow, boolean lock) {
-        String sql = "select em.id, em.student_id, s.name, m.name, em.plan_id, p.name, p.value_cents, em.next_plan_id, np.name, coalesce(np.value_cents, 0), em.due_day, "
-                + "em.next_charge_ref, em.next_charge_due_on, b.id, b.type, coalesce(b.value, 0), b.valid_until, sg.guardian_id, "
-                + "(s.birth_date + interval '18 years')::date > cast(:today as date) " + FROM + (onlyRow == null ? "" : " and em.id = :row") + " order by em.id"
+    /**
+     * A mensalidade do mês {@code ref} de cada modalidade cujo ponteiro é nulo ou não passa de {@code ref} (modalidade com ponteiro em mês posterior não entra).
+     * Meses anteriores a {@code ref} que ficaram sem gerar não são criados (D3). Com {@code lock}, trava as linhas (duas execuções não repetem).
+     */
+    private List<Planned> plan(UUID org, UUID unit, LocalDate today, LocalDate ref, UUID onlyRow, boolean lock) {
+        int dueDay = jdbc.sql("select due_day from unit_settings where unit_id = :unit").param("unit", unit).query(Integer.class).single();
+        LocalDate due = ref.withDayOfMonth(dueDay);
+        String sql = "select em.id, em.student_id, s.name, m.name, em.plan_id, p.name, p.value_cents, em.next_plan_id, np.name, coalesce(np.value_cents, 0), "
+                + "em.next_charge_ref, b.id, b.type, coalesce(b.value, 0), b.valid_until, sg.guardian_id, "
+                + "(s.birth_date + interval '18 years')::date > cast(:today as date) " + FROM
+                + " and (em.next_charge_ref is null or em.next_charge_ref <= cast(:ref as date))" + (onlyRow == null ? "" : " and em.id = :row") + " order by em.id"
                 + (lock ? " for update of em" : "");
-        var query = jdbc.sql(sql).param("org", org).param("unit", unit).param("today", today);
+        var query = jdbc.sql(sql).param("org", org).param("unit", unit).param("today", today).param("ref", ref);
         if (onlyRow != null) query = query.param("row", onlyRow);
         List<Row> rows = query.query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4),
-                rs.getObject(5, UUID.class), rs.getString(6), rs.getLong(7), rs.getObject(8, UUID.class), rs.getString(9), rs.getLong(10), rs.getInt(11),
-                rs.getObject(12, LocalDate.class), rs.getObject(13, LocalDate.class), rs.getObject(14, UUID.class), rs.getString(15), rs.getLong(16),
-                rs.getObject(17, LocalDate.class), rs.getObject(18, UUID.class), rs.getBoolean(19))).list();
+                rs.getObject(5, UUID.class), rs.getString(6), rs.getLong(7), rs.getObject(8, UUID.class), rs.getString(9), rs.getLong(10),
+                rs.getObject(11, LocalDate.class), rs.getObject(12, UUID.class), rs.getString(13), rs.getLong(14), rs.getObject(15, LocalDate.class),
+                rs.getObject(16, UUID.class), rs.getBoolean(17))).list();
         List<Planned> items = new ArrayList<>();
-        List<Pointer> pointers = new ArrayList<>();
         for (Row r : rows) {
-            LocalDate due = r.dueOn();
-            LocalDate ref = r.ref();
-            if (ref == null) {
-                due = today.withDayOfMonth(r.dueDay());
-                if (due.isBefore(today)) due = due.plusMonths(1);
-                ref = due.withDayOfMonth(1);
-            }
+            if (r.minor() && r.guardianId() == null) throw new IllegalStateException("minor student without a financial guardian: " + r.studentId());
             // RN-MAT-15: a troca de plano agendada vale a partir da primeira mensalidade gerada.
-            boolean promote = r.nextPlanId() != null && !due.isAfter(until);
+            boolean promote = r.nextPlanId() != null;
             UUID planId = promote ? r.nextPlanId() : r.planId();
             String planName = promote ? r.nextPlanName() : r.planName();
             long planCents = promote ? r.nextPlanCents() : r.planCents();
             var benefit = r.benefitId() == null ? null : new ChargePricing.BenefitTerms(r.benefitId(), r.benefitType(), r.benefitValue(), r.benefitUntil(), false);
-            int made = 0;
-            while (made < count && !due.isAfter(until)) {
-                if (r.minor() && r.guardianId() == null) throw new IllegalStateException("minor student without a financial guardian: " + r.studentId());
-                items.add(new Planned(r, ChargePricing.compose(planId, planCents, benefit, today), planName, r.minor() ? r.guardianId() : null, ref, due));
-                made++;
-                ref = ref.plusMonths(1);
-                due = ref.withDayOfMonth(r.dueDay());
-            }
-            if (made > 0) pointers.add(new Pointer(r.id(), ref, due, promote));
+            items.add(new Planned(r, ChargePricing.compose(planId, planCents, benefit, today), planName, r.minor() ? r.guardianId() : null, ref, due));
         }
-        return new Plan(items, pointers);
+        return items;
     }
 
-    /** Grava as candidatas de valor maior que zero (idempotente: o que já existe é pulado) e avança os ponteiros. */
-    private Run apply(Plan plan, UUID org, UUID unit, UUID by, String origin, List<Created> out) {
+    /** Grava as candidatas de valor maior que zero (idempotente: o que já existe é pulado, RN-COB-05) e leva o ponteiro ao mês seguinte. */
+    private Run apply(List<Planned> plan, UUID org, UUID unit, UUID by, String origin, List<Created> out) {
         int created = 0, zero = 0, existing = 0;
-        for (Planned p : plan.items()) {
+        for (Planned p : plan) {
+            jdbc.sql("update enrollment_modality set next_charge_ref = :ref, "
+                    + "plan_id = case when next_plan_id is not null then next_plan_id else plan_id end, next_plan_id = null where id = :id")
+                    .param("ref", p.ref().plusMonths(1)).param("id", p.row().id()).update();
             if (p.value().amountCents() == 0) {
                 zero++;
                 continue;
@@ -167,139 +148,59 @@ public class MonthlyGeneration {
                 out.add(new Created(id, p.row().id(), "MONTHLY", unit, p.ref(), p.dueOn(), 0, p.value().amountCents()));
             }
         }
-        for (Pointer p : plan.pointers()) {
-            jdbc.sql("update enrollment_modality set next_charge_ref = :ref, next_charge_due_on = :due, "
-                    + "plan_id = case when cast(:promote as boolean) then next_plan_id else plan_id end, "
-                    + "next_plan_id = case when cast(:promote as boolean) then null else next_plan_id end where id = :id")
-                    .param("ref", p.ref()).param("due", p.dueOn()).param("promote", p.promote()).param("id", p.row()).update();
-        }
         return new Run(created, zero, existing, 0);
     }
 
-    /** RN-COB-02: a rodada diária de uma unidade (chamada dentro da transação da organização); audita como sistema. */
+    /** RN-COB-02: a rodada diária de uma unidade (chamada dentro da transação da organização) cria só o mês corrente; audita como sistema. */
     public Run runUnit(UUID org, UUID unit) {
         LocalDate today = today(unit);
-        Run run = apply(plan(org, unit, today, today.plusDays(HORIZON_DAYS), Integer.MAX_VALUE, null, true), org, unit, null, "GENERATION", new ArrayList<>());
+        Run run = apply(plan(org, unit, today, today.withDayOfMonth(1), null, true), org, unit, null, "GENERATION", new ArrayList<>());
         scopedAudit.record(org, new AuditEntry(SYSTEM, "charge.generation_run", "unit", unit.toString(), unit, Map.of(),
                 Map.of("date", today.toString(), "created", run.created(), "skippedZero", run.skippedZero(), "skippedExisting", run.skippedExisting()), null, null));
         return run;
     }
 
-    /** RF-COB-03: o que a rodada criaria até hoje mais {@code days}, sem gravar nada. */
-    public Preview preview(AccountPrincipal who, UUID unitId, Integer days) {
+    /** RF-COB-03: as mensalidades que nascem no próximo dia 1º (mês seguinte ao corrente, no fuso da unidade), sem gravar nada. */
+    public Preview preview(AccountPrincipal who, UUID unitId) {
         if (permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
-        int span = days == null ? HORIZON_DAYS : days;
-        if (span < 1 || span > MAX_PREVIEW_DAYS) throw new ApiValidationException("days", "de 1 a " + MAX_PREVIEW_DAYS);
         if (permissions.grant(who, Permission.COLLECTIONS, unitId) == Access.NONE) {
-            return new Preview(LocalDate.now(clock).plusDays(span), List.of(), 0, 0, 0, List.of());
+            return new Preview(LocalDate.now(clock).withDayOfMonth(1).plusMonths(1), List.of(), 0, 0, 0, List.of());
         }
         return transactions.execute(() -> {
             LocalDate today = today(unitId);
-            LocalDate until = today.plusDays(span);
-            Plan plan = plan(who.organizationId(), unitId, today, until, Integer.MAX_VALUE, null, false);
-            TreeMap<LocalDate, List<Line>> byDay = new TreeMap<>();
+            LocalDate ref = today.withDayOfMonth(1).plusMonths(1);
+            List<Line> lines = new ArrayList<>();
             List<Skipped> skipped = new ArrayList<>();
-            LocalDate first = null;
-            java.util.Set<UUID> firstOfRow = new java.util.HashSet<>();
+            LocalDate dueOn = null;
             long total = 0;
-            for (Planned p : plan.items()) {
+            for (Planned p : plan(who.organizationId(), unitId, today, ref, null, false)) {
                 var v = p.value();
-                boolean adjustable = firstOfRow.add(p.row().id());
+                dueOn = p.dueOn();
                 if (v.amountCents() == 0) {
                     skipped.add(new Skipped(p.row().studentId(), p.row().student(), p.row().modality(), p.ref(), "FULL_BENEFIT"));
                     continue;
                 }
-                byDay.computeIfAbsent(p.dueOn(), k -> new ArrayList<>()).add(new Line(p.row().studentId(), p.row().student(), p.row().id(), p.row().modality(),
-                        p.planName(), v.benefitCents(), v.amountCents(), p.ref(), adjustable));
-                if (first == null || p.ref().isBefore(first)) first = p.ref();
+                // D5: só se cancela pela prévia a mensalidade para a qual o ponteiro já aponta.
+                lines.add(new Line(p.row().studentId(), p.row().student(), p.row().id(), p.row().modality(), p.planName(), v.benefitCents(), v.amountCents(), p.ref(),
+                        ref.equals(p.row().pointer())));
                 total += v.amountCents();
             }
-            List<Day> daysList = new ArrayList<>();
-            int count = 0;
-            for (var e : byDay.entrySet()) {
-                daysList.add(new Day(e.getKey(), e.getValue().size(), e.getValue().stream().mapToLong(Line::amountCents).sum(), e.getValue()));
-                count += e.getValue().size();
-            }
-            long previous = first == null ? 0 : jdbc.sql("select coalesce(sum(amount_cents), 0) from charge where organization_id = :org and unit_id = :unit "
+            long previous = jdbc.sql("select coalesce(sum(amount_cents), 0) from charge where organization_id = :org and unit_id = :unit "
                     + "and type = 'MONTHLY' and reference_month = :ref and status <> 'CANCELED'")
-                    .param("org", who.organizationId()).param("unit", unitId).param("ref", first.minusMonths(1)).query(Long.class).single();
-            return new Preview(until, daysList, count, total, previous, skipped);
+                    .param("org", who.organizationId()).param("unit", unitId).param("ref", ref.minusMonths(1)).query(Long.class).single();
+            List<Day> days = lines.isEmpty() ? List.of() : List.of(new Day(dueOn, ref, lines.size(), total, previous, lines));
+            return new Preview(ref, days, lines.size(), total, previous, skipped);
         });
-    }
-
-    /** RN-COB-06: as próximas {@code count} mensalidades da modalidade a partir do ponteiro; tudo ou nada. */
-    public List<Created> advance(AccountPrincipal who, UUID studentId, UUID rowId, Advance in, String ip) {
-        if (permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
-        if (in == null || in.count() == null || in.count() < 1 || in.count() > MAX_ADVANCE) throw new ApiValidationException("count", "de 1 a " + MAX_ADVANCE);
-        return transactions.execute(() -> {
-            var row = jdbc.sql("select unit_id, case when " + Charges.closing("em") + " then 'CLOSING' else status end from enrollment_modality em where id = :id and student_id = :student and organization_id = :org")
-                    .param("id", rowId).param("student", studentId).param("org", who.organizationId())
-                    .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2)}).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            UUID unit = (UUID) row[0];
-            if (permissions.grant(who, Permission.COLLECTIONS, unit) != Access.FULL) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-            if (!"ACTIVE".equals(row[1])) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
-            Plan plan = plan(who.organizationId(), unit, today(unit), LocalDate.MAX, in.count(), rowId, true);
-            if (plan.items().get(0).value().amountCents() == 0) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
-            List<Created> created = new ArrayList<>();
-            apply(plan, who.organizationId(), unit, who.accountId(), "ADVANCE", created);
-            audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "charge.advance_generated", "enrollment_modality",
-                    rowId.toString(), unit, Map.of(), Map.of("count", created.size(), "chargeIds", created.stream().map(c -> c.id().toString()).toList()), null, ip));
-            return created;
-        });
-    }
-
-    /** A primeira mensalidade ainda não gerada da modalidade, com a linha travada; 404 e 422 como em {@link #advance}. */
-    private record Next(UUID unit, Plan plan) {
-        Planned item() {
-            return plan.items().get(0);
-        }
-    }
-
-    private Next lockNext(AccountPrincipal who, UUID studentId, UUID rowId) {
-        var row = jdbc.sql("select unit_id, case when " + Charges.closing("em") + " then 'CLOSING' else status end from enrollment_modality em where id = :id and student_id = :student and organization_id = :org")
-                .param("id", rowId).param("student", studentId).param("org", who.organizationId())
-                .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2)}).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-        UUID unit = (UUID) row[0];
-        if (permissions.grant(who, Permission.COLLECTIONS, unit) != Access.FULL) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-        if (!"ACTIVE".equals(row[1])) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
-        Plan plan = plan(who.organizationId(), unit, today(unit), LocalDate.MAX, 1, rowId, true);
-        if (plan.items().get(0).value().amountCents() == 0) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
-        return new Next(unit, plan);
     }
 
     private static AuditActor actor(AccountPrincipal who) {
         return new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name());
     }
 
-    /** RN-COB-02 (D3): troca o vencimento só da próxima mensalidade, dentro do seu mês de referência; a mesma data não muda nada. */
-    public Adjusted changeNextDue(AccountPrincipal who, UUID studentId, UUID rowId, ChangeDue in, String ip) {
-        if (permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
-        LocalDate to;
-        try {
-            to = LocalDate.parse(in == null ? null : in.dueOn());
-        } catch (java.time.format.DateTimeParseException | NullPointerException e) {
-            throw new ApiValidationException("dueOn", "data inválida");
-        }
-        return transactions.execute(() -> {
-            Next next = lockNext(who, studentId, rowId);
-            LocalDate ref = next.item().ref();
-            LocalDate from = next.item().dueOn();
-            if (to.isBefore(today(next.unit())) || to.isAfter(ref.withDayOfMonth(ref.lengthOfMonth()))) {
-                throw new ApiValidationException("dueOn", "de hoje ao fim do mês de referência");
-            }
-            if (!to.equals(from)) {
-                jdbc.sql("update enrollment_modality set next_charge_ref = :ref, next_charge_due_on = :due where id = :id").param("ref", ref).param("due", to).param("id", rowId).update();
-                audit.record(new AuditEntry(actor(who), "charge.next_due_changed", "enrollment_modality", rowId.toString(), next.unit(), Map.of("dueOn", from.toString()),
-                        Map.of("dueOn", to.toString(), "referenceMonth", ref.toString()), null, ip));
-            }
-            return new Adjusted(to, ref);
-        });
-    }
-
-    /** RN-COB-02, RN-COB-10 (D4): grava a mensalidade do mês como cancelada, com motivo, e avança o ponteiro. */
+    /** RN-COB-02, RN-COB-10 (D4, D5): grava a mensalidade do mês seguinte como cancelada, com motivo, e avança o ponteiro; outro mês é 409. */
     public Canceled cancelNext(AccountPrincipal who, UUID studentId, UUID rowId, CancelNext in, ChargeActions actions, String ip) {
         if (permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
-        String reason = ChargeActions.reason(in == null ? null : in.reason());
+        Reasons.Clean reason = Reasons.validate(Reasons.Context.CANCEL_CHARGE, in == null ? null : in.reason(), in == null ? null : in.reasonText());
         LocalDate wanted = null;
         if (in.referenceMonth() != null) {
             try {
@@ -308,17 +209,25 @@ public class MonthlyGeneration {
                 throw new ApiValidationException("referenceMonth", "data inválida");
             }
         }
-        LocalDate expected = wanted;
+        LocalDate asked = wanted;
         return transactions.execute(() -> {
-            Next next = lockNext(who, studentId, rowId);
-            LocalDate ref = next.item().ref();
-            if (expected != null && !expected.equals(ref)) throw new ApiStatusException(ErrorCode.CONFLICT);
+            var row = jdbc.sql("select unit_id, case when " + Charges.closing("em") + " then 'CLOSING' else status end from enrollment_modality em where id = :id and student_id = :student and organization_id = :org")
+                    .param("id", rowId).param("student", studentId).param("org", who.organizationId())
+                    .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2)}).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            UUID unit = (UUID) row[0];
+            if (permissions.grant(who, Permission.COLLECTIONS, unit) != Access.FULL) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+            if (!"ACTIVE".equals(row[1])) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
+            LocalDate ref = today(unit).withDayOfMonth(1).plusMonths(1);
+            if (asked != null && !asked.equals(ref)) throw new ApiStatusException(ErrorCode.CONFLICT);
+            List<Planned> plan = plan(who.organizationId(), unit, today(unit), ref, rowId, true);
+            if (plan.isEmpty() || !ref.equals(plan.get(0).row().pointer())) throw new ApiStatusException(ErrorCode.CONFLICT);
+            if (plan.get(0).value().amountCents() == 0) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
             List<Created> created = new ArrayList<>();
-            apply(next.plan(), who.organizationId(), next.unit(), who.accountId(), "GENERATION", created);
+            apply(plan, who.organizationId(), unit, who.accountId(), "GENERATION", created);
             if (created.isEmpty()) throw new ApiStatusException(ErrorCode.CONFLICT);
             UUID chargeId = created.get(0).id();
             actions.cancelLocked(who, chargeId, reason, ip);
-            audit.record(new AuditEntry(actor(who), "charge.generation_adjusted", "enrollment_modality", rowId.toString(), next.unit(), Map.of(),
+            audit.record(AuditEntry.coded(actor(who), "charge.generation_adjusted", "enrollment_modality", rowId.toString(), unit, Map.of(),
                     Map.of("action", "CANCELED", "referenceMonth", ref.toString(), "chargeId", chargeId.toString()), reason, ip));
             return new Canceled(chargeId, ref);
         });

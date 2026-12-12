@@ -12,14 +12,23 @@ describe("moldura do portal x OpenAPI (#88)", () => {
   it("o contrato declara a rota e o formato da resposta", () => {
     expect(Object.keys(openapi.paths["/portal/shell"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
     const schema = openapi.components.schemas.PortalShell;
-    expect(schema.required).toEqual(["organization", "reduced", "unreadAnnouncements"]);
-    expect(Object.keys(schema.properties.organization.properties)).toEqual(["name", "color", "logoUrl"]);
+    expect(schema.required).toEqual(["organization", "reduced", "unreadAnnouncements", "unit"]);
+    expect(Object.keys(schema.properties.unit.properties)).toEqual(["name", "address", "whatsapp", "email"]);
+    expect(Object.keys(schema.properties.organization.properties)).toEqual(["name", "logoUrl"]);
   });
 
   it("sem sessão 401; gestão 403", async () => {
     expect((await send("GET", "/portal/shell")).status).toBe(401);
     await login("ana@exemplo.com");
     expect((await send("GET", "/portal/shell")).status).toBe(403);
+  });
+
+  it("#789: o Professor recebe a moldura (marca, reduced falso, unit nulo, contador das notificações dele) e segue 403 nas demais rotas do portal", async () => {
+    await login("prof@exemplo.com");
+    const res = await send("GET", "/portal/shell");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ organization: { name: "Academia Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: null });
+    for (const path of ["/portal/home", "/portal/students", "/portal/announcements"]) expect((await send("GET", path)).status).toBe(403);
   });
 
   it("termo pendente 403 TERM_PENDING", async () => {
@@ -31,7 +40,8 @@ describe("moldura do portal x OpenAPI (#88)", () => {
 
   it("conta reduzida: reduced verdadeiro e contador 0", async () => {
     await login("reduzido@exemplo.com");
-    expect(await (await send("GET", "/portal/shell")).json()).toMatchObject({ reduced: true, unreadAnnouncements: 0, organization: { name: "Academia Alfa", logoUrl: null } });
+    expect(Object.keys((await (await send("GET", "/portal/shell")).json()).organization)).toEqual(["name", "logoUrl"]);
+    expect(await (await send("GET", "/portal/shell")).json()).toMatchObject({ reduced: true, unreadAnnouncements: 0, unit: { name: "Unidade Centro", email: "contato@unidade.example" }, organization: { name: "Academia Alfa", logoUrl: null } });
     expect((await send("GET", "/portal/term")).status).toBe(200);
     expect(await (await send("GET", "/portal/term")).json()).toEqual([]);
   });
@@ -40,6 +50,6 @@ describe("moldura do portal x OpenAPI (#88)", () => {
     await login("termo@exemplo.com");
     const pending = await (await send("GET", "/portal/term")).json();
     await send("POST", `/portal/students/${pending[0].id}/term-acceptance`, { version: pending[0].term.version });
-    expect(await (await send("GET", "/portal/shell")).json()).toMatchObject({ reduced: false, unreadAnnouncements: 3 });
+    expect(await (await send("GET", "/portal/shell")).json()).toMatchObject({ reduced: false, unreadAnnouncements: 3, unit: { name: "Unidade Centro", whatsapp: "(21) 90000-0000", email: "contato@unidade.example" } });
   });
 });

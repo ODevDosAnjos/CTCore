@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+import { MemoryRouter } from "react-router";
 import { AppLayout, type NavGroup } from "./AppLayout";
 
 const groups: NavGroup[] = [
@@ -8,32 +9,41 @@ const groups: NavGroup[] = [
   { id: "f", label: "Financeiro", items: [{ id: "cob", label: "Cobranças", href: "/cobrancas" }] },
 ];
 
-function setup() {
+function setup(activeId = "cob", extra: Partial<React.ComponentProps<typeof AppLayout>> = {}) {
   return render(
     <ThemeProvider>
-      <AppLayout groups={groups} activeId="cob">
-        <h1>Conteúdo</h1>
-      </AppLayout>
+      <MemoryRouter>
+        <AppLayout
+          groups={groups}
+          activeId={activeId}
+          org="Alfa"
+          roleLabel="Administrador"
+          unit={(v) => <span data-testid={`unit-${v}`}>Tijuca</span>}
+          bell={<button type="button">Sino</button>}
+          userMenu={<button type="button">Conta</button>}
+          {...extra}
+        >
+          <h1>Conteúdo</h1>
+        </AppLayout>
+      </MemoryRouter>
     </ThemeProvider>,
   );
 }
 
 describe("AppLayout", () => {
-  it("CA1: item ativo com aria-current e grupo dele aberto", () => {
+  it("CA1: item ativo com aria-current e grupo dele aberto; menu só no desktop", () => {
     setup();
-    const nav = screen.getByRole("navigation", { name: "Menu principal", hidden: true });
+    const nav = screen.getByRole("navigation", { name: "Menu Principal", hidden: true });
     expect(within(nav).getByRole("link", { name: "Cobranças", hidden: true })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).getByRole("link", { name: "Lista", hidden: true })).not.toHaveAttribute("aria-current");
-    const details = nav.querySelectorAll("details");
-    expect(details[0]).not.toHaveAttribute("open");
-    expect(details[1]).toHaveAttribute("open");
+    expect(within(nav).queryByRole("link", { name: "Lista", hidden: true })).not.toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "Financeiro", hidden: true })).toHaveAttribute("aria-expanded", "true");
     expect(nav.closest("aside")).toHaveClass("hidden", "md:block");
   });
 
   it("CA2: gaveta abre com foco dentro, Esc fecha e devolve o foco ao botão", async () => {
     const user = userEvent.setup();
     setup();
-    const botao = screen.getByRole("button", { name: "Abrir menu" });
+    const botao = screen.getByRole("button", { name: "Menu" });
     await user.click(botao);
     const gaveta = screen.getByRole("dialog", { name: "Menu" });
     expect(gaveta).toContainElement(document.activeElement as HTMLElement);
@@ -42,10 +52,56 @@ describe("AppLayout", () => {
     expect(botao).toHaveFocus();
   });
 
-  it("CA21: botões só de ícone têm nome e alvo de 44 px; sem largura fixa em px", () => {
+  it("CA21: sem largura fixa em px; abas com alvo de 56 px", () => {
     setup();
-    const botao = screen.getByRole("button", { name: "Abrir menu" });
-    expect(botao).toHaveClass("min-h-11", "min-w-11");
+    expect(screen.getByRole("button", { name: "Menu" })).toHaveClass("min-h-14");
     expect(document.body.innerHTML).not.toMatch(/\bw-\[\d+px\]/);
+  });
+
+  it("CA14: o link de pular leva o foco ao main", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Ir para o Conteúdo" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("main")).toHaveFocus();
+  });
+
+  it("CA6 (issue 786): topbar só com trilha, unidade, sino e conta: sem busca, ajuda nem tema", () => {
+    setup();
+    const header = screen.getByRole("banner");
+    const trilha = screen.getByRole("navigation", { name: "Você Está em" });
+    expect(within(trilha).getByText("Financeiro")).toBeInTheDocument();
+    expect(within(trilha).getByText("Cobranças")).toHaveAttribute("aria-current", "page");
+    const ordem = [trilha, screen.getByTestId("unit-desktop"), screen.getByRole("button", { name: "Sino" }), screen.getByRole("button", { name: "Conta" })];
+    ordem.forEach((el, i) => {
+      if (i > 0) expect(ordem[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(header).toContainElement(el);
+    });
+    expect(header).toHaveClass("flex-nowrap");
+    expect(within(header).queryByRole("button", { name: /Buscar|Ajuda|tema/i })).toBeNull();
+    expect(within(header).queryByRole("button", { name: /Trocar/ })).toBeNull();
+  });
+
+  it("CA10: no celular a barra tem marca, título, unidade e sino, sem lupa; voltar só fora do Início", () => {
+    const fora = setup("lista");
+    const header = screen.getByRole("banner");
+    expect(within(header).getByTestId("unit-compact")).toBeInTheDocument();
+    expect(within(header).getByText("Lista", { selector: "span.truncate" })).toBeInTheDocument();
+    expect(within(header).getByRole("link", { name: "Voltar ao Início" })).toBeInTheDocument();
+    fora.unmount();
+    setup("home");
+    expect(screen.queryByRole("link", { name: "Voltar ao Início" })).toBeNull();
+  });
+
+  it("CA10 (issue 788): com trilha, a seta do celular vai ao trecho anterior; sem trecho com link, à lista com a consulta", () => {
+    const a = setup("lista", { trail: [{ label: "Ana", to: "/alunos/1?pagina=2" }, { label: "Editar Dados Pessoais" }], list: "/alunos?pagina=2" });
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Voltar" })).toHaveAttribute("href", "/alunos/1?pagina=2");
+    a.unmount();
+    const b = setup("lista", { trail: [{ label: "Ana" }], list: { pathname: "/alunos", search: "?pagina=2" } });
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Voltar" })).toHaveAttribute("href", "/alunos?pagina=2");
+    b.unmount();
+    setup("lista", { trail: [{ label: "Nova unidade" }] });
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Voltar" })).toHaveAttribute("href", "/alunos");
   });
 });

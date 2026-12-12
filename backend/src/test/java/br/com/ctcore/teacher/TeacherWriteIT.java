@@ -254,6 +254,86 @@ class TeacherWriteIT extends OrganizationBase {
         assertThat(send(HttpMethod.PUT, "/" + UUID.randomUUID(), input("Ana", t.unitId()), c).getStatus()).isEqualTo(404);
     }
 
+    private static ObjectNode address(ObjectNode in) {
+        return in.put("postalCode", "01310-100").put("street", "Rua Fictícia").put("number", "12").put("complement", "Sala 3")
+                .put("district", "Centro Teste").put("city", "São Paulo").put("state", "sp");
+    }
+
+    @Test
+    @DisplayName("CA3, CA6 (660): CPF e endereço opcionais gravam só com dígitos, voltam no detalhe, o PUT troca e apaga, e a auditoria não traz valor")
+    void cpfAndAddress() throws Exception {
+        var t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        var full = ok(send(HttpMethod.POST, "", address(input("Ana", t.unitId()).put("cpf", "529.982.247-25")), c), 201);
+        assertThat(full.get("cpf").asText()).isEqualTo("52998224725");
+        assertThat(full.get("postalCode").asText()).isEqualTo("01310100");
+        assertThat(full.get("street").asText()).isEqualTo("Rua Fictícia");
+        assertThat(full.get("complement").asText()).isEqualTo("Sala 3");
+        assertThat(full.get("state").asText()).isEqualTo("SP");
+        var bare = ok(send(HttpMethod.POST, "", input("Beto", t.unitId()), c), 201);
+        for (String f : List.of("cpf", "postalCode", "street", "number", "complement", "district", "city", "state")) {
+            assertThat(bare.get(f).isNull()).as(f).isTrue();
+        }
+        var id = full.get("id").asText();
+        var swapped = ok(send(HttpMethod.PUT, "/" + id, address(input("Ana", t.unitId()).put("cpf", "11144477735")).put("street", "Outra Rua"), c), 200);
+        assertThat(swapped.get("cpf").asText()).isEqualTo("11144477735");
+        assertThat(swapped.get("street").asText()).isEqualTo("Outra Rua");
+        var erased = ok(send(HttpMethod.PUT, "/" + id, input("Ana", t.unitId()), c), 200);
+        for (String f : List.of("cpf", "postalCode", "street", "number", "complement", "district", "city", "state")) {
+            assertThat(erased.get(f).isNull()).as(f).isTrue();
+        }
+        assertThat(audits(t, "teacher.created")).allSatisfy(a -> assertThat(a).doesNotContain("52998224725", "Rua Fictícia", "01310"));
+        var created = audits(t, "teacher.created").stream().filter(a -> a.contains("Ana")).findFirst().orElseThrow();
+        assertThat(created).contains("\"cpf\": \"informado\"").contains("\"address\": \"informado\"");
+        assertThat(audits(t, "teacher.updated")).allSatisfy(a -> assertThat(a).doesNotContain("11144477735", "Outra Rua", "Rua Fictícia"));
+        assertThat(audits(t, "teacher.updated").get(0)).contains("\"cpf\": \"alterado\"").contains("\"address\": \"alterado\"");
+    }
+
+    @Test
+    @DisplayName("CA4 (660): CPF inválido, CEP curto, UF inexistente e endereço parcial dão 400 com o campo e nada é gravado")
+    void cpfAndAddressInvalid() throws Exception {
+        var t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        record Case(String field, ObjectNode body) {}
+        for (Case k : List.of(
+                new Case("cpf", input("Ana", t.unitId()).put("cpf", "529.982.247-26")),
+                new Case("cpf", input("Ana", t.unitId()).put("cpf", "5299822472")),
+                new Case("postalCode", address(input("Ana", t.unitId())).put("postalCode", "0131010")),
+                new Case("state", address(input("Ana", t.unitId())).put("state", "XX")),
+                new Case("city", address(input("Ana", t.unitId())).put("city", " ")),
+                new Case("postalCode", input("Ana", t.unitId()).put("street", "Rua Fictícia")),
+                new Case("street", address(input("Ana", t.unitId())).put("street", "x".repeat(121))))) {
+            var r = send(HttpMethod.POST, "", k.body(), c);
+            assertThat(r.getStatus()).as(k.body().toString()).isEqualTo(400);
+            assertThat(r.getContentAsString()).as(k.body().toString()).contains(k.field());
+        }
+        assertThat(teachers()).isZero();
+        UUID id = create(t, input("Ana", t.unitId()));
+        assertThat(send(HttpMethod.PUT, "/" + id, address(input("Ana", t.unitId())).put("cpf", "123"), c).getStatus()).isEqualTo(400);
+        assertThat(adminJdbc().queryForObject("select cpf is null and street is null from teacher where id = ?", Boolean.class, id)).isTrue();
+    }
+
+    @Test
+    @DisplayName("CA2 (660): com graduação ligada, nível e grau são obrigatórios ao adicionar e ao editar; desligada, nada é pedido")
+    void levelAndDegreeRequired() throws Exception {
+        var t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID jj = modality("Jiu-Jitsu", true, true, t);
+        UUID blue = level(t, jj, "Azul", 4);
+        UUID judo = modality("Judô", true, false, t);
+        UUID id = create(t, mod(input("Ana", t.unitId()), judo, null, null));
+        assertThat(send(HttpMethod.POST, "", mod(input("Beto", t.unitId()), jj, blue, null), c).getStatus()).isEqualTo(400);
+        assertThat(send(HttpMethod.POST, "", mod(input("Beto", t.unitId()), jj, null, 1), c).getStatus()).isEqualTo(400);
+        var noLevel = send(HttpMethod.PUT, "/" + id, mod(input("Ana", t.unitId()), jj, null, null), c);
+        assertThat(noLevel.getStatus()).isEqualTo(400);
+        assertThat(noLevel.getContentAsString()).contains("modalities");
+        assertThat(send(HttpMethod.PUT, "/" + id, mod(input("Ana", t.unitId()), jj, blue, null), c).getStatus()).isEqualTo(400);
+        assertThat(adminJdbc().queryForObject("select count(*) from teacher_modality where teacher_id = ? and modality_id = ?", Integer.class, id, judo))
+                .isEqualTo(1);
+        ok(send(HttpMethod.PUT, "/" + id, mod(input("Ana", t.unitId()), jj, blue, 2), c), 200);
+        ok(send(HttpMethod.PUT, "/" + id, mod(input("Ana", t.unitId()), judo, null, null), c), 200);
+    }
+
     @Test
     @DisplayName("RF-MOD-02: editar com a graduação desligada não apaga o nível gravado")
     void updateKeepsHiddenLevel() throws Exception {

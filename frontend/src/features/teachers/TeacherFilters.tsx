@@ -1,37 +1,31 @@
 import { useTranslation } from "react-i18next";
-import { useTeacherFilterOptions } from "./useTeachers";
+import type { FilterSection } from "@/components/query/FilterMenu";
+import { QuickFilters } from "@/components/ui/quick-filters";
+import { ALL_STATUS, useTeacherFilterOptions } from "./useTeachers";
 
-type Props = { get: (k: string) => string; set: (k: string, v: string) => void };
-
-function Filter({ label, value, onChange, all, options }: { label: string; value: string; onChange: (v: string) => void; all: string; options: { id: string; name: string }[] }) {
-  return (
-    <label className="flex min-w-0 flex-col gap-1 text-sm">
-      {label}
-      <select className="min-h-11 rounded-md border bg-background px-2" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{all}</option>
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-// Filtros de Pessoas › Professores (RF-PRO-01): modalidade, unidade e situação; o nome é a busca da própria tela.
-export function TeacherFilters({ get, set }: Props) {
+// Filtros de Pessoas › Professores (RF-PRO-01, RNF-51): modalidade e unidade aceitam vários valores; a situação são as abas (a tela abre em Ativos);
+// o nome é a busca da própria tela. A unidade só aparece em "Todas as unidades" (RNF-58).
+export function useTeacherSections(showUnit: boolean): FilterSection[] {
   const { t } = useTranslation();
   const { modalities, units } = useTeacherFilterOptions();
-  const statuses = [
-    { id: "ACTIVE", name: t("teachers.statuses.ACTIVE") },
-    { id: "INACTIVE", name: t("teachers.statuses.INACTIVE") },
+  return [
+    { key: "modalityId", label: t("teachers.filters.modality"), options: modalities },
+    ...(showUnit ? [{ key: "unitId", label: t("teachers.filters.unit"), options: units }] : []),
   ];
+}
+
+export function TeacherTabs({ get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }) {
+  const { t } = useTranslation();
   return (
-    <>
-      <Filter label={t("teachers.filters.modality")} value={get("modalityId")} onChange={(v) => set("modalityId", v)} all={t("teachers.filters.allModalities")} options={modalities} />
-      <Filter label={t("teachers.filters.unit")} value={get("unitId")} onChange={(v) => set("unitId", v)} all={t("teachers.filters.allUnits")} options={units} />
-      <Filter label={t("teachers.filters.status")} value={get("status")} onChange={(v) => set("status", v)} all={t("teachers.filters.allStatuses")} options={statuses} />
-    </>
+    <QuickFilters
+      className="order-first w-full"
+      value={get("status")}
+      onChange={(k) => set("status", k)}
+      options={[
+        { key: "ACTIVE", label: t("teachers.filters.statusActive"), count: counts?.active },
+        { key: "INACTIVE", label: t("teachers.filters.statusInactive") },
+        { key: ALL_STATUS, label: t("teachers.filters.statusAll") },
+      ]}
+    />
   );
 }

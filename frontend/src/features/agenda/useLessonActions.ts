@@ -12,6 +12,7 @@ export interface LessonEditInput {
   endsAt: string;
   teacherId: string;
   reason?: string;
+  reasonText?: string;
 }
 
 export interface LessonCancelInput {
@@ -24,7 +25,6 @@ export interface LessonCancelInput {
 // Espelha LessonCreateInput (RF-AGE-04).
 export interface LessonCreateInput {
   unitId: string;
-  title: string;
   modalityId: string;
   date: string;
   startsAt: string;
@@ -36,6 +36,7 @@ export interface LessonCreateInput {
 export const createLesson = (body: LessonCreateInput) => api<LessonDetail>("/agenda/lessons", { method: "POST", body });
 export const editLesson = (id: string, body: LessonEditInput) => api<LessonDetail>(`/agenda/lessons/${id}`, { method: "PUT", body });
 export const cancelLesson = (id: string, body: LessonCancelInput) => api<LessonDetail>(`/agenda/lessons/${id}/cancel`, { method: "POST", body });
+export const teachAnyway = (id: string) => api<LessonDetail>(`/agenda/lessons/${id}/teach-anyway`, { method: "POST" });
 
 // Opções de professor: os ativos da unidade da aula, vindos de GET /agenda (o servidor recusa com 422 o que não servir).
 export function useUnitTeachers(unitId: string, date: string) {
@@ -60,12 +61,15 @@ export function useUnitTeachers(unitId: string, date: string) {
 }
 
 // Turmas ativas da unidade para a visibilidade da aula avulsa (GET /classes). Sem permissão (403), só "todas as turmas" é oferecido; outra falha pede nova tentativa.
+// A lista de turmas já traz a modalidade: a Nova aula avulsa filtra por ela (issue 655, D7).
+export type ActiveClass = { id: string; name: string; modality: { id: string; name: string } };
+
 export function useActiveClasses(unitId: string) {
   const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<{ tick: number; classes?: { id: string; name: string }[]; failure?: true }>();
+  const [done, setDone] = useState<{ tick: number; classes?: ActiveClass[]; failure?: true }>();
   useEffect(() => {
     let alive = true;
-    api<{ items: { id: string; name: string }[] }>(`/classes?unitId=${unitId}&status=ACTIVE&size=100`).then(
+    api<{ items: ActiveClass[] }>(`/classes?unitId=${unitId}&status=ACTIVE&size=100`).then(
       (d) => alive && setDone({ tick, classes: d.items }),
       (e) => alive && setDone(e instanceof ApiError && e.status === 403 ? { tick, classes: [] } : { tick, failure: true }),
     );

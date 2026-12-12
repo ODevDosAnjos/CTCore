@@ -9,12 +9,12 @@ const login = async (email: string, linkId?: string) => {
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
 };
 const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
-const MINOR = "00000000-0000-0000-0000-000000000702";
+const ADULT = "00000000-0000-0000-0000-000000000701"; // RN-MAT-23 (#659): o adulto cabe na turma Jiu-Jitsu Adulto
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const NORTE = "00000000-0000-0000-0000-000000000022";
 const bjj = { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 };
 const conclude = async () => {
-  const done = await send("POST", `/students/${MINOR}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+  const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
   expect(done.status).toBe(201);
   return (await done.json()).charges[0] as { id: string };
 };
@@ -56,6 +56,12 @@ describe("lista de cobranças x OpenAPI (RF-COB-01, #72, CA21)", () => {
     const after = await (await send("GET", `/charges?quick=PAID_MONTH`)).json();
     expect(after.items[0]).toMatchObject({ id, status: "PAID", payment: { method: "CASH" } });
     expect(after.counts.paidMonth).toBe(1);
+    // #476: valor pago, Todas, Pago e Em aberto do filtro, nos campos do contrato.
+    expect(after.items[0].payment.amountCents).toBe(20000);
+    expect(after.items[0].daysLate).toBeNull();
+    expect(after.counts.all).toBeGreaterThanOrEqual(1);
+    expect(Object.keys(after.totals).sort()).toEqual([...openapi.components.schemas.ChargeList.allOf[1].properties.totals.required].sort());
+    expect(after.totals).toMatchObject({ paidCents: 20000, openCents: 0 });
     const byAmount = await (await send("GET", "/charges?sort=amount,asc&q=nao-existe")).json();
     expect(byAmount.total).toBe(0);
   });

@@ -26,10 +26,10 @@ public final class BillingFixtures {
         return id;
     }
 
-    /** Modalidade ativa do aluno na unidade, com o dia de vencimento e o valor do plano dados. */
+    /** Modalidade ativa do aluno na unidade, com o valor do plano dado; o dia de vencimento é o da unidade (RN-COB-01), gravado aqui. */
     public static UUID modality(JdbcTemplate db, UUID org, UUID unit, UUID student, int dueDay, long planCents) {
         var e = br.com.ctcore.student.EnrollmentFixtures.enroll(db, org, student, unit, "ACTIVE", 0, null);
-        db.update("update enrollment_modality set due_day = ? where id = ?", dueDay, e.row());
+        db.update("update unit_settings set due_day = ? where unit_id = ?", dueDay, unit);
         db.update("update plan set value_cents = ? where id = ?", planCents, e.plan());
         return e.row();
     }
@@ -37,16 +37,17 @@ public final class BillingFixtures {
     /** Plano novo da mesma modalidade da linha, para a troca agendada. */
     public static UUID otherPlan(JdbcTemplate db, UUID org, UUID unit, UUID row, long planCents) {
         UUID id = UUID.randomUUID();
-        db.update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) "
-                + "select ?, organization_id, unit_id, modality_id, 'Novo ' || ?, 'novo ' || ?, ?, 'ACTIVE' from enrollment_modality where id = ?", id, id, id, planCents, row);
+        db.update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) "
+                + "select ?, organization_id, unit_id, modality_id, ?, 'Novo ' || ?, 'novo ' || ?, ?, 'ACTIVE' from enrollment_modality where id = ?",
+                id, br.com.ctcore.student.EnrollmentFixtures.planAgeRange(db, org, id), id, id, planCents, row);
         return id;
     }
 
     public static UUID benefit(JdbcTemplate db, UUID org, UUID unit, UUID student, UUID row, String type, long value, String validUntil, String status) {
         UUID id = UUID.randomUUID(), account = UUID.randomUUID();
         db.update("insert into account (id, email, name, status) values (?, ?, 'Concedente', 'ACTIVE')", account, "gen-" + account + "@example.com");
-        db.update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, valid_until, status, ended_at) "
-                + "values (?, ?, ?, ?, ?, ?, ?, 'Motivo', 'Diretor', ?, ?::date, ?, case when ? = 'ENDED' then now() end)", id, org, row, student, unit, type, value, account, validUntil, status, status);
+        db.update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, valid_until, status, ended_at) "
+                + "values (?, ?, ?, ?, ?, ?, ?, 'Motivo', ?, ?::date, ?, case when ? = 'ENDED' then now() end)", id, org, row, student, unit, type, value, account, validUntil, status, status);
         return id;
     }
 
@@ -80,6 +81,6 @@ public final class BillingFixtures {
 
     /** Apaga o que os testes criaram (as tabelas não têm DELETE para o papel de execução; aqui é o administrador). */
     public static void clean(JdbcTemplate db) {
-        for (String table : new String[] {"charge_reminder", "sms_log", "receipt", "payment_proof", "payment", "receipt_counter", "charge"}) db.update("delete from " + table);
+        for (String table : new String[] {"charge_reminder", "sms_log", "payment_refund", "receipt", "payment_proof", "payment", "receipt_counter", "charge"}) db.update("delete from " + table);
     }
 }

@@ -48,13 +48,13 @@ class PlanRateNoticeIT extends OrganizationBase {
         return new Setup(t, plan, BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true));
     }
 
-    private int put(Setup s, String name, long value) throws Exception {
+    /** RN-PLA-07 (#653): o nome é gerado; a colisão é da modalidade, frequência e faixa etária. */
+    private int put(Setup s, int frequency, long value) throws Exception {
         Map<String, Object> b = new LinkedHashMap<>();
         b.put("unitId", s.t().unitId());
         b.put("modalityId", adminJdbc().queryForObject("select modality_id from plan where id = ?", UUID.class, s.plan()));
-        b.put("name", name != null ? name : adminJdbc().queryForObject("select name from plan where id = ?", String.class, s.plan()));
         b.put("valueCents", value);
-        b.put("weeklyFrequency", 2);
+        b.put("weeklyFrequency", frequency);
         b.put("validOtherUnits", false);
         b.put("unpaidCharges", "KEEP");
         b.put("paidFutureDifference", false);
@@ -78,7 +78,7 @@ class PlanRateNoticeIT extends OrganizationBase {
         logs.start();
         root.addAppender(logs);
         try {
-            assertThat(put(s, null, 17000)).isEqualTo(200);
+            assertThat(put(s, 2, 17000)).isEqualTo(200);
         } finally {
             root.detachAppender(logs);
             org.mockito.Mockito.reset(emailSpy);
@@ -88,22 +88,21 @@ class PlanRateNoticeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA7, CA16: 3 alunos ativos (um menor): 3 mensagens aos pagadores certos; só o nome ou a transação desfeita não enviam")
+    @DisplayName("CA7, CA16: 3 alunos ativos (um menor): 3 mensagens aos pagadores certos; só a frequência ou a transação desfeita não enviam")
     void notices() throws Exception {
         var s = setup();
         adminJdbc().update("update plan set value_cents = 15000 where id = ?", s.plan());
-        String name = adminJdbc().queryForObject("select name from plan where id = ?", String.class, s.plan());
 
-        assertThat(put(s, name + " novo", 15000)).isEqualTo(200);
+        assertThat(put(s, 2, 15000)).isEqualTo(200);
         assertThat(sent(s)).isEmpty();
 
         UUID other = BillingFixtures.otherPlan(adminJdbc(), s.t().orgId(), s.t().unitId(),
                 adminJdbc().queryForObject("select id from enrollment_modality where plan_id = ? limit 1", UUID.class, s.plan()), 9000);
-        String taken = adminJdbc().queryForObject("select name from plan where id = ?", String.class, other);
-        assertThat(put(s, taken, 17000)).isEqualTo(409);
+        adminJdbc().update("update plan set weekly_frequency = 3, age_range_id = null where id = ?", other);
+        assertThat(put(s, 3, 17000)).isEqualTo(409);
         assertThat(sent(s)).isEmpty();
 
-        assertThat(put(s, null, 17000)).isEqualTo(200);
+        assertThat(put(s, 2, 17000)).isEqualTo(200);
         var to = sent(s);
         assertThat(to).hasSize(3);
         assertThat(to.stream().filter(a -> a.startsWith("gen-"))).hasSize(1);

@@ -2,14 +2,22 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { ManagementLayout } from "@/features/permissions/ManagementLayout";
+import { useToast } from "@/components/ui/toast";
+import { useSession } from "@/features/auth/SessionProvider";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { addDays, br, mondayOf, todayIso, weekday, weekDays } from "./agendaDates";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
+import { Calendar, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Link, Outlet, useSearchParams } from "react-router";
+import { hrefOf } from "@/routes";
+import { SegmentedChoice } from "@/components/ui/segmented-choice";
+import { addDays, sundayOf, rangeLabel, todayIso, weekDays } from "./agendaDates";
 import { AgendaDayList } from "./AgendaDayList";
 import { AgendaFilters, type FilterValues } from "./AgendaFilters";
 import { AgendaWeekGrid } from "./AgendaWeekGrid";
+import { AnnounceLessonDialog, type LessonNotice } from "@/features/announcements/AnnounceLessonDialog";
 import { NewLessonDialog } from "./NewLessonDialog";
 import { useAgenda } from "./useAgenda";
+import { PageHeader } from "@/components/ui/page-header";
 
 const narrow = () => window.innerWidth < 768;
 
@@ -26,82 +34,131 @@ function useNarrow() {
 
 function Content() {
   const { t } = useTranslation();
+  const toast = useToast();
   const isNarrow = useNarrow();
-  const [anchor, setAnchor] = useState(todayIso);
+  const [params, setParams] = useSearchParams();
+  const today = todayIso();
+  const anchor = /^\d{4}-\d{2}-\d{2}$/.test(params.get("semana") ?? "") ? params.get("semana")! : today;
+  const setAnchor = (iso: string) => setParams(iso === today ? {} : { semana: iso }, { replace: true });
   const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState<LessonNotice | null>(null);
   const { permissions } = usePermissions();
+  const { state } = useSession();
+  const teacherView = state.status === "ready" && state.session.links.find((l) => l.id === state.session.activeLinkId)?.role === "TEACHER";
   const [filters, setFilters] = useState<FilterValues>({ unitId: "", teacherId: "", modalityId: "" });
   const days = weekDays(anchor);
-  const { status, data, last, retry } = useAgenda({ from: days[0], to: days[6], ...filters });
-  const canCreate = !!permissions && permissions.AGENDA_EDIT !== "NONE" && !!(data ?? last)?.unit;
-  const step = isNarrow ? 1 : 7;
-  const today = todayIso();
-  const label = isNarrow
-    ? t("agenda.dayLabel", { day: t(`agenda.weekdaysLong.${weekday(anchor)}`), date: br(anchor) })
-    : t("agenda.weekLabel", { from: br(days[0]), to: br(days[6]) });
+  // Com unidade escolhida no topo (RNF-58) ela manda e o seletor da tela some; em "Todas" a tela segue uma unidade por vez (D3).
+  const { unitId: topUnit } = useSelectedUnit();
+  // Trocar a unidade do topo limpa professor e modalidade, que são da unidade anterior (issue 655, D4); o seletor da tela já limpa.
+  const [seenTopUnit, setSeenTopUnit] = useState(topUnit);
+  if (seenTopUnit !== topUnit) {
+    setSeenTopUnit(topUnit);
+    setFilters((f) => ({ ...f, teacherId: "", modalityId: "" }));
+  }
+  const { status, data, last, retry } = useAgenda({ from: days[0], to: days[6], ...filters, unitId: topUnit ?? filters.unitId });
+  const view = data ?? last;
+  const canCreate = !!permissions && permissions.AGENDA_EDIT !== "NONE" && !!view?.unit;
+  const canNoClassDays = !!permissions && permissions.NO_CLASS_DAYS !== "NONE";
+  const thisSunday = sundayOf(today);
+  const shown = sundayOf(anchor) === thisSunday ? "this" : sundayOf(anchor) === addDays(thisSunday, 7) ? "next" : "";
 
   if (status === "forbidden") {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold">{t("agenda.title")}</h1>
+        <PageHeader title={t("agenda.title")} />
         <ForbiddenState />
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{t("agenda.title")}</h1>
-        {canCreate && (
-          <Button className="min-h-11" onClick={() => setCreating(true)}>
-            {t("agenda.new.open")}
+      <PageHeader
+        title={t("agenda.title")}
+        actions={
+          <>
+            {canNoClassDays && (
+              <Button asChild variant="outline" className="min-h-11">
+                <Link to={hrefOf("noClassDays")}>
+                  <Calendar aria-hidden="true" />
+                  {t("agenda.noClassDays")}
+                </Link>
+              </Button>
+            )}
+            {canCreate && !isNarrow && (
+              <Button className="min-h-11" onClick={() => setCreating(true)} aria-label={t("agenda.new.openLabel")}>
+                <Plus aria-hidden="true" />
+                {t("agenda.new.open")}
+              </Button>
+            )}
+          </>
+        }
+      />
+      {!(isNarrow && teacherView) && (
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+          <Button variant="outline" className="h-8 min-h-0 px-3 text-[13px]" onClick={() => setAnchor(today)}>
+            {t("agenda.today")}
           </Button>
-        )}
-      </div>
-      <p className="text-muted-foreground">{t("agenda.intro")}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" className="min-h-11" aria-label={t(isNarrow ? "agenda.prevDay" : "agenda.prevWeek")} onClick={() => setAnchor(addDays(anchor, -step))}>
-          ‹
-        </Button>
-        <Button variant="outline" className="min-h-11" aria-label={t(isNarrow ? "agenda.nextDay" : "agenda.nextWeek")} onClick={() => setAnchor(addDays(anchor, step))}>
-          ›
-        </Button>
-        <Button variant="outline" className="min-h-11" onClick={() => setAnchor(today)}>
-          {t("agenda.today")}
-        </Button>
-        <Button variant="outline" className="min-h-11" onClick={() => setAnchor(mondayOf(anchor) === mondayOf(today) ? anchor : today)}>
-          {t("agenda.thisWeek")}
-        </Button>
-        <span aria-live="polite" className="font-medium">
-          {label}
-        </span>
-      </div>
-      <AgendaFilters options={data ?? last} values={filters} onChange={(v) => setFilters((f) => ({ ...f, ...v }))} />
+          {isNarrow ? (
+            <Button variant="outline" className="h-8 min-h-0 px-3 text-[13px]" onClick={() => setAnchor(sundayOf(anchor) === thisSunday ? anchor : today)}>
+              {t("agenda.thisWeek")}
+            </Button>
+          ) : (
+            <>
+              <SegmentedChoice
+                label={t("agenda.weekSwitch")}
+                className="gap-0.5 rounded-lg border-0 bg-surface-soft p-[3px] [&_label]:min-h-8 [&_label]:rounded-md [&_label]:px-3 [&_label]:text-[13px]"
+                options={[
+                  { value: "this", label: t("agenda.thisWeek") },
+                  { value: "next", label: t("agenda.nextWeek") },
+                ]}
+                value={shown}
+                onChange={(v) => setAnchor(v === "this" ? today : addDays(thisSunday, 7))}
+              />
+              <Button variant="outline" className="size-8 min-h-0 p-0" aria-label={t("agenda.prevWeek")} title={t("agenda.prevWeek")} onClick={() => setAnchor(addDays(anchor, -7))}>
+                <ChevronLeft aria-hidden="true" className="size-4" />
+              </Button>
+              <Button variant="outline" className="size-8 min-h-0 p-0" aria-label={t("agenda.nextWeek")} title={t("agenda.nextWeek")} onClick={() => setAnchor(addDays(anchor, 7))}>
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </Button>
+              <span aria-live="polite" className="font-semibold">
+                {rangeLabel(days[0], days[6])}
+              </span>
+            </>
+          )}
+          <span className="grow" />
+          <AgendaFilters hideUnit={!!topUnit} noLegend={isNarrow} options={view} values={filters} onChange={(v) => setFilters((f) => ({ ...f, ...v }))} />
+        </div>
+      )}
       {creating && canCreate && (
-        <NewLessonDialog
-          unit={(data ?? last)!.unit!}
-          modalities={(data ?? last)!.modalities}
-          teachers={(data ?? last)!.teachers}
-          onClose={() => setCreating(false)}
-          onSaved={retry}
+        <NewLessonDialog unit={view!.unit!} modalities={view!.modalities} teachers={view!.teachers} onClose={() => setCreating(false)} onSaved={(created, notify) => {
+            toast.success(t("agenda.new.saved"));
+            retry();
+            // "Avisar os alunos" abre o comunicado "Aula avulsa" para a turma de visibilidade ou, sem ela, para a unidade (RN-COM-04, issue 655).
+            if (notify)
+              setNotice({
+                target: created.visibilityClass ? { kind: "CLASS", classId: created.visibilityClass.id, name: created.visibilityClass.name, hasGroup: !!created.groupLink } : { kind: "UNIT", unitId: created.unit.id, name: created.unit.name },
+                date: created.date,
+                time: created.startsAt,
+                cancelled: false,
+                type: "EXTRA_CLASS",
+              });
+          }}
         />
       )}
+      <AnnounceLessonDialog notice={notice} onClose={() => setNotice(null)} />
       {status === "loading" && <LoadingState />}
       {status === "error" && <ErrorState onRetry={retry} />}
-      {status === "ready" && data && isNarrow && <AgendaDayList data={data} day={anchor} />}
+      {status === "ready" && data && isNarrow && <AgendaDayList data={data} day={anchor} onStep={(n) => setAnchor(addDays(anchor, n))} teacherView={teacherView} onNew={canCreate ? () => setCreating(true) : undefined} />}
       {status === "ready" && data && !isNarrow && data.lessons.length === 0 && data.noClassDays.length === 0 && (
         <EmptyState title={t("agenda.emptyTitle")} text={t("agenda.emptyText")} />
       )}
-      {status === "ready" && data && !isNarrow && (data.lessons.length > 0 || data.noClassDays.length > 0) && <AgendaWeekGrid data={data} anchor={anchor} />}
+      {status === "ready" && data && !isNarrow && (data.lessons.length > 0 || data.noClassDays.length > 0) && <AgendaWeekGrid data={data} anchor={anchor} today={today} />}
+      <Outlet />
     </div>
   );
 }
 
 // RF-AGE-01: a barreira de dados é o servidor (403 vira "sem permissão" na própria tela).
 export function AgendaPage() {
-  return (
-    <ManagementLayout activeId="agenda">
-      <Content />
-    </ManagementLayout>
-  );
+  return <Content />;
 }

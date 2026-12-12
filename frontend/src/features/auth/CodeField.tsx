@@ -1,51 +1,52 @@
 import type { Ref } from "react";
+import { Field, Input } from "@/components/ui/field";
+import { CodeInput } from "@/components/ui/code-input";
 
-const input = "min-h-11 w-full rounded-md border bg-background px-2";
-
-/** Campo de código das duas etapas: `totp` (6 dígitos) ou `any` (TOTP ou código de reserva). */
+/** Campo de código das duas etapas: `totp` (6 caixas, envia ao completar) ou `any` (código de reserva, texto simples). */
 export function CodeField({
-  id,
   label,
+  hideLabel,
+  hint,
   value,
   onChange,
+  onComplete,
   kind = "totp",
   error,
   inputRef,
+  placeholder,
 }: {
-  id: string;
+  id?: string;
   label: string;
+  hideLabel?: boolean;
+  hint?: string;
   value: string;
   onChange: (v: string) => void;
+  onComplete?: (v: string) => void;
   kind?: "totp" | "any";
   error?: string | null;
   inputRef?: Ref<HTMLInputElement>;
+  placeholder?: string;
 }) {
-  const totp = kind === "totp";
   return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium">
-        {label}
-      </label>
-      <input
-        id={id}
-        ref={inputRef}
-        type="text"
-        inputMode={totp ? "numeric" : "text"}
-        autoComplete="one-time-code"
-        autoCapitalize="characters"
-        spellCheck={false}
-        maxLength={totp ? 6 : 10}
-        className={`${input} tracking-widest`}
-        value={value}
-        onChange={(e) => onChange(totp ? e.target.value.replace(/\D/g, "") : e.target.value.replace(/\s/g, ""))}
-        aria-invalid={!!error || undefined}
-        aria-describedby={error ? `${id}-erro` : undefined}
-      />
-      {error && (
-        <p id={`${id}-erro`} role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+    <Field label={label} hint={hint} error={error ?? undefined} alertError hideLabel={hideLabel}>
+      {(c) =>
+        kind === "totp" ? (
+          <CodeInput {...c} ref={inputRef} placeholder={placeholder} value={value} onChange={onChange} onComplete={onComplete} />
+        ) : (
+          <Input
+            {...c}
+            ref={inputRef}
+            type="text"
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={10}
+            className="tracking-widest"
+            value={value}
+            onChange={(e) => onChange(e.target.value.replace(/\s/g, ""))}
+          />
+        )
+      }
+    </Field>
   );
 }

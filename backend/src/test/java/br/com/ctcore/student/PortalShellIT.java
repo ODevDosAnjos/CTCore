@@ -2,7 +2,9 @@ package br.com.ctcore.student;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.Test;
 class PortalShellIT extends PortalTermBase {
     @AfterEach
     void cleanShell() {
+        adminJdbc().update("delete from notification");
         adminJdbc().update("delete from announcement_read");
         adminJdbc().update("delete from announcement_class");
         adminJdbc().update("delete from announcement");
@@ -113,6 +116,7 @@ class PortalShellIT extends PortalTermBase {
         assertThat(r.get("unreadAnnouncements").asInt()).isZero();
         assertThat(r.get("organization").get("name").asText()).startsWith("Synthetic");
         assertThat(r.get("organization").get("logoUrl").isNull()).isTrue();
+        assertThat(r.get("organization").has("color")).isFalse();
 
         UUID parent = account("pai@portal.example");
         UUID active = student(t, "Filho Ativo", "2015-01-01", null), ended = student(t, "Filho Inativo", "2016-01-01", null);
@@ -124,6 +128,39 @@ class PortalShellIT extends PortalTermBase {
         UUID fresh = account("novo@portal.example");
         student(t, "Sem Matrícula", "1990-01-01", fresh);
         assertThat(body(get(portal(t, fresh, Role.STUDENT), "/shell")).get("reduced").asBoolean()).isFalse();
+    }
+
+    @Test
+    @DisplayName("CA13: unit traz nome, endereço e WhatsApp da unidade da modalidade ativa; campos nulos ficam nulos; reduzido, a unidade de cadastro com e-mail; sem matrícula, unit nulo; nada de outra organização")
+    void unit() throws Exception {
+        Tenant t = tenant(), other = tenant();
+        adminJdbc().update("update unit set address = 'Rua Fictícia, 10', whatsapp = '+55 11 90000-0000' where id = ?", t.unitId());
+        adminJdbc().update("update unit set address = 'Rua Outra, 99', whatsapp = '+55 11 91111-1111' where id = ?", other.unitId());
+        UUID acc = account("aluno@portal.example");
+        enroll(t, student(t, "Aluno Um", "1990-01-01", acc), "ACTIVE");
+        var u = body(get(portal(t, acc, Role.STUDENT), "/shell")).get("unit");
+        assertThat(u.get("name").asText()).isEqualTo(adminJdbc().queryForObject("select name from unit where id = ?", String.class, t.unitId()));
+        assertThat(u.get("address").asText()).isEqualTo("Rua Fictícia, 10");
+        assertThat(u.get("whatsapp").asText()).isEqualTo("+55 11 90000-0000");
+
+        adminJdbc().update("update unit set address = null, whatsapp = null where id = ?", t.unitId());
+        var empty = body(get(portal(t, acc, Role.STUDENT), "/shell")).get("unit");
+        assertThat(empty.get("address").isNull()).isTrue();
+        assertThat(empty.get("whatsapp").isNull()).isTrue();
+
+        UUID former = account("ex@portal.example");
+        enroll(t, student(t, "Ex Aluno", "1990-01-01", former), "ENDED");
+        var reducedUnit = body(get(portal(t, former, Role.STUDENT), "/shell")).get("unit");
+        assertThat(reducedUnit.get("name").asText()).isEqualTo(adminJdbc().queryForObject("select name from unit where id = ?", String.class, t.unitId()));
+        assertThat(reducedUnit.get("email").isNull()).isTrue();
+        adminJdbc().update("update unit set whatsapp = '+55 11 92222-2222', email = 'contato@unidade.example' where id = ?", t.unitId());
+        reducedUnit = body(get(portal(t, former, Role.STUDENT), "/shell")).get("unit");
+        assertThat(reducedUnit.get("whatsapp").asText()).isEqualTo("+55 11 92222-2222");
+        assertThat(reducedUnit.get("email").asText()).isEqualTo("contato@unidade.example");
+        assertThat(body(get(portal(t, acc, Role.STUDENT), "/shell")).get("unit").get("email").asText()).isEqualTo("contato@unidade.example");
+        UUID fresh = account("novo@portal.example");
+        student(t, "Sem Matrícula", "1990-01-01", fresh);
+        assertThat(body(get(portal(t, fresh, Role.STUDENT), "/shell")).get("unit").isNull()).isTrue();
     }
 
     @Test
@@ -149,11 +186,55 @@ class PortalShellIT extends PortalTermBase {
         assertThat(unread(b, x, Role.STUDENT)).isZero();
     }
 
+    /** Professor com conta e vínculo reais (a notificação aponta para o vínculo). */
+    private AccountPrincipal teacher(Tenant t, String email) {
+        UUID acc = account(email), link = UUID.randomUUID();
+        adminJdbc().update("insert into account_link (id, organization_id, account_id, role, status) values (?, ?, ?, 'TEACHER', 'ACTIVE')", link, t.orgId(), acc);
+        return new AccountPrincipal(acc, UUID.randomUUID(), link, t.orgId(), Role.TEACHER, Set.of());
+    }
+
+    private void notify(Tenant t, AccountPrincipal who, String age, boolean read) {
+        adminJdbc().update("insert into notification (id, organization_id, link_id, type, ref_type, ref_id, params, created_at, read_at) values (?, ?, ?, 'PAYMENT_RECEIVED', 'charge', ?, "
+                + "cast('{}' as jsonb), now() - cast(? as interval), " + (read ? "now()" : "null") + ")", UUID.randomUUID(), t.orgId(), who.activeLinkId(), UUID.randomUUID(), age);
+    }
+
+    @Test
+    @DisplayName("#789 CA11, CA12, CA13: Professor recebe 200 com a marca da própria organização, reduced falso, unit nulo e o contador de notificações do vínculo (30 dias); sem termo de portal; sem valor financeiro")
+    void teacherShell() throws Exception {
+        Tenant t = tenant(), other = tenant();
+        publish(t, "ENROLLMENT", 1, true);
+        AccountPrincipal prof = teacher(t, "prof@portal.example"), otherProf = teacher(other, "prof2@portal.example");
+        notify(t, prof, "1 day", false);
+        notify(t, prof, "2 days", false);
+        notify(t, prof, "3 days", true);
+        notify(t, prof, "31 days", false);
+        notify(other, otherProf, "1 day", false);
+        announcement(t, "ORGANIZATION", null, null, null, true);
+
+        var r = get(prof, "/shell");
+        assertThat(r.getStatus()).isEqualTo(200);
+        var b = body(r);
+        assertThat(b.get("organization").get("name").asText()).isEqualTo(adminJdbc().queryForObject("select name from organization where id = ?", String.class, t.orgId()));
+        assertThat(b.get("reduced").asBoolean()).isFalse();
+        assertThat(b.get("unreadAnnouncements").asInt()).isEqualTo(2);
+        assertThat(b.get("unit").isNull()).isTrue();
+        assertThat(b.toString()).doesNotContainIgnoringCase("amount").doesNotContainIgnoringCase("cents").doesNotContainIgnoringCase("cpf");
+        assertThat(body(get(otherProf, "/shell")).get("organization").get("name").asText())
+                .isEqualTo(adminJdbc().queryForObject("select name from organization where id = ?", String.class, other.orgId()));
+        assertThat(body(get(otherProf, "/shell")).get("unreadAnnouncements").asInt()).isEqualTo(1);
+
+        for (String path : new String[] {"/home", "/announcements", "/card", "/students"}) {
+            var denied = get(prof, path);
+            assertThat(denied.getStatus()).as(path).isEqualTo(403);
+            assertThat(body(denied).get("code").asText()).isEqualTo("FORBIDDEN");
+        }
+    }
+
     @Test
     @DisplayName("CA11: gestão e Professor 403 FORBIDDEN, sem sessão 401, termo pendente 403 TERM_PENDING")
     void permissions() throws Exception {
         Tenant t = tenant();
-        for (Role role : new Role[] {Role.ADMINISTRATOR, Role.COORDINATOR, Role.TEACHER}) {
+        for (Role role : new Role[] {Role.ADMINISTRATOR, Role.COORDINATOR}) {
             var r = get(portal(t, UUID.randomUUID(), role), "/shell");
             assertThat(r.getStatus()).isEqualTo(403);
             assertThat(body(r).get("code").asText()).isEqualTo("FORBIDDEN");

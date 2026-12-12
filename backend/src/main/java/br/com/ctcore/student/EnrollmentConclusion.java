@@ -14,6 +14,9 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.InviteRules.Inviter;
 import br.com.ctcore.identity.InviteService;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
+import br.com.ctcore.reason.Reasons.Context;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -25,7 +28,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -50,25 +52,24 @@ public class EnrollmentConclusion {
     private static final Logger LOG = LoggerFactory.getLogger(EnrollmentConclusion.class);
     /** RN-MAT-05: a primeira cobrança vence na data da matrícula, com 5 dias de tolerância. */
     static final int TOLERANCE_DAYS = 5;
-    /** RN-MAT-07: a segunda cobrança fica a pelo menos 15 dias da matrícula; o teto de 60 é suposição (D5). */
+    /** RN-MAT-22: a segunda cobrança é a do primeiro mês cujo vencimento fica a pelo menos 15 dias da matrícula. */
     static final int MIN_SECOND_DAYS = 15;
-    static final int MAX_SECOND_DAYS = 60;
 
-    public record BenefitInput(String type, BigDecimal value, String reason, String decidedBy, LocalDate validUntil, UUID teacherId) {}
+    public record BenefitInput(String type, BigDecimal value, String reason, String reasonText, LocalDate validUntil) {}
 
     public record OriginInput(UUID levelId, Integer degree, LocalDate achievedOn, String proofKey) {}
 
-    public record ModalityRequest(UUID unitId, UUID modalityId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId, Integer dueDay,
+    public record ModalityRequest(UUID unitId, UUID modalityId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId,
             BenefitInput benefit, OriginInput origin) {}
 
-    public record UnitRequest(UUID unitId, Boolean feeExempt, String feeExemptReason, LocalDate secondDueOn) {}
+    public record UnitRequest(UUID unitId, Boolean feeExempt, String feeExemptReason, String feeExemptReasonText) {}
 
     public record Request(List<ModalityRequest> modalities, List<UnitRequest> units) {}
 
     public record ModalitySummary(UUID unitId, UUID modalityId, UUID planId, String planName, long planCents, long discountCents, long monthlyCents) {}
 
     public record UnitSummary(UUID unitId, String unitName, int dueDay, LocalDate firstDueOn, int toleranceDays, long feeCents, boolean feeExempt,
-            String feeExemptReason, long firstChargeCents, LocalDate secondDueOn, LocalDate suggestedSecondDueOn) {}
+            String feeExemptReason, String feeExemptReasonText, long firstChargeCents, LocalDate secondDueOn) {}
 
     /** RN-MAT-19: cobranças em aberto do aluno nas unidades do pedido, para o Administrador decidir (a decisão por cobrança é da #73). */
     public record OpenDebt(int count, long totalCents) {}
@@ -78,13 +79,13 @@ public class EnrollmentConclusion {
     /** {@code inviteStatus}: SENT, FAILED, MINOR (sem convite próprio), EXISTING_ACCOUNT (conta ativa) ou NO_EMAIL. */
     public record Concluded(Enrollments.Enrollment enrollment, Preview summary, boolean termPending, String inviteStatus, List<FirstCharges.Charge> charges) {}
 
-    private record Facts(UUID studentId, boolean exists, int activeCount, Map<UUID, Integer> activeDue, Set<UUID> feeHandled) {
+    private record Facts(UUID studentId, boolean exists, int activeCount, Set<UUID> feeHandled) {
         boolean returning() {
             return exists && activeCount == 0;
         }
     }
 
-    private record UnitRow(UUID id, String name, boolean active, ZoneId zone, List<Integer> dueDays, boolean feeEnabled, long feeCents) {}
+    private record UnitRow(UUID id, String name, boolean active, ZoneId zone, int dueDay, boolean feeEnabled, long feeCents) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -99,10 +100,12 @@ public class EnrollmentConclusion {
     private final TrainingClasses classes;
     private final FirstCharges firstCharges;
     private final WelcomeEmail welcome;
+    private final EnrollmentDrafts drafts;
 
     public EnrollmentConclusion(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Enrollments enrollments,
             BenefitWrite benefits, Permissions permissions, AuditService audit, InviteService invites, OriginProof proofs, Clock clock,
-            TrainingClasses classes, FirstCharges firstCharges, WelcomeEmail welcome) {
+            TrainingClasses classes, FirstCharges firstCharges, WelcomeEmail welcome, EnrollmentDrafts drafts) {
+        this.drafts = drafts;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.students = students;
@@ -122,11 +125,20 @@ public class EnrollmentConclusion {
         return new ApiStatusException(ErrorCode.UNPROCESSABLE, List.of(new ApiError.Field(field, message)));
     }
 
+    /** RN-MAT-03 (RNF-47): motivo da isenção; falha vira 422 no campo, como as demais regras da conclusão. */
+    private static Clean feeReason(UnitRequest ask) {
+        try {
+            return Reasons.validate(Context.FEE_EXEMPT, ask.feeExemptReason(), ask.feeExemptReasonText(), "feeExemptReason", "feeExemptReasonText");
+        } catch (ApiValidationException e) {
+            throw rule(e.fields.get(0).field(), e.fields.get(0).message());
+        }
+    }
+
     private static ApiStatusException missing() {
         return new ApiStatusException(ErrorCode.NOT_FOUND);
     }
 
-    /** RN-MAT-07: a primeira data a pelo menos 15 dias da matrícula que cai no dia de vencimento (1 a 28, existe em todo mês). */
+    /** RN-MAT-22: a primeira data a pelo menos 15 dias da matrícula que cai no dia de vencimento da unidade (5 a 28, existe em todo mês). */
     static LocalDate suggestSecond(LocalDate enrolledOn, int dueDay) {
         LocalDate min = enrolledOn.plusDays(MIN_SECOND_DAYS);
         LocalDate candidate = min.withDayOfMonth(dueDay);
@@ -142,7 +154,7 @@ public class EnrollmentConclusion {
         if (req == null || req.modalities() == null) return null;
         List<Enrollments.ModalityInput> list = new ArrayList<>();
         for (ModalityRequest m : req.modalities()) {
-            list.add(m == null ? null : new Enrollments.ModalityInput(m.unitId(), m.modalityId(), m.primaryClassId(), m.otherClassIds(), m.planId(), m.dueDay()));
+            list.add(m == null ? null : new Enrollments.ModalityInput(m.unitId(), m.modalityId(), m.primaryClassId(), m.otherClassIds(), m.planId()));
         }
         return list;
     }
@@ -157,11 +169,12 @@ public class EnrollmentConclusion {
         Enrollments.checkInputs(inputs(req));
         return transactions.execute(() -> {
             students.detail(who, studentId);
+            enrollments.checkAges(who.organizationId(), studentId, inputs(req)); // RN-MAT-23 (#659): a prévia também recusa a turma fora da faixa
             return compute(who, req, facts(who.organizationId(), studentId));
         });
     }
 
-    /** RF-MAT-02, R1 e R2: avisos de faixa etária e capacidade da turma, sem gravar nada. */
+    /** RF-MAT-02, R1 e R2: faixa etária e capacidade da turma, sem gravar nada. A faixa fora impede a matrícula (RN-MAT-23, #659); a capacidade só avisa. */
     public ClassWarnings warnings(AccountPrincipal who, UUID studentId, UUID classId) {
         students.requireAccess(who);
         if (classId == null) throw new ApiValidationException("classId", "obrigatório");
@@ -213,8 +226,7 @@ public class EnrollmentConclusion {
                 UnitRow unit = unitRows.computeIfAbsent(m.unitId(), id -> unit(org, id));
                 if (m.benefit() != null) {
                     BenefitInput b = m.benefit();
-                    benefits.grant(who, new BenefitWrite.Input(studentId, added.rowIds().get(i), b.type(), b.value(), b.reason(), b.decidedBy(), b.validUntil(),
-                            false, b.teacherId()), ip);
+                    benefits.grant(who, new BenefitWrite.Input(studentId, added.rowIds().get(i), b.type(), b.value(), b.reason(), b.reasonText(), b.validUntil()), ip);
                 }
                 if (m.origin() != null) registerOrigin(who, studentId, m, unit, ip);
             }
@@ -225,6 +237,7 @@ public class EnrollmentConclusion {
                 terms.put(u.unitId(), new FirstCharges.UnitTerms(u.unitId(), startId, u.firstDueOn(), u.toleranceDays(), u.feeCents(), u.secondDueOn()));
             }
             List<FirstCharges.Charge> charges = firstCharges.create(who, studentId, added.rowIds(), terms, ip);
+            drafts.deleteFor(org, studentId); // RN-MAT-24: a matrícula concluída não tem mais rascunho
             String invite = invite(who, student, mail);
             seen[0] = student;
             boolean termPending = students.row(org, studentId).map(r -> r.seals().contains(StudentSeal.TERM_PENDING)).orElse(true); // mesmo cálculo do selo (RN-MAT-11)
@@ -260,30 +273,21 @@ public class EnrollmentConclusion {
     private Facts facts(UUID org, UUID studentId) {
         boolean exists = jdbc.sql("select count(*) from enrollment where organization_id = :org and student_id = :s").param("org", org).param("s", studentId)
                 .query(Integer.class).single() > 0;
-        Map<UUID, Integer> activeDue = new HashMap<>();
-        int[] active = {0};
-        jdbc.sql("select unit_id, due_day, status from enrollment_modality where organization_id = :org and student_id = :s").param("org", org)
-                .param("s", studentId).query((rs, n) -> {
-                    UUID unit = rs.getObject(1, UUID.class);
-                    if ("ACTIVE".equals(rs.getString(3))) {
-                        active[0]++;
-                        activeDue.put(unit, rs.getInt(2));
-                    }
-                    return 0;
-                }).list();
+        int active = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status = 'ACTIVE'").param("org", org)
+                .param("s", studentId).query(Integer.class).single();
         // R21: taxa já tratada = cobrança de taxa do aluno na unidade (qualquer situação) ou isenção registrada no início da matrícula dela.
         Set<UUID> handled = new HashSet<>(jdbc.sql("select unit_id from charge where organization_id = :org and student_id = :s and type = 'ENROLLMENT_FEE' "
                 + "union select es.unit_id from enrollment_start es join enrollment e on e.organization_id = es.organization_id and e.id = es.enrollment_id "
                 + "where es.organization_id = :org and e.student_id = :s and es.fee_exempt_reason is not null").param("org", org).param("s", studentId)
                 .query(UUID.class).list());
-        return new Facts(studentId, exists, active[0], activeDue, handled);
+        return new Facts(studentId, exists, active, handled);
     }
 
     private UnitRow unit(UUID org, UUID id) {
-        return jdbc.sql("select u.name, u.active, u.timezone, s.due_days, s.enrollment_fee_enabled, s.enrollment_fee_cents from unit u "
+        return jdbc.sql("select u.name, u.active, u.timezone, s.due_day, s.enrollment_fee_enabled, s.enrollment_fee_cents from unit u "
                 + "join unit_settings s on s.unit_id = u.id where u.organization_id = :org and u.id = :id").param("org", org).param("id", id)
                 .query((rs, n) -> new UnitRow(id, rs.getString(1), rs.getBoolean(2), ZoneId.of(rs.getString(3)),
-                        Arrays.asList((Integer[]) rs.getArray(4).getArray()), rs.getBoolean(5), rs.getLong(6)))
+                        rs.getInt(4), rs.getBoolean(5), rs.getLong(6)))
                 .optional().orElseThrow(EnrollmentConclusion::missing);
     }
 
@@ -318,7 +322,9 @@ public class EnrollmentConclusion {
             long planCents = (Long) plan[1], monthly = planCents;
             if (m.benefit() != null) {
                 String type = BenefitWrite.type(m.benefit().type());
-                monthly = Benefits.monthlyValueCents(type, BenefitWrite.value(type, m.benefit().value()), planCents);
+                long benefitValue = BenefitWrite.value(type, m.benefit().value());
+                BenefitWrite.withinPlan(type, benefitValue, planCents);
+                monthly = Benefits.monthlyValueCents(type, benefitValue, planCents);
             }
             modalities.add(new ModalitySummary(m.unitId(), m.modalityId(), m.planId(), (String) plan[0], planCents, planCents - monthly, monthly));
             monthlyByUnit.merge(m.unitId(), monthly, Long::sum);
@@ -326,50 +332,27 @@ public class EnrollmentConclusion {
         List<UnitSummary> summaries = new ArrayList<>();
         for (UnitRow unit : units.values()) {
             LocalDate today = LocalDate.ofInstant(clock.instant(), unit.zone());
-            int due = dueDay(req, unit, facts);
+            int due = unit.dueDay(); // RN-COB-01: o dia é o da unidade; a matrícula não escolhe
             long standard = fee(unit.feeEnabled(), unit.feeCents(), facts.feeHandled().contains(unit.id()), facts.returning());
             UnitRequest ask = asked.get(unit.id());
             long charged = standard;
-            String reason = null;
+            Clean reason = null;
             if (ask != null && Boolean.TRUE.equals(ask.feeExempt())) {
-                String text = ask.feeExemptReason() == null ? "" : ask.feeExemptReason().strip();
-                if (text.length() < 3 || text.length() > 200) throw rule("feeExemptReason", "de 3 a 200 caracteres");
+                Clean why = feeReason(ask);
                 if (!unit.feeEnabled()) throw rule("feeExemptReason", "a unidade não cobra taxa de matrícula");
                 if (standard > 0) {
                     charged = 0;
-                    reason = text;
+                    reason = why;
                 }
             }
-            LocalDate suggested = suggestSecond(today, due), second = suggested;
-            if (ask != null && ask.secondDueOn() != null) {
-                second = ask.secondDueOn();
-                if (second.isBefore(today.plusDays(MIN_SECOND_DAYS)) || second.isAfter(today.plusDays(MAX_SECOND_DAYS))) {
-                    throw rule("secondDueOn", "entre 15 e 60 dias da matrícula");
-                }
-            }
-            summaries.add(new UnitSummary(unit.id(), unit.name(), due, today, TOLERANCE_DAYS, charged, reason != null, reason,
-                    monthlyByUnit.get(unit.id()) + charged, second, suggested));
+            LocalDate second = suggestSecond(today, due);
+            summaries.add(new UnitSummary(unit.id(), unit.name(), due, today, TOLERANCE_DAYS, charged, reason != null, reason == null ? null : reason.code(), reason == null ? null : reason.text(),
+                    monthlyByUnit.get(unit.id()) + charged, second));
         }
         var debt = jdbc.sql("select count(*), coalesce(sum(amount_cents), 0) from charge where organization_id = :org and student_id = :s and status = 'OPEN' "
                 + "and unit_id in (:units)").param("org", org).param("s", facts.studentId()).param("units", units.keySet())
                 .query((rs, n) -> new OpenDebt(rs.getInt(1), rs.getLong(2))).single();
         return new Preview(modalities, summaries, debt);
-    }
-
-    /** RN-MAT-03: um dia de vencimento por unidade, entre os permitidos; quem já paga na unidade mantém o dia. */
-    private int dueDay(Request req, UnitRow unit, Facts facts) {
-        Set<Integer> asked = new HashSet<>();
-        for (ModalityRequest m : req.modalities()) if (m.unitId().equals(unit.id()) && m.dueDay() != null) asked.add(m.dueDay());
-        Integer inherited = facts.activeDue().get(unit.id());
-        if (inherited != null) {
-            if (!asked.isEmpty() && !asked.equals(Set.of(inherited))) throw rule("dueDay", "o aluno já paga nesta unidade no dia " + inherited);
-            return inherited;
-        }
-        if (asked.isEmpty()) throw new ApiValidationException("dueDay", "obrigatório");
-        if (asked.size() > 1) throw rule("dueDay", "um único dia de vencimento por unidade");
-        int due = asked.iterator().next();
-        if (!unit.dueDays().contains(due)) throw rule("dueDay", "dia não permitido pela unidade");
-        return due;
     }
 
     /** R6: valida e grava a graduação de origem da modalidade recém-criada. */
@@ -410,13 +393,13 @@ public class EnrollmentConclusion {
     /** R5: guarda a taxa, a isenção e a segunda cobrança da unidade; devolve o id do início, a que a cobrança da taxa se liga. */
     private UUID startUnit(AccountPrincipal who, UUID studentId, UUID enrollmentId, UnitSummary u, OffsetDateTime now, String ip) {
         UUID id = UUID.randomUUID();
-        jdbc.sql("insert into enrollment_start (id, organization_id, enrollment_id, unit_id, concluded_at, fee_cents, fee_exempt_reason, second_due_on) "
-                + "values (:id, :org, :e, :unit, :now, :fee, :reason, :second)").param("id", id).param("org", who.organizationId())
-                .param("e", enrollmentId).param("unit", u.unitId()).param("now", now).param("fee", u.feeCents()).param("reason", u.feeExemptReason())
+        jdbc.sql("insert into enrollment_start (id, organization_id, enrollment_id, unit_id, concluded_at, fee_cents, fee_exempt_reason, fee_exempt_reason_code, second_due_on) "
+                + "values (:id, :org, :e, :unit, :now, :fee, :reason, :code, :second)").param("id", id).param("org", who.organizationId())
+                .param("e", enrollmentId).param("unit", u.unitId()).param("now", now).param("fee", u.feeCents()).param("reason", u.feeExemptReasonText()).param("code", u.feeExemptReason())
                 .param("second", u.secondDueOn()).update();
         if (u.feeExempt()) {
-            audit.record(new AuditEntry(actor(who), "enrollment.fee_exempted", "student", studentId.toString(), u.unitId(), null,
-                    Map.of("unitId", u.unitId().toString(), "reason", u.feeExemptReason()), null, ip));
+            audit.record(AuditEntry.coded(actor(who), "enrollment.fee_exempted", "student", studentId.toString(), u.unitId(), null,
+                    Map.of("unitId", u.unitId().toString(), "reasonCode", u.feeExemptReason()), new Clean(u.feeExemptReason(), u.feeExemptReasonText()), ip));
         }
         return id;
     }

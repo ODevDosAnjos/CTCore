@@ -67,7 +67,7 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, reference_month, due_on, plan_cents, amount_cents, status) "
                 + "values (?, ?, ?, ?, 'MONTHLY', ?, date '2028-10-01', date '2028-10-10', 10000, 10000, 'OPEN')", original, t.orgId(), t.unitId(), s, row);
 
-        JsonNode created = renegotiate(renegotiation(ids(original), null, "2029-01-31", 3, "  Desemprego  "), admin, 201);
+        JsonNode created = renegotiate(renegotiation(ids(original), null, "2029-01-31", 3, "OTHER|  Desemprego  "), admin, 201);
         assertThat(created).hasSize(3);
         long[] amounts = {3334, 3333, 3333};
         String[] dues = {"2029-01-31", "2029-02-28", "2029-03-31"};
@@ -81,6 +81,7 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         }
         assertThat(status(original)).isEqualTo("RENEGOTIATED");
         assertThat(adminJdbc().queryForObject("select reason from charge where id = ?", String.class, original)).isEqualTo("Desemprego");
+        assertThat(adminJdbc().queryForObject("select count(*) from charge where origin_charge_id = ? and reason_code = 'OTHER' and reason = 'Desemprego'", Long.class, original)).isEqualTo(3);
         assertThat(count("select count(*) from charge where origin_charge_id = ? and status = 'OPEN' and enrollment_modality_id = ? and tolerance_days = 0", original, row)).isEqualTo(3);
 
         assertThat(audits(t, "charge.renegotiated")).isEqualTo(1);
@@ -97,20 +98,20 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         UUID s = student(t);
         String first = today().plusDays(7).toString();
         UUID a = open(t, s, 10000), b = open(t, s, 5000);
-        bad(renegotiation(ids(a, b), 14000, first, 2, "x"), admin, "amountCents");
+        bad(renegotiation(ids(a, b), 14000, first, 2, "DUE_DATE_CHANGE"), admin, "amountCents");
         assertThat(status(a)).isEqualTo("OPEN");
-        JsonNode both = renegotiate(renegotiation(ids(a, b), 15000, first, 2, "Junto"), admin, 201);
+        JsonNode both = renegotiate(renegotiation(ids(a, b), 15000, first, 2, "VALUE_CORRECTION"), admin, 201);
         assertThat(both.get(0).get("amountCents").asLong() + both.get(1).get("amountCents").asLong()).isEqualTo(15000);
         assertThat(status(a) + status(b)).isEqualTo("RENEGOTIATEDRENEGOTIATED");
         assertThat(count("select count(*) from charge where renegotiation_id = (select renegotiation_id from charge where id = ?)", a)).isEqualTo(4);
         assertThat(count("select count(*) from charge where origin_charge_id in (?, ?)", a, b)).isEqualTo(2);
 
         UUID c = open(t, s, 10000), d = open(t, s, 2000);
-        JsonNode sum = renegotiate(renegotiation(ids(c, d), null, first, 2, "Sem total"), admin, 201);
+        JsonNode sum = renegotiate(renegotiation(ids(c, d), null, first, 2, "VALUE_CORRECTION"), admin, 201);
         assertThat(sum.get(0).get("amountCents").asLong() + sum.get(1).get("amountCents").asLong()).isEqualTo(12000);
 
         UUID e = open(t, s, 10000);
-        JsonNode one = renegotiate(renegotiation(ids(e), 8000, first, 1, "Desconto"), admin, 201);
+        JsonNode one = renegotiate(renegotiation(ids(e), 8000, first, 1, "VALUE_CORRECTION"), admin, 201);
         assertThat(one).hasSize(1);
         assertThat(one.get(0).get("amountCents").asLong()).isEqualTo(8000);
         assertThat(one.get(0).get("dueOn").asText()).isEqualTo(first);
@@ -127,27 +128,29 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Gestora', 'ACTIVE')", admin.accountId(), "act-" + admin.accountId() + "@example.com");
         UUID a = open(t, s, 10000), otherStudent = open(t, other, 10000), otherUnit = charge(t, second, s, today().plusDays(5), 10000, "OPEN");
         String first = today().plusDays(7).toString();
-        bad(renegotiation(ids(a), null, first, 0, "x"), admin, "installments");
-        bad(renegotiation(ids(a), null, first, 7, "x"), admin, "installments");
-        bad(renegotiation(ids(a), null, "2026-13-45", 2, "x"), admin, "firstDueOn");
-        bad(renegotiation(ids(a), null, null, 2, "x"), admin, "firstDueOn");
-        bad(renegotiation(ids(a), null, today().minusDays(1).toString(), 2, "x"), admin, "firstDueOn");
-        bad(renegotiation(ids(a), 0, first, 1, "x"), admin, "amountCents");
-        bad(renegotiation(ids(a), 2, first, 3, "x"), admin, "installments");
-        bad(renegotiation("[]", null, first, 2, "x"), admin, "chargeIds");
-        bad(renegotiation("[null]", null, first, 2, "x"), admin, "chargeIds");
-        bad(renegotiation(ids(a, a), null, first, 2, "x"), admin, "chargeIds");
-        bad("{\"firstDueOn\":\"" + first + "\",\"installments\":2,\"reason\":\"x\"}", admin, "chargeIds");
-        bad(renegotiation(ids(a, otherStudent), null, first, 2, "x"), admin, "chargeIds");
-        bad(renegotiation(ids(a, otherUnit), null, first, 2, "x"), admin, "chargeIds");
+        bad(renegotiation(ids(a), null, first, 0, "DUE_DATE_CHANGE"), admin, "installments");
+        bad(renegotiation(ids(a), null, first, 7, "DUE_DATE_CHANGE"), admin, "installments");
+        bad(renegotiation(ids(a), null, "2026-13-45", 2, "DUE_DATE_CHANGE"), admin, "firstDueOn");
+        bad(renegotiation(ids(a), null, null, 2, "DUE_DATE_CHANGE"), admin, "firstDueOn");
+        bad(renegotiation(ids(a), null, today().minusDays(1).toString(), 2, "DUE_DATE_CHANGE"), admin, "firstDueOn");
+        bad(renegotiation(ids(a), 0, first, 1, "DUE_DATE_CHANGE"), admin, "amountCents");
+        bad(renegotiation(ids(a), 10_000_001, first, 1, "DUE_DATE_CHANGE"), admin, "amountCents"); // teto da cobrança avulsa (issue 647)
+        bad(renegotiation(ids(a), 2, first, 3, "DUE_DATE_CHANGE"), admin, "installments");
+        bad(renegotiation("[]", null, first, 2, "DUE_DATE_CHANGE"), admin, "chargeIds");
+        bad(renegotiation("[null]", null, first, 2, "DUE_DATE_CHANGE"), admin, "chargeIds");
+        bad(renegotiation(ids(a, a), null, first, 2, "DUE_DATE_CHANGE"), admin, "chargeIds");
+        bad("{\"firstDueOn\":\"" + first + "\",\"installments\":2,\"reason\":\"DUE_DATE_CHANGE\"}", admin, "chargeIds");
+        bad(renegotiation(ids(a, otherStudent), null, first, 2, "DUE_DATE_CHANGE"), admin, "chargeIds");
+        bad(renegotiation(ids(a, otherUnit), null, first, 2, "DUE_DATE_CHANGE"), admin, "chargeIds");
         bad(renegotiation(ids(a), null, first, 2, null), admin, "reason");
-        bad(renegotiation(ids(a), null, first, 2, " "), admin, "reason");
-        bad(renegotiation(ids(a), null, first, 2, "x".repeat(201)), admin, "reason");
+        bad(renegotiation(ids(a), null, first, 2, "HOLIDAY"), admin, "reason");
+        bad(renegotiation(ids(a), null, first, 2, "OTHER|ab"), admin, "reasonText");
+        bad(renegotiation(ids(a), null, first, 2, "OTHER|" + "x".repeat(201)), admin, "reasonText");
         assertThat(send(HttpMethod.POST, "/charges/renegotiate", "{\"chargeIds\":" + ids(a) + ",\"firstDueOn\":\"" + first + "\",\"installments\":2}", admin).getStatus()).isEqualTo(400);
         assertThat(count("select count(*) from charge")).isEqualTo(3);
         assertThat(status(a)).isEqualTo("OPEN");
         assertThat(audits(t, "charge.renegotiated")).isZero();
-        assertThat(renegotiate(renegotiation(ids(a), null, today().toString(), 6, "x".repeat(200)), admin, 201)).hasSize(6);
+        assertThat(renegotiate(renegotiation(ids(a), null, today().toString(), 6, "OTHER|" + "x".repeat(200)), admin, 201)).hasSize(6);
     }
 
     @Test
@@ -159,11 +162,11 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         String first = today().plusDays(7).toString();
         for (String st : new String[] {"PAID", "CANCELED", "RENEGOTIATED", "REFUNDED", "IN_REVIEW"}) {
             UUID id = charge(t, t.unitId(), s, today(), 1000, st);
-            assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(id), null, first, 2, "x"), admin).getStatus()).as(st).isEqualTo(409);
+            assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(id), null, first, 2, "DUE_DATE_CHANGE"), admin).getStatus()).as(st).isEqualTo(409);
             assertThat(status(id)).isEqualTo(st);
         }
         UUID open = open(t, s, 1000), paid = charge(t, t.unitId(), s, today(), 1000, "PAID");
-        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(open, paid), null, first, 2, "x"), admin).getStatus()).isEqualTo(409);
+        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(open, paid), null, first, 2, "DUE_DATE_CHANGE"), admin).getStatus()).isEqualTo(409);
         assertThat(status(open)).isEqualTo("OPEN");
         assertThat(count("select count(*) from charge")).isEqualTo(7);
         assertThat(audits(t, "charge.renegotiated")).isZero();
@@ -175,7 +178,7 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         Tenant t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID id = open(t, student(t), 9000);
-        String body = renegotiation(ids(id), null, today().plusDays(7).toString(), 3, "corrida");
+        String body = renegotiation(ids(id), null, today().plusDays(7).toString(), 3, "VALUE_CORRECTION");
         var pool = Executors.newFixedThreadPool(2);
         try {
             List<Future<Integer>> results = new ArrayList<>();

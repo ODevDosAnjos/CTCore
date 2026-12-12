@@ -1,83 +1,385 @@
-import { useEffect, useState } from "react";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { reasonLabel } from "@/features/reasons/reasonLabel";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatMoney } from "@/components/fields/masks";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { Banner } from "@/components/ui/banner";
+import { ChoiceCards } from "@/components/ui/choice-cards";
+import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatPhoneDisplay } from "@/lib/format";
+import { scheduleText } from "../modalityDialogSummary";
+import { useClassChoices } from "../ModalityPickers";
+import type { StudentDetail } from "../types";
+import { useResource } from "../useStudentRecord";
 import { previewEnrollment } from "./api";
-import type { ConclusionRequest, EnrollmentPreview } from "./types";
+import { ageOf, monthYear } from "./enrollmentFormat";
+import { FirstChargeTable, type ChargeRow } from "./FirstChargeTable";
+import type { ConclusionRequest, EnrollmentPreview, ModalityDraft, UnitDraft } from "./types";
 
-type State = { kind: "loading" } | { kind: "forbidden" } | { kind: "error" } | { kind: "invalid"; error: ApiError } | { kind: "ready"; preview: EnrollmentPreview };
+export interface UnitInfo {
+  name: string;
+  settings: {
+    dueDay: number;
+    enrollmentFeeEnabled: boolean;
+    enrollmentFeeCents: number;
+  };
+}
 
-// Etapa 4 (RF-MAT-01, RN-MAT-03): o resumo vem da prévia do servidor, sem gravar nada. Recusa de regra (422) volta para a etapa do campo.
-export function StepSummary({ studentId, request, onInvalid, onReady }: { studentId: string; request: ConclusionRequest; onInvalid: (e: ApiError) => void; onReady: (p: EnrollmentPreview) => void }) {
-  const { t } = useTranslation();
-  const k = "enrollmentWizard.summary.";
-  const [state, setState] = useState<State>({ kind: "loading" });
+const WAIT_MS = 300;
+const BILLING_KEYS = ["feeExemptReason", "feeExemptReasonText"];
+
+export const useUnitInfo = (unitId: string) => useResource<UnitInfo>(`/units/${unitId}`);
+
+type PreviewState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "ready"; preview: EnrollmentPreview }
+  | { status: "invalid"; fields: Record<string, string>; message: string }
+  | { status: "forbidden" }
+  | { status: "error" };
+
+// Prévia do servidor (RN-COB-01, RN-MAT-05, 22) pedida ao entrar no Resumo e a cada mudança da isenção da taxa, com espera curta para não pedir a
+// cada tecla; com a isenção incompleta (motivo vazio ou "Outro" sem texto) fica a última prévia. Sem prévia ainda (Resumo retomado ou reaberto
+// com a isenção incompleta), a primeira é pedida sem a isenção, para a tela não ficar carregando sem a chave que a desfaz.
+function usePreview(studentId: string, request: ConclusionRequest, ready: boolean) {
+  const [state, setState] = useState<PreviewState>({ status: "idle" });
   const [tick, setTick] = useState(0);
+  // A última prévia boa continua na tela enquanto a próxima é pedida.
+  const [last, setLast] = useState<EnrollmentPreview>();
+  const enabled = ready || !last;
+  const key = JSON.stringify(ready ? request : { ...request, units: request.units.map((u) => ({ unitId: u.unitId })) });
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
-    previewEnrollment(studentId, request).then(
-      (preview) => {
-        if (!alive) return;
-        setState({ kind: "ready", preview });
-        onReady(preview);
-      },
-      (e) => {
-        if (!alive) return;
-        if (e instanceof ApiError && (e.status === 422 || e.status === 400 || e.status === 409)) onInvalid(e);
-        else setState({ kind: e instanceof ApiError && e.status === 403 ? "forbidden" : "error" });
-      },
-    );
+    const timer = setTimeout(() => {
+      previewEnrollment(studentId, JSON.parse(key) as ConclusionRequest).then(
+        (preview) => {
+          if (!alive) return;
+          setState({ status: "ready", preview });
+          setLast(preview);
+        },
+        (e) => {
+          if (!alive) return;
+          if (e instanceof ApiError && [400, 409, 422].includes(e.status)) {
+            setState({ status: "invalid", fields: Object.fromEntries(e.fields.map((f) => [f.field.split(".").pop()!, f.message])), message: e.message });
+          } else setState({ status: e instanceof ApiError && e.status === 403 ? "forbidden" : "error" });
+        },
+      );
+    }, WAIT_MS);
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
-    // O pedido é refeito só quando a pessoa chega à etapa ou tenta de novo.
+  }, [studentId, key, enabled, tick]);
+  return {
+    state,
+    last,
+    retry: () => {
+      setState({ status: "loading" });
+      setTick((n) => n + 1);
+    },
+  };
+}
+
+function UnitBlock({
+  unitId,
+  name,
+  draft,
+  errors,
+  preview,
+  loading,
+  showName,
+  onChange,
+}: {
+  showName: boolean;
+  unitId: string;
+  name: string;
+  draft: UnitDraft;
+  errors: Record<string, string>;
+  preview: EnrollmentPreview | undefined;
+  loading: boolean;
+  onChange: (d: UnitDraft) => void;
+}) {
+  const { t } = useTranslation();
+  const k = "enrollmentWizard.billing.";
+  const info = useUnitInfo(unitId);
+  const offered = useResource<{ items: { id: string; name: string }[] }>(`/units/${unitId}/modalities`);
+  // Sem a configuração da unidade (alcance de leitura menor), o servidor decide a taxa; a prévia mostra o resultado.
+  const settings = info.status === "ready" ? info.data?.settings : undefined;
+  const set = (patch: Partial<UnitDraft>) => onChange({ ...draft, ...patch });
+  if (info.status === "loading") return <LoadingState />;
+  const u = preview?.units.find((x) => x.unitId === unitId);
+  const modalityName = (id: string) => offered.data?.items.find((m) => m.id === id)?.name ?? "";
+  const rows: ChargeRow[] = [];
+  if (u && preview) {
+    for (const m of preview.modalities.filter((x) => x.unitId === unitId)) {
+      rows.push({ key: `${m.modalityId}-${m.planId}`, label: t(`${k}firstMonth`, { name: modalityName(m.modalityId), month: monthYear(u.firstDueOn) }), due: formatDate(u.firstDueOn), cents: m.monthlyCents });
+    }
+    if (u.feeExempt) rows.push({ key: "fee", label: t(`${k}feeRow`), badge: t(`${k}exemptBadge`), due: formatDate(u.firstDueOn), struck: settings?.enrollmentFeeCents, cents: 0 });
+    else if (u.feeCents > 0) rows.push({ key: "fee", label: t(`${k}feeRow`), due: formatDate(u.firstDueOn), cents: u.feeCents });
+  }
+  return (
+    <section aria-label={name} className="flex flex-col gap-4">
+      {showName && <h3 className="text-sm font-medium">{name}</h3>}
+      {info.status === "error" && <ErrorState onRetry={info.reload} />}
+      <div className="flex flex-col gap-3 rounded-lg border p-4">
+        <h2 className="font-medium">{t(`${k}firstCharge`)}</h2>
+        {u ? (
+          <>
+            <p className="text-sm text-muted-foreground">{t(`${k}firstRule`, { days: u.toleranceDays })}</p>
+            <FirstChargeTable rows={rows} total={u.firstChargeCents} />
+          </>
+        ) : loading ? (
+          <LoadingState />
+        ) : (
+          <p className="text-sm text-muted-foreground">{t(`${k}firstPending`)}</p>
+        )}
+      </div>
+      {settings?.enrollmentFeeEnabled && (
+        <div className="flex flex-col gap-3 rounded-lg border p-4">
+          <Switch
+            checked={draft.feeExempt}
+            onCheckedChange={(v) => set({ feeExempt: v })}
+            label={t(`${k}exempt`)}
+            description={t(`${k}feeHelp`, { unit: name, value: formatMoney(settings.enrollmentFeeCents) })}
+          />
+          {draft.feeExempt && <ReasonSelect context="FEE_EXEMPT" label={t(`${k}exemptReason`)} value={draft.feeExemptReason} onChange={(v) => set({ feeExemptReason: v })} note={t(`${k}exemptReasonHelp`)} error={errors.feeExemptReason} textError={errors.feeExemptReasonText} />}
+        </div>
+      )}
+      <div className="flex flex-col gap-3 rounded-lg border p-4">
+        <h2 className="font-medium">{t(`${k}secondCharge`)}</h2>
+        {/* RN-MAT-22: calculada pelo servidor, sem escolha. */}
+        <p className="text-sm text-muted-foreground">{u ? t(`${k}secondOn`, { date: formatDate(u.secondDueOn) }) : t(`${k}firstPending`)}</p>
+      </div>
+    </section>
+  );
+}
+
+const first = (name: string) => name.split(" ")[0] ?? name;
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section
+      aria-label={title}
+      className="flex flex-col gap-3 rounded-lg border p-4"
+    >
+      <h2 className="font-medium">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Rows({ rows }: { rows: [string, string | undefined][] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+      {rows
+        .filter(([, v]) => v)
+        .map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="break-words font-medium">{value}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+function ModalityCard({
+  draft,
+  planName,
+  planCents,
+  unitName,
+}: {
+  draft: ModalityDraft;
+  planName: string;
+  planCents: number;
+  unitName: string;
+}) {
+  const { t } = useTranslation();
+  const k = "enrollmentWizard.summary.";
+  const classes = useClassChoices(draft.unitId, draft.modalityId);
+  const graduation = useResource<{ levels: { id: string; name: string }[] }>(
+    draft.origin.on ? `/modalities/${draft.modalityId}/graduation` : null,
+  );
+  const klass = classes.data?.items.find((c) => c.id === draft.primaryClassId);
+  const b = draft.benefit;
+  const benefit = b.on
+    ? t(`${k}benefitValue`, {
+        value:
+          b.type === "PERCENT" ? `${b.percent}%` : formatMoney(b.amount ?? 0),
+        reason: reasonLabel(t, b.reason.code, b.reason.code === "OTHER" ? b.reason.text.trim() : null),
+      })
+    : undefined;
+  const level = graduation.data?.levels.find(
+    (l) => l.id === draft.origin.levelId,
+  )?.name;
+  const slots = scheduleText(t, klass?.schedule);
+  return (
+    <Card title={t(`${k}modality`)}>
+      <Rows
+        rows={[
+          [
+            t(`${k}modality`),
+            [klass?.name, slots, unitName].filter(Boolean).join(" · "),
+          ],
+          [t(`${k}plan`), `${planName} · ${formatMoney(planCents)}`],
+          [t(`${k}benefit`), benefit],
+          [
+            t(`${k}origin`),
+            draft.origin.on && level
+              ? t(`${k}originValue`, { level, degree: draft.origin.degree })
+              : undefined,
+          ],
+        ]}
+      />
+    </Card>
+  );
+}
+
+// Resumo (RF-MAT-01, RN-MAT-03, RN-MAT-22, item 659): vem da prévia do servidor, sem gravar nada; por unidade, a primeira cobrança, a isenção da taxa
+// e a data da segunda cobrança, sem valores por meio de pagamento. Recusa de regra fora da isenção (422) volta para Modalidades.
+export function StepSummary({
+  studentId,
+  name,
+  detail,
+  request,
+  modalities,
+  units,
+  drafts,
+  ready,
+  errors,
+  payNow,
+  onPayNow,
+  onUnitChange,
+  onInvalid,
+}: {
+  studentId: string;
+  name: string;
+  detail: StudentDetail | undefined;
+  request: ConclusionRequest;
+  modalities: ModalityDraft[];
+  units: { id: string; name: string }[];
+  drafts: Record<string, UnitDraft>;
+  /** A isenção está completa: só então a prévia é pedida de novo. */
+  ready: boolean;
+  errors: Record<string, string>;
+  payNow: boolean;
+  onPayNow: (v: boolean) => void;
+  onUnitChange: (unitId: string, d: UnitDraft) => void;
+  onInvalid: (e: ApiError) => void;
+}) {
+  const { t } = useTranslation();
+  const k = "enrollmentWizard.summary.";
+  const { state, last, retry } = usePreview(studentId, request, ready);
+  const billing = state.status === "invalid" && Object.keys(state.fields).some((f) => BILLING_KEYS.includes(f));
+  const invalid = state.status === "invalid" && !billing ? state : undefined;
+  useEffect(() => {
+    if (invalid) onInvalid(new ApiError(422, invalid.message, Object.entries(invalid.fields).map(([field, message]) => ({ field, message }))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick]);
-  if (state.kind === "loading") return <LoadingState />;
-  if (state.kind === "forbidden") return <ForbiddenState />;
-  if (state.kind === "error" || state.kind === "invalid") return <ErrorState
-        onRetry={() => {
-          setState({ kind: "loading" });
-          setTick((n) => n + 1);
-        }}
-      />;
-  const { preview } = state;
+  }, [invalid]);
+  if (state.status === "forbidden") return <ForbiddenState />;
+  if (state.status === "error") return <ErrorState onRetry={retry} />;
+  const preview = last;
+  if (!preview) return <LoadingState />;
+  const shown = { ...errors, ...(state.status === "invalid" ? state.fields : {}) };
+  const financial = detail?.guardians.find((g) => g.financial);
+  const payer = financial ? first(financial.name) : first(name);
+  const address = detail
+    ? [
+        `${detail.street}, ${detail.number}${detail.complement ? `, ${detail.complement}` : ""}`,
+        detail.district,
+      ].join(" · ")
+    : undefined;
+  const unitName = (id: string) =>
+    preview.units.find((u) => u.unitId === id)?.unitName ?? "";
   return (
     <div className="flex flex-col gap-4">
       {preview.openDebt.count > 0 && (
-        <p role="status" className="rounded-md border p-3 text-sm font-medium">
-          {t(`${k}openDebt`, { count: preview.openDebt.count, value: formatMoney(preview.openDebt.totalCents) })}
-        </p>
+        <Banner tone="warn">
+          {t(`${k}openDebt`, {
+            count: preview.openDebt.count,
+            value: formatMoney(preview.openDebt.totalCents),
+          })}
+        </Banner>
       )}
-      <section aria-label={t(`${k}modalities`)}>
-        <h2 className="font-medium">{t(`${k}modalities`)}</h2>
-        <ul className="flex flex-col gap-2">
-          {preview.modalities.map((m, i) => (
-            <li key={i} className="rounded-md border p-3 text-sm">
-              <p className="font-medium">{m.planName}</p>
-              <p>{t(`${k}planValue`, { value: formatMoney(m.planCents) })}</p>
-              {m.discountCents > 0 && <p>{t(`${k}discount`, { value: formatMoney(m.discountCents) })}</p>}
-              <p>{t(`${k}monthly`, { value: formatMoney(m.monthlyCents) })}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section aria-label={t(`${k}units`)} className="flex flex-col gap-2">
-        <h2 className="font-medium">{t(`${k}units`)}</h2>
-        {preview.units.map((u) => (
-          <div key={u.unitId} className="rounded-md border p-3 text-sm">
-            <p className="font-medium">{u.unitName}</p>
-            <p>{t(`${k}dueDay`, { day: u.dueDay })}</p>
-            <p>{t(`${k}firstDue`, { date: formatDate(u.firstDueOn), days: u.toleranceDays })}</p>
-            <p>{u.feeExempt ? t(`${k}feeExempt`, { reason: u.feeExemptReason }) : u.feeCents === 0 ? t(`${k}feeNone`) : t(`${k}fee`, { value: formatMoney(u.feeCents) })}</p>
-            <p className="font-medium">{t(`${k}firstTotal`, { value: formatMoney(u.firstChargeCents) })}</p>
-            <p>{t(`${k}secondDue`, { date: formatDate(u.secondDueOn) })}</p>
-          </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title={t(`${k}student`)}>
+          <Rows
+            rows={[
+              [t(`${k}name`), name],
+              [
+                t(`${k}birth`),
+                detail
+                  ? t(`${k}birthValue`, {
+                      date: formatDate(detail.birthDate),
+                      age: ageOf(detail.birthDate),
+                    })
+                  : undefined,
+              ],
+              [t(`${k}address`), address],
+              [
+                t(`${k}financial`),
+                financial
+                  ? [
+                      financial.name,
+                      financial.phone && formatPhoneDisplay(financial.phone),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : undefined,
+              ],
+            ]}
+          />
+        </Card>
+        {modalities.map((m, i) => (
+          <ModalityCard
+            key={m.key}
+            draft={m}
+            planName={preview.modalities[i]?.planName ?? ""}
+            planCents={preview.modalities[i]?.planCents ?? 0}
+            unitName={unitName(m.unitId)}
+          />
+        ))}
+      </div>
+      <section aria-label={t(`${k}charges`)} className="flex flex-col gap-4">
+        {units.map((u) => (
+          <UnitBlock
+            key={u.id}
+            unitId={u.id}
+            name={u.name}
+            showName={units.length > 1}
+            draft={drafts[u.id]}
+            errors={shown}
+            preview={preview}
+            loading={state.status === "loading"}
+            onChange={(d) => onUnitChange(u.id, d)}
+          />
         ))}
       </section>
-      <p className="text-sm text-muted-foreground">{t(`${k}noCharge`)}</p>
+      <Card title={t(`${k}term`)}>
+        <p className="text-sm">
+          {t(`${k}termText`, { who: payer, student: first(name) })}
+        </p>
+      </Card>
+      <div className="sm:hidden">
+        <ChoiceCards
+          legend={t(`${k}payment`)}
+          value={payNow ? "now" : "portal"}
+          onChange={(v) => onPayNow(v === "now")}
+          options={[
+            { value: "now", label: t(`${k}payNow`) },
+            {
+              value: "portal",
+              label: t(
+                `${k}${financial ? "payPortalGuardian" : "payPortalStudent"}`,
+              ),
+              description: t(`${k}inviteGoes`, { who: payer }),
+            },
+          ]}
+        />
+      </div>
     </div>
   );
 }

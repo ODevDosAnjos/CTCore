@@ -12,6 +12,9 @@ import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
+import br.com.ctcore.reason.Reasons.Context;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -20,6 +23,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -43,15 +47,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class LessonWrite {
     private static final Pattern TIME = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
-    private static final Set<String> REASONS = Set.of("TEACHER_UNAVAILABLE", "HOLIDAY", "ACADEMY_EVENT", "OTHER");
     private static final Set<String> CHANNELS = Set.of("EMAIL", "WHATSAPP");
     private static final Set<String> TRIAL_DECISIONS = Set.of("REBOOK", "CANCEL_TRIALS");
 
-    public record EditInput(String scope, String date, String startsAt, String endsAt, UUID teacherId, String reason) {}
+    public record EditInput(String scope, String date, String startsAt, String endsAt, UUID teacherId, String reason, String reasonText) {}
 
     public record CancelInput(String reason, String reasonText, List<String> channels, String trialDecision) {}
 
-    private record Edit(boolean following, LocalDate date, LocalTime start, LocalTime end, UUID teacherId, String reason) {}
+    private record Edit(boolean following, LocalDate date, LocalTime start, LocalTime end, UUID teacherId, Clean reason) {}
 
     /** keepSubstitute: aula seguinte que já tem substituto gravado (RN-AGE-04) mantém o professor e a marca de substituição. */
     private record Row(UUID id, LocalDate date, LocalTime start, LocalTime end, boolean keepSubstitute) {}
@@ -62,9 +65,11 @@ public class LessonWrite {
     private final AuditService audit;
     private final Clock clock;
     private final Permissions permissions;
+    private final HolidayDays holidays;
 
     public LessonWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Agenda agenda, AuditService audit, Clock clock,
-            Permissions permissions) {
+            Permissions permissions, HolidayDays holidays) {
+        this.holidays = holidays;
         this.permissions = permissions;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -99,9 +104,7 @@ public class LessonWrite {
         LocalTime end = time("endsAt", in.endsAt());
         if (!end.isAfter(start)) throw new ApiValidationException("endsAt", "o término precisa ser depois do início");
         if (in.teacherId() == null) throw new ApiValidationException("teacherId", "obrigatório");
-        String reason = in.reason() == null || in.reason().isBlank() ? null : in.reason().strip();
-        if (reason != null && reason.length() > 200) throw new ApiValidationException("reason", "até 200 caracteres");
-        return new Edit("FOLLOWING".equals(in.scope()), date, start, end, in.teacherId(), reason);
+        return new Edit("FOLLOWING".equals(in.scope()), date, start, end, in.teacherId(), Reasons.optional(Context.CORRECT_TEACHER, in.reason(), in.reasonText()));
     }
 
     /** Dentro da transação: 403 sem AGENDA_EDIT; 409 se o estado da aula não permite. */
@@ -110,8 +113,14 @@ public class LessonWrite {
         if (edit ? !l.can().edit() : !l.can().cancel()) throw new ApiStatusException(ErrorCode.CONFLICT);
     }
 
-    public record CreateInput(UUID unitId, String title, UUID modalityId, String date, String startsAt, String endsAt, UUID teacherId,
-            UUID visibilityClassId) {}
+    public record CreateInput(UUID unitId, UUID modalityId, String date, String startsAt, String endsAt, UUID teacherId, UUID visibilityClassId) {}
+
+    private static final DateTimeFormatter DAY_MONTH = DateTimeFormatter.ofPattern("dd/MM");
+
+    /** RF-AGE-04, RNF-54 (issue 655, D1): o título da avulsa é gerado, "<Modalidade> · dd/MM", e acompanha a data. */
+    static String adhocTitle(String modality, LocalDate date) {
+        return modality + " · " + date.format(DAY_MONTH);
+    }
 
     private static ApiStatusException unprocessable(String field, String message) {
         return new ApiStatusException(ErrorCode.UNPROCESSABLE, List.of(new ApiError.Field(field, message)));
@@ -136,8 +145,6 @@ public class LessonWrite {
                         .param("org", org).param("acc", who.accountId()).query(UUID.class).optional().orElse(null);
                 if (me == null || !me.equals(in.teacherId())) throw new AccessDeniedException("Permission denied");
             }
-            String title = in.title() == null ? "" : in.title().strip();
-            if (title.isEmpty() || title.length() > 80) throw new ApiValidationException("title", "de 1 a 80 caracteres");
             if (in.modalityId() == null) throw new ApiValidationException("modalityId", "obrigatório");
             if (in.teacherId() == null) throw new ApiValidationException("teacherId", "obrigatório");
             LocalDate date = date(in.date());
@@ -147,22 +154,24 @@ public class LessonWrite {
             if (date.atTime(start).isBefore(LocalDateTime.ofInstant(clock.instant(), ZoneId.of(zone)))) {
                 throw new ApiValidationException("date", "o início não pode ficar no passado");
             }
-            int offered = jdbc.sql("select count(*) from modality m join organization_modality o on o.modality_id = m.id and o.organization_id = :org "
+            String modality = jdbc.sql("select m.name from modality m join organization_modality o on o.modality_id = m.id and o.organization_id = :org "
                     + "and o.active join unit_modality um on um.modality_id = m.id and um.unit_id = :unit and um.offered where m.id = :m")
-                    .param("org", org).param("unit", in.unitId()).param("m", in.modalityId()).query(Integer.class).single();
-            if (offered == 0) throw unprocessable("modalityId", "escolha uma modalidade ativa oferecida pela unidade");
+                    .param("org", org).param("unit", in.unitId()).param("m", in.modalityId()).query(String.class).optional()
+                    .orElseThrow(() -> unprocessable("modalityId", "escolha uma modalidade ativa oferecida pela unidade"));
+            String title = adhocTitle(modality, date);
             checkTeacher(org, in.teacherId(), in.modalityId());
             if (in.visibilityClassId() != null) {
-                String cls = jdbc.sql("select unit_id, status from training_class where id = :id and organization_id = :org")
-                        .param("id", in.visibilityClassId()).param("org", org).query((rs, n) -> rs.getObject(1, UUID.class) + "|" + rs.getString(2))
+                String cls = jdbc.sql("select unit_id, status, modality_id from training_class where id = :id and organization_id = :org")
+                        .param("id", in.visibilityClassId()).param("org", org)
+                        .query((rs, n) -> rs.getObject(1, UUID.class) + "|" + rs.getString(2) + "|" + rs.getObject(3, UUID.class))
                         .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-                if (!cls.equals(in.unitId() + "|ACTIVE")) throw unprocessable("visibilityClassId", "escolha uma turma ativa da unidade");
+                if (!cls.equals(in.unitId() + "|ACTIVE|" + in.modalityId())) throw unprocessable("visibilityClassId", "escolha uma turma ativa da unidade e da modalidade");
             }
             UUID id = UUID.randomUUID();
             jdbc.sql("insert into lesson (id, organization_id, unit_id, class_id, lesson_date, starts_at, ends_at, teacher_id, substitute, title, "
-                    + "modality_id, visibility_class_id) values (:id, :org, :unit, null, :date, :start, :end, :teacher, false, :title, :m, :v)")
+                    + "modality_id, visibility_class_id, created_by_account_id) values (:id, :org, :unit, null, :date, :start, :end, :teacher, false, :title, :m, :v, :by)")
                     .param("id", id).param("org", org).param("unit", in.unitId()).param("date", date).param("start", start).param("end", end)
-                    .param("teacher", in.teacherId()).param("title", title).param("m", in.modalityId()).param("v", in.visibilityClassId()).update();
+                    .param("teacher", in.teacherId()).param("title", title).param("m", in.modalityId()).param("v", in.visibilityClassId()).param("by", who.accountId()).update();
             Map<String, Object> next = new LinkedHashMap<>();
             next.put("unitId", in.unitId().toString());
             next.put("title", title);
@@ -234,11 +243,15 @@ public class LessonWrite {
                     throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("startsAt", "já existe aula da turma neste dia e horário")));
                 }
             }
+            if (adhoc && delta != 0 && !completed) { // RNF-54 (issue 655, D1): o título da avulsa acompanha a nova data
+                jdbc.sql("update lesson set title = :t where id = :id and organization_id = :org").param("t", adhocTitle(before.modality().name(), e.date()))
+                        .param("id", id).param("org", org).update();
+            }
             Map<String, Object> old = snapshot(before.date(), before.startsAt(), before.endsAt(), before.teacher().id(), before.substitute());
             Map<String, Object> next = snapshot(e.date().toString(), e.start().toString(), e.end().toString(), e.teacherId(), substitute);
             next.put("scope", e.following() ? "FOLLOWING" : "THIS");
             next.put("lessons", rows.size());
-            audit.record(new AuditEntry(actor(who), "lesson.updated", "lesson", id.toString(), before.unit().id(), old, next, e.reason(), ip));
+            audit.record(AuditEntry.coded(actor(who), "lesson.updated", "lesson", id.toString(), before.unit().id(), old, next, e.reason(), ip));
             return agenda.load(who, id, false).detail();
         });
     }
@@ -273,12 +286,8 @@ public class LessonWrite {
     }
 
     public Agenda.LessonDetail cancel(AccountPrincipal who, UUID id, CancelInput in, String ip) {
-        if (in == null || in.reason() == null || !REASONS.contains(in.reason())) throw new ApiValidationException("reason", "motivo inválido");
-        String text = null;
-        if ("OTHER".equals(in.reason())) {
-            text = in.reasonText() == null ? "" : in.reasonText().strip();
-            if (text.isEmpty() || text.length() > 200) throw new ApiValidationException("reasonText", "de 1 a 200 caracteres");
-        }
+        Clean why = Reasons.validate(Context.CANCEL_LESSON, in == null ? null : in.reason(), in == null ? null : in.reasonText());
+        String text = why.text();
         Set<String> channels = new LinkedHashSet<>();
         for (String c : in.channels() == null ? List.<String>of() : in.channels()) {
             if (c == null || !CHANNELS.contains(c)) throw new ApiValidationException("channels", "use EMAIL ou WHATSAPP");
@@ -303,7 +312,36 @@ public class LessonWrite {
             all.addAll(channels);
             next.put("channels", all);
             if (in.trialDecision() != null) next.put("trialDecision", in.trialDecision());
-            audit.record(new AuditEntry(actor(who), "lesson.cancelled", "lesson", id.toString(), l.detail().unit().id(), old, next, in.reason(), ip));
+            audit.record(AuditEntry.coded(actor(who), "lesson.cancelled", "lesson", id.toString(), l.detail().unit().id(), old, next, why, ip));
+            return agenda.load(who, id, false).detail();
+        });
+    }
+
+    /**
+     * RN-AGE-09 (issue 657, D4): "Dar aula mesmo assim" na aula cancelada pelo feriado que não terminou. Exige "Feriados e recessos" na unidade da
+     * aula (403); 404 fora do alcance; 409 se a aula não está cancelada por feriado ou já terminou. A aula volta a Agendada, alterada à mão (a
+     * mudança de horário da turma não a recancela), e a turma sai do aviso ainda não enviado (D8: aviso já enviado fica como está).
+     */
+    public Agenda.LessonDetail teachAnyway(AccountPrincipal who, UUID id, String ip) {
+        if (who == null || who.role() == null || permissions.effective(who).get(Permission.NO_CLASS_DAYS) == Access.NONE) {
+            throw new AccessDeniedException("Permission denied");
+        }
+        return transactions.execute(() -> {
+            Loaded l = agenda.load(who, id);
+            UUID unit = l.detail().unit().id();
+            if (permissions.grant(who, Permission.NO_CLASS_DAYS, unit) == Access.NONE) throw new AccessDeniedException("Permission denied");
+            if (!l.detail().canTeachAnyway()) throw new ApiStatusException(ErrorCode.CONFLICT);
+            UUID org = who.organizationId();
+            UUID day = jdbc.sql("select no_class_day_id from lesson where id = :id and organization_id = :org").param("id", id).param("org", org).query(UUID.class).single();
+            jdbc.sql("update lesson set cancelled = false, cancel_reason_code = null, cancel_reason = null, no_class_day_id = null, manually_edited = true "
+                    + "where id = :id and organization_id = :org").param("id", id).param("org", org).update();
+            holidays.refreshNotice(org, day, clock.instant());
+            Map<String, Object> old = new LinkedHashMap<>();
+            old.put("cancelled", true);
+            old.put("noClassDayId", day.toString());
+            Map<String, Object> next = new LinkedHashMap<>();
+            next.put("cancelled", false);
+            audit.record(new AuditEntry(actor(who), "lesson.taught_anyway", "lesson", id.toString(), unit, old, next, null, ip));
             return agenda.load(who, id, false).detail();
         });
     }

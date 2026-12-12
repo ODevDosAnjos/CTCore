@@ -37,7 +37,7 @@ class StudentReachIT extends OrganizationBase {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(),
                 "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, due_days) values (?, ?, '{5,10}') on conflict do nothing", t.orgId(), id);
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
         return id;
     }
 
@@ -58,16 +58,16 @@ class StudentReachIT extends OrganizationBase {
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, 'Professor', 'professor')", teacher, t.orgId());
         adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')",
                 klass, t.orgId(), unit, "T" + klass, "t" + klass, modality, teacher);
-        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, 15000, 'ACTIVE')",
-                plan, t.orgId(), unit, modality, "P" + plan, "p" + plan);
+        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, 15000, 'ACTIVE')",
+                plan, t.orgId(), unit, modality, EnrollmentFixtures.planAgeRange(adminJdbc(), t.orgId(), plan), "P" + plan, "p" + plan);
         UUID enrollment = adminJdbc().queryForList("select id from enrollment where student_id = ?", UUID.class, student).stream().findFirst().orElse(null);
         if (enrollment == null) {
             enrollment = UUID.randomUUID();
             adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, t.orgId(), student);
         }
         // Uma modalidade ativa por tipo e aluno (D3): a segunda linha do mesmo aluno é encerrada.
-        adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, due_day, "
-                + "status, started_at, ended_at) values (?, ?, ?, ?, ?, ?, ?, ?, 5, ?, now(), case when ? = 'ENDED' then now() end)",
+        adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, "
+                + "status, started_at, ended_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), case when ? = 'ENDED' then now() end)",
                 row, t.orgId(), enrollment, student, unit, modality, klass, plan, status, status);
         return row;
     }
@@ -85,7 +85,7 @@ class StudentReachIT extends OrganizationBase {
     private List<String> names(String query, AccountPrincipal who) throws Exception {
         MockHttpServletResponse r = get(query, who);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
-        return java.util.stream.StreamSupport.stream(json.readTree(r.getContentAsString()).get("items").spliterator(), false).map(i -> i.get("name").asText()).toList();
+        return java.util.stream.StreamSupport.stream(json.readTree(r.getContentAsString()).get("items").spliterator(), false).map(i -> i.get("name").asText()).sorted().toList(); // a ordem padrão é a criação (D3)
     }
 
     @Test

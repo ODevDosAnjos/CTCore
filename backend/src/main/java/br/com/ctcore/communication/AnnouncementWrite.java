@@ -16,6 +16,8 @@ import java.sql.Types;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -34,18 +36,18 @@ import org.springframework.stereotype.Service;
 public class AnnouncementWrite {
     /** Entrada de {@code preview} e de {@code POST /announcements}; datas e horas chegam como texto para o erro apontar o campo. */
     public record Draft(String targetKind, UUID classId, UUID modalityId, UUID unitId, String type, String title, String body, List<String> channels,
-            String imageName, String pinnedUntil, String sendAt, UUID noClassDayId) {}
+            String imageName, String pinnedUntil, String sendAt, UUID noClassDayId, String aboutDate, String aboutTime) {}
 
     public record Whatsapp(String mode, String groupLink) {}
 
-    public record Preview(int recipients, int portal, int email, Whatsapp whatsapp, List<String> channels) {}
+    public record Preview(int recipients, int students, int adults, int guardians, int portal, int email, Whatsapp whatsapp, List<String> channels) {}
 
     public record Created(UUID id, String status, Integer recipients) {}
 
     public record Image(String name, String url) {}
 
     /** RN-COM-07 (D5). */
-    static final int DAILY_LIMIT = 20;
+    public static final int DAILY_LIMIT = 20;
     private static final java.util.Locale PT_BR = java.util.Locale.forLanguageTag("pt-BR");
     private static final String DEFAULT_ZONE = "America/Sao_Paulo";
     private static final String IMAGE_PREFIX = "announcement-";
@@ -89,9 +91,16 @@ public class AnnouncementWrite {
         return result;
     }
 
-    private String zoneOf(UUID org, UUID unit) {
+    String zoneOf(UUID org, UUID unit) {
         if (unit == null) return DEFAULT_ZONE;
         return jdbc.sql("select timezone from unit where organization_id = :org and id = :id").param("org", org).param("id", unit).query(String.class).optional().orElse(DEFAULT_ZONE);
+    }
+
+    /** RN-COM-07: enviados e agendados do dia local ({@code unit} nulo: o limite próprio de "todas as unidades"); a mesma conta do limite do {@code insert}. */
+    long usedOn(UUID org, UUID unit, String zone, LocalDate day) {
+        return jdbc.sql("select count(*) from announcement a where a.organization_id = :org and a.unit_id is not distinct from cast(:unit as uuid) "
+                + "and (coalesce(a.sent_at, a.scheduled_for) at time zone :zone)::date = :day")
+                .param("org", org).param("unit", unit, Types.OTHER).param("zone", zone).param("day", day).query(Long.class).single();
     }
 
     /** R2: nada é gravado. */
@@ -107,7 +116,7 @@ public class AnnouncementWrite {
                         .param("org", who.organizationId()).param("id", dest.classId()).query(String.class).optional().orElse(null);
                 whatsapp = link == null || link.isBlank() ? new Whatsapp("CONVERSATION", null) : new Whatsapp("GROUP", link);
             }
-            return new Preview(found.recipients(), found.recipients(), found.emails(), whatsapp, channels);
+            return new Preview(found.recipients(), found.students(), found.adults(), found.guardians(), found.recipients(), found.emails(), whatsapp, channels);
         });
     }
 
@@ -139,6 +148,9 @@ public class AnnouncementWrite {
             }
         }
         if (d.noClassDayId() != null && !"NO_CLASS_DAY".equals(type)) throw new ApiValidationException("type", "o comunicado ligado a um dia sem aula é do tipo NO_CLASS_DAY");
+        LocalDate aboutDate = about("aboutDate", d.aboutDate(), LocalDate::parse, "use AAAA-MM-DD");
+        LocalTime aboutTime = about("aboutTime", d.aboutTime(), LocalTime::parse, "use HH:MM");
+        if (aboutTime != null && aboutDate == null) throw new ApiValidationException("aboutTime", "informe também aboutDate");
         LocalDate pinnedUntil = pinned;
         OffsetDateTime at = sendAt;
         return transactions.execute(() -> {
@@ -148,6 +160,7 @@ public class AnnouncementWrite {
                 throw new ApiValidationException("pinnedUntil", "não pode ser anterior a hoje");
             }
             if (d.noClassDayId() != null) checkDay(who.organizationId(), d.noClassDayId(), dest.unitId());
+            if (at != null) checkWindow(who.organizationId(), dest.unitId(), at, aboutDate, aboutTime, d.noClassDayId());
             Created created = insert(who.organizationId(), who.accountId(), dest, type, title, body, channels, blankToNull(d.imageName()), pinnedUntil, at, now, d.noClassDayId());
             if (d.noClassDayId() != null) linkDay(who.organizationId(), d.noClassDayId(), at);
             Map<String, Object> after = new LinkedHashMap<>();
@@ -160,6 +173,32 @@ public class AnnouncementWrite {
                     created.id().toString(), dest.unitId(), Map.of(), after, null, ip));
             return created.status().equals("SENT") ? new Created(created.id(), created.status(), sender.dispatch(who.organizationId(), created.id(), now)) : created;
         });
+    }
+
+    private static <T> T about(String field, String value, java.util.function.Function<String, T> parse, String hint) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return parse.apply(value);
+        } catch (DateTimeException e) {
+            throw new ApiValidationException(field, hint);
+        }
+    }
+
+    /**
+     * RNF-53 (issue 658, D2): o agendado sai antes do fato de que trata. O início do fato é {@code aboutDate} + {@code aboutTime} (00:00 sem hora) ou o
+     * primeiro dia do dia sem aula, no fuso da unidade do destino. Sem fato, vale só "no futuro".
+     */
+    private void checkWindow(UUID org, UUID unit, OffsetDateTime sendAt, LocalDate aboutDate, LocalTime aboutTime, UUID noClassDayId) {
+        LocalDateTime start = null;
+        if (aboutDate != null) start = aboutDate.atTime(aboutTime == null ? LocalTime.MIDNIGHT : aboutTime);
+        if (noClassDayId != null) {
+            LocalDate first = jdbc.sql("select starts_on from no_class_day where organization_id = :org and id = :id").param("org", org).param("id", noClassDayId)
+                    .query(LocalDate.class).single();
+            if (start == null || first.atStartOfDay().isBefore(start)) start = first.atStartOfDay();
+        }
+        if (start != null && sendAt.toInstant().isAfter(start.atZone(ZoneId.of(zoneOf(org, unit))).toInstant())) {
+            throw new ApiValidationException("sendAt", "precisa ser antes do início do fato de que o comunicado trata");
+        }
     }
 
     /** R11/CA20: dia ainda não avisado, da unidade do destino; o dia passa a "Agendado" (a tarefa ou o envio na hora o põe em "Enviado"). */
@@ -187,7 +226,7 @@ public class AnnouncementWrite {
     }
 
     /**
-     * R11, na transação de quem chama: mantém um único comunicado do dia. Enviado fica como está; agendado é refeito com os dados novos (ou apagado, se o
+     * R11, na transação de quem chama: mantém um único comunicado do dia; {@code author} nulo é o aviso automático do feriado ("Sistema", issue 657). Enviado fica como está; agendado é refeito com os dados novos (ou apagado, se o
      * modo é NONE); NOW envia na hora e o remetente põe o dia em "Enviado".
      */
     public void noClassDayNotice(UUID org, UUID author, DayNotice n) {
@@ -239,18 +278,15 @@ public class AnnouncementWrite {
         OffsetDateTime when = sendAt != null ? sendAt : now;
         String zone = zoneOf(org, dest.unitId());
         jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))").param("key", org + ":" + (dest.unitId() == null ? "ORGANIZATION" : dest.unitId())).query().singleRow();
-        long used = jdbc.sql("select count(*) from announcement a where a.organization_id = :org and a.unit_id is not distinct from cast(:unit as uuid) "
-                + "and (coalesce(a.sent_at, a.scheduled_for) at time zone :zone)::date = :day")
-                .param("org", org).param("unit", dest.unitId(), Types.OTHER).param("zone", zone).param("day", when.atZoneSameInstant(ZoneId.of(zone)).toLocalDate())
-                .query(Long.class).single();
-        if (used >= DAILY_LIMIT) throw new ApiStatusException(ErrorCode.ANNOUNCEMENT_DAILY_LIMIT);
+        // Issue 657 (D3): o aviso automático (sem autor) não conta para o limite, senão a geração de aulas falharia.
+        if (author != null && usedOn(org, dest.unitId(), zone, when.atZoneSameInstant(ZoneId.of(zone)).toLocalDate()) >= DAILY_LIMIT) throw new ApiStatusException(ErrorCode.ANNOUNCEMENT_DAILY_LIMIT);
         UUID id = UUID.randomUUID();
         jdbc.sql("insert into announcement (id, organization_id, unit_id, target_kind, class_id, modality_id, type, title, body, channels, scheduled_for, author_account_id, "
                 + "image_name, pinned_until, no_class_day_id) values (:id, :org, :unit, :kind, :class, :mod, :type, :title, :body, cast(:channels as text[]), :when, :author, "
                 + ":image, :pinned, :day)")
                 .param("id", id).param("org", org).param("unit", dest.unitId(), Types.OTHER).param("kind", dest.kind()).param("class", dest.classId(), Types.OTHER)
                 .param("mod", dest.modalityId(), Types.OTHER).param("type", type).param("title", title).param("body", body)
-                .param("channels", "{" + String.join(",", channels) + "}").param("when", when).param("author", author).param("image", image, Types.VARCHAR)
+                .param("channels", "{" + String.join(",", channels) + "}").param("when", when).param("author", author, Types.OTHER).param("image", image, Types.VARCHAR)
                 .param("pinned", pinnedUntil, Types.DATE).param("day", noClassDayId, Types.OTHER).update();
         if (dest.classIds() != null) {
             for (UUID classId : dest.classIds()) {

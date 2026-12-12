@@ -1,92 +1,160 @@
+import { useCallback, useState } from "react";
+import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Card, CardGrid } from "@/components/Card";
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { Button } from "@/components/ui/button";
-import { Link } from "react-router";
+import { Outlet, useLocation, useNavigate } from "react-router";
+import { listSearch } from "@/components/query/useListTo";
 import { formatMoney } from "@/components/fields/masks";
-import { ManagementLayout } from "@/features/permissions/ManagementLayout";
+import { ListPage } from "@/components/query/ListPage";
+import { type Query } from "@/components/query/QueryPage";
+import type { Column } from "@/components/query/DataTable";
+import { RowCard } from "@/components/query/RowCard";
+import { useBelowSm } from "@/components/query/useBelowSm";
+import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
+import { ModalityDot } from "@/components/ui/modality-dot";
+import { PageHeader } from "@/components/ui/page-header";
+import { usePermissions } from "@/features/permissions/usePermissions";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
-import { usePlanSummary } from "./usePlans";
+import { DeactivatePlanDialog } from "./DeactivatePlanDialog";
+import { usePlanSections } from "./PlanFilters";
+import { PlanFormDialog } from "./PlanFormDialog";
+import type { PlansOutlet } from "./PlanInspectDrawer";
+import { fetchPlans, usePlanOptions, type PlanRow } from "./usePlans";
 
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="flex items-baseline justify-between gap-2">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{value}</dd>
-    </div>
-  );
-}
-
+// RF-PLA-01, RF-PLA-02, RF-PLA-03, RN-PLA-06: só planos (ativos e desativados), com um só "Novo plano"; editar, desativar e reativar.
+// A barreira de dados é o servidor (403 vira "sem permissão" na tabela).
 function Content() {
   const { t } = useTranslation();
+  const toast = useToast();
+  const narrow = useBelowSm();
+  const navigate = useNavigate();
+  const { search } = useLocation();
   const scope = useUnitScope();
-  const unitId = scope.selected && scope.selected !== ALL ? scope.selected : null;
-  const { summary, status, retry } = usePlanSummary(unitId);
-  let body;
-  if (status === "loading") body = <LoadingState />;
-  else if (status === "forbidden") body = <ForbiddenState />;
-  else if (status === "error" || !summary) body = <ErrorState onRetry={retry} />;
-  else {
-    const { plans, benefits } = summary;
-    if (plans.active + plans.inactive + benefits.active === 0) {
-      body = <EmptyState title={t("plans.emptyTitle")} text={t("plans.emptyText")} />;
-    } else {
-      const range =
-        plans.minValueCents === null || plans.maxValueCents === null
-          ? t("plans.noRange")
-          : plans.minValueCents === plans.maxValueCents
-            ? formatMoney(plans.minValueCents)
-            : t("plans.range", { min: formatMoney(plans.minValueCents), max: formatMoney(plans.maxValueCents) });
-      body = (
-        <CardGrid>
-          <Card
-            title={t("plans.plans.title")}
-            heading="h2"
-            actions={
-              <Button asChild className="min-h-11">
-                <Link to="/planos/lista">{t("plans.plans.view")}</Link>
+  const { permissions } = usePermissions();
+  const canManage = !!permissions && permissions.PLANS !== "NONE";
+  const all = !scope.selected || scope.selected === ALL;
+  const unitId = all ? null : scope.selected;
+  const options = usePlanOptions(true);
+  const crossUnit = options.options?.crossUnitTraining === "plan";
+  const sections = usePlanSections(crossUnit);
+  const [editing, setEditing] = useState<PlanRow | "new" | null>(null);
+  const [deactivating, setDeactivating] = useState<PlanRow | null>(null);
+  const [version, setVersion] = useState(0);
+  const reload = () => setVersion((n) => n + 1);
+  const fetchPage = useCallback((q: Query) => fetchPlans(q, unitId ?? undefined), [unitId]);
+  const open = (p: PlanRow) => (p.status === "INACTIVE" ? void navigate({ pathname: `/planos/${p.id}`, search: listSearch(search) }) : setEditing(p));
+  const frequency = (p: PlanRow) => (p.weeklyFrequency === null ? t("plans.table.free") : t("plans.table.perWeek", { count: p.weeklyFrequency }));
+  const newButton = (full = false) =>
+    canManage && (
+      <Button className={full ? "min-h-11 w-full" : "min-h-11"} onClick={() => setEditing("new")} aria-label={t("plans.newButtonLabel")}>
+        <Plus aria-hidden="true" />
+        {t("plans.newButton")}
+      </Button>
+    );
+
+  const columns: Column<PlanRow>[] = [
+    { key: "modality", label: t("plans.table.columns.modality"), render: (r) => <ModalityDot name={r.modality.name} /> },
+    {
+      key: "name",
+      label: t("plans.table.columns.name"),
+      render: (r) => (
+        <span className="flex min-w-0 flex-col break-words">
+          <span className="font-medium">{r.name}</span>
+          {all && <span className="text-xs text-muted-foreground">{r.unit.name}</span>}
+        </span>
+      ),
+    },
+    { key: "ageRange", label: t("plans.table.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("plans.table.noAgeRange") },
+    { key: "value", label: t("plans.table.columns.value"), numeric: true, render: (r) => formatMoney(r.valueCents) },
+    { key: "frequency", label: t("plans.table.columns.frequency"), render: frequency },
+    { key: "students", label: t("plans.table.columns.students"), numeric: true, render: (r) => r.studentsUsing },
+    ...(crossUnit
+      ? [
+          {
+            key: "otherUnits",
+            label: t("plans.table.columns.otherUnits"),
+            render: (r: PlanRow) => <Badge tone={r.validOtherUnits ? "info" : "neutral"}>{t(r.validOtherUnits ? "plans.table.otherYes" : "plans.table.otherNo")}</Badge>,
+          },
+        ]
+      : []),
+    { key: "status", label: t("plans.table.columns.status"), render: (r) => <StatusBadge status={r.status} label={t(`plans.table.statuses.${r.status}`)} /> },
+    ...(canManage
+      ? [
+          {
+            key: "actions",
+            label: t("plans.table.columns.actions"),
+            hideLabel: true,
+            render: (r: PlanRow) => (
+              <Button type="button" variant="ghost" className="min-h-11 px-2 font-medium" aria-label={t("plans.table.editFor", { name: r.name })} onClick={() => open(r)}>
+                {t("plans.table.edit")}
               </Button>
-            }
-          >
-            <dl className="flex flex-col gap-1">
-              <Stat label={t("plans.plans.active")} value={plans.active} />
-              <Stat label={t("plans.plans.inactive")} value={plans.inactive} />
-              <Stat label={t("plans.plans.studentsUsing")} value={plans.studentsUsing} />
-              <Stat label={t("plans.plans.range")} value={range} />
-            </dl>
-          </Card>
-          <Card
-            title={t("plans.benefits.title")}
-            heading="h2"
-            actions={
-              <Button asChild className="min-h-11">
-                <Link to="/beneficios">{t("plans.benefits.view")}</Link>
-              </Button>
-            }
-          >
-            <dl className="flex flex-col gap-1">
-              <Stat label={t("plans.benefits.active")} value={benefits.active} />
-              <Stat label={t("plans.benefits.high")} value={benefits.high} />
-            </dl>
-          </Card>
-        </CardGrid>
-      );
-    }
-  }
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  const card = (r: PlanRow) => {
+    const students = t("plans.table.students", { count: r.studentsUsing });
+    const body = (
+      <RowCard
+        lead={<ModalityDot className="min-h-11 text-sm" name={r.modality.name} />}
+        title={r.name}
+        meta={<span>{t("plans.table.cardMeta", { frequency: frequency(r), students, ageRange: r.ageRange?.name ?? t("plans.table.noAgeRange") })}</span>}
+        badge={r.status === "INACTIVE" ? <StatusBadge status={r.status} label={t("plans.table.statuses.INACTIVE")} /> : undefined}
+        action={<span className="font-medium tabular-nums">{formatMoney(r.valueCents)}</span>}
+      />
+    );
+    if (!canManage) return body;
+    return (
+      <button type="button" className="block w-full text-left" aria-label={t("plans.table.editFor", { name: r.name })} onClick={() => open(r)}>
+        {body}
+      </button>
+    );
+  };
+
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t("plans.title")}</h1>
-      <p className="text-muted-foreground">{t("plans.intro")}</p>
-      {body}
+      <ListPage
+        key={version}
+        header={() => <PageHeader title={t("plans.title")} actions={!narrow && newButton()} />}
+        search={false}
+        columns={columns}
+        cards={card}
+        fetchPage={fetchPage}
+        rowKey={(r) => r.id}
+        onRowClick={(r) => {
+          if (canManage) open(r);
+        }}
+        rowClassName={(r) => (r.status === "INACTIVE" ? "text-muted-foreground" : undefined)}
+        filterKeys={crossUnit ? ["modalityId", "validOtherUnits"] : ["modalityId"]}
+        sections={sections}
+        texts={{ emptyTitle: t("plans.table.emptyTitle"), emptyText: t("plans.table.emptyText") }}
+      />
+      {narrow && newButton(true)}
+      <PlanFormDialog
+        open={editing !== null}
+        plan={editing && editing !== "new" ? editing : undefined}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          toast.success(t(editing === "new" ? "plans.form.created" : "plans.form.saved"));
+          reload();
+        }}
+        onDeactivate={(p) => {
+          setEditing(null);
+          setDeactivating(p);
+        }}
+      />
+      <DeactivatePlanDialog plan={deactivating} onClose={() => setDeactivating(null)} onDone={() => {
+        toast.success(t("plans.deactivateDialog.done"));
+        reload();
+      }} />
+      <Outlet context={{ reload, showOtherUnits: crossUnit } satisfies PlansOutlet} />
     </div>
   );
 }
 
-// RF-PLA-01: dois cartões (Planos e Benefícios) com o resumo da unidade escolhida; a barreira de dados é o servidor.
 export function PlansPage() {
-  return (
-    <ManagementLayout activeId="plans">
-      <Content />
-    </ManagementLayout>
-  );
+  return <Content />;
 }

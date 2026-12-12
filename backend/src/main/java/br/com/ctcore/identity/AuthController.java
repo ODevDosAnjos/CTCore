@@ -43,9 +43,11 @@ class AuthController {
     private final EmailChangeService emailChanges;
     private final MessageSource messages;
     private final EmailPreferences preferences;
+    private final AccountActivity activity;
 
     AuthController(AuthService auth, SessionService sessions, InviteService invites, EmailChangeService emailChanges,
-            MessageSource messages, EmailPreferences preferences) {
+            MessageSource messages, EmailPreferences preferences, AccountActivity activity) {
+        this.activity = activity;
         this.preferences = preferences;
         this.auth = auth;
         this.sessions = sessions;
@@ -77,7 +79,7 @@ class AuthController {
     ResponseEntity<?> login(@Valid @RequestBody LoginRequest r, HttpServletRequest request) {
         var outcome = auth.login(r.email(), r.password(), r.challengeToken(), request.getRemoteAddr(), device(request));
         if (outcome.ticket() != null) {
-            return ResponseEntity.ok(Map.of("twoFactorRequired", true, "ticket", outcome.ticket()));
+            return ResponseEntity.ok(Map.of("twoFactorRequired", true, "ticket", outcome.ticket(), "backupCodesRemaining", outcome.backupCodesRemaining()));
         }
         return started(outcome.session());
     }
@@ -99,8 +101,9 @@ class AuthController {
     }
 
     @PutMapping("/session/link")
-    SessionService.SessionView selectLink(@AuthenticationPrincipal AccountPrincipal principal, @Valid @RequestBody LinkRequest r) {
-        sessions.selectLink(require(principal).accountId(), principal.sessionId(), r.linkId());
+    SessionService.SessionView selectLink(@AuthenticationPrincipal AccountPrincipal principal, @Valid @RequestBody LinkRequest r,
+            HttpServletRequest request) {
+        sessions.selectLink(require(principal).accountId(), principal.sessionId(), r.linkId(), request.getRemoteAddr());
         return sessions.view(principal.accountId(), r.linkId());
     }
 
@@ -154,6 +157,12 @@ class AuthController {
     @GetMapping("/sessions")
     List<SessionService.SessionItem> listSessions(@AuthenticationPrincipal AccountPrincipal principal) {
         return sessions.list(require(principal).accountId(), principal.sessionId());
+    }
+
+    /** RN-ACE-25: the account's own accesses of the last 30 days; read only, no audit. */
+    @GetMapping("/activity")
+    List<AccountActivity.Item> listActivity(@AuthenticationPrincipal AccountPrincipal principal) {
+        return activity.list(require(principal).accountId());
     }
 
     @DeleteMapping("/sessions/{id}")

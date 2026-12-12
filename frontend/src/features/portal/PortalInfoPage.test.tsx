@@ -6,7 +6,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
-import { setDevicePrefersDark } from "@/test/device";
+import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { PortalInfoData } from "./usePortalInfo";
 
@@ -71,7 +71,7 @@ function setup(path = "/portal/minhas-informacoes", reduced = false) {
     http.get("/api/v1/portal/students", () => HttpResponse.json([])),
     http.get("/api/v1/portal/students/:id/requests", () => HttpResponse.json([])),
     http.get("/api/v1/auth/sessions", () => HttpResponse.json([])),
-    http.get("/api/v1/portal/shell", () => HttpResponse.json({ organization: { name: "Academia Alfa", color: null, logoUrl: null }, reduced, unreadAnnouncements: 0 })),
+    http.get("/api/v1/portal/shell", () => HttpResponse.json({ organization: { name: "Academia Alfa", logoUrl: null }, reduced, unreadAnnouncements: 0 })),
   );
   return render(
     <ThemeProvider>
@@ -86,16 +86,42 @@ function setup(path = "/portal/minhas-informacoes", reduced = false) {
 const card = (name: string) => screen.getByRole("heading", { name }).closest("section") as HTMLElement;
 
 describe("PortalInfoPage (RF-POR-07)", () => {
+  it("celular (canvas PortalMInfo): título Eu, dados enxutos, Treinos e menu de linhas sem itens futuros (RNF-57)", async () => {
+    setDeviceNarrow(true);
+    try {
+      serve(info());
+      setup();
+      expect(await screen.findByRole("heading", { level: 1, name: "Eu" })).toBeInTheDocument();
+      await screen.findByRole("heading", { name: "Dados Pessoais" }); // a tela só abre depois da moldura (RNF-43)
+      const personal = card("Dados Pessoais");
+      expect(within(personal).queryByText("Nascimento")).not.toBeInTheDocument();
+      expect(within(personal).getByText("Rua Fictícia, 1")).toBeInTheDocument();
+      expect(within(personal).getByRole("button", { name: "Editar" })).toBeInTheDocument();
+      const menu = screen.getByRole("list", { name: "Mais opções" });
+      expect(within(menu).getByRole("link", { name: "Minha Conta" })).toHaveAttribute("href", "/conta");
+      expect(within(menu).getByRole("button", { name: "Termos e Uso de Imagem" })).toHaveAttribute("aria-expanded", "false");
+      await userEvent.click(within(menu).getByRole("button", { name: "Preferências de E-mail" }));
+      expect(await within(menu).findByRole("switch")).toBeInTheDocument();
+      expect(within(menu).queryByText(/Baixar meus dados|Excluir minha conta|Instalar o app/)).not.toBeInTheDocument();
+    } finally {
+      setDeviceNarrow(false);
+    }
+  });
+
   it("dados: mostra o CPF mascarado, o telefone e o endereço; sem CPF completo", async () => {
     serve(info());
     setup();
-    await screen.findByRole("heading", { name: "Dados pessoais" });
-    const personal = card("Dados pessoais");
+    await screen.findByRole("heading", { name: "Dados Pessoais" });
+    const personal = card("Dados Pessoais");
     expect(within(personal).getByText("***.***.***-25")).toBeInTheDocument();
     expect(within(personal).getByText("(21) 90000-0001")).toBeInTheDocument();
     expect(within(personal).getByText(/Rua Fictícia, 1 · Centro · Rio de Janeiro\/RJ · CEP 01001000/)).toBeInTheDocument();
-    expect(within(personal).getByText("Não informado", { selector: "dd" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver carteirinha" })).toHaveAttribute("href", "/portal/carteirinha");
+    expect(within(personal).getByText("Não Informado", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Carteirinha" })).toHaveAttribute("href", "/portal/carteirinha");
+    expect(screen.getByRole("heading", { level: 1, name: "Ana Souza" })).toBeInTheDocument();
+    expect(screen.getByText("Minhas Informações", { selector: "p" })).toBeInTheDocument();
+    expect(within(personal).getByText("ana@exemplo.test · trocar exige confirmação")).toBeInTheDocument();
+    expect(within(personal).getByText("Nome, CPF e nascimento só a academia altera.")).toBeInTheDocument();
   });
 
   it("dados: editar o contato envia só os campos da lista e mostra o dado novo", async () => {
@@ -112,8 +138,8 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     );
     setup();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Editar contato" }));
-    const dialog = await screen.findByRole("dialog", { name: "Editar contato" });
+    await user.click(await screen.findByRole("button", { name: "Editar Contato" }));
+    const dialog = await screen.findByRole("dialog", { name: "Editar Contato" });
     const field = within(dialog).getByLabelText("Logradouro");
     await user.clear(field);
     await user.type(field, "Rua Nova");
@@ -134,13 +160,13 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     );
     setup();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Editar contato" }));
+    await user.click(await screen.findByRole("button", { name: "Editar Contato" }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Nome do contato"), "Mãe");
+    await user.type(within(dialog).getByLabelText("Nome do Contato"), "Mãe");
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
     expect(await within(dialog).findByText(/Informe nome, parentesco e telefone/)).toBeInTheDocument();
     expect(calls).toBe(0);
-    await user.clear(within(dialog).getByLabelText("Nome do contato"));
+    await user.clear(within(dialog).getByLabelText("Nome do Contato"));
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
     expect(await within(dialog).findByText("Confira este campo.")).toBeInTheDocument();
     expect(calls).toBe(1);
@@ -151,7 +177,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     serve(info({ personal: { ...info().personal, photoUrl: "http://x.test/f.png" } }));
     server.use(http.delete("/api/v1/portal/students/s1/photo", () => (removed++, HttpResponse.json(info().personal))));
     setup();
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Remover foto" }));
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Remover Foto" }));
     await waitFor(() => expect(removed).toBe(1));
   });
 
@@ -183,43 +209,34 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       );
       setup();
       const user = userEvent.setup();
-      await screen.findByRole("button", { name: "Escolher foto" });
+      await screen.findByRole("button", { name: "Escolher Foto" });
       expect(document.querySelector("img[src='http://x.test/nova.png']")).toBeNull();
-      await user.upload(screen.getByLabelText("Arquivo da foto"), new File(["x"], "eu.png", { type: "image/png" }));
-      const confirm = await screen.findByRole("button", { name: "Usar este corte" });
+      await user.upload(screen.getByLabelText("Arquivo da Foto"), new File(["x"], "eu.png", { type: "image/png" }));
+      const confirm = await screen.findByRole("button", { name: "Usar Este Corte" });
       await waitFor(() => expect(confirm).toBeEnabled());
       await user.click(confirm);
       await waitFor(() => expect(document.querySelector("img[src='http://x.test/nova.png']")).not.toBeNull());
       expect(sent).toContain("multipart/form-data");
-      expect(await screen.findByRole("button", { name: "Trocar foto" })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: "Trocar Foto" })).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
-  it("treinos: modalidade, unidade com contato, turma principal com dia e professor, outros horários; sem contato do professor", async () => {
+  it("treinos: tabela com modalidade, turma principal com dia e professor, outros horários, plano, benefício e mensalidade; Fazer um pedido; sem contato do professor", async () => {
     serve(info());
     setup();
     await screen.findByRole("heading", { name: "Treinos" });
     const trainings = card("Treinos");
-    expect(within(trainings).getByText("Jiu-Jitsu")).toBeInTheDocument();
-    expect(within(trainings).getByText("Jiu-Jitsu Adulto · Prof. Fictício")).toBeInTheDocument();
-    expect(within(trainings).getByText("Segunda-feira 19:00–20:00")).toBeInTheDocument();
-    expect(within(trainings).getByText("Sexta-feira 20:00–21:00")).toBeInTheDocument();
-    expect(within(trainings).getByText("(21) 3333-4444")).toBeInTheDocument();
-    expect(within(trainings).queryByText(/WhatsApp/)).not.toBeInTheDocument();
-  });
-
-  it("plano: valor do plano, benefício, mensalidade resultante e vencimento, sem botão de alterar", async () => {
-    serve(info());
-    setup();
-    await screen.findByRole("heading", { name: "Plano e mensalidade" });
-    const plans = card("Plano e mensalidade");
-    expect(within(plans).getByText(/Mensal · R\$\s20\.000,00|Mensal · R\$\s200,00/)).toBeInTheDocument();
-    expect(within(plans).getByText("10% de desconto")).toBeInTheDocument();
-    expect(within(plans).getByText(/R\$\s180,00/)).toBeInTheDocument();
-    expect(within(plans).getByText("todo dia 5")).toBeInTheDocument();
-    expect(within(plans).queryByRole("button")).not.toBeInTheDocument();
+    const row = within(trainings).getByRole("row", { name: /Jiu-Jitsu/ });
+    expect(within(row).getByText("Jiu-Jitsu Adulto · Seg 19:00 · Fictício")).toBeInTheDocument();
+    expect(within(row).getByText("Livre (Sex 20:00)")).toBeInTheDocument();
+    expect(within(row).getByText(/Mensal · R\$\s200,00 · 10% de desconto/)).toBeInTheDocument();
+    expect(within(row).getByText(/R\$\s180,00 · dia 5/)).toBeInTheDocument();
+    expect(within(row).getByText("Ativa")).toBeInTheDocument();
+    expect(within(trainings).getByRole("link", { name: "Fazer um Pedido" })).toHaveAttribute("href", "/portal/pedidos");
+    expect(screen.queryByRole("heading", { name: "Plano e mensalidade" })).not.toBeInTheDocument();
+    expect(trainings.textContent).not.toMatch(/\(21\) 3333-4444/);
   });
 
   it("graduação: faixa atual e histórico com a marca de origem", async () => {
@@ -228,8 +245,18 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     await screen.findByRole("heading", { name: "Graduação" });
     const grad = card("Graduação");
     expect(within(grad).getAllByText("Azul, grau 2").length).toBeGreaterThanOrEqual(2);
-    expect(within(grad).getByText("De origem")).toBeInTheDocument();
+    expect(within(grad).getByText("De Origem")).toBeInTheDocument();
     expect(grad.textContent).not.toMatch(/progress/i);
+  });
+
+  it("preferências: falha ao gravar mostra o aviso de erro e mantém a chave (RNF-44)", async () => {
+    serve(info());
+    server.use(http.put("/api/v1/auth/email-preferences", () => new HttpResponse(null, { status: 500 })));
+    setup();
+    const user = userEvent.setup();
+    const toggle = await screen.findByRole("switch", { name: "Comunicados da Academia" });
+    await user.click(toggle);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar a preferência. Tente de novo.");
   });
 
   it("preferências e termos: desligar o e-mail grava; revogar o uso de imagem grava e relê", async () => {
@@ -247,16 +274,89 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     );
     setup();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("checkbox", { name: "Receber comunicados por e-mail" }));
+    const toggle = await screen.findByRole("switch", { name: "Comunicados da Academia" });
+    expect(screen.getByText("Cobranças, lembretes, recibos e avisos de aula sempre chegam")).toBeInTheDocument();
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
     await waitFor(() => expect(prefs).toEqual({ announcements: false }));
-    const terms = card("Termos aceitos");
-    expect(within(terms).getByText(/Aceito \(versão 1\) em 10\/01\/2026/)).toBeInTheDocument();
-    await user.click(within(terms).getByRole("button", { name: "Revogar uso de imagem" }));
+    const terms = card("Termos");
+    expect(within(terms).getByText("Aceito em 10/01/2026 · versão 1")).toBeInTheDocument();
+    expect(within(terms).getByText("Autorizado em 10/01/2026")).toBeInTheDocument();
+    await user.click(within(terms).getByRole("button", { name: "Revogar" }));
+    expect(image).toBeUndefined();
+    const dialog = await screen.findByRole("dialog", { name: "Revogar Uso de Imagem" });
+    expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(dialog).getByText(/Revogado em \d{2}\/\d{2}\/\d{4}/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Revogar" }));
     await waitFor(() => expect(image).toEqual({ granted: false }));
-    expect(await within(card("Termos aceitos")).findByText("Não concedido")).toBeInTheDocument();
+    expect(await within(card("Termos")).findByText("Não Autorizado")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Revogar Uso de Imagem" })).not.toBeInTheDocument();
   });
 
-  it("pedidos, conta e ações de dados: lista os pedidos, leva a /portal/pedidos, mostra Minha conta e deixa as duas ações desabilitadas sem chamada", async () => {
+  describe("revogar uso de imagem pede confirmação (CA1, CA4, CA5, CA6)", () => {
+    const putImage = (calls: unknown[], status = 200) =>
+      http.put("/api/v1/portal/students/s1/image-use", async ({ request }) => {
+        calls.push(await request.json());
+        return status === 200 ? HttpResponse.json({ granted: false }) : new HttpResponse(null, { status });
+      });
+
+    it("Cancelar e Esc fecham sem chamada; o foco volta ao botão", async () => {
+      const calls: unknown[] = [];
+      serve(info());
+      server.use(putImage(calls));
+      setup();
+      const user = userEvent.setup();
+      const open = await within(await screen.findByRole("heading", { name: "Termos" }).then(() => card("Termos"))).findByRole("button", { name: "Revogar" });
+      await user.click(open);
+      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await user.click(open);
+      await screen.findByRole("dialog");
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(open).toHaveFocus());
+      expect(calls).toEqual([]);
+    });
+
+    it("Conceder uso de imagem chama direto, sem janela", async () => {
+      const calls: unknown[] = [];
+      serve(info({ terms: { ...info().terms, imageUse: { granted: false, version: null, at: null } } }));
+      server.use(http.get("/api/v1/portal/students/s1/image-use", () => HttpResponse.json({ version: 1 })), putImage(calls));
+      setup();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Conceder" }));
+      await waitFor(() => expect(calls).toEqual([{ granted: true, version: 1 }]));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("API com erro: mostra o aviso de erro e fecha a janela", async () => {
+      const calls: unknown[] = [];
+      serve(info());
+      server.use(putImage(calls, 500));
+      setup();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Revogar" }));
+      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Revogar" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar. Tente de novo.");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(calls).toHaveLength(1);
+    });
+
+    for (const dark of [false, true]) {
+      it(`axe: janela aberta sem violações no tema ${dark ? "escuro" : "claro"}`, async () => {
+        setDevicePrefersDark(dark);
+        serve(info());
+        setup();
+        const user = userEvent.setup();
+        await user.click(await screen.findByRole("button", { name: "Revogar" }));
+        await screen.findByRole("dialog");
+        expect(await axeViolations(document.body)).toEqual([]);
+      });
+    }
+  });
+
+  it("pedidos, conta e privacidade: lista os pedidos, mostra Minha conta e não mostra baixar, excluir nem instalar (RNF-57)", async () => {
     const calls: string[] = [];
     serve(info());
     setup();
@@ -269,14 +369,15 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       ),
       http.all("/api/v1/portal/*download*", () => (calls.push("x"), HttpResponse.json({}))),
     );
-    await screen.findByRole("heading", { name: "Pedidos à academia" });
-    const requests = card("Pedidos à academia");
-    expect(await within(requests).findByText("Troca de turma · Aberto · 20/10/2026")).toBeInTheDocument();
-    expect(within(requests).getByText("Troca de plano · Recusado · 10/10/2026")).toBeInTheDocument();
-    expect(within(requests).getByRole("link", { name: "Fazer um pedido" })).toHaveAttribute("href", "/portal/pedidos");
-    for (const name of ["Senha", "E-mail", "Duas etapas", "Sessões"]) expect(screen.getAllByRole("heading", { name: new RegExp(`^${name}`) }).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Baixar meus dados" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Excluir minha conta" })).toBeDisabled();
+    await screen.findByRole("heading", { name: "Últimos Pedidos" });
+    const requests = card("Últimos Pedidos");
+    expect(await within(requests).findByText(/^Troca de turma · Aberto · 20\/10\/2026$/i)).toBeInTheDocument();
+    expect(within(requests).getByText(/^Troca de plano · Recusado · 10\/10\/2026$/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Minha conta$/i })).toHaveAttribute("href", "/conta");
+    for (const name of ["Senha", "E-mail", "Verificação em Duas Etapas", "Sessões Ativas"]) expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Baixar meus dados|Excluir minha conta|Instalar o app/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ficam disponíveis em breve/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(calls).toEqual([]);
   });
 
@@ -286,8 +387,8 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       serve(info());
       const view = setup();
       server.use(http.get("/api/v1/portal/students/s1/requests", () => new Promise<Response>(() => {})));
-      await screen.findByRole("heading", { name: "Pedidos à academia" });
-      expect(within(card("Pedidos à academia")).getByRole("status")).toBeInTheDocument();
+      await screen.findByRole("heading", { name: "Últimos Pedidos" });
+      expect(within(card("Últimos Pedidos")).getByRole("status")).toBeInTheDocument();
       expect(await axeViolations(view.container)).toEqual([]);
     });
   }
@@ -296,8 +397,8 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     serve(info());
     setup();
     server.use(http.get("/api/v1/portal/students/s1/requests", () => new HttpResponse(null, { status: 403 })));
-    await screen.findByRole("heading", { name: "Pedidos à academia" });
-    expect(await within(card("Pedidos à academia")).findByRole("heading", { name: "Você não tem acesso" })).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Últimos Pedidos" });
+    expect(await within(card("Últimos Pedidos")).findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
   });
 
   for (const dark of [false, true]) {
@@ -313,13 +414,13 @@ describe("PortalInfoPage (RF-POR-07)", () => {
           return fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([]);
         }),
       );
-      await screen.findByRole("heading", { name: "Pedidos à academia" });
-      const retry = await within(card("Pedidos à academia")).findByRole("button", { name: "Tentar de novo" });
+      await screen.findByRole("heading", { name: "Últimos Pedidos" });
+      const retry = await within(card("Últimos Pedidos")).findByRole("button", { name: "Tentar de Novo" });
       expect(await axeViolations(view.container)).toEqual([]);
       fail = false;
       const before = calls;
       await userEvent.click(retry);
-      expect(await within(card("Pedidos à academia")).findByText("Nenhum pedido feito.")).toBeInTheDocument();
+      expect(await within(card("Últimos Pedidos")).findByText("Você ainda não fez pedidos")).toBeInTheDocument();
       expect(calls).toBe(before + 1);
     });
   }
@@ -327,23 +428,67 @@ describe("PortalInfoPage (RF-POR-07)", () => {
   it("portal reduzido: dados, contato da unidade, preferências, termos e conta; sem treinos, plano, graduação nem pedidos", async () => {
     serve(info({ reduced: true, trainings: [], plans: [], graduation: [] }));
     setup("/portal/minhas-informacoes", true);
-    await screen.findByRole("heading", { name: "Dados pessoais" });
-    expect(screen.getByRole("heading", { name: "Contato da academia" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Preferências" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Termos aceitos" })).toBeInTheDocument();
-    for (const name of ["Treinos", "Plano e mensalidade", "Graduação", "Pedidos à academia"]) expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Dados Pessoais" });
+    expect(screen.getByRole("heading", { name: "Contato da Unidade" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Preferências de E-mail" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Termos" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Conta e Dados" })).toBeInTheDocument();
+    expect(screen.getByText("Treinos, plano, graduação e pedidos voltam a aparecer quando uma modalidade estiver ativa de novo.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "WhatsApp da Unidade" })).not.toBeInTheDocument();
+    for (const name of ["Treinos", "Plano e mensalidade", "Graduação", "Últimos Pedidos"]) expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
   });
+
+  it("portal reduzido: com WhatsApp na unidade mostra o botão verde que abre o wa.me", async () => {
+    serve(info({ reduced: true, trainings: [], plans: [], graduation: [], unitContacts: [{ ...centro, whatsapp: "21999990000" }] }));
+    setup("/portal/minhas-informacoes", true);
+    expect(await screen.findByRole("link", { name: "WhatsApp da Unidade" })).toHaveAttribute("href", "https://wa.me/5521999990000");
+  });
+
+  it("contato: Cancelar e Esc fecham sem gravar; os campos seguem a ordem do canvas", async () => {
+    let calls = 0;
+    serve(info());
+    server.use(http.put("/api/v1/portal/students/s1/contact", () => (calls++, HttpResponse.json(info().personal))));
+    setup();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar Contato" }));
+    const dialog = await screen.findByRole("dialog", { name: "Editar Contato" });
+    const labels = within(dialog).getAllByRole("textbox").map((el) => el.getAttribute("id"));
+    expect(labels.length).toBeGreaterThan(5);
+    const order = ["Celular", "CEP", "Logradouro", "Complemento", "Nome do Contato"].map((l) => within(dialog).getByLabelText(l));
+    const all = Array.from(dialog.querySelectorAll("input, select"));
+    const idx = order.map((el) => all.indexOf(el as Element));
+    expect(idx).toEqual([...idx].sort((a, b) => a - b));
+    expect(within(dialog).getByText(/Para trocar o e-mail, use Minha conta./)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Editar Contato" }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(calls).toBe(0);
+  });
+
+  for (const dark of [false, true]) {
+    it(`axe: janela Editar contato sem violações no tema ${dark ? "escuro" : "claro"}`, async () => {
+      setDevicePrefersDark(dark);
+      serve(info());
+      setup();
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Editar Contato" }));
+      await screen.findByRole("dialog", { name: "Editar Contato" });
+      expect(await axeViolations(document.body)).toEqual([]);
+    });
+  }
 
   it("vazio: aluno sem modalidade mostra o vazio dos treinos, os dados, os termos e a conta", async () => {
     serve(info({ trainings: [], plans: [], graduation: [] }));
     setup();
-    expect(await screen.findByText("Nenhuma modalidade ativa")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Dados pessoais" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Termos aceitos" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Plano e mensalidade" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Treino")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Dados Pessoais" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Termos" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Graduação" })).not.toBeInTheDocument();
   });
 
-  it("responsável: o seletor troca de aluno, refaz a leitura e muda ?aluno=", async () => {
+  it("responsável: os chips trocam de aluno, refaz a leitura, mantêm os chips na tela e mudam ?aluno=", async () => {
     const asked: (string | null)[] = [];
     const two = [
       { id: "s1", name: "Ana Souza", photoUrl: null, self: false },
@@ -357,8 +502,12 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     });
     setup();
     await screen.findByText("Ana Souza", { selector: "dd" });
-    await userEvent.setup().selectOptions(screen.getByRole("combobox", { name: "Aluno" }), "s2");
+    const chips = screen.getByRole("group", { name: "Aluno" });
+    expect(within(chips).getByRole("button", { name: "Ana Souza" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.setup().click(within(chips).getByRole("button", { name: "Beto Souza" }));
+    expect(screen.getByRole("group", { name: "Aluno" })).toBeInTheDocument();
     expect(await screen.findByText("Beto Souza", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Beto Souza" })).toBeInTheDocument();
     expect(asked).toEqual([null, "s2"]);
   });
 
@@ -368,16 +517,16 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     setup();
     expect(screen.getByRole("status")).toBeInTheDocument();
     const user = userEvent.setup();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByRole("heading", { name: "Dados pessoais" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dados Pessoais" })).toBeInTheDocument();
   });
 
   it("estados: 403 mostra o sem permissão", async () => {
     serve(() => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
     setup();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   for (const dark of [false, true]) {

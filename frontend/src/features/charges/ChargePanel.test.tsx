@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { pickReason } from "@/test/reason";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -9,8 +10,8 @@ import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { gate } from "@/test/gate";
 import { setDevicePrefersDark } from "@/test/device";
+import { currentLocation, history, LocationProbe } from "@/test/location";
 import { ThemeProvider } from "@/theme/ThemeProvider";
-import { RenegotiateDialog, previewInstallments } from "./RenegotiateDialog";
 import type { ChargeDetail, ChargeRow } from "./types";
 
 const session = (role: string): SessionView => ({
@@ -21,28 +22,27 @@ const session = (role: string): SessionView => ({
 });
 const row = (over: Partial<ChargeRow> = {}): ChargeRow => ({
   id: "c1", student: { id: "s1", name: "Ana Souza", photoUrl: null }, unit: { id: "u1", name: "Centro" }, type: "MONTHLY", modality: { id: "m1", name: "Jiu-Jitsu" },
-  referenceMonth: "2026-03-01", description: null, amountCents: 12000, dueOn: "2026-03-05", status: "OVERDUE", payment: null, ...over,
+  referenceMonth: "2026-03-01", description: null, amountCents: 12000, dueOn: "2026-03-05", status: "OVERDUE", payment: null, daysLate: null, ...over,
 });
 const detail = (over: Partial<ChargeDetail> = {}): ChargeDetail => ({
-  charge: row(), toleranceDays: 5,
+  charge: row(), createdOn: "2026-02-20", toleranceDays: 5,
   composition: { plan: { id: "p1", name: "Plano Mensal" }, planCents: 15000, benefitType: "PERCENT", benefitCents: 3000, amountCents: 12000 },
-  payer: { id: "s1", name: "Ana Souza", kind: "STUDENT" }, origin: null, replacedBy: [], reason: null, canceledAt: null, canceledBy: null, payments: [], reminders: [],
+  payer: { id: "s1", name: "Ana Souza", kind: "STUDENT", email: "ana@example.test" }, origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, renegotiatedBy: null, renegotiatedAt: null, payments: [], refunds: [], reminders: [],
   actions: { cancel: true, renegotiate: true, registerPayment: false, sendReminder: false, refund: false }, ...over,
 });
 const paidDetail = detail({
-  charge: row({ status: "PAID", payment: { method: "CASH", paidAt: "2026-03-04T15:00:00Z" } }),
-  payments: [{ id: "p1", amountCents: 12000, method: "CASH", origin: "MANAGEMENT", paidAt: "2026-03-04T15:00:00Z", registeredBy: { id: "a", name: "Bia Admin" }, observation: "No balcão", status: "CONFIRMED", receipt: { number: 7, code: "ABC123" } }],
+  charge: row({ status: "PAID", payment: { method: "CASH", paidAt: "2026-03-04T15:00:00Z", amountCents: 12000 } }),
+  payments: [{ id: "p1", amountCents: 12000, method: "CASH", origin: "MANAGEMENT", paidAt: "2026-03-04T15:00:00Z", registeredBy: { id: "a", name: "Bia Admin" }, observation: "No balcão", status: "CONFIRMED", receipt: { number: 7, code: "ABC123", suffix: "", canceled: false }, refundedCents: 0 }],
   actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false },
 });
 
 let posts: { url: string; body: unknown }[];
 let listCalls: number;
 
-function setup(opts: { role?: string; detail?: () => Response | Promise<Response>; post?: (url: string) => Response | Promise<Response> } = {}) {
+function setup(opts: { entry?: string; role?: string; detail?: () => Response | Promise<Response>; post?: (url: string) => Response | Promise<Response> } = {}) {
   posts = [];
   listCalls = 0;
   const role = opts.role ?? "COORDINATOR";
-  window.history.replaceState(null, "", "/cobrancas");
   const mutate = async ({ request }: { request: Request }) => {
     const url = new URL(request.url).pathname;
     posts.push({ url, body: await request.json() });
@@ -66,7 +66,8 @@ function setup(opts: { role?: string; detail?: () => Response | Promise<Response
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/cobrancas"]}>
+      <MemoryRouter initialEntries={[opts.entry ?? "/cobrancas"]}>
+        <LocationProbe />
         <SessionProvider>
           <App />
         </SessionProvider>
@@ -75,54 +76,215 @@ function setup(opts: { role?: string; detail?: () => Response | Promise<Response
   );
 }
 
+// RNF-59 (D3 da issue 788): com a janela aberta a gaveta sai; ao fechar a janela, a gaveta volta (outro nó no DOM).
+const drawerBack = async () => {
+  await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+  return screen.getByRole("dialog");
+};
+
 async function openPanel(user = userEvent.setup()) {
-  await user.click((await screen.findAllByRole("button", { name: /Abrir cobrança de Ana Souza/ }))[0]);
-  return screen.findByRole("dialog", { name: "Cobrança" });
+  await user.click((await screen.findAllByRole("button", { name: /Abrir cobrança de Ana Souza/i }))[0]);
+  return screen.findByRole("dialog");
 }
 
+// Issue 652 (D4): o recibo é baixado pelo fetch com a sessão; o jsdom não tem createObjectURL nem baixa arquivo, então os dois são observados.
+function watchDownloads() {
+  const files: { name: string; blob: Blob }[] = [];
+  const blobs = new Map<string, Blob>();
+  URL.createObjectURL = vi.fn((b: Blob) => {
+    const url = `blob:${blobs.size}`;
+    blobs.set(url, b);
+    return url;
+  });
+  URL.revokeObjectURL = vi.fn();
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    if (this.download) files.push({ name: this.download, blob: blobs.get(this.getAttribute("href")!)! });
+  });
+  return { files, restore: () => click.mockRestore() };
+}
+
+const sectionTitles = (panel: HTMLElement) => within(panel).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+const SECTIONS = ["Composição", "Pagamentos e Recibos", "Lembretes Enviados", "Origem e Histórico"];
+
 describe("ChargePanel (RF-COB-02)", () => {
-  it("CA15: abre pela lista, vai para o endereço e mostra os blocos, Cancelar e Renegociar e as três ações desabilitadas com o motivo", async () => {
+  it.each([
+    ["mensalidade aberta", detail()],
+    ["avulsa", detail({ charge: row({ type: "ONE_OFF", modality: null, referenceMonth: null, description: "Kimono" }), composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 12000 } })],
+    ["parcela", detail({ charge: row({ type: "INSTALLMENT", status: "PENDING" }), origin: { id: "o0", type: "MONTHLY", referenceMonth: "2026-02-01", dueOn: "2026-02-05", amountCents: 12000, status: "RENEGOTIATED" } })],
+    ["paga", paidDetail],
+    ["cancelada", detail({ charge: row({ status: "CANCELED" }), canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Ana" }, reason: null, reasonText: "Lançada em duplicidade" })],
+  ])("#652 CA4: %s mostra as quatro seções sempre na mesma ordem", async (_name, d) => {
+    setup({ detail: () => HttpResponse.json(d) });
+    const panel = await openPanel();
+    await within(panel).findByText("Origem e Histórico");
+    expect(sectionTitles(panel)).toEqual(SECTIONS);
+  });
+
+  it("#652 CA5: o histórico abre com quem criou e quando; a cancelada traz quem, quando e o motivo", async () => {
+    setup({
+      detail: () =>
+        HttpResponse.json(detail({ charge: row({ type: "ONE_OFF", status: "CANCELED", createdBy: { id: "a", name: "Ana" } }), createdOn: "2026-03-01", canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Ana" }, reason: null, reasonText: "Lançada em duplicidade" })),
+    });
+    const panel = await openPanel();
+    expect(await within(panel).findByText("Criada por Ana em 01/03/2026")).toBeInTheDocument();
+    expect(within(panel).getByText("Cancelado por Ana em 10/03/2026 12h00 · motivo: Lançada em duplicidade")).toBeInTheDocument();
+    expect(within(panel).queryByText("Criado por Ana")).toBeNull();
+  });
+
+  it("#652 CA6: o número do recibo baixa recibo-7.pdf com o PDF da rota com sessão", async () => {
+    const dl = watchDownloads();
+    try {
+      server.use(http.get("/api/v1/receipts/ABC123/pdf", () => new HttpResponse("%PDF-1.4\n%%EOF\n", { headers: { "Content-Type": "application/pdf" } })));
+      setup({ detail: () => HttpResponse.json(paidDetail) });
+      const user = userEvent.setup();
+      const panel = await openPanel(user);
+      await user.click(await within(panel).findByRole("button", { name: /^Nº 0007$/i }));
+      await waitFor(() => expect(dl.files).toHaveLength(1));
+      expect(dl.files[0].name).toBe("recibo-7.pdf");
+      expect(await dl.files[0].blob.text()).toMatch(/^%PDF/);
+    } finally {
+      dl.restore();
+    }
+  });
+
+  it.each([404, 500])("#652 CA7: a rota do PDF responde %i: aviso de erro e nenhum arquivo", async (status) => {
+    const dl = watchDownloads();
+    try {
+      server.use(http.get("/api/v1/receipts/ABC123/pdf", () => HttpResponse.json({ code: "X" }, { status })));
+      setup({ detail: () => HttpResponse.json(paidDetail) });
+      const user = userEvent.setup();
+      const panel = await openPanel(user);
+      await user.click(await within(panel).findByRole("button", { name: /^Nº 0007$/i }));
+      expect(await screen.findByText("Não foi possível baixar o recibo. Tente de novo.")).toBeInTheDocument();
+      expect(dl.files).toHaveLength(0);
+    } finally {
+      dl.restore();
+    }
+  });
+
+  it("#676 CA3, CA5: abrir e fechar mantém o filtro, sem nova listagem; voltar fecha o painel e a lista continua", async () => {
+    const user = userEvent.setup();
+    setup({ entry: "/cobrancas?quick=OVERDUE" });
+    await screen.findAllByRole("button", { name: /Abrir cobrança de Ana Souza/i });
+    const before = listCalls;
+    await openPanel(user);
+    expect(currentLocation()).toMatchObject({ pathname: "/cobrancas/c1", search: "?quick=OVERDUE" });
+    await user.click(await screen.findByRole("button", { name: /^Fechar$/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(currentLocation()).toMatchObject({ pathname: "/cobrancas", search: "?quick=OVERDUE" });
+    await openPanel(user);
+    act(() => history(-1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getAllByRole("button", { name: /Abrir cobrança de Ana Souza/i })[0]).toBeInTheDocument();
+    expect(listCalls).toBe(before);
+  });
+
+  it("#676 CA6: o endereço antigo ?cobranca= chega a /cobrancas/<id>, mantendo os demais parâmetros", async () => {
+    setup({ entry: "/cobrancas?cobranca=c1&status=OVERDUE" });
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(currentLocation()).toMatchObject({ pathname: "/cobrancas/c1", search: "?status=OVERDUE" });
+  });
+
+  it("CA15: abre pela lista, vai para o endereço e mostra os blocos, Cancelar e Renegociar e as duas ações desabilitadas com o motivo", async () => {
     setup();
     const panel = await openPanel();
-    expect(window.location.search).toBe("?cobranca=c1");
-    expect(await within(panel).findByText("Plano Mensal · R$ 150,00")).toBeInTheDocument();
+    expect(currentLocation().pathname).toBe("/cobrancas/c1");
+    expect(await within(panel).findByText("Plano Mensal")).toBeInTheDocument();
+    expect(within(panel).getByText("R$ 150,00")).toBeInTheDocument();
     expect(within(panel).getByText("− R$ 30,00")).toBeInTheDocument();
-    expect(within(panel).getByText("5 dias")).toBeInTheDocument();
-    expect(within(panel).getByText("Nenhum pagamento registrado")).toBeInTheDocument();
-    expect(within(panel).getByText("Nenhum lembrete enviado")).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: "Cancelar cobrança" })).toBeEnabled();
-    expect(within(panel).getByRole("button", { name: "Renegociar" })).toBeEnabled();
-    for (const [name, why] of [["Registrar pagamento", /recebem pagamento/], ["Enviar lembrete", /recebem lembrete/], ["Estornar", /estorno/]] as const) {
+    expect(within(panel).getByText(/Vencimento 05\/03\/2026 · gerada em 20\/02\/2026/)).toBeInTheDocument();
+    expect(within(panel).queryByText(/a composição não muda/)).toBeNull();
+    expect(within(panel).getByText("Nenhum Pagamento Registrado")).toBeInTheDocument();
+    expect(within(panel).getByText("Nenhum Lembrete Enviado")).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /^Cancelar Cobrança$/i })).toBeEnabled();
+    expect(within(panel).getByRole("button", { name: /^Renegociar$/i })).toBeEnabled();
+    for (const [name, why] of [["Registrar Pagamento", /recebem pagamento/], ["Enviar Lembrete", /recebem lembrete/]] as const) {
       const button = within(panel).getByRole("button", { name });
       expect(button).toBeDisabled();
       expect(button).toHaveAccessibleDescription(why);
     }
-    expect(within(panel).getByRole("link", { name: "Ver aluno" })).toHaveAttribute("href", "/alunos/s1");
+    expect(within(panel).queryByRole("button", { name: /^Estornar$/i })).toBeNull();
+    expect(within(panel).getByRole("heading", { name: /^Composição$/i })).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: /^Ver Aluno$/i })).toHaveAttribute("href", "/alunos/s1");
+  });
+
+  it("CA5: a 390 px só Registrar Pagamento fica fixo ao pé; as outras ações seguem no conteúdo, em largura total", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+    try {
+      setup({ detail: () => HttpResponse.json(detail({ actions: { cancel: true, renegotiate: true, registerPayment: true, sendReminder: true, refund: false } })) });
+      const panel = await openPanel();
+      const pay = await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i });
+      const footer = pay.closest(".border-t") as HTMLElement;
+      expect(within(footer).getAllByRole("button")).toEqual([pay]);
+      const cancel = within(panel).getByRole("button", { name: /^Cancelar Cobrança$/i });
+      expect(footer.contains(cancel)).toBe(false);
+      expect(cancel).toHaveClass("w-full");
+      const back = within(panel).getByRole("button", { name: /^Voltar$/i });
+      await userEvent.click(back);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it("CA1/CA15: cobrança paga mostra pagamento com recibo e não oferece Cancelar nem Renegociar", async () => {
     setup({ detail: () => HttpResponse.json(paidDetail) });
     const panel = await openPanel();
-    expect(await within(panel).findByText(/R\$ 120,00 · Dinheiro/)).toBeInTheDocument();
-    expect(within(panel).getByText("Lançado por Bia Admin")).toBeInTheDocument();
-    expect(within(panel).getByText("No balcão")).toBeInTheDocument();
-    expect(within(panel).getByText("Recibo número 7 · código ABC123")).toBeInTheDocument();
-    expect(within(panel).queryByRole("button", { name: "Cancelar cobrança" })).toBeNull();
-    expect(within(panel).queryByRole("button", { name: "Renegociar" })).toBeNull();
+    const line = within(await within(panel).findByRole("row", { name: /Dinheiro/ }));
+    expect(line.getByText("R$ 120,00")).toBeInTheDocument();
+    expect(line.getByText("Criado por Bia Admin")).toBeInTheDocument();
+    expect(line.getByText(/No balcão/)).toBeInTheDocument();
+    expect(line.getByRole("button", { name: /^Nº 0007$/i })).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /^Cancelar Cobrança$/i })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /^Renegociar$/i })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /^Estornar$/i })).toBeNull();
+  });
+
+  it("RF-PAG-08 CA1: paga com estorno liberado mostra Estornar, que abre a janela, e Esc a fecha", async () => {
+    setup({ detail: () => HttpResponse.json({ ...paidDetail, actions: { ...paidDetail.actions, refund: true } }) });
+    const panel = await openPanel();
+    const user = userEvent.setup();
+    await user.click(await within(panel).findByRole("button", { name: /^Estornar$/i }));
+    expect(await screen.findByRole("dialog", { name: "Estornar" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Estornar" })).toBeNull());
+  });
+
+  it("RF-PAG-08 CA12: os estornos entram no histórico e o recibo traz sufixo e Cancelado", async () => {
+    const refunded = {
+      ...paidDetail,
+      charge: row({ status: "REFUNDED" }),
+      payments: [{ ...paidDetail.payments[0], status: "REFUNDED" as const, refundedCents: 12000, receipt: { number: 153, code: "ABC123", suffix: "A", canceled: true } }],
+      refunds: [
+        { amountCents: 5000, kind: "PARTIAL" as const, origin: "MANAGEMENT" as const, reason: "STUDENT_REQUEST", reasonText: null, refundedAt: "2026-03-06T15:00:00Z", refundedBy: { id: "a", name: "Bia Admin" } },
+        { amountCents: 7000, kind: "TOTAL" as const, origin: "MANAGEMENT" as const, reason: "OTHER", reasonText: "Mudou de cidade", refundedAt: "2026-03-07T15:00:00Z", refundedBy: { id: "a", name: "Bia Admin" } },
+      ],
+    };
+    setup({ detail: () => HttpResponse.json(refunded) });
+    const again = await openPanel();
+    expect(await within(again).findByText("Estorno parcial de R$ 50,00 por Bia Admin em 06/03/2026 12h00 · motivo: Pedido do Aluno")).toBeInTheDocument();
+    expect(within(again).getByText("Estorno total de R$ 70,00 por Bia Admin em 07/03/2026 12h00 · motivo: Mudou de cidade")).toBeInTheDocument();
+    const line = within(within(again).getByRole("row", { name: /Dinheiro/ }));
+    expect(line.getByRole("button", { name: /^Nº 0153-A$/i })).toBeInTheDocument();
+    expect(line.getByText("Cancelado")).toBeInTheDocument();
+    expect(within(again).queryByRole("button", { name: /^Estornar$/i })).toBeNull();
   });
 
   it("CA2: mostra a origem da parcela e as cobranças que substituíram a original, com o motivo e quem cancelou", async () => {
     const ref = { id: "n1", type: "INSTALLMENT" as const, referenceMonth: "2026-03-01", dueOn: "2026-04-05", amountCents: 6000, status: "OPEN" as const };
     setup({
       detail: () =>
-        HttpResponse.json(detail({ charge: row({ status: "RENEGOTIATED" }), replacedBy: [ref], origin: { ...ref, id: "o0", type: "MONTHLY" }, reason: "Acordo", canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Bia" }, actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false } })),
+        HttpResponse.json(detail({ charge: row({ status: "RENEGOTIATED" }), replacedBy: [ref], origin: { ...ref, id: "o0", type: "MONTHLY" }, reason: null, reasonText: "Acordo", canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Bia" }, renegotiatedBy: { id: "c", name: "Carla" }, renegotiatedAt: "2026-03-09T15:00:00Z", actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false } })),
     });
     const panel = await openPanel();
     expect(await within(panel).findByText("Substituída por:")).toBeInTheDocument();
     expect(within(panel).getByText("Substitui a cobrança:")).toBeInTheDocument();
-    expect(within(panel).getByText("Parcela · R$ 60,00 · vence em 05/04/2026 · Em aberto")).toBeInTheDocument();
-    expect(within(panel).getByText("Motivo: Acordo")).toBeInTheDocument();
-    expect(within(panel).getByText(/Cancelada em 10\/03\/2026 12h00 por Bia/)).toBeInTheDocument();
+    expect(within(panel).getByText(/^Parcela · R\$ 60,00 · vence em 05\/04\/2026 · em aberto$/i)).toBeInTheDocument();
+    expect(within(panel).queryByText(/^Motivo: Acordo$/i)).toBeNull();
+    expect(within(panel).getByText(/^Cancelado por Bia em 10\/03\/2026 12h00 · motivo: Acordo$/i)).toBeInTheDocument();
+    expect(within(panel).getByText("Renegociado por Carla em 09/03/2026 12h00 · motivo: Acordo")).toBeInTheDocument();
+    expect(within(panel).getByText("Criada por Sistema em 20/02/2026")).toBeInTheDocument();
   });
 
   it("CA20: erro 500 pede nova tentativa, 403 mostra sem permissão e 404 mostra não encontrada", async () => {
@@ -131,17 +293,17 @@ describe("ChargePanel (RF-COB-02)", () => {
     const loading = gate();
     setup({ detail: async () => (await loading.opened, fail ? HttpResponse.json({ code: "X" }, { status: 500 }) : HttpResponse.json(detail())) });
     const panel = await openPanel(user);
-    expect(within(panel).getByText("Carregando...")).toBeInTheDocument();
+    expect(within(panel).getByText("Carregando…")).toBeInTheDocument();
     loading.release();
-    const retry = await within(panel).findByRole("button", { name: "Tentar de novo" });
+    const retry = await within(panel).findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
-    expect(await within(panel).findByText("Plano Mensal · R$ 150,00")).toBeInTheDocument();
+    expect(await within(panel).findByText("Plano Mensal")).toBeInTheDocument();
   });
 
   it("CA20: 403 e 404 do servidor", async () => {
     setup({ detail: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await within(await openPanel()).findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await within(await openPanel()).findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA20: 404 mostra cobrança não encontrada", async () => {
@@ -153,110 +315,72 @@ describe("ChargePanel (RF-COB-02)", () => {
     const user = userEvent.setup();
     setup();
     const panel = await openPanel(user);
-    await user.click(within(panel).getByRole("button", { name: "Fechar" }));
-    await waitFor(() => expect(window.location.search).toBe(""));
+    await user.click(within(panel).getByRole("button", { name: /^Fechar$/i }));
+    await waitFor(() => expect(currentLocation().search).toBe(""));
   });
 
   it("CA16: Cancelar só confirma com motivo, envia o motivo sem espaços, fecha e recarrega a lista e o painel", async () => {
     const user = userEvent.setup();
     setup();
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: "Cancelar cobrança" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar cobrança" });
-    const confirm = within(dialog).getByRole("button", { name: "Cancelar cobrança" });
+    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
+    const confirm = within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i });
     expect(confirm).toBeDisabled();
-    await user.type(within(dialog).getByRole("textbox", { name: /Motivo/ }), "  Mudou de cidade ");
+    await pickReason(user, within(dialog), "OTHER", "  Mudou de cidade ");
     expect(within(dialog).getByText("18/200")).toBeInTheDocument();
     const before = listCalls;
     await user.click(confirm);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cancelar cobrança" })).toBeNull());
-    expect(posts).toEqual([{ url: "/api/v1/charges/c1/cancel", body: { reason: "Mudou de cidade" } }]);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Cancelar Cobrança$/i })).toBeNull());
+    expect(posts).toEqual([{ url: "/api/v1/charges/c1/cancel", body: { reason: "OTHER", reasonText: "Mudou de cidade" } }]);
     await waitFor(() => expect(listCalls).toBeGreaterThan(before));
+  });
+
+  it("CA5 (#461): a janela mostra o bloco da cobrança, a nota do canvas e Voltar fecha sem cancelar", async () => {
+    const user = userEvent.setup();
+    setup();
+    const panel = await openPanel(user);
+    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
+    expect(within(dialog).getByText(/^Cobrança$/i)).toHaveClass("uppercase");
+    expect(within(dialog).getByText(/vence \d{2}\/\d{2}\/\d{4}/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/A cobrança sai do portal e fica no relatório/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("combobox", { name: /^Motivo$/i })).toHaveAttribute("aria-required", "true");
+    await user.click(within(dialog).getByRole("button", { name: /^Voltar$/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Cancelar Cobrança$/i })).toBeNull());
+    expect(posts).toEqual([]);
+  });
+
+  it.each([
+    ["claro", false],
+    ["escuro", true],
+  ])("CA8 (#461): a janela Cancelar Cobrança não tem violações no axe no tema %s", async (_n, dark) => {
+    const user = userEvent.setup();
+    setDevicePrefersDark(dark);
+    setup();
+    const panel = await openPanel(user);
+    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
+    expect(await axeViolations(document.body)).toEqual([]);
   });
 
   it("CA16: o 400 aparece junto do campo e o 409 mostra a mensagem de cobrança já alterada; a janela segue aberta", async () => {
     const user = userEvent.setup();
     let status = 400;
-    setup({ post: () => HttpResponse.json(status === 400 ? { code: "VALIDATION_ERROR", fields: [{ field: "reason", message: "até 200 caracteres" }] } : { code: "CONFLICT", fields: [] }, { status }) });
+    setup({ post: () => HttpResponse.json(status === 400 ? { code: "VALIDATION_ERROR", fields: [{ field: "reasonText", message: "de 3 a 200 caracteres" }] } : { code: "CONFLICT", fields: [] }, { status }) });
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: "Cancelar cobrança" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar cobrança" });
-    await user.type(within(dialog).getByRole("textbox", { name: /Motivo/ }), "x");
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
-    expect(await within(dialog).findByText("até 200 caracteres")).toBeInTheDocument();
+    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
+    await pickReason(user, within(dialog), "OTHER", "xyz");
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
+    expect(await within(dialog).findByText("de 3 a 200 caracteres")).toBeInTheDocument();
     status = 409;
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("já foi alterada por outra pessoa");
     status = 500;
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar cobrança" }));
-    await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent("Nada foi alterado"));
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
+    await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent("Nada foi salvo"));
     status = 404;
-  });
-
-  it("CA17: Renegociar mostra a prévia das parcelas e da soma e envia o pedido; só o total mudado vai como amountCents", async () => {
-    const user = userEvent.setup();
-    setup();
-    const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: "Renegociar" }));
-    const dialog = await screen.findByRole("dialog", { name: "Renegociar" });
-    const submit = within(dialog).getByRole("button", { name: "Renegociar" });
-    expect(submit).toBeDisabled();
-    expect(within(dialog).getByLabelText("Total a pagar")).toHaveValue("R$ 120,00");
-    await user.type(within(dialog).getByLabelText("Primeiro vencimento"), "2099-01-31");
-    await user.selectOptions(within(dialog).getByLabelText("Parcelas (1 a 6)"), "3");
-    await user.type(within(dialog).getByRole("textbox", { name: /Motivo/ }), "Acordo");
-    expect(within(dialog).getByText("Parcela 1: R$ 40,00 em 31/01/2099")).toBeInTheDocument();
-    expect(within(dialog).getByText("Parcela 2: R$ 40,00 em 28/02/2099")).toBeInTheDocument();
-    expect(within(dialog).getByText("Parcela 3: R$ 40,00 em 31/03/2099")).toBeInTheDocument();
-    expect(within(dialog).getByText("Total: R$ 120,00")).toBeInTheDocument();
-    await user.click(submit);
-    await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toEqual({ url: "/api/v1/charges/renegotiate", body: { chargeIds: ["c1"], firstDueOn: "2099-01-31", installments: 3, reason: "Acordo" } });
-  });
-
-  it("CA17: total editado vai como amountCents; o 400 de campo aparece no campo", async () => {
-    const user = userEvent.setup();
-    setup({ post: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "firstDueOn", message: "não pode ser anterior a hoje" }] }, { status: 400 }) });
-    const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: "Renegociar" }));
-    const dialog = await screen.findByRole("dialog", { name: "Renegociar" });
-    const total = within(dialog).getByLabelText("Total a pagar");
-    await user.clear(total);
-    await user.type(total, "8000");
-    await user.type(within(dialog).getByLabelText("Primeiro vencimento"), "2099-01-10");
-    await user.type(within(dialog).getByRole("textbox", { name: /Motivo/ }), "Acordo");
-    await user.click(within(dialog).getByRole("button", { name: "Renegociar" }));
-    expect(await within(dialog).findByText("não pode ser anterior a hoje")).toBeInTheDocument();
-    expect(posts[0].body).toMatchObject({ amountCents: 8000, installments: 1 });
-  });
-
-  it("CA17: com várias cobranças o total fica bloqueado com a soma e não vai como amountCents", async () => {
-    const user = userEvent.setup();
-    const done = vi.fn();
-    const sent: unknown[] = [];
-    server.use(http.post("/api/v1/charges/renegotiate", async ({ request }) => (sent.push(await request.json()), HttpResponse.json([], { status: 201 }))));
-    render(
-      <ThemeProvider>
-        <RenegotiateDialog charges={[row(), row({ id: "c2", amountCents: 5000 })]} onClose={vi.fn()} onDone={done} />
-      </ThemeProvider>,
-    );
-    const total = screen.getByLabelText("Total a pagar");
-    expect(total).toBeDisabled();
-    expect(total).toHaveValue("R$ 170,00");
-    expect(screen.getByText(/mais de uma cobrança/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Primeiro vencimento"), "2099-05-31");
-    await user.type(screen.getByRole("textbox", { name: /Motivo/ }), "Acordo");
-    await user.click(screen.getByRole("button", { name: "Renegociar" }));
-    await waitFor(() => expect(done).toHaveBeenCalled());
-    expect(sent).toEqual([{ chargeIds: ["c1", "c2"], firstDueOn: "2099-05-31", installments: 1, reason: "Acordo" }]);
-  });
-
-  it("a prévia leva o resto dos centavos para a primeira parcela e limita o dia ao fim do mês", () => {
-    expect(previewInstallments(10000, 3, "2099-01-31")).toEqual([
-      { amountCents: 3334, dueOn: "2099-01-31" },
-      { amountCents: 3333, dueOn: "2099-02-28" },
-      { amountCents: 3333, dueOn: "2099-03-31" },
-    ]);
   });
 
   it("CA20: a 360 px o painel e as janelas passam no axe nos dois temas", async () => {
@@ -266,18 +390,19 @@ describe("ChargePanel (RF-COB-02)", () => {
       window.innerWidth = 360;
       const { unmount } = setup();
       const panel = await openPanel(user);
-      await within(panel).findByText("Plano Mensal · R$ 150,00");
+      await within(panel).findByText("Plano Mensal");
       expect(await axeViolations(panel)).toEqual([]);
-      await user.click(within(panel).getByRole("button", { name: "Renegociar" }));
-      expect(await axeViolations(await screen.findByRole("dialog", { name: "Renegociar" }))).toEqual([]);
-      await user.click(screen.getByRole("button", { name: "Cancelar" }));
-      await user.click(within(panel).getByRole("button", { name: "Cancelar cobrança" }));
-      expect(await axeViolations(await screen.findByRole("dialog", { name: "Cancelar cobrança" }))).toEqual([]);
+      await user.click(within(panel).getByRole("button", { name: /^Renegociar$/i }));
+      expect(await axeViolations(await screen.findByRole("dialog", { name: /^Renegociar$/i }))).toEqual([]);
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
+      await user.click(await within(await drawerBack()).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+      expect(await axeViolations(await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i }))).toEqual([]);
       unmount();
     }
   });
 
-  it("CA12/CA13: cobrança aberta habilita Registrar pagamento; confirma com meio, observação e e-mail; mostra o recibo e recarrega ao fechar", async () => {
+  it("CA12/CA13: cobrança aberta habilita Registrar Pagamento; confirma com meio, observação e e-mail; mostra o recibo e recarrega ao fechar", async () => {
     let paid = false;
     setup({ detail: () => HttpResponse.json(paid ? paidDetail : detail({ actions: { ...detail().actions, registerPayment: true } })) });
     server.use(
@@ -289,38 +414,42 @@ describe("ChargePanel (RF-COB-02)", () => {
     );
     const user = userEvent.setup();
     const panel = await openPanel(user);
-    const button = await within(panel).findByRole("button", { name: "Registrar pagamento" });
+    const button = await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i });
     expect(button).toBeEnabled();
     await user.click(button);
-    const dialog = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
+    const dialog = within(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i }));
     expect(dialog.getByLabelText("Valor")).toHaveValue("R$ 120,00");
-    expect(dialog.getByLabelText("Enviar recibo por e-mail")).toBeChecked();
-    await user.selectOptions(dialog.getByLabelText("Meio de pagamento"), "Pix pela chave");
-    await user.type(dialog.getByLabelText("Observação (opcional)"), "No balcão");
+    expect(dialog.getByLabelText("Valor")).toBeDisabled();
+    expect(dialog.getByLabelText("Enviar Recibo por E-mail")).toBeChecked();
+    expect(dialog.getByText(/Para ana@example.test · recibo da Centro/)).toBeInTheDocument();
+    expect(dialog.queryByText(/Lançado por/)).toBeNull();
+    await user.click(dialog.getByRole("radio", { name: /^Pix na Chave da Unidade$/i }));
+    await user.type(dialog.getByLabelText("Observação (Opcional)"), "No balcão");
     expect(dialog.getByText("9 de 200 caracteres")).toBeInTheDocument();
-    await user.click(dialog.getByRole("button", { name: "Confirmar pagamento" }));
-    expect(await dialog.findByText("Recibo número 7")).toBeInTheDocument();
-    expect(dialog.getByText(/não tem e-mail cadastrado/)).toBeInTheDocument();
-    expect(dialog.getByRole("link", { name: "Baixar recibo" })).toHaveAttribute("href", "/api/v1/receipts/ABCDEF0123456789/pdf");
+    await user.click(dialog.getByRole("button", { name: /^Registrar Pagamento$/i }));
+    expect(await dialog.findByText(/^Recibo Número 7$/i)).toBeInTheDocument();
+    expect(dialog.getByText(/não tem e-mail cadastrado/i)).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: /^Baixar Recibo$/i })).toBeEnabled();
     expect(posts[0].body).toEqual({ method: "PIX_KEY", amountCents: 12000, sendReceipt: true, observation: "No balcão" });
-    await user.click(dialog.getAllByRole("button", { name: "Fechar" })[0]);
-    expect(await within(panel).findByRole("link", { name: "Baixar recibo" })).toHaveAttribute("href", "/api/v1/receipts/ABC123/pdf");
-    expect(within(panel).getByRole("button", { name: "Registrar pagamento" })).toBeDisabled();
+    await user.click(dialog.getAllByRole("button", { name: /^Fechar$/i })[0]);
+    const back = await drawerBack();
+    expect(await within(back).findByRole("button", { name: /^Nº 0007$/i })).toBeInTheDocument();
+    expect(within(back).getByRole("button", { name: /^Registrar Pagamento$/i })).toBeDisabled();
   });
 
   it("R1/CA2: data futura não é enviada; 400, 409 e 422 mostram a mensagem e a janela segue aberta", async () => {
     setup({ detail: () => HttpResponse.json(detail({ actions: { ...detail().actions, registerPayment: true } })) });
     const user = userEvent.setup();
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: "Registrar pagamento" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Registrar pagamento" }));
-    fireEvent.change(dialog.getByLabelText("Data do pagamento"), { target: { value: "2999-01-01" } });
-    await user.click(dialog.getByRole("button", { name: "Confirmar pagamento" }));
+    await user.click(await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i }));
+    const dialog = within(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i }));
+    fireEvent.change(dialog.getByLabelText("Data do Pagamento"), { target: { value: "2999-01-01" } });
+    await user.click(dialog.getByRole("button", { name: /^Registrar Pagamento$/i }));
     expect(await dialog.findByRole("alert")).toHaveTextContent(/não pode ser futura/);
-    fireEvent.change(dialog.getByLabelText("Data do pagamento"), { target: { value: "2026-01-02" } });
+    fireEvent.change(dialog.getByLabelText(/^Data do Pagamento$/i), { target: { value: "2026-01-02" } });
     for (const [status, text] of [[400, /Confira a data/], [409, /não pode receber pagamento/], [422, /valor da cobrança mudou/]] as const) {
       server.use(http.post("/api/v1/charges/c1/payments", () => HttpResponse.json({ code: "X", message: "x", changed: false, fields: [], traceId: "t" }, { status })));
-      await user.click(dialog.getByRole("button", { name: "Confirmar pagamento" }));
+      await user.click(dialog.getByRole("button", { name: /^Registrar Pagamento$/i }));
       expect(await dialog.findByText(text)).toBeInTheDocument();
     }
   });
@@ -331,8 +460,8 @@ describe("ChargePanel (RF-COB-02)", () => {
       const { unmount } = setup({ detail: () => HttpResponse.json(detail({ actions: { ...detail().actions, registerPayment: true } })) });
       const user = userEvent.setup();
       const panel = await openPanel(user);
-      await user.click(await within(panel).findByRole("button", { name: "Registrar pagamento" }));
-      expect(await axeViolations(await screen.findByRole("dialog", { name: "Registrar pagamento" }))).toEqual([]);
+      await user.click(await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i }));
+      expect(await axeViolations(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i }))).toEqual([]);
       unmount();
     }
   });
@@ -340,18 +469,19 @@ describe("ChargePanel (RF-COB-02)", () => {
   it("enviar em branco não envia, Esc fecha cada janela e depois o painel", async () => {
     const user = userEvent.setup();
     setup();
-    const panel = await openPanel(user);
-    for (const [button, title] of [["Cancelar cobrança", "Cancelar cobrança"], ["Renegociar", "Renegociar"]] as const) {
-      await user.click(await within(panel).findByRole("button", { name: button }));
+    await openPanel(user);
+    for (const [button, title] of [["Cancelar Cobrança", "Cancelar Cobrança"], ["Renegociar", "Renegociar"]] as const) {
+      await user.click(await within(await drawerBack()).findByRole("button", { name: new RegExp(`^${button}$`, "i") }));
       const dialog = await screen.findByRole("dialog", { name: title });
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
       fireEvent.submit(dialog.querySelector("form")!);
       expect(posts).toHaveLength(0);
       await user.keyboard("{Escape}");
       await waitFor(() => expect(screen.queryByRole("dialog", { name: title })).toBeNull());
     }
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cobrança" })).toBeNull());
-    expect(window.location.search).toBe("");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(currentLocation().search).toBe("");
   });
 
   it("CA28: Enviar lembrete confirma, chama a rota com a cobrança, mostra o resultado e recarrega o painel com o histórico", async () => {
@@ -372,23 +502,23 @@ describe("ChargePanel (RF-COB-02)", () => {
       },
     });
     const panel = await openPanel(user);
-    expect(await within(panel).findByText("Nenhum lembrete enviado")).toBeInTheDocument();
-    await user.click(within(panel).getByRole("button", { name: "Enviar lembrete" }));
-    const dialog = await screen.findByRole("dialog", { name: "Enviar lembrete" });
-    await user.click(within(dialog).getByRole("button", { name: "Enviar" }));
+    expect(await within(panel).findByText("Nenhum Lembrete Enviado")).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: /^Enviar Lembrete$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Enviar Lembrete$/i });
+    await user.click(within(dialog).getByRole("button", { name: /^Enviar$/i }));
     expect(await within(dialog).findByText("Enviado")).toBeInTheDocument();
     expect(posts).toEqual([{ url: "/api/v1/charges/reminders", body: { chargeIds: ["c1"] } }]);
-    await user.click(within(dialog).getAllByRole("button", { name: "Fechar" })[0]);
-    expect(await within(panel).findByText(/Manual · E-mail · Enviado/)).toBeInTheDocument();
-    expect(within(panel).getByText("por Bia Admin")).toBeInTheDocument();
-    expect(within(panel).queryByText("Nenhum lembrete enviado")).toBeNull();
+    await user.click(within(dialog).getAllByRole("button", { name: /^Fechar$/i })[0]);
+    const back = await drawerBack();
+    expect(await within(back).findByText(/Enviado por Bia Admin · E-mail/)).toBeInTheDocument();
+    expect(within(back).queryByText("Nenhum Lembrete Enviado")).toBeNull();
   });
 
   it("CA28: o histórico mostra o motivo de quem não recebeu e o botão não habilita em cobrança paga", async () => {
     setup({ detail: () => HttpResponse.json(detail({ reminders: [{ kind: "SCHEDULED", channel: "EMAIL", status: "SKIPPED", reason: "NO_ADDRESS", createdAt: "2026-03-02T12:00:00Z", sentBy: null }], actions: { ...detail().actions, sendReminder: false } })) });
     const panel = await openPanel();
-    expect(await within(panel).findByText(/Automático · E-mail · Sem e-mail/)).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: "Enviar lembrete" })).toBeDisabled();
+    expect(await within(panel).findByText(/3 dias antes do vencimento · E-mail · Sem e-mail/i)).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /^Enviar Lembrete$/i })).toBeDisabled();
   });
 
   it("CA28: erro do servidor no envio mostra a mensagem e a janela segue aberta; a janela passa no axe nos dois temas", async () => {
@@ -397,10 +527,10 @@ describe("ChargePanel (RF-COB-02)", () => {
       const { unmount } = setup({ detail: () => HttpResponse.json(detail({ actions: { ...detail().actions, sendReminder: true } })), post: () => HttpResponse.json({ code: "X", fields: [] }, { status: 500 }) });
       const user = userEvent.setup();
       const panel = await openPanel(user);
-      await user.click(await within(panel).findByRole("button", { name: "Enviar lembrete" }));
-      const dialog = await screen.findByRole("dialog", { name: "Enviar lembrete" });
-      await user.click(within(dialog).getByRole("button", { name: "Enviar" }));
-      expect(await within(dialog).findByRole("alert")).toHaveTextContent("Nada foi alterado");
+      await user.click(await within(panel).findByRole("button", { name: /^Enviar Lembrete$/i }));
+      const dialog = await screen.findByRole("dialog", { name: /^Enviar Lembrete$/i });
+      await user.click(within(dialog).getByRole("button", { name: /^Enviar$/i }));
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent("Nada foi salvo");
       expect(await axeViolations(dialog)).toEqual([]);
       unmount();
     }
@@ -410,6 +540,6 @@ describe("ChargePanel (RF-COB-02)", () => {
     setup({ detail: () => HttpResponse.json(detail({ charge: row({ status: "IN_REVIEW" }), actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false } })) });
     const panel = await openPanel();
     expect(await within(panel).findByText(/comprovante de Pix aguardando conferência/)).toBeInTheDocument();
-    expect(within(panel).getByRole("link", { name: "Abrir conferência" })).toHaveAttribute("href", "/cobrancas/conferencia");
+    expect(within(panel).getByRole("link", { name: /^Abrir Conferência$/i })).toHaveAttribute("href", "/cobrancas/conferencia");
   });
 });

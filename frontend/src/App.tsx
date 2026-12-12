@@ -1,5 +1,6 @@
-import { useTranslation } from "react-i18next";
-import { Link, Route, Routes } from "react-router";
+import { lazy, Suspense, type ReactNode } from "react";
+import { Navigate, Outlet, Route, Routes } from "react-router";
+import { ToastProvider } from "@/components/ui/toast";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { AreaUnavailablePage } from "@/features/auth/AreaUnavailablePage";
@@ -9,21 +10,24 @@ import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { RequireSession } from "@/features/auth/RequireSession";
 import { RequireTwoFactor, TWO_FACTOR_REQUIRED_PATH } from "@/features/auth/RequireTwoFactor";
 import { TwoFactorRequiredPage } from "@/features/auth/TwoFactorRequiredPage";
-import { ManagementLayout } from "@/features/permissions/ManagementLayout";
+import { DataSecurityPage } from "@/features/data-security/DataSecurityPage";
 import { OrganizationSettingsPage } from "@/features/organization/OrganizationSettingsPage";
-import { AgeRangesPage } from "@/features/age-ranges/AgeRangesPage";
-import { TermsPage } from "@/features/terms/TermsPage";
-import { TextsPage } from "@/features/texts/TextsPage";
-import { ModalitiesPage } from "@/features/modalities/ModalitiesPage";
 import { NewUnitPage } from "@/features/units/NewUnitPage";
-import { ScopeLine } from "@/features/units/UnitSwitcher";
+import { LegacyUnitRedirect } from "@/features/units/LegacyUnitRedirect";
 import { UnitSettingsPage } from "@/features/units/UnitSettingsPage";
+import { SettingsIndexPage } from "@/features/units/SettingsIndexPage";
+import { SettingsOverviewPage } from "@/features/units/SettingsOverviewPage";
 import { UnitsPage } from "@/features/units/UnitsPage";
-import { BirthdaysCard } from "@/features/students/BirthdaysCard";
+import { AdministratorHomePage } from "@/features/home/AdministratorHomePage";
+import { TeacherHomePage } from "@/features/home/TeacherHomePage";
+import { CoordinatorHomePage } from "@/features/home/CoordinatorHomePage";
 import { EnrollmentWizardPage } from "@/features/students/enrollment-wizard/EnrollmentWizardPage";
 import { PortalRequestsPage } from "@/features/portal-requests/PortalRequestsPage";
 import { StudentsPage } from "@/features/students/StudentsPage";
+import { StudentRecordPage } from "@/features/students/StudentRecordPanel";
+import { StudentEditPage } from "@/features/students/StudentEditPage";
 import { ChargesPage } from "@/features/charges/ChargesPage";
+import { ChargePanelPage } from "@/features/charges/ChargePanelPage";
 import { ChargePreviewPage } from "@/features/charges/ChargePreviewPage";
 import { DailyReceiptsPage } from "@/features/charges/DailyReceiptsPage";
 import { OverduePage } from "@/features/charges/OverduePage";
@@ -31,16 +35,20 @@ import { PaymentProofsPage } from "@/features/payment-proofs/PaymentProofsPage";
 import { AnnouncementsPage } from "@/features/announcements/AnnouncementsPage";
 import { NewAnnouncementPage } from "@/features/announcements/NewAnnouncementPage";
 import { TeachersPage } from "@/features/teachers/TeachersPage";
-import { TeacherPanelPage } from "@/features/teachers/TeacherPanelPage";
+import { TeacherPanel } from "@/features/teachers/TeacherPanel";
+import { TeacherEditPage } from "@/features/teachers/TeacherEditPage";
+import { TeacherNewPage } from "@/features/teachers/TeacherNewPage";
 import { ClassesPage } from "@/features/classes/ClassesPage";
-import { ClassPanelPage } from "@/features/classes/ClassPanelPage";
+import { ClassPanel } from "@/features/classes/ClassPanel";
+import { ClassEditPage, ClassNewPage } from "@/features/classes/ClassFormPage";
 import { PlansPage } from "@/features/plans/PlansPage";
-import { PlansTablePage } from "@/features/plans/PlansTablePage";
+import { PlanPanelPage } from "@/features/plans/PlanInspectDrawer";
 import { BenefitsPage } from "@/features/benefits/BenefitsPage";
 import { AgendaPage } from "@/features/agenda/AgendaPage";
 import { LessonPanelPage } from "@/features/agenda/LessonPanelPage";
 import { NoClassDaysPage } from "@/features/noClassDays/NoClassDaysPage";
-import { UsersPage } from "@/features/users/UsersPage";
+import { PermissionsTablePage } from "@/features/users/PermissionsTablePage";
+import { AdministratorsPage } from "@/features/users/AdministratorsPage";
 import { AccountPage } from "@/features/account/AccountPage";
 import { ConfirmEmailPage } from "@/features/account/ConfirmEmailPage";
 import { ModalityConfirmations } from "@/features/portal/ModalityConfirmations";
@@ -50,54 +58,116 @@ import { PortalAnnouncementsPage } from "@/features/portal/PortalAnnouncementsPa
 import { PortalCardPage } from "@/features/portal/PortalCardPage";
 import { PortalFinancePage } from "@/features/portal/PortalFinancePage";
 import { PortalHomePage } from "@/features/portal/PortalHomePage";
-import { PortalLayout } from "@/features/portal/PortalLayout";
+import { TeacherNoticesPage } from "@/features/portal/TeacherNoticesPage";
 import { PortalInfoPage } from "@/features/portal/PortalInfoPage";
 import { RequireFullPortal } from "@/features/portal/RequireFullPortal";
 import { PortalTermPage } from "@/features/portal/PortalTermPage";
-import { RequirePortalTerm } from "@/features/portal/RequirePortalTerm";
+import { TeacherRecordPage } from "@/features/students/TeacherRecordPage";
 import { RequireArea } from "@/features/auth/RequireArea";
+import { NotFoundPage } from "@/features/auth/NotFoundPage";
+import { RoleShell } from "@/features/auth/RoleShell";
 import { useSession } from "@/features/auth/SessionProvider";
+import { routeById, routes, type AppRoute } from "@/routes";
 
-function Welcome() {
-  const { t } = useTranslation();
+// "/" serve os dois mundos: a moldura vem da rota-pai (RoleShell); aqui só muda o conteúdo pelo perfil.
+function Home() {
+  const { state } = useSession();
+  const session = state.status === "ready" ? state.session : undefined;
+  const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
+  if (role === "COORDINATOR") return <CoordinatorHomePage />;
+  if (role === "ADMINISTRATOR") return <AdministratorHomePage />;
+  if (role === "TEACHER") return <TeacherHomePage />;
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t("app.welcomeTitle")}</h1>
-      <p className="mt-2 text-muted-foreground">{t("app.welcomeText")}</p>
+      <PortalHomePage />
+      <ModalityConfirmations />
     </>
   );
 }
 
-// Gestão (Coordenador, Administrador, Professor) ganha o menu pelas permissões do servidor; portal segue sem menu.
-function Home() {
-  const { t } = useTranslation();
-  const { state } = useSession();
-  const session = state.status === "ready" ? state.session : undefined;
-  const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
-  if (role === "COORDINATOR" || role === "ADMINISTRATOR" || role === "TEACHER") {
-    return (
-      <ManagementLayout>
-        <Welcome />
-        <ScopeLine />
-        {(role === "ADMINISTRATOR" || role === "TEACHER") && <BirthdaysCard />}
-      </ManagementLayout>
-    );
-  }
+const P = (id: string) => routeById(id).path;
+
+// Telas da gestão por id do mapa de rotas (`routes.ts`): endereço, acesso, menu e trilha vêm de lá.
+const screens: Record<string, ReactNode> = {
+  students: <StudentsPage />,
+  studentRecord: <StudentRecordPage />,
+  studentEdit: <StudentEditPage />,
+  enrollment: <EnrollmentWizardPage />,
+  requests: <PortalRequestsPage />,
+  teachers: <TeachersPage />,
+  teacherPanel: <TeacherPanel />,
+  teacherNew: <TeacherNewPage />,
+  teacherEdit: <TeacherEditPage />,
+  agenda: <AgendaPage />,
+  lesson: <LessonPanelPage />,
+  teacherRecord: <TeacherRecordPage />,
+  classes: <ClassesPage />,
+  classPanel: <ClassPanel />,
+  classNew: <ClassNewPage />,
+  classEdit: <ClassEditPage />,
+  noClassDays: <NoClassDaysPage />,
+  collections: <ChargesPage />,
+  chargePanel: <ChargePanelPage />,
+  chargePreview: <ChargePreviewPage />,
+  dailyReceipts: <DailyReceiptsPage />,
+  overdue: <OverduePage />,
+  paymentProofs: <PaymentProofsPage />,
+  plans: <PlansPage />,
+  planPanel: <PlanPanelPage />,
+  benefits: <BenefitsPage />,
+  announcements: <AnnouncementsPage />,
+  newAnnouncement: <NewAnnouncementPage />,
+  teacherNotices: <TeacherNoticesPage />,
+  settings: <SettingsIndexPage />,
+  settingsOverview: <SettingsOverviewPage />,
+  organizationSettings: <OrganizationSettingsPage />,
+  dataSecurity: <DataSecurityPage />,
+  units: <UnitsPage />,
+  newUnit: <NewUnitPage />,
+  unitSettings: <UnitSettingsPage />,
+  unitLegacy: <LegacyUnitRedirect to="unitSettings" />,
+  administrators: <AdministratorsPage />,
+  permissionsTable: <PermissionsTablePage />,
+  permissionsTableLegacy: <LegacyUnitRedirect to="permissionsTable" />,
+};
+
+// O aviso (RNF-44) do termo do portal, que fica fora das molduras, precisa sobreviver à ida ao Início: o provedor mora acima das duas.
+function ToastLayout() {
   return (
-    <PortalLayout>
-      <PortalHomePage />
-      <ModalityConfirmations />
-      <Link to="/portal/pedidos" className="mt-6 inline-flex min-h-11 items-center underline">
-        {t("portalOwn.link")}
-      </Link>
-    </PortalLayout>
+    <ToastProvider>
+      <Outlet />
+    </ToastProvider>
   );
 }
+
+// Uma <Route> por rota da gestão; a rota com `parent` entra dentro da mãe (que tem um <Outlet />). Cada uma passa pelo guarda do mapa (D1).
+function managementRoutes(parent?: string): ReactNode[] {
+  return routes
+    .filter((r) => r.area === "management" && r.parent === parent && (r.redirect || screens[r.id]))
+    .map((r: AppRoute) => {
+      const children = managementRoutes(r.id);
+      const element = r.redirect ? <Navigate to={r.redirect} replace /> : <RequireArea route={r}>{screens[r.id]}</RequireArea>;
+      return (
+        <Route key={r.id} path={r.path} element={element}>
+          {children}
+        </Route>
+      );
+    });
+}
+
+// Rota do portal: o mesmo guarda do mapa (o perfil da gestão não entra nela).
+const portal = (id: string, screen: ReactNode) => <RequireArea route={routeById(id)}>{screen}</RequireArea>;
+
+// Vitrine de desenvolvimento: sob import.meta.env.DEV o Vite elimina a rota e o módulo do build.
+const Vitrine = import.meta.env.DEV ? lazy(() => import("@/dev/Vitrine")) : null;
 
 // Precisa estar dentro de um roteador e do SessionProvider (main.tsx).
 export function App() {
   return (
     <Routes>
+      {Vitrine && (
+        <Route path="/dev/vitrine" element={<Suspense fallback={null}><Vitrine /></Suspense>} />
+      )}
       <Route path="/entrar" element={<LoginPage />} />
       <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
       <Route path="/redefinir-senha/:code" element={<ResetPasswordPage />} />
@@ -105,56 +175,25 @@ export function App() {
       <Route path="/recibo/:codigo" element={<PublicReceiptPage />} />
       <Route element={<RequireSession />}>
         <Route element={<RequireTwoFactor />}>
+          <Route element={<ToastLayout />}>
           <Route path={TWO_FACTOR_REQUIRED_PATH} element={<TwoFactorRequiredPage />} />
           <Route path="/portal/termo" element={<PortalTermPage />} />
-          <Route element={<RequirePortalTerm />}>
-            <Route path="/" element={<Home />} />
-            <Route path="/conta" element={<AccountPage />} />
-            <Route path="/portal/pedidos" element={<PortalOwnRequestsPage />} />
-            <Route path="/portal/carteirinha" element={<PortalCardPage />} />
+          <Route element={<RoleShell />}>
+            <Route path={P("confirmEmail")} element={<ConfirmEmailPage />} />
+            <Route path={P("noAccess")} element={<AreaUnavailablePage />} />
+            {managementRoutes()}
+            <Route path={P("home")} element={<Home />} />
+            <Route path={P("account")} element={<AccountPage />} />
+            <Route path={P("portalRequests")} element={portal("portalRequests", <PortalOwnRequestsPage />)} />
+            <Route path={P("portalCard")} element={portal("portalCard", <PortalCardPage />)} />
             <Route element={<RequireFullPortal />}>
-              <Route path="/portal/agenda" element={<PortalAgendaPage />} />
-              <Route path="/portal/avisos" element={<PortalAnnouncementsPage />} />
+              <Route path={P("portalAgenda")} element={portal("portalAgenda", <PortalAgendaPage />)} />
+              <Route path={P("portalAnnouncements")} element={portal("portalAnnouncements", <PortalAnnouncementsPage />)} />
             </Route>
-            <Route path="/portal/financeiro" element={<PortalFinancePage />} />
-            <Route path="/portal/minhas-informacoes" element={<PortalInfoPage />} />
+            <Route path={P("portalFinance")} element={portal("portalFinance", <PortalFinancePage />)} />
+            <Route path={P("portalInfo")} element={portal("portalInfo", <PortalInfoPage />)} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
-          <Route path="/confirmar-email/:code" element={<ConfirmEmailPage />} />
-          <Route path="/sem-acesso" element={<AreaUnavailablePage />} />
-          <Route element={<RequireArea roles={["COORDINATOR", "ADMINISTRATOR", "TEACHER"]} />}>
-            <Route path="/agenda" element={<AgendaPage />} />
-            <Route path="/agenda/aulas/:id" element={<LessonPanelPage />} />
-            <Route path="/comunicados" element={<AnnouncementsPage />} />
-            <Route path="/comunicados/novo" element={<NewAnnouncementPage />} />
-          </Route>
-          <Route element={<RequireArea roles={["COORDINATOR", "ADMINISTRATOR"]} />}>
-            <Route path="/dias-sem-aula" element={<NoClassDaysPage />} />
-            <Route path="/turmas" element={<ClassesPage />} />
-            <Route path="/turmas/:id" element={<ClassPanelPage />} />
-            <Route path="/planos" element={<PlansPage />} />
-            <Route path="/planos/lista" element={<PlansTablePage />} />
-            <Route path="/beneficios" element={<BenefitsPage />} />
-            <Route path="/alunos/nova-matricula" element={<EnrollmentWizardPage />} />
-            <Route path="/alunos/:id?" element={<StudentsPage />} />
-            <Route path="/pedidos" element={<PortalRequestsPage />} />
-            <Route path="/cobrancas" element={<ChargesPage />} />
-            <Route path="/cobrancas/previa" element={<ChargePreviewPage />} />
-            <Route path="/cobrancas/recebimentos" element={<DailyReceiptsPage />} />
-            <Route path="/cobrancas/atrasados" element={<OverduePage />} />
-            <Route path="/cobrancas/conferencia" element={<PaymentProofsPage />} />
-            <Route path="/professores" element={<TeachersPage />} />
-            <Route path="/professores/:id" element={<TeacherPanelPage />} />
-            <Route path="/configuracoes/organizacao" element={<OrganizationSettingsPage />} />
-            <Route path="/configuracoes/unidade" element={<UnitSettingsPage />} />
-            <Route path="/configuracoes/modalidades" element={<ModalitiesPage />} />
-            <Route path="/configuracoes/faixas-etarias" element={<AgeRangesPage />} />
-            <Route path="/configuracoes/termos" element={<TermsPage />} />
-            <Route path="/configuracoes/textos" element={<TextsPage />} />
-            <Route path="/configuracoes/usuarios" element={<UsersPage />} />
-          </Route>
-          <Route element={<RequireArea roles={["COORDINATOR"]} />}>
-            <Route path="/configuracoes/unidades" element={<UnitsPage />} />
-            <Route path="/configuracoes/unidades/nova" element={<NewUnitPage />} />
           </Route>
         </Route>
       </Route>

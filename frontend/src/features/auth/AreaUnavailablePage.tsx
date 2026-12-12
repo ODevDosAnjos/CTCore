@@ -1,26 +1,60 @@
 import { useEffect, useRef } from "react";
+import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { ForbiddenState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
 import { ChooseLinkTrigger } from "./ChooseLinkTrigger";
+import { useSession } from "./SessionProvider";
 
 // RF-ACE-08: texto único para qualquer área negada (D3); a recusa de dados é do servidor (403).
-export function AreaUnavailablePage() {
+// Gestão e portal: dentro da moldura da rota-pai (RoleShell); sem vínculo ativo, sem moldura.
+// `bare`: só o estado, sem a moldura (a `ManagementShell` chama esta página quando não há menu algum).
+export function AreaUnavailablePage({ bare = false }: { bare?: boolean }) {
+  const { state } = useSession();
+  const session = state.status === "ready" ? state.session : undefined;
+  const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
+  if (bare || !role)
+    return (
+      <main className="mx-auto w-full max-w-md px-4 py-10">
+        <AreaUnavailableState role={role} withChoose />
+      </main>
+    );
+  return <AreaUnavailableState role={role} />;
+}
+
+// A moldura traz a troca no menu do avatar; sem moldura, o botão vem aqui.
+// Em Financeiro › Cobranças o canvas (EstadoSemAcesso) traz o texto próprio da área e "Voltar ao Início"; o Professor ganha "Ver minha agenda".
+function AreaUnavailableState({ role, withChoose = false }: { role?: string; withChoose?: boolean }) {
   const { t } = useTranslation();
+  const finance = useLocation().pathname.startsWith("/cobrancas");
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-4 py-6">
-      <h1 ref={title} tabIndex={-1} className="text-2xl font-semibold outline-none">
-        {t("areaUnavailable.title")}
-      </h1>
-      <p className="text-muted-foreground">{t("areaUnavailable.text")}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <Link to="/" className={buttonVariants({ size: "sm" })}>
-          {t("areaUnavailable.home")}
-        </Link>
-        <ChooseLinkTrigger />
-      </div>
-    </main>
+    <div className="mx-auto flex w-full max-w-md flex-col gap-3">
+      <ForbiddenState
+        variant="card"
+        level={1}
+        titleRef={title}
+        title={t("areaUnavailable.title")}
+        text={t(finance ? "areaUnavailable.financeText" : "areaUnavailable.text")}
+        action={
+          <>
+            <Link to="/" className={buttonVariants({ size: "lg", className: "w-full" })}>
+              {t(finance ? "areaUnavailable.financeHome" : "areaUnavailable.home")}
+            </Link>
+            {role === "TEACHER" && (
+              <Link to="/agenda" className={buttonVariants({ size: "lg", variant: "outline", className: "w-full" })}>
+                {t("areaUnavailable.agenda")}
+              </Link>
+            )}
+          </>
+        }
+      />
+      {withChoose && (
+        <div className="flex justify-center">
+          <ChooseLinkTrigger />
+        </div>
+      )}
+    </div>
   );
 }

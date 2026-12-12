@@ -1,0 +1,209 @@
+import { generatePath, matchRoutes } from "react-router";
+import type { Permission, PermissionMap } from "./features/permissions/types";
+
+// RNF-43: mapa único de rotas. Dele saem as rotas do App, o menu, o item ativo, a trilha, as abas do celular e os destinos das notificações.
+// O servidor continua sendo a barreira (403 em toda rota); o acesso daqui só evita mostrar tela que ele recusaria.
+
+export const MANAGEMENT_ROLES = ["COORDINATOR", "ADMINISTRATOR", "TEACHER"];
+
+export interface MenuGroupDef {
+  id: string;
+  /** Ícone do grupo no menu lateral. */
+  icon?: string;
+}
+/** Nomes em pt-BR.json: menu.groups.<id>. A ordem daqui é a ordem do menu. */
+export const menuGroups: MenuGroupDef[] = [
+  { id: "home" },
+  { id: "people", icon: "Users" },
+  { id: "operation", icon: "CalendarDays" },
+  { id: "finance", icon: "Wallet" },
+  { id: "communication", icon: "Megaphone" },
+  { id: "reports", icon: "ChartColumn" },
+  { id: "settings", icon: "Settings" },
+];
+
+export interface MenuItemDef {
+  group: string;
+  icon: string;
+  /** "off": ainda não aparece no menu (RNF-57). Sem valor: a tela existe. */
+  state?: "off";
+}
+
+export interface AppRoute {
+  id: string;
+  path: string;
+  /** "management": só Coordenador, Administrador e Professor; "portal": só os demais perfis; "both": qualquer perfil logado. */
+  area: "management" | "portal" | "both";
+  /** Nível diferente de NONE na permissão do servidor libera a rota e mostra o item no menu (D1). */
+  permission?: Permission;
+  /** Restringe a perfis quando não há permissão equivalente (D1). */
+  roles?: string[];
+  /** Quando é o item do menu, a rota se marca; senão, `menu` diz qual item fica marcado. */
+  item?: MenuItemDef;
+  menu?: string;
+  /** Chave i18n do último trecho da trilha. */
+  trail?: string;
+  /** issue 789: rota da gestão que o Professor também alcança (na moldura do portal); as demais da gestão levam o Professor ao Início. */
+  teacher?: true;
+  /** Rota-mãe: a tela dela tem um `<Outlet />` para esta; só consulta de um bloco em gaveta (RNF-59): aula, cobrança e plano. */
+  parent?: string;
+  /** Endereço que mudou: leva ao novo (R6). */
+  redirect?: string;
+}
+
+const m = (id: string, path: string, permission: Permission, group: string, icon: string, state?: MenuItemDef["state"]): AppRoute => ({
+  id,
+  path,
+  area: "management",
+  permission,
+  item: { group, icon, state },
+});
+const sub = (id: string, path: string, menu: string, permission: Permission, extra: Partial<AppRoute> = {}): AppRoute => ({ id, path, area: "management", permission, menu, ...extra });
+
+export const routes: AppRoute[] = [
+  { id: "home", path: "/", area: "both", permission: "HOME", item: { group: "home", icon: "House" }, teacher: true },
+  { id: "account", path: "/conta", area: "both" },
+  { id: "confirmEmail", path: "/confirmar-email/:code", area: "both" },
+  { id: "noAccess", path: "/sem-acesso", area: "both" },
+
+  m("students", "/alunos", "STUDENT_MANAGE", "people", "Users"),
+  // RNF-59 (issue 788): a ficha é tela irmã da lista, com trilha; o nome do aluno entra pela tela (useScreenTrail).
+  sub("studentRecord", "/alunos/:id", "students", "STUDENT_MANAGE", { trail: "students.record.title" }),
+  sub("studentEdit", "/alunos/:id/editar", "students", "STUDENT_MANAGE", { trail: "students.edit.title" }),
+  sub("enrollment", "/alunos/nova-matricula", "students", "STUDENT_MANAGE", { trail: "enrollmentWizard.trail" }),
+  m("requests", "/pedidos", "STUDENT_MANAGE", "people", "Inbox"),
+  m("teachers", "/professores", "TEACHERS", "people", "UserCheck"),
+  m("administrators", "/administradores", "STAFF_USERS", "people", "ShieldCheck"),
+  // RNF-59 (issue 801): ficha, cadastro e edição do professor são telas irmãs da lista, com trilha; o nome entra pela tela (useScreenTrail).
+  sub("teacherPanel", "/professores/:id", "teachers", "TEACHERS", { trail: "teachers.panel.eyebrow" }),
+  sub("teacherNew", "/professores/novo", "teachers", "TEACHERS", { trail: "teachers.new.title" }),
+  sub("teacherEdit", "/professores/:id/editar", "teachers", "TEACHERS", { trail: "teachers.edit.title" }),
+
+  { ...m("agenda", "/agenda", "AGENDA_VIEW", "operation", "CalendarDays"), teacher: true },
+  sub("lesson", "/agenda/aulas/:id", "agenda", "AGENDA_VIEW", { parent: "agenda", teacher: true }),
+  // A ficha pela aula abre só com "ver ficha do aluno" (issue 789, D3); é tela irmã da agenda (RNF-59, issue 801), com "Voltar para a aula" no lugar da trilha.
+  sub("teacherRecord", "/agenda/aulas/:id/alunos/:studentId", "agenda", "STUDENT_RECORD", { roles: ["TEACHER"], teacher: true }),
+  m("classes", "/turmas", "CLASSES_MANAGE", "operation", "LayoutGrid"),
+  // RNF-59 (issue 801): ficha, cadastro e edição da turma são telas irmãs da lista, com trilha.
+  sub("classPanel", "/turmas/:id", "classes", "CLASSES_MANAGE", { trail: "classes.panel.eyebrow" }),
+  sub("classNew", "/turmas/nova", "classes", "CLASSES_MANAGE", { trail: "classes.new.title" }),
+  sub("classEdit", "/turmas/:id/editar", "classes", "CLASSES_MANAGE", { trail: "classes.edit.title" }),
+  m("noClassDays", "/feriados-e-recessos", "NO_CLASS_DAYS", "operation", "CalendarOff"),
+  sub("noClassDaysOld", "/dias-sem-aula", "noClassDays", "NO_CLASS_DAYS", { redirect: "/feriados-e-recessos" }),
+  m("graduation", "/graduacao", "GRADUATION", "operation", "Award", "off"),
+  m("trialClasses", "/aulas-experimentais", "TRIAL_CLASSES", "operation", "Ticket", "off"),
+
+  m("collections", "/cobrancas", "COLLECTIONS", "finance", "Wallet"),
+  sub("chargePanel", "/cobrancas/:id", "collections", "COLLECTIONS", { parent: "collections" }),
+  sub("chargePreview", "/cobrancas/previa", "collections", "COLLECTIONS"),
+  sub("dailyReceipts", "/cobrancas/recebimentos", "collections", "COLLECTIONS"),
+  sub("overdue", "/cobrancas/atrasados", "collections", "COLLECTIONS"),
+  sub("paymentProofs", "/cobrancas/conferencia", "collections", "COLLECTIONS"),
+  m("plans", "/planos", "PLANS", "finance", "Layers"),
+  sub("planPanel", "/planos/:id", "plans", "PLANS", { parent: "plans" }),
+  sub("plansList", "/planos/lista", "plans", "PLANS", { redirect: "/planos" }),
+  m("benefits", "/beneficios", "BENEFITS", "finance", "Gift"),
+
+  m("announcements", "/comunicados", "ANNOUNCEMENTS", "communication", "Megaphone"),
+  sub("newAnnouncement", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { teacher: true }),
+  // issue 789: Avisos do Professor (notificações e comunicados), só dele; sem item no menu (a moldura dele é a do portal).
+  { id: "teacherNotices", path: "/avisos", area: "management", roles: ["TEACHER"], teacher: true },
+
+  m("reports", "/relatorios", "REPORTS", "reports", "ChartColumn", "off"),
+  m("allUnits", "/todas-as-unidades", "ALL_UNITS_CONSOLIDATED", "reports", "Building2", "off"),
+
+  // `/configuracoes` não é item do menu: nenhum item fica marcado nela.
+  { id: "settings", path: "/configuracoes", area: "management", permission: "UNIT_SETTINGS" },
+  // RF-ORG-10: primeiro item de Configurações.
+  m("settingsOverview", "/configuracoes/visao-geral", "UNIT_SETTINGS", "settings", "LayoutDashboard"),
+  m("organizationSettings", "/configuracoes/organizacao", "ORGANIZATION_SETTINGS", "settings", "Building"),
+  m("units", "/configuracoes/unidades", "UNIT_SETTINGS", "settings", "MapPin"),
+  sub("newUnit", "/configuracoes/unidades/nova", "units", "UNITS", { trail: "units.new.title" }),
+  // RF-ORG-04 (#746): a unidade é a do endereço; tela inteira, sem rota-pai.
+  sub("unitSettings", "/configuracoes/unidades/:id", "units", "UNIT_SETTINGS"),
+  // Endereços antigos: o destino depende da unidade escolhida, por isso têm tela e não "redirect".
+  sub("unitLegacy", "/configuracoes/unidade", "units", "UNIT_SETTINGS"),
+  // #747: viraram abas de Organização; os endereços antigos levam a elas.
+  sub("modalities", "/configuracoes/modalidades", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=modalidades" }),
+  sub("ageRanges", "/configuracoes/faixas-etarias", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=faixas-etarias" }),
+  sub("terms", "/configuracoes/termos", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=termos" }),
+  sub("texts", "/configuracoes/textos", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=textos" }),
+  // #611: Usuários saiu de Configurações; os endereços antigos levam aos novos (R8).
+  sub("staffUsers", "/configuracoes/usuarios", "administrators", "STAFF_USERS", { redirect: "/administradores" }),
+  sub("permissionsTableOld", "/configuracoes/usuarios/permissoes", "units", "UNIT_SETTINGS", { redirect: "/configuracoes/unidade/permissoes" }),
+  sub("permissionsTableLegacy", "/configuracoes/unidade/permissoes", "units", "UNIT_SETTINGS"),
+  sub("permissionsTable", "/configuracoes/unidades/:id/permissoes", "units", "UNIT_SETTINGS", { trail: "permissionsTable.title" }),
+  m("subscription", "/configuracoes/assinatura", "SUBSCRIPTION", "settings", "CreditCard", "off"),
+  // #628: a única aba pronta é Duas etapas, só do Coordenador.
+  m("dataSecurity", "/configuracoes/dados-e-seguranca", "REQUIRE_ADMIN_TWO_FACTOR", "settings", "ScrollText"),
+
+  { id: "portalRequests", path: "/portal/pedidos", area: "portal" },
+  { id: "portalCard", path: "/portal/carteirinha", area: "portal" },
+  { id: "portalAgenda", path: "/portal/agenda", area: "portal" },
+  { id: "portalAnnouncements", path: "/portal/avisos", area: "portal" },
+  { id: "portalFinance", path: "/portal/financeiro", area: "portal" },
+  { id: "portalInfo", path: "/portal/minhas-informacoes", area: "portal" },
+];
+
+export const routeById = (id: string): AppRoute => {
+  const r = routes.find((x) => x.id === id);
+  if (!r) throw new Error(`rota desconhecida: ${id}`);
+  return r;
+};
+
+/** Endereço de uma rota do mapa (com os parâmetros, se tiver). */
+export const hrefOf = (id: string, params?: Record<string, string>): string => generatePath(routeById(id).path, params);
+
+// Rotas com elemento: as que existem no roteador (as ainda fora do menu não têm tela).
+export const hasScreen = (r: AppRoute) => !r.item?.state;
+
+/** Rota do mapa para um endereço (a mais específica); undefined se não houver (página não encontrada). */
+export function findRoute(pathname: string): AppRoute | undefined {
+  const live = routes.filter(hasScreen);
+  const hit = matchRoutes(live.map((r) => ({ id: r.id, path: r.path })), pathname)?.at(-1);
+  return live.find((r) => r.id === hit?.route.id);
+}
+
+/** Id do item do menu que fica marcado na rota ("" se nenhum). */
+export const activeItemOf = (r: AppRoute | undefined): string => (r?.item ? r.id : (r?.menu ?? ""));
+
+export const isManagement = (role: string | undefined) => !!role && MANAGEMENT_ROLES.includes(role);
+
+/** issue 789: a moldura da gestão (menu lateral) é do Coordenador e do Administrador; o Professor usa a do portal. */
+export const usesManagementShell = (role: string | undefined) => role === "COORDINATOR" || role === "ADMINISTRATOR";
+
+/** issue 789 (R6): o Professor que abre endereço de gestão ou de portal que não é dele vai ao Início (as rotas `both` ficam como estão). */
+export const teacherGoesHome = (r: AppRoute, role: string | undefined) => role === "TEACHER" && r.area !== "both" && !r.teacher;
+
+export interface PortalTabDef {
+  /** Chave i18n: portalShell.tabs.<id> e portalShell.tabsShort.<id>. */
+  id: string;
+  routeId: string;
+  /** Ícone (lucide) usado no celular. */
+  icon: "House" | "CalendarDays" | "Wallet" | "Bell" | "User" | "Megaphone";
+  roles: string[];
+  /** Some no portal reduzido (RN-POR-08). */
+  full?: true;
+}
+const PORTAL = ["STUDENT", "GUARDIAN"];
+/** issue 789: abas da moldura do portal por perfil, na ordem da barra. A aba some sem a permissão da rota (`canAccess`). */
+export const portalTabs: PortalTabDef[] = [
+  { id: "home", routeId: "home", icon: "House", roles: [...PORTAL, "TEACHER"], full: true },
+  { id: "schedule", routeId: "portalAgenda", icon: "CalendarDays", roles: PORTAL, full: true },
+  { id: "agenda", routeId: "agenda", icon: "CalendarDays", roles: ["TEACHER"] },
+  { id: "finance", routeId: "portalFinance", icon: "Wallet", roles: PORTAL },
+  { id: "notices", routeId: "portalAnnouncements", icon: "Bell", roles: PORTAL, full: true },
+  { id: "notices", routeId: "teacherNotices", icon: "Bell", roles: ["TEACHER"] },
+  { id: "send", routeId: "newAnnouncement", icon: "Megaphone", roles: ["TEACHER"] },
+  { id: "info", routeId: "portalInfo", icon: "User", roles: PORTAL },
+];
+
+/** O mesmo critério do menu (D1): perfil da área e permissão do servidor diferente de NONE. */
+export function canAccess(r: AppRoute, role: string | undefined, permissions: PermissionMap | undefined): boolean {
+  if (!role) return false;
+  if (r.area === "management" && !(usesManagementShell(role) || (role === "TEACHER" && r.teacher))) return false;
+  if (r.area === "portal" && isManagement(role)) return false;
+  if (r.roles && !r.roles.includes(role)) return false;
+  if (r.permission && isManagement(role)) return !!permissions && permissions[r.permission] !== "NONE";
+  return true;
+}

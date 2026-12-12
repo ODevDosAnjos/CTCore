@@ -11,6 +11,9 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
+import br.com.ctcore.reason.Reasons.Context;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -34,7 +37,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class ChargeActions {
-    static final int MAX_REASON = 200;
     static final int MAX_INSTALLMENTS = 6;
 
     public record Ref(UUID id, String type, LocalDate referenceMonth, LocalDate dueOn, long amountCents, String status) {}
@@ -43,27 +45,32 @@ public class ChargeActions {
 
     public record Composition(Named plan, long planCents, String benefitType, long benefitCents, long amountCents) {}
 
-    public record Payer(UUID id, String name, String kind) {}
+    public record Payer(UUID id, String name, String kind, String email) {}
 
-    public record Receipt(int number, String code) {}
+    /** Issue 104: o recibo vigente do pagamento (o de maior sufixo); {@code canceled} quando um estorno o cancelou (total ou contestação). */
+    public record Receipt(int number, String code, String suffix, boolean canceled) {}
 
     public record PaymentView(UUID id, long amountCents, String method, String origin, OffsetDateTime paidAt, Named registeredBy, String observation, String status,
-            Receipt receipt) {}
+            Receipt receipt, long refundedCents) {}
+
+    /** RF-PAG-08 (issue 104): um estorno; {@code reason} e {@code reasonText} nulos na contestação perdida (origem CHARGEBACK), feita pelo sistema. */
+    public record RefundView(long amountCents, String kind, String origin, String reason, String reasonText, OffsetDateTime refundedAt, Named refundedBy) {}
 
     public record Actions(boolean cancel, boolean renegotiate, boolean registerPayment, boolean sendReminder, boolean refund) {}
 
     public record ReminderView(String kind, String channel, String status, String reason, OffsetDateTime createdAt, Named sentBy) {}
 
 
-    public record Detail(Charges.Row charge, int toleranceDays, Composition composition, Payer payer, Ref origin, List<Ref> replacedBy, String reason, OffsetDateTime canceledAt,
-            Named canceledBy, List<PaymentView> payments, List<ReminderView> reminders, Actions actions) {}
+    public record Detail(Charges.Row charge, LocalDate createdOn, int toleranceDays, Composition composition, Payer payer, Ref origin, List<Ref> replacedBy, String reason, String reasonText, OffsetDateTime canceledAt,
+            Named canceledBy, Named renegotiatedBy, OffsetDateTime renegotiatedAt, List<PaymentView> payments, List<RefundView> refunds, List<ReminderView> reminders, Actions actions) {}
 
-    public record RenegotiateInput(List<UUID> chargeIds, Long amountCents, String firstDueOn, Integer installments, String reason) {}
+    public record RenegotiateInput(List<UUID> chargeIds, Long amountCents, String firstDueOn, Integer installments, String reason, String reasonText) {}
 
     private record Locked(UUID id, UUID unit, UUID student, UUID payer, UUID modalityRow, LocalDate reference, LocalDate dueOn, long amount, String status) {}
 
     private record Extra(int tolerance, String planName, UUID planId, long planCents, String benefitType, long benefitCents, UUID payerGuardian, String payerName,
-            UUID origin, String reason, OffsetDateTime canceledAt, UUID canceledBy, String canceledByName, String status, UUID renegotiation) {}
+            UUID origin, String reason, String reasonCode, OffsetDateTime canceledAt, UUID canceledBy, String canceledByName, String status, UUID renegotiation, LocalDate createdOn,
+            String payerEmail, UUID renegotiatedBy, String renegotiatedByName, OffsetDateTime renegotiatedAt) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -89,14 +96,6 @@ public class ChargeActions {
         if (permissions.grant(who, Permission.COLLECTIONS, unit) != Access.FULL) throw new ApiStatusException(ErrorCode.NOT_FOUND);
     }
 
-    /** R5: motivo obrigatório, sem espaços nas pontas, até 200 caracteres. */
-    public static String reason(String raw) {
-        String reason = raw == null ? "" : raw.strip();
-        if (reason.isEmpty()) throw new ApiValidationException("reason", "obrigatório");
-        if (reason.length() > MAX_REASON) throw new ApiValidationException("reason", "até " + MAX_REASON + " caracteres");
-        return reason;
-    }
-
     private static AuditActor actor(AccountPrincipal who) {
         return new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name());
     }
@@ -115,34 +114,46 @@ public class ChargeActions {
 
     private Detail read(UUID org, UUID id) {
         Charges.Row row = charges.one(org, id);
-        Extra x = jdbc.sql("select c.tolerance_days, pl.name, c.plan_id, c.plan_cents, b.type, c.benefit_cents, c.payer_guardian_id, g.name, c.origin_charge_id, c.reason, "
-                + "c.canceled_at, c.canceled_by_account_id, a.name, c.status, c.renegotiation_id from charge c left join plan pl on pl.id = c.plan_id "
-                + "left join benefit b on b.id = c.benefit_id left join guardian g on g.id = c.payer_guardian_id left join account a on a.id = c.canceled_by_account_id "
+        Extra x = jdbc.sql("select c.tolerance_days, pl.name, c.plan_id, c.plan_cents, b.type, c.benefit_cents, c.payer_guardian_id, g.name, c.origin_charge_id, c.reason, c.reason_code, "
+                + "c.canceled_at, c.canceled_by_account_id, a.name, c.status, c.renegotiation_id, (c.created_at at time zone u.timezone)::date, coalesce(pa.email, s.email), c.renegotiated_by_account_id, ra.name, c.renegotiated_at "
+                + "from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id join student s on s.organization_id = c.organization_id and s.id = c.student_id "
+                + "left join plan pl on pl.id = c.plan_id "
+                + "left join benefit b on b.id = c.benefit_id left join guardian g on g.id = c.payer_guardian_id left join account pa on pa.id = g.account_id left join account a on a.id = c.canceled_by_account_id left join account ra on ra.id = c.renegotiated_by_account_id "
                 + "where c.organization_id = :org and c.id = :id").param("org", org).param("id", id)
                 .query((rs, n) -> new Extra(rs.getInt(1), rs.getString(2), rs.getObject(3, UUID.class), rs.getLong(4), rs.getString(5), rs.getLong(6),
-                        rs.getObject(7, UUID.class), rs.getString(8), rs.getObject(9, UUID.class), rs.getString(10), rs.getObject(11, OffsetDateTime.class),
-                        rs.getObject(12, UUID.class), rs.getString(13), rs.getString(14), rs.getObject(15, UUID.class))).single();
-        Payer payer = x.payerGuardian() == null ? new Payer(row.student().id(), row.student().name(), "STUDENT") : new Payer(x.payerGuardian(), x.payerName(), "GUARDIAN");
+                        rs.getObject(7, UUID.class), rs.getString(8), rs.getObject(9, UUID.class), rs.getString(10), rs.getString(11), rs.getObject(12, OffsetDateTime.class),
+                        rs.getObject(13, UUID.class), rs.getString(14), rs.getString(15), rs.getObject(16, UUID.class), rs.getObject(17, LocalDate.class), rs.getString(18),
+                        rs.getObject(19, UUID.class), rs.getString(20), rs.getObject(21, OffsetDateTime.class))).single();
+        Payer payer = x.payerGuardian() == null ? new Payer(row.student().id(), row.student().name(), "STUDENT", x.payerEmail()) : new Payer(x.payerGuardian(), x.payerName(), "GUARDIAN", x.payerEmail());
         String refSql = "select id, type, reference_month, due_on, amount_cents, status from charge where organization_id = :org and ";
         Ref origin = x.origin() == null ? null : jdbc.sql(refSql + "id = :id").param("org", org).param("id", x.origin()).query(ChargeActions::ref).optional().orElse(null);
         // ponytail: uma parcela renegociada de novo perde o vínculo do grupo anterior (um só renegotiation_id); a origem segue pela cobrança de origem.
         List<Ref> replaced = !"RENEGOTIATED".equals(x.status()) || x.renegotiation() == null ? List.of()
                 : jdbc.sql(refSql + "renegotiation_id = :r and id <> :id and origin = 'RENEGOTIATION' and status <> 'RENEGOTIATED' order by due_on, id")
                         .param("org", org).param("r", x.renegotiation()).param("id", id).query(ChargeActions::ref).list();
-        List<PaymentView> payments = jdbc.sql("select p.id, p.amount_cents, p.method, p.origin, p.paid_at, p.registered_by_account_id, a.name, p.observation, p.status, r.number, r.code "
-                + "from payment p left join receipt r on r.payment_id = p.id left join account a on a.id = p.registered_by_account_id "
+        List<PaymentView> payments = jdbc.sql("select p.id, p.amount_cents, p.method, p.origin, p.paid_at, p.registered_by_account_id, a.name, p.observation, p.status, r.number, r.code, "
+                + "r.suffix, r.canceled, coalesce((select sum(f.amount_cents) from payment_refund f where f.organization_id = p.organization_id and f.payment_id = p.id), 0) "
+                + "from payment p left join payment_latest_receipt r on r.payment_id = p.id left join account a on a.id = p.registered_by_account_id "
                 + "where p.organization_id = :org and p.charge_id = :id order by p.paid_at, p.id").param("org", org).param("id", id)
                 .query((rs, n) -> new PaymentView(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getObject(5, OffsetDateTime.class),
                         rs.getObject(6, UUID.class) == null ? null : new Named(rs.getObject(6, UUID.class), rs.getString(7)), rs.getString(8), rs.getString(9),
-                        rs.getObject(10) == null ? null : new Receipt(rs.getInt(10), rs.getString(11)))).list();
+                        rs.getObject(10) == null ? null : new Receipt(rs.getInt(10), rs.getString(11), rs.getString(12), rs.getBoolean(13)), rs.getLong(14))).list();
+        List<RefundView> refunds = jdbc.sql("select f.amount_cents, f.kind, f.origin, f.reason_code, f.reason, f.refunded_at, f.refunded_by_account_id, a.name from payment_refund f "
+                + "join receipt r on r.id = f.canceled_receipt_id left join account a on a.id = f.refunded_by_account_id "
+                // No mesmo instante (relógio fixo), a ordem é a da cadeia de recibos do pagamento: cada estorno cancela o sufixo seguinte.
+                + "where f.organization_id = :org and f.charge_id = :id order by f.refunded_at, r.suffix, f.id")
+                .param("org", org).param("id", id).query((rs, n) -> new RefundView(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                        rs.getObject(6, OffsetDateTime.class), rs.getObject(7, UUID.class) == null ? null : new Named(rs.getObject(7, UUID.class), rs.getString(8)))).list();
         List<ReminderView> reminders = jdbc.sql("select r.kind, r.channel, r.status, r.reason, r.created_at, r.sent_by_account_id, a.name from charge_reminder r "
                 + "left join account a on a.id = r.sent_by_account_id where r.organization_id = :org and r.charge_id = :id order by r.created_at desc, r.id")
                 .param("org", org).param("id", id).query((rs, n) -> new ReminderView(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5, OffsetDateTime.class),
                         rs.getObject(6, UUID.class) == null ? null : new Named(rs.getObject(6, UUID.class), rs.getString(7)))).list();
         boolean open = "OPEN".equals(x.status());
-        return new Detail(row, x.tolerance(), new Composition(x.planId() == null ? null : new Named(x.planId(), x.planName()), x.planCents(), x.benefitType(), x.benefitCents(),
-                row.amountCents()), payer, origin, replaced, x.reason(), x.canceledAt(),
-                x.canceledBy() == null ? null : new Named(x.canceledBy(), x.canceledByName()), payments, reminders, new Actions(open, open, open, open, false));
+        return new Detail(row, x.createdOn(), x.tolerance(), new Composition(x.planId() == null ? null : new Named(x.planId(), x.planName()), x.planCents(), x.benefitType(), x.benefitCents(),
+                row.amountCents()), payer, origin, replaced, x.reasonCode(), x.reason(), x.canceledAt(),
+                x.canceledBy() == null ? null : new Named(x.canceledBy(), x.canceledByName()),
+                x.renegotiatedBy() == null ? null : new Named(x.renegotiatedBy(), x.renegotiatedByName()), x.renegotiatedAt(), payments, refunds, reminders,
+                new Actions(open, open, open, open, "PAID".equals(x.status())));
     }
 
     private static Ref ref(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
@@ -150,9 +161,9 @@ public class ChargeActions {
     }
 
     /** R4 a R6, R9, R10. */
-    public Detail cancel(AccountPrincipal who, UUID id, String reason, String ip) {
+    public Detail cancel(AccountPrincipal who, UUID id, String reason, String reasonText, String ip) {
         requireCollections(who);
-        String why = reason(reason);
+        Clean why = Reasons.validate(Context.CANCEL_CHARGE, reason, reasonText);
         return transactions.execute(() -> {
             cancelLocked(who, id, why, ip);
             return read(who.organizationId(), id);
@@ -160,24 +171,24 @@ public class ChargeActions {
     }
 
     /** Cancela dentro da transação em curso (também usada ao encerrar a modalidade). Devolve falso quando já estava cancelada (sem efeito, sem auditoria). */
-    public boolean cancelLocked(AccountPrincipal who, UUID id, String reason, String ip) {
+    public boolean cancelLocked(AccountPrincipal who, UUID id, Clean reason, String ip) {
         Locked c = lock(who.organizationId(), List.of(id)).stream().findFirst().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
         requireFull(who, c.unit());
         return cancel(c, actor(who), reason, ip);
     }
 
     /** Igual ao anterior, para quem já foi autorizado (encerramento automático, ator sistema). */
-    public boolean cancelLocked(UUID org, AuditActor actor, UUID id, String reason, String ip) {
+    public boolean cancelLocked(UUID org, AuditActor actor, UUID id, Clean reason, String ip) {
         Locked c = lock(org, List.of(id)).stream().findFirst().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
         return cancel(c, actor, reason, ip);
     }
 
-    private boolean cancel(Locked c, AuditActor actor, String reason, String ip) {
+    private boolean cancel(Locked c, AuditActor actor, Clean reason, String ip) {
         if ("CANCELED".equals(c.status())) return false;
         if (!"OPEN".equals(c.status())) throw new ApiStatusException(ErrorCode.CONFLICT);
-        jdbc.sql("update charge set status = 'CANCELED', reason = :reason, canceled_at = :now, canceled_by_account_id = :by where id = :id")
-                .param("reason", reason).param("now", OffsetDateTime.now(clock)).param("by", actor.accountId()).param("id", c.id()).update();
-        audit.record(new AuditEntry(actor, "charge.canceled", "charge", c.id().toString(), c.unit(), snapshot(c),
+        jdbc.sql("update charge set status = 'CANCELED', reason = :reason, reason_code = :code, canceled_at = :now, canceled_by_account_id = :by where id = :id")
+                .param("reason", reason.text()).param("code", reason.code()).param("now", OffsetDateTime.now(clock)).param("by", actor.accountId()).param("id", c.id()).update();
+        audit.record(AuditEntry.coded(actor, "charge.canceled", "charge", c.id().toString(), c.unit(), snapshot(c),
                 Map.of("status", "CANCELED", "amountCents", c.amount(), "dueOn", c.dueOn().toString()), reason, ip));
         return true;
     }
@@ -200,7 +211,7 @@ public class ChargeActions {
     /** R7 a R10 (D4): as originais viram Renegociadas e nascem as parcelas; devolve as linhas novas, no formato da lista. */
     public List<Charges.Row> renegotiate(AccountPrincipal who, RenegotiateInput in, String ip) {
         requireCollections(who);
-        String why = reason(in == null ? null : in.reason());
+        Clean why = Reasons.validate(Context.RENEGOTIATE, in == null ? null : in.reason(), in == null ? null : in.reasonText());
         if (in.chargeIds() == null || in.chargeIds().isEmpty() || in.chargeIds().contains(null) || new HashSet<>(in.chargeIds()).size() != in.chargeIds().size()) {
             throw new ApiValidationException("chargeIds", "uma ou mais cobranças, sem repetir");
         }
@@ -225,6 +236,7 @@ public class ChargeActions {
             if (in.amountCents() != null && found.size() > 1 && in.amountCents() != sum) throw new ApiValidationException("amountCents", "só muda com uma cobrança");
             long total = in.amountCents() == null ? sum : in.amountCents();
             if (total <= 0) throw new ApiValidationException("amountCents", "maior que zero");
+            if (total > OneOffCharges.MAX_CENTS) throw new ApiValidationException("amountCents", "até " + OneOffCharges.MAX_CENTS + " centavos");
             if (total < n) throw new ApiValidationException("installments", "ao menos 1 centavo por parcela");
             String zone = jdbc.sql("select timezone from unit where id = :id").param("id", head.unit()).query(String.class).single();
             if (first.isBefore(LocalDate.now(clock.withZone(ZoneId.of(zone))))) throw new ApiValidationException("firstDueOn", "não pode ser anterior a hoje");
@@ -232,8 +244,8 @@ public class ChargeActions {
 
             UUID group = UUID.randomUUID();
             for (Locked c : found) {
-                jdbc.sql("update charge set status = 'RENEGOTIATED', reason = :reason, renegotiation_id = :g where id = :id").param("reason", why).param("g", group)
-                        .param("id", c.id()).update();
+                jdbc.sql("update charge set status = 'RENEGOTIATED', reason = :reason, reason_code = :code, renegotiation_id = :g, renegotiated_at = :now, renegotiated_by_account_id = :by where id = :id").param("reason", why.text()).param("code", why.code()).param("g", group)
+                        .param("now", OffsetDateTime.now(clock)).param("by", who.accountId()).param("id", c.id()).update();
             }
             long base = total / n, rest = total % n;
             List<UUID> created = new ArrayList<>();
@@ -241,12 +253,12 @@ public class ChargeActions {
                 UUID id = UUID.randomUUID();
                 created.add(id);
                 jdbc.sql("insert into charge (id, organization_id, unit_id, student_id, payer_guardian_id, type, enrollment_modality_id, reference_month, due_on, amount_cents, "
-                        + "origin, origin_charge_id, renegotiation_id, created_by_account_id) values (:id, :org, :unit, :student, :payer, 'INSTALLMENT', :row, :ref, :due, "
-                        + ":amount, 'RENEGOTIATION', :origin, :g, :by)").param("id", id).param("org", org).param("unit", head.unit()).param("student", head.student())
+                        + "origin, origin_charge_id, renegotiation_id, created_by_account_id, reason, reason_code) values (:id, :org, :unit, :student, :payer, 'INSTALLMENT', :row, :ref, :due, "
+                        + ":amount, 'RENEGOTIATION', :origin, :g, :by, :why, :code)").param("id", id).param("org", org).param("unit", head.unit()).param("student", head.student())
                         .param("payer", head.payer()).param("row", head.modalityRow()).param("ref", head.reference()).param("due", first.plusMonths(i))
-                        .param("amount", i == 0 ? base + rest : base).param("origin", head.id()).param("g", group).param("by", who.accountId()).update();
+                        .param("amount", i == 0 ? base + rest : base).param("origin", head.id()).param("g", group).param("by", who.accountId()).param("why", why.text()).param("code", why.code()).update();
             }
-            audit.record(new AuditEntry(actor(who), "charge.renegotiated", "charge", head.id().toString(), head.unit(), snapshot(head),
+            audit.record(AuditEntry.coded(actor(who), "charge.renegotiated", "charge", head.id().toString(), head.unit(), snapshot(head),
                     Map.of("status", "RENEGOTIATED", "amountCents", total, "dueOn", first.toString(), "originalIds", found.stream().map(c -> c.id().toString()).toList(),
                             "newIds", created.stream().map(UUID::toString).toList(), "installments", n), why, ip));
             return created.stream().map(id -> charges.one(org, id)).toList();

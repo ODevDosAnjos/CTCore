@@ -1,3 +1,4 @@
+import { pickReason } from "@/test/reason";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -16,7 +17,7 @@ const onClose = vi.fn();
 
 const dialog = (enrollment: Enrollment) => (
   <ThemeProvider>
-    <TransferDialog studentId="s1" enrollment={enrollment} row={enrollment.modalities[0]} onClose={onClose} onDone={onDone} />
+    <TransferDialog studentId="s1" row={enrollment.modalities[0]} onClose={onClose} onDone={onDone} />
   </ThemeProvider>
 );
 
@@ -36,58 +37,67 @@ function setup(enrollment: Enrollment = enrollmentOf([modalityRow()]), post?: ()
 }
 
 async function fill(user: ReturnType<typeof userEvent.setup>) {
-  await user.selectOptions(await screen.findByLabelText("Unidade de destino"), "u2");
-  await user.selectOptions(await screen.findByLabelText("Turma principal"), "k3");
-  await user.selectOptions(await screen.findByLabelText("Plano na unidade nova"), "p2");
+  await user.selectOptions(await screen.findByLabelText("Para"), "u2");
+  await user.selectOptions(await screen.findByLabelText("Turma principal na Norte"), "k3");
+  await user.selectOptions(await screen.findByLabelText("Plano na Norte"), "p2");
 }
 
 describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
-  it("oferece só outras unidades, pede turmas e planos da unidade nova e envia com o vencimento", async () => {
+  it("oferece só outras unidades, pede turmas e planos da unidade nova, mostra o dia de vencimento dela e não envia dia (#651 CA13)", async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByLabelText("Unidade de destino");
+    await screen.findByLabelText("Para");
     expect(screen.getByRole("option", { name: "Norte" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Centro" })).toBeNull();
     await fill(user);
-    expect(queries.every((q) => q.includes("unitId=u2") && q.includes("modalityId=mod1"))).toBe(true);
+    expect(queries.filter((q) => q.includes("unitId=u2") && q.includes("modalityId=mod1"))).toHaveLength(2);
     const submit = screen.getByRole("button", { name: "Transferir" });
     expect(submit).toBeDisabled();
-    await user.type(screen.getByLabelText("Dia de vencimento (1 a 28)"), "10");
+    expect(screen.getByRole("option", { name: "Turma Tarde (Qua 15h) · 18 de 25" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Plano Trimestral · R$ 220,00" })).toBeInTheDocument();
+    expect(await screen.findByText("O vencimento passa a ser o dia 12, o dia de vencimento da Norte.")).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByLabelText(/Dia de Vencimento/)).toBeNull();
+    expect(submit).toBeDisabled();
+    expect(screen.getByText(/Mensalidade passa de R\$ 180,00 para R\$ 220,00 a partir de [a-z]{3}\/\d{4}\./)).toBeInTheDocument();
+    expect(screen.getByText(/continua devida na Centro\./)).toBeInTheDocument();
+    expect(screen.getByText("O administrador da Norte é avisado.")).toBeInTheDocument();
+    await pickReason(user, screen, "OTHER", "Mudou de bairro");
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(bodies).toEqual([{ unitId: "u2", primaryClassId: "k3", otherClassIds: [], planId: "p2", dueDay: 10 }]);
+    expect(bodies).toEqual([{ unitId: "u2", primaryClassId: "k3", otherClassIds: [], planId: "p2", reason: "OTHER", reasonText: "Mudou de bairro" }]);
     expect(onClose).toHaveBeenCalled();
-  });
-
-  it("com outra modalidade ativa na unidade nova, o vencimento é herdado e não é enviado", async () => {
-    const user = userEvent.setup();
-    setup(enrollmentOf([modalityRow(), modalityRow({ id: "m2", unit: { id: "u2", name: "Norte" }, modality: { id: "mod2", name: "Judô" }, dueDay: 15 })]));
-    await fill(user);
-    expect(screen.getByText("O vencimento será o dia 15, o mesmo das outras modalidades do aluno nesta unidade.")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Dia de vencimento (1 a 28)")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Transferir" }));
-    await waitFor(() => expect(bodies).toEqual([{ unitId: "u2", primaryClassId: "k3", otherClassIds: [], planId: "p2" }]));
   });
 
   it("avisa das cobranças e mostra o 422 do servidor no campo", async () => {
     const user = userEvent.setup();
-    setup(enrollmentOf([modalityRow()]), () => HttpResponse.json({ code: "UNPROCESSABLE", fields: [{ field: "dueDay", message: "dia não permitido" }] }, { status: 422 }));
-    expect(await screen.findByText(/cobranças já geradas ficam na unidade de origem/)).toBeInTheDocument();
+    setup(enrollmentOf([modalityRow()]), () => HttpResponse.json({ code: "UNPROCESSABLE", fields: [{ field: "planId", message: "plano inativo" }] }, { status: 422 }));
+    expect(await screen.findByText(/Cobranças já geradas ficam na unidade de origem/)).toBeInTheDocument();
     await fill(user);
-    await user.type(screen.getByLabelText("Dia de vencimento (1 a 28)"), "29");
+    await pickReason(user, screen, "OTHER", "Mudou de bairro");
     await user.click(screen.getByRole("button", { name: "Transferir" }));
-    expect(await screen.findByText("dia não permitido")).toBeInTheDocument();
+    expect(await screen.findByText("plano inativo")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("sem as configurações da unidade nova, a janela segue sem a linha do dia (o servidor usa o dia da unidade)", async () => {
+    const user = userEvent.setup();
+    setup();
+    server.use(http.get("/api/v1/units/u2", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
+    await fill(user);
+    expect(screen.queryByText(/O vencimento passa a ser/)).toBeNull();
+    await pickReason(user, screen, "OTHER", "Mudou de bairro");
+    expect(screen.getByRole("button", { name: "Transferir" })).toBeEnabled();
   });
 
   it("falha ao carregar as unidades pede nova tentativa; 403 mostra o estado sem permissão", async () => {
     server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     const first = render(dialog(enrollmentOf([modalityRow()])));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
     first.unmount();
     server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
     render(dialog(enrollmentOf([modalityRow()])));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([

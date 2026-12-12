@@ -1,0 +1,315 @@
+// Casos do teste visual (#416). Cada issue de tela da Sprint 10.5 acrescenta os seus.
+// `perfil`: e-mail do login do MSW (senha segredo123); ausente = sem login.
+// D4 (#419): passos antes do print, para chegar a janelas e estados. `preencher`: [rótulo exato, valor]; `clicar`: início do nome do botão.
+// seExistir: o botão só aparece em parte das larguras (ex.: "Filtros" abaixo de 640 px)
+// escolher: [rótulo exato do select, trecho do texto da opção] (select não aceita `fill`); papel "radio" marca o seletor segmentado (#469)
+// responder (issue 100): troca a resposta de uma rota do MSW no meio dos passos (ex.: o cartão recusado, depois do Pix do Financeiro do canvas)
+export type Passo = { preencher: [string, string] } | { escolher: [string, string] } | { responder: { method: "post"; path: string; status: number; body: object } } | { clicar: string, seExistir?: boolean, papel?: "tab" | "radio" | "checkbox" | "switch" | "menuitem" };
+export type Caso = {
+  nome: string;
+  rota: string;
+  perfil?: string;
+  fullPage?: boolean;
+  matricula?: boolean; // #443: antes do print, matricula o aluno fictício na turma do Professor (o MSW começa sem matrículas)
+  oferta?: boolean; // #469: antes do print, a Unidade Centro passa a oferecer Jiu-Jitsu (o MSW começa sem modalidade ligada nas unidades)
+  dias?: boolean; // #474, issue 657: antes do print, lança os recessos que o canvas mostra (o MSW começa sem recessos; os feriados são automáticos)
+  titularInativo?: boolean; // #475: antes do print, a turma 607 (Jiu-Jitsu Manhã) responde com o titular inativo; só no caso, sem mexer no cenário compartilhado
+  planosCanvas?: boolean; // #480: antes de abrir a tela, a Coordenação enxerga só a unidade "Tijuca" com os quatro planos ativos e o desativado do canvas e o resumo 4 e 14 (o cenário compartilhado tem mais planos)
+  beneficios?: "lista" | "davi" | "marina"; // #481: antes de abrir a tela, a unidade "Tijuca" e os cinco benefícios do canvas (14 e 9); davi e marina põem o aluno, a matrícula e o resumo das janelas (marina já tem benefício)
+  organizacaoCanvas?: boolean; // #482: antes de abrir a tela, a organização "Academia Leão" do canvas (Marcos Leão, regras 30, 12, 6, 2 e "Depende do plano") e a Administradora Carla Mendes (Tijuca e Barra) na lista de quem pode receber a coordenação
+  unidadeCanvas?: "conectada" | "desconectada" | "expirada"; // #483: antes de abrir a tela, a unidade "Tijuca" do canvas (dados, taxas, modalidades com turmas e planos) com a conta do Mercado Pago conectada ou desconectada
+  unidadesCanvas?: "lista" | "unica"; // #484: antes de abrir a tela, a lista de unidades do canvas (Tijuca, Barra e Méier desativada) ou só a unidade única; a Barra tem 83 alunos e 5 turmas ativos
+  faixasCanvas?: boolean; // #486: antes de abrir a tela, as três faixas do canvas com "Usada em" e a última alteração de Marcos Leão
+  modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa"; // #485: antes de abrir a tela, Jiu-Jitsu (19 níveis; 6 turmas, 84 alunos) e Muay Thai (8; graduação desligada na janela) ativas em Tijuca e Barra, Judô ativo sem turma (issue 633) e o resto do catálogo disponível; administrador mostra só as duas, em consulta; desativar recusa o Muay Thai (3 turmas, 63 alunos); recusa não deixa a Tijuca largar o Muay Thai (turma da noite, 26 alunos)
+  usuariosCanvas?: boolean; // #487: antes de abrir a tela, as unidades Tijuca e Barra e a equipe do canvas que a regra permite à Coordenação (Carla Mendes e Diego Alves, Administradores, e o convite pendente de Paula Ribeiro)
+  termosCanvas?: boolean; // #488: antes de abrir a tela, o termo de matrícula na versão 3 e as versões 3, 2 e 1 do canvas com 187, 142 e 96 aceites
+  textosCanvas?: boolean; // #488: antes de abrir a tela, os nove modelos do canvas (Boas-vindas, Lembrete antes e depois com texto próprio), como o Administrador os vê
+  comunicadosCanvas?: "lista" | "curta" | "limite" | "novo" | "novo-celular"; // #491: antes de abrir a tela, a unidade "Tijuca" e os comunicados do canvas (lista: cinco, 0 hoje; curta: agendado e enviado, 3 de 20; limite: 20 de 20; novo e novo-celular: a turma e a prévia do canvas)
+  termoCanvas?: "um" | "filhos"; // #494: antes de abrir a tela, o termo de matrícula na versão 3 do canvas pendente para o Theo (um) ou para Davi e Lia Nogueira (filhos)
+  inicioCanvas?: "em-dia" | "confirmar"; // #493: antes de abrir a tela, o Início sem cobrança e com o próximo vencimento (em-dia) ou com uma modalidade nova pendente (confirmar)
+  agendaCanvas?: boolean; // #495: antes de abrir a tela, a semana de 12 a 18 de outubro do canvas (hoje, sexta 16)
+  avisosCanvas?: boolean; // #496: antes de abrir a tela, os 6 avisos do canvas e o aviso aberto "Aula de quinta cancelada"
+  financeiroCanvas?: boolean; // #497: antes de abrir a tela, o Financeiro do canvas (Bruno Carvalho: 3 abertas, histórico de 2026 e chave Pix CNPJ da Tijuca)
+  informacoesCanvas?: boolean; // #498: antes de abrir a tela, Minhas informações e Minha conta do canvas (Bruno Carvalho: dados, Jiu-Jitsu e Muay Thai com plano, termos e duas sessões)
+  pedidosAprovar?: boolean; // #661: antes de abrir a tela, um pedido de troca de plano e um de nova modalidade (Capoeira) do aluno adulto, além dos pedidos de sempre
+  feriadoHoje?: boolean; // #688: antes de abrir a tela, hoje (29/10, o relógio do teste) é um dia sem aula "Feriado sintético" na unidade Centro
+  reduzidoCanvas?: boolean; // #501: antes de abrir a tela, o Financeiro reduzido do canvas (Gabriel Rocha, Academia Leão, Tijuca: Muay Thai ago/2026 vencida e o recibo de jul/2026)
+  pedidosCanvas?: "lista" | "turma" | "plano" | "modalidade" | "encerrar" | "bloqueado" | "desligado"; // desligado (issue 639): troca de turma desligada na Tijuca; #500: antes de abrir a tela, Bruno Carvalho com Jiu-Jitsu e Muay Thai (Tijuca), os três pedidos do canvas e a unidade Tijuca da Academia Leão; o variante decide o que a janela mostra (bloqueado: encerramento aberto no Muay Thai; modalidade: só o Jiu-Jitsu e a oferta do Muay Thai)
+  falha?: { path: string; status: number }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
+  passos?: Passo[];
+  aguardar?: string; // seletor do conteúdo final da janela aberta pelos passos (ex.: o QR); o print só sai com ele presente
+};
+
+const ana = "ana@exemplo.com"; // Coordenador, todas as áreas
+const admin = "admin@exemplo.com"; // Administrador
+const prof = "prof@exemplo.com"; // Professor
+const aluno = "aluno@exemplo.com"; // Aluno adulto, portal completo
+const familia = "familia@exemplo.com"; // Responsável com dois filhos
+const reduzido = "reduzido@exemplo.com"; // Aluno sem modalidade ativa, portal reduzido
+
+// #469: aluno fictício adulto (Carla, só com Judô, do MSW) e os passos que preenchem a etapa 2
+const matriculaRota = "/alunos/nova-matricula?aluno=00000000-0000-0000-0000-000000000722";
+// #481: o aluno do canvas na janela Conceder benefício (o MSW do caso devolve só ele na busca)
+const escolhaDavi: Passo[] = [{ preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Davi"] }, { clicar: "Davi Nogueira" }, { escolher: ["Unidade", "Tijuca"] }, { escolher: ["Modalidade", "Jiu-Jitsu"] }];
+const modalidade: Passo[] = [{ escolher: ["Unidade", "Centro"] }, { escolher: ["Modalidade", "Jiu-Jitsu"] }, { escolher: ["Turma principal", "Jiu-Jitsu Adulto"] }, { escolher: ["Plano", "Jiu-Jitsu Livre"] }];
+
+// #746: a unidade "Tijuca" do `unidadeCanvas` é a Unidade Sul do MSW, de id fixo.
+const UNIDADE = "/configuracoes/unidades/00000000-0000-0000-0000-000000000023";
+
+export const casos: Caso[] = [
+  { nome: "vitrine", rota: "/dev/vitrine", fullPage: true },
+  { nome: "vitrine-avisos", rota: "/dev/vitrine", passos: [{ clicar: "Mostrar avisos" }] }, // #774: Toast aberto; sem tela no canvas, o caso só guarda a referência
+  { nome: "entrar", rota: "/entrar" },
+  { nome: "inicio", rota: "/", perfil: ana },
+  { nome: "inicio-administrador", rota: "/", perfil: admin }, // issue 123 (RF-INI-02)
+  // Moldura da gestão (#417): menu, barra de cima, abas e menu de celular por perfil
+  { nome: "moldura-coordenacao", rota: "/alunos", perfil: ana },
+  // #624: menu recolhido (só os ícones dos grupos) e o painel flutuante de um grupo
+  { nome: "moldura-recolhido", rota: "/alunos", perfil: ana, passos: [{ clicar: "Recolher menu", seExistir: true }] },
+  { nome: "moldura-painel-grupo", rota: "/alunos", perfil: ana, passos: [{ clicar: "Recolher menu", seExistir: true }, { clicar: "Operação", seExistir: true }] },
+  { nome: "moldura-administrador", rota: "/alunos", perfil: admin },
+  { nome: "moldura-professor", rota: "/agenda", perfil: prof, feriadoHoje: true },
+  // #454: no celular o menu em tela cheia e a folha de unidade; a 1440 px o mesmo passo abre o menu da conta e a lista de unidade (o canvas é de 360 px, sem comparação automática)
+  // #786: o menu do avatar aberto (Minha conta, Trocar academia ou área, Tema e Sair); no celular da gestão ele fica dentro do menu em tela cheia
+  { nome: "moldura-menu-avatar", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu da conta", seExistir: true }] },
+  { nome: "moldura-celular-menu", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu" }] },
+  { nome: "moldura-celular-unidade", rota: "/alunos", perfil: ana, passos: [{ clicar: "Unidade ativa" }] },
+  // Moldura do portal (#418): barra com a marca, abas, sino, rodapé e faixa de acesso reduzido; a 390 px, barra de cima e abas embaixo
+  { nome: "portal-aluno", rota: "/", perfil: aluno },
+  { nome: "portal-menu-avatar", rota: "/", perfil: aluno, passos: [{ clicar: "Menu da conta" }] }, // #786
+  { nome: "portal-responsavel", rota: "/portal/financeiro", perfil: familia },
+  { nome: "portal-reduzido", rota: "/portal/financeiro", perfil: reduzido, reduzidoCanvas: true },
+  { nome: "portal-celular-topo", rota: "/portal/minhas-informacoes", perfil: aluno },
+  { nome: "portal-celular-abas", rota: "/portal/agenda", perfil: familia },
+  // Páginas do portal do aluno e do responsável (#423). Janelas e estados que o MSW não alcança (comprovante com envio, pedidos por id gerado) ficam sem caso (D2).
+  { nome: "portal-inicio-responsavel", rota: "/", perfil: familia },
+  { nome: "portal-inicio-em-dia", rota: "/", perfil: aluno, inicioCanvas: "em-dia" },
+  { nome: "portal-confirmar-modalidade", rota: "/", perfil: aluno, inicioCanvas: "confirmar" },
+  { nome: "portal-termo", rota: "/portal/termo", perfil: familia, termoCanvas: "um" },
+  { nome: "portal-termo-filhos", rota: "/portal/termo", perfil: familia, termoCanvas: "filhos", passos: [{ clicar: "Li e aceito", papel: "checkbox" }, { clicar: "Aceitar e continuar" }] },
+  { nome: "portal-agenda", rota: "/portal/agenda", perfil: aluno, agendaCanvas: true },
+  { nome: "portal-avisos", rota: "/portal/avisos", perfil: aluno, avisosCanvas: true },
+  { nome: "portal-aviso-aberto", rota: "/portal/avisos?aviso=00000000-0000-0000-0000-0000000007d2", perfil: aluno, avisosCanvas: true },
+  { nome: "portal-financeiro", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }] },
+  { nome: "portal-pix-chave", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Enviar comprovante de Pix" }], aguardar: "[role=dialog] button[aria-label='Copiar chave' i], [role=dialog] button:has-text('Copiar chave')" },
+  { nome: "portal-pagamento", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] button:has-text('Gerar Pix')" }, // issue 98: janela Pagar (a 390 px é página cheia)
+  { nome: "portal-pix", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { clicar: "Gerar Pix" }], aguardar: "[role=dialog] img[alt^='QR Code']" }, // issue 99: passo do Pix com QR Code e contador (a 390 px é página cheia)
+  { nome: "portal-cartao", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { clicar: "Cartão de crédito", papel: "radio" }, { clicar: "Pagar R\\$.* no cartão" }, { preencher: ["Número do cartão *", "4242 4242 4242 4242"] }, { preencher: ["Nome impresso no cartão *", "Bruno Carvalho"] }, { preencher: ["Validade (MM/AA) *", "12/30"] }, { preencher: ["Código de segurança *", "123"] }], aguardar: "[role=dialog] input[autocomplete='cc-number']" }, // issue 100: formulário do cartão preenchido (a 390 px é página cheia)
+  { nome: "portal-cartao-recusado", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { clicar: "Cartão de crédito", papel: "radio" }, { clicar: "Pagar R\\$.* no cartão" }, { preencher: ["Número do cartão *", "4000 0000 0000 0002"] }, { preencher: ["Nome impresso no cartão *", "Bruno Carvalho"] }, { preencher: ["Validade (MM/AA) *", "12/30"] }, { preencher: ["Código de segurança *", "123"] }, { responder: { method: "post", path: "/portal/payments", status: 201, body: { id: "00000000-0000-0000-0000-0000000007ea", status: "REFUSED", method: "CREDIT_CARD", amountCents: 34000, pixCode: null, expiresAt: null } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] button:has-text('Tentar outro cartão')" }, // issue 100: cartão recusado com Tentar outro cartão, Pagar com Pix e Pagar depois
+  { nome: "portal-pagamento-confirmado", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { clicar: "Cartão de crédito", papel: "radio" }, { clicar: "Pagar R\\$.* no cartão" }, { preencher: ["Número do cartão *", "4242 4242 4242 4242"] }, { preencher: ["Nome impresso no cartão *", "Bruno Carvalho"] }, { preencher: ["Validade (MM/AA) *", "12/30"] }, { preencher: ["Código de segurança *", "123"] }, { responder: { method: "post", path: "/portal/payments", status: 201, body: { id: "00000000-0000-0000-0000-0000000007eb", status: "APPROVED", method: "CREDIT_CARD", amountCents: 34000, pixCode: null, expiresAt: null, paidAt: "2026-10-12T13:42:00Z", timezone: "America/Sao_Paulo", receipts: [{ chargeId: "00000000-0000-0000-0000-0000000007e1", reference: "Muay Thai · set/2026", number: 128, code: "RC-MOCK-128" }, { chargeId: "00000000-0000-0000-0000-0000000007e2", reference: "Jiu-Jitsu · out/2026", number: 129, code: "RC-MOCK-129" }] } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] a:has-text('Baixar Recibo')" }, // issue 102: passo Pagamento confirmado com data e hora fixas, referências e recibos (a 390 px é página cheia)
+  { nome: "portal-informacoes", rota: "/portal/minhas-informacoes", perfil: aluno, informacoesCanvas: true },
+  { nome: "portal-informacoes-aviso", rota: "/portal/minhas-informacoes", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Preferências de e-mail", seExistir: true }, { clicar: "Comunicados da academia", papel: "switch" }] }, // #778: o aviso de sucesso aberto depois de desligar os comunicados por e-mail (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  { nome: "portal-carteirinha", rota: "/portal/carteirinha", perfil: aluno },
+  { nome: "portal-carteirinha-filhos", rota: "/portal/carteirinha", perfil: familia },
+  { nome: "portal-pedidos", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "lista" },
+  // #500: janelas dos pedidos
+  { nome: "portal-pedido-turma", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "turma", passos: [{ clicar: "Pedir: Trocar de turma" }, { escolher: ["Nova turma principal *", "Adulto · Manhã"] }, { preencher: ["Mensagem para a academia (opcional)", "Mudei de horário no trabalho."] }] },
+  { nome: "portal-pedido-plano", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "plano", passos: [{ clicar: "Pedir: Trocar de plano" }] },
+  { nome: "portal-pedido-modalidade", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "modalidade", passos: [{ clicar: "Pedir: Nova modalidade" }, { escolher: ["Unidade *", "Tijuca"] }, { escolher: ["Modalidade *", "Muay Thai"] }, { preencher: ["Mensagem para a academia (opcional)", "Queria começar no horário da noite."] }] },
+  { nome: "portal-pedido-encerrar", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "encerrar", passos: [{ clicar: "Pedir: Solicitar encerramento" }, { escolher: ["Modalidade *", "Muay Thai"] }, { escolher: ["Motivo *", "Horário"] }, { preencher: ["Quer contar mais? (opcional)", "Mudei de emprego e não consigo mais às 19h."] }] },
+  { nome: "portal-pedido-bloqueado", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "bloqueado", passos: [{ clicar: "Pedir: Trocar de turma" }] },
+  { nome: "portal-pedido-desligado", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "desligado", passos: [{ clicar: "Pedir: Trocar de turma" }] },
+  { nome: "alunos", rota: "/alunos", perfil: ana },
+  { nome: "alunos-filtros", rota: "/alunos", perfil: ana, passos: [{ clicar: "Filtros", seExistir: true }] }, // #457: folha de filtros do celular (no 1440 os filtros ficam na linha)
+  { nome: "professores", rota: "/professores", perfil: ana },
+  { nome: "agenda", rota: "/agenda", perfil: ana },
+  { nome: "agenda-painel", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, matricula: true },
+  { nome: "feriados-e-recessos", rota: "/feriados-e-recessos", perfil: ana, dias: true },
+  { nome: "turmas", rota: "/turmas", perfil: ana },
+  { nome: "planos", rota: "/planos", perfil: ana, planosCanvas: true },
+  { nome: "beneficios", rota: "/beneficios", perfil: ana, beneficios: "lista" },
+  { nome: "cobrancas", rota: "/cobrancas", perfil: ana },
+  { nome: "cobrancas-erro", rota: "/cobrancas", perfil: ana, falha: { path: "/charges", status: 500 } },
+  { nome: "cobrancas-atrasados", rota: "/cobrancas/atrasados", perfil: ana },
+  { nome: "cobrancas-conferencia", rota: "/cobrancas/conferencia", perfil: ana },
+  { nome: "cobrancas-conferencia-janela", rota: "/cobrancas/conferencia", perfil: ana, passos: [{ clicar: "Conferir comprovante de Lucas" }] },
+  { nome: "cobrancas-recebimentos", rota: "/cobrancas/recebimentos", perfil: admin },
+  { nome: "cobrancas-previa", rota: "/cobrancas/previa", perfil: admin },
+  { nome: "cobrancas-previa-alunos", rota: "/cobrancas/previa", perfil: admin, passos: [{ clicar: "Ver alunos" }] }, // issue 652: "Ver alunos" em colunas, com os valores alinhados
+  { nome: "pedidos", rota: "/pedidos", perfil: ana },
+  { nome: "pedido-recusar", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }] }, // #471: primeira linha (troca de turma)
+  // #661: Aprovar abre o fluxo já preenchido numa janela sobre a lista (turma, plano e o assistente da nova modalidade).
+  // o filtro vai no endereço: clicando no chip, o menu abria a linha da lista ainda sem filtro
+  { nome: "pedido-aprovar-turma", rota: "/pedidos?kind=CLASS_CHANGE", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
+  { nome: "pedido-aprovar-plano", rota: "/pedidos?kind=PLAN_CHANGE", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
+  { nome: "pedido-aprovar-modalidade", rota: "/pedidos?kind=NEW_MODALITY", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
+  { nome: "pedidos-aviso", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  // Comunicados (#491): lista, formulário, janelas de cancelar e da organização inteira, faixa do limite e os dois de celular (390 px)
+  { nome: "comunicados", rota: "/comunicados", perfil: ana, comunicadosCanvas: "lista" },
+  { nome: "comunicados-novo", rota: "/comunicados/novo?classId=00000000-0000-0000-0000-000000000c91&type=CANCELED_CLASS&date=2026-10-15&time=19:00", perfil: ana, comunicadosCanvas: "novo" },
+  { nome: "comunicados-cancelar", rota: "/comunicados", perfil: ana, comunicadosCanvas: "curta", passos: [{ clicar: "Ações do comunicado" }, { clicar: "Cancelar", papel: "menuitem" }], aguardar: "[role=dialog]" },
+  { nome: "comunicados-limite", rota: "/comunicados", perfil: ana, comunicadosCanvas: "limite" },
+  { nome: "comunicados-celular", rota: "/comunicados", perfil: ana, comunicadosCanvas: "curta" },
+  { nome: "comunicados-novo-celular", rota: "/comunicados/novo?classId=00000000-0000-0000-0000-000000000c93&type=GENERAL", perfil: ana, comunicadosCanvas: "novo-celular" },
+  { nome: "configuracoes-organizacao", rota: "/configuracoes/organizacao", perfil: ana, organizacaoCanvas: true },
+  { nome: "configuracoes-organizacao-regras", rota: "/configuracoes/organizacao?aba=regras", perfil: ana, organizacaoCanvas: true }, // issue 798: aba Regras agrupada por tema
+  { nome: "configuracoes-faixas-aviso", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }, { preencher: ["Nome da faixa", "Master"] }, { preencher: ["Idade mínima", "50"] }, { clicar: "Salvar" }] }, // #778: o aviso de sucesso aberto depois de salvar uma faixa etária (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  { nome: "configuracoes-unidades", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "lista" },
+  { nome: "configuracoes", rota: "/configuracoes", perfil: admin }, // GMConfig e GMConfigUnidade são de 360 px: a comparação é feita à mão (D5 da #435)
+  { nome: "configuracoes-visao-geral", rota: "/configuracoes/visao-geral", perfil: ana, fullPage: true }, // issue 640 (RF-ORG-10): sem canvas, o caso só guarda a referência
+  { nome: "configuracoes-visao-geral-admin", rota: "/configuracoes/visao-geral", perfil: admin }, // issue 640: só a coluna da unidade dele, sem o quadro por pessoa
+  { nome: "configuracoes-unidade", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada" },
+  { nome: "configuracoes-unidade-dados", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", fullPage: true }, // issue 627: fotos, horário e apresentação na aba Dados inteira
+  { nome: "configuracoes-unidade-pagamentos", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Cobrança", papel: "tab" }] },
+  { nome: "configuracoes-unidade-pagamentos-desconectado", rota: UNIDADE, perfil: ana, unidadeCanvas: "desconectada", passos: [{ clicar: "Cobrança", papel: "tab" }] },
+  // issue 97: acesso expirado, com a faixa vermelha da moldura e Reconectar; sem canvas (a tela nasceu depois do desenho)
+  { nome: "configuracoes-unidade-pagamentos-expirado", rota: UNIDADE, perfil: ana, unidadeCanvas: "expirada", fullPage: true, passos: [{ clicar: "Cobrança", papel: "tab" }] },
+  { nome: "configuracoes-unidade-lembretes", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Lembretes", papel: "tab" }] },
+  // issue 638: um lembrete desligado, com o dia guardado no campo; o canvas não tem esse estado (sem comparação)
+  { nome: "configuracoes-unidade-lembretes-desligado", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", fullPage: true, passos: [{ clicar: "Lembretes", papel: "tab" }, { clicar: "3 dias depois", papel: "switch" }] },
+  { nome: "configuracoes-unidade-links", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Divulgação", papel: "tab" }] },
+  // issue 635: o Administrador vê "Vale para todas as unidades" sem "Alterar em Organização"; a unidade do Administrador no MSW é a Centro.
+  { nome: "configuracoes-unidade-pagamentos-admin", rota: "/configuracoes/unidades/00000000-0000-0000-0000-000000000021", perfil: admin, fullPage: true, passos: [{ clicar: "Cobrança", papel: "tab" }] },
+  { nome: "configuracoes-modalidades", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista" },
+  { nome: "configuracoes-faixas-etarias", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true },
+  { nome: "administradores", rota: "/administradores", perfil: ana, usuariosCanvas: true }, // #611: sem canvas (a tela nasceu depois do desenho: o canvas ConfigUsuarios é a tela antiga, com cartões de perfil e sem custo; segue a especificação e os componentes base)
+  { nome: "configuracoes-permissoes", rota: `${UNIDADE}/permissoes`, perfil: ana, fullPage: true },
+  { nome: "configuracoes-dados-seguranca", rota: "/configuracoes/dados-e-seguranca", perfil: ana }, // #628: sem canvas (decisão 22); o caso só guarda a referência do teste visual
+  { nome: "configuracoes-termos", rota: "/configuracoes/organizacao?aba=termos", perfil: ana, termosCanvas: true },
+  { nome: "configuracoes-textos", rota: "/configuracoes/organizacao?aba=textos", perfil: admin, textosCanvas: true, passos: [{ clicar: "Lembrete: antes do vencimento" }] },
+  { nome: "conta", rota: "/conta?aba=seguranca", perfil: ana },
+  // Acesso, conta, organização, unidades e usuários (#419). Estados e janelas abrem pelos passos.
+  // Escolha de organização (#489): o login de "varios@" entra sem vínculo ativo e cai na página de escolha.
+  { nome: "escolha-organizacao", rota: "/entrar", passos: [{ preencher: ["E-mail", "varios@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }] },
+  { nome: "login-travado", rota: "/entrar", passos: [{ preencher: ["E-mail", "limite@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }] },
+  { nome: "login-duas-etapas", rota: "/entrar", passos: [{ preencher: ["E-mail", "duas@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }, { preencher: ["Código", "482"] }] },
+  {
+    nome: "login-codigo-reserva",
+    rota: "/entrar",
+    passos: [{ preencher: ["E-mail", "duas@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }, { clicar: "Usar um código de reserva" }],
+  },
+  { nome: "esqueci-senha", rota: "/esqueci-senha" },
+  { nome: "esqueci-senha-enviado", rota: "/esqueci-senha", passos: [{ preencher: ["E-mail", ana] }, { clicar: "Enviar link" }] },
+  { nome: "redefinir-senha", rota: "/redefinir-senha/valido" },
+  {
+    nome: "redefinir-senha-vencida",
+    rota: "/redefinir-senha/vencido",
+    passos: [{ preencher: ["Nova senha", "Senhaforte1"] }, { preencher: ["Repita a nova senha", "Senhaforte1"] }, { clicar: "Criar senha e entrar" }],
+  },
+  { nome: "convite", rota: "/convite/valido" },
+  { nome: "convite-conta-existente", rota: "/convite/existente" },
+  { nome: "convite-vencido", rota: "/convite/vencido" },
+  { nome: "pagina-nao-encontrada", rota: "/pagina-que-nao-existe", perfil: ana }, // #675: sem canvas (D6); segue a especificação e os estados base
+  { nome: "sem-acesso", rota: "/administradores", perfil: admin },
+  { nome: "conta-aluno", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Trocar e-mail" }] },
+  { nome: "conta-duas-etapas", rota: "/conta?aba=seguranca", perfil: ana, passos: [{ clicar: "Ativar duas etapas" }], aguardar: '[role="dialog"] img' },
+  { nome: "conta-codigos-reserva", rota: "/conta?aba=seguranca", perfil: "duas@exemplo.com", passos: [{ clicar: "Ver códigos de reserva novos" }, { clicar: "Guardei os códigos em lugar seguro", papel: "checkbox" }], aguardar: '[role="dialog"] ul li:nth-child(10)' },
+  // #490: aba Notificações (Administrador: Receber tudo desabilitado) e a lista de atalhos do celular (GMConta é de 390 px: a 1440 não há comparação, o 390 é conferido nas capturas)
+  { nome: "conta-notificacoes", rota: "/conta?aba=notificacoes", perfil: admin, aguardar: '[role="switch"]' },
+  { nome: "conta-celular", rota: "/conta", perfil: ana },
+  // #762: abas sem tela no canvas (decisão 24); o caso só guarda a referência do teste visual
+  { nome: "conta-perfil", rota: "/conta?aba=perfil", perfil: ana },
+  { nome: "conta-privacidade", rota: "/conta?aba=privacidade", perfil: ana },
+  // issue 764: duas etapas ligadas (contagem e "Trocar de aparelho") e a janela no passo de senha e código; o canvas não tem nenhum dos dois (D11)
+  { nome: "conta-seguranca-ligada", rota: "/conta?aba=seguranca", perfil: "duas@exemplo.com" },
+  { nome: "conta-trocar-aparelho", rota: "/conta?aba=seguranca", perfil: "duas@exemplo.com", passos: [{ clicar: "Trocar de aparelho" }], aguardar: "#two-factor-replace" },
+  { nome: "conta-atividade", rota: "/conta?aba=seguranca", perfil: ana, fullPage: true }, // issue 631: Atividade recente inteira, abaixo das sessões
+  { nome: "conta-aluno-perfil", rota: "/conta?aba=perfil", perfil: aluno },
+  { nome: "conta-aluno-notificacoes", rota: "/conta?aba=notificacoes", perfil: aluno, aguardar: '[role="switch"]' },
+  { nome: "conta-aluno-privacidade", rota: "/conta?aba=privacidade", perfil: aluno },
+  { nome: "configuracoes-transferir-coordenacao", rota: "/configuracoes/organizacao", perfil: "duas@exemplo.com", organizacaoCanvas: true, passos: [{ clicar: "Transferir coordenação" }, { escolher: ["Novo Coordenador", "Carla Mendes"] }, { preencher: ["Sua senha", "segredo123"] }] },
+  { nome: "configuracoes-unidade-nova", rota: "/configuracoes/unidades/nova", perfil: ana },
+  { nome: "configuracoes-unidade-desativar", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "lista", passos: [{ clicar: "Ações de Barra" }, { clicar: "Desativar", papel: "menuitem" }] },
+  { nome: "configuracoes-unidade-unica", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "unica", passos: [{ clicar: "Ações de Academia" }, { clicar: "Desativar", papel: "menuitem" }] },
+  { nome: "configuracoes-unidade-professor", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Permissões do Professor", papel: "tab" }], fullPage: true },
+  { nome: "administradores-alterar-unidades", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Ações de Carla Mendes" }, { clicar: "Alterar unidades", papel: "menuitem" }, { clicar: "Tijuca", papel: "checkbox" }] },
+  { nome: "administradores-desativar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Ações de Carla Mendes" }, { clicar: "Desativar", papel: "menuitem" }] },
+  { nome: "administradores-convidar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Convidar" }, { preencher: ["Nome *", "Fernanda Rocha"] }, { preencher: ["E-mail *", "fernanda@academialeao.example"] }, { clicar: "Tijuca", papel: "checkbox" }] },
+  { nome: "administradores-aviso", rota: "/administradores", perfil: ana, passos: [{ clicar: "Ações de Carla" }, { clicar: "Reenviar convite", papel: "menuitem" }] }, // #775: o aviso de sucesso aberto depois de reenviar o convite de Carla (lista do MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  { nome: "modalidades-aviso", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Ativar Capoeira" }] }, // #776: o aviso de sucesso aberto depois de ativar Capoeira; sem canvas do aviso, o Toast está em docs/design/README.md
+  // Modalidades, faixas, professores, turmas, agenda e dias sem aula (#420). Janelas abrem pelos passos.
+  // Sem caso: painel da aula, editar, cancelar e corrigir aula (o id da aula é gerado pelo MSW, sem rota fixa); GM* são as mesmas telas a 390 px (D1).
+  { nome: "configuracoes-modalidades-administrador", rota: "/configuracoes/organizacao?aba=modalidades", perfil: admin, modalidadesCanvas: "administrador" },
+  { nome: "configuracoes-modalidade-desativar", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "desativar", passos: [{ clicar: "Ações de Muay Thai" }, { clicar: "Desativar", papel: "menuitem" }] },
+  { nome: "configuracoes-unidade-modalidades-recusa", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", modalidadesCanvas: "recusa", passos: [{ clicar: "Muay Thai", papel: "checkbox" }] },
+  { nome: "configuracoes-modalidades-graduacao", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Jiu-Jitsu" }] }, // issue 633: pelo botão do cartão
+  { nome: "configuracoes-modalidades-graduacao-desligada", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Muay Thai" }] }, // issue 633: desligada, só a chave e a frase
+  { nome: "configuracoes-modalidades-graduacao-nivel", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Jiu-Jitsu" }, { clicar: "Azul" }] }, // issue 633: o editor com a linha do Azul aberta
+  { nome: "configuracoes-modalidades-pedido", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Não achei minha modalidade" }] }, // D7: o canvas não desenha esta janela; o caso só guarda a referência do teste visual
+  { nome: "configuracoes-faixa-nova", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }] }, // #486: o canvas ConfigFaixas não desenha esta janela (só a lista), como na modalidades-pedido; o caso só guarda a referência do teste visual
+  { nome: "professor-novo", rota: "/professores/novo", perfil: ana }, // issue 801: modelo Formulário em tela (era janela)
+  { nome: "professor-painel", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana }, // issue 801: ficha em tela, aba Resumo
+  { nome: "professor-painel-turmas", rota: "/professores/00000000-0000-0000-0000-000000000501?aba=turmas", perfil: ana }, // issue 801: aba Turmas e aulas; sem canvas
+  { nome: "professor-painel-gestao-ligar", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Unidade Centro: também faz gestão nesta unidade", papel: "switch" }] }, // issue 790: RN-ACE-27, a janela de ligar com o custo; sem canvas
+  { nome: "professor-inativar", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana, passos: [{ clicar: "Inativar" }] },
+  { nome: "professor-remover-acesso", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Remover acesso" }] }, // #610: sem canvas (a janela nasceu depois do desenho; segue a especificação e os componentes base, D-610)
+  { nome: "professor-modalidade-recusa", rota: "/professores/00000000-0000-0000-0000-000000000502/editar", perfil: ana, passos: [{ clicar: "Judô", papel: "checkbox" }] }, // issue 660: a edição é tela, não mais janela
+  { nome: "professor-editar", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana }, // issue 660: modelo Formulário, sem canvas
+  { nome: "portal-revogar-imagem", rota: "/portal/minhas-informacoes", perfil: aluno, passos: [{ clicar: "Termos e uso de imagem", seExistir: true }, { clicar: "Revogar" }], informacoesCanvas: true },
+  { nome: "turma-desativar", rota: "/turmas/00000000-0000-0000-0000-000000000602", perfil: ana, passos: [{ clicar: "Desativar" }] },
+  // issue 801: Nova turma e Editar turma são telas (modelo Formulário); a ficha da turma é tela com abas.
+  { nome: "turma-nova", rota: "/turmas/nova", perfil: ana },
+  { nome: "turma-editar", rota: "/turmas/00000000-0000-0000-0000-000000000601/editar", perfil: ana, passos: [{ preencher: ["Término de Segunda-feira", "21:00"] }] },
+  { nome: "turma-titular-inativo", rota: "/turmas/00000000-0000-0000-0000-000000000607/editar", perfil: ana, titularInativo: true },
+  { nome: "turma-painel", rota: "/turmas/00000000-0000-0000-0000-000000000601", perfil: ana },
+  { nome: "turma-painel-alunos", rota: "/turmas/00000000-0000-0000-0000-000000000601?aba=alunos", perfil: ana }, // sem canvas
+  { nome: "agenda-aula-avulsa", rota: "/agenda", perfil: ana, passos: [{ clicar: "Nova aula avulsa" }] },
+  // Janelas da aula (#473). Hoje no teste é 29/10/2026: a futura é a de segunda, 02/11; a concluída, a de quarta, 28/10; a cancelada, a da Judô Infantil de hoje. GMAulaPainel, GMAulaCancelar e GMAulaEditar têm 360 px (D5 da #435).
+  { nome: "aula-cancelar", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, passos: [{ clicar: "Cancelar aula" }] },
+  { nome: "aula-editar", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, passos: [{ clicar: "Editar" }] },
+  { nome: "aula-editar-seguintes", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, passos: [{ clicar: "Editar" }, { clicar: "Esta e as seguintes", papel: "radio" }] },
+  { nome: "aula-corrigir", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-10-28-19:00", perfil: ana, passos: [{ clicar: "Corrigir professor" }] },
+  { nome: "aula-avisar-turma", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000602-2026-10-29-18:00", perfil: ana, feriadoHoje: true, passos: [{ clicar: "Avisar turma" }] },
+  { nome: "recesso-novo", rota: "/feriados-e-recessos", perfil: ana, dias: true, passos: [{ clicar: "Novo Recesso" }, { preencher: ["De *", "2026-12-24"] }, { preencher: ["Até (opcional)", "2027-01-03"] }, { escolher: ["Motivo *", "Recesso de fim de ano"] }] },
+  // Planos, alunos, matrícula, benefícios e termos (#421). Janelas abrem pelos passos.
+  // Sem caso: trocar turma/plano, transferir, encerrar e passos da matrícula (id gerado ou fluxo longo no MSW); GM* são as mesmas telas a 390 px (D1).
+  { nome: "plano-novo", rota: "/planos", perfil: ana, passos: [{ clicar: "Novo plano" }] },
+  { nome: "plano-editar", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Jiu-Jitsu · 3x por semana · Adulto" }, { preencher: ["Novo valor *", "19500"] }], aguardar: "#plan-form" }, // #480: com valor novo, como no canvas, para mostrar o aviso e as escolhas do reajuste
+  { nome: "plano-desativar", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Jiu-Jitsu · Livre · Adulto" }, { clicar: "Desativar plano" }] },
+  { nome: "plano-desativado", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Jiu-Jitsu · 2x por semana · Adulto" }], aguardar: "#plan-history-title" },
+  { nome: "beneficio-conceder", rota: "/beneficios", perfil: ana, beneficios: "davi", passos: [{ clicar: "Conceder benefício" }, ...escolhaDavi, { preencher: ["Percentual", "70"] }, { preencher: ["Validade", "2026-12-31"] }, { escolher: ["Motivo *", "Bolsa atleta"] }] },
+  { nome: "beneficio-ja-tem", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Conceder benefício" }, { preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Marina"] }, { clicar: "Marina Teixeira" }, { escolher: ["Unidade", "Tijuca"] }, { escolher: ["Modalidade", "Jiu-Jitsu"] }] },
+  { nome: "beneficio-editar", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Editar o benefício de Marina Teixeira" }] },
+  { nome: "beneficio-encerrar", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Editar o benefício de Marina Teixeira" }, { clicar: "Encerrar benefício" }, { escolher: ["Motivo *", "Mudança de condição"] }] },
+  // Cobranças, comunicação, notificações e pedidos (#422). Janelas abrem pelos passos.
+  // Sem caso: recusar pedido e recusar comprovante (o MSW não tem pedido nem comprovante em aberto), recibo público (o MSW começa sem recibo, o código nasce no pagamento), painel da cobrança, registrar pagamento, cancelar, alterar vencimento e renegociar (id gerado ou fluxo longo), lembrete (seleção em lote) e imagem do comprovante; GM* são as mesmas telas a 390 px (D1).
+  { nome: "cobranca-avulsa", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Nova cobrança" }] },
+  { nome: "notificacoes", rota: "/alunos", perfil: ana, passos: [{ clicar: "Notificações" }] },
+  // Janelas de ação com os blocos Resumo, Motivo e cartões de escolha (#461). Bruno (cenário do MSW) tem cobrança em aberto ligada à modalidade.
+  { nome: "cobranca-cancelar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Cancelar cobrança" }] },
+  { nome: "cobranca-painel", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }] },
+  { nome: "cobranca-registrar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }] },
+  // RF-PAG-08 (issue 104): paga no balcão (dinheiro, o meio padrão), fecha o recibo e abre Estornar no Parcial.
+  { nome: "cobranca-estornar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }, { clicar: "Registrar pagamento" }, { clicar: "Fechar" }, { clicar: "Estornar" }, { clicar: "Parcial", papel: "radio" }] },
+  { nome: "cobranca-renegociar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Renegociar" }] },
+  { nome: "aluno-encerrar-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Encerrar" }] },
+  { nome: "aluno-trocar-turma", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Trocar turma" }] },
+  { nome: "aluno-trocar-plano", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Trocar plano" }] },
+  { nome: "aluno-transferir-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Transferir" }] },
+  { nome: "aluno-desligar-responsavel", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }, { clicar: "Desligar" }] },
+  // Telas do canvas já construídas que o MSW alcança por rota (#435).
+  { nome: "inicio-professor", rota: "/", perfil: prof },
+  { nome: "matricula-aluno", rota: "/alunos/nova-matricula", perfil: ana },
+  { nome: "matricula-modalidades", rota: matriculaRota, perfil: ana, oferta: true, passos: modalidade },
+  // Item 659: sem a etapa Vencimento (RN-MAT-22), Continuar em Modalidades leva direto ao Resumo.
+  { nome: "matricula-resumo", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }] },
+  { nome: "matricula-concluida", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Concluir matrícula" }] },
+  { nome: "conta-aluno-pagina", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true },
+  { nome: "portal-editar-contato", rota: "/portal/minhas-informacoes", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Editar(?: contato)?$" }] },
+  { nome: "portal-familia", rota: "/portal/financeiro", perfil: familia },
+  { nome: "portal-reduzido-info", rota: "/portal/minhas-informacoes", perfil: reduzido },
+  // Professor (#443): painel da aula e ficha pela aula, com STUDENT_RECORD ligada no MSW. Aula de segunda, 02/11/2026, da turma Jiu-Jitsu Adulto.
+  { nome: "agenda-painel-professor", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: prof, matricula: true },
+  { nome: "ficha-professor", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-02-19:00/alunos/00000000-0000-0000-0000-000000000701", perfil: prof, matricula: true },
+  // Issue 789: Avisos e Enviar comunicado do Professor, na moldura do portal. Sem canvas (a tela nasceu da decisão do dono); segue a vitrine.
+  { nome: "professor-avisos", rota: "/avisos", perfil: prof },
+  { nome: "professor-comunicado-novo", rota: "/comunicados/novo", perfil: prof },
+  // Ficha do aluno e Editar dados pessoais (#466), como telas desde a RNF-59 (issue 788). GMFicha e GMAlunoEditar têm 360 px: a comparação a 390 px é pelas capturas (D5 da #435).
+  { nome: "ficha-aluno", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana },
+  { nome: "aluno-editar", rota: "/alunos/00000000-0000-0000-0000-000000000721/editar", perfil: ana },
+  // Abas da ficha do aluno (#467): AlunoMatricula, AlunoFinanceiro, AlunoGraduacoes, AlunoHistorico e AlunoResponsaveis. GMFicha* têm 360 px (D5 da #435).
+  { nome: "ficha-aluno-matricula", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }] },
+  { nome: "ficha-aluno-financeiro", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Financeiro", papel: "tab" }] },
+  { nome: "ficha-aluno-graduacoes", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Graduações", papel: "tab" }] },
+  { nome: "ficha-aluno-responsaveis", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }] },
+  { nome: "ficha-aluno-historico", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Histórico", papel: "tab" }] },
+];
+
+export const larguras = [
+  { nome: "1440", width: 1440, height: 1000 },
+  { nome: "390", width: 390, height: 844 },
+] as const;
+export const temas = [
+  { nome: "claro", colorScheme: "light" },
+  { nome: "escuro", colorScheme: "dark" },
+] as const;

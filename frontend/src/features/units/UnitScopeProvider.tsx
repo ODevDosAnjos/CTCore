@@ -82,6 +82,12 @@ export function UnitScopeProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
+/** A unidade escolhida no topo (RNF-58): `unitId` só com uma unidade; `all` em "Todas" ou sem escolha. */
+export function useSelectedUnit(): { unitId?: string; all: boolean } {
+  const { selected } = useUnitScope();
+  return selected && selected !== ALL ? { unitId: selected, all: false } : { all: true };
+}
+
 export function useUnitScope(): UnitScope {
   const scope = useContext(Context);
   if (!scope) throw new Error("useUnitScope fora do UnitScopeProvider");

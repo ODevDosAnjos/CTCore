@@ -51,7 +51,7 @@ class OrganizationsIT extends PostgresIT {
                 .containsEntry("adult_name", "Adulto").containsEntry("adult_min_age", 18)
                 .containsEntry("adult_max_age", null).containsEntry("deactivation_days", 30)
                 .containsEntry("former_student_retention_months", 12).containsEntry("trial_retention_months", 6)
-                .containsEntry("trial_limit", 2).containsEntry("cross_unit_training", "plan");
+                .doesNotContainKey("trial_limit").containsEntry("cross_unit_training", "plan");
         for (String field : new String[]{"graduation_requirements", "modality_settings", "terms_versions"}) {
             assertThat(settings.get(field).toString()).isEqualTo("{}");
         }
@@ -60,15 +60,17 @@ class OrganizationsIT extends PostgresIT {
         assertThat(unit).containsEntry("enrollment_fee_enabled", false).containsEntry("enrollment_fee_cents", 0L)
                 .containsEntry("cash_fee_cents", 0L).containsEntry("pix_fee_cents", 0L)
                 .containsEntry("bank_slip_fee_cents", 0L).containsEntry("credit_card_fee_cents", 0L)
-                .containsEntry("debit_card_fee_cents", 0L).containsEntry("pix_key", null)
+                .containsEntry("debit_card_fee_cents", 0L).containsEntry("pix_key", null).containsEntry("trial_limit", 2)
                 .containsEntry("automatic_debit_fee_cents", 0L).containsEntry("manual_pix_fee_cents", 0L)
                 .containsEntry("terminal_card_fee_cents", 0L).containsEntry("transfer_fee_cents", 0L)
                 .containsEntry("payment_account_reference", null).containsEntry("directory_enabled", false)
                 .containsEntry("trial_link_enabled", true).containsEntry("self_registration_link_enabled", true);
-        assertThat(jdbc.queryForObject("select due_days::text from unit_settings where unit_id = ?", String.class, first.unitId()))
-                .isEqualTo("{1,5,10,15}");
-        assertThat(jdbc.queryForObject("select reminder_days::text from unit_settings where unit_id = ?", String.class, first.unitId()))
-                .isEqualTo("{-3,0,3,10}");
+        assertThat(jdbc.queryForObject("select due_day from unit_settings where unit_id = ?", Integer.class, first.unitId()))
+                .isEqualTo(10);
+        assertThat(jdbc.queryForObject("select concat_ws(',', reminder_before_enabled, reminder_before_days, reminder_due_enabled, "
+                + "reminder_after_first_enabled, reminder_after_first_days, reminder_after_second_enabled, reminder_after_second_days) "
+                + "from unit_settings where unit_id = ?", String.class, first.unitId()))
+                .isEqualTo("t,3,t,t,3,t,10");
         assertThat(jdbc.queryForObject("select teacher_permissions::text from unit_settings where unit_id = ?", String.class, first.unitId()))
                 .isEqualTo("{t,t,t,t,f}");
         assertThat(jdbc.queryForMap("select active, timezone from unit where id = ?", first.unitId()))
@@ -124,7 +126,7 @@ class OrganizationsIT extends PostgresIT {
         organizations.initialize(org, Organizations.Defaults.standard());
         UUID unit2 = UUID.randomUUID();
         jdbc.update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Second', ?)", unit2, org.id(), unit2.toString());
-        jdbc.update("insert into unit_settings (organization_id, unit_id, due_days, pix_key) values (?, ?, '{2,28}', 'synthetic-key')", org.id(), unit2);
+        jdbc.update("insert into unit_settings (organization_id, unit_id, due_day, pix_key) values (?, ?, 28, 'synthetic-key')", org.id(), unit2);
         assertThat(unitSettings(org.id(), unit2).orElseThrow()).containsEntry("pix_key", "synthetic-key");
         assertThat(unitSettings(org.id(), org.unitId()).orElseThrow()).containsEntry("pix_key", null);
         assertThat(jdbc.queryForObject("select count(*) from unit u join organization_settings s on s.organization_id = u.organization_id where u.organization_id = ?", Integer.class, org.id())).isEqualTo(2);
@@ -132,17 +134,18 @@ class OrganizationsIT extends PostgresIT {
         organizations.initialize(other, Organizations.Defaults.standard());
         assertThatThrownBy(() -> jdbc.update("update unit_settings set organization_id = ? where unit_id = ?", other.id(), unit2))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
-        for (String assignment : new String[]{"deactivation_days = 14", "deactivation_days = 91", "trial_limit = 0", "trial_limit = 4",
+        for (String assignment : new String[]{"deactivation_days = 14", "deactivation_days = 91",
                 "child_min_age = -1", "child_max_age = 2", "youth_min_age = 10", "youth_max_age = 1", "adult_min_age = 15",
                 "adult_max_age = 1", "former_student_retention_months = 0", "trial_retention_months = 0",
                 "cross_unit_training = 'invalid'", "graduation_requirements = '[]'", "modality_settings = '[]'", "terms_versions = '[]'"}) {
             assertThatThrownBy(() -> jdbc.update("update organization_settings set " + assignment + " where organization_id = ?", org.id()))
                     .as(assignment).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         }
-        for (String assignment : new String[]{"due_days = '{0}'", "due_days = '{29}'", "due_days = '{}'", "due_days = '{1,NULL}'",
+        for (String assignment : new String[]{"due_day = 4", "due_day = 29", "due_day = null",
                 "enrollment_fee_cents = -1", "cash_fee_cents = -1", "pix_fee_cents = -1", "bank_slip_fee_cents = -1",
                 "credit_card_fee_cents = -1", "debit_card_fee_cents = -1", "automatic_debit_fee_cents = -1",
-                "manual_pix_fee_cents = -1", "terminal_card_fee_cents = -1", "transfer_fee_cents = -1", "teacher_permissions = '{true}'"}) {
+                "manual_pix_fee_cents = -1", "terminal_card_fee_cents = -1", "transfer_fee_cents = -1", "teacher_permissions = '{true}'",
+                "trial_limit = 0", "trial_limit = 4"}) {
             assertThatThrownBy(() -> jdbc.update("update unit_settings set " + assignment + " where unit_id = ?", org.unitId()))
                     .as(assignment).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         }

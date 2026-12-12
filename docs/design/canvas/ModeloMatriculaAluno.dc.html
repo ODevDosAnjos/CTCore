@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Nova matrícula · etapa Aluno</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+.b{height:40px;padding:0 16px;border-radius:8px;border:1px solid #D9D4C9;background:#FFFFFF;color:#1B1B1F;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.bp{background:#1B1B1F;color:#FFFFFF;border-color:#1B1B1F}
+.blk{background:#FFFFFF;border:1px solid #E3DFD6;border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.bt{margin:0;display:flex;align-items:center;gap:10px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;letter-spacing:.02em;text-transform:uppercase}
+.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500}
+.f input,.f select{height:40px;box-sizing:border-box;padding:0 12px;border:1px solid #D9D4C9;border-radius:8px;background:#FFFFFF;font-size:14px;color:#1B1B1F}
+.h{font-size:12px;font-weight:400;color:#6B675F}
+.ok{width:20px;height:20px;border-radius:999px;background:#E2EFE5;color:#1D5E34;display:inline-flex;align-items:center;justify-content:center}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1250px;background:#F4F2ED;color:#1B1B1F;font-family:'IBM Plex Sans',sans-serif">
+<div style="width:248px;background:#17171A">
+<dc-import name="ModeloMenu" ativo="Alunos" hint-size="248px,1000px"></dc-import>
+</div>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<dc-import name="ModeloBarra" trilha="Pessoas › Alunos › Nova Matrícula" hint-size="100%,56px"></dc-import>
+<main style="flex:1;padding:28px 32px 0;display:flex;flex-direction:column;gap:20px">
+<h1 style="margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:38px;letter-spacing:.02em;text-transform:uppercase">Nova Matrícula</h1>
+
+<ol aria-label="Etapas" style="margin:0;padding:0;list-style:none;display:flex;align-items:center;gap:12px;font-size:14px">
+<li aria-current="step" style="display:flex;align-items:center;gap:8px;font-weight:600"><span style="width:28px;height:28px;border-radius:999px;background:#1B1B1F;color:#FFFFFF;display:inline-flex;align-items:center;justify-content:center;font-size:13px">1</span>Aluno</li>
+<li aria-hidden="true" style="width:48px;height:1px;background:#D9D4C9"></li>
+<li style="display:flex;align-items:center;gap:8px;color:#6B675F"><span style="width:26px;height:26px;border-radius:999px;border:1px solid #D9D4C9;display:inline-flex;align-items:center;justify-content:center;font-size:13px">2</span>Modalidades</li>
+<li aria-hidden="true" style="width:48px;height:1px;background:#D9D4C9"></li>
+<li style="display:flex;align-items:center;gap:8px;color:#6B675F"><span style="width:26px;height:26px;border-radius:999px;border:1px solid #D9D4C9;display:inline-flex;align-items:center;justify-content:center;font-size:13px">3</span>Resumo</li>
+<li aria-hidden="true" style="width:48px;height:1px;background:#D9D4C9"></li>
+<li style="display:flex;align-items:center;gap:8px;color:#6B675F"><span style="width:26px;height:26px;border-radius:999px;border:1px solid #D9D4C9;display:inline-flex;align-items:center;justify-content:center;font-size:13px">4</span>Conclusão</li>
+</ol>
+
+<div style="max-width:960px;display:flex;flex-direction:column;gap:16px">
+<section class="blk">
+<h2 class="bt"><span class="ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>CPF do Aluno</h2>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+<label class="f">CPF<input value="529.982.247-25" aria-describedby="cpf-h"><span id="cpf-h" class="h" style="color:#1D5E34">CPF válido · aluno novo na academia</span></label>
+</div>
+</section>
+
+<section class="blk">
+<h2 class="bt"><span class="ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Dados do Aluno</h2>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+<label class="f" style="grid-column:span 2">Nome Completo<input value="Lucas Moura Ribeiro"></label>
+<label class="f">Data de Nascimento<input value="22/07/2013" aria-describedby="nasc-h"><span id="nasc-h" class="h">13 anos · precisa de responsável</span></label>
+<label class="f"><span>Celular <span class="h">(opcional)</span></span><input placeholder="(00) 00000-0000"></label>
+<label class="f" style="grid-column:span 2"><span>E-mail <span class="h">(opcional)</span></span><input placeholder="nome@exemplo.test"></label>
+</div>
+</section>
+
+<section class="blk">
+<h2 class="bt"><span class="ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Responsável Financeiro</h2>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+<label class="f">CPF do Responsável<input value="111.444.777-35" aria-describedby="resp-h"><span id="resp-h" class="h" style="color:#1D5E34">Já cadastrada: Laura Moura</span></label>
+<label class="f">Parentesco<select><option>Mãe</option><option>Pai</option><option>Outro</option></select></label>
+<div></div>
+<label class="f">Nome<input value="Laura Moura" readonly style="background:#FAF8F4;color:#4A4740"></label>
+<label class="f">Celular<input value="(21) 90000-0202" readonly style="background:#FAF8F4;color:#4A4740"></label>
+<label class="f">E-mail<input value="laura.moura@exemplo.test" readonly style="background:#FAF8F4;color:#4A4740"></label>
+</div>
+</section>
+
+<section class="blk">
+<h2 class="bt"><span style="width:20px;height:20px;border-radius:999px;border:2px solid #B23C24;box-sizing:border-box"></span>Endereço</h2>
+<label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer"><input type="checkbox" style="width:18px;height:18px;accent-color:#1B1B1F">Mesmo endereço de Laura Moura</label>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">
+<label class="f">CEP<input value="22240-003" aria-describedby="cep-h"><span id="cep-h" class="h" style="color:#1D5E34">Endereço encontrado</span></label>
+<label class="f" style="grid-column:span 2">Rua<input value="Rua das Laranjeiras"></label>
+<label class="f">Número<input aria-describedby="num-h" style="border-color:#B23C24;box-shadow:0 0 0 3px rgba(178,60,36,.16)"><span id="num-h" class="h">Falta o número</span></label>
+<label class="f"><span>Complemento <span class="h">(opcional)</span></span><input></label>
+<label class="f">Bairro<input value="Laranjeiras"></label>
+<label class="f">Cidade<input value="Rio de Janeiro"></label>
+<label class="f">UF<input value="RJ"></label>
+</div>
+</section>
+</div>
+
+<div style="flex:1"></div>
+<footer style="margin:0 -32px;padding:12px 32px;border-top:1px solid #E3DFD6;background:#F4F2ED;display:flex;align-items:center;gap:12px">
+<button class="b" style="border-color:transparent;background:transparent">Cancelar</button>
+<div style="flex:1"></div>
+<span style="font-size:13px;color:#6B675F">Falta: número do endereço</span>
+<button class="b bp" disabled style="opacity:.5;cursor:not-allowed">Continuar<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+</footer>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1250}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

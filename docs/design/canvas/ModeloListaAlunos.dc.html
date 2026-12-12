@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lista · Alunos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+.b{height:40px;padding:0 14px;border-radius:8px;border:1px solid #D9D4C9;background:#FFFFFF;color:#1B1B1F;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:background .15s,border-color .15s}
+.b:hover{background:#FAF8F4;border-color:#B8B2A5}
+.bp{background:#1B1B1F;color:#FFFFFF;border-color:#1B1B1F}
+.bp:hover{background:#34343A;border-color:#34343A}
+.ic{width:32px;height:32px;padding:0;justify-content:center}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t thead th{font-size:12px;font-weight:600;color:#6B675F;padding:10px 16px;background:#FAF8F4;border-bottom:1px solid #E3DFD6}
+.t td,.t tbody th{padding:12px 16px;border-bottom:1px solid #EEEAE2;font-size:14px;vertical-align:middle;color:#1B1B1F}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t tbody tr:hover td,.t tbody tr:hover th{background:#FAF8F4;cursor:pointer}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1000px;background:#F4F2ED;color:#1B1B1F;font-family:'IBM Plex Sans',sans-serif">
+<div style="width:248px;background:#17171A">
+<dc-import name="ModeloMenu" ativo="Alunos" hint-size="248px,1000px"></dc-import>
+</div>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<dc-import name="ModeloBarra" trilha="Pessoas › Alunos" hint-size="100%,56px"></dc-import>
+<main style="flex:1;padding:28px 32px 0;display:flex;flex-direction:column;gap:16px">
+<h1 style="margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:38px;letter-spacing:.02em;text-transform:uppercase">Alunos</h1>
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+<label style="flex:1 1 280px;max-width:420px;height:40px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #D9D4C9;border-radius:8px;background:#FFFFFF;color:#6B675F">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+<input aria-label="Buscar alunos" placeholder="Buscar por nome ou CPF" style="border:0;outline:0;flex:1;min-width:0;font-size:14px;background:transparent;color:#1B1B1F">
+</label>
+<div style="flex:1"></div>
+<button class="b"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/></svg>Colunas</button>
+<button class="b"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>Filtros<span style="min-width:20px;height:20px;border-radius:999px;background:#1B1B1F;color:#FFFFFF;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">1</span></button>
+<button class="b bp"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Nova Matrícula</button>
+</div>
+<div style="display:flex;align-items:center;gap:8px;font-size:13px;color:#6B675F;flex-wrap:wrap">
+<span>Filtrando por</span>
+<span style="display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 6px 0 12px;border-radius:999px;background:#FFFFFF;border:1px solid #D9D4C9;color:#1B1B1F">Situação: Ativos<button aria-label="Tirar o filtro Situação: Ativos" style="width:20px;height:20px;border:0;border-radius:999px;background:#ECE9E2;color:#4A4740;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span>
+<button style="border:0;background:transparent;color:#B23C24;font-size:13px;font-weight:500;cursor:pointer;text-decoration:underline;padding:4px">Limpar Filtros</button>
+</div>
+<div style="background:#FFFFFF;border:1px solid #E3DFD6;border-radius:12px;overflow-x:auto">
+<table class="t">
+<thead><tr>
+<th scope="col" style="width:30%;text-align:left">Aluno</th>
+<th scope="col" style="width:32%;text-align:left">Modalidades e Faixa</th>
+<th scope="col" style="width:12%;text-align:left">Situação</th>
+<th scope="col" style="width:12%;text-align:left">Financeiro</th>
+<th scope="col" style="width:8%;text-align:center">Idade</th>
+<th scope="col" style="width:6%;text-align:right"><span style="position:absolute;left:-9999px">Ações</span></th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align:left;font-weight:500;padding:12px 16px;border-bottom:1px solid #EEEAE2"><div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:999px;background:#FAEBC8;color:#7A4E00;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">MB</span>Manuela Bastos<span style="height:20px;padding:0 8px;border-radius:999px;background:#E1E8F4;color:#23427A;font-size:11px;font-weight:600;display:inline-flex;align-items:center">Bolsista</span></div></th>
+<td><div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#B7791F"></span><span style="width:76px">Judô</span><span style="width:28px;height:8px;border-radius:2px;background:#2F7D3A"></span><span style="font-size:13px;color:#6B675F">Verde</span></div><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#2F6B4F"></span><span style="width:76px">Jiu-Jitsu</span><span style="width:28px;height:8px;border-radius:2px;background:#2453B3"></span><span style="font-size:13px;color:#6B675F">Azul · 2 graus</span></div></div></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Ativa</span></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Dia</span></td>
+<td style="text-align:center">28</td>
+<td style="text-align:right"><button class="b ic" aria-label="Mais ações de Manuela Bastos"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:500;padding:12px 16px;border-bottom:1px solid #EEEAE2"><div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">RS</span>Rafael Santos</div></th>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#2F6B4F"></span><span style="width:76px">Jiu-Jitsu</span><span style="width:28px;height:8px;border-radius:2px;background:#6A2C91"></span><span style="font-size:13px;color:#6B675F">Roxa</span></div></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Ativo</span></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#F8DED8;color:#9C2516;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Atraso</span></td>
+<td style="text-align:center">31</td>
+<td style="text-align:right"><button class="b ic" aria-label="Mais ações de Rafael Santos"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:500;padding:12px 16px;border-bottom:1px solid #EEEAE2"><div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:999px;background:#FBE7E1;color:#9C2F18;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">JP</span>Juliana Moreira Pires</div></th>
+<td><div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#B7791F"></span><span style="width:76px">Judô</span><span style="width:28px;height:8px;border-radius:2px;background:#6B3F1F"></span><span style="font-size:13px;color:#6B675F">Marrom</span></div><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#2F6B4F"></span><span style="width:76px">Jiu-Jitsu</span><span style="width:26px;height:6px;border-radius:2px;background:#FFFFFF;border:1px solid #B8B2A5"></span><span style="font-size:13px;color:#6B675F">Branca</span></div><span style="font-size:12px;color:#6B675F;padding-left:16px">+1 modalidade</span></div></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Ativa</span></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#F8DED8;color:#9C2516;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Atraso</span></td>
+<td style="text-align:center">26</td>
+<td style="text-align:right"><button class="b ic" aria-label="Mais ações de Juliana Moreira Pires"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:500;padding:12px 16px;border-bottom:1px solid #EEEAE2"><div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:999px;background:#E1E8F4;color:#23427A;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">LM</span>Laura Moura</div></th>
+<td><div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#2F6B4F"></span><span style="width:76px">Jiu-Jitsu</span><span style="width:26px;height:6px;border-radius:2px;background:#FFFFFF;border:1px solid #B8B2A5"></span><span style="font-size:13px;color:#6B675F">Branca · 1 grau</span></div><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#C8462C"></span><span style="width:76px">Muay Thai</span><span style="font-size:13px;color:#6B675F">Sem graduação</span></div></div></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Ativa</span></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Dia</span></td>
+<td style="text-align:center">22</td>
+<td style="text-align:right"><button class="b ic" aria-label="Mais ações de Laura Moura"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:500;padding:12px 16px;border-bottom:1px solid #EEEAE2"><div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:999px;background:#ECE9E2;color:#4A4740;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">IM</span>Isabela Medeiros<span style="height:20px;padding:0 8px;border-radius:999px;background:#FBE7E1;color:#9C2F18;font-size:11px;font-weight:600;display:inline-flex;align-items:center">Nova</span></div></th>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#2F6B4F"></span><span style="width:76px">Jiu-Jitsu</span><span style="width:28px;height:8px;border-radius:2px;background:#8E8E8E"></span><span style="font-size:13px;color:#6B675F">Cinza</span></div></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Ativa</span></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Dia</span></td>
+<td style="text-align:center">11</td>
+<td style="text-align:right"><button class="b ic" aria-label="Mais ações de Isabela Medeiros"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:500;padding:12px 16px;border-bottom:1px solid #EEEAE2"><div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">AM</span>André Machado</div></th>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#2F6B4F"></span><span style="width:76px">Jiu-Jitsu</span><span style="width:28px;height:8px;border-radius:2px;background:#1B1B1F"></span><span style="font-size:13px;color:#6B675F">Preta · 1 grau</span></div></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Ativo</span></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Dia</span></td>
+<td style="text-align:center">41</td>
+<td style="text-align:right"><button class="b ic" aria-label="Mais ações de André Machado"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:500;padding:12px 16px;border-bottom:1px solid #EEEAE2"><div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:999px;background:#FAEBC8;color:#7A4E00;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">CP</span>Caio Pacheco<span style="height:20px;padding:0 8px;border-radius:999px;background:#FAEBC8;color:#7A4E00;font-size:11px;font-weight:600;display:inline-flex;align-items:center">Termo Pendente</span></div></th>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#C8462C"></span><span style="width:76px">Muay Thai</span><span style="font-size:13px;color:#6B675F">Sem graduação</span></div></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Ativo</span></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Dia</span></td>
+<td style="text-align:center">19</td>
+<td style="text-align:right"><button class="b ic" aria-label="Mais ações de Caio Pacheco"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td>
+</tr>
+<tr>
+<th scope="row" style="text-align:left;font-weight:500;padding:12px 16px"><div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:999px;background:#E1E8F4;color:#23427A;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">PS</span>Paulo Henrique Souza<span style="height:20px;padding:0 8px;border-radius:999px;background:#E1E8F4;color:#23427A;font-size:11px;font-weight:600;display:inline-flex;align-items:center">Bolsista</span></div></th>
+<td><div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:999px;background:#2F6B4F"></span><span style="width:76px">Jiu-Jitsu</span><span style="width:28px;height:8px;border-radius:2px;background:#2453B3"></span><span style="font-size:13px;color:#6B675F">Azul</span></div></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Ativo</span></td>
+<td><span style="height:22px;padding:0 9px;border-radius:999px;background:#E2EFE5;color:#1D5E34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Dia</span></td>
+<td style="text-align:center">35</td>
+<td style="text-align:right"><button class="b ic" aria-label="Mais ações de Paulo Henrique Souza"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div style="flex:1"></div>
+<footer style="margin:0 -32px;padding:12px 32px;border-top:1px solid #E3DFD6;background:#F4F2ED;display:flex;align-items:center;gap:12px;font-size:13px;color:#6B675F">
+<span>1–8 de 132 alunos</span>
+<div style="flex:1"></div>
+<label style="display:flex;align-items:center;gap:8px">Por Página<select style="height:32px;border:1px solid #D9D4C9;border-radius:8px;background:#FFFFFF;padding:0 8px;font:inherit;color:#1B1B1F"><option>25</option><option>50</option></select></label>
+<button class="b ic" aria-label="Página anterior" disabled style="opacity:.5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+<button class="b ic" aria-label="Próxima página"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+</footer>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

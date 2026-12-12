@@ -1,0 +1,182 @@
+# Design do ctcore
+
+O padrão do sistema vale mais que o canvas (RNF-60, decisão 39 de `docs/auditoria/decisoes-canvas.md`). A referência viva é a **vitrine** `frontend/src/dev/Vitrine.tsx` (rota `/dev/vitrine`, só em desenvolvimento), que mostra cada componente base com suas variantes nos dois temas, mais este documento. O canvas de Design (especificação 1.2) foi o ponto de partida e fica em `docs/design/canvas/` **só como histórico**: não se compara tela com ele.
+
+- Tela nova nasce de um **modelo de tela** (#788, #650) e segue a vitrine; peça ou variante nova entra na vitrine antes de ser usada.
+- Componente base não recebe classe de cor nem de espaçamento de quem o usa: variação vira variante do componente. `frontend/src/test/baseComponentClasses.test.ts` reprova o que fugir.
+- `canvas/`: o código de cada tela do canvas (`Tela.dc.html`), mais `indice.json` (arquivo, título, página, largura e altura de cada tela) e `ver.html` (abre uma tela no navegador). Histórico.
+- `prints/`: prints gerados das telas. Não vão para o Git.
+
+As telas do canvas não são código para copiar. Usam estilo escrito no próprio elemento e dados fictícios da "Academia Leão". O código do sistema usa os tokens e componentes listados abaixo.
+
+## Como ver uma tela
+
+De dentro de `frontend/` (primeira vez: `npx playwright install chromium`):
+
+```bash
+node scripts/canvas-shot.mjs Alunos AlunoDetalhes   # gera docs/design/prints/Alunos.png e AlunoDetalhes.png
+node scripts/canvas-shot.mjs                         # gera todas
+```
+
+Ou, sem gerar arquivo: `python3 -m http.server 8765 --directory docs/design/canvas` e abrir `http://localhost:8765/ver.html?f=Alunos.dc.html`.
+
+Quando uma issue cita `Tela.dc.html` em "Telas no canvas", o arquivo é `docs/design/canvas/Tela.dc.html`.
+
+## Tokens
+
+Ficam como variáveis no `frontend/src/index.css` (`:root` e `.dark`), com os nomes do shadcn/ui. Nenhum componente usa cor solta: só as variáveis.
+
+| Uso | Claro | Escuro |
+| --- | --- | --- |
+| Fundo da página | `#F4F2ED` | `#141416` |
+| Cartão, campo, janela | `#FFFFFF` | `#1D1D21` |
+| Fundo suave (cabeçalho de tabela, rodapé de janela) | `#FAF8F4` | `#19191C` |
+| Texto | `#1B1B1F` | `#ECE9E2` |
+| Texto secundário | `#6B675F` | `#A8A398` |
+| Texto apagado | `#8C877D` | `#8F8A80` |
+| Borda | `#E3DFD6` | `#34343A` |
+| Divisória interna | `#EEEAE2` | `#2A2A2F` |
+| Borda de campo e botão secundário | `#D9D4C9` | `#45454C` |
+| Destaque (marca do ctcore, ação de venda) | `#C8462C` | `#C8462C` |
+| Texto de link e destaque | `#B23C24` | `#F08A70` |
+| Botão principal | fundo `#1B1B1F`, texto `#FFFFFF` | fundo `#ECE9E2`, texto `#1D1D21` |
+| Menu lateral | fundo `#17171A`, texto `#D8D4CB`, item ativo `#2B2B30` | igual |
+| Barra de rolagem (`--scrollbar-thumb`) | `#B8B2A5` | `#55555C` |
+| Barra de rolagem do menu (`--sidebar-scrollbar`) | `#4A4A52` | igual |
+
+Cores de situação (fundo / texto), usadas em etiquetas e avisos:
+
+| Tom | Claro | Escuro | Exemplos |
+| --- | --- | --- | --- |
+| `ok` | `#E2EFE5` / `#1D5E34` | `#1E3626` / `#8FD3A3` | Ativo, Paga, Em dia, Confirmada |
+| `warn` | `#FAEBC8` / `#7A4E00` | `#3D3018` / `#F0C674` | Vence hoje, Encerramento solicitado, Termo pendente |
+| `danger` | `#F8DED8` / `#9C2516` | `#45231D` / `#F4A08F` | Em atraso, Bloqueada, E-mail com problema |
+| `info` | `#E1E8F4` / `#23427A` | `#1E2A40` / `#A9C1EA` | Em conferência, Agendado, Bolsista, Substituição |
+| `neutral` | `#ECE9E2` / `#4A4740` | `#2C2C31` / `#CFCAC0` | Pendente, Inativo, Encerrada, Cancelada |
+| `acc` | `#FBE7E1` / `#9C2F18` | `#43241C` / `#F2A48F` | Aniversário hoje, destaque de venda |
+
+O mapa completo de situação para tom fica num só lugar no código (ex.: `statusTone.ts`), nunca repetido em cada tela.
+
+**Tipografia.** Títulos (h1 das páginas, títulos de janelas, números grandes): **Barlow Condensed** 600, caixa alta, `letter-spacing: 0.02em`. Página 38 px, janela 28 px (com `size`; sem `size`, 20 px), número de destaque 34 px. Texto: **IBM Plex Sans** 400/500/600, base 14 px, secundário 13 px, legendas 12 px. As fontes entram pelo pacote npm (`@fontsource`), não por link externo, para funcionar no app instalável e sem internet.
+
+**Forma.** Cantos: cartão 12 px, campo e botão 8 px, janela 16 px, etiqueta 999 px. Altura: campo e botão 40 px, botão pequeno 32 px, botão grande 48 px, etiqueta 22 px. Sombra só em janela, gaveta e menu suspenso. Barra de rolagem: fina, sem setas, nos tokens acima, visível só com o ponteiro sobre o elemento que rola (`scrollbar-width: thin` e `scrollbar-color` em `index.css`); onde não há o que rolar não há barra. Espaçamento da página: 28 px no topo e 32 px nas laterais; 16 px no celular. Ícones: `lucide-react`, traço 2, 16 a 20 px.
+
+## Componentes
+
+Cada peça do canvas tem um componente em `frontend/src/components`. Tela nova usa estes componentes; estilo solto (classe de cor ou tamanho fora dos tokens) só dentro deles.
+
+| No canvas | Componente | Observação |
+| --- | --- | --- |
+| Botão | `Button` | `primary`, `secondary`, `ghost`, `danger`, `dangerSolid`, `accent`, `whatsapp`; tamanhos `sm`, `md`, `lg`; com ícone |
+| Etiqueta de situação | `StatusBadge` | recebe a situação e escolhe o tom pelo mapa |
+| Selo (Bolsista, Novo, Termo pendente) | `Badge` | tom explícito |
+| Cartão e seção com título | `Card`, `Section` | |
+| Número de destaque | `Stat` | rótulo, valor, nota com tom |
+| Campo com rótulo, dica e erro | `Field` + `Input`, `Select`, `Textarea` | contador de caracteres no `Textarea` |
+| Caixa, opção e chave | `Checkbox`, `RadioCard`, `Switch` | `RadioCard` é a opção em cartão das janelas; `Switch` aceita `description` |
+| Valor, percentual e número | `MoneyField`, `PercentField`, `NumberField` | só dígitos (digitar, colar e apagar); o limite vem do contexto (`max`, `min`) e o que passaria dele não entra; `MoneyField` mostra "R$ 0,00" no vazio; `PercentField` é inteiro de 1 a 100 com "%" no campo; `NumberField` aceita `suffix` ("dias", "alunos"); erro ("Até R$ x", "De 1 a 30") só depois de sair do campo. Limites iguais aos do servidor em `frontend/src/lib/limits.ts` |
+| Grau de uma pessoa | `DegreeCounter` | "−" e "+" com o valor ao centro, de "Nenhum" ao grau máximo do nível; trocar o nível limita o grau; botões desabilitados nos extremos |
+| Erro de campo só depois de usar | `useFormErrors` | `error(nome)` só mostra para o campo que perdeu o foco (`touch`) ou depois de `touchAll()` (que leva o foco ao primeiro erro); o erro some quando o valor fica válido; campo opcional ou que depende de outra escolha não acusa antes de ser usado (RNF-50) |
+| Data | `DateField` | sobre o campo nativo (`date` ou `datetime-local`); o "dd/mm/aaaa" vem do navegador e o ícone acompanha o tema |
+| Arquivo | `FileField` | botão "Escolher arquivo" e nome do arquivo (texto do pt-BR.json); o `input` real fica no DOM |
+| Código em 6 caixas | `CodeInput` | um campo real (`one-time-code`, numérico) com 6 caixas desenhadas; colar preenche tudo; usado por `CodeField` |
+| Tabela | `DataTable` | cabeçalho suave, linhas de 52 px, valores alinhados à direita |
+| Busca e filtro em pílula | `SearchBox`, `PillFilter` | busca de 40 px com lupa; filtro de 36 px "Rótulo Valor ⌄" com lista de uma escolha (`usePopover`), opção "todas" primeiro, `disabled`, destaque quando ativo; em `QueryPage`, a busca vira `SearchBox` só com `searchPlaceholder`; a prop `defaultFilters` (ex.: `{ status: "ACTIVE" }`) vale quando a URL não traz o filtro e o "Todos" da pílula grava `ALL` para não reaplicar o padrão; a opção da pílula aceita `dot` (ponto de cor) |
+| Abas e filtros rápidos | `Tabs`, `QuickFilters` | `Tabs` para painéis; `QuickFilters` são as abas em pílula com contagem que filtram a lista (aba que não funciona não aparece, RNF-57) |
+| Paginação | `CanvasPagination` | "1–25 de 131", "Por página" (32 px) e botões de ícone; opt-in na `QueryPage` por `canvasPagination` |
+| Filtros no celular | `FilterSheet` | a partir de 640 px os filtros ficam na linha; abaixo, botão "Filtros" e folha inferior com campos, "Ver N …" e "Limpar filtros"; `PillFilter` vira campo com seletor dentro da folha |
+| Modelo de Lista | `ListPage` | RNF-51: cabeçalho, busca, "Filtros", "Colunas", abas com contagem, tabela em cartão (`bg-card` com borda, que contrasta com o fundo nos dois temas), linha inteira clicável, rodapé fixo e barra de seleção; a tela só informa colunas, filtros, abas, ação principal e ações da linha |
+| Filtro de escolha múltipla | `FilterMenu` | botão "Filtros" com a contagem de filtros ativos; cada filtro aceita vários valores (`?modalityId=a,b`, OU entre os valores, E entre os filtros) e há "Limpar"; abaixo de 640 px o bloco ocupa a tela |
+| Período | `PeriodFilter` | atalhos Hoje, Ontem, 7 dias, 15 dias, 30 dias e "Escolher datas" (`from` e `to`, fuso da unidade); recusa fim antes do início |
+| Ações da linha | `RowMenu` | menu "⋯" quando há mais de uma ação (a destrutiva por último, em vermelho); com uma só, ela fica visível (`always`, em Unidades e Modalidades, mantém o "⋯"); abre por teclado e por toque |
+| Rodapé da lista | `ListFooter` | fixo no fim da área central, com os totais alinhados às colunas de valor e a paginação única (`CanvasPagination`); a tabela rola por dentro e trocar de página volta ao topo dela |
+| Barra de seleção | `SelectionBar` | aparece só com linhas marcadas, sem ações (as ações entram com a issue 799) |
+| Lista em cartões no celular | `RowCard` | substitui a tabela abaixo de 640 px: `lead` (avatar), `title`, `meta`, `badge` (situação) e `action` ("Ver", sempre no fim, 44 px de toque); a `QueryPage` troca por `cardsBelow="sm"` (só uma das duas existe no DOM; o padrão `"md"` não muda); sem ordenação no celular |
+| Janela | `Modal` (`size="sm"` 540 px, `"md"` 600 px ou `"lg"` 760 px, usado em Novo professor; `subtitle` é a linha de apoio sob o título, usada em Ativar duas etapas), `ConfirmDialog` (`tone="danger"`: ação principal em `Button danger` e "Cancelar" fantasma; `subtitle`, `cancelLabel`, `confirmDisabled`, `children`; usado em Inativar professor e Revogar uso de imagem) | com `size`: título em caixa alta, corpo que rola e rodapé fixo "Cancelar (fantasma) | ação (cheia)"; sem `size`, o visual anterior. Resumo do que vai acontecer; confirmação digitada nas ações graves |
+| Painel lateral (legado) | `SidePanel` | 680 px, abas no topo; em desuso desde 28/11/2026 (RNF-59): a ficha com abas vira tela com trilha (modelo Ficha) e a consulta rápida vira gaveta; segue só nas telas ainda não migradas (#801) e na "Visão do Professor" da ficha, aberta pela aula (#789) |
+| Rodapé do formulário | `FormFooter` | barra de "Cancelar" e "Salvar" fixa embaixo da área central, acima das abas do celular; é o rodapé do modelo Formulário (#788) |
+| Gaveta lateral | `Drawer` | 560 px à direita (tela cheia abaixo de 640 px), título em caixa alta com `eyebrow` e `badge`, corpo que rola e `footer` fixo de ações; foco preso, Esc fecha e o foco volta a quem abriu. Usada no Painel da turma; as demais telas trocam do `SidePanel` nas próprias issues |
+| Popover ancorado | `Popover` | 440 px sob o botão (canto de 14 px, sombra de menu), não modal: sem escurecer a tela; fecha com Esc (foco ao botão), clique fora e ao navegar (`children` recebe `close`); botão com `aria-expanded`; abaixo de 640 px ocupa a largura útil. Usado no sino das Notificações |
+| Aviso na página | `Banner` | tons `info`, `warn`, `danger`, `ok` |
+| Aviso no canto (Toast) | `ToastProvider` (em cada moldura; `useToast()` com `success`, `warn` e `error`) | canto inferior; sucesso e atenção somem em 5 s, erro fica até fechar; região `aria-live`; só aviso de resultado, nunca decisão |
+| Esqueleto | `Skeleton` | barra cinza pulsante no carregamento de lista e painel; a frase de carregamento fica só para leitor de tela |
+| Barra de troca de tela | `RouteProgress` | linha fina no topo da moldura enquanto a rota troca; transições de 150 a 250 ms e, com "reduzir movimento", tudo sem animação (`index.css`) |
+| Resumo do que vai acontecer | `SummaryBox` | lista com setas, usado nas janelas; com `label="Resumo"` ganha o rótulo em caixa alta do canvas |
+| Blocos das janelas de ação | `ReasonSelect`, `ChoiceCards`, `SegmentedChoice` | `ReasonSelect` (RNF-47): lista de motivos do contexto com "Outro" por último (`context` escolhe a lista; rótulos em `reasons.*`); só o "Outro" abre o texto de 3 a 200 caracteres com contador "n/200", logo abaixo da lista, e trocar para um motivo da lista descarta o texto; `note` de apoio, `error` e `textError` (do servidor) ligados por `aria-describedby`, erro do texto só depois de sair do campo (RNF-50).; `ChoiceCards`: grupo (`fieldset`/`legend`) de `RadioCard` em 1 ou 2 colunas, setas trocam; `SegmentedChoice`: alternador de 2 ou 3 opções (Manter / Cancelar), botões de opção nativos de 44 px. Usados em Cancelar cobrança e Encerrar modalidade |
+| Passos e bloqueio das janelas | `WindowSteps`, `BlockerChecklist`, `BlockedNotice` | `WindowSteps`: lista numerada em círculo (marca nos concluídos, destaque no atual, rótulo ao lado, `aria-current="step"` e "Passo N de M" para leitor de tela); o passo atual vem de quem usa. `BlockerChecklist`: bloco "O que impede agora" com uma linha por item, ✓ verde (livre) ou ✗ vermelho (impede, anunciado como "Impede"/"Livre") e link opcional para resolver. Usado em Desativar turma e Desativar unidade; em Editar professor, o aviso preventivo "O {modalidade} não pode sair do {nome}" usa o mesmo bloco (danger) montado das turmas do professor, e "Salvar" fica desabilitado até a modalidade voltar. `BlockedNotice`: aviso de "não dá" das recusas de Desativar modalidade e de desmarcar a modalidade na unidade: título com ícone de proibido, uma linha com seta por impedimento e, dentro, a orientação opcional |
+| Pessoa com avatar | `Person`, `Avatar` | iniciais com cor estável pelo nome; `size="sm"` (32 px) nas listas, padrão 36 px |
+| Linha de lista com pessoa | `PersonRow`, `PersonAvatar` | avatar (foto ou iniciais), nome ou `title` (link), selos ao lado, texto secundário e `action` no fim (ex.: `WhatsAppButton`); bloco de linha, serve à célula da tabela e ao `lead` do `RowCard` |
+| Faixa de graduação | `GraduationBelt` | 44x10 px, cor, ponta secundária e um risco por grau; cores vêm dos dados |
+| Ponto de modalidade | `ModalityDot` | ponto de 8 px com o nome; cor estável pelo nome, só tokens |
+| Selo de situação | `Badge`, `StatusBadge` | tom pelo mapa único de situações |
+| Etapas do assistente | `Stepper` | |
+| Estados | `StateCard`, `LoadingState`, `EmptyState`, `ErrorState`, `ForbiddenState`, `BlockedState`, `LinkExpiredState` | `components/states`. `StateCard`: cartão (borda, canto e fundo dos tokens) com ícone sem círculo, título em caixa alta, texto, corpo livre e ações. Os quatro primeiros ganham o visual do canvas com `variant="card"` (opt-in; sem a prop, o visual antigo, até cada tela migrar; `QueryPage` usa `canvasStates`; nele o carregando vira `TableSkeleton` de `DataTable` (cabeçalho das colunas e 8 linhas) ou 6 cartões no celular, e a prop `header` põe o cabeçalho da tela acima da busca com os totais da lista): carregando com barras, vazio com ação sugerida, erro com "Tentar de novo" (`secondary` opcional) e sem permissão com cadeado e ação opcional. `BlockedState`: ícone de proibido, texto, corpo livre (ex.: `BlockerChecklist`) e ações ("Entendi"). `LinkExpiredState`: texto da validade, corpo livre (e-mail já preenchido) e ações ("Enviar um link novo", "Voltar para o login") |
+| Menu lateral, barra de cima, cabeçalho da página | `AppLayout`, `PageHeader` | menu lateral (248 px, 72 recolhido; ícone só em Início e nos grupos, seta `>` no grupo; subitens só com texto, recuados e com linha fina à esquerda; os grupos abrem um de cada vez; recolhido, só os ícones dos grupos e, ao clicar num grupo, um painel flutuante ao lado com os subitens (Esc, clique fora e navegar fecham); rodapé só com o botão de recolher; item que não funciona não aparece, RNF-57) e barra de cima (trilha, unidade, sino e avatar; busca, Ajuda e Novidades entram quando existirem, RNF-57) são partes do `AppLayout`; celular: barra com marca, título, unidade e sino, abas embaixo e menu em tela cheia com o mesmo conteúdo do menu do avatar (Minha conta, Trocar academia ou área, Tema e Sair) |
+| Marca da gestão | `BrandMark` | logo (quadrado arredondado com a inicial, cor `brand`) e nome da organização em fonte de título maiúscula; `compact` mostra só o logo |
+| Menu da conta | `UserMenu` | o mesmo na gestão e no portal (RF-ACE-10): avatar, nome, perfil e seta; abre com "Minha conta", "Trocar academia ou área" (só com mais de um vínculo), "Tema" (claro/escuro) e "Sair da conta"; `bar` é a variante sobre a barra escura do portal; Esc e clique fora fecham. Nenhuma função aparece em dois lugares da mesma moldura |
+| Seletor de unidade | `UnitMenu` | no alto do menu lateral (decisão 50, 09/12/2026), não na barra de cima: sigla, nome da unidade e uma linha de apoio; uma unidade é só rótulo; no desktop abre lista, no celular a folha de baixo com cartões; "Todas as unidades" traz "Só consulta" |
+| Barra e abas do portal | `PortalShell`, `PortalTabs`, `UserMenu` | barra escura de 64 px (56 px no celular) na coluna de 1120 px: marca em fonte de título, abas com sublinhado de 3 px na cor `brand`, e avatar com nome e perfil, que abre o menu da conta (Tema, Trocar academia ou área e Sair ficam nele); sem sino: o contador de não lidos fica só na aba Avisos (barra e abas de baixo); sem rodapé (endereço e WhatsApp ficam em "Fale com a academia", em Minha conta › Meus dados). O Professor usa esta mesma moldura (issue 789), sem menu lateral, sino nem seletor de unidade: abas Início, Agenda e Avisos (notificações e comunicados, com o contador), tiradas do mapa de rotas por perfil; o Professor não envia comunicado (decisão 51) |
+| Cabeçalho de tela do portal | `PortalHeading` | rótulo acima, título e subtítulo opcional; o Início usa, as outras telas adotam nas suas issues |
+| Moldura das telas de acesso | `AuthShell` | coluna escura da marca (ícone "ct", slogan e contato de ajuda) a partir de 768 px e formulário de 420 px; no celular marca no topo, formulário logo abaixo e ajuda no fim; sem botão de tema |
+
+## Regras
+
+1. Toda tela nova ou alterada segue este documento, os modelos de tela abaixo e a vitrine de componentes, nos dois temas e a partir de 360 px. O canvas é só histórico (RNF-60, decisão 39 de `docs/auditoria/decisoes-canvas.md`).
+2. O que não funciona não aparece (RNF-57): nada de botão, aba, item de menu ou cartão visível e desabilitado. O previsto só aparece quando o item que o cria for entregue. Não se cria tela, dado ou regra que a issue não pede. (Reescrita em 28/11/2026: antes mandava mostrar o item desabilitado com selo; o componente foi retirado.)
+3. O visual vem deste documento; a regra vem da especificação e da issue. Se divergirem, vale a especificação, e a diferença fica registrada no arquivo do item.
+4. Peça que a tela usa e ainda não existe vira componente novo na pasta `components`, no mesmo PR, e entra na tabela acima.
+5. Texto de tela continua nos arquivos de tradução.
+
+## Modelos de tela
+
+Decisão do dono de 28/11/2026 (RNF-59). Cada conteúdo abre no modelo certo; nunca uma janela ou gaveta por cima de outra.
+
+| Modelo | Para quê | Estrutura |
+| --- | --- | --- |
+| Lista | Consulta de registros (alunos, mensalidades, contas a pagar) | título sozinho em cima; numa linha só, na altura da busca, busca, "Colunas", "Filtros" (com os filtros rápidos e a contagem ao lado de cada opção) e a ação principal (R3); totais acima da tabela quando a lista os tem; tabela em superfície com contraste, com a linha inteira clicável e o nome como link; "⋯" na linha quando há mais de uma ação, a destrutiva por último em vermelho; rodapé fixo com a paginação única |
+| Ficha | Registro com abas (aluno, professor) | tela própria irmã da lista, com trilha ("Pessoas › Alunos › Nome"), cabeçalho do registro com selos e ações, abas no endereço (`?aba=`) |
+| Formulário | Formulário longo (editar dados pessoais, nova unidade, nova matrícula) | tela com trilha e campos em seções; "Salvar" e "Cancelar" fixos embaixo (`FormFooter`) |
+| Gaveta | Consulta rápida de um bloco (uma cobrança, uma aula) | `Drawer` à direita, com ações no rodapé; tela cheia no celular |
+| Janela | Ação curta, até uns 5 campos (cancelar, pagar, confirmar) | `Modal` ou `ConfirmDialog`, com resumo do que vai acontecer; a confirmação vem antes da ação (R13) |
+| Etapas | Fluxo em passos (matrícula: Aluno, Modalidades, Resumo, Conclusão) | tela com os passos no alto; blocos que aparecem quando o anterior é válido (R11); "Continuar" só com a etapa válida e "Voltar" guardando o que foi preenchido; o Resumo com "Alterar" em cada bloco (R14); a modalidade a mais entra por "Adicionar modalidade" (#896) |
+
+Telas que a vitrine aprovou como modelo (decisão 71, 11/12/2026), além dos cinco modelos acima: barra de cima (sem busca até a Sprint 13), menu lateral com a unidade no alto, lista de alunos, lista de cobranças (totais acima da tabela), ficha do aluno (cartões, "Última alteração" no fim), gaveta da cobrança (data e hora juntas no histórico), janela de troca de turma, matrícula em etapas (aluno, modalidades em cascata), formulário do professor (com Remuneração) e os Inícios do Administrador e do Coordenador.
+
+## Regras gerais de tela
+
+Decisão do dono de 11/12/2026 (decisão 71): valem para toda tela nova ou alterada, e a `verificar` as confere uma a uma (AGENTS.md). Cada defeito que o dono achar vira um teste de jornada na issue que o corrige (`docs/plano-de-sprints.md`, "Fluxos críticos").
+
+- **R1. Uma coluna, uma informação.** "Meio" sem o valor, "Data" sem "agendado", data e hora em colunas separadas, turma separada da modalidade, unidade em coluna própria.
+- **R2. Nada repetido na mesma tela.** Ex.: a linha abaixo do nome que repete as colunas Idade e Unidade.
+- **R3. Barra da lista numa linha só, na altura da busca:** busca, Colunas, Filtros e a ação principal. Os filtros rápidos (Ativos, Em atraso…) entram em Filtros, com a contagem ao lado de cada opção. O título fica sozinho em cima.
+- **R4. Pedido de algo que não está aqui vem depois do conteúdo.** Ex.: "Não achei minha modalidade" no fim da lista.
+- **R5. Texto auxiliar e de estado vem depois do conteúdo,** nunca entre o título e o formulário ("Última alteração", "Ainda sem alterações").
+- **R6. Botão sempre parece botão,** com hover e estado de clique. Nada de texto solto clicável.
+- **R7. Com mais de uma ação, a principal fica visível e as outras vão para o "⋯".** A destrutiva vem por último, em vermelho, e botão de rodapé nunca quebra linha.
+- **R8. Números:** dinheiro alinhado à direita; contagem, idade e quantidade no centro. Vale para tabela e campo.
+- **R9. Nada técnico nem versionado na tela:** códigos, versões, chaves `{campo}`, limites internos.
+- **R10. O que não funciona na 1.0 não aparece,** nem em texto de ajuda, rótulo ou opção (amplia a RNF-57 e a regra 2 acima).
+- **R11. Formulário revela por blocos:** o bloco seguinte aparece quando o anterior está válido, e o erro aparece na hora (data no futuro, e-mail inválido).
+- **R12. Resumo e avisos visíveis desde o início e estáveis:** o número muda lá dentro, sem o bloco sumir nem piscar enquanto se digita.
+- **R13. Confirmação sempre antes da ação,** nunca depois.
+- **R14. Etapas:** voltar é fácil e guarda o que foi preenchido; avançar só com a etapa válida; o Resumo tem "Alterar" em cada bloco.
+
+Ações: uma principal visível; as outras no menu "⋯"; a destrutiva por último, em vermelho. Nenhuma ação depende de passar o mouse: o que é clicável parece clicável (cursor, fundo ao passar, nome como link).
+
+## Variantes
+
+Componente base não recebe cor nem espaçamento da tela (RNF-60). Quando uma tela precisa de uma variação, ela vira uma variante do componente (propriedade `variant`, `tone` ou `size`) e entra na vitrine de componentes e na tabela acima; classe de cor, margem ou tamanho solto na tela é erro.
+
+## Rotas e telas
+
+Padrão da #675 e da #676 (RNF-43, RNF-27, RNF-56). Toda tela nova nasce nele; três testes do `npm test` reprovam o que fugir (`shell.test.ts`, `noInternalAnchors.test.ts`, `routePattern.test.ts`).
+
+1. **Moldura na rota-pai.** Menu, barra e abas do celular são montados uma vez pela rota-pai (`ManagementShell` para Coordenador e Administrador, `PortalShell` para Aluno, Responsável e Professor, escolhidas pelo `RoleShell`); a tela só devolve o conteúdo da área central e nunca importa a moldura. Só as telas de acesso usam o `AuthShell`.
+2. **Mapa único de rotas.** Todo endereço de tela com moldura é uma linha de `frontend/src/routes.ts` (`id`, `path`, área, permissão, item do menu); o `App.tsx`, o menu, a trilha, as abas do celular e os destinos das notificações saem dele, com `P("<id>")` e `hrefOf`. Endereço que mudou leva ao novo por `redirect`. Só as telas de acesso e públicas ficam fora do mapa.
+3. **Ficha com abas é tela irmã da lista, com trilha.** O registro com abas (aluno, professor, turma, comunicado e semelhantes) tem endereço próprio (`/alunos/:id`), é uma rota irmã da lista no mapa e abre como tela, com a trilha "Pessoas › Alunos › Nome"; clicar na lista, na trilha, volta a ela com página e filtros preservados (estão no endereço, regra 5). Não é painel nem janela sobre a lista. Consulta rápida de um bloco é gaveta e ação curta é janela, ambas estado interno da tela, e nunca abrem por cima de outra janela ou gaveta. (Reescrita em 28/11/2026, RNF-59: antes era painel rota-filha da lista com `<Outlet />`.)
+4. **Aba no endereço.** A aba ativa fica em `?aba=<id>` (gestão e portal); aba inválida ou ausente vale a primeira; F5 e o link mantêm a aba.
+5. **Consulta no endereço, pelo roteador.** Filtros, busca, página, ordem e tamanho ficam na query string e sobrevivem a abrir uma ficha e voltar pela trilha, a voltar, avançar e F5, lidos e gravados com `useQueryParams`. Nunca `window.history` nem `window.location`, e nunca `<a href="/...">`: link interno é `Link`. CPF e telefone não vão para o endereço.
+6. **Carregamento só na área central.** Trocar de rota troca só o conteúdo; o menu e a barra não piscam nem somem. O carregamento (`LoadingState`) fica dentro da tela, não na moldura.
+7. **Endereço inexistente e troca de vínculo.** Endereço fora do mapa mostra "página não encontrada" dentro da moldura, com botão para o Início; sem sessão, a tela de acesso. Trocar de vínculo leva ao Início do vínculo novo.
+
+Item que cria ou muda tela ou rota registra no arquivo do item "segue o padrão de rotas e telas": os três testes verdes e um e2e da tela abrindo dentro da moldura.

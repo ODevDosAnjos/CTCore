@@ -1,33 +1,29 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
-import { Card } from "@/components/Card";
-import {
-  EmptyState,
-  ErrorState,
-  ForbiddenState,
-  LoadingState,
-} from "@/components/states";
+import { MessageCircle } from "lucide-react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { Banner } from "@/components/ui/banner";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ManagementLayout } from "@/features/permissions/ManagementLayout";
+import { useToast } from "@/components/ui/toast";
+import { Drawer } from "@/components/ui/drawer";
+import { AnnounceLessonDialog, type LessonNotice } from "@/features/announcements/AnnounceLessonDialog";
+import { ModalityDot } from "@/components/ui/modality-dot";
+import { PersonAvatar } from "@/components/ui/person-row";
+import { useSession } from "@/features/auth/SessionProvider";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { StudentSimpleList } from "@/features/students/StudentSimpleList";
-import { br } from "./agendaDates";
+import { br, hourLabel, weekday } from "./agendaDates";
 import { CancelLessonDialog } from "./CancelLessonDialog";
-import { EditLessonDialog } from "./EditLessonDialog";
-import { cancelReasonText, lessonName, modalityHue } from "./LessonCard";
+import { CorrectTeacherDialog } from "./CorrectTeacherDialog";
+import { EditLessonDialog, type EditSaved } from "./EditLessonDialog";
+import { cancelReasonText, lessonName } from "./LessonCard";
 import { useLesson, type LessonDetail } from "./useLesson";
+import { teachAnyway } from "./useLessonActions";
+import { ApiError } from "@/lib/api";
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="break-words">{children}</dd>
-    </div>
-  );
-}
-
-// Só http e https viram botão (como o painel da turma).
+// Só http e https viram link (como o painel da turma).
 function safeLink(link: string | null) {
   if (!link) return null;
   try {
@@ -38,209 +34,251 @@ function safeLink(link: string | null) {
   }
 }
 
+// Link do grupo sem o protocolo: "chat.whatsapp.com/…F7kQ".
+const shortLink = (href: string) => {
+  const bare = href.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  return bare.length > 28 ? `${bare.slice(0, bare.indexOf("/") + 1)}…${bare.slice(-4)}` : bare;
+};
+
 function BackLink() {
   const { t } = useTranslation();
+  const { search } = useLocation();
   return (
-    <Link
-      to="/agenda"
-      className="inline-flex min-h-11 items-center self-start text-sm underline"
-    >
+    <Link to={{ pathname: "/agenda", search }} className="inline-flex min-h-11 items-center self-start text-sm underline">
       {t("agenda.panel.back")}
     </Link>
   );
 }
 
-function Panel({
-  lesson,
-  onChanged,
-}: {
-  lesson: LessonDetail;
-  onChanged: () => void;
-}) {
-  const { t } = useTranslation();
-  const [dialog, setDialog] = useState<"edit" | "cancel">();
-  const group = safeLink(lesson.groupLink);
-  const cancelled = lesson.status === "CANCELLED";
-  const { permissions } = usePermissions();
-  const canNotify = !!permissions && permissions.ANNOUNCEMENTS !== "NONE" && !!lesson.class;
-  // RF-COM-02: abre o comunicado já preenchido (aula cancelada ou aviso geral), com a turma, a data e o horário.
-  const noticeLink = `/comunicados/novo?${new URLSearchParams({ classId: lesson.class?.id ?? "", type: cancelled ? "CANCELED_CLASS" : "GENERAL", date: lesson.date, time: lesson.startsAt })}`;
-  const color = `hsl(${modalityHue(lesson.modality.id)} 60% 45%)`;
+// Bloco plano do canvas: título pequeno e conteúdo.
+function Block({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-4">
-      <BackLink />
-      <header className="flex flex-wrap items-center gap-3">
-        <h1 className="min-w-0 break-words text-2xl font-semibold">
-          {lessonName(lesson)}
-        </h1>
-        {!lesson.class && (
-          <span className="rounded border px-1.5 text-sm font-medium">
-            {t("agenda.adhoc")}
-          </span>
-        )}
-        <span className="rounded-full border px-2 py-0.5 text-sm">
-          {t(`agenda.panel.statuses.${lesson.status}`)}
-        </span>
-        {lesson.substitute && (
-          <span className="rounded bg-secondary px-1.5 text-sm font-medium text-secondary-foreground">
-            {t("agenda.substitute")}
-          </span>
-        )}
-      </header>
-      {cancelled && cancelReasonText(lesson, t) && (
-        <p role="status" className="text-sm">
-          <span className="font-medium">{t("agenda.panel.reason")}</span>{" "}
-          {cancelReasonText(lesson, t)}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {canNotify ? (
-          <Button variant="outline" className="min-h-11" asChild>
-            <Link to={noticeLink}>{t("agenda.panel.notify")}</Link>
-          </Button>
-        ) : (
-          <Button variant="outline" className="min-h-11" disabled>
-            {t("agenda.panel.notify")}
-          </Button>
-        )}
-        {lesson.canEdit && (
-          <Button
-            variant="outline"
-            className="min-h-11"
-            onClick={() => setDialog("edit")}
-          >
-            {t("agenda.panel.edit")}
-          </Button>
-        )}
-        {lesson.canCancel && (
-          <Button
-            variant="outline"
-            className="min-h-11"
-            onClick={() => setDialog("cancel")}
-          >
-            {t("agenda.panel.cancel")}
-          </Button>
-        )}
-        {lesson.canViewClass && lesson.class && (
-          <Button variant="outline" className="min-h-11" asChild>
-            <Link to={`/turmas/${lesson.class!.id}`}>
-              {t("agenda.panel.viewClass")}
-            </Link>
-          </Button>
-        )}
-      </div>
-      {cancelled && (
-        <Card heading="h2" title={t("agenda.panel.noticeTitle")}>
-          <p className="break-words">
-            {t("agenda.panel.noticeText", {
-              name: lessonName(lesson),
-              date: br(lesson.date),
-              from: lesson.startsAt,
-              to: lesson.endsAt,
-              reason: cancelReasonText(lesson, t) ?? "",
-            })}
-          </p>
-        </Card>
-      )}
-      <Card heading="h2" title={t("agenda.panel.about")}>
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={t("agenda.panel.when")}>
-            {t("agenda.panel.whenLine", {
-              date: br(lesson.date),
-              from: lesson.startsAt,
-              to: lesson.endsAt,
-            })}
-          </Field>
-          <Field label={t("agenda.panel.unit")}>{lesson.unit.name}</Field>
-          <Field label={t("agenda.filters.modality")}>
-            <span className="flex items-center gap-1">
-              <span
-                aria-hidden="true"
-                className="inline-block size-2 shrink-0 rounded-full"
-                style={{ backgroundColor: color }}
-              />
-              {lesson.modality.name}
-            </span>
-          </Field>
-          <Field label={t("agenda.filters.teacher")}>
-            {lesson.teacher.name}
-          </Field>
-          {lesson.substitute && lesson.head && (
-            <Field label={t("agenda.panel.head")}>{lesson.head.name}</Field>
-          )}
-          {!lesson.class && (
-            <Field label={t("agenda.panel.visibility")}>
-              {lesson.visibilityClass?.name ?? t("agenda.panel.visibilityAll")}
-            </Field>
-          )}
-        </dl>
-      </Card>
-      {lesson.class && (
-        <>
-          <Card heading="h2" title={t("agenda.panel.numbers")}>
-            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label={t("agenda.panel.students")}>
-                {lesson.activeStudents}
-              </Field>
-              <Field label={t("agenda.panel.trials")}>
-                {lesson.trialClasses}
-              </Field>
-            </dl>
-          </Card>
-          <Card heading="h2" title={t("students.simple.title")}>
-            <StudentSimpleList lessonId={lesson.id} />
-          </Card>
-          <Card heading="h2" title={t("agenda.panel.group")}>
-            {group ? (
-              <Button variant="outline" className="min-h-11" asChild>
-                <a href={group} target="_blank" rel="noopener noreferrer">
-                  {t("agenda.panel.openGroup")}
-                </a>
-              </Button>
-            ) : (
-              <p>{t("agenda.panel.noGroup")}</p>
-            )}
-          </Card>
-        </>
-      )}
-      <EditLessonDialog
-        lesson={dialog === "edit" ? lesson : null}
-        onClose={() => setDialog(undefined)}
-        onSaved={onChanged}
-      />
-      <CancelLessonDialog
-        lesson={dialog === "cancel" ? lesson : null}
-        onClose={() => setDialog(undefined)}
-        onSaved={onChanged}
-      />
-    </div>
+    <section className="flex flex-col gap-1">
+      <h3 className="text-xs font-semibold text-muted-foreground">{label}</h3>
+      <div className="break-words">{children}</div>
+    </section>
   );
 }
 
-function Content() {
+// Gaveta da aula sobre a agenda: fechar volta a /agenda na mesma semana (D3). `hidden`: a janela (editar, corrigir, cancelar, avisar) abre sozinha, sem gaveta por baixo (RNF-59, issue 801).
+function DrawerShell({ hidden, title, subtitle, footer, children }: { hidden?: boolean; title?: string; subtitle?: ReactNode; footer?: ReactNode; children: ReactNode }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  if (hidden) return null;
+  return (
+    <Drawer scrim="canvas" open onOpenChange={(open) => !open && void navigate({ pathname: "/agenda", search })} title={title ?? t("agenda.panel.eyebrow")} subtitle={subtitle} footer={footer}>
+      {children}
+    </Drawer>
+  );
+}
+
+// A aula avulsa (sem turma) avisa a turma de visibilidade ou, sem ela, a unidade, com o tipo "Aula avulsa" (RN-COM-04, issue 655).
+const targetOf = (lesson: LessonDetail): LessonNotice["target"] => {
+  const klass = lesson.class ?? lesson.visibilityClass;
+  return klass ? { kind: "CLASS", classId: klass.id, name: klass.name, hasGroup: !!lesson.groupLink } : { kind: "UNIT", unitId: lesson.unit.id, name: lesson.unit.name };
+};
+const noticeOf = (lesson: LessonDetail, over: Partial<LessonNotice> = {}): LessonNotice => ({
+  target: targetOf(lesson),
+  date: lesson.date,
+  time: lesson.startsAt,
+  cancelled: lesson.status === "CANCELLED",
+  type: lesson.status === "CANCELLED" ? "CANCELED_CLASS" : lesson.class ? "GENERAL" : "EXTRA_CLASS",
+  ...over,
+});
+
+function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDetail; noticeOpen: boolean; onChanged: () => void; onNotice: (n: LessonNotice) => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const saved = (key: string) => () => {
+    toast.success(t(key));
+    onChanged();
+  };
+  const { search } = useLocation();
+  const [dialog, setDialog] = useState<"edit" | "correct" | "cancel">();
+  const [teaching, setTeaching] = useState(false);
+  // RN-AGE-09: a aula cancelada pelo feriado volta a Agendada; o servidor tira a turma do aviso ainda não enviado.
+  async function teach() {
+    setTeaching(true);
+    try {
+      await teachAnyway(lesson.id);
+      saved("agenda.panel.teachAnywayDone")();
+    } catch (e) {
+      toast.error(t(`agenda.panel.teachAnywayErrors.${e instanceof ApiError && [403, 409].includes(e.status) ? e.status : "generic"}`));
+    } finally {
+      setTeaching(false);
+    }
+  }
+  const group = safeLink(lesson.groupLink);
+  const cancelled = lesson.status === "CANCELLED";
+  const completed = lesson.status === "COMPLETED";
+  const { permissions } = usePermissions();
+  const { state } = useSession();
+  const role = state.status === "ready" ? state.session.links.find((l) => l.id === state.session.activeLinkId)?.role : undefined;
+  const teacherRecord = role === "TEACHER" && !!permissions ? permissions.STUDENT_RECORD !== "NONE" : undefined;
+  const canNotify = !!permissions && permissions.ANNOUNCEMENTS !== "NONE";
+  const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
+  const reason = cancelled ? cancelReasonText(lesson, t) : null;
+  // Até 640 px: Avisar turma e Ver turma na primeira linha, Editar e Cancelar aula na segunda (D8); depois, uma linha só.
+  const footer = (
+    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+      <Button variant="whatsapp" className="order-1 h-11 w-full sm:w-auto" disabled={!canNotify} onClick={() => onNotice(noticeOf(lesson))}>
+        <MessageCircle aria-hidden="true" />
+        {t("agenda.panel.notify")}
+      </Button>
+      {lesson.canEdit && (
+        <Button variant="secondary" className="order-3 h-11 w-full sm:order-2 sm:w-auto" onClick={() => setDialog(completed ? "correct" : "edit")} aria-label={completed ? undefined : t("agenda.panel.editLabel")}>
+          {t(completed ? "agenda.panel.correct" : "agenda.panel.edit")}
+        </Button>
+      )}
+      {lesson.canViewClass && lesson.class && (
+        <Button variant="secondary" className="order-2 h-11 w-full sm:order-3 sm:w-auto" asChild>
+          <Link to={`/turmas/${lesson.class.id}`}>{t("agenda.panel.viewClass")}</Link>
+        </Button>
+      )}
+      {lesson.canTeachAnyway && (
+        <Button variant="secondary" className="order-4 h-11 w-full sm:ml-auto sm:w-auto" loading={teaching} onClick={() => void teach()}>
+          {t("agenda.panel.teachAnyway")}
+        </Button>
+      )}
+      {lesson.canCancel && (
+        <Button variant="danger" className="order-4 h-11 w-full sm:ml-auto sm:w-auto" onClick={() => setDialog("cancel")} aria-label={t("agenda.panel.cancelLabel")}>
+          {t("agenda.panel.cancel")}
+        </Button>
+      )}
+    </div>
+  );
+  return (
+    <>
+      <DrawerShell
+        hidden={!!dialog || noticeOpen}
+        title={lessonName(lesson)}
+        footer={footer}
+        subtitle={
+          <>
+            <div className="flex flex-wrap gap-2">
+              <ModalityDot name={lesson.modality.name} />
+              {!lesson.class && <Badge tone="neutral">{t("agenda.adhoc")}</Badge>}
+              {lesson.substitute && <Badge tone="info">{t("agenda.substitute")}</Badge>}
+              <StatusBadge status={lesson.status} label={t(`agenda.panel.statuses.${lesson.status}`)} />
+            </div>
+            <p className="break-words text-sm text-muted-foreground">
+              {t("agenda.panel.whenLine", { day, date: br(lesson.date), from: hourLabel(lesson.startsAt), to: hourLabel(lesson.endsAt), unit: lesson.unit.name })}
+            </p>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-5">
+          {reason && (
+            <Banner tone="ok">
+              <span className="font-medium">{t("agenda.panel.reason")}</span> {reason}
+            </Banner>
+          )}
+          <Block label={t("agenda.panel.teacher")}>
+            <span className="flex flex-wrap items-center gap-2">
+              <PersonAvatar name={lesson.teacher.name} size="sm" />
+              {lesson.teacher.name}
+              {lesson.substitute && <Badge tone="info">{t("agenda.substitute")}</Badge>}
+            </span>
+          </Block>
+          {lesson.substitute && lesson.head && <Block label={t("agenda.panel.head")}>{lesson.head.name}</Block>}
+          {!lesson.class && <Block label={t("agenda.panel.visibility")}>{lesson.visibilityClass?.name ?? t("agenda.panel.visibilityAll")}</Block>}
+          {!lesson.class && <Block label={t("agenda.panel.createdBy")}>{lesson.createdBy?.name ?? t("format.system")}</Block>}
+          {lesson.class && (
+            <>
+              <Block label={t("agenda.panel.students")}>{t("agenda.panel.activeCount", { count: lesson.activeStudents })}</Block>
+              <Block label={t("agenda.panel.trials")}>{lesson.trialClasses > 0 ? t("agenda.panel.trialsCount", { count: lesson.trialClasses }) : t("agenda.panel.trialsNone")}</Block>
+              <Block label={t("agenda.panel.group")}>
+                {group ? (
+                  <a href={group} target="_blank" rel="noopener noreferrer" className="underline">
+                    {shortLink(group)}
+                  </a>
+                ) : (
+                  t("agenda.panel.noGroup")
+                )}
+              </Block>
+            </>
+          )}
+          {cancelled && (
+            <Block label={t("agenda.panel.noticeTitle")}>
+              {t("agenda.panel.noticeText", { name: lessonName(lesson), date: br(lesson.date), from: lesson.startsAt, to: lesson.endsAt, reason: reason ?? "" })}
+            </Block>
+          )}
+          {lesson.class && (
+            <section className="flex flex-col gap-2">
+              <h3 className="text-base font-semibold">{t("students.simple.title")}</h3>
+              <StudentSimpleList
+                lessonId={lesson.id}
+                recordHref={teacherRecord ? (sid) => ({ pathname: `/agenda/aulas/${lesson.id}/alunos/${sid}`, search }) : undefined}
+                noRecordNotice={teacherRecord === false}
+              />
+            </section>
+          )}
+        </div>
+      </DrawerShell>
+      <EditLessonDialog lesson={dialog === "edit" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={(info: EditSaved) => {
+          saved("agenda.edit.saved")();
+          // R10: "Avisar a turma" abre o comunicado pronto depois de salvar.
+          if (info.notify && lesson.class) onNotice(noticeOf(lesson, { cancelled: false, date: info.date, time: info.startsAt, type: info.teacherChanged ? "TEACHER_CHANGE" : info.timeChanged ? "SCHEDULE_CHANGE" : "GENERAL" }));
+        }}
+      />
+      <CorrectTeacherDialog lesson={dialog === "correct" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={saved("agenda.correct.saved")} />
+      <CancelLessonDialog lesson={dialog === "cancel" ? lesson : null} onClose={() => setDialog(undefined)} onSaved={saved("agenda.cancel.saved")} />
+    </>
+  );
+}
+
+function Body({ noticeOpen, onNotice }: { noticeOpen: boolean; onNotice: (n: LessonNotice) => void }) {
   const { t } = useTranslation();
   const { id = "" } = useParams();
   const api = useLesson(id);
-  if (api.status === "loading") return <LoadingState />;
-  if (api.status === "forbidden") return <ForbiddenState />;
-  if (api.status === "notFound") {
+  // Ao recarregar depois de salvar, a gaveta fica com a aula anterior: se ela sumisse, uma janela aberta por cima (Avisar turma) perderia o foco.
+  const [kept, setKept] = useState<LessonDetail>();
+  if (api.lesson && api.lesson !== kept) setKept(api.lesson);
+  const shown = api.lesson ?? (api.status === "loading" && kept?.id === id ? kept : undefined);
+  if (api.status === "loading" && !shown) {
     return (
-      <EmptyState
-        title={t("agenda.panel.notFoundTitle")}
-        text={t("agenda.panel.notFoundText")}
-        action={<BackLink />}
-      />
+      <DrawerShell>
+        <LoadingState />
+      </DrawerShell>
     );
   }
-  if (!api.lesson) return <ErrorState onRetry={api.retry} />;
-  return <Panel lesson={api.lesson} onChanged={api.retry} />;
+  if (api.status === "forbidden") {
+    return (
+      <DrawerShell>
+        <ForbiddenState />
+      </DrawerShell>
+    );
+  }
+  if (api.status === "notFound") {
+    return (
+      <DrawerShell>
+        <EmptyState title={t("agenda.panel.notFoundTitle")} text={t("agenda.panel.notFoundText")} action={<BackLink />} />
+      </DrawerShell>
+    );
+  }
+  if (!shown) {
+    return (
+      <DrawerShell>
+        <ErrorState onRetry={api.retry} />
+      </DrawerShell>
+    );
+  }
+  return <Panel lesson={shown} noticeOpen={noticeOpen} onChanged={api.retry} onNotice={onNotice} />;
 }
 
-// RF-AGE-02: painel da aula; a barreira de dados é o servidor.
-export function LessonPanelPage() {
+// O aviso fica fora do painel: recarregar a aula desmonta o painel, e a janela precisa continuar aberta.
+function Content() {
+  const [notice, setNotice] = useState<LessonNotice | null>(null);
   return (
-    <ManagementLayout activeId="agenda">
-      <Content />
-    </ManagementLayout>
+    <>
+      <Body noticeOpen={!!notice} onNotice={setNotice} />
+      <AnnounceLessonDialog notice={notice} onClose={() => setNotice(null)} />
+    </>
   );
+}
+
+// RF-AGE-02: painel da aula em gaveta sobre a agenda (a página-base vem da rota-pai); a barreira de dados é o servidor.
+export function LessonPanelPage() {
+  return <Content />;
 }

@@ -1,4 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./support/msw";
+
+const MENOR = "00000000-0000-0000-0000-000000000702";
+const MENOR_ROW = {
+  id: MENOR, name: "Aluno Menor Fictício", photoUrl: null, birthDate: "2014-05-02", age: 12, minor: true, ageRange: null,
+  registeredUnit: { id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro" }, createdAt: "2026-01-10T12:00:00Z",
+  seals: [], status: "ACTIVE", financialStatus: "CURRENT", modalities: [],
+};
 
 async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -10,8 +18,8 @@ test("@critical Coordenador filtra a lista de alunos", async ({ page }) => {
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Menu principal" });
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await nav.getByText("Pessoas", { exact: true }).click();
   await expect(nav.getByRole("link", { name: "Alunos" })).toBeVisible();
   await open(page, "/alunos"); // o link recarrega a página e a sessão simulada se perderia
@@ -24,43 +32,189 @@ test("@critical Coordenador filtra a lista de alunos", async ({ page }) => {
   await expect(page.getByText("Aluno Adulto Fictício")).toHaveCount(0);
 });
 
-// RF-ALU-02: o Coordenador filtra a lista pelo selo "Cadastro incompleto" e vê só o aluno esperado, com a etiqueta.
+// RF-ALU-02: o Coordenador filtra a lista pelo selo "Cadastro Incompleto" e vê só o aluno esperado, com a etiqueta.
 test("@critical Coordenador filtra alunos por selo", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/alunos");
   await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
 
-  await page.getByRole("combobox", { name: "Selo" }).selectOption({ label: "Cadastro incompleto" });
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  await page.getByRole("group", { name: "Selos" }).getByRole("checkbox", { name: "Cadastro Incompleto" }).click();
+  await page.keyboard.press("Escape");
   await expect(page.getByText("Aluno Menor Fictício")).toHaveCount(0);
   await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
-  await expect(page.getByText("Cadastro incompleto", { exact: true }).and(page.locator("span"))).toBeVisible();
+  await expect(page.getByRole("table").getByText("Cadastro Incompleto", { exact: true })).toBeVisible();
 });
 
-// RF-ALU-03: o Coordenador abre a ficha em painel, vê o cabeçalho e o Resumo, vai para Responsáveis e fecha.
-test("@critical Coordenador abre a ficha do aluno", async ({ page }) => {
+// RF-ALU-03 e RNF-59 (issue 788): a ficha abre como tela na moldura, com trilha; a trilha volta à lista na mesma página e filtro.
+test("@critical Coordenador abre a ficha do aluno", async ({ page, msw }) => {
+  // Página 2 de um filtro com mais de 25 alunos: a linha é um aluno do MSW.
+  await msw.override({ method: "get", path: "/students", status: 200, body: { items: [MENOR_ROW], page: 2, size: 25, total: 30 } });
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/alunos?pagina=2&status=ACTIVE");
+  await page.getByRole("link", { name: "Abrir a Ficha de Aluno Menor Fictício" }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/alunos/${MENOR}[?]pagina=2&status=ACTIVE$`));
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const trail = page.getByRole("navigation", { name: "Você Está em" });
+  await expect(trail).toContainText("Pessoas");
+  await expect(trail.getByText("Aluno Menor Fictício")).toHaveAttribute("aria-current", "page");
+
+  await main.getByRole("tab", { name: "Responsáveis" }).click();
+  await expect(main.getByText("Responsável Um Fictício")).toBeVisible();
+  await expect(main.getByRole("button", { name: "Vincular Responsável" })).toBeVisible();
+  await expect(page).toHaveURL(/aba=responsaveis/);
+
+  await trail.getByRole("link", { name: "Alunos" }).click();
+  await expect(page).toHaveURL(/\/alunos[?]pagina=2&status=ACTIVE$/);
+  await expect(page.getByRole("heading", { name: "Alunos", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abrir a Ficha de Aluno Menor Fictício" })).toBeVisible();
+});
+
+// RF-ALU-04 e RNF-59 (issue 788): Editar dados pessoais é tela com trilha até a ficha e rodapé fixo; Cancelar volta à ficha.
+test("Coordenador edita os dados pessoais em tela e cancela de volta à ficha", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, `/alunos/${MENOR}?q=menor`);
+  await page.getByRole("button", { name: "Editar Dados Pessoais" }).click();
+  await expect(page).toHaveURL(new RegExp(`/alunos/${MENOR}/editar[?]q=menor$`));
+  await expect(page.getByRole("heading", { name: "Editar Dados Pessoais", level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const trail = page.getByRole("navigation", { name: "Você Está em" });
+  await expect(trail.getByRole("link", { name: "Aluno Menor Fictício" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Salvar" })).toBeInViewport();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page).toHaveURL(new RegExp(`/alunos/${MENOR}[?]q=menor$`));
+  await expect(page.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
+});
+
+// Issue 788 (CA10, CA12): a 360 px ficha e edição não rolam para os lados e a seta da barra volta ao trecho anterior da trilha.
+test("Ficha e edição a 360 px: sem rolagem lateral e seta de voltar pela trilha", async ({ page }) => {
+  await loginAna(page);
+  await open(page, `/alunos/${MENOR}?pagina=2`);
+  await expect(page.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
+  expect(await noOverflow(page)).toBe(true);
+  await page.getByRole("button", { name: "Editar Dados Pessoais" }).click();
+  await expect(page.getByRole("heading", { name: "Editar Dados Pessoais", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Salvar" })).toBeInViewport();
+  expect(await noOverflow(page)).toBe(true);
+  const back = page.getByRole("banner").getByRole("link", { name: "Voltar", exact: true });
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/alunos/${MENOR}[?]pagina=2$`));
+  await expect(page.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/\/alunos[?]pagina=2$/);
+  await expect(page.getByRole("banner").getByRole("link", { name: "Voltar ao Início" })).toHaveAttribute("href", "/");
+});
+
+// #459 CA7: a 360 px a lista de alunos não tem rolagem lateral.
+test("Alunos a 360 px sem rolagem lateral", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/alunos");
-  await page.getByRole("link", { name: "Abrir a ficha de Aluno Menor Fictício" }).click();
+  await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+});
 
-  const panel = page.getByRole("dialog", { name: "Ficha do aluno" });
-  await expect(panel).toBeVisible();
-  await expect(panel.getByText("Aluno Menor Fictício").first()).toBeVisible();
-  await expect(panel.getByRole("heading", { name: "Responsáveis" })).toBeVisible();
-  await expect(page).toHaveURL(/\/alunos\/00000000-0000-0000-0000-000000000702$/);
+async function loginAna(page: Page) {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+}
+const ADULTO = "00000000-0000-0000-0000-000000000701";
+// cenário: matrícula concluída pela API simulada, que gera a mensalidade em aberto do aluno adulto
+const matricular = (page: Page) =>
+  page.evaluate(async (id) => {
+    const r = await fetch(`/api/v1/students/${id}/enrollment/conclude`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602" }],
+        units: [],
+      }),
+    });
+    if (!r.ok) throw new Error(String(r.status));
+  }, ADULTO);
+const noOverflow = (page: Page) => page.evaluate("document.documentElement.scrollWidth <= window.innerWidth");
 
-  await panel.getByRole("tab", { name: "Responsáveis" }).click();
-  await expect(panel.getByText("Responsável Um Fictício")).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Vincular responsável" })).toBeVisible();
+// #461 CA8: a 360 px as janelas Cancelar cobrança e Encerrar modalidade não têm rolagem lateral.
+test("Cancelar cobrança a 360 px sem rolagem lateral", async ({ page }) => {
+  await loginAna(page);
+  await matricular(page);
+  await open(page, "/cobrancas");
+  await page.getByRole("button", { name: /^Abrir cobrança de Aluno Adulto/ }).first().click();
+  await page.getByRole("button", { name: "Cancelar cobrança" }).click();
+  const dialog = page.getByRole("dialog", { name: "Cancelar Cobrança" });
+  await dialog.getByLabel("Motivo *", { exact: true }).selectOption("OTHER");
+  await expect(dialog.getByLabel("Descreva o Motivo")).toBeVisible();
+  expect(await noOverflow(page)).toBe(true);
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
 
-  await panel.getByRole("button", { name: "Fechar" }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(page).toHaveURL(/\/alunos$/);
+test("Encerrar modalidade a 360 px sem rolagem lateral", async ({ page }) => {
+  await loginAna(page);
+  await matricular(page);
+  await open(page, `/alunos/${ADULTO}`);
+  await page.getByRole("tab", { name: "Matrícula" }).click();
+  await page.getByRole("button", { name: "Encerrar" }).first().click();
+  const dialog = page.getByRole("dialog", { name: /^Encerrar / });
+  await dialog.getByLabel("Motivo *", { exact: true }).selectOption("SCHEDULE");
+  await dialog.getByRole("combobox").nth(1).selectOption("cancel");
+  await expect(dialog.getByLabel("Motivo do Cancelamento")).toBeVisible();
+  expect(await noOverflow(page)).toBe(true);
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+// #464 CA6: o estado de erro da lista a 360 px, com o servidor em 500, não rola para os lados.
+test("Erro ao carregar a lista a 360 px sem rolagem lateral", async ({ page, msw }) => {
+  await msw.override({ method: "get", path: "/students", status: 500, body: { code: "INTERNAL", message: "Erro." } });
+  await loginAna(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page, "/alunos");
+  await expect(page.getByRole("button", { name: "Tentar de Novo" })).toBeVisible();
+  expect(await noOverflow(page)).toBe(true);
+});
+
+// RNF-51: os filtros aceitam vários valores no endereço, o botão conta os ativos e Limpar zera tudo; a tabela fica em cartão dentro da moldura, com rodapé fixo.
+test("@critical Coordenador combina faixas etárias no endereço e limpa os filtros", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/alunos");
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Resultados" })).toBeVisible();
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  const faixa = page.getByRole("group", { name: "Faixa Etária" });
+  await faixa.getByRole("checkbox", { name: "Adulto" }).click();
+  await expect(page).toHaveURL(/ageRangeId=[^&,%]+$/);
+  await faixa.getByRole("checkbox", { name: "Infantil" }).click();
+  await expect(page).toHaveURL(/ageRangeId=[^&]+%2C[^&]+/);
+  await expect(page.getByRole("button", { name: "Filtros 1" })).toBeVisible();
+  await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
+  await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
+  await page.getByRole("button", { name: "Limpar Filtros" }).click();
+  await expect(page).not.toHaveURL(/ageRangeId/);
 });

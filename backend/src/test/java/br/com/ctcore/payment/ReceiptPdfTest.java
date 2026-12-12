@@ -37,12 +37,13 @@ class ReceiptPdfTest {
     }
 
     @Test
-    @DisplayName("CA5: mensalidade de adulto traz unidade, CNPJ, endereço, número, pagador com CPF, aluno, referência, valor, taxa, meio, data e hora no fuso, aviso e código")
+    @DisplayName("CA5: mensalidade de adulto traz unidade, CNPJ, endereço, número, pagador com CPF, aluno, referência, valor, meio, data e hora no fuso, sem taxa, aviso e código")
     void adult() throws Exception {
         String t = text(render(data("12345678000190", "Rua das Flores, 10, Centro, São Paulo/SP", "João Conceição", "12345678901", "João Conceição", "Jiu-Jitsu · nov/2026"), png()));
         assertThat(t).contains("Academia Centro", "CNPJ: 12.345.678/0001-90", "Rua das Flores, 10, Centro, São Paulo/SP", "Recibo nº 7",
                 "Pago por: João Conceição · CPF 123.456.789-01", "Aluno: João Conceição", "Referente a: Jiu-Jitsu · nov/2026", "Valor: R$ 150,00",
-                "Taxa repassada: R$ 0,00", "Meio: Pix na chave", "Data e hora: 05/11/2026 às 10:30", ReceiptPdf.NOT_INVOICE, "Código ABCDEFGHJKLMNPQR · ctcore.com.br/recibo/ABCDEFGHJKLMNPQR");
+                "Meio: Pix na Chave", "Data e Hora: 05/11/2026 às 10:30", ReceiptPdf.NOT_INVOICE, "Código ABCDEFGHJKLMNPQR · ctcore.com.br/recibo/ABCDEFGHJKLMNPQR")
+                .doesNotContain("Taxa"); // RN-PAG-05, RN-COB-16 (issue 102): sem linha de taxa
     }
 
     @Test
@@ -53,6 +54,20 @@ class ReceiptPdfTest {
         assertThat(text(ReceiptPdf.render(data(null, null, "Ana Lima", "123", "Pedro Lima", "Kimono"), null, false))).contains("CPF ***").doesNotContain("123");
         assertThat(text(ReceiptPdf.render(data(null, null, "Maria", null, "Maria", "Taxa"), null, false))).doesNotContain("CPF");
         assertThat(ReceiptPdf.maskedCpf("12345678901")).isEqualTo("***.456.789-**");
+    }
+
+    @Test
+    @DisplayName("issue 104, CA10: recibo de estorno parcial traz o número com sufixo, o valor líquido e a observação; o cancelado diz desde quando, no fuso da unidade")
+    void refunded() throws Exception {
+        var a = new ReceiptPdf.Data(null, "Academia Centro", null, null, "America/Sao_Paulo", 153, "ABCDEFGHJKLMNPQR", 10000, 0, "PIX_MP", PAID, "Ana", "Ana", null, "Kimono",
+                "A", "Estorno parcial de R$ 50,00 em 08/12/2026", null);
+        assertThat(text(render(a, null))).contains("Recibo nº 153-A", "Valor: R$ 100,00", "Observação: Estorno parcial de R$ 50,00 em 08/12/2026")
+                .doesNotContain("cancelado");
+        assertThat(a.fullNumber()).isEqualTo("153-A");
+        var canceled = new ReceiptPdf.Data(null, "Academia Centro", null, null, "America/Sao_Paulo", 153, "ABCDEFGHJKLMNPQR", 15000, 0, "CASH", PAID, "Ana", "Ana", null,
+                "Kimono", "", null, OffsetDateTime.parse("2026-12-09T01:30:00Z"));
+        assertThat(text(render(canceled, null))).contains("Recibo nº 153 ", "Recibo cancelado em 08/12/2026").doesNotContain("Observação");
+        assertThat(canceled.fullNumber()).isEqualTo("153");
     }
 
     @Test
@@ -74,5 +89,15 @@ class ReceiptPdfTest {
         assertThat(ReceiptPdf.money(123456)).isEqualTo("R$ 1.234,56");
         var d = new ReceiptPdf.Data(null, "U", null, null, "UTC", 1, "C", 1, 0, "OUTRO", PAID, "A", "A", null, "r");
         assertThat(text(render(d, null))).contains("Meio: OUTRO");
+    }
+
+    @Test
+    @DisplayName("RN-COB-16: os meios online saem em português no recibo")
+    void onlineMethodsInPortuguese() throws Exception {
+        var names = java.util.Map.of("PIX_MP", "Pix", "CREDIT_CARD", "Cartão de Crédito", "DEBIT_CARD", "Cartão de Débito", "BOLETO", "Boleto");
+        for (var m : names.entrySet()) {
+            var d = new ReceiptPdf.Data(null, "U", null, null, "UTC", 1, "C", 1, 0, m.getKey(), PAID, "A", "A", null, "r");
+            assertThat(text(render(d, null))).contains("Meio: " + m.getValue()).doesNotContain(m.getKey());
+        }
     }
 }

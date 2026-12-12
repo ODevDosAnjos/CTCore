@@ -14,13 +14,30 @@ Precisa do Node 24 e do npm. Rode os comandos de dentro de `frontend/`.
 | Testes | `npm test` |
 | Testes com cobertura (falha abaixo de 80% de linhas; 100% em `src/features/{billing,payments,subscription,deactivation}`) | `npm run test:cov` |
 | Ponta a ponta, só `@critical` (Playwright; 1ª vez: `npx playwright install chromium`) | `npm run e2e` |
+| Porta do e2e fora do CI: `E2E_PORT=<porta> npm run e2e`; sem ela, 5200 a 5299 derivada da pasta (no CI, 5173) | `npm run e2e` |
 | Ponta a ponta, suíte completa | `npm run e2e:full` |
+| Teste visual, no container do CI (gera/atualiza as referências com `-- --update-snapshots`) | `npm run test:visual:docker` |
+| Teste visual direto (só vale no container do CI; ver "Teste visual") | `npm run test:visual` |
 | Dependências com falha conhecida (alta ou crítica) | `npm run audit` |
 
 ## Como o projeto funciona
 
 - **Proxy:** em desenvolvimento, `/api` vai para `http://localhost:8080` (o back-end local).
 - **MSW:** em desenvolvimento o MSW liga sozinho; para desligar, `VITE_USE_MSW=false npm run dev`. Nos testes ele sempre liga e rota sem handler falha o teste. Os handlers ficam em `src/mocks/handlers.ts`, com o caminho como está no OpenAPI; `src/mocks/msw.test.ts` confere cada um contra `docs/openapi.yaml`.
+- **Cenários do MSW (#449):** massa de dados fictícia em `src/mocks/cenarios/`, ligada em `npm run dev` e no teste visual; desligada nos testes unitários (`setup.ts`) e no e2e (`VITE_MSW_CENARIOS=false`). Um teste liga com `setScenarios(true)` (o `resetMockSession()` volta ao cenário; `{ termoFamilia: true }` deixa os dois filhos de `familia@` com o termo pendente, "1 de 2"). Datas sempre relativas (`dayShift`).
+
+  | Perfil | Rota / dado | O que o cenário traz | Arquivo / teste |
+  | --- | --- | --- | --- |
+  | `ana@exemplo.com` | Alunos | 13 alunos em situações variadas (ativo, em atraso, ex-aluno, termo pendente, e-mail com problema) | `alunos.ts` / `cenarios-alunos.msw.test.ts` |
+  | `ana@exemplo.com` | Ficha, Responsáveis; Transferir | menor com 2 responsáveis (um financeiro, um com acesso), adulto sem, limite de 2; unidade de destino com turma | `alunos.ts` |
+  | `ana@exemplo.com` | Turmas e painel | 6 turmas (31/30, desativada, sem limite); painel com 4 ou mais alunos | `alunos.ts` |
+  | `ana@exemplo.com` | Cobranças, Em atraso, Em conferência, Recebimentos do dia, Prévia da geração | 21 cobranças em todos os tipos e situações; 5 em atraso com lembrete e bloqueio; comprovantes; recibos por meio e por quem lançou; prévia com "não será cobrado" | `cobrancas.ts` / `cenarios-cobrancas.msw.test.ts` |
+  | `aluno@exemplo.com` | Portal: financeiro, informação, pedidos | 3 abertas de modalidades diferentes (uma vencida), histórico, chave Pix, uso de imagem concedido, um pedido de cada tipo | `portal.ts` / `cenarios-portal.msw.test.ts` |
+  | `familia@exemplo.com` | Portal: financeiro "Toda a família", termo | abertas de dois filhos em unidades diferentes, comprovante para várias | `portal.ts` |
+  | `termo@exemplo.com` | Portal: termo | adulto com termo pendente | `portal.ts` |
+  | `ana@exemplo.com` | Agenda; professores, benefícios, planos, comunicados, usuários, unidades | aula cancelada, substituição, dia sem aula, avulsa; listas cheias | `listas.ts` / `cenarios-listas.msw.test.ts` |
+
+  Estado forçado (só com o MSW ligado): `?estado=erro|carregando|vazio|semPermissao` e, opcional, `&rota=<prefixo da API>` (ex.: `/students?...` vira `&rota=/students`). Teste: `cenarios-estado.msw.test.ts`.
 - **Tema:** claro e escuro, com os tokens como variáveis CSS em `src/index.css`. Sem escolha salva, segue o aparelho; o botão do cabeçalho troca e guarda a escolha neste navegador. Um script em `index.html` aplica o tema antes da pintura.
 - **Textos:** todo texto de tela está em `src/i18n/pt-BR.json` e entra por `useTranslation`. `npm run lint` falha com texto literal em JSX e em `aria-label`, `title`, `placeholder` e `alt`. Fora de produção, chave de tradução inexistente lança erro.
 - **Mensagens de erro:** ficam em `errors.<nome>` com três partes: `aconteceu`, `alterado` e `fazer`.
@@ -74,3 +91,12 @@ test("sino 99+", async ({ page, msw }) => {
 ## Imagem Docker
 
 `docker build -t ctcore-frontend frontend` (Node 24 gera o `dist`; nginx sem root serve em `8080`). `docker run --rm -p 8082:8080 ctcore-frontend`: `/` e rotas do app (ex.: `/qualquer`) devolvem `index.html`, `/assets/*` inexistente e `/api/*` devolvem 404. O CI constrói esta imagem quando a etapa `frontend` roda. Publicação: README da raiz.
+
+## Teste visual
+
+`visual/` guarda o teste que abre as telas de `visual/casos.ts` com os dados do MSW, em 1440 × 1000 e 390 × 844, nos temas claro e escuro, e compara com as imagens de `visual/referencias/` (`toHaveScreenshot`, tolerância de 0,1% dos pixels). Relógio fixo em 29/10/2026 12:00 (America/Sao_Paulo). É uma configuração à parte (`playwright.visual.config.ts`): `e2e` e `e2e:full` não o executam. O CI roda o job `visual` em todo PR que mexe em `frontend/`.
+
+- **Rode no container:** `npm run test:visual:docker` usa a mesma imagem do CI (`mcr.microsoft.com/playwright:v<versão>-noble`). Rodar `npm run test:visual` direto na sua máquina dá fontes e serrilhado diferentes e reprova sem motivo; não é o caminho.
+- **Quando atualizar as referências:** só quando a issue pede a mudança visual. Rode `npm run test:visual:docker -- --update-snapshots`, **olhe cada imagem alterada** (o diff do PR mostra) e commite. Nunca atualize só para o teste passar.
+- **Tela nova:** acrescente um caso em `visual/casos.ts` (`nome`, `rota`, `perfil`); `visual/casos.test.ts` confere a rota.
+- **Capture sempre em pt-BR:** o Chromium completo (`channel: "chromium"`) com `--lang=pt-BR` e `LANG`/`LANGUAGE` no container mostra "dd/mm/aaaa" e "Escolher arquivo"; o headless shell ignora o idioma. `visual/idioma.visual.ts` reprova se o navegador voltar ao inglês, e `scripts/canvas-shot.mjs` (ferramenta de histórico do canvas) usa a mesma configuração.

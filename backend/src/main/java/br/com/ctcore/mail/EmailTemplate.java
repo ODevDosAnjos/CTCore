@@ -18,17 +18,17 @@ public enum EmailTemplate {
     STUDENT_MAJORITY("mail.student-majority", false, false, Kind.ALWAYS),
     /** RF-COB-04: recibo do pagamento no balcão; o primeiro argumento é o link do PDF. */
     PAYMENT_CONFIRMED("mail.payment-confirmed", false, true, Kind.ALWAYS),
-    /** RN-COM-11: cobrança em aberto (descrição, valor, vencimento). */
-    CHARGE_CREATED("mail.charge-created", false, false, Kind.ALWAYS),
+    /** RN-COM-11, RN-COB-21: cobrança em aberto (link "Pagar agora", descrição, valor, vencimento). */
+    CHARGE_CREATED("mail.charge-created", false, true, Kind.ALWAYS),
     /** RN-PLA-04: novo valor do plano (nome do plano, valor). */
     PLAN_RATE_ADJUSTED("mail.plan-rate-adjusted", false, false, Kind.ALWAYS),
-    /** Cobrança da diferença de reajuste (descrição, valor, vencimento). */
-    READJUSTMENT_DIFF("mail.readjustment-diff", false, false, Kind.ALWAYS),
-    /** RN-COB-17: lembretes de cobrança (descrição, valor, vencimento); o aviso de bloqueio leva também os dias que faltam. */
-    REMINDER_BEFORE("mail.reminder-before", false, false, Kind.ALWAYS),
-    REMINDER_DUE("mail.reminder-due", false, false, Kind.ALWAYS),
-    REMINDER_OVERDUE("mail.reminder-overdue", false, false, Kind.ALWAYS),
-    BLOCK_WARNING("mail.block-warning", false, false, Kind.ALWAYS),
+    /** Cobrança da diferença de reajuste (link "Pagar agora", descrição, valor, vencimento). */
+    READJUSTMENT_DIFF("mail.readjustment-diff", false, true, Kind.ALWAYS),
+    /** RN-COB-17, RN-COB-21: lembretes de cobrança (link "Pagar agora", descrição, valor, vencimento); o aviso de bloqueio leva também os dias que faltam. */
+    REMINDER_BEFORE("mail.reminder-before", false, true, Kind.ALWAYS),
+    REMINDER_DUE("mail.reminder-due", false, true, Kind.ALWAYS),
+    REMINDER_OVERDUE("mail.reminder-overdue", false, true, Kind.ALWAYS),
+    BLOCK_WARNING("mail.block-warning", false, true, Kind.ALWAYS),
     /** RN-COM-13: comunicado da academia, o único que o aluno ou responsável desliga (texto). */
     ANNOUNCEMENT("mail.announcement", false, false, Kind.ANNOUNCEMENT),
     /** RN-NOT-02: aviso urgente ao gestor; assunto e texto por tipo (chaves {@code notification.<TIPO>}; a geral é o modelo do registro), via {@code sendText}, sem dado de pessoa. */
@@ -38,13 +38,15 @@ public enum EmailTemplate {
     /** RF-MAT-04: resposta ao pedido do portal; assunto e texto vêm prontos (chaves {@code mail.portal-request.*}), via {@code sendText}. */
     PORTAL_REQUEST("mail.portal-request", false, false, Kind.ALWAYS),
     /** RN-COM-11: comprovante de Pix recusado (referência da cobrança, motivo); texto pronto via {@code sendText}. */
-    PROOF_REFUSED("mail.proof-refused", false, false, Kind.ALWAYS);
+    PROOF_REFUSED("mail.proof-refused", false, false, Kind.ALWAYS),
+    /** RN-COM-11 (issue 885): pagamento online recusado (link "Pagar de novo", valor, meio, referências); sem dado do cartão. */
+    PAYMENT_REFUSED("mail.payment-refused", false, true, Kind.ALWAYS);
 
     public enum Kind { ALWAYS, ANNOUNCEMENT }
 
     final String key;
     final boolean secret;
-    /** The first argument is a link, shown also as a full-width button. */
+    /** The first argument is a link, shown also as a full-width button (label {@code <key>.button}, default {@code mail.button}). */
     final boolean link;
     final Kind kind;
 

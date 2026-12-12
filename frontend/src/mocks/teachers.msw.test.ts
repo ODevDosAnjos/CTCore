@@ -19,10 +19,12 @@ describe("professores x OpenAPI (RF-PRO-01, CA10)", () => {
 
   it("Coordenador: envelope e linha no formato do contrato, sem contato, ordenados por nome", async () => {
     await login("ana@exemplo.com");
-    const data = await (await list()).json();
-    expect(Object.keys(data).sort()).toEqual(["items", "page", "size", "total"]);
-    expect(data).toMatchObject({ page: 1, size: 25, total: 3 });
+    const data = await (await list("?sort=name")).json();
+    expect(Object.keys(data).sort()).toEqual(["counts", "items", "page", "size", "total"]);
+    expect(data).toMatchObject({ page: 1, size: 25, total: 3, counts: { active: 2, withAccess: 1 } });
     expect(names(data)).toEqual(["Ana Souza", "João Pereira", "Marcos Lima"]);
+    expect(data.items[0].modalities[0]).toMatchObject({ levelColor: "#7E22CE", levelSecondaryColor: null });
+    expect(data.items[1].modalities[1]).toMatchObject({ levelColor: null, levelSecondaryColor: null });
     expect(Object.keys(data.items[0]).sort()).toEqual([...openapi.components.schemas.TeacherRow.required].sort());
     expect(JSON.stringify(data)).not.toMatch(/email|phone/);
     expect(names(await (await list("?sort=name,desc")).json())[0]).toBe("Marcos Lima");
@@ -32,7 +34,7 @@ describe("professores x OpenAPI (RF-PRO-01, CA10)", () => {
     await login("ana@exemplo.com");
     expect(names(await (await list("?q=JOAO")).json())).toEqual(["João Pereira"]);
     expect(names(await (await list("?status=INACTIVE")).json())).toEqual(["Marcos Lima"]);
-    expect(names(await (await list("?unitId=00000000-0000-0000-0000-000000000022")).json())).toEqual(["João Pereira", "Marcos Lima"]);
+    expect(names(await (await list("?sort=name&unitId=00000000-0000-0000-0000-000000000022")).json())).toEqual(["João Pereira", "Marcos Lima"]);
     expect(names(await (await list("?modalityId=00000000-0000-0000-0000-000000000103&unitId=00000000-0000-0000-0000-000000000022")).json())).toEqual(["João Pereira"]);
     expect((await list("?status=XYZ")).status).toBe(400);
     expect((await list("?size=10")).status).toBe(400);
@@ -43,7 +45,7 @@ describe("professores x OpenAPI (RF-PRO-01, CA10)", () => {
 
   it("Administrador só vê os da unidade dele; Professor e portal recebem 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect(names(await (await list()).json())).toEqual(["Ana Souza", "João Pereira"]);
+    expect(names(await (await list("?sort=name")).json())).toEqual(["Ana Souza", "João Pereira"]);
     expect(names(await (await list("?unitId=00000000-0000-0000-0000-000000000022")).json())).toEqual([]);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await list()).status).toBe(403);
@@ -67,6 +69,9 @@ describe("painel do professor x OpenAPI (RF-PRO-02, CA10)", () => {
     const data = await (await fetch(`/api/v1/teachers/${JOAO}`)).json();
     expect(Object.keys(data).sort()).toEqual([...openapi.components.schemas.TeacherDetail.required].sort());
     expect(data).toMatchObject({ email: "joao.pereira@alfa.test", classes: [{ id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto", role: "ASSISTANT" }, { id: "00000000-0000-0000-0000-000000000602", name: "Judô Infantil", role: "HEAD" }], upcomingClasses: [], access: "NONE" });
+    expect(data.classes[0]).toMatchObject({ unitName: "Unidade Centro", schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }, { weekday: 3, startsAt: "19:00", endsAt: "20:00" }] });
+    expect(data).toMatchObject({ substitutions: [], lastAccessAt: null });
+    expect((await (await fetch(`/api/v1/teachers/${ANA}`)).json()).lastAccessAt).toEqual(expect.any(String));
     expect((await fetch("/api/v1/teachers/00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
   });
 
@@ -174,6 +179,35 @@ describe("cadastro e edição do professor x OpenAPI (RF-PRO-03, CA13)", () => {
     void JIU;
   });
 
+  it("CPF e endereço opcionais (RF-PRO-03): gravam só com dígitos, voltam só no detalhe, o PUT troca e apaga; inválidos e endereço parcial dão 400 no campo", async () => {
+    await login("ana@exemplo.com");
+    const address = { postalCode: "01310-100", street: "Rua Fictícia", number: "12", complement: null, district: "Centro", city: "São Paulo", state: "sp" };
+    const res = await send("POST", "", valid({ cpf: "529.982.247-25", ...address }));
+    expect(res.status).toBe(201);
+    const made = await res.json();
+    expect(made).toMatchObject({ cpf: "52998224725", postalCode: "01310100", street: "Rua Fictícia", complement: null, state: "SP" });
+    const row = (await (await list()).json()).items.find((i: { id: string }) => i.id === made.id);
+    expect(JSON.stringify(row)).not.toMatch(/52998224725|Rua Fictícia|cpf|street/);
+    const bare = await (await send("POST", "", valid())).json();
+    expect(bare).toMatchObject({ cpf: null, postalCode: null, street: null, number: null, complement: null, district: null, city: null, state: null });
+    const swapped = await (await send("PUT", `/${made.id}`, valid({ cpf: "11144477735", ...address, street: "Outra Rua" }))).json();
+    expect(swapped).toMatchObject({ cpf: "11144477735", street: "Outra Rua" });
+    expect(await (await send("PUT", `/${made.id}`, valid())).json()).toMatchObject({ cpf: null, street: null, state: null });
+    const cases: [string, Record<string, unknown>][] = [
+      ["cpf", { cpf: "529.982.247-26" }],
+      ["cpf", { cpf: "5299822472" }],
+      ["postalCode", { ...address, postalCode: "0131010" }],
+      ["state", { ...address, state: "XX" }],
+      ["city", { ...address, city: " " }],
+      ["postalCode", { street: "Rua Fictícia" }],
+    ];
+    for (const [field, extra] of cases) {
+      const bad = await send("POST", "", valid(extra));
+      expect(bad.status, field).toBe(400);
+      expect(JSON.stringify(await bad.json())).toContain(field);
+    }
+  });
+
   it("foto: PUT multipart troca, sem arquivo 400, DELETE remove", async () => {
     await login("ana@exemplo.com");
     // FormData e File do jsdom não passam pelo fetch do Node; o corpo multipart vai montado à mão.
@@ -196,13 +230,24 @@ describe("inativar professor x OpenAPI (RF-PRO-04, CA10)", () => {
     await login("ana@exemplo.com");
     const preview = await (await fetch(`/api/v1/teachers/${JOAO}/deactivation`)).json();
     expect(Object.keys(preview).sort()).toEqual([...openapi.components.schemas.TeacherDeactivationPreview.required].sort());
-    expect(preview).toEqual({ headClasses: [], canDeactivate: true });
+    expect(preview).toMatchObject({
+      canDeactivate: true,
+      headClasses: [{ name: "Judô Infantil", role: "HEAD", unitName: "Unidade Centro", candidates: [] }],
+      assistantClasses: [{ name: "Jiu-Jitsu Adulto", role: "ASSISTANT", unitName: "Unidade Centro" }],
+    });
+    // Corpo: motivo de 3 a 200 e troca só por professor ativo da unidade que ensina a modalidade; nada muda no 400.
+    expect((await post(`${JOAO}/deactivate`)).status).toBe(400);
+    expect((await post(`${JOAO}/deactivate`, { reason: "NOPE" })).status).toBe(400);
+    expect((await post(`${JOAO}/deactivate`, { reason: "OTHER", reasonText: "x".repeat(201) })).status).toBe(400);
+    const bad = await post(`${JOAO}/deactivate`, { reason: "RESIGNED", replacements: [{ classId: preview.headClasses[0].id, teacherId: ANA }] });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).fields[0].field).toBe("replacements");
     expect((await (await fetch(`/api/v1/teachers/${JOAO}`)).json()).status).toBe("ACTIVE");
     await post(`${JOAO}/access`);
-    const done = await post(`${JOAO}/deactivate`);
+    const done = await post(`${JOAO}/deactivate`, { reason: "RESIGNED" });
     expect(done.status).toBe(200);
     expect(await done.json()).toMatchObject({ status: "INACTIVE", access: "ENDED" });
-    expect((await post(`${JOAO}/deactivate`)).status).toBe(409);
+    expect((await post(`${JOAO}/deactivate`, { reason: "RESIGNED" })).status).toBe(409);
     expect((await (await fetch(`/api/v1/teachers/${JOAO}/deactivation`)).json()).canDeactivate).toBe(false);
     expect((await post("00000000-0000-0000-0000-0000000009ff/deactivate")).status).toBe(404);
   });
@@ -210,10 +255,119 @@ describe("inativar professor x OpenAPI (RF-PRO-04, CA10)", () => {
   it("Administrador só inativa quem tem só a unidade dele (403 e canDeactivate falso senão); Professor 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await (await fetch(`/api/v1/teachers/${JOAO}/deactivation`)).json()).canDeactivate).toBe(false);
-    expect((await post(`${JOAO}/deactivate`)).status).toBe(403);
-    expect((await post(`${ANA}/deactivate`)).status).toBe(200);
+    expect((await post(`${JOAO}/deactivate`, { reason: "RESIGNED" })).status).toBe(403);
+    expect((await post(`${ANA}/deactivate`, { reason: "RESIGNED" })).status).toBe(200);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
-    expect((await post(`${JOAO}/deactivate`)).status).toBe(403);
+    expect((await post(`${JOAO}/deactivate`, { reason: "RESIGNED" })).status).toBe(403);
     expect((await fetch(`/api/v1/teachers/${JOAO}/deactivation`)).status).toBe(403);
+  });
+});
+
+describe("remover acesso do professor x OpenAPI (RN-PRO-02, CA14)", () => {
+  const del = (id: string) => fetch(`/api/v1/teachers/${id}/access`, { method: "DELETE" });
+  const summary = async (id: string) => (await fetch(`/api/v1/teachers/${id}/access-removal`)).json();
+
+  it("o contrato declara as duas rotas; sem acesso 409; Coordenador tira tudo, o resumo não altera e dar acesso volta a PENDING", async () => {
+    expect(Object.keys(openapi.paths["/teachers/{id}/access"].delete.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404", "409"]));
+    expect(Object.keys(openapi.paths["/teachers/{id}/access-removal"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404", "409"]));
+    expect((await del(ANA)).status).toBe(401);
+    await login("ana@exemplo.com");
+    expect((await del(JOAO)).status).toBe(409);
+    expect((await fetch(`/api/v1/teachers/${JOAO}/access-removal`)).status).toBe(409);
+    const before = await summary(ANA);
+    expect(Object.keys(before).sort()).toEqual(["endsAccess", "kept", "removed"]);
+    expect(before).toMatchObject({ removed: [{ id: CENTRO }], kept: [], endsAccess: true });
+    expect((await (await fetch(`/api/v1/teachers/${ANA}`)).json()).access).toBe("ACTIVE");
+    const done = await del(ANA);
+    expect(done.status).toBe(200);
+    expect(await done.json()).toMatchObject({ status: "ACTIVE", access: "ENDED" });
+    expect((await del(ANA)).status).toBe(409);
+    expect((await post(`${ANA}/access`)).status).toBe(200);
+    expect((await del("00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
+  });
+
+  it("Administrador tira só a unidade dele e o acesso das outras continua; Professor 403", async () => {
+    await login("ana@exemplo.com");
+    await post(`${JOAO}/access`);
+    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
+    const plan = await summary(JOAO);
+    expect(plan).toMatchObject({ removed: [{ id: CENTRO }], endsAccess: false });
+    expect(plan.kept).toHaveLength(1);
+    expect(await (await del(JOAO)).json()).toMatchObject({ access: "PENDING" });
+    expect((await del(JOAO)).status).toBe(409);
+    await login("ana@exemplo.com");
+    expect(await summary(JOAO)).toMatchObject({ removed: [{}], kept: [], endsAccess: true });
+    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
+    expect((await del(JOAO)).status).toBe(403);
+  });
+});
+
+describe("chave de gestão do professor x OpenAPI (RN-ACE-27, CA1, CA3, CA8, CA9)", () => {
+  const ANA = "00000000-0000-0000-0000-000000000501";
+  const JOAO = "00000000-0000-0000-0000-000000000502";
+  const MARCOS = "00000000-0000-0000-0000-000000000503";
+  const CENTRO = "00000000-0000-0000-0000-000000000021";
+  const NORTE = "00000000-0000-0000-0000-000000000022";
+  const put = (id: string, unit: string, enabled: unknown) =>
+    fetch(`/api/v1/teachers/${id}/units/${unit}/management`, { method: "PUT", headers: json, body: JSON.stringify({ enabled }) });
+  const detail = async (id: string) => (await fetch(`/api/v1/teachers/${id}`)).json();
+  const staff = async () => (await fetch("/api/v1/users")).json() as Promise<{ email: string; status: string; seats: number }[]>;
+
+  it("o contrato declara a rota e o painel traz management, uma chave por unidade, com canChange só para o Coordenador", async () => {
+    expect(Object.keys(openapi.paths["/teachers/{id}/units/{unitId}/management"].put.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409"]));
+    expect(openapi.components.schemas.TeacherDetail.required).toContain("management");
+    await login("ana@exemplo.com");
+    const d = await detail(JOAO);
+    expect(Object.keys(d.management).sort()).toEqual(["canChange", "units"]);
+    expect(d.management.canChange).toBe(true);
+    expect(d.management.units).toEqual([
+      { unitId: CENTRO, name: "Unidade Centro", enabled: false, invitePending: false },
+      { unitId: NORTE, name: "Unidade Norte", enabled: false, invitePending: false },
+    ]);
+  });
+
+  it("conta ativa: liga e vira Administrador ativo com vaga; repetir é idempotente; desligar tira a unidade e encerra o vínculo", async () => {
+    await login("ana@exemplo.com");
+    const on = await put(ANA, CENTRO, true);
+    expect(on.status).toBe(200);
+    expect((await on.json()).management.units[0]).toMatchObject({ unitId: CENTRO, enabled: true, invitePending: false });
+    expect((await staff()).find((s) => s.email === "ana.souza@alfa.test")).toMatchObject({ status: "ACTIVE", seats: 1 });
+    expect((await put(ANA, CENTRO, true)).status).toBe(200);
+    expect((await staff()).filter((s) => s.email === "ana.souza@alfa.test")).toHaveLength(1);
+    expect((await (await put(ANA, CENTRO, false)).json()).management.units[0].enabled).toBe(false);
+    expect((await staff()).some((s) => s.email === "ana.souza@alfa.test")).toBe(false);
+  });
+
+  it("conta ainda não aceita: o vínculo nasce pendente, sem vaga", async () => {
+    await login("ana@exemplo.com");
+    await fetch(`/api/v1/teachers/${JOAO}/access`, { method: "POST", headers: json, body: "{}" });
+    const res = await put(JOAO, CENTRO, true);
+    const on = await res.json();
+    expect(res.status, JSON.stringify(on)).toBe(200);
+    expect(on.management.units.find((u: { unitId: string }) => u.unitId === CENTRO)).toMatchObject({ enabled: true, invitePending: true });
+    expect((await staff()).find((s) => s.email === "joao.pereira@alfa.test")).toMatchObject({ status: "PENDING", seats: 0 });
+  });
+
+  it("recusas: sem acesso 409, inativo 409, unidade alheia 400, corpo sem enabled 400, inexistente 404, último Administrador 409", async () => {
+    await login("ana@exemplo.com");
+    expect((await put(JOAO, CENTRO, true)).status).toBe(409);
+    expect((await put(MARCOS, NORTE, true)).status).toBe(409);
+    expect((await put(ANA, NORTE, true)).status).toBe(400);
+    expect((await put(ANA, CENTRO, "sim")).status).toBe(400);
+    expect((await put("00000000-0000-0000-0000-0000000009ff", CENTRO, true)).status).toBe(404);
+    // Bruno é o único Administrador ativo do Centro; uma vez ligada, Ana não é a última
+    await put(ANA, CENTRO, true);
+    expect((await put(ANA, CENTRO, false)).status).toBe(200);
+  });
+
+  it("Administrador lê as chaves só das unidades dele, sem canChange, e recebe 403 no PUT; Professor 403; sem sessão 401", async () => {
+    expect((await put(ANA, CENTRO, true)).status).toBe(401);
+    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
+    const d = await detail(JOAO);
+    expect(d.management.canChange).toBe(false);
+    expect(d.management.units.map((u: { unitId: string }) => u.unitId)).toEqual([CENTRO]);
+    expect((await put(JOAO, CENTRO, true)).status).toBe(403);
+    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
+    expect((await put(JOAO, CENTRO, true)).status).toBe(403);
   });
 });

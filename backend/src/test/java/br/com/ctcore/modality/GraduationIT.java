@@ -106,6 +106,28 @@ class GraduationIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("#633 CA7: catalogLevels traz o padrão em ordem, sem id, para Coordenador e Administrador; vazio no Judô; editar a organização não muda o padrão")
+    void catalogLevels() throws Exception {
+        var t = tenant();
+        var coordinator = member(t, Role.COORDINATOR);
+        UUID bjj = id("Jiu-Jitsu");
+        activate(coordinator, "Jiu-Jitsu");
+        activate(coordinator, "Judô");
+        List<String> expected = adminJdbc().queryForList("select name from modality_default_level where modality_id = ? order by position", String.class, bjj);
+        assertThat(expected).hasSize(19);
+        for (var who : List.of(coordinator, member(t, Role.ADMINISTRATOR))) {
+            var catalog = body(send(get(bjj), who)).get("catalogLevels");
+            assertThat(catalog.findValuesAsText("name")).containsExactlyElementsOf(expected);
+            catalog.forEach(n -> assertThat(n.has("id")).isFalse());
+            assertThat(catalog.get(0).has("maxDegree")).isTrue();
+            assertThat(body(send(get(id("Judô")), who)).get("catalogLevels")).isEmpty();
+        }
+        var saved = body(send(put(bjj, update(true, false, level("Única"))), coordinator));
+        assertThat(saved.get("catalogLevels").findValuesAsText("name")).containsExactlyElementsOf(expected);
+        assertThat(body(send(get(bjj), coordinator)).get("catalogLevels").findValuesAsText("name")).containsExactlyElementsOf(expected);
+    }
+
+    @Test
     @DisplayName("CA3: mudar o padrão depois não altera a cópia da organização")
     void copyIsIndependent() throws Exception {
         var t = tenant();

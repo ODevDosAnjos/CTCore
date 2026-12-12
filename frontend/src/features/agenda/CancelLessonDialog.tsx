@@ -1,16 +1,21 @@
-import { useState } from "react";
+import { useFormErrors } from "@/components/fields/useFormErrors";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { EMPTY_REASON, reasonValid } from "@/features/reasons/reasons";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { Text } from "@/features/units/Text";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError } from "@/lib/api";
+import { br, weekday } from "./agendaDates";
+import { LessonSummaryCard } from "./LessonSummaryCard";
 import type { LessonDetail } from "./useLesson";
 import { lessonName } from "./LessonCard";
 import { cancelLesson, type CancelCode } from "./useLessonActions";
 
-const CODES: CancelCode[] = ["TEACHER_UNAVAILABLE", "HOLIDAY", "ACADEMY_EVENT", "OTHER"];
 
-// RF-AGE-03: cancelar com motivo e canais do comunicado (o envio é da Sprint 09; o texto pronto aparece no painel). O servidor reconfere.
+// RF-AGE-03: cancelar com motivo e canais do comunicado. Cancelar não envia comunicado (RN-AGE-05); o aviso sai por "Avisar turma". O servidor reconfere.
 export function CancelLessonDialog({ lesson, onClose, onSaved }: { lesson: LessonDetail | null; onClose: () => void; onSaved: () => void }) {
   if (!lesson) return null;
   return <Body key={lesson.id} lesson={lesson} onClose={onClose} onSaved={onSaved} />;
@@ -18,29 +23,41 @@ export function CancelLessonDialog({ lesson, onClose, onSaved }: { lesson: Lesso
 
 function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
-  const [reason, setReason] = useState<CancelCode | "">("");
-  const [text, setText] = useState("");
+  const formId = useId();
+  const [reason, setReason] = useState(EMPTY_REASON);
   const [email, setEmail] = useState(false);
   const [whatsapp, setWhatsapp] = useState(false);
-  const [trial, setTrial] = useState<"REBOOK" | "CANCEL_TRIALS" | "">("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const hasGroup = !!lesson.groupLink;
+  const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
+  const summary = [
+    t("agenda.cancel.summary", { name: lessonName(lesson), day, date: br(lesson.date), from: lesson.startsAt, to: lesson.endsAt, teacher: lesson.teacher.name }),
+    ...(lesson.class ? [t("agenda.cancel.students", { count: lesson.activeStudents })] : []),
+  ].join(" · ");
+
+  function validate(): Record<string, string> {
+    const found: Record<string, string> = {};
+    if (!reason.code) found.reason = t("agenda.cancel.reasonRequired");
+    if (reason.code && !reasonValid(reason)) found.reasonText = t("reasons.textError");
+    return found;
+  }
+
+  // Erro de campo só depois de tentar enviar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
+  const form = useFormErrors(validate);
+  const errors: Record<string, string> = { ...serverErrors, ...form.visible };
 
   async function submit() {
-    const found: Record<string, string> = {};
-    if (!reason) found.reason = t("agenda.cancel.reasonRequired");
-    if (reason === "OTHER" && !text.trim()) found.reasonText = t("agenda.cancel.textRequired");
-    if (lesson.trialClasses > 0 && !trial) found.trialDecision = t("agenda.cancel.trialRequired");
-    setErrors(found);
-    if (Object.keys(found).length || !reason) return;
+    setErrors({});
+    const invalid = form.touchAll();
+    if (invalid || !reasonValid(reason)) return;
     setBusy(true);
     try {
+      // D4: a decisão das experimentais entra com a Sprint 18; hoje trialClasses vale 0.
       await cancelLesson(lesson.id, {
-        reason,
-        ...(reason === "OTHER" ? { reasonText: text.trim() } : {}),
+        reason: reason.code as CancelCode,
+        ...(reason.code === "OTHER" ? { reasonText: reason.text.trim() } : {}),
         channels: [...(email ? (["EMAIL"] as const) : []), ...(whatsapp && hasGroup ? (["WHATSAPP"] as const) : [])],
-        ...(trial ? { trialDecision: trial } : {}),
       });
       onClose();
       onSaved();
@@ -54,79 +71,49 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     }
   }
 
-
   return (
-    <Modal open onOpenChange={(o) => !o && !busy && onClose()} title={t("agenda.cancel.title")}>
+    <Modal
+      open
+      size="md"
+      fullOnMobile
+      onOpenChange={(o) => !o && !busy && onClose()}
+      title={t("agenda.cancel.title")}
+      footer={
+        <>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose} disabled={busy}>
+            {t("agenda.cancel.keep")}
+          </Button>
+          <Button type="submit" form={formId} variant="danger" className="min-h-11" loading={busy} aria-label={t("agenda.cancel.confirmLabel")}>
+            {busy ? t("agenda.cancel.sending") : t("agenda.cancel.confirm")}
+          </Button>
+        </>
+      }
+    >
       <form
+        id={formId}
         noValidate
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         aria-busy={busy}
         onSubmit={(e) => {
           e.preventDefault();
           if (!busy) void submit();
         }}
       >
-        <p className="text-sm">{t("agenda.cancel.intro", { name: lessonName(lesson) })}</p>
-        <fieldset>
-          <legend className="text-sm font-medium">{t("agenda.cancel.reason")}</legend>
-          {CODES.map((c) => (
-            <label key={c} className="flex min-h-11 items-center gap-2">
-              <input type="radio" name="reason" checked={reason === c} onChange={() => setReason(c)} />
-              {t(`agenda.cancelReasons.${c}`)}
-            </label>
-          ))}
-          <Err text={errors.reason} />
-        </fieldset>
-        {reason === "OTHER" && <Text label={t("agenda.cancel.text")} value={text} onChange={setText} error={errors.reasonText} maxLength={200} autoComplete="off" />}
-        <fieldset>
-          <legend className="text-sm font-medium">{t("agenda.cancel.channels")}</legend>
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" checked disabled readOnly />
-            {t("agenda.cancel.portal")}
-          </label>
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} />
-            {t("agenda.cancel.email")}
-          </label>
-          {hasGroup && (
-            <label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} />
-              {t("agenda.cancel.whatsapp")}
-            </label>
-          )}
+        <LessonSummaryCard label={t("agenda.cancel.cardLabel")} text={summary} />
+        {lesson.trialClasses > 0 && <Banner tone="warn">{t("agenda.cancel.trials", { count: lesson.trialClasses })}</Banner>}
+        <ReasonSelect context="CANCEL_LESSON" label={t("agenda.cancel.reason")} value={reason} onChange={setReason} error={errors.reason} textError={errors.reasonText} />
+        <fieldset className="flex flex-col">
+          <legend className="mb-1 text-sm font-medium">{t("agenda.cancel.channels")}</legend>
+          <div className="flex flex-wrap gap-x-4">
+            <Checkbox label={t("agenda.cancel.portal")} checked disabled readOnly />
+            <Checkbox label={t("agenda.cancel.email")} checked={email} onChange={(e) => setEmail(e.target.checked)} />
+            {hasGroup && <Checkbox label={t("agenda.cancel.whatsapp")} checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} />}
+          </div>
           <p className="text-sm text-muted-foreground">{t("agenda.cancel.channelsHelp")}</p>
-          <Err text={errors.channels} />
+          {errors.channels && <p className="text-sm text-danger-foreground">{errors.channels}</p>}
         </fieldset>
-        {lesson.trialClasses > 0 && (
-          <fieldset>
-            <legend className="text-sm font-medium">{t("agenda.cancel.trials", { count: lesson.trialClasses })}</legend>
-            {(["REBOOK", "CANCEL_TRIALS"] as const).map((d) => (
-              <label key={d} className="flex min-h-11 items-center gap-2">
-                <input type="radio" name="trial" checked={trial === d} onChange={() => setTrial(d)} />
-                {t(`agenda.cancel.trialDecisions.${d}`)}
-              </label>
-            ))}
-            <Err text={errors.trialDecision} />
-          </fieldset>
-        )}
-        <Err text={errors.form} />
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" className="min-h-11" onClick={onClose} disabled={busy}>
-            {t("agenda.cancel.keep")}
-          </Button>
-          <Button type="submit" className="min-h-11" disabled={busy}>
-            {busy ? t("agenda.cancel.sending") : t("agenda.cancel.confirm")}
-          </Button>
-        </div>
+        {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>
     </Modal>
   );
-}
-
-function Err({ text }: { text?: string }) {
-  return text ? (
-    <p role="alert" className="text-sm text-destructive">
-      {text}
-    </p>
-  ) : null;
 }

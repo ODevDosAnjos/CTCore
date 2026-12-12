@@ -9,7 +9,7 @@ const login = async (email: string, linkId?: string) => {
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
 };
 const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
-const MINOR = "00000000-0000-0000-0000-000000000702";
+const ADULT = "00000000-0000-0000-0000-000000000701"; // RN-MAT-23 (#659): o adulto cabe na turma Jiu-Jitsu Adulto
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const day = (path: string) => send("GET", `/billing/daily-receipts${path}`);
 const bjj = { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 };
@@ -23,7 +23,7 @@ describe("recebimentos do dia x OpenAPI (RF-COB-08, #77)", () => {
 
   it("200: o pagamento do balcão entra no total, por meio e por lançador, com os campos do contrato", async () => {
     await login("ana@exemplo.com");
-    const done = await send("POST", `/students/${MINOR}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+    const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
     const [charge] = (await done.json()).charges;
     expect((await send("POST", `/charges/${charge.id}/payments`, { method: "PIX_KEY" })).status).toBe(201);
 
@@ -38,8 +38,8 @@ describe("recebimentos do dia x OpenAPI (RF-COB-08, #77)", () => {
     expect(p).toMatchObject({ method: "PIX_KEY", amountCents: 20000, receiptNumber: 1 });
     expect(p.reference).toMatch(/ · \d{2}\/\d{4}$/);
 
-    const past = await (await day(`?unitId=${CENTRO}&date=2000-01-01`)).json();
-    expect(past).toMatchObject({ date: "2000-01-01", totalCents: 0, count: 0, byMethod: [], byRegistrar: [], payments: [] });
+    const past = await (await day(`?unitId=${CENTRO}&date=2025-01-01`)).json();
+    expect(past).toMatchObject({ date: "2025-01-01", since: "2025-01-01", totalCents: 0, count: 0, byMethod: [], byRegistrar: [], payments: [] });
   });
 
   it("400: sem unitId, data malformada ou futura; 401 sem sessão; 403 para Professor", async () => {
@@ -52,5 +52,38 @@ describe("recebimentos do dia x OpenAPI (RF-COB-08, #77)", () => {
     expect((await future.json()).fields[0].field).toBe("date");
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await day(`?unitId=${CENTRO}`)).status).toBe(403);
+  });
+});
+
+describe("recebimentos do dia: taxa repassada por meio (#479, CA15)", () => {
+  it("cada item de byMethod traz feePassedCents (zero nos manuais) e o contrato exige o campo", async () => {
+    expect(openapi.components.schemas.DailyReceipts.properties.byMethod.items.required).toContain("feePassedCents");
+    await login("ana@exemplo.com");
+    const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+    const [charge] = (await done.json()).charges;
+    await send("POST", `/charges/${charge.id}/payments`, { method: "CASH" });
+    const body = await (await day(`?unitId=${CENTRO}`)).json();
+    expect(body.byMethod[0]).toEqual({ method: "CASH", count: 1, totalCents: 20000, feePassedCents: 0 });
+  });
+});
+
+describe("recebimentos do dia: limites do calendário (#652, CA11)", () => {
+  it("devolve today e since; data anterior à criação da unidade é 400 no campo date; fora do alcance, since igual a today", async () => {
+    expect(openapi.components.schemas.DailyReceipts.required).toEqual(expect.arrayContaining(["today", "since"]));
+    await login("ana@exemplo.com");
+    const body = await (await day(`?unitId=${CENTRO}`)).json();
+    expect(body.since).toBe("2025-01-01");
+    expect(body.today).toBe(body.date);
+    const before = await day(`?unitId=${CENTRO}&date=2024-12-31`);
+    expect(before.status).toBe(400);
+    expect((await before.json()).fields[0].field).toBe("date");
+    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
+    const foreign = await (await day("?unitId=00000000-0000-0000-0000-000000000022")).json();
+    expect(foreign.since).toBe(foreign.today);
+    const foreignPast = await day("?unitId=00000000-0000-0000-0000-000000000022&date=2024-12-31");
+    expect(foreignPast.status).toBe(200);
+    const past = await foreignPast.json();
+    expect(past.count).toBe(0);
+    expect(past.since).toBe(past.today);
   });
 });

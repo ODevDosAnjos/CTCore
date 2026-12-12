@@ -25,3 +25,15 @@ frontend/test-results/
 
 # Logs da aplicação (D4)
 backend/logs/
+
+# Prints gerados a partir do canvas de referência
+docs/design/prints/
+
+# Prints da auditoria do canvas (Sprint 10.5); ficam só na máquina do dono
+docs/auditoria/imagens/
+
+logs/
+
+# Worktrees das sessões do Claude (trabalho em paralelo) e aprovações locais
+.claude/worktrees/
+.claude/settings.local.json

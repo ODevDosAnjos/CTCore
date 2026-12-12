@@ -11,10 +11,11 @@ const groupIds = (role: string, catalog = allAvailable) => buildMenu(mockPermiss
 const itemIds = (role: string) => buildMenu(mockPermissions(role), t, allAvailable).flatMap((g) => g.items.map((i) => i.id));
 
 describe("buildMenu", () => {
-  it("CA11: Professor não vê Financeiro nem Configurações; Administrador não vê Unidades; Coordenador vê tudo", () => {
-    expect(groupIds("TEACHER")).toEqual(["home", "operation", "reports"]);
+  it("CA11: Professor não vê Financeiro nem Configurações; Administrador vê Unidades (#746); Coordenador vê tudo", () => {
+    expect(groupIds("TEACHER")).toEqual(["home", "operation", "communication", "reports"]);
     expect(groupIds("TEACHER")).not.toContain("finance");
-    expect(itemIds("ADMINISTRATOR")).not.toContain("units");
+    expect(itemIds("ADMINISTRATOR")).toContain("units");
+    expect(itemIds("ADMINISTRATOR")).not.toContain("subscription");
     expect(itemIds("ADMINISTRATOR")).toContain("organizationSettings");
     expect(groupIds("COORDINATOR")).toEqual(menuCatalog.map((g) => g.id));
     expect(itemIds("COORDINATOR")).toContain("units");
@@ -22,29 +23,66 @@ describe("buildMenu", () => {
 
   it("CA11: nível NONE some, grupo vazio some e a ordem é a do catálogo; portal não tem menu", () => {
     const menu = buildMenu(mockPermissions("TEACHER"), t, allAvailable);
-    expect(menu.find((g) => g.id === "operation")!.items.map((i) => i.id)).toEqual(["agenda", "graduation", "trialClasses", "announcements"]);
+    expect(menu.find((g) => g.id === "operation")!.items.map((i) => i.id)).toEqual(["agenda", "graduation", "trialClasses"]);
     expect(buildMenu(mockPermissions("STUDENT"), t, allAvailable)).toEqual([]);
     expect(buildMenu(mockPermissions(undefined), t, allAvailable)).toEqual([]);
   });
 
-  it("CA12 / CA19 / CA16 (#29), CA21 (#31) e #37, #46, #49 e #53: com o catálogo real, o Coordenador vê Unidade, Organização, Usuários e Unidades, o Administrador Unidade, Organização e Usuários e o Professor Início e Agenda", () => {
+  it("CA12 / CA19 / CA16 (#29), CA21 (#31) e #37, #46, #49 e #53: com o catálogo real, e #746 CA1 / CA2: Configurações na ordem do RF-ORG-09, sem Relatórios nem Assinatura (#787) e #628 CA12: Dados e segurança só para quem tem REQUIRE_ADMIN_TWO_FACTOR (D2), e RF-ORG-10: Visão geral primeiro", () => {
     const home = { id: "home", label: "menu.groups.home", items: [{ id: "home", label: "menu.items.home", href: "/" }] };
-    const agenda = { id: "agenda", label: "menu.items.agenda", href: "/agenda" };
-    expect(buildMenu(mockPermissions("TEACHER"), t)).toEqual([home, { id: "operation", label: "menu.groups.operation", items: [agenda] }]);
-    const unit = { id: "unitSettings", label: "menu.items.unitSettings", href: "/configuracoes/unidade" };
-    const organization = { id: "organizationSettings", label: "menu.items.organizationSettings", href: "/configuracoes/organizacao" };
-    const users = { id: "staffUsers", label: "menu.items.staffUsers", href: "/configuracoes/usuarios" };
-    const modalities = { id: "modalities", label: "menu.items.modalities", href: "/configuracoes/modalidades" };
-    const ageRanges = { id: "ageRanges", label: "menu.items.ageRanges", href: "/configuracoes/faixas-etarias" };
-    const terms = { id: "terms", label: "menu.items.terms", href: "/configuracoes/termos" };
-    const texts = { id: "texts", label: "menu.items.texts", href: "/configuracoes/textos" };
-    const units = { id: "units", label: "menu.items.units", href: "/configuracoes/unidades" };
-    const operation = { id: "operation", label: "menu.groups.operation", items: [agenda, { id: "classes", label: "menu.items.classes", href: "/turmas" }, { id: "noClassDays", label: "menu.items.noClassDays", href: "/dias-sem-aula" }] };
-    const people = { id: "people", label: "menu.groups.people", items: [{ id: "students", label: "menu.items.students", href: "/alunos" }, { id: "requests", label: "menu.items.requests", href: "/pedidos" }, { id: "teachers", label: "menu.items.teachers", href: "/professores" }] };
-    const finance = { id: "finance", label: "menu.groups.finance", items: [{ id: "plans", label: "menu.items.plans", href: "/planos" }, { id: "benefits", label: "menu.items.benefits", href: "/beneficios" }] };
-    const settings = (items: object[]) => ({ id: "settings", label: "menu.groups.settings", items });
-    expect(buildMenu(mockPermissions("COORDINATOR"), t)).toEqual([home, operation, people, finance, settings([unit, organization, modalities, ageRanges, terms, texts, users, units])]);
-    expect(buildMenu(mockPermissions("ADMINISTRATOR"), t)).toEqual([home, operation, people, finance, settings([unit, organization, modalities, ageRanges, terms, texts, users])]);
+    const it_ = (id: string, href: string, extra: object = {}) => ({ id, label: `menu.items.${id}`, href, ...extra });
+    const grp = (id: string, items: object[]) => ({ id, label: `menu.groups.${id}`, items });
+    const agenda = it_("agenda", "/agenda");
+    const communication = grp("communication", [it_("announcements", "/comunicados")]);
+    expect(bare(buildMenu(mockPermissions("TEACHER"), t))).toEqual([home, grp("operation", [agenda]), communication]);
+    const operation = grp("operation", [agenda, it_("classes", "/turmas"), it_("noClassDays", "/feriados-e-recessos")]);
+    const people = grp("people", [it_("students", "/alunos"), it_("requests", "/pedidos"), it_("teachers", "/professores")]);
+    const administrators = it_("administrators", "/administradores");
+    const finance = grp("finance", [it_("collections", "/cobrancas"), it_("plans", "/planos"), it_("benefits", "/beneficios")]);
+    const dataSecurity = it_("dataSecurity", "/configuracoes/dados-e-seguranca");
+    const org = it_("organizationSettings", "/configuracoes/organizacao");
+    const units = it_("units", "/configuracoes/unidades");
+    const overview = it_("settingsOverview", "/configuracoes/visao-geral");
+    const rest = [home, people, operation, finance, communication];
+    const coordinatorRest = [home, grp("people", [...people.items, administrators]), operation, finance, communication];
+    expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [overview, org, units, dataSecurity])]);
+    expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [overview, org, units])]);
+  });
+
+  it("issue 657 (CA13): o item do menu é Feriados e Recessos, na rota nova", () => {
+    const pt = JSON.parse(readFileSync(join(process.cwd(), "src/i18n/pt-BR.json"), "utf8"));
+    const item = buildMenu(mockPermissions("COORDINATOR"), t).flatMap((g) => g.items).find((i) => i.id === "noClassDays")!;
+    expect(item.href).toBe("/feriados-e-recessos");
+    expect(pt.menu.items.noClassDays).toBe("Feriados e Recessos");
+  });
+
+  it("T1: item sem tela (Assinatura) não entra e nenhum item traz disabled; grupo traz o ícone", () => {
+    const p = { ...mockPermissions("COORDINATOR"), AUDIT: "NONE" as const, REQUIRE_ADMIN_TWO_FACTOR: "NONE" as const };
+    const menu = buildMenu(p, t);
+    const settings = menu.find((g) => g.id === "settings")!;
+    expect(settings.items.map((i) => i.id)).not.toContain("dataSecurity");
+    expect(settings.items.map((i) => i.id)).not.toContain("subscription");
+    expect(menu.flatMap((g) => g.items).some((i) => "disabled" in i)).toBe(false);
+    expect(menu.map((g) => g.id)).not.toContain("reports");
+    // quem só tem AUDIT (sem tela) não vê Dados e segurança
+    expect(buildMenu({ ...mockPermissions("COORDINATOR"), REQUIRE_ADMIN_TWO_FACTOR: "NONE" as const, AUDIT: "FULL" as const }, t).find((g) => g.id === "settings")!.items.map((i) => i.id)).not.toContain("dataSecurity");
+    expect(settings.icon).toBe("Settings");
+  });
+
+  it("A1 (#476): com o catálogo real, Cobranças aparece disponível para Coordenador e Administrador, e some para o Professor", () => {
+    for (const role of ["COORDINATOR", "ADMINISTRATOR"]) {
+      const item = buildMenu(mockPermissions(role), t, menuCatalog).flatMap((g) => g.items).find((i) => i.id === "collections");
+      expect(item).toMatchObject({ href: "/cobrancas" });
+      expect(item).not.toHaveProperty("disabled");
+    }
+    expect(buildMenu(mockPermissions("TEACHER"), t, menuCatalog).flatMap((g) => g.items).map((i) => i.id)).not.toContain("collections");
+  });
+
+  it("#437: sem COLLECTIONS ou ANNOUNCEMENTS o item correspondente não aparece", () => {
+    const p = { ...mockPermissions("COORDINATOR"), COLLECTIONS: "NONE" as const, ANNOUNCEMENTS: "NONE" as const };
+    const ids = buildMenu(p, t).flatMap((g) => g.items.map((i) => i.id));
+    expect(ids).not.toContain("collections");
+    expect(ids).not.toContain("announcements");
   });
 });
 
@@ -63,3 +101,6 @@ describe("mock de permissões x OpenAPI (CA14)", () => {
     expect((await fetch("/api/v1/permissions")).status).toBe(401);
   });
 });
+
+// O ícone é só visual: a regra por perfil compara id, nome e endereço.
+const bare = (menu: ReturnType<typeof buildMenu>) => menu.map(({ icon: groupIcon, ...g }) => (void groupIcon, { ...g, items: g.items.map(({ icon, ...i }) => (void icon, i)) }));

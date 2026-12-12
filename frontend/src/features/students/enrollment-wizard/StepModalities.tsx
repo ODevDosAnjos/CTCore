@@ -1,14 +1,22 @@
-import { useState } from "react";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MoneyField } from "@/components/fields/fields";
+import { MoneyField, PercentField } from "@/components/fields/fields";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { Banner } from "@/components/ui/banner";
+import { FileDrop } from "@/components/ui/file-drop";
+import { DegreeCounter } from "@/components/ui/degree-counter";
+import { ModalityDot } from "@/components/ui/modality-dot";
 import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
+import { classLabel, fitsAge } from "../modalityDialogSummary";
 import { OtherClasses, PickSelect, useClassChoices, usePlanChoices, type Choice } from "../ModalityPickers";
 import { useResource } from "../useStudentRecord";
 import { ClassWarnings } from "./ClassWarnings";
 import { uploadOriginProof } from "./api";
+import { monthlyText } from "./modalityMonthly";
 import { emptyOrigin, MAX_ACTIVE, newModality } from "./request";
 import type { ModalityDraft } from "./types";
 
@@ -25,11 +33,12 @@ const PROOF_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"]
 const MAX_PROOF = 5 * 1024 * 1024;
 
 // Bloco da graduação de origem (RN-GRA-09, RN-MAT-09): só aparece em modalidade com graduação ligada; o comprovante é enviado antes (D8).
-function OriginBlock({ studentId, draft, graduation, onChange }: { studentId: string; draft: ModalityDraft; graduation: Graduation; onChange: (m: ModalityDraft) => void }) {
+function OriginBlock({ studentId, draft, graduation, showProof, onChange }: { studentId: string; draft: ModalityDraft; graduation: Graduation; showProof: boolean; onChange: (m: ModalityDraft) => void }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.origin.";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [preview, setPreview] = useState<string | null>(null);
   const o = draft.origin;
   const setOrigin = (patch: Partial<ModalityDraft["origin"]>) => onChange({ ...draft, origin: { ...o, ...patch } });
   const level = graduation.levels.find((l) => l.id === o.levelId);
@@ -45,6 +54,7 @@ function OriginBlock({ studentId, draft, graduation, onChange }: { studentId: st
     try {
       const stored = await uploadOriginProof(studentId, file);
       setOrigin({ proofKey: stored.proofKey, proofName: file.name });
+      setPreview(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
     } catch (e) {
       setError(e instanceof ApiError && e.status === 422 ? (e.fields[0]?.message ?? t(`${k}fileInvalid`)) : t(`${k}uploadError`));
     } finally {
@@ -53,75 +63,70 @@ function OriginBlock({ studentId, draft, graduation, onChange }: { studentId: st
   }
 
   return (
-    <fieldset className="flex flex-col gap-2 rounded-md border p-3">
-      <legend className="px-1 text-sm font-medium">{t(`${k}title`)}</legend>
-      <label className="flex min-h-11 items-center gap-2">
-        <input type="checkbox" className="size-5" checked={o.on} onChange={(e) => setOrigin({ on: e.target.checked, proofRequired: graduation.requireOriginProof })} />
-        {t(`${k}toggle`)}
-      </label>
+    <div className="flex flex-col gap-3">
+      <PickSelect
+        label={t(`${k}title`)}
+        blank={t(`${k}none`)}
+        value={o.on ? o.levelId : ""}
+        onChange={(v) => setOrigin({ on: v !== "", levelId: v, degree: "0", proofRequired: graduation.requireOriginProof })}
+        options={graduation.levels}
+      />
       {o.on && (
         <>
-          <PickSelect label={t(`${k}level`)} value={o.levelId} onChange={(v) => setOrigin({ levelId: v, degree: "0" })} options={graduation.levels} />
-          <PickSelect
-            label={t(`${k}degree`)}
-            value={o.degree}
-            onChange={(v) => setOrigin({ degree: v })}
-            options={Array.from({ length: (level?.maxDegree ?? 0) + 1 }, (_, i) => ({ id: String(i), name: String(i) }))}
-          />
+          <p className="text-xs text-muted-foreground">{t("enrollmentWizard.modalities.originHint")}</p>
+          <DegreeCounter label={t(`${k}degree`)} value={Number(o.degree) || 0} max={level?.maxDegree ?? 0} onChange={(n) => setOrigin({ degree: String(n) })} />
           <Text label={t(`${k}achievedOn`)} type="date" value={o.achievedOn} onChange={(v) => setOrigin({ achievedOn: v })} />
-          <div>
-            <label className="block text-sm font-medium" htmlFor={`proof-${draft.key}`}>
-              {graduation.requireOriginProof ? t(`${k}proofRequired`) : t(`${k}proofOptional`)}
-            </label>
-            <input id={`proof-${draft.key}`} type="file" accept={PROOF_TYPES.join(",")} className="min-h-11 w-full" disabled={busy} onChange={(e) => void send(e.target.files?.[0])} />
-            {o.proofName && <p className="text-sm">{t(`${k}proofSent`, { name: o.proofName })}</p>}
-            {graduation.requireOriginProof && !o.proofKey && <p className="text-sm text-muted-foreground">{t(`${k}proofNeeded`)}</p>}
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-          </div>
+          {/* R12: o comprovante só aparece quando a modalidade o exige; a falta só acusa ao tentar avançar (RNF-50). */}
+          {graduation.requireOriginProof && (
+            <FileDrop
+              label={t(`${k}proofRequired`)}
+              accept={PROOF_TYPES.join(",")}
+              fileName={o.proofName || undefined}
+              previewUrl={preview}
+              busy={busy}
+              error={error ?? (showProof && !o.proofKey ? t(`${k}proofNeeded`) : undefined)}
+              onFile={(file) => void send(file)}
+              onRemove={() => {
+                setPreview(null);
+                setOrigin({ proofKey: "", proofName: "" });
+              }}
+            />
+          )}
         </>
       )}
-    </fieldset>
+    </div>
   );
 }
 
-function BenefitBlock({ draft, onChange }: { draft: ModalityDraft; onChange: (m: ModalityDraft) => void }) {
+function BenefitBlock({ draft, planCents, onChange }: { draft: ModalityDraft; planCents?: number; onChange: (m: ModalityDraft) => void }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.benefit.";
   const b = draft.benefit;
   const set = (patch: Partial<ModalityDraft["benefit"]>) => onChange({ ...draft, benefit: { ...b, ...patch } });
   return (
-    <fieldset className="flex flex-col gap-2 rounded-md border p-3">
-      <legend className="px-1 text-sm font-medium">{t(`${k}title`)}</legend>
-      <label className="flex min-h-11 items-center gap-2">
-        <input type="checkbox" className="size-5" checked={b.on} onChange={(e) => set({ on: e.target.checked })} />
-        {t(`${k}toggle`)}
-      </label>
+    <div className="flex flex-col gap-3">
+      <PickSelect
+        label={t(`${k}title`)}
+        blank={t(`${k}none`)}
+        value={b.on ? b.type : ""}
+        onChange={(v) => set({ on: v !== "", type: v === "AMOUNT" ? "AMOUNT" : "PERCENT" })}
+        options={[
+          { id: "PERCENT", name: t(`${k}percent`) },
+          { id: "AMOUNT", name: t(`${k}amount`) },
+        ]}
+      />
       {b.on && (
         <>
-          <PickSelect
-            label={t(`${k}type`)}
-            value={b.type}
-            onChange={(v) => set({ type: v === "AMOUNT" ? "AMOUNT" : "PERCENT" })}
-            options={[
-              { id: "PERCENT", name: t(`${k}percent`) },
-              { id: "AMOUNT", name: t(`${k}amount`) },
-            ]}
-          />
           {b.type === "PERCENT" ? (
-            <Text label={t(`${k}percentValue`)} value={b.percent} inputMode="numeric" onChange={(v) => set({ percent: v })} />
+            <PercentField label={t(`${k}percentValue`)} initial={b.percent ? Number(b.percent) : null} onChange={(v) => set({ percent: v === null ? "" : String(v) })} />
           ) : (
-            <MoneyField label={t(`${k}amountValue`)} onChange={(v) => set({ amount: v })} />
+            <MoneyField label={t(`${k}amountValue`)} initial={b.amount} max={planCents} onChange={(v) => set({ amount: v })} />
           )}
-          <Text label={t(`${k}reason`)} value={b.reason} onChange={(v) => set({ reason: v })} maxLength={200} />
-          <Text label={t(`${k}decidedBy`)} value={b.decidedBy} onChange={(v) => set({ decidedBy: v })} maxLength={80} />
+          <ReasonSelect context="GRANT_BENEFIT" label={t(`${k}reason`)} value={b.reason} onChange={(v) => set({ reason: v })} />
           <Text label={t(`${k}validUntil`)} type="date" value={b.validUntil} onChange={(v) => set({ validUntil: v })} />
         </>
       )}
-    </fieldset>
+    </div>
   );
 }
 
@@ -132,8 +137,11 @@ function ModalityCard({
   units,
   taken,
   errors,
+  showProof,
+  age,
   onChange,
   onRemove,
+  onAgeBlock,
 }: {
   studentId: string;
   index: number;
@@ -141,8 +149,11 @@ function ModalityCard({
   units: Choice[];
   taken: Set<string>;
   errors: Record<string, string>;
+  showProof: boolean;
+  age?: number;
   onChange: (m: ModalityDraft) => void;
   onRemove: () => void;
+  onAgeBlock: (blocked: boolean) => void;
 }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.";
@@ -156,46 +167,75 @@ function ModalityCard({
   const denied = [offered, ...choiceState].some((r) => r.status === "forbidden");
   const loading = [offered, ...choiceState].some((r) => r.status === "loading");
   const set = (patch: Partial<ModalityDraft>) => onChange({ ...draft, ...patch });
+  const modalityName = options.find((m) => m.id === draft.modalityId)?.name;
+  const plan = plans.data?.items.find((p) => p.id === draft.planId);
+  const classList = classes.data?.items ?? [];
+  const ready = Boolean(draft.modalityId) && classes.status === "ready" && classList.length > 0;
+  const hasPlans = Boolean(draft.modalityId) && plans.status === "ready" && (plans.data?.items.length ?? 0) > 0;
+  // R6/R7: cada turma com nome, horários e ocupação; fora da faixa etária do aluno fica desabilitada, com o motivo.
+  const classOptions: Choice[] = classList.map((c) => ({
+    id: c.id,
+    name: classLabel(t, c),
+    ...(fitsAge(age, c.ageRange) ? {} : { disabled: true, hint: t(`${k}outOfRange`, { range: c.ageRange?.name ?? "" }) }),
+  }));
+  const fitting = classList.filter((c) => fitsAge(age, c.ageRange));
+  const outside = [draft.primaryClassId, ...draft.otherClassIds].filter((id) => {
+    const c = classList.find((x) => x.id === id);
+    return c && !fitsAge(age, c.ageRange);
+  });
+  const blocked = ready && outside.length > 0;
+  useEffect(() => onAgeBlock(blocked), [blocked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = ready && Boolean(draft.primaryClassId);
   return (
-    <li className="flex flex-col gap-3 rounded-md border p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-medium">{t(`${k}item`, { n: index + 1 })}</h2>
-        <Button type="button" variant="outline" className="min-h-11" onClick={onRemove}>
-          {t(`${k}remove`)}
+    <li className="flex flex-col gap-4 rounded-lg border bg-card p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-medium">{modalityName ? <ModalityDot name={modalityName} /> : t(`${k}item`, { n: index + 1 })}</h2>
+        <Button type="button" variant="ghost" size="icon" aria-label={t(`${k}remove`)} onClick={onRemove}>
+          <Trash2 aria-hidden="true" />
         </Button>
       </div>
-      <PickSelect label={t(`${k}unit`)} value={draft.unitId} onChange={(v) => set({ unitId: v, modalityId: "", primaryClassId: "", otherClassIds: [], planId: "" })} options={units} />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <PickSelect label={t(`${k}unit`)} value={draft.unitId} onChange={(v) => set({ unitId: v, modalityId: "", primaryClassId: "", otherClassIds: [], planId: "" })} options={units} />
+        {draft.unitId && options.length > 0 && (
+          <PickSelect
+            label={t(`${k}modality`)}
+            value={draft.modalityId}
+            onChange={(v) => set({ modalityId: v, primaryClassId: "", otherClassIds: [], planId: "", origin: emptyOrigin() })}
+            options={options}
+            error={errors.modalityId}
+          />
+        )}
+        {ready && (
+          <PickSelect
+            label={t(`${k}class`)}
+            value={draft.primaryClassId}
+            onChange={(v) => set({ primaryClassId: v, otherClassIds: draft.otherClassIds.filter((x) => x !== v) })}
+            options={classOptions}
+            error={errors.primaryClassId ?? (blocked ? t(`${k}outOfRangeChosen`) : undefined)}
+          />
+        )}
+      </div>
+      {chosen && <OtherClasses popover options={fitting} primary={draft.primaryClassId} value={draft.otherClassIds} onChange={(v) => set({ otherClassIds: v })} error={errors.otherClassIds} />}
       {denied && <ForbiddenState />}
       {failed && <ErrorState onRetry={() => [offered, classes, plans].forEach((r) => r.reload())} />}
       {loading && <LoadingState />}
       {draft.unitId && offered.status === "ready" && options.length === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noModality`)}</p>}
-      {draft.unitId && options.length > 0 && (
-        <PickSelect
-          label={t(`${k}modality`)}
-          value={draft.modalityId}
-          onChange={(v) => set({ modalityId: v, primaryClassId: "", otherClassIds: [], planId: "", origin: emptyOrigin() })}
-          options={options}
-          error={errors.modalityId}
-        />
+      {draft.modalityId && classes.status === "ready" && classList.length === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noClass`)}</p>}
+      {chosen &&
+        [draft.primaryClassId, ...draft.otherClassIds].filter(Boolean).map((id) => (
+          <ClassWarnings key={id} studentId={studentId} classId={id} className={classList.find((c) => c.id === id)?.name ?? ""} />
+        ))}
+      {chosen && plans.status === "ready" && !hasPlans && <p className="text-sm text-muted-foreground">{t(`${k}noPlan`)}</p>}
+      {chosen && hasPlans && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <PickSelect label={t(`${k}plan`)} value={draft.planId} onChange={(v) => set({ planId: v })} options={plans.data!.items} error={errors.planId} />
+          <BenefitBlock draft={draft} planCents={plan?.valueCents} onChange={onChange} />
+        </div>
       )}
-      {draft.modalityId && classes.status === "ready" && (classes.data?.items.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noClass`)}</p>}
-      {draft.modalityId && plans.status === "ready" && (plans.data?.items.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noPlan`)}</p>}
-      {draft.modalityId && classes.status === "ready" && (classes.data?.items.length ?? 0) > 0 && (
-        <>
-          <PickSelect label={t(`${k}class`)} value={draft.primaryClassId} onChange={(v) => set({ primaryClassId: v, otherClassIds: draft.otherClassIds.filter((x) => x !== v) })} options={classes.data!.items} error={errors.primaryClassId} />
-          <OtherClasses options={classes.data!.items} primary={draft.primaryClassId} value={draft.otherClassIds} onChange={(v) => set({ otherClassIds: v })} error={errors.otherClassIds} />
-          {[draft.primaryClassId, ...draft.otherClassIds].filter(Boolean).map((id) => (
-            <ClassWarnings key={id} studentId={studentId} classId={id} className={classes.data!.items.find((c) => c.id === id)?.name ?? ""} />
-          ))}
-        </>
+      {chosen && graduation.status === "ready" && graduation.data?.enabled && (
+        <OriginBlock studentId={studentId} draft={draft} graduation={graduation.data} showProof={showProof} onChange={onChange} />
       )}
-      {draft.modalityId && plans.status === "ready" && (plans.data?.items.length ?? 0) > 0 && (
-        <PickSelect label={t(`${k}plan`)} value={draft.planId} onChange={(v) => set({ planId: v })} options={plans.data!.items} error={errors.planId} />
-      )}
-      {draft.modalityId && <BenefitBlock draft={draft} onChange={onChange} />}
-      {draft.modalityId && graduation.status === "ready" && graduation.data?.enabled && (
-        <OriginBlock studentId={studentId} draft={draft} graduation={graduation.data} onChange={onChange} />
-      )}
+      {chosen && plan?.valueCents !== undefined && <p className="text-sm font-medium">{monthlyText(t, plan.valueCents, draft.benefit)}</p>}
     </li>
   );
 }
@@ -207,14 +247,22 @@ export function StepModalities({
   takenModalityIds,
   modalities,
   errors,
+  showProof = false,
+  age,
   onChange,
+  onAgeBlock = () => {},
 }: {
   studentId: string;
   activeCount: number;
   takenModalityIds: Set<string>;
   modalities: ModalityDraft[];
   errors: Record<string, string>;
+  showProof?: boolean;
+  /** Idade do aluno hoje, para a faixa etária das turmas (RN-MAT-23); sem ela nada é desabilitado e o servidor continua sendo a barreira. */
+  age?: number;
   onChange: (m: ModalityDraft[]) => void;
+  /** Avisa quando uma turma escolhida está fora da faixa etária (por modalidade): o assistente desabilita "Continuar". */
+  onAgeBlock?: (key: string, blocked: boolean) => void;
 }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.";
@@ -229,9 +277,9 @@ export function StepModalities({
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">{t(`${k}intro`, { remaining: MAX_ACTIVE - activeCount })}</p>
       {errors.modalities && (
-        <p role="alert" className="text-sm text-destructive">
+        <Banner tone="danger">
           {errors.modalities}
-        </p>
+        </Banner>
       )}
       <ul className="flex flex-col gap-3">
         {modalities.map((m, i) => (
@@ -243,8 +291,14 @@ export function StepModalities({
             units={units.data!.units}
             taken={new Set([...taken].filter((id) => id !== m.modalityId))}
             errors={errors}
+            showProof={showProof}
+            age={age}
             onChange={(next) => onChange(modalities.map((x) => (x.key === m.key ? next : x)))}
-            onRemove={() => onChange(modalities.filter((x) => x.key !== m.key))}
+            onRemove={() => {
+              onAgeBlock(m.key, false);
+              onChange(modalities.filter((x) => x.key !== m.key));
+            }}
+            onAgeBlock={(b) => onAgeBlock(m.key, b)}
           />
         ))}
       </ul>

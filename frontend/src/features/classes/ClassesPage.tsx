@@ -1,102 +1,139 @@
-import { useState } from "react";
+import { useCallback } from "react";
+import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
-import { QueryPage } from "@/components/query/QueryPage";
+import { useBelowSm } from "@/components/query/useBelowSm";
+import { RowCard } from "@/components/query/RowCard";
+import { ListPage } from "@/components/query/ListPage";
+import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
+import { Person } from "@/components/ui/avatar";
+import { ModalityDot } from "@/components/ui/modality-dot";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ManagementLayout } from "@/features/permissions/ManagementLayout";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { ClassFilters } from "./ClassFilters";
-import { ClassFormDialog } from "./ClassFormDialog";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
+import { scheduleText } from "./classText";
+import { ClassTabs, useClassSections } from "./ClassFilters";
 import { fetchClasses, type TrainingClass } from "./useClasses";
+import { PageHeader } from "@/components/ui/page-header";
+import { hrefOf } from "@/routes";
 
-const columns = (t: TFunction): Column<TrainingClass>[] => [
+// RN-TUR-02: acima da capacidade vira selo âmbar na mesma célula; sem capacidade, "14 · sem limite".
+function StudentsCell({ r, compact }: { r: TrainingClass; compact?: boolean }) {
+  const { t } = useTranslation();
+  const text =
+    r.capacity === null
+      ? t(compact ? "classes.cardNoCap" : "classes.studentsNoCap", { count: r.activeStudents })
+      : t(compact ? "classes.cardStudents" : "classes.students", { count: r.activeStudents, capacity: r.capacity });
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {text}
+      {r.overCapacity && r.capacity !== null && <Badge tone="warn">{t("classes.over", { count: r.activeStudents, capacity: r.capacity })}</Badge>}
+    </span>
+  );
+}
+
+const teacherCell = (t: TFunction, r: TrainingClass) => (
+  <Person name={r.head.name} size="sm" secondary={r.assistants.length > 0 ? t("classes.assistants", { names: r.assistants.map((a) => a.name).join(", ") }) : undefined} />
+);
+
+const columns = (t: TFunction, search: string): Column<TrainingClass>[] => [
   {
     key: "name",
     label: t("classes.columns.name"),
     sortable: true,
     render: (r) => (
-      <span className="flex min-w-0 flex-col break-words">
-        <Link to={`/turmas/${r.id}`} className="inline-flex min-h-11 items-center font-medium underline">
-          {r.name}
-        </Link>
-        <span className="text-sm text-muted-foreground">{t("classes.unit", { name: r.unit.name })}</span>
-      </span>
+      <Link to={`/turmas/${r.id}${search}`} className="inline-flex min-h-11 min-w-0 items-center break-words font-bold">
+        {r.name}
+      </Link>
     ),
   },
-  { key: "modality", label: t("classes.columns.modality"), render: (r) => r.modality.name },
+  { key: "modality", label: t("classes.columns.modality"), render: (r) => <ModalityDot name={r.modality.name} /> },
   { key: "ageRange", label: t("classes.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("classes.none") },
-  {
-    key: "schedule",
-    label: t("classes.columns.schedule"),
-    render: (r) =>
-      r.schedule.length === 0
-        ? t("classes.none")
-        : r.schedule.map((s) => t("classes.slot", { day: t(`classes.weekdays.${s.weekday}`), from: s.startsAt, to: s.endsAt })).join(", "),
-  },
-  {
-    key: "head",
-    label: t("classes.columns.head"),
-    render: (r) => (
-      <span className="flex min-w-0 flex-col break-words">
-        {r.head.name}
-        {r.assistants.length > 0 && (
-          <span className="text-sm text-muted-foreground">{t("classes.assistants", { names: r.assistants.map((a) => a.name).join(", ") })}</span>
-        )}
-      </span>
-    ),
-  },
-  {
-    key: "students",
-    label: t("classes.columns.students"),
-    render: (r) =>
-      r.capacity === null ? (
-        r.activeStudents
-      ) : (
-        <span className="flex flex-col">
-          {t("classes.students", { count: r.activeStudents, capacity: r.capacity })}
-          {r.overCapacity && <span className="font-medium text-destructive">{t("classes.over", { count: r.activeStudents, capacity: r.capacity })}</span>}
-        </span>
-      ),
-  },
-  { key: "status", label: t("classes.columns.status"), render: (r) => t(`classes.statuses.${r.status}`) },
+  { key: "schedule", label: t("classes.columns.schedule"), render: (r) => scheduleText(t, r.schedule) },
+  { key: "head", label: t("classes.columns.head"), render: (r) => teacherCell(t, r) },
+  { key: "students", label: t("classes.columns.students"), render: (r) => <StudentsCell r={r} /> },
+  { key: "status", label: t("classes.columns.status"), render: (r) => <StatusBadge status={r.status} label={t(`classes.statuses.${r.status}`)} /> },
 ];
+
+const card = (t: TFunction, search: string) => (r: TrainingClass) => (
+  <RowCard
+    title={r.name}
+    meta={
+      <>
+        <ModalityDot name={r.modality.name} />
+        <span>{t("classes.cardLine", { days: scheduleText(t, r.schedule), teacher: r.head.name })}</span>
+        <StudentsCell r={r} compact />
+      </>
+    }
+    badge={r.status === "INACTIVE" ? <StatusBadge status={r.status} label={t(`classes.statuses.${r.status}`)} /> : undefined}
+    action={
+      <Button asChild variant="secondary">
+        <Link to={`/turmas/${r.id}${search}`} aria-label={t("classes.viewAria", { name: r.name })}>
+          {t("query.viewRow")}
+        </Link>
+      </Button>
+    }
+  />
+);
 
 function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [creating, setCreating] = useState(false);
+  const { search } = useLocation();
+  const narrow = useBelowSm();
+  const sections = useClassSections();
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.CLASSES_MANAGE !== "NONE";
+  // A unidade vem da barra (D2): "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
+  const { unitId } = useSelectedUnit();
+  const fetchPage = useCallback((q: Query) => fetchClasses(q, unitId), [unitId]);
+  const header = () => {
+    return (
+      <PageHeader
+        title={t("classes.title")}
+        actions={
+          canManage &&
+          !narrow && (
+            <Button asChild className="min-h-11">
+              <Link to={hrefOf("classNew") + search} aria-label={t("classes.newButtonLabel")}>
+                <Plus aria-hidden="true" />
+                {t("classes.newButton")}
+              </Link>
+            </Button>
+          )
+        }
+      />
+    );
+  };
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{t("classes.title")}</h1>
-        {canManage && (
-          <Button className="min-h-11" onClick={() => setCreating(true)}>
-            {t("classes.newButton")}
-          </Button>
-        )}
-      </div>
-      <p className="text-muted-foreground">{t("classes.intro")}</p>
-      <QueryPage
-        columns={columns(t)}
-        fetchPage={fetchClasses}
+      <ListPage
+        header={header}
+        searchPlaceholder={t("classes.search")}
+        columns={columns(t, search)}
+        cards={card(t, search)}
+        fetchPage={fetchPage}
         rowKey={(r) => r.id}
-        filterKeys={["modalityId", "teacherId", "ageRangeId", "weekday", "unitId", "status"]}
-        filters={(p) => <ClassFilters {...p} />}
+        onRowClick={(r) => void navigate({ pathname: `/turmas/${r.id}`, search })}
+        rowClassName={(r) => (r.status === "INACTIVE" ? "opacity-60" : undefined)}
+        filterKeys={["modalityId", "teacherId", "ageRangeId", "weekday", "status"]}
+        sections={sections}
+        tabs={(p) => <ClassTabs get={p.get} set={p.set} counts={p.counts} />}
       />
-      <ClassFormDialog open={creating} onClose={() => setCreating(false)} onSaved={(saved) => void navigate(`/turmas/${saved.id}`)} />
+      {canManage && narrow && (
+        <Button asChild className="w-full min-h-11">
+          <Link to={hrefOf("classNew") + search} aria-label={t("classes.newButtonLabel")}>
+            <Plus aria-hidden="true" />
+            {t("classes.newButton")}
+          </Link>
+        </Button>
+      )}
     </div>
   );
 }
 
-// RF-TUR-01 e RF-TUR-03: lista de turmas com "Nova turma"; a barreira de dados é o servidor (403 vira "sem permissão" na própria lista).
-export function ClassesPage() {
-  return (
-    <ManagementLayout activeId="classes">
-      <Content />
-    </ManagementLayout>
-  );
-}
+// RF-TUR-01 e RF-TUR-03: lista de turmas com "Nova turma" (tela); a ficha é tela irmã (RNF-59). A barreira de dados é o servidor (403 vira "sem permissão" na própria lista).
+export const ClassesPage = Content;

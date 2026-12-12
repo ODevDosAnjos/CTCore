@@ -42,7 +42,7 @@ class NoClassDayUndoIT extends NoClassDayBase {
         Map<String, Object> b = body(TODAY.plusDays(8).toString(), TODAY.plusDays(8).toString(), "Editado", t.unitId());
         b.put("classIds", java.util.List.of(s.b().toString()));
         JsonNode r = body(put(id, b, coord), 200);
-        assertThat(r.get("reason").asText()).isEqualTo("Editado");
+        assertThat(r.get("reasonText").asText()).isEqualTo("Editado");
         assertThat(r.get("cancelledLessons").asInt()).isEqualTo(1);
         assertThat(r.get("classes")).hasSize(1);
         assertThat(status(la5)).isEqualTo("SCHEDULED");
@@ -53,15 +53,15 @@ class NoClassDayUndoIT extends NoClassDayBase {
         String after = adminJdbc().queryForObject("select after_data::text from audit_log where action = 'no_class_day.updated'", String.class);
         assertThat(after).contains("\"releasedLessons\": 2", "\"cancelledLessons\": 1");
 
-        assertThat(put(id, body(TODAY.plusDays(8).toString(), TODAY.plusDays(7).toString(), "X", t.unitId()), coord).getStatus()).isEqualTo(400);
+        assertThat(put(id, body(TODAY.plusDays(8).toString(), TODAY.plusDays(7).toString(), "VACATION", t.unitId()), coord).getStatus()).isEqualTo(400);
         UUID other = create(s, 12, 12, "Outro");
-        assertThat(put(id, body(TODAY.plusDays(11).toString(), TODAY.plusDays(12).toString(), "X", t.unitId()), coord).getStatus()).isEqualTo(409); // sobrepõe
+        assertThat(put(id, body(TODAY.plusDays(11).toString(), TODAY.plusDays(12).toString(), "VACATION", t.unitId()), coord).getStatus()).isEqualTo(409); // sobrepõe
         assertThat(put(other, body(TODAY.plusDays(12).toString(), TODAY.plusDays(12).toString(), "Mesmo dia", t.unitId()), coord).getStatus()).isEqualTo(200);
 
         UUID started = UUID.randomUUID();
         adminJdbc().update("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason) values (?, ?, ?, ?, ?, 'Hoje')", started, t.orgId(),
                 t.unitId(), TODAY, TODAY);
-        assertThat(put(started, body(TODAY.plusDays(30).toString(), TODAY.plusDays(30).toString(), "X", t.unitId()), coord).getStatus()).isEqualTo(409);
+        assertThat(put(started, body(TODAY.plusDays(30).toString(), TODAY.plusDays(30).toString(), "VACATION", t.unitId()), coord).getStatus()).isEqualTo(409);
 
         adminJdbc().update("update no_class_day set notice_status = 'Enviado', notice_mode = 'NOW' where id = ?", id);
         Map<String, Object> changed = body(TODAY.plusDays(8).toString(), TODAY.plusDays(8).toString(), "Editado", t.unitId());
@@ -119,12 +119,12 @@ class NoClassDayUndoIT extends NoClassDayBase {
         UUID id = create(s, 4, 4, "Dia");
         String d = TODAY.plusDays(4).toString();
         for (Role r : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
-            assertThat(put(id, body(d, d, "X", t.unitId()), who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
+            assertThat(put(id, body(d, d, "VACATION", t.unitId()), who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
             assertThat(delete(id, "", who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
         }
-        assertThat(put(id, body(d, d, "X", t.unitId()), null).getStatus()).isEqualTo(401);
+        assertThat(put(id, body(d, d, "VACATION", t.unitId()), null).getStatus()).isEqualTo(401);
         assertThat(delete(id, "", null).getStatus()).isEqualTo(401);
-        assertThat(put(id, body(d, d, "X", t.unitId()), who(other, Role.COORDINATOR)).getStatus()).isEqualTo(404);
+        assertThat(put(id, body(d, d, "VACATION", t.unitId()), who(other, Role.COORDINATOR)).getStatus()).isEqualTo(404);
         assertThat(delete(id, "", who(other, Role.COORDINATOR)).getStatus()).isEqualTo(404);
         assertThat(days(t)).isEqualTo(1);
         assertThat(delete(UUID.randomUUID(), "", who(t, Role.COORDINATOR)).getStatus()).isEqualTo(404);

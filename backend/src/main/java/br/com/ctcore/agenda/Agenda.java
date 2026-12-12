@@ -3,6 +3,7 @@ package br.com.ctcore.agenda;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -21,7 +22,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
@@ -42,19 +45,19 @@ public class Agenda {
 
     public record Lesson(UUID id, String date, String startsAt, String endsAt, Status status, String cancelReason, String cancelReasonCode,
             @JsonProperty("class") Ref trainingClass, String title, Ref unit, Ref modality, Ref teacher, boolean substitute, boolean canEdit,
-            boolean canCancel) {}
+            boolean canCancel, int activeStudents, int trialClasses) {}
 
     /** RF-AGE-02: painel da aula. {@code head} só vem na substituição (D6). */
     public record LessonDetail(UUID id, String date, String startsAt, String endsAt, Status status, String cancelReason, String cancelReasonCode,
             @JsonProperty("class") Ref trainingClass, String title, Ref visibilityClass, Ref unit, Ref modality, Ref teacher, Ref head,
             boolean substitute, int activeStudents, int trialClasses, String groupLink, boolean canEdit, boolean canCancel, boolean canViewClass,
-            int followingEdited) {}
+            int followingEdited, int followingCount, String followingUntil, Ref createdBy, boolean canTeachAnyway) {}
 
     public record NoClassDay(String startsOn, String endsOn, String reason) {}
 
     public record View(List<Ref> units, Ref unit, List<Ref> teachers, List<Ref> modalities, List<Lesson> lessons, List<NoClassDay> noClassDays) {}
 
-    public record Filter(String from, String to, UUID unitId, UUID teacherId, UUID modalityId) {}
+    public record Filter(String from, String to, UUID unitId, List<UUID> teacherId, List<UUID> modalityId) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -103,6 +106,8 @@ public class Agenda {
         LocalDate to = date("to", f.to());
         if (to.isBefore(from)) throw new ApiValidationException("to", "não pode ser anterior a from");
         if (ChronoUnit.DAYS.between(from, to) + 1 > MAX_DAYS) throw new ApiValidationException("to", "período de no máximo " + MAX_DAYS + " dias");
+        List<UUID> teacherIds = MultiFilter.of("teacherId", f.teacherId()), modalityIds = MultiFilter.of("modalityId", f.modalityId());
+        List<UUID> noId = List.of(new UUID(0, 0));
         boolean coordinator = who.role() == Role.COORDINATOR;
         boolean teacher = who.role() == Role.TEACHER;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
@@ -136,10 +141,10 @@ public class Agenda {
                     + "l.substitute, " + mine + ", l.cancel_reason_code, l.title from lesson l left join training_class c on c.id = l.class_id and c.organization_id = l.organization_id "
                     + "join modality m on m.id = coalesce(l.modality_id, c.modality_id) join teacher t on t.id = l.teacher_id and t.organization_id = l.organization_id "
                     + "where l.organization_id = :org and l.unit_id = :unit and l.lesson_date between :from and :to "
-                    + "and (cast(:teacher as uuid) is null or l.teacher_id = :teacher) and (cast(:modality as uuid) is null or m.id = :modality)"
+                    + "and (:anyTeacher or l.teacher_id in (:teacher)) and (:anyModality or m.id in (:modality))"
                     + (teacher ? " and " + mine : "") + " order by l.lesson_date, l.starts_at, coalesce(c.name_key, l.title), l.id")
-                    .param("org", org).param("unit", unit.id()).param("from", from).param("to", to).param("teacher", f.teacherId())
-                    .param("modality", f.modalityId()).param("me", me)
+                    .param("org", org).param("unit", unit.id()).param("from", from).param("to", to).param("anyTeacher", teacherIds == null).param("teacher", teacherIds == null ? noId : teacherIds)
+                    .param("anyModality", modalityIds == null).param("modality", modalityIds == null ? noId : modalityIds).param("me", me)
                     .query((rs, n) -> {
                         LocalDate day = rs.getObject(2, LocalDate.class);
                         LocalTime s = rs.getObject(3, LocalTime.class);
@@ -150,8 +155,14 @@ public class Agenda {
                                 st == Status.CANCELLED ? rs.getString(6) : null, st == Status.CANCELLED ? rs.getString(15) : null,
                                 ref(rs, 7, 8), rs.getString(16), unit,
                                 new Ref(rs.getObject(9, UUID.class), rs.getString(10)), new Ref(rs.getObject(11, UUID.class), rs.getString(12)),
-                                rs.getBoolean(13), can.edit(), can.cancel());
+                                rs.getBoolean(13), can.edit(), can.cancel(), 0, 0);
                     }).list();
+            // uma contagem por turma distinta, fora do mapeamento das linhas; a avulsa fica com 0
+            Map<UUID, Integer> students = new HashMap<>();
+            lessons = lessons.stream().map(l -> new Lesson(l.id(), l.date(), l.startsAt(), l.endsAt(), l.status(), l.cancelReason(),
+                    l.cancelReasonCode(), l.trainingClass(), l.title(), l.unit(), l.modality(), l.teacher(), l.substitute(), l.canEdit(),
+                    l.canCancel(), l.trainingClass() == null ? 0 : students.computeIfAbsent(l.trainingClass().id(), classes::activeStudentsOf),
+                    trialClasses(l.id()))).toList();
             List<NoClassDay> days = jdbc.sql("select starts_on, ends_on, reason from no_class_day where organization_id = :org and unit_id = :unit "
                     + "and starts_on <= :to and ends_on >= :from "
                     + "and not exists (select 1 from no_class_day_class k where k.no_class_day_id = no_class_day.id) order by starts_on, id")
@@ -189,7 +200,7 @@ public class Agenda {
     }
 
     private record LessonRow(LessonDetail d, boolean inClass, boolean lessonTeacher, ZoneId zone, LocalDateTime start, LocalDateTime end,
-            boolean cancelled, UUID headId) {}
+            boolean cancelled, UUID headId, boolean holiday) {}
 
     void requireView(AccountPrincipal who) {
         if (who == null || who.role() == null || permissions.effective(who).get(Permission.AGENDA_VIEW) == Access.NONE) {
@@ -223,9 +234,11 @@ public class Agenda {
         LessonRow r = jdbc.sql("select l.id, l.lesson_date, l.starts_at, l.ends_at, l.cancelled, l.cancel_reason, c.id, c.name, m.id, m.name, t.id, t.name, "
                 + "l.substitute, u.id, u.name, u.timezone, c.group_link, h.id, h.name, "
                 + "(c.head_teacher_id = :me or exists (select 1 from training_class_assistant a where a.class_id = c.id and a.teacher_id = :me "
-                + "and a.organization_id = :org)), l.teacher_id = :me, l.cancel_reason_code, l.title, v.id, v.name "
+                + "and a.organization_id = :org)), l.teacher_id = :me, l.cancel_reason_code, l.title, v.id, v.name, cb.id, cb.name, "
+                + "exists (select 1 from no_class_day n where n.organization_id = l.organization_id and n.id = l.no_class_day_id and n.origin = 'HOLIDAY') "
                 + "from lesson l left join training_class c on c.id = l.class_id and c.organization_id = l.organization_id "
                 + "left join training_class v on v.id = l.visibility_class_id and v.organization_id = l.organization_id "
+                + "left join account cb on cb.id = l.created_by_account_id "
                 + "join modality m on m.id = coalesce(l.modality_id, c.modality_id) join teacher t on t.id = l.teacher_id and t.organization_id = l.organization_id "
                 + "left join teacher h on h.id = c.head_teacher_id and h.organization_id = l.organization_id "
                 + "join unit u on u.id = l.unit_id and u.organization_id = l.organization_id "
@@ -240,9 +253,9 @@ public class Agenda {
                             rs.getString(6), rs.getString(22), ref(rs, 7, 8), rs.getString(23), ref(rs, 24, 25),
                             new Ref(rs.getObject(14, UUID.class), rs.getString(15)), new Ref(rs.getObject(9, UUID.class), rs.getString(10)),
                             new Ref(rs.getObject(11, UUID.class), rs.getString(12)),
-                            sub && rs.getObject(18, UUID.class) != null ? new Ref(rs.getObject(18, UUID.class), rs.getString(19)) : null, sub, 0, 0, rs.getString(17), false, false, false, 0);
+                            sub && rs.getObject(18, UUID.class) != null ? new Ref(rs.getObject(18, UUID.class), rs.getString(19)) : null, sub, 0, 0, rs.getString(17), false, false, false, 0, 0, null, ref(rs, 26, 27), false);
                     return new LessonRow(d, rs.getBoolean(20), rs.getBoolean(21), ZoneId.of(rs.getString(16)), day.atTime(s), day.atTime(e),
-                            rs.getBoolean(5), rs.getObject(18, UUID.class));
+                            rs.getBoolean(5), rs.getObject(18, UUID.class), rs.getBoolean(28));
                 }).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
         LessonDetail d = r.d();
         UUID unitId = d.unit().id();
@@ -259,10 +272,22 @@ public class Agenda {
         Can can = can(who.role(), editPermission, mine, st, r.end(), local);
         boolean viewClass = !adhoc && permissions.effective(who).get(Permission.CLASSES_MANAGE) != Access.NONE && (!admin || reach.contains(unitId));
         boolean cancelled = st == Status.CANCELLED;
+        List<LocalDate> following = adhoc ? List.of() : followingScheduled(d.trainingClass().id(), LocalDate.parse(d.date()), local);
         LessonDetail out = new LessonDetail(d.id(), d.date(), d.startsAt(), d.endsAt(), st, cancelled ? d.cancelReason() : null,
                 cancelled ? d.cancelReasonCode() : null, d.trainingClass(), d.title(), d.visibilityClass(), d.unit(), d.modality(), d.teacher(), d.head(), d.substitute(),
-                adhoc ? 0 : classes.activeStudentsOf(d.trainingClass().id()), trialClasses(d.id()), d.groupLink(), can.edit(), can.cancel(), viewClass, adhoc ? 0 : followingEdited(d.trainingClass().id(), LocalDate.parse(d.date()), local));
+                adhoc ? 0 : classes.activeStudentsOf(d.trainingClass().id()), trialClasses(d.id()), d.groupLink(), can.edit(), can.cancel(), viewClass, adhoc ? 0 : followingEdited(d.trainingClass().id(), LocalDate.parse(d.date()), local),
+                adhoc ? 0 : following.size() + 1, adhoc ? null : following.isEmpty() ? d.date() : following.get(following.size() - 1).toString(), adhoc ? d.createdBy() : null,
+                cancelled && r.holiday() && local.isBefore(r.end()) && permissions.grant(who, Permission.NO_CLASS_DAYS, unitId) != Access.NONE);
         return new Loaded(out, can, editPermission, mine, r.zone(), r.start(), r.end(), r.headId());
+    }
+
+    /** RF-AGE-02: datas, em ordem, das aulas seguintes da turma ainda não iniciadas e não canceladas (mesmo corte de LessonWrite). */
+    private List<LocalDate> followingScheduled(UUID classId, LocalDate date, LocalDateTime now) {
+        return jdbc.sql("select lesson_date, starts_at, ends_at, cancelled from lesson where class_id = :class and lesson_date > :date order by lesson_date")
+                .param("class", classId).param("date", date).query((rs, n) -> {
+                    LocalDate day = rs.getObject(1, LocalDate.class);
+                    return status(rs.getBoolean(4), day.atTime(rs.getObject(2, LocalTime.class)), day.atTime(rs.getObject(3, LocalTime.class)), now) == Status.SCHEDULED ? day : null;
+                }).list().stream().filter(java.util.Objects::nonNull).toList();
     }
 
     /** RN-AGE-04: aulas seguintes da turma, ainda agendadas e alteradas à mão, que "esta e as seguintes" substituiria (mesmo corte de LessonWrite). */

@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { pickReason } from "@/test/reason";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -9,6 +10,7 @@ import {
 } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { gate } from "@/test/gate";
 import { setDevicePrefersDark } from "@/test/device";
@@ -55,6 +57,9 @@ const detail = (over: Partial<LessonDetail> = {}): LessonDetail => ({
   canCancel: true,
   canViewClass: true,
   followingEdited: 0,
+  followingCount: 0,
+  followingUntil: null,
+  canTeachAnyway: false,
   ...over,
 });
 
@@ -75,6 +80,8 @@ function setup(opts: Opts = {}) {
   const role = opts.role ?? "COORDINATOR";
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    // Professor usa a moldura do portal (issue 789).
+    portalShellOk,
     http.get("/api/v1/permissions", () =>
       HttpResponse.json({ permissions: mockPermissions(role) }),
     ),
@@ -84,9 +91,11 @@ function setup(opts: Opts = {}) {
         units: [{ id: "u1", name: "Centro", shortName: "c" }],
       }),
     ),
+    http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula Cancelada", body: "A aula de {turma} foi cancelada." }, TEACHER_CHANGE: { title: "Troca de Professor", body: "Novo professor." }, SCHEDULE_CHANGE: { title: "Mudança de Horário", body: "Novo horário." }, NO_CLASS_DAY: { title: "Recesso", body: "Sem aula." }, GENERAL: { title: "Aviso Geral", body: "" }, EXTRA_CLASS: { title: "Aula Avulsa", body: "Aula extra em {data}." } } })),
+    http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, whatsapp: null, channels: ["PORTAL"] })),
     http.get("/api/v1/students/simple", ({ request }) => {
       asked.push(new URL(request.url).searchParams.get("lessonId") ?? "");
-      return HttpResponse.json([{ id: "s9", name: "Bia Lima", photoUrl: null, belt: null, blocked: false }]);
+      return HttpResponse.json([{ id: "s9", name: "Bia Lima", photoUrl: null, belt: null, beltColor: null, beltSecondaryColor: null, degree: 0, blocked: false }]);
     }),
     http.get("/api/v1/agenda/lessons/:id", () =>
       opts.respond
@@ -108,52 +117,58 @@ function setup(opts: Opts = {}) {
 }
 
 const ready = () =>
-  screen.findByRole("heading", { name: "Jiu-Jitsu Adulto", level: 1 });
+  screen.findByRole("heading", { name: /^Jiu-Jitsu Adulto$/i, level: 2 });
 
 describe("LessonPanelPage", () => {
   it("CA9, CA6: horário, turma, modalidade, professor, alunos, experimentais, grupo e ações do Coordenador", async () => {
     setup();
     await ready();
-    expect(
-      screen.getByText("10/03/2026, das 19:00 às 20:00"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Centro")).toBeInTheDocument();
-    expect(screen.getByText("Jiu-Jitsu")).toBeInTheDocument();
-    expect(screen.getByText("Ana Souza")).toBeInTheDocument();
-    expect(
-      screen.getByText("Alunos ativos da turma").nextElementSibling,
-    ).toHaveTextContent("0");
-    expect(
-      screen.getByText("Aulas experimentais marcadas").nextElementSibling,
-    ).toHaveTextContent("0");
-    expect(screen.queryByText("Substituição")).toBeNull();
-    const group = screen.getByRole("link", { name: "Abrir grupo" });
+    const drawer = screen.getByRole("dialog");
+    expect(within(drawer).getByText("Terça, 10/03/2026 · 19h–20h · Centro")).toBeInTheDocument();
+    expect(within(drawer).getByText("Jiu-Jitsu")).toBeInTheDocument();
+    expect(within(drawer).getByText("Professor da Aula").nextElementSibling).toHaveTextContent("Ana Souza");
+    expect(within(drawer).getByText("Alunos da Turma").nextElementSibling).toHaveTextContent("0 Ativos");
+    expect(within(drawer).getByText("Aulas Experimentais").nextElementSibling).toHaveTextContent("Nenhuma Marcada");
+    expect(within(drawer).getByText("Agendada")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Substituição")).toBeNull();
+    const group = within(drawer).getByRole("link", { name: /^chat\.whatsapp\.com\/abc$/i });
     expect(group).toHaveAttribute("href", "https://chat.whatsapp.com/abc");
     expect(group).toHaveAttribute("target", "_blank");
-    expect(screen.getByRole("link", { name: "Ver turma" })).toHaveAttribute(
-      "href",
-      "/turmas/c1",
-    );
-    expect(await screen.findByRole("link", { name: "Avisar turma" })).toHaveAttribute(
-      "href",
-      "/comunicados/novo?classId=c1&type=GENERAL&date=2026-03-10&time=19%3A00",
-    );
-    expect(screen.getByRole("button", { name: "Editar aula" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Cancelar aula" })).toBeEnabled();
-    expect(
-      screen.getByRole("link", { name: "Voltar à agenda" }),
-    ).toHaveAttribute("href", "/agenda");
+    expect(within(drawer).getByRole("link", { name: /^Ver Turma$/i })).toHaveAttribute("href", "/turmas/c1");
+    expect(await screen.findByRole("button", { name: /^Avisar Turma$/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Editar Aula$/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Cancelar Aula$/i })).toBeEnabled();
   });
 
   it("CA32: o painel mostra a lista simples dos alunos da aula, pedida pelo id da aula", async () => {
     setup({ role: "TEACHER" });
     await ready();
     expect(await screen.findByText("Bia Lima")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Alunos da aula" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Alunos da Aula$/i })).toBeInTheDocument();
     expect(new Set(asked)).toEqual(new Set(["les1"]));
   });
 
-  it("CA9: substituição mostra o selo e o titular; cancelada mostra a situação e o motivo, sem Cancelar aula nem Editar aula", async () => {
+  it("443 CA1, CA2: o Professor com a permissão vê o nome como link da ficha; sem ela, o aviso; a gestão fica sem link nem aviso", async () => {
+    setup({ role: "TEACHER" });
+    await ready();
+    expect(await screen.findByRole("link", { name: /^Bia Lima$/i })).toHaveAttribute("href", "/agenda/aulas/les1/alunos/s9");
+    expect(screen.queryByText("A ficha do aluno não abre sem a permissão.")).toBeNull();
+    cleanup();
+    setup({ role: "TEACHER" });
+    server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("TEACHER"), STUDENT_RECORD: "NONE" } })));
+    await ready();
+    expect(await screen.findByText("A ficha do aluno não abre sem a permissão.")).toBeInTheDocument();
+    expect(screen.getByText("Bia Lima")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Bia Lima$/i })).toBeNull();
+    cleanup();
+    setup();
+    await ready();
+    await screen.findByText("Bia Lima");
+    expect(screen.queryByRole("link", { name: /^Bia Lima$/i })).toBeNull();
+    expect(screen.queryByText("A ficha do aluno não abre sem a permissão.")).toBeNull();
+  });
+
+  it("CA9: substituição mostra o selo e o titular; cancelada mostra a situação e o motivo, sem Cancelar Aula nem Editar Aula", async () => {
     setup({
       lesson: detail({
         substitute: true,
@@ -165,12 +180,57 @@ describe("LessonPanelPage", () => {
       }),
     });
     await ready();
-    expect(screen.getByText("Substituição")).toBeInTheDocument();
+    expect(screen.getAllByText("Substituição").length).toBeGreaterThan(0);
     expect(screen.getByText("João Pereira")).toBeInTheDocument();
     expect(screen.getAllByText("Cancelada").length).toBeGreaterThan(0);
     expect(screen.getByText("Chuva forte")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Editar aula" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cancelar aula" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Editar Aula$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Cancelar Aula$/i })).toBeNull();
+  });
+
+  it("CA9 (649): aula avulsa mostra Criado por com a conta", async () => {
+    setup({ lesson: detail({ class: null, title: "Seminário", createdBy: { id: "a1", name: "Ana Coord" } }) });
+    await screen.findByRole("heading", { name: /^Seminário$/i, level: 2 });
+    expect(within(screen.getByRole("dialog")).getByText("Criado por").nextElementSibling).toHaveTextContent("Ana Coord");
+  });
+
+  it("issue 655 CA14: na aula avulsa, Avisar turma fica habilitado e abre o comunicado Aula avulsa para a unidade ou a turma de visibilidade", async () => {
+    const user = userEvent.setup();
+    const { unmount } = setup({ lesson: detail({ class: null, title: "Judô · 12/12", visibilityClass: null }) });
+    await screen.findByRole("heading", { name: /^Judô · 12\/12$/i, level: 2 });
+    await user.click(screen.getByRole("button", { name: /^Avisar Turma$/i }));
+    let notice = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
+    expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("EXTRA_CLASS");
+    expect(within(notice).getByLabelText("Título")).toHaveValue("Aula Avulsa");
+    const unit = within(notice).getByRole("combobox", { name: /^Unidade$/i });
+    expect(unit).toBeDisabled();
+    expect(unit).toHaveValue("u1");
+    unmount();
+    setup({ lesson: detail({ class: null, title: "Judô · 12/12", visibilityClass: { id: "c7", name: "Judô Kids" } }) });
+    await screen.findByRole("heading", { name: /^Judô · 12\/12$/i, level: 2 });
+    await user.click(screen.getByRole("button", { name: /^Avisar Turma$/i }));
+    notice = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
+    expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("EXTRA_CLASS");
+    expect(within(notice).getByRole("combobox", { name: /^Turma$/i })).toHaveValue("c7");
+  });
+
+  it("issue 655 CA14: sem a permissão de comunicados, Avisar turma da avulsa fica desabilitado", async () => {
+    setup({ lesson: detail({ class: null, title: "Judô · 12/12" }) });
+    server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), ANNOUNCEMENTS: "NONE" } })));
+    await screen.findByRole("heading", { name: /^Judô · 12\/12$/i, level: 2 });
+    expect(await screen.findByRole("button", { name: /^Avisar Turma$/i })).toBeDisabled();
+  });
+
+  it("CA9 (649): aula avulsa sem conta mostra Sistema", async () => {
+    setup({ lesson: detail({ class: null, title: "Seminário", createdBy: null }) });
+    await screen.findByRole("heading", { name: /^Seminário$/i, level: 2 });
+    expect(within(screen.getByRole("dialog")).getByText("Criado por").nextElementSibling).toHaveTextContent("Sistema");
+  });
+
+  it("CA9 (649): a aula da turma não mostra Criado por", async () => {
+    setup();
+    await ready();
+    expect(screen.queryByText("Criado por")).toBeNull();
   });
 
   it("CA6: Professor não vê Ver turma; link de grupo inseguro ou ausente não vira link", async () => {
@@ -179,11 +239,22 @@ describe("LessonPanelPage", () => {
       lesson: detail({ canViewClass: false, groupLink: "javascript:alert(1)" }),
     });
     await ready();
-    expect(screen.queryByRole("link", { name: "Ver turma" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Abrir grupo" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Ver Turma$/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Abrir Grupo$/i })).toBeNull();
     expect(
       screen.getByText("A turma não tem grupo cadastrado."),
     ).toBeInTheDocument();
+  });
+
+  it("CA8: a gaveta abre sobre a agenda e Esc a fecha, deixando a agenda", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/agenda/aulas/les1?semana=2026-03-10" });
+    await ready();
+    expect(screen.getByRole("heading", { name: /^Agenda$/i, level: 1, hidden: true })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("heading", { name: /^Agenda$/i, level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("8 a 14 de março de 2026")).toBeInTheDocument();
   });
 
   it("CA10: carregando, erro com Tentar de novo, sem permissão e aula não encontrada", async () => {
@@ -198,11 +269,11 @@ describe("LessonPanelPage", () => {
         return fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(detail());
       },
     });
-    // "Carregando..." também aparece na sessão e na rota; só após a requisição da aula é o estado dela.
+    // "Carregando…" também aparece na sessão e na rota; só após a requisição da aula é o estado dela.
     await requested.opened;
-    expect(screen.getByText("Carregando...")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByText("Carregando…")).toBeInTheDocument();
     loading.release();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await within(screen.getByRole("dialog")).findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
     await ready();
@@ -210,12 +281,12 @@ describe("LessonPanelPage", () => {
 
   it("CA10: 403 e 404", async () => {
     const { unmount } = setup({ status: 403 });
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     unmount();
     setup({ status: 404 });
-    expect(await screen.findByText("Aula não encontrada")).toBeInTheDocument();
+    expect(await screen.findByText("Aula Não Encontrada")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Voltar à agenda" }),
+      screen.getByRole("link", { name: /^Voltar à Agenda$/i }),
     ).toBeInTheDocument();
   });
 
@@ -238,7 +309,7 @@ describe("LessonPanelPage", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  describe("RF-AGE-03: janelas Editar aula e Cancelar aula", () => {
+  describe("RF-AGE-03: janelas Editar Aula e Cancelar Aula", () => {
     const teachers = [
       { id: "t1", name: "Ana Souza" },
       { id: "t2", name: "João Pereira" },
@@ -286,35 +357,89 @@ describe("LessonPanelPage", () => {
         detail({ startsAt: "18:30", substitute: true, head: teachers[0], teacher: teachers[1] }),
       );
       await ready();
-      await user.click(screen.getByRole("button", { name: "Editar aula" }));
-      const dialog = await screen.findByRole("dialog", { name: "Editar aula" });
-      await screen.findByRole("option", { name: "João Pereira" });
+      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      const dialog = await screen.findByRole("dialog", { name: /^Editar Aula$/i });
+      await screen.findByRole("option", { name: /^João Pereira$/i });
       fireEvent.change(within(dialog).getByLabelText("Início"), { target: { value: "18:30" } });
-      await user.selectOptions(within(dialog).getByLabelText("Professor da aula"), "t2");
-      await user.click(within(dialog).getByRole("radio", { name: /Esta e as seguintes/ }));
-      await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
-      expect(await screen.findByText("Substituição")).toBeInTheDocument();
-      expect(screen.queryByRole("dialog")).toBeNull();
+      await user.selectOptions(within(dialog).getByLabelText("Professor da Aula"), "t2");
+      await user.click(within(dialog).getByRole("radio", { name: /Esta e as seguintes/i }));
+      await user.click(within(dialog).getByRole("button", { name: /^Salvar aula$/i }));
+      expect((await screen.findAllByText("Substituição")).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("dialog", { name: /^Editar Aula$/i })).toBeNull();
+      expect(screen.getByTestId("toast-live")).toHaveTextContent("Aula salva.");
       expect(sent).toEqual([
         { scope: "FOLLOWING", date: "2026-03-10", startsAt: "18:30", endsAt: "20:00", teacherId: "t2" },
       ]);
-      expect(screen.getByText("10/03/2026, das 18:30 às 20:00")).toBeInTheDocument();
+      expect(screen.getByText("Terça, 10/03/2026 · 18h30–20h · Centro")).toBeInTheDocument();
     });
 
-    it("RN-AGE-04: com esta e as seguintes a janela avisa quantas aulas já alteradas à mão serão substituídas", async () => {
+    it("CA10: editar trocando o professor com Avisar a turma ligado abre o comunicado Troca de professor; desligado, só salva", async () => {
       const user = userEvent.setup();
       setup();
       stubTeachers();
-      stateful(detail(), detail({ followingEdited: 2 }));
+      stateful(detail({ substitute: true, head: teachers[0], teacher: teachers[1] }));
       await ready();
-      await user.click(screen.getByRole("button", { name: "Editar aula" }));
-      const dialog = await screen.findByRole("dialog", { name: "Editar aula" });
-      await screen.findByRole("option", { name: "João Pereira" });
-      expect(within(dialog).queryByRole("status")).toBeNull();
-      await user.click(within(dialog).getByRole("radio", { name: /Esta e as seguintes/ }));
-      expect(within(dialog).getByRole("status")).toHaveTextContent("2 aulas seguintes já foram alteradas à mão e serão atingidas por esta edição: data e horário mudam, e o substituto, nas que já têm, fica.");
-      await user.click(within(dialog).getByRole("radio", { name: /Só esta aula/ }));
-      expect(within(dialog).queryByRole("status")).toBeNull();
+      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      const dialog = await screen.findByRole("dialog", { name: /^Editar Aula$/i });
+      await screen.findByRole("option", { name: /^João Pereira$/i });
+      await user.selectOptions(within(dialog).getByLabelText("Professor da Aula"), "t2");
+      await user.click(within(dialog).getByRole("switch", { name: /^Avisar a Turma$/i }));
+      await user.click(within(dialog).getByRole("button", { name: /^Salvar aula$/i }));
+      const notice = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
+      expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("TEACHER_CHANGE");
+      expect(within(notice).getByRole("combobox", { name: /^Turma$/i })).toHaveValue("c1");
+    });
+
+    it("CA11 (issue 801): Editar, Corrigir e Cancelar Aula abrem sozinhas (um só dialog, sem gaveta por baixo) e a gaveta volta ao fechar; o aviso da turma também", async () => {
+      const user = userEvent.setup();
+      setup();
+      stubTeachers();
+      stateful(detail({ substitute: true, head: teachers[0], teacher: teachers[1] }));
+      await ready();
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      for (const name of ["Editar Aula", "Cancelar Aula"]) {
+        await user.click(screen.getByRole("button", { name: new RegExp(`^${name}$`, "i") }));
+        const dialog = await screen.findByRole("dialog", { name });
+        expect(screen.getAllByRole("dialog")).toEqual([dialog]);
+        // Fora do DOM, não só escondida pelo modal: o botão da gaveta não existe nem para a árvore oculta.
+        expect(screen.queryByRole("button", { name: /^Avisar Turma$/i, hidden: true })).toBeNull();
+        await user.click(within(dialog).getByRole("button", { name: /^Fechar$/i }));
+        await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+        expect(screen.getByRole("button", { name: /^Editar Aula$/i })).toBeInTheDocument();
+      }
+      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      const edit = await screen.findByRole("dialog", { name: /^Editar Aula$/i });
+      await screen.findByRole("option", { name: /^João Pereira$/i });
+      await user.selectOptions(within(edit).getByLabelText("Professor da Aula"), "t2");
+      await user.click(within(edit).getByRole("switch", { name: /^Avisar a Turma$/i }));
+      await user.click(within(edit).getByRole("button", { name: /^Salvar aula$/i }));
+      const notice = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
+      expect(screen.getAllByRole("dialog")).toEqual([notice]);
+      expect(screen.queryByRole("button", { name: /^Editar Aula$/i, hidden: true })).toBeNull();
+    });
+
+    it("CA10: editar sem Avisar a turma só salva", async () => {
+      const user = userEvent.setup();
+      setup();
+      stubTeachers();
+      stateful(detail({ startsAt: "18:30" }));
+      await ready();
+      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      const dialog = await screen.findByRole("dialog", { name: /^Editar Aula$/i });
+      await screen.findByRole("option", { name: /^João Pereira$/i });
+      fireEvent.change(within(dialog).getByLabelText("Início"), { target: { value: "18:30" } });
+      await user.click(within(dialog).getByRole("button", { name: /^Salvar aula$/i }));
+      await screen.findByText("Terça, 10/03/2026 · 18h30–20h · Centro");
+      expect(screen.queryByRole("dialog", { name: /^Avisar Turma$/i })).toBeNull();
+    });
+
+    it("CA12: o rodapé tem Avisar turma e Ver turma antes de Editar e Cancelar Aula no celular", async () => {
+      setup({ width: 390 });
+      await ready();
+      const footer = screen.getByRole("button", { name: /^Avisar Turma$/i }).parentElement!;
+      expect(footer).toHaveClass("grid-cols-2");
+      const order = (name: string, role: "button" | "link" = "button") => screen.getByRole(role, { name: new RegExp(`^${name}$`, "i") }).className.match(/(?:^| )order-([0-9])/)![1];
+      expect([order("Avisar Turma"), order("Ver Turma", "link"), order("Editar Aula"), order("Cancelar Aula")]).toEqual(["1", "2", "3", "4"]);
     });
 
     it("CA11: 409 e 422 aparecem na janela; fica aberta", async () => {
@@ -327,10 +452,10 @@ describe("LessonPanelPage", () => {
           HttpResponse.json({ code: "CONFLICT", fields: [] }, { status: 409 }),
         ),
       );
-      await user.click(screen.getByRole("button", { name: "Editar aula" }));
-      await screen.findByRole("option", { name: "João Pereira" });
-      await user.click(screen.getByRole("button", { name: "Salvar" }));
-      expect(await screen.findByText(/já existe aula da turma neste dia e horário/)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      await screen.findByRole("option", { name: /^João Pereira$/i });
+      await user.click(screen.getByRole("button", { name: /^Salvar aula$/i }));
+      expect(await screen.findByText(/já existe aula da turma neste horário/i)).toBeInTheDocument();
       server.use(
         http.put("/api/v1/agenda/lessons/:id", () =>
           HttpResponse.json(
@@ -339,9 +464,9 @@ describe("LessonPanelPage", () => {
           ),
         ),
       );
-      await user.click(screen.getByRole("button", { name: "Salvar" }));
+      await user.click(screen.getByRole("button", { name: /^Salvar aula$/i }));
       expect(await screen.findByText("Professor não ensina a modalidade.")).toBeInTheDocument();
-      expect(screen.getByRole("dialog", { name: "Editar aula" })).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: /^Editar Aula$/i })).toBeInTheDocument();
     });
 
     it("CA11: término antes do início é recusado na janela sem chamar o servidor", async () => {
@@ -349,10 +474,10 @@ describe("LessonPanelPage", () => {
       setup();
       stubTeachers();
       await ready();
-      await user.click(screen.getByRole("button", { name: "Editar aula" }));
-      await screen.findByRole("option", { name: "João Pereira" });
-      fireEvent.change(screen.getByLabelText("Término"), { target: { value: "18:00" } });
-      await user.click(screen.getByRole("button", { name: "Salvar" }));
+      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      await screen.findByRole("option", { name: /^João Pereira$/i });
+      fireEvent.change(screen.getByLabelText(/^Término$/i), { target: { value: "18:00" } });
+      await user.click(screen.getByRole("button", { name: /^Salvar aula$/i }));
       expect(await screen.findByText(/o término depois do início/)).toBeInTheDocument();
     });
 
@@ -361,34 +486,36 @@ describe("LessonPanelPage", () => {
       setup();
       stubTeachers(500);
       await ready();
-      await user.click(screen.getByRole("button", { name: "Editar aula" }));
-      const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      const retry = await within(screen.getByRole("dialog")).findByRole("button", { name: /^Tentar de Novo$/i });
       stubTeachers();
       await user.click(retry);
-      expect(await screen.findByRole("option", { name: "João Pereira" })).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(await screen.findByRole("option", { name: /^João Pereira$/i })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
       stubTeachers(403);
-      await user.click(screen.getByRole("button", { name: "Editar aula" }));
-      expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     });
 
-    it("CA11: aula concluída só corrige o professor, com motivo", async () => {
+    it("CA7: aula concluída abre Corrigir professor, com motivo, sem data nem hora", async () => {
       const user = userEvent.setup();
       setup({ lesson: detail({ status: "COMPLETED", canCancel: false }) });
       stubTeachers();
       const sent = stateful(detail({ status: "COMPLETED", canCancel: false, teacher: teachers[1], substitute: true, head: teachers[0] }), detail({ status: "COMPLETED", canCancel: false }));
       await ready();
-      await user.click(screen.getByRole("button", { name: "Editar aula" }));
-      await screen.findByRole("option", { name: "João Pereira" });
-      expect(screen.getByLabelText("Data")).toBeDisabled();
-      await user.selectOptions(screen.getByLabelText("Professor da aula"), "t2");
-      await user.click(screen.getByRole("button", { name: "Salvar" }));
-      expect(await screen.findByText("Informe o motivo da correção.")).toBeInTheDocument();
-      await user.type(screen.getByLabelText("Motivo da correção"), "Troca registrada");
-      await user.click(screen.getByRole("button", { name: "Salvar" }));
-      expect(await screen.findByText("Substituição")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Editar Aula$/i })).toBeNull();
+      await user.click(screen.getByRole("button", { name: /^Corrigir Professor$/i }));
+      const dialog = await screen.findByRole("dialog", { name: /^Corrigir Professor$/i });
+      await screen.findByRole("option", { name: /^João Pereira$/i });
+      expect(within(dialog).queryByLabelText("Data")).toBeNull();
+      await user.selectOptions(within(dialog).getByLabelText("Professor que Deu a Aula"), "t2");
+      await user.click(within(dialog).getByRole("button", { name: /^Salvar Correção$/i }));
+      expect(await within(dialog).findByText("Informe o motivo da correção.")).toBeInTheDocument();
+      await pickReason(user, within(dialog), "OTHER", "Troca registrada");
+      await user.click(within(dialog).getByRole("button", { name: /^Salvar Correção$/i }));
+      expect((await screen.findAllByText("Substituição")).length).toBeGreaterThan(0);
       expect(sent).toEqual([
-        { scope: "THIS", date: "2026-03-10", startsAt: "19:00", endsAt: "20:00", teacherId: "t2", reason: "Troca registrada" },
+        { scope: "THIS", date: "2026-03-10", startsAt: "19:00", endsAt: "20:00", teacherId: "t2", reason: "OTHER", reasonText: "Troca registrada" },
       ]);
     });
 
@@ -399,26 +526,30 @@ describe("LessonPanelPage", () => {
         detail({ status: "CANCELLED", cancelReason: "Chuva forte", cancelReasonCode: "OTHER", canEdit: false, canCancel: false }),
       );
       await ready();
-      await user.click(screen.getByRole("button", { name: "Cancelar aula" }));
-      const dialog = await screen.findByRole("dialog", { name: "Cancelar aula" });
-      expect(within(dialog).getByRole("checkbox", { name: "Portal (sempre)" })).toBeDisabled();
-      await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
+      await user.click(screen.getByRole("button", { name: /^Cancelar Aula$/i }));
+      const dialog = await screen.findByRole("dialog", { name: /^Cancelar Aula$/i });
+      expect(within(dialog).getByRole("checkbox", { name: /^Portal$/i })).toBeDisabled();
+      await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
       expect(await within(dialog).findByText("Escolha o motivo.")).toBeInTheDocument();
-      await user.click(within(dialog).getByRole("radio", { name: "Outro" }));
-      await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
-      expect(await within(dialog).findByText(/Informe o motivo, em até 200/)).toBeInTheDocument();
-      await user.type(within(dialog).getByLabelText("Qual o motivo?"), "Chuva forte");
-      await user.click(within(dialog).getByRole("checkbox", { name: "E-mail" }));
-      await user.click(within(dialog).getByRole("checkbox", { name: /WhatsApp/ }));
-      await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
-      expect(await screen.findByText("Aviso pronto")).toBeInTheDocument();
+      await pickReason(user, within(dialog), "OTHER");
+      await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
+      expect(await within(dialog).findByText("Descreva o motivo em 3 a 200 caracteres.")).toBeInTheDocument();
+      await user.type(within(dialog).getByLabelText(/Descreva o Motivo/), "Chuva forte");
+      await user.click(within(dialog).getByRole("checkbox", { name: /^E-mail$/i }));
+      await user.click(within(dialog).getByRole("checkbox", { name: /^WhatsApp$/i }));
+      await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
+      expect(await screen.findByText("Aviso Pronto")).toBeInTheDocument();
+      expect(screen.getByTestId("toast-live")).toHaveTextContent("Aula cancelada.");
       expect(sent).toEqual([{ reason: "OTHER", reasonText: "Chuva forte", channels: ["EMAIL", "WHATSAPP"] }]);
       expect(screen.getAllByText("Cancelada").length).toBeGreaterThan(0);
       expect(
         screen.getByText("A aula de Jiu-Jitsu Adulto de 10/03/2026, das 19:00 às 20:00, foi cancelada. Motivo: Chuva forte."),
       ).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Cancelar aula" })).toBeNull();
-      expect(await screen.findByRole("link", { name: "Avisar turma" })).toHaveAttribute("href", expect.stringContaining("type=CANCELED_CLASS"));
+      expect(screen.queryByRole("button", { name: /^Cancelar Aula$/i })).toBeNull();
+      await user.click(await screen.findByRole("button", { name: /^Avisar Turma$/i }));
+      const notice = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
+      expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("CANCELED_CLASS");
+      expect(within(notice).getByRole("combobox", { name: /^Turma$/i })).toHaveValue("c1");
     });
 
     it("CA11: motivo por código é traduzido; sem grupo não há WhatsApp; 409 aparece na janela", async () => {
@@ -430,14 +561,14 @@ describe("LessonPanelPage", () => {
           HttpResponse.json({ code: "CONFLICT", fields: [] }, { status: 409 }),
         ),
       );
-      await user.click(screen.getByRole("button", { name: "Cancelar aula" }));
-      const dialog = await screen.findByRole("dialog", { name: "Cancelar aula" });
-      expect(within(dialog).queryByRole("checkbox", { name: /WhatsApp/ })).toBeNull();
-      await user.click(within(dialog).getByRole("radio", { name: "Feriado" }));
-      await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
+      await user.click(screen.getByRole("button", { name: /^Cancelar Aula$/i }));
+      const dialog = await screen.findByRole("dialog", { name: /^Cancelar Aula$/i });
+      expect(within(dialog).queryByRole("checkbox", { name: /WhatsApp/i })).toBeNull();
+      await pickReason(user, within(dialog), "HOLIDAY");
+      await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
       expect(await within(dialog).findByText(/já concluída ou cancelada/)).toBeInTheDocument();
-      await user.click(within(dialog).getByRole("button", { name: "Manter aula" }));
-      expect(screen.queryByRole("dialog")).toBeNull();
+      await user.click(within(dialog).getAllByRole("button", { name: /^Voltar$/i }).at(-1)!);
+      expect(screen.queryByRole("dialog", { name: /^Cancelar Aula$/i })).toBeNull();
     });
 
     it("CA12: cancelada por código mostra o texto traduzido no painel", async () => {
@@ -448,25 +579,59 @@ describe("LessonPanelPage", () => {
       expect(screen.getAllByText("Feriado").length).toBeGreaterThan(0);
     });
 
+    it("CA14 (issue 657): aula cancelada pelo feriado com canTeachAnyway mostra Dar Aula Mesmo Assim; ao usar, a aula volta a Agendada com aviso", async () => {
+      const user = userEvent.setup();
+      let taught = false;
+      const holiday = detail({ status: "CANCELLED", cancelReason: "Tiradentes", cancelReasonCode: "HOLIDAY", canEdit: false, canCancel: false, canTeachAnyway: true });
+      setup({ respond: () => HttpResponse.json(taught ? detail() : holiday) });
+      server.use(
+        http.post("/api/v1/agenda/lessons/:id/teach-anyway", ({ params }) => {
+          taught = params.id === "les1";
+          return HttpResponse.json(detail());
+        }),
+      );
+      await ready();
+      await user.click(screen.getByRole("button", { name: /^Dar Aula Mesmo Assim$/i }));
+      expect(await screen.findByText("A aula voltou para Agendada.")).toBeInTheDocument();
+      expect(taught).toBe(true);
+      expect(await within(screen.getByRole("dialog")).findByText("Agendada")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Dar Aula Mesmo Assim$/i })).toBeNull();
+    });
+
+    it("CA14 (issue 657): sem canTeachAnyway o botão não aparece; 409 mostra a mensagem e mantém a aula cancelada", async () => {
+      const user = userEvent.setup();
+      setup({ lesson: detail({ status: "CANCELLED", cancelReasonCode: "HOLIDAY", canEdit: false, canCancel: false }) });
+      await ready();
+      expect(screen.queryByRole("button", { name: /^Dar Aula Mesmo Assim$/i })).toBeNull();
+      cleanup();
+      setup({ lesson: detail({ status: "CANCELLED", cancelReasonCode: "HOLIDAY", canEdit: false, canCancel: false, canTeachAnyway: true }) });
+      server.use(http.post("/api/v1/agenda/lessons/:id/teach-anyway", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
+      await ready();
+      await user.click(screen.getByRole("button", { name: /^Dar Aula Mesmo Assim$/i }));
+      expect(await screen.findByText("A aula já terminou ou não está mais cancelada pelo feriado. Nada foi salvo.")).toBeInTheDocument();
+      expect(within(screen.getByRole("dialog")).getByText("Cancelada")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Dar Aula Mesmo Assim$/i })).toBeInTheDocument();
+    });
+
     it("CA12: botões somem quando canEdit e canCancel são falsos", async () => {
       setup({ role: "TEACHER", lesson: detail({ canEdit: false, canCancel: false }) });
       await ready();
-      expect(screen.queryByRole("button", { name: "Editar aula" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Cancelar aula" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Editar Aula$/i })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Cancelar Aula$/i })).toBeNull();
     });
 
     it.each([
-      ["claro", false, "Editar aula"],
-      ["escuro", true, "Cancelar aula"],
+      ["claro", false, "Editar Aula"],
+      ["escuro", true, "Cancelar Aula"],
     ])("CA12: a 360 px, a janela aberta não tem violações no axe no tema %s", async (_n, dark, button) => {
       const user = userEvent.setup();
       setDevicePrefersDark(dark);
       setup({ width: 360 });
       stubTeachers();
       await ready();
-      await user.click(screen.getByRole("button", { name: button }));
+      await user.click(screen.getByRole("button", { name: new RegExp(`^${button}$`, "i") }));
       await screen.findByRole("dialog", { name: button });
-      if (button === "Editar aula") await screen.findByRole("option", { name: "João Pereira" });
+      if (button === "Editar Aula") await screen.findByRole("option", { name: /^João Pereira$/i });
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
         document.documentElement.clientWidth || 360,
       );

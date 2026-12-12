@@ -49,7 +49,7 @@ class ClassWarningsIT extends OrganizationBase {
     private UUID klass(Tenant t, UUID range, Integer capacity) {
         UUID modality = EnrollmentFixtures.modality(adminJdbc(), t.orgId(), 0);
         UUID id = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), modality, EnrollmentFixtures.teacher(adminJdbc(), t.orgId(), null));
-        adminJdbc().update("update training_class set age_range_id = ?, capacity = ? where id = ?", range, capacity, id);
+        adminJdbc().update("update training_class set age_range_id = ?, capacity = coalesce(?, 30) where id = ?", range, capacity, id);
         return id;
     }
 
@@ -93,7 +93,7 @@ class ClassWarningsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA3, CA4: acima da capacidade quando esta matrícula passaria dela; aluno já ativo não conta de novo; sem capacidade não avisa")
+    @DisplayName("CA3, CA4: acima da capacidade quando esta matrícula passaria dela; aluno já ativo não conta de novo; abaixo da capacidade não avisa")
     void capacity() throws Exception {
         var t = tenant();
         var c = as(t, Role.COORDINATOR, t.unitId());
@@ -111,7 +111,7 @@ class ClassWarningsIT extends OrganizationBase {
         UUID free = klass(t, null, null);
         enroll(t, student(t, yearsAgo(30, 5)), free);
         var open = ok(student(t, yearsAgo(30, 5)), free, c);
-        assertThat(open.get("capacity").isNull()).isTrue();
+        assertThat(open.get("capacity").asInt()).isEqualTo(30);
         assertThat(open.get("overCapacity").asBoolean()).isFalse();
     }
 

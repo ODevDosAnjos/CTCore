@@ -1,27 +1,33 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Card } from "@/components/Card";
+import { CARD_TITLE, Card } from "@/components/Card";
 import { Modal } from "@/components/Modal";
 import { ErrorState, ForbiddenState } from "@/components/states";
+import { Banner } from "@/components/ui/banner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { BackupCodesDialog } from "@/features/auth/BackupCodesDialog";
 import { CodeField } from "@/features/auth/CodeField";
 import { useSession } from "@/features/auth/SessionProvider";
 import { TwoFactorSetupDialog } from "@/features/auth/TwoFactorSetupDialog";
 import { ApiError, api } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import { useReloadSession } from "./useAccount";
 
-type Dialog = "setup" | "codes" | "disable" | null;
+type Dialog = "setup" | "replace" | "codes" | "disable" | null;
 
 // RN-ACE-17: quem é obrigado (Coordenador) não vê "Desligar"; o servidor também recusa (403).
-export function TwoFactorSection() {
+export function TwoFactorSection({ portal = false }: { portal?: boolean }) {
   const { t } = useTranslation();
   const { state } = useSession();
   const reload = useReloadSession();
+  const toast = useToast();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [failed, setFailed] = useState(false);
   if (state.status !== "ready") return null;
-  const { enabled, required } = state.session.twoFactor;
+  const { enabled, required, enabledAt, backupCodesRemaining } = state.session.twoFactor;
 
   async function changed() {
     setDialog(null);
@@ -33,39 +39,91 @@ export function TwoFactorSection() {
     }
   }
 
+  const badge = <Badge tone={enabled ? "ok" : "neutral"}>{t(enabled ? "account.twoFactor.on" : "account.twoFactor.off")}</Badge>;
   return (
-    <Card title={t("account.twoFactor.title")} heading="h2">
+    <Card title={t("account.twoFactor.title")} heading="h2" titleClassName={portal ? CARD_TITLE : undefined} actions={portal && badge}>
       <div className="space-y-4">
-        <p role="status" className="text-sm">
-          {t(enabled ? "account.twoFactor.on" : "account.twoFactor.off")}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          {!portal && badge}
+          <span className="text-sm text-muted-foreground">
+            {portal ? t(enabled ? "account.twoFactor.portalOn" : "account.twoFactor.portalOff") : enabled && enabledAt ? t("account.twoFactor.detailOn", { date: formatDate(enabledAt) }) : enabled ? "" : t("account.twoFactor.detailOff")}
+          </span>
+        </div>
+        {enabled && backupCodesRemaining !== undefined && <p className="text-sm text-muted-foreground">{t("account.twoFactor.codesLeft", { n: backupCodesRemaining })}</p>}
         {failed && <ErrorState onRetry={() => void changed()} />}
-        <div className="flex flex-wrap gap-2">
-          {!enabled && <Button onClick={() => setDialog("setup")}>{t("account.twoFactor.enable")}</Button>}
+        <div className={portal ? "flex flex-col gap-2" : "flex flex-wrap gap-2"}>
+          {!enabled && <Button variant={portal ? "secondary" : "primary"} onClick={() => setDialog("setup")}>{t(portal ? "account.twoFactor.enableShort" : "account.twoFactor.enable")}</Button>}
           {enabled && (
-            <Button variant="outline" onClick={() => setDialog("codes")}>
+            <Button variant="secondary" onClick={() => setDialog("replace")}>
+              {t("account.twoFactor.replace")}
+            </Button>
+          )}
+          {enabled && (
+            <Button variant="secondary" onClick={() => setDialog("codes")}>
               {t("account.twoFactor.newCodes")}
             </Button>
           )}
           {enabled && !required && (
-            <Button variant="outline" onClick={() => setDialog("disable")}>
+            <Button variant="secondary" onClick={() => setDialog("disable")}>
               {t("account.twoFactor.disable")}
             </Button>
           )}
         </div>
       </div>
-      {dialog === "setup" && <TwoFactorSetupDialog open onClose={() => setDialog(null)} onEnabled={() => void changed()} />}
-      {dialog === "codes" && <BackupCodesDialog open onClose={() => setDialog(null)} />}
-      {dialog === "disable" && <DisableDialog onClose={() => setDialog(null)} onDisabled={() => void changed()} />}
+      {dialog === "setup" && (
+        <TwoFactorSetupDialog
+          open
+          required={required}
+          onClose={() => setDialog(null)}
+          onEnabled={() => {
+            toast.success(t("account.twoFactor.enabledToast"));
+            void changed();
+          }}
+        />
+      )}
+      {dialog === "replace" && (
+        <TwoFactorSetupDialog
+          open
+          replace
+          onClose={() => setDialog(null)}
+          onEnabled={() => {
+            toast.success(t("account.twoFactor.replaced"));
+            void changed();
+          }}
+        />
+      )}
+      {/* Fechar relê a sessão: a contagem volta a 10. */}
+      {dialog === "codes" && (
+        <BackupCodesDialog open onClose={() => void changed()} />
+      )}
+      {dialog === "disable" && (
+        <DisableDialog
+          onClose={() => setDialog(null)}
+          onDisabled={() => {
+            toast.success(t("account.twoFactor.disabledToast"));
+            void changed();
+          }}
+        />
+      )}
     </Card>
   );
 }
 
-function DisableDialog({ onClose, onDisabled }: { onClose: () => void; onDisabled: () => void }) {
+function DisableDialog({
+  onClose,
+  onDisabled,
+}: {
+  onClose: () => void;
+  onDisabled: () => void;
+}) {
   const { t } = useTranslation();
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
-  const [errors, setErrors] = useState<{ password?: string; code?: string; form?: string }>({});
+  const [errors, setErrors] = useState<{
+    password?: string;
+    code?: string;
+    form?: string;
+  }>({});
   const [sending, setSending] = useState(false);
   const [phase, setPhase] = useState<"form" | "failed" | "forbidden">("form");
 
@@ -80,14 +138,20 @@ function DisableDialog({ onClose, onDisabled }: { onClose: () => void; onDisable
     setPhase("form");
     setSending(true);
     try {
-      await api<void>("/auth/two-factor", { method: "DELETE", body: { password, code } });
+      await api<void>("/auth/two-factor", {
+        method: "DELETE",
+        body: { password, code },
+      });
       onDisabled();
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
       const apiCode = err instanceof ApiError ? err.code : "";
-      if (apiCode === "INVALID_CREDENTIALS") setErrors({ password: t("reauth.invalidPassword") });
-      else if (apiCode === "INVALID_TWO_FACTOR_CODE") setErrors({ code: t("reauth.invalidCode") });
-      else if (status === 429) setErrors({ form: t("twoFactor.errors.tooMany") });
+      if (apiCode === "INVALID_CREDENTIALS")
+        setErrors({ password: t("reauth.invalidPassword") });
+      else if (apiCode === "INVALID_TWO_FACTOR_CODE")
+        setErrors({ code: t("reauth.invalidCode") });
+      else if (status === 429)
+        setErrors({ form: t("twoFactor.errors.tooMany") });
       else if (status === 403) setPhase("forbidden");
       else setPhase("failed");
     } finally {
@@ -96,48 +160,61 @@ function DisableDialog({ onClose, onDisabled }: { onClose: () => void; onDisable
   }
 
   return (
-    <Modal open onOpenChange={(o) => !o && !sending && onClose()} title={t("account.twoFactor.disableTitle")}>
+    <Modal
+      open
+      onOpenChange={(o) => !o && !sending && onClose()}
+      title={t("account.twoFactor.disableTitle")}
+      size="sm"
+      footer={
+        phase === "form" && (
+          <>
+            <Button type="button" variant="ghost" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form="disable-two-factor" loading={sending}>
+              {sending ? t("account.twoFactor.disabling") : t("account.twoFactor.disableSubmit")}
+            </Button>
+          </>
+        )
+      }
+    >
       {phase === "forbidden" ? (
         <ForbiddenState />
       ) : phase === "failed" ? (
         <ErrorState onRetry={() => void submit()} />
       ) : (
-        <form noValidate onSubmit={submit} className="space-y-4" aria-busy={sending}>
+        <form
+          id="disable-two-factor"
+          noValidate
+          onSubmit={submit}
+          className="space-y-4"
+          aria-busy={sending}
+        >
           <p className="text-sm">{t("account.twoFactor.disableIntro")}</p>
-          {errors.form && (
-            <p role="alert" className="text-sm text-destructive">
-              {errors.form}
-            </p>
-          )}
-          <div>
-            <label htmlFor="off-password" className="block text-sm font-medium">
-              {t("reauth.password")}
-            </label>
-            <input
-              id="off-password"
-              type="password"
-              autoComplete="current-password"
-              className="min-h-11 w-full rounded-md border bg-background px-2"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              aria-invalid={!!errors.password || undefined}
-              aria-describedby={errors.password ? "off-password-erro" : undefined}
-            />
-            {errors.password && (
-              <p id="off-password-erro" role="alert" className="text-sm text-destructive">
-                {errors.password}
-              </p>
+          {errors.form && <Banner tone="danger">{errors.form}</Banner>}
+          <Field
+            label={t("reauth.password")}
+            error={errors.password}
+            alertError
+          >
+            {(c) => (
+              <Input
+                {...c}
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             )}
-          </div>
-          <CodeField id="off-code" kind="any" label={t("reauth.code")} value={code} onChange={setCode} error={errors.code} />
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={sending}>
-              {sending ? t("account.twoFactor.disabling") : t("account.twoFactor.disableSubmit")}
-            </Button>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
-          </div>
+          </Field>
+          <CodeField
+            id="off-code"
+            kind="any"
+            label={t("reauth.code")}
+            value={code}
+            onChange={setCode}
+            error={errors.code}
+          />
         </form>
       )}
     </Modal>

@@ -45,7 +45,7 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 **Quem:** aluno ou responsável. **Antes:** unidade com Mercado Pago conectado.
 
 1. No Início do portal, toca em "Pagar" no cartão da cobrança.
-2. Vê o total por meio, com a taxa repassada (RN-PAG-05), e escolhe Pix.
+2. Vê o total a pagar (RN-PAG-05) e escolhe Pix.
 3. Copia o código ou lê o QR Code e paga no banco.
 4. A tela confirma sozinha. O recibo chega por e-mail e fica para baixar. Os lembretes param.
 
@@ -68,7 +68,7 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 
 1. A mensalidade vence sem pagamento. Saem os lembretes configurados (RN-COB-17).
 2. 5 dias antes do bloqueio, sai o aviso fixo (e SMS, se os e-mails não foram abertos).
-3. No fim do prazo, a modalidade é bloqueada: o aluno sai da turma e, sem outra modalidade ativa, fica Inativo e para de contar na assinatura (RN-INA-01, RN-INA-04).
+3. No fim do prazo, a modalidade é bloqueada: o aluno sai da turma e, sem outra modalidade ativa, fica Inativo (RN-INA-01, RN-INA-04).
 4. O aluno paga pelo portal. Sem outra cobrança vencida, a modalidade volta a Ativa sozinha e o Administrador é avisado (RN-INA-05).
 
 ## UC-09 · Encerramento pedido pelo aluno
@@ -92,15 +92,15 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 **Quem:** Administrador ou Coordenador.
 
 1. "Graduar vários alunos", filtra a turma.
-2. Marca os alunos e escolhe "mais um grau" ou "próximo nível" para cada um; informa data e quem decidiu.
+2. Marca os alunos e escolhe "mais um grau" ou "próximo nível" para cada um; informa a data e o professor que graduou.
 3. Confirma. Tudo é gravado de uma vez (RN-GRA-13), os alunos recebem o aviso com o selo "Nova".
 
 **Variações:** data futura: recusada. Pulo de etapa: pede motivo (RN-GRA-06).
 
 ## UC-12 · Gerar e conferir as mensalidades
 
-1. A geração automática cria, todo dia, as mensalidades que vencem em 10 dias (RN-COB-02).
-2. O Administrador abre a prévia dos próximos dias e ajusta o que precisar (vencimento, benefício, cancelar).
+1. A geração automática cria, no dia 1º de cada mês, as mensalidades daquele mês, com vencimento no dia da unidade (RN-COB-01, RN-COB-02).
+2. O Administrador vê a linha "Previsto para o dia 1º" no Início e, se precisar, ajusta o benefício ou cancela a cobrança já gerada.
 3. Os alunos recebem o e-mail "cobrança gerada".
 
 ## UC-13 · Mercado Pago desconecta

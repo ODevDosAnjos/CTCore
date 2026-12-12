@@ -1,8 +1,6 @@
 package br.com.ctcore.organization;
 
 import br.com.ctcore.api.error.ApiValidationException;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,19 +11,83 @@ import java.util.function.Supplier;
  * Nome curto, organização e situação do Mercado Pago não existem aqui: o que o cliente mandar a mais é ignorado.
  */
 public record UnitUpdate(String name, String postalCode, String address, String city, Double latitude, Double longitude, String phone,
-        String email, String whatsapp, String cnpj, Settings settings) {
+        String email, String whatsapp, String cnpj, String legalName, Settings settings, String about, String instagram,
+        List<OpeningHours.Period> openingHours) {
     public record TeacherPermissions(Boolean announcements, Boolean agendaEdit, Boolean studentContacts, Boolean trialClasses,
             Boolean studentRecord) {}
 
-    public record Settings(List<Integer> dueDays, Boolean enrollmentFeeEnabled, Long enrollmentFeeCents, Map<String, Long> feesCents,
-            String pixKey, List<Integer> reminderDays, TeacherPermissions teacherPermissions, Boolean directoryEnabled,
-            Boolean trialLinkEnabled, Boolean selfRegistrationLinkEnabled, Boolean remindersEnabled, Integer remindersHour) {
+    /** RN-COB-17: lembrete com dia ajustável; o dia fica guardado mesmo desligado. */
+    public record Reminder(Boolean enabled, Integer days) {
+        private static Reminder validated(String path, Reminder r, int max) {
+            required(path, r);
+            boolean on = required(path + ".enabled", r.enabled());
+            int day = required(path + ".days", r.days());
+            if (day < 1 || day > max) throw new ApiValidationException(path + ".days", "valores entre 1 e " + max);
+            return new Reminder(on, day);
+        }
+    }
+
+    /** O lembrete do dia do vencimento só liga e desliga. */
+    public record DueReminder(Boolean enabled) {}
+
+    public record Reminders(Reminder before, DueReminder due, Reminder afterFirst, Reminder afterSecond) {
+        private static Reminders validated(Reminders r) {
+            String path = "settings.reminders";
+            required(path, r);
+            Reminder before = Reminder.validated(path + ".before", r.before(), 30);
+            DueReminder due = new DueReminder(required(path + ".due.enabled", required(path + ".due", r.due()).enabled()));
+            Reminder first = Reminder.validated(path + ".afterFirst", r.afterFirst(), 60);
+            Reminder second = Reminder.validated(path + ".afterSecond", r.afterSecond(), 60);
+            if (first.days().equals(second.days())) {
+                throw new ApiValidationException(path + ".afterSecond.days", "use um dia diferente do primeiro lembrete depois");
+            }
+            return new Reminders(before, due, first, second);
+        }
+    }
+
+    /**
+     * RN-MAT-16a: pedidos pelo portal ligados na unidade; o encerramento não tem chave. {@code Object} para que valor não booleano
+     * (1, "sim") seja recusado no campo, em vez de convertido pelo Jackson; depois de {@link #validated} cada valor é {@code Boolean}.
+     */
+    public record PortalRequestSwitches(Object classChange, Object newModality, Object planChange) {
+        private static PortalRequestSwitches validated(PortalRequestSwitches p) {
+            String path = "settings.portalRequests";
+            required(path, p);
+            return new PortalRequestSwitches(bool(path + ".classChange", p.classChange()), bool(path + ".newModality", p.newModality()),
+                    bool(path + ".planChange", p.planChange()));
+        }
+
+        private static Boolean bool(String field, Object value) {
+            if (!(required(field, value) instanceof Boolean on)) throw new ApiValidationException(field, "use verdadeiro ou falso");
+            return on;
+        }
+    }
+
+    /** RN-PAG-04a: meio online ligado na unidade; ao menos um fica ligado. Mesmo molde de {@link PortalRequestSwitches}. */
+    public record OnlineMethodSwitches(Object pix, Object creditCard, Object debitCard, Object bankSlip, Object automaticDebit) {
+        private static OnlineMethodSwitches validated(OnlineMethodSwitches o) {
+            String path = "settings.onlineMethods";
+            required(path, o);
+            var checked = new OnlineMethodSwitches(PortalRequestSwitches.bool(path + ".pix", o.pix()), PortalRequestSwitches.bool(path + ".creditCard", o.creditCard()),
+                    PortalRequestSwitches.bool(path + ".debitCard", o.debitCard()), PortalRequestSwitches.bool(path + ".bankSlip", o.bankSlip()),
+                    PortalRequestSwitches.bool(path + ".automaticDebit", o.automaticDebit()));
+            if (java.util.stream.Stream.of(checked.pix(), checked.creditCard(), checked.debitCard(), checked.bankSlip(), checked.automaticDebit()).noneMatch(Boolean.TRUE::equals)) {
+                throw new ApiValidationException(path, "mantenha ao menos um meio ligado");
+            }
+            return checked;
+        }
+    }
+
+    public record Settings(Object dueDay, Boolean enrollmentFeeEnabled, Long enrollmentFeeCents, Map<String, Long> feesCents,
+            String pixKey, Reminders reminders, TeacherPermissions teacherPermissions, Boolean directoryEnabled,
+            Boolean trialLinkEnabled, Boolean selfRegistrationLinkEnabled, Boolean remindersEnabled, Integer remindersHour, Integer trialLimit,
+            PortalRequestSwitches portalRequests, OnlineMethodSwitches onlineMethods, Object pixKeyFallbackEnabled) {
 
         Settings validated() {
             boolean remindersOn = required("settings.remindersEnabled", remindersEnabled);
             int hour = required("settings.remindersHour", remindersHour);
             if (hour < 0 || hour > 23) throw new ApiValidationException("settings.remindersHour", "valor entre 0 e 23");
-            List<Integer> due = days("settings.dueDays", dueDays, 1, 28, 28, false);
+            int due = UnitUpdate.dueDay(dueDay);
             boolean feeOn = required("settings.enrollmentFeeEnabled", enrollmentFeeEnabled);
             long enrollment = 0;
             if (feeOn) {
@@ -41,16 +103,20 @@ public record UnitUpdate(String name, String postalCode, String address, String 
                 fees.put(key, cents);
             }
             String pix = field("settings.pixKey", () -> PixKey.normalize(pixKey));
-            List<Integer> reminders = days("settings.reminderDays", reminderDays, -30, 60, MAX_REMINDERS, true);
+            Reminders checked = Reminders.validated(reminders);
             TeacherPermissions t = required("settings.teacherPermissions", teacherPermissions);
             TeacherPermissions teacher = new TeacherPermissions(required("settings.teacherPermissions.announcements", t.announcements()),
                     required("settings.teacherPermissions.agendaEdit", t.agendaEdit()),
                     required("settings.teacherPermissions.studentContacts", t.studentContacts()),
                     required("settings.teacherPermissions.trialClasses", t.trialClasses()),
                     required("settings.teacherPermissions.studentRecord", t.studentRecord()));
-            return new Settings(due, feeOn, enrollment, fees, pix, reminders, teacher, required("settings.directoryEnabled", directoryEnabled),
+            int limit = required("settings.trialLimit", trialLimit);
+            if (limit < 1 || limit > 3) throw new ApiValidationException("settings.trialLimit", "use um valor de 1 a 3");
+            return new Settings(due, feeOn, enrollment, fees, pix, checked, teacher, required("settings.directoryEnabled", directoryEnabled),
                     required("settings.trialLinkEnabled", trialLinkEnabled),
-                    required("settings.selfRegistrationLinkEnabled", selfRegistrationLinkEnabled), remindersOn, hour);
+                    required("settings.selfRegistrationLinkEnabled", selfRegistrationLinkEnabled), remindersOn, hour, limit,
+                    PortalRequestSwitches.validated(portalRequests), OnlineMethodSwitches.validated(onlineMethods),
+                    PortalRequestSwitches.bool("settings.pixKeyFallbackEnabled", pixKeyFallbackEnabled));
         }
     }
 
@@ -71,14 +137,17 @@ public record UnitUpdate(String name, String postalCode, String address, String 
 
     static final long MAX_FEE_CENTS = 100_000; // D5: teto de R$ 1.000,00 por meio
     static final long MAX_ENROLLMENT_CENTS = 100_000_000; // R$ 1.000.000,00, só para barrar erro de digitação
-    static final int MAX_REMINDERS = 8;
+    static final int MAX_LEGAL_NAME = 160; // RN-MAT-21: o mesmo limite do check da V64
+    static final int MAX_ABOUT = 300; // #627: o mesmo limite da coluna da V75
 
     public UnitUpdate validated() {
         if (settings == null) throw new ApiValidationException("settings", "obrigatório");
         NewUnit data = new NewUnit(name, postalCode, address, city, latitude, longitude, phone, email, whatsapp, null).validated();
         String cnpjDigits = field("cnpj", () -> HolderDocument.normalizeCnpj(cnpj));
         return new UnitUpdate(data.name(), data.postalCode(), data.address(), data.city(), data.latitude(), data.longitude(), data.phone(),
-                data.email(), data.whatsapp(), cnpjDigits, settings.validated());
+                data.email(), data.whatsapp(), cnpjDigits, NewUnit.limited("legalName", legalName, MAX_LEGAL_NAME), settings.validated(),
+                NewUnit.limited("about", about, MAX_ABOUT), field("instagram", () -> WebLink.normalize(instagram)),
+                OpeningHours.validated(openingHours));
     }
 
     private static <T> T field(String field, Supplier<T> parse) {
@@ -94,18 +163,11 @@ public record UnitUpdate(String name, String postalCode, String address, String 
         return value;
     }
 
-    /** Lista de inteiros sem repetição dentro da faixa, em ordem crescente. */
-    private static List<Integer> days(String field, List<Integer> raw, int min, int max, int maxSize, boolean allowEmpty) {
+    /** RN-COB-01: um dia de vencimento por unidade, de 5 a 28; número com fração ou texto é recusado no campo. */
+    private static int dueDay(Object raw) {
+        String field = "settings.dueDay";
         if (raw == null) throw new ApiValidationException(field, "obrigatório");
-        if (raw.isEmpty() && !allowEmpty) throw new ApiValidationException(field, "informe ao menos um dia");
-        if (raw.size() > maxSize) throw new ApiValidationException(field, "no máximo " + maxSize + " itens");
-        List<Integer> sorted = new ArrayList<>();
-        for (Integer d : raw) {
-            if (d == null || d < min || d > max) throw new ApiValidationException(field, "valores entre " + min + " e " + max);
-            if (sorted.contains(d)) throw new ApiValidationException(field, "sem repetição");
-            sorted.add(d);
-        }
-        Collections.sort(sorted);
-        return sorted;
+        if (!(raw instanceof Integer day) || day < 5 || day > 28) throw new ApiValidationException(field, "use um dia de 5 a 28");
+        return day;
     }
 }

@@ -21,7 +21,7 @@ describe("Carteirinha do portal x OpenAPI (RF-POR-03, #90)", () => {
     const op = openapi.paths["/portal/card"].get;
     expect(Object.keys(op.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404"]));
     expect(op.parameters.map((p: { name: string }) => p.name)).toEqual(["studentId"]);
-    expect(required("PortalCard")).toEqual(["generatedAt", "modalities", "organization", "status", "student", "students", "timezone", "today"]);
+    expect(required("PortalCard")).toEqual(["generatedAt", "memberSince", "modalities", "organization", "status", "student", "students", "timezone", "today"]);
     expect(JSON.stringify(openapi.components.schemas.PortalCard)).not.toMatch(/attendance|frequency|progress|cpf|phone|email/i);
   });
 
@@ -42,6 +42,7 @@ describe("Carteirinha do portal x OpenAPI (RF-POR-03, #90)", () => {
     await login("familia@exemplo.com");
     const first = await (await send("GET", "/portal/card")).json();
     expect(keys(first)).toEqual(required("PortalCard"));
+    expect(keys(first.organization)).toEqual(["logoUrl", "name"]);
     expect(first).toMatchObject({ status: "ACTIVE", student: { id: MINOR } });
     expect(first.students.map((s: { id: string }) => s.id)).toEqual([MINOR, CHILD_TWO]);
     expect(keys(first.students[0])).toEqual(["id", "name", "self"]);
