@@ -120,6 +120,17 @@ Cada fluxo entra na suíte na sprint que o completa e roda em todo PR dali em di
 | Atraso até o bloqueio e reativação pelo pagamento | 12 |
 | Graduação com aviso ao aluno | 12 |
 | Organização nova do cadastro até cobrar o primeiro aluno | 16 |
+| Filtros abre para baixo, alinhado à direita, com rolagem própria numa lista com muitas opções | 11.5 · #892 |
+| Em atraso: a barra de seleção só aparece com linha marcada | 11.5 · #892 |
+| Histórico da ficha sem código cru nem evento interno | 11.5 · #897 |
+| Matrícula: começar, sair na etapa Modalidades, retomar pelo CPF e concluir; o aluno só existe depois de concluir | 11.5 · #900 |
+| Matrícula: duplo clique em "Continuar matrícula" e em "Começar de novo" não duplica nada | 11.5 · #900 |
+| Data de nascimento no futuro reprova na hora | 11.5 · #894 |
+| Pedido de troca de turma: confirmar e ver aplicado | 11.5 · #903 |
+| Agenda mostra a grade numa semana sem aula | 11.5 · #908 |
+| Recesso criado cancela as aulas do período e avisa | 11.5 · #909 |
+| Benefício: o resumo não some ao trocar o tipo | 11.6 · #918 |
+| Plano: os avisos ficam estáveis ao editar o valor | 11.6 · #917 |
 
 ## Decisões do dono depois da versão 1.2
 

@@ -28,7 +28,7 @@ Tirar da operação quem não paga, sem trabalho manual, e devolver na hora quan
 
 ## Regras
 
-- **RN-INA-01.** Uma modalidade com cobrança vencida há mais que o prazo da organização (15 a 90 dias, padrão 30) é bloqueada automaticamente. Só a modalidade em atraso é bloqueada. Contam mensalidades, parcelas de renegociação, dívidas importadas e diferenças de reajuste daquela modalidade. 
+- **RN-INA-01.** Uma modalidade com cobrança vencida há mais que o prazo da organização (opções prontas 15, 30, 45 e 60 dias e "Outro", de 15 a 90, padrão 30; RF-ORG-01, decisão do dono de 10/12/2026) é bloqueada automaticamente. Só a modalidade em atraso é bloqueada. Contam mensalidades, parcelas de renegociação, dívidas importadas e diferenças de reajuste daquela modalidade. 
 - **RN-INA-02.** Não contam para o prazo: cobranças avulsas, taxa de matrícula, cobranças em conferência (o prazo pausa e volta de onde parou se o comprovante for recusado) e unidades com o Mercado Pago desconectado (ninguém é bloqueado nelas enquanto durar).
 - **RN-INA-03.** Aviso fixo 5 dias antes do bloqueio, por e-mail e, se os e-mails anteriores não foram abertos, por SMS. O "Precisa de atenção" lista os bloqueios dos próximos 5 dias.
 - **RN-INA-04.** Modalidade bloqueada sai das turmas daquela modalidade, não recebe graduação, comunicado nem cobrança nova.

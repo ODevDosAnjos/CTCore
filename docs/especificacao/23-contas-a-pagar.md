@@ -6,7 +6,7 @@ Entrega 1 · Fase 23 · Depende de: 01, 02, 10 · Código: CPG
 
 Deixar a academia registrar o que paga (aluguel, luz, IPTU, pagamento de professor) sem complicar: sem banco e sem conciliação. Mostrar, mês a mês, o que entrou, o que saiu e o que ainda falta pagar. (Decisão do dono de 28/11/2026.)
 
-Não é folha de pagamento: o pagamento de professor é só um lançamento de conta; o sistema não calcula salário nem comissão (`00`, seção Fora do escopo). A conta é sempre da unidade e o isolamento entre organizações e entre unidades vale como no resto do sistema (`01`). Entra na Sprint 15 · Contas a pagar.
+Não é folha de pagamento: o pagamento de professor é só um lançamento de conta; o sistema não calcula salário nem comissão (`00`, seção Fora do escopo). Quem cadastra o professor com "Valor fixo mensal" ou "Valor variável" (RN-PRO-10) ganha uma conta de remuneração por mês: a fixa com o mesmo valor, a variável como "valor a confirmar", com o valor anterior à vista; remuneração por aula dada continua fora (Decisão do dono de 09/12/2026). A conta é sempre da unidade e o isolamento entre organizações e entre unidades vale como no resto do sistema (`01`). Entra na Sprint 15 · Contas a pagar.
 
 ## Dados
 
