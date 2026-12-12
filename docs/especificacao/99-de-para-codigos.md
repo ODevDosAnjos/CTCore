@@ -227,7 +227,7 @@ Liga cada código dos documentos antigos aos códigos desta especificação, com
 | `G:RF-MEN-04` | Painel com composição do valor | `RF-COB-02` | Mantido |  |
 | `G:RF-MEN-05` | Ações do painel da cobrança | `RF-COB-02` | Mantido |  |
 | `G:RF-MEN-06` | Registrar pagamento manual | `RF-COB-04`, `RN-COB-12` | Mantido |  |
-| `G:RF-MEN-07` | Gerar cobranças do mês com revisão | `RF-COB-03`, `RN-COB-02` | Alterado | Geração automática diária, com prévia. |
+| `G:RF-MEN-07` | Gerar cobranças do mês com revisão | `RF-COB-03`, `RN-COB-02` | Alterado | Geração automática diária, sem prévia (RF-COB-03 saiu em 09/12/2026). |
 | `G:RF-MEN-08` | Decidir casos antes de gerar | — | Retirado | Sem combinação de benefícios; a geração é automática. |
 | `G:RF-MEN-09` | Total previsto e distribuição por vencimento | `RF-COB-03` | Mantido |  |
 | `G:RF-MEN-10` | Lista de mensalidades em atraso | `RF-COB-06` | Mantido |  |

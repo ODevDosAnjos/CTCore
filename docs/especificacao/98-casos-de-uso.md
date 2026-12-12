@@ -100,7 +100,7 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 ## UC-12 · Gerar e conferir as mensalidades
 
 1. A geração automática cria, no dia 1º de cada mês, as mensalidades daquele mês, com vencimento no dia da unidade (RN-COB-01, RN-COB-02).
-2. O Administrador abre a prévia do próximo dia 1º e ajusta o que precisar (benefício, cancelar).
+2. O Administrador vê a linha "Previsto para o dia 1º" no Início e, se precisar, ajusta o benefício ou cancela a cobrança já gerada.
 3. Os alunos recebem o e-mail "cobrança gerada".
 
 ## UC-13 · Mercado Pago desconecta

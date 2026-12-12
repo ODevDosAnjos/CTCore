@@ -114,8 +114,8 @@ Cada peça do canvas tem um componente em `frontend/src/components`. Tela nova u
 | Menu lateral, barra de cima, cabeçalho da página | `AppLayout`, `PageHeader` | menu lateral (248 px, 72 recolhido; ícone só em Início e nos grupos, seta `>` no grupo; subitens só com texto, recuados e com linha fina à esquerda; os grupos abrem um de cada vez; recolhido, só os ícones dos grupos e, ao clicar num grupo, um painel flutuante ao lado com os subitens (Esc, clique fora e navegar fecham); rodapé só com o botão de recolher; item que não funciona não aparece, RNF-57) e barra de cima (trilha, unidade, sino e avatar; busca, Ajuda e Novidades entram quando existirem, RNF-57) são partes do `AppLayout`; celular: barra com marca, título, unidade e sino, abas embaixo e menu em tela cheia com o mesmo conteúdo do menu do avatar (Minha conta, Trocar academia ou área, Tema e Sair) |
 | Marca da gestão | `BrandMark` | logo (quadrado arredondado com a inicial, cor `brand`) e nome da organização em fonte de título maiúscula; `compact` mostra só o logo |
 | Menu da conta | `UserMenu` | o mesmo na gestão e no portal (RF-ACE-10): avatar, nome, perfil e seta; abre com "Minha conta", "Trocar academia ou área" (só com mais de um vínculo), "Tema" (claro/escuro) e "Sair da conta"; `bar` é a variante sobre a barra escura do portal; Esc e clique fora fecham. Nenhuma função aparece em dois lugares da mesma moldura |
-| Seletor de unidade | `UnitMenu` | prédio, nome e seta; uma unidade é só rótulo; no desktop abre lista, no celular a folha de baixo com cartões; "Todas as unidades" traz "Só consulta" |
-| Barra e abas do portal | `PortalShell`, `PortalTabs`, `UserMenu` | barra escura de 64 px (56 px no celular) na coluna de 1120 px: marca em fonte de título, abas com sublinhado de 3 px na cor `brand`, e avatar com nome e perfil, que abre o menu da conta (Tema, Trocar academia ou área e Sair ficam nele); sem sino: o contador de não lidos fica só na aba Avisos (barra e abas de baixo); sem rodapé (endereço e WhatsApp ficam em "Fale com a academia" de Minhas informações). O Professor usa esta mesma moldura (issue 789), sem menu lateral, sino nem seletor de unidade: abas Início, Agenda, Avisos (notificações e comunicados, com o contador) e Enviar comunicado (só com a permissão de comunicados), tiradas do mapa de rotas por perfil |
+| Seletor de unidade | `UnitMenu` | no alto do menu lateral (decisão 50, 09/12/2026), não na barra de cima: sigla, nome da unidade e uma linha de apoio; uma unidade é só rótulo; no desktop abre lista, no celular a folha de baixo com cartões; "Todas as unidades" traz "Só consulta" |
+| Barra e abas do portal | `PortalShell`, `PortalTabs`, `UserMenu` | barra escura de 64 px (56 px no celular) na coluna de 1120 px: marca em fonte de título, abas com sublinhado de 3 px na cor `brand`, e avatar com nome e perfil, que abre o menu da conta (Tema, Trocar academia ou área e Sair ficam nele); sem sino: o contador de não lidos fica só na aba Avisos (barra e abas de baixo); sem rodapé (endereço e WhatsApp ficam em "Fale com a academia", em Minha conta › Meus dados). O Professor usa esta mesma moldura (issue 789), sem menu lateral, sino nem seletor de unidade: abas Início, Agenda e Avisos (notificações e comunicados, com o contador), tiradas do mapa de rotas por perfil; o Professor não envia comunicado (decisão 51) |
 | Cabeçalho de tela do portal | `PortalHeading` | rótulo acima, título e subtítulo opcional; o Início usa, as outras telas adotam nas suas issues |
 | Moldura das telas de acesso | `AuthShell` | coluna escura da marca (ícone "ct", slogan e contato de ajuda) a partir de 768 px e formulário de 420 px; no celular marca no topo, formulário logo abaixo e ajuda no fim; sem botão de tema |
 
@@ -133,11 +133,33 @@ Decisão do dono de 28/11/2026 (RNF-59). Cada conteúdo abre no modelo certo; nu
 
 | Modelo | Para quê | Estrutura |
 | --- | --- | --- |
-| Lista | Consulta de registros (alunos, mensalidades, contas a pagar) | cabeçalho com título e uma ação principal; busca, "Filtros" e "Colunas"; abas rápidas com contagem; tabela em superfície com contraste, com a linha inteira clicável e o nome como link; "⋯" na linha quando há mais de uma ação, a destrutiva por último em vermelho; rodapé fixo com a paginação única |
+| Lista | Consulta de registros (alunos, mensalidades, contas a pagar) | título sozinho em cima; numa linha só, na altura da busca, busca, "Colunas", "Filtros" (com os filtros rápidos e a contagem ao lado de cada opção) e a ação principal (R3); totais acima da tabela quando a lista os tem; tabela em superfície com contraste, com a linha inteira clicável e o nome como link; "⋯" na linha quando há mais de uma ação, a destrutiva por último em vermelho; rodapé fixo com a paginação única |
 | Ficha | Registro com abas (aluno, professor) | tela própria irmã da lista, com trilha ("Pessoas › Alunos › Nome"), cabeçalho do registro com selos e ações, abas no endereço (`?aba=`) |
 | Formulário | Formulário longo (editar dados pessoais, nova unidade, nova matrícula) | tela com trilha e campos em seções; "Salvar" e "Cancelar" fixos embaixo (`FormFooter`) |
 | Gaveta | Consulta rápida de um bloco (uma cobrança, uma aula) | `Drawer` à direita, com ações no rodapé; tela cheia no celular |
-| Janela | Ação curta, até uns 5 campos (cancelar, pagar, confirmar) | `Modal` ou `ConfirmDialog`, com resumo do que vai acontecer |
+| Janela | Ação curta, até uns 5 campos (cancelar, pagar, confirmar) | `Modal` ou `ConfirmDialog`, com resumo do que vai acontecer; a confirmação vem antes da ação (R13) |
+| Etapas | Fluxo em passos (matrícula: Aluno, Modalidades, Resumo, Conclusão) | tela com os passos no alto; blocos que aparecem quando o anterior é válido (R11); "Continuar" só com a etapa válida e "Voltar" guardando o que foi preenchido; o Resumo com "Alterar" em cada bloco (R14); a modalidade a mais entra por "Adicionar modalidade" (#896) |
+
+Telas que a vitrine aprovou como modelo (decisão 71, 11/12/2026), além dos cinco modelos acima: barra de cima (sem busca até a Sprint 13), menu lateral com a unidade no alto, lista de alunos, lista de cobranças (totais acima da tabela), ficha do aluno (cartões, "Última alteração" no fim), gaveta da cobrança (data e hora juntas no histórico), janela de troca de turma, matrícula em etapas (aluno, modalidades em cascata), formulário do professor (com Remuneração) e os Inícios do Administrador e do Coordenador.
+
+## Regras gerais de tela
+
+Decisão do dono de 11/12/2026 (decisão 71): valem para toda tela nova ou alterada, e a `verificar` as confere uma a uma (AGENTS.md). Cada defeito que o dono achar vira um teste de jornada na issue que o corrige (`docs/plano-de-sprints.md`, "Fluxos críticos").
+
+- **R1. Uma coluna, uma informação.** "Meio" sem o valor, "Data" sem "agendado", data e hora em colunas separadas, turma separada da modalidade, unidade em coluna própria.
+- **R2. Nada repetido na mesma tela.** Ex.: a linha abaixo do nome que repete as colunas Idade e Unidade.
+- **R3. Barra da lista numa linha só, na altura da busca:** busca, Colunas, Filtros e a ação principal. Os filtros rápidos (Ativos, Em atraso…) entram em Filtros, com a contagem ao lado de cada opção. O título fica sozinho em cima.
+- **R4. Pedido de algo que não está aqui vem depois do conteúdo.** Ex.: "Não achei minha modalidade" no fim da lista.
+- **R5. Texto auxiliar e de estado vem depois do conteúdo,** nunca entre o título e o formulário ("Última alteração", "Ainda sem alterações").
+- **R6. Botão sempre parece botão,** com hover e estado de clique. Nada de texto solto clicável.
+- **R7. Com mais de uma ação, a principal fica visível e as outras vão para o "⋯".** A destrutiva vem por último, em vermelho, e botão de rodapé nunca quebra linha.
+- **R8. Números:** dinheiro alinhado à direita; contagem, idade e quantidade no centro. Vale para tabela e campo.
+- **R9. Nada técnico nem versionado na tela:** códigos, versões, chaves `{campo}`, limites internos.
+- **R10. O que não funciona na 1.0 não aparece,** nem em texto de ajuda, rótulo ou opção (amplia a RNF-57 e a regra 2 acima).
+- **R11. Formulário revela por blocos:** o bloco seguinte aparece quando o anterior está válido, e o erro aparece na hora (data no futuro, e-mail inválido).
+- **R12. Resumo e avisos visíveis desde o início e estáveis:** o número muda lá dentro, sem o bloco sumir nem piscar enquanto se digita.
+- **R13. Confirmação sempre antes da ação,** nunca depois.
+- **R14. Etapas:** voltar é fácil e guarda o que foi preenchido; avançar só com a etapa válida; o Resumo tem "Alterar" em cada bloco.
 
 Ações: uma principal visível; as outras no menu "⋯"; a destrutiva por último, em vermelho. Nenhuma ação depende de passar o mouse: o que é clicável parece clicável (cursor, fundo ao passar, nome como link).
 
