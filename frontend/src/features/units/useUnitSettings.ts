@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
 import type { LastChangeValue } from "@/components/LastChange";
 import type { OpeningPeriod } from "@/features/organization/publicData";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import { notifyPaymentConnection } from "./paymentConnectionEvents";
 
 // Espelham UnitDetail e UnitUpdate do OpenAPI (RF-ORG-04, docs/openapi.yaml). Valores em centavos.
@@ -100,55 +100,35 @@ const photoForm = (photo: Blob) => {
 };
 
 type Status = "loading" | "ready" | "forbidden" | "error";
-const statusOf = (e: unknown): Status => (e instanceof ApiError && (e.status === 403 || e.status === 404) ? "forbidden" : "error");
 
-// Leitura e gravação de uma unidade. Erros da gravação sobem (ApiError) para a tela apontar o campo.
 export function useUnitDetail(id: string) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<{ tick: number; id: string; detail?: UnitDetail; status?: Status }>();
-  useEffect(() => {
-    let alive = true;
-    api<UnitDetail>(`/units/${id}`).then(
-      (detail) => alive && setDone({ tick, id, detail }),
-      (e) => alive && setDone({ tick, id, status: statusOf(e) }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [id, tick]);
-  const current = done?.tick === tick && done.id === id ? done : undefined;
-  const status: Status = !current ? "loading" : current.detail ? "ready" : (current.status ?? "error");
+  const q = useApiQuery<UnitDetail>(`/units/${id}`);
+  // 404 também vira "sem permissão" (a unidade fora do alcance não se distingue de uma que não existe).
+  const status: Status = q.status === "ready" ? "ready" : q.status === "forbidden" || q.status === "notFound" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";
   const apply = async (request: Promise<UnitDetail>) => {
     const detail = await request;
-    setDone({ tick, id, detail });
+    q.setData(() => detail);
     return detail;
   };
   return {
     status,
-    detail: current?.detail,
-    retry: () => setTick((n) => n + 1),
-    // RNF-15: sem versão explícita vai a lida; "Sobrescrever" manda a versão atual consultada.
-    save: async (body: UnitUpdate, version = current?.detail?.version) => {
-      const detail = await api<UnitDetail>(`/units/${id}`, { method: "PUT", body, headers: { "If-Match": String(version) } });
-      setDone({ tick, id, detail });
-      return detail;
-    },
+    detail: q.data,
+    retry: q.reload,
+    save: async (body: UnitUpdate, version = q.data?.version) => apply(api<UnitDetail>(`/units/${id}`, { method: "PUT", body, headers: { "If-Match": String(version) } })),
     fetchCurrent: () => api<UnitDetail>(`/units/${id}`),
-    adopt: (detail: UnitDetail) => setDone({ tick, id, detail }),
-    // Conexão de pagamentos (RF-PAG-01): grava na hora e não muda a versão; depois a unidade é lida de novo, sem desmontar o formulário.
+    adopt: (detail: UnitDetail) => q.setData(() => detail),
     payment: {
       connect: async () => {
         await api(`/units/${id}/payment-connection`, { method: "POST" });
-        setDone({ tick, id, detail: await api<UnitDetail>(`/units/${id}`) });
+        await q.refresh();
         notifyPaymentConnection();
       },
       disconnect: async (reauthToken: string) => {
         await api(`/units/${id}/payment-connection`, { method: "DELETE", headers: { "X-Reauth-Token": reauthToken } });
-        setDone({ tick, id, detail: await api<UnitDetail>(`/units/${id}`) });
+        await q.refresh();
         notifyPaymentConnection();
       },
     },
-    // Fotos (issue 627): gravam na hora e não mudam a versão; a resposta é a unidade inteira.
     photos: {
       uploadCover: (photo: Blob) => apply(api<UnitDetail>(`/units/${id}/photos/cover`, { method: "PUT", body: photoForm(photo) })),
       removeCover: () => apply(api<UnitDetail>(`/units/${id}/photos/cover`, { method: "DELETE" })),

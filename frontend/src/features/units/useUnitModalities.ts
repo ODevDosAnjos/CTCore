@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 
 // Espelham UnitModalities e UnitModality do OpenAPI (RF-MOD-03, docs/openapi.yaml).
 export interface UnitModality {
@@ -14,33 +14,17 @@ interface Listing {
   canManage: boolean;
   items: UnitModality[];
 }
-type Loaded = { tick: number; unitId: string; listing?: Listing; forbidden?: boolean };
 
 // Modalidades ativas da organização com a marcação da unidade escolhida. O servidor decide quem lê e quem marca (403).
 export function useUnitModalities(unitId: string) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-
-  useEffect(() => {
-    let alive = true;
-    api<Listing>(`/units/${unitId}/modalities`).then(
-      (listing) => alive && setDone({ tick, unitId, listing }),
-      (e) => alive && setDone({ tick, unitId, forbidden: e instanceof ApiError && (e.status === 403 || e.status === 404) }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [unitId, tick]);
-
-  const current = done?.tick === tick && done.unitId === unitId ? done : undefined;
-  const status = !current ? "loading" : current.listing ? "ready" : current.forbidden ? "forbidden" : "error";
-  const mark = (id: string, offered: boolean) =>
-    setDone((d) => (d?.listing ? { ...d, listing: { ...d.listing, items: d.listing.items.map((m) => (m.id === id ? { ...m, offered } : m)) } } : d));
+  const q = useApiQuery<Listing>(`/units/${unitId}/modalities`);
+  const status = q.status === "ready" ? "ready" : q.status === "forbidden" || q.status === "notFound" ? "forbidden" : q.status === "error" ? "error" : "loading";
+  const mark = (id: string, offered: boolean) => q.setData((d) => (d ? { ...d, items: d.items.map((m) => (m.id === id ? { ...m, offered } : m)) } : d));
 
   return {
     status,
-    listing: current?.listing,
-    retry: () => setTick((n) => n + 1),
+    listing: q.data,
+    retry: q.reload,
     // Efeito imediato: o interruptor muda na hora e volta ao valor anterior se o servidor recusar (o erro sobe).
     setOffered: async (id: string, offered: boolean) => {
       mark(id, offered);

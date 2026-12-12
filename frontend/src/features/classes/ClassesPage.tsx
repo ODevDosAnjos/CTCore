@@ -111,6 +111,7 @@ function Content() {
   return (
     <div className="flex flex-col gap-4">
       <ListPage
+        cacheKey="classes"
         header={header}
         searchPlaceholder={t("classes.search")}
         columns={columns(t, search)}

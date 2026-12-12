@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { SessionProvider } from "@/features/auth/SessionProvider";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -13,6 +14,7 @@ import { NotificationsTab } from "./NotificationsTab";
 let puts: unknown[];
 
 function setup(role: "COORDINATOR" | "ADMINISTRATOR", over: Parameters<typeof server.use>[number][] = []) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   puts = [];
   let receiveAll = false;
   server.use(

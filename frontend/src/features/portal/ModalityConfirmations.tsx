@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { ErrorState } from "@/components/states";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import { formatCurrency } from "@/lib/format";
 
 // Espelha ModalityConfirmationItem do OpenAPI.
@@ -20,36 +21,24 @@ interface Item {
   planValueCents: number;
 }
 
+const NO_ITEMS: Item[] = [];
+
 // RN-MAT-13: confirmação curta (plano e valor) da modalidade nova. Não bloqueia nada: janela que abre sozinha, "Depois" fecha até recarregar; sem pendência, não aparece.
 export function ModalityConfirmations() {
   const { t } = useTranslation();
   const toast = useToast();
-  const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [tick, setTick] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const [agreed, setAgreed] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    api<Item[]>("/portal/modality-confirmations").then(
-      (data) => {
-        if (!alive) return;
-        setLoadFailed(false);
-        setItems(data);
-      },
-      () => alive && setLoadFailed(true),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [tick]);
+  const q = useApiQuery<Item[]>("/portal/modality-confirmations");
+  const items = q.data ?? NO_ITEMS;
+  const loadFailed = q.status === "error" || q.status === "forbidden" || q.status === "notFound";
   const confirm = async (item: Item) => {
     setBusy(true);
     try {
       await api(`/portal/modality-confirmations/${item.modalityRowId}`, { method: "POST" });
       setAgreed(false);
-      setItems((all) => all.filter((i) => i.modalityRowId !== item.modalityRowId));
+      q.setData((all) => all?.filter((i) => i.modalityRowId !== item.modalityRowId));
       toast.success(t("portalConfirm.done"));
     } catch {
       toast.error(t("portalConfirm.error"));
@@ -60,7 +49,7 @@ export function ModalityConfirmations() {
   if (loadFailed)
     return (
       <Card heading="h2" title={t("portalConfirm.title")} className="mt-6">
-        <ErrorState onRetry={() => setTick((n) => n + 1)} />
+        <ErrorState onRetry={q.reload} />
       </Card>
     );
   const item = items[0];

@@ -7,6 +7,7 @@ import { App } from "@/App";
 import i18n from "@/i18n";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -63,6 +64,7 @@ let calls: URLSearchParams[];
 let decisions: { url: string; body: unknown }[];
 
 function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls = [];
   decisions = [];
   window.history.replaceState(null, "", "/pedidos");

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import type { LastChangeValue } from "@/components/LastChange";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 
 export type CrossUnitTraining = "plan" | "allowed" | "denied";
 // RF-ORG-01 / RN-ORG-13: as quatro regras da organização (OrganizationRules do OpenAPI).
@@ -42,42 +42,26 @@ export interface OrganizationUpdate {
   rules?: OrganizationRules;
 }
 
-type Loaded = { tick: number; view?: OrganizationView; forbidden?: boolean };
-
-// Consulta e mutações de Configurações › Organização (RF-ORG-01). O servidor decide quem escreve (403).
+// Organização de Configurações › Organização (RF-ORG-01). O servidor decide quem acessa (403) e quem altera.
 export function useOrganization() {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
+  const q = useApiQuery<OrganizationView>("/organization");
+  const status = q.status === "ready" ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";
 
-  useEffect(() => {
-    let alive = true;
-    api<OrganizationView>("/organization").then(
-      (view) => alive && setDone({ tick, view }),
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [tick]);
-
-  const current = done?.tick === tick ? done : undefined;
-  const status = !current ? "loading" : current.view ? "ready" : current.forbidden ? "forbidden" : "error";
-
-  // Cada mutação devolve a visão nova; erros sobem (ApiError) para a tela apontar o campo.
+  // O servidor devolve a visão nova e ela entra no cache na hora.
   const apply = async (request: Promise<OrganizationView>) => {
     const view = await request;
-    setDone({ tick, view });
+    q.setData(() => view);
     return view;
   };
   return {
     status,
-    view: current?.view,
-    retry: () => setTick((n) => n + 1),
-    // RNF-15: sem versão explícita vai a lida; "Sobrescrever" manda a versão atual consultada.
-    save: (body: OrganizationUpdate, version = current?.view?.version) =>
+    view: q.data,
+    retry: q.reload,
+    // Erros sobem (ApiError) para a tela mostrar; a versão vai em If-Match (conflito 412).
+    save: (body: OrganizationUpdate, version = q.data?.version) =>
       apply(api<OrganizationView>("/organization", { method: "PATCH", body, headers: { "If-Match": String(version) } })),
     fetchCurrent: () => api<OrganizationView>("/organization"),
-    adopt: (view: OrganizationView) => setDone({ tick, view }),
+    adopt: (view: OrganizationView) => q.setData(() => view),
     uploadLogo: (logo: Blob) => {
       const form = new FormData();
       form.append("file", logo, "logo.png");

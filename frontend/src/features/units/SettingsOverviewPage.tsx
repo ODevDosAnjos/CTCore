@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Section } from "@/components/Card";
@@ -7,7 +7,7 @@ import { RelativeDate } from "@/components/RelativeDate";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
-import { api, ApiError } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 
@@ -29,7 +29,6 @@ export type OverviewUnit = Ref & {
 };
 export type OverviewPerson = { linkId: string; name: string | null; role: "COORDINATOR" | "ADMINISTRATOR"; units: Ref[]; twoFactorEnabled: boolean; lastAccessAt: string | null };
 export type Overview = { units: OverviewUnit[]; people: OverviewPerson[] | null };
-type Loaded = { tick: number; view?: Overview; forbidden?: boolean };
 
 const LINK = "inline-flex min-h-11 items-center underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const noop = () => {};
@@ -129,37 +128,24 @@ function PeopleTable({ people }: { people: OverviewPerson[] }) {
 // RF-ORG-10: só leitura; cada célula leva à tela onde aquilo se altera. O servidor decide o alcance (403 e people nulo).
 export function SettingsOverviewPage() {
   const { t } = useTranslation();
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-
-  useEffect(() => {
-    let alive = true;
-    api<Overview>("/organization/overview").then(
-      (view) => alive && setDone({ tick, view }),
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [tick]);
-
-  const current = done?.tick === tick ? done : undefined;
-  const body = !current ? (
+  const q = useApiQuery<Overview>("/organization/overview");
+  const view = q.data;
+  const body = q.status === "loading" || q.status === "idle" ? (
     <LoadingState />
-  ) : current.forbidden ? (
+  ) : q.status === "forbidden" ? (
     <ForbiddenState />
-  ) : !current.view ? (
-    <ErrorState onRetry={() => setTick((n) => n + 1)} />
-  ) : current.view.units.length === 0 ? (
+  ) : !view ? (
+    <ErrorState onRetry={q.reload} />
+  ) : view.units.length === 0 ? (
     <EmptyState title={t("settingsOverview.units.empty")} />
   ) : (
     <>
       <Section heading="h2" title={t("settingsOverview.units.title")}>
-        <UnitsTable units={current.view.units} coordinator={current.view.people !== null} />
+        <UnitsTable units={view.units} coordinator={view.people !== null} />
       </Section>
-      {current.view.people && (
+      {view.people && (
         <Section heading="h2" title={t("settingsOverview.people.title")}>
-          <PeopleTable people={current.view.people} />
+          <PeopleTable people={view.people} />
         </Section>
       )}
     </>

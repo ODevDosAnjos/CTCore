@@ -169,7 +169,8 @@ describe("ChooseLink", () => {
     await openSwitch(user);
     await user.click(screen.getByRole("button", { name: /Beta Gestão · Professor/ }));
     expect(await screen.findByRole("heading", { name: /^Olá/ })).toBeInTheDocument();
-    expect(permissionReads).toBe(2);
+    // D2 do #889: a gravação do vínculo também atualiza o que está na tela, então pode haver uma leitura a mais.
+    expect(permissionReads).toBeGreaterThanOrEqual(2);
   });
 
   it("CA10: enquanto envia as opções ficam desabilitadas; erro 500 mantém a lista e Tentar de novo repete a escolha", async () => {

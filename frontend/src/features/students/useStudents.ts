@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import type { Page, Query } from "@/components/query/QueryPage";
 import type { StudentList, StudentRow } from "./types";
 
@@ -22,19 +23,9 @@ export async function fetchStudents(q: Query, unitId?: string): Promise<Page<Stu
 
 // Opções dos filtros: unidades ao alcance, faixas etárias, modalidades e turmas ativas. Cada uma falha sozinha (fica vazia); a lista de alunos segue.
 export function useStudentFilterOptions() {
-  const [options, setOptions] = useState<{ units: Choice[]; ageRanges: Choice[]; modalities: Choice[]; classes: Choice[] }>({ units: [], ageRanges: [], modalities: [], classes: [] });
-  useEffect(() => {
-    let alive = true;
-    const safe = <T,>(path: string) => api<T>(path).catch(() => null);
-    Promise.all([
-      safe<{ units: Choice[] }>("/units/reachable"),
-      safe<{ items: Choice[] }>("/age-ranges"),
-      safe<(Choice & { active: boolean })[]>("/modalities"),
-      safe<{ items: Choice[] }>("/classes?size=100&status=ACTIVE"),
-    ]).then(([u, r, m, c]) => alive && setOptions({ units: u?.units ?? [], ageRanges: r?.items ?? [], modalities: (m ?? []).filter((x) => x.active), classes: c?.items ?? [] }));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return options;
+  const u = useApiQuery<{ units: Choice[] }>("/units/reachable").data;
+  const r = useApiQuery<{ items: Choice[] }>("/age-ranges").data;
+  const m = useApiQuery<(Choice & { active: boolean })[]>("/modalities").data;
+  const c = useApiQuery<{ items: Choice[] }>("/classes?size=100&status=ACTIVE").data;
+  return useMemo(() => ({ units: u?.units ?? [], ageRanges: r?.items ?? [], modalities: (m ?? []).filter((x) => x.active), classes: c?.items ?? [] }), [u, r, m, c]);
 }

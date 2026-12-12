@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -57,6 +58,7 @@ let writes: { version: string | null; body: Partial<OrganizationView> }[];
 let stored: OrganizationView;
 
 function setup(role: string, initial: OrganizationView = org, read?: () => Response | Promise<Response>) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   stored = initial;
   writes = [];
   server.use(

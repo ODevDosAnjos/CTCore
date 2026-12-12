@@ -95,6 +95,7 @@ function Content() {
         </p>
       )}
       <ListPage
+        cacheKey="units"
         search={false}
         columns={columns}
         cards={(u) => (

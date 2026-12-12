@@ -102,7 +102,8 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     expect(await within(pay).findByText("Recibo Número 7")).toBeInTheDocument();
     expect(within(screen.getByTestId("toast-live")).getByText("Pagamento registrado.")).toBeInTheDocument();
     await user.click(within(pay).getAllByRole("button", { name: "Fechar" }).at(-1)!);
-    await waitFor(() => expect(queries).toHaveLength(2));
+    // D2: a escrita invalida o que está na tela e o fechamento recarrega; basta a lista ter sido buscada de novo.
+    await waitFor(() => expect(queries.length).toBeGreaterThanOrEqual(2));
   });
 
   it("CA9: cobrança em conferência tem Abrir e abre o painel da cobrança", async () => {

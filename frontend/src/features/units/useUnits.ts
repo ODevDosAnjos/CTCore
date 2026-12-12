@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 
 // Espelha UnitSummary do OpenAPI (docs/openapi.yaml).
 export interface UnitSummary {
@@ -35,35 +35,12 @@ export interface NewUnitResult {
 export const MAX_UNITS = 10;
 export const createUnit = (body: NewUnit) => api<NewUnitResult>("/units", { method: "POST", body });
 
-type Loaded = { tick: number; units?: UnitSummary[]; forbidden?: boolean };
-
-// Consulta de Configurações › Unidades (RF-ORG-02). O servidor decide quem acessa (403).
 export function useUnits() {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-
-  useEffect(() => {
-    let alive = true;
-    api<UnitSummary[]>("/units").then(
-      (units) => alive && setDone({ tick, units }),
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [tick]);
-
-  const current = done?.tick === tick ? done : undefined;
-  const status = !current ? "loading" : current.units ? "ready" : current.forbidden ? "forbidden" : "error";
-
+  const q = useApiQuery<UnitSummary[]>("/units");
   return {
-    status,
-    units: current?.units,
-    retry: () => setTick((n) => n + 1),
-    // Recarrega a lista sem passar por "carregando" (depois de desativar uma unidade).
-    refresh: async () => {
-      const units = await api<UnitSummary[]>("/units");
-      setDone({ tick, units });
-    },
+    status: q.status === "ready" ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error",
+    units: q.data,
+    retry: q.reload,
+    refresh: q.refresh,
   } as const;
 }

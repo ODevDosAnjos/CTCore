@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider } from "@/features/auth/SessionProvider";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -16,8 +17,9 @@ const login = (email: string) => send("POST", "/auth/login", { email, password: 
 const err = (status: number) => HttpResponse.json({ code: status === 403 ? "FORBIDDEN" : "INTERNAL_ERROR" }, { status });
 const stored = async () => (await (await fetch(POLICY)).json()).required as boolean;
 
-const open = (url = "/configuracoes/dados-e-seguranca") =>
-  render(
+const open = (url = "/configuracoes/dados-e-seguranca") => {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
+  return render(
     <ThemeProvider>
       <MemoryRouter initialEntries={[url]}>
         <SessionProvider>
@@ -26,6 +28,7 @@ const open = (url = "/configuracoes/dados-e-seguranca") =>
       </MemoryRouter>
     </ThemeProvider>,
   );
+};
 const toggle = () => screen.findByRole("switch", { name: "Exigir Duas Etapas dos Administradores" });
 
 describe("Dados e segurança › Duas etapas (#628)", () => {

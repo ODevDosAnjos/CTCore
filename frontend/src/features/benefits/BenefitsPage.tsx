@@ -97,6 +97,7 @@ function Content() {
   return (
     <div className="flex flex-col gap-4">
       <ListPage
+        cacheKey="benefits"
         key={version}
         header={() => <PageHeader title={t("benefits.title")} actions={!narrow && grantButton()} />}
         defaultFilters={{ view: "ACTIVE" }}

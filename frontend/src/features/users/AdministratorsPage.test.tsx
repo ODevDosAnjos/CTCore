@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
@@ -40,6 +41,7 @@ let price = 5000;
 
 let path = "/administradores";
 function setup(role = "COORDINATOR", read: () => Response | Promise<Response> = () => HttpResponse.json(rows)) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls = [];
   const note = async (request: Request, path: string) => {
     calls.push({ method: request.method, path, body: request.method === "GET" || request.method === "DELETE" ? undefined : await request.json().catch(() => undefined) });

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useScopedQuery } from "@/lib/useApiQuery";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -18,8 +19,8 @@ export type Page<T> = { rows: T[]; total: number; counts?: Record<string, number
 
 // Consulta: busca, filtros, ordenação, página e tamanho vivem no endereço (RNF-27). Nunca pede mais que uma página.
 // A tela mapeia Query para o contrato da rota (`tamanho` vira `size`, sempre 25, 50 ou 100); erro com status 403 vira "sem permissão".
-// `fetchPage` deve ter identidade estável (definida fora do componente ou em useCallback).
 export function QueryPage<T>({
+  cacheKey,
   columns,
   fetchPage,
   rowKey,
@@ -54,6 +55,8 @@ export function QueryPage<T>({
   selectable?: boolean;
   /** Totais por coluna (ex.: Cobranças): as células `td` da última linha da tabela, fixa embaixo e alinhada às colunas; recebe a página carregada. */
   totals?: (page: Page<T>) => ReactNode;
+  /** Identifica a consulta da tela no cache (uma por tela, sem repetir); o escopo e o endereço entram na chave. */
+  cacheKey: string;
   columns: Column<T>[];
   fetchPage: (q: Query) => Promise<Page<T>>;
   rowKey: (row: T) => string;
@@ -115,36 +118,44 @@ export function QueryPage<T>({
   // O padrão da tela não conta como filtro: sem resultado nele, o vazio é o de "nada ainda".
   const hasFilter = Boolean(q) || Object.entries(filtros).some(([k, v]) => v !== defaultFilters[k] && !tabKeys.includes(k));
 
-  // O resultado guarda a chave da consulta que o gerou; chave diferente da atual significa carregando.
-  const [tick, setTick] = useState(0);
-  const key = JSON.stringify([q, pagina, ordem, filtrosKey, tamanho, tick]);
-  const [done, setDone] = useState<{ key: string; s: "error" | "forbidden" | "ok"; data?: Page<T> }>();
-  const state = done?.key === key ? done : { s: "loading" as const, data: undefined };
-  // Os totais auxiliares ficam à vista enquanto a página seguinte carrega.
-  const [lastCounts, setLastCounts] = useState<Record<string, number>>();
-  const [lastTotal, setLastTotal] = useState<number>();
-
+  // Consulta guardada em cache (chave: escopo + tela + endereço): voltar a ela mostra o dado guardado, sem esqueleto, e busca por trás.
+  // `fetchPage` muda de identidade a cada montagem, então a chave é o `cacheKey`; a função mais recente é a que roda.
+  const fetchRef = useRef(fetchPage);
+  const seenFetch = useRef(fetchPage);
+  // Antes dos efeitos da consulta, para a busca que a mudança de chave dispara já usar a função nova.
+  useLayoutEffect(() => {
+    fetchRef.current = fetchPage;
+  }, [fetchPage]);
+  const query = useScopedQuery<Page<T>>(["list", cacheKey, q, pagina, ordem, filtrosKey, tamanho], () => fetchRef.current({ q, pagina, ordem, filtros: JSON.parse(filtrosKey), tamanho }));
+  // Identidade nova de `fetchPage` depois da montagem (a tela recarregou, ou a lista vem de dado local que mudou) busca de novo; sem duplicar uma busca em curso.
+  const { refetch } = query;
   useEffect(() => {
-    let alive = true;
-    fetchPage({ q, pagina, ordem, filtros: JSON.parse(filtrosKey), tamanho }).then(
-      (data) => {
-        if (!alive) return;
-        // Página fora do intervalo: volta para a primeira, sem erro (CA6).
-        if (pagina > 1 && data.rows.length === 0) set({ pagina: "" }, true);
-        else {
-          setDone({ key, s: "ok", data });
-          if (data.counts) setLastCounts(data.counts);
-          setLastTotal(data.total);
-        }
-      },
-      (e: { status?: number }) => {
-        if (alive) setDone({ key, s: e?.status === 403 ? "forbidden" : "error" });
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, [key, q, pagina, ordem, filtrosKey, tamanho, fetchPage, set]);
+    if (seenFetch.current === fetchPage) return;
+    seenFetch.current = fetchPage;
+    void refetch({ cancelRefetch: false });
+  }, [fetchPage, refetch]);
+  const data = query.data;
+  // Página fora do intervalo: volta para a primeira, sem erro (CA6).
+  const outOfRange = !!data && pagina > 1 && data.rows.length === 0;
+  useEffect(() => {
+    if (outOfRange) set({ pagina: "" }, true);
+  }, [outOfRange, set]);
+  const failure = (query.error as { status?: number } | null)?.status === 403 ? "forbidden" : "error";
+  const state =
+    data && !outOfRange
+      ? { s: "ok" as const, data }
+      : query.isError && !query.isFetching
+        ? { s: failure, data: undefined }
+        : { s: "loading" as const, data: undefined };
+  // Os totais auxiliares ficam à vista enquanto a página seguinte carrega.
+  const [seen, setSeen] = useState<Page<T>>();
+  const [last, setLast] = useState<{ counts?: Record<string, number>; total?: number }>({});
+  if (state.data && state.data !== seen) {
+    setSeen(state.data);
+    setLast((l) => ({ counts: state.data.counts ?? l.counts, total: state.data.total }));
+  }
+  const lastCounts = last.counts;
+  const lastTotal = last.total;
 
   const tx = typeof texts === "function" ? texts(getF) : texts;
   const variant = canvasStates ? "card" : undefined;
@@ -168,7 +179,7 @@ export function QueryPage<T>({
         <TableSkeleton columns={columns} />
       );
   else if (state.s === "loading") body = <LoadingState variant={variant} />;
-  else if (state.s === "error") body = <ErrorState variant={variant} title={errorTitle} text={errorText} secondary={errorSecondary} onRetry={() => setTick((n) => n + 1)} />;
+  else if (state.s === "error") body = <ErrorState variant={variant} title={errorTitle} text={errorText} secondary={errorSecondary} onRetry={() => void query.refetch()} />;
   else if (state.s === "forbidden") body = <ForbiddenState variant={variant} />;
   else if (state.data!.total === 0 && hasFilter)
     body = (
