@@ -17,7 +17,6 @@ export const menuGroups: MenuGroupDef[] = [
   { id: "people", icon: "Users" },
   { id: "operation", icon: "CalendarDays" },
   { id: "finance", icon: "Wallet" },
-  { id: "communication", icon: "Megaphone" },
   { id: "reports", icon: "ChartColumn" },
   { id: "settings", icon: "Settings" },
 ];
@@ -71,7 +70,6 @@ export const routes: AppRoute[] = [
   sub("studentRecord", "/alunos/:id", "students", "STUDENT_MANAGE", { trail: "students.record.title" }),
   sub("studentEdit", "/alunos/:id/editar", "students", "STUDENT_MANAGE", { trail: "students.edit.title" }),
   sub("enrollment", "/alunos/nova-matricula", "students", "STUDENT_MANAGE", { trail: "enrollmentWizard.trail" }),
-  m("requests", "/pedidos", "STUDENT_MANAGE", "people", "Inbox"),
   m("teachers", "/professores", "TEACHERS", "people", "UserCheck"),
   m("administrators", "/administradores", "STAFF_USERS", "people", "ShieldCheck"),
   // RNF-59 (issue 801): ficha, cadastro e edição do professor são telas irmãs da lista, com trilha; o nome entra pela tela (useScreenTrail).
@@ -88,24 +86,28 @@ export const routes: AppRoute[] = [
   sub("classPanel", "/turmas/:id", "classes", "CLASSES_MANAGE", { trail: "classes.panel.eyebrow" }),
   sub("classNew", "/turmas/nova", "classes", "CLASSES_MANAGE", { trail: "classes.new.title" }),
   sub("classEdit", "/turmas/:id/editar", "classes", "CLASSES_MANAGE", { trail: "classes.edit.title" }),
+  m("requests", "/operacao/pedidos", "STUDENT_MANAGE", "operation", "Inbox"),
+  sub("requestsOld", "/pedidos", "requests", "STUDENT_MANAGE", { redirect: "/operacao/pedidos" }),
+  m("announcements", "/operacao/comunicados", "ANNOUNCEMENTS", "operation", "Megaphone"),
+  sub("newAnnouncement", "/operacao/comunicados/novo", "announcements", "ANNOUNCEMENTS", { teacher: true }),
+  sub("announcementsOld", "/comunicados", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados" }),
+  sub("newAnnouncementOld", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados/novo", teacher: true }),
   m("noClassDays", "/feriados-e-recessos", "NO_CLASS_DAYS", "operation", "CalendarOff"),
   sub("noClassDaysOld", "/dias-sem-aula", "noClassDays", "NO_CLASS_DAYS", { redirect: "/feriados-e-recessos" }),
   m("graduation", "/graduacao", "GRADUATION", "operation", "Award", "off"),
   m("trialClasses", "/aulas-experimentais", "TRIAL_CLASSES", "operation", "Ticket", "off"),
 
   m("collections", "/cobrancas", "COLLECTIONS", "finance", "Wallet"),
+  m("overdue", "/cobrancas/atrasados", "COLLECTIONS", "finance", "ClockAlert"),
+  m("dailyReceipts", "/cobrancas/recebimentos", "COLLECTIONS", "finance", "Receipt"),
   sub("chargePanel", "/cobrancas/:id", "collections", "COLLECTIONS", { parent: "collections" }),
   sub("chargePreview", "/cobrancas/previa", "collections", "COLLECTIONS"),
-  sub("dailyReceipts", "/cobrancas/recebimentos", "collections", "COLLECTIONS"),
-  sub("overdue", "/cobrancas/atrasados", "collections", "COLLECTIONS"),
   sub("paymentProofs", "/cobrancas/conferencia", "collections", "COLLECTIONS"),
   m("plans", "/planos", "PLANS", "finance", "Layers"),
   sub("planPanel", "/planos/:id", "plans", "PLANS", { parent: "plans" }),
   sub("plansList", "/planos/lista", "plans", "PLANS", { redirect: "/planos" }),
   m("benefits", "/beneficios", "BENEFITS", "finance", "Gift"),
 
-  m("announcements", "/comunicados", "ANNOUNCEMENTS", "communication", "Megaphone"),
-  sub("newAnnouncement", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { teacher: true }),
   // issue 789: Avisos do Professor (notificações e comunicados), só dele; sem item no menu (a moldura dele é a do portal).
   { id: "teacherNotices", path: "/avisos", area: "management", roles: ["TEACHER"], teacher: true },
 

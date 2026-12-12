@@ -72,7 +72,7 @@ function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?:
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Recebimentos do Dia", level: 1 });
+const ready = () => screen.findByRole("heading", { name: "Recebimentos", level: 1 });
 
 describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
   afterEach(() => setDeviceNarrow(false));

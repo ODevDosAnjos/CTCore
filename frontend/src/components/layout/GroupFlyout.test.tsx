@@ -12,7 +12,7 @@ const groups: NavGroup[] = [
     icon: "Dumbbell",
     items: [
       { id: "agenda", label: "Agenda", href: "/agenda" },
-      { id: "requests", label: "Pedidos", href: "/pedidos" },
+      { id: "requests", label: "Pedidos", href: "/operacao/pedidos" },
     ],
   },
   { id: "fin", label: "Financeiro", icon: "Wallet", items: [{ id: "plans", label: "Planos", href: "/planos" }] },

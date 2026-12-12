@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Building2, ChevronDown } from "lucide-react";
+import { Building2, ChevronsUpDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { RadioCard } from "@/components/ui/radio-card";
@@ -11,6 +11,8 @@ export const ALL_UNITS = "all";
 export interface UnitOption {
   id: string;
   name: string;
+  /** Foto de capa (URL assinada temporária); sem ela, o ícone de prédio. */
+  coverUrl?: string | null;
 }
 export interface UnitMenuProps {
   status: "loading" | "ready" | "forbidden" | "error";
@@ -20,46 +22,61 @@ export interface UnitMenuProps {
   selected: string | null;
   onSelect: (value: string) => void;
   onRetry: () => void;
-  /** "desktop": botão com lista suspensa; "mobile": botão que abre a folha de baixo; "compact": o mesmo, em linha pequena sob o título da barra do celular (D5, D6). */
-  variant?: "desktop" | "mobile" | "compact";
+  /** Fica no alto do menu lateral. "side": menu aberto (foto, nome e a lista embaixo); "rail": menu recolhido (só a foto, lista ao lado); "mobile": menu em tela cheia (folha de baixo). */
+  variant?: "side" | "rail" | "mobile";
 }
 
-const compactTrigger = "relative inline-flex min-h-5 min-w-0 items-center gap-1 text-xs text-muted-foreground after:absolute after:-inset-y-3 after:inset-x-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const trigger = "inline-flex min-h-11 min-w-0 items-center gap-2 rounded-md px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const trigger = "flex min-h-12 w-full min-w-0 items-center gap-3 rounded-md px-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const live = "hover:bg-sidebar-accent";
 
-// Seletor de unidade da barra de cima: uma unidade é só rótulo; duas ou mais abrem a lista (RF-ORG-05). O servidor decide cada acesso.
-export function UnitMenu({ status, units, allUnits, selected, onSelect, onRetry, variant = "desktop" }: UnitMenuProps) {
+// Foto da unidade (capa) ou ícone de prédio; decorativa, o nome já está ao lado ou no nome acessível.
+function Photo({ coverUrl }: { coverUrl?: string | null }) {
+  return coverUrl ? (
+    <img src={coverUrl} alt="" className="size-8 shrink-0 rounded-md object-cover" />
+  ) : (
+    <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-accent">
+      <Building2 className="size-4" />
+    </span>
+  );
+}
+
+// Seletor de unidade do alto do menu lateral: uma unidade é só rótulo (nome e foto); duas ou mais abrem a lista (RF-ORG-05).
+// O servidor decide cada acesso.
+export function UnitMenu({ status, units, allUnits, selected, onSelect, onRetry, variant = "side" }: UnitMenuProps) {
   const { t } = useTranslation();
   const { open, setOpen, root, button } = usePopover();
   const [sheet, setSheet] = useState(false);
+  const rail = variant === "rail";
   if (status === "loading") return <span role="status" className="sr-only">{t("unitScope.loading")}</span>;
   if (status === "error") {
     return (
-      <span className="flex min-w-0 items-center gap-2">
-        <span role="alert" className="min-w-0 truncate text-sm">{t("unitScope.error")}</span>
+      <div className={cn("flex min-w-0 items-center gap-2 text-sm", rail ? "flex-col" : "px-1")}>
+        <span role="alert" className={cn("min-w-0", rail ? "sr-only" : "truncate")}>{t("unitScope.error")}</span>
         <Button variant="secondary" size="sm" className="shrink-0" onClick={onRetry}>{t("states.retry")}</Button>
-      </span>
+      </div>
     );
   }
   if (status === "forbidden" || units.length === 0) return null;
-  const options = [...(allUnits ? [{ id: ALL_UNITS, name: t("unitScope.all") }] : []), ...units];
+  const options: UnitOption[] = [...(allUnits ? [{ id: ALL_UNITS, name: t("unitScope.all") }] : []), ...units];
   const current = options.find((o) => o.id === selected) ?? options[0];
-  const small = variant === "compact";
+  const label = `${t("unitScope.label")}: ${current.name}`;
   const body = (
     <>
-      <Building2 aria-hidden="true" className={cn("shrink-0", small ? "size-3" : "size-4")} />
-      <span className={cn("min-w-0 truncate", !small && "font-medium")}>{current.name}</span>
+      <Photo coverUrl={current.coverUrl} />
+      {!rail && <span className="min-w-0 flex-1 truncate font-medium">{current.name}</span>}
     </>
   );
-  if (options.length < 2) return <span className={cn(small ? compactTrigger : trigger, "text-muted-foreground")} aria-label={`${t("unitScope.label")}: ${current.name}`} role="group">{body}</span>;
-  const note = (id: string) => (id === ALL_UNITS ? t(variant === "desktop" ? "unitScope.readOnly" : "unitScope.readOnlyCoordinator") : undefined);
+  const box = cn(trigger, rail && "justify-center px-0");
+  if (options.length < 2) return <div role="group" aria-label={label} title={rail ? current.name : undefined} className={box}>{body}</div>;
+  const chevron = !rail && <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 opacity-70" />;
+  const note = (id: string) => (id === ALL_UNITS ? t(variant === "mobile" ? "unitScope.readOnlyCoordinator" : "unitScope.readOnly") : undefined);
 
-  if (variant !== "desktop") {
+  if (variant === "mobile") {
     return (
       <Dialog.Root open={sheet} onOpenChange={setSheet}>
-        <Dialog.Trigger className={small ? compactTrigger : trigger} aria-label={`${t("unitScope.label")}: ${current.name}`}>
+        <Dialog.Trigger className={cn(box, live)} aria-label={label}>
           {body}
-          <ChevronDown aria-hidden="true" className={cn("shrink-0", small ? "size-3" : "size-4")} />
+          {chevron}
         </Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/40 duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
@@ -94,12 +111,15 @@ export function UnitMenu({ status, units, allUnits, selected, onSelect, onRetry,
 
   return (
     <div ref={root} className="relative min-w-0">
-      <button ref={button} type="button" aria-expanded={open} aria-label={`${t("unitScope.label")}: ${current.name}`} onClick={() => setOpen((o) => !o)} className={trigger}>
+      <button ref={button} type="button" aria-expanded={open} aria-label={label} title={rail ? current.name : undefined} onClick={() => setOpen((o) => !o)} className={cn(box, live)}>
         {body}
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+        {chevron}
       </button>
       {open && (
-        <ul aria-label={t("unitScope.label")} className="absolute left-0 top-full z-40 mt-1 w-64 rounded-card border bg-popover p-1 text-popover-foreground shadow-menu">
+        <ul
+          aria-label={t("unitScope.label")}
+          className={cn("absolute z-40 rounded-card border bg-popover p-1 text-popover-foreground shadow-menu", rail ? "left-full top-0 ml-2 w-64" : "inset-x-0 top-full mt-1")}
+        >
           {options.map((o) => (
             <li key={o.id}>
               <button

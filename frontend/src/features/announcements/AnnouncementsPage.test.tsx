@@ -45,7 +45,7 @@ let deletes: string[];
 const TIJUCA = { id: "u1", name: "Tijuca", shortName: "Tij" };
 let used = 0;
 
-function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path = "/comunicados", remove?: () => Response, withUnit = false) {
+function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path = "/operacao/comunicados", remove?: () => Response, withUnit = false) {
   queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls = [];
   deletes = [];
@@ -108,7 +108,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect(within(scheduled).getByText(/^agendado 02\/11$/i)).toBeInTheDocument();
     expect(within(scheduled).getAllByText("—")).toHaveLength(2);
     expect(calls.at(-1)!.get("sort")).toBe("date,desc");
-    expect(screen.getAllByRole("link", { name: /^Novo comunicado$/i })[0]).toHaveAttribute("href", "/comunicados/novo");
+    expect(screen.getAllByRole("link", { name: /^Novo comunicado$/i })[0]).toHaveAttribute("href", "/operacao/comunicados/novo");
   });
 
   it("CA15 (issue 657): o aviso automático do feriado, sem autor, mostra Sistema na coluna e no cartão do agendado", async () => {
@@ -138,17 +138,17 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect(screen.queryByText(/Editar/)).toBeNull();
   });
 
-  it("CA1: o menu mostra Comunicados ativo e a barra, a trilha Comunicação › Comunicados", async () => {
+  it("CA1: o menu mostra Comunicados ativo e a barra, a trilha Operação › Comunicados", async () => {
     setup();
     await ready();
     expect(within(screen.getByRole("navigation", { name: /^Menu Principal$/i, hidden: true })).getByRole("link", { name: /^Comunicados$/i, hidden: true })).toHaveAttribute("aria-current", "page");
     const trilha = screen.getByRole("navigation", { name: /^Você Está em$/i });
-    expect(within(trilha).getByText("Comunicação")).toBeInTheDocument();
+    expect(within(trilha).getByText("Operação")).toBeInTheDocument();
     expect(within(trilha).getByText("Comunicados")).toHaveAttribute("aria-current", "page");
   });
 
   it("CA1, CA3: cabeçalho só com o título, sem subtítulo nem nota do rodapé, sem busca e sem data nativa solta; Fixado até", async () => {
-    setup(() => HttpResponse.json({ items: [item({ pinnedUntil: "2026-10-17" }), two[1]], page: 1, size: 25, total: 2 }), "/comunicados", undefined, true);
+    setup(() => HttpResponse.json({ items: [item({ pinnedUntil: "2026-10-17" }), two[1]], page: 1, size: 25, total: 2 }), "/operacao/comunicados", undefined, true);
     await ready();
     await screen.findByRole("heading", { name: /^Comunicados$/i });
     expect(screen.queryByText(/o aluno lê no portal/)).toBeNull();
@@ -166,7 +166,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
 
   it("CA8: com 20 de 20 a faixa amarela aparece e o botão fica desabilitado; com 3, 15 e 19 o subtítulo só aparece quando faltam 5 ou menos", async () => {
     used = 20;
-    const { unmount } = setup(undefined, "/comunicados", undefined, true);
+    const { unmount } = setup(undefined, "/operacao/comunicados", undefined, true);
     await ready();
     expect(await screen.findByText(/^Limite de 20 comunicados hoje/)).toBeInTheDocument();
     const button = screen.getByRole("button", { name: /Novo comunicado/i });
@@ -174,19 +174,19 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect(screen.queryByRole("link", { name: /^Novo comunicado$/i })).toBeNull();
     unmount();
     used = 3;
-    const second = setup(undefined, "/comunicados", undefined, true);
+    const second = setup(undefined, "/operacao/comunicados", undefined, true);
     await ready();
     await screen.findAllByText("Aula de sexta cancelada");
     expect(screen.queryByText(/enviados hoje/)).toBeNull();
     expect(screen.queryByText(/chegou a 20/)).toBeNull();
     second.unmount();
     used = 15;
-    const third = setup(undefined, "/comunicados", undefined, true);
+    const third = setup(undefined, "/operacao/comunicados", undefined, true);
     await ready();
     expect(await screen.findByText("15 de 20 enviados hoje")).toBeInTheDocument();
     third.unmount();
     used = 19;
-    setup(undefined, "/comunicados", undefined, true);
+    setup(undefined, "/operacao/comunicados", undefined, true);
     await ready();
     expect(await screen.findByText("19 de 20 enviados hoje")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /^Novo comunicado$/i })[0]).toBeInTheDocument();
@@ -197,7 +197,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     used = 20;
     setup(
       undefined,
-      "/comunicados",
+      "/operacao/comunicados",
       () => {
         used = 19;
         return new HttpResponse(null, { status: 204 });
@@ -256,7 +256,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
 
   it("Issue 658 CA1, CA9: com 16 de 20 o cabeçalho mostra a contagem; o endereço antigo ?novo=organizacao mostra só a lista", async () => {
     used = 16;
-    setup(undefined, "/comunicados?novo=organizacao", undefined, true);
+    setup(undefined, "/operacao/comunicados?novo=organizacao", undefined, true);
     await ready();
     expect(await screen.findByText("16 de 20 enviados hoje")).toBeInTheDocument();
     await screen.findAllByText("Aula de sexta cancelada");
@@ -283,7 +283,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
 
   it("CA11: o 409 mostra o erro e a linha continua; manter fecha sem chamar o servidor", async () => {
     const user = userEvent.setup();
-    setup(undefined, "/comunicados", () => failure(409, "ANNOUNCEMENT_ALREADY_SENT"));
+    setup(undefined, "/operacao/comunicados", () => failure(409, "ANNOUNCEMENT_ALREADY_SENT"));
     await ready();
     await screen.findAllByText("Recesso de Fim de Ano");
     const before = calls.length;
@@ -301,7 +301,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
   it("CA11: 404 no cancelamento (já apagado) fecha a janela e recarrega; 403 e outros erros ficam na janela", async () => {
     const user = userEvent.setup();
     let status = 404;
-    setup(undefined, "/comunicados", () => failure(status, status === 403 ? "FORBIDDEN" : "NOT_FOUND"));
+    setup(undefined, "/operacao/comunicados", () => failure(status, status === 403 ? "FORBIDDEN" : "NOT_FOUND"));
     await ready();
     await screen.findAllByText("Recesso de Fim de Ano");
     const open = () => openCancel(user, tableRow("Recesso de Fim de Ano"));
@@ -330,7 +330,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
 
   it("CA12: vazio com filtro mostra a diferença e Limpar filtros", async () => {
     const user = userEvent.setup();
-    setup((p) => HttpResponse.json({ items: p.get("type") ? [] : two, page: 1, size: 25, total: p.get("type") ? 0 : 2 }), "/comunicados?type=GENERAL");
+    setup((p) => HttpResponse.json({ items: p.get("type") ? [] : two, page: 1, size: 25, total: p.get("type") ? 0 : 2 }), "/operacao/comunicados?type=GENERAL");
     expect(await screen.findByText("Nenhum Comunicado com Estes Filtros")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Limpar Filtros$/i }));
     await screen.findAllByText("Aula de sexta cancelada");
@@ -354,7 +354,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     const user = userEvent.setup();
     used = 3;
     setDeviceNarrow(true);
-    setup(undefined, "/comunicados", undefined, true);
+    setup(undefined, "/operacao/comunicados", undefined, true);
     await ready();
     await screen.findByRole("heading", { name: /^Comunicados$/i });
     expect(screen.queryByText(/de 20 hoje/)).toBeNull();

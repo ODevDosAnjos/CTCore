@@ -58,7 +58,7 @@ test("Cobranças: Ver atrasados no cabeçalho leva aos atrasados dentro da moldu
   await login(page);
   await open(page, "/cobrancas");
   const header = page.locator("header").filter({ has: page.getByRole("heading", { name: "Cobranças", level: 1 }) });
-  for (const name of ["Recebimentos do Dia", "Prévia da Geração", "Ver Atrasados"]) await expect(header.getByRole("link", { name })).toBeVisible();
+  for (const name of ["Recebimentos", "Prévia da Geração", "Ver Atrasados"]) await expect(header.getByRole("link", { name })).toBeVisible();
   await header.getByRole("link", { name: "Ver Atrasados" }).click();
   await expect(page).toHaveURL(/\/cobrancas\/atrasados$/);
   await expect(page.getByRole("heading", { name: "Em Atraso", level: 1 })).toBeVisible();
@@ -106,7 +106,7 @@ test("Cobranças, Recebimentos, Prévia e painel dentro da moldura e sem rolagem
   const charge = await enroll(page);
   for (const [path, title] of [
     ["/cobrancas", "Cobranças"],
-    ["/cobrancas/recebimentos", "Recebimentos do Dia"],
+    ["/cobrancas/recebimentos", "Recebimentos"],
     ["/cobrancas/previa", "Prévia da Geração"],
   ]) {
     await open(page, path);

@@ -16,7 +16,7 @@ const groups: NavGroup[] = [
     icon: "Users",
     items: [
       { id: "students", label: "Alunos", href: "/alunos", icon: "Users" },
-      { id: "requests", label: "Pedidos", href: "/pedidos", icon: "Inbox" },
+      { id: "requests", label: "Pedidos", href: "/operacao/pedidos", icon: "Inbox" },
     ],
   },
   { id: "fin", label: "Financeiro", icon: "Wallet", items: [{ id: "plans", label: "Planos", href: "/planos" }] },

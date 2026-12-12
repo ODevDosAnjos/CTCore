@@ -138,10 +138,10 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const exit = vi.fn();
     server.use(http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu", offered: true }] })));
     await login("ana@exemplo.com");
-    window.history.replaceState(null, "", "/pedidos");
+    window.history.replaceState(null, "", "/operacao/pedidos");
     render(
       <ThemeProvider>
-        <MemoryRouter initialEntries={["/pedidos"]}>
+        <MemoryRouter initialEntries={["/operacao/pedidos"]}>
           <SessionProvider>
             <UnitScopeProvider>
               <ToastProvider>
@@ -168,7 +168,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     await screen.findByRole("heading", { name: /está matriculado/ });
     await user.click(screen.getByRole("button", { name: /^Pronto, Voltar aos Alunos$/i }));
     expect(exit).toHaveBeenCalledWith(expect.objectContaining({ charges: expect.any(Array) }));
-    expect(window.location.pathname).toBe("/pedidos");
+    expect(window.location.pathname).toBe("/operacao/pedidos");
   });
 
   it("CA19: CPF existente mostra só nome e situação e pede confirmação; CPF novo mostra o cadastro", async () => {

@@ -35,6 +35,7 @@ export type Caso = {
   feriadoHoje?: boolean; // #688: antes de abrir a tela, hoje (29/10, o relógio do teste) é um dia sem aula "Feriado sintético" na unidade Centro
   reduzidoCanvas?: boolean; // #501: antes de abrir a tela, o Financeiro reduzido do canvas (Gabriel Rocha, Academia Leão, Tijuca: Muay Thai ago/2026 vencida e o recibo de jul/2026)
   pedidosCanvas?: "lista" | "turma" | "plano" | "modalidade" | "encerrar" | "bloqueado" | "desligado"; // desligado (issue 639): troca de turma desligada na Tijuca; #500: antes de abrir a tela, Bruno Carvalho com Jiu-Jitsu e Muay Thai (Tijuca), os três pedidos do canvas e a unidade Tijuca da Academia Leão; o variante decide o que a janela mostra (bloqueado: encerramento aberto no Muay Thai; modalidade: só o Jiu-Jitsu e a oferta do Muay Thai)
+  naoLidas?: number; // #891: antes de abrir a tela, o sino da barra responde com este número de não lidas
   falha?: { path: string; status: number }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
   passos?: Passo[];
   aguardar?: string; // seletor do conteúdo final da janela aberta pelos passos (ex.: o QR); o print só sai com ele presente
@@ -73,7 +74,12 @@ export const casos: Caso[] = [
   // #786: o menu do avatar aberto (Minha conta, Trocar academia ou área, Tema e Sair); no celular da gestão ele fica dentro do menu em tela cheia
   { nome: "moldura-menu-avatar", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu da conta", seExistir: true }] },
   { nome: "moldura-celular-menu", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu" }] },
-  { nome: "moldura-celular-unidade", rota: "/alunos", perfil: ana, passos: [{ clicar: "Unidade ativa" }] },
+  // #891: no celular a unidade fica no alto do menu em tela cheia; abre a folha dentro dele
+  { nome: "moldura-celular-unidade", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu" }, { clicar: "Unidade ativa" }] },
+  // #891: a lista de unidades aberta no alto do menu lateral (a 1440 px; no celular, a folha) e o sino com número de dois dígitos e "99+"
+  { nome: "moldura-unidade-lista", rota: "/alunos", perfil: ana, passos: [{ clicar: "Unidade ativa", seExistir: true }] },
+  { nome: "moldura-sino-dois-digitos", rota: "/alunos", perfil: ana, naoLidas: 12 },
+  { nome: "moldura-sino-99-mais", rota: "/alunos", perfil: ana, naoLidas: 120 },
   // Moldura do portal (#418): barra com a marca, abas, sino, rodapé e faixa de acesso reduzido; a 390 px, barra de cima e abas embaixo
   { nome: "portal-aluno", rota: "/", perfil: aluno },
   { nome: "portal-menu-avatar", rota: "/", perfil: aluno, passos: [{ clicar: "Menu da conta" }] }, // #786
@@ -126,21 +132,21 @@ export const casos: Caso[] = [
   { nome: "cobrancas-recebimentos", rota: "/cobrancas/recebimentos", perfil: admin },
   { nome: "cobrancas-previa", rota: "/cobrancas/previa", perfil: admin },
   { nome: "cobrancas-previa-alunos", rota: "/cobrancas/previa", perfil: admin, passos: [{ clicar: "Ver alunos" }] }, // issue 652: "Ver alunos" em colunas, com os valores alinhados
-  { nome: "pedidos", rota: "/pedidos", perfil: ana },
-  { nome: "pedido-recusar", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }] }, // #471: primeira linha (troca de turma)
+  { nome: "pedidos", rota: "/operacao/pedidos", perfil: ana },
+  { nome: "pedido-recusar", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }] }, // #471: primeira linha (troca de turma)
   // #661: Aprovar abre o fluxo já preenchido numa janela sobre a lista (turma, plano e o assistente da nova modalidade).
   // o filtro vai no endereço: clicando no chip, o menu abria a linha da lista ainda sem filtro
-  { nome: "pedido-aprovar-turma", rota: "/pedidos?kind=CLASS_CHANGE", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
-  { nome: "pedido-aprovar-plano", rota: "/pedidos?kind=PLAN_CHANGE", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
-  { nome: "pedido-aprovar-modalidade", rota: "/pedidos?kind=NEW_MODALITY", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
-  { nome: "pedidos-aviso", rota: "/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  { nome: "pedido-aprovar-turma", rota: "/operacao/pedidos?kind=CLASS_CHANGE", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
+  { nome: "pedido-aprovar-plano", rota: "/operacao/pedidos?kind=PLAN_CHANGE", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
+  { nome: "pedido-aprovar-modalidade", rota: "/operacao/pedidos?kind=NEW_MODALITY", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
+  { nome: "pedidos-aviso", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   // Comunicados (#491): lista, formulário, janelas de cancelar e da organização inteira, faixa do limite e os dois de celular (390 px)
-  { nome: "comunicados", rota: "/comunicados", perfil: ana, comunicadosCanvas: "lista" },
-  { nome: "comunicados-novo", rota: "/comunicados/novo?classId=00000000-0000-0000-0000-000000000c91&type=CANCELED_CLASS&date=2026-10-15&time=19:00", perfil: ana, comunicadosCanvas: "novo" },
-  { nome: "comunicados-cancelar", rota: "/comunicados", perfil: ana, comunicadosCanvas: "curta", passos: [{ clicar: "Ações do comunicado" }, { clicar: "Cancelar", papel: "menuitem" }], aguardar: "[role=dialog]" },
-  { nome: "comunicados-limite", rota: "/comunicados", perfil: ana, comunicadosCanvas: "limite" },
-  { nome: "comunicados-celular", rota: "/comunicados", perfil: ana, comunicadosCanvas: "curta" },
-  { nome: "comunicados-novo-celular", rota: "/comunicados/novo?classId=00000000-0000-0000-0000-000000000c93&type=GENERAL", perfil: ana, comunicadosCanvas: "novo-celular" },
+  { nome: "comunicados", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "lista" },
+  { nome: "comunicados-novo", rota: "/operacao/comunicados/novo?classId=00000000-0000-0000-0000-000000000c91&type=CANCELED_CLASS&date=2026-10-15&time=19:00", perfil: ana, comunicadosCanvas: "novo" },
+  { nome: "comunicados-cancelar", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "curta", passos: [{ clicar: "Ações do comunicado" }, { clicar: "Cancelar", papel: "menuitem" }], aguardar: "[role=dialog]" },
+  { nome: "comunicados-limite", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "limite" },
+  { nome: "comunicados-celular", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "curta" },
+  { nome: "comunicados-novo-celular", rota: "/operacao/comunicados/novo?classId=00000000-0000-0000-0000-000000000c93&type=GENERAL", perfil: ana, comunicadosCanvas: "novo-celular" },
   { nome: "configuracoes-organizacao", rota: "/configuracoes/organizacao", perfil: ana, organizacaoCanvas: true },
   { nome: "configuracoes-organizacao-regras", rota: "/configuracoes/organizacao?aba=regras", perfil: ana, organizacaoCanvas: true }, // issue 798: aba Regras agrupada por tema
   { nome: "configuracoes-faixas-aviso", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }, { preencher: ["Nome da faixa", "Master"] }, { preencher: ["Idade mínima", "50"] }, { clicar: "Salvar" }] }, // #778: o aviso de sucesso aberto depois de salvar uma faixa etária (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
@@ -293,7 +299,7 @@ export const casos: Caso[] = [
   { nome: "ficha-professor", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-02-19:00/alunos/00000000-0000-0000-0000-000000000701", perfil: prof, matricula: true },
   // Issue 789: Avisos e Enviar comunicado do Professor, na moldura do portal. Sem canvas (a tela nasceu da decisão do dono); segue a vitrine.
   { nome: "professor-avisos", rota: "/avisos", perfil: prof },
-  { nome: "professor-comunicado-novo", rota: "/comunicados/novo", perfil: prof },
+  { nome: "professor-comunicado-novo", rota: "/operacao/comunicados/novo", perfil: prof },
   // Ficha do aluno e Editar dados pessoais (#466), como telas desde a RNF-59 (issue 788). GMFicha e GMAlunoEditar têm 360 px: a comparação a 390 px é pelas capturas (D5 da #435).
   { nome: "ficha-aluno", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana },
   { nome: "aluno-editar", rota: "/alunos/00000000-0000-0000-0000-000000000721/editar", perfil: ana },

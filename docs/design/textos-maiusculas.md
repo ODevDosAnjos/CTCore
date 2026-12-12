@@ -307,8 +307,8 @@ Total: 1198 textos.
 | `charges.overdue.columns.lastReminder` | Último lembrete | Último Lembrete |
 | `charges.overdue.message.title` | Mensagem pronta do lembrete | Mensagem Pronta do Lembrete |
 | `charges.overdue.message.edit` | Editar texto | Editar Texto |
-| `charges.daily.open` | Recebimentos do dia | Recebimentos do Dia |
-| `charges.daily.title` | Recebimentos do dia | Recebimentos do Dia |
+| `charges.daily.open` | Recebimentos | Recebimentos |
+| `charges.daily.title` | Recebimentos | Recebimentos |
 | `charges.daily.previous` | Dia anterior | Dia Anterior |
 | `charges.daily.next` | Próximo dia | Próximo Dia |
 | `charges.daily.chooseUnit` | Escolha uma unidade | Escolha uma Unidade |

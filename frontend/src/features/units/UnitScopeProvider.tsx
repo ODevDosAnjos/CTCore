@@ -8,6 +8,8 @@ export interface ReachableUnit {
   id: string;
   name: string;
   shortName: string;
+  /** URL assinada e temporária da capa; nula sem capa. */
+  coverUrl: string | null;
 }
 export const ALL = "all";
 type Status = "loading" | "ready" | "forbidden" | "error";

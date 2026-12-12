@@ -53,7 +53,7 @@ describe("AreaUnavailablePage", () => {
     expect(await screen.findByRole("heading", { name: /^Olá/ })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1, name: TITLE })).not.toBeInTheDocument();
     unmount();
-    const second = setup(one, "/comunicados/novo", { ANNOUNCEMENTS: "NONE" });
+    const second = setup(one, "/operacao/comunicados/novo", { ANNOUNCEMENTS: "NONE" });
     await screen.findByRole("heading", { level: 1, name: TITLE });
     expect(screen.getByRole("link", { name: "Ver Minha Agenda" })).toHaveAttribute("href", "/agenda");
     expect(screen.queryByRole("link", { name: /Ver minhas turmas/ })).not.toBeInTheDocument();

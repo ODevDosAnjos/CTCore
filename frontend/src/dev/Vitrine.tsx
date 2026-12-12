@@ -275,7 +275,16 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
       <Section heading="h2" title={`Moldura da gestão (${theme})`}>
         <div className="flex flex-wrap items-center gap-4">
           <BrandMark org="Academia Leão" />
-          <UnitMenu status="ready" units={[{ id: "a", name: "Tijuca" }, { id: "b", name: "Barra" }]} allUnits selected="a" onSelect={noop} onRetry={noop} />
+          {/* Seletor de unidade no alto do menu lateral (issue 891): várias unidades, uma só e recolhido (só a foto). */}
+          {[
+            { v: "side" as const, units: [{ id: "a", name: "Tijuca", coverUrl: MOCK_COVER }, { id: "b", name: "Barra" }], all: true },
+            { v: "side" as const, units: [{ id: "a", name: "Tijuca", coverUrl: MOCK_COVER }], all: false },
+            { v: "rail" as const, units: [{ id: "a", name: "Tijuca", coverUrl: MOCK_COVER }, { id: "b", name: "Barra" }], all: false },
+          ].map((s, i) => (
+            <div key={i} className={`${s.v === "rail" ? "w-18" : "w-62"} rounded-card bg-sidebar p-2 text-sidebar-foreground`}>
+              <UnitMenu status="ready" variant={s.v} units={s.units} allUnits={s.all} selected="a" onSelect={noop} onRetry={noop} />
+            </div>
+          ))}
         </div>
         {/* Menu do avatar (RF-ACE-10): o mesmo na gestão e no portal; clique no avatar abre Minha conta, Trocar academia ou área, Tema e Sair. */}
         <ThemeProvider>
@@ -399,6 +408,10 @@ function ToastDemo() {
     </Button>
   );
 }
+
+// Capa de exemplo (imagem fixa, sem arquivo).
+const MOCK_COVER =
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'><rect width='4' height='3' fill='%2394a3b8'/><rect y='2' width='4' height='1' fill='%2364748b'/></svg>";
 
 export default function Vitrine() {
   return (

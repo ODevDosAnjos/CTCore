@@ -30,7 +30,8 @@ export function BellButton() {
         >
           <Bell aria-hidden="true" />
           {count > 0 && (
-            <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-danger px-1 text-center text-xs font-semibold text-danger-foreground">
+            // Dentro da caixa do botão (nunca fora dela): o número inteiro, inclusive "99+", sem ser cortado pela borda de cima (defeito 8, issue 891).
+            <span aria-hidden="true" data-testid="bell-count" className="absolute right-0 top-0 inline-flex h-5 min-w-5 items-center justify-center whitespace-nowrap rounded-full bg-danger px-1 text-xs font-semibold leading-none text-danger-foreground">
               {shown}
             </span>
           )}

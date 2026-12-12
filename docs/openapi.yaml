@@ -6338,11 +6338,12 @@ components:
           type: array
           items:
             type: object
-            required: [id, name, shortName]
+            required: [id, name, shortName, coverUrl]
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
               shortName: { type: string }
+              coverUrl: { type: string, nullable: true, description: "URL assinada e temporária da capa da unidade; nula sem capa ou com o arquivo ausente." }
     UnitChoice:
       type: object
       required: [id, name, shortName, city, active]

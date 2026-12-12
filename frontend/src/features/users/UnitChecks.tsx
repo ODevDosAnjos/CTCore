@@ -3,7 +3,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import type { ReachableUnit } from "@/features/units/UnitScopeProvider";
 
 // Escolha das unidades por caixas de marcação; o erro fica ligado ao grupo.
-export function UnitChecks({ units, value, onChange, error }: { units: ReachableUnit[]; value: string[]; onChange: (v: string[]) => void; error?: string }) {
+export function UnitChecks({ units, value, onChange, error }: { units: Pick<ReachableUnit, "id" | "name" | "shortName">[]; value: string[]; onChange: (v: string[]) => void; error?: string }) {
   const { t } = useTranslation();
   return (
     <fieldset aria-describedby={error ? "unit-checks-erro" : undefined}>

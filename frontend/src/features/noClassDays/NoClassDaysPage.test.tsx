@@ -315,7 +315,7 @@ describe("NoClassDaysPage", () => {
     await ready();
     const link = await screen.findByRole("link", { name: /^Avisar/ });
     const href = new URL(link.getAttribute("href")!, "http://x");
-    expect(href.pathname).toBe("/comunicados/novo");
+    expect(href.pathname).toBe("/operacao/comunicados/novo");
     expect(Object.fromEntries(href.searchParams)).toEqual({ type: "NO_CLASS_DAY", unitId: "u1", startsOn: addDays(todayIso(), 5), endsOn: addDays(todayIso(), 6), reason: "Recesso de verão", noClassDayId: "d1" });
     expect(screen.getAllByRole("link", { name: /^Avisar/ })).toHaveLength(1);
   });

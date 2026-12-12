@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { UnitMenu, type UnitMenuProps } from "./UnitMenu";
 
 const units = [
-  { id: "a", name: "Tijuca" },
+  { id: "a", name: "Tijuca", coverUrl: "https://files.example.test/capa.jpg" },
   { id: "b", name: "Barra" },
 ];
 const base: UnitMenuProps = { status: "ready", units, allUnits: true, selected: "all", onSelect: () => {}, onRetry: () => {} };
@@ -13,6 +13,7 @@ describe("UnitMenu", () => {
     const { container, rerender } = render(<UnitMenu {...base} units={units.slice(0, 1)} allUnits={false} selected="a" />);
     expect(screen.getByText("Tijuca")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("group", { name: "Unidade Ativa: Tijuca" }).querySelector("img")).toHaveAttribute("src", "https://files.example.test/capa.jpg");
     rerender(<UnitMenu {...base} units={[]} />);
     expect(container).toBeEmptyDOMElement();
     rerender(<UnitMenu {...base} status="forbidden" />);
@@ -33,11 +34,34 @@ describe("UnitMenu", () => {
     expect(botao).toHaveFocus();
   });
 
+  it("891 CA1: sem capa o seletor mostra o ícone de prédio; Todas as unidades também", () => {
+    const { container } = render(<UnitMenu {...base} />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg.lucide-building-2, svg.lucide-building2")).not.toBeNull();
+  });
+
+  it("891 CA4: recolhido mostra só a foto, com o nome acessível, e a lista abre ao lado", async () => {
+    const user = userEvent.setup();
+    render(<UnitMenu {...base} variant="rail" selected="a" />);
+    const botao = screen.getByRole("button", { name: "Unidade Ativa: Tijuca" });
+    expect(botao).not.toHaveTextContent("Tijuca");
+    expect(botao.querySelector("img")).not.toBeNull();
+    await user.click(botao);
+    expect(screen.getByRole("list")).toHaveClass("left-full");
+  });
+
   it("CA8: sem a abrangência a opção Todas não aparece", async () => {
     const user = userEvent.setup();
     render(<UnitMenu {...base} allUnits={false} selected="a" />);
     await user.click(screen.getByRole("button", { name: /Unidade ativa/i }));
     expect(screen.queryByText("Todas as Unidades")).toBeNull();
+  });
+
+  it("891 CA12: o erro mostra a mensagem e Tentar de novo também no menu recolhido", async () => {
+    const onRetry = vi.fn();
+    render(<UnitMenu {...base} status="error" variant="rail" onRetry={onRetry} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Tentar de Novo$/i }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it("CA9: carregando é aviso acessível; erro mostra a mensagem e Tentar de novo", async () => {

@@ -67,26 +67,29 @@ describe("AppLayout", () => {
     expect(screen.getByRole("main")).toHaveFocus();
   });
 
-  it("CA6 (issue 786): topbar só com trilha, unidade, sino e conta: sem busca, ajuda nem tema", () => {
+  it("CA6 (issue 786, 891): topbar só com trilha, sino e conta: sem unidade, busca, ajuda nem tema", () => {
     setup();
     const header = screen.getByRole("banner");
     const trilha = screen.getByRole("navigation", { name: "Você Está em" });
     expect(within(trilha).getByText("Financeiro")).toBeInTheDocument();
     expect(within(trilha).getByText("Cobranças")).toHaveAttribute("aria-current", "page");
-    const ordem = [trilha, screen.getByTestId("unit-desktop"), screen.getByRole("button", { name: "Sino" }), screen.getByRole("button", { name: "Conta" })];
+    const ordem = [trilha, screen.getByRole("button", { name: "Sino" }), screen.getByRole("button", { name: "Conta" })];
     ordem.forEach((el, i) => {
       if (i > 0) expect(ordem[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(header).toContainElement(el);
     });
     expect(header).toHaveClass("flex-nowrap");
+    expect(within(header).queryByTestId(/^unit-/)).toBeNull();
+    // 891: a unidade é do alto do menu lateral
+    expect(within(screen.getByRole("complementary")).getByTestId("unit-side")).toBeInTheDocument();
     expect(within(header).queryByRole("button", { name: /Buscar|Ajuda|tema/i })).toBeNull();
     expect(within(header).queryByRole("button", { name: /Trocar/ })).toBeNull();
   });
 
-  it("CA10: no celular a barra tem marca, título, unidade e sino, sem lupa; voltar só fora do Início", () => {
+  it("CA10: no celular a barra tem marca, título e sino, sem unidade nem lupa; voltar só fora do Início", () => {
     const fora = setup("lista");
     const header = screen.getByRole("banner");
-    expect(within(header).getByTestId("unit-compact")).toBeInTheDocument();
+    expect(within(header).queryByTestId(/^unit-/)).toBeNull();
     expect(within(header).getByText("Lista", { selector: "span.truncate" })).toBeInTheDocument();
     expect(within(header).getByRole("link", { name: "Voltar ao Início" })).toBeInTheDocument();
     fora.unmount();

@@ -29,7 +29,7 @@ export interface SidebarProps {
   onMenuClose?: () => void;
   /** "menu": versão do celular em tela cheia (itens maiores, grupos abertos, tema, Minha conta e Sair). */
   variant?: "side" | "menu";
-  /** Seletor de unidade no topo do menu do celular. */
+  /** Seletor de unidade no alto do menu (expandido, recolhido e em tela cheia). */
   unitSlot?: ReactNode;
 }
 
@@ -96,7 +96,7 @@ export function Sidebar({ groups, activeId, org, roleLabel, badges = {}, collaps
           {!collapsed && roleLabel && <p className="truncate pl-12 text-xs opacity-70">{t("layout.area", { role: roleLabel })}</p>}
         </div>
       )}
-      {menu && unitSlot && <div className="px-4 pb-2">{unitSlot}</div>}
+      {unitSlot && <div className={cn("pb-2", collapsed ? "px-2" : "px-3")}>{unitSlot}</div>}
       <nav aria-label={t("layout.main")} data-sidebar-scroll className={cn("flex flex-1 flex-col gap-1 overflow-y-auto p-2", !collapsed && "[scrollbar-gutter:stable]")}>
         {groups.map((g) => {
           if (g.items.length === 1 && g.items[0].id === g.id) return top(g.items[0]);

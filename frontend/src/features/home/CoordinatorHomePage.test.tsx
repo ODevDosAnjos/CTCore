@@ -107,7 +107,7 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     setup();
     await ready();
     await user.click(pendings().getByRole("button", { name: /^Pedidos da Tijuca: 2$/i }));
-    expect(screen.getByTestId("where")).toHaveTextContent("/pedidos");
+    expect(screen.getByTestId("where")).toHaveTextContent("/operacao/pedidos");
     expect(localStorage.getItem("ctcore.unitScope.l1")).toBe(B);
   });
 

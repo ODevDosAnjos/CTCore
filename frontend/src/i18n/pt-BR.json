@@ -3038,7 +3038,6 @@
       "operation": "Operação",
       "people": "Pessoas",
       "finance": "Financeiro",
-      "communication": "Comunicação",
       "reports": "Relatórios",
       "settings": "Configurações"
     },
@@ -3054,7 +3053,9 @@
       "requests": "Pedidos",
       "teachers": "Professores",
       "administrators": "Administradores",
-      "collections": "Cobranças e Pagamentos",
+      "collections": "Cobranças",
+      "overdue": "Em Atraso",
+      "dailyReceipts": "Recebimentos",
       "plans": "Planos",
       "benefits": "Benefícios",
       "reports": "Relatórios",
@@ -3671,8 +3672,8 @@
       "whatsappMessage": "Olá, {{payer}}! Aqui é da {{unit}}. A cobrança de {{student}}, no valor de {{amount}}, venceu em {{due}} e segue em aberto. Qualquer dúvida, é só responder esta mensagem."
     },
     "daily": {
-      "open": "Recebimentos do Dia",
-      "title": "Recebimentos do Dia",
+      "open": "Recebimentos",
+      "title": "Recebimentos",
       "subtitle": "{{date}}",
       "previous": "Dia Anterior",
       "next": "Próximo Dia",
