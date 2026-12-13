@@ -83,7 +83,7 @@ function Where() {
   const { pathname, search } = useLocation();
   return <span data-testid="where">{pathname + search}</span>;
 }
-const unit = { name: "Tijuca", address: "Rua Fictícia, 600", whatsapp: "(21) 97000-1200", email: "tijuca@exemplo.example" };
+const unit = { name: "Tijuca", address: "Rua Fictícia, 600", phone: "(21) 97000-1200", email: "tijuca@exemplo.example" };
 function setup(path = "/portal/financeiro", shell: Record<string, unknown> = {}) {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
@@ -316,9 +316,9 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     expect(await screen.findByRole("button", { name: /^Pagar / })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Em Aberto" })).not.toBeInTheDocument();
     const contact = within(await screen.findByRole("region", { name: "Fale com a Academia" }));
-    expect(contact.getByText(/A equipe da Tijuca responde pelo WhatsApp/)).toBeInTheDocument();
+    expect(contact.getByText(/A equipe da Tijuca responde pelo telefone ou e-mail/)).toBeInTheDocument();
     expect(screen.queryByText("Unidade Tijuca")).not.toBeInTheDocument();
-    expect(contact.getByRole("link", { name: "WhatsApp da Unidade" })).toHaveAttribute("href", "https://wa.me/5521970001200");
+    expect(contact.queryByRole("link")).not.toBeInTheDocument();
     expect(contact.getByText("(21) 97000-1200 · tijuca@exemplo.example")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Débito Automático" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Recibos por E-mail" })).not.toBeInTheDocument();
@@ -331,9 +331,9 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     expect(screen.getByRole("link", { name: "Ver Carteirinha" })).toHaveAttribute("href", "/portal/carteirinha?aluno=s1");
   });
 
-  it("CA4: reduzido sem WhatsApp não tem botão; sem unidade não há cartão; no celular só o texto curto, o botão e a nota curta", async () => {
+  it("CA4: reduzido sem telefone mostra só o e-mail; sem unidade não há cartão; no celular só o texto curto e a nota curta", async () => {
     serve(finance({ reduced: true, history: reducedHistory }));
-    const { unmount } = setup("/portal/financeiro", { reduced: true, unit: { ...unit, whatsapp: null } });
+    const { unmount } = setup("/portal/financeiro", { reduced: true, unit: { ...unit, phone: null } });
     const contact = within(await screen.findByRole("region", { name: "Fale com a Academia" }));
     expect(contact.queryByRole("link")).not.toBeInTheDocument();
     expect(contact.getByText("tijuca@exemplo.example")).toBeInTheDocument();
@@ -347,8 +347,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     setDeviceNarrow(true);
     setup("/portal/financeiro", { reduced: true, unit });
     const narrow = within(await screen.findByRole("region", { name: "Fale com a Academia" }));
-    expect(narrow.getByText("A equipe da Tijuca responde pelo WhatsApp.")).toBeInTheDocument();
-    expect(narrow.getByRole("link", { name: "WhatsApp da Unidade" })).toBeInTheDocument();
+    expect(narrow.getByText("A equipe da Tijuca responde pelo telefone ou e-mail.")).toBeInTheDocument();
     expect(narrow.queryByText(/tijuca@exemplo/)).not.toBeInTheDocument();
     expect(screen.getByText(/A carteirinha mostra o selo/)).toBeInTheDocument();
     const recibos = within(screen.getByRole("region", { name: "Recibos" }));

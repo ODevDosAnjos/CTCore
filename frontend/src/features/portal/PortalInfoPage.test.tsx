@@ -17,7 +17,7 @@ const session: SessionView = {
   twoFactor: { enabled: false, required: false },
 };
 const jiu = { id: "m1", name: "Jiu-Jitsu" };
-const centro = { id: "u1", name: "Unidade Centro", phone: "2133334444", whatsapp: null, email: "centro@exemplo.test" };
+const centro = { id: "u1", name: "Unidade Centro", phone: "2133334444", email: "centro@exemplo.test" };
 const level = (id: string, degree: number, achievedOn: string | null, origin = false) => ({ id, levelName: "Azul", color: "#1E40AF", secondaryColor: null, degree, achievedOn, origin });
 const info = (over: Partial<PortalInfoData> = {}): PortalInfoData => ({
   reduced: false,
@@ -436,12 +436,6 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     expect(screen.getByText("Treinos, plano, graduação e pedidos voltam a aparecer quando uma modalidade estiver ativa de novo.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "WhatsApp da Unidade" })).not.toBeInTheDocument();
     for (const name of ["Treinos", "Plano e mensalidade", "Graduação", "Últimos Pedidos"]) expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
-  });
-
-  it("portal reduzido: com WhatsApp na unidade mostra o botão verde que abre o wa.me", async () => {
-    serve(info({ reduced: true, trainings: [], plans: [], graduation: [], unitContacts: [{ ...centro, whatsapp: "21999990000" }] }));
-    setup("/portal/minhas-informacoes", true);
-    expect(await screen.findByRole("link", { name: "WhatsApp da Unidade" })).toHaveAttribute("href", "https://wa.me/5521999990000");
   });
 
   it("contato: Cancelar e Esc fecham sem gravar; os campos seguem a ordem do canvas", async () => {

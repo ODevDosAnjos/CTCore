@@ -13,7 +13,6 @@ export type Draft = {
   latitude: string;
   longitude: string;
   phone: string;
-  whatsapp: string;
   email: string;
   dueDay: number | null;
   enrollmentFeeEnabled: boolean;
@@ -58,7 +57,7 @@ export const isReminderDay = (key: ReminderDayKey, text: string) => /^\d+$/.test
 export type SetDraft = <K extends keyof Draft>(key: K) => (value: Draft[K]) => void;
 /** Erros por campo: do que o usuário digitou (`problems`) ou da resposta 400 (`errors`, pela chave do servidor). */
 export type Problems = Partial<
-  Record<"name" | "cnpj" | "postalCode" | "coordinates" | "phone" | "whatsapp" | "email" | "dueDay" | "onlineMethods" | `reminders.${ReminderDayKey}` | "about" | "instagram" | `openingHours[${number}]`, string>
+  Record<"name" | "cnpj" | "postalCode" | "coordinates" | "phone" | "email" | "dueDay" | "onlineMethods" | `reminders.${ReminderDayKey}` | "about" | "instagram" | `openingHours[${number}]`, string>
 >;
 export type TabProps = { d: Draft; set: SetDraft; problems: Problems; errors: Record<string, string> };
 
@@ -78,7 +77,6 @@ export function toDraft(d: UnitDetail): Draft {
     latitude: d.latitude === null ? "" : String(d.latitude),
     longitude: d.longitude === null ? "" : String(d.longitude),
     phone: d.phone ?? "",
-    whatsapp: d.whatsapp ?? "",
     email: d.email ?? "",
     dueDay: s.dueDay,
     enrollmentFeeEnabled: s.enrollmentFeeEnabled,
@@ -124,7 +122,6 @@ export function toBody(d: Draft, base: Draft): UnitUpdate {
     longitude: useCep ? null : coordinate(d.longitude),
     phone: blankToNull(d.phone),
     email: blankToNull(d.email),
-    whatsapp: blankToNull(d.whatsapp),
     about: blankToNull(d.about),
     instagram: blankToNull(d.instagram),
     openingHours: d.hours,

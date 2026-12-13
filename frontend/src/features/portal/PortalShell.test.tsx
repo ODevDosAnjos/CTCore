@@ -110,7 +110,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
 
   it("issue 786 CA7: sem rodapé nem \"feito com ctcore\" na moldura, completa ou reduzida", async () => {
     for (const reduced of [false, true]) {
-      const { unmount } = setup("/portal/financeiro", { data: shell({ reduced, unit: { name: "Unidade Centro", address: "Rua Fictícia, 10", whatsapp: "(21) 90000-0000", email: null } }) });
+      const { unmount } = setup("/portal/financeiro", { data: shell({ reduced, unit: { name: "Unidade Centro", address: "Rua Fictícia, 10", phone: "(21) 90000-0000", email: null } }) });
       await ready();
       expect(screen.queryByRole("contentinfo")).toBeNull();
       expect(screen.queryByText("feito com ctcore")).toBeNull();

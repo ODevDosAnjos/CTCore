@@ -82,7 +82,6 @@ class AgendaLessonIT extends AgendaBase {
         UUID beto = teacher(t, "Beto", null);
         UUID judo = modality(t, "Judô");
         UUID c = klass(t, "Judô Adulto", judo, ana, "ACTIVE");
-        adminJdbc().update("update training_class set group_link = 'https://chat.whatsapp.com/abc' where id = ?", c);
         UUID future = lesson(t, c, ana, TODAY.plusDays(3), "19:00", "20:00", false, false);
         UUID sub = lesson(t, c, beto, TODAY.plusDays(4), "19:00", "20:00", false, false);
         adminJdbc().update("update lesson set substitute = true where id = ?", sub);
@@ -104,7 +103,6 @@ class AgendaLessonIT extends AgendaBase {
         assertThat(d.get("substitute").asBoolean()).isFalse();
         assertThat(d.get("activeStudents").asInt()).isZero();
         assertThat(d.get("trialClasses").asInt()).isZero();
-        assertThat(d.get("groupLink").asText()).isEqualTo("https://chat.whatsapp.com/abc");
         assertThat(flags(d)).isEqualTo("true/true");
         assertThat(d.get("canViewClass").asBoolean()).isTrue();
         assertThat(d.get("cancelReason").isNull()).isTrue();

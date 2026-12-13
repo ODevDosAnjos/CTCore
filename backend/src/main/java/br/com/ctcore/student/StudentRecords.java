@@ -95,13 +95,7 @@ public class StudentRecords {
         if (!teacher && who.role() != Role.ADMINISTRATOR) throw new AccessDeniedException("Permission denied");
         var effective = permissions.effective(who);
         if (effective.get(teacher ? Permission.STUDENT_VIEW : Permission.STUDENT_MANAGE) == Access.NONE) throw new AccessDeniedException("Permission denied");
-        return transactions.execute(() -> {
-            if (!teacher) return students.birthdays(who, true, null);
-            // O contato do Professor vale pela chave na unidade da turma do aluno (R16).
-            return students.birthdays(who, true, id -> teacherReach(who, id)).stream()
-                    .map(b -> contactsIn(who, teacherUnits(who, b.id())) ? b
-                            : new Students.Birthday(b.id(), b.name(), b.photoUrl(), b.age(), b.ageRange(), b.registeredUnit(), null, null, false)).toList();
-        });
+        return transactions.execute(() -> students.birthdays(who, teacher ? id -> teacherReach(who, id) : null));
     }
 
     /** R16: o aluno está em turma ativa do Professor (titular ou auxiliar) com a modalidade ativa ligada a ela (principal ou outro horário). */

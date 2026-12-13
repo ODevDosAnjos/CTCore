@@ -26,10 +26,8 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const formId = useId();
   const [reason, setReason] = useState(EMPTY_REASON);
   const [email, setEmail] = useState(false);
-  const [whatsapp, setWhatsapp] = useState(false);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const hasGroup = !!lesson.groupLink;
   const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
   const summary = [
     t("agenda.cancel.summary", { name: lessonName(lesson), day, date: br(lesson.date), from: lesson.startsAt, to: lesson.endsAt, teacher: lesson.teacher.name }),
@@ -57,7 +55,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
       await cancelLesson(lesson.id, {
         reason: reason.code as CancelCode,
         ...(reason.code === "OTHER" ? { reasonText: reason.text.trim() } : {}),
-        channels: [...(email ? (["EMAIL"] as const) : []), ...(whatsapp && hasGroup ? (["WHATSAPP"] as const) : [])],
+        channels: email ? ["EMAIL"] : [],
       });
       onClose();
       onSaved();
@@ -107,7 +105,6 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
           <div className="flex flex-wrap gap-x-4">
             <Checkbox label={t("agenda.cancel.portal")} checked disabled readOnly />
             <Checkbox label={t("agenda.cancel.email")} checked={email} onChange={(e) => setEmail(e.target.checked)} />
-            {hasGroup && <Checkbox label={t("agenda.cancel.whatsapp")} checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} />}
           </div>
           <p className="text-sm text-muted-foreground">{t("agenda.cancel.channelsHelp")}</p>
           {errors.channels && <p className="text-sm text-danger-foreground">{errors.channels}</p>}

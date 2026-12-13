@@ -31,24 +31,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// D7: só http e https viram botão; qualquer outro esquema (javascript:, data:) é ignorado.
-function safeLink(link: string | null) {
-  if (!link) return null;
-  try {
-    const u = new URL(link);
-    return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
-  } catch {
-    return null;
-  }
-}
-
-// "chat.whatsapp.com/…Lp2A": o endereço sem o miolo.
-function shortLink(href: string) {
-  const u = new URL(href);
-  const path = u.pathname.replace(/^\/|\/$/g, "");
-  return path ? `${u.host}/…${path.slice(-4)}` : u.host;
-}
-
 // "Hoje, 19h30 · Rafael Duarte", "Amanhã, …" ou "dd/mm, …".
 function nextClassText(t: TFunction, next: NonNullable<ClassDetail["nextClass"]>) {
   const days = relativeDay(next.date);
@@ -69,7 +51,6 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
   const toast = useToast();
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.CLASSES_MANAGE !== "NONE";
-  const group = safeLink(klass.groupLink);
   const inactive = klass.status !== "ACTIVE";
   const canNotify = !!permissions && permissions.ANNOUNCEMENTS !== "NONE" && !inactive;
 
@@ -79,25 +60,15 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
     </Button>
   );
   const notify = canNotify ? (
-    <Button key="notify" variant="whatsapp" className={narrow ? "w-full min-h-11" : "min-h-11"} asChild>
+    <Button key="notify" variant="primary" className={narrow ? "w-full min-h-11" : "min-h-11"} asChild>
       <Link to={`/operacao/comunicados/novo?classId=${klass.id}`}>{t("classes.panel.notify")}</Link>
     </Button>
   ) : (
-    <Button key="notify" variant="whatsapp" className={narrow ? "w-full min-h-11" : "min-h-11"} disabled>
+    <Button key="notify" variant="primary" className={narrow ? "w-full min-h-11" : "min-h-11"} disabled>
       {t("classes.panel.notify")}
     </Button>
   );
-  const open = group ? (
-    <Button key="group" variant="secondary" className={narrow ? "w-full min-h-11" : "min-h-11"} asChild>
-      <a href={group} target="_blank" rel="noopener noreferrer">
-        {t("classes.panel.openGroup")}
-      </a>
-    </Button>
-  ) : (
-    <Button key="group" variant="secondary" className={narrow ? "w-full min-h-11" : "min-h-11"} disabled>
-      {t("classes.panel.openGroup")}
-    </Button>
-  );
+
   const deactivate = (
     <Button key="deactivate" variant="danger" className={narrow ? "w-full min-h-11" : "ml-auto min-h-11"} disabled={!canManage || inactive} onClick={() => setDeactivating(true)} aria-label={narrow ? t("classes.panel.deactivateNarrowLabel") : undefined}>
       {t(narrow ? "classes.panel.deactivateNarrow" : "classes.panel.deactivate")}
@@ -105,9 +76,9 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
   );
   // Celular: botões em coluna, "Editar turma" por último e "Desativar turma" logo acima.
   const actions = narrow ? (
-    <div className="flex w-full flex-col gap-2">{[notify, open, deactivate, edit]}</div>
+    <div className="flex w-full flex-col gap-2">{[notify, deactivate, edit]}</div>
   ) : (
-    <div className="flex w-full flex-wrap items-center gap-2">{[edit, notify, open, deactivate]}</div>
+    <div className="flex w-full flex-wrap items-center gap-2">{[edit, notify, deactivate]}</div>
   );
 
   const primary = klass.students.filter((s) => s.primary).length;
@@ -125,9 +96,6 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
       </Section>
       <Section title={t("classes.panel.capacity")}>
         <p>{klass.capacity === null ? t("classes.panel.noCapacity") : t("classes.panel.capacityLine", { count: klass.capacity })}</p>
-      </Section>
-      <Section title={t("classes.panel.group")}>
-        <p className="break-words">{group ? shortLink(group) : t("classes.panel.noGroup")}</p>
       </Section>
     </div>
   );

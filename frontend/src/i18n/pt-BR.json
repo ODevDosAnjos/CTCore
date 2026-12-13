@@ -1566,7 +1566,6 @@
       "channels": "Avisar por",
       "portal": "Portal",
       "email": "E-mail",
-      "whatsapp": "WhatsApp",
       "channelsHelp": "Cancelar não avisa ninguém sozinho. Depois, use “Avisar turma” para mandar o aviso já preenchido.",
       "reasonRequired": "Escolha o motivo.",
       "textRequired": "Informe o motivo, em até 200 caracteres.",
@@ -1629,8 +1628,6 @@
       "visibilityAll": "Todas as Turmas da Unidade",
       "students": "Alunos da Turma",
       "trials": "Aulas Experimentais",
-      "group": "Grupo de WhatsApp",
-      "noGroup": "A turma não tem grupo cadastrado.",
       "notify": "Avisar Turma",
       "edit": "Editar",
       "editLabel": "Editar aula",
@@ -2148,7 +2145,6 @@
       "editNarrowLabel": "Editar turma",
       "viewAllStudents": "Ver Todos os Alunos",
       "notify": "Avisar Turma",
-      "openGroup": "Abrir Grupo",
       "deactivate": "Desativar",
       "deactivateNarrow": "Desativar",
       "deactivateNarrowLabel": "Desativar turma",
@@ -2163,8 +2159,6 @@
       "capacity": "Capacidade",
       "capacityLine": "{{count}} · só avisa",
       "noCapacity": "Sem Limite",
-      "group": "Grupo de WhatsApp",
-      "noGroup": "Sem Grupo",
       "activeStudents": "Alunos Ativos",
       "studentsSummary": "{{primary}} na turma principal · {{other}} como outro horário",
       "noStudents": "Nenhum aluno ativo nesta turma.",
@@ -2241,12 +2235,10 @@
       "assistantsSearch": "Buscar Professor",
       "assistantsChosen": "Auxiliares Escolhidos",
       "removeAssistant": "Remover {{name}}",
-      "linkHelp": "Os botões “Abrir grupo” e “Avisar turma” usam este link",
       "capacity": "Capacidade",
       "capacityHelp": "De 1 a 30. Só avisa; não impede matrícula",
       "head": "Professor Titular",
       "assistants": "Professores Auxiliares",
-      "link": "Link do Grupo de WhatsApp (Opcional)",
       "headGone": "{{name}} está inativo. Escolha outro titular.",
       "headCannotTeach": "{{name}} não ensina {{modality}} na {{unit}}. Escolha outro professor que a ensine.",
       "teachersHelp": "Só aparecem professores ativos da unidade que ensinam a modalidade escolhida.",
@@ -2256,7 +2248,6 @@
       "scheduleRequired": "Marque ao menos um dia com horário.",
       "scheduleOrder": "O término deve ser depois do início.",
       "capacityInvalid": "Informe um número de 1 a 30.",
-      "linkInvalid": "Informe um link começando com http:// ou https://.",
       "conflict": "Já existe uma turma ativa com este nome na unidade. Mude a faixa etária, a variação ou o horário. Nada foi salvo.",
       "error": "Não foi possível salvar. Nada foi salvo. Tente de novo.",
       "save": "Salvar",
@@ -2634,7 +2625,6 @@
       "longitude": "Longitude",
       "coordinatesInvalid": "Informe latitude entre -90 e 90 e longitude entre -180 e 180, as duas juntas.",
       "phone": "Telefone",
-      "whatsapp": "WhatsApp",
       "email": "E-mail da Unidade",
       "emailInvalid": "Confira o e-mail: ele precisa ter o formato nome@dominio.com.",
       "modalitiesHelp": "Escolha as modalidades que a unidade oferece. Nenhuma é obrigatória; dá para mudar depois.",
@@ -2796,7 +2786,6 @@
     "longitude": "Longitude",
     "coordinatesInvalid": "Informe latitude e longitude juntas, entre -90 e 90 e entre -180 e 180.",
     "phone": "Telefone",
-    "whatsapp": "WhatsApp da Unidade",
     "email": "E-mail",
     "emailInvalid": "Confira o e-mail digitado.",
     "timezone": "Fuso Horário",
@@ -3632,7 +3621,7 @@
     "overdue": {
       "open": "Em Atraso",
       "title": "Em Atraso",
-      "notice": "Os lembretes por e-mail são automáticos. O WhatsApp abre a conversa pronta.",
+      "notice": "Os lembretes por e-mail são automáticos.",
       "configure": "Configurar",
       "emptyTitle": "Nenhuma Cobrança em Atraso",
       "emptyText": "Quando uma cobrança vencer sem pagamento, ela aparece aqui.",
@@ -3672,17 +3661,12 @@
         "actions": "Ações"
       },
       "actions": {
-        "remind": "Lembrete",
         "menuFor": "Ações de {{student}}",
         "register": "Registrar",
         "registerFor": "Registrar pagamento de {{student}}",
         "renegotiate": "Renegociar",
         "renegotiateFor": "Renegociar cobrança de {{student}}"
-      },
-      "message": {
-        "title": "Mensagem Pronta do Lembrete"
-      },
-      "whatsappMessage": "Olá, {{payer}}! Aqui é da {{unit}}. A cobrança de {{student}}, no valor de {{amount}}, venceu em {{due}} e segue em aberto. Qualquer dúvida, é só responder esta mensagem."
+      }
     },
     "daily": {
       "open": "Recebimentos",
@@ -3860,7 +3844,6 @@
     "newActionLabel": "Novo comunicado",
     "sentNotice": "Comunicado enviado.",
     "scheduledNotice": "Comunicado agendado.",
-    "openGroup": "Abrir o Grupo da Turma",
     "new": {
       "title": "Novo Comunicado",
       "back": "Voltar aos Comunicados",
@@ -3892,7 +3875,6 @@
       "channelPortal": "Portal do Aluno (Sempre)",
       "channelPortalShort": "Portal",
       "channelEmail": "E-mail",
-      "channelWhatsapp": "WhatsApp",
       "pinnedUntil": "Fixar no topo do portal até (opcional)",
       "when": "Quando Enviar",
       "now": "Enviar Agora",
@@ -3923,8 +3905,6 @@
       "imageFormat": "Envie uma imagem JPG, PNG ou WebP.",
       "imageTooBig": "Não foi possível reduzir a imagem para até 5 MB. Escolha outra imagem.",
       "channelPortalHint": "sempre",
-      "channelWhatsappHint": "abre o grupo da turma para você enviar",
-      "channelWhatsappMobile": "Abrir o Grupo no WhatsApp",
       "previewWho": "Para Quem Vai",
       "previewAsShown": "Como Aparece no Portal",
       "previewPick": "Escolha o destino para ver quem recebe.",
@@ -3935,10 +3915,6 @@
       "previewDelivery": "Portal: {{portal}} · E-mail: {{email}}",
       "previewOff_one": "({{count}} desligou os avisos da academia)",
       "previewOff_other": "({{count}} desligaram os avisos da academia)",
-      "previewWhatsapp": {
-        "GROUP": "WhatsApp: grupo da turma",
-        "CONVERSATION": "WhatsApp: conversa"
-      },
       "summaryLabel": "Resumo",
       "summaryLine_one": "Vai para {{count}} pessoa, {{email}} por e-mail.",
       "summaryLine_other": "Vai para {{count}} pessoas, {{email}} por e-mail.",
@@ -4058,7 +4034,6 @@
       "destUnitLabel": "Unidade",
       "destUnitName": "{{name, unit}}",
       "counter": "{{count}} / 2.000",
-      "whatsapp": "Abrir o Grupo no WhatsApp",
       "summaryLabel": "Resumo",
       "summary_one": "Vai para {{count}} pessoa ({{portal}} no portal), {{email}} por e-mail.",
       "summary_other": "Vai para {{count}} pessoas ({{portal}} no portal), {{email}} por e-mail.",
@@ -4461,7 +4436,7 @@
       "dataTitle": "Seus Dados",
       "dataHint": "O nome, o telefone e a foto são da sua conta e valem em todas as organizações.",
       "name": "Nome",
-      "phone": "Telefone/WhatsApp",
+      "phone": "Telefone",
       "nameError": "Informe o nome, com até 120 caracteres.",
       "phoneError": "Confira o telefone: informe o DDD e o número completo.",
       "save": "Salvar",
@@ -4623,10 +4598,6 @@
     "today": "hoje",
     "yesterday": "ontem",
     "daysAgo": "há {{days}} dias"
-  },
-  "whatsapp": {
-    "label": "WhatsApp",
-    "open": "Abrir Conversa no WhatsApp"
   },
   "errors": {
     "generic": {
@@ -5083,10 +5054,8 @@
     },
     "contact": {
       "title": "Fale com a Academia",
-      "text": "Quer combinar o pagamento ou voltar a treinar? A equipe da {{unit}} responde pelo WhatsApp.",
-      "textShort": "A equipe da {{unit}} responde pelo WhatsApp.",
-      "whatsapp": "WhatsApp da Unidade",
-      "whatsappLabel": "WhatsApp",
+      "text": "Quer combinar o pagamento ou voltar a treinar? A equipe da {{unit}} responde pelo telefone ou e-mail.",
+      "textShort": "A equipe da {{unit}} responde pelo telefone ou e-mail.",
       "emailLabel": "E-mail"
     },
     "open": {
@@ -5223,7 +5192,6 @@
     },
     "at": "{{date}} às {{time}}",
     "viewAgenda": "Ver na Agenda",
-    "openGroup": "Abrir o Grupo da Turma",
     "pageNav": "Páginas de Avisos",
     "prev": "Página Anterior",
     "next": "Próxima Página",
@@ -5403,9 +5371,7 @@
     "units": {
       "title": "Contato da Unidade",
       "phone": "Telefone",
-      "whatsapp": "WhatsApp",
-      "email": "E-mail",
-      "whatsappButton": "WhatsApp da Unidade"
+      "email": "E-mail"
     },
     "trainings": {
       "title": "Treinos",

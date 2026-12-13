@@ -33,8 +33,8 @@ type Switches = { classChange: boolean; newModality: boolean; planChange: boolea
 const ON: Switches = { classChange: true, newModality: true, planChange: true };
 // RN-MAT-16a: contato e chaves de cada unidade das modalidades e das ofertas.
 const unitsWith = (centro: Partial<Switches> = {}, norte: Partial<Switches> = {}) => [
-  { unitId: "u1", unit: "Centro", phone: "2133334444", whatsapp: "21999990000", email: "centro@academia.example", ...ON, ...centro },
-  { unitId: "u2", unit: "Norte", phone: null, whatsapp: null, email: "norte@academia.example", ...ON, ...norte },
+  { unitId: "u1", unit: "Centro", phone: "2133334444", email: "centro@academia.example", ...ON, ...centro },
+  { unitId: "u2", unit: "Norte", phone: null, email: "norte@academia.example", ...ON, ...norte },
 ];
 const options = (rows = [judo(null)], list = offers, units = unitsWith()) => ({ modalities: rows, offers: list, units });
 
@@ -45,7 +45,7 @@ function setup(over: { students?: () => Response; requests?: PortalRequest[]; op
   window.history.replaceState(null, "", "/portal/pedidos");
   server.use(
     http.get("/api/v1/portal/shell", () =>
-      HttpResponse.json({ organization: { name: "Academia Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: { name: "Centro", address: "Rua A, 1", whatsapp: "(21) 97000-1200" } }),
+      HttpResponse.json({ organization: { name: "Academia Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: { name: "Centro", address: "Rua A, 1", phone: "(21) 97000-1200" } }),
     ),
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(over.role ?? "STUDENT"))),
     http.get("/api/v1/portal/term", () => HttpResponse.json([])),
@@ -236,7 +236,7 @@ describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
     expect(within(dialog).getByText(/A Centro não recebe este pedido pelo portal/)).toBeInTheDocument();
     expect(within(dialog).getByText("(21) 3333-4444")).toBeInTheDocument();
     expect(within(dialog).getByText("centro@academia.example")).toBeInTheDocument();
-    expect(within(dialog).getByRole("link", { name: /^WhatsApp da unidade$/i })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("link", { name: /WhatsApp/i })).toBeNull();
     expect(within(dialog).queryByLabelText(/^Nova turma principal/i)).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /^Enviar Pedido$/i })).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText(/^Modalidade/), "m2");
@@ -249,7 +249,7 @@ describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
     expect(posted).toEqual([]);
   });
 
-  it("RN-MAT-16a CA4: troca de plano desligada já abre no aviso; nova modalidade avisa só na unidade desligada, sem WhatsApp quando a unidade não tem", async () => {
+  it("RN-MAT-16a CA4: troca de plano desligada já abre no aviso; nova modalidade avisa só na unidade desligada, sem WhatsApp", async () => {
     const user = userEvent.setup();
     setup({ options: options([judo(null)], offers, unitsWith({ planChange: false }, { newModality: false })) });
     await ask(user, "Trocar de Plano");

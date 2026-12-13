@@ -34,12 +34,20 @@ class UnitSettingsIT extends UnitBase {
     }
 
     @Test
+    @DisplayName("CA5, CA6, CA7 (#898): a migração tira unit.whatsapp, training_class.group_link e a chave whatsapp-button")
+    void whatsappGone() {
+        assertThat(adminJdbc().queryForList("select table_name || '.' || column_name from information_schema.columns "
+                + "where table_schema = 'public' and ((table_name = 'unit' and column_name = 'whatsapp') or (table_name = 'training_class' and column_name = 'group_link'))", String.class)).isEmpty();
+        assertThat(adminJdbc().queryForObject("select count(*) from organization_feature where feature_key = 'whatsapp-button'", Integer.class)).isZero();
+    }
+
+    @Test
     @DisplayName("CA1 / CA12: leitura traz os campos do contrato, com os padrões, sem a referência da conta e sem chaves a mais")
     void reads() throws Exception {
         var a = tenant();
         var unit = get(a, a.unitId(), coordinator(a));
         assertThat(fieldNames(unit)).containsExactlyInAnyOrder("id", "name", "shortName", "postalCode", "address", "city", "latitude", "longitude",
-                "phone", "email", "whatsapp", "cnpj", "legalName", "active", "timezone", "settings", "version", "lastChange", "about", "instagram",
+                "phone", "email", "cnpj", "legalName", "active", "timezone", "settings", "version", "lastChange", "about", "instagram",
                 "openingHours", "coverPhoto", "photos");
         assertThat(unit.path("openingHours").isArray() && unit.path("openingHours").isEmpty()).isTrue();
         assertThat(unit.path("photos").isArray() && unit.path("photos").isEmpty()).isTrue();

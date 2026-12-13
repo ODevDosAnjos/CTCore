@@ -47,7 +47,7 @@ class PortalRequestSwitchIT extends PortalRequestBase {
         Tenant t = tenant();
         UUID unitB = secondUnit(t);
         adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), unitB);
-        adminJdbc().update("update unit set phone = '2133334444', whatsapp = '21999990000', email = 'contato@unidade.example' where id = ?", t.unitId());
+        adminJdbc().update("update unit set phone = '2133334444', email = 'contato@unidade.example' where id = ?", t.unitId());
         UUID acc = account("aluno@portal.example");
         UUID s = student(t, "Aluno Um", "1990-01-01", acc);
         Setup here = setup(t, s, 0);
@@ -66,7 +66,6 @@ class PortalRequestSwitchIT extends PortalRequestBase {
         var options = body(get(who, "/students/" + s + "/request-options"));
         JsonNode a = unit(options, t.unitId());
         assertThat(a.get("phone").asText()).isEqualTo("2133334444");
-        assertThat(a.get("whatsapp").asText()).isEqualTo("21999990000");
         assertThat(a.get("email").asText()).isEqualTo("contato@unidade.example");
         assertThat(a.get("unit").asText()).isNotBlank();
         assertThat(a.get("classChange").asBoolean() || a.get("newModality").asBoolean() || a.get("planChange").asBoolean()).isFalse();

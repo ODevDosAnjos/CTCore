@@ -38,7 +38,7 @@ describe("régua de textos (R9)", () => {
   it("aceita a M1 certa: siglas, palavras curtas, campos e separadores", () => {
     expect(m1Violations("Feriados e Recessos")).toEqual([]);
     expect(m1Violations("Nome Completo")).toEqual([]);
-    expect(m1Violations("Enviar CPF por WhatsApp")).toEqual([]);
+    expect(m1Violations("Enviar CPF por Mensagem")).toEqual([]);
     expect(m1Violations("Salvar {{count}} Aulas")).toEqual([]);
     expect(m1Violations("Alunos · ver todos")).toEqual(["ver", "todos"]);
     expect(m1Violations("Ver atrasados")).toEqual(["atrasados"]);

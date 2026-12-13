@@ -50,7 +50,7 @@ const draftOf = (page: Page, id: string) =>
   }, id);
 
 const schedule = (weekday: number) => [{ weekday, startsAt: "19:00", endsAt: "20:00" }];
-const classBody = (unitId: string, weekday: number) => ({ unitId, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), capacity: 10, headTeacherId: ANA, assistantIds: [], groupLink: null });
+const classBody = (unitId: string, weekday: number) => ({ unitId, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), capacity: 10, headTeacherId: ANA, assistantIds: [] });
 
 // RN-MAT-01, 15, 20 (#63): matrícula feita pela API, troca de turma e transferência pela ficha do aluno.
 test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", async ({ page }) => {

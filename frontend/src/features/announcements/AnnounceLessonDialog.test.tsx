@@ -20,7 +20,7 @@ const templates = {
   EXTRA_CLASS: { title: "Aula Avulsa", body: "Aula extra em {data}, às {horario}." },
 };
 const notice = (over: Partial<LessonNotice> = {}): LessonNotice => ({
-  target: { kind: "CLASS", classId: "c1", name: "Jiu-Jitsu Kids", hasGroup: true },
+  target: { kind: "CLASS", classId: "c1", name: "Jiu-Jitsu Kids" },
   date: "2026-03-12",
   time: "19:00",
   cancelled: true,
@@ -43,7 +43,7 @@ function open(n: LessonNotice | null = notice(), create?: () => Response) {
     http.post("/api/v1/announcements/preview", async ({ request }) => {
       const draft = (await request.json()) as AnnouncementDraft;
       previews.push(draft);
-      return HttpResponse.json({ recipients: 12, portal: 12, email: 10, whatsapp: draft.channels.includes("WHATSAPP") ? { mode: "GROUP", groupLink: "https://chat.example.com/jj" } : null, channels: draft.channels });
+      return HttpResponse.json({ recipients: 12, portal: 12, email: 10, channels: draft.channels });
     }),
     http.post("/api/v1/announcements", async ({ request }) => {
       creates.push((await request.json()) as AnnouncementDraft);
@@ -81,7 +81,7 @@ describe("AnnounceLessonDialog", () => {
     expect(within(d).getByLabelText("Texto")).toHaveValue("A aula de Jiu-Jitsu Kids do dia 12/03/2026, às 19:00, foi cancelada.");
     expect(within(d).getByText("68 / 2.000")).toBeInTheDocument();
     expect(within(d).getByRole("checkbox", { name: /^Portal do Aluno \(Sempre\)$/i })).toBeDisabled();
-    expect(within(d).getByRole("checkbox", { name: /^Abrir o Grupo no WhatsApp$/i })).toBeInTheDocument();
+    expect(within(d).queryByRole("checkbox", { name: /WhatsApp/i })).not.toBeInTheDocument();
     expect(await within(d).findByText("Vai para 12 pessoas (12 no portal), 10 por e-mail.")).toBeInTheDocument();
     expect(within(d).getByText("Cancelar a aula não envia aviso sozinho: o aviso sai por aqui.")).toBeInTheDocument();
     await user.click(within(d).getByRole("checkbox", { name: /^E-mail$/i }));
@@ -169,7 +169,7 @@ describe("AnnounceLessonDialog", () => {
     expect(within(d).getByLabelText("Título")).toHaveValue("Aviso Geral");
   });
 
-  it("CA9: aula não cancelada sem grupo, de unidade: sem WhatsApp, sem a nota e com destino Unidade", async () => {
+  it("CA9: aula não cancelada, de unidade: sem a nota e com destino Unidade", async () => {
     open(notice({ cancelled: false, type: "GENERAL", target: { kind: "UNIT", unitId: "u1", name: "Centro" } }));
     await ready();
     const d = dialog();
@@ -178,7 +178,7 @@ describe("AnnounceLessonDialog", () => {
     expect(dest).toBeDisabled();
     expect(dest).toHaveValue("u1");
     expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Centro"]);
-    expect(within(d).queryByRole("checkbox", { name: /^Abrir o Grupo no WhatsApp$/i })).not.toBeInTheDocument();
+    expect(within(d).queryByRole("checkbox", { name: /WhatsApp/i })).not.toBeInTheDocument();
     expect(await within(d).findByText(/Vai para 12 pessoas/)).toBeInTheDocument();
     expect(within(d).queryByText(/não envia aviso sozinho/)).not.toBeInTheDocument();
     expect(previews[0]).toMatchObject({ targetKind: "UNIT", unitId: "u1" });

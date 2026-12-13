@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,8 +63,6 @@ export function TeacherNoticesPage() {
   const panel = useNotificationPanel(true);
   const announcements = useTeacherAnnouncements(withAnnouncements);
   const [failed, setFailed] = useState(false);
-  // Depois de enviar um comunicado com WhatsApp pelo grupo da turma, o link do grupo vem junto do redirecionamento.
-  const groupLink = (useLocation().state as { sent?: { groupLink?: string | null } } | null)?.sent?.groupLink;
   const items = panel.data?.items ?? [];
   const unread = items.filter((n) => n.readAt === null).length;
 
@@ -108,13 +105,6 @@ export function TeacherNoticesPage() {
   return (
     <div className="flex flex-col gap-6">
       <PortalHeading title={t("teacherNotices.title")} />
-      {groupLink && (
-        <p className="flex flex-wrap items-center gap-3 rounded-md border p-3">
-          <a className="underline" href={groupLink} target="_blank" rel="noopener noreferrer">
-            {t("announcements.openGroup")}
-          </a>
-        </p>
-      )}
       <section aria-labelledby="teacher-notifications" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="teacher-notifications" className="text-lg font-semibold">

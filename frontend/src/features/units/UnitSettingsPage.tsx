@@ -79,7 +79,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
         ? t("unitSettings.coordinatesInvalid")
         : undefined,
     phone: d.phone !== "" && !isValidPhone(d.phone) ? t("fields.phoneInvalid") : undefined,
-    whatsapp: d.whatsapp !== "" && !isValidPhone(d.whatsapp) ? t("fields.phoneInvalid") : undefined,
     email: d.email.trim() !== "" && !EMAIL.test(d.email.trim()) ? t("unitSettings.emailInvalid") : undefined,
     dueDay: d.dueDay === null || d.dueDay < 5 || d.dueDay > 28 ? t("unitSettings.dueDayInvalid") : undefined,
     about: d.about.trim().length > ABOUT_MAX ? t("unitSettings.aboutTooLong") : undefined,
@@ -150,7 +149,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
       [t("unitSettings.latitude"), d.latitude, c.latitude, text],
       [t("unitSettings.longitude"), d.longitude, c.longitude, text],
       [t("unitSettings.phone"), d.phone, c.phone, text],
-      [t("unitSettings.whatsapp"), d.whatsapp, c.whatsapp, text],
       [t("unitSettings.email"), d.email.trim(), c.email, text],
       [t("unitSettings.dueDayLabel"), d.dueDay, c.dueDay, text],
       [t("unitSettings.enrollmentFee"), d.enrollmentFeeEnabled, c.enrollmentFeeEnabled, text],

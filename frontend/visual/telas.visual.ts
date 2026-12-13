@@ -160,7 +160,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             postalCode: "20270000",
             address: "Rua Conde de Bonfim, 600 · Tijuca · Rio de Janeiro/RJ",
             city: "Rio de Janeiro",
-            whatsapp: "21970001200",
             email: "tijuca@academialeao.example",
             lastChange: { at: "2026-10-05T19:22:00Z", by: "Carla Mendes" },
             // Issue 627: capa, duas fotos da estrutura, horário de segunda a sábado e a apresentação
@@ -373,8 +372,8 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         override({ method: "get", path: "/announcements", status: 200, body: { items, page: 1, size: 25, total: items.length } });
         const used = cenario === "lista" ? 0 : cenario === "limite" ? 20 : 3;
         override({ method: "get", path: "/announcements/daily-limit", status: 200, body: { unit: { id: tijuca.id, name: "Tijuca", used, limit: 20 }, organization: { used: 1, limit: 20 } } });
-        const muay = { id: "00000000-0000-0000-0000-000000000c91", name: "Muay Thai Adulto · Noite (Tijuca)", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c92", groupLink: "https://chat.example.com/muay" };
-        const jiu = { id: "00000000-0000-0000-0000-000000000c93", name: "Jiu-Jitsu Adulto · Noite", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c94", groupLink: null };
+        const muay = { id: "00000000-0000-0000-0000-000000000c91", name: "Muay Thai Adulto · Noite (Tijuca)", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c92" };
+        const jiu = { id: "00000000-0000-0000-0000-000000000c93", name: "Jiu-Jitsu Adulto · Noite", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c94" };
         override({ method: "get", path: "/announcements/targets", status: 200, body: { organization: true, units: [tijuca, barra], modalities: [{ id: muay.modalityId, name: "Muay Thai", unitId: tijuca.id }, { id: jiu.modalityId, name: "Jiu-Jitsu", unitId: tijuca.id }], classes: [muay, jiu] } });
         // modelos do canvas
         const modelo = (title: string, body: string) => ({ title, body });
@@ -387,7 +386,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         };
         override({ method: "get", path: "/announcements/templates", status: 200, body: { templates } });
         const preview = cenario === "novo-celular" ? [33, 31, 2, 31] : [26, 24, 2, 25];
-        override({ method: "post", path: "/announcements/preview", status: 200, body: { recipients: preview[0], students: preview[1], adults: preview[1], guardians: preview[2], portal: preview[0], email: preview[3], whatsapp: null, channels: ["PORTAL", "EMAIL"] } });
+        override({ method: "post", path: "/announcements/preview", status: 200, body: { recipients: preview[0], students: preview[1], adults: preview[1], guardians: preview[2], portal: preview[0], email: preview[3], channels: ["PORTAL", "EMAIL"] } });
       }, comunicadosCanvas);
     }
     if (termoCanvas) {
@@ -482,7 +481,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             authorRole: "TEACHER",
             body: "Oi, pessoal! A aula de quinta, 15/10, às 19h está cancelada porque estarei em um evento. Voltamos na terça, 20/10, no horário de sempre.\n\nBons treinos!",
             imageUrl: null,
-            groupLink: "https://chat.example/muay-thai-adulto",
           },
         });
       });
@@ -576,7 +574,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         if (base.reduced) return;
         const jiu = { id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu" };
         const muay = { id: "00000000-0000-0000-0000-00000000010b", name: "Muay Thai" };
-        const tijuca = { id: "00000000-0000-0000-0000-000000000021", name: "Tijuca", phone: "2133334444", whatsapp: "21970001200", email: "tijuca@academialeao.example" };
+        const tijuca = { id: "00000000-0000-0000-0000-000000000021", name: "Tijuca", phone: "2133334444", email: "tijuca@academialeao.example" };
         const student = { id: "00000000-0000-0000-0000-000000000701", name: "Bruno Carvalho", photoUrl: null, self: true };
         const turma = (id: string, name: string, teacherName: string, weekdays: number[], startsAt: string, endsAt: string) => ({ clazz: { id, name }, teacherName, schedule: weekdays.map((weekday) => ({ weekday, startsAt, endsAt })) });
         const plano = (modality: object, name: string, cents: number) => ({ modality, plan: { id: "00000000-0000-0000-0000-0000000005" + name.length, name }, planCents: cents, benefit: null, benefitCents: 0, monthlyCents: cents, dueDay: 10, nextPlan: null });
@@ -625,7 +623,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
           method: "get",
           path: "/portal/shell",
           status: 200,
-          body: { ...shell, organization: { ...shell.organization, name: "Academia Leão" }, unit: { name: "Tijuca", address: "Rua Conde de Bonfim, 600", whatsapp: "(21) 97000-1200", email: "tijuca@academialeao.example" } },
+          body: { ...shell, organization: { ...shell.organization, name: "Academia Leão" }, unit: { name: "Tijuca", address: "Rua Conde de Bonfim, 600", phone: "(21) 97000-1200", email: "tijuca@academialeao.example" } },
         });
         override({
           method: "get",
@@ -667,7 +665,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
           method: "get",
           path: "/portal/shell",
           status: 200,
-          body: { ...shell, organization: { ...shell.organization, name: "Academia Leão" }, unit: { name: "Tijuca", address: "Rua Conde de Bonfim, 600", whatsapp: "(21) 97000-1200" } },
+          body: { ...shell, organization: { ...shell.organization, name: "Academia Leão" }, unit: { name: "Tijuca", address: "Rua Conde de Bonfim, 600", phone: "(21) 97000-1200" } },
         });
         override({ method: "get", path: "/portal/students", status: 200, body: [{ id: aluno, name: "Bruno Carvalho", photoUrl: null, self: true }] });
         const dia = (turno: string, ...weekdays: number[]) => weekdays.map((weekday) => ({ weekday, startsAt: turno, endsAt: "08:00" }));
@@ -689,7 +687,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const nova = variante === "modalidade";
         // RN-MAT-16a (issue 639): contato e chaves de cada unidade; no desligado, a Tijuca não recebe troca de turma.
         const unidade = (unitId: string, unit: string, classChange = true) => ({
-          unitId, unit, phone: "2125550100", whatsapp: "21970001200", email: "contato@academialeao.example", classChange, newModality: true, planChange: true,
+          unitId, unit, phone: "2125550100", email: "contato@academialeao.example", classChange, newModality: true, planChange: true,
         });
         override({
           method: "get",

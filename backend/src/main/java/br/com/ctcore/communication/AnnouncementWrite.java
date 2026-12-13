@@ -38,9 +38,7 @@ public class AnnouncementWrite {
     public record Draft(String targetKind, UUID classId, UUID modalityId, UUID unitId, String type, String title, String body, List<String> channels,
             String imageName, String pinnedUntil, String sendAt, UUID noClassDayId, String aboutDate, String aboutTime) {}
 
-    public record Whatsapp(String mode, String groupLink) {}
-
-    public record Preview(int recipients, int students, int adults, int guardians, int portal, int email, Whatsapp whatsapp, List<String> channels) {}
+    public record Preview(int recipients, int students, int adults, int guardians, int portal, int email, List<String> channels) {}
 
     public record Created(UUID id, String status, Integer recipients) {}
 
@@ -79,15 +77,14 @@ public class AnnouncementWrite {
         return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
-    /** R3/D4: PORTAL sempre, depois EMAIL e WHATSAPP na ordem fixa; PUSH e qualquer outro valor são recusados. */
+    /** R3/D4: PORTAL sempre, depois EMAIL; PUSH e qualquer outro valor são recusados. */
     static List<String> channels(List<String> given) {
         List<String> in = given == null ? List.of() : given;
         for (String c : in) {
-            if (!List.of("PORTAL", "EMAIL", "WHATSAPP").contains(c)) throw new ApiValidationException("channels", "canal inválido: " + c);
+            if (!List.of("PORTAL", "EMAIL").contains(c)) throw new ApiValidationException("channels", "canal inválido: " + c);
         }
         List<String> result = new ArrayList<>(List.of("PORTAL"));
         if (in.contains("EMAIL")) result.add("EMAIL");
-        if (in.contains("WHATSAPP")) result.add("WHATSAPP");
         return result;
     }
 
@@ -110,13 +107,7 @@ public class AnnouncementWrite {
         return transactions.execute(() -> {
             Destination dest = targets.resolve(who, d.targetKind(), d.classId(), d.modalityId(), d.unitId());
             var found = recipients.find(who.organizationId(), dest, now());
-            Whatsapp whatsapp = null;
-            if (channels.contains("WHATSAPP")) {
-                String link = dest.classId() == null ? null : jdbc.sql("select group_link from training_class where organization_id = :org and id = :id")
-                        .param("org", who.organizationId()).param("id", dest.classId()).query(String.class).optional().orElse(null);
-                whatsapp = link == null || link.isBlank() ? new Whatsapp("CONVERSATION", null) : new Whatsapp("GROUP", link);
-            }
-            return new Preview(found.recipients(), found.students(), found.adults(), found.guardians(), found.recipients(), found.emails(), whatsapp, channels);
+            return new Preview(found.recipients(), found.students(), found.adults(), found.guardians(), found.recipients(), found.emails(), channels);
         });
     }
 

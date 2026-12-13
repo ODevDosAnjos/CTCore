@@ -33,7 +33,6 @@ const detail = (id: string, name: string): UnitDetail => ({
   longitude: null,
   phone: null,
   email: null,
-  whatsapp: null,
   cnpj: null,
   legalName: null,
   active: true,

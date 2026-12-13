@@ -106,10 +106,10 @@ class AdministratorHomeIT extends OrganizationBase {
         return id;
     }
 
-    private UUID klass(Tenant t, UUID unit, String name, UUID modality, UUID head, String groupLink) {
+    private UUID klass(Tenant t, UUID unit, String name, UUID modality, UUID head) {
         UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status, group_link) "
-                + "values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality, head, groupLink);
+        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) "
+                + "values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')", id, t.orgId(), unit, name, Modalities.normalize(name), modality, head);
         adminJdbc().update("insert into teacher_modality (organization_id, teacher_id, modality_id, level_id, degree) values (?, ?, ?, null, 0) on conflict do nothing",
                 t.orgId(), head, modality);
         return id;
@@ -174,8 +174,8 @@ class AdministratorHomeIT extends OrganizationBase {
         var t = tenant();
         UUID mod = modality(t, t.unitId());
         UUID prof = teacher(t, t.unitId(), "Prof Ana");
-        UUID withGroup = klass(t, t.unitId(), "Turma Noite", mod, prof, "https://chat.example/grupo");
-        UUID noGroup = klass(t, t.unitId(), "Turma Manha", mod, prof, null);
+        UUID withGroup = klass(t, t.unitId(), "Turma Noite", mod, prof);
+        UUID noGroup = klass(t, t.unitId(), "Turma Manha", mod, prof);
         UUID student = student(t, t.unitId(), "Aluno");
         adminJdbc().update("update enrollment_modality set primary_class_id = ? where id = ?", withGroup,
                 EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student, t.unitId(), "ACTIVE", 0, null).row());
@@ -190,14 +190,12 @@ class AdministratorHomeIT extends OrganizationBase {
         var first = v.lessonsToday().get(0);
         assertThat(first.cancelled()).isTrue();
         assertThat(first.trainingClass().name()).isEqualTo("Turma Manha");
-        assertThat(first.hasGroup()).isFalse();
         var second = v.lessonsToday().get(1);
         assertThat(second.trainingClass()).isNull();
         assertThat(second.title()).isEqualTo("Seminário");
         assertThat(second.activeStudents()).isZero();
         var third = v.lessonsToday().get(2);
         assertThat(third.date()).isEqualTo("2026-10-15");
-        assertThat(third.hasGroup()).isTrue();
         assertThat(third.activeStudents()).isEqualTo(1);
         assertThat(third.unit().name()).isEqualTo("Unit");
         assertThat(third.teacher().name()).isEqualTo("Prof Ana");

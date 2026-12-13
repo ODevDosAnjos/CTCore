@@ -53,7 +53,6 @@ const detail = (over: Partial<LessonDetail> = {}): LessonDetail => ({
   substitute: false,
   activeStudents: 0,
   trialClasses: 0,
-  groupLink: "https://chat.whatsapp.com/abc",
   canEdit: true,
   canCancel: true,
   canViewClass: true,
@@ -94,7 +93,7 @@ function setup(opts: Opts = {}) {
       }),
     ),
     http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula Cancelada", body: "A aula de {turma} foi cancelada." }, TEACHER_CHANGE: { title: "Troca de Professor", body: "Novo professor." }, SCHEDULE_CHANGE: { title: "Mudança de Horário", body: "Novo horário." }, NO_CLASS_DAY: { title: "Recesso", body: "Sem aula." }, GENERAL: { title: "Aviso Geral", body: "" }, EXTRA_CLASS: { title: "Aula Avulsa", body: "Aula extra em {data}." } } })),
-    http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, whatsapp: null, channels: ["PORTAL"] })),
+    http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, channels: ["PORTAL"] })),
     http.get("/api/v1/students/simple", ({ request }) => {
       asked.push(new URL(request.url).searchParams.get("lessonId") ?? "");
       return HttpResponse.json([{ id: "s9", name: "Bia Lima", photoUrl: null, belt: null, beltColor: null, beltSecondaryColor: null, degree: 0, blocked: false }]);
@@ -130,7 +129,7 @@ const ready = () =>
   screen.findByRole("heading", { name: /^Jiu-Jitsu Adulto$/i, level: 2 });
 
 describe("LessonPanelPage", () => {
-  it("CA9, CA6: horário, turma, modalidade, professor, alunos, experimentais, grupo e ações do Coordenador", async () => {
+  it("CA9, CA6: horário, turma, modalidade, professor, alunos, experimentais e ações do Coordenador", async () => {
     setup();
     await ready();
     const drawer = screen.getByRole("dialog");
@@ -141,9 +140,7 @@ describe("LessonPanelPage", () => {
     expect(within(drawer).getByText("Aulas Experimentais").nextElementSibling).toHaveTextContent("Nenhuma Marcada");
     expect(within(drawer).getByText("Agendada")).toBeInTheDocument();
     expect(within(drawer).queryByText("Substituição")).toBeNull();
-    const group = within(drawer).getByRole("link", { name: /^chat\.whatsapp\.com\/abc$/i });
-    expect(group).toHaveAttribute("href", "https://chat.whatsapp.com/abc");
-    expect(group).toHaveAttribute("target", "_blank");
+    expect(within(drawer).queryByText(/WhatsApp/i)).toBeNull();
     // R7 (issue 895): Avisar Turma é a ação visível; Editar, Ver Turma e, por último e em vermelho, Cancelar Aula ficam no "⋯".
     expect(await screen.findByRole("button", { name: /^Avisar Turma$/i })).toBeEnabled();
     await userEvent.click(within(drawer).getByRole("button", { name: /^Ações de Jiu-Jitsu Adulto$/i }));
@@ -253,17 +250,15 @@ describe("LessonPanelPage", () => {
     expect(screen.queryByText("Criado por")).toBeNull();
   });
 
-  it("CA6: Professor não vê Ver turma; link de grupo inseguro ou ausente não vira link", async () => {
+  it("CA6: Professor não vê Ver turma e a aula não traz grupo", async () => {
     setup({
       role: "TEACHER",
-      lesson: detail({ canViewClass: false, groupLink: "javascript:alert(1)" }),
+      lesson: detail({ canViewClass: false }),
     });
     await ready();
     expect(screen.queryByRole("link", { name: /^Ver Turma$/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /^Abrir Grupo$/i })).toBeNull();
-    expect(
-      screen.getByText("A turma não tem grupo cadastrado."),
-    ).toBeInTheDocument();
+    expect(screen.queryByText("Grupo de WhatsApp")).toBeNull();
   });
 
   it("CA8: a gaveta abre sobre a agenda e Esc a fecha, deixando a agenda", async () => {
@@ -556,11 +551,10 @@ describe("LessonPanelPage", () => {
       expect(await within(dialog).findByText("Descreva o motivo em 3 a 200 caracteres.")).toBeInTheDocument();
       await user.type(within(dialog).getByLabelText(/Descreva o Motivo/), "Chuva forte");
       await user.click(within(dialog).getByRole("checkbox", { name: /^E-mail$/i }));
-      await user.click(within(dialog).getByRole("checkbox", { name: /^WhatsApp$/i }));
       await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
       expect(await screen.findByText("Aviso Pronto")).toBeInTheDocument();
       expect(screen.getByTestId("toast-live")).toHaveTextContent("Aula cancelada.");
-      expect(sent).toEqual([{ reason: "OTHER", reasonText: "Chuva forte", channels: ["EMAIL", "WHATSAPP"] }]);
+      expect(sent).toEqual([{ reason: "OTHER", reasonText: "Chuva forte", channels: ["EMAIL"] }]);
       expect(screen.getAllByText("Cancelada").length).toBeGreaterThan(0);
       expect(
         screen.getByText("A aula de Jiu-Jitsu Adulto de 10/03/2026, das 19:00 às 20:00, foi cancelada. Motivo: Chuva forte."),
@@ -572,9 +566,9 @@ describe("LessonPanelPage", () => {
       expect(within(notice).getByRole("combobox", { name: /^Turma$/i })).toHaveValue("c1");
     });
 
-    it("CA11: motivo por código é traduzido; sem grupo não há WhatsApp; 409 aparece na janela", async () => {
+    it("CA11: motivo por código é traduzido; não há WhatsApp; 409 aparece na janela", async () => {
       const user = userEvent.setup();
-      setup({ lesson: detail({ groupLink: null }) });
+      setup();
       await ready();
       server.use(
         http.post("/api/v1/agenda/lessons/:id/cancel", () =>

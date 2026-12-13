@@ -8,11 +8,10 @@ import { useBelowSm } from "@/components/query/useBelowSm";
 import { EmptyState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { WhatsAppButton } from "@/components/whatsapp";
 import { formatCurrency, formatDate, formatPhoneDisplay } from "@/lib/format";
 import type { InfoClass, InfoPlan, InfoTraining, InfoUnit } from "./usePortalInfo";
 
-/** Contato de uma unidade (telefone, WhatsApp e e-mail que ela tiver) e o botão de WhatsApp; também no aviso dos pedidos desligados (RN-MAT-16a). */
+/** Contato de uma unidade (telefone e e-mail que ela tiver); também no aviso dos pedidos desligados (RN-MAT-16a). */
 export function UnitContact({ unit, showName }: { unit: Omit<InfoUnit, "id">; showName?: boolean }) {
   const { t } = useTranslation();
   const k = "portalInfo.units.";
@@ -22,7 +21,6 @@ export function UnitContact({ unit, showName }: { unit: Omit<InfoUnit, "id">; sh
         {showName && <dt className="break-words font-medium">{unit.name}</dt>}
         {[
           [t(`${k}phone`), unit.phone],
-          [t(`${k}whatsapp`), unit.whatsapp],
           [t(`${k}email`), unit.email],
         ]
           .filter((i): i is [string, string] => !!i[1])
@@ -33,7 +31,6 @@ export function UnitContact({ unit, showName }: { unit: Omit<InfoUnit, "id">; sh
             </div>
           ))}
       </dl>
-      {unit.whatsapp && <WhatsAppButton phone={unit.whatsapp} variant="whatsapp" label={t(`${k}whatsappButton`)} ariaLabel={t(`${k}whatsappButton`)} className="w-full" />}
     </>
   );
 }

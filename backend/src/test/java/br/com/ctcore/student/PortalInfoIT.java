@@ -87,7 +87,7 @@ class PortalInfoIT extends PortalTermBase {
         UUID acc = account("aluno@portal.example");
         UUID s = student(t, "Aluno Um", "1990-01-01", acc);
         adminJdbc().update("update student set cpf = '52998224725', phone = '11987654321', email = 'aluno@portal.example', emergency_name = 'Mãe', emergency_relationship = 'Mãe', emergency_phone = '11911112222' where id = ?", s);
-        adminJdbc().update("update unit set phone = '1133334444', whatsapp = null, email = 'unidade@portal.example' where id = ?", t.unitId());
+        adminJdbc().update("update unit set phone = '1133334444', email = 'unidade@portal.example' where id = ?", t.unitId());
 
         var jiu = enroll(t, s, "ACTIVE", 0);
         var judo = enroll(t, s, "ACTIVE", 1);
@@ -129,7 +129,7 @@ class PortalInfoIT extends PortalTermBase {
         JsonNode jt = null;
         for (JsonNode tr : i.get("trainings")) if (tr.get("modality").get("id").asText().equals(jm.toString())) jt = tr;
         assertThat(jt.get("unit").get("phone").asText()).isEqualTo("1133334444");
-        assertThat(jt.get("unit").get("whatsapp").isNull()).isTrue();
+        assertThat(jt.get("unit").has("whatsapp")).isFalse();
         assertThat(jt.get("mainClass").get("teacherName").asText()).isEqualTo("Prof. X");
         assertThat(jt.get("mainClass").get("schedule")).hasSize(2);
         assertThat(jt.get("mainClass").get("schedule").get(0).get("weekday").asInt()).isEqualTo(1);

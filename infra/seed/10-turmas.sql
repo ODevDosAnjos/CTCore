@@ -43,7 +43,3 @@ on conflict do nothing;
 insert into training_class_assistant (organization_id, class_id, teacher_id)
 select md5('ctcore-seed-org-1')::uuid, md5('ctcore-seed-class-1-1')::uuid, md5('ctcore-seed-teacher-1-2')::uuid
 on conflict do nothing;
-
--- RF-TUR-02: só as turmas 1 e 5 da principal e a 1 da segunda têm grupo; as demais ficam sem.
-update training_class set group_link = 'https://chat.example.com/ctcore-seed-grupo'
-where id in (md5('ctcore-seed-class-1-1')::uuid, md5('ctcore-seed-class-1-5')::uuid, md5('ctcore-seed-class-2-1')::uuid) and group_link is null;

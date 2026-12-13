@@ -23,7 +23,6 @@ export interface AnnouncementDetail extends AnnouncementItem {
   body: string;
   imageUrl: string | null;
   authorRole: "COORDINATOR" | "ADMINISTRATOR" | "TEACHER" | null;
-  groupLink: string | null;
   timeZone: string;
 }
 export interface PortalAnnouncementsData {

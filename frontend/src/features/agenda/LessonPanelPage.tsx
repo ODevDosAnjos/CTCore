@@ -22,23 +22,6 @@ import { useLesson, type LessonDetail } from "./useLesson";
 import { teachAnyway } from "./useLessonActions";
 import { ApiError } from "@/lib/api";
 
-// Só http e https viram link (como o painel da turma).
-function safeLink(link: string | null) {
-  if (!link) return null;
-  try {
-    const u = new URL(link);
-    return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
-  } catch {
-    return null;
-  }
-}
-
-// Link do grupo sem o protocolo: "chat.whatsapp.com/…F7kQ".
-const shortLink = (href: string) => {
-  const bare = href.replace(/^https?:\/\//, "").replace(/\/$/, "");
-  return bare.length > 28 ? `${bare.slice(0, bare.indexOf("/") + 1)}…${bare.slice(-4)}` : bare;
-};
-
 function BackLink() {
   const { t } = useTranslation();
   const { search } = useLocation();
@@ -75,7 +58,7 @@ function DrawerShell({ hidden, title, subtitle, action, moreActions, children }:
 // A aula avulsa (sem turma) avisa a turma de visibilidade ou, sem ela, a unidade, com o tipo "Aula avulsa" (RN-COM-04, issue 655).
 const targetOf = (lesson: LessonDetail): LessonNotice["target"] => {
   const klass = lesson.class ?? lesson.visibilityClass;
-  return klass ? { kind: "CLASS", classId: klass.id, name: klass.name, hasGroup: !!lesson.groupLink } : { kind: "UNIT", unitId: lesson.unit.id, name: lesson.unit.name };
+  return klass ? { kind: "CLASS", classId: klass.id, name: klass.name } : { kind: "UNIT", unitId: lesson.unit.id, name: lesson.unit.name };
 };
 const noticeOf = (lesson: LessonDetail, over: Partial<LessonNotice> = {}): LessonNotice => ({
   target: targetOf(lesson),
@@ -109,7 +92,6 @@ function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDeta
       setTeaching(false);
     }
   }
-  const group = safeLink(lesson.groupLink);
   const cancelled = lesson.status === "CANCELLED";
   const completed = lesson.status === "COMPLETED";
   const { permissions } = usePermissions();
@@ -171,15 +153,6 @@ function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDeta
             <>
               <Block label={t("agenda.panel.students")}>{t("agenda.panel.activeCount", { count: lesson.activeStudents })}</Block>
               <Block label={t("agenda.panel.trials")}>{lesson.trialClasses > 0 ? t("agenda.panel.trialsCount", { count: lesson.trialClasses }) : t("agenda.panel.trialsNone")}</Block>
-              <Block label={t("agenda.panel.group")}>
-                {group ? (
-                  <a href={group} target="_blank" rel="noopener noreferrer" className="underline">
-                    {shortLink(group)}
-                  </a>
-                ) : (
-                  t("agenda.panel.noGroup")
-                )}
-              </Block>
             </>
           )}
           {cancelled && (

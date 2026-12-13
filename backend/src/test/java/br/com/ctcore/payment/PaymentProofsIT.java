@@ -141,13 +141,13 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
     void pixKeyFallback() {
         Tenant t = tenant();
         Fx f = adult(t, "Aluno Dezessete", "dezessete@portal.example");
-        adminJdbc().update("update unit set phone = '+552130000000', whatsapp = '+5521999990000', email = 'contato@unidade.example' where id = ?", t.unitId());
+        adminJdbc().update("update unit set phone = '+552130000000', email = 'contato@unidade.example' where id = ?", t.unitId());
 
         assertThat(as(f.who(), () -> proofs.instructions(f.who(), f.charge())).pixKey()).as("não conectada, 17a ligada").isEqualTo("+5511987654321");
         adminJdbc().update("update unit_settings set pix_key_fallback_enabled = false where unit_id = ?", t.unitId());
         var single = as(f.who(), () -> proofs.instructions(f.who(), f.charge()));
         assertThat(single.pixKey()).isNull();
-        assertThat(single.contact()).isEqualTo(new PaymentProofs.Contact("+552130000000", "+5521999990000", "contato@unidade.example"));
+        assertThat(single.contact()).isEqualTo(new PaymentProofs.Contact("+552130000000", "contato@unidade.example"));
         assertThat(single.amountCents()).isEqualTo(15000);
         var batch = as(f.who(), () -> proofs.instructions(f.who(), List.of(f.charge())));
         assertThat(batch.pixKey()).isNull();

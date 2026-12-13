@@ -5,7 +5,6 @@ import { api, ApiError } from "@/lib/api";
 /** Contato da unidade (RN-PAG-17a), nunca o da pessoa. */
 export interface UnitContact {
   phone: string | null;
-  whatsapp: string | null;
   email: string | null;
 }
 export interface PixInstructions {

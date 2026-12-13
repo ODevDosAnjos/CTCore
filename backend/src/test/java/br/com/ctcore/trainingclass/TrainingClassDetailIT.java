@@ -70,11 +70,11 @@ class TrainingClassDetailIT extends OrganizationBase {
         return id;
     }
 
-    private UUID klass(Tenant t, UUID unit, String name, UUID head, String link) {
+    private UUID klass(Tenant t, UUID unit, String name, UUID head) {
         UUID id = UUID.randomUUID();
         UUID adult = adminJdbc().queryForObject("select id from age_range where organization_id = ? and name = 'Adulto'", UUID.class, t.orgId());
-        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, variation, capacity, head_teacher_id, group_link) "
-                + "values (?, ?, ?, ?, ?, ?, ?, 'GI', 30, ?, ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality("Judô"), adult, head, link);
+        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, variation, capacity, head_teacher_id) "
+                + "values (?, ?, ?, ?, ?, ?, ?, 'GI', 30, ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality("Judô"), adult, head);
         return id;
     }
 
@@ -82,7 +82,7 @@ class TrainingClassDetailIT extends OrganizationBase {
         UUID ana = teacher(t, "Ana", t.unitId());
         UUID beto = teacher(t, "Beto", t.unitId());
         UUID caio = teacher(t, "Caio", t.unitId());
-        UUID id = klass(t, t.unitId(), "Judô Adulto", ana, "https://chat.example.com/grupo");
+        UUID id = klass(t, t.unitId(), "Judô Adulto", ana);
         adminJdbc().update("insert into training_class_schedule (organization_id, class_id, weekday, starts_at, ends_at) values (?, ?, 3, '19:00', '20:00'), (?, ?, 1, '18:00', '19:30')",
                 t.orgId(), id, t.orgId(), id);
         adminJdbc().update("insert into training_class_assistant (organization_id, class_id, teacher_id) values (?, ?, ?), (?, ?, ?)", t.orgId(), id, beto, t.orgId(), id, caio);
@@ -142,7 +142,7 @@ class TrainingClassDetailIT extends OrganizationBase {
         assertThat(d.get("variation").asText()).as("#656").isEqualTo("GI");
         assertThat(d.get("activeStudents").asInt()).isZero();
         assertThat(d.get("overCapacity").asBoolean()).isFalse();
-        assertThat(d.get("groupLink").asText()).isEqualTo("https://chat.example.com/grupo");
+        assertThat(d.has("groupLink")).isFalse();
         assertThat(d.get("nextClass").isNull()).isTrue();
         assertThat(d.get("students")).isEmpty();
         assertThat(d.get("deactivation").get("allowed").asBoolean()).isTrue();
@@ -150,8 +150,8 @@ class TrainingClassDetailIT extends OrganizationBase {
         assertThat(d.get("deactivation").get("blockingList")).isEmpty();
         assertThat(d.get("lastChange").isNull()).isTrue();
         assertThat(r.getContentAsString()).doesNotContainIgnoringCase("presen").doesNotContainIgnoringCase("attend").doesNotContainIgnoringCase("frequen");
-        UUID bare = klass(t, t.unitId(), "Sem grupo", teacher(t, "Dani", t.unitId()), null);
-        assertThat(body(get(bare, who(t, Role.COORDINATOR))).get("groupLink").isNull()).isTrue();
+        UUID bare = klass(t, t.unitId(), "Sem grupo", teacher(t, "Dani", t.unitId()));
+        assertThat(body(get(bare, who(t, Role.COORDINATOR))).has("groupLink")).isFalse();
     }
 
     @Test
@@ -159,8 +159,8 @@ class TrainingClassDetailIT extends OrganizationBase {
     void access() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
-        UUID mine = klass(t, t.unitId(), "Minha", teacher(t, "Ana", t.unitId()), null);
-        UUID other = klass(t, second, "Alheia", teacher(t, "Beto", second), null);
+        UUID mine = klass(t, t.unitId(), "Minha", teacher(t, "Ana", t.unitId()));
+        UUID other = klass(t, second, "Alheia", teacher(t, "Beto", second));
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(get(mine, admin).getStatus()).isEqualTo(200);
         assertThat(get(other, admin).getStatus()).isEqualTo(404);
@@ -187,7 +187,7 @@ class TrainingClassDetailIT extends OrganizationBase {
     @DisplayName("RN-TUR-04: CA3: aluno de turma principal tem primary verdadeiro e o de outro horário falso; os dois contam como ativos")
     void primaryMark() throws Exception {
         var t = tenant();
-        UUID id = klass(t, t.unitId(), "Judô", teacher(t, "Ana", t.unitId()), null);
+        UUID id = klass(t, t.unitId(), "Judô", teacher(t, "Ana", t.unitId()));
         UUID other = UUID.randomUUID();
         assertThat(TrainingClasses.isPrimary(id, id)).isTrue();
         assertThat(TrainingClasses.isPrimary(id, other)).isFalse();
@@ -233,7 +233,7 @@ class TrainingClassDetailIT extends OrganizationBase {
     @DisplayName("CA5: com aluno principal (injetado) responde 409 HAS_PRIMARY_STUDENTS, nada muda e o painel não permite")
     void blocked() throws Exception {
         var t = tenant();
-        UUID id = klass(t, t.unitId(), "Judô", teacher(t, "Ana", t.unitId()), null);
+        UUID id = klass(t, t.unitId(), "Judô", teacher(t, "Ana", t.unitId()));
         doReturn(3).when(classes).primaryStudents(any());
         doReturn(List.of(new TrainingClasses.Blocker(UUID.randomUUID(), "Davi Nogueira", "Jiu-Jitsu"), new TrainingClasses.Blocker(UUID.randomUUID(), "Nicolas Pereira", "Judô")))
                 .when(classes).primaryStudentList(any(), org.mockito.ArgumentMatchers.anyInt());
@@ -256,8 +256,8 @@ class TrainingClassDetailIT extends OrganizationBase {
     void deactivatePermissions() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
-        UUID other = klass(t, second, "Alheia", teacher(t, "Beto", second), null);
-        UUID mine = klass(t, t.unitId(), "Minha", teacher(t, "Ana", t.unitId()), null);
+        UUID other = klass(t, second, "Alheia", teacher(t, "Beto", second));
+        UUID mine = klass(t, t.unitId(), "Minha", teacher(t, "Ana", t.unitId()));
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(deactivate(other, admin).getStatus()).isEqualTo(404);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {

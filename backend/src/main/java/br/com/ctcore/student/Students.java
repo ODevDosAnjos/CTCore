@@ -77,9 +77,8 @@ public class Students {
 
     public record StudentList(List<Row> items, int page, int size, long total, Counts counts) {}
 
-    /** RF-ALU-06: aniversariante do dia, sem CPF, e-mail, endereço nem data de nascimento; o contato é o do WhatsApp. */
-    public record Birthday(UUID id, String name, String photoUrl, int age, RangeRef ageRange, UnitRef registeredUnit, String contactName,
-            String contactPhone, boolean contactIsGuardian) {}
+    /** RF-ALU-06: aniversariante do dia, sem CPF, e-mail, endereço nem data de nascimento. */
+    public record Birthday(UUID id, String name, String photoUrl, int age, RangeRef ageRange, UnitRef registeredUnit) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -293,7 +292,7 @@ public class Students {
      * RF-ALU-06, dentro da transação da organização: quem faz aniversário hoje (mesmo predicado do selo) e tem modalidade ativa (R17). Administrador: unidades do alcance;
      * Professor: quem chama filtra por {@code reachable} (turmas dele). {@code contacts} liga o telefone.
      */
-    List<Birthday> birthdays(AccountPrincipal who, boolean contacts, java.util.function.Predicate<UUID> reachable) {
+    List<Birthday> birthdays(AccountPrincipal who, java.util.function.Predicate<UUID> reachable) {
         boolean admin = who.role() == Role.ADMINISTRATOR;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
         if (admin && reach.isEmpty()) return List.of();
@@ -302,15 +301,10 @@ public class Students {
         params.put("now", nowUtc());
         if (admin) params.put("reach", reach);
         String age = AGE;
-        return jdbc.sql("select s.id, s.name, s.photo, " + age + ", r.id, r.name, u.id, u.name, c.name, c.phone, c.guardian "
+        return jdbc.sql("select s.id, s.name, s.photo, " + age + ", r.id, r.name, u.id, u.name "
                 + "from student s join unit u on u.id = s.registered_unit_id "
                 + "left join lateral (select a.id, a.name from age_range a where a.organization_id = s.organization_id and a.min_age <= " + age
                 + " and (a.max_age is null or a.max_age >= " + age + ") order by a.min_age desc, a.name_key limit 1) r on true "
-                + "left join lateral (select x.name, x.phone, x.guardian from (select s.name, s.phone, false as guardian, 0 as rank "
-                + "union all select g.name, g.phone, true, case when sg.financial then 1 else 2 end from student_guardian sg "
-                + "join guardian g on g.organization_id = sg.organization_id and g.id = sg.guardian_id "
-                + "where sg.organization_id = s.organization_id and sg.student_id = s.id) x where coalesce(trim(x.phone), '') <> '' "
-                + "order by x.rank, x.name limit 1) c on true "
                 + "where s.organization_id = :org and " + sealPredicate(StudentSeal.BIRTHDAY_TODAY, age) + reachPredicate(admin)
                 + " and exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id and m.status = 'ACTIVE'"
                 + (admin ? " and m.unit_id in (:reach)" : "") + ")"
@@ -318,10 +312,8 @@ public class Students {
                 .params(params)
                 .query((rs, n) -> {
                     UUID rangeId = rs.getObject(5, UUID.class);
-                    String phone = contacts ? rs.getString(10) : null;
                     return new Birthday(rs.getObject(1, UUID.class), rs.getString(2), photoUrl(rs.getString(3)), rs.getInt(4),
-                            rangeId == null ? null : new RangeRef(rangeId, rs.getString(6)), new UnitRef(rs.getObject(7, UUID.class), rs.getString(8)),
-                            phone == null ? null : rs.getString(9), phone, phone != null && rs.getBoolean(11));
+                            rangeId == null ? null : new RangeRef(rangeId, rs.getString(6)), new UnitRef(rs.getObject(7, UUID.class), rs.getString(8)));
                 }).list().stream().filter(b -> reachable == null || reachable.test(b.id())).toList();
     }
 

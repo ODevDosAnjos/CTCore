@@ -69,7 +69,7 @@ test.describe("pedido desligado na unidade a 360 px", () => {
     await page.getByRole("button", { name: "Entrar" }).click();
     await chooseLink(page, /Academia Alfa Gestão · Administrador/);
     await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
-    await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: 10, headTeacherId: ANA, assistantIds: [], groupLink: null });
+    await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: 10, headTeacherId: ANA, assistantIds: [] });
     await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE, dueDay: 5 }] });
     // API de teste: a gestão desliga a troca de turma na unidade (PUT completo, com a versão lida).
     const saved = await page.evaluate(async (unitId) => {
@@ -90,7 +90,7 @@ test.describe("pedido desligado na unidade a 360 px", () => {
     await page.getByRole("button", { name: "Pedir: Trocar de turma" }).click();
     const dialog = page.getByRole("dialog", { name: "Pedir Troca de Turma" });
     await expect(dialog.getByText("Fale com a Academia", { exact: true })).toBeVisible();
-    await expect(dialog.getByRole("link", { name: "WhatsApp da Unidade" })).toBeVisible();
+    await expect(dialog.getByRole("link", { name: /WhatsApp/ })).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: "Enviar Pedido" })).toHaveCount(0);
     await expect(dialog.getByLabel("Nova Turma Principal *", { exact: true })).toHaveCount(0);
     expect(await noOverflow(page)).toBe(true);
@@ -119,7 +119,7 @@ test.describe("pedidos do portal a 360 px", () => {
       await page.getByRole("button", { name: "Entrar" }).click();
       await chooseLink(page, /Academia Alfa Gestão · Administrador/);
       await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
-      await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: 10, headTeacherId: ANA, assistantIds: [], groupLink: null });
+      await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: 10, headTeacherId: ANA, assistantIds: [] });
       await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE, dueDay: 5 }] });
 
       // Aluno: aceita o termo, abre os pedidos e faz dois.

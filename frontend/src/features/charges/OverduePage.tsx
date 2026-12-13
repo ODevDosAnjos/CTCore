@@ -7,12 +7,11 @@ import { PageHeader } from "@/components/ui/page-header";
 import { ListPage } from "@/components/query/ListPage";
 import { type Page, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
-import { useBelowSm } from "@/components/query/useBelowSm";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
-import { BlockCell, LastReminder, LateCell, OverdueCard, RowActions, Student, useOverdueReference, useReminderMessage } from "./OverdueRows";
+import { BlockCell, LastReminder, LateCell, OverdueCard, RowActions, Student, useOverdueReference } from "./OverdueRows";
 import { SendReminderDialog } from "./SendReminderDialog";
 import type { OverdueCharge } from "./types";
 import { fetchOverdue } from "./useOverdue";
@@ -22,8 +21,6 @@ const MAX_SEND = 100;
 function Content() {
   const { t } = useTranslation();
   const reference = useOverdueReference();
-  const message = useReminderMessage();
-  const narrow = useBelowSm();
   // A unidade vem da barra: "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
   const scope = useUnitScope();
   const { unitId } = useSelectedUnit();
@@ -33,7 +30,6 @@ function Content() {
   // A seleção fica na tela (id -> linha, para o resultado citar o aluno) e vale entre páginas; recarregar a lista a zera.
   const [selected, setSelected] = useState<Map<string, OverdueCharge>>(new Map());
   const [pageRows, setPageRows] = useState<OverdueCharge[]>([]);
-  const [chosen, setChosen] = useState<string>();
   const [version, setVersion] = useState(0);
   const [sending, setSending] = useState(false);
   const fetchPage = useCallback(
@@ -64,7 +60,6 @@ function Content() {
     });
   const tooMany = selected.size > MAX_SEND;
   const targets = [...selected.values()].map((r) => ({ id: r.id, label: `${r.student.name} · ${reference(r)}` }));
-  const preview = pageRows.find((r) => r.id === chosen) ?? pageRows[0];
 
   const columns: Column<OverdueCharge>[] = [
     { key: "student", label: t("charges.overdue.columns.student"), sortable: true, render: (r) => <Student row={r} /> },
@@ -128,16 +123,7 @@ function Content() {
         cards={(r) => <OverdueCard row={r} checked={selected.has(r.id)} onToggle={toggle} onDone={reload} />}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
-        onRowClick={(r) => setChosen(r.id)}
       />
-      {preview && !narrow && (
-        <section aria-labelledby="overdue-message" className="flex flex-col gap-2 rounded-card border border-ok-foreground/30 bg-ok p-4 text-ok-foreground">
-          <h2 id="overdue-message" className="text-base font-semibold">
-            {t("charges.overdue.message.title")}
-          </h2>
-          <p className="break-words text-sm">{message(preview)}</p>
-        </section>
-      )}
       {sending && (
         <SendReminderDialog
           targets={targets}

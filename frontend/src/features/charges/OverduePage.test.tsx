@@ -1,10 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { rowAction } from "@/test/filters";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
-import { WhatsAppProvider } from "@/components/whatsapp/WhatsAppContext";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
@@ -43,7 +41,7 @@ const two = [
 let calls: URLSearchParams[];
 let posts: unknown[];
 
-function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, whatsapp = true, path = "/cobrancas/atrasados") {
+function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path = "/cobrancas/atrasados") {
   calls = [];
   posts = [];
   window.history.replaceState(null, "", path);
@@ -70,9 +68,7 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, what
     <ThemeProvider>
       <MemoryRouter initialEntries={[path]}>
         <SessionProvider>
-          <WhatsAppProvider enabled={whatsapp}>
-            <App />
-          </WhatsAppProvider>
+          <App />
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
@@ -125,17 +121,13 @@ describe("OverduePage (RF-COB-06)", () => {
     expect(within(c).getByText("28/09 · e-mail com problema")).toBeInTheDocument();
   });
 
-  it("CA2, CA5: o aviso tem o link Configurar; a mensagem pronta é a da primeira cobrança e troca ao clicar noutra linha; sem Editar texto", async () => {
-    const user = userEvent.setup();
+  it("CA2: o aviso tem o link Configurar e a tela não traz mensagem pronta nem Editar texto", async () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
     expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", "/configuracoes/unidades"); // "Todas as Unidades"
-    const panel = screen.getByRole("region", { name: "Mensagem Pronta do Lembrete" });
-    expect(within(panel).getByText(/Carla Souza/)).toBeInTheDocument();
-    await user.click(within(tableRow("João Pereira")).getByText("Kimono · Centro"));
-    expect(within(panel).getByText(/João Pereira/)).toBeInTheDocument();
-    expect(within(panel).queryByRole("button", { name: /Editar texto/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Mensagem Pronta do Lembrete" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Editar texto/ })).toBeNull();
   });
 
   it.each([
@@ -160,29 +152,14 @@ describe("OverduePage (RF-COB-06)", () => {
     );
     await ready();
     await screen.findAllByText("Ana Souza");
-    await user.click(within(tableRow("Gabriel Rocha")).getByRole("button", { name: "Ações de Gabriel Rocha" }));
-    expect(screen.queryByRole("menuitem", { name: /^Registrar/ })).toBeNull();
-    await user.keyboard("{Escape}");
-    await user.click(within(tableRow("Ana Souza")).getByRole("button", { name: "Ações de Ana Souza" }));
-    expect(screen.queryByRole("menuitem", { name: /^Renegociar/ })).toBeNull();
-    await user.click(screen.getByRole("menuitem", { name: /^Registrar/ }));
+    expect(within(tableRow("Gabriel Rocha")).queryByRole("button", { name: /^Registrar/ })).toBeNull();
+    expect(within(tableRow("Ana Souza")).queryByRole("button", { name: /^Renegociar/ })).toBeNull();
+    await user.click(within(tableRow("Ana Souza")).getByRole("button", { name: /^Registrar/ }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await rowAction(user, tableRow("Gabriel Rocha"), "Ações de Gabriel Rocha", /^Renegociar/);
+    await user.click(within(tableRow("Gabriel Rocha")).getByRole("button", { name: /^Renegociar/ }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
-  });
-
-  it("CA4: clicar dentro da janela de Registrar não escolhe a mensagem da linha", async () => {
-    const user = userEvent.setup();
-    setup();
-    await ready();
-    await screen.findAllByText("Ana Souza");
-    const panel = screen.getByRole("region", { name: "Mensagem Pronta do Lembrete" });
-    await user.click(within(tableRow("João Pereira")).getByRole("button", { name: /^Registrar/ }));
-    await user.click(await screen.findByRole("dialog"));
-    expect(within(panel).getByText(/Carla Souza/)).toBeInTheDocument();
-    expect(within(panel).queryByText(/João Pereira/)).toBeNull();
   });
 
   it("CA26: sem seleção o botão fica desabilitado; seleciona 2, envia, mostra o resultado de cada uma e recarrega a lista", async () => {
@@ -229,7 +206,7 @@ describe("OverduePage (RF-COB-06)", () => {
   it("CA26: mais de 100 selecionadas desabilita o envio e avisa", async () => {
     const user = userEvent.setup();
     const many = Array.from({ length: 100 }, (_, i) => line({ id: `m${i}`, student: { id: `x${i}`, name: `Aluno ${i}`, photoUrl: null } }));
-    setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : many, page: Number(p.get("page")), size: 100, total: 101 }), true, "/cobrancas/atrasados?tamanho=100");
+    setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : many, page: Number(p.get("page")), size: 100, total: 101 }), "/cobrancas/atrasados?tamanho=100");
     await ready();
     await screen.findAllByText("Aluno 0");
     await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas as Linhas" }));
@@ -241,24 +218,15 @@ describe("OverduePage (RF-COB-06)", () => {
     expect(screen.getByRole("button", { name: "Enviar Lembrete" })).toBeDisabled();
   });
 
-  it("CA27: o Lembrete do menu da linha abre wa.me com a mensagem pronta; sem telefone ou com o WhatsApp desligado o item não aparece", async () => {
-    const { unmount } = setup();
+  it("CA27 (#898): a linha não tem lembrete por WhatsApp nem abre wa.me; só Registrar ou Renegociar", async () => {
+    setup();
     await ready();
     await screen.findAllByText("Ana Souza");
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
-    await rowAction(userEvent.setup(), tableRow("Ana Souza"), "Ações de Ana Souza", /^Lembrete/);
-    const url = new URL(open.mock.calls[0][0] as string);
-    expect(url.origin + url.pathname).toBe("https://wa.me/5521900000011");
-    const text = url.searchParams.get("text")!;
-    for (const part of ["Carla Souza", "Centro", "Ana Souza", "120,00", "05/03/2026"]) expect(text).toContain(part);
-    // sem telefone só sobra Registrar: vira botão direto, sem menu nem Lembrete
-    expect(within(tableRow("João Pereira")).queryByRole("button", { name: /^Ações de/ })).toBeNull();
-    expect(within(tableRow("João Pereira")).getByRole("button", { name: /^Registrar/ })).toBeInTheDocument();
-    unmount();
-    setup(undefined, false);
-    await screen.findAllByText("Ana Souza");
-    expect(within(tableRow("Ana Souza")).queryByRole("button", { name: /^Ações de/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Lembrete/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Lembrete/ })).toBeNull();
     expect(within(tableRow("Ana Souza")).getByRole("button", { name: /^Registrar/ })).toBeInTheDocument();
+    expect(open).not.toHaveBeenCalled();
     open.mockRestore();
   });
 
@@ -303,7 +271,7 @@ describe("OverduePage (RF-COB-06)", () => {
       expect(cards).toHaveLength(2);
       expect(container.querySelector("table")).toBeNull();
       expect(within(cards[0]).getByText("12 dias")).toBeInTheDocument();
-      expect(within(cards[0]).getByRole("button", { name: "Ações de Ana Souza" })).toBeInTheDocument();
+      expect(within(cards[0]).getByRole("button", { name: /^Registrar/ })).toBeInTheDocument();
       expect(await axeViolations(container)).toEqual([]);
       unmount();
     }

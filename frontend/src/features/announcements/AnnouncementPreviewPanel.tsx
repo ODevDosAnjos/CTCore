@@ -41,7 +41,6 @@ export function AnnouncementPreviewPanel({ state, title, body, actions }: { stat
               {t("announcements.new.previewDelivery", { portal: p.portal, email: p.email })}
               {off > 0 && ` ${t("announcements.new.previewOff", { count: off })}`}
             </Line>
-            {p.whatsapp && <Line>{t(`announcements.new.previewWhatsapp.${p.whatsapp.mode}`)}</Line>}
           </ul>
         )}
       </section>

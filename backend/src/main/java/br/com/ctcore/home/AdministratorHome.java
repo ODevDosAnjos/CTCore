@@ -31,7 +31,7 @@ public class AdministratorHome {
     public record Ref(UUID id, String name) {}
 
     public record Lesson(UUID id, String date, String startsAt, String endsAt, boolean cancelled, @JsonProperty("class") Ref trainingClass, String title,
-            Ref unit, Ref modality, Ref teacher, int activeStudents, boolean hasGroup) {}
+            Ref unit, Ref modality, Ref teacher, int activeStudents) {}
 
     public record View(long activeStudents, long receivedCents, long overdueCents, long overdueCount, List<Ref> units, List<Lesson> lessonsToday) {}
 
@@ -69,7 +69,7 @@ public class AdministratorHome {
                     .params(params).query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2), rs.getLong(3)}).single();
             Map<UUID, Integer> activeByClass = new HashMap<>();
             List<Lesson> lessons = jdbc.sql("select l.id, l.lesson_date, l.starts_at, l.ends_at, l.cancelled, c.id, c.name, l.title, u.id, u.name, m.id, m.name, "
-                    + "t.id, t.name, c.group_link is not null from lesson l join unit u on u.id = l.unit_id and u.organization_id = l.organization_id "
+                    + "t.id, t.name from lesson l join unit u on u.id = l.unit_id and u.organization_id = l.organization_id "
                     + "left join training_class c on c.id = l.class_id and c.organization_id = l.organization_id "
                     + "join modality m on m.id = coalesce(l.modality_id, c.modality_id) join teacher t on t.id = l.teacher_id and t.organization_id = l.organization_id "
                     + "where l.organization_id = :org and l.unit_id in (:units) and l.lesson_date = " + Charges.today("u")
@@ -81,7 +81,7 @@ public class AdministratorHome {
                                 classId == null ? null : new Ref(classId, rs.getString(7)), rs.getString(8),
                                 new Ref(rs.getObject(9, UUID.class), rs.getString(10)), new Ref(rs.getObject(11, UUID.class), rs.getString(12)),
                                 new Ref(rs.getObject(13, UUID.class), rs.getString(14)),
-                                classId == null ? 0 : activeByClass.computeIfAbsent(classId, classes::activeStudentsOf), rs.getBoolean(15));
+                                classId == null ? 0 : activeByClass.computeIfAbsent(classId, classes::activeStudentsOf));
                     }).list();
             return new View(students, money[0], money[1], money[2], refs, lessons);
         });

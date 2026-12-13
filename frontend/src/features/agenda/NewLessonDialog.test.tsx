@@ -59,7 +59,6 @@ const panel = (over: Partial<LessonDetail> = {}): LessonDetail => ({
   head: null,
   activeStudents: 0,
   trialClasses: 0,
-  groupLink: null,
   canViewClass: false,
   followingEdited: 0,
   followingCount: 0,
@@ -85,7 +84,7 @@ function setup(opts: { role?: string; width?: number; view?: AgendaData; classes
     http.get("/api/v1/agenda", () => HttpResponse.json(opts.view ?? agenda())),
     http.get("/api/v1/agenda/lessons/:id", () => HttpResponse.json(opts.lesson ?? panel())),
     http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula Cancelada", body: "A aula de {turma} foi cancelada." }, TEACHER_CHANGE: { title: "Troca de Professor", body: "Novo professor." }, SCHEDULE_CHANGE: { title: "Mudança de Horário", body: "Novo horário." }, NO_CLASS_DAY: { title: "Recesso", body: "Sem aula." }, GENERAL: { title: "Aviso Geral", body: "" }, EXTRA_CLASS: { title: "Aula Avulsa", body: "Aula extra em {data}, às {horario}." } } })),
-    http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, whatsapp: null, channels: ["PORTAL"] })),
+    http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, channels: ["PORTAL"] })),
     http.get("/api/v1/classes", () => (opts.classes ? opts.classes() : HttpResponse.json({ items: [{ id: "c1", name: "Judô Infantil", modality: { id: "m1", name: "Judô" } }, { id: "c2", name: "Jiu-Jitsu Adulto", modality: { id: "m2", name: "Jiu-Jitsu" } }], page: 1, size: 100, total: 2 }))),
     http.post("/api/v1/agenda/lessons", async ({ request }) => {
       posted = await request.json();
@@ -314,7 +313,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     expect(screen.getByText("Avulsa")).toBeInTheDocument();
   });
 
-  it("CA10: o painel abre sem Ver turma, sem grupo e com a turma de visibilidade", async () => {
+  it("CA10: o painel abre sem Ver turma e com a turma de visibilidade", async () => {
     setup({ path: "/agenda/aulas/av1", lesson: panel({ visibilityClass: { id: "c1", name: "Judô Infantil" } }) });
     expect(await screen.findByRole("heading", { name: /^Seminário de quedas$/i, level: 2 })).toBeInTheDocument();
     expect(within(screen.getByRole("dialog")).getByText("Avulsa")).toBeInTheDocument();

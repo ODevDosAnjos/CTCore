@@ -3,8 +3,6 @@ import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { formatPhone } from "@/components/fields/masks";
 import { Button } from "@/components/ui/button";
-import { useBelowSm } from "@/components/query/useBelowSm";
-import { WhatsAppButton } from "@/components/whatsapp";
 import { Banner } from "@/components/ui/banner";
 import { useToast } from "@/components/ui/toast";
 import { StatusBadge } from "@/components/ui/badge";
@@ -22,7 +20,6 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
   const [unlinking, setUnlinking] = useState<StudentRecordGuardian | null>(null);
   const [linking, setLinking] = useState(false);
   const base = `/students/${record.id}/guardians`;
-  const narrow = useBelowSm();
   const full = record.guardians.length >= 2;
   const other = unlinking ? record.guardians.find((g) => g.guardianId !== unlinking.guardianId) : undefined;
 
@@ -57,7 +54,7 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
             );
             return (
               <li key={g.guardianId} className="flex flex-col gap-3 rounded-card border bg-card p-3">
-                <PersonRow name={g.name} secondary={[phone, g.email].filter(Boolean).join(" · ")} badges={badges} action={narrow && <WhatsAppButton phone={g.phone} />} />
+                <PersonRow name={g.name} secondary={[phone, g.email].filter(Boolean).join(" · ")} badges={badges} />
                 {canManage && (
                   <div className="flex flex-wrap gap-2">
                     {g.access === "PENDING" && (

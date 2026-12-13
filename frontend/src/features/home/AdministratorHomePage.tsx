@@ -1,4 +1,3 @@
-import { MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -35,7 +34,6 @@ export interface AdministratorHomeLesson {
   modality: Ref;
   teacher: Ref;
   activeStudents: number;
-  hasGroup: boolean;
 }
 export interface AdministratorHomeData {
   activeStudents: number;
@@ -48,9 +46,9 @@ export interface AdministratorHomeData {
 
 const LINK = "underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-// Mesmo comunicado do painel da aula: turma com grupo, ou a unidade na avulsa; tipo pelo estado da aula.
+// Mesmo comunicado do painel da aula: a turma, ou a unidade na avulsa; tipo pelo estado da aula.
 const noticeOf = (l: AdministratorHomeLesson): LessonNotice => ({
-  target: l.class ? { kind: "CLASS", classId: l.class.id, name: l.class.name, hasGroup: l.hasGroup } : { kind: "UNIT", unitId: l.unit.id, name: l.unit.name },
+  target: l.class ? { kind: "CLASS", classId: l.class.id, name: l.class.name } : { kind: "UNIT", unitId: l.unit.id, name: l.unit.name },
   date: l.date,
   time: l.startsAt,
   cancelled: l.cancelled,
@@ -128,8 +126,7 @@ export function AdministratorHomePage({ now = () => new Date() }: { now?: () => 
                     </div>
                   </div>
                   {canNotify && (
-                    <Button variant="whatsapp" className="h-11 w-full sm:w-auto" onClick={() => setNotice(noticeOf(l))}>
-                      <MessageCircle aria-hidden="true" />
+                    <Button variant="primary" className="h-11 w-full sm:w-auto" onClick={() => setNotice(noticeOf(l))}>
                       {t("agenda.panel.notify")}
                     </Button>
                   )}

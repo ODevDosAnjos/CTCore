@@ -24,7 +24,6 @@ export interface NewUnit {
   longitude?: number;
   phone?: string;
   email?: string;
-  whatsapp?: string;
   administrator?: { name: string; email: string };
 }
 export interface NewUnitResult {
