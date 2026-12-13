@@ -2,7 +2,7 @@
 
 Origem: issue #893 (Sprint 11.5 · Moldura e modelos, item P6; módulo: base), RNF-59, regras R5, R6 e R7 de `docs/design/README.md` ("Regras gerais de tela"), RF-ALU-03 e RN-RSP-01 (`08-alunos-e-responsaveis.md`), RF-ORG-08 (`01`), RNF-57, decisões 36 e 71 de `docs/auditoria/decisoes-canvas.md`, modelo `ModeloFicha.dc.html` (histórico). Branch: `item/893-modelo-de-ficha`.
 
-Tempos: especificar 2 · construir 44 · verificar 25 (regressão 22) · entregar 4
+Tempos: especificar 2 · construir 44 (+6 correção) · verificar 29 (regressão 24, 2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -151,8 +151,29 @@ Fichas do aluno e do professor saem de um componente único, `RecordPage` (`comp
 
 Decisões (todas em "Decisões" acima): "Baixar dados" e "Inativar" do aluno ficam fora do "⋯" até as issues #117, #121 e #110; o WhatsApp vai para o cartão Contato; o professor perde o "desabilitado" e a ação sem permissão some.
 
-Verificação: rodada 1 OK (estado `f1609303894cf517698a78d8e908e70873b31625`). Comandos e referências visuais estão na rodada. Regressão local não rodou nesta fase; o CI do PR é a prova da regressão completa, conforme "Quem roda o quê".
+Verificação: rodada 2 OK (estado `27df4dbbc0e918298a7c98304f1fa3674df7d802`; a rodada 1 foi `f1609303894cf517698a78d8e908e70873b31625`, antes da correção da entrega). Comandos e referências visuais estão nas rodadas. Regressão local não rodou nesta fase; o CI do PR é a prova da regressão completa, conforme "Quem roda o quê".
 
 Referências visuais novas: `ficha-aluno-acoes` e `ficha-aluno-menor` (1440/390, claro/escuro). Regeradas: `ficha-aluno` e as demais fichas e a vitrine, conforme a rodada.
 
 Limitações: nenhuma funcional. A suíte visual inteira e o `mvnw verify` completo ficam para o CI.
+
+### Correção da entrega
+
+Causa: `produto` (CI, job `visual (2/2)`): 28 casos falharam, o resto do CI verde.
+- `professor-inativar` e `professor-remover-acesso` (8 imagens): o passo clicava "Inativar" e "Remover acesso" direto, mas agora estão no "⋯"; os passos abrem "Ações de <nome>" e clicam o `menuitem` — arquivos: `frontend/visual/casos.ts` — prova: mesmo `-g` sem `--update-snapshots` → passou.
+- `aluno-encerrar-modalidade`, `-trocar-turma`, `-trocar-plano`, `-transferir-modalidade`, `-desligar-responsavel` (o fundo da janela é a ficha, que mudou de propósito: cabeçalho, cartões, "Última alteração"): referências regeradas, só destes casos.
+- Comando: `npm run test:visual:docker -- --update-snapshots -g "professor-inativar|professor-remover-acesso|aluno-encerrar-modalidade|aluno-trocar-turma|aluno-trocar-plano|aluno-transferir-modalidade|aluno-desligar-responsavel" --workers=2` → 28 passaram; de novo sem `--update-snapshots` → 28 passaram. Imagem de `professor-inativar` 1440 claro conferida.
+Referências visuais regeradas nesta correção: 25 imagens (1440/390, claro/escuro) dos 7 casos acima (`aluno-encerrar-modalidade` só 1440; `aluno-trocar-turma` sem 390 escuro).
+
+### Rodada 2 — OK — 2026-12-13, estado 27df4dbbc0e918298a7c98304f1fa3674df7d802
+
+Escopo: correção da entrega (diff desde a rodada 1: `visual/casos.ts` com 2 passos e 25 referências dos 7 casos de janela; nada de código de produto). CA1 a CA12 mantidos da rodada 1 (nenhum arquivo de produto ou teste mudou). A correção só toca a prova visual.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA12 | PASSOU | mantido da rodada 1 |
+| CA13 | PASSOU | `test:visual:docker -g "professor-inativar\|professor-remover-acesso\|aluno-encerrar-modalidade\|aluno-trocar-turma\|aluno-trocar-plano\|aluno-transferir-modalidade\|aluno-desligar-responsavel\|ficha-aluno\|ficha-professor\|professor-painel"` sem `--update-snapshots`: 76 passaram |
+
+Comandos: `npm run lint` e `npm run typecheck` limpos; visual 76 ok. Só as 25 imagens dos 7 casos da correção mudaram (conferido por `git status`). Não rodou: regressão de back-end e `npm test`, sem mudança de código desde a rodada 1.
+Instáveis: nenhum.
+Achados: nenhum novo; as 2 sugestões da rodada 1 seguem.
