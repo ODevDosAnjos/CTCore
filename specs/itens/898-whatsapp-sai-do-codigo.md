@@ -2,7 +2,7 @@
 
 Origem: issue #898 (Sprint 11.5 · Moldura e modelos, item P11; módulo: base), RNF-42 e decisão 49 de `docs/auditoria/decisoes-canvas.md` (já na especificação pelo PR #875). Branch: `item/898-whatsapp-sai-do-codigo`.
 
-Tempos: especificar 10 · construir 68 · verificar 33 (regressão 30) (1 rodada) · entregar 2
+Tempos: especificar 10 · construir 76 (1 rodada de correção) · verificar 45 (regressão 40) (2 rodadas) · entregar 1
 
 ## 1. Objetivo
 
@@ -121,6 +121,13 @@ Referências visuais: regeradas as listadas no desvio 5; conferidas sem `--updat
 
 Não é do item: nada novo; o histórico `docs/design/canvas/` e as demais citações em `docs/especificacao/` ficam como estão (D6).
 
+### Correção da entrega
+Causa: `produto` (CI do PR #951 reprovou 3 jobs que a regressão local reduzida não cobre).
+- e2e `turmas.spec.ts` esperava o link "Abrir Grupo" (campo que o item removeu) — arquivo: `frontend/e2e/turmas.spec.ts` (expectativa tirada) — prova: CI; local só `eslint` limpo.
+- `test:cov` exigia 100% em `features/charges`: o invólucro `div[hidden]` com `stopPropagation` de `OverdueRows.tsx` perdeu o único teste que o clicava (o do lembrete) — arquivo: `OverduePage.test.tsx` (CA27 clica o invólucro) — prova: `npx vitest run OverduePage.test.tsx --coverage` → 15 passaram, `OverdueRows.tsx` 100% linhas.
+- visual: 12 imagens de 4 casos mexidos pelo item e fora da lista regerada (CI: `visual (2/2)`) — regeradas `aluno-desligar-responsavel-390-claro/escuro`, `conta-celular-1440-claro/escuro`, `professor-inativar-{1440,390}-{claro,escuro}`, `professor-remover-acesso-{1440,390}-{claro,escuro}` — prova: `test:visual:docker --update-snapshots --workers=2 -g "<4 casos>"` e depois sem `--update-snapshots`: 16 de 16 passaram. Mudança só nas telas da ficha do professor, do responsável e da Minha conta (permitidas).
+CI pegou o que o local não pegou: e2e do spec `turmas`, cobertura 100% de `features/charges` e 4 casos visuais fora da lista do item (a lista dos casos veio do `-g` das telas citadas, sem os fluxos de janela).
+
 ## Verificação
 
 ### Rodada 1 — OK — 2026-12-13, estado 02c3144b10c2925e0764ffaf1632dcae8e29a078
@@ -141,9 +148,23 @@ Instáveis: nenhum.
 Achados:
 - sugestão, código, `frontend/e2e/portal-pagamento.spec.ts` e `portal-pedidos.spec.ts` ainda citam WhatsApp, só como expectativa de ausência (permitido por D6).
 
+### Rodada 2 — OK — 2026-12-13, estado ef6f071853f542d010d3d56bd51989eb25f5b984
+
+| Critério | Status | Evidência |
+|---|---|---|
+| Achados da rodada 1 | PASSOU | só havia sugestão (mantida) |
+| CA1 a CA8, CA10, CA11 | PASSOU | mantido da rodada 1 (back-end e contrato sem mudança desde então) |
+| CA9 | PASSOU | `npm test` 329 arquivos/3808 testes ok; `lint` e `typecheck` limpos; `npm run e2e -- turmas` 4 ok (sem "Abrir Grupo") |
+| CA12 | PASSOU | `test:visual:docker -g "aluno-desligar-responsavel\|conta-celular\|professor-inativar\|professor-remover-acesso" --workers=2` sem `--update-snapshots`: 16 de 16 |
+| Correção do CI | PASSOU | `OverduePage.test.tsx --coverage`: `OverdueRows.tsx` 100% linhas e funções; o resultado do CI do PR fica para a entrega |
+
+Comandos: os acima. Diff desde a rodada 1: `turmas.spec.ts` (-1 linha), `OverduePage.test.tsx` (+clique no invólucro), 12 imagens de referência dos 4 casos.
+Instáveis: nenhum.
+Achados: nenhum novo.
+
 ## Entrega
 
 - O que muda: o WhatsApp sai do código (botões de conversa, `components/whatsapp/`, variante `whatsapp` do `Button`, mensagens prontas, link do grupo da turma, campo de WhatsApp da unidade e dos contatos de aniversariante, canal `WHATSAPP` no envio de avisos e no cancelamento de aula). Migração `V88__remove_whatsapp.sql` apaga `unit.whatsapp` e `training_class.group_link`; seeds `01`, `04` e `10` ajustados; `PortalShell.unit` ganha `phone`.
-- Verificação: rodada 1 `OK` (estado `02c3144b…`). Regressão local reduzida, CI do PR e visual do item conferidos; detalhes na seção "Verificação".
+- Verificação: rodada 2 `OK` (estado `ef6f0718…`, depois da correção do CI do PR #951). Regressão local reduzida, CI do PR e visual do item conferidos; detalhes na seção "Verificação".
 - Decisões: D1 a D7 em "Decisões" (inclui a varredura de textos que ignora migrações antigas V3 e V24 e a própria V88, por D6).
 - Limitações: a #730 volta só com "Copiar link"; o WhatsApp volta depois da 1.0 como componente novo.

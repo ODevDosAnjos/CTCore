@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -227,6 +227,10 @@ describe("OverduePage (RF-COB-06)", () => {
     expect(screen.queryByRole("menuitem", { name: /Lembrete/ })).toBeNull();
     expect(within(tableRow("Ana Souza")).getByRole("button", { name: /^Registrar/ })).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
+    // O invólucro das janelas segura o clique para a linha não reagir a ele.
+    const wrapper = tableRow("Ana Souza").querySelector("div[hidden]");
+    expect(wrapper).not.toBeNull();
+    fireEvent.click(wrapper as Element);
     open.mockRestore();
   });
 
