@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import type { FilterSection } from "@/components/query/FilterMenu";
-import { QuickFilters } from "@/components/ui/quick-filters";
+import type { TFunction } from "i18next";
+import type { FilterSection, QuickFilter } from "@/components/query/FilterMenu";
 import { BENEFIT_VIEWS, useBenefitModalities } from "./useBenefits";
 
 const COUNT_KEY = { ACTIVE: "active", CLOSED: "closed" } as const;
@@ -15,11 +15,12 @@ export function useBenefitSections(): FilterSection[] {
   ];
 }
 
-export function BenefitTabs({ get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }) {
-  const { t } = useTranslation();
-  return (
-    <nav aria-label={t("benefits.tabsLabel")} className="order-first w-full">
-      <QuickFilters value={get("view")} onChange={(k) => set("view", k)} options={BENEFIT_VIEWS.map((v) => ({ key: v, label: t(`benefits.views.${v}`), count: counts?.[COUNT_KEY[v]] }))} />
-    </nav>
-  );
+export function benefitQuick(t: TFunction, { get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }): QuickFilter {
+  return {
+    label: t("benefits.tabsLabel"),
+    value: get("view"),
+    options: BENEFIT_VIEWS.map((v) => ({ id: v, name: t(`benefits.views.${v}`), count: counts?.[COUNT_KEY[v]] })),
+    onChange: (id) => set("view", id),
+    onClear: () => set("view", ""),
+  };
 }

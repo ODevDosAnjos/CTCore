@@ -11,7 +11,6 @@ import { ListPage } from "@/components/query/ListPage";
 import { RowMenu } from "@/components/query/RowMenu";
 import { RowCard } from "@/components/query/RowCard";
 import type { Column } from "@/components/query/DataTable";
-import { useBelowMd } from "@/components/query/useBelowSm";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatDate, formatTime } from "@/lib/format";
 import { useAnnouncementSections } from "./AnnouncementFilters";
@@ -76,7 +75,6 @@ function Card({ row, onCancel }: { row: AnnouncementItem; onCancel: (a: Announce
 function Content() {
   const { t } = useTranslation();
   const cells = useCells();
-  const narrow = useBelowMd();
   const [cancelling, setCancelling] = useState<AnnouncementItem | null>(null);
   const [version, setVersion] = useState(0);
   // A contagem do dia é da unidade escolhida na barra; em "todas as unidades" não há contagem.
@@ -120,12 +118,12 @@ function Content() {
 
   const reason = t("announcements.limitReason", { limit });
   const newButton = full ? (
-    <Button type="button" disabled disabledReason={reason} className={narrow ? "min-h-11 w-full" : "min-h-11"} aria-label={t("announcements.newActionLabel")}>
+    <Button type="button" disabled disabledReason={reason} className="min-h-11" aria-label={t("announcements.newActionLabel")}>
       <Plus aria-hidden="true" />
       {t("announcements.newAction")}
     </Button>
   ) : (
-    <Button asChild className={narrow ? "min-h-11 w-full" : "min-h-11"}>
+    <Button asChild className="min-h-11">
       <Link to="/operacao/comunicados/novo" aria-label={t("announcements.newActionLabel")}>
         <Plus aria-hidden="true" />
         {t("announcements.newAction")}
@@ -139,8 +137,7 @@ function Content() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t("announcements.title")} subtitle={subtitle} actions={narrow ? undefined : newButton} />
-      {narrow && newButton}
+      <PageHeader title={t("announcements.title")} subtitle={subtitle} />
       {full && unitName && <Banner tone="warn">{t("announcements.limitBanner", { unit: unitName, limit })}</Banner>}
       {sent?.groupLink && (
         <p className="flex flex-wrap items-center gap-3 rounded-md border p-3">
@@ -151,6 +148,7 @@ function Content() {
       )}
       <ListPage
         cacheKey="announcements"
+        primaryAction={newButton}
         key={version}
         columns={columns}
         fetchPage={fetchAnnouncements}

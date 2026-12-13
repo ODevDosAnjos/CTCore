@@ -1,6 +1,6 @@
 import { CanvasPagination } from "./Pagination";
 
-/** Rodapé da lista (RNF-51, D6): `sticky` no fim da área central, com a paginação única (os totais por coluna ficam na última linha da tabela, alinhados às colunas). */
+/** Rodapé da lista (RNF-51, D6): `sticky` no fim da área central, com a paginação única (os totais ficam acima da tabela, em ListSummary). */
 export function ListFooter({
   page,
   pages,

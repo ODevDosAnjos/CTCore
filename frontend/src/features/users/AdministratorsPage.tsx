@@ -99,7 +99,7 @@ function Content() {
   ];
 
   const invite = (
-    <Button className="w-full max-sm:order-first sm:w-auto" onClick={() => setInviting(true)}>
+    <Button onClick={() => setInviting(true)}>
       <Plus aria-hidden="true" />
       {t("administrators.invite.button")}
     </Button>
@@ -107,13 +107,14 @@ function Content() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t("administrators.title")} className="max-sm:[&>div:last-child]:w-full" actions={users.length > 0 && invite} />
+      <PageHeader title={t("administrators.title")} />
       <p className="text-sm text-muted-foreground">{t("administrators.total", { total: formatCurrency(total) })}</p>
       {users.length === 0 ? (
         <EmptyState title={t("administrators.emptyTitle")} text={t("administrators.emptyText")} action={<Button onClick={() => setInviting(true)}>{t("administrators.invite.button")}</Button>} />
       ) : (
         <ListPage
           cacheKey="administrators"
+          primaryAction={invite}
           searchPlaceholder={t("administrators.search")}
           columns={columns}
           cards={(u) => (

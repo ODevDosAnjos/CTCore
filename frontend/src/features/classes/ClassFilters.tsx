@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import type { FilterSection } from "@/components/query/FilterMenu";
-import { QuickFilters } from "@/components/ui/quick-filters";
+import type { TFunction } from "i18next";
+import type { FilterSection, QuickFilter } from "@/components/query/FilterMenu";
 import { useClassFilterOptions } from "./useClasses";
 
 // Filtros de Operação › Turmas (RF-TUR-01, RNF-51): modalidade, professor, faixa etária e dia da semana aceitam vários valores no endereço;
@@ -17,19 +17,16 @@ export function useClassSections(): FilterSection[] {
   ];
 }
 
-// Abas de situação com contagem; o segundo clique na ativa a desliga.
-export function ClassTabs({ get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }) {
-  const { t } = useTranslation();
-  const status = get("status");
-  return (
-    <QuickFilters
-      className="order-first w-full"
-      value={status}
-      onChange={(k) => set("status", k === status ? "" : k)}
-      options={[
-        { key: "ACTIVE", label: t("classes.filters.statusActive"), count: counts?.active },
-        { key: "INACTIVE", label: t("classes.filters.statusInactive"), count: counts?.inactive },
-      ]}
-    />
-  );
+// Situação com contagem; o segundo clique na opção ligada a desliga.
+export function classQuick(t: TFunction, { get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }): QuickFilter {
+  return {
+    label: t("classes.filters.status"),
+    value: get("status"),
+    options: [
+      { id: "ACTIVE", name: t("classes.filters.statusActive"), count: counts?.active },
+      { id: "INACTIVE", name: t("classes.filters.statusInactive"), count: counts?.inactive },
+    ],
+    onChange: (id) => set("status", id),
+    onClear: () => set("status", ""),
+  };
 }

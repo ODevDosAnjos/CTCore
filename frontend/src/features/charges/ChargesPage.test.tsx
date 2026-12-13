@@ -13,6 +13,7 @@ import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { gate } from "@/test/gate";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { enrollmentOf, modalityRow } from "@/features/students/enrollmentFixtures";
+import { openFilters, pickQuick } from "@/test/filters";
 import { SITUATIONS, type ChargeRow } from "./types";
 
 const session = (role: string): SessionView => ({
@@ -141,18 +142,20 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(await screen.findByRole("dialog", { name: /^Nova Cobrança Avulsa$/i })).toBeInTheDocument();
   });
 
-  it("CA4 (R3): as abas ficam sem número até a primeira resposta; depois Todas mostra o total do alcance e as outras as contagens", async () => {
+  it("CA4 (R3): as opções ficam sem número até a primeira resposta; depois Todas mostra o total do alcance e as outras as contagens", async () => {
+    const user = userEvent.setup();
     const hold = gate();
     setup("COORDINATOR", async () => {
       await hold.opened;
       return HttpResponse.json({ items: [charge()], page: 1, size: 25, total: 1, counts, totals: totals(1, 12000) });
     });
     await ready();
-    expect(screen.getByRole("button", { name: /^Todas$/i })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: /^Em Atraso$/i })).toBeInTheDocument();
+    const dialog = await openFilters(user);
+    expect(within(dialog).getByRole("radio", { name: /^Todas$/i })).toBeChecked();
+    expect(within(dialog).getByRole("radio", { name: /^Em Atraso$/i })).toBeInTheDocument();
     hold.release();
-    expect(await screen.findByRole("button", { name: /^Todas, 128$/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^em atraso, 4$/i })).toBeInTheDocument();
+    expect(await within(dialog).findByRole("radio", { name: /^Todas\s*128$/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole("radio", { name: /^Em Atraso\s*4$/i })).toBeInTheDocument();
   });
 
   it("CA9 (R8): erro 500 mostra o cartão com os dois botões, mantendo cabeçalho e abas; Tentar de novo recarrega", async () => {
@@ -161,12 +164,12 @@ describe("ChargesPage (RF-COB-01)", () => {
     setup("COORDINATOR", () => (fail ? HttpResponse.json({ code: "X", message: "m", fields: [], traceId: "t" }, { status: 500 }) : HttpResponse.json({ items: [charge()], page: 1, size: 25, total: 1, counts, totals: totals(1, 12000) })));
     await screen.findAllByText("Ana Souza");
     fail = true;
-    await user.click(screen.getByRole("button", { name: /^em atraso, 4$/i }));
+    await pickQuick(user, /^Em Atraso/i);
+    await user.keyboard("{Escape}");
     expect(await screen.findByText(/^Não foi possível carregar as cobranças$/i)).toBeInTheDocument();
     expect(screen.getByText(/^A conexão caiu\. Nada foi salvo\. Tente de novo\.$/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Falar com o suporte$/i }).getAttribute("href")).toMatch(/^mailto:/);
     expect(screen.getByRole("heading", { name: /^Cobranças$/i, level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Todas, 128$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Filtros/ })).toBeInTheDocument();
     fail = false;
     await user.click(screen.getByRole("button", { name: /^Tentar de Novo$/i }));
@@ -183,7 +186,8 @@ describe("ChargesPage (RF-COB-01)", () => {
     const empty = () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0, counts, totals: totals(0, 0) });
     setup("COORDINATOR", empty);
     expect(await screen.findByText("Nada por Aqui Ainda")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^em atraso, 4$/i }));
+    await pickQuick(user, /^Em Atraso/i);
+    await user.keyboard("{Escape}");
     expect(await screen.findByRole("button", { name: /^Limpar Filtros$/i })).toBeInTheDocument();
   });
 
@@ -202,34 +206,27 @@ describe("ChargesPage (RF-COB-01)", () => {
     await screen.findAllByText("Ana Souza");
     expect(calls.at(-1)!.get("quick")).toBe("OVERDUE");
     expect(calls.at(-1)!.get("page")).toBe("2");
-    expect(screen.getByRole("button", { name: /^em atraso, 4$/i })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: /^Vence hoje, 2$/i })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: /^Em conferência, 1$/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Pagas no mês, 7$/i })).toBeInTheDocument();
-    expect(screen.getByText("1 de 30 cobranças")).toBeInTheDocument();
-    expect(screen.getByText(/^R\$.*3\.600,00$/)).toBeInTheDocument();
-    // RNF-51 (R11), CA3 da issue 652: os totais são a última linha da tabela, cada um sob a sua coluna: total sob Valor, Em aberto sob Situação e Pago sob Meio.
+    const dialog = await openFilters(user);
+    expect(within(dialog).getByRole("radio", { name: /^Em Atraso\s*4$/i })).toBeChecked();
+    expect(within(dialog).getByRole("radio", { name: /^Vence hoje\s*2$/i })).not.toBeChecked();
+    expect(within(dialog).getByRole("radio", { name: /^Em conferência\s*1$/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole("radio", { name: /^Pagas no mês\s*7$/i })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    // R5: os totais do filtro ficam acima da tabela (não em rodapé) e não mudam com a página.
+    const summary = screen.getByLabelText("Totais da lista");
     const table = screen.getByRole("table");
-    const foot = within(table).getAllByRole("row").at(-1)!;
-    expect(foot.closest("tfoot")).not.toBeNull();
-    const headers = within(table).getAllByRole("columnheader").map((h) => h.textContent);
-    const at = (label: string) => {
-      let col = 0;
-      for (const cell of Array.from(foot.querySelectorAll("td"))) {
-        if (col === headers.indexOf(label)) return cell;
-        col += cell.colSpan;
-      }
-      throw new Error(label);
-    };
-    expect(at("Valor")).toHaveTextContent(/^R\$.*3\.600,00$/);
-    expect(at("Situação")).toHaveTextContent(/^Em aberto R\$.*3\.419,10$/);
-    expect(at("Meio")).toHaveTextContent(/^Pago R\$.*180,90$/);
-    for (const label of ["Valor", "Situação", "Meio"]) expect(at(label)).toHaveClass("text-right", "tabular-nums");
+    expect(table.querySelector("tfoot")).toBeNull();
+    expect(summary.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(summary).getByText("Cobranças").parentElement).toHaveTextContent("30");
+    expect(within(summary).getByText("Total do filtro").parentElement).toHaveTextContent(/3\.600,00/);
+    expect(within(summary).getByText("Em aberto").parentElement).toHaveTextContent(/3\.419,10/);
+    expect(within(summary).getByText("Pago").parentElement).toHaveTextContent(/180,90/);
     expect(screen.getByText("26–30 de 30")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^Vence hoje, 2$/i }));
+    const again = await openFilters(user);
+    await user.click(within(again).getByRole("radio", { name: /^Vence hoje/i }));
     await waitFor(() => expect(calls.at(-1)!.get("quick")).toBe("DUE_TODAY"));
     expect(calls.at(-1)!.get("page")).toBe("1");
-    await user.click(screen.getByRole("button", { name: /^Todas, 128$/i }));
+    await user.click(within(again).getByRole("radio", { name: /^Todas/i }));
     await waitFor(() => expect(calls.at(-1)!.get("quick")).toBeNull());
   });
 
@@ -240,8 +237,7 @@ describe("ChargesPage (RF-COB-01)", () => {
       const user = userEvent.setup();
       setup();
       await screen.findAllByText("Ana Souza");
-      await user.click(screen.getByRole("button", { name: /^Filtros/ }));
-      const dialog = screen.getByRole("dialog", { name: /^Filtros$/i });
+      const dialog = await openFilters(user);
       const check = (group: string, option: string) => user.click(within(within(dialog).getByRole("group", { name: group })).getByRole("checkbox", { name: option }));
       expect(within(dialog).queryByRole("group", { name: /^Unidade$/i })).toBeNull();
       await user.click(within(dialog).getByRole("button", { name: /^7 dias$/i }));
@@ -351,14 +347,12 @@ describe("ChargesPage · celular (R7)", () => {
       expect(within(card).getByText("Em Atraso")).toBeInTheDocument();
       expect(within(card).getByText("venceu 05/03 · 25 dias")).toBeInTheDocument();
       expect(within(card).getByText(/120,00/)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /^Todas, 128$/i })).toBeInTheDocument();
       expect(screen.queryByRole("searchbox")).toBeNull();
       expect(screen.queryByRole("link", { name: /^Prévia da Geração$/i })).toBeNull();
       const create = screen.getAllByRole("button", { name: /^Nova cobrança$/i });
       expect(create).toHaveLength(1);
-      expect(create[0]).toHaveClass("w-full");
-      await user.click(screen.getByRole("button", { name: /^Filtros$/i }));
-      const sheet = await screen.findByRole("dialog", { name: /^Filtros$/i });
+      expect(screen.getByRole("search")).toContainElement(create[0]);
+      const sheet = await openFilters(user, /^Filtros$/i);
       expect(within(sheet).getByRole("searchbox")).toBeInTheDocument();
       expect(within(sheet).getByText("Período")).toBeInTheDocument();
       expect(within(sheet).getByRole("group", { name: /^Situação$/i })).toBeInTheDocument();
@@ -372,8 +366,7 @@ describe("ChargesPage · celular (R7)", () => {
     setDeviceNarrow(true);
     setup();
     await screen.findByText("Ana Souza");
-    await user.click(screen.getByRole("button", { name: /^Filtros$/i }));
-    const sheet = await screen.findByRole("dialog", { name: /^Filtros$/i });
+    const sheet = await openFilters(user, /^Filtros$/i);
     await user.type(within(sheet).getByRole("searchbox"), "ana");
     await user.click(within(within(sheet).getByRole("group", { name: /^Situação$/i })).getByRole("checkbox", { name: /^Paga$/i }));
     await waitFor(() => expect(calls.at(-1)!.get("q")).toBe("ana"));
@@ -390,16 +383,13 @@ describe("ChargesPage · celular (R7)", () => {
     expect(await screen.findByText("Cobrança não encontrada.")).toBeInTheDocument();
   });
 
-  it("CA8: na aba Em atraso o pé mostra quantas cobranças e a soma", async () => {
+  it("CA8: no celular os totais do filtro ficam acima dos cartões", async () => {
     setDeviceNarrow(true);
     setup("COORDINATOR", () => HttpResponse.json({ items: [charge()], page: 1, size: 25, total: 11, counts, totals: totals(11, 191000) }), "/cobrancas?quick=OVERDUE");
     await screen.findByText("Ana Souza");
-    expect(screen.getByText("11 cobranças em atraso")).toBeInTheDocument();
-    expect(screen.getByText(/^R\$.*1\.910,00$/)).toBeInTheDocument();
-    cleanup();
-    setup();
-    await screen.findByText("Ana Souza");
-    expect(screen.queryByText(/cobranças em atraso$/)).toBeNull();
+    const summary = screen.getByLabelText("Totais da lista");
+    expect(within(summary).getByText("Cobranças").parentElement).toHaveTextContent("11");
+    expect(within(summary).getByText("Total do filtro").parentElement).toHaveTextContent(/1\.910,00/);
   });
 
   it.each([
@@ -452,12 +442,13 @@ describe("botões de criação (RF-COB-07, CA1, CA2)", () => {
   });
 
   it("R13, D2: o atalho Em conferência ligado mostra o link para a conferência", async () => {
+    const user = userEvent.setup();
     setup("COORDINATOR", undefined, "/cobrancas?quick=IN_REVIEW");
     await screen.findAllByText("Ana Souza");
-    expect(screen.getByRole("link", { name: /^Abrir Conferência$/i })).toHaveAttribute("href", "/cobrancas/conferencia");
+    expect(within(await openFilters(user)).getByRole("link", { name: /^Abrir Conferência$/i })).toHaveAttribute("href", "/cobrancas/conferencia");
     cleanup();
     setup("COORDINATOR");
     await screen.findAllByText("Ana Souza");
-    expect(screen.queryByRole("link", { name: /^Abrir Conferência$/i })).toBeNull();
+    expect(within(await openFilters(user)).queryByRole("link", { name: /^Abrir Conferência$/i })).toBeNull();
   });
 });

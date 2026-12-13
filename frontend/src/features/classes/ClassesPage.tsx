@@ -3,7 +3,6 @@ import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
-import { useBelowSm } from "@/components/query/useBelowSm";
 import { RowCard } from "@/components/query/RowCard";
 import { ListPage } from "@/components/query/ListPage";
 import { type Query } from "@/components/query/QueryPage";
@@ -15,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { scheduleText } from "./classText";
-import { ClassTabs, useClassSections } from "./ClassFilters";
+import { classQuick, useClassSections } from "./ClassFilters";
 import { fetchClasses, type TrainingClass } from "./useClasses";
 import { PageHeader } from "@/components/ui/page-header";
 import { hrefOf } from "@/routes";
@@ -83,31 +82,21 @@ function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { search } = useLocation();
-  const narrow = useBelowSm();
   const sections = useClassSections();
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.CLASSES_MANAGE !== "NONE";
   // A unidade vem da barra (D2): "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
   const { unitId } = useSelectedUnit();
   const fetchPage = useCallback((q: Query) => fetchClasses(q, unitId), [unitId]);
-  const header = () => {
-    return (
-      <PageHeader
-        title={t("classes.title")}
-        actions={
-          canManage &&
-          !narrow && (
-            <Button asChild className="min-h-11">
-              <Link to={hrefOf("classNew") + search} aria-label={t("classes.newButtonLabel")}>
-                <Plus aria-hidden="true" />
-                {t("classes.newButton")}
-              </Link>
-            </Button>
-          )
-        }
-      />
-    );
-  };
+  const header = () => <PageHeader title={t("classes.title")} />;
+  const newClass = (
+    <Button asChild className="min-h-11">
+      <Link to={hrefOf("classNew") + search} aria-label={t("classes.newButtonLabel")}>
+        <Plus aria-hidden="true" />
+        {t("classes.newButton")}
+      </Link>
+    </Button>
+  );
   return (
     <div className="flex flex-col gap-4">
       <ListPage
@@ -122,16 +111,9 @@ function Content() {
         rowClassName={(r) => (r.status === "INACTIVE" ? "opacity-60" : undefined)}
         filterKeys={["modalityId", "teacherId", "ageRangeId", "weekday", "status"]}
         sections={sections}
-        tabs={(p) => <ClassTabs get={p.get} set={p.set} counts={p.counts} />}
+        quick={(p) => classQuick(t, p)}
+        primaryAction={canManage ? newClass : undefined}
       />
-      {canManage && narrow && (
-        <Button asChild className="w-full min-h-11">
-          <Link to={hrefOf("classNew") + search} aria-label={t("classes.newButtonLabel")}>
-            <Plus aria-hidden="true" />
-            {t("classes.newButton")}
-          </Link>
-        </Button>
-      )}
     </div>
   );
 }

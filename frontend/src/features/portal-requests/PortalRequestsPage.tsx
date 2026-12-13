@@ -4,14 +4,13 @@ import { Link, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
 import type { Column } from "@/components/query/DataTable";
 import { ListPage } from "@/components/query/ListPage";
-import type { FilterSection } from "@/components/query/FilterMenu";
+import type { FilterSection, QuickFilter } from "@/components/query/FilterMenu";
 import { type Query } from "@/components/query/QueryPage";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu } from "@/components/query/RowMenu";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
-import { QuickFilters } from "@/components/ui/quick-filters";
 import { useToast } from "@/components/ui/toast";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
@@ -85,19 +84,14 @@ const card = (t: TFunction, a: Actions) => (r: PortalRequest) => (
   />
 );
 
-function KindTabs({ get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }) {
-  const { t } = useTranslation();
-  return (
-    <div className="order-first min-w-0 max-w-full">
-      <QuickFilters
-        className="flex-nowrap overflow-x-auto sm:flex-wrap"
-        value={get("kind")}
-        onChange={(k) => set("kind", k)}
-        options={[{ key: "", label: t("portalRequests.filters.all"), count: counts?.total }, ...REQUEST_KINDS.map((k) => ({ key: k, label: t(`portalRequests.kinds.${k}`), count: counts?.[k] }))]}
-      />
-    </div>
-  );
-}
+const kindQuick = (t: TFunction, { get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }): QuickFilter => ({
+  label: t("portalRequests.filters.kind"),
+  value: get("kind"),
+  defaultId: "",
+  options: [{ id: "", name: t("portalRequests.filters.all"), count: counts?.total }, ...REQUEST_KINDS.map((k) => ({ id: k, name: t(`portalRequests.kinds.${k}`), count: counts?.[k] }))],
+  onChange: (id) => set("kind", id),
+  onClear: () => set("kind", ""),
+});
 
 function useSections(showUnit: boolean): FilterSection[] {
   const { t } = useTranslation();
@@ -167,7 +161,7 @@ function Content() {
         filterKeys={["kind", "unitId"]}
         sections={sections}
         period
-        tabs={(p) => <KindTabs get={p.get} set={p.set} counts={p.counts} />}
+        quick={(p) => kindQuick(t, p)}
         texts={{ emptyTitle: t("portalRequests.emptyTitle"), emptyText: t("portalRequests.emptyText") }}
       />
       {refusing && <RefuseRequestDialog request={refusing} onClose={() => setRefusing(undefined)} onDone={() => setVersion((n) => n + 1)} />}

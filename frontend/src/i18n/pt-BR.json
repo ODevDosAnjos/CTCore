@@ -3442,12 +3442,12 @@
       }
     },
     "reference": "{{modality}} · {{month}}",
-    "footer": "{{count}} de {{total}} cobranças",
-    "footerSum": "{{amount}}",
-    "footerOpen": "Em aberto {{amount}}",
-    "footerPaid": "Pago {{amount}}",
-    "footerLate_one": "{{count}} cobrança em atraso",
-    "footerLate_other": "{{count}} cobranças em atraso",
+    "totals": {
+      "filter": "Total do filtro",
+      "open": "Em aberto",
+      "paid": "Pago",
+      "count": "Cobranças"
+    },
     "methodValue": "{{method}} · {{amount}}",
     "late_one": "{{count}} dia",
     "late_other": "{{count}} dias",
@@ -3622,7 +3622,6 @@
       "configure": "Configurar",
       "emptyTitle": "Nenhuma Cobrança em Atraso",
       "emptyText": "Quando uma cobrança vencer sem pagamento, ela aparece aqui.",
-      "selectAll": "Selecionar Todas da Página",
       "selectOne": "Selecionar {{student}}",
       "selected_one": "{{count}} selecionada",
       "selected_other": "{{count}} selecionadas",
@@ -3660,7 +3659,7 @@
       },
       "actions": {
         "remind": "Lembrete",
-        "remindFor": "Lembrete de {{student}} por WhatsApp",
+        "menuFor": "Ações de {{student}}",
         "register": "Registrar",
         "registerFor": "Registrar pagamento de {{student}}",
         "renegotiate": "Renegociar",
@@ -4270,6 +4269,10 @@
     "selected_one": "{{count}} selecionado",
     "selected_other": "{{count}} selecionados",
     "viewRow": "Ver",
+    "activeFilters": "Filtros ligados",
+    "removeFilter": "Remover filtro {{name}}",
+    "clearShort": "Limpar",
+    "summaryLabel": "Totais da lista",
     "total_one": "{{count, number}} resultado",
     "total_other": "{{count, number}} resultados"
   },

@@ -7,7 +7,7 @@ import { ListPage } from "@/components/query/ListPage";
 import { type Page, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { useBelowSm } from "@/components/query/useBelowSm";
-import { useQueryParams } from "@/components/query/useQueryParams";
+import { ListSummary } from "@/components/query/ListSummary";
 import { listSearch } from "@/components/query/useListTo";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { usePermissions } from "@/features/permissions/usePermissions";
@@ -15,7 +15,7 @@ import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ChargeRow } from "./types";
 import { ChargeCard, ChargeStudent, MethodCell, ReferenceCell, StatusCell, useReference } from "./ChargeCards";
-import { ChargeTabs, useChargeSections } from "./ChargeFilters";
+import { chargeQuick, useChargeSections } from "./ChargeFilters";
 import { ChargeRowMenu } from "./ChargeRowMenu";
 import { OneOffChargeDialog } from "./OneOffChargeDialog";
 import type { ChargesOutlet } from "./ChargePanelPage";
@@ -27,7 +27,6 @@ const FILTER_KEYS = ["quick", "status", "type", "modalityId", "classId"];
 function Content() {
   const { t } = useTranslation();
   // O painel é a rota-filha /cobrancas/:id; depois de cancelar ou renegociar a lista é recarregada.
-  const { get } = useQueryParams();
   const { search } = useLocation();
   const navigate = useNavigate();
   const narrow = useBelowSm();
@@ -42,19 +41,18 @@ function Content() {
   const fetchPage = useCallback((q: Query) => fetchCharges(q, unitId), [unitId]);
   const reload = () => setVersion((v) => v + 1);
   const open = (id: string) => void navigate({ pathname: `/cobrancas/${id}`, search: listSearch(search) });
-  const quick = get("quick");
   const create = (
-    <Button className={narrow ? "min-h-11 w-full" : "min-h-11"} onClick={() => setCreating(true)} aria-label={t("charges.creation.openLabel")}>
+    <Button className="min-h-11" onClick={() => setCreating(true)} aria-label={t("charges.creation.openLabel")}>
       <Plus aria-hidden="true" />
       {t("charges.creation.open")}
     </Button>
   );
-  const header = () => {
-    if (narrow) return <PageHeader title={t("charges.title")} />;
-    return (
-      <PageHeader
-        title={t("charges.title")}
-        actions={
+  // Os atalhos para as outras telas de Cobranças ficam ao lado do título (não são a ação principal); só na tela larga.
+  const header = () => (
+    <PageHeader
+      title={t("charges.title")}
+      actions={
+        narrow ? undefined : (
           <>
             <Button asChild variant="outline" className="min-h-11">
               <Link to="/cobrancas/recebimentos">
@@ -74,12 +72,11 @@ function Content() {
                 {t("charges.seeOverdue")}
               </Link>
             </Button>
-            {canCreate && create}
           </>
-        }
-      />
-    );
-  };
+        )
+      }
+    />
+  );
   const columns: Column<ChargeRow>[] = [
     { key: "student", label: t("charges.columns.student"), sortable: true, render: (r) => <ChargeStudent row={r} /> },
     { key: "reference", label: t("charges.columns.reference"), render: (r) => <ReferenceCell row={r} onOpen={open} /> },
@@ -95,34 +92,19 @@ function Content() {
       render: (r) => <ChargeRowMenu row={r} label={t("charges.menu.label", { student: r.student.name, reference: reference(r) })} onOpen={() => open(r.id)} onDone={reload} />,
     },
   ];
-  // Totais (RNF-51, RF-COB-01, D2 da issue 652): "N de T cobranças" sob as duas primeiras colunas, o total sob Valor, o Em aberto sob Situação e o Pago
-  // sob Meio, alinhados às colunas (a última linha, fixa embaixo; somam o que está filtrado, não só a página). No celular, só na aba Em atraso.
-  const totals = (page: Page<ChargeRow>) => {
+  // Totais acima da tabela (R5, RF-COB-01): somam o filtro inteiro (`counts`), não só a página, e não saem da vista ao trocar de página.
+  const summary = (page: Page<ChargeRow>) => {
     const c = page.counts;
     return (
-      <>
-        <td colSpan={2} className="px-3">
-          {t("charges.footer", { count: page.rows.length, total: c?.totalCount ?? page.total })}
-        </td>
-        <td className="px-3 text-right tabular-nums">{formatCurrency(c?.totalCents ?? 0)}</td>
-        <td />
-        <td className="px-3 text-right tabular-nums">{t("charges.footerOpen", { amount: formatCurrency(c?.openCents ?? 0) })}</td>
-        <td className="px-3 text-right tabular-nums">{t("charges.footerPaid", { amount: formatCurrency(c?.paidCents ?? 0) })}</td>
-        <td colSpan={2} />
-      </>
+      <ListSummary
+        items={[
+          { label: t("charges.totals.count"), value: String(c?.totalCount ?? page.total) },
+          { label: t("charges.totals.filter"), value: formatCurrency(c?.totalCents ?? 0) },
+          { label: t("charges.totals.open"), value: formatCurrency(c?.openCents ?? 0) },
+          { label: t("charges.totals.paid"), value: formatCurrency(c?.paidCents ?? 0) },
+        ]}
+      />
     );
-  };
-  const footer = (page: Page<ChargeRow>) => {
-    const c = page.counts;
-    const sum = formatCurrency(c?.totalCents ?? 0);
-    if (narrow)
-      return quick === "OVERDUE" ? (
-        <p className="flex items-center justify-between rounded-md border bg-card px-4 py-3 text-sm font-medium">
-          <span>{t("charges.footerLate", { count: c?.totalCount ?? page.total })}</span>
-          <span className="tabular-nums">{sum}</span>
-        </p>
-      ) : null;
-    return null;
   };
   return (
     <div className="flex flex-col gap-4">
@@ -143,11 +125,10 @@ function Content() {
         filterKeys={FILTER_KEYS}
         sections={sections}
         period
-        tabs={(p) => <ChargeTabs get={p.get} set={p.set} counts={p.counts} />}
-        totals={totals}
-        footer={footer}
+        quick={(p) => chargeQuick(t, p)}
+        summary={summary}
+        primaryAction={canCreate ? create : undefined}
       />
-      {canCreate && narrow && create}
       <Outlet context={{ reload } satisfies ChargesOutlet} />
       {creating && <OneOffChargeDialog onClose={() => setCreating(false)} onDone={reload} />}
     </div>

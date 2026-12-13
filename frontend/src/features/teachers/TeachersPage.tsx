@@ -14,7 +14,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
-import { TeacherTabs, useTeacherSections } from "./TeacherFilters";
+import { teacherQuick, useTeacherSections } from "./TeacherFilters";
 import { fetchTeachers, type Teacher } from "./useTeachers";
 import { PageHeader } from "@/components/ui/page-header";
 import { hrefOf } from "@/routes";
@@ -121,20 +121,14 @@ function Content() {
   const sections = useTeacherSections(allUnits);
   const { permissions } = usePermissions();
   const canWrite = !!permissions && permissions.TEACHERS !== "NONE";
-  const header = () => (
-    <PageHeader
-      title={t("teachers.title")}
-      actions={
-        canWrite && (
-          <Button asChild className="min-h-11">
-            <Link to={hrefOf("teacherNew") + search} aria-label={t("teachers.form.newButtonLabel")}>
-              <Plus aria-hidden="true" />
-              {t("teachers.form.newButton")}
-            </Link>
-          </Button>
-        )
-      }
-    />
+  const header = () => <PageHeader title={t("teachers.title")} />;
+  const newTeacher = (
+    <Button asChild className="min-h-11">
+      <Link to={hrefOf("teacherNew") + search} aria-label={t("teachers.form.newButtonLabel")}>
+        <Plus aria-hidden="true" />
+        {t("teachers.form.newButton")}
+      </Link>
+    </Button>
   );
   return (
     <div className="flex flex-col gap-4">
@@ -150,7 +144,8 @@ function Content() {
         rowKey={(r) => r.id}
         filterKeys={["modalityId", "unitId", "status"]}
         sections={sections}
-        tabs={(p) => <TeacherTabs get={p.get} set={p.set} counts={p.counts} />}
+        quick={(p) => teacherQuick(t, p)}
+        primaryAction={canWrite ? newTeacher : undefined}
       />
     </div>
   );

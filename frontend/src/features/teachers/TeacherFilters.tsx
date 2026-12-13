@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import type { FilterSection } from "@/components/query/FilterMenu";
-import { QuickFilters } from "@/components/ui/quick-filters";
+import type { TFunction } from "i18next";
+import type { FilterSection, QuickFilter } from "@/components/query/FilterMenu";
 import { ALL_STATUS, useTeacherFilterOptions } from "./useTeachers";
 
 // Filtros de Pessoas › Professores (RF-PRO-01, RNF-51): modalidade e unidade aceitam vários valores; a situação são as abas (a tela abre em Ativos);
@@ -14,18 +14,17 @@ export function useTeacherSections(showUnit: boolean): FilterSection[] {
   ];
 }
 
-export function TeacherTabs({ get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }) {
-  const { t } = useTranslation();
-  return (
-    <QuickFilters
-      className="order-first w-full"
-      value={get("status")}
-      onChange={(k) => set("status", k)}
-      options={[
-        { key: "ACTIVE", label: t("teachers.filters.statusActive"), count: counts?.active },
-        { key: "INACTIVE", label: t("teachers.filters.statusInactive") },
-        { key: ALL_STATUS, label: t("teachers.filters.statusAll") },
-      ]}
-    />
-  );
+export function teacherQuick(t: TFunction, { get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }): QuickFilter {
+  return {
+    label: t("teachers.filters.status"),
+    value: get("status"),
+    defaultId: "ACTIVE",
+    options: [
+      { id: "ACTIVE", name: t("teachers.filters.statusActive"), count: counts?.active },
+      { id: "INACTIVE", name: t("teachers.filters.statusInactive") },
+      { id: ALL_STATUS, name: t("teachers.filters.statusAll") },
+    ],
+    onChange: (id) => set("status", id),
+    onClear: () => set("status", "ACTIVE"),
+  };
 }

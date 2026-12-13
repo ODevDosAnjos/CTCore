@@ -24,6 +24,19 @@ describe("DataTable (CA11)", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
+  it("R8: align põe cabeçalho e célula à direita, no centro ou à esquerda", () => {
+    const cols = [
+      { key: "name", label: "Nome", render: (r: Row) => r.name },
+      { key: "n", label: "Alunos", align: "center" as const, render: () => "3" },
+      { key: "total", label: "Valor", align: "end" as const, render: (r: Row) => r.total },
+    ];
+    render(<DataTable columns={cols} rows={rows} rowKey={(r) => r.id} order="name" onOrder={() => {}} />);
+    expect(screen.getByRole("columnheader", { name: "Alunos" })).toHaveClass("text-center");
+    expect(screen.getAllByRole("cell", { name: "3" })[0]).toHaveClass("text-center");
+    expect(screen.getByRole("columnheader", { name: "Valor" })).toHaveClass("text-right");
+    expect(screen.getByRole("columnheader", { name: "Nome" })).not.toHaveClass("text-right", "text-center");
+  });
+
   it("seleção: marcar linha e marcar todas entregam as chaves", async () => {
     const u = userEvent.setup();
     const onSel = vi.fn();

@@ -15,7 +15,9 @@ import { UserMenu } from "@/components/layout/UserMenu";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { DataTable } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
+import { FilterChips } from "@/components/query/FilterChips";
 import { FilterMenu, csv } from "@/components/query/FilterMenu";
+import { ListSummary } from "@/components/query/ListSummary";
 import { ListFooter } from "@/components/query/ListFooter";
 import { PeriodFilter } from "@/components/query/PeriodFilter";
 import { RowMenu } from "@/components/query/RowMenu";
@@ -246,18 +248,38 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         />
       </Section>
       <Section heading="h2" title={`Modelo de Lista (${theme})`}>
+        {/* Barra numa linha só: busca à esquerda; Filtros (com o filtro rápido dentro) e a ação principal à direita; etiquetas e totais abaixo. */}
         <div className="flex flex-wrap items-center gap-2">
-          <SearchBox className="min-w-48 flex-1" aria-label={`Busca da lista ${theme}`} placeholder="Nome, CPF, e-mail ou telefone" value={search} onChange={setSearch} />
-          <FilterMenu
-            sections={[{ key: "modalityId", label: "Modalidade", options: [{ id: "bjj", name: "Jiu-Jitsu" }, { id: "judo", name: "Judô" }] }]}
-            get={() => multi}
-            set={(_k, v) => setMulti(v)}
-            clear={() => { setMulti(""); setPeriod(["", ""]); }}
-            extraActive={period[0] ? 1 : 0}
-            extra={<PeriodFilter from={period[0]} to={period[1]} onChange={(a, b) => setPeriod([a, b])} />}
-          />
+          <SearchBox className="w-full sm:w-80" aria-label={`Busca da lista ${theme}`} placeholder="Nome, CPF, e-mail ou telefone" value={search} onChange={setSearch} />
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:ml-auto sm:w-auto">
+            <FilterMenu
+              sections={[{ key: "modalityId", label: "Modalidade", options: [{ id: "bjj", name: "Jiu-Jitsu", count: 12 }, { id: "judo", name: "Judô", count: 8 }] }]}
+              quick={{
+                label: "Situação do aluno",
+                value: filter === "late" ? "late" : "",
+                defaultId: "",
+                options: [{ id: "", name: "Todos", count: 2 }, { id: "late", name: "Em atraso", count: 1 }],
+                onChange: (id) => setFilter(id || "all"),
+                onClear: () => setFilter("all"),
+              }}
+              get={() => multi}
+              set={(_k, v) => setMulti(v)}
+              clear={() => { setMulti(""); setPeriod(["", ""]); }}
+              extraActive={period[0] ? 1 : 0}
+              extra={<PeriodFilter from={period[0]} to={period[1]} onChange={(a, b) => setPeriod([a, b])} />}
+            />
+            <Button className="h-10 min-h-10">Nova matrícula</Button>
+          </div>
           <span className="sr-only">{csv(multi).length}</span>
         </div>
+        <FilterChips
+          chips={[
+            { id: "q", text: "Situação do aluno: Em atraso", onRemove: noop },
+            { id: "m", text: "Modalidade: Judô", onRemove: noop },
+          ]}
+          onClear={noop}
+        />
+        <ListSummary items={[{ label: "Total do filtro", value: "R$ 1.200,00" }, { label: "Em aberto", value: "R$ 800,00" }, { label: "Pago", value: "R$ 400,00" }]} />
         <div className="overflow-hidden rounded-card border bg-card">
           <DataTable
             list

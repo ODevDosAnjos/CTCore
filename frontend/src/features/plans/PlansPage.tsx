@@ -8,7 +8,6 @@ import { ListPage } from "@/components/query/ListPage";
 import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
-import { useBelowSm } from "@/components/query/useBelowSm";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -27,7 +26,6 @@ import { fetchPlans, usePlanOptions, type PlanRow } from "./usePlans";
 function Content() {
   const { t } = useTranslation();
   const toast = useToast();
-  const narrow = useBelowSm();
   const navigate = useNavigate();
   const { search } = useLocation();
   const scope = useUnitScope();
@@ -45,9 +43,9 @@ function Content() {
   const fetchPage = useCallback((q: Query) => fetchPlans(q, unitId ?? undefined), [unitId]);
   const open = (p: PlanRow) => (p.status === "INACTIVE" ? void navigate({ pathname: `/planos/${p.id}`, search: listSearch(search) }) : setEditing(p));
   const frequency = (p: PlanRow) => (p.weeklyFrequency === null ? t("plans.table.free") : t("plans.table.perWeek", { count: p.weeklyFrequency }));
-  const newButton = (full = false) =>
+  const newButton = () =>
     canManage && (
-      <Button className={full ? "min-h-11 w-full" : "min-h-11"} onClick={() => setEditing("new")} aria-label={t("plans.newButtonLabel")}>
+      <Button className="min-h-11" onClick={() => setEditing("new")} aria-label={t("plans.newButtonLabel")}>
         <Plus aria-hidden="true" />
         {t("plans.newButton")}
       </Button>
@@ -68,7 +66,7 @@ function Content() {
     { key: "ageRange", label: t("plans.table.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("plans.table.noAgeRange") },
     { key: "value", label: t("plans.table.columns.value"), numeric: true, render: (r) => formatMoney(r.valueCents) },
     { key: "frequency", label: t("plans.table.columns.frequency"), render: frequency },
-    { key: "students", label: t("plans.table.columns.students"), numeric: true, render: (r) => r.studentsUsing },
+    { key: "students", label: t("plans.table.columns.students"), align: "center", render: (r) => r.studentsUsing },
     ...(crossUnit
       ? [
           {
@@ -119,7 +117,8 @@ function Content() {
       <ListPage
         cacheKey="plans"
         key={version}
-        header={() => <PageHeader title={t("plans.title")} actions={!narrow && newButton()} />}
+        header={() => <PageHeader title={t("plans.title")} />}
+        primaryAction={newButton()}
         search={false}
         columns={columns}
         cards={card}
@@ -133,7 +132,6 @@ function Content() {
         sections={sections}
         texts={{ emptyTitle: t("plans.table.emptyTitle"), emptyText: t("plans.table.emptyText") }}
       />
-      {narrow && newButton(true)}
       <PlanFormDialog
         open={editing !== null}
         plan={editing && editing !== "new" ? editing : undefined}

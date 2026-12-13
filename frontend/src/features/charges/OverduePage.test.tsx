@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { rowAction } from "@/test/filters";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -159,13 +160,16 @@ describe("OverduePage (RF-COB-06)", () => {
     );
     await ready();
     await screen.findAllByText("Ana Souza");
-    expect(within(tableRow("Gabriel Rocha")).queryByRole("button", { name: /Registrar/ })).toBeNull();
-    expect(within(tableRow("Ana Souza")).queryByRole("button", { name: /Renegociar/ })).toBeNull();
-    await user.click(within(tableRow("Ana Souza")).getByRole("button", { name: "Registrar pagamento de Ana Souza" }));
+    await user.click(within(tableRow("Gabriel Rocha")).getByRole("button", { name: "Ações de Gabriel Rocha" }));
+    expect(screen.queryByRole("menuitem", { name: /^Registrar/ })).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.click(within(tableRow("Ana Souza")).getByRole("button", { name: "Ações de Ana Souza" }));
+    expect(screen.queryByRole("menuitem", { name: /^Renegociar/ })).toBeNull();
+    await user.click(screen.getByRole("menuitem", { name: /^Registrar/ }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await user.click(within(tableRow("Gabriel Rocha")).getByRole("button", { name: "Renegociar cobrança de Gabriel Rocha" }));
+    await rowAction(user, tableRow("Gabriel Rocha"), "Ações de Gabriel Rocha", /^Renegociar/);
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
@@ -175,7 +179,7 @@ describe("OverduePage (RF-COB-06)", () => {
     await ready();
     await screen.findAllByText("Ana Souza");
     const panel = screen.getByRole("region", { name: "Mensagem Pronta do Lembrete" });
-    await user.click(within(tableRow("João Pereira")).getByRole("button", { name: /Registrar pagamento de João Pereira/ }));
+    await user.click(within(tableRow("João Pereira")).getByRole("button", { name: /^Registrar/ }));
     await user.click(await screen.findByRole("dialog"));
     expect(within(panel).getByText(/Carla Souza/)).toBeInTheDocument();
     expect(within(panel).queryByText(/João Pereira/)).toBeNull();
@@ -186,12 +190,11 @@ describe("OverduePage (RF-COB-06)", () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
-    const send = screen.getByRole("button", { name: "Enviar Lembrete" });
-    expect(send).toBeDisabled();
-    const table = screen.getAllByRole("table")[0];
-    await user.click(within(table).getByRole("checkbox", { name: "Selecionar Ana Souza" }));
-    await user.click(within(table).getByRole("checkbox", { name: "Selecionar João Pereira" }));
+    expect(screen.queryByRole("button", { name: "Enviar Lembrete" })).toBeNull();
+    await user.click(within(tableRow("Ana Souza")).getByRole("checkbox"));
+    await user.click(within(tableRow("João Pereira")).getByRole("checkbox"));
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
+    const send = screen.getByRole("button", { name: "Enviar Lembrete" });
     const before = calls.length;
     await user.click(send);
     const dialog = await screen.findByRole("dialog", { name: "Enviar Lembrete" });
@@ -203,7 +206,7 @@ describe("OverduePage (RF-COB-06)", () => {
     expect(posts).toEqual([{ chargeIds: ["c1", "c2"] }]);
     await user.click(within(dialog).getAllByRole("button", { name: "Fechar" })[0]);
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
-    await waitFor(() => expect(screen.getByText("0 selecionada")).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/selecionadas?$/)).toBeNull());
   });
 
   it("CA26: selecionar todas da página marca só as linhas da página e desmarca no segundo clique", async () => {
@@ -211,15 +214,15 @@ describe("OverduePage (RF-COB-06)", () => {
     setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : two, page: Number(p.get("page")), size: 25, total: 30 }));
     await ready();
     await screen.findAllByText("Ana Souza");
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas as Linhas" }));
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Próxima Página" }));
     await screen.findAllByText("Zeca Lima");
-    expect(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Selecionar Todas as Linhas" })).not.toBeChecked();
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas as Linhas" }));
     expect(screen.getByText("3 selecionadas")).toBeInTheDocument();
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas as Linhas" }));
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
   });
 
@@ -229,29 +232,34 @@ describe("OverduePage (RF-COB-06)", () => {
     setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : many, page: Number(p.get("page")), size: 100, total: 101 }), true, "/cobrancas/atrasados?tamanho=100");
     await ready();
     await screen.findAllByText("Aluno 0");
-    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas da Página" }));
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas as Linhas" }));
     expect(screen.getByRole("button", { name: "Enviar Lembrete" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Próxima Página" }));
     await screen.findAllByText("Zeca Lima");
-    await user.click(screen.getAllByRole("checkbox", { name: "Selecionar Zeca Lima" })[0]);
+    await user.click(within(tableRow("Zeca Lima")).getByRole("checkbox"));
     expect(screen.getByRole("alert")).toHaveTextContent("no máximo 100");
     expect(screen.getByRole("button", { name: "Enviar Lembrete" })).toBeDisabled();
   });
 
-  it("CA27: o WhatsApp abre wa.me com a mensagem pronta; sem telefone ou com o WhatsApp desligado o botão não aparece", async () => {
+  it("CA27: o Lembrete do menu da linha abre wa.me com a mensagem pronta; sem telefone ou com o WhatsApp desligado o item não aparece", async () => {
     const { unmount } = setup();
     await ready();
     await screen.findAllByText("Ana Souza");
-    const links = within(tableRow("Ana Souza")).getAllByRole("link", { name: "Lembrete de Ana Souza por WhatsApp" });
-    const url = new URL(links[0].getAttribute("href")!);
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    await rowAction(userEvent.setup(), tableRow("Ana Souza"), "Ações de Ana Souza", /^Lembrete/);
+    const url = new URL(open.mock.calls[0][0] as string);
     expect(url.origin + url.pathname).toBe("https://wa.me/5521900000011");
     const text = url.searchParams.get("text")!;
     for (const part of ["Carla Souza", "Centro", "Ana Souza", "120,00", "05/03/2026"]) expect(text).toContain(part);
-    expect(within(tableRow("João Pereira")).queryByRole("link", { name: /por WhatsApp/ })).toBeNull();
+    // sem telefone só sobra Registrar: vira botão direto, sem menu nem Lembrete
+    expect(within(tableRow("João Pereira")).queryByRole("button", { name: /^Ações de/ })).toBeNull();
+    expect(within(tableRow("João Pereira")).getByRole("button", { name: /^Registrar/ })).toBeInTheDocument();
     unmount();
     setup(undefined, false);
     await screen.findAllByText("Ana Souza");
-    expect(screen.queryByRole("link", { name: /por WhatsApp/ })).toBeNull();
+    expect(within(tableRow("Ana Souza")).queryByRole("button", { name: /^Ações de/ })).toBeNull();
+    expect(within(tableRow("Ana Souza")).getByRole("button", { name: /^Registrar/ })).toBeInTheDocument();
+    open.mockRestore();
   });
 
   it("CA29: erro com tentar de novo e depois lista vazia", async () => {
@@ -281,7 +289,7 @@ describe("OverduePage (RF-COB-06)", () => {
       expect(cards).toHaveLength(2);
       expect(container.querySelector("table")).toBeNull();
       expect(within(cards[0]).getByText("12 dias")).toBeInTheDocument();
-      expect(within(cards[0]).getByRole("link", { name: "Lembrete de Ana Souza por WhatsApp" })).toBeInTheDocument();
+      expect(within(cards[0]).getByRole("button", { name: "Ações de Ana Souza" })).toBeInTheDocument();
       expect(await axeViolations(container)).toEqual([]);
       unmount();
     }
