@@ -12,6 +12,7 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { useAccountPhoto } from "@/features/account/useAccount";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { useFocusOnRoute } from "@/components/layout/useFocusOnRoute";
+import { useRouteFade } from "@/components/layout/useRouteFade";
 import { OrgMark } from "./OrgMark";
 import { PortalTabs } from "./PortalTabs";
 import { PortalShellContext, useLoadPortalShell } from "./usePortalShell";
@@ -26,6 +27,8 @@ export function PortalShell() {
   const many = useHasManyLinks();
   const main = useRef<HTMLElement>(null);
   useFocusOnRoute(main);
+  const fade = useRef<HTMLDivElement>(null);
+  useRouteFade(fade);
   const session = state.status === "ready" ? state.session : undefined;
   const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
   const data = shell.data;
@@ -70,7 +73,9 @@ export function PortalShell() {
         </p>
       )}
       <main id="conteudo" ref={main} tabIndex={-1} className="mx-auto w-full max-w-280 flex-1 px-4 pb-20 pt-6 focus:outline-none md:pb-6">
-        {shell.status === "loading" ? <LoadingState /> : shell.status === "forbidden" ? <ForbiddenState /> : shell.status === "error" ? <ErrorState onRetry={shell.retry} /> : <Outlet />}
+        <div ref={fade} data-route-fade>
+          {shell.status === "loading" ? <LoadingState /> : shell.status === "forbidden" ? <ForbiddenState /> : shell.status === "error" ? <ErrorState onRetry={shell.retry} /> : <Outlet />}
+        </div>
       </main>
       <PortalTabs reduced={reduced} count={count} variant="bottom" role={role} />
       {out.failed && <LogoutError onRetry={out.logout} />}

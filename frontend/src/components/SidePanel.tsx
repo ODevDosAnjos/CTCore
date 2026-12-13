@@ -11,6 +11,7 @@ export function SidePanel({
   return (
     <Modal
       {...props}
+      slide="right"
       className="inset-y-0 left-0 right-0 top-0 h-full max-h-full w-full max-w-none translate-x-0 translate-y-0 rounded-none md:left-auto md:w-[min(680px,100%)] md:border-l"
     >
       {tabs ? <Tabs tabs={tabs} label={props.title} /> : children}

@@ -56,7 +56,7 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
   const visible = base.filter((x) => x !== "guardians" || data?.minor);
   const [urlTab, setUrlTab] = useTabParam(visible.map((x) => TAB_URL[x]), TAB_URL.summary);
   let state: ReactNode = null;
-  if (status === "loading" || permStatus === "loading") state = <LoadingState />;
+  if (status === "loading" || permStatus === "loading") state = <LoadingState shape="record" />;
   else if (status === "forbidden") state = <ForbiddenState />;
   else if (status === "notFound") state = <EmptyState title={t("students.record.notFound")} text={t("students.record.notFoundText")} />;
   else if (status === "error" || !data) state = <ErrorState onRetry={reload} />;

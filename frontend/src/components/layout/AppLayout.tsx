@@ -6,6 +6,7 @@ import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import type { TrailPart } from "./screenTrail";
 import { useFocusOnRoute } from "./useFocusOnRoute";
+import { useRouteFade } from "./useRouteFade";
 import { useSidebarCollapsed } from "./useSidebarCollapsed";
 
 export type NavItem = { id: string; label: string; href: string; icon?: string };
@@ -57,6 +58,8 @@ export function AppLayout({
   const [collapsed, toggle] = useSidebarCollapsed();
   const main = useRef<HTMLElement>(null);
   useFocusOnRoute(main);
+  const fade = useRef<HTMLDivElement>(null);
+  useRouteFade(fade);
   const side = { groups, activeId, org, roleLabel, badges, onLogout, switchLink };
   return (
     <div className="min-h-screen md:flex">
@@ -77,7 +80,9 @@ export function AppLayout({
         <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} bell={bell} userMenu={userMenu} trail={trail} list={list} />
         {banners}
         <main id="conteudo" ref={main} tabIndex={-1} className="px-4 py-6 pb-20 focus:outline-none md:pb-6">
-          {children}
+          <div ref={fade} data-route-fade>
+            {children}
+          </div>
         </main>
         <MobileTabs tabs={tabs} {...side} activeId={mobileActiveId} unitSlot={unit?.("mobile")} />
       </div>

@@ -13,3 +13,15 @@ describe("transições", () => {
     for (const d of duracoes) expect(d >= 150 && d <= 250).toBe(true);
   });
 });
+
+describe("deslize (CA6)", () => {
+  const ler = (a: string) => readFileSync(join(__dirname, a), "utf8");
+  it("janela entra com zoom e deslize curto e sai igual", () => {
+    expect(ler("Modal.tsx")).toMatch(/zoom-in-95[^"]*slide-in-from-bottom-2[^"]*zoom-out-95[^"]*slide-out-to-bottom-2/);
+  });
+  it("gaveta e painel lateral entram e saem pela direita", () => {
+    expect(ler("ui/drawer.tsx")).toMatch(/slide-in-from-right[^"]*slide-out-to-right/);
+    expect(ler("Modal.tsx")).toMatch(/slide-in-from-right[^"]*slide-out-to-right/);
+    expect(ler("SidePanel.tsx")).toContain('slide="right"');
+  });
+});

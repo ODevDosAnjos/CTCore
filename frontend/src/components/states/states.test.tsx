@@ -102,3 +102,14 @@ describe("estados no visual do canvas (#464)", () => {
     expect(screen.getByRole("button", { name: /^Voltar para o Login$/i })).toBeInTheDocument();
   });
 });
+
+describe("esqueleto por modelo (CA3)", () => {
+  it.each(["list", "record", "form"] as const)("shape %s tem os blocos do modelo, role=status e frase só para leitor de tela", (shape) => {
+    const { container } = render(<LoadingState shape={shape} />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Carregando…");
+    expect(screen.getByText("Carregando…")).toHaveClass("sr-only");
+    expect(container.querySelector(`[data-skeleton="${shape}"]`)).not.toBeNull();
+    expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(3);
+  });
+});

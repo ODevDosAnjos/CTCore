@@ -3,14 +3,27 @@ import { Ban, Inbox, Lock, RefreshCw, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FormSkeleton, ListSkeleton, RecordSkeleton } from "./ModelSkeletons";
 import { StateCard } from "./StateCard";
 
 // Estados de tela (RNF-25). Textos padrão vêm de pt-BR.json; cada tela pode passar os seus, já traduzidos (D7).
 // `variant="card"` é o visual do canvas (opt-in): sem ele vale o de sempre, até cada tela migrar.
 type Card = { variant?: "card" };
 
-export function LoadingState({ text, variant }: { text?: string } & Card) {
+const SHAPES = { list: ListSkeleton, record: RecordSkeleton, form: FormSkeleton };
+
+/** `shape`: esqueleto no formato do modelo de tela (lista, ficha ou formulário); sem ele vale o genérico. */
+export function LoadingState({ text, variant, shape }: { text?: string; shape?: keyof typeof SHAPES } & Card) {
   const { t } = useTranslation();
+  if (shape) {
+    const Shape = SHAPES[shape];
+    return (
+      <div role="status" className="py-4">
+        <span className="sr-only">{text ?? t("states.loading")}</span>
+        <Shape />
+      </div>
+    );
+  }
   if (variant === "card")
     return (
       <StateCard role="status">

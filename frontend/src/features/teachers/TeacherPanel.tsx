@@ -257,7 +257,7 @@ function Content() {
   const list = useListTo("/professores");
   // RNF-59: ficha em tela; "Professores" na trilha volta à lista com a consulta; o nome entra depois do GET.
   useScreenTrail({ list, parts: [{ label: api.teacher?.name ?? t("teachers.panel.eyebrow") }] });
-  if (api.status === "loading") return <LoadingState />;
+  if (api.status === "loading") return <LoadingState shape="record" />;
   if (api.status === "forbidden") return <ForbiddenState />;
   if (api.status === "notFound") return <EmptyState title={t("teachers.panel.notFoundTitle")} text={t("teachers.panel.notFoundText")} />;
   if (!api.teacher) return <ErrorState onRetry={api.retry} />;
