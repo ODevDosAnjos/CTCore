@@ -116,7 +116,7 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     await user.click(within(dialog).getByRole("button", { name: /^Desligar$/i }));
     const confirm = await screen.findByRole("dialog", { name: /^Desligar Responsável$/i });
     await pickReason(user, within(confirm), "OTHER", "saiu da família");
-    await user.click(within(confirm).getByRole("button", { name: /^Desligar$/i }));
+    await user.click(within(confirm).getByRole("button", { name: /^Sim, desligar$/i }));
     expect(await screen.findByText(/Menor de 18 anos precisa de um responsável/i)).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^Responsáveis$/i })).toBeInTheDocument();
     expect(screen.getByTestId("where").textContent).toBe("/alunos/s1");
@@ -150,9 +150,9 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     expect(within(confirm).getByText("Marta Souza · responsável financeiro")).toBeInTheDocument();
     expect(within(confirm).getByText(/Paulo Souza passa a ser o responsável financeiro/i)).toBeInTheDocument();
     expect(within(confirm).getByText(/^Ana não fica sem responsável\.$/i)).toBeInTheDocument();
-    expect(within(confirm).getByRole("button", { name: /^Desligar$/i })).toBeDisabled();
+    expect(within(confirm).getByRole("button", { name: /^Sim, desligar$/i })).toBeDisabled();
     await pickReason(user, within(confirm), "OTHER", "mudou de cidade");
-    await user.click(within(confirm).getByRole("button", { name: /^Desligar$/i }));
+    await user.click(within(confirm).getByRole("button", { name: /^Sim, desligar$/i }));
     expect(await screen.findByText("Marta Souza foi desligado.")).toBeInTheDocument();
     expect(sent).toEqual({ reason: "OTHER", reasonText: "mudou de cidade" });
     await waitFor(() => expect(screen.queryByText("Marta Souza", { selector: "span" })).toBeNull());

@@ -51,12 +51,12 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
     onDone.mockClear();
   });
 
-  it("CA1: troca de turma abre a janela com a turma pedida escolhida; Desistir só fecha", async () => {
+  it("CA1: troca de turma abre a janela com a turma pedida escolhida; Não só fecha", async () => {
     show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
     const dialog = await screen.findByRole("dialog", { name: "Trocar Turma" });
     expect(await within(dialog).findByLabelText("Nova Turma Principal")).toHaveValue("k3");
     expect(within(dialog).getByText(/· pedido do portal de 07\/10$/)).toBeInTheDocument();
-    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Desistir" }));
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Não" }));
     expect(onClose).toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();
   });
@@ -66,7 +66,7 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
     show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
     const dialog = await screen.findByRole("dialog", { name: "Trocar Turma" });
     await within(dialog).findByLabelText("Nova Turma Principal");
-    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Confirmar Troca" }));
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Sim, trocar de turma" }));
     expect(await screen.findByText("Turma trocada.")).toBeInTheDocument();
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(onClose).toHaveBeenCalled();

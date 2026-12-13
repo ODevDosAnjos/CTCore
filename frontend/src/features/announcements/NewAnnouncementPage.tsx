@@ -360,7 +360,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
           {titleBlock}
           {bodyBlock}
           {channelsBlock}
-          {p && <SummaryBox label={t("announcements.new.summaryLabel")} items={[t("announcements.new.summaryLine", { count: p.recipients, email: p.email })]} />}
+          <SummaryBox label={t("announcements.new.summaryLabel")} items={p ? [t("announcements.new.summaryLine", { count: p.recipients, email: p.email })] : []} />
           {topErrorBlock}
         </div>
         <div className="flex gap-2 border-t border-divider bg-card p-3">

@@ -65,8 +65,12 @@ describe("EditLessonDialog", () => {
     const user = userEvent.setup();
     const { dialog } = open(lessonFixture({ followingEdited: 3, followingCount: 22, followingUntil: "2026-12-03" }));
     await ready();
-    expect(within(dialog).queryByText("Resumo")).toBeNull();
+    // R12 (issue 895): o resumo existe desde a abertura, com a linha de apoio, e o mesmo bloco ganha os itens.
+    const box = within(dialog).getByText("Resumo").parentElement;
+    expect(within(dialog).getByText(/Escolha “Esta e as seguintes”/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("radio", { name: /Esta e as seguintes/i }));
+    expect(within(dialog).getByText("Resumo").parentElement).toBe(box);
+    expect(within(dialog).queryByText(/Escolha “Esta e as seguintes”/)).toBeNull();
     expect(within(dialog).getByText("3 aulas já alteradas à mão serão atingidas.")).toBeInTheDocument();
     expect(within(dialog).getByText("Nelas a data e o horário mudam; as que já têm substituto mantêm o substituto.")).toBeInTheDocument();
     expect(within(dialog).getByText("Data e horário das seguintes ficam como estão.")).toBeInTheDocument();

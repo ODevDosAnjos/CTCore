@@ -891,7 +891,7 @@ describe("UnitSettingsPage: fotos, horário, apresentação e Instagram (issue 6
     expect(await screen.findByText("6 de 6 fotos")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Adicionar Foto$/i })).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Remover foto 2$/i }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Remover Foto$/i }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Sim, remover a foto$/i }));
     expect(await screen.findByText("5 de 6 fotos")).toBeInTheDocument();
     expect(photoCalls).toEqual(["POST", "DELETE unit-a-2"]);
     expect(screen.getByRole("button", { name: /^Adicionar Foto$/i })).toBeInTheDocument();

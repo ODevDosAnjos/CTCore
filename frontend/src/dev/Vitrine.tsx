@@ -369,8 +369,8 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         <Modal open={modal} onOpenChange={setModal} title="Janela" size="sm" footer={<><Button variant="ghost" className="min-h-11" onClick={() => setModal(false)}>Cancelar</Button><Button className="min-h-11" onClick={() => setModal(false)}>Salvar</Button></>}>
           <p>Conteúdo</p>
         </Modal>
-        <ConfirmDialog open={confirm} onOpenChange={setConfirm} tone="danger" size="sm" subtitle="Ação sensível" title="Desativar" summary="Vai desativar." summaryItems={["Encerra matrículas"]} typedText="DESATIVAR" onConfirm={noop} />
-        <Drawer open={drawer} onOpenChange={setDrawer} title="Gaveta" eyebrow="Turma" footer={<Button className="min-h-11" onClick={() => setDrawer(false)}>Fechar gaveta</Button>}>
+        <ConfirmDialog open={confirm} onOpenChange={setConfirm} tone="danger" size="sm" subtitle="Ação sensível" title="Desativar" summary="Vai desativar." summaryItems={["Encerra matrículas"]} typedText="DESATIVAR" confirmLabel="Sim, desativar" onConfirm={noop} />
+        <Drawer open={drawer} onOpenChange={setDrawer} title="Gaveta" eyebrow="Turma" action={{ label: "Registrar pagamento", onClick: () => setDrawer(false) }} moreActions={[{ key: "a", label: "Enviar lembrete", onSelect: noop }, { key: "b", label: "Renegociar", onSelect: noop }, { key: "c", label: "Cancelar cobrança", onSelect: noop, danger: true }]}>
           <p>Conteúdo</p>
         </Drawer>
         <SidePanel open={panel} onOpenChange={setPanel} title="Ficha" tabs={[{ id: "a", label: "Dados", content: <p>Dados</p> }]} />

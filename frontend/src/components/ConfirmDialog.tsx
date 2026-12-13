@@ -43,11 +43,12 @@ export function ConfirmDialog({
   /** RNF-47: o motivo vem da lista deste contexto (com "Outro"); `onConfirm` recebe o código e, no "Outro", o texto. */
   reasonContext?: ReasonContext;
   typedText?: string;
-  confirmLabel?: string;
+  /** O verbo da ação, escrito como "Sim, <verbo>" (R13); não há "Confirmar" genérico. */
+  confirmLabel: string;
   /** Rótulo completo para leitor de tela quando o botão é curto (C2). */
   confirmAriaLabel?: string;
   onConfirm: (reason: string, reasonText?: string) => void | Promise<void>;
-  /** "danger": ação principal em vermelho e "Cancelar" fantasma (canvas). Sem ele, o visual de sempre. */
+  /** "danger": ação principal em vermelho. "Não" é sempre fantasma (R13). */
   tone?: "danger";
   /** Repassado à Modal (janela do canvas: título em caixa alta e rodapé fixo). */
   size?: "sm" | "md" | "lg";
@@ -106,11 +107,11 @@ export function ConfirmDialog({
       scrim={scrim}
       footer={
         <>
-          <Button variant={tone === "danger" ? "ghost" : "secondary"} onClick={() => handleOpenChange(false)}>
-            {cancelLabel ?? t("common.cancel")}
+          <Button variant="ghost" onClick={() => handleOpenChange(false)}>
+            {cancelLabel ?? t("common.no")}
           </Button>
           <Button variant={tone === "danger" ? "danger" : undefined} loading={busy} disabled={!reasonOk || !typedOk || confirmDisabled} onClick={confirm} aria-label={confirmAriaLabel}>
-            {confirmLabel ?? t("common.confirm")}
+            {confirmLabel}
           </Button>
         </>
       }

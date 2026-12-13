@@ -59,7 +59,7 @@ export function Showcase({ modal = false, panel = false, confirm = false }: { mo
       <SidePanel open={panel} onOpenChange={noop} title="Painel">
         <p>Conteúdo</p>
       </SidePanel>
-      <ConfirmDialog open={confirm} onOpenChange={noop} title="Confirmar" summary="Resumo" reason="required" typedText="DESATIVAR" onConfirm={noop} />
+      <ConfirmDialog open={confirm} onOpenChange={noop} title="Confirmar" summary="Resumo" reason="required" typedText="DESATIVAR" confirmLabel="Sim, desativar" onConfirm={noop} />
     </AppLayout>
   );
 }

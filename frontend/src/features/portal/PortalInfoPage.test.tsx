@@ -288,7 +288,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
     expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
     expect(within(dialog).getByText(/Revogado em \d{2}\/\d{2}\/\d{4}/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Revogar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Sim, revogar" }));
     await waitFor(() => expect(image).toEqual({ granted: false }));
     expect(await within(card("Termos")).findByText("Não Autorizado")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Revogar Uso de Imagem" })).not.toBeInTheDocument();
@@ -309,7 +309,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       const user = userEvent.setup();
       const open = await within(await screen.findByRole("heading", { name: "Termos" }).then(() => card("Termos"))).findByRole("button", { name: "Revogar" });
       await user.click(open);
-      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Não" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       await user.click(open);
       await screen.findByRole("dialog");
@@ -337,7 +337,7 @@ describe("PortalInfoPage (RF-POR-07)", () => {
       setup();
       const user = userEvent.setup();
       await user.click(await screen.findByRole("button", { name: "Revogar" }));
-      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Revogar" }));
+      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Sim, revogar" }));
       expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar. Tente de novo.");
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(calls).toHaveLength(1);

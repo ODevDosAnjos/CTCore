@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { openAllSections } from "./support/filtros";
+import { acaoDaGaveta } from "./support/gaveta";
 import { expect, test } from "./support/msw";
 
 const MENOR = "00000000-0000-0000-0000-000000000702";
@@ -165,7 +166,7 @@ test("Cancelar cobrança a 360 px sem rolagem lateral", async ({ page }) => {
   await matricular(page);
   await open(page, "/cobrancas");
   await page.getByRole("button", { name: /^Abrir cobrança de Aluno Adulto/ }).first().click();
-  await page.getByRole("button", { name: "Cancelar cobrança" }).click();
+  await acaoDaGaveta(page, page.getByRole("dialog"), "Cancelar cobrança");
   const dialog = page.getByRole("dialog", { name: "Cancelar Cobrança" });
   await dialog.getByLabel("Motivo *", { exact: true }).selectOption("OTHER");
   await expect(dialog.getByLabel("Descreva o Motivo")).toBeVisible();

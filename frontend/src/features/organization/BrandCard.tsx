@@ -136,7 +136,7 @@ export function BrandCard({
         onOpenChange={setRemoving}
         title={t("organization.logoRemove")}
         summary={t("organization.logoRemoveSummary")}
-        confirmLabel={t("organization.logoRemove")}
+        confirmLabel={t("organization.logoRemoveYes")}
         onConfirm={async () => {
           try {
             await removeLogo();

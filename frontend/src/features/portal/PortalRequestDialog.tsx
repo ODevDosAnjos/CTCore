@@ -86,6 +86,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
   let body: (errors: Record<string, string>) => ReactNode;
   let ready = !!pick && (own ? !!mod : !!unit);
   let summary: string[] = [];
+  let hasSummary = false;
   if (blocked) {
     ready = false;
     body = () => (
@@ -148,6 +149,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
       </>
     );
   } else if (kind === "NEW_MODALITY") {
+    hasSummary = true;
     summary = ["choose", "confirm", "free"].map((x) => t(`${k}NEW_MODALITY.summary.${x}`));
     body = (e) => (
       <>
@@ -162,6 +164,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
   } else {
     ready = reasonValid(why) && !!mod;
     const others = [...new Set(modalities.filter((m) => m.modalityRowId !== rowId).map((m) => m.modality))];
+    hasSummary = true;
     summary = mod
       ? [
           t(`${k}CLOSURE.summary.now`, { modality: mod.modality, today: formatDate(now) }),
@@ -202,7 +205,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
       {(errors) => (
         <>
           {body(errors)}
-          {summary.length > 0 && (own ? !!mod : true) && <SummaryBox label={t("students.record.enrollment.summaryLabel")} items={summary} />}
+          {hasSummary && <SummaryBox label={t("students.record.enrollment.summaryLabel")} items={summary} />}
         </>
       )}
     </ModalityDialog>

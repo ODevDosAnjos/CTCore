@@ -322,7 +322,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     expect(screen.queryByRole("link", { name: /^Ver Turma$/i })).toBeNull();
     expect(screen.queryByText("Grupo de WhatsApp")).toBeNull();
     expect(screen.queryByText("Alunos da Turma")).toBeNull();
-    expect(screen.getByRole("button", { name: /^Editar aula$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Ações de / })).toBeInTheDocument(); // Editar aula fica no ⋯ (issue 895)
   });
 
   it("CA10: sem turma de visibilidade o painel mostra todas as turmas; editar usa o título e só oferece esta aula", async () => {
@@ -330,7 +330,8 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     setup({ path: "/agenda/aulas/av1" });
     await screen.findByRole("heading", { name: /^Seminário de quedas$/i, level: 2 });
     expect(screen.getByText("Todas as Turmas da Unidade")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^Editar aula$/i }));
+    await user.click(screen.getByRole("button", { name: /^Ações de / }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Editar aula$/i }));
     const dialog = await screen.findByRole("dialog", { name: /^Editar Aula$/i });
     await within(dialog).findByLabelText("Professor da Aula");
     expect(within(dialog).getByText(/Seminário de quedas/)).toBeInTheDocument();

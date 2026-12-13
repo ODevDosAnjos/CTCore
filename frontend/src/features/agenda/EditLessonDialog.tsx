@@ -157,7 +157,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
               <span className="font-medium">{t("agenda.edit.followingEdited", { count: lesson.followingEdited })}</span> {t("agenda.edit.followingEditedNote")}
             </Banner>
           )}
-          {following && <SummaryBox label={t("agenda.edit.summaryLabel")} items={summary} />}
+          <SummaryBox label={t("agenda.edit.summaryLabel")} items={following ? summary : []} emptyText={t("agenda.edit.summaryEmpty")} />
           <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.edit.notify")} description={t("agenda.edit.notifyHelp")} />
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         </form>

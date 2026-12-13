@@ -82,6 +82,16 @@ const drawerBack = async () => {
   return screen.getByRole("dialog");
 };
 
+// R7: a ação visível é o botão do rodapé; as outras ficam no "⋯" "Ações de <cobrança>".
+async function doAction(user: ReturnType<typeof userEvent.setup>, panel: HTMLElement | Promise<HTMLElement>, name: RegExp) {
+  const p = await panel;
+  await waitFor(() => expect(within(p).queryAllByRole("button", { name: /^(Ações de |Registrar|Enviar L|Renegociar|Ver Aluno|Estornar|Cancelar Cobr)/ }).length).toBeGreaterThan(0));
+  const direct = within(p).queryByRole("button", { name });
+  if (direct) return user.click(direct);
+  await user.click(within(p).getByRole("button", { name: /^Ações de / }));
+  await user.click(await screen.findByRole("menuitem", { name }));
+}
+
 async function openPanel(user = userEvent.setup()) {
   await user.click((await screen.findAllByRole("button", { name: /Abrir cobrança de Ana Souza/i }))[0]);
   return screen.findByRole("dialog");
@@ -185,7 +195,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(currentLocation()).toMatchObject({ pathname: "/cobrancas/c1", search: "?status=OVERDUE" });
   });
 
-  it("CA15: abre pela lista, vai para o endereço e mostra os blocos, Cancelar e Renegociar e as duas ações desabilitadas com o motivo", async () => {
+  it("CA15: abre pela lista, vai para o endereço e mostra os blocos, Cancelar e Renegociar; o que o servidor não libera não aparece", async () => {
     setup();
     const panel = await openPanel();
     expect(currentLocation().pathname).toBe("/cobrancas/c1");
@@ -196,36 +206,44 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(panel).queryByText(/a composição não muda/)).toBeNull();
     expect(within(panel).getByText("Nenhum Pagamento Registrado")).toBeInTheDocument();
     expect(within(panel).getByText("Nenhum Lembrete Enviado")).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: /^Cancelar Cobrança$/i })).toBeEnabled();
+    // Renegociar é a primeira ação liberada que não destrói; Cancelar fica por último no "⋯", em vermelho.
     expect(within(panel).getByRole("button", { name: /^Renegociar$/i })).toBeEnabled();
-    for (const [name, why] of [["Registrar Pagamento", /recebem pagamento/], ["Enviar Lembrete", /recebem lembrete/]] as const) {
-      const button = within(panel).getByRole("button", { name });
-      expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(why);
-    }
+    await userEvent.click(within(panel).getByRole("button", { name: /^Ações de / }));
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["Ver Aluno", "Cancelar cobrança"]);
+    expect(items[1]).toHaveClass("text-danger-foreground");
+    expect(within(panel).queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /^Enviar Lembrete$/i })).toBeNull();
+    for (const b of within(panel).getAllByRole("button")) expect(b).toBeEnabled();
     expect(within(panel).queryByRole("button", { name: /^Estornar$/i })).toBeNull();
     expect(within(panel).getByRole("heading", { name: /^Composição$/i })).toBeInTheDocument();
-    expect(within(panel).getByRole("link", { name: /^Ver Aluno$/i })).toHaveAttribute("href", "/alunos/s1");
   });
 
-  it("CA5: a 390 px só Registrar Pagamento fica fixo ao pé; as outras ações seguem no conteúdo, em largura total", async () => {
-    const original = window.matchMedia;
-    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
-    try {
-      setup({ detail: () => HttpResponse.json(detail({ actions: { cancel: true, renegotiate: true, registerPayment: true, sendReminder: true, refund: false } })) });
-      const panel = await openPanel();
-      const pay = await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i });
-      const footer = pay.closest(".border-t") as HTMLElement;
-      expect(within(footer).getAllByRole("button")).toEqual([pay]);
-      const cancel = within(panel).getByRole("button", { name: /^Cancelar Cobrança$/i });
-      expect(footer.contains(cancel)).toBe(false);
-      expect(cancel).toHaveClass("w-full");
-      const back = within(panel).getByRole("button", { name: /^Voltar$/i });
-      await userEvent.click(back);
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    } finally {
-      window.matchMedia = original;
-    }
+  it("CA4/CA5 (#895): pendente tem Registrar Pagamento visível e o ⋯ com lembrete, renegociar, ver aluno e, por último, cancelar; tudo numa linha só", async () => {
+    setup({ detail: () => HttpResponse.json(detail({ actions: { cancel: true, renegotiate: true, registerPayment: true, sendReminder: true, refund: false } })) });
+    const user = userEvent.setup();
+    const panel = await openPanel(user);
+    const pay = await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i });
+    const footer = pay.closest(".border-t") as HTMLElement;
+    expect(footer).toHaveClass("flex-nowrap");
+    expect(within(footer).getAllByRole("button")).toHaveLength(2);
+    expect(within(footer).getAllByRole("button")[0]).toBe(pay);
+    await user.click(within(footer).getByRole("button", { name: /^Ações de / }));
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["Enviar Lembrete", "Renegociar", "Ver Aluno", "Cancelar cobrança"]);
+    expect(items[3]).toHaveClass("text-danger-foreground");
+    await user.click(items[3]);
+    expect(await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i })).toBeInTheDocument();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it("CA4 (#895): paga com estorno liberado: a visível é Ver Aluno, sem Registrar Pagamento e sem botão desabilitado", async () => {
+    setup({ detail: () => HttpResponse.json({ ...paidDetail, actions: { ...paidDetail.actions, refund: true } }) });
+    const panel = await openPanel();
+    expect(await within(panel).findByRole("button", { name: /^Ver Aluno$/i })).toBeEnabled();
+    expect(within(panel).queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
+    await userEvent.click(within(panel).getByRole("button", { name: /^Ações de / }));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Estornar"]);
   });
 
   it("CA1/CA15: cobrança paga mostra pagamento com recibo e não oferece Cancelar nem Renegociar", async () => {
@@ -245,7 +263,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     setup({ detail: () => HttpResponse.json({ ...paidDetail, actions: { ...paidDetail.actions, refund: true } }) });
     const panel = await openPanel();
     const user = userEvent.setup();
-    await user.click(await within(panel).findByRole("button", { name: /^Estornar$/i }));
+    await doAction(user, panel, /^Estornar$/i);
     expect(await screen.findByRole("dialog", { name: "Estornar" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Estornar" })).toBeNull());
@@ -323,7 +341,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     const user = userEvent.setup();
     setup();
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    await doAction(user, panel, /^Cancelar Cobrança$/i);
     const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
     const confirm = within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i });
     expect(confirm).toBeDisabled();
@@ -340,7 +358,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     const user = userEvent.setup();
     setup();
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    await doAction(user, panel, /^Cancelar Cobrança$/i);
     const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
     expect(within(dialog).getByText(/^Cobrança$/i)).toHaveClass("uppercase");
     expect(within(dialog).getByText(/vence \d{2}\/\d{2}\/\d{4}/)).toBeInTheDocument();
@@ -359,7 +377,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     setDevicePrefersDark(dark);
     setup();
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    await doAction(user, panel, /^Cancelar Cobrança$/i);
     await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
     expect(await axeViolations(document.body)).toEqual([]);
   });
@@ -369,7 +387,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     let status = 400;
     setup({ post: () => HttpResponse.json(status === 400 ? { code: "VALIDATION_ERROR", fields: [{ field: "reasonText", message: "de 3 a 200 caracteres" }] } : { code: "CONFLICT", fields: [] }, { status }) });
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+    await doAction(user, panel, /^Cancelar Cobrança$/i);
     const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
     await pickReason(user, within(dialog), "OTHER", "xyz");
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
@@ -396,7 +414,7 @@ describe("ChargePanel (RF-COB-02)", () => {
       expect(await axeViolations(await screen.findByRole("dialog", { name: /^Renegociar$/i }))).toEqual([]);
       expect(screen.getAllByRole("dialog")).toHaveLength(1);
       await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
-      await user.click(await within(await drawerBack()).findByRole("button", { name: /^Cancelar Cobrança$/i }));
+      await doAction(user, await drawerBack(), /^Cancelar Cobrança$/i);
       expect(await axeViolations(await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i }))).toEqual([]);
       unmount();
     }
@@ -434,14 +452,14 @@ describe("ChargePanel (RF-COB-02)", () => {
     await user.click(dialog.getAllByRole("button", { name: /^Fechar$/i })[0]);
     const back = await drawerBack();
     expect(await within(back).findByRole("button", { name: /^Nº 0007$/i })).toBeInTheDocument();
-    expect(within(back).getByRole("button", { name: /^Registrar Pagamento$/i })).toBeDisabled();
+    expect(within(back).queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
   });
 
   it("R1/CA2: data futura não é enviada; 400, 409 e 422 mostram a mensagem e a janela segue aberta", async () => {
     setup({ detail: () => HttpResponse.json(detail({ actions: { ...detail().actions, registerPayment: true } })) });
     const user = userEvent.setup();
     const panel = await openPanel(user);
-    await user.click(await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i }));
+    await doAction(user, panel, /^Registrar Pagamento$/i);
     const dialog = within(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i }));
     fireEvent.change(dialog.getByLabelText("Data do Pagamento"), { target: { value: "2999-01-01" } });
     await user.click(dialog.getByRole("button", { name: /^Registrar Pagamento$/i }));
@@ -460,7 +478,7 @@ describe("ChargePanel (RF-COB-02)", () => {
       const { unmount } = setup({ detail: () => HttpResponse.json(detail({ actions: { ...detail().actions, registerPayment: true } })) });
       const user = userEvent.setup();
       const panel = await openPanel(user);
-      await user.click(await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i }));
+      await doAction(user, panel, /^Registrar Pagamento$/i);
       expect(await axeViolations(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i }))).toEqual([]);
       unmount();
     }
@@ -471,7 +489,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     setup();
     await openPanel(user);
     for (const [button, title] of [["Cancelar Cobrança", "Cancelar Cobrança"], ["Renegociar", "Renegociar"]] as const) {
-      await user.click(await within(await drawerBack()).findByRole("button", { name: new RegExp(`^${button}$`, "i") }));
+      await doAction(user, drawerBack(), new RegExp(`^${button}$`, "i"));
       const dialog = await screen.findByRole("dialog", { name: title });
       expect(screen.getAllByRole("dialog")).toHaveLength(1);
       fireEvent.submit(dialog.querySelector("form")!);
@@ -503,7 +521,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     });
     const panel = await openPanel(user);
     expect(await within(panel).findByText("Nenhum Lembrete Enviado")).toBeInTheDocument();
-    await user.click(within(panel).getByRole("button", { name: /^Enviar Lembrete$/i }));
+    await doAction(user, panel, /^Enviar Lembrete$/i);
     const dialog = await screen.findByRole("dialog", { name: /^Enviar Lembrete$/i });
     await user.click(within(dialog).getByRole("button", { name: /^Enviar$/i }));
     expect(await within(dialog).findByText("Enviado")).toBeInTheDocument();
@@ -514,11 +532,46 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(back).queryByText("Nenhum Lembrete Enviado")).toBeNull();
   });
 
-  it("CA28: o histórico mostra o motivo de quem não recebeu e o botão não habilita em cobrança paga", async () => {
+  it("CA8 (#895): o resumo da cobrança fica na tela quando os dados recarregam e o valor novo entra no mesmo bloco", async () => {
+    const user = userEvent.setup();
+    const reload = gate();
+    let hold = false;
+    let held = 0;
+    const first = detail({ actions: { ...detail().actions, sendReminder: true } });
+    setup({
+      detail: async () => {
+        if (hold) {
+          held++;
+          await reload.opened;
+        }
+        return HttpResponse.json(hold ? { ...first, composition: { ...first.composition, amountCents: 15000 } } : first);
+      },
+    });
+    const panel = await openPanel(user);
+    const table = await within(panel).findByRole("table", { name: "Composição" });
+    expect(within(table).getAllByText("R$ 120,00")).not.toHaveLength(0);
+    await doAction(user, panel, /^Enviar Lembrete$/i);
+    const dialog = await screen.findByRole("dialog", { name: /^Enviar Lembrete$/i });
+    await user.click(within(dialog).getByRole("button", { name: /^Enviar$/i }));
+    await within(dialog).findByText("Enviado");
+    hold = true;
+    await user.click(within(dialog).getAllByRole("button", { name: /^Fechar$/i })[0]);
+    const back = await drawerBack();
+    await waitFor(() => expect(held).toBeGreaterThan(0));
+    // recarregando: o bloco segue na tela, sem "Carregando"
+    const again = within(back).getByRole("table", { name: "Composição" });
+    expect(within(again).getAllByText("R$ 120,00")).not.toHaveLength(0);
+    expect(within(back).queryByText(/Carregando/)).toBeNull();
+    reload.release();
+    await waitFor(() => expect(within(within(back).getByRole("table", { name: "Composição" })).getAllByText("R$ 150,00")).not.toHaveLength(0));
+    expect(within(back).queryByText(/Carregando/)).toBeNull();
+  });
+
+  it("CA28: o histórico mostra o motivo de quem não recebeu e a ação não aparece quando o servidor não a libera", async () => {
     setup({ detail: () => HttpResponse.json(detail({ reminders: [{ kind: "SCHEDULED", channel: "EMAIL", status: "SKIPPED", reason: "NO_ADDRESS", createdAt: "2026-03-02T12:00:00Z", sentBy: null }], actions: { ...detail().actions, sendReminder: false } })) });
     const panel = await openPanel();
     expect(await within(panel).findByText(/3 dias antes do vencimento · E-mail · Sem e-mail/i)).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: /^Enviar Lembrete$/i })).toBeDisabled();
+    expect(within(panel).queryByRole("button", { name: /^Enviar Lembrete$/i })).toBeNull();
   });
 
   it("CA28: erro do servidor no envio mostra a mensagem e a janela segue aberta; a janela passa no axe nos dois temas", async () => {
@@ -527,7 +580,7 @@ describe("ChargePanel (RF-COB-02)", () => {
       const { unmount } = setup({ detail: () => HttpResponse.json(detail({ actions: { ...detail().actions, sendReminder: true } })), post: () => HttpResponse.json({ code: "X", fields: [] }, { status: 500 }) });
       const user = userEvent.setup();
       const panel = await openPanel(user);
-      await user.click(await within(panel).findByRole("button", { name: /^Enviar Lembrete$/i }));
+      await doAction(user, panel, /^Enviar Lembrete$/i);
       const dialog = await screen.findByRole("dialog", { name: /^Enviar Lembrete$/i });
       await user.click(within(dialog).getByRole("button", { name: /^Enviar$/i }));
       expect(await within(dialog).findByRole("alert")).toHaveTextContent("Nada foi salvo");

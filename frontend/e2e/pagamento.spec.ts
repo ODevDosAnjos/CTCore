@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { acaoDaGaveta } from "./support/gaveta";
 
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const JIU_JITSU = "00000000-0000-0000-0000-000000000103";
@@ -60,7 +61,7 @@ test("@critical Registrar pagamento no balcão", async ({ page }) => {
   await dialog.getByRole("button", { name: "Fechar" }).first().click();
 
   await downloads(page, panel.getByRole("button", { name: "Nº 0001" }), "recibo-1.pdf");
-  await expect(panel.getByRole("button", { name: "Registrar Pagamento" })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Registrar Pagamento" })).toHaveCount(0); // o servidor não libera mais: a ação some (RNF-57)
   await expect(panel.getByText("Pago no balcão")).toBeVisible();
 
   await open(page, `/recibo/${code}`);
@@ -91,7 +92,7 @@ test("@critical Estornar parcial e depois o resto", async ({ page }) => {
   await open(page, `/cobrancas/${id}`);
   await expect(page.getByRole("navigation").first()).toBeAttached(); // dentro da moldura
   const panel = page.getByRole("dialog").first();
-  await panel.getByRole("button", { name: "Estornar" }).click();
+  await acaoDaGaveta(page, panel, "Estornar");
   let dialog = page.getByRole("dialog", { name: "Estornar" });
   await dialog.getByRole("radio", { name: /Parcial/ }).check({ force: true });
   await dialog.getByLabel(/Valor a Devolver/).fill("5000");
@@ -102,7 +103,7 @@ test("@critical Estornar parcial e depois o resto", async ({ page }) => {
   await expect(panel.getByRole("button", { name: "Nº 0001-A" })).toBeVisible();
   await expect(panel.getByText(/Estorno parcial de R\$\s50,00/)).toBeVisible();
 
-  await panel.getByRole("button", { name: "Estornar" }).click();
+  await acaoDaGaveta(page, panel, "Estornar");
   dialog = page.getByRole("dialog", { name: "Estornar" });
   await dialog.getByRole("combobox", { name: /Motivo/ }).selectOption("AGREEMENT");
   await dialog.getByRole("button", { name: "Estornar R$ 150,00" }).click();

@@ -192,7 +192,7 @@ function Editor({ model, canManage, api }: { model: TextModel; canManage: boolea
         onOpenChange={setConfirming}
         title={t("texts.resetConfirm.title")}
         summary={t("texts.resetConfirm.summary", { name })}
-        confirmLabel={t("texts.resetConfirm.confirm")}
+        confirmLabel={t("texts.resetConfirm.confirmYes")}
         onConfirm={reset}
       />
     </div>

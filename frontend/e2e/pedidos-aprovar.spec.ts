@@ -111,7 +111,7 @@ test.describe("aprovar pedido sem sair da tela a 360 px", () => {
       await expect(page.getByRole("heading", { name: "Pedidos", level: 1, includeHidden: true })).toBeAttached();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
-      await change.getByRole("button", { name: "Confirmar Troca" }).click();
+      await change.getByRole("button", { name: "Sim, trocar de turma" }).click();
       await expect(page.getByText("Turma trocada.")).toBeVisible();
       await expect(change).toHaveCount(0);
       await expect(page).toHaveURL(/\/pedidos/);

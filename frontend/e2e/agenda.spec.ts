@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { acaoDaGaveta } from "./support/gaveta";
 
 async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -31,11 +32,11 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await page.getByRole("button", { name: "Próxima Semana" }).click();
   await page.getByRole("link", { name: /Jiu-Jitsu Adulto/ }).first().click();
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Jiu-Jitsu Adulto" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ver Turma" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Avisar Turma" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Ações de / })).toBeVisible(); // as outras ações ficam no ⋯ (issue 895)
 
   // RF-AGE-03: edita o horário desta aula e, em seguida, cancela outra.
-  await page.getByRole("button", { name: "Editar aula" }).click();
+  await acaoDaGaveta(page, page.getByRole("dialog"), "Editar aula");
   const edit = page.getByRole("dialog", { name: "Editar Aula" });
   await expect(edit.getByRole("option", { name: "João Pereira" })).toBeAttached();
   // RNF-59 (issue 801): a janela abre sozinha; a gaveta da aula sai de cena (nem na árvore oculta).
@@ -48,7 +49,7 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await page.getByRole("button", { name: "Fechar", exact: true }).click(); // volta à agenda, na mesma semana
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();
   await page.getByRole("link", { name: /Jiu-Jitsu Adulto/ }).last().click();
-  await page.getByRole("button", { name: "Cancelar aula" }).click();
+  await acaoDaGaveta(page, page.getByRole("dialog"), "Cancelar aula");
   const cancel = page.getByRole("dialog", { name: "Cancelar Aula" });
   await cancel.getByLabel("Motivo *", { exact: true }).selectOption("HOLIDAY");
   await cancel.getByRole("button", { name: "Cancelar aula" }).click();

@@ -118,6 +118,14 @@ function setup(opts: Opts = {}) {
   );
 }
 
+// R7 (issue 895): a ação visível é o botão do rodapé; as demais ficam no "⋯" "Ações de <aula>".
+async function pick(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+  const direct = screen.queryByRole("button", { name });
+  if (direct) return user.click(direct);
+  await user.click(screen.getByRole("button", { name: /^Ações de / }));
+  await user.click(await screen.findByRole("menuitem", { name }));
+}
+
 const ready = () =>
   screen.findByRole("heading", { name: /^Jiu-Jitsu Adulto$/i, level: 2 });
 
@@ -136,10 +144,12 @@ describe("LessonPanelPage", () => {
     const group = within(drawer).getByRole("link", { name: /^chat\.whatsapp\.com\/abc$/i });
     expect(group).toHaveAttribute("href", "https://chat.whatsapp.com/abc");
     expect(group).toHaveAttribute("target", "_blank");
-    expect(within(drawer).getByRole("link", { name: /^Ver Turma$/i })).toHaveAttribute("href", "/turmas/c1");
+    // R7 (issue 895): Avisar Turma é a ação visível; Editar, Ver Turma e, por último e em vermelho, Cancelar Aula ficam no "⋯".
     expect(await screen.findByRole("button", { name: /^Avisar Turma$/i })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /^Editar Aula$/i })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /^Cancelar Aula$/i })).toBeEnabled();
+    await userEvent.click(within(drawer).getByRole("button", { name: /^Ações de Jiu-Jitsu Adulto$/i }));
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["Editar aula", "Ver Turma", "Cancelar aula"]);
+    expect(items[2]).toHaveClass("text-danger-foreground");
   });
 
   it("CA32: o painel mostra a lista simples dos alunos da aula, pedida pelo id da aula", async () => {
@@ -216,11 +226,19 @@ describe("LessonPanelPage", () => {
     expect(within(notice).getByRole("combobox", { name: /^Turma$/i })).toHaveValue("c7");
   });
 
-  it("issue 655 CA14: sem a permissão de comunicados, Avisar turma da avulsa fica desabilitado", async () => {
+  it("issue 655 CA14 (895 CA6): sem a permissão de comunicados, Avisar turma da avulsa não aparece, nem desabilitada", async () => {
     setup({ lesson: detail({ class: null, title: "Judô · 12/12" }) });
-    server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), ANNOUNCEMENTS: "NONE" } })));
+    let asked = 0;
+    server.use(
+      http.get("/api/v1/permissions", () => {
+        asked++;
+        return HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), ANNOUNCEMENTS: "NONE" } });
+      }),
+    );
     await screen.findByRole("heading", { name: /^Judô · 12\/12$/i, level: 2 });
-    expect(await screen.findByRole("button", { name: /^Avisar Turma$/i })).toBeDisabled();
+    await waitFor(() => expect(asked).toBeGreaterThan(0));
+    expect(await screen.findByRole("button", { name: /^Editar Aula$/i })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^Avisar Turma$/i })).toBeNull();
   });
 
   it("CA9 (649): aula avulsa sem conta mostra Sistema", async () => {
@@ -359,7 +377,7 @@ describe("LessonPanelPage", () => {
         detail({ startsAt: "18:30", substitute: true, head: teachers[0], teacher: teachers[1] }),
       );
       await ready();
-      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      await pick(user, /^Editar Aula$/i);
       const dialog = await screen.findByRole("dialog", { name: /^Editar Aula$/i });
       await screen.findByRole("option", { name: /^João Pereira$/i });
       fireEvent.change(within(dialog).getByLabelText("Início"), { target: { value: "18:30" } });
@@ -381,7 +399,7 @@ describe("LessonPanelPage", () => {
       stubTeachers();
       stateful(detail({ substitute: true, head: teachers[0], teacher: teachers[1] }));
       await ready();
-      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      await pick(user, /^Editar Aula$/i);
       const dialog = await screen.findByRole("dialog", { name: /^Editar Aula$/i });
       await screen.findByRole("option", { name: /^João Pereira$/i });
       await user.selectOptions(within(dialog).getByLabelText("Professor da Aula"), "t2");
@@ -400,16 +418,16 @@ describe("LessonPanelPage", () => {
       await ready();
       expect(screen.getAllByRole("dialog")).toHaveLength(1);
       for (const name of ["Editar Aula", "Cancelar Aula"]) {
-        await user.click(screen.getByRole("button", { name: new RegExp(`^${name}$`, "i") }));
+        await pick(user, new RegExp(`^${name}$`, "i"));
         const dialog = await screen.findByRole("dialog", { name });
         expect(screen.getAllByRole("dialog")).toEqual([dialog]);
         // Fora do DOM, não só escondida pelo modal: o botão da gaveta não existe nem para a árvore oculta.
         expect(screen.queryByRole("button", { name: /^Avisar Turma$/i, hidden: true })).toBeNull();
         await user.click(within(dialog).getByRole("button", { name: /^Fechar$/i }));
         await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
-        expect(screen.getByRole("button", { name: /^Editar Aula$/i })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /^Avisar Turma$/i })).toBeInTheDocument();
       }
-      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      await pick(user, /^Editar Aula$/i);
       const edit = await screen.findByRole("dialog", { name: /^Editar Aula$/i });
       await screen.findByRole("option", { name: /^João Pereira$/i });
       await user.selectOptions(within(edit).getByLabelText("Professor da Aula"), "t2");
@@ -417,7 +435,7 @@ describe("LessonPanelPage", () => {
       await user.click(within(edit).getByRole("button", { name: /^Salvar aula$/i }));
       const notice = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
       expect(screen.getAllByRole("dialog")).toEqual([notice]);
-      expect(screen.queryByRole("button", { name: /^Editar Aula$/i, hidden: true })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Avisar Turma$/i, hidden: true })).toBeNull();
     });
 
     it("CA10: editar sem Avisar a turma só salva", async () => {
@@ -426,7 +444,7 @@ describe("LessonPanelPage", () => {
       stubTeachers();
       stateful(detail({ startsAt: "18:30" }));
       await ready();
-      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      await pick(user, /^Editar Aula$/i);
       const dialog = await screen.findByRole("dialog", { name: /^Editar Aula$/i });
       await screen.findByRole("option", { name: /^João Pereira$/i });
       fireEvent.change(within(dialog).getByLabelText("Início"), { target: { value: "18:30" } });
@@ -435,13 +453,13 @@ describe("LessonPanelPage", () => {
       expect(screen.queryByRole("dialog", { name: /^Avisar Turma$/i })).toBeNull();
     });
 
-    it("CA12: o rodapé tem Avisar turma e Ver turma antes de Editar e Cancelar Aula no celular", async () => {
+    it("CA6 (#895): a 390 px o rodapé é uma linha: Avisar Turma visível e o ⋯ com Editar, Ver Turma e Cancelar Aula por último", async () => {
       setup({ width: 390 });
       await ready();
-      const footer = screen.getByRole("button", { name: /^Avisar Turma$/i }).parentElement!;
-      expect(footer).toHaveClass("grid-cols-2");
-      const order = (name: string, role: "button" | "link" = "button") => screen.getByRole(role, { name: new RegExp(`^${name}$`, "i") }).className.match(/(?:^| )order-([0-9])/)![1];
-      expect([order("Avisar Turma"), order("Ver Turma", "link"), order("Editar Aula"), order("Cancelar Aula")]).toEqual(["1", "2", "3", "4"]);
+      const notify = await screen.findByRole("button", { name: /^Avisar Turma$/i });
+      expect(notify.parentElement).toHaveClass("flex-nowrap");
+      await userEvent.click(screen.getByRole("button", { name: /^Ações de / }));
+      expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Editar aula", "Ver Turma", "Cancelar aula"]);
     });
 
     it("CA11: 409 e 422 aparecem na janela; fica aberta", async () => {
@@ -454,7 +472,7 @@ describe("LessonPanelPage", () => {
           HttpResponse.json({ code: "CONFLICT", fields: [] }, { status: 409 }),
         ),
       );
-      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      await pick(user, /^Editar Aula$/i);
       await screen.findByRole("option", { name: /^João Pereira$/i });
       await user.click(screen.getByRole("button", { name: /^Salvar aula$/i }));
       expect(await screen.findByText(/já existe aula da turma neste horário/i)).toBeInTheDocument();
@@ -476,7 +494,7 @@ describe("LessonPanelPage", () => {
       setup();
       stubTeachers();
       await ready();
-      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      await pick(user, /^Editar Aula$/i);
       await screen.findByRole("option", { name: /^João Pereira$/i });
       fireEvent.change(screen.getByLabelText(/^Término$/i), { target: { value: "18:00" } });
       await user.click(screen.getByRole("button", { name: /^Salvar aula$/i }));
@@ -488,14 +506,14 @@ describe("LessonPanelPage", () => {
       setup();
       stubTeachers(500);
       await ready();
-      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      await pick(user, /^Editar Aula$/i);
       const retry = await within(screen.getByRole("dialog")).findByRole("button", { name: /^Tentar de Novo$/i });
       stubTeachers();
       await user.click(retry);
       expect(await screen.findByRole("option", { name: /^João Pereira$/i })).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
       stubTeachers(403);
-      await user.click(screen.getByRole("button", { name: /^Editar Aula$/i }));
+      await pick(user, /^Editar Aula$/i);
       expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     });
 
@@ -506,7 +524,7 @@ describe("LessonPanelPage", () => {
       const sent = stateful(detail({ status: "COMPLETED", canCancel: false, teacher: teachers[1], substitute: true, head: teachers[0] }), detail({ status: "COMPLETED", canCancel: false }));
       await ready();
       expect(screen.queryByRole("button", { name: /^Editar Aula$/i })).toBeNull();
-      await user.click(screen.getByRole("button", { name: /^Corrigir Professor$/i }));
+      await pick(user, /^Corrigir Professor$/i);
       const dialog = await screen.findByRole("dialog", { name: /^Corrigir Professor$/i });
       await screen.findByRole("option", { name: /^João Pereira$/i });
       expect(within(dialog).queryByLabelText("Data")).toBeNull();
@@ -528,7 +546,7 @@ describe("LessonPanelPage", () => {
         detail({ status: "CANCELLED", cancelReason: "Chuva forte", cancelReasonCode: "OTHER", canEdit: false, canCancel: false }),
       );
       await ready();
-      await user.click(screen.getByRole("button", { name: /^Cancelar Aula$/i }));
+      await pick(user, /^Cancelar Aula$/i);
       const dialog = await screen.findByRole("dialog", { name: /^Cancelar Aula$/i });
       expect(within(dialog).getByRole("checkbox", { name: /^Portal$/i })).toBeDisabled();
       await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
@@ -563,7 +581,7 @@ describe("LessonPanelPage", () => {
           HttpResponse.json({ code: "CONFLICT", fields: [] }, { status: 409 }),
         ),
       );
-      await user.click(screen.getByRole("button", { name: /^Cancelar Aula$/i }));
+      await pick(user, /^Cancelar Aula$/i);
       const dialog = await screen.findByRole("dialog", { name: /^Cancelar Aula$/i });
       expect(within(dialog).queryByRole("checkbox", { name: /WhatsApp/i })).toBeNull();
       await pickReason(user, within(dialog), "HOLIDAY");
@@ -593,7 +611,7 @@ describe("LessonPanelPage", () => {
         }),
       );
       await ready();
-      await user.click(screen.getByRole("button", { name: /^Dar Aula Mesmo Assim$/i }));
+      await pick(user, /^Dar Aula Mesmo Assim$/i);
       expect(await screen.findByText("A aula voltou para Agendada.")).toBeInTheDocument();
       expect(taught).toBe(true);
       expect(await within(screen.getByRole("dialog")).findByText("Agendada")).toBeInTheDocument();
@@ -609,10 +627,11 @@ describe("LessonPanelPage", () => {
       setup({ lesson: detail({ status: "CANCELLED", cancelReasonCode: "HOLIDAY", canEdit: false, canCancel: false, canTeachAnyway: true }) });
       server.use(http.post("/api/v1/agenda/lessons/:id/teach-anyway", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
       await ready();
-      await user.click(screen.getByRole("button", { name: /^Dar Aula Mesmo Assim$/i }));
+      await pick(user, /^Dar Aula Mesmo Assim$/i);
       expect(await screen.findByText("A aula já terminou ou não está mais cancelada pelo feriado. Nada foi salvo.")).toBeInTheDocument();
       expect(within(screen.getByRole("dialog")).getByText("Cancelada")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /^Dar Aula Mesmo Assim$/i })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /^Ações de / }));
+      expect(screen.getByRole("menuitem", { name: /^Dar Aula Mesmo Assim$/i })).toBeInTheDocument();
     });
 
     it("CA12: botões somem quando canEdit e canCancel são falsos", async () => {
@@ -631,7 +650,7 @@ describe("LessonPanelPage", () => {
       setup({ width: 360 });
       stubTeachers();
       await ready();
-      await user.click(screen.getByRole("button", { name: new RegExp(`^${button}$`, "i") }));
+      await pick(user, new RegExp(`^${button}$`, "i"));
       await screen.findByRole("dialog", { name: button });
       if (button === "Editar Aula") await screen.findByRole("option", { name: /^João Pereira$/i });
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
