@@ -414,7 +414,8 @@ describe("botões de criação (RF-COB-07, CA1, CA2)", () => {
     setup("COORDINATOR", undefined, "/cobrancas", { ...mockPermissions("COORDINATOR"), COLLECTIONS: "READ" });
     await ready();
     await screen.findAllByText("Ana Souza");
-    expect(screen.queryByRole("button", { name: /^Nova cobrança$/i })).toBeNull();
+    // As permissões chegam depois das linhas (e o cache da primeira montagem ainda diz FULL): espera o botão sair.
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Nova cobrança$/i })).toBeNull());
     expect(screen.getAllByRole("link", { name: /^Recebimentos$/i }).length).toBeGreaterThan(0);
   });
 

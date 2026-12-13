@@ -176,18 +176,18 @@ export function QueryPage<T>({
   if (state.s === "loading" && canvasStates)
     body =
       cardsOnly && narrow ? (
-        <ul role="status" className="flex flex-col gap-3">
-          <li className="sr-only">{t("states.loadingCard")}</li>
+        <div role="status" className="flex flex-col gap-3">
+          <div className="sr-only">{t("states.loadingCard")}</div>
           {Array.from({ length: 6 }, (_, i) => (
-            <li key={i} aria-hidden="true" className="flex items-center gap-3 rounded-md border p-3">
+            <div key={i} aria-hidden="true" className="flex items-center gap-3 rounded-md border p-3">
               <div className="size-9 shrink-0 animate-pulse rounded-full bg-neutral" />
               <div className="flex flex-1 flex-col gap-2">
                 <div className="h-3 w-1/2 animate-pulse rounded-md bg-neutral" />
                 <div className="h-3 w-3/4 animate-pulse rounded-md bg-neutral" />
               </div>
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       ) : (
         <TableSkeleton columns={columns} />
       );

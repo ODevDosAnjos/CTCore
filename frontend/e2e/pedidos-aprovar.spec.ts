@@ -85,7 +85,9 @@ async function scenario(page: Page) {
 
 // Filtra pelo tipo e abre o menu do único pedido aberto dele.
 async function approve(page: Page, kind: string) {
-  await page.getByRole("button", { name: new RegExp(`^${kind}`, "i") }).click();
+  await page.getByRole("button", { name: /^Filtros/ }).click(); // 892: o tipo é o filtro rápido dentro de Filtros
+  await page.getByRole("dialog", { name: "Filtros" }).getByRole("radio", { name: new RegExp(`^${kind}`, "i") }).click();
+  await page.keyboard.press("Escape");
   const actions = page.getByRole("button", { name: /^Ações do pedido de/ });
   await expect(actions).toHaveCount(1);
   await actions.click();

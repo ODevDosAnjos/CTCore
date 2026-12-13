@@ -49,6 +49,7 @@ export function FilterMenu({
   extra,
   extraActive = 0,
   quick,
+  compact,
 }: {
   sections: FilterSection[];
   get: (k: string) => string;
@@ -57,6 +58,8 @@ export function FilterMenu({
   extra?: ReactNode;
   extraActive?: number;
   quick?: QuickFilter;
+  /** Barra de 36 px (Agenda); o padrão das listas é 40 px. */
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const all = [...(quick ? [QUICK_KEY] : []), ...sections.map((s) => s.key)];
@@ -153,7 +156,7 @@ export function FilterMenu({
       label={t("query.filters")}
       sheet
       trigger={(props) => (
-        <Button variant="secondary" className="h-10 rounded-full" {...props}>
+        <Button variant="secondary" className={compact ? "h-9 rounded-full" : "h-10 rounded-full"} {...props}>
           <SlidersHorizontal aria-hidden="true" />
           {label}
         </Button>

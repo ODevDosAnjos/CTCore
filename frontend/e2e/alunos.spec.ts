@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { openAllSections } from "./support/filtros";
 import { expect, test } from "./support/msw";
 
 const MENOR = "00000000-0000-0000-0000-000000000702";
@@ -43,6 +44,7 @@ test("@critical Coordenador filtra alunos por selo", async ({ page }) => {
   await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
 
   await page.getByRole("button", { name: /^Filtros/ }).click();
+  await openAllSections(page.getByRole("dialog", { name: "Filtros" }));
   await page.getByRole("group", { name: "Selos" }).getByRole("checkbox", { name: "Cadastro Incompleto" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByText("Aluno Menor Fictício")).toHaveCount(0);
@@ -207,6 +209,7 @@ test("@critical Coordenador combina faixas etárias no endereço e limpa os filt
   await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Resultados" })).toBeVisible();
   await page.getByRole("button", { name: /^Filtros/ }).click();
+  await openAllSections(page.getByRole("dialog", { name: "Filtros" }));
   const faixa = page.getByRole("group", { name: "Faixa Etária" });
   await faixa.getByRole("checkbox", { name: "Adulto" }).click();
   await expect(page).toHaveURL(/ageRangeId=[^&,%]+$/);

@@ -28,6 +28,7 @@ export function AgendaFilters({ options, values, onChange, noLegend, hideUnit }:
         </label>
       )}
       <FilterMenu
+        compact
         sections={[
           { key: "teacherId", label: t("agenda.filters.teacher"), options: options?.teachers ?? [] },
           { key: "modalityId", label: t("agenda.filters.modality"), options: options?.modalities ?? [] },

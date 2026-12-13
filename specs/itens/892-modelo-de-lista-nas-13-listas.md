@@ -2,7 +2,7 @@
 
 Origem: issue #892 (Sprint 11.5 · Moldura e modelos, item P5; módulo: base), regras R1, R2, R3, R6, R7 e R8 de `docs/design/README.md` ("Regras gerais de tela"), decisões 33, 38, 66 e 71 de `docs/auditoria/decisoes-canvas.md`, RNF-51, RNF-56 e RNF-57, modelos `ModeloListaAlunos.dc.html` e `ModeloListaCobrancas.dc.html` (histórico). Branch: `item/892-modelo-de-lista-nas-13-listas`.
 
-Tempos: especificar 3 · construir 45 · verificar 26 (regressão 22) · entregar 3 (1 rodada)
+Tempos: especificar 3 · construir 80 (2 rodadas) · verificar 63 (regressão 58, 2 rodadas) · entregar 6 (1 rodada)
 
 ## 1. Objetivo
 
@@ -132,6 +132,17 @@ Etapa 3: provas de jornada e visual.
 
 - nenhum
 
+### Correção da entrega (CI do PR 946: frontend, e2e e visual vermelhos)
+
+Causa: `produto` (a verificação rodou só os 3 specs do item e os casos visuais das telas do item; o CI rodou o `e2e` @critical inteiro, o `test:cov` e a suíte visual inteira). `CI pegou o que o local não pegou`: specs @critical de outras telas que usam Filtros, esqueleto de lista com `ul role=status`, referências de telas que renderizam as listas por trás (moldura, janelas, vitrine) e a Agenda mudando 2 px.
+- `QueryPage`: esqueleto de cartões do celular era `<ul role="status">` (axe `aria-allowed-role`, 360 px em /alunos); virou `<div role="status">` com `<div>` — arquivos: `components/query/QueryPage.tsx`, `QueryPage.test.tsx` — prova: `npx vitest run src/components` → verde; `npm run e2e -- e2e/sair-da-conta.spec.ts` → passou.
+- E2E que ainda usavam os filtros do modelo antigo: `alunos.spec.ts` (2 testes), `turmas.spec.ts` (seções de Filtros agora abrem só a primeira com mais de três: novo `e2e/support/filtros.ts`, `openAllSections`) e `pedidos-aprovar.spec.ts` (o tipo do pedido é o filtro rápido dentro de Filtros) — prova: `npm run e2e -- e2e/alunos.spec.ts e2e/turmas.spec.ts e2e/pedidos-aprovar.spec.ts e2e/configuracao-unidade.spec.ts e2e/matricula.spec.ts e2e/sair-da-conta.spec.ts e2e/recuperar-senha.spec.ts` → 40 passaram.
+- `ChargesPage.test.tsx` "COLLECTIONS completo vê Nova cobrança; só consulta não vê": o cache da primeira montagem ainda dizia FULL quando as linhas apareciam; a asserção do "não vê" passou a esperar com `waitFor` — prova: `npx vitest run src/features/charges` → verde.
+- Agenda (fora da lista de telas do item) mudava 2 px porque o botão Filtros passou de 36 para 40 px: `FilterMenu` ganhou `compact` (36 px), usado só em `AgendaFilters.tsx` — prova: casos visuais `agenda`, `agenda-*`, `aula-*`, `moldura-professor` sem `--update-snapshots` → passaram, sem mudar nenhuma referência da Agenda.
+- Referências regeradas: casos que mostram as 13 listas por trás e não tinham sido regerados (moldura-* sobre /alunos, vitrine, notificacoes, janelas e painéis de administradores, benefícios, cobranças, comunicados, faixas etárias, unidades, pedidos e planos): `npm run test:visual:docker -- --update-snapshots -g "<casos>" --workers=2` → 168 passaram, 129 PNG alterados em `frontend/visual/referencias`; amostra conferida (a Agenda foi conferida pela imagem de diferença antes do ajuste: tudo abaixo da barra deslocado 2 px).
+- Instável, sem relação com o item: `recuperar-senha.spec.ts` (POST do MSW sob carga, já citado no comentário do próprio teste, #683) passou no local; `configuracao-unidade.spec.ts:132` e `matricula.spec.ts:280` falharam só numa rodada completa carregada e passaram sozinhos.
+Testes: `npm run lint` e `npm run typecheck` limpos; `npx vitest run src/components src/features/{agenda,charges,students} src/dev` → 118 arquivos, 1210 testes passaram; `npm run e2e` completo antes dos ajustes dos filtros: 5 falhas, todas tratadas acima e reexecutadas → passaram.
+
 ## Verificação
 
 ### Rodada 1 — OK — 2026-12-12, estado 575e120f28259f2745651a46319df2bdd11ec7cb
@@ -157,10 +168,19 @@ Achados:
 - sugestão, código, `components/ui/popover.tsx` — `sm:max-w-[calc(100vw-17rem)]` fixa a largura do menu lateral em 17 rem; se a moldura mudar, o valor precisa acompanhar.
 - sugestão, especificação — o e2e de Em atraso ficou em `filtros-lista.spec.ts`, não em `cobrancas.spec.ts`: equivalente.
 
+### Rodada 2 — OK — 2026-12-12, estado 24bcb379ac01fb485b02a8da10a6a2e112d0c2e4
+
+Mudança desde a rodada 1 (estado 575e120f): correção do CI do PR 946 (esqueleto `div role=status`, `FilterMenu compact` só na Agenda, helper `openAllSections` e 3 e2e ajustados, espera em `ChargesPage.test`, 129 referências regeradas). CA1 a CA15 mantidos da rodada 1 e reconferidos pela regressão abaixo; os defeitos que o CI pegou estão corrigidos.
+
+Comandos (de `frontend/`): `npm run lint` limpo; `npm run typecheck` limpo; `npm run build` ok; `npm test` 321 arquivos / 3756 testes passaram (464 s); `npm run e2e:full -- e2e/listas-modelo.spec.ts e2e/filtros-lista.spec.ts e2e/cobrancas.spec.ts e2e/alunos.spec.ts e2e/turmas.spec.ts e2e/pedidos-aprovar.spec.ts e2e/sair-da-conta.spec.ts` 47 passaram; `npm run test:visual:docker -- -g "(alunos|professores|turmas|planos|beneficios|cobrancas|pedidos|comunicados|configuracoes-unid|configuracoes-faixas|administradores|sem-acesso|agenda|moldura|vitrine|notificacoes)" --workers=2` 283 passaram (10,5 min), sem `--update-snapshots`, Agenda inclusa.
+Instáveis: nenhum.
+Achados: nenhum obrigatório. Sugestão (mantida): largura do painel em `popover.tsx` presa aos 17 rem do menu lateral.
+
 ## Entrega
 
 - O que muda: as 13 listas usam o mesmo modelo (`DataTable` com alinhamento numérico, `QueryPage`/`ListPage` com barra numa linha, `FilterMenu` com chips e painel que abre para baixo, totais acima da tabela e ação única visível quando é a só ação da linha).
-- Verificação: rodada 1 `OK` no estado `575e120f28259f2745651a46319df2bdd11ec7cb`; desde então só este arquivo mudou. Lint, typecheck, build, `npm test` (3756 testes), e2e dos três specs do item (10 passaram) e visual de 163 casos sem `--update-snapshots`.
+- Verificação: rodada 2 `OK` no estado `24bcb379ac01fb485b02a8da10a6a2e112d0c2e4` (a rodada 1 foi o `575e120f`, antes da correção do CI do PR 946); desde então só este arquivo mudou. Lint, typecheck, build, `npm test` (3756 testes), e2e de 7 specs (47 passaram) e visual de 283 casos sem `--update-snapshots`, com a Agenda incluída.
+- Correção do CI do PR 946 (commit desta entrega): a causa e as provas estão em "Construção > Correção da entrega".
 - Decisões: as do arquivo do item (seção "Decisões" e "Desvios"), entre elas o desvio de Em atraso (ação única visível) e os links secundários de Cobranças.
 - Limitações: colunas padrão (D2) não mudaram; a largura do painel de Filtros em `popover.tsx` acompanha a largura do menu lateral e precisa ser revista se a moldura mudar.
 - Base `origin/dev` está em `84cd2464`, sem avanço desde a construção: sem merge, regressão local não repetida (vale a da verificação).
