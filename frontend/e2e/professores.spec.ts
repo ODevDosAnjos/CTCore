@@ -220,6 +220,7 @@ test("@critical Coordenador edita um professor", async ({ page }) => {
   await expect(page.getByRole("group", { name: "Grau em Jiu-Jitsu" }).getByText("2º grau")).toBeVisible();
 
   await page.getByLabel("CPF (Opcional)").fill("52998224725");
+  await page.getByRole("button", { name: "Adicionar Endereço" }).click(); // R3 (issue 894): o endereço começa recolhido
   await page.getByLabel("CEP").fill("01310100");
   await page.getByLabel("Rua").fill("Rua Fictícia");
   await page.getByLabel("Número").fill("12");

@@ -35,3 +35,15 @@ describe("Avatar sm (CA4)", () => {
     expect(sm.getAttribute("data-tone")).toBe(md.getAttribute("data-tone"));
   });
 });
+
+describe("Avatar com tom fixo (CA6)", () => {
+  it("no formulário a cor não muda enquanto o nome é digitado", () => {
+    const tones = ["A", "An", "Ana", "Ana L"].map((name) => {
+      const { unmount } = render(<Avatar name={name} tone="neutral" />);
+      const tone = screen.getByRole("img").getAttribute("data-tone");
+      unmount();
+      return tone;
+    });
+    expect(new Set(tones)).toEqual(new Set(["neutral"]));
+  });
+});

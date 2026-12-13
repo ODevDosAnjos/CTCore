@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -263,5 +263,26 @@ describe("NewUnitPage", () => {
       if (i === 1) await screen.findByRole("switch", { name: /^Jiu-Jitsu$/i });
       expect(await axeViolations(container)).toEqual([]);
     }
+  });
+});
+
+describe("NewUnitPage, CEP (RN-MAT-25, issue 894)", () => {
+  it("CA9: o CEP completo preenche o endereço e a cidade; o que a pessoa digitou depois da consulta fica", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", "/configuracoes/unidades/nova");
+    server.use(http.get("/api/v1/postal-codes/01001000", () => HttpResponse.json({ street: "Praça da Sé", district: "Sé", city: "São Paulo", state: "SP" })));
+    await user.type(await screen.findByLabelText("CEP"), "01001000");
+    await waitFor(() => expect(screen.getByLabelText("Endereço")).toHaveValue("Praça da Sé"));
+    expect(screen.getByLabelText("Cidade")).toHaveValue("São Paulo");
+  });
+
+  it("CA9: CEP não achado mostra o aviso e deixa digitar à mão", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", "/configuracoes/unidades/nova");
+    server.use(http.get("/api/v1/postal-codes/:cep", () => HttpResponse.json({ code: "POSTAL_CODE_NOT_FOUND" }, { status: 404 })));
+    await user.type(await screen.findByLabelText("CEP"), "00000000");
+    expect(await screen.findByText("Não achamos o CEP; preencha o endereço.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Cidade"), "Niterói");
+    expect(screen.getByLabelText("Cidade")).toHaveValue("Niterói");
   });
 });

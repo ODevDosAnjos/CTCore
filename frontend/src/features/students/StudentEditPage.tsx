@@ -5,6 +5,7 @@ import { useLocation, useNavigate, useParams } from "react-router";
 import { CpfField, PhoneField } from "@/components/fields/fields";
 import { formatCep, isValidCpf, isValidPhone, onlyDigits } from "@/components/fields/masks";
 import { STATES } from "@/components/fields/states";
+import { AddressFields, type AddressValue } from "@/components/forms/AddressFields";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { listSearch, useListTo } from "@/components/query/useListTo";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -79,13 +80,10 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
   const [cpf, setCpf] = useState(student.cpf ?? "");
   const [email, setEmail] = useState(student.email ?? "");
   const [phone, setPhone] = useState(student.phone ?? "");
-  const [postalCode, setPostalCode] = useState(formatCep(student.postalCode));
-  const [street, setStreet] = useState(student.street);
-  const [number, setNumber] = useState(student.number);
-  const [complement, setComplement] = useState(student.complement ?? "");
-  const [district, setDistrict] = useState(student.district);
-  const [city, setCity] = useState(student.city);
-  const [state, setState] = useState(student.state);
+  const [address, setAddress] = useState<AddressValue>({
+    postalCode: formatCep(student.postalCode), street: student.street, number: student.number, complement: student.complement ?? "", district: student.district, city: student.city, state: student.state,
+  });
+  const { postalCode, street, number, complement, district, city, state } = address;
   const [gender, setGender] = useState(student.gender ?? "");
   const [referral, setReferral] = useState(student.referral ?? "");
   const [emergencyName, setEmergencyName] = useState(student.emergencyName ?? "");
@@ -111,7 +109,8 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
     const required = t("students.edit.required");
     const n = name.trim();
     if (n.length < 2 || n.length > 80) found.name = t("students.edit.nameInvalid");
-    if (!birthDate || birthDate >= new Date().toISOString().slice(0, 10)) found.birthDate = t("students.edit.birthDateInvalid");
+    if (!birthDate) found.birthDate = t("students.edit.birthDateInvalid");
+    else if (birthDate >= new Date().toISOString().slice(0, 10)) found.birthDate = t("students.edit.birthDateFuture");
     const adult = !!birthDate && isAdult(birthDate);
     if (cpf ? !isValidCpf(cpf) : adult) found.cpf = cpf ? t("students.edit.cpfInvalid") : required;
     if (email.trim() ? !EMAIL.test(email.trim()) : adult) found.email = email.trim() ? t("students.edit.emailInvalid") : required;
@@ -269,45 +268,37 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Text required label={t(`${k}name`)} value={name} onChange={setName} error={errors.name} autoComplete="off" />
-            <Text required label={t(`${k}birthDate`)} type="date" value={birthDate} onChange={setBirthDate} error={errors.birthDate} />
+            <Text required label={t(`${k}birthDate`)} type="date" value={birthDate} onChange={(v) => {
+                setBirthDate(v);
+                if (v) form.touch("birthDate"); // data completa: o erro de data futura aparece na hora
+              }} error={errors.birthDate} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <CpfField required label={t(`${k}cpf`)} initial={cpf} onChange={setCpf} autoComplete="off" />
+              <CpfField
+                required
+                label={t(`${k}cpf`)}
+                initial={cpf}
+                onChange={(v) => {
+                  setCpf(v);
+                  if (v.length === 11) form.touch("cpf");
+                }}
+                autoComplete="off"
+              />
               {errors.cpf && <p className="text-sm text-danger-foreground">{errors.cpf}</p>}
             </div>
             <div>
               <PhoneField required label={t(`${k}phone`)} initial={phone} onChange={setPhone} autoComplete="off" />
               {errors.phone && <p className="text-sm text-danger-foreground">{errors.phone}</p>}
             </div>
-            <Text required label={t(`${k}email`)} type="email" value={email} onChange={setEmail} error={errors.email} autoComplete="off" />
+            <Text required label={t(`${k}email`)} type="email" value={email} onChange={setEmail} error={errors.email} autoComplete="off" onBlur={() => form.touch("email")} />
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            <Text label={t(`${k}postalCode`)} value={postalCode} onChange={(v) => setPostalCode(formatCep(v))} error={errors.postalCode} inputMode="numeric" autoComplete="off" />
-            <div className="sm:col-span-2">
-              <Text label={t(`${k}street`)} value={street} onChange={setStreet} error={errors.street} autoComplete="off" />
-            </div>
-            <Text label={t(`${k}number`)} value={number} onChange={setNumber} error={errors.number} autoComplete="off" />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            <Text label={t(`${k}complement`)} value={complement} onChange={setComplement} autoComplete="off" />
-            <Text label={t(`${k}district`)} value={district} onChange={setDistrict} error={errors.district} autoComplete="off" />
-            <Text label={t(`${k}city`)} value={city} onChange={setCity} error={errors.city} autoComplete="off" />
-            <div>
-              <label className="block text-sm font-medium">
-                {t(`${k}state`)}
-                <Select className="mt-1 font-normal" value={state} aria-invalid={errors.state ? true : undefined} onChange={(e) => setState(e.target.value)}>
-                  <option value="">{t(`${k}stateChoose`)}</option>
-                  {STATES.map((uf) => (
-                    <option key={uf} value={uf}>
-                      {uf}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              {errors.state && <p className="text-sm text-danger-foreground">{errors.state}</p>}
-            </div>
-          </div>
+          <AddressFields
+            value={address}
+            onChange={setAddress}
+            errors={errors}
+            labels={{ postalCode: t(`${k}postalCode`), street: t(`${k}street`), number: t(`${k}number`), complement: t(`${k}complement`), district: t(`${k}district`), city: t(`${k}city`), state: t(`${k}state`), stateChoose: t(`${k}stateChoose`) }}
+          />
           <h2 className="border-t border-divider pt-3 text-base font-semibold">{t(`${k}optional`)}</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block text-sm font-medium">

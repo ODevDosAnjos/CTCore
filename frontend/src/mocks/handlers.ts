@@ -335,6 +335,13 @@ const MOCK_LOGO =
 const MOCK_PHOTO =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'><rect width='4' height='3' fill='%2394a3b8'/><rect y='2' width='4' height='1' fill='%2364748b'/></svg>";
 const LINK_KEYS = ["website", "instagram", "facebook", "youtube"] as const;
+const POSTAL_CODES: Record<string, { street: string; district: string; city: string; state: string }> = {
+  "01001000": { street: "Praça da Sé", district: "Sé", city: "São Paulo", state: "SP" },
+  "20040020": { street: "Rua da Assembleia", district: "Centro", city: "Rio de Janeiro", state: "RJ" },
+  "30130010": { street: "Avenida Afonso Pena", district: "Centro", city: "Belo Horizonte", state: "MG" },
+  "80010000": { street: "Rua XV de Novembro", district: "Centro", city: "Curitiba", state: "PR" },
+  "90010000": { street: "Rua dos Andradas", district: "Centro Histórico", city: "Porto Alegre", state: "RS" },
+};
 const activeRole = () => current.links.find((l) => l.id === current.activeLinkId)?.role;
 const isPortal = () => activeRole() === "STUDENT" || activeRole() === "GUARDIAN";
 // Leitura: Coordenador e Administrador; escrita: só o Coordenador. Professor e portal: 403 (FORBIDDEN).
@@ -3641,6 +3648,20 @@ export const routes: Route[] = [
       const current = unitDetail(id);
       if (!current.photos.some((p) => p.id === params.photoId)) return error(404, "NOT_FOUND", "Não encontrado.");
       return HttpResponse.json((unitDetails[id] = { ...current, photos: current.photos.filter((p) => p.id !== params.photoId), lastChange: changedNow() }));
+    },
+  },
+  {
+    // RN-MAT-25 (#894): endereço pelo CEP; a mesma tabela da versão simulada do servidor. Só Coordenador e Administrador; CEP sem 8 dígitos 400; não achado 404.
+    method: "get",
+    path: "/postal-codes/{cep}",
+    resolver: ({ params }) => {
+      if (!loggedIn) return unauthenticated();
+      const role = activeRole();
+      if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+      const cep = String(params.cep).replace("-", "");
+      if (!/^\d{8}$/.test(cep)) return error(400, "INVALID_POSTAL_CODE", "CEP inválido.");
+      const found = POSTAL_CODES[cep];
+      return found ? HttpResponse.json(found) : error(404, "POSTAL_CODE_NOT_FOUND", "Não achamos o CEP.");
     },
   },
   {

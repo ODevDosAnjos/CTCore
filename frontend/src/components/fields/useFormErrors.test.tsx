@@ -49,3 +49,22 @@ describe("useFormErrors (CA12)", () => {
     expect(onSubmit).toHaveBeenLastCalledWith(false);
   });
 });
+
+describe("useFormErrors, erro na hora (CA2)", () => {
+  it("touch na digitação mostra o erro sem sair do campo", async () => {
+    function Now() {
+      const [cpf, setCpf] = useState("");
+      const f = useFormErrors(() => ({ cpf: cpf.length === 11 && cpf !== "52998224725" ? "CPF inválido" : undefined }));
+      return (
+        <Field label="CPF" error={f.error("cpf")}>
+          {(c) => <Input {...c} value={cpf} onChange={(e) => { setCpf(e.target.value); if (e.target.value.length === 11) f.touch("cpf"); }} />}
+        </Field>
+      );
+    }
+    render(<Now />);
+    await userEvent.type(screen.getByLabelText("CPF"), "1234567890");
+    expect(screen.queryByText("CPF inválido")).toBeNull();
+    await userEvent.type(screen.getByLabelText("CPF"), "1");
+    expect(screen.getByText("CPF inválido")).toBeInTheDocument();
+  });
+});

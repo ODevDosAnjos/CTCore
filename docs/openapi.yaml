@@ -2190,6 +2190,24 @@ paths:
         '409':
           description: Turma já desativada, ou `HAS_PRIMARY_STUDENTS` (`fields[0]` = `primaryStudents`, seguido de até 5 `student`).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /postal-codes/{cep}:
+    get:
+      summary: Endereço pelo CEP (RN-MAT-25). Coordenador e Administrador.
+      description: |
+        Consulta de leitura pela porta de CEP (simulada nos testes e no ambiente local; adaptador real escolhido por configuração). `cep` com 8 dígitos, com ou sem hífen.
+        CEP não achado, serviço fora do ar ou que demora mais de 3 s: 404 `POSTAL_CODE_NOT_FOUND` (nunca 5xx); a tela deixa preencher à mão. Não grava nada, não audita e não depende da organização.
+        Professor, Aluno e Responsável recebem 403.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: cep, in: path, required: true, schema: { type: string, pattern: '^\d{5}-?\d{3}$' } }
+      responses:
+        '200':
+          description: Endereço do CEP.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PostalCodeAddress' } } }
+        '400': { description: 'CEP sem 8 dígitos (INVALID_POSTAL_CODE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: 'CEP não achado ou serviço indisponível (POSTAL_CODE_NOT_FOUND).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /teachers:
     get:
       summary: Lista paginada de professores da organização do vínculo ativo (RF-PRO-01). Coordenador e Administrador.
@@ -4814,6 +4832,14 @@ components:
       properties:
         field: { type: string }
         message: { type: string }
+    PostalCodeAddress:
+      type: object
+      required: [street, district, city, state]
+      properties:
+        street: { type: string }
+        district: { type: string }
+        city: { type: string }
+        state: { type: string, minLength: 2, maxLength: 2 }
     Error:
       type: object
       required: [code, message, changed, fields, traceId]
@@ -4878,6 +4904,8 @@ components:
             - PAYMENT_UNAVAILABLE
             - PAYMENT_METHOD_DISABLED
             - PIX_KEY_UNAVAILABLE
+            - INVALID_POSTAL_CODE
+            - POSTAL_CODE_NOT_FOUND
             - INTERNAL_ERROR
         message: { type: string }
         changed: { type: boolean }

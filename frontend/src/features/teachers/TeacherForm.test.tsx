@@ -12,7 +12,9 @@ describe("TeacherForm (RN-PRO-03, RF-PRO-03, issue 660)", () => {
     const user = userEvent.setup();
     setup();
     const dialog = await openNew(user);
-    await within(dialog).findByLabelText("Nome Completo *");
+    await user.type(await within(dialog).findByLabelText("Nome Completo *"), "Nova Pessoa");
+    await user.type(within(dialog).getByLabelText("E-mail *"), "nova@alfa.test");
+    await user.type(within(dialog).getByLabelText("Celular *"), "11988887777");
     await user.click(within(dialog).getByRole("checkbox", { name: /^Jiu-Jitsu$/i }));
     expect(within(dialog).getByLabelText("Nível em Jiu-Jitsu")).toHaveValue("");
     await user.selectOptions(within(dialog).getByLabelText("Nível em Jiu-Jitsu"), "Azul");

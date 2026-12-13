@@ -17,11 +17,12 @@ export function avatarTone(name: string): Tone {
   return PALETTE[h % PALETTE.length];
 }
 
-type AvatarProps = { name: string; className?: string; decorative?: boolean; size?: "sm" | "md" | "lg"; photoUrl?: string | null; onPhotoError?: () => void };
+type AvatarProps = { name: string; className?: string; decorative?: boolean; size?: "sm" | "md" | "lg"; photoUrl?: string | null; onPhotoError?: () => void; /** Tom fixo (ex.: "neutral" no formulário, onde o nome muda a cada tecla); sem ele, a cor estável por nome. */ tone?: Tone };
 
 const SIZE = { sm: "size-8 text-[11px]", md: "size-9 text-xs", lg: "size-16 text-lg" };
 
-export function Avatar({ name, className, decorative = false, size = "md", photoUrl, onPhotoError }: AvatarProps) {
+export function Avatar({ name, className, decorative = false, size = "md", photoUrl, onPhotoError, tone }: AvatarProps) {
+  const shown = tone ?? avatarTone(name);
   // Guarda a URL que falhou: volta às iniciais, e uma URL nova (assinada de novo) é tentada outra vez.
   const [broken, setBroken] = useState<string>();
   if (photoUrl && photoUrl !== broken) {
@@ -43,8 +44,8 @@ export function Avatar({ name, className, decorative = false, size = "md", photo
       role={decorative ? undefined : "img"}
       aria-label={decorative ? undefined : name}
       aria-hidden={decorative || undefined}
-      data-tone={avatarTone(name)}
-      className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-semibold", SIZE[size], TONE_CLASS[avatarTone(name)], className)}
+      data-tone={shown}
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-semibold", SIZE[size], TONE_CLASS[shown], className)}
     >
       {initials(name)}
     </span>

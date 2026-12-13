@@ -5,7 +5,8 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Modal } from "@/components/Modal";
 import { SidePanel } from "@/components/SidePanel";
 import { Drawer } from "@/components/ui/drawer";
-import { FormFooter } from "@/components/ui/form-footer";
+import { AddressFields, type AddressValue } from "@/components/forms/AddressFields";
+import { FormBlock, FormPage, OptionalBlock } from "@/components/forms/FormPage";
 import { Breadcrumb } from "@/components/layout/Breadcrumb";
 import { Popover } from "@/components/ui/popover";
 import { Stepper } from "@/components/Stepper";
@@ -355,18 +356,7 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         </div>
       </Section>
       <Section heading="h2" title={`Modelo de Formulário (${theme})`}>
-        <div className="flex flex-col gap-3">
-          <Section title={`Dados pessoais (${theme})`}>
-            <Field label={`Nome do aluno (${theme})`}>{(c) => <Input {...c} defaultValue="Ana Souza" />}</Field>
-          </Section>
-          <Section title={`Endereço (${theme})`}>
-            <Field label={`CEP (${theme})`}>{(c) => <Input {...c} defaultValue="20000-000" />}</Field>
-          </Section>
-        </div>
-        <FormFooter>
-          <Button variant="outline" className="min-h-11">Cancelar</Button>
-          <Button className="min-h-11">Salvar</Button>
-        </FormFooter>
+        <FormDemo theme={theme} />
       </Section>
       <Section heading="h2" title={`Gaveta e Janela (${theme})`}>
         <div className="flex flex-wrap gap-2">
@@ -410,6 +400,39 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         <FileDrop label="Comprovante (com erro)" accept="image/png,application/pdf" error="Envie JPG, PNG, WebP ou PDF de até 5 MB." onFile={noop} onRemove={noop} />
       </Section>
     </div>
+  );
+}
+
+// Modelo de Formulário (issue 894): o bloco seguinte aparece quando o anterior está válido, erro na hora, endereço recolhido e rodapé fixo (FormFooter, dentro do FormPage).
+function FormDemo({ theme }: { theme: string }) {
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState<AddressValue>({ postalCode: "", street: "", number: "", complement: "", district: "", city: "", state: "" });
+  const labels = { postalCode: "CEP", street: "Rua", number: "Número", complement: "Complemento", district: "Bairro", city: "Cidade", state: "UF", stateChoose: "Escolha" };
+  return (
+    <FormPage
+      footer={
+        <>
+          <Button variant="outline" className="min-h-11">Cancelar</Button>
+          <Button className="min-h-11">Salvar</Button>
+        </>
+      }
+    >
+      <Section title={`Dados pessoais (${theme})`}>
+        <div className="flex items-center gap-3">
+          <Avatar name={name || "Novo"} tone="neutral" size="lg" decorative />
+          <Field label={`Nome do aluno (${theme})`} required hint="O próximo bloco aparece com o nome preenchido">
+            {(c) => <Input {...c} value={name} onChange={(e) => setName(e.target.value)} />}
+          </Field>
+        </div>
+      </Section>
+      <FormBlock open={name.trim().length >= 2}>
+        <Section title={`Endereço (${theme})`}>
+          <OptionalBlock label="Adicionar Endereço">
+            <AddressFields value={address} onChange={setAddress} errors={{ number: "Informe o número." }} labels={labels} />
+          </OptionalBlock>
+        </Section>
+      </FormBlock>
+    </FormPage>
   );
 }
 

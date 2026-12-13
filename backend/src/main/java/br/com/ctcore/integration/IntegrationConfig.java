@@ -3,8 +3,10 @@ package br.com.ctcore.integration;
 import br.com.ctcore.integration.IntegrationProperties.Connection;
 import br.com.ctcore.integration.simulated.SimulatedChallengeVerifier;
 import br.com.ctcore.integration.simulated.SimulatedEmailSender;
+import br.com.ctcore.integration.real.HttpPostalCodeLookup;
 import br.com.ctcore.integration.simulated.SimulatedMapLocator;
 import br.com.ctcore.integration.simulated.SimulatedPaymentGateway;
+import br.com.ctcore.integration.simulated.SimulatedPostalCodeLookup;
 import br.com.ctcore.integration.simulated.SimulatedPushSender;
 import br.com.ctcore.integration.simulated.SimulatedSmsSender;
 import br.com.ctcore.integration.simulated.SimulatedUsageMetrics;
@@ -88,6 +90,18 @@ public class IntegrationConfig {
         return new MapLocator() {
             @Override public boolean isEnabled() { return false; }
             @Override public Optional<Coordinates> locate(String cep) { return Optional.empty(); }
+        };
+    }
+
+    @Bean
+    public PostalCodeLookup postalCodeLookup(IntegrationProperties p) {
+        return switch (IntegrationProperties.modeOf("postal-code", p.getPostalCode())) {
+            case SIMULATED -> new SimulatedPostalCodeLookup();
+            case REAL -> new HttpPostalCodeLookup(p.getPostalCode().getBaseUrl());
+            case OFF -> new PostalCodeLookup() {
+                @Override public boolean isEnabled() { return false; }
+                @Override public Optional<Address> find(String cep) { return Optional.empty(); }
+            };
         };
     }
 
