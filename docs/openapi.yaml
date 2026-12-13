@@ -6166,6 +6166,7 @@ components:
                   name: { type: string }
                   enabled: { type: boolean, description: 'Vínculo de Administrador da mesma conta, ativo ou pendente, com a unidade.' }
                   invitePending: { type: boolean, description: 'O vínculo de Administrador ainda é convite não aceito (a vaga ainda não conta).' }
+        lastChange: { $ref: '#/components/schemas/LastChange' }
     TeacherDeactivationPreview:
       type: object
       required: [headClasses, assistantClasses, canDeactivate]
@@ -7462,6 +7463,7 @@ components:
               financial: { type: boolean }
               access: { type: string, enum: [PENDING, ACTIVE] }
               emailProblem: { type: boolean }
+        lastChange: { $ref: '#/components/schemas/LastChange' }
     StudentHistoryEntry:
       type: object
       required: [action, at, actor, actorProfile, reason, reasonText]

@@ -1,28 +1,27 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Receipt } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams, type To } from "react-router";
 import { listSearch, useListTo } from "@/components/query/useListTo";
 import { useScreenTrail } from "@/components/layout/screenTrail";
+import { RecordPage } from "@/components/record/RecordPage";
+import type { RowAction } from "@/components/query/RowMenu";
 import { useTabParam } from "@/components/ui/useTabParam";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { WhatsAppButton } from "@/components/whatsapp";
 import { Banner } from "@/components/ui/banner";
-import { Avatar } from "@/components/ui/avatar";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PersonAvatar } from "@/components/ui/person-row";
 import { OneOffChargeDialog } from "@/features/charges/OneOffChargeDialog";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { StudentFinancialTab, isOverdue } from "./StudentFinancialTab";
 import { hrefOf } from "@/routes";
-import { RecordEnrollment } from "./RecordEnrollment";
+import { RecordEnrollment, canAddModality } from "./RecordEnrollment";
 import { RecordGraduations } from "./RecordGraduations";
 import { RecordGuardians } from "./RecordGuardians";
 import { RecordHistory } from "./RecordHistory";
 import { RecordSummary } from "./RecordSummary";
 import { useStudentCharges } from "@/features/charges/useChargeActions";
 import { useEnrollment, useStudentRecord } from "./useStudentRecord";
-import type { EnrollmentStatus, StudentRecord } from "./types";
 
 const TABS = ["summary", "enrollment", "financial", "graduations", "guardians", "history"] as const;
 type Tab = (typeof TABS)[number];
@@ -30,73 +29,6 @@ type Tab = (typeof TABS)[number];
 const TEACHER_TABS: readonly Tab[] = ["summary", "guardians"];
 // Nome da aba no endereço (`?aba=`, D5).
 const TAB_URL: Record<Tab, string> = { summary: "resumo", enrollment: "matricula", financial: "financeiro", graduations: "graduacoes", guardians: "responsaveis", history: "historico" };
-
-function Header({ record, status, overdue, since, onCharge }: { record: StudentRecord; status?: EnrollmentStatus; overdue?: boolean; since?: string | null; onCharge?: () => void }) {
-  const { t } = useTranslation();
-  const line = [t("students.age", { count: record.age }), since && t("students.record.since", { date: `${since.slice(5, 7)}/${since.slice(0, 4)}` }), record.registeredUnit.name].filter(Boolean).join(" · ");
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 sm:items-start sm:pr-10">
-        {record.photoUrl ? <img src={record.photoUrl} alt="" className="size-16 shrink-0 rounded-full object-cover sm:row-span-2" /> : <Avatar name={record.name} size="lg" decorative className="sm:row-span-2" />}
-        <div className="min-w-0">
-          <h1 className="break-normal font-heading text-[28px] font-semibold uppercase leading-none [hyphens:none]">{record.name}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{line}</p>
-        </div>
-        <div className="col-span-2 flex flex-wrap gap-1 sm:col-span-1 sm:col-start-2">
-          {status && <StatusBadge status={status} label={t(`students.statuses.${status}`)} />}
-          {overdue !== undefined && <StatusBadge status={overdue ? "OVERDUE" : "CURRENT"} label={t(overdue ? "students.record.financial.overdue" : "students.record.financial.current")} />}
-          {(record.seals ?? []).map((seal) => (
-            <StatusBadge key={seal} status={seal} label={t(`students.seals.${seal}`)} />
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <WhatsAppButton phone={record.contact?.phone ?? undefined} variant="whatsapp" />
-        {onCharge && (
-          <Button type="button" variant="secondary" icon={<Receipt aria-hidden="true" />} className="min-h-11" onClick={onCharge}>
-            {t("students.record.charge")}
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// Abas com setas, Home e End (padrão WAI-ARIA): só a aba ativa entra na ordem de Tab.
-function Tabs({ tab, tabs, onChange }: { tab: Tab; tabs: readonly Tab[]; onChange: (t: Tab) => void }) {
-  const { t } = useTranslation();
-  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  function onKey(e: KeyboardEvent) {
-    const i = tabs.indexOf(tab);
-    const next = e.key === "ArrowRight" ? (i + 1) % tabs.length : e.key === "ArrowLeft" ? (i + tabs.length - 1) % tabs.length : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
-    if (next < 0) return;
-    e.preventDefault();
-    onChange(tabs[next]);
-    refs.current[tabs[next]]?.focus();
-  }
-  return (
-    <div role="tablist" aria-label={t("students.record.tabsLabel")} onKeyDown={onKey} className="flex flex-nowrap gap-1 overflow-x-auto overflow-y-hidden border-b">
-      {tabs.map((id) => (
-        <button
-          key={id}
-          ref={(el) => {
-            refs.current[id] = el;
-          }}
-          role="tab"
-          id={`record-tab-${id}`}
-          type="button"
-          aria-selected={tab === id}
-          aria-controls={`record-panel-${id}`}
-          tabIndex={tab === id ? 0 : -1}
-          onClick={() => onChange(id)}
-          className={`min-h-11 shrink-0 whitespace-nowrap rounded-t-md px-3 text-sm ${tab === id ? "border-b-2 border-brand font-semibold" : "text-muted-foreground"}`}
-        >
-          {t(`students.record.tabs.${id}`)}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 // Trilha da ficha como tela (RNF-59): "Pessoas › Alunos › Nome"; "Alunos" volta à lista com a consulta que veio no endereço.
 function RecordTrail({ name }: { name?: string }) {
@@ -113,16 +45,16 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
   const { status, data, reload } = useStudentRecord(id);
   const { permissions, status: permStatus } = usePermissions();
   const [charging, setCharging] = useState(false);
-  // Só a gestão vê o botão; a barreira é o servidor.
+  // Só a gestão vê a ação; a barreira é o servidor.
   const canEdit = !!permissions && permissions.STUDENT_MANAGE !== "NONE";
   const enrollment = useEnrollment(id, canEdit);
   // D6: só quem tem Cobranças lê as cobranças do aluno; o Professor nem faz o pedido.
   const canCollect = !!permissions && permissions.COLLECTIONS !== "NONE";
   const charges = useStudentCharges(id, canEdit && canCollect);
-  const visible = canEdit ? (canCollect ? TABS : TABS.filter((x) => x !== "financial")) : TEACHER_TABS;
+  // R5 (issue 893): Responsáveis só existe para o menor (RN-RSP-01).
+  const base = canEdit ? (canCollect ? TABS : TABS.filter((x) => x !== "financial")) : TEACHER_TABS;
+  const visible = base.filter((x) => x !== "guardians" || data?.minor);
   const [urlTab, setUrlTab] = useTabParam(visible.map((x) => TAB_URL[x]), TAB_URL.summary);
-  const tab = visible.find((x) => TAB_URL[x] === urlTab) ?? "summary";
-  const setTab = (x: Tab) => setUrlTab(TAB_URL[x]);
   let state: ReactNode = null;
   if (status === "loading" || permStatus === "loading") state = <LoadingState />;
   else if (status === "forbidden") state = <ForbiddenState />;
@@ -136,22 +68,58 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
     <RecordTrail name={data?.name} />
   );
   if (state || !data) return <div className="flex flex-col gap-4">{bar}{state}</div>;
+
+  const enrollStatus = enrollment.data?.status;
+  const overdue = charges.status === "ready" ? isOverdue(charges.data) : undefined;
+  const since = enrollment.data?.status === "NONE" ? null : enrollment.data?.enrolledAt;
+  const line = [t("students.age", { count: data.age }), since && t("students.record.since", { date: `${since.slice(5, 7)}/${since.slice(0, 4)}` }), data.registeredUnit.name].filter(Boolean).join(" · ");
+  // R2, R3: uma ação visível e o resto no "⋯"; ação sem permissão ou sem vaga não entra (RNF-57).
+  const actions: RowAction[] = [];
+  if (canEdit && canCollect) actions.push({ key: "charge", label: t("students.record.newCharge"), onSelect: () => setCharging(true) });
+  if (canEdit && enrollment.data && canAddModality(enrollment.data)) {
+    actions.push({ key: "modality", label: t("students.record.enrollment.add"), onSelect: () => void navigate(`${hrefOf("enrollment")}?aluno=${id}`) });
+  }
+  const content: Record<Tab, ReactNode> = {
+    summary: <RecordSummary record={data} modalities={enrollment.data?.modalities} charges={charges.status === "ready" ? charges.data : undefined} canCollect={canEdit && canCollect} />,
+    enrollment: <RecordEnrollment studentId={id} studentName={data.name} canGrant={!!permissions && permissions.BENEFITS !== "NONE"} enrollment={enrollment} onChanged={reload} />,
+    financial: <StudentFinancialTab charges={charges} onChanged={() => undefined} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />,
+    graduations: <RecordGraduations />,
+    guardians: <RecordGuardians record={data} onChanged={reload} canManage={canEdit} />,
+    history: <RecordHistory id={id} />,
+  };
   return (
     <div className="flex flex-col gap-4">
       {bar}
-      <Header record={data} status={enrollment.data?.status} overdue={charges.status === "ready" ? isOverdue(charges.data) : undefined} since={enrollment.data?.status === "NONE" ? null : enrollment.data?.enrolledAt} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />
-      {charging && <OneOffChargeDialog student={{ id, name: data.name }} onClose={() => setCharging(false)} onDone={() => charges.reload()} />}
-
-      {!canEdit && <Banner tone="info">{t("students.record.teacherView")}</Banner>}
-      <Tabs tab={tab} tabs={visible} onChange={setTab} />
-      <div role="tabpanel" id={`record-panel-${tab}`} aria-labelledby={`record-tab-${tab}`}>
-        {tab === "summary" && <RecordSummary record={data} modalities={enrollment.data?.modalities} charges={charges.status === "ready" ? charges.data : undefined} canCollect={canEdit && canCollect} onEdit={canEdit ? () => void navigate(hrefOf("studentEdit", { id }) + listSearch(search)) : undefined} />}
-        {tab === "enrollment" && <RecordEnrollment studentId={id} studentName={data.name} canGrant={!!permissions && permissions.BENEFITS !== "NONE"} enrollment={enrollment} onChanged={reload} />}
-        {tab === "financial" && <StudentFinancialTab charges={charges} onChanged={() => undefined} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />}
-        {tab === "graduations" && <RecordGraduations />}
-        {tab === "guardians" && <RecordGuardians record={data} onChanged={reload} canManage={canEdit} />}
-        {tab === "history" && <RecordHistory id={id} />}
-      </div>
+      <RecordPage
+        avatar={<PersonAvatar name={data.name} photoUrl={data.photoUrl} size="lg" />}
+        title={data.name}
+        subtitle={line}
+        badges={
+          <>
+            {enrollStatus && <StatusBadge status={enrollStatus} label={t(`students.statuses.${enrollStatus}`)} />}
+            {overdue !== undefined && <StatusBadge status={overdue ? "OVERDUE" : "CURRENT"} label={t(overdue ? "students.record.financial.overdue" : "students.record.financial.current")} />}
+            {(data.seals ?? []).map((seal) => (
+              <StatusBadge key={seal} status={seal} label={t(`students.seals.${seal}`)} />
+            ))}
+          </>
+        }
+        primaryAction={
+          canEdit && (
+            <Button type="button" variant="secondary" className="min-h-11" onClick={() => void navigate(hrefOf("studentEdit", { id }) + listSearch(search))}>
+              {t("students.record.editData")}
+            </Button>
+          )
+        }
+        actions={actions}
+        notice={!canEdit && <Banner tone="info">{t("students.record.teacherView")}</Banner>}
+        tabsLabel={t("students.record.tabsLabel")}
+        tabs={visible.map((x) => ({ id: TAB_URL[x], label: t(`students.record.tabs.${x}`), content: content[x] }))}
+        tab={urlTab}
+        onTabChange={setUrlTab}
+        lastChange={canEdit ? (data.lastChange ?? null) : undefined}
+      >
+        {charging && <OneOffChargeDialog student={{ id, name: data.name }} onClose={() => setCharging(false)} onDone={() => charges.reload()} />}
+      </RecordPage>
     </div>
   );
 }

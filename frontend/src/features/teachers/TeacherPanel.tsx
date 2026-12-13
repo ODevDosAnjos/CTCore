@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { listSearch, useListTo } from "@/components/query/useListTo";
@@ -8,8 +8,9 @@ import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/componen
 import { StatusBadge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
-import { Tabs } from "@/components/ui/tabs";
+import { RecordPage } from "@/components/record/RecordPage";
+import { RecordField, RecordFields, RecordSection } from "@/components/record/RecordSection";
+import type { RowAction } from "@/components/query/RowMenu";
 import { useTabParam } from "@/components/ui/useTabParam";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { useToast } from "@/components/ui/toast";
@@ -24,25 +25,6 @@ import { GrantAccessDialog } from "./GrantAccessDialog";
 import { ManagementSwitchDialog, type ManagementTarget } from "./ManagementSwitchDialog";
 import { RemoveTeacherAccessDialog } from "./RemoveTeacherAccessDialog";
 import { resendTeacherInvite, useTeacher, type TeacherDetail } from "./useTeachers";
-
-// Bloco plano do canvas: título em negrito e conteúdo, sem cartão.
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="break-words">{children}</dd>
-    </div>
-  );
-}
 
 // "19:30" vira "19h30"; hora cheia perde os minutos ("10:00" vira "10h").
 const hour = (hhmm: string) => hhmm.replace(/^0/, "").replace(":00", "h").replace(":", "h");
@@ -65,17 +47,13 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
   const { permissions } = usePermissions();
   const canWrite = !!permissions && permissions.TEACHERS !== "NONE";
   const toast = useToast();
-  const [resending, setResending] = useState(false);
 
   async function resend() {
-    setResending(true);
     try {
       await resendTeacherInvite(teacher.id);
       toast.success(t("teachers.panel.resendDone"));
     } catch {
       toast.error(t("teachers.panel.resendError"));
-    } finally {
-      setResending(false);
     }
   }
 
@@ -89,34 +67,13 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
     .filter(Boolean)
     .join(" · ");
 
-  const actions = (
-    <div className="flex w-full flex-wrap items-center gap-2">
-      {canWrite && (
-        <Button variant="secondary" className="min-h-11" onClick={() => void navigate(hrefOf("teacherEdit", { id: teacher.id }) + listSearch(search))}>
-          {t("teachers.panel.edit")}
-        </Button>
-      )}
-      {(teacher.access === "NONE" || teacher.access === "ENDED") && (
-        <Button variant="secondary" className="min-h-11" disabled={!canWrite} onClick={() => setGranting(true)}>
-          {t("teachers.panel.grant.button")}
-        </Button>
-      )}
-      {teacher.access === "PENDING" && (
-        <Button variant="secondary" className="min-h-11" loading={resending} disabled={!canWrite} onClick={() => void resend()}>
-          {t("teachers.panel.resend")}
-        </Button>
-      )}
-      {(teacher.access === "ACTIVE" || teacher.access === "PENDING") && (
-        <Button variant="secondary" className="min-h-11" disabled={!canWrite} onClick={() => setRemoving(true)}>
-          {t("teachers.panel.removeAccess.button")}
-        </Button>
-      )}
-      <WhatsAppButton phone={teacher.phone ?? undefined} />
-      <Button variant="danger" className="ml-auto min-h-11" disabled={!canWrite || teacher.status !== "ACTIVE"} onClick={() => setDeactivating(true)}>
-        {t("teachers.panel.deactivate")}
-      </Button>
-    </div>
-  );
+  // R2, R4 (issue 893): "Editar" fica visível e o resto no "⋯", a destrutiva por último; sem permissão ou fora do estado a ação não entra (RNF-57).
+  const manage = canWrite && teacher.status === "ACTIVE";
+  const actions: RowAction[] = [];
+  if (manage && (teacher.access === "NONE" || teacher.access === "ENDED")) actions.push({ key: "grant", label: t("teachers.panel.grant.button"), onSelect: () => setGranting(true) });
+  if (manage && teacher.access === "PENDING") actions.push({ key: "resend", label: t("teachers.panel.resend"), onSelect: () => void resend() });
+  if (manage && (teacher.access === "ACTIVE" || teacher.access === "PENDING")) actions.push({ key: "remove", label: t("teachers.panel.removeAccess.button"), onSelect: () => setRemoving(true) });
+  if (manage) actions.push({ key: "deactivate", label: t("teachers.panel.deactivate"), danger: true, onSelect: () => setDeactivating(true) });
 
   const hasAccess = teacher.access === "ACTIVE" || teacher.access === "PENDING";
   const subs = teacher.substitutions;
@@ -127,7 +84,7 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
 
   const resumo = (
     <div className="flex flex-col gap-6">
-      <Section title={t("teachers.panel.graduations")}>
+      <RecordSection title={t("teachers.panel.graduations")}>
         {teacher.modalities.length === 0 ? (
           <p>{t("teachers.panel.none")}</p>
         ) : (
@@ -150,19 +107,22 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
             ))}
           </ul>
         )}
-      </Section>
-      <Section title={t("teachers.panel.about")}>
+      </RecordSection>
+      <RecordSection title={t("teachers.panel.about")}>
         <p className="break-words">{teacher.bio ?? t("teachers.panel.noBio")}</p>
         <p className="mt-2 text-sm text-muted-foreground">{teacher.directoryConsent ? t("teachers.panel.listed") : t("teachers.panel.notListed")}</p>
-      </Section>
-      <Section title={t("teachers.panel.contact")}>
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={t("teachers.panel.phone")}>{teacher.phone ?? t("teachers.panel.none")}</Field>
-          <Field label={t("teachers.panel.email")}>{teacher.email ?? t("teachers.panel.none")}</Field>
-        </dl>
-      </Section>
+      </RecordSection>
+      <RecordSection title={t("teachers.panel.contact")}>
+        <RecordFields>
+          <RecordField label={t("teachers.panel.phone")}>{teacher.phone ?? t("teachers.panel.none")}</RecordField>
+          <RecordField label={t("teachers.panel.email")}>{teacher.email ?? t("teachers.panel.none")}</RecordField>
+        </RecordFields>
+        <div className="mt-3">
+          <WhatsAppButton phone={teacher.phone ?? undefined} />
+        </div>
+      </RecordSection>
       {teacher.management.units.length > 0 && (
-        <Section title={t("teachers.panel.management.title")}>
+        <RecordSection title={t("teachers.panel.management.title")}>
           {!hasAccess && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.needsAccess")}</p>}
           {hasAccess && !teacher.management.canChange && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.readOnly")}</p>}
           <ul className="flex flex-col gap-3">
@@ -181,13 +141,13 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
               </li>
             ))}
           </ul>
-        </Section>
+        </RecordSection>
       )}
     </div>
   );
   const turmas = (
     <div className="flex flex-col gap-6">
-      <Section title={t("teachers.panel.classes")}>
+      <RecordSection title={t("teachers.panel.classes")}>
         {rows.length === 0 ? (
           <p>{t("teachers.panel.noClasses")}</p>
         ) : (
@@ -213,8 +173,8 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
             </tbody>
           </table>
         )}
-      </Section>
-      <Section title={t("teachers.panel.upcoming")}>
+      </RecordSection>
+      <RecordSection title={t("teachers.panel.upcoming")}>
         {teacher.upcomingClasses.length === 0 ? (
           <p>{t("teachers.panel.noUpcoming")}</p>
         ) : (
@@ -227,32 +187,38 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
             ))}
           </ul>
         )}
-      </Section>
+      </RecordSection>
     </div>
   );
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-start gap-4">
-        <PersonAvatar name={teacher.name} photoUrl={teacher.photoUrl} size="lg" />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <PageHeader title={teacher.name} subtitle={subtitle} />
-          <div className="flex flex-wrap gap-2">
-            <StatusBadge status={teacher.status} label={t(`teachers.statuses.${teacher.status}`)} />
-            {teacher.directoryConsent && <StatusBadge status="SCHEDULED" label={t("teachers.panel.inDirectory")} />}
-          </div>
-        </div>
-      </div>
-      {actions}
-      <Tabs
-        label={t("teachers.record.tabsLabel")}
-        value={aba}
-        onValueChange={setAba}
-        tabs={[
-          { id: "resumo", label: t("teachers.record.tabs.resumo"), content: resumo },
-          { id: "turmas", label: t("teachers.record.tabs.turmas"), content: turmas },
-        ]}
-      />
+    <RecordPage
+      avatar={<PersonAvatar name={teacher.name} photoUrl={teacher.photoUrl} size="lg" />}
+      title={teacher.name}
+      subtitle={subtitle}
+      badges={
+        <>
+          <StatusBadge status={teacher.status} label={t(`teachers.statuses.${teacher.status}`)} />
+          {teacher.directoryConsent && <StatusBadge status="SCHEDULED" label={t("teachers.panel.inDirectory")} />}
+        </>
+      }
+      primaryAction={
+        canWrite && (
+          <Button variant="secondary" className="min-h-11" onClick={() => void navigate(hrefOf("teacherEdit", { id: teacher.id }) + listSearch(search))}>
+            {t("teachers.panel.edit")}
+          </Button>
+        )
+      }
+      actions={actions}
+      tabsLabel={t("teachers.record.tabsLabel")}
+      tab={aba}
+      onTabChange={setAba}
+      lastChange={teacher.lastChange ?? null}
+      tabs={[
+        { id: "resumo", label: t("teachers.record.tabs.resumo"), content: resumo },
+        { id: "turmas", label: t("teachers.record.tabs.turmas"), content: turmas },
+      ]}
+    >
       <DeactivateTeacherDialog
         teacher={deactivating ? teacher : null}
         onClose={() => setDeactivating(false)}
@@ -286,7 +252,7 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
           void onRefresh();
         }}
       />
-    </div>
+    </RecordPage>
   );
 }
 

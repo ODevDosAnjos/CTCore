@@ -58,6 +58,8 @@ import { ReasonSelect } from "@/components/ReasonSelect";
 import { EMPTY_REASON } from "@/features/reasons/reasons";
 import { Switch } from "@/components/ui/switch";
 import { Tabs } from "@/components/ui/tabs";
+import { RecordPage } from "@/components/record/RecordPage";
+import { RecordField, RecordFields, RecordSection } from "@/components/record/RecordSection";
 
 // Vitrine só de desenvolvimento (D5): textos de exemplo fixos; a rota só existe sob import.meta.env.DEV.
 const VARIANTS = ["primary", "secondary", "ghost", "danger", "dangerSolid", "accent", "whatsapp"] as const;
@@ -383,6 +385,9 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         </Drawer>
         <SidePanel open={panel} onOpenChange={setPanel} title="Ficha" tabs={[{ id: "a", label: "Dados", content: <p>Dados</p> }]} />
       </Section>
+      <Section heading="h2" title={`Ficha (${theme})`}>
+        <FichaDemo theme={theme} />
+      </Section>
       <Section heading="h2" title={`Estados (${theme})`}>
         <LoadingState />
         <EmptyState title="Vazio" text="Nada aqui" action={<Button>Criar</Button>} />
@@ -405,6 +410,50 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         <FileDrop label="Comprovante (com erro)" accept="image/png,application/pdf" error="Envie JPG, PNG, WebP ou PDF de até 5 MB." onFile={noop} onRemove={noop} />
       </Section>
     </div>
+  );
+}
+
+// Modelo de Ficha (issue 893): uma ação visível, as outras no "⋯" (a destrutiva por último, em vermelho), abas, cartões iguais e "Última alteração" no fim.
+function FichaDemo({ theme }: { theme: string }) {
+  const noop = () => {};
+  const [tab, setTab] = useState("resumo");
+  return (
+    <RecordPage
+      avatar={<PersonAvatar name="Ana Souza" photoUrl={null} size="lg" />}
+      title="Ana Souza"
+      subtitle="Professora · Unidade Centro · Com acesso"
+      badges={<StatusBadge status="ACTIVE" label="Ativo" />}
+      primaryAction={<Button variant="secondary" className="min-h-11">Editar</Button>}
+      actions={[
+        { key: "resend", label: "Reenviar convite", onSelect: noop },
+        { key: "off", label: "Inativar", danger: true, onSelect: noop },
+      ]}
+      tabsLabel="Abas da ficha"
+      tab={tab}
+      onTabChange={setTab}
+      lastChange={{ at: "2026-03-10T15:00:00Z", by: "Bia Lima" }}
+      tabs={[
+        {
+          id: "resumo",
+          label: "Resumo",
+          content: (
+            <div className="flex flex-col gap-4">
+              <RecordSection title={`Contato (${theme})`}>
+                <RecordFields>
+                  <RecordField label="Celular">(11) 98888-7777</RecordField>
+                  <RecordField label="E-mail">ana@exemplo.test</RecordField>
+                </RecordFields>
+                <WhatsAppButton phone="11988887777" />
+              </RecordSection>
+              <RecordSection title={`Sobre (${theme})`}>
+                <p className="text-sm">Professora de Jiu-Jitsu desde 2012.</p>
+              </RecordSection>
+            </div>
+          ),
+        },
+        { id: "turmas", label: "Turmas", content: <p className="text-sm">Jiu-Jitsu Adulto · Seg e Qua 19h</p> },
+      ]}
+    />
   );
 }
 

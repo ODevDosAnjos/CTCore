@@ -67,7 +67,9 @@ describe("painel do professor x OpenAPI (RF-PRO-02, CA10)", () => {
     expect((await fetch(`/api/v1/teachers/${JOAO}`)).status).toBe(401);
     await login("ana@exemplo.com");
     const data = await (await fetch(`/api/v1/teachers/${JOAO}`)).json();
-    expect(Object.keys(data).sort()).toEqual([...openapi.components.schemas.TeacherDetail.required].sort());
+    // lastChange é opcional no contrato (RF-ORG-08): a gestão o recebe, aqui com registro.
+    expect(Object.keys(data).sort()).toEqual([...openapi.components.schemas.TeacherDetail.required, "lastChange"].sort());
+    expect(data.lastChange).toEqual({ at: expect.any(String), by: expect.any(String) });
     expect(data).toMatchObject({ email: "joao.pereira@alfa.test", classes: [{ id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto", role: "ASSISTANT" }, { id: "00000000-0000-0000-0000-000000000602", name: "Judô Infantil", role: "HEAD" }], upcomingClasses: [], access: "NONE" });
     expect(data.classes[0]).toMatchObject({ unitName: "Unidade Centro", schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }, { weekday: 3, startsAt: "19:00", endsAt: "20:00" }] });
     expect(data).toMatchObject({ substitutions: [], lastAccessAt: null });
@@ -135,7 +137,9 @@ describe("cadastro e edição do professor x OpenAPI (RF-PRO-03, CA13)", () => {
     const res = await send("POST", "", valid({ phone: "(11) 98888-7777", email: "nova@exemplo.com", directoryConsent: true, consentDeclaredByManagement: true }));
     expect(res.status).toBe(201);
     const data = await res.json();
-    expect(Object.keys(data).sort()).toEqual([...openapi.components.schemas.TeacherDetail.required].sort());
+    // lastChange é opcional no contrato (RF-ORG-08): a gestão o recebe, aqui com registro.
+    expect(Object.keys(data).sort()).toEqual([...openapi.components.schemas.TeacherDetail.required, "lastChange"].sort());
+    expect(data.lastChange).toEqual({ at: expect.any(String), by: expect.any(String) });
     expect(data).toMatchObject({ status: "ACTIVE", access: "NONE", phone: "11988887777", consentDeclaredByManagement: true, modalities: [{ name: "Judô", levelId: null, level: null, degree: null }] });
     expect(names(await (await list()).json())).toContain("Nova Professora");
   });

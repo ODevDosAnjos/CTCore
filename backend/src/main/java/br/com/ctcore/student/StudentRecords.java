@@ -7,6 +7,7 @@ import br.com.ctcore.api.page.PageResponse;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.organization.LastChange;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -41,9 +42,14 @@ public class StudentRecords {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record RecordView(UUID id, String name, String photoUrl, LocalDate birthDate, int age, boolean minor, Students.UnitRef registeredUnit,
             Students.RangeRef ageRange, List<StudentSeal> seals, Contact contact, String cpf, Address address, Emergency emergency,
-            List<Guardian> guardians) {}
+            List<Guardian> guardians, LastChange lastChange) {}
 
     public record HistoryEntry(String action, OffsetDateTime at, String actor, String actorProfile, String reason, String reasonText) {}
+
+    /** Ações de auditoria que alteram o cadastro do aluno (as de e-mail, aviso e rascunho não contam). */
+    static final List<String> LAST_CHANGE_ACTIONS = List.of("student.created", "student.updated", "student.photo_updated", "student.photo_removed",
+            "student.modality_added", "student.modality_ended", "student.class_changed", "student.plan_changed", "student.modality_transferred",
+            "student.guardian_linked", "student.guardian_unlinked", "student.guardian_financial_changed", "student.enrolled");
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -76,7 +82,9 @@ public class StudentRecords {
             // Administrador fora do alcance: o mesmo 404 de aluno inexistente (RN-ALU-07).
             var detail = students.detail(who, id);
             var row = students.row(who.organizationId(), id).orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            return assemble(row, detail, teacher, contacts);
+            // RF-ORG-08: só a gestão vê a última alteração (o Professor não vê o histórico).
+            LastChange last = teacher ? null : LastChange.find(jdbc, who.organizationId(), "student", id, LAST_CHANGE_ACTIONS);
+            return assemble(row, detail, teacher, contacts, last);
         });
     }
 
@@ -117,14 +125,14 @@ public class StudentRecords {
     }
 
     /** R4: o corte de campos do Professor; {@code contacts} liga telefone, e-mail e emergência (ver contatos). */
-    static RecordView assemble(Students.Row row, Students.Detail d, boolean teacher, boolean contacts) {
+    static RecordView assemble(Students.Row row, Students.Detail d, boolean teacher, boolean contacts, LastChange lastChange) {
         List<Guardian> guardians = d.guardians().stream().map(g -> new Guardian(g.guardianId(), g.name(), contacts ? g.email() : null,
                 contacts ? g.phone() : null, teacher ? null : g.financial(), teacher ? null : g.access(), contacts ? g.emailProblem() : null)).toList();
         return new RecordView(row.id(), row.name(), row.photoUrl(), teacher ? null : row.birthDate(), row.age(), row.minor(), row.registeredUnit(),
                 row.ageRange(), teacher ? null : row.seals(), contacts ? new Contact(d.phone(), d.email(), d.emailProblem()) : null,
                 teacher ? null : d.cpf(),
                 teacher ? null : new Address(d.postalCode(), d.street(), d.number(), d.complement(), d.district(), d.city(), d.state()),
-                contacts ? new Emergency(d.emergencyName(), d.emergencyRelationship(), d.emergencyPhone()) : null, guardians);
+                contacts ? new Emergency(d.emergencyName(), d.emergencyRelationship(), d.emergencyPhone()) : null, guardians, lastChange);
     }
 
     /** R5: ações auditadas do aluno, da mais recente para a mais antiga, sem os valores antes e depois. */

@@ -30,7 +30,7 @@ class StudentRecordTeacherIT extends OrganizationBase {
     /** Campos de RecordView que o Professor pode receber; campo novo só entra aqui depois de decidido (R17). */
     private static final Set<String> TEACHER_FIELDS = Set.of("id", "name", "photoUrl", "age", "minor", "registeredUnit", "ageRange", "contact", "emergency", "guardians");
     /** Campos que são só da gestão. */
-    private static final Set<String> MANAGEMENT_ONLY = Set.of("birthDate", "seals", "cpf", "address");
+    private static final Set<String> MANAGEMENT_ONLY = Set.of("birthDate", "seals", "cpf", "address", "lastChange");
 
     @Autowired ObjectMapper json;
 

@@ -151,6 +151,8 @@ export interface StudentRecord {
   address?: { postalCode: string; street: string; number: string; complement: string | null; district: string; city: string; state: string };
   emergency?: { name: string | null; relationship: string | null; phone: string | null };
   guardians: StudentRecordGuardian[];
+  /** RF-ORG-08: só na ficha da gestão; ausente sem registro de auditoria. */
+  lastChange?: { at: string; by: string | null };
 }
 export interface StudentHistoryEntry {
   action: string;

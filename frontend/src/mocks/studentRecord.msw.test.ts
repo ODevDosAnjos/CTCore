@@ -42,6 +42,8 @@ describe("ficha e histórico do aluno x OpenAPI (RF-ALU-03)", () => {
     const listed = (await (await send("GET", "/students?q=Menor")).json()).items.find((i: { id: string }) => i.id === MINOR);
     expect(record.seals).toEqual(listed.seals);
     expect(record.age).toBe(listed.age);
+    // RF-ORG-08: a gestão recebe a última alteração; o Professor (teste abaixo) não.
+    expect(record.lastChange).toEqual({ at: expect.any(String), by: expect.any(String) });
   });
 
   it("o histórico começa pelo cadastro, acrescenta as ações de responsável (mais recente primeiro) e valida a paginação", async () => {
@@ -87,7 +89,7 @@ describe("ficha e histórico do aluno x OpenAPI (RF-ALU-03)", () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await send("GET", `/students/${MINOR}/record`)).status).toBe(404);
     const view = await (await send("GET", `/students/${ADULT}/record`)).json();
-    for (const forbidden of ["birthDate", "seals", "cpf", "address", "contact", "emergency"]) expect(view).not.toHaveProperty(forbidden);
+    for (const forbidden of ["birthDate", "seals", "cpf", "address", "contact", "emergency", "lastChange"]) expect(view).not.toHaveProperty(forbidden);
     expect(view).toMatchObject({ id: ADULT, name: "Aluno Adulto Fictício" });
     await setKeys({ studentContacts: true });
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");

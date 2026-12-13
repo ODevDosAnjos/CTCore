@@ -30,7 +30,7 @@ function Where() {
 let record: StudentRecord;
 let calls: { url: string; method: string }[];
 
-function setup() {
+function setup(path = "/alunos/s1") {
   record = baseRecord();
   calls = [];
   server.use(
@@ -47,7 +47,7 @@ function setup() {
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/alunos/s1"]}>
+      <MemoryRouter initialEntries={[path]}>
         <Where />
         <SessionProvider>
           <App />
@@ -229,12 +229,14 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     expect(within(dialog).getByText("Até dois responsáveis com acesso. O menor nunca fica sem responsável.")).toBeInTheDocument();
   });
 
-  it("CA13, CA14: adulto não tem o aviso e com 1 responsável o Vincular está habilitado", async () => {
-    setup();
+  it("893 CA6: adulto não tem a aba nem o cartão Responsáveis, e ?aba=responsaveis cai no Resumo; o menor tem os dois", async () => {
+    setup("/alunos/s1?aba=responsaveis");
     record = { ...baseRecord(), minor: false, age: 30 };
-    const { dialog } = await open();
-    expect(within(dialog).queryByText(/Só os responsáveis entram no portal/)).toBeNull();
-    expect(within(dialog).getByRole("button", { name: /^Vincular Responsável$/i })).toBeEnabled();
-    expect(within(dialog).queryByText("Limite de 2 Responsáveis Atingido")).toBeNull();
+    await screen.findByText("Ana Souza");
+    const main = screen.getByRole("main");
+    expect(await within(main).findByRole("tab", { name: /^Resumo$/i, selected: true })).toBeInTheDocument();
+    expect(within(main).queryByRole("tab", { name: /^Responsáveis$/i })).toBeNull();
+    expect(within(main).queryByRole("heading", { name: /^Responsáveis$/i })).toBeNull();
+    record = { ...baseRecord() };
   });
 });

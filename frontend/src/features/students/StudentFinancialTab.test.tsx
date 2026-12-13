@@ -151,7 +151,7 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
   it("CA18: sem cobrança em atraso o cabeçalho mostra Em dia", async () => {
     setup({ charges: () => HttpResponse.json(list([paid])) });
     const dialog = document.body;
-    expect(await within(dialog).findByText("Em Dia")).toBeInTheDocument();
+    expect((await within(dialog).findAllByText("Em Dia")).length).toBeGreaterThan(0);
   });
 
   it("CA18: Professor não vê a aba nem o selo, e a chamada de cobranças nem é feita", async () => {
