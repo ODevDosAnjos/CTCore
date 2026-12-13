@@ -2,7 +2,7 @@
 
 Origem: issue #892 (Sprint 11.5 · Moldura e modelos, item P5; módulo: base), regras R1, R2, R3, R6, R7 e R8 de `docs/design/README.md` ("Regras gerais de tela"), decisões 33, 38, 66 e 71 de `docs/auditoria/decisoes-canvas.md`, RNF-51, RNF-56 e RNF-57, modelos `ModeloListaAlunos.dc.html` e `ModeloListaCobrancas.dc.html` (histórico). Branch: `item/892-modelo-de-lista-nas-13-listas`.
 
-Tempos: especificar 3 · construir 80 (2 rodadas) · verificar 63 (regressão 58, 2 rodadas) · entregar 6 (1 rodada)
+Tempos: especificar 3 · construir 84 (3 rodadas) · verificar 72 (regressão 66, 3 rodadas) · entregar 6 (1 rodada)
 
 ## 1. Objetivo
 
@@ -176,6 +176,14 @@ Comandos (de `frontend/`): `npm run lint` limpo; `npm run typecheck` limpo; `npm
 Instáveis: nenhum.
 Achados: nenhum obrigatório. Sugestão (mantida): largura do painel em `popover.tsx` presa aos 17 rem do menu lateral.
 
+### Rodada 3 — OK — 2026-12-12, estado 6326927be6f9608bcfc49e3fa220a23860d88d19
+
+Mudança desde a rodada 2 (estado 24bcb379): só dois testes novos (`ChargesPage.test.tsx` "R3: a etiqueta do filtro rápido tira só ele"; `OverduePage.test.tsx` "R9: no cartão do celular a caixa marca e desmarca...") e este arquivo; nenhum código de produto mudou. CA1 a CA15 mantidos da rodada 2 (e2e e visual não rodaram de novo: nada que eles exercitam mudou). Base `origin/dev` ainda em `84cd2464`.
+
+Comandos (de `frontend/`): `npm run lint` limpo; `npm run typecheck` limpo; `npm run build` ok; `npm test` 321 arquivos / 3758 testes passaram (433 s); `npx vitest run src/features/charges --coverage --coverage.include='src/features/charges/**'` linhas 100% (640/640), que era a falha do CI (`test:cov`).
+Instáveis: nenhum.
+Achados: nenhum obrigatório. Sugestão (mantida): largura do painel em `popover.tsx` presa aos 17 rem do menu lateral.
+
 ## Entrega
 
 - O que muda: as 13 listas usam o mesmo modelo (`DataTable` com alinhamento numérico, `QueryPage`/`ListPage` com barra numa linha, `FilterMenu` com chips e painel que abre para baixo, totais acima da tabela e ação única visível quando é a só ação da linha).
@@ -184,3 +192,10 @@ Achados: nenhum obrigatório. Sugestão (mantida): largura do painel em `popover
 - Decisões: as do arquivo do item (seção "Decisões" e "Desvios"), entre elas o desvio de Em atraso (ação única visível) e os links secundários de Cobranças.
 - Limitações: colunas padrão (D2) não mudaram; a largura do painel de Filtros em `popover.tsx` acompanha a largura do menu lateral e precisa ser revista se a moldura mudar.
 - Base `origin/dev` está em `84cd2464`, sem avanço desde a construção: sem merge, regressão local não repetida (vale a da verificação).
+
+### Correção da entrega (CI do PR 946, 2ª volta: `frontend` / `test:cov`)
+
+Causa: `produto`. `CI pegou o que o local não pegou: cobertura de src/features/charges/** em 99,21% (exige 100%)`; o `test:cov` fica só para o CI. Linhas sem teste após a migração: `toggle` do cartão de Em atraso no celular (`OverduePage.tsx` 50-53) e `onClear` do filtro rápido de Cobranças (`ChargeFilters.tsx` 35, a etiqueta que tira o filtro).
+- Teste "R9: no cartão do celular a caixa marca e desmarca a linha e a barra acompanha" — arquivos: `features/charges/OverduePage.test.tsx`.
+- Teste "R3: a etiqueta do filtro rápido tira só ele" — arquivos: `features/charges/ChargesPage.test.tsx`.
+- Prova: `npx vitest run src/features/charges --coverage --coverage.include='src/features/charges/**'` → 150 passaram, linhas de `charges` 100%; `npm run lint` e `npm run typecheck` limpos.

@@ -278,6 +278,20 @@ describe("OverduePage (RF-COB-06)", () => {
     expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
+  it("R9: no cartão do celular a caixa marca e desmarca a linha e a barra acompanha", async () => {
+    const user = userEvent.setup();
+    setDeviceNarrow(true);
+    window.innerWidth = 360;
+    setup();
+    await ready();
+    await screen.findAllByText("Ana Souza");
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Ana Souza" }));
+    expect(screen.getByText("1 selecionada")).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar Ana Souza" }));
+    expect(screen.queryByText(/selecionadas?$/)).toBeNull();
+    setDeviceNarrow(false);
+  });
+
   it("CA29: a 360 px as linhas viram cartões e o axe não acusa violação nos dois temas", async () => {
     for (const dark of [false, true]) {
       setDeviceNarrow(true, dark);

@@ -191,6 +191,16 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(await screen.findByRole("button", { name: /^Limpar Filtros$/i })).toBeInTheDocument();
   });
 
+  it("R3: a etiqueta do filtro rápido tira só ele", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR");
+    await screen.findAllByText("Ana Souza");
+    await pickQuick(user, /^Em Atraso/i);
+    await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: /^Remover filtro/ }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Remover filtro/ })).toBeNull());
+  });
+
   it("CA16/R12: cada situação aparece com texto traduzido", async () => {
     const rows = SITUATIONS.map((status, i) => charge({ id: `x${i}`, student: { id: `s${i}`, name: `Aluno ${i}`, photoUrl: null }, status, daysLate: null }));
     setup("COORDINATOR", () => HttpResponse.json({ items: rows, page: 1, size: 25, total: 9, counts, totals: totals(9, 108000) }));
