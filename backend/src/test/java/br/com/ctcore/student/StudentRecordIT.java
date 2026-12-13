@@ -191,6 +191,22 @@ class StudentRecordIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("893 CA10: a gestão recebe lastChange da última ação de cadastro (ignora aviso de e-mail), o Professor não, e sem registro some")
+    void lastChange() throws Exception {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID id = student(t, t.unitId(), "Com Alteracao", 30), none = student(t, t.unitId(), "Sem Alteracao", 30);
+        OffsetDateTime base = OffsetDateTime.now(ZoneOffset.UTC).minusDays(2).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        audit(t, id, "student.created", base, null);
+        audit(t, id, "student.updated", base.plusHours(1), null);
+        audit(t, id, "student.email_problem_marked", base.plusHours(2), null);
+        JsonNode r = ok(get("/" + id + "/record", c));
+        assertThat(OffsetDateTime.parse(r.get("lastChange").get("at").asText()).toInstant()).isEqualTo(base.plusHours(1).toInstant());
+        assertThat(ok(get("/" + none + "/record", c)).has("lastChange")).isFalse();
+        assertThat(get("/" + id + "/record", who(tenant(), Role.COORDINATOR)).getStatus()).isEqualTo(404);
+    }
+
+    @Test
     @DisplayName("CA8: histórico da mais recente para a mais antiga, com ator, perfil e motivo, sem before/after, paginado e isolado")
     void history() throws Exception {
         Tenant t = tenant();

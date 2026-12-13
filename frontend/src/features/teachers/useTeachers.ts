@@ -72,6 +72,7 @@ export interface TeacherDetail extends TeacherPersonal {
   lastAccessAt: string | null;
   access: Teacher["access"];
   management: TeacherManagement;
+  lastChange?: { at: string; by: string | null };
 }
 
 // RN-ACE-27: a chave "Também faz gestão nesta unidade", uma por unidade do professor ao alcance de quem lê; só o Coordenador muda (canChange).

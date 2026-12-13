@@ -1,21 +1,18 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Card } from "@/components/Card";
 import { formatPhone } from "@/components/fields/masks";
+import { RecordField, RecordFields, RecordSection } from "@/components/record/RecordSection";
 import { StatusBadge } from "@/components/ui/badge";
 import { ModalityDot } from "@/components/ui/modality-dot";
+import { WhatsAppButton } from "@/components/whatsapp";
 import type { ChargeList } from "@/features/charges/types";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { isOverdue } from "./StudentFinancialTab";
 import type { EnrollmentModality, StudentRecord } from "./types";
 
 function Line({ label, value }: { label: string; value: ReactNode }) {
   const { t } = useTranslation();
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words text-sm">{value || t("students.record.summary.none")}</dd>
-    </div>
-  );
+  return <RecordField label={label}>{value || t("students.record.summary.none")}</RecordField>;
 }
 
 const OPEN = ["PENDING", "DUE_TODAY", "OVERDUE"];
@@ -29,19 +26,18 @@ export function nextDue(charges?: ChargeList): { dueOn: string; cents: number; c
   return { dueOn, cents: same.reduce((n, c) => n + c.amountCents, 0), count: same.length };
 }
 
-// Resumo no desenho do canvas: Modalidades, Contato em grade e ações no rodapé. `charges` e `canCollect` só vêm para quem lê cobranças; `onEdit` só para a gestão.
+// Resumo todo em cartões iguais (R5 das regras de tela, issue 893): Modalidades, Contato, Dados pessoais, Financeiro (só com Cobranças) e, se menor, Responsáveis.
+// `charges` e `canCollect` só vêm para quem lê cobranças. Editar fica no cabeçalho da ficha.
 export function RecordSummary({
   record,
   modalities,
   charges,
   canCollect,
-  onEdit,
 }: {
   record: StudentRecord;
   modalities?: EnrollmentModality[];
   charges?: ChargeList;
   canCollect?: boolean;
-  onEdit?: () => void;
 }) {
   const active = (modalities ?? []).filter((m) => m.status === "ACTIVE");
   const { t } = useTranslation();
@@ -54,7 +50,7 @@ export function RecordSummary({
   return (
     <div className="flex flex-col gap-4">
       {modalities && (
-        <Card heading="h2" title={t(`${k}modalities`)}>
+        <RecordSection title={t(`${k}modalities`)}>
           {active.length === 0 ? (
             <p className="text-muted-foreground">{t(`${k}noModalities`)}</p>
           ) : (
@@ -83,44 +79,52 @@ export function RecordSummary({
               </tbody>
             </table>
           )}
-        </Card>
+        </RecordSection>
       )}
-      <section aria-labelledby="record-contact">
-        <h2 id="record-contact" className="mb-2 text-base font-semibold">
-          {t(`${k}contact`)}
-        </h2>
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-          {record.contact && <Line label={t(`${k}phone`)} value={phone(record.contact.phone)} />}
-          {record.contact && <Line label={t(`${k}email`)} value={record.contact.email} />}
+      {record.contact && (
+        <RecordSection title={t(`${k}contact`)}>
+          <RecordFields>
+            <Line label={t(`${k}phone`)} value={phone(record.contact.phone)} />
+            <Line label={t(`${k}email`)} value={record.contact.email} />
+          </RecordFields>
+          {record.contact.emailProblem && <p className="mt-1 text-sm text-danger-foreground">{t(`${k}emailProblem`)}</p>}
+          <div className="mt-3">
+            <WhatsAppButton phone={record.contact.phone ?? undefined} variant="whatsapp" />
+          </div>
+        </RecordSection>
+      )}
+      <RecordSection title={t(`${k}personalData`)}>
+        <RecordFields>
           {a && <Line label={t(`${k}address`)} value={[[a.street, a.number, a.complement].filter(Boolean).join(", "), a.district, `${a.city}/${a.state}`].join(" · ")} />}
           {e && <Line label={t(`${k}emergencyContact`)} value={emergency} />}
-          {canCollect && <Line label={t(`${k}nextDue`)} value={due && t(`${k}nextDueValue`, { count: due.count, date: formatDate(due.dueOn), amount: formatCurrency(due.cents) })} />}
           <Line label={t(`${k}unit`)} value={record.registeredUnit.name} />
           <Line label={t(`${k}ageRange`)} value={record.ageRange?.name} />
           {record.birthDate && <Line label={t(`${k}birthDate`)} value={formatDate(record.birthDate)} />}
-        </dl>
-        {record.contact?.emailProblem && <p className="mt-1 text-sm text-danger-foreground">{t(`${k}emailProblem`)}</p>}
-      </section>
-      <Card heading="h2" title={t(`${k}guardians`)}>
-        {record.guardians.length === 0 ? (
-          <p className="text-muted-foreground">{t(`${k}noGuardians`)}</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {record.guardians.map((g) => (
-              <li key={g.guardianId} className="break-words">
-                <span className="font-medium">{g.name}</span>
-                {g.phone && <span className="text-muted-foreground"> · {formatPhone(g.phone)}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      {onEdit && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-divider pt-4">
-          <button type="button" onClick={onEdit} className="min-h-11 text-sm font-medium underline">
-            {t(`${k}editData`)}
-          </button>
-        </div>
+        </RecordFields>
+      </RecordSection>
+      {canCollect && (
+        <RecordSection title={t(`${k}financial`)}>
+          <RecordFields>
+            <Line label={t(`${k}situation`)} value={charges && t(isOverdue(charges) ? "students.record.financial.overdue" : "students.record.financial.current")} />
+            <Line label={t(`${k}nextDue`)} value={due && t(`${k}nextDueValue`, { count: due.count, date: formatDate(due.dueOn), amount: formatCurrency(due.cents) })} />
+          </RecordFields>
+        </RecordSection>
+      )}
+      {record.minor && (
+        <RecordSection title={t(`${k}guardians`)}>
+          {record.guardians.length === 0 ? (
+            <p className="text-muted-foreground">{t(`${k}noGuardians`)}</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {record.guardians.map((g) => (
+                <li key={g.guardianId} className="break-words">
+                  <span className="font-medium">{g.name}</span>
+                  {g.phone && <span className="text-muted-foreground"> · {formatPhone(g.phone)}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </RecordSection>
       )}
     </div>
   );

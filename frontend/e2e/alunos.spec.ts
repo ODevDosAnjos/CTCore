@@ -91,7 +91,7 @@ test("Coordenador edita os dados pessoais em tela e cancela de volta à ficha", 
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `/alunos/${MENOR}?q=menor`);
-  await page.getByRole("button", { name: "Editar Dados Pessoais" }).click();
+  await page.getByRole("button", { name: "Editar Dados", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/alunos/${MENOR}/editar[?]q=menor$`));
   await expect(page.getByRole("heading", { name: "Editar Dados Pessoais", level: 1 })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -109,7 +109,7 @@ test("Ficha e edição a 360 px: sem rolagem lateral e seta de voltar pela trilh
   await open(page, `/alunos/${MENOR}?pagina=2`);
   await expect(page.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
   expect(await noOverflow(page)).toBe(true);
-  await page.getByRole("button", { name: "Editar Dados Pessoais" }).click();
+  await page.getByRole("button", { name: "Editar Dados", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Editar Dados Pessoais", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Salvar" })).toBeInViewport();
   expect(await noOverflow(page)).toBe(true);

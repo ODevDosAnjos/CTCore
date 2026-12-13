@@ -4,6 +4,12 @@ async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
 }
 
+// Issue 893: "Editar" é a única ação visível da ficha; o resto fica no "⋯" ("Ações de <nome>").
+async function pick(page: Page, name: string) {
+  await page.getByRole("button", { name: /^Ações de / }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
 // RF-PRO-01: o Coordenador abre Pessoas › Professores, vê a lista e filtra pelo nome.
 test("@critical Coordenador filtra a lista de professores", async ({ page }) => {
   await page.goto("/entrar");
@@ -34,12 +40,13 @@ test("@critical Coordenador dá acesso a um professor", async ({ page }) => {
   await open(page, "/professores");
   await page.getByRole("link", { name: "João Pereira" }).click(); // pelo roteador, sem recarregar
   await expect(page.getByRole("heading", { name: "João Pereira", level: 1 })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Dar Acesso" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Dar Acesso" }).click();
+  await expect(page.getByRole("button", { name: "Editar" })).toBeVisible();
+  await pick(page, "Dar Acesso");
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Enviar Convite" }).click();
-  await expect(page.getByRole("button", { name: "Reenviar Convite" })).toBeVisible();
+  await page.getByRole("button", { name: /^Ações de / }).click();
+  await expect(page.getByRole("menuitem", { name: "Reenviar Convite" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("toast-live").getByText("Convite enviado.")).toBeVisible(); // o aviso fica no canto, dentro da moldura
 });
 
@@ -106,11 +113,11 @@ test("@critical Coordenador inativa um professor", async ({ page }) => {
   await page.getByRole("link", { name: "João Pereira" }).click();
   await expect(page.getByRole("heading", { name: "João Pereira", level: 1 })).toBeVisible();
 
-  await page.getByRole("button", { name: "Inativar" }).click();
+  await pick(page, "Inativar");
   const dialog = page.getByRole("dialog", { name: "Inativar João Pereira" });
   await dialog.getByLabel("Motivo *").selectOption("RESIGNED");
   await dialog.getByRole("button", { name: "Inativar professor" }).click();
-  await expect(page.getByRole("button", { name: "Inativar", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Ações de / })).toHaveCount(0); // inativo: sem Inativar nem acesso, e sem ⋯ (nada desabilitado)
   await expect(page.getByRole("dialog", { name: "Inativar João Pereira" })).toHaveCount(0);
   await expect(page.getByTestId("toast-live").getByText("Professor inativado.")).toBeVisible();
 });
@@ -139,7 +146,7 @@ test("Inativar professor a 360 px sem rolagem lateral", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/professores");
   await page.getByRole("link", { name: "João Pereira" }).click();
-  await page.getByRole("button", { name: "Inativar" }).click();
+  await pick(page, "Inativar");
   const dialog = page.getByRole("dialog", { name: "Inativar João Pereira" });
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(dialog.getByRole("button", { name: "Inativar professor" })).toBeVisible();
@@ -159,13 +166,14 @@ test("@critical Coordenador remove o acesso de um professor", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Menu Principal", includeHidden: true })).toBeAttached(); // a gaveta abre dentro da moldura
 
-  await page.getByRole("button", { name: "Remover Acesso" }).click();
+  await pick(page, "Remover Acesso");
   const dialog = page.getByRole("dialog", { name: "Remover o Acesso de Ana Souza" });
   await expect(dialog.getByText(/Perde o acesso em:/)).toBeVisible();
   await dialog.getByRole("button", { name: "Remover Acesso" }).click();
   await expect(page.getByTestId("toast-live").getByText("Acesso removido. O cadastro continua ativo.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Dar Acesso" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remover Acesso" })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Ações de / }).click();
+  await expect(page.getByRole("menuitem", { name: "Dar Acesso" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Remover Acesso" })).toHaveCount(0);
 });
 
 const JIU_JITSU = "00000000-0000-0000-0000-000000000103";

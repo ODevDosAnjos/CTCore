@@ -11,9 +11,9 @@ import { EndModalityDialog } from "./EndModalityDialog";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
 import { TransferDialog } from "./TransferDialog";
 import type { useEnrollment } from "./useStudentRecord";
-import type { EnrollmentModality } from "./types";
+import type { Enrollment, EnrollmentModality } from "./types";
 
-const MAX_ACTIVE = 10;
+export const MAX_ACTIVE = 10;
 type Action = { kind: "class" | "plan" | "transfer" | "end" | "benefit"; row: EnrollmentModality };
 
 function Line({ label, value }: { label: string; value: string }) {
@@ -123,4 +123,10 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
       {action?.kind === "end" && <EndModalityDialog {...props} studentName={studentName} row={action.row} others={data.modalities.filter((m) => m.status === "ACTIVE" && m.id !== action.row.id).map((m) => m.modality.name)} />}
     </>
   );
+}
+
+// "Adicionar modalidade" (D6): há vaga (até 10 ativas) e a pessoa pode, ou ainda não há modalidade, ou o aluno é ex-aluno e recomeça pelo assistente.
+export function canAddModality(data: Enrollment): boolean {
+  const active = data.modalities.filter((m) => m.status === "ACTIVE");
+  return active.length < MAX_ACTIVE && (data.modalities.length === 0 || data.status === "FORMER" || active.some((m) => m.canEdit));
 }

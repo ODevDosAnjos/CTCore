@@ -33,7 +33,7 @@ describe("barra de rolagem (CA11)", () => {
 
 describe("rolagem sem excesso (CA12)", () => {
   it("faixa de abas só rola na horizontal", () => {
-    for (const f of ["ui/tabs.tsx", "../features/students/StudentRecordPanel.tsx"]) {
+    for (const f of ["ui/tabs.tsx"]) {
       expect(readFileSync(join(__dirname, f), "utf8"), f).toMatch(/role="tablist"[^\n]*overflow-x-auto overflow-y-hidden/);
     }
   });

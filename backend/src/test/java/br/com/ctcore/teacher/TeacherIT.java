@@ -421,6 +421,23 @@ class TeacherIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("893 CA10: o painel traz lastChange da última ação de cadastro; sem registro some; outra organização recebe 404")
+    void lastChange() throws Exception {
+        var t = tenant();
+        UUID ana = teacher(t, "Ana", "ACTIVE", null, t.unitId()), bia = teacher(t, "Bia", "ACTIVE", null, t.unitId());
+        java.time.OffsetDateTime base = java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).minusDays(1).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        for (Object[] a : new Object[][] {{"teacher.created", 0}, {"teacher.updated", 1}, {"teacher.announcements", 2}}) {
+            adminJdbc().update("insert into audit_log (organization_id, actor_type, actor_profile, action, entity_type, entity_id, occurred_at) "
+                    + "values (?, 'ACCOUNT', 'COORDINATOR', ?, 'teacher', ?, ?)", t.orgId(), a[0], ana.toString(), base.plusHours((int) a[1]));
+        }
+        var c = who(t, Role.COORDINATOR);
+        var r = body(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + ana), c).getResponse());
+        assertThat(java.time.OffsetDateTime.parse(r.get("lastChange").get("at").asText()).toInstant()).isEqualTo(base.plusHours(1).toInstant());
+        assertThat(body(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + bia), c).getResponse()).has("lastChange")).isFalse();
+        assertThat(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + ana), who(tenant(), Role.COORDINATOR)).getResponse().getStatus()).isEqualTo(404);
+    }
+
+    @Test
     @DisplayName("RF-PRO-02 CA1, CA3: painel traz todos os campos com contato; a lista continua sem e-mail e telefone")
     void detail() throws Exception {
         var t = tenant();
