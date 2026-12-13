@@ -135,17 +135,20 @@ public class StudentRecords {
                 contacts ? new Emergency(d.emergencyName(), d.emergencyRelationship(), d.emergencyPhone()) : null, guardians, lastChange);
     }
 
+    /** Eventos internos (rascunho da matrícula): ficam na auditoria e não aparecem no histórico da ficha. */
+    static final List<String> INTERNAL_ACTIONS = List.of("student.enrollment_draft_saved", "student.enrollment_draft_discarded");
+
     /** R5: ações auditadas do aluno, da mais recente para a mais antiga, sem os valores antes e depois. */
     public PageResponse<HistoryEntry> history(AccountPrincipal who, UUID id, PageRequest page) {
         students.requireAccess(who);
         return transactions.execute(() -> {
             students.detail(who, id);
             String from = " from audit_log a left join account c on c.id = a.actor_id where a.organization_id = :org "
-                    + "and a.entity_type = 'student' and a.entity_id = :id";
-            long total = jdbc.sql("select count(*)" + from).param("org", who.organizationId()).param("id", id.toString()).query(Long.class).single();
+                    + "and a.entity_type = 'student' and a.entity_id = :id and a.action not in (:internal)";
+            long total = jdbc.sql("select count(*)" + from).param("org", who.organizationId()).param("id", id.toString()).param("internal", INTERNAL_ACTIONS).query(Long.class).single();
             var items = jdbc.sql("select a.action, a.occurred_at, coalesce(nullif(btrim(c.name), ''), c.email), a.actor_profile, a.reason_code, a.reason" + from
                     + " order by a.occurred_at desc, a.id desc limit :limit offset :offset")
-                    .param("org", who.organizationId()).param("id", id.toString()).param("limit", page.size()).param("offset", page.offset())
+                    .param("org", who.organizationId()).param("id", id.toString()).param("internal", INTERNAL_ACTIONS).param("limit", page.size()).param("offset", page.offset())
                     .query((rs, n) -> new HistoryEntry(rs.getString(1), rs.getObject(2, OffsetDateTime.class), rs.getString(3), rs.getString(4),
                             rs.getString(5), rs.getString(6))).list();
             return PageResponse.of(items, page, total);

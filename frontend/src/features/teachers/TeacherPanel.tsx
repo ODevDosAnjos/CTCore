@@ -110,7 +110,6 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
       </RecordSection>
       <RecordSection title={t("teachers.panel.about")}>
         <p className="break-words">{teacher.bio ?? t("teachers.panel.noBio")}</p>
-        <p className="mt-2 text-sm text-muted-foreground">{teacher.directoryConsent ? t("teachers.panel.listed") : t("teachers.panel.notListed")}</p>
       </RecordSection>
       <RecordSection title={t("teachers.panel.contact")}>
         <RecordFields>
@@ -199,7 +198,6 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
       badges={
         <>
           <StatusBadge status={teacher.status} label={t(`teachers.statuses.${teacher.status}`)} />
-          {teacher.directoryConsent && <StatusBadge status="SCHEDULED" label={t("teachers.panel.inDirectory")} />}
         </>
       }
       primaryAction={

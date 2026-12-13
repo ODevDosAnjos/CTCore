@@ -95,9 +95,9 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     expect(await screen.findByRole("dialog", { name: /^Encerrar Jiu-Jitsu$/i })).toBeInTheDocument();
   });
 
-  it("CA1, CA3: linha de limite, Adicionar modalidade, grade, ordem dos botões e Encerrar em contorno vermelho", () => {
+  it("CA1, CA3: Adicionar modalidade, grade, ordem dos botões e Encerrar em contorno vermelho", () => {
     show(result("ready", enrollmentOf([modalityRow(), modalityRow({ id: "m2" }), modalityRow({ id: "m3" })])), true);
-    expect(screen.getByText("Uma matrícula na organização · até 10 modalidades ativas")).toBeInTheDocument();
+    expect(screen.queryByText(/até 10 modalidades/)).toBeNull();
     expect(screen.getByRole("link", { name: /^Adicionar Modalidade$/i })).toHaveAttribute("href", "/alunos/nova-matricula?aluno=s1");
     const card = screen.getAllByRole("listitem")[0];
     for (const l of ["Unidade", "Turma Principal", "Outros Horários", "Plano", "Vencimento"]) expect(within(card).getByText(l)).toBeInTheDocument();

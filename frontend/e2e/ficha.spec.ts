@@ -54,3 +54,14 @@ test("Ficha do professor: Editar visível, ⋯ com Dar acesso e Inativar por úl
   await expect(page).toHaveURL(/aba=turmas$/);
   await expect(main.getByText(/^Última alteração em /)).toBeVisible();
 });
+
+// Issue 897 (R9): o Histórico da ficha fala português; sem código da ação e sem evento interno (rascunho).
+test("Ficha do aluno: aba Histórico com textos em português, sem código nem rascunho", async ({ page }) => {
+  await entrar(page);
+  await abrir(page, `/alunos/${ADULTO}?aba=historico`);
+  const main = page.getByRole("main");
+  await expect(main.getByText("Matrícula Realizada")).toBeVisible();
+  await expect(main.getByText("Modalidade Adicionada")).toBeVisible();
+  await expect(main.getByText("student.", { exact: false })).toHaveCount(0);
+  await expect(main.getByText("rascunho", { exact: false })).toHaveCount(0);
+});

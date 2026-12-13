@@ -3122,7 +3122,7 @@ paths:
   /students/{id}/history:
     get:
       summary: Histórico do aluno, da ação mais recente para a mais antiga (RF-ALU-03). Coordenador e Administrador.
-      description: Registros de auditoria do aluno sem os valores antes e depois. Mesmo alcance da ficha; Professor 403.
+      description: "Registros de auditoria do aluno sem os valores antes e depois. Mesmo alcance da ficha; Professor 403. Eventos internos (student.enrollment_draft_saved e student.enrollment_draft_discarded) ficam só na auditoria: não vêm na lista nem no total."
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -7496,7 +7496,7 @@ components:
       type: object
       required: [action, at, actor, actorProfile, reason, reasonText]
       properties:
-        action: { type: string, description: 'Código da ação, ex.: student.created.' }
+        action: { type: string, description: 'Código da ação, ex.: student.created. Nunca traz eventos internos de rascunho da matrícula.' }
         at: { type: string, format: date-time }
         actor: { type: string, nullable: true }
         actorProfile: { type: string, nullable: true }

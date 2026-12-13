@@ -11,7 +11,6 @@ import { Section } from "@/components/Card";
 import { Button } from "@/components/ui/button";
 import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/features/units/Text";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
@@ -65,8 +64,9 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   const [picked, setPicked] = useState<Picked>(() => gravadas(teacher, options));
   // RN-PRO-03: desmarcar e marcar de novo antes de salvar devolve o nível e o grau (os da última escolha ou, na edição, os gravados).
   const remembered = useRef<Picked>(gravadas(teacher, options));
-  const [consent, setConsent] = useState(teacher?.directoryConsent ?? false);
-  const [declared, setDeclared] = useState(teacher?.consentDeclaredByManagement ?? false);
+  // Diretório fica fora da 1.0 (R10): o consentimento já gravado segue como está, sem campo na tela.
+  const consent = teacher?.directoryConsent ?? false;
+  const declared = teacher?.consentDeclaredByManagement ?? false;
   // O convite de acesso sai junto: ligado por padrão no cadastro; na edição, só sem acesso (nenhum ou encerrado) e desligado (D5).
   const [access, setAccess] = useState(!teacher);
   const canInvite = !teacher || teacher.access === "NONE" || teacher.access === "ENDED";
@@ -121,7 +121,6 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     else if (!EMAIL.test(email.trim())) found.email = t("teachers.form.emailInvalid");
     if (!phone) found.phone = t("teachers.form.phoneRequired");
     if (unitIds.length === 0) found.units = t("administrators.invite.unitsRequired");
-    if (consent && !declared) found.declared = t("teachers.form.declaredRequired");
     for (const o of options.modalities) if (o.graduationEnabled && picked[o.id] && !picked[o.id].levelId) found[`level-${o.id}`] = t("teachers.form.levelRequired");
     if (cpf && !isValidCpf(cpf)) found.cpf = t("teachers.form.cpfInvalid");
     // Endereço opcional, mas todo ou nada (só o complemento é opcional).
@@ -433,9 +432,6 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
           <FormBlock open={dataOpen && unitIds.length > 0}>
           <Section title={t(`${k}sections.access`)} heading={heading}>
             <div className="flex flex-col gap-3">
-              <Switch checked={consent} onCheckedChange={setConsent} label={t(`${k}directoryConsent`)} description={t(`${k}directoryHelp`)} />
-              {consent && <Checkbox label={t(`${k}declared`)} checked={declared} onChange={(e) => setDeclared(e.target.checked)} />}
-              {errors.declared && <p className="text-xs text-danger-foreground">{errors.declared}</p>}
               {teacher && <p className="text-sm">{t(`teachers.panel.accessStates.${teacher.access}`)}</p>}
               {canInvite && <Switch checked={access} onCheckedChange={setAccess} label={t(teacher ? `${k}accessLater` : `${k}access`)} description={t(`${k}accessHelp`)} />}
             </div>

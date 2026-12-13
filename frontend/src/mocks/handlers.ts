@@ -5794,7 +5794,8 @@ export const routes: Route[] = [
       const size = Number(p.get("size") ?? 25);
       if (!Number.isInteger(page) || page < 1) return studentBad("page", "deve ser 1 ou maior");
       if (![25, 50, 100].includes(size)) return studentBad("size", "deve ser 25, 50 ou 100");
-      const all = [{ action: "student.created", at: "2026-01-10T12:00:00Z", actor: "Ana Coordenadora", actorProfile: "COORDINATOR", reason: null, reasonText: null }, ...(studentLog[s.id] ?? [])].reverse();
+      const base = (action: string, at: string) => ({ action, at, actor: "Ana Coordenadora", actorProfile: "COORDINATOR", reason: null, reasonText: null });
+      const all = [base("student.created", "2026-01-10T12:00:00Z"), base("student.enrolled", "2026-01-10T12:05:00Z"), base("student.modality_added", "2026-01-11T09:00:00Z"), ...(studentLog[s.id] ?? [])].reverse();
       return HttpResponse.json({ items: all.slice((page - 1) * size, page * size), page, size, total: all.length });
     },
   },

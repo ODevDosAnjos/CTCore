@@ -32,7 +32,8 @@ describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
     expect(screen.queryByText("Ver na auditoria")).toBeNull();
     await pick(user, "Área", "Financeiro");
     expect(screen.queryByText("Dados Pessoais Alterados")).toBeNull();
-    expect(screen.getByText("charge.reminder_sent")).toBeInTheDocument();
+    expect(screen.getByText("Alteração Registrada")).toBeInTheDocument();
+    expect(screen.queryByText("charge.reminder_sent")).toBeNull();
     await pick(user, "Área", "Todas");
     await pick(user, "Período", "Todo o Período");
     expect(screen.getByText("Cadastro do Aluno")).toBeInTheDocument();
