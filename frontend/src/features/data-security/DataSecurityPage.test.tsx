@@ -52,12 +52,12 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
     expect(screen.getByText("Ainda sem alterações")).toBeInTheDocument();
 
     await user.click(await toggle());
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Não" }));
     expect(await stored()).toBe(false);
 
     await user.click(await toggle());
     expect(screen.getByRole("dialog")).toHaveTextContent("são desconectados agora e configuram no próximo login");
-    await user.click(screen.getByRole("button", { name: "Exigir Duas Etapas" }));
+    await user.click(screen.getByRole("button", { name: "Sim, exigir duas etapas" }));
     await waitFor(() => expect(screen.getByRole("switch")).toBeChecked());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByText("Exigência ligada.")).toBeInTheDocument();
@@ -97,10 +97,10 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
     server.use(http.put(POLICY, () => err(500)));
     const first = open();
     await user.click(await toggle());
-    await user.click(screen.getByRole("button", { name: "Exigir Duas Etapas" }));
+    await user.click(screen.getByRole("button", { name: "Sim, exigir duas etapas" }));
     const dialog = screen.getByRole("dialog");
     expect(await within(dialog).findByText("Não foi possível salvar. Tente de novo.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
     expect(screen.getByRole("switch")).not.toBeChecked();
     first.unmount();
 

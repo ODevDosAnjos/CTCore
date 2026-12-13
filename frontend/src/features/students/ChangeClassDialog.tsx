@@ -26,8 +26,8 @@ export function ChangeClassDialog({ studentId, row, initial, request, onClose, o
       effect={request ? t(`${k}class.fromRequest`, { student: request.student, date: formatDate(request.createdAt).slice(0, 5) }) : undefined}
       state={state}
       retry={retry}
-      cancelLabel={request ? t(`${k}class.giveUp`) : t("common.cancel")}
-      submitLabel={t(request ? `${k}class.confirm` : `${k}class.submit`)}
+      cancelLabel={t(request ? "common.no" : "common.cancel")}
+      submitLabel={t(request ? `${k}class.confirmYes` : `${k}class.submit`)}
       submitAriaLabel={request ? undefined : t(`${k}class.submitLabel`)}
       canSubmit={!!primary && primary !== row.primaryClass.id && reasonValid(reason, true)}
       summary={[t(`${k}class.summary.now`), t(`${k}class.summary.same`)]}

@@ -142,12 +142,12 @@ describe("TextsTab", () => {
     const body = await screen.findByLabelText("Texto do E-mail");
     expect(body).toHaveValue("Texto próprio de {unidade}.");
     await user.click(screen.getByRole("button", { name: /^Voltar ao Texto da Plataforma$/i }));
-    await user.click(await screen.findByRole("button", { name: /^Cancelar$/i }));
+    await user.click(await screen.findByRole("button", { name: /^Não$/i }));
     expect(deletes).toEqual([]);
     expect(body).toHaveValue("Texto próprio de {unidade}.");
 
     await user.click(screen.getByRole("button", { name: /^Voltar ao Texto da Plataforma$/i }));
-    await user.click(await screen.findByRole("button", { name: /^Voltar ao Padrão$/i }));
+    await user.click(await screen.findByRole("button", { name: /^Sim, voltar ao padrão$/i }));
     await waitFor(() => expect(deletes).toEqual(["ANNOUNCEMENT_GENERAL"]));
     expect(await screen.findByText("O texto da plataforma voltou a valer.")).toBeInTheDocument();
     expect(screen.getByLabelText("Texto do E-mail")).toHaveValue("Aviso de {unidade}.");

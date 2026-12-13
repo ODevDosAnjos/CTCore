@@ -360,6 +360,7 @@
     "logoFile": "Arquivo da Logo",
     "logoUpload": "Enviar Logo",
     "logoReplace": "Trocar Logo",
+    "logoRemoveYes": "Sim, remover a logo",
     "logoRemove": "Remover Logo",
     "logoRemoveSummary": "A logo será removida e a plataforma volta a usar a marca padrão.",
     "logoTypeError": "Use uma imagem PNG, JPG ou WebP.",
@@ -945,8 +946,7 @@
           "submitLabel": "Trocar turma",
           "fromRequest": "{{student}} · pedido do portal de {{date}}",
           "approved": "Pedido aprovado. Conclua a troca abaixo.",
-          "giveUp": "Desistir",
-          "confirm": "Confirmar Troca"
+          "confirmYes": "Sim, trocar de turma"
         },
         "plan": {
           "title": "Trocar Plano",
@@ -1053,6 +1053,7 @@
         "rule": "Até dois responsáveis com acesso. O menor nunca fica sem responsável.",
         "resend": "Reenviar Convite",
         "makeFinancial": "Tornar Financeiro",
+        "unlinkYes": "Sim, desligar",
         "unlink": "Desligar",
         "link": "Vincular Responsável",
         "empty": "Nenhum responsável vinculado.",
@@ -1292,7 +1293,7 @@
         "chooseLater": "Escolher Depois",
         "leavesClass": "sai da turma",
         "accessEnds": "O acesso dele é desligado agora. O histórico de aulas e graduações continua.",
-        "confirm": "Inativar",
+        "confirmYes": "Sim, inativar",
         "confirmLabel": "Inativar professor",
         "outOfReach": "Só o Coordenador inativa este professor; tire as suas unidades em Editar.",
         "done": "Professor inativado.",
@@ -1310,7 +1311,7 @@
         "sessions": "As sessões abertas dele saem agora; depois, ele só volta com um novo convite.",
         "losing": "Perde o acesso em: {{units}}.",
         "stillHas": "Continua com acesso em: {{units}}.",
-        "confirm": "Remover Acesso",
+        "confirmYes": "Sim, remover o acesso",
         "done": "Acesso removido. O cadastro continua ativo.",
         "errors": {
           "FORBIDDEN": "Você não tem permissão para remover este acesso. Nada foi salvo.",
@@ -1332,13 +1333,13 @@
           "cost": "+{{value}}/mês por unidade, a partir da próxima fatura.",
           "twoStep": "O professor terá de ativar a verificação em duas etapas.",
           "noRefund": "Desligar no meio do ciclo não devolve valor.",
-          "confirm": "Ligar"
+          "confirmYes": "Sim, ligar"
         },
         "disable": {
           "title": "Tirar a gestão de {{unit}}",
           "summary": "{{name}} deixa de ser Administrador desta unidade. O acesso como professor continua.",
           "noRefund": "Não há devolução do valor do ciclo em andamento.",
-          "confirm": "Desligar"
+          "confirmYes": "Sim, desligar"
         },
         "done": "Gestão atualizada.",
         "errors": {
@@ -1502,6 +1503,7 @@
       "followingEdited_other": "{{count}} aulas já alteradas à mão serão atingidas.",
       "followingEditedNote": "Nelas a data e o horário mudam; as que já têm substituto mantêm o substituto.",
       "summaryLabel": "Resumo",
+      "summaryEmpty": "Escolha “Esta e as seguintes” para ver o que muda nas aulas seguintes.",
       "shift_one": "As seguintes se deslocam {{count}} dia, mantendo o ritmo semanal.",
       "shift_other": "As seguintes se deslocam {{count}} dias, mantendo o ritmo semanal.",
       "shiftNone": "Data e horário das seguintes ficam como estão.",
@@ -2378,7 +2380,7 @@
     "resetConfirm": {
       "title": "Voltar ao Texto da Plataforma",
       "summary": "Os próximos e-mails voltam ao texto da plataforma.",
-      "confirm": "Voltar ao Padrão"
+      "confirmYes": "Sim, voltar ao padrão"
     },
     "resetDone": "O texto da plataforma voltou a valer.",
     "errors": {
@@ -2412,6 +2414,7 @@
     "createLabel": "Nova faixa etária",
     "edit": "Editar",
     "editFor": "Editar {{name}}",
+    "deleteYes": "Sim, apagar",
     "delete": "Apagar",
     "saved": "Faixa Etária Salva",
     "deleted": "Faixa {{name}} apagada",
@@ -2707,6 +2710,7 @@
       "coverEmpty": "Sem foto de capa",
       "coverUpload": "Enviar Capa",
       "coverReplace": "Trocar Capa",
+      "coverRemoveYes": "Sim, remover a capa",
       "coverRemove": "Remover Capa",
       "coverRemoveSummary": "A foto de capa sai do diretório e do portal.",
       "structure": "Fotos da Estrutura",
@@ -2715,6 +2719,7 @@
       "photoAlt": "Foto da estrutura {{n}}",
       "add": "Adicionar Foto",
       "remove": "Remover Foto {{n}}",
+      "removeYes": "Sim, remover a foto",
       "removeTitle": "Remover Foto",
       "removeSummary": "A foto sai do diretório e do portal.",
       "file": "Arquivo da Foto",
@@ -3095,7 +3100,7 @@
       "confirm": {
         "title": "Exigir duas etapas dos Administradores?",
         "text": "Os Administradores que ainda não usam as duas etapas são desconectados agora e configuram no próximo login.",
-        "action": "Exigir Duas Etapas"
+        "actionYes": "Sim, exigir duas etapas"
       },
       "saved": {
         "on": "Exigência ligada.",
@@ -3586,9 +3591,7 @@
       "registerPayment": "Registrar Pagamento",
       "sendReminder": "Enviar Lembrete",
       "disabled": {
-        "inReview": "Há um comprovante de Pix aguardando conferência.",
-        "registerPayment": "Só cobranças em aberto recebem pagamento.",
-        "sendReminder": "Só cobranças em aberto recebem lembrete."
+        "inReview": "Há um comprovante de Pix aguardando conferência."
       }
     },
     "reminder": {
@@ -4232,6 +4235,8 @@
   "common": {
     "cancel": "Cancelar",
     "confirm": "Confirmar",
+    "no": "Não",
+    "summaryEmpty": "O resumo aparece aqui quando houver o que mostrar.",
     "back": "Voltar",
     "next": "Avançar",
     "finish": "Concluir",
@@ -4386,6 +4391,7 @@
       "lastUse": "Último Uso",
       "end": "Encerrar",
       "endOne": "Encerrar a sessão em {{device}}",
+      "endAllYes": "Sim, encerrar as outras",
       "endAll": "Encerrar Todas as Outras",
       "endAllTitle": "Encerrar as outras sessões?",
       "endAllSummary": "Todos os outros aparelhos vão precisar entrar de novo. Esta sessão continua.",
@@ -5454,7 +5460,7 @@
       "revokeItem1": "O uso de imagem fica “Revogado em {{date}}”.",
       "revokeItem2": "Nada mais muda na sua matrícula nem no portal.",
       "revokeItem3": "Você pode autorizar de novo quando quiser.",
-      "revokeConfirm": "Revogar",
+      "revokeYes": "Sim, revogar",
       "granted": "Uso de imagem autorizado.",
       "revoked": "Uso de imagem revogado.",
       "failed": "Não foi possível salvar. Tente de novo.",

@@ -465,7 +465,7 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
     await user.click(await screen.findByRole("button", { name: /^Encerrar Todas as Outras$/i }));
     const dialog = await screen.findByRole("dialog");
     expect(screen.getByText("Safari em iOS")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: /^Encerrar Todas as Outras$/i }));
+    await user.click(within(dialog).getByRole("button", { name: /^Sim, encerrar as outras$/i }));
     await waitFor(() => expect(screen.queryByText("Safari em iOS")).not.toBeInTheDocument());
     expect(screen.getByText("Chrome em Windows")).toBeInTheDocument();
   });

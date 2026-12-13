@@ -68,8 +68,8 @@ function Body({ teacher, target, onClose, onDone }: { teacher: TeacherDetail; ta
       size="md"
       title={t(`${k}.title`, { unit: target.name })}
       summary={t(`${k}.summary`, { name: teacher.name })}
-      summaryItems={items.length ? items : undefined}
-      confirmLabel={t(`${k}.confirm`)}
+      summaryItems={items}
+      confirmLabel={t(`${k}.confirmYes`)}
       confirmDisabled={turningOn && cents === undefined}
       onConfirm={confirm}
     >

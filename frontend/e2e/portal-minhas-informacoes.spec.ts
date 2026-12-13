@@ -57,7 +57,7 @@ for (const [width, height] of [
         await expect(page.getByText(/^Autorizado em/)).toBeVisible();
         await page.getByRole("button", { name: "Revogar", exact: true }).click();
         const revoke = page.getByRole("dialog", { name: "Revogar Uso de Imagem" });
-        await revoke.getByRole("button", { name: "Revogar", exact: true }).click();
+        await revoke.getByRole("button", { name: "Sim, revogar", exact: true }).click();
         await expect(revoke).toBeHidden();
         await expect(page.getByText("Não Autorizado")).toBeVisible();
 

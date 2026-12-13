@@ -162,7 +162,7 @@ export function SessionsSection({
         onOpenChange={setConfirmAll}
         title={t("account.sessions.endAllTitle")}
         summary={t("account.sessions.endAllSummary")}
-        confirmLabel={t("account.sessions.endAll")}
+        confirmLabel={t("account.sessions.endAllYes")}
         onConfirm={endAll}
       />
     </Card>

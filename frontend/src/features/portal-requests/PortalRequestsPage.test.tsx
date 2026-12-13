@@ -252,7 +252,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     const dialog = await flow("Trocar Turma");
     await within(dialog).findByLabelText("Nova Turma Principal");
     const before = calls.length;
-    await user.click(within(dialog).getByRole("button", { name: /^Confirmar Troca$/i }));
+    await user.click(within(dialog).getByRole("button", { name: /^Sim, trocar de turma$/i }));
     expect(await screen.findByText("Turma trocada.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
@@ -266,7 +266,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     await approve(user);
     const dialog = await flow("Trocar Turma");
     await within(dialog).findByLabelText("Nova Turma Principal");
-    await user.click(within(dialog).getByRole("button", { name: /^Desistir$/i }));
+    await user.click(within(dialog).getByRole("button", { name: /^Não$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("heading", { name: /^Pedidos$/i, level: 1 })).toBeInTheDocument();
   });

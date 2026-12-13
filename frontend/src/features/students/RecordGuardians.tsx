@@ -108,7 +108,7 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
           ]}
           reason="required"
           reasonContext="UNLINK_GUARDIAN"
-          confirmLabel={t(`${k}unlink`)}
+          confirmLabel={t(`${k}unlinkYes`)}
           onConfirm={(reason, reasonText) => run(() => api(`${base}/${unlinking.guardianId}/unlink`, { method: "POST", body: { reason, ...(reasonText ? { reasonText } : {}) } }), t(`${k}unlinked`, { name: unlinking.name }))}
         />
       )}

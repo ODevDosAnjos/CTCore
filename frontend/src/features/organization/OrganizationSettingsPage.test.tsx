@@ -193,11 +193,11 @@ describe("OrganizationSettingsPage", () => {
     await user.click(screen.getByRole("button", { name: /^Remover Logo$/i }));
     await screen.findByRole("dialog", { name: /^Remover Logo$/i });
     expect(writes).toEqual([]);
-    await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
+    await user.click(screen.getByRole("button", { name: /^Não$/i }));
     expect(writes).toEqual([]);
     await user.click(screen.getByRole("button", { name: /^Remover Logo$/i }));
     const again = await screen.findByRole("dialog", { name: /^Remover Logo$/i });
-    await user.click(within(again).getByRole("button", { name: /^Remover Logo$/i }));
+    await user.click(within(again).getByRole("button", { name: /^Sim, remover a logo$/i }));
     expect(await screen.findByText("Logo removida.")).toBeInTheDocument();
     expect(writes).toEqual([{ method: "DELETE" }]);
     expect(screen.queryByRole("img", { name: /^Logo da Organização$/i })).not.toBeInTheDocument();

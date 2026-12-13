@@ -15,7 +15,6 @@ export const EXCECOES: Excecao[] = [
   { arquivo: "features/age-ranges/AgeRangeDialog.tsx", componente: "Button", classes: ["mr-auto"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/agenda/AgendaPage.tsx", componente: "Button", classes: ["p-0","px-3"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/agenda/AgendaPage.tsx", componente: "SegmentedChoice", classes: ["[&_label]:px-3","bg-surface-soft","gap-0.5","p-[3px]"], motivo: MOTIVO, issue: "817" },
-  { arquivo: "features/agenda/LessonPanelPage.tsx", componente: "Button", classes: ["sm:ml-auto"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/announcements/BodyEditor.tsx", componente: "Textarea", classes: ["p-3"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/auth/InvitePage.tsx", componente: "Input", classes: ["bg-muted"], motivo: MOTIVO, issue: "817" },
   { arquivo: "features/auth/PasswordFields.tsx", componente: "Input", classes: ["pr-20"], motivo: MOTIVO, issue: "817" },

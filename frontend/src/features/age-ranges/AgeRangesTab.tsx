@@ -117,7 +117,7 @@ export function AgeRangesTab() {
         onOpenChange={(o) => !o && setRemoving(undefined)}
         title={t("ageRanges.confirm.title")}
         summary={t("ageRanges.confirm.summary", { name: removing?.name })}
-        confirmLabel={t("ageRanges.delete")}
+        confirmLabel={t("ageRanges.deleteYes")}
         onConfirm={async () => {
           if (!removing) return;
           try {

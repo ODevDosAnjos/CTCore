@@ -1,4 +1,11 @@
+import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
+
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+const violations = async (page: Page) => {
+  await page.addScriptTag({ path: axePath });
+  return page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations);
+};
 
 async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -119,3 +126,27 @@ test("Cobranças, Recebimentos, Prévia e painel dentro da moldura e sem rolagem
   await expect(panel.getByRole("heading", { name: "Origem e Histórico", level: 3 })).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);
 });
+
+// RNF-59, R7, R13 (issue 895): a gaveta da cobrança a 360 px, dentro da moldura, tem uma ação numa linha só e o "⋯" com as outras (a destrutiva por último) e a janela do cancelamento abre sobre ela. Axe nos dois temas.
+for (const scheme of ["light", "dark"] as const) {
+  test(`@critical Gaveta da cobrança a 360 px: ação visível numa linha e as outras no ⋯ (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await login(page);
+    const id = await enroll(page);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await open(page, `/cobrancas/${id}`);
+    await expect(page.getByRole("navigation").first()).toBeAttached(); // dentro da moldura
+    const gaveta = page.getByRole("dialog").first();
+    const pagar = gaveta.getByRole("button", { name: "Registrar Pagamento", exact: true });
+    await expect(pagar).toBeVisible();
+    expect((await pagar.boundingBox())!.height).toBeLessThanOrEqual(48); // uma linha: sem quebra de texto
+    expect(await violations(page)).toEqual([]);
+    await gaveta.getByRole("button", { name: /^Ações de / }).click();
+    const itens = await page.getByRole("menuitem").allInnerTexts();
+    expect(itens.at(-1)).toBe("Cancelar cobrança");
+    expect(await noSideScroll(page)).toBe(true);
+    await page.getByRole("menuitem", { name: "Cancelar cobrança" }).click();
+    await expect(page.getByRole("dialog", { name: /Cancelar/ })).toBeVisible(); // a janela do cancelamento (tem campos: D4, sem o par Não/Sim)
+    expect(await violations(page)).toEqual([]);
+  });
+}

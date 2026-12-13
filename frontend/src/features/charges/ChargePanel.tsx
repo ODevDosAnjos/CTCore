@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { useBelowSm } from "@/components/query/useBelowSm";
-import { Drawer } from "@/components/ui/drawer";
+import type { RowAction } from "@/components/query/RowMenu";
+import { Drawer, type DrawerAction } from "@/components/ui/drawer";
 import { formatCurrency, formatDate, formatDateTime, relativeDay } from "@/lib/format";
 import { StatusBadge, useReference } from "./ChargeCards";
 import { CancelChargeDialog } from "./CancelChargeDialog";
@@ -202,72 +201,28 @@ function Body({ d }: { d: ChargeDetail }) {
 type Dialog = "cancel" | "renegotiate" | "pay" | "remind" | "refund";
 type Open = (dialog: Dialog) => void;
 
-// Ações que o servidor libera (`actions`); a desabilitada leva o motivo escrito (ver `Footer`).
-function SecondaryActions({ d, studentLink, open, narrow }: { d: ChargeDetail; studentLink: boolean; open: Open; narrow: boolean }) {
-  const { t } = useTranslation();
-  const { charge, actions } = d;
-  const full = narrow ? "w-full" : "";
-  return (
-    <>
-      <Button type="button" variant="secondary" className={`min-h-11 ${full}`} disabled={!actions.sendReminder} aria-describedby={actions.sendReminder ? undefined : "why-sendReminder"} onClick={() => open("remind")}>
-        {t("charges.panel.sendReminder")}
-      </Button>
-      {actions.renegotiate && (
-        <Button type="button" variant="secondary" className={`min-h-11 ${full}`} onClick={() => open("renegotiate")}>
-          {t("charges.panel.renegotiate")}
-        </Button>
-      )}
-      {studentLink && (
-        <Button asChild variant="ghost" className={`min-h-11 ${full}`}>
-          <Link to={`/alunos/${charge.student.id}`}>{t("charges.panel.seeStudent")}</Link>
-        </Button>
-      )}
-      {actions.refund && (
-        <Button type="button" variant="danger" className={`min-h-11 ${narrow ? "w-full" : "sm:ml-auto"}`} onClick={() => open("refund")}>
-          {t("charges.panel.refund")}
-        </Button>
-      )}
-      {actions.cancel && (
-        <Button type="button" variant="danger" className={`min-h-11 ${narrow ? "w-full" : "sm:ml-auto"}`} onClick={() => open("cancel")} aria-label={t("charges.panel.cancelLabel")}>
-          {t("charges.panel.cancel")}
-        </Button>
-      )}
-    </>
-  );
-}
-
-// R3: no celular só "Registrar pagamento" fica fixo ao pé; as demais ações seguem no fim do conteúdo.
-function Footer({ d, studentLink, open, narrow }: { d: ChargeDetail; studentLink: boolean; open: Open; narrow: boolean }) {
-  const { t } = useTranslation();
+// RNF-57 e R7: só entram as ações que o servidor libera (`actions`). A visível é a primeira não destrutiva (D2 da issue 895);
+// as demais vão para o "⋯" e as destrutivas (estornar, cancelar) ficam por último.
+function chargeActions(d: ChargeDetail, studentLink: boolean, open: Open, goStudent: () => void, t: (k: string) => string) {
   const { actions } = d;
-  // Ação que o servidor não libera: botão desabilitado e o motivo escrito logo acima.
-  const reasons = (["registerPayment", "sendReminder"] as const).filter((k) => !actions[k]);
-  return (
-    <div className="flex w-full flex-col gap-2">
-      {reasons.length > 0 && (
-        <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-          {reasons.map((k) => (
-            <li key={k} id={`why-${k}`}>
-              {t(`charges.panel.disabled.${k}`)}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <Button type="button" className="min-h-11" disabled={!actions.registerPayment} aria-describedby={actions.registerPayment ? undefined : "why-registerPayment"} onClick={() => open("pay")}>
-          {t("charges.panel.registerPayment")}
-        </Button>
-        {!narrow && <SecondaryActions d={d} studentLink={studentLink} open={open} narrow={false} />}
-      </div>
-    </div>
-  );
+  const list: (DrawerAction & { key: string; danger?: boolean })[] = [];
+  const add = (on: boolean, key: string, label: string, onClick: () => void, danger?: boolean) => on && list.push({ key, label, onClick, danger });
+  add(actions.registerPayment, "pay", t("charges.panel.registerPayment"), () => open("pay"));
+  add(actions.sendReminder, "remind", t("charges.panel.sendReminder"), () => open("remind"));
+  add(actions.renegotiate, "renegotiate", t("charges.panel.renegotiate"), () => open("renegotiate"));
+  add(studentLink, "student", t("charges.panel.seeStudent"), goStudent);
+  add(actions.refund, "refund", t("charges.panel.refund"), () => open("refund"), true);
+  add(actions.cancel, "cancel", t("charges.panel.cancelLabel"), () => open("cancel"), true);
+  const first = list.find((a) => !a.danger);
+  const toRow = (a: (typeof list)[number]): RowAction => ({ key: a.key, label: a.label, onSelect: a.onClick, danger: a.danger });
+  return { action: first && { label: first.label, onClick: first.onClick }, moreActions: list.filter((a) => a !== first).map(toRow) };
 }
 
 // RF-COB-02: painel da cobrança em gaveta (tela cheia no celular). O servidor decide o que cada perfil vê e quais ações valem (`actions`).
 export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id: string; onClose: () => void; onChanged?: () => void; studentLink?: boolean }) {
   const { t } = useTranslation();
   const reference = useReference();
-  const narrow = useBelowSm();
+  const navigate = useNavigate();
   const { status, data, reload } = useChargeDetail(id);
   const [dialog, setDialog] = useState<Dialog>();
   const [paid, setPaid] = useState(false);
@@ -282,16 +237,7 @@ export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id
   else if (status === "notFound") body = <EmptyState title={t("charges.panel.notFound")} text={t("charges.panel.notFoundText")} />;
   else if (status === "error" || !data) body = <ErrorState onRetry={reload} />;
   else
-    body = (
-      <>
-        <Body d={data} />
-        {narrow && (
-          <div className="mt-6 flex flex-col gap-2">
-            <SecondaryActions d={data} studentLink={studentLink} open={setDialog} narrow />
-          </div>
-        )}
-      </>
-    );
+    body = <Body d={data} />;
 
   const charge = data?.charge;
   const payer = data && (data.payer.kind === "STUDENT" ? t("charges.panel.payerSelf") : data.payer.name);
@@ -323,7 +269,7 @@ export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id
             </div>
           )
         }
-        footer={data && <Footer d={data} studentLink={studentLink} open={setDialog} narrow={narrow} />}
+        {...(data ? chargeActions(data, studentLink, setDialog, () => navigate(`/alunos/${data.charge.student.id}`), t) : {})}
       >
         {body}
       </Drawer>

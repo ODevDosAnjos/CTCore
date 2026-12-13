@@ -57,7 +57,7 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
       title={t("teachers.panel.removeAccess.title", { name: teacher.name })}
       summary={t("teachers.panel.removeAccess.summary")}
       summaryItems={summary?.endsAccess === false ? [t("teachers.panel.removeAccess.keeps")] : [t("teachers.panel.removeAccess.keeps"), t("teachers.panel.removeAccess.sessions")]}
-      confirmLabel={t("teachers.panel.removeAccess.confirm")}
+      confirmLabel={t("teachers.panel.removeAccess.confirmYes")}
       confirmDisabled={!summary}
       onConfirm={confirm}
     >

@@ -7,7 +7,6 @@ import { formatMoney } from "@/components/fields/masks";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { StatusBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { Drawer } from "@/components/ui/drawer";
 import { ModalityDot } from "@/components/ui/modality-dot";
@@ -81,18 +80,7 @@ export function PlanInspectDrawer({
           </p>
         )
       }
-      footer={
-        <Button
-          type="button"
-          className="min-h-11"
-          disabled={loaded.status !== "ready"}
-          loading={busy}
-          onClick={() => void reactivate()}
-          aria-label={t(`${k}reactivateLabel`)}
-        >
-          {t(`${k}reactivate`)}
-        </Button>
-      }
+      action={{ label: t(`${k}reactivate`), ariaLabel: t(`${k}reactivateLabel`), disabled: loaded.status !== "ready", loading: busy, onClick: () => void reactivate() }}
     >
       <div className="flex flex-col gap-5" aria-busy={busy}>
         <p className="flex items-start gap-3 rounded-md border bg-surface-soft px-4 py-3 text-sm">

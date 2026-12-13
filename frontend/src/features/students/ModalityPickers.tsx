@@ -250,7 +250,7 @@ export function ModalityDialog({
             </Banner>
           )}
           {children(errors)}
-          {summary && summary.length > 0 && <SummaryBox label={t("students.record.enrollment.summaryLabel")} items={summary} />}
+          {summary && <SummaryBox label={t("students.record.enrollment.summaryLabel")} items={summary} />}
           {reason && <ReasonSelect context={reason.context ?? "CHANGE_ENROLLMENT"} label={reason.label} value={reason.value} onChange={reason.onChange} optional={reason.optional} error={errors.reason} textError={errors.reasonText} />}
           {!size && (
             <div className="flex flex-wrap justify-end gap-2">

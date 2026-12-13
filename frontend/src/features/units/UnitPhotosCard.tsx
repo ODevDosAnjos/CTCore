@@ -130,7 +130,7 @@ export function UnitPhotosCard({ detail, photos }: { detail: UnitDetail; photos:
         onOpenChange={(open) => !open && setRemoving(null)}
         title={removing?.cover ? t("unitSettings.photos.coverRemove") : t("unitSettings.photos.removeTitle")}
         summary={removing?.cover ? t("unitSettings.photos.coverRemoveSummary") : t("unitSettings.photos.removeSummary")}
-        confirmLabel={removing?.cover ? t("unitSettings.photos.coverRemove") : t("unitSettings.photos.removeTitle")}
+        confirmLabel={removing?.cover ? t("unitSettings.photos.coverRemoveYes") : t("unitSettings.photos.removeYes")}
         onConfirm={async () => {
           if (!removing) return;
           try {

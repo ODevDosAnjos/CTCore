@@ -1,13 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { MessageCircle } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Badge, StatusBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { Drawer } from "@/components/ui/drawer";
+import { Drawer, type DrawerAction } from "@/components/ui/drawer";
+import type { RowAction } from "@/components/query/RowMenu";
 import { AnnounceLessonDialog, type LessonNotice } from "@/features/announcements/AnnounceLessonDialog";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { PersonAvatar } from "@/components/ui/person-row";
@@ -61,13 +60,13 @@ function Block({ label, children }: { label: string; children: ReactNode }) {
 }
 
 // Gaveta da aula sobre a agenda: fechar volta a /agenda na mesma semana (D3). `hidden`: a janela (editar, corrigir, cancelar, avisar) abre sozinha, sem gaveta por baixo (RNF-59, issue 801).
-function DrawerShell({ hidden, title, subtitle, footer, children }: { hidden?: boolean; title?: string; subtitle?: ReactNode; footer?: ReactNode; children: ReactNode }) {
+function DrawerShell({ hidden, title, subtitle, action, moreActions, children }: { hidden?: boolean; title?: string; subtitle?: ReactNode; action?: DrawerAction; moreActions?: RowAction[]; children: ReactNode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { search } = useLocation();
   if (hidden) return null;
   return (
-    <Drawer scrim="canvas" open onOpenChange={(open) => !open && void navigate({ pathname: "/agenda", search })} title={title ?? t("agenda.panel.eyebrow")} subtitle={subtitle} footer={footer}>
+    <Drawer scrim="canvas" open onOpenChange={(open) => !open && void navigate({ pathname: "/agenda", search })} title={title ?? t("agenda.panel.eyebrow")} subtitle={subtitle} action={action} moreActions={moreActions}>
       {children}
     </Drawer>
   );
@@ -95,6 +94,7 @@ function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDeta
     onChanged();
   };
   const { search } = useLocation();
+  const navigate = useNavigate();
   const [dialog, setDialog] = useState<"edit" | "correct" | "cancel">();
   const [teaching, setTeaching] = useState(false);
   // RN-AGE-09: a aula cancelada pelo feriado volta a Agendada; o servidor tira a turma do aviso ainda não enviado.
@@ -119,41 +119,24 @@ function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDeta
   const canNotify = !!permissions && permissions.ANNOUNCEMENTS !== "NONE";
   const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
   const reason = cancelled ? cancelReasonText(lesson, t) : null;
-  // Até 640 px: Avisar turma e Ver turma na primeira linha, Editar e Cancelar aula na segunda (D8); depois, uma linha só.
-  const footer = (
-    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-      <Button variant="whatsapp" className="order-1 h-11 w-full sm:w-auto" disabled={!canNotify} onClick={() => onNotice(noticeOf(lesson))}>
-        <MessageCircle aria-hidden="true" />
-        {t("agenda.panel.notify")}
-      </Button>
-      {lesson.canEdit && (
-        <Button variant="secondary" className="order-3 h-11 w-full sm:order-2 sm:w-auto" onClick={() => setDialog(completed ? "correct" : "edit")} aria-label={completed ? undefined : t("agenda.panel.editLabel")}>
-          {t(completed ? "agenda.panel.correct" : "agenda.panel.edit")}
-        </Button>
-      )}
-      {lesson.canViewClass && lesson.class && (
-        <Button variant="secondary" className="order-2 h-11 w-full sm:order-3 sm:w-auto" asChild>
-          <Link to={`/turmas/${lesson.class.id}`}>{t("agenda.panel.viewClass")}</Link>
-        </Button>
-      )}
-      {lesson.canTeachAnyway && (
-        <Button variant="secondary" className="order-4 h-11 w-full sm:ml-auto sm:w-auto" loading={teaching} onClick={() => void teach()}>
-          {t("agenda.panel.teachAnyway")}
-        </Button>
-      )}
-      {lesson.canCancel && (
-        <Button variant="danger" className="order-4 h-11 w-full sm:ml-auto sm:w-auto" onClick={() => setDialog("cancel")} aria-label={t("agenda.panel.cancelLabel")}>
-          {t("agenda.panel.cancel")}
-        </Button>
-      )}
-    </div>
-  );
+  // R7 (issue 895): uma ação visível (a primeira liberada que não destrói) e as outras no "⋯", com Cancelar aula por último. O que o perfil ou o servidor não libera não aparece (RNF-57).
+  const list: (DrawerAction & { key: string; danger?: boolean })[] = [];
+  const add = (on: boolean | undefined, key: string, label: string, onClick: () => void, extra: Partial<DrawerAction> & { danger?: boolean } = {}) => on && list.push({ key, label, onClick, ...extra });
+  add(canNotify, "notify", t("agenda.panel.notify"), () => onNotice(noticeOf(lesson)));
+  add(lesson.canEdit, "edit", t(completed ? "agenda.panel.correct" : "agenda.panel.editLabel"), () => setDialog(completed ? "correct" : "edit"), completed ? {} : { ariaLabel: t("agenda.panel.editLabel") });
+  add(lesson.canViewClass && !!lesson.class, "viewClass", t("agenda.panel.viewClass"), () => void navigate(`/turmas/${lesson.class!.id}`));
+  add(lesson.canTeachAnyway, "teach", t("agenda.panel.teachAnyway"), () => void teach(), { loading: teaching });
+  add(lesson.canCancel, "cancel", t("agenda.panel.cancelLabel"), () => setDialog("cancel"), { danger: true });
+  const first = list.find((a) => !a.danger);
+  const action = first && { label: first.key === "edit" && !completed ? t("agenda.panel.edit") : first.label, onClick: first.onClick, loading: first.loading, ariaLabel: first.ariaLabel };
+  const moreActions: RowAction[] = list.filter((a) => a !== first).map((a) => ({ key: a.key, label: a.label, onSelect: a.onClick, danger: a.danger }));
   return (
     <>
       <DrawerShell
         hidden={!!dialog || noticeOpen}
         title={lessonName(lesson)}
-        footer={footer}
+        action={action}
+        moreActions={moreActions}
         subtitle={
           <>
             <div className="flex flex-wrap gap-2">

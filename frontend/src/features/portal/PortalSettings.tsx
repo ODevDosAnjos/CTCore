@@ -89,7 +89,7 @@ export function PortalTermsAccepted({ studentId, terms, onChanged }: { studentId
         summary={t(`${k}revokeSummary`)}
         summaryItems={[t(`${k}revokeItem1`, { date: formatDate(new Date()) }), t(`${k}revokeItem2`), t(`${k}revokeItem3`)]}
         summaryLabel={t(`${k}revokeSummaryLabel`)}
-        confirmLabel={t(`${k}revokeConfirm`)}
+        confirmLabel={t(`${k}revokeYes`)}
         onConfirm={toggle}
       />
     </Card>

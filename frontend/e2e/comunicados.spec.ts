@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { acaoDaGaveta } from "./support/gaveta";
 
 async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -16,7 +17,7 @@ test("@critical Cancelamento de aula com aviso à turma", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Próxima Semana" }).click();
   await page.getByRole("link", { name: /Jiu-Jitsu Adulto/ }).last().click();
-  await page.getByRole("button", { name: "Cancelar aula" }).click();
+  await acaoDaGaveta(page, page.getByRole("dialog"), "Cancelar aula");
   const cancel = page.getByRole("dialog", { name: "Cancelar Aula" });
   await cancel.getByLabel("Motivo *", { exact: true }).selectOption("HOLIDAY");
   await cancel.getByRole("button", { name: "Cancelar aula" }).click();

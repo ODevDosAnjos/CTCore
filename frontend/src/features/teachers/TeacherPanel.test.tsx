@@ -349,7 +349,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     const user = userEvent.setup();
     const dialog = await open(user, detail({ access: "ACTIVE" }));
     await loaded(dialog);
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
     preview = () =>
       HttpResponse.json({
         headClasses: [
@@ -380,7 +380,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     const user = userEvent.setup();
     const dialog = await open(user);
     preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: false });
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
     await pick(user, "Inativar");
     const again = await screen.findByRole("dialog");
     expect(await within(again).findByText(/Só o Coordenador inativa este professor/)).toBeInTheDocument();
@@ -392,7 +392,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     const user = userEvent.setup();
     const dialog = await open(user);
     await loaded(dialog);
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
     preview = () => HttpResponse.json({}, { status: 500 });
     await pick(user, "Inativar");
     const failed = await screen.findByRole("dialog");
@@ -472,7 +472,7 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
     await loaded(dialog);
     expect(within(dialog).getByText("Perde o acesso em: Centro, Norte.")).toBeInTheDocument();
     expect(within(dialog).getByText(/As sessões abertas dele saem agora/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Remover Acesso" }));
+    await user.click(within(dialog).getByRole("button", { name: "Sim, remover o acesso" }));
     expect(await screen.findByText("Acesso removido. O cadastro continua ativo.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Remover o Acesso de Ana Souza" })).toBeNull());
     expect(removed).toBe(1);
@@ -484,7 +484,7 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
     const user = userEvent.setup();
     const dialog = await open(user, detail({ access: "PENDING" }), "ADMINISTRATOR");
     summary = () => HttpResponse.json({ removed: [{ id: "u1", name: "Centro" }], kept: [{ id: "u2", name: "Norte" }], endsAccess: false });
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
     await pick(user, "Remover Acesso");
     const again = await screen.findByRole("dialog");
     expect(await within(again).findByText("Continua com acesso em: Norte.")).toBeInTheDocument();
@@ -495,22 +495,22 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
     const user = userEvent.setup();
     const dialog = await open(user);
     await loaded(dialog);
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
     summary = () => HttpResponse.json({}, { status: 500 });
     await pick(user, "Remover Acesso");
     const failed = await screen.findByRole("dialog");
     expect(within(await within(failed).findByRole("button", { name: "Tentar de Novo" })).getByText("Tentar de Novo")).toBeInTheDocument();
-    expect(within(failed).getByRole("button", { name: "Remover Acesso" })).toBeDisabled();
+    expect(within(failed).getByRole("button", { name: "Sim, remover o acesso" })).toBeDisabled();
     summary = () => HttpResponse.json(full);
     await user.click(within(failed).getByRole("button", { name: "Tentar de Novo" }));
     await loaded(failed);
     server.use(http.delete("/api/v1/teachers/t1/access", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
-    await user.click(within(failed).getByRole("button", { name: "Remover Acesso" }));
+    await user.click(within(failed).getByRole("button", { name: "Sim, remover o acesso" }));
     expect(await within(failed).findByText(/não tem acesso a remover/)).toBeInTheDocument();
     server.use(http.delete("/api/v1/teachers/t1/access", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
-    await user.click(within(failed).getByRole("button", { name: "Remover Acesso" }));
+    await user.click(within(failed).getByRole("button", { name: "Sim, remover o acesso" }));
     expect(await within(failed).findByText(/Você não tem permissão para remover/)).toBeInTheDocument();
-    await user.click(within(failed).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(failed).getByRole("button", { name: "Não" }));
     summary = () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 });
     await pick(user, "Remover Acesso");
     const denied = await screen.findByRole("dialog");
@@ -570,7 +570,7 @@ describe("ManagementSwitchDialog (RN-ACE-27)", () => {
     expect(await within(dialog).findByText(/\+R\$\s50,00\/mês por unidade, a partir da próxima fatura\./)).toBeInTheDocument();
     expect(within(dialog).getByText("O professor terá de ativar a verificação em duas etapas.")).toBeInTheDocument();
     expect(within(dialog).getByText("Desligar no meio do ciclo não devolve valor.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Também faz gestão em Centro" })).toBeNull());
     expect(puts).toEqual([]);
     expect(sw("Centro")).toHaveAttribute("aria-checked", "false");
@@ -581,15 +581,15 @@ describe("ManagementSwitchDialog (RN-ACE-27)", () => {
     await open(detail({ access: "ACTIVE", management: { canChange: true, units: row() } }));
     await user.click(sw("Centro"));
     const dialog = await screen.findByRole("dialog", { name: "Também faz gestão em Centro" });
-    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Ligar" })).toBeEnabled());
-    await user.click(within(dialog).getByRole("button", { name: "Ligar" }));
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Sim, ligar" })).toBeEnabled());
+    await user.click(within(dialog).getByRole("button", { name: "Sim, ligar" }));
     expect(await screen.findByText("Gestão atualizada.")).toBeInTheDocument();
     expect(puts).toEqual([{ unit: "u1", enabled: true }]);
     await waitFor(() => expect(sw("Centro")).toHaveAttribute("aria-checked", "true"));
     await user.click(sw("Centro"));
     const off = await screen.findByRole("dialog", { name: "Tirar a gestão de Centro" });
     expect(within(off).getByText("Não há devolução do valor do ciclo em andamento.")).toBeInTheDocument();
-    await user.click(within(off).getByRole("button", { name: "Desligar" }));
+    await user.click(within(off).getByRole("button", { name: "Sim, desligar" }));
     await waitFor(() => expect(sw("Centro")).toHaveAttribute("aria-checked", "false"));
     expect(puts).toHaveLength(2);
   });
@@ -599,9 +599,9 @@ describe("ManagementSwitchDialog (RN-ACE-27)", () => {
     await open(detail({ access: "ACTIVE", management: { canChange: true, units: [{ unitId: "u2", name: "Norte", enabled: true, invitePending: false }] } }));
     await user.click(sw("Norte"));
     const dialog = await screen.findByRole("dialog", { name: "Tirar a gestão de Norte" });
-    await user.click(within(dialog).getByRole("button", { name: "Desligar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Sim, desligar" }));
     expect(await within(dialog).findByText(/única que administra a unidade/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
     expect(sw("Norte")).toHaveAttribute("aria-checked", "true");
   });
 
@@ -611,7 +611,7 @@ describe("ManagementSwitchDialog (RN-ACE-27)", () => {
     await user.click(sw("Centro"));
     const dialog = await screen.findByRole("dialog", { name: "Também faz gestão em Centro" });
     expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Ligar" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Sim, ligar" })).toBeDisabled();
     expect(within(dialog).getByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
   });
 

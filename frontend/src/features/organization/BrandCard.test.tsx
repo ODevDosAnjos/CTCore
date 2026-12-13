@@ -42,7 +42,7 @@ describe("BrandCard (R2)", () => {
   it("falha ao remover a logo mostra o aviso de erro (RNF-44)", async () => {
     show({ ...view, logoUrl: "https://x.example/l.png" }, true, vi.fn().mockRejectedValue(new Error("x")));
     await userEvent.click(screen.getByRole("button", { name: "Remover Logo" }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remover Logo" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sim, remover a logo" }));
     expect(await within(await screen.findByRole("alert")).findByText("Não foi possível atualizar a logo. Tente de novo.")).toBeInTheDocument();
   });
 

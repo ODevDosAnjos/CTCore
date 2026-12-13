@@ -72,7 +72,7 @@ function TwoFactorTab() {
         onOpenChange={setConfirming}
         title={t("dataSecurity.twoFactor.confirm.title")}
         summary={t("dataSecurity.twoFactor.confirm.text")}
-        confirmLabel={t("dataSecurity.twoFactor.confirm.action")}
+        confirmLabel={t("dataSecurity.twoFactor.confirm.actionYes")}
         onConfirm={() => save(true)}
       >
         {failure}
