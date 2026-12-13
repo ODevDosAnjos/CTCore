@@ -346,3 +346,38 @@ describe("StudentEditPage (RF-ALU-04, CA14, CA15)", () => {
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });
+
+describe("StudentEditPage, erro na hora e CEP (issue 894)", () => {
+  it("CA2: data de nascimento futura reprova na hora, sem sair do campo; CPF completo inválido também; e-mail ao sair do campo", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-13T12:00:00Z"));
+    try {
+      const user = userEvent.setup();
+      setup();
+      const page = await openEdit(user);
+      fireEvent.change(within(page).getByLabelText(/^Data de nascimento/i), { target: { value: "2030-01-01" } });
+      expect(await within(page).findByText("A data não pode ser futura.")).toBeInTheDocument();
+      fireEvent.change(within(page).getByLabelText(/^Data de nascimento/i), { target: { value: "2014-05-02" } });
+      expect(within(page).queryByText("A data não pode ser futura.")).toBeNull();
+      await user.type(within(page).getByLabelText(/^CPF/i), "52998224726");
+      expect(within(page).getByText("CPF inválido.")).toBeInTheDocument();
+      await user.type(within(page).getByLabelText(/^E-mail/i), "abc");
+      expect(within(page).queryByText("E-mail inválido.")).toBeNull();
+      await user.tab();
+      expect(within(page).getByText("E-mail inválido.")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("CA9: o CEP completo preenche rua, bairro, cidade e UF", async () => {
+    const user = userEvent.setup();
+    setup();
+    server.use(http.get("/api/v1/postal-codes/20040020", () => HttpResponse.json({ street: "Rua da Assembleia", district: "Centro", city: "Rio de Janeiro", state: "RJ" })));
+    const page = await openEdit(user);
+    await user.clear(within(page).getByLabelText("CEP"));
+    await user.type(within(page).getByLabelText("CEP"), "20040020");
+    await waitFor(() => expect(within(page).getByLabelText("Endereço")).toHaveValue("Rua da Assembleia"));
+    expect(within(page).getByLabelText("Número")).toHaveFocus();
+  });
+});

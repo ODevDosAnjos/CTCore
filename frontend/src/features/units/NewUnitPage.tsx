@@ -17,6 +17,7 @@ import { ApiError, api } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { SwitchRow } from "./SwitchRow";
+import { usePostalCode } from "@/components/forms/usePostalCode";
 import { Text } from "./Text";
 import { useUnitScope } from "./UnitScopeProvider";
 import { createUnit, type NewUnit, type NewUnitResult } from "./useUnits";
@@ -112,7 +113,14 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const set = (k: keyof Form) => (v: string) => setF((p) => ({ ...p, [k]: v }));
+  // RN-MAT-25: o CEP completo preenche o endereço (rua) e a cidade; o que a pessoa digitou depois da consulta fica. A unidade guarda o endereço numa linha só (D6).
+  const postal = usePostalCode(f.postalCode, (a, edited) =>
+    setF((p) => ({ ...p, address: edited.has("address") ? p.address : a.street || p.address, city: edited.has("city") ? p.city : a.city })),
+  );
+  const set = (k: keyof Form) => (v: string) => {
+    postal.edit(k);
+    setF((p) => ({ ...p, [k]: v }));
+  };
 
   useEffect(() => {
     let alive = true;
@@ -193,6 +201,7 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
           autoComplete="postal-code"
           maxLength={9}
           error={cepBad ? t("units.new.postalCodeInvalid") : undefined}
+          help={postal.status === "miss" ? t("address.notFound") : postal.status === "loading" ? t("address.searching") : undefined}
         />
         <Text label={t("units.new.address")} value={f.address} onChange={set("address")} autoComplete="street-address" />
       </div>

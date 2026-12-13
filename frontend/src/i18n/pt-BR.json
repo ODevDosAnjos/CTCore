@@ -788,6 +788,7 @@
       "emergencyAll": "Informe nome, parentesco e telefone do contato, ou deixe os três em branco.",
       "nameInvalid": "Use de 2 a 80 caracteres.",
       "birthDateInvalid": "Informe uma data no passado.",
+      "birthDateFuture": "A data não pode ser futura.",
       "cpfInvalid": "CPF inválido.",
       "emailInvalid": "E-mail inválido.",
       "phoneInvalid": "Informe o celular com DDD.",
@@ -1282,7 +1283,7 @@
         "withoutHead_one": "{{count}} turma fica sem titular",
         "withoutHead_other": "{{count}} turmas ficam sem titular",
         "withoutHeadHelp": "Escolha um novo titular agora ou depois; enquanto isso, elas aparecem no “Precisa de atenção”.",
-        "reason": "Motivo *",
+        "reason": "Motivo",
         "reasonInvalid": "Informe o motivo, de 3 a 200 caracteres.",
         "columnClass": "Turma",
         "columnRole": "Papel",
@@ -4216,6 +4217,11 @@
       "left_other": "faltam {{count}} dias"
     },
     "cardDate": "Recebido em {{date}}"
+  },
+  "address": {
+    "add": "Adicionar Endereço",
+    "searching": "Buscando o CEP…",
+    "notFound": "Não achamos o CEP; preencha o endereço."
   },
   "toast": {
     "close": "Fechar Aviso"

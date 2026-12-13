@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import br.com.ctcore.config.ClockConfig;
 import br.com.ctcore.integration.simulated.SimulatedChallengeVerifier;
 import br.com.ctcore.integration.simulated.SimulatedEmailSender;
+import br.com.ctcore.integration.real.HttpPostalCodeLookup;
 import br.com.ctcore.integration.simulated.SimulatedMapLocator;
+import br.com.ctcore.integration.simulated.SimulatedPostalCodeLookup;
 import br.com.ctcore.integration.simulated.SimulatedPaymentGateway;
 import br.com.ctcore.integration.simulated.SimulatedPushSender;
 import br.com.ctcore.integration.simulated.SimulatedSmsSender;
@@ -82,6 +84,21 @@ class IntegrationWiringTest {
             for (int i = 0; i < NAMES.size(); i++) {
                 assertThat(enabled[i]).as(NAMES.get(i)).isEqualTo(!NAMES.get(i).equals(off));
             }
+        });
+    }
+
+    @Test
+    void postalCodeIsSimulatedOffOrReal() {
+        runner.run(c -> assertThat(c.getBean(PostalCodeLookup.class)).isInstanceOf(SimulatedPostalCodeLookup.class));
+        runner.withPropertyValues("ctcore.integrations.postal-code.mode=off").run(c -> {
+            assertThat(c.getBean(PostalCodeLookup.class).isEnabled()).isFalse();
+            assertThat(c.getBean(PostalCodeLookup.class).find("01001000")).isEmpty();
+        });
+        runner.withPropertyValues("ctcore.integrations.postal-code.mode=real")
+                .run(c -> assertThat(c.getBean(PostalCodeLookup.class)).isInstanceOf(HttpPostalCodeLookup.class));
+        runner.withPropertyValues("ctcore.integrations.postal-code.mode=xyz").run(c -> {
+            assertThat(c).hasFailed();
+            assertThat(c.getStartupFailure()).hasStackTraceContaining("ctcore.integrations.postal-code.mode").hasStackTraceContaining("simulated, off, real");
         });
     }
 

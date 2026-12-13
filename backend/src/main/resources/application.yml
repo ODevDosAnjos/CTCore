@@ -87,6 +87,9 @@ ctcore:
       mode: simulated
     metrics:
       mode: simulated
+    # Único com adaptador real (CEP): homologação e produção trocam para real por variável de ambiente.
+    postal-code:
+      mode: ${POSTAL_CODE_MODE:simulated}
 
 logging:
   # D1/D2: JSON em console e arquivo, em todos os ambientes; mascaramento em SensitiveDataMasker (D3).

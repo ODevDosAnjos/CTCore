@@ -200,3 +200,20 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });
+
+describe("TeacherEditPage, endereço (R3, issue 894)", () => {
+  it("CA3: sem endereço gravado o bloco começa recolhido; com endereço, abre aberto", async () => {
+    const { name } = await open();
+    expect(name).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Adicionar Endereço" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Rua")).toBeNull();
+  });
+
+  it("CA3: com endereço gravado abre aberto, sem o botão", async () => {
+    setup({ path: EDIT });
+    state.current = { ...state.current, postalCode: "01001000", street: "Praça da Sé", number: "1", district: "Sé", city: "São Paulo", state: "SP" };
+    await screen.findByLabelText("Nome Completo *");
+    expect(await screen.findByLabelText("Rua")).toHaveValue("Praça da Sé");
+    expect(screen.queryByRole("button", { name: "Adicionar Endereço" })).toBeNull();
+  });
+});

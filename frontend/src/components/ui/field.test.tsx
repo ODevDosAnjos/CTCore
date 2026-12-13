@@ -89,3 +89,10 @@ describe("466 CA9: esquema de cor do campo", () => {
     expect(screen.getByLabelText("Data")).toHaveClass("[color-scheme:light]", "dark:[color-scheme:dark]");
   });
 });
+
+describe("Field obrigatório (CA5)", () => {
+  it("o rótulo tem exatamente um asterisco", () => {
+    render(<Field label="Nome" required>{(c) => <Input {...c} />}</Field>);
+    expect(screen.getByText(/Nome/).textContent?.match(/\*/g)).toHaveLength(1);
+  });
+});

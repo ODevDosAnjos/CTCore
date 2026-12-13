@@ -26,7 +26,8 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     expect(within(dialog).getByText("Informe o nome, de 2 a 80 caracteres.")).toBeInTheDocument();
     expect(within(dialog).getByText("Informe o e-mail.")).toBeInTheDocument();
     expect(within(dialog).getByText("Informe o celular.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Escolha ao menos uma unidade.")).toBeInTheDocument();
+    // R11: unidades e modalidades só aparecem com os dados de cima válidos.
+    expect(within(dialog).queryByText("Escolha ao menos uma unidade.")).toBeNull();
     expect(sent).toEqual([]);
 
     await user.type(within(dialog).getByLabelText("Nome Completo *"), "  Nova Pessoa ");
@@ -86,6 +87,12 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     await fillNew(user, dialog);
     expect(within(dialog).getByText("CPF (Opcional)")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("CPF (Opcional)"), "52998224726");
+    // R11: CPF completo e inválido reprova na hora, sem sair do campo.
+    expect(within(dialog).getByText("Informe um CPF válido.")).toBeInTheDocument();
+    // R3: o endereço começa recolhido.
+    expect(within(dialog).queryByLabelText("Rua")).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Adicionar Endereço" }));
+    expect(within(dialog).queryByRole("button", { name: "Adicionar Endereço" })).toBeNull();
     await user.type(within(dialog).getByLabelText("Rua"), "Rua Fictícia");
     await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
     expect(within(dialog).getByText("Informe um CPF válido.")).toBeInTheDocument();
@@ -105,10 +112,15 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     expect(sent[0].body).toMatchObject({ cpf: "52998224725", postalCode: "01310100", street: "Rua Fictícia", number: "12", complement: null, district: "Centro", city: "São Paulo", state: "SP" });
   });
 
-  it("o formulário tem as seções Dados, Modalidades e graduação, Unidades e Acesso", async () => {
+  it("o formulário tem as seções Dados, Modalidades e graduação, Unidades e Acesso, reveladas conforme os dados ficam válidos", async () => {
+    const user = userEvent.setup();
     setup();
     const dialog = await openNew();
-    await within(dialog).findByLabelText("Nome Completo *");
+    await user.type(await within(dialog).findByLabelText("Nome Completo *"), "Nova Pessoa");
+    expect(within(dialog).queryByRole("region", { name: "Unidades" })).toBeNull();
+    await user.type(within(dialog).getByLabelText("E-mail *"), "nova@alfa.test");
+    await user.type(within(dialog).getByLabelText("Celular *"), "11988887777");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Centro" }));
     for (const name of ["Dados", "Modalidades e Graduação", "Unidades", "Acesso"]) expect(within(dialog).getByRole("region", { name })).toBeInTheDocument();
   });
 
@@ -271,5 +283,33 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     const dialog = await openNew();
     await within(dialog).findByLabelText("Nome Completo *");
     expect(await axeViolations(dialog)).toEqual([]);
+  });
+});
+
+describe("TeacherNewPage, CEP (RN-MAT-25, issue 894)", () => {
+  it("CA9: ao completar o CEP, rua, bairro, cidade e UF vêm preenchidos e o foco vai para o número; o endereço salvo na edição abre aberto", async () => {
+    const user = userEvent.setup();
+    setup();
+    server.use(http.get("/api/v1/postal-codes/01001000", () => HttpResponse.json({ street: "Praça da Sé", district: "Sé", city: "São Paulo", state: "SP" })));
+    const dialog = await openNew();
+    await user.click(await within(dialog).findByRole("button", { name: "Adicionar Endereço" }));
+    await user.type(within(dialog).getByLabelText("CEP"), "01001000");
+    await waitFor(() => expect(within(dialog).getByLabelText("Rua")).toHaveValue("Praça da Sé"));
+    expect(within(dialog).getByLabelText("Bairro")).toHaveValue("Sé");
+    expect(within(dialog).getByLabelText("Cidade")).toHaveValue("São Paulo");
+    expect(within(dialog).getByLabelText("UF")).toHaveValue("SP");
+    expect(within(dialog).getByLabelText("Número")).toHaveFocus();
+  });
+
+  it("CA9: CEP não achado deixa digitar à mão e mostra só o aviso discreto", async () => {
+    const user = userEvent.setup();
+    setup();
+    server.use(http.get("/api/v1/postal-codes/:cep", () => HttpResponse.json({ code: "POSTAL_CODE_NOT_FOUND" }, { status: 404 })));
+    const dialog = await openNew();
+    await user.click(await within(dialog).findByRole("button", { name: "Adicionar Endereço" }));
+    await user.type(within(dialog).getByLabelText("CEP"), "00000000");
+    expect(await within(dialog).findByText("Não achamos o CEP; preencha o endereço.")).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("Rua"), "Rua Fictícia");
+    expect(within(dialog).getByLabelText("Rua")).toHaveValue("Rua Fictícia");
   });
 });

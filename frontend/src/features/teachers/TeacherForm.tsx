@@ -4,6 +4,9 @@ import { useTranslation } from "react-i18next";
 import { CpfField, PhoneField } from "@/components/fields/fields";
 import { formatCep, isValidCpf, onlyDigits } from "@/components/fields/masks";
 import { STATES } from "@/components/fields/states";
+import { AddressFields, type AddressValue } from "@/components/forms/AddressFields";
+import { FormBlock, OptionalBlock } from "@/components/forms/FormPage";
+import { Avatar } from "@/components/ui/avatar";
 import { Section } from "@/components/Card";
 import { Button } from "@/components/ui/button";
 import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
@@ -39,14 +42,6 @@ const FIELD: Record<string, string> = {
   cpf: "cpf", postalCode: "postalCode", street: "street", number: "number", complement: "complement", district: "district", city: "city", state: "state",
 };
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("");
-
 export const TEACHER_FORM_ID = "teacher-form";
 
 // RF-PRO-03: formulário do professor, único para a janela de cadastro e a tela de edição (sem `teacher` cria; com ele edita).
@@ -60,13 +55,12 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   const [phone, setPhone] = useState(teacher?.phone ?? "");
   const [bio, setBio] = useState(teacher?.bio ?? "");
   const [cpf, setCpf] = useState(teacher?.cpf ?? "");
-  const [postalCode, setPostalCode] = useState(formatCep(teacher?.postalCode ?? ""));
-  const [street, setStreet] = useState(teacher?.street ?? "");
-  const [number, setNumber] = useState(teacher?.number ?? "");
-  const [complement, setComplement] = useState(teacher?.complement ?? "");
-  const [district, setDistrict] = useState(teacher?.district ?? "");
-  const [city, setCity] = useState(teacher?.city ?? "");
-  const [state, setState] = useState(teacher?.state ?? "");
+  const [address, setAddress] = useState<AddressValue>({
+    postalCode: formatCep(teacher?.postalCode ?? ""), street: teacher?.street ?? "", number: teacher?.number ?? "", complement: teacher?.complement ?? "",
+    district: teacher?.district ?? "", city: teacher?.city ?? "", state: teacher?.state ?? "",
+  });
+  const { postalCode, street, number, complement, district, city, state } = address;
+  const hasAddress = [teacher?.postalCode, teacher?.street, teacher?.number, teacher?.complement, teacher?.district, teacher?.city, teacher?.state].some(Boolean);
   const [unitIds, setUnitIds] = useState(() => (teacher?.units ?? []).map((u) => u.id).filter((id) => units.some((r) => r.id === id)));
   const [picked, setPicked] = useState<Picked>(() => gravadas(teacher, options));
   // RN-PRO-03: desmarcar e marcar de novo antes de salvar devolve o nível e o grau (os da última escolha ou, na edição, os gravados).
@@ -142,6 +136,10 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     }
     return found;
   }
+
+  // R11: os blocos seguintes só aparecem quando os dados de cima estão válidos (e o envio segue exigindo tudo).
+  const dataErrors = validate();
+  const dataOpen = ["name", "email", "phone", "cpf", "postalCode", "street", "number", "district", "city", "state"].every((key) => !dataErrors[key]);
 
   function input(): TeacherInput {
     return {
@@ -292,7 +290,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
             <div className="flex flex-col gap-4">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Text label={t(`${k}name`)} required value={name} onChange={setName} error={errors.name} autoComplete="off" />
-                <Text label={t(`${k}email`)} required type="email" value={email} onChange={setEmail} error={errors.email} help={t(`${k}emailHelp`)} autoComplete="off" />
+                <Text label={t(`${k}email`)} required type="email" value={email} onChange={setEmail} error={errors.email} help={t(`${k}emailHelp`)} autoComplete="off" onBlur={() => form.touch("email")} />
                 <div>
                   <PhoneField label={t(`${k}phone`)} required initial={phone} onChange={setPhone} autoComplete="off" />
                   {errors.phone && <p className="text-xs text-danger-foreground">{errors.phone}</p>}
@@ -300,47 +298,35 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
               </div>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <div>
-                  <CpfField label={t(`${k}cpf`)} initial={cpf} onChange={setCpf} autoComplete="off" />
+                  <CpfField
+                    label={t(`${k}cpf`)}
+                    initial={cpf}
+                    onChange={(v) => {
+                      setCpf(v);
+                      if (v.length === 11) form.touch("cpf");
+                    }}
+                    autoComplete="off"
+                  />
                   {errors.cpf && <p className="text-xs text-danger-foreground">{errors.cpf}</p>}
                 </div>
               </div>
-              <fieldset className="flex flex-col gap-4">
-                <legend className="mb-1 text-sm font-medium">{t(`${k}address`)}</legend>
-                <p className="text-xs text-muted-foreground">{t(`${k}addressHelp`)}</p>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-                  <Text label={t(`${k}postalCode`)} value={postalCode} onChange={(v) => setPostalCode(formatCep(v))} error={errors.postalCode} inputMode="numeric" autoComplete="off" />
-                  <div className="sm:col-span-2">
-                    <Text label={t(`${k}street`)} value={street} onChange={setStreet} error={errors.street} autoComplete="off" />
-                  </div>
-                  <Text label={t(`${k}number`)} value={number} onChange={setNumber} error={errors.number} autoComplete="off" />
-                </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-                  <Text label={t(`${k}complement`)} value={complement} onChange={setComplement} autoComplete="off" />
-                  <Text label={t(`${k}district`)} value={district} onChange={setDistrict} error={errors.district} autoComplete="off" />
-                  <Text label={t(`${k}city`)} value={city} onChange={setCity} error={errors.city} autoComplete="off" />
-                  <div>
-                    <label className="flex flex-col gap-1 text-sm font-medium">
-                      {t(`${k}state`)}
-                      <Select className="font-normal" value={state} aria-invalid={errors.state ? true : undefined} onChange={(e) => setState(e.target.value)}>
-                        <option value="">{t(`${k}stateChoose`)}</option>
-                        {STATES.map((uf) => (
-                          <option key={uf} value={uf}>
-                            {uf}
-                          </option>
-                        ))}
-                      </Select>
-                    </label>
-                    {errors.state && <p className="text-xs text-danger-foreground">{errors.state}</p>}
-                  </div>
-                </div>
-              </fieldset>
+              <OptionalBlock label={t("address.add")} defaultOpen={hasAddress}>
+                <fieldset className="flex flex-col gap-4">
+                  <legend className="mb-1 text-sm font-medium">{t(`${k}address`)}</legend>
+                  <p className="text-xs text-muted-foreground">{t(`${k}addressHelp`)}</p>
+                  <AddressFields
+                    value={address}
+                    onChange={setAddress}
+                    errors={errors}
+                    labels={{ postalCode: t(`${k}postalCode`), street: t(`${k}street`), number: t(`${k}number`), complement: t(`${k}complement`), district: t(`${k}district`), city: t(`${k}city`), state: t(`${k}state`), stateChoose: t(`${k}stateChoose`) }}
+                  />
+                </fieldset>
+              </OptionalBlock>
               <div className="flex flex-wrap items-center gap-3">
                 {showsPhoto ? (
                   <img src={teacher?.photoUrl ?? ""} alt="" className="size-16 shrink-0 rounded-full object-cover" />
                 ) : (
-                  <span aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-full bg-muted text-xl font-semibold">
-                    {initials(name || teacher?.name || "")}
-                  </span>
+                  <Avatar name={name || teacher?.name || ""} tone="neutral" size="lg" decorative />
                 )}
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="text-sm font-medium">{t(`${k}photo`)}</span>
@@ -394,6 +380,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
               </div>
             </div>
           </Section>
+          <FormBlock open={dataOpen}>
           <Section title={t(`${k}sections.modalities`)} heading={heading}>
             <div className="flex flex-col gap-4">
               <fieldset aria-describedby={errors.modalities ? "teacher-modalities-erro" : undefined}>
@@ -426,6 +413,8 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
               ))}
             </div>
           </Section>
+          </FormBlock>
+          <FormBlock open={dataOpen}>
           <Section title={t(`${k}sections.units`)} heading={heading}>
             <fieldset aria-describedby={errors.units ? "teacher-units-erro" : "teacher-units-dica"}>
               <legend className="mb-1 text-sm font-medium">{t(`${k}units`)}</legend>
@@ -440,6 +429,8 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
               )}
             </fieldset>
           </Section>
+          </FormBlock>
+          <FormBlock open={dataOpen && unitIds.length > 0}>
           <Section title={t(`${k}sections.access`)} heading={heading}>
             <div className="flex flex-col gap-3">
               <Switch checked={consent} onCheckedChange={setConsent} label={t(`${k}directoryConsent`)} description={t(`${k}directoryHelp`)} />
@@ -449,6 +440,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
               {canInvite && <Switch checked={access} onCheckedChange={setAccess} label={t(teacher ? `${k}accessLater` : `${k}access`)} description={t(`${k}accessHelp`)} />}
             </div>
           </Section>
+          </FormBlock>
         </fieldset>
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         {photoFailed && <Banner tone="danger">{t(`${k}photoUploadError`)}</Banner>}
