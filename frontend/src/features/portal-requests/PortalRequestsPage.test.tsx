@@ -154,12 +154,12 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     const user = userEvent.setup();
     setup();
     await screen.findAllByText("Aluno Adulto Fictício");
-    const pills = ["Todos, 4", "Troca de Turma, 1", "Nova Modalidade, 1", "Troca de Plano, 1", "Encerramento, 1"];
-    for (const name of pills) expect(screen.getByRole("button", { name })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^Encerramento, 1$/i }));
-    await waitFor(() => expect(calls.at(-1)!.get("kind")).toBe("CLOSURE"));
-    expect(screen.getByRole("button", { name: /^Todos, 4$/i })).toBeInTheDocument();
     const dialog = await openFilters(user, /^Filtros/);
+    const pills = [/^Todos\s*4$/, /^Troca de Turma\s*1$/, /^Nova Modalidade\s*1$/, /^Troca de Plano\s*1$/, /^Encerramento\s*1$/];
+    for (const name of pills) expect(within(dialog).getByRole("radio", { name })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: /^Encerramento\s*1$/ }));
+    await waitFor(() => expect(calls.at(-1)!.get("kind")).toBe("CLOSURE"));
+    expect(within(dialog).getByRole("radio", { name: /^Todos\s*4$/ })).toBeInTheDocument();
     await waitFor(() => expect(options(dialog, "Unidade")).toContain("Centro"));
     await check(user, dialog, "Unidade", "Centro");
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));

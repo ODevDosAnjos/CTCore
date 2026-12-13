@@ -5,12 +5,16 @@ import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 
+/** `align`: alinhamento do cabeçalho e das células (R8: dinheiro à direita, contagem no centro); `numeric` vale `end`. */
 /** `hideLabel`: o título da coluna só para leitor de tela (ex.: a coluna do menu "..." da linha). */
 /** `header`: conteúdo do título da coluna além do texto (ex.: um aviso); `label` continua sendo o nome dela. */
-export type Column<T> = { key: string; label: string; header?: ReactNode; sortable?: boolean; numeric?: boolean; hideLabel?: boolean; render: (row: T) => ReactNode };
+export type Column<T> = { key: string; label: string; header?: ReactNode; sortable?: boolean; numeric?: boolean; align?: "start" | "center" | "end"; hideLabel?: boolean; render: (row: T) => ReactNode };
 
 // ordem: "nome" (crescente) ou "-nome" (decrescente). Só recebe a página atual.
 // Com `selectable`, `selected` guarda as chaves marcadas (`rowKey`) e `onSelectionChange` recebe a nova lista.
+const ALIGN = { start: "", center: "text-center", end: "text-right" } as const;
+const alignOf = (c: { align?: "start" | "center" | "end"; numeric?: boolean }) => ALIGN[c.align ?? (c.numeric ? "end" : "start")];
+
 export function DataTable<T>({
   columns,
   rows,
@@ -23,7 +27,6 @@ export function DataTable<T>({
   onRowClick,
   rowClassName,
   list,
-  foot,
   stickyFirst,
 }: {
   columns: Column<T>[];
@@ -40,8 +43,6 @@ export function DataTable<T>({
   rowClassName?: (row: T) => string | undefined;
   /** Modelo de Lista (RNF-51): cabeçalho em capitalização normal. */
   list?: boolean;
-  /** Linha de totais (células `td`) no fim da tabela, fixa embaixo: fica alinhada às colunas (RNF-51). */
-  foot?: ReactNode;
   /** Primeira coluna fixa ao rolar na horizontal, células sem quebra de linha; as da primeira coluna são o título da linha (ex.: quadro transposto, RF-ORG-10). */
   stickyFirst?: boolean;
 }) {
@@ -71,7 +72,7 @@ export function DataTable<T>({
               <th
                 key={c.key}
                 scope="col"
-                className={cn("px-3 py-2", c.numeric && "text-right", sticky(i) && "sticky left-0 z-[1] bg-surface-soft")}
+                className={cn("px-3 py-2", alignOf(c), sticky(i) && "sticky left-0 z-[1] bg-surface-soft")}
                 aria-sort={c.key === sortKey ? (desc ? "descending" : "ascending") : undefined}
               >
                 {c.sortable ? (
@@ -112,7 +113,7 @@ export function DataTable<T>({
                     {c.render(r)}
                   </th>
                 ) : (
-                  <td key={c.key} className={cn("px-3 py-2", c.numeric && "text-right tabular-nums")}>
+                  <td key={c.key} className={cn("px-3 py-2", alignOf(c), (c.numeric || c.align === "end" || c.align === "center") && "tabular-nums")}>
                     {c.render(r)}
                   </td>
                 ),
@@ -120,11 +121,6 @@ export function DataTable<T>({
             </tr>
           ))}
         </tbody>
-        {foot && (
-          <tfoot className="sticky bottom-0 bg-surface-soft text-sm font-medium">
-            <tr className="h-11 border-t border-divider">{foot}</tr>
-          </tfoot>
-        )}
       </table>
     </div>
   );
@@ -140,7 +136,7 @@ export function TableSkeleton<T>({ columns, rows = 8 }: { columns: Column<T>[]; 
         <thead className="bg-surface-soft text-xs uppercase text-muted-foreground">
           <tr>
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={cn("px-3 py-2", c.numeric && "text-right")}>
+              <th key={c.key} scope="col" className={cn("px-3 py-2", alignOf(c))}>
                 {c.hideLabel ? null : c.label}
               </th>
             ))}

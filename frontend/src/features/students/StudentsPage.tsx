@@ -14,7 +14,7 @@ import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import type { StudentRow } from "./types";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
-import { StudentTabs, useStudentSections } from "./StudentFilters";
+import { studentQuick, useStudentSections } from "./StudentFilters";
 import { OPTIONAL_COLUMNS, useStudentColumns, type OptionalColumn } from "./useStudentColumns";
 import { fetchStudents } from "./useStudents";
 
@@ -48,7 +48,7 @@ const allColumns = (t: TFunction, search: string): Record<"name" | OptionalColum
     ),
   },
   unit: { key: "unit", label: t("students.columns.unit"), render: (r) => r.registeredUnit.name },
-  age: { key: "age", label: t("students.columns.age"), render: (r) => t("students.age", { count: r.age }) },
+  age: { key: "age", label: t("students.columns.age"), align: "center", render: (r) => t("students.age", { count: r.age }) },
   ageRange: { key: "ageRange", label: t("students.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("format.empty") },
   createdAt: { key: "createdAt", label: t("students.columns.createdAt"), sortable: true, render: (r) => formatDate(r.createdAt) },
   modalities: {
@@ -116,14 +116,7 @@ function Content({ accountId }: { accountId: string }) {
   const narrow = useBelowSm();
   const all = allColumns(t, search);
   const columns = [all.name, ...visible.filter((c) => c !== "unit" || allUnits).map((c) => all[c])];
-  const header = () => {
-    return (
-      <PageHeader
-        title={t("students.title")}
-        actions={narrow ? undefined : <NewEnrollmentLink />}
-      />
-    );
-  };
+  const header = () => <PageHeader title={t("students.title")} />;
   const columnsMenu = (
     <Popover
       label={t("students.columnsButton")}
@@ -161,8 +154,9 @@ function Content({ accountId }: { accountId: string }) {
         filterKeys={["unitId", "ageRangeId", "seal", "modalityId", "classId", "levelId", "status", "financial"]}
         sections={sections}
         period
-        tabs={(p) => <StudentTabs get={p.get} set={p.set} counts={p.counts} />}
-        columnsMenu={narrow ? <NewEnrollmentLink className="ml-auto" /> : columnsMenu}
+        quick={(p) => studentQuick(t, p)}
+        columnsMenu={narrow ? undefined : columnsMenu}
+        primaryAction={<NewEnrollmentLink />}
       />
 
     </div>

@@ -62,7 +62,7 @@ function Content() {
         ),
     },
     { key: "city", label: t("units.city"), render: (u) => u.city ?? t("units.noCity") },
-    { key: "activeStudents", label: t("units.activeStudents"), numeric: true, render: (u) => u.activeStudents },
+    { key: "activeStudents", label: t("units.activeStudents"), align: "center", render: (u) => u.activeStudents },
     { key: "administrators", label: t("units.administrators"), render: (u) => (u.administrators.length ? u.administrators.map((a) => a.name).join(", ") : t("units.noAdministrators")) },
     { key: "status", label: t("units.status"), render: statusBadge },
     { key: "shortName", label: t("units.shortName"), render: (u) => <span className="font-mono text-xs">{u.shortName}</span> },
@@ -71,9 +71,15 @@ function Content() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={t("units.title")}
-        actions={
+      <PageHeader title={t("units.title")} />
+      {full && (
+        <p id="units-limit" className="text-sm text-muted-foreground">
+          {t("units.limitReached")}
+        </p>
+      )}
+      <ListPage
+        cacheKey="units"
+        primaryAction={
           !coordinator ? undefined : full ? (
             <Button disabled aria-describedby="units-limit" aria-label={t("units.newButtonLabel")}>
               <Plus aria-hidden />
@@ -88,14 +94,6 @@ function Content() {
             </Button>
           )
         }
-      />
-      {full && (
-        <p id="units-limit" className="text-sm text-muted-foreground">
-          {t("units.limitReached")}
-        </p>
-      )}
-      <ListPage
-        cacheKey="units"
         search={false}
         columns={columns}
         cards={(u) => (

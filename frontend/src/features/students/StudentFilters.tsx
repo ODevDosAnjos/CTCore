@@ -1,7 +1,7 @@
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import type { FilterSection } from "@/components/query/FilterMenu";
+import type { FilterSection, QuickFilter } from "@/components/query/FilterMenu";
 import { csv } from "@/components/query/FilterMenu";
-import { QuickFilters } from "@/components/ui/quick-filters";
 import { useGraduation } from "@/features/modalities/useGraduation";
 import { useStudentFilterOptions } from "./useStudents";
 
@@ -24,22 +24,21 @@ export function useStudentSections(get: (k: string) => string, showUnit: boolean
   ];
 }
 
-// As abas mostram a contagem do servidor, são exclusivas e o segundo clique na ativa a desliga (D2).
-export function StudentTabs({ get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }) {
-  const { t } = useTranslation();
-  const tab = get("status") === "FORMER" ? "FORMER" : get("status") === "ACTIVE" ? "ACTIVE" : get("financial") === "OVERDUE" ? "OVERDUE" : "";
-  const withCount = (key: string, n?: number) => ({ key, label: t(`students.quick.${key}`), count: n });
-  const pick = (key: string) => {
-    const next = key === tab ? "" : key;
-    set("status", next === "ACTIVE" || next === "FORMER" ? next : "");
-    set("financial", next === "OVERDUE" ? "OVERDUE" : "");
+// O filtro rápido (R2) mostra a contagem do servidor, é de escolha única e o segundo clique na opção ligada a desliga (D2).
+export function studentQuick(t: TFunction, { get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }): QuickFilter {
+  const value = get("status") === "FORMER" ? "FORMER" : get("status") === "ACTIVE" ? "ACTIVE" : get("financial") === "OVERDUE" ? "OVERDUE" : "";
+  const option = (id: string, count?: number) => ({ id, name: t(`students.quick.${id}`), count });
+  return {
+    label: t("students.quick.label"),
+    value,
+    options: [option("ACTIVE", counts?.active), option("OVERDUE", counts?.overdue), option("FORMER", counts?.former)],
+    onChange: (id) => {
+      set("status", id === "ACTIVE" || id === "FORMER" ? id : "");
+      set("financial", id === "OVERDUE" ? "OVERDUE" : "");
+    },
+    onClear: () => {
+      set("status", "");
+      set("financial", "");
+    },
   };
-  return (
-    <QuickFilters
-      className="order-first w-full"
-      value={tab}
-      onChange={pick}
-      options={[withCount("ACTIVE", counts?.active), withCount("OVERDUE", counts?.overdue), withCount("FORMER", counts?.former)]}
-    />
-  );
 }

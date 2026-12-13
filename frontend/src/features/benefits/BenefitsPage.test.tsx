@@ -1,7 +1,7 @@
 import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { check, openFilters } from "@/test/filters";
+import { check, openFilters, pickQuick } from "@/test/filters";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
@@ -100,11 +100,12 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Davi Nogueira");
-    expect(screen.getByRole("button", { name: /^Ativos, 14$/i })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByRole("button", { name: /altos/ })).toBeNull();
+    const dialog = await openFilters(user);
+    expect(within(dialog).getByRole("radio", { name: /^Ativos\s*14$/ })).toBeChecked();
+    expect(within(dialog).queryByRole("radio", { name: /altos/ })).toBeNull();
     expect(calls.at(-1)!.get("status")).toBe("ACTIVE");
     expect(calls.at(-1)!.has("high")).toBe(false);
-    await user.click(screen.getByRole("button", { name: /^Encerrados, 9$/i }));
+    await user.click(within(dialog).getByRole("radio", { name: /^Encerrados\s*9$/ }));
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("CLOSED"));
     expect(await screen.findByText("Olívia Ramos")).toBeInTheDocument();
     expect(screen.queryByText(/Benefício alto|Benefícios altos|Acima de 50%/)).toBeNull();
@@ -215,7 +216,7 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     expect(within(card).getByText("até 12/2026")).toBeInTheDocument();
     expect(within(card).getByText("Ativa")).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: /^Editar o benefício de Davi Nogueira$/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Conceder benefício$/i })).toHaveClass("w-full");
+    expect(within(screen.getByRole("search")).getByRole("button", { name: /^Conceder benefício$/i })).toBeInTheDocument();
   });
 
   it("CA15: vazio por aba, erro com Tentar de novo, sem permissão e sem resultado", async () => {
@@ -226,7 +227,7 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     fail = false;
     await user.click(retry);
     expect(await screen.findByText("Nenhum Benefício Ativo")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^Encerrados, 9$/i }));
+    await pickQuick(user, /^Encerrados/);
     expect(await screen.findByText("Nenhum Benefício Encerrado")).toBeInTheDocument();
     view.unmount();
     setup({ list: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });

@@ -47,14 +47,25 @@ export function QueryPage<T>({
   errorSecondary,
   listLayout,
   selectable,
-  totals,
+  selected: selectedProp,
+  onSelectionChange,
+  selectionBar,
+  summary,
+  belowBar,
 }: {
   /** Modelo de Lista (RNF-51, `ListPage`): tabela em cartão que rola por dentro e rodapé fixo com a paginação única. */
   listLayout?: boolean;
-  /** Caixas de seleção e `SelectionBar` (só o modelo, sem ações; nenhuma tela real liga isto). */
+  /** Caixas de seleção (a do cabeçalho marca a página) e a barra de seleção, que só existe com linha marcada. */
   selectable?: boolean;
-  /** Totais por coluna (ex.: Cobranças): as células `td` da última linha da tabela, fixa embaixo e alinhada às colunas; recebe a página carregada. */
-  totals?: (page: Page<T>) => ReactNode;
+  /** Seleção controlada pela tela (chaves de `rowKey`); sem ela a seleção é interna. */
+  selected?: string[];
+  onSelectionChange?: (keys: string[]) => void;
+  /** Barra de seleção da tela (ex.: o envio em lote); só é montada com linha marcada. Sem ela vale `SelectionBar`. */
+  selectionBar?: (count: number) => ReactNode;
+  /** Totais da lista acima da tabela (R5); calculados sobre o filtro inteiro (`counts`), recebe a página carregada. */
+  summary?: (page: Page<T>) => ReactNode;
+  /** Etiquetas dos filtros ligados, abaixo da barra (R3); recebe o mesmo que `filters`. */
+  belowBar?: (p: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number>; total?: number; clear: () => void }) => ReactNode;
   /** Identifica a consulta da tela no cache (uma por tela, sem repetir); o escopo e o endereço entram na chave. */
   cacheKey: string;
   columns: Column<T>[];
@@ -103,7 +114,9 @@ export function QueryPage<T>({
   const narrow = useBelowSm();
   const cardsOnly = cardsBelow === "sm" && !!cards;
   const tableRef = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [ownSelected, setOwnSelected] = useState<string[]>([]);
+  const selected = selectedProp ?? ownSelected;
+  const setSelected = onSelectionChange ?? setOwnSelected;
 
   const q = get("q");
   const rawPage = Number(get("pagina"));
@@ -163,18 +176,18 @@ export function QueryPage<T>({
   if (state.s === "loading" && canvasStates)
     body =
       cardsOnly && narrow ? (
-        <ul role="status" className="flex flex-col gap-3">
-          <li className="sr-only">{t("states.loadingCard")}</li>
+        <div role="status" className="flex flex-col gap-3">
+          <div className="sr-only">{t("states.loadingCard")}</div>
           {Array.from({ length: 6 }, (_, i) => (
-            <li key={i} aria-hidden="true" className="flex items-center gap-3 rounded-md border p-3">
+            <div key={i} aria-hidden="true" className="flex items-center gap-3 rounded-md border p-3">
               <div className="size-9 shrink-0 animate-pulse rounded-full bg-neutral" />
               <div className="flex flex-1 flex-col gap-2">
                 <div className="h-3 w-1/2 animate-pulse rounded-md bg-neutral" />
                 <div className="h-3 w-3/4 animate-pulse rounded-md bg-neutral" />
               </div>
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       ) : (
         <TableSkeleton columns={columns} />
       );
@@ -206,7 +219,8 @@ export function QueryPage<T>({
     const showPager = !(pagerOnlyIfNeeded && pages === 1);
     body = (
       <>
-        {selectable && <SelectionBar count={selected.length} />}
+        {selected.length > 0 && (selectionBar ? selectionBar(selected.length) : <SelectionBar count={selected.length} />)}
+        {summary?.(state.data!)}
         {!(cardsOnly && narrow) && (
           <div
             ref={tableRef}
@@ -226,7 +240,6 @@ export function QueryPage<T>({
               rowClassName={rowClassName}
               order={ordem}
               onOrder={(o) => set({ ordem: o })}
-              foot={listLayout ? totals?.(state.data!) : undefined}
               selectable={selectable}
               selected={selected}
               onSelectionChange={setSelected}
@@ -285,6 +298,7 @@ export function QueryPage<T>({
         )}
         {filters?.({ get: getF, set: (k, v) => set({ [k]: v }), counts: lastCounts, total: lastTotal, clear })}
       </form>
+      {belowBar?.({ get: getF, set: (k, v) => set({ [k]: v }), counts: lastCounts, total: lastTotal, clear })}
       {body}
     </div>
   );

@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 import { RowCard } from "@/components/query/RowCard";
 import { Avatar, Person } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { WhatsAppButton } from "@/components/whatsapp/WhatsAppButton";
+import { RowMenu, type RowAction } from "@/components/query/RowMenu";
+import { whatsappHref } from "@/components/whatsapp/WhatsAppButton";
+import { useWhatsAppEnabled } from "@/components/whatsapp/WhatsAppContext";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { ChargeActionDialogs, type ChargeDialog } from "./ChargeRowMenu";
 import type { ChargeRow, OverdueCharge } from "./types";
@@ -66,39 +67,29 @@ export function useReminderMessage() {
     t("charges.overdue.whatsappMessage", { payer: row.payer.name, student: row.student.name, amount: formatCurrency(row.amountCents), due: formatDate(row.dueOn), unit: row.unit.name });
 }
 
-// O botão some sem telefone válido ou com o WhatsApp desligado.
-export function Whatsapp({ row }: { row: OverdueCharge }) {
-  const { t } = useTranslation();
-  const message = useReminderMessage();
-  return <WhatsAppButton variant="whatsapp" phone={row.payer.phone ?? undefined} message={message(row)} label={t("charges.overdue.actions.remind")} ariaLabel={t("charges.overdue.actions.remindFor", { student: row.student.name })} />;
-}
-
 // A cobrança em atraso como linha da lista, para as janelas de Registrar e Renegociar (RN-COB-09: uma cobrança por vez).
 const asRow = (r: OverdueCharge): ChargeRow => ({
   id: r.id, student: r.student, unit: r.unit, type: r.type, modality: r.modality, referenceMonth: r.referenceMonth, description: r.description, amountCents: r.amountCents,
   dueOn: r.dueOn, status: "OVERDUE", payment: null, daysLate: r.daysLate,
 });
 
-// "Renegociar" na cobrança já bloqueada, "Registrar" nas demais (canvas); ao concluir a lista recarrega.
+// Ações da linha (R7): "Renegociar" na cobrança já bloqueada, "Registrar" nas demais, e o lembrete por WhatsApp (some sem telefone válido ou com o
+// WhatsApp desligado); com mais de uma ficam no "⋯". Ao concluir a lista recarrega.
 export function RowActions({ row, onDone }: { row: OverdueCharge; onDone: () => void }) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<ChargeDialog>();
+  const message = useReminderMessage();
+  const whatsapp = useWhatsAppEnabled();
+  const link = whatsapp ? whatsappHref({ phone: row.payer.phone ?? undefined, message: message(row) }) : null;
   const blocked = row.daysToBlock === 0;
   const key = blocked ? "renegotiate" : "register";
+  const actions: RowAction[] = [
+    { key, label: t(`charges.overdue.actions.${key}`), onSelect: () => setDialog(blocked ? "renegotiate" : "pay") },
+    ...(link ? [{ key: "remind", label: t("charges.overdue.actions.remind"), onSelect: () => void window.open(link, "_blank", "noopener,noreferrer") }] : []),
+  ];
   return (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        className="min-h-11"
-        aria-label={t(`charges.overdue.actions.${key}For`, { student: row.student.name })}
-        onClick={(e) => {
-          e.stopPropagation();
-          setDialog(blocked ? "renegotiate" : "pay");
-        }}
-      >
-        {t(`charges.overdue.actions.${key}`)}
-      </Button>
+      <RowMenu label={t("charges.overdue.actions.menuFor", { student: row.student.name })} actions={actions} />
       {/* Os eventos da janela sobem pela árvore do React até a linha (que escolhe a mensagem): este invólucro os segura. */}
       <div hidden onClick={(e) => e.stopPropagation()}>
         <ChargeActionDialogs row={asRow(row)} dialog={dialog} onClose={() => setDialog(undefined)} onDone={onDone} />
@@ -136,7 +127,6 @@ export function OverdueCard({ row, checked, onToggle, onDone }: { row: OverdueCh
             {t("charges.overdue.columns.block")}: <BlockCell row={row} />
           </span>
           <span className="mt-2 flex flex-wrap gap-2">
-            <Whatsapp row={row} />
             <RowActions row={row} onDone={onDone} />
           </span>
         </>

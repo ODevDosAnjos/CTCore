@@ -7,14 +7,13 @@ import { ListPage } from "@/components/query/ListPage";
 import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
-import { useBelowSm } from "@/components/query/useBelowSm";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
-import { BenefitTabs, useBenefitSections } from "./BenefitFilters";
+import { benefitQuick, useBenefitSections } from "./BenefitFilters";
 import { untilMonth, valueText } from "./benefitFormat";
 import { EditBenefitDialog } from "./EditBenefitDialog";
 import { GrantBenefitDialog } from "./GrantBenefitDialog";
@@ -31,7 +30,6 @@ function validity(t: TFunction, r: BenefitRow) {
 // RF-BEN-01, RF-BEN-02, RF-BEN-03: abas por situação, tabela de benefícios, "Conceder benefício" e "Editar" (o encerramento fica dentro da edição). A barreira de dados é o servidor.
 function Content() {
   const { t } = useTranslation();
-  const narrow = useBelowSm();
   const { permissions } = usePermissions();
   const canGrant = !!permissions && permissions.BENEFITS !== "NONE";
   const scope = useUnitScope();
@@ -99,7 +97,8 @@ function Content() {
       <ListPage
         cacheKey="benefits"
         key={version}
-        header={() => <PageHeader title={t("benefits.title")} actions={!narrow && grantButton()} />}
+        header={() => <PageHeader title={t("benefits.title")} />}
+        primaryAction={grantButton()}
         defaultFilters={{ view: "ACTIVE" }}
         tabKeys={["view"]}
         searchPlaceholder={t("benefits.search")}
@@ -110,11 +109,10 @@ function Content() {
         filterKeys={["view", "type", "modalityId"]}
         sections={sections}
         period
-        tabs={(p) => <BenefitTabs get={p.get} set={p.set} counts={p.counts} />}
+        quick={(p) => benefitQuick(t, p)}
         texts={(get) => ({ emptyTitle: t(`benefits.empty.${get("view")}.title`), emptyText: t(`benefits.empty.${get("view")}.text`) })}
         emptyAction={grantButton()}
       />
-      {narrow && grantButton(true)}
       {granting && <GrantBenefitDialog onClose={() => setGranting(false)} onDone={reload} />}
       {editing && <EditBenefitDialog benefit={editing} onClose={() => setEditing(undefined)} onDone={reload} />}
     </div>

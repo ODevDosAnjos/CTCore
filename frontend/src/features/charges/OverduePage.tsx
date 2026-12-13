@@ -12,7 +12,7 @@ import { SupportLink } from "@/features/auth/SupportContact";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
-import { BlockCell, LastReminder, LateCell, OverdueCard, RowActions, Select, Student, Whatsapp, useOverdueReference, useReminderMessage } from "./OverdueRows";
+import { BlockCell, LastReminder, LateCell, OverdueCard, RowActions, Student, useOverdueReference, useReminderMessage } from "./OverdueRows";
 import { SendReminderDialog } from "./SendReminderDialog";
 import type { OverdueCharge } from "./types";
 import { fetchOverdue } from "./useOverdue";
@@ -52,13 +52,13 @@ function Content() {
       if (!next.delete(row.id)) next.set(row.id, row);
       return next;
     });
-  const allOnPage = pageRows.length > 0 && pageRows.every((r) => selected.has(r.id));
-  const toggleAll = () =>
+  // A caixa do cabeçalho da tabela marca a página (R9); a seleção guarda as linhas para o resultado citar o aluno.
+  const select = (keys: string[]) =>
     setSelected((s) => {
-      const next = new Map(s);
-      for (const r of pageRows) {
-        if (allOnPage) next.delete(r.id);
-        else next.set(r.id, r);
+      const next = new Map<string, OverdueCharge>();
+      for (const k of keys) {
+        const row = s.get(k) ?? pageRows.find((r) => r.id === k);
+        if (row) next.set(k, row);
       }
       return next;
     });
@@ -67,10 +67,9 @@ function Content() {
   const preview = pageRows.find((r) => r.id === chosen) ?? pageRows[0];
 
   const columns: Column<OverdueCharge>[] = [
-    { key: "select", label: t("charges.overdue.columns.select"), hideLabel: true, render: (r) => <Select row={r} checked={selected.has(r.id)} onToggle={toggle} /> },
     { key: "student", label: t("charges.overdue.columns.student"), sortable: true, render: (r) => <Student row={r} /> },
     { key: "daysLate", label: t("charges.overdue.columns.daysLate"), sortable: true, render: (r) => <LateCell row={r} /> },
-    { key: "amount", label: t("charges.overdue.columns.amount"), sortable: true, numeric: true, render: (r) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(r.amountCents)}</span> },
+    { key: "amount", label: t("charges.overdue.columns.amount"), sortable: true, align: "end", render: (r) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(r.amountCents)}</span> },
     { key: "lastReminder", label: t("charges.overdue.columns.lastReminder"), render: (r) => <LastReminder row={r} /> },
     { key: "block", label: t("charges.overdue.columns.block"), render: (r) => <BlockCell row={r} /> },
     {
@@ -78,8 +77,7 @@ function Content() {
       label: t("charges.overdue.columns.actions"),
       hideLabel: true,
       render: (r) => (
-        <span className="flex justify-end gap-2">
-          <Whatsapp row={r} />
+        <span className="flex justify-end">
           <RowActions row={r} onDone={reload} />
         </span>
       ),
@@ -96,20 +94,19 @@ function Content() {
           {t("charges.overdue.configure")}
         </Link>
       </Banner>
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" className="size-6" checked={allOnPage} disabled={pageRows.length === 0} onChange={toggleAll} />
-          {t("charges.overdue.selectAll")}
-        </label>
-        <span className="text-sm" aria-live="polite">
-          {t("charges.overdue.selected", { count: selected.size })}
-        </span>
-        <Button type="button" className="min-h-11" disabled={selected.size === 0 || tooMany} onClick={() => setSending(true)}>
-          {t("charges.overdue.send")}
-        </Button>
-        {tooMany && <Banner tone="danger">{t("charges.overdue.tooMany")}</Banner>}
-      </div>
     </>
+  );
+  // R9: a barra de envio em lote só existe com linha marcada.
+  const selectionBar = () => (
+    <div className="flex flex-wrap items-center gap-3 rounded-md border bg-card px-3 py-2">
+      <span className="text-sm font-medium" role="status">
+        {t("charges.overdue.selected", { count: selected.size })}
+      </span>
+      <Button type="button" className="min-h-11" disabled={tooMany} onClick={() => setSending(true)}>
+        {t("charges.overdue.send")}
+      </Button>
+      {tooMany && <Banner tone="danger">{t("charges.overdue.tooMany")}</Banner>}
+    </div>
   );
 
   return (
@@ -119,6 +116,10 @@ function Content() {
         key={version}
         header={header}
         search={false}
+        selectable
+        selected={[...selected.keys()]}
+        onSelectionChange={select}
+        selectionBar={selectionBar}
         errorTitle={t("charges.errorTitle")}
         errorText={t("charges.errorText")}
         errorSecondary={<SupportLink />}

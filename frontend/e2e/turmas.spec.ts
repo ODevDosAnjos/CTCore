@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openAllSections } from "./support/filtros";
 
 async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -26,6 +27,7 @@ test("@critical Coordenador filtra a lista de turmas", async ({ page }) => {
   // RNF-51: os filtros ficam no botão "Filtros", com escolha múltipla, e vão para o endereço.
   await page.getByRole("button", { name: /^Filtros/ }).click();
   const filtros = page.getByRole("dialog", { name: "Filtros" });
+  await openAllSections(filtros);
   await filtros.getByRole("group", { name: "Dia" }).getByRole("checkbox", { name: "Terça-feira" }).click();
   await expect(page.getByText("Judô Infantil")).toBeVisible();
   await expect(page.getByText("Jiu-Jitsu Adulto")).toHaveCount(0);

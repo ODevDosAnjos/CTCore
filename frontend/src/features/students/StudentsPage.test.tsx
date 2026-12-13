@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { openFilters, pickQuick } from "@/test/filters";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -75,11 +76,6 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
 
 const ready = () => screen.findByRole("heading", { name: /^Alunos$/i, level: 1 });
 
-// RNF-51: os filtros ficam no botão "Filtros", cada um um grupo de caixas de escolha múltipla.
-async function openFilters(user: ReturnType<typeof userEvent.setup>, name: RegExp | string = /^Filtros/) {
-  await user.click(screen.getByRole("button", { name }));
-  return screen.getByRole("dialog", { name: /^Filtros$/i });
-}
 const check = (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, group: string, option: string) =>
   user.click(within(within(dialog).getByRole("group", { name: group })).getByRole("checkbox", { name: option }));
 const options = (dialog: HTMLElement, group: string) => within(within(dialog).getByRole("group", { name: group })).queryAllByRole("checkbox").map((c) => c.closest("label")!.textContent);
@@ -225,6 +221,8 @@ describe("StudentsPage", () => {
     await check(user, dialog, "Modalidade", "Jiu-Jitsu");
     await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
     await waitFor(() => expect(within(dialog).getByRole("group", { name: /^Nível$/i })).toBeEnabled());
+    // a seção desabilitada não abriu junto com as outras: abre agora que a modalidade foi escolhida.
+    await user.click(within(dialog).getByRole("button", { name: /^Nível$/i, expanded: false }));
     await waitFor(() => expect(options(dialog, "Nível")).toEqual(["Azul"]));
     await check(user, dialog, "Nível", "Azul");
     await waitFor(() => expect(calls.at(-1)!.get("levelId")).toBe("l1"));
@@ -245,31 +243,32 @@ describe("StudentsPage", () => {
     const row = (await screen.findByText("Ana Souza")).closest("tr")!;
     expect(within(row).getByText("Em Atraso")).toBeInTheDocument();
     expect(within(screen.getByText("João Pereira").closest("tr")!).getByText("Em Dia")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^em atraso, 2$/i }));
+    const dialog = await pickQuick(user, /^Em Atraso/);
     await waitFor(() => expect(calls.at(-1)!.get("financial")).toBe("OVERDUE"));
-    expect(screen.getByRole("button", { name: /^em atraso, 2$/i })).toHaveAttribute("aria-pressed", "true");
-    await user.click(screen.getByRole("button", { name: /^em atraso, 2$/i }));
+    expect(within(dialog).getByRole("radio", { name: /^Em Atraso/ })).toBeChecked();
+    await user.click(within(dialog).getByRole("radio", { name: /^Em Atraso/ }));
     await waitFor(() => expect(calls.at(-1)!.get("financial")).toBeNull());
   });
 
   it("CA29: filtros rápidos Ativos e Ex-alunos mostram a contagem do servidor, filtram e se desligam com o segundo clique", async () => {
     const user = userEvent.setup();
     setup();
-    const active = await screen.findByRole("button", { name: /^Ativos, 3$/i });
-    const former = screen.getByRole("button", { name: /^Ex-alunos, 1$/i });
-    expect(active).toHaveAttribute("aria-pressed", "false");
+    await screen.findByText("Ana Souza");
+    const dialog = await openFilters(user);
+    const active = await within(dialog).findByRole("radio", { name: /^Ativos\s*3$/ });
+    expect(active).not.toBeChecked();
     await user.click(active);
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("ACTIVE"));
-    expect(screen.getByRole("button", { name: /^Ativos, 3$/i })).toHaveAttribute("aria-pressed", "true");
-    await user.click(former);
+    expect(within(dialog).getByRole("radio", { name: /^Ativos\s*3$/ })).toBeChecked();
+    await user.click(within(dialog).getByRole("radio", { name: /^Ex-alunos\s*1$/ }));
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("FORMER"));
-    await user.click(screen.getByRole("button", { name: /^Ex-alunos, 1$/i }));
+    await user.click(within(dialog).getByRole("radio", { name: /^Ex-alunos\s*1$/ }));
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBeNull());
   });
 
   it("CA6 (#787): sem Exportar CSV nem Bloqueados", async () => {
     setup();
-    await screen.findByRole("button", { name: /^Ativos, 3$/i });
+    await screen.findByText("Ana Souza");
     for (const name of ["Exportar CSV", "Bloqueados"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
@@ -419,10 +418,11 @@ describe("StudentsPage", () => {
   it("D2: as abas são exclusivas e seguem a ordem do canvas", async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByRole("button", { name: /^Ativos, 3$/i });
-    expect(screen.getAllByRole("button", { name: /^(Ativos|Em atraso|Bloqueados|Ex-alunos)/i }).map((b) => b.textContent)).toEqual(["Ativos 3", "Em Atraso 2", "Ex-alunos 1"]);
-    await user.click(screen.getByRole("button", { name: /^Ativos, 3$/i }));
-    await user.click(screen.getByRole("button", { name: /^em atraso, 2$/i }));
+    await screen.findByText("Ana Souza");
+    const dialog = await openFilters(user);
+    expect(within(dialog).getAllByRole("radio").map((b) => b.closest("label")!.textContent)).toEqual(["Ativos 3", "Em Atraso 2", "Ex-alunos 1"]);
+    await user.click(within(dialog).getByRole("radio", { name: /^Ativos/ }));
+    await user.click(within(dialog).getByRole("radio", { name: /^Em Atraso/ }));
     await waitFor(() => expect(calls.at(-1)!.get("financial")).toBe("OVERDUE"));
     expect(calls.at(-1)!.get("status")).toBeNull();
   });

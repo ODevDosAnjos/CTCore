@@ -189,7 +189,7 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     expect(screen.getAllByRole("listitem").filter((li) => li.textContent?.includes("alunos"))).toHaveLength(5);
     const create = screen.getAllByRole("button", { name: "Novo plano" });
     expect(create).toHaveLength(1);
-    expect(create[0]).toHaveClass("w-full");
+    expect(screen.getByRole("search")).toContainElement(create[0]);
     expect(within(screen.getByText("Jiu-Jitsu · 2x por semana · Adulto").closest("li")!).getByText("Desativado")).toBeInTheDocument();
   });
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { FilterMenu, type FilterSection } from "./FilterMenu";
+import { FilterMenu, type FilterSection, type QuickFilter } from "./FilterMenu";
+import { buildChips, FilterChips } from "./FilterChips";
 import { PeriodFilter } from "./PeriodFilter";
 import { SearchBox } from "@/components/ui/search-box";
 import { useTranslation } from "react-i18next";
@@ -8,28 +9,19 @@ import { useBelowSm } from "./useBelowSm";
 
 type Base<T> = Parameters<typeof QueryPage<T>>[0];
 
-type Props<T> = Omit<
-  Base<T>,
-  | "filters"
-  | "listLayout"
-  | "canvasStates"
-  | "canvasPagination"
-  | "tableCard"
-  | "cardsBelow"
-> & {
+type Get = (k: string) => string;
+type Set = (k: string, v: string) => void;
+
+type Props<T> = Omit<Base<T>, "filters" | "belowBar" | "listLayout" | "canvasStates" | "canvasPagination" | "tableCard" | "cardsBelow"> & {
   /** Filtros de escolha múltipla do botão "Filtros"; a função recebe o endereço (ex.: o nível depende da modalidade). */
-  sections?:
-    FilterSection[] | ((get: (k: string) => string) => FilterSection[]);
+  sections?: FilterSection[] | ((get: Get) => FilterSection[]);
   /** Liga o filtro de período (`from` e `to`) dentro de "Filtros" (D9: cada lista diz a data que ele filtra). */
   period?: boolean;
-  /** Abas rápidas com contagem, acima da barra de busca. */
-  tabs?: (p: {
-    get: (k: string) => string;
-    set: (k: string, v: string) => void;
-    counts?: Record<string, number>;
-    total?: number;
-  }) => ReactNode;
-  /** Botão "Colunas" do modelo, no fim da barra (a tela informa as colunas opcionais). */
+  /** Filtro rápido (antes as abas): seção de escolha única de "Filtros", com a contagem de cada opção. Recebe o endereço e os totais da consulta. */
+  quick?: (p: { get: Get; set: Set; counts?: Record<string, number>; total?: number }) => QuickFilter;
+  /** Ação principal da tela (ex.: "Nova matrícula"): fica na linha da busca, à direita; nunca no cabeçalho. */
+  primaryAction?: ReactNode;
+  /** Botão "Colunas" do modelo, na linha da busca (a tela informa as colunas opcionais). */
   columnsMenu?: ReactNode;
   /** No celular a busca sai da barra e vai para dentro de "Filtros" (a tela diz o texto de ajuda em `searchPlaceholder`). */
   searchInSheet?: boolean;
@@ -38,24 +30,20 @@ type Props<T> = Omit<
 };
 
 /**
- * Modelo de Lista (RNF-51): cabeçalho com título e ação principal, busca, "Filtros" (escolha múltipla e período), "Colunas", abas rápidas,
- * tabela em cartão com contraste, linha inteira clicável, ações em "⋯" (RowMenu), rodapé fixo com a paginação única e barra de seleção.
- * A tela só informa colunas, filtros, abas, ação principal e ações da linha. Os quatro estados e a consulta no endereço vêm da `QueryPage`.
+ * Modelo de Lista (RNF-51): título sozinho em cima; numa linha só, busca à esquerda e Colunas, Filtros e a ação principal à direita;
+ * etiquetas dos filtros ligados abaixo; totais acima da tabela; tabela em cartão com linha inteira clicável e ações em "⋯" (RowMenu);
+ * rodapé fixo com a paginação única; barra de seleção só com linha marcada. A tela informa colunas, filtros, filtro rápido, ação principal,
+ * totais e ações da linha. Os quatro estados e a consulta no endereço vêm da `QueryPage`.
  */
-export function ListPage<T>({
-  sections = [],
-  period,
-  tabs,
-  columnsMenu,
-  now,
-  searchInSheet,
-  filterKeys = [],
-  ...rest
-}: Props<T>) {
+export function ListPage<T>({ sections = [], period, quick, primaryAction, columnsMenu, now, searchInSheet, filterKeys = [], ...rest }: Props<T>) {
   const { t } = useTranslation();
   const narrow = useBelowSm();
   const inSheet = Boolean(searchInSheet) && narrow;
   const keys = [...filterKeys, ...(period ? ["from", "to"] : [])];
+  const resolve = (p: { get: Get; set: Set; counts?: Record<string, number>; total?: number }) => ({
+    list: typeof sections === "function" ? sections(p.get) : sections,
+    quick: quick?.(p),
+  });
   return (
     <QueryPage<T>
       {...rest}
@@ -65,23 +53,15 @@ export function ListPage<T>({
       cardsBelow="sm"
       filterKeys={keys}
       filters={(p) => {
-        const list =
-          typeof sections === "function" ? sections(p.get) : sections;
-        const periodActive =
-          (period && (p.get("from") || p.get("to"))) || (inSheet && p.get("q"))
-            ? 1
-            : 0;
+        const { list, quick: q } = resolve(p);
+        const periodActive = (period && (p.get("from") || p.get("to"))) || (inSheet && p.get("q")) ? 1 : 0;
         return (
-          <>
-            {tabs?.({
-              get: p.get,
-              set: p.set,
-              counts: p.counts,
-              total: p.total,
-            })}
-            {(list.length > 0 || period || inSheet) && (
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:ml-auto sm:w-auto">
+            {columnsMenu}
+            {(list.length > 0 || period || inSheet || q) && (
               <FilterMenu
                 sections={list}
+                quick={q}
                 get={p.get}
                 set={p.set}
                 clear={p.clear}
@@ -89,14 +69,7 @@ export function ListPage<T>({
                 extra={
                   <>
                     {inSheet && (
-                      <SearchBox
-                        aria-label={t("query.search")}
-                        placeholder={
-                          rest.searchPlaceholder ?? t("query.search")
-                        }
-                        value={p.get("q")}
-                        onChange={(v) => p.set("q", v)}
-                      />
+                      <SearchBox aria-label={t("query.search")} placeholder={rest.searchPlaceholder ?? t("query.search")} value={p.get("q")} onChange={(v) => p.set("q", v)} />
                     )}
                     {period && (
                       <PeriodFilter
@@ -113,9 +86,15 @@ export function ListPage<T>({
                 }
               />
             )}
-            {columnsMenu && <div className="ml-auto">{columnsMenu}</div>}
-          </>
+            {primaryAction && <div className="flex items-center [&>*]:h-10! [&>*]:min-h-10!">{primaryAction}</div>}
+          </div>
         );
+      }}
+      belowBar={(p) => {
+        const { list, quick: q } = resolve(p);
+        const chips = buildChips({ sections: list, quick: q, period, get: p.get, set: p.set, t });
+        if (inSheet && p.get("q")) chips.push({ id: "q", text: `${t("query.search")}: ${p.get("q")}`, onRemove: () => p.set("q", "") });
+        return <FilterChips chips={chips} onClear={p.clear} />;
       }}
     />
   );

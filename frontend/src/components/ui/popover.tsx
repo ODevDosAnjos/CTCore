@@ -38,8 +38,13 @@ export function Popover({
     onOpenChange?.(open);
   }, [open, onOpenChange]);
   useEffect(() => {
-    if (open) panel.current?.focus();
-  }, [open]);
+    if (!open) return;
+    // Folha em tela larga: a altura vai até o fim da janela, a partir do botão; o que passar rola dentro do painel (a página não cresce).
+    if (sheet && button.current && panel.current && window.innerWidth >= 640) {
+      panel.current.style.maxHeight = `${Math.max(240, window.innerHeight - button.current.getBoundingClientRect().bottom - 24)}px`;
+    }
+    panel.current?.focus();
+  }, [open, sheet, button]);
   return (
     <div ref={root} className="relative">
       {trigger({ ref: button, onClick: () => setOpen(!open), "aria-expanded": open, "aria-haspopup": dialog })}
@@ -52,7 +57,7 @@ export function Popover({
           className={cn(
             "z-50 duration-200 animate-in fade-in-0 overflow-y-auto border bg-popover text-popover-foreground shadow-menu sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[min(440px,calc(100vw-2rem))] sm:rounded-[14px]",
             sheet
-              ? "fixed inset-0 sm:bottom-auto sm:max-h-[calc(100vh-5rem)]"
+              ? "fixed inset-0 sm:bottom-auto sm:max-h-[calc(100vh-5rem)] sm:max-w-[calc(100vw-17rem)]"
               : "fixed inset-x-4 top-16 max-h-[calc(100vh-5rem)] rounded-[14px] p-4",
           )}
         >

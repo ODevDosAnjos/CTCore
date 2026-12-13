@@ -125,6 +125,7 @@ export const casos: Caso[] = [
   { nome: "planos", rota: "/planos", perfil: ana, planosCanvas: true },
   { nome: "beneficios", rota: "/beneficios", perfil: ana, beneficios: "lista" },
   { nome: "cobrancas", rota: "/cobrancas", perfil: ana },
+  { nome: "cobrancas-totais", rota: "/cobrancas", perfil: ana, matricula: true }, // #892: com cobranças, os totais do filtro ficam acima da tabela
   { nome: "cobrancas-erro", rota: "/cobrancas", perfil: ana, falha: { path: "/charges", status: 500 } },
   { nome: "cobrancas-atrasados", rota: "/cobrancas/atrasados", perfil: ana },
   { nome: "cobrancas-conferencia", rota: "/cobrancas/conferencia", perfil: ana },

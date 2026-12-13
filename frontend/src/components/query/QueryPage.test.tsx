@@ -283,7 +283,7 @@ describe("QueryPage com canvasStates (#464)", () => {
     go("/");
     render(<QueryPage cacheKey="test" columns={columns} fetchPage={() => new Promise<Page<Row>>(() => {})} rowKey={(r) => r.id} canvasStates cardsBelow="sm" cards={(r) => r.nome} />);
     expect(screen.getByRole("status")).toBeInTheDocument();
-    expect(document.querySelectorAll("li[aria-hidden]")).toHaveLength(6);
+    expect(document.querySelectorAll("div[aria-hidden]")).toHaveLength(6);
     expect(document.querySelector("table")).toBeNull();
   });
 

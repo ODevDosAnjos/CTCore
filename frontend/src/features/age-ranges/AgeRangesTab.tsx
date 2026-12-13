@@ -44,7 +44,7 @@ export function AgeRangesTab() {
     return count === 2 ? t("ageRanges.usedIn.two", { first: names[0], second: names[1] }) : t("ageRanges.usedIn.many", { count });
   };
   const create = api.canManage && (
-    <Button size="sm" onClick={() => open(null)} aria-label={t("ageRanges.createLabel")}>
+    <Button onClick={() => open(null)} aria-label={t("ageRanges.createLabel")}>
       <Plus aria-hidden="true" />
       {t("ageRanges.create")}
     </Button>
@@ -57,20 +57,20 @@ export function AgeRangesTab() {
     ) : null;
   const columns: Column<AgeRange>[] = [
     { key: "name", label: t("ageRanges.columns.name"), render: (r) => <span className="font-medium">{r.name}</span> },
-    { key: "minAge", label: t("ageRanges.columns.minAge"), numeric: true, render: (r) => r.minAge },
-    { key: "maxAge", label: t("ageRanges.columns.maxAge"), numeric: true, render: (r) => r.maxAge ?? t("ageRanges.noMax") },
+    { key: "minAge", label: t("ageRanges.columns.minAge"), align: "center", render: (r) => r.minAge },
+    { key: "maxAge", label: t("ageRanges.columns.maxAge"), align: "center", render: (r) => r.maxAge ?? t("ageRanges.noMax") },
     { key: "usedIn", label: t("ageRanges.columns.usedIn"), render: (r) => <span className="break-words">{usedIn(r)}</span> },
     ...(api.canManage ? [{ key: "actions", label: t("ageRanges.columns.actions"), hideLabel: true, render: pencil }] : []),
   ];
 
   return (
     <div className="flex flex-col gap-4">
-      {api.items.length > 0 && create && <div className="flex justify-end">{create}</div>}
       {api.items.length === 0 ? (
         <EmptyState title={t("ageRanges.emptyTitle")} text={t("ageRanges.emptyText")} action={create || undefined} />
       ) : (
         <ListPage
           cacheKey="age-ranges"
+          primaryAction={create || undefined}
           search={false}
           columns={columns}
           cards={(r) => (

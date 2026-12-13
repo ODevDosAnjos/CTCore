@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { check, openFilters, options } from "@/test/filters";
+import { check, openFilters, options, pickQuick } from "@/test/filters";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
@@ -106,7 +106,7 @@ describe("TeachersPage", () => {
     const user = userEvent.setup();
     setup();
     await ready();
-    await user.click(screen.getByRole("button", { name: /^Todos/ }));
+    await pickQuick(user, /^Todos/);
     const row = (await screen.findByText("Ana Souza")).closest("tr")!;
     expect(within(row).getByText("AS")).toBeInTheDocument();
     expect(within(row).getByText("Jiu-Jitsu")).toBeInTheDocument();
@@ -130,12 +130,13 @@ describe("TeachersPage", () => {
     setup();
     expect(await screen.findByText("Ana Souza")).toBeInTheDocument();
     expect(screen.queryByText(/carregando…|professores · \d+ com acesso/)).toBeNull();
-    expect(screen.getByRole("button", { name: /^Ativos/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(await openFilters(user)).getByRole("radio", { name: /^Ativos/ })).toBeChecked();
+    await user.keyboard("{Escape}");
     expect(calls[0].get("status")).toBe("ACTIVE");
     expect(screen.queryByText("João Pereira")).toBeNull();
     expect(screen.getByRole("searchbox", { name: "Buscar" })).toHaveAttribute("placeholder", "Nome");
     expect(screen.queryByText(/Professores da organização/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: /^Todos/ }));
+    await pickQuick(user, /^Todos/);
     expect(await screen.findByText("João Pereira")).toBeInTheDocument();
     expect(calls.at(-1)!.has("status")).toBe(false);
     expect(currentLocation().search).toContain("status=ALL");
@@ -188,7 +189,7 @@ describe("TeachersPage", () => {
     await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
     await check(user, dialog, "Unidade", "Norte");
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
-    await user.click(screen.getByRole("button", { name: /^Inativos/ }));
+    await user.click(within(dialog).getByRole("radio", { name: /^Inativos/ }));
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("INACTIVE"));
     await user.type(screen.getByRole("searchbox", { name: "Buscar" }), "joao");
     await waitFor(() => expect(calls.at(-1)!.get("q")).toBe("joao"));
