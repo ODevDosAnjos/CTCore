@@ -2,7 +2,7 @@
 
 Origem: issue #895 (Sprint 11.5 · Moldura e modelos, item P8; módulo: base), RNF-59, regras R6, R7, R12 e R13 de `docs/design/README.md` ("Regras gerais de tela"), RNF-57, decisões 38 e 71 de `docs/auditoria/decisoes-canvas.md`, modelos `ModeloGaveta.dc.html` e `ModeloJanela.dc.html` (histórico). Branch: `item/895-gaveta-e-janela`.
 
-Tempos: especificar 3 · construir 38+22+6 (3 rodadas) · verificar 22+27+14 (regressão 12; 3 rodadas) · entregar 4
+Tempos: especificar 3 · construir 38+22+6 (3 rodadas) · verificar 22+27+14 (regressão 12; 3 rodadas) · entregar 4+3 (2 rodadas; o tempo da correção é estimado)
 
 ## 1. Objetivo
 
@@ -183,7 +183,7 @@ CI pegou o que o local não pegou: specs e2e `@critical` com rótulos antigos, c
 
 - O que muda: `Drawer` passa a `action` (uma ação visível no rodapé, que nunca quebra linha) + `moreActions` (o "⋯", com a destrutiva por último, em vermelho); `ConfirmDialog` exige `confirmLabel` e fecha com "Não" e "Sim, <verbo>" (os 11 usos migrados); `SummaryBox` condicional vira bloco estável; gavetas da cobrança, da aula e do plano e janela de Trocar de turma seguem o modelo; vitrine e `docs/design/README.md` atualizados.
 - Decisões que o revisor precisa conhecer: ação não liberada some (RNF-57), não fica desabilitada; "Ver Aluno" na cobrança vira item do "⋯"; "Sim, ..." em chaves novas `...Yes` (chaves antigas sem uso saíram); janelas com campos seguem "Cancelar" + verbo (D4).
-- Verificação: rodada 3 `OK` (estado `fc1e4e64a98b5b403699326169615b6433cdbd05`); a rodada 1 corrigiu dois rótulos trocados (`SessionsSection`, `UnitPhotosCard`) e regerou 4 casos de tela da exceção 2; a correção da entrega (rodada 3) corrige as specs e2e e a cobertura de `charges` que o CI do PR apontou (ver "Correção da entrega").
+- Verificação: rodada 4 `OK` (estado `f7de0e8f7612fabce0d20b588a03399723b5939e`); a rodada 1 corrigiu dois rótulos trocados (`SessionsSection`, `UnitPhotosCard`) e regerou 4 casos de tela da exceção 2; a correção da entrega (rodada 3) corrige as specs e2e e a cobertura de `charges` que o CI do PR apontou (ver "Correção da entrega"); a correção da entrega 2 (rodada 4) ajusta o heading do caso `portal-reduzido` do visual, que casava com a vitrine (ver "Correção da entrega 2"), sem tocar código de produto.
 - Referências visuais regeradas nesta entrega: 32 da construção (ver "Construção") mais 16 da correção da rodada 1 (`professor-comunicado-novo`, `aluno-trocar-plano`, `aluno-transferir-modalidade`, `pedido-aprovar-turma`, 1440 e 390, claro e escuro). Todas as telas tocadas estão em "Telas que este item pode mudar".
 - Limitações: axe a 360 px só na gaveta da cobrança e na janela do cancelamento (as outras gavetas e confirmações ficam para o CI); `e2e/alunos.spec.ts:202` (faixas etárias no endereço) falhou 1 em 3 execuções, instável, registrado para a issue de instabilidade.
 
@@ -200,3 +200,18 @@ Comandos: `npm run lint && npm run typecheck && npm run build` → verdes; `npm 
 Instáveis: nenhum nesta rodada.
 
 Achados: nenhum obrigatório. Sugestões: 0.
+
+### Correção da entrega 2
+Causa: `teste instável` (CI do PR: `visual (1/2)` falhou em `portal-reduzido 390 escuro`; o título "Dados pessoais" casou também com os `h3` "Dados pessoais (Tema claro/escuro)" da vitrine quando a navegação do `abrir` ainda não tinha saído dela; as outras 423 passaram).
+- `frontend/visual/telas.visual.ts` linha 656: o heading esperado agora é `level: 2` (a seção do portal), sem casar com os `h3` da vitrine, e o `toBeVisible` espera a navegação — prova: `npm run test:visual:docker -- -g "portal-reduzido" --workers=2` → 8 passaram; `npm run lint` e `npm run typecheck` verdes.
+
+### Rodada 4 — OK — 2026-12-13, estado f7de0e8f7612fabce0d20b588a03399723b5939e
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA14 | PASSOU | mantido da rodada 3; o diff desde então é só `frontend/visual/telas.visual.ts` (heading `level: 2`), sem código de produto |
+| Correção da entrega 2 | PASSOU | `test:visual:docker -g "portal-reduzido\|portal-minhas\|portal-revogar" --workers=2` -> 12 passaram |
+
+Comandos: `npm run lint && npm run typecheck` -> verdes; visual (3 padrões) -> 12 passaram. `npm test`/e2e não repetidos: nenhum arquivo de produto nem de teste unitário mudou.
+
+Instáveis: nenhum. Achados: nenhum obrigatório. Sugestões: 0.
