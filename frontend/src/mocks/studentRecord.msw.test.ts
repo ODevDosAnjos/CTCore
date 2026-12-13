@@ -46,12 +46,12 @@ describe("ficha e histórico do aluno x OpenAPI (RF-ALU-03)", () => {
     expect(record.lastChange).toEqual({ at: expect.any(String), by: expect.any(String) });
   });
 
-  it("o histórico começa pelo cadastro, acrescenta as ações de responsável (mais recente primeiro) e valida a paginação", async () => {
+  it("o histórico começa pelo cadastro, a matrícula e a modalidade, acrescenta as ações de responsável (mais recente primeiro) e valida a paginação", async () => {
     await login("ana@exemplo.com");
     expect((await send("POST", `/students/${MINOR}/guardians/${GUARDIAN}/invite`)).status).toBe(204);
     const history = await (await send("GET", `/students/${MINOR}/history`)).json();
-    expect(history).toMatchObject({ page: 1, size: 25, total: 2 });
-    expect(history.items.map((i: { action: string }) => i.action)).toEqual(["student.guardian_invite_resent", "student.created"]);
+    expect(history).toMatchObject({ page: 1, size: 25, total: 4 });
+    expect(history.items.map((i: { action: string }) => i.action)).toEqual(["student.guardian_invite_resent", "student.modality_added", "student.enrolled", "student.created"]);
     const entry = openapi.components.schemas.StudentHistoryEntry;
     for (const key of entry.required) expect(history.items[0]).toHaveProperty(key);
     expect(history.items[0]).not.toHaveProperty("before");

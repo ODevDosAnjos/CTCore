@@ -28,10 +28,10 @@ export function RecordHistory({ id }: { id: string }) {
   if (status === "forbidden") return <ForbiddenState />;
   if (status === "error" || status === "notFound" || !data) return <ErrorState onRetry={reload} />;
   if (data.total === 0) return <EmptyState text={t(`${k}empty`)} />;
-  // O código da ação tem ponto; a chave usa sublinhado. Ação desconhecida mostra o código.
+  // O código da ação tem ponto; a chave usa sublinhado. Ação sem texto mostra a frase genérica, nunca o código (R9).
   const label = (action: string) => {
     const key = `${k}actions.${action.replaceAll(".", "_")}`;
-    return i18n.exists(key) ? t(key) : action;
+    return t(i18n.exists(key) ? key : `${k}unknown`);
   };
   const profile = (p: string | null) => (p && i18n.exists(`chooseLink.roles.${p}`) ? t(`chooseLink.roles.${p}`) : p);
   const who = (e: StudentHistoryEntry) => (e.actor ? [e.actor, profile(e.actorProfile)].filter(Boolean).join(" · ") : t(`${k}system`));

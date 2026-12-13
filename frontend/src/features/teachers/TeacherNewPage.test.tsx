@@ -45,10 +45,6 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     expect(within(grau).getByText("Nenhum")).toBeInTheDocument();
     await user.click(within(grau).getByRole("button", { name: "Aumentar grau" }));
     await user.click(within(grau).getByRole("button", { name: "Aumentar grau" }));
-    await user.click(within(dialog).getByRole("switch", { name: "Aceita aparecer no diretório de academias" }));
-    await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
-    expect(within(dialog).getByText("Marque que o professor autorizou para aparecer no diretório.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("checkbox", { name: "O Professor Autorizou" }));
     await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
 
     expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
@@ -70,8 +66,8 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
           district: null,
           city: null,
           state: null,
-          directoryConsent: true,
-          consentDeclaredByManagement: true,
+          directoryConsent: false,
+          consentDeclaredByManagement: false,
           unitIds: ["u1"],
           modalities: [{ modalityId: "m1", levelId: "l2", degree: 2 }, { modalityId: "m2", levelId: null, degree: null }],
         },
@@ -129,7 +125,7 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     setup();
     const dialog = await openNew();
     expect(await within(dialog).findByText("0 de 300")).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText("Apresentação (Aparece no Diretório)"), "Olá!");
+    await user.type(within(dialog).getByLabelText("Apresentação"), "Olá!");
     expect(within(dialog).getByText("4 de 300")).toBeInTheDocument();
   });
 

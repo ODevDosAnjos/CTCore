@@ -100,8 +100,7 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
   return (
     <>
       {canAdd && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t("students.record.enrollment.limitLine")}</p>
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <NewEnrollmentLink studentId={studentId} label={t("students.record.enrollment.add")} disabled={activeCount >= MAX_ACTIVE} />
         </div>
       )}

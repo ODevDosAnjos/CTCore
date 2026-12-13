@@ -25,7 +25,7 @@ import { newGuardian, type StudentDraft, type WizardStudent } from "./types";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const STATES = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
-const REFERRALS = ["INSTAGRAM", "REFERRAL", "DIRECTORY", "WALK_BY", "OTHER"];
+const REFERRALS = ["INSTAGRAM", "REFERRAL", "WALK_BY", "OTHER"];
 const FIELD_KEY: Record<string, string> = { registeredUnitId: "unitId" };
 
 const isAdult = (birth: string) => {

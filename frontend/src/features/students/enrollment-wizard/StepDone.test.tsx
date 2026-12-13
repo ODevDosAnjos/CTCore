@@ -42,7 +42,7 @@ describe("StepDone (CA19, CA20)", () => {
     const { onBack, onRecord } = setup(result("SENT"));
     expect(screen.getByRole("heading", { name: /^Ana Souza está matriculado$/i })).toBeInTheDocument();
     expect(screen.getByText(/Ativo desde hoje na turma Jiu-Jitsu Adulto\. O convite do portal foi enviado para ana@aluno\.example \(vale 7 dias\)\./)).toBeInTheDocument();
-    expect(screen.getByText("A cobrança de R$ 230,00 já está no portal com Pix, cartão e boleto.")).toBeInTheDocument();
+    expect(screen.getByText("A cobrança de R$ 230,00 já está no portal.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Pronto, Voltar aos Alunos$/i }));
     await userEvent.click(screen.getByRole("button", { name: /^Abrir Ficha de Ana Souza$/i }));
     expect(onBack).toHaveBeenCalled();

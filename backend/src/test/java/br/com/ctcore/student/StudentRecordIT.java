@@ -217,6 +217,8 @@ class StudentRecordIT extends OrganizationBase {
         audit(t, id, "student.guardian_linked", base.plusHours(1), "novo responsável");
         audit(t, id, "student.guardian_unlinked", base.plusHours(2), "saiu");
         audit(t, other, "student.created", base, null);
+        audit(t, id, "student.enrollment_draft_saved", base.plusHours(3), null); // interno: fica na auditoria, não no histórico
+        audit(t, id, "student.enrollment_draft_discarded", base.plusHours(4), null);
         var third = tenant();
         audit(third, id, "student.created", base, null); // mesmo id em outra organização: nunca aparece
         JsonNode h = ok(get("/" + id + "/history", c));

@@ -25,7 +25,7 @@ import type { StudentDetail, StudentRef, StudentUpdate } from "./types";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const GENDERS = ["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"];
-const REFERRALS = ["INSTAGRAM", "REFERRAL", "DIRECTORY", "WALK_BY", "OTHER"];
+const REFERRALS = ["INSTAGRAM", "REFERRAL", "WALK_BY", "OTHER"];
 const FIELDS = ["name", "birthDate", "cpf", "email", "phone", "postalCode", "street", "number", "district", "city", "state", "emergencyName", "emergencyRelationship", "emergencyPhone", "form"] as const;
 type Field = (typeof FIELDS)[number];
 type Errors = Partial<Record<Field, string>>;

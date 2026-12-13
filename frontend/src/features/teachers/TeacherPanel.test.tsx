@@ -104,7 +104,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
   it("CA9: mostra cabeçalho, apresentação, contato, graduação, unidades, vazios de turmas e aulas e a situação do acesso", async () => {
     setup();
     await ready();
-    expect(screen.getByText("No Diretório")).toBeInTheDocument();
+    expect(screen.queryByText(/Diretório/)).toBeNull();
     expect(screen.getByText("Ativo")).toBeInTheDocument();
     expect(screen.getByText("Faixa preta.")).toBeInTheDocument();
     expect(screen.getByText("ana@alfa.test")).toBeInTheDocument();
@@ -188,8 +188,6 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     );
     const user = userEvent.setup();
     await ready();
-    expect(screen.getByText("Não Aparece no Diretório")).toBeInTheDocument();
-    expect(screen.queryByText("No Diretório")).toBeNull();
     await user.click(screen.getByRole("tab", { name: "Turmas e Aulas" }));
     expect(screen.getByText("Seg, Qua e Sex 19h30")).toBeInTheDocument();
     expect(screen.getByText("Substituto")).toBeInTheDocument();

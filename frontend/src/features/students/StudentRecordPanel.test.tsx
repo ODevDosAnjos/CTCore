@@ -478,7 +478,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(await within(await ficha()).findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
-  it("CA12: Histórico lista a ação em texto com ator e data no fuso da unidade; ação desconhecida mostra o código; erro e 403 do Histórico", async () => {
+  it("CA12: Histórico lista a ação em texto com ator e data no fuso da unidade; ação sem texto mostra a frase genérica; erro e 403 do Histórico", async () => {
     const user = userEvent.setup();
     history = [];
     setup("/alunos/s1");
@@ -494,7 +494,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).getByText("Ana Coordenadora · Coordenador")).toBeInTheDocument();
     expect(within(dialog).getByText("Sistema")).toBeInTheDocument();
     expect(within(dialog).getByText("Motivo: saiu da família")).toBeInTheDocument();
-    expect(within(dialog).getByText("student.nova_acao")).toBeInTheDocument();
+    expect(within(dialog).getByText("Alteração Registrada")).toBeInTheDocument();
+    expect(within(dialog).queryByText("student.nova_acao")).toBeNull();
   });
 
   it("CA12: Histórico com erro mostra Tentar de novo e com 403 mostra sem permissão", async () => {
