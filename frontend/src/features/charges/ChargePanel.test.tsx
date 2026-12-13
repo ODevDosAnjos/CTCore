@@ -246,6 +246,13 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Estornar"]);
   });
 
+  it("#895: Ver Aluno da gaveta leva à ficha do aluno", async () => {
+    setup({ detail: () => HttpResponse.json({ ...paidDetail, actions: { ...paidDetail.actions, refund: true } }) });
+    const panel = await openPanel();
+    await userEvent.click(await within(panel).findByRole("button", { name: /^Ver Aluno$/i }));
+    await waitFor(() => expect(currentLocation().pathname).toMatch(/^\/alunos\//));
+  });
+
   it("CA1/CA15: cobrança paga mostra pagamento com recibo e não oferece Cancelar nem Renegociar", async () => {
     setup({ detail: () => HttpResponse.json(paidDetail) });
     const panel = await openPanel();

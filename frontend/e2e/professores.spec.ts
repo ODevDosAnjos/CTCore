@@ -169,7 +169,7 @@ test("@critical Coordenador remove o acesso de um professor", async ({ page }) =
   await pick(page, "Remover Acesso");
   const dialog = page.getByRole("dialog", { name: "Remover o Acesso de Ana Souza" });
   await expect(dialog.getByText(/Perde o acesso em:/)).toBeVisible();
-  await dialog.getByRole("button", { name: "Remover Acesso" }).click();
+  await dialog.getByRole("button", { name: "Sim, remover o acesso" }).click();
   await expect(page.getByTestId("toast-live").getByText("Acesso removido. O cadastro continua ativo.")).toBeVisible();
   await page.getByRole("button", { name: /^Ações de / }).click();
   await expect(page.getByRole("menuitem", { name: "Dar Acesso" })).toBeVisible();

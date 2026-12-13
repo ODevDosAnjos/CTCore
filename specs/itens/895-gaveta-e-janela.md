@@ -2,7 +2,7 @@
 
 Origem: issue #895 (Sprint 11.5 · Moldura e modelos, item P8; módulo: base), RNF-59, regras R6, R7, R12 e R13 de `docs/design/README.md` ("Regras gerais de tela"), RNF-57, decisões 38 e 71 de `docs/auditoria/decisoes-canvas.md`, modelos `ModeloGaveta.dc.html` e `ModeloJanela.dc.html` (histórico). Branch: `item/895-gaveta-e-janela`.
 
-Tempos: especificar 3 · construir 38+22 (2 rodadas) · verificar 22+27 (regressão 24; 2 rodadas) · entregar 4
+Tempos: especificar 3 · construir 38+22+6 (3 rodadas) · verificar 22+27+14 (regressão 12; 3 rodadas) · entregar 4
 
 ## 1. Objetivo
 
@@ -171,10 +171,32 @@ Instáveis: `e2e/alunos.spec.ts:202` (Coordenador combina faixas etárias no end
 
 Achados: nenhum obrigatório. Sugestões: 0.
 
+### Correção da entrega
+Causa: `produto` (o CI do PR pegou o que o local não pegou: specs `@critical` que clicavam os rótulos antigos, cobertura de `charges` em 99,84% e 2 casos visuais de janela não regerados).
+- e2e `no-class-days`: "Dar Aula Mesmo Assim" agora pelo `acaoDaGaveta` (fica no ⋯); `portal-minhas-informacoes`: janela de revogar fecha com "Sim, revogar"; `professores`: janela de remover acesso fecha com "Sim, remover o acesso" — prova: `npm run e2e -- e2e/no-class-days.spec.ts e2e/portal-minhas-informacoes.spec.ts e2e/professores.spec.ts` → 14 passaram
+- Cobertura de `src/features/charges` (linha 272 de `ChargePanel.tsx`, o "Ver Aluno" que navega): teste novo "#895: Ver Aluno da gaveta leva à ficha do aluno" — prova: `vitest run src/features/charges --coverage` → `ChargePanel.tsx` 100% de linhas, 38 passaram
+- Referências visuais regeradas (exceção 2, janela de confirmação do item; imagem conferida): professor-painel-gestao-ligar e portal-revogar-imagem (1440 e 390, claro e escuro) — `test:visual:docker -- --update-snapshots -g "professor-painel-gestao-ligar|portal-revogar-imagem" --workers=2` → 8 passaram. Entram em "Telas que este item pode mudar" (usam o `ConfirmDialog`).
+- `npm run lint` e `npm run typecheck` verdes.
+CI pegou o que o local não pegou: specs e2e `@critical` com rótulos antigos, cobertura de `charges` e 2 casos visuais de janelas de confirmação não alcançados pelo `-g`.
+
 ## Entrega
 
 - O que muda: `Drawer` passa a `action` (uma ação visível no rodapé, que nunca quebra linha) + `moreActions` (o "⋯", com a destrutiva por último, em vermelho); `ConfirmDialog` exige `confirmLabel` e fecha com "Não" e "Sim, <verbo>" (os 11 usos migrados); `SummaryBox` condicional vira bloco estável; gavetas da cobrança, da aula e do plano e janela de Trocar de turma seguem o modelo; vitrine e `docs/design/README.md` atualizados.
 - Decisões que o revisor precisa conhecer: ação não liberada some (RNF-57), não fica desabilitada; "Ver Aluno" na cobrança vira item do "⋯"; "Sim, ..." em chaves novas `...Yes` (chaves antigas sem uso saíram); janelas com campos seguem "Cancelar" + verbo (D4).
-- Verificação: rodada 2 `OK` (estado `3d28301c9f47b52ec263188bca08c55095ef591e`); a rodada 1 corrigiu dois rótulos trocados (`SessionsSection`, `UnitPhotosCard`) e regerou 4 casos de tela da exceção 2.
+- Verificação: rodada 3 `OK` (estado `fc1e4e64a98b5b403699326169615b6433cdbd05`); a rodada 1 corrigiu dois rótulos trocados (`SessionsSection`, `UnitPhotosCard`) e regerou 4 casos de tela da exceção 2; a correção da entrega (rodada 3) corrige as specs e2e e a cobertura de `charges` que o CI do PR apontou (ver "Correção da entrega").
 - Referências visuais regeradas nesta entrega: 32 da construção (ver "Construção") mais 16 da correção da rodada 1 (`professor-comunicado-novo`, `aluno-trocar-plano`, `aluno-transferir-modalidade`, `pedido-aprovar-turma`, 1440 e 390, claro e escuro). Todas as telas tocadas estão em "Telas que este item pode mudar".
 - Limitações: axe a 360 px só na gaveta da cobrança e na janela do cancelamento (as outras gavetas e confirmações ficam para o CI); `e2e/alunos.spec.ts:202` (faixas etárias no endereço) falhou 1 em 3 execuções, instável, registrado para a issue de instabilidade.
+
+### Rodada 3 — OK — 2026-12-13, estado fc1e4e64a98b5b403699326169615b6433cdbd05
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA14 | PASSOU | mantido da rodada 2; `npm test` de novo: 3813 passaram (+1 teste novo de "Ver Aluno") |
+| Correção da entrega | PASSOU | diff só em 3 specs e2e (rótulos "Sim, ...", `acaoDaGaveta`), 1 teste de `ChargePanel` e 8 referências; e2e `no-class-days`, `portal-minhas-informacoes`, `professores`, `cobrancas` → 16 passaram |
+| Visual das telas da correção | PASSOU | `professor-painel-gestao-ligar`, `portal-revogar-imagem`, `professor-inativar`, `professor-remover-acesso` sem `--update-snapshots` → 16 passaram |
+
+Comandos: `npm run lint && npm run typecheck && npm run build` → verdes; `npm test` → 3813 passaram; e2e (4 specs) → 16 passaram; visual (4 casos) → 16 passaram.
+
+Instáveis: nenhum nesta rodada.
+
+Achados: nenhum obrigatório. Sugestões: 0.

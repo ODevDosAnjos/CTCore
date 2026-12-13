@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { acaoDaGaveta } from "./support/gaveta";
 
 async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -34,7 +35,7 @@ test("@critical Coordenador vê o feriado automático e dá a aula mesmo assim",
   const panel = page.getByRole("dialog");
   await expect(panel.getByRole("heading", { name: "Jiu-Jitsu Adulto" })).toBeVisible();
   await expect(panel.getByText("Cancelada", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Dar Aula Mesmo Assim" }).click();
+  await acaoDaGaveta(page, panel, "Dar Aula Mesmo Assim");
   await expect(page.getByText("A aula voltou para Agendada.")).toBeVisible();
   await expect(panel.getByText("Agendada", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Dar Aula Mesmo Assim" })).toHaveCount(0);
