@@ -447,6 +447,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     setup("/alunos/s1", { record: async () => (await gate, HttpResponse.json(baseRecord())) });
     const dialog = await ficha();
     expect(within(dialog).getByRole("status")).toHaveTextContent("Carregando…");
+await waitFor(() => expect(dialog.querySelector('[data-skeleton="record"]')).not.toBeNull());
     release();
     expect(await within(dialog).findByText("Marta Souza")).toBeInTheDocument();
   });

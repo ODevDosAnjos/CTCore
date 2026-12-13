@@ -30,6 +30,7 @@ import { Avatar, Person } from "@/components/ui/avatar";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { BlockedNotice } from "@/components/ui/blocked-notice";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FormSkeleton, ListSkeleton, RecordSkeleton } from "@/components/states/ModelSkeletons";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 import { ToastProvider, useToast } from "@/components/ui/toast";
@@ -391,6 +392,21 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         <LinkExpiredState title="Link vencido" text="Este link valia por 1 hora." actions={<><Button>Enviar um link novo</Button><Button variant="ghost">Voltar para o login</Button></>}>
           <input aria-label="E-mail" readOnly defaultValue="ana@exemplo.test" className="min-h-11 w-full rounded-md border bg-background px-3" />
         </LinkExpiredState>
+      </Section>
+      <Section heading="h2" title={`Movimento (${theme})`}>
+        <p className="text-sm text-muted-foreground">Botão: hover e clique (escurece e encolhe 2%) iguais em toda variante. Esqueleto no formato do modelo. Aviso, janela e gaveta aparecem nas seções acima; tudo para com "reduzir movimento".</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {VARIANTS.map((v) => (
+            <Button key={v} variant={v}>Clique {v}</Button>
+          ))}
+          <Button loading>Salvando</Button>
+          <Button disabled>Sem efeito</Button>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <ListSkeleton />
+          <RecordSkeleton />
+          <FormSkeleton />
+        </div>
       </Section>
       <Section heading="h2" title={`Área de anexo (${theme})`}>
         <FileDrop label="Comprovante (vazio)" accept="image/png,application/pdf" onFile={noop} onRemove={noop} />

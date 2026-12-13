@@ -30,7 +30,7 @@ export function TeacherEditPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t("teachers.edit.title")} />
-      {(loaded.status === "loading" || (loaded.status === "ready" && options.status === "loading")) && <LoadingState />}
+      {(loaded.status === "loading" || (loaded.status === "ready" && options.status === "loading")) && <LoadingState shape="form" />}
       {loaded.status === "forbidden" && <ForbiddenState />}
       {loaded.status === "notFound" && <EmptyState title={t("teachers.panel.notFoundTitle")} text={t("teachers.panel.notFoundText")} />}
       {(loaded.status === "error" || (loaded.status === "ready" && options.status === "error")) && <ErrorState onRetry={retry} />}

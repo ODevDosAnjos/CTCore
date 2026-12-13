@@ -15,6 +15,8 @@ describe("Vitrine (CA23)", () => {
     expect(container.querySelector("[data-vitrine]")).not.toBeNull();
     expect(container.querySelector(".dark")).not.toBeNull();
     expect(screen.getAllByRole("button", { name: "primary" })).toHaveLength(2);
+    expect(screen.getAllByRole("heading", { name: /^Movimento/ })).toHaveLength(2);
+    expect(container.querySelectorAll("[data-skeleton]")).toHaveLength(6);
     expect((await axeViolations(container)).map((v) => v.id + v.nodes.map((n) => n.html.slice(0, 90)).join("|"))).toEqual([]);
   });
 

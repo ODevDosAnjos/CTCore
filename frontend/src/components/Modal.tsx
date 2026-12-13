@@ -21,6 +21,7 @@ export function Modal({
   fullOnMobile,
   tone,
   subtitle,
+  slide,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -44,6 +45,8 @@ export function Modal({
   tone?: "danger";
   /** Linha de apoio sob o título (janelas em assistente do canvas). */
   subtitle?: string;
+  /** "right": a janela entra e sai pela direita (painel lateral); sem ele, sobe de baixo com zoom leve. */
+  slide?: "right";
 }) {
   const { t } = useTranslation();
   const opener = useRef<HTMLElement | null>(null);
@@ -67,6 +70,7 @@ export function Modal({
             "fixed left-1/2 top-1/2 z-50 duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 max-h-full w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex flex-col overflow-hidden rounded-window border bg-card",
             size === "sm" ? "max-w-[540px]" : size === "md" ? "max-w-[600px]" : size === "lg" ? "max-w-[760px]" : "max-w-lg",
             fullOnMobile && "max-sm:left-0 max-sm:top-0 max-sm:h-full max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0",
+            slide === "right" ? "data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right" : "data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:zoom-out-95 data-[state=closed]:slide-out-to-bottom-2",
             className,
           )}
         >

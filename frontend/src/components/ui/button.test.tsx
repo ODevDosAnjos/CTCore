@@ -20,6 +20,19 @@ describe("Button", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it.each(VARIANTS)("CA1: variante %s tem hover: e active:", (variant) => {
+    render(<Button variant={variant}>Ok</Button>);
+    const c = screen.getByRole("button").className;
+    expect(c).toMatch(/(^| )hover:/);
+    expect(c).toMatch(/(^| )active:/);
+  });
+
+  it("CA2: clique tem escala só com movimento permitido e não age desabilitado", () => {
+    render(<Button disabled>Ok</Button>);
+    expect(screen.getByRole("button").className).toContain("motion-safe:active:scale-[0.98]");
+    expect(screen.getByRole("button").className).toContain("motion-safe:disabled:active:scale-100");
+  });
+
   it("CA1: ícone antes do texto", () => {
     render(<Button icon={<Mail data-testid="i" />}>Enviar</Button>);
     expect(screen.getByRole("button").firstElementChild).toBe(screen.getByTestId("i"));

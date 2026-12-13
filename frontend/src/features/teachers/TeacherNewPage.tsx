@@ -23,7 +23,7 @@ export function TeacherNewPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t("teachers.new.title")} />
-      {options.status === "loading" && <LoadingState />}
+      {options.status === "loading" && <LoadingState shape="form" />}
       {options.status === "error" && <ErrorState onRetry={options.retry} />}
       {options.options && (
         <TeacherForm

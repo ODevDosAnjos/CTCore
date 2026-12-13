@@ -52,6 +52,15 @@ describe("AppLayout", () => {
     expect(botao).toHaveFocus();
   });
 
+  it("CA7: o contêiner da transição fica dentro do main; menu e topo ficam fora", () => {
+    setup();
+    const fade = document.querySelector("[data-route-fade]") as HTMLElement;
+    expect(screen.getByRole("main")).toContainElement(fade);
+    expect(fade).toContainElement(screen.getByRole("heading", { name: "Conteúdo" }));
+    expect(fade).not.toContainElement(screen.getByRole("navigation", { name: "Menu Principal", hidden: true }));
+    expect(fade).not.toContainElement(screen.getByRole("button", { name: "Sino" }));
+  });
+
   it("CA21: sem largura fixa em px; abas com alvo de 56 px", () => {
     setup();
     expect(screen.getByRole("button", { name: "Menu" })).toHaveClass("min-h-14");

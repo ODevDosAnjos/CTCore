@@ -165,6 +165,7 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     setup({ optionsResponse: () => new Promise(() => undefined) });
     const dialog = await openNew();
     expect(within(dialog).getByText("Carregando…")).toBeInTheDocument();
+    expect(dialog.querySelector('[data-skeleton="form"]')).not.toBeNull();
   });
 
   it("foto: o corte é enviado depois de salvar; se falhar, o cadastro fica salvo e dá para tentar de novo", async () => {

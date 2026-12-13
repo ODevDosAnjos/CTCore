@@ -266,6 +266,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     let fail = true;
     setup(() => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(detail())));
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
+    await waitFor(() => expect(document.querySelector('[data-skeleton="record"]')).not.toBeNull());
     const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
