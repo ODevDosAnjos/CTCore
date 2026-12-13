@@ -19,7 +19,6 @@ export interface InfoUnit {
   id: string;
   name: string;
   phone: string | null;
-  whatsapp: string | null;
   email: string | null;
 }
 export interface InfoClass {

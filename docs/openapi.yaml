@@ -676,7 +676,7 @@ paths:
     post:
       summary: Cria uma unidade na organização do vínculo ativo (RF-ORG-03). Só o Coordenador.
       description: |
-        Só `name` é obrigatório (até 120 caracteres). `postalCode` (8 dígitos, com ou sem hífen), `phone` e `whatsapp` (DDD + número),
+        Só `name` é obrigatório (até 120 caracteres). `postalCode` (8 dígitos, com ou sem hífen), `phone` (DDD + número),
         `email`, `address` e `city` são opcionais e validados quando enviados. `latitude` e `longitude` (faixas -90..90 e -180..180)
         vêm juntas; sem elas e com CEP, a porta de localização as obtém; sem resultado a unidade nasce sem coordenadas (RN-ORG-14).
         O nome curto é gerado do nome e o inicial entra no histórico (RN-ORG-15). A unidade nasce com as configurações padrão.
@@ -1250,8 +1250,7 @@ paths:
         envia no horário. O agendamento é antes do fato de que o comunicado trata (RNF-53): com `aboutDate` (e `aboutTime`, opcional), até o início da aula; com
         `noClassDayId`, até 00:00 do primeiro dia sem aula; os dois no fuso da unidade do destino (sem hora, 00:00 do dia). `sendAt` no passado ou depois do fato: 400
         no campo `sendAt`; `aboutDate` ou `aboutTime` mal formados, ou `aboutTime` sem `aboutDate`: 400 no próprio campo. `aboutDate` e `aboutTime` não são gravados.
-        O portal é sempre um canal; `EMAIL` manda o e-mail a quem não desligou os avisos da academia e não está "Com problema"; `WHATSAPP` só fica
-        registrado (a pessoa envia pelo grupo ou pela conversa); `PUSH` é recusado (400, campo `channels`). Destino: `targetKind` `CLASS` (com `classId`),
+        O portal é sempre um canal; `EMAIL` manda o e-mail a quem não desligou os avisos da academia e não está "Com problema"; `PUSH` e qualquer outro valor são recusados (400, campo `channels`). Destino: `targetKind` `CLASS` (com `classId`),
         `MODALITY` (com `modalityId` e `unitId`), `UNIT` (com `unitId`) ou `ORGANIZATION` (todas as unidades). Quem envia para quê (RN-COM-01): o Coordenador para qualquer
         destino; o Administrador para turma, modalidade ou unidade das unidades dele (`ORGANIZATION` e outra unidade: 403); o Professor só para turma sua, na unidade
         em que a permissão está ligada (qualquer outro destino: 403). Destino de outra organização ou inexistente: 404; turma desativada: 400 no campo `classId`.
@@ -1320,7 +1319,7 @@ paths:
       description: |
         Recebe o destino e os canais (os mesmos campos de `POST /announcements`; título, texto e tipo não são lidos) e devolve para quantas pessoas o aviso vai:
         `recipients` (pessoas distintas; do aluno menor de 18 anos, os responsáveis), `portal` (igual a `recipients`), `email` (quem tem endereço, não desligou os
-        avisos da academia e não está "Com problema"), `whatsapp` (`GROUP` com o `groupLink` da turma, `CONVERSATION`, ou nulo sem o canal) e `channels`. Mesmas
+        avisos da academia e não está "Com problema") e `channels`. Mesmas
         regras de destino e permissão do `POST`; `PUSH` e canal desconhecido: 400. `adults` e `guardians` separam `recipients` entre alunos adultos e responsáveis de menores.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
@@ -2098,8 +2097,8 @@ paths:
         (ex.: "Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h"), sem a faixa e a variação quando não houver; `name` enviado é ignorado. O nome gerado é único
         entre turmas ativas da unidade, sem caixa nem acento (repetido dá 409 sem campo). `variation` opcional, da lista fixa (outro valor: 400 em `variation`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um horário (um por dia de 1 a 7, `HH:mm`,
         término depois do início); `capacity` obrigatória, de 1 a 30, e nunca bloqueia matrícula (RN-TUR-02); `headTeacherId` obrigatório; titular e auxiliares são
-        professores ativos da unidade que ensinam a modalidade da turma (RN-TUR-05; outro: 400 em `headTeacherId` ou `assistantIds`); `groupLink` opcional, `http` ou `https`, até 300. O Administrador só cria em unidade dele (outra: 403).
-        Grava `class.created`, sem o link do grupo. Sem presença nem frequência (RN-TUR-06).
+        professores ativos da unidade que ensinam a modalidade da turma (RN-TUR-05; outro: 400 em `headTeacherId` ou `assistantIds`). O Administrador só cria em unidade dele (outra: 403).
+        Grava `class.created`. Sem presença nem frequência (RN-TUR-06).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -2157,7 +2156,7 @@ paths:
       summary: Painel da turma (RF-TUR-02). Coordenador e Administrador.
       description: |
         Mesma regra de alcance da lista: o Administrador só abre turma de unidade dele; fora dele, ou de outra organização, 404. Professor,
-        Aluno e Responsável recebem 403. `groupLink` só vem aqui (nunca na lista). `nextClass` é nulo até existirem aulas e `students` vem
+        Aluno e Responsável recebem 403. `nextClass` é nulo até existirem aulas e `students` vem
         vazia até existir matrícula; `primary` é falso no aluno que tem a turma como outro horário (RN-TUR-04). `deactivation.allowed` é
         falso quando a turma já está desativada ou há alunos com ela como turma principal (RN-TUR-03). Sem presença nem frequência (RN-TUR-06).
       security: [{ sessionCookie: [] }]
@@ -4030,7 +4029,7 @@ paths:
         limitado a 50. `unread` é verdadeiro sem leitura do aluno e sem "limpo" da conta; `unreadCount` não depende do filtro. Com o portal reduzido, 200 com `reduced`
         e lista vazia. `studentId` de aluno não ligado à conta ou de outra organização: 404. Gestão e Professor: 403. Com termo pendente: 403 `TERM_PENDING`.
         Sem contato do professor, presença, frequência, progresso nem dado financeiro. Não altera dado. Cada item traz `pinnedUntil`, `summary`, `modality` e `unit`;
-        a resposta traz `allCount` e `modalities[].count` (avisos que o aluno alcança, sem o filtro). Nunca traz `groupLink`.
+        a resposta traz `allCount` e `modalities[].count` (avisos que o aluno alcança, sem o filtro).
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: studentId, in: query, required: false, schema: { type: string, format: uuid } }
@@ -4050,8 +4049,7 @@ paths:
     post:
       summary: Abrir um aviso e gravar a leitura (RF-POR-06, RN-COM-08). Responsável e Aluno.
       description: |
-        Devolve o aviso completo (`body` como texto puro, `imageUrl` assinada e temporária ou nulo, `authorRole` e `groupLink`, este só de aviso de uma turma
-        com link http ou https) e grava a leitura do aluno escolhido (no menor, a leitura do
+        Devolve o aviso completo (`body` como texto puro, `imageUrl` assinada e temporária ou nulo, `authorRole`) e grava a leitura do aluno escolhido (no menor, a leitura do
         responsável conta uma vez); repetir não duplica nem muda a abertura. Aviso que não alcança o aluno, agendado, de outra organização ou com o portal
         reduzido: 404, sem distinguir. Audita `portal_announcement.opened` na primeira abertura, sem título nem texto. Gestão e Professor: 403. Com termo pendente:
         403 `TERM_PENDING`.
@@ -4987,7 +4985,7 @@ components:
         lessonsToday: { type: array, items: { $ref: '#/components/schemas/AdministratorHomeLesson' } }
     AdministratorHomeLesson:
       type: object
-      required: [id, date, startsAt, endsAt, cancelled, class, title, unit, modality, teacher, activeStudents, hasGroup]
+      required: [id, date, startsAt, endsAt, cancelled, class, title, unit, modality, teacher, activeStudents]
       properties:
         id: { type: string, format: uuid }
         date: { type: string, format: date }
@@ -5000,7 +4998,6 @@ components:
         modality: { $ref: '#/components/schemas/ClassRef' }
         teacher: { $ref: '#/components/schemas/ClassRef' }
         activeStudents: { type: integer, minimum: 0, description: Alunos ativos da turma; 0 na aula avulsa. }
-        hasGroup: { type: boolean, description: A turma tem link de grupo de WhatsApp. }
     TeacherHome:
       type: object
       required: [lessons, unitCount]
@@ -5622,7 +5619,7 @@ components:
         trialClasses: { type: integer, minimum: 0, description: Aulas experimentais marcadas; 0 até a Sprint 18. }
     LessonDetail:
       type: object
-      required: [id, date, startsAt, endsAt, status, cancelReason, cancelReasonCode, class, title, visibilityClass, unit, modality, teacher, head, substitute, activeStudents, trialClasses, groupLink, canEdit, canCancel, canViewClass, followingEdited, followingCount, followingUntil, createdBy, canTeachAnyway]
+      required: [id, date, startsAt, endsAt, status, cancelReason, cancelReasonCode, class, title, visibilityClass, unit, modality, teacher, head, substitute, activeStudents, trialClasses, canEdit, canCancel, canViewClass, followingEdited, followingCount, followingUntil, createdBy, canTeachAnyway]
       properties:
         id: { type: string, format: uuid }
         date: { type: string, format: date }
@@ -5641,7 +5638,6 @@ components:
         substitute: { type: boolean }
         activeStudents: { type: integer, minimum: 0 }
         trialClasses: { type: integer, minimum: 0 }
-        groupLink: { type: string, nullable: true }
         canEdit: { type: boolean }
         canCancel: { type: boolean }
         canViewClass: { type: boolean, description: Verdadeiro só para quem gerencia turmas (`CLASSES_MANAGE`). }
@@ -5678,7 +5674,7 @@ components:
       properties:
         reason: { type: string, enum: [TEACHER_UNAVAILABLE, HOLIDAY, ACADEMY_EVENT, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
-        channels: { type: array, items: { type: string, enum: [EMAIL, WHATSAPP] } }
+        channels: { type: array, items: { type: string, enum: [EMAIL] } }
         trialDecision: { type: string, enum: [REBOOK, CANCEL_TRIALS], description: Obrigatório se a aula tem experimental marcada. }
     NoClassDay:
       type: object
@@ -5780,10 +5776,9 @@ components:
       allOf:
         - $ref: '#/components/schemas/ClassRow'
         - type: object
-          required: [groupLink, nextClass, students, deactivation, lastChange]
+          required: [nextClass, students, deactivation, lastChange]
           properties:
             lastChange: { $ref: '#/components/schemas/LastChange' }
-            groupLink: { type: string, nullable: true, description: URL do grupo; a tela só a abre se for http ou https. }
             nextClass:
               type: object
               nullable: true
@@ -5839,7 +5834,6 @@ components:
         capacity: { type: integer, minimum: 1, maximum: 30 }
         headTeacherId: { type: string, format: uuid }
         assistantIds: { type: array, items: { type: string, format: uuid } }
-        groupLink: { type: string, nullable: true, maxLength: 300, description: '`http` ou `https`; vazio vira nulo.' }
         notifyClass: { type: boolean, description: Só na edição; padrão verdadeiro quando os horários mudam; ignorado quando não mudam. }
     PlanSummary:
       type: object
@@ -6344,7 +6338,6 @@ components:
         longitude: { type: number, nullable: true, minimum: -180, maximum: 180 }
         phone: { type: string, nullable: true }
         email: { type: string, nullable: true, format: email, maxLength: 254 }
-        whatsapp: { type: string, nullable: true }
         administrator:
           type: object
           nullable: true
@@ -6479,7 +6472,7 @@ components:
         pixKeyFallbackEnabled: { type: boolean, description: 'RN-PAG-17a: aceitar Pix na chave quando o pagamento online estiver fora (padrão ligado).' }
     UnitDetail:
       type: object
-      required: [id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, whatsapp, cnpj, legalName, active, timezone, settings, version, lastChange,
+      required: [id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName, active, timezone, settings, version, lastChange,
         about, instagram, openingHours, coverPhoto, photos]
       properties:
         version: { type: integer, minimum: 0, description: 'Versão para o If-Match da próxima gravação (RNF-15).' }
@@ -6494,7 +6487,6 @@ components:
         longitude: { type: number, nullable: true }
         phone: { type: string, nullable: true }
         email: { type: string, nullable: true }
-        whatsapp: { type: string, nullable: true }
         cnpj: { type: string, nullable: true, description: 14 dígitos. }
         legalName: { type: string, nullable: true, maxLength: 160, description: 'Razão social da unidade (RN-MAT-21).' }
         about: { type: string, nullable: true, maxLength: 300, description: 'Apresentação da unidade para o diretório (#627).' }
@@ -6553,7 +6545,6 @@ components:
         longitude: { type: number, nullable: true, minimum: -180, maximum: 180 }
         phone: { type: string, nullable: true }
         email: { type: string, nullable: true, format: email, maxLength: 254 }
-        whatsapp: { type: string, nullable: true }
         cnpj: { type: string, nullable: true }
         legalName: { type: string, nullable: true, maxLength: 160, description: 'Razão social, aparada; vazia, nula ou omitida apaga.' }
         settings: { $ref: '#/components/schemas/UnitUpdateSettings' }
@@ -6712,7 +6703,7 @@ components:
         blocked: { type: boolean, description: Sempre falso até a inativação. }
     StudentBirthday:
       type: object
-      required: [id, name, photoUrl, age, ageRange, registeredUnit, contactName, contactPhone, contactIsGuardian]
+      required: [id, name, photoUrl, age, ageRange, registeredUnit]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -6731,9 +6722,6 @@ components:
           properties:
             id: { type: string, format: uuid }
             name: { type: string }
-        contactName: { type: string, nullable: true, description: Quem recebe a mensagem; nulo sem telefone ou sem permissão. }
-        contactPhone: { type: string, nullable: true }
-        contactIsGuardian: { type: boolean }
     StudentList:
       allOf:
         - $ref: '#/components/schemas/Page'
@@ -6935,7 +6923,7 @@ components:
         type: { $ref: '#/components/schemas/AnnouncementType' }
         title: { type: string, minLength: 1, maxLength: 120 }
         body: { type: string, minLength: 1, maxLength: 2000, description: 'Texto com `**negrito**`, `- lista` e `[texto](https://...)`.' }
-        channels: { type: array, uniqueItems: true, items: { type: string, enum: [PORTAL, EMAIL, WHATSAPP] }, description: 'O portal é sempre incluído; `PUSH` é recusado.' }
+        channels: { type: array, uniqueItems: true, items: { type: string, enum: [PORTAL, EMAIL] }, description: 'O portal é sempre incluído; `PUSH` é recusado.' }
         imageName: { type: string, nullable: true, description: Nome devolvido por `POST /announcements/image`. }
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Hoje ou depois, na data da unidade.' }
         sendAt: { type: string, format: date-time, nullable: true, description: 'Instante futuro; ausente envia agora.' }
@@ -6951,7 +6939,7 @@ components:
         recipients: { type: integer, minimum: 0, nullable: true, description: Nulo no agendado. }
     AnnouncementPreview:
       type: object
-      required: [recipients, students, adults, guardians, portal, email, whatsapp, channels]
+      required: [recipients, students, adults, guardians, portal, email, channels]
       properties:
         recipients: { type: integer, minimum: 0 }
         students: { type: integer, minimum: 0, description: Alunos distintos que recebem (os adultos e os menores cujo responsável recebe). }
@@ -6959,14 +6947,7 @@ components:
         guardians: { type: integer, minimum: 0, description: 'Responsáveis de alunos menores que recebem; `adults + guardians = recipients`.' }
         portal: { type: integer, minimum: 0 }
         email: { type: integer, minimum: 0 }
-        whatsapp:
-          type: object
-          nullable: true
-          required: [mode, groupLink]
-          properties:
-            mode: { type: string, enum: [GROUP, CONVERSATION] }
-            groupLink: { type: string, nullable: true, description: Só em `GROUP`. }
-        channels: { type: array, items: { type: string, enum: [PORTAL, EMAIL, WHATSAPP] } }
+        channels: { type: array, items: { type: string, enum: [PORTAL, EMAIL] } }
     AnnouncementTargets:
       type: object
       required: [units, classes, modalities, organization]
@@ -6978,13 +6959,12 @@ components:
           type: array
           items:
             type: object
-            required: [id, name, unitId, modalityId, groupLink]
+            required: [id, name, unitId, modalityId]
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
               unitId: { type: string, format: uuid }
               modalityId: { type: string, format: uuid }
-              groupLink: { type: string, nullable: true }
         modalities:
           type: array
           items: { type: object, required: [id, name, unitId], properties: { id: { type: string, format: uuid }, name: { type: string }, unitId: { type: string, format: uuid } } }
@@ -7659,10 +7639,9 @@ components:
     UnitContact:
       type: object
       description: 'Contato da unidade (nunca o da pessoa), para o portal quando a chave Pix não pode ser entregue (RN-PAG-17a).'
-      required: [phone, whatsapp, email]
+      required: [phone, email]
       properties:
         phone: { type: string, nullable: true }
-        whatsapp: { type: string, nullable: true }
         email: { type: string, nullable: true }
     PixBatchInstructions:
       type: object
@@ -7837,12 +7816,11 @@ components:
           items: { type: string }
     PortalInfoUnit:
       type: object
-      required: [id, name, phone, whatsapp, email]
+      required: [id, name, phone, email]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         phone: { type: string, nullable: true }
-        whatsapp: { type: string, nullable: true }
         email: { type: string, nullable: true }
     PortalInfoClass:
       type: object
@@ -8033,12 +8011,11 @@ components:
       allOf:
         - $ref: '#/components/schemas/PortalAnnouncementItem'
         - type: object
-          required: [body, imageUrl, authorRole, groupLink, timeZone]
+          required: [body, imageUrl, authorRole, timeZone]
           properties:
             body: { type: string, description: Texto puro com quebras de linha; nunca HTML. }
             imageUrl: { type: string, nullable: true, description: URL assinada e temporária da imagem. }
             authorRole: { type: string, enum: [COORDINATOR, ADMINISTRATOR, TEACHER], nullable: true, description: 'Papel de gestão mais alto do autor na organização (Coordenador, Administrador, Professor); nulo se não houver.' }
-            groupLink: { type: string, nullable: true, description: 'Link http ou https do grupo da turma, só quando o aviso é de uma turma e ela tem link (RN-COM-03); nulo nos demais. Nunca vem na lista.' }
             timeZone: { type: string, description: 'Fuso IANA da unidade do aviso (sem unidade, o da unidade de matrícula do aluno); data e hora do aviso aberto são mostradas nele (America/Sao_Paulo, por exemplo).' }
     PortalAnnouncements:
       type: object
@@ -8089,11 +8066,11 @@ components:
           type: object
           nullable: true
           description: Unidade do rodapé e do contato. Portal completo, a da primeira modalidade ativa do primeiro aluno ligado; portal reduzido, a de cadastro do primeiro aluno ligado (ordem do nome); nulo sem aluno matriculado.
-          required: [name, address, whatsapp, email]
+          required: [name, address, phone, email]
           properties:
             name: { type: string }
             address: { type: string, nullable: true }
-            whatsapp: { type: string, nullable: true }
+            phone: { type: string, nullable: true }
             email: { type: string, nullable: true }
     PortalTermText:
       type: object
@@ -8350,12 +8327,11 @@ components:
         units: { type: array, items: { $ref: '#/components/schemas/PortalRequestUnit' }, description: "Uma linha por unidade das modalidades e das ofertas, por nome: contato e chaves dos pedidos (RN-MAT-16a)." }
     PortalRequestUnit:
       type: object
-      required: [unitId, unit, phone, whatsapp, email, classChange, newModality, planChange]
+      required: [unitId, unit, phone, email, classChange, newModality, planChange]
       properties:
         unitId: { type: string, format: uuid }
         unit: { type: string }
         phone: { type: string, nullable: true }
-        whatsapp: { type: string, nullable: true }
         email: { type: string, nullable: true }
         classChange: { type: boolean, description: Troca de turma ligada na unidade. }
         newModality: { type: boolean, description: Nova modalidade ligada na unidade. }

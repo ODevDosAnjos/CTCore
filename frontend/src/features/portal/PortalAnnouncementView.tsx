@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, MessageCircle } from "lucide-react";
+import { ArrowLeft, CalendarDays } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -53,7 +53,6 @@ export function PortalAnnouncementView({ id, studentId, onBack, onRead }: { id: 
     [detail.modality, detail.destination.kind === "CLASS" || detail.destination.kind === "CLASSES" ? detail.destination.names.join(", ") : null, detail.unit]
       .filter(Boolean)
       .join(" · ");
-  const group = detail?.groupLink && /^https?:\/\//i.test(detail.groupLink) ? detail.groupLink : null;
   const authorName = detail?.author ?? t("format.system");
   const author = detail && (detail.authorRole ? `${authorName}, ${t(`portalAnnouncements.role.${detail.authorRole}`)}` : authorName);
   return (
@@ -98,14 +97,6 @@ export function PortalAnnouncementView({ id, studentId, onBack, onRead }: { id: 
                 {t("portalAnnouncements.viewAgenda")}
               </Link>
             </Button>
-            {group && (
-              <Button asChild variant="whatsapp">
-                <a href={group} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle aria-hidden="true" />
-                  {t("portalAnnouncements.openGroup")}
-                </a>
-              </Button>
-            )}
           </div>
         </article>
         </>

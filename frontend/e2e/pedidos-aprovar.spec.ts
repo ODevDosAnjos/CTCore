@@ -60,7 +60,7 @@ async function scenario(page: Page) {
   // Ativar a modalidade e ofertá-la na unidade é do Coordenador; a conta do aluno volta a ser a do login da tela.
   await call(page, "POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
   await call(page, "PUT", `/modalities/${NOVA}/activation`, { active: true });
-  const klass = await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: 10, headTeacherId: ANA, assistantIds: [], groupLink: null });
+  const klass = await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], capacity: 10, headTeacherId: ANA, assistantIds: [] });
   const plan = await call(page, "POST", "/plans", { unitId: CENTRO, modalityId: JIU_JITSU, valueCents: 22000, weeklyFrequency: 2, validOtherUnits: false });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${NOVA}`, { offered: true });
   const enrollment = await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE, dueDay: 5 }] });

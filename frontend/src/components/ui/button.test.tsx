@@ -4,7 +4,7 @@ import { Mail } from "lucide-react";
 import { Button } from "./button";
 import { axeViolations } from "@/test/axe";
 
-const VARIANTS = ["primary", "secondary", "ghost", "danger", "dangerSolid", "accent", "whatsapp", "default", "outline"] as const;
+const VARIANTS = ["primary", "secondary", "ghost", "danger", "dangerSolid", "accent", "default", "outline"] as const;
 const SIZES = { sm: "h-8", md: "h-10", lg: "h-12" } as const;
 
 describe("Button", () => {

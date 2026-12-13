@@ -146,7 +146,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(within(trail).getByRole("link", { name: "Professores" })).toHaveAttribute("href", "/professores?pagina=2&status=ACTIVE");
   });
 
-  it("CA4: Editar é a única ação visível e o ⋯ traz Dar acesso e, por último, Inativar; foto aparece quando há URL; o WhatsApp fica no cartão Contato", async () => {
+  it("CA4: Editar é a única ação visível e o ⋯ traz Dar acesso e, por último, Inativar; foto aparece quando há URL; sem WhatsApp no cartão Contato", async () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json(detail({ photoUrl: "https://files.example/f.png" })));
     await ready();
@@ -156,7 +156,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(document.querySelector("img[src='https://files.example/f.png']")).not.toBeNull();
     expect(screen.queryByText("AS")).toBeNull();
     const contact = screen.getByRole("heading", { level: 2, name: "Contato" }).closest("section") as HTMLElement;
-    expect(within(contact).getByRole("link", { name: "Abrir Conversa no WhatsApp" })).toHaveAttribute("href", expect.stringContaining("https://wa.me/55"));
+    expect(within(contact).queryByRole("link", { name: /WhatsApp/ })).toBeNull();
   });
 
   it("CA7 (issue 660): Editar leva à tela de edição, com a consulta da lista e sem os parâmetros do painel", async () => {
@@ -168,10 +168,10 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("CA9: sem telefone não há WhatsApp; turmas e próximas aulas listam o que vier", async () => {
+  it("CA9: turmas e próximas aulas listam o que vier", async () => {
     setup(() => HttpResponse.json(detail({ phone: null, classes: [{ id: "c1", name: "Jiu-Jitsu Noite", role: "HEAD", modalityId: "m1", unitName: "Centro", schedule: [] }], upcomingClasses: [{ classId: "c1", name: "Jiu-Jitsu Noite", startsAt: "2026-10-20T22:00:00Z" }] })), "COORDINATOR", TURMAS);
     await ready();
-    expect(screen.queryByRole("link", { name: "Abrir Conversa no WhatsApp" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
     expect(screen.getByText("Jiu-Jitsu Noite")).toBeInTheDocument();
     expect(screen.getAllByText(/Jiu-Jitsu Noite/).length).toBeGreaterThanOrEqual(2);
   });

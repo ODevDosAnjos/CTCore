@@ -62,7 +62,7 @@ public class PaymentProofs {
     private static final int MAX_BATCH = 20;
 
     /** RN-PAG-17a: contato da unidade (nunca o da pessoa), entregue no lugar da chave Pix quando ela não pode ser mostrada. */
-    public record Contact(String phone, String whatsapp, String email) {}
+    public record Contact(String phone, String email) {}
 
     public record Instructions(UUID chargeId, String pixKey, Contact contact, long amountCents, LocalDate dueOn, String unit) {}
 
@@ -146,7 +146,7 @@ public class PaymentProofs {
     /** Cobrança travada (se {@code lock}), com a chave Pix da unidade; 404 se não existe na organização. Dentro da transação. */
     private Charge charge(UUID org, UUID chargeId, boolean lock) {
         return jdbc.sql("select c.id, c.unit_id, c.student_id, c.amount_cents, c.due_on, c.status, s.name, u.name, us.pix_key, "
-                + "(us.payment_account_reference is not null or us.pix_key_fallback_enabled), u.phone, u.whatsapp, u.email from charge c "
+                + "(us.payment_account_reference is not null or us.pix_key_fallback_enabled), u.phone, u.email from charge c "
                 + "join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                 + "join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                 + "left join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
@@ -154,7 +154,7 @@ public class PaymentProofs {
                 .param("id", chargeId).param("org", org)
                 .query((rs, n) -> new Charge(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getLong(4), rs.getObject(5, LocalDate.class),
                         rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9), rs.getBoolean(10),
-                        new Contact(rs.getString(11), rs.getString(12), rs.getString(13))))
+                        new Contact(rs.getString(11), rs.getString(12))))
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 

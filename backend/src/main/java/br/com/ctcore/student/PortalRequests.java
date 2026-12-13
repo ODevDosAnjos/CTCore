@@ -74,7 +74,7 @@ public class PortalRequests {
     public record Offer(UUID unitId, String unit, UUID modalityId, String modality) {}
 
     /** RN-MAT-16a: contato da unidade (nunca o do professor, RN-POR-06) e os pedidos ligados nela. */
-    public record UnitOption(UUID unitId, String unit, String phone, String whatsapp, String email, boolean classChange, boolean newModality,
+    public record UnitOption(UUID unitId, String unit, String phone, String email, boolean classChange, boolean newModality,
             boolean planChange) {}
 
     public record Options(List<ModalityOption> modalities, List<Offer> offers, List<UnitOption> units) {}
@@ -178,13 +178,12 @@ public class PortalRequests {
             Set<UUID> unitIds = new java.util.HashSet<>();
             modalities.forEach(m -> unitIds.add(m.unitId()));
             offers.forEach(o -> unitIds.add(o.unitId()));
-            List<UnitOption> units = unitIds.isEmpty() ? List.of() : jdbc.sql("select u.id, u.name, u.phone, u.whatsapp, u.email, "
+            List<UnitOption> units = unitIds.isEmpty() ? List.of() : jdbc.sql("select u.id, u.name, u.phone, u.email, "
                     + "coalesce(s.portal_class_change_enabled, true), coalesce(s.portal_new_modality_enabled, true), coalesce(s.portal_plan_change_enabled, true) "
                     + "from unit u left join unit_settings s on s.organization_id = u.organization_id and s.unit_id = u.id "
                     + "where u.organization_id = :org and u.id in (:ids) order by u.name, u.id")
                     .param("org", org).param("ids", unitIds)
-                    .query((rs, n) -> new UnitOption(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                            rs.getBoolean(6), rs.getBoolean(7), rs.getBoolean(8))).list();
+                    .query((rs, n) -> new UnitOption(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),                            rs.getBoolean(5), rs.getBoolean(6), rs.getBoolean(7))).list();
             return new Options(modalities, offers, units);
         });
     }

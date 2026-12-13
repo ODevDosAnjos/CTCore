@@ -35,7 +35,6 @@ const detail = (over: Partial<ClassDetail> = {}): ClassDetail => ({
   capacity: 30,
   overCapacity: false,
   status: "ACTIVE",
-  groupLink: "https://chat.example.com/invite/AbCdLp2A",
   nextClass: null,
   lastChange: null,
   students: [],
@@ -78,7 +77,7 @@ const ready = () => screen.findByRole("heading", { name: "Jiu-Jitsu Adulto" });
 const enabled = () => waitFor(() => expect(screen.getByRole("button", { name: "Desativar" })).toBeEnabled());
 
 describe("ClassPanel (RF-TUR-02)", () => {
-  it("CA6: a ficha mostra selos, cabeçalho de três partes, professores, capacidade, grupo encurtado e vazios, em tela e sem gaveta", async () => {
+  it("CA6: a ficha mostra selos, cabeçalho de três partes, professores, capacidade e vazios, em tela e sem gaveta", async () => {
     setup();
     await ready();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -88,13 +87,11 @@ describe("ClassPanel (RF-TUR-02)", () => {
     expect(within(dialog).getByText("Tijuca · Adulto · Seg e Qua · 19h–20h")).toBeInTheDocument();
     expect(within(dialog).getByText("Rafael Duarte (titular) · Thiago Moreira (auxiliar)")).toBeInTheDocument();
     expect(within(dialog).getByText("30 · só avisa")).toBeInTheDocument();
-    expect(within(dialog).getByText("chat.example.com/…Lp2A")).toBeInTheDocument();
     expect(within(dialog).getByText("Sem Próxima Aula")).toBeInTheDocument();
     expect(within(dialog).getByRole("heading", { name: "Próxima Aula", level: 2 })).toBeInTheDocument();
     expect(within(dialog).queryByText("Nenhum aluno ativo nesta turma.")).toBeNull();
-    expect(screen.getByRole("link", { name: "Abrir Grupo" })).toHaveAttribute("href", "https://chat.example.com/invite/AbCdLp2A");
-    expect(screen.getByRole("link", { name: "Abrir Grupo" })).toHaveAttribute("target", "_blank");
-    expect(screen.getByRole("link", { name: "Abrir Grupo" })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.queryByText(/Grupo/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Avisar Turma" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
   });
 
@@ -161,14 +158,6 @@ describe("ClassPanel (RF-TUR-02)", () => {
     server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), ANNOUNCEMENTS: "NONE" } })));
     await ready();
     await waitFor(() => expect(screen.getByRole("button", { name: "Avisar Turma" })).toBeDisabled());
-  });
-
-  it.each([[null], ["javascript:alert(1)"], ["data:text/html,x"], ["nao e url"]])("CA6: link de grupo %s não vira botão e mostra Sem grupo", async (link) => {
-    setup(() => HttpResponse.json(detail({ groupLink: link })));
-    await ready();
-    expect(screen.queryByRole("link", { name: "Abrir Grupo" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Abrir Grupo" })).toBeDisabled();
-    expect(screen.getByText("Sem Grupo")).toBeInTheDocument();
   });
 
   it("CA6: capacidade excedida vira selo âmbar ao lado do nome; sem capacidade diz Sem limite", async () => {

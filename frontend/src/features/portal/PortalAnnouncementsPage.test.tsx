@@ -51,7 +51,7 @@ const data = (over: Partial<PortalAnnouncementsData> = {}): PortalAnnouncementsD
   total: 3,
   ...over,
 });
-const detail = (over: Partial<AnnouncementDetail> = {}): AnnouncementDetail => ({ ...item({ id: "n1", title: "Mudança de <b>horário</b>" }), body: "Linha um\nLinha <i>dois</i>", imageUrl: null, authorRole: null, groupLink: null, timeZone: "America/Sao_Paulo", ...over });
+const detail = (over: Partial<AnnouncementDetail> = {}): AnnouncementDetail => ({ ...item({ id: "n1", title: "Mudança de <b>horário</b>" }), body: "Linha um\nLinha <i>dois</i>", imageUrl: null, authorRole: null, timeZone: "America/Sao_Paulo", ...over });
 const serve = (view: PortalAnnouncementsData | ((info: { request: Request }) => Response | Promise<Response>)) =>
   server.use(http.get("/api/v1/portal/announcements", typeof view === "function" ? view : () => HttpResponse.json(view)));
 
@@ -178,18 +178,15 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
     expect(await screen.findByText("08/10/2026 às 22h02")).toBeInTheDocument();
   });
 
-  it("CA6: Ver na agenda mantém o aluno; o grupo da turma abre em nova aba só com link; sem link o botão não existe", async () => {
+  it("CA6: Ver na agenda mantém o aluno; não há botão de grupo", async () => {
     serve(data());
     server.use(
-      http.post("/api/v1/portal/announcements/n1/open", () => HttpResponse.json(detail({ groupLink: "https://chat.example/grupo" }))),
+      http.post("/api/v1/portal/announcements/n1/open", () => HttpResponse.json(detail())),
       http.post("/api/v1/portal/announcements/n2/open", () => HttpResponse.json(detail({ id: "n2", title: "Exame de faixa" }))),
     );
     const first = setup("/portal/avisos?aluno=s1&aviso=n1");
     expect(await screen.findByRole("link", { name: /^Ver na Agenda$/i })).toHaveAttribute("href", "/portal/agenda?aluno=s1");
-    const group = screen.getByRole("link", { name: /^Abrir o Grupo da Turma$/i });
-    expect(group).toHaveAttribute("href", "https://chat.example/grupo");
-    expect(group).toHaveAttribute("target", "_blank");
-    expect(group).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.queryByRole("link", { name: /^Abrir o Grupo da Turma$/i })).not.toBeInTheDocument();
     first.unmount();
     setup("/portal/avisos?aluno=s1&aviso=n2");
     await screen.findByRole("link", { name: /^Ver na Agenda$/i });

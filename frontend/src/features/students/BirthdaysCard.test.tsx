@@ -22,13 +22,10 @@ const session = (role: Role): SessionView => ({
 });
 const adult: StudentBirthday = {
   id: "s1", name: "Ana Souza", photoUrl: null, age: 35, ageRange: { id: "r1", name: "Adulto" }, registeredUnit: { id: "u1", name: "Centro" },
-  contactName: "Ana Souza", contactPhone: "21912345678", contactIsGuardian: false,
 };
 const minor: StudentBirthday = {
   id: "s2", name: "Pedro Lima", photoUrl: null, age: 10, ageRange: { id: "r2", name: "Infantil" }, registeredUnit: { id: "u1", name: "Centro" },
-  contactName: "Marta Lima", contactPhone: "21987654321", contactIsGuardian: true,
 };
-const noPhone: StudentBirthday = { ...adult, id: "s3", name: "Zeca Sem Fone", contactName: null, contactPhone: null };
 
 function setup(role: Role, birthdays: () => Response | Promise<Response>) {
   queryClient.clear(); // cada abertura nova começa sem dado guardado
@@ -55,19 +52,12 @@ function setup(role: Role, birthdays: () => Response | Promise<Response>) {
 describe("cartão Aniversariantes de hoje (RF-ALU-06)", () => {
   beforeEach(() => localStorage.clear());
 
-  it("CA7: nome, idade, faixa e WhatsApp com a mensagem do aluno ou do responsável; sem telefone não há botão", async () => {
-    setup("ADMINISTRATOR", () => HttpResponse.json([adult, minor, noPhone]));
+  it("CA7: nome, idade e faixa; sem botão de conversa (RNF-42)", async () => {
+    setup("ADMINISTRATOR", () => HttpResponse.json([adult, minor]));
     expect(await screen.findByText("Ana Souza")).toBeInTheDocument();
-    expect(screen.getAllByText("35 anos · Adulto")).toHaveLength(2);
+    expect(screen.getAllByText("35 anos · Adulto")).toHaveLength(1);
     expect(screen.getAllByText("AS")).toHaveLength(1);
-    const links = screen.getAllByRole("link", { name: /WhatsApp/ });
-    expect(links).toHaveLength(2);
-    expect(links[0].getAttribute("href")).toBe(
-      `https://wa.me/5521912345678?text=${encodeURIComponent("Parabéns, Ana Souza! A equipe da unidade Centro deseja a você um feliz aniversário!")}`,
-    );
-    expect(links[1].getAttribute("href")).toBe(
-      `https://wa.me/5521987654321?text=${encodeURIComponent("Olá, Marta Lima! Hoje é aniversário de Pedro Lima. A equipe da unidade Centro deseja um feliz aniversário a Pedro Lima!")}`,
-    );
+    expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
   });
 
   it("CA8: Professor vê o cartão; Coordenador não", async () => {

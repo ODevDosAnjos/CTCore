@@ -87,7 +87,7 @@ test("Perfil: salva nome e telefone, envia a foto, vê no topo e remove, também
   await main.getByRole("tab", { name: "Perfil" }).click();
 
   await main.getByRole("textbox", { name: /^Nome/ }).fill("Ana Fictícia");
-  await main.getByRole("textbox", { name: "Telefone/WhatsApp" }).fill("21999990000");
+  await main.getByRole("textbox", { name: "Telefone" }).fill("21999990000");
   await main.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("Dados salvos.")).toBeVisible();
   await expect(top.getByText("Ana Fictícia")).toBeVisible();

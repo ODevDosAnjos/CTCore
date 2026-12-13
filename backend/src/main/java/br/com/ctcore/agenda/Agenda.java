@@ -50,7 +50,7 @@ public class Agenda {
     /** RF-AGE-02: painel da aula. {@code head} só vem na substituição (D6). */
     public record LessonDetail(UUID id, String date, String startsAt, String endsAt, Status status, String cancelReason, String cancelReasonCode,
             @JsonProperty("class") Ref trainingClass, String title, Ref visibilityClass, Ref unit, Ref modality, Ref teacher, Ref head,
-            boolean substitute, int activeStudents, int trialClasses, String groupLink, boolean canEdit, boolean canCancel, boolean canViewClass,
+            boolean substitute, int activeStudents, int trialClasses, boolean canEdit, boolean canCancel, boolean canViewClass,
             int followingEdited, int followingCount, String followingUntil, Ref createdBy, boolean canTeachAnyway) {}
 
     public record NoClassDay(String startsOn, String endsOn, String reason) {}
@@ -232,7 +232,7 @@ public class Agenda {
                 : null;
         if (teacher && me == null) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         LessonRow r = jdbc.sql("select l.id, l.lesson_date, l.starts_at, l.ends_at, l.cancelled, l.cancel_reason, c.id, c.name, m.id, m.name, t.id, t.name, "
-                + "l.substitute, u.id, u.name, u.timezone, c.group_link, h.id, h.name, "
+                + "l.substitute, u.id, u.name, u.timezone, h.id, h.name, "
                 + "(c.head_teacher_id = :me or exists (select 1 from training_class_assistant a where a.class_id = c.id and a.teacher_id = :me "
                 + "and a.organization_id = :org)), l.teacher_id = :me, l.cancel_reason_code, l.title, v.id, v.name, cb.id, cb.name, "
                 + "exists (select 1 from no_class_day n where n.organization_id = l.organization_id and n.id = l.no_class_day_id and n.origin = 'HOLIDAY') "
@@ -250,12 +250,12 @@ public class Agenda {
                     LocalTime e = rs.getObject(4, LocalTime.class);
                     boolean sub = rs.getBoolean(13);
                     LessonDetail d = new LessonDetail(rs.getObject(1, UUID.class), day.toString(), s.toString(), e.toString(), null,
-                            rs.getString(6), rs.getString(22), ref(rs, 7, 8), rs.getString(23), ref(rs, 24, 25),
+                            rs.getString(6), rs.getString(21), ref(rs, 7, 8), rs.getString(22), ref(rs, 23, 24),
                             new Ref(rs.getObject(14, UUID.class), rs.getString(15)), new Ref(rs.getObject(9, UUID.class), rs.getString(10)),
                             new Ref(rs.getObject(11, UUID.class), rs.getString(12)),
-                            sub && rs.getObject(18, UUID.class) != null ? new Ref(rs.getObject(18, UUID.class), rs.getString(19)) : null, sub, 0, 0, rs.getString(17), false, false, false, 0, 0, null, ref(rs, 26, 27), false);
-                    return new LessonRow(d, rs.getBoolean(20), rs.getBoolean(21), ZoneId.of(rs.getString(16)), day.atTime(s), day.atTime(e),
-                            rs.getBoolean(5), rs.getObject(18, UUID.class), rs.getBoolean(28));
+                            sub && rs.getObject(17, UUID.class) != null ? new Ref(rs.getObject(17, UUID.class), rs.getString(18)) : null, sub, 0, 0, false, false, false, 0, 0, null, ref(rs, 25, 26), false);
+                    return new LessonRow(d, rs.getBoolean(19), rs.getBoolean(20), ZoneId.of(rs.getString(16)), day.atTime(s), day.atTime(e),
+                            rs.getBoolean(5), rs.getObject(17, UUID.class), rs.getBoolean(27));
                 }).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
         LessonDetail d = r.d();
         UUID unitId = d.unit().id();
@@ -275,7 +275,7 @@ public class Agenda {
         List<LocalDate> following = adhoc ? List.of() : followingScheduled(d.trainingClass().id(), LocalDate.parse(d.date()), local);
         LessonDetail out = new LessonDetail(d.id(), d.date(), d.startsAt(), d.endsAt(), st, cancelled ? d.cancelReason() : null,
                 cancelled ? d.cancelReasonCode() : null, d.trainingClass(), d.title(), d.visibilityClass(), d.unit(), d.modality(), d.teacher(), d.head(), d.substitute(),
-                adhoc ? 0 : classes.activeStudentsOf(d.trainingClass().id()), trialClasses(d.id()), d.groupLink(), can.edit(), can.cancel(), viewClass, adhoc ? 0 : followingEdited(d.trainingClass().id(), LocalDate.parse(d.date()), local),
+                adhoc ? 0 : classes.activeStudentsOf(d.trainingClass().id()), trialClasses(d.id()), can.edit(), can.cancel(), viewClass, adhoc ? 0 : followingEdited(d.trainingClass().id(), LocalDate.parse(d.date()), local),
                 adhoc ? 0 : following.size() + 1, adhoc ? null : following.isEmpty() ? d.date() : following.get(following.size() - 1).toString(), adhoc ? d.createdBy() : null,
                 cancelled && r.holiday() && local.isBefore(r.end()) && permissions.grant(who, Permission.NO_CLASS_DAYS, unitId) != Access.NONE);
         return new Loaded(out, can, editPermission, mine, r.zone(), r.start(), r.end(), r.headId());

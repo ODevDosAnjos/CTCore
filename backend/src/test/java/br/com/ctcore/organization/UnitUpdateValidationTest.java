@@ -38,15 +38,15 @@ class UnitUpdateValidationTest {
     }
 
     private static UnitUpdate valid(UnaryOperator<Settings> change) {
-        return new UnitUpdate("Unidade", null, null, null, null, null, null, null, null, null, null, change.apply(settings()), null, null, null);
+        return new UnitUpdate("Unidade", null, null, null, null, null, null, null, null, null, change.apply(settings()), null, null, null);
     }
 
     private static UnitUpdate data(String name, String cep, Double lat, Double lon, String phone, String email, String cnpj) {
-        return new UnitUpdate(name, cep, null, null, lat, lon, phone, email, null, cnpj, null, settings(), null, null, null);
+        return new UnitUpdate(name, cep, null, null, lat, lon, phone, email, cnpj, null, settings(), null, null, null);
     }
 
     private static UnitUpdate legal(String legalName) {
-        return new UnitUpdate("A", null, null, null, null, null, null, null, null, null, legalName, settings(), null, null, null);
+        return new UnitUpdate("A", null, null, null, null, null, null, null, null, legalName, settings(), null, null, null);
     }
 
     @Test
@@ -61,7 +61,7 @@ class UnitUpdateValidationTest {
     }
 
     private static UnitUpdate publicData(String about, String instagram, List<OpeningHours.Period> hours) {
-        return new UnitUpdate("A", null, null, null, null, null, null, null, null, null, null, settings(), about, instagram, hours);
+        return new UnitUpdate("A", null, null, null, null, null, null, null, null, null, settings(), about, instagram, hours);
     }
 
     @Test
@@ -106,7 +106,7 @@ class UnitUpdateValidationTest {
         refuses(data("A", null, 1.0, null, null, null, null), "longitude");
         refuses(data("A", null, 91.0, 0.0, null, null, null), "latitude");
         assertThat(data("A", null, null, null, null, null, "11.222.333/0001-81").validated().cnpj()).isEqualTo("11222333000181");
-        refuses(new UnitUpdate("A", null, null, null, null, null, null, null, null, null, null, null, null, null, null), "settings");
+        refuses(new UnitUpdate("A", null, null, null, null, null, null, null, null, null, null, null, null, null), "settings");
     }
 
     @Test

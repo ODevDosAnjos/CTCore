@@ -43,10 +43,6 @@ export function UnitDataTab({ d, set, problems, errors, detail, photos }: TabPro
             <PhoneField label={t("unitSettings.phone")} initial={d.phone} onChange={set("phone")} />
             <Err text={errors.phone} />
           </div>
-          <div>
-            <PhoneField label={t("unitSettings.whatsapp")} initial={d.whatsapp} onChange={set("whatsapp")} />
-            <Err text={errors.whatsapp} />
-          </div>
           <div className="sm:col-span-2">
             <Text label={t("unitSettings.email")} value={d.email} onChange={set("email")} type="email" autoComplete="off" error={shown("email", problems.email)} />
           </div>

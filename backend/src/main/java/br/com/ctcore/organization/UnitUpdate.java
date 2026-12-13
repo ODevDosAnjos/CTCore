@@ -11,7 +11,7 @@ import java.util.function.Supplier;
  * Nome curto, organização e situação do Mercado Pago não existem aqui: o que o cliente mandar a mais é ignorado.
  */
 public record UnitUpdate(String name, String postalCode, String address, String city, Double latitude, Double longitude, String phone,
-        String email, String whatsapp, String cnpj, String legalName, Settings settings, String about, String instagram,
+        String email, String cnpj, String legalName, Settings settings, String about, String instagram,
         List<OpeningHours.Period> openingHours) {
     public record TeacherPermissions(Boolean announcements, Boolean agendaEdit, Boolean studentContacts, Boolean trialClasses,
             Boolean studentRecord) {}
@@ -142,10 +142,10 @@ public record UnitUpdate(String name, String postalCode, String address, String 
 
     public UnitUpdate validated() {
         if (settings == null) throw new ApiValidationException("settings", "obrigatório");
-        NewUnit data = new NewUnit(name, postalCode, address, city, latitude, longitude, phone, email, whatsapp, null).validated();
+        NewUnit data = new NewUnit(name, postalCode, address, city, latitude, longitude, phone, email, null).validated();
         String cnpjDigits = field("cnpj", () -> HolderDocument.normalizeCnpj(cnpj));
         return new UnitUpdate(data.name(), data.postalCode(), data.address(), data.city(), data.latitude(), data.longitude(), data.phone(),
-                data.email(), data.whatsapp(), cnpjDigits, NewUnit.limited("legalName", legalName, MAX_LEGAL_NAME), settings.validated(),
+                data.email(), cnpjDigits, NewUnit.limited("legalName", legalName, MAX_LEGAL_NAME), settings.validated(),
                 NewUnit.limited("about", about, MAX_ABOUT), field("instagram", () -> WebLink.normalize(instagram)),
                 OpeningHours.validated(openingHours));
     }

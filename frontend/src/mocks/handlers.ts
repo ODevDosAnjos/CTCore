@@ -696,7 +696,6 @@ const makeUnitDetail = (u: (typeof units)[number]) => ({
   longitude: null as number | null,
   phone: null as string | null,
   email: null as string | null,
-  whatsapp: null as string | null,
   cnpj: null as string | null,
   legalName: null as string | null,
   active: u.active,
@@ -888,10 +887,10 @@ const TEACHER_HOME_ROSTER = [
 ];
 const TEACHER_JOAO = "00000000-0000-0000-0000-000000000502";
 const TEACHER_MARCOS = "00000000-0000-0000-0000-000000000503";
-export type MockClass = { scenario?: { activeStudents: number; roster: { id: string; name: string; primary: boolean }[] }; id: string; name: string; unitId: string; modalityId: string; ageRange: string | null; variation?: string | null; schedule: [number, string, string][]; head: string; assistants: string[]; capacity: number | null; status: string; groupLink?: string; blocking?: number; blockers?: { id: string; name: string; modality: string }[]; lastChange?: MockLastChange };
-// groupLink só no detalhe; `blocking` (alunos com a turma como principal) é só do simulado: o servidor só o traz com a matrícula (Sprint 07).
+export type MockClass = { scenario?: { activeStudents: number; roster: { id: string; name: string; primary: boolean }[] }; id: string; name: string; unitId: string; modalityId: string; ageRange: string | null; variation?: string | null; schedule: [number, string, string][]; head: string; assistants: string[]; capacity: number | null; status: string; blocking?: number; blockers?: { id: string; name: string; modality: string }[]; lastChange?: MockLastChange };
+// `blocking` (alunos com a turma como principal) é só do simulado: o servidor só o traz com a matrícula (Sprint 07).
 const initialClasses = (): MockClass[] => [
-  { id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto", unitId: ADMIN_UNIT, modalityId: modalityCatalog[3].id, ageRange: "Adulto", schedule: [[1, "19:00", "20:00"], [3, "19:00", "20:00"]], head: TEACHER_ANA, assistants: [TEACHER_JOAO], capacity: 30, status: "ACTIVE", groupLink: "https://chat.example.com/jiu-jitsu-adulto", lastChange: { at: "2026-09-20T13:05:00Z", by: "Carla Mendes" } },
+  { id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto", unitId: ADMIN_UNIT, modalityId: modalityCatalog[3].id, ageRange: "Adulto", schedule: [[1, "19:00", "20:00"], [3, "19:00", "20:00"]], head: TEACHER_ANA, assistants: [TEACHER_JOAO], capacity: 30, status: "ACTIVE", lastChange: { at: "2026-09-20T13:05:00Z", by: "Carla Mendes" } },
   { id: "00000000-0000-0000-0000-000000000602", name: "Judô Infantil", unitId: ADMIN_UNIT, modalityId: modalityCatalog[4].id, ageRange: "Infantil", schedule: [[2, "18:00", "19:00"], [4, "18:00", "19:00"]], head: TEACHER_JOAO, assistants: [], capacity: 20, status: "ACTIVE", blocking: 22, blockers: [{ id: "00000000-0000-0000-0000-0000000008a1", name: "Davi Nogueira", modality: "Judô" }, { id: "00000000-0000-0000-0000-0000000008a2", name: "Nicolas Pereira", modality: "Judô" }] },
   { id: "00000000-0000-0000-0000-000000000603", name: "Boxe Noturno", unitId: UNIT_NORTE, modalityId: modalityCatalog[0].id, ageRange: null, schedule: [[5, "20:00", "21:30"]], head: TEACHER_MARCOS, assistants: [], capacity: null, status: "INACTIVE" },
 ];
@@ -934,7 +933,6 @@ const nextClassOf = (c: MockClass) => {
 };
 const classDetail = (c: MockClass) => ({
   ...classRow(c),
-  groupLink: c.groupLink ?? null,
   nextClass: nextClassOf(c),
   students: (c.scenario?.roster ?? []).map((s, i) => ({ ...s, ...(SIMPLE_BELTS[i % 5] ?? { belt: null, beltColor: null, beltSecondaryColor: null, degree: 0 }) })),
   deactivation: { allowed: c.status === "ACTIVE" && !c.blocking, blockingStudents: c.blocking ?? 0, blockingList: classBlockers(c) },
@@ -1073,7 +1071,6 @@ const lessonView = (id: string) => {
       visibilityClass: visible ? { id: visible.id, name: visible.name } : null,
       head: null,
       trialClasses: 0,
-      groupLink: null,
       canEdit,
       canCancel,
       canViewClass: false,
@@ -1106,7 +1103,6 @@ const lessonView = (id: string) => {
     visibilityClass: null,
     head: lesson.substitute ? classRow(c).head : null,
     trialClasses: 0,
-    groupLink: c.groupLink ?? null,
     canEdit,
     canCancel,
     canViewClass: role !== "TEACHER",
@@ -1206,7 +1202,7 @@ const dayConflict = () => error(409, "CONFLICT", "Os dados entram em conflito co
 const VARIATION_LABELS: Record<string, string> = { GI: "Gi", NO_GI: "No-Gi", BEGINNER: "Iniciante", INTERMEDIATE: "Intermediário", ADVANCED: "Avançado", COMPETITION: "Competição", WOMEN: "Feminino" };
 const DAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 // RF-TUR-03: validação como no servidor; devolve o erro 400/409 ou a turma já no formato interno.
-type ClassInput = { unitId?: string; variation?: string | null; modalityId?: string; ageRangeId?: string | null; schedule?: { weekday?: number; startsAt?: string; endsAt?: string }[]; capacity?: number | null; headTeacherId?: string; assistantIds?: string[]; groupLink?: string | null; notifyClass?: boolean };
+type ClassInput = { unitId?: string; variation?: string | null; modalityId?: string; ageRangeId?: string | null; schedule?: { weekday?: number; startsAt?: string; endsAt?: string }[]; capacity?: number | null; headTeacherId?: string; assistantIds?: string[]; notifyClass?: boolean };
 const classBad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): Omit<MockClass, "id" | "status"> | Response => {
   if (b.variation != null && !(b.variation in VARIATION_LABELS)) return classBad("variation", "valor inválido");
@@ -1217,8 +1213,6 @@ const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): 
   const slots = b.schedule ?? [];
   if (slots.length === 0 || new Set(slots.map((s) => s.weekday)).size !== slots.length || slots.some((s) => !Number.isInteger(s.weekday) || s.weekday! < 1 || s.weekday! > 7 || !time.test(s.startsAt ?? "") || !time.test(s.endsAt ?? "") || s.endsAt! <= s.startsAt!)) return classBad("schedule");
   if (b.capacity == null || !Number.isInteger(b.capacity) || b.capacity < 1 || b.capacity > 30) return classBad("capacity", "de 1 a 30");
-  const link = (b.groupLink ?? "").trim() === "" ? undefined : b.groupLink!;
-  if (link !== undefined && (link.length > 300 || link !== link.trim() || !/^https?:\/\/\S+$/.test(link))) return classBad("groupLink", "http ou https");
   // RN-TUR-05: ativo, da unidade e que ensina a modalidade da turma.
   const usable = (id: string) => mockTeachers.some((t) => t.id === id && t.status === "ACTIVE" && t.units.some((u) => u.id === unitId) && t.modalities.some((m) => m.id === b.modalityId));
   if (!b.headTeacherId || !usable(b.headTeacherId)) return classBad("headTeacherId");
@@ -1232,7 +1226,7 @@ const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): 
   if (mockClasses.some((c) => c !== self && c.unitId === unitId && c.status === "ACTIVE" && teacherKey(c.name) === teacherKey(name))) {
     return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
   }
-  return { name, variation, unitId, modalityId: b.modalityId, ageRange: range?.name ?? null, schedule: sorted.map((s) => [s.weekday!, s.startsAt!, s.endsAt!]), head: b.headTeacherId, assistants, capacity: b.capacity, groupLink: link };
+  return { name, variation, unitId, modalityId: b.modalityId, ageRange: range?.name ?? null, schedule: sorted.map((s) => [s.weekday!, s.startsAt!, s.endsAt!]), head: b.headTeacherId, assistants, capacity: b.capacity };
 };
 // RF-PRO-03: opções do formulário (modalidades ativas; as dos professores fixos contam como ativas) e validação como no servidor.
 const SEEDED_MODALITIES = [3, 4, 0].map((i) => modalityCatalog[i].id);
@@ -1795,7 +1789,7 @@ const infoGate = (id: string) => {
   if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
   return homeCards().some((c) => c.id === id) ? null : error(404, "NOT_FOUND", "Não encontrado.");
 };
-const infoUnit = (id: string) => ({ ...homeUnit(id), phone: "2133334444", whatsapp: id === CENTRO ? "21999990000" : null, email: "contato@exemplo.com" });
+const infoUnit = (id: string) => ({ ...homeUnit(id), phone: "2133334444", email: "contato@exemplo.com" });
 const infoClass = (id: string, name: string, schedule: [number, string, string][]) => ({
   clazz: { id: `00000000-0000-0000-0000-0000000007b${id}`, name }, teacherName: "Professor Fictício", schedule: schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })),
 });
@@ -1906,10 +1900,10 @@ const portalHome = (studentId: string | null) => {
 // Sem `modality`, o aviso alcança o aluno por qualquer modalidade dele. O sino (`/portal/shell`), o Início e a lista saem do mesmo estado.
 const NOTICE_IMAGE = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='%23dbeafe'/></svg>";
 const portalNotices = [
-  { id: "00000000-0000-0000-0000-0000000007e1", title: "Mudança de horário no sábado", body: "A aula de sábado será às 10h.\nTexto fictício <b>sem HTML</b>.", type: "SCHEDULE_CHANGE", daysAgo: 1, pinned: true, kind: "UNIT", names: ["Unidade Centro"], modality: null as string | null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], image: NOTICE_IMAGE as string | null, unit: "Unidade Centro" as string | null, groupLink: null as string | null },
-  { id: "00000000-0000-0000-0000-0000000007e2", title: "Exame de faixa em dezembro", body: "O exame de faixa de Jiu-Jitsu será em dezembro (texto fictício).", type: "GENERAL", daysAgo: 2, pinned: false, kind: "MODALITY", names: ["Jiu-Jitsu"], modality: "Jiu-Jitsu", reach: [STUDENT_ADULT, STUDENT_MINOR], image: null, unit: null, groupLink: null },
-  { id: "00000000-0000-0000-0000-0000000007e3", title: "Recesso de fim de ano", body: "A academia fecha de 24 a 31 de dezembro (texto fictício).", type: "GENERAL", daysAgo: 3, pinned: false, kind: "ORGANIZATION", names: [] as string[], modality: null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], image: null, unit: null, groupLink: null },
-  { id: "00000000-0000-0000-0000-0000000007e4", title: "Judô Infantil sem aula na quarta", body: "Sem aula na quarta (texto fictício).", type: "CANCELED_CLASS", daysAgo: 4, pinned: false, kind: "CLASS", names: ["Judô Infantil"], modality: "Judô", reach: [CHILD_TWO], image: null, unit: "Unidade Centro", groupLink: "https://chat.example/judo-infantil" },
+  { id: "00000000-0000-0000-0000-0000000007e1", title: "Mudança de horário no sábado", body: "A aula de sábado será às 10h.\nTexto fictício <b>sem HTML</b>.", type: "SCHEDULE_CHANGE", daysAgo: 1, pinned: true, kind: "UNIT", names: ["Unidade Centro"], modality: null as string | null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], image: NOTICE_IMAGE as string | null, unit: "Unidade Centro" as string | null },
+  { id: "00000000-0000-0000-0000-0000000007e2", title: "Exame de faixa em dezembro", body: "O exame de faixa de Jiu-Jitsu será em dezembro (texto fictício).", type: "GENERAL", daysAgo: 2, pinned: false, kind: "MODALITY", names: ["Jiu-Jitsu"], modality: "Jiu-Jitsu", reach: [STUDENT_ADULT, STUDENT_MINOR], image: null, unit: null },
+  { id: "00000000-0000-0000-0000-0000000007e3", title: "Recesso de fim de ano", body: "A academia fecha de 24 a 31 de dezembro (texto fictício).", type: "GENERAL", daysAgo: 3, pinned: false, kind: "ORGANIZATION", names: [] as string[], modality: null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], image: null, unit: null },
+  { id: "00000000-0000-0000-0000-0000000007e4", title: "Judô Infantil sem aula na quarta", body: "Sem aula na quarta (texto fictício).", type: "CANCELED_CLASS", daysAgo: 4, pinned: false, kind: "CLASS", names: ["Judô Infantil"], modality: "Judô", reach: [CHILD_TWO], image: null, unit: "Unidade Centro" },
 ];
 const noticeRead = new Set<string>();
 const noticeDismissed = new Set<string>();
@@ -1964,7 +1958,7 @@ const portalOpenNotice = (id: string, studentId: string | null) => {
   const found = noticesFor(selected).find((n) => n.id === id);
   if (!cards.some((c) => c.id === selected) || !found || current.account.email === REDUCED_ACCOUNT) return error(404, "NOT_FOUND", "Não encontrado.");
   noticeRead.add(`${selected}:${id}`);
-  return HttpResponse.json({ ...noticeItem(found, selected), body: found.body, imageUrl: found.image, authorRole: "COORDINATOR", groupLink: found.groupLink, timeZone: "America/Sao_Paulo" });
+  return HttpResponse.json({ ...noticeItem(found, selected), body: found.body, imageUrl: found.image, authorRole: "COORDINATOR", timeZone: "America/Sao_Paulo" });
 };
 const portalReadAll = () => {
   if (current.account.email === REDUCED_ACCOUNT) return HttpResponse.json({ dismissed: 0 });
@@ -2125,7 +2119,7 @@ const pixAvailable = (unitId: string) => unitDetail(unitId).settings.paymentAcco
 const pixDelivery = (unitId: string, key: string | null) => {
   if (pixAvailable(unitId)) return { pixKey: key, contact: null };
   const u = unitDetail(unitId);
-  return { pixKey: null, contact: { phone: u.phone, whatsapp: u.whatsapp, email: u.email } };
+  return { pixKey: null, contact: { phone: u.phone, email: u.email } };
 };
 const pixUnavailable = () => error(422, "PIX_KEY_UNAVAILABLE", "O pagamento por Pix está indisponível no momento.");
 // As cobranças fixas do simulado (fora de `mockCharges`) trazem a chave delas, para a tela poder ser provada sem a gestão cadastrar uma.
@@ -2325,7 +2319,7 @@ type AnnouncementBody = { targetKind?: string; classId?: string; modalityId?: st
 const announcementChannels = (b: AnnouncementBody) => ["PORTAL", ...((b.channels as string[] | undefined) ?? [])].filter((c, i, all) => all.indexOf(c) === i);
 const announcementChannelsBad = (b: AnnouncementBody) => {
   const list = b.channels === undefined ? [] : b.channels;
-  if (!Array.isArray(list) || list.some((c) => !["PORTAL", "EMAIL", "WHATSAPP"].includes(c as string))) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "channels", message: "canal inválido" }]);
+  if (!Array.isArray(list) || list.some((c) => !["PORTAL", "EMAIL"].includes(c as string))) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "channels", message: "canal inválido" }]);
   return null;
 };
 const announcementTarget = (b: AnnouncementBody) => {
@@ -2342,22 +2336,22 @@ const announcementTarget = (b: AnnouncementBody) => {
       const own = role === "TEACHER" && (c.head === TEACHER_ANA || c.assistants.includes(TEACHER_ANA));
       if (!own && !(manager && unitOk(c.unitId))) return forbidden();
       if (c.status !== "ACTIVE") return bad("classId", "turma desativada");
-      return { kind: "CLASS" as const, classId: c.id, modalityId: null, unitId: c.unitId, groupLink: c.groupLink ?? null, recipients: 8 };
+      return { kind: "CLASS" as const, classId: c.id, modalityId: null, unitId: c.unitId, recipients: 8 };
     }
     case "MODALITY": {
       if (!b.modalityId || !b.unitId) return bad(b.modalityId ? "unitId" : "modalityId", "obrigatório");
       if (!manager || !unitOk(b.unitId)) return forbidden();
       if (!modalityCatalog.some((m) => m.id === b.modalityId) || !units.some((u) => u.id === b.unitId)) return missing();
-      return { kind: "MODALITY" as const, classId: null, modalityId: b.modalityId, unitId: b.unitId, groupLink: null, recipients: 15 };
+      return { kind: "MODALITY" as const, classId: null, modalityId: b.modalityId, unitId: b.unitId, recipients: 15 };
     }
     case "UNIT": {
       if (!b.unitId) return bad("unitId", "obrigatório");
       if (!manager || !unitOk(b.unitId)) return forbidden();
       if (!units.some((u) => u.id === b.unitId)) return missing();
-      return { kind: "UNIT" as const, classId: null, modalityId: null, unitId: b.unitId, groupLink: null, recipients: 25 };
+      return { kind: "UNIT" as const, classId: null, modalityId: null, unitId: b.unitId, recipients: 25 };
     }
     case "ORGANIZATION":
-      return role === "COORDINATOR" ? { kind: "ORGANIZATION" as const, classId: null, modalityId: null, unitId: null, groupLink: null, recipients: 40 } : forbidden();
+      return role === "COORDINATOR" ? { kind: "ORGANIZATION" as const, classId: null, modalityId: null, unitId: null, recipients: 40 } : forbidden();
     default:
       return bad("targetKind", "destino inválido");
   }
@@ -3448,8 +3442,8 @@ export const routes: Route[] = [
       const lessons = chosen.flatMap((unit) => [
         ...mockClasses
           .filter((k) => k.status === "ACTIVE" && k.unitId === unit.id)
-          .flatMap((c) => c.schedule.filter(([d]) => d === weekday).map(([wd, from, to]) => ({ lesson: applyEdit(mockLesson(c, unit, today, wd, from, to, today)), hasGroup: !!c.groupLink }))),
-        ...mockAdhoc.filter((a) => a.unitId === unit.id && a.date === today).map((a) => ({ lesson: applyEdit(adhocLesson(a, today)), hasGroup: false })),
+          .flatMap((c) => c.schedule.filter(([d]) => d === weekday).map(([wd, from, to]) => ({ lesson: applyEdit(mockLesson(c, unit, today, wd, from, to, today)) }))),
+        ...mockAdhoc.filter((a) => a.unitId === unit.id && a.date === today).map((a) => ({ lesson: applyEdit(adhocLesson(a, today)) })),
       ]);
       return HttpResponse.json({
         activeStudents: chosen.length ? 96 : 0,
@@ -3459,9 +3453,9 @@ export const routes: Route[] = [
         units: chosen.map(({ id, name }) => ({ id, name })),
         lessonsToday: lessons
           .sort((a, b) => a.lesson.startsAt.localeCompare(b.lesson.startsAt))
-          .map(({ lesson: l, hasGroup }) => ({
+          .map(({ lesson: l }) => ({
             id: l.id, date: l.date, startsAt: l.startsAt, endsAt: l.endsAt, cancelled: l.status === "CANCELLED", class: l.class, title: l.title,
-            unit: l.unit, modality: l.modality, teacher: l.teacher, activeStudents: l.activeStudents, hasGroup,
+            unit: l.unit, modality: l.modality, teacher: l.teacher, activeStudents: l.activeStudents,
           })),
       });
     },
@@ -3577,7 +3571,6 @@ export const routes: Route[] = [
         longitude: b.longitude ?? (b.postalCode && b.postalCode !== current.postalCode ? -46.6333 : null),
         phone: b.phone || null,
         email: b.email || null,
-        whatsapp: b.whatsapp || null,
         cnpj: b.cnpj ? String(b.cnpj).replace(/\D/g, "") : null,
         legalName,
         about,
@@ -4280,7 +4273,7 @@ export const routes: Route[] = [
       const badCancel = reasonCheck("CANCEL_LESSON", b.reason, b.reasonText);
       if (badCancel) return classBad(badCancel.field, badCancel.message);
       const text = reasonStored(b.reason, b.reasonText).reasonText;
-      if ((b.channels ?? []).some((c) => c !== "EMAIL" && c !== "WHATSAPP")) return classBad("channels", "use EMAIL ou WHATSAPP");
+      if ((b.channels ?? []).some((c) => c !== "EMAIL")) return classBad("channels", "use EMAIL");
       lessonEdits.set(detail.id, { ...lessonEdits.get(detail.id), cancelCode: b.reason, cancelText: text });
       return HttpResponse.json((lessonView(detail.id) as { detail: object }).detail);
     },
@@ -4922,13 +4915,8 @@ export const routes: Route[] = [
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((s) => {
           const row = studentRowOf(s);
-          const own = s.phone ? { name: s.name, phone: s.phone, guardian: false } : undefined;
-          const g = s.guardians.find((x) => x.financial && x.phone) ?? s.guardians.find((x) => x.phone);
-          const allowed = role !== "TEACHER" || [...teacherUnitsOf(s.id)].some((u) => teacherKeyIn(u, "studentContacts"));
-          const contact = allowed ? (own ?? (g ? { name: g.name, phone: g.phone, guardian: true } : undefined)) : undefined;
           return {
             id: s.id, name: s.name, photoUrl: s.photoUrl, age: row.age, ageRange: row.ageRange, registeredUnit: row.registeredUnit,
-            contactName: contact?.name ?? null, contactPhone: contact?.phone ?? null, contactIsGuardian: contact?.guardian ?? false,
           };
         });
       return HttpResponse.json(list);
@@ -5897,7 +5885,7 @@ export const routes: Route[] = [
       if (denied) return denied;
       if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
       const reduced = current.account.email === REDUCED_ACCOUNT;
-      return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced, unreadAnnouncements: reduced ? 0 : bellCount(), unit: { name: "Unidade Centro", address: "Rua Fictícia, 100, Centro, Rio de Janeiro", whatsapp: "(21) 90000-0000", email: "contato@unidade.example" } });
+      return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced, unreadAnnouncements: reduced ? 0 : bellCount(), unit: { name: "Unidade Centro", address: "Rua Fictícia, 100, Centro, Rio de Janeiro", phone: "(21) 90000-0000", email: "contato@unidade.example" } });
     },
   },
   {
@@ -6238,8 +6226,8 @@ export const routes: Route[] = [
         .filter((u) => unitIds.has(u.id))
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((u) => {
-          const { phone, whatsapp, email } = infoUnit(u.id);
-          return { unitId: u.id, unit: u.name, phone, whatsapp, email, ...unitDetail(u.id).settings.portalRequests };
+          const { phone, email } = infoUnit(u.id);
+          return { unitId: u.id, unit: u.name, phone, email, ...unitDetail(u.id).settings.portalRequests };
         });
       return HttpResponse.json({ modalities, offers, units: requestUnits });
     },
@@ -6611,7 +6599,7 @@ export const routes: Route[] = [
       const modalities = manager ? [...new Map(classes.map((c) => [`${c.modalityId}:${c.unitId}`, { id: c.modalityId, name: modalityCatalog.find((m) => m.id === c.modalityId)?.name ?? "", unitId: c.unitId }])).values()] : [];
       return HttpResponse.json({
         units: manager ? reach.map((u) => ({ id: u.id, name: u.name })) : [],
-        classes: classes.map((c) => ({ id: c.id, name: c.name, unitId: c.unitId, modalityId: c.modalityId, groupLink: c.groupLink ?? null })),
+        classes: classes.map((c) => ({ id: c.id, name: c.name, unitId: c.unitId, modalityId: c.modalityId })),
         modalities,
         organization: role === "COORDINATOR",
       });
@@ -6630,9 +6618,8 @@ export const routes: Route[] = [
       const target = announcementTarget(body);
       if (target instanceof Response) return target;
       const channels = announcementChannels(body);
-      const whatsapp = !channels.includes("WHATSAPP") ? null : target.kind === "CLASS" && target.groupLink ? { mode: "GROUP", groupLink: target.groupLink } : { mode: "CONVERSATION", groupLink: null };
       const guardians = Math.floor(target.recipients / 4);
-      return HttpResponse.json({ recipients: target.recipients, students: target.recipients, adults: target.recipients - guardians, guardians, portal: target.recipients, email: Math.max(target.recipients - 2, 0), whatsapp, channels });
+      return HttpResponse.json({ recipients: target.recipients, students: target.recipients, adults: target.recipients - guardians, guardians, portal: target.recipients, email: Math.max(target.recipients - 2, 0), channels });
     },
   },
   {

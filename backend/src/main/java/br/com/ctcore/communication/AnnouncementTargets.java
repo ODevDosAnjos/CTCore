@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
 public class AnnouncementTargets {
     public record UnitOption(UUID id, String name) {}
 
-    public record ClassOption(UUID id, String name, UUID unitId, UUID modalityId, String groupLink) {}
+    public record ClassOption(UUID id, String name, UUID unitId, UUID modalityId) {}
 
     public record ModalityOption(UUID id, String name, UUID unitId) {}
 
@@ -57,10 +57,10 @@ public class AnnouncementTargets {
         return transactions.execute(() -> {
             UUID org = who.organizationId();
             if (who.role() == Role.TEACHER) {
-                List<ClassOption> classes = jdbc.sql("select c.id, c.name, c.unit_id, c.modality_id, c.group_link from training_class c "
+                List<ClassOption> classes = jdbc.sql("select c.id, c.name, c.unit_id, c.modality_id from training_class c "
                         + "where c.organization_id = :org and c.status = 'ACTIVE' and c.id in (" + TEACHER_CLASSES + ") order by lower(c.name), c.id")
                         .param("org", org).param("acc", who.accountId()).query((rs, n) -> new ClassOption(rs.getObject(1, UUID.class), rs.getString(2),
-                                rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getString(5))).list().stream()
+                                rs.getObject(3, UUID.class), rs.getObject(4, UUID.class))).list().stream()
                         .filter(c -> permissions.grant(who, Permission.ANNOUNCEMENTS, c.unitId()) != Access.NONE).toList();
                 return new Targets(List.of(), classes, List.of(), false);
             }
@@ -71,10 +71,10 @@ public class AnnouncementTargets {
             String in = all ? "" : " and %s in (:reach)";
             var units = jdbc.sql("select u.id, u.name from unit u where u.organization_id = :org and u.active" + in.formatted("u.id") + " order by lower(u.name), u.id")
                     .params(params).query((rs, n) -> new UnitOption(rs.getObject(1, UUID.class), rs.getString(2))).list();
-            var classes = jdbc.sql("select c.id, c.name, c.unit_id, c.modality_id, c.group_link from training_class c join unit u on u.organization_id = c.organization_id "
+            var classes = jdbc.sql("select c.id, c.name, c.unit_id, c.modality_id from training_class c join unit u on u.organization_id = c.organization_id "
                     + "and u.id = c.unit_id where c.organization_id = :org and c.status = 'ACTIVE' and u.active" + in.formatted("c.unit_id") + " order by lower(c.name), c.id")
                     .params(params).query((rs, n) -> new ClassOption(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
-                            rs.getObject(4, UUID.class), rs.getString(5))).list();
+                            rs.getObject(4, UUID.class))).list();
             var modalities = jdbc.sql("select m.id, m.name, um.unit_id from unit_modality um join modality m on m.id = um.modality_id join unit u "
                     + "on u.organization_id = um.organization_id and u.id = um.unit_id where um.organization_id = :org and um.offered and u.active"
                     + in.formatted("um.unit_id") + " order by lower(m.name), um.unit_id")

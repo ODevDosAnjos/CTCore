@@ -49,7 +49,6 @@ test("@critical Coordenador abre e desativa uma turma", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Jiu-Jitsu Adulto", level: 1 })).toBeVisible(); // RNF-59: ficha em tela
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Resumo", selected: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Abrir Grupo" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Desativar" })).toBeEnabled();
   await page.getByRole("button", { name: "Desativar" }).click();
   await page.getByRole("dialog", { name: "Desativar Turma" }).getByRole("button", { name: "Desativar turma" }).click();

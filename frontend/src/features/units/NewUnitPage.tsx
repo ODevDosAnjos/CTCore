@@ -32,7 +32,6 @@ type Form = {
   latitude: string;
   longitude: string;
   phone: string;
-  whatsapp: string;
   email: string;
   adminName: string;
   adminEmail: string;
@@ -45,7 +44,6 @@ const empty: Form = {
   latitude: "",
   longitude: "",
   phone: "",
-  whatsapp: "",
   email: "",
   adminName: "",
   adminEmail: "",
@@ -81,7 +79,6 @@ function body(f: Form): NewUnit {
     latitude: coordinate(f.latitude) ?? undefined,
     longitude: coordinate(f.longitude) ?? undefined,
     phone: opt(f.phone),
-    whatsapp: opt(f.whatsapp),
     email: opt(f.email),
     administrator: opt(f.adminName) ? { name: f.adminName.trim(), email: f.adminEmail.trim() } : undefined,
   };
@@ -89,7 +86,7 @@ function body(f: Form): NewUnit {
 
 const STEP_KEYS = ["unit", "contact", "modalities", "admin"] as const;
 // Campo do servidor -> etapa: contato (1) e administrador (3); o resto é da primeira etapa.
-const stepOf = (field: string) => (/^(phone|whatsapp|email)$/.test(field) ? 1 : field.startsWith("administrator") ? 3 : 0);
+const stepOf = (field: string) => (/^(phone|email)$/.test(field) ? 1 : field.startsWith("administrator") ? 3 : 0);
 
 type Modality = { id: string; name: string; active: boolean };
 type Catalog = { status: "loading" | "ready" | "error"; items: Modality[] };
@@ -137,13 +134,12 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
   const cepBad = f.postalCode.trim() !== "" && onlyDigits(f.postalCode).length !== 8;
   const coordsBad = !coordinatesOk(f);
   const phoneBad = f.phone !== "" && !isValidPhone(f.phone);
-  const whatsappBad = f.whatsapp !== "" && !isValidPhone(f.whatsapp);
   const emailBad = f.email.trim() !== "" && !EMAIL.test(f.email.trim());
   const hasName = f.adminName.trim() !== "";
   const hasMail = f.adminEmail.trim() !== "";
   const inviteIncomplete = hasName !== hasMail;
   const inviteMailBad = hasMail && !EMAIL.test(f.adminEmail.trim());
-  const valid = [!nameError && !cepBad && !coordsBad, !phoneBad && !whatsappBad && !emailBad, true, !inviteIncomplete && !inviteMailBad];
+  const valid = [!nameError && !cepBad && !coordsBad, !phoneBad && !emailBad, true, !inviteIncomplete && !inviteMailBad];
   const last = step === STEP_KEYS.length - 1;
 
   async function finish() {
@@ -213,7 +209,6 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
     </div>,
     <div key="contact" className="grid gap-3 sm:grid-cols-2">
       <PhoneField label={t("units.new.phone")} initial={f.phone} onChange={set("phone")} />
-      <PhoneField label={t("units.new.whatsapp")} initial={f.whatsapp} onChange={set("whatsapp")} />
       <div className="sm:col-span-2">
         <Text label={t("units.new.email")} value={f.email} onChange={set("email")} type="email" autoComplete="off" error={emailBad ? t("units.new.emailInvalid") : undefined} />
       </div>

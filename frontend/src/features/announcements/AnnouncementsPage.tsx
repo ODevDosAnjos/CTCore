@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
@@ -86,8 +86,6 @@ function Content() {
   const limit = daily?.unit.limit ?? DEFAULT_LIMIT;
   const used = daily?.unit.used ?? 0;
   const full = used >= limit;
-  // Confirmação vinda de /comunicados/novo (RF-COM-02): o estado da navegação traz o resultado e o link do grupo, se o WhatsApp foi escolhido.
-  const sent = (useLocation().state as { sent?: { groupLink?: string | null } } | null)?.sent;
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   const columns: Column<AnnouncementItem>[] = [
@@ -139,13 +137,6 @@ function Content() {
     <div className="flex flex-col gap-4">
       <PageHeader title={t("announcements.title")} subtitle={subtitle} />
       {full && unitName && <Banner tone="warn">{t("announcements.limitBanner", { unit: unitName, limit })}</Banner>}
-      {sent?.groupLink && (
-        <p className="flex flex-wrap items-center gap-3 rounded-md border p-3">
-          <a className="underline" href={sent.groupLink} target="_blank" rel="noopener noreferrer">
-            {t("announcements.openGroup")}
-          </a>
-        </p>
-      )}
       <ListPage
         cacheKey="announcements"
         primaryAction={newButton}

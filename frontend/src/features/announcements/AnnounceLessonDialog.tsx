@@ -31,24 +31,13 @@ import {
 /** O que a aula pede: destino fixo (turma ou unidade) e os dados que preenchem o modelo. */
 export interface LessonNotice {
   target:
-    | { kind: "CLASS"; classId: string; name: string; hasGroup: boolean }
+    | { kind: "CLASS"; classId: string; name: string }
     | { kind: "UNIT"; unitId: string; name: string };
   /** AAAA-MM-DD e HH:MM da aula. */
   date: string;
   time: string;
   cancelled: boolean;
   type: AnnouncementType;
-}
-
-// Só http e https viram link (como a página cheia).
-function safeLink(link: string | null | undefined) {
-  if (!link) return null;
-  try {
-    const u = new URL(link);
-    return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
-  } catch {
-    return null;
-  }
 }
 
 // RF-COM-02 em janela, aberta a partir da aula (A3, D6). O servidor reconfere destino, limite diário e permissão; a página /comunicados/novo segue para os outros usos.
@@ -176,7 +165,6 @@ function Form({
   const body = edits.body ?? base.body;
   const [pendingType, setPendingType] = useState<AnnouncementType>();
   const [email, setEmail] = useState(false);
-  const [whatsapp, setWhatsapp] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [sendAt, setSendAt] = useState("");
   const maxSendAt = `${notice.date}T${notice.time}`;
@@ -191,7 +179,6 @@ function Form({
   const channels: AnnouncementChannel[] = [
     "PORTAL",
     ...(email ? (["EMAIL"] as const) : []),
-    ...(whatsapp ? (["WHATSAPP"] as const) : []),
   ];
   const channelsKey = channels.join(",");
   const targetPart =
@@ -250,17 +237,9 @@ function Form({
     };
     try {
       const created = await createAnnouncement(draft);
-      const group =
-        typeof preview === "object" &&
-        whatsapp &&
-        preview.whatsapp?.mode === "GROUP"
-          ? safeLink(preview.whatsapp.groupLink)
-          : null;
       onClose();
       toast.success(t(created.status === "SENT" ? "announcements.sentNotice" : "announcements.scheduledNotice"));
-      navigate("/operacao/comunicados", {
-        state: { sent: { groupLink: group } },
-      });
+      navigate("/operacao/comunicados");
     } catch (err) {
       const fields: Record<string, string> = {};
       let top = "";
@@ -484,13 +463,6 @@ function Form({
                 checked={email}
                 onChange={(e) => setEmail(e.target.checked)}
               />
-              {target.kind === "CLASS" && target.hasGroup && (
-                <Checkbox
-                  label={t("announcements.lesson.whatsapp")}
-                  checked={whatsapp}
-                  onChange={(e) => setWhatsapp(e.target.checked)}
-                />
-              )}
             </div>
             {errors.channels && (
               <p className="text-xs text-danger-foreground">

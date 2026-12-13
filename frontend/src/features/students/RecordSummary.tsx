@@ -4,7 +4,6 @@ import { formatPhone } from "@/components/fields/masks";
 import { RecordField, RecordFields, RecordSection } from "@/components/record/RecordSection";
 import { StatusBadge } from "@/components/ui/badge";
 import { ModalityDot } from "@/components/ui/modality-dot";
-import { WhatsAppButton } from "@/components/whatsapp";
 import type { ChargeList } from "@/features/charges/types";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { isOverdue } from "./StudentFinancialTab";
@@ -88,9 +87,6 @@ export function RecordSummary({
             <Line label={t(`${k}email`)} value={record.contact.email} />
           </RecordFields>
           {record.contact.emailProblem && <p className="mt-1 text-sm text-danger-foreground">{t(`${k}emailProblem`)}</p>}
-          <div className="mt-3">
-            <WhatsAppButton phone={record.contact.phone ?? undefined} variant="whatsapp" />
-          </div>
         </RecordSection>
       )}
       <RecordSection title={t(`${k}personalData`)}>

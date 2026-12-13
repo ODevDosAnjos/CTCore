@@ -81,9 +81,9 @@ describe("painel da turma x OpenAPI (RF-TUR-02, CA10)", () => {
     const schema = openapi.components.schemas.ClassDetail;
     const required = [...openapi.components.schemas.ClassRow.required, ...schema.allOf[1].required].sort();
     expect(Object.keys(data).sort()).toEqual(required);
-    expect(data).toMatchObject({ name: "Jiu-Jitsu Adulto", groupLink: "https://chat.example.com/jiu-jitsu-adulto", nextClass: expect.objectContaining({ teacher: expect.objectContaining({ name: expect.any(String) }) }), students: [], lastChange: { at: "2026-09-20T13:05:00Z", by: "Carla Mendes" } });
+    expect(data).toMatchObject({ name: "Jiu-Jitsu Adulto", nextClass: expect.objectContaining({ teacher: expect.objectContaining({ name: expect.any(String) }) }), students: [], lastChange: { at: "2026-09-20T13:05:00Z", by: "Carla Mendes" } });
     expect(data.deactivation).toEqual({ allowed: true, blockingStudents: 0, blockingList: [] });
-    expect((await (await detail(JUDO)).json()).groupLink).toBeNull();
+    expect(await (await detail(JUDO)).json()).not.toHaveProperty("groupLink");
     expect((await detail("00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
   });
 
@@ -159,16 +159,16 @@ describe("janela de turma x OpenAPI (RF-TUR-03, CA14)", () => {
     await login("ana@exemplo.com");
     const options = await (await fetch("/api/v1/classes/options")).json();
     const modalityId = options.units[0].modalities.find((m: { name: string }) => m.name === "Judô").id;
-    const created = await send("POST", "/classes", ok({ modalityId, capacity: 10, groupLink: "https://x.example.com/g" }));
+    const created = await send("POST", "/classes", ok({ modalityId, capacity: 10 }));
     expect(created.status).toBe(201);
-    expect(await created.json()).toMatchObject({ name: "Judô · Sex 20h", variation: null, status: "ACTIVE", capacity: 10, groupLink: "https://x.example.com/g" });
+    expect(await created.json()).toMatchObject({ name: "Judô · Sex 20h", variation: null, status: "ACTIVE", capacity: 10 });
     expect(names(await (await list()).json())).toContain("Judô · Sex 20h");
     expect((await send("POST", "/classes", ok({ modalityId, variation: "GI", capacity: 30 }))).status).toBe(201);
     expect(openapi.components.schemas.ClassInput.properties.capacity.maximum).toBe(30);
     const dup = await send("POST", "/classes", ok({ modalityId, name: "ignorado", schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "22:00" }] }));
     expect(dup.status).toBe(409);
     expect((await dup.json()).fields ?? []).toEqual([]);
-    for (const [over, field] of [[{ variation: "KIDS" }, "variation"], [{ capacity: undefined }, "capacity"], [{ schedule: [] }, "schedule"], [{ capacity: 0 }, "capacity"], [{ capacity: 31 }, "capacity"], [{ groupLink: "javascript:x" }, "groupLink"], [{ headTeacherId: undefined }, "headTeacherId"], [{ headTeacherId: "00000000-0000-0000-0000-000000000503" }, "headTeacherId"]] as const) {
+    for (const [over, field] of [[{ variation: "KIDS" }, "variation"], [{ capacity: undefined }, "capacity"], [{ schedule: [] }, "schedule"], [{ capacity: 0 }, "capacity"], [{ capacity: 31 }, "capacity"], [{ headTeacherId: undefined }, "headTeacherId"], [{ headTeacherId: "00000000-0000-0000-0000-000000000503" }, "headTeacherId"]] as const) {
       const bad = await send("POST", "/classes", ok({ modalityId, variation: "WOMEN", ...over }));
       expect(bad.status).toBe(400);
       expect((await bad.json()).fields[0].field).toBe(field);

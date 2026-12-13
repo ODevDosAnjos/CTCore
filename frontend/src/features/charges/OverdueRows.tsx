@@ -4,8 +4,6 @@ import { RowCard } from "@/components/query/RowCard";
 import { Avatar, Person } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { RowMenu, type RowAction } from "@/components/query/RowMenu";
-import { whatsappHref } from "@/components/whatsapp/WhatsAppButton";
-import { useWhatsAppEnabled } from "@/components/whatsapp/WhatsAppContext";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { ChargeActionDialogs, type ChargeDialog } from "./ChargeRowMenu";
 import type { ChargeRow, OverdueCharge } from "./types";
@@ -60,37 +58,25 @@ export function BlockCell({ row }: { row: OverdueCharge }) {
   return <span className="whitespace-nowrap">{t("charges.overdue.in", { count: days })}</span>;
 }
 
-// RN-COM-03: a mensagem é montada aqui e a pessoa envia.
-export function useReminderMessage() {
-  const { t } = useTranslation();
-  return (row: OverdueCharge) =>
-    t("charges.overdue.whatsappMessage", { payer: row.payer.name, student: row.student.name, amount: formatCurrency(row.amountCents), due: formatDate(row.dueOn), unit: row.unit.name });
-}
-
 // A cobrança em atraso como linha da lista, para as janelas de Registrar e Renegociar (RN-COB-09: uma cobrança por vez).
 const asRow = (r: OverdueCharge): ChargeRow => ({
   id: r.id, student: r.student, unit: r.unit, type: r.type, modality: r.modality, referenceMonth: r.referenceMonth, description: r.description, amountCents: r.amountCents,
   dueOn: r.dueOn, status: "OVERDUE", payment: null, daysLate: r.daysLate,
 });
 
-// Ações da linha (R7): "Renegociar" na cobrança já bloqueada, "Registrar" nas demais, e o lembrete por WhatsApp (some sem telefone válido ou com o
-// WhatsApp desligado); com mais de uma ficam no "⋯". Ao concluir a lista recarrega.
+// Ações da linha (R7): "Renegociar" na cobrança já bloqueada, "Registrar" nas demais. Ao concluir a lista recarrega.
 export function RowActions({ row, onDone }: { row: OverdueCharge; onDone: () => void }) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<ChargeDialog>();
-  const message = useReminderMessage();
-  const whatsapp = useWhatsAppEnabled();
-  const link = whatsapp ? whatsappHref({ phone: row.payer.phone ?? undefined, message: message(row) }) : null;
   const blocked = row.daysToBlock === 0;
   const key = blocked ? "renegotiate" : "register";
   const actions: RowAction[] = [
     { key, label: t(`charges.overdue.actions.${key}`), onSelect: () => setDialog(blocked ? "renegotiate" : "pay") },
-    ...(link ? [{ key: "remind", label: t("charges.overdue.actions.remind"), onSelect: () => void window.open(link, "_blank", "noopener,noreferrer") }] : []),
   ];
   return (
     <>
       <RowMenu label={t("charges.overdue.actions.menuFor", { student: row.student.name })} actions={actions} />
-      {/* Os eventos da janela sobem pela árvore do React até a linha (que escolhe a mensagem): este invólucro os segura. */}
+      {/* Os eventos da janela sobem pela árvore do React até a linha: este invólucro os segura. */}
       <div hidden onClick={(e) => e.stopPropagation()}>
         <ChargeActionDialogs row={asRow(row)} dialog={dialog} onClose={() => setDialog(undefined)} onDone={onDone} />
       </div>

@@ -34,11 +34,11 @@ export interface AnnouncementList {
 }
 
 // Espelham AnnouncementTargets, AnnouncementDraft, AnnouncementPreview, AnnouncementCreated e AnnouncementImage (RF-COM-02).
-export type AnnouncementChannel = "PORTAL" | "EMAIL" | "WHATSAPP";
+export type AnnouncementChannel = "PORTAL" | "EMAIL";
 
 export interface AnnouncementTargets {
   units: { id: string; name: string }[];
-  classes: { id: string; name: string; unitId: string; modalityId: string; groupLink: string | null }[];
+  classes: { id: string; name: string; unitId: string; modalityId: string }[];
   modalities: { id: string; name: string; unitId: string }[];
   organization: boolean;
 }
@@ -68,7 +68,6 @@ export interface AnnouncementPreview {
   guardians: number;
   portal: number;
   email: number;
-  whatsapp: { mode: "GROUP" | "CONVERSATION"; groupLink: string | null } | null;
   channels: AnnouncementChannel[];
 }
 

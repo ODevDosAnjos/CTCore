@@ -172,7 +172,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(await within(await ficha()).findByText("Aluno não encontrado.")).toBeInTheDocument();
   });
 
-  it("CA10: cabeçalho com iniciais, nome, idade, selos em texto e WhatsApp; Resumo com contato, responsáveis e emergência", async () => {
+  it("CA10: cabeçalho com iniciais, nome, idade, selos em texto; Resumo com contato, responsáveis e emergência", async () => {
     setup("/alunos/s1");
     const dialog = await ficha();
     expect(await within(dialog).findByText("AS")).toBeInTheDocument();
@@ -182,11 +182,10 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).getByText("Marta Souza")).toBeInTheDocument();
     expect(within(dialog).getByText("Rua Um, 1 · Centro · Rio/RJ")).toBeInTheDocument();
     expect(within(dialog).getAllByRole("tab")).toHaveLength(6);
-    const link = within(dialog).queryByRole("link", { name: /WhatsApp/ });
-    if (link) expect(link).toHaveAttribute("href", expect.stringContaining("wa.me/5521912345678"));
+    expect(within(dialog).queryByRole("link", { name: /WhatsApp/ })).toBeNull();
   });
 
-  it("CA10: sem telefone o botão WhatsApp some e o contato não aparece sem a seção", async () => {
+  it("CA10: sem telefone o contato não aparece sem a seção", async () => {
     setup("/alunos/s1");
     record = baseRecord({ contact: undefined, emergency: undefined, seals: undefined, birthDate: undefined });
     const dialog = await ficha();
@@ -259,7 +258,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).queryByText("Próximo Vencimento")).toBeNull();
   });
 
-  it("893 CA2, CA8: só Editar dados fica visível; o ⋯ traz Nova cobrança avulsa e Adicionar modalidade; o WhatsApp está no cartão Contato", async () => {
+  it("893 CA2, CA8: só Editar dados fica visível; o ⋯ traz Nova cobrança avulsa e Adicionar modalidade; não há WhatsApp no cartão Contato", async () => {
     const user = userEvent.setup();
     setup("/alunos/s1");
     const page = await ficha();
@@ -269,7 +268,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(head).queryByRole("button", { name: /^Cobrar$/i })).toBeNull();
     expect(within(head).queryByRole("link", { name: /WhatsApp/ })).toBeNull();
     const contact = within(page).getByRole("heading", { level: 2, name: "Contato" }).closest("section") as HTMLElement;
-    expect(within(contact).getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", expect.stringContaining("wa.me/5521912345678"));
+    expect(within(contact).queryByRole("link", { name: /WhatsApp/ })).toBeNull();
     await user.click(within(head).getByRole("button", { name: /^Ações de Ana Souza$/i }));
     expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Nova Cobrança Avulsa", "Adicionar Modalidade"]);
     await user.click(screen.getByRole("menuitem", { name: /^Adicionar Modalidade$/i }));

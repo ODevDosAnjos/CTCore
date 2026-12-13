@@ -46,9 +46,8 @@ export function useClassFilterOptions() {
   return useMemo(() => ({ modalities: m?.filter((x) => x.active) ?? NO_CHOICES, teachers: t?.items ?? NO_CHOICES, ageRanges: a?.items ?? NO_CHOICES }), [m, t, a]);
 }
 
-// Espelha ClassDetail do OpenAPI (RF-TUR-02): a linha da lista mais link do grupo, próxima aula, alunos e a regra de desativação.
+// Espelha ClassDetail do OpenAPI (RF-TUR-02): a linha da lista mais próxima aula, alunos e a regra de desativação.
 export interface ClassDetail extends TrainingClass {
-  groupLink: string | null;
   nextClass: { date: string; startsAt: string; endsAt: string; teacher: Choice } | null;
   students: { id: string; name: string; primary: boolean; belt: string | null; beltColor: string | null; beltSecondaryColor: string | null; degree: number }[];
   deactivation: { allowed: boolean; blockingStudents: number; blockingList: { id: string; name: string; modality: string }[] };
@@ -80,7 +79,6 @@ export interface ClassInput {
   capacity: number;
   headTeacherId: string;
   assistantIds: string[];
-  groupLink: string | null;
   notifyClass?: boolean;
 }
 export interface ClassOptions {

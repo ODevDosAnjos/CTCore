@@ -60,7 +60,7 @@ describe("CancelLessonDialog", () => {
     expect(within(dialog).queryByText(/aula experimental marcada/)).toBeNull();
   });
 
-  it("CA3: Portal fixo, E-mail e WhatsApp (só com grupo) vão em channels; sem Push (RNF-57); nota de RN-AGE-05; sem 'chega em breve'", async () => {
+  it("CA3: Portal fixo, E-mail vai em channels; sem Push (RNF-57); nota de RN-AGE-05; sem 'chega em breve'", async () => {
     const user = userEvent.setup();
     const { dialog } = open();
     expect(within(dialog).getByRole("checkbox", { name: "Portal" })).toBeDisabled();
@@ -69,14 +69,13 @@ describe("CancelLessonDialog", () => {
     expect(within(dialog).queryByText(/chega em breve/)).toBeNull();
     await pickReason(user, within(dialog), "HOLIDAY");
     await user.click(within(dialog).getByRole("checkbox", { name: "E-mail" }));
-    await user.click(within(dialog).getByRole("checkbox", { name: "WhatsApp" }));
     await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
-    await vi.waitFor(() => expect(sent).toEqual([{ reason: "HOLIDAY", channels: ["EMAIL", "WHATSAPP"] }]));
+    await vi.waitFor(() => expect(sent).toEqual([{ reason: "HOLIDAY", channels: ["EMAIL"] }]));
   });
 
-  it("CA3: sem grupo não há WhatsApp", () => {
-    const { dialog } = open(lessonFixture({ groupLink: null }));
-    expect(within(dialog).queryByRole("checkbox", { name: "WhatsApp" })).toBeNull();
+  it("CA4: não há canal WhatsApp na janela (RNF-42)", () => {
+    const { dialog } = open();
+    expect(within(dialog).queryByRole("checkbox", { name: /WhatsApp/ })).toBeNull();
   });
 
   it("CA1: 409 aparece na janela e ela fica aberta; Voltar fecha", async () => {

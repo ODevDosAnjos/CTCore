@@ -56,7 +56,7 @@ class AgendaLessonCancelIT extends AgendaBase {
         int day = 3;
         for (String reason : List.of("TEACHER_UNAVAILABLE", "HOLIDAY", "ACADEMY_EVENT")) {
             UUID l = lesson(t, c, ana, TODAY.plusDays(day++), "19:00", "20:00", false, false);
-            var r = post(l, body(reason, "ignorado", List.of("EMAIL", "WHATSAPP")), coord);
+            var r = post(l, body(reason, "ignorado", List.of("EMAIL")), coord);
             assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
             JsonNode d = json.readTree(r.getContentAsString());
             assertThat(d.get("status").asText()).isEqualTo("CANCELLED");
@@ -70,7 +70,7 @@ class AgendaLessonCancelIT extends AgendaBase {
         assertThat(json.readTree(r.getContentAsString()).get("cancelReason").asText()).isEqualTo("Chuva forte");
         String audit = adminJdbc().queryForObject("select after_data::text from audit_log where action = 'lesson.cancelled' and entity_id = ?",
                 String.class, other.toString());
-        assertThat(audit).contains("PORTAL", "EMAIL", "OTHER").doesNotContain("WHATSAPP");
+        assertThat(audit).contains("PORTAL", "EMAIL", "OTHER");
         assertThat(adminJdbc().queryForObject("select reason_code from audit_log where action = 'lesson.cancelled' and entity_id = ?", String.class,
                 other.toString())).isEqualTo("OTHER");
 
@@ -91,6 +91,7 @@ class AgendaLessonCancelIT extends AgendaBase {
         assertThat(field(post(l, body("OTHER", "x".repeat(201), null), coord))).isEqualTo("reasonText");
         assertThat(field(post(l, body("XYZ", null, null), coord))).isEqualTo("reason");
         assertThat(field(post(l, body("HOLIDAY", null, List.of("SMS")), coord))).isEqualTo("channels");
+        assertThat(field(post(l, body("HOLIDAY", null, List.of("WHATSAPP")), coord))).isEqualTo("channels"); // CA4 (#898)
         Map<String, Object> badTrial = body("HOLIDAY", null, null);
         badTrial.put("trialDecision", "NOPE");
         assertThat(field(post(l, badTrial, coord))).isEqualTo("trialDecision");

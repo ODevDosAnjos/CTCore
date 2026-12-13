@@ -30,7 +30,6 @@ import { Avatar, Person } from "@/components/ui/avatar";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { BlockedNotice } from "@/components/ui/blocked-notice";
 import { Skeleton } from "@/components/ui/skeleton";
-import { WhatsAppButton } from "@/components/whatsapp/WhatsAppButton";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 import { ToastProvider, useToast } from "@/components/ui/toast";
@@ -63,7 +62,7 @@ import { RecordPage } from "@/components/record/RecordPage";
 import { RecordField, RecordFields, RecordSection } from "@/components/record/RecordSection";
 
 // Vitrine só de desenvolvimento (D5): textos de exemplo fixos; a rota só existe sob import.meta.env.DEV.
-const VARIANTS = ["primary", "secondary", "ghost", "danger", "dangerSolid", "accent", "whatsapp"] as const;
+const VARIANTS = ["primary", "secondary", "ghost", "danger", "dangerSolid", "accent"] as const;
 const SIZES = ["sm", "md", "lg"] as const;
 const STATUSES = ["ACTIVE", "DUE_SOON", "OVERDUE", "IN_REVIEW", "PENDING", "BIRTHDAY_TODAY"];
 const ROWS = [
@@ -169,7 +168,7 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
           <GraduationBelt name="Preta" color="#111111" secondaryColor="#c00000" degree={2} label="Faixa preta · 2 graus" />
           <Person name="Bruno Lima" secondary="Faixa azul" />
           <PersonAvatar name="Diego Alves" size="lg" />
-          <PersonRow name="Carla Dias" secondary="12 anos · Centro" badges={<span className="rounded-md border px-2 py-0.5 text-sm">Novo</span>} action={<WhatsAppButton phone="11999990000" />} />
+          <PersonRow name="Carla Dias" secondary="12 anos · Centro" badges={<span className="rounded-md border px-2 py-0.5 text-sm">Novo</span>} />
         </div>
         <Skeleton className="mt-3 h-4 w-48" />
         <BlockedNotice className="mt-3" title="Não dá para desmarcar" lines={["Cobrança em aberto", "Turma ativa"]} />
@@ -343,7 +342,6 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <WhatsAppButton phone="21999990000" variant="whatsapp" />
             <Button variant="secondary">Cobrar</Button>
           </div>
           <Tabs
@@ -466,7 +464,6 @@ function FichaDemo({ theme }: { theme: string }) {
                   <RecordField label="Celular">(11) 98888-7777</RecordField>
                   <RecordField label="E-mail">ana@exemplo.test</RecordField>
                 </RecordFields>
-                <WhatsAppButton phone="11988887777" />
               </RecordSection>
               <RecordSection title={`Sobre (${theme})`}>
                 <p className="text-sm">Professora de Jiu-Jitsu desde 2012.</p>

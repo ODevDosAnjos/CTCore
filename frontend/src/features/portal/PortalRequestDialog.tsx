@@ -105,7 +105,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
           <p>{t(`${k}off.text`, { unit: off.unit })}</p>
         </Banner>
         <div className="flex flex-col gap-3">
-          <UnitContact unit={{ name: off.unit, phone: off.phone, whatsapp: off.whatsapp, email: off.email }} />
+          <UnitContact unit={{ name: off.unit, phone: off.phone, email: off.email }} />
         </div>
       </>
     );

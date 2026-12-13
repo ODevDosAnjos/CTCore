@@ -47,7 +47,8 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect(all.organization).toBe(true);
     expect(all.units.map((u: { id: string }) => u.id)).toEqual([UNIT]);
     expect(all.classes.map((c: { id: string }) => c.id)).toEqual([CLASS, OTHER_CLASS]);
-    expect(all.classes[0]).toMatchObject({ unitId: UNIT, groupLink: "https://chat.example.com/jiu-jitsu-adulto" });
+    expect(all.classes[0]).toMatchObject({ unitId: UNIT });
+    expect(all.classes[0]).not.toHaveProperty("groupLink");
     expect(all.modalities.length).toBe(2);
     await login("varios@exemplo.com", ADMIN_LINK);
     const admin = await (await get("/announcements/targets")).json();
@@ -59,14 +60,13 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect(teacher.classes.map((c: { id: string }) => c.id)).toEqual([CLASS]);
   });
 
-  it("prévia: conta pessoas e canais, WhatsApp em grupo ou conversa, PUSH 400, outro destino 404 e turma desativada 400", async () => {
+  it("prévia: conta pessoas e canais, PUSH e WhatsApp 400, outro destino 404 e turma desativada 400", async () => {
     await login("ana@exemplo.com");
-    expect(await (await post("/announcements/preview", { targetKind: "CLASS", classId: CLASS, channels: ["EMAIL", "WHATSAPP"] })).json()).toEqual({
-      recipients: 8, students: 8, adults: 6, guardians: 2, portal: 8, email: 6, whatsapp: { mode: "GROUP", groupLink: "https://chat.example.com/jiu-jitsu-adulto" }, channels: ["PORTAL", "EMAIL", "WHATSAPP"],
+    expect(await (await post("/announcements/preview", { targetKind: "CLASS", classId: CLASS, channels: ["EMAIL"] })).json()).toEqual({
+      recipients: 8, students: 8, adults: 6, guardians: 2, portal: 8, email: 6, channels: ["PORTAL", "EMAIL"],
     });
-    const noLink = await (await post("/announcements/preview", { targetKind: "CLASS", classId: OTHER_CLASS, channels: ["WHATSAPP"] })).json();
-    expect(noLink.whatsapp).toEqual({ mode: "CONVERSATION", groupLink: null });
-    expect((await (await post("/announcements/preview", { targetKind: "UNIT", unitId: UNIT, channels: [] })).json()).whatsapp).toBeNull();
+    const wa = await post("/announcements/preview", { targetKind: "CLASS", classId: OTHER_CLASS, channels: ["WHATSAPP"] });
+    expect([wa.status, await fieldOf(wa)]).toEqual([400, "channels"]);
     expect((await (await post("/announcements/preview", { targetKind: "ORGANIZATION" })).json()).recipients).toBe(40);
     const push = await post("/announcements/preview", { targetKind: "UNIT", unitId: UNIT, channels: ["PUSH"] });
     expect([push.status, await fieldOf(push)]).toEqual([400, "channels"]);

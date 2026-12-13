@@ -1,6 +1,6 @@
 import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useState } from "react";
-import { Link2, Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { NumberField } from "@/components/fields/fields";
@@ -22,11 +22,11 @@ import { classNameText, holidaysOn, VARIATIONS } from "./classText";
 import { hrefOf } from "@/routes";
 import { createClass, updateClass, useClass, useClassOptions, type ClassDetail, type ClassInput, type ClassOptions } from "./useClasses";
 
-type FieldName = "unit" | "variation" | "modality" | "ageRange" | "schedule" | "capacity" | "head" | "assistants" | "link" | "form";
+type FieldName = "unit" | "variation" | "modality" | "ageRange" | "schedule" | "capacity" | "head" | "assistants" | "form";
 type Errors = Partial<Record<FieldName, string>>;
 type Row = { key: number; weekday: number; from: string; to: string };
 // Campo do servidor -> campo da tela.
-const FIELD: Record<string, FieldName> = { unitId: "unit", variation: "variation", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", capacity: "capacity", headTeacherId: "head", assistantIds: "assistants", groupLink: "link" };
+const FIELD: Record<string, FieldName> = { unitId: "unit", variation: "variation", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", capacity: "capacity", headTeacherId: "head", assistantIds: "assistants" };
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 const FORM_ID = "class-form";
 
@@ -113,7 +113,6 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   const [headId, setHeadId] = useState(headGone ? "" : (klass?.head.id ?? ""));
   const [assistants, setAssistants] = useState(() => (klass?.assistants ?? []).map((a) => a.id).filter((id) => teachers.some((x) => x.id === id)));
   const [query, setQuery] = useState("");
-  const [link, setLink] = useState(klass?.groupLink ?? "");
   const [notify, setNotify] = useState(true);
   const [serverErrors, setErrors] = useState<Errors>(
     headGone && klass
@@ -184,7 +183,6 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
     else if (schedule.some((s) => !s.startsAt || !s.endsAt || s.endsAt <= s.startsAt)) found.schedule = t("classes.form.scheduleOrder");
     const cap = capacity.trim();
     if (!(/^\d+$/.test(cap) && Number(cap) >= 1 && Number(cap) <= LIMITS.capacity.max)) found.capacity = t("classes.form.capacityInvalid");
-    if (link.trim() && !/^https?:\/\/\S+$/.test(link.trim())) found.link = t("classes.form.linkInvalid");
     return found;
   }
 
@@ -199,7 +197,6 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
       capacity: Number(capacity),
       headTeacherId: headId,
       assistantIds: assistants.filter((a) => a !== headId),
-      groupLink: link.trim() || null,
       ...(klass ? (changed ? { notifyClass: notify } : {}) : { unitId }),
     };
     setBusy(true);
@@ -431,16 +428,6 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
             )}
           </Field>
         </div>
-        {!compact && (
-          <Field label={t("classes.form.link")} error={errors.link} hint={t("classes.form.linkHelp")}>
-            {(c) => (
-              <div className="relative">
-                <Link2 aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input {...c} className="pl-9" value={link} onChange={(e) => setLink(e.target.value)} autoComplete="off" inputMode="url" />
-              </div>
-            )}
-          </Field>
-        )}
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>
       <FormFooter>

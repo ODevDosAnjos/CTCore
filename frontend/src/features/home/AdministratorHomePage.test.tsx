@@ -32,7 +32,6 @@ const lesson = (over: Partial<AdministratorHomeLesson>): AdministratorHomeLesson
   modality: { id: "m1", name: "Judô" },
   teacher: { id: "t1", name: "Ana Souza" },
   activeStudents: 12,
-  hasGroup: true,
   ...over,
 });
 const view = (over: Partial<AdministratorHomeData> = {}): AdministratorHomeData => ({
@@ -45,7 +44,7 @@ const view = (over: Partial<AdministratorHomeData> = {}): AdministratorHomeData 
     { id: B, name: "Tijuca" },
   ],
   lessonsToday: [
-    lesson({ id: "x1", startsAt: "08:00", cancelled: true, class: { id: "c2", name: "Judô Kids" }, unit: { id: B, name: "Tijuca" }, hasGroup: false }),
+    lesson({ id: "x1", startsAt: "08:00", cancelled: true, class: { id: "c2", name: "Judô Kids" }, unit: { id: B, name: "Tijuca" } }),
     lesson({ id: "x2", startsAt: "12:00", class: null, title: "Seminário", activeStudents: 0 }),
     lesson({ id: "x3", startsAt: "19:00" }),
   ],
@@ -92,7 +91,7 @@ function setup(
     http.get("/api/v1/announcements/templates", () =>
       HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula Cancelada", body: "Cancelada." }, GENERAL: { title: "Aviso Geral", body: "" }, EXTRA_CLASS: { title: "Aula Avulsa", body: "Aula extra." } } }),
     ),
-    http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, whatsapp: null, channels: ["PORTAL"] })),
+    http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, channels: ["PORTAL"] })),
   );
   return render(
     <ThemeProvider>

@@ -68,15 +68,15 @@ public class UnitSettings {
     }
 
     public record UnitDetail(UUID id, String name, String shortName, String postalCode, String address, String city, Double latitude,
-            Double longitude, String phone, String email, String whatsapp, String cnpj, String legalName, boolean active, String timezone, Settings settings, int version,
+            Double longitude, String phone, String email, String cnpj, String legalName, boolean active, String timezone, Settings settings, int version,
             LastChange lastChange, String about, String instagram, List<OpeningHours.Period> openingHours, Photo coverPhoto, List<Photo> photos) {
         UnitDetail with(LastChange last) {
-            return new UnitDetail(id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, whatsapp, cnpj, legalName,
+            return new UnitDetail(id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName,
                     active, timezone, settings, version, last, about, instagram, openingHours, coverPhoto, photos);
         }
 
         UnitDetail with(Photo cover, List<Photo> all) {
-            return new UnitDetail(id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, whatsapp, cnpj, legalName,
+            return new UnitDetail(id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName,
                     active, timezone, settings, version, lastChange, about, instagram, openingHours, cover, all);
         }
     }
@@ -88,7 +88,7 @@ public class UnitSettings {
     private static final String PREVIOUS = "[anterior]";
     private static final Set<String> HIDDEN = Set.of("pixKey", "cnpj");
     private static final String SELECT = """
-            select u.id, u.name, u.short_name, u.postal_code, u.address, u.city, u.latitude, u.longitude, u.phone, u.email, u.whatsapp,
+            select u.id, u.name, u.short_name, u.postal_code, u.address, u.city, u.latitude, u.longitude, u.phone, u.email,
                    u.cnpj, u.active, s.due_day, s.enrollment_fee_enabled, s.enrollment_fee_cents, %s, s.pix_key,
                    s.payment_account_reference is not null, s.reminder_before_enabled, s.teacher_permissions, s.directory_enabled,
                    s.trial_link_enabled, s.self_registration_link_enabled, u.version, s.reminders_enabled, s.reminders_hour, u.timezone, s.trial_limit, u.legal_name,
@@ -161,12 +161,12 @@ public class UnitSettings {
             UnitUpdate.Settings s = next.settings();
             jdbc.sql("""
                     update unit set name = :name, postal_code = :cep, address = :address, city = :city, latitude = :lat, longitude = :lon,
-                        phone = :phone, email = :email, whatsapp = :whatsapp, cnpj = :cnpj,
+                        phone = :phone, email = :email, cnpj = :cnpj,
                         legal_name = :legalName, about = :about, instagram = :instagram, opening_hours = cast(:hours as jsonb) where id = :id""")
                     .param("name", next.name()).param("cep", next.postalCode()).param("address", next.address()).param("city", next.city())
                     .param("lat", coordinates == null ? null : BigDecimal.valueOf(coordinates[0]))
                     .param("lon", coordinates == null ? null : BigDecimal.valueOf(coordinates[1]))
-                    .param("phone", next.phone()).param("email", next.email()).param("whatsapp", next.whatsapp()).param("cnpj", next.cnpj())
+                    .param("phone", next.phone()).param("email", next.email()).param("cnpj", next.cnpj())
                     .param("legalName", next.legalName())
                     .param("about", next.about()).param("instagram", next.instagram()).param("hours", OpeningHours.json(next.openingHours()))
                     .param("id", unitId).update();
@@ -264,11 +264,11 @@ public class UnitSettings {
 
     private static UnitDetail detail(ResultSet rs, int i) throws SQLException {
         Map<String, Long> fees = new LinkedHashMap<>();
-        int column = 17;
+        int column = 16;
         for (String key : UnitUpdate.FEE_COLUMNS.keySet()) fees.put(key, rs.getLong(column++));
-        Boolean[] teacher = (Boolean[]) rs.getArray(29).getArray();
-        PaymentAccount account = account(rs.getBoolean(27), rs.getString("payment_lost_reason"));
-        Settings settings = new Settings(rs.getInt(14), rs.getBoolean(15), rs.getLong(16), fees, rs.getString(26),
+        Boolean[] teacher = (Boolean[]) rs.getArray(28).getArray();
+        PaymentAccount account = account(rs.getBoolean(26), rs.getString("payment_lost_reason"));
+        Settings settings = new Settings(rs.getInt(13), rs.getBoolean(14), rs.getLong(15), fees, rs.getString(25),
                 account, rs.getObject("payment_status_at", OffsetDateTime.class), account == PaymentAccount.CONNECTED ? rs.getString("payment_connected_by") : null,
                 reminders(rs),
                 new TeacherPermissions(teacher[PermissionTable.teacherFlag(Permission.ANNOUNCEMENTS)],
@@ -276,15 +276,15 @@ public class UnitSettings {
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_CONTACTS)],
                         teacher[PermissionTable.teacherFlag(Permission.TRIAL_CLASSES)],
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_RECORD)]),
-                rs.getBoolean(30), rs.getBoolean(31), rs.getBoolean(32), rs.getBoolean(34), rs.getInt(35), rs.getInt(37),
+                rs.getBoolean(29), rs.getBoolean(30), rs.getBoolean(31), rs.getBoolean(33), rs.getInt(34), rs.getInt(36),
                 new PortalRequests(rs.getBoolean("portal_class_change_enabled"), rs.getBoolean("portal_new_modality_enabled"),
                         rs.getBoolean("portal_plan_change_enabled")),
                 new OnlineMethods(rs.getBoolean("online_pix_enabled"), rs.getBoolean("online_credit_card_enabled"), rs.getBoolean("online_debit_card_enabled"),
                         rs.getBoolean("online_bank_slip_enabled"), rs.getBoolean("online_automatic_debit_enabled")),
                 rs.getBoolean("pix_key_fallback_enabled"));
         return new UnitDetail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
-                number(rs.getBigDecimal(7)), number(rs.getBigDecimal(8)), rs.getString(9), rs.getString(10), rs.getString(11),
-                rs.getString(12), rs.getString(38), rs.getBoolean(13), rs.getString(36), settings, rs.getInt(33), null,
+                number(rs.getBigDecimal(7)), number(rs.getBigDecimal(8)), rs.getString(9), rs.getString(10),
+                rs.getString(11), rs.getString(37), rs.getBoolean(12), rs.getString(35), settings, rs.getInt(32), null,
                 rs.getString("unit_about"), rs.getString("unit_instagram"), OpeningHours.parse(rs.getString("unit_hours")),
                 rs.getString("unit_cover") == null ? null : Photo.of(rs.getString("unit_cover")),
                 Arrays.stream((String[]) rs.getArray("unit_photos").getArray()).map(Photo::of).toList());
@@ -333,7 +333,6 @@ public class UnitSettings {
         m.put("longitude", d.longitude());
         m.put("phone", d.phone());
         m.put("email", d.email());
-        m.put("whatsapp", d.whatsapp());
         m.put("cnpj", d.cnpj());
         m.put("legalName", d.legalName());
         m.put("about", d.about());

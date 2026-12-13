@@ -63,12 +63,12 @@ public class TrainingClasses {
     public record ClassList(List<Row> items, int page, int size, long total, Counts counts) {}
 
     public record Detail(UUID id, String name, String status, Ref unit, Ref modality, AgeRangeRef ageRange, String variation, List<Slot> schedule, Ref head,
-            List<Ref> assistants, Integer capacity, int activeStudents, boolean overCapacity, String groupLink, NextClass nextClass,
+            List<Ref> assistants, Integer capacity, int activeStudents, boolean overCapacity, NextClass nextClass,
             List<Student> students, Deactivation deactivation,
             LastChange lastChange, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean scheduleChanged) {
         Detail withScheduleChanged(boolean changed) {
             return new Detail(id, name, status, unit, modality, ageRange, variation, schedule, head, assistants, capacity, activeStudents, overCapacity,
-                    groupLink, nextClass, students, deactivation, lastChange, changed);
+                    nextClass, students, deactivation, lastChange, changed);
         }
     }
 
@@ -217,8 +217,6 @@ public class TrainingClasses {
                             : new AgeRangeRef(rs.getObject(7, UUID.class), rs.getString(8), rs.getInt(9), (Integer) rs.getObject(10)),
                     new Ref(rs.getObject(11, UUID.class), rs.getString(12)), (Integer) rs.getObject(13), rs.getString(14), rs.getString(15)))
                     .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            String groupLink = jdbc.sql("select group_link from training_class where id = :id and organization_id = :org")
-                    .param("id", id).param("org", who.organizationId()).query(String.class).optional().orElse(null);
             Map<UUID, List<Slot>> schedule = new HashMap<>();
             Map<UUID, List<Ref>> assistants = new HashMap<>();
             children(who.organizationId(), List.of(id), schedule, assistants);
@@ -226,7 +224,7 @@ public class TrainingClasses {
             int blocking = primaryStudents(id);
             LastChange last = LastChange.find(jdbc, who.organizationId(), "training_class", id, List.of("class.created", "class.updated", "class.deactivated"));
             return new Detail(h.id(), h.name(), h.status(), h.unit(), h.modality(), h.ageRange(), h.variation(), schedule.getOrDefault(id, List.of()), h.head(),
-                    assistants.getOrDefault(id, List.of()), h.capacity(), students, overCapacity(students, h.capacity()), groupLink, nextClass(id),
+                    assistants.getOrDefault(id, List.of()), h.capacity(), students, overCapacity(students, h.capacity()), nextClass(id),
                     students(id, h.modality().id()), new Deactivation(h.status().equals("ACTIVE") && blocking == 0, blocking, primaryStudentList(id, BLOCKERS)), last, null);
         });
     }

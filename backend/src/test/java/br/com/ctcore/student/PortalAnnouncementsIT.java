@@ -253,7 +253,7 @@ class PortalAnnouncementsIT extends PortalTermBase {
     }
 
     @Test
-    @DisplayName("CA8, CA6 (servidor): lista traz fixado até, resumo, modalidade, unidade e contagens sem groupLink; abrir traz authorRole (o mais alto) e groupLink só de uma turma http(s)")
+    @DisplayName("CA8, CA6 (servidor): lista traz fixado até, resumo, modalidade, unidade e contagens sem groupLink; abrir traz authorRole (o mais alto) e sem groupLink")
     void canvasFields() throws Exception {
         Tenant t = tenant();
         UUID acc = account("aluno@portal.example");
@@ -268,7 +268,6 @@ class PortalAnnouncementsIT extends PortalTermBase {
         for (Role role : new Role[] {Role.TEACHER, Role.COORDINATOR}) {
             adminJdbc().update("insert into account_link (account_id, organization_id, role, status) values (?, ?, ?, 'ACTIVE')", author(), t.orgId(), role.name());
         }
-        adminJdbc().update("update training_class set group_link = 'https://chat.example/grupo' where id = ?", jiu.klass());
         LocalDate until = LocalDate.of(2099, 10, 17);
 
         UUID klass = notice(t, "CLASS", t.unitId(), jiu.klass(), null, "2026-01-03T12:00:00Z", until, null);
@@ -297,26 +296,20 @@ class PortalAnnouncementsIT extends PortalTermBase {
         JsonNode filtered = list(t, acc, Role.STUDENT, "?filter=MODALITY&modalityId=" + judoModality);
         assertThat(filtered.get("allCount").asInt()).isEqualTo(3);
         assertThat(filtered.get("total").asInt()).isEqualTo(1);
-        assertThat(view.toString()).doesNotContain("groupLink", "chat.example");
+        assertThat(view.toString()).doesNotContain("groupLink");
 
         JsonNode detail = open(t, acc, Role.STUDENT, klass, null);
         assertThat(detail.get("authorRole").asText()).isEqualTo("COORDINATOR");
-        assertThat(detail.get("groupLink").asText()).isEqualTo("https://chat.example/grupo");
+        assertThat(detail.has("groupLink")).isFalse();
         assertThat(detail.get("timeZone").asText()).isNotBlank();
         // R5: fuso da matrícula do aluno quando o aviso não tem unidade.
         adminJdbc().update("update unit set timezone = 'Pacific/Kiritimati' where id = ?", t.unitId());
         assertThat(open(t, acc, Role.STUDENT, org, null).get("timeZone").asText()).isEqualTo("Pacific/Kiritimati");
-        assertThat(open(t, acc, Role.STUDENT, mod, null).get("groupLink").isNull()).isTrue();
-        assertThat(open(t, acc, Role.STUDENT, org, null).get("groupLink").isNull()).isTrue();
 
-        adminJdbc().update("update training_class set group_link = 'ftp://chat.example/grupo' where id = ?", jiu.klass());
-        assertThat(open(t, acc, Role.STUDENT, klass, null).get("groupLink").isNull()).isTrue();
         adminJdbc().update("delete from account_link where account_id = ?", author());
         assertThat(open(t, acc, Role.STUDENT, klass, null).get("authorRole").isNull()).isTrue();
-        adminJdbc().update("update training_class set group_link = 'https://chat.example/grupo' where id = ?", jiu.klass());
         UUID many = notice(t, "CLASSES", t.unitId(), null, null, "2026-01-04T12:00:00Z");
         adminJdbc().update("insert into announcement_class (organization_id, announcement_id, class_id) values (?, ?, ?)", t.orgId(), many, jiu.klass());
-        assertThat(open(t, acc, Role.STUDENT, many, null).get("groupLink").isNull()).isTrue();
     }
 
     @Test

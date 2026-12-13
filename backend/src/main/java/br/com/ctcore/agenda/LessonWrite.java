@@ -47,7 +47,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class LessonWrite {
     private static final Pattern TIME = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
-    private static final Set<String> CHANNELS = Set.of("EMAIL", "WHATSAPP");
+    private static final Set<String> CHANNELS = Set.of("EMAIL");
     private static final Set<String> TRIAL_DECISIONS = Set.of("REBOOK", "CANCEL_TRIALS");
 
     public record EditInput(String scope, String date, String startsAt, String endsAt, UUID teacherId, String reason, String reasonText) {}
@@ -290,7 +290,7 @@ public class LessonWrite {
         String text = why.text();
         Set<String> channels = new LinkedHashSet<>();
         for (String c : in.channels() == null ? List.<String>of() : in.channels()) {
-            if (c == null || !CHANNELS.contains(c)) throw new ApiValidationException("channels", "use EMAIL ou WHATSAPP");
+            if (c == null || !CHANNELS.contains(c)) throw new ApiValidationException("channels", "use EMAIL");
             channels.add(c);
         }
         if (in.trialDecision() != null && !TRIAL_DECISIONS.contains(in.trialDecision())) throw new ApiValidationException("trialDecision", "valor inválido");

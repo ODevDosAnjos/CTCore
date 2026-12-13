@@ -19,7 +19,6 @@ export const lessonFixture = (over: Partial<LessonDetail> = {}): LessonDetail =>
   substitute: false,
   activeStudents: 14,
   trialClasses: 0,
-  groupLink: "https://chat.whatsapp.com/abc",
   canEdit: true,
   canCancel: true,
   canViewClass: true,

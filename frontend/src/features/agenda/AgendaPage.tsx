@@ -136,7 +136,7 @@ function Content() {
             // "Avisar os alunos" abre o comunicado "Aula avulsa" para a turma de visibilidade ou, sem ela, para a unidade (RN-COM-04, issue 655).
             if (notify)
               setNotice({
-                target: created.visibilityClass ? { kind: "CLASS", classId: created.visibilityClass.id, name: created.visibilityClass.name, hasGroup: !!created.groupLink } : { kind: "UNIT", unitId: created.unit.id, name: created.unit.name },
+                target: created.visibilityClass ? { kind: "CLASS", classId: created.visibilityClass.id, name: created.visibilityClass.name } : { kind: "UNIT", unitId: created.unit.id, name: created.unit.name },
                 date: created.date,
                 time: created.startsAt,
                 cancelled: false,

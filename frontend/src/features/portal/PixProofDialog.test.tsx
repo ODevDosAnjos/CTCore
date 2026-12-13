@@ -39,7 +39,7 @@ describe("PixProofDialog (RF-COB-05)", () => {
   });
 
   it("RN-PAG-17a: sem chave e com o contato da unidade, mostra o aviso, o telefone e o e-mail (sem WhatsApp, issue 98 CA12), sem formulário de comprovante", async () => {
-    pixGet(() => HttpResponse.json({ ...instructions, pixKey: null, contact: { phone: "(21) 99999-0000", whatsapp: "(21) 97000-1200", email: "contato@centro.example" } }));
+    pixGet(() => HttpResponse.json({ ...instructions, pixKey: null, contact: { phone: "(21) 99999-0000", email: "contato@centro.example" } }));
     view();
     const dialog = within(await screen.findByRole("dialog"));
     expect(await dialog.findByText("Pagamento Online Indisponível")).toBeInTheDocument();

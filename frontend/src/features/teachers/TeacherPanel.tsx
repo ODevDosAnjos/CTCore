@@ -17,7 +17,6 @@ import { useToast } from "@/components/ui/toast";
 import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { PersonAvatar } from "@/components/ui/person-row";
-import { WhatsAppButton } from "@/components/whatsapp";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { formatDateTime } from "@/lib/format";
 import { DeactivateTeacherDialog } from "./DeactivateTeacherDialog";
@@ -116,9 +115,6 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
           <RecordField label={t("teachers.panel.phone")}>{teacher.phone ?? t("teachers.panel.none")}</RecordField>
           <RecordField label={t("teachers.panel.email")}>{teacher.email ?? t("teachers.panel.none")}</RecordField>
         </RecordFields>
-        <div className="mt-3">
-          <WhatsAppButton phone={teacher.phone ?? undefined} />
-        </div>
       </RecordSection>
       {teacher.management.units.length > 0 && (
         <RecordSection title={t("teachers.panel.management.title")}>

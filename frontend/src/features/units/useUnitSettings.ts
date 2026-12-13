@@ -68,7 +68,6 @@ export interface UnitDetail {
   longitude: number | null;
   phone: string | null;
   email: string | null;
-  whatsapp: string | null;
   cnpj: string | null;
   legalName: string | null;
   active: boolean;

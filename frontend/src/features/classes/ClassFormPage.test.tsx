@@ -39,7 +39,6 @@ const detail = (over: Partial<ClassDetail> = {}): ClassDetail => ({
   capacity: 30,
   overCapacity: false,
   status: "ACTIVE",
-  groupLink: "https://chat.example.com/grupo",
   nextClass: null,
   lastChange: { at: "2026-10-01T15:00:00Z", by: "Ana Souza" },
   students: [],
@@ -149,7 +148,6 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
           capacity: 25,
           headTeacherId: "t1",
           assistantIds: ["t2"],
-          groupLink: null,
           unitId: "u1",
         },
       },
@@ -176,17 +174,11 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(capacidade).toHaveValue("3"); // o dígito que passa de 30 não entra
     await user.clear(capacidade);
     await user.type(capacidade, "0");
-    await user.type(within(dialog).getByLabelText("Link do Grupo de WhatsApp (Opcional)"), "javascript:alert(1)");
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     expect(within(dialog).getByText("O término deve ser depois do início.")).toBeInTheDocument();
     expect(within(dialog).getByText("Informe um número de 1 a 30.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Informe um link começando com http:// ou https://.")).toBeInTheDocument();
     expect(sent).toEqual([]);
     // CA14: o erro some ao corrigir, sem novo envio
-    const link = within(dialog).getByLabelText("Link do Grupo de WhatsApp (Opcional)");
-    await user.clear(link);
-    await user.type(link, "https://chat.example.com/x");
-    expect(within(dialog).queryByText("Informe um link começando com http:// ou https://.")).toBeNull();
   });
 
   it("erro 400 aparece no campo e 409 de nome gerado aparece no aviso, com a janela aberta (issue 656 CA9)", async () => {
@@ -232,7 +224,6 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(within(dialog).getByLabelText("Capacidade")).toHaveValue("30");
     expect(within(dialog).getByLabelText("Professor Titular")).toHaveValue("t1");
     expect(within(dialog).getByRole("button", { name: "Remover João Lima" })).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Link do Grupo de WhatsApp (Opcional)")).toHaveValue("https://chat.example.com/grupo");
     expect(within(dialog).getByLabelText("Início de Segunda-feira")).toHaveValue("19:00");
     expect(within(dialog).queryByRole("checkbox", { name: "Avisar a Turma" })).toBeNull();
     expect(within(dialog).queryByText(/Você mudou os horários/)).toBeNull();
@@ -277,7 +268,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(within(dialog).getByText("Sérgio Lopes está inativo. Escolha outro titular.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Modalidade")).toHaveAttribute("readonly");
     expect(within(dialog).getByLabelText("Professores Auxiliares")).toBeInTheDocument();
-    for (const hidden of ["Faixa Etária", "Capacidade", "Link do Grupo de WhatsApp (Opcional)"]) expect(within(dialog).queryByLabelText(hidden)).toBeNull();
+    for (const hidden of ["Faixa Etária", "Capacidade"]) expect(within(dialog).queryByLabelText(hidden)).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Adicionar Horário" })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     expect(within(dialog).getByLabelText("Professor Titular")).toHaveAttribute("aria-invalid", "true");

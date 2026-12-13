@@ -7,7 +7,6 @@ export interface LessonDetail extends AgendaLesson {
   head: AgendaLesson["teacher"] | null;
   activeStudents: number;
   trialClasses: number;
-  groupLink: string | null;
   canViewClass: boolean;
   followingEdited: number;
   followingCount: number;

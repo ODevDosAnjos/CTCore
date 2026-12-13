@@ -7,7 +7,7 @@ export interface PortalShellData {
   reduced: boolean;
   unreadAnnouncements: number;
   /** Unidade do rodapé e do contato (reduzido: a de cadastro); nulo sem aluno matriculado. Opcional só para os testes que montam a moldura sem ela. */
-  unit?: { name: string; address: string | null; whatsapp: string | null; email?: string | null } | null;
+  unit?: { name: string; address: string | null; phone: string | null; email?: string | null } | null;
 }
 
 /** D5: a moldura é lida na abertura e a cada 60 s (mesmo ritmo do sino da gestão). */

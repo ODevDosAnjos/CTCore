@@ -31,17 +31,6 @@ import { createAnnouncement, fetchTargets, fetchTemplates, previewAnnouncement, 
 const FIELD_ORDER = ["type", "title", "body", "file", "channels", "pinnedUntil", "sendAt"];
 const DEFAULT_LIMIT = 20;
 
-// Só http e https viram link (como o painel da turma).
-function safeLink(link: string | null | undefined) {
-  if (!link) return null;
-  try {
-    const u = new URL(link);
-    return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
-  } catch {
-    return null;
-  }
-}
-
 function Field({ id, label, error, help, children }: { id: string; label: string; error?: string; help?: string; children: ReactNode }) {
   return (
     <div>
@@ -115,7 +104,6 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const applied = useRef({ title: start.title, body: start.body });
   const [pendingType, setPendingType] = useState<AnnouncementType>();
   const [email, setEmail] = useState(false);
-  const [whatsapp, setWhatsapp] = useState(false);
   const [pinnedUntil, setPinnedUntil] = useState("");
   const [mode, setMode] = useState<"NOW" | "SCHEDULED">("NOW");
   const [sendAt, setSendAt] = useState("");
@@ -141,9 +129,8 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const factDay = aboutDate ?? (params.get("noClassDayId") ? (params.get("startsOn") ?? undefined) : undefined);
   const maxSendAt = factDay ? `${factDay}T${aboutTime ?? "00:00"}` : undefined;
 
-  const channels: AnnouncementChannel[] = ["PORTAL", ...(email ? (["EMAIL"] as const) : []), ...(whatsapp ? (["WHATSAPP"] as const) : [])];
+  const channels: AnnouncementChannel[] = ["PORTAL", ...(email ? (["EMAIL"] as const) : [])];
   const targetPart = draftTarget(target);
-  const showWhatsapp = targetPart?.targetKind === "CLASS" || body.trim() !== "";
   const channelsKey = channels.join(",");
 
   // A prévia é da combinação destino + canais; enquanto a resposta dela não chega, "contando".
@@ -238,9 +225,8 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
     };
     try {
       const created = await createAnnouncement(draft);
-      const group = preview?.status === "ready" && whatsapp && preview.data.whatsapp?.mode === "GROUP" ? safeLink(preview.data.whatsapp.groupLink) : null;
       toast.success(t(created.status === "SENT" ? "announcements.sentNotice" : "announcements.scheduledNotice"));
-      navigate(listHref, { state: { sent: { groupLink: group } } });
+      navigate(listHref);
     } catch (err) {
       const fields: Record<string, string> = {};
       let top = "";
@@ -323,7 +309,6 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
       <legend className="mb-1 text-sm font-medium">{t("announcements.new.channels")}</legend>
       <ChannelRow checked disabled label={t("announcements.new.channelPortalShort")} hint={narrow ? undefined : t("announcements.new.channelPortalHint")} />
       <ChannelRow checked={email} onChange={setEmail} label={t("announcements.new.channelEmail")} />
-      {showWhatsapp && <ChannelRow checked={whatsapp} onChange={setWhatsapp} label={t(narrow ? "announcements.new.channelWhatsappMobile" : "announcements.new.channelWhatsapp")} hint={narrow ? undefined : t("announcements.new.channelWhatsappHint")} />}
       {errors.channels && (
         <p id="ann-channels-erro" className="text-sm text-danger-foreground">
           {errors.channels}

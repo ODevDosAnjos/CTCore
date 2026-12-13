@@ -23,12 +23,12 @@ const full: AnnouncementTargets = {
   units: [{ id: "u1", name: "Unidade Centro" }],
   modalities: [{ id: "m1", name: "Jiu-Jitsu", unitId: "u1" }],
   classes: [
-    { id: "k1", name: "Jiu-Jitsu Adulto", unitId: "u1", modalityId: "m1", groupLink: "https://chat.example.com/jj" },
-    { id: "k2", name: "Judô Infantil", unitId: "u1", modalityId: "m2", groupLink: null },
+    { id: "k1", name: "Jiu-Jitsu Adulto", unitId: "u1", modalityId: "m1" },
+    { id: "k2", name: "Judô Infantil", unitId: "u1", modalityId: "m2" },
   ],
 };
 const teacher: AnnouncementTargets = { organization: false, units: [], modalities: [], classes: [full.classes[0]] };
-const preview = (recipients: number, whatsapp: unknown = null) => HttpResponse.json({ recipients, students: recipients, adults: recipients - 2, guardians: 2, portal: recipients, email: recipients - 1, whatsapp, channels: ["PORTAL"] });
+const preview = (recipients: number) => HttpResponse.json({ recipients, students: recipients, adults: recipients - 2, guardians: 2, portal: recipients, email: recipients - 1, channels: ["PORTAL"] });
 const failure = (status: number, code: string, fields: { field: string; message: string }[] = []) => HttpResponse.json({ code, message: "m", fields, traceId: "t" }, { status });
 
 const platform = {
@@ -61,7 +61,7 @@ function setup({ role = "COORDINATOR", templates = platform, targets = full, tar
     http.post("/api/v1/announcements/preview", async ({ request }) => {
       const draft = (await request.json()) as AnnouncementDraft;
       previews.push(draft);
-      return preview(draft.targetKind === "CLASS" ? 8 : 25, draft.channels.includes("WHATSAPP") ? { mode: "GROUP", groupLink: "https://chat.example.com/jj" } : null);
+      return preview(draft.targetKind === "CLASS" ? 8 : 25);
     }),
     http.post("/api/v1/announcements", async ({ request }) => {
       creates.push((await request.json()) as AnnouncementDraft);
@@ -149,7 +149,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     await ready();
     await user.selectOptions(await screen.findByRole("combobox", { name: /^Unidade$/i }), "Unidade Centro");
     expect(await screen.findByText("Vai para 25 alunos de Unidade Centro")).toBeInTheDocument();
-    server.use(http.post("/api/v1/announcements/preview", async () => { await delay(100); return HttpResponse.json({ recipients: 1, students: 1, adults: 1, guardians: 0, portal: 1, email: 1, whatsapp: null, channels: ["PORTAL"] }); }));
+    server.use(http.post("/api/v1/announcements/preview", async () => { await delay(100); return HttpResponse.json({ recipients: 1, students: 1, adults: 1, guardians: 0, portal: 1, email: 1, channels: ["PORTAL"] }); }));
     await user.selectOptions(field("Modalidade"), "Jiu-Jitsu");
     expect(screen.getByText("Contando…")).toBeInTheDocument();
     expect(await screen.findByText("Vai para 1 aluno de Jiu-Jitsu, Unidade Centro")).toBeInTheDocument();
@@ -311,9 +311,8 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(screen.getByText("recebem: 6 adultos e 2 responsáveis de menores")).toBeInTheDocument();
     expect(screen.getByText("Portal: 8 · E-mail: 7 (1 desligou os avisos da academia)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Enviar comunicado$/i })).toBeEnabled();
-    await user.click(screen.getByRole("checkbox", { name: /^WhatsApp/ }));
-    expect(await screen.findByText("WhatsApp: grupo da turma")).toBeInTheDocument();
-    expect(previews.at(-1)).toMatchObject({ targetKind: "CLASS", classId: "k1", channels: ["PORTAL", "WHATSAPP"] });
+    expect(screen.queryByRole("checkbox", { name: /WhatsApp/ })).toBeNull();
+    expect(previews.at(-1)).toMatchObject({ targetKind: "CLASS", classId: "k1", channels: ["PORTAL"] });
     await user.selectOptions(field("Turma"), "Todas as Turmas");
     expect(await screen.findByText("25 alunos")).toBeInTheDocument();
   });
@@ -431,19 +430,6 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(await screen.findByText("Comunicado agendado.")).toBeInTheDocument();
     expect(creates[0].sendAt).toBe(new Date("2099-01-01T10:00").toISOString());
     expect(creates[0].pinnedUntil).toBe("2099-01-05");
-  });
-
-  it("CA24: WhatsApp em grupo deixa o link do grupo na confirmação", async () => {
-    const user = userEvent.setup();
-    setup({ path: "/operacao/comunicados/novo?classId=k1" });
-    await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
-    await user.type(screen.getByLabelText("Título"), "Aviso");
-    await user.type(screen.getByLabelText("Texto"), "Texto");
-    await user.click(screen.getByRole("checkbox", { name: /^WhatsApp/ }));
-    await screen.findByText("WhatsApp: grupo da turma");
-    await user.click(screen.getByRole("button", { name: /^Enviar comunicado$/i }));
-    expect(await screen.findByRole("link", { name: /^Abrir o Grupo da Turma$/i })).toHaveAttribute("href", "https://chat.example.com/jj");
   });
 
   it("CA24: 400 com campo mostra a mensagem junto do campo, mantém o formulário e leva o foco ao primeiro erro", async () => {
@@ -619,7 +605,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
       expect(screen.getByRole("combobox", { name: /^Tipo$/i })).toHaveValue("GENERAL");
       const order = ["Unidade", "Tipo", "Título", "Texto", "Canais"].map((n) => screen.getByText(n, { selector: "legend, label" }));
       order.forEach((el, i) => i > 0 && expect(order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
-      expect(screen.getByRole("checkbox", { name: /^Abrir o Grupo no WhatsApp$/i })).toBeInTheDocument();
+      expect(screen.queryByRole("checkbox", { name: /WhatsApp/i })).toBeNull();
       expect(screen.queryByRole("switch", { name: /^Push$/i })).toBeNull();
       expect(await screen.findByText("Vai para 8 pessoas, 7 por e-mail.")).toBeInTheDocument();
       await user.type(screen.getByLabelText("Título"), "Aviso");

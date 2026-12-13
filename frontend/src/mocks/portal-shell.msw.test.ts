@@ -13,7 +13,7 @@ describe("moldura do portal x OpenAPI (#88)", () => {
     expect(Object.keys(openapi.paths["/portal/shell"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
     const schema = openapi.components.schemas.PortalShell;
     expect(schema.required).toEqual(["organization", "reduced", "unreadAnnouncements", "unit"]);
-    expect(Object.keys(schema.properties.unit.properties)).toEqual(["name", "address", "whatsapp", "email"]);
+    expect(Object.keys(schema.properties.unit.properties)).toEqual(["name", "address", "phone", "email"]);
     expect(Object.keys(schema.properties.organization.properties)).toEqual(["name", "logoUrl"]);
   });
 
@@ -50,6 +50,6 @@ describe("moldura do portal x OpenAPI (#88)", () => {
     await login("termo@exemplo.com");
     const pending = await (await send("GET", "/portal/term")).json();
     await send("POST", `/portal/students/${pending[0].id}/term-acceptance`, { version: pending[0].term.version });
-    expect(await (await send("GET", "/portal/shell")).json()).toMatchObject({ reduced: false, unreadAnnouncements: 3, unit: { name: "Unidade Centro", whatsapp: "(21) 90000-0000", email: "contato@unidade.example" } });
+    expect(await (await send("GET", "/portal/shell")).json()).toMatchObject({ reduced: false, unreadAnnouncements: 3, unit: { name: "Unidade Centro", phone: "(21) 90000-0000", email: "contato@unidade.example" } });
   });
 });

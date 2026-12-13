@@ -53,14 +53,14 @@ describe("ProfileTab (#763 CA6, CA7)", () => {
     expect(within(screen.getByRole("tabpanel")).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Foto", "Seus Dados", "Meus Vínculos"]);
     const name = screen.getByRole("textbox", { name: /^Nome/ });
     expect(name).toHaveValue("Ana");
-    expect(screen.getByRole("textbox", { name: "Telefone/WhatsApp" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Telefone" })).toHaveValue("");
     await user.clear(name);
     await user.type(name, "Ana Fictícia");
-    await user.type(screen.getByRole("textbox", { name: "Telefone/WhatsApp" }), "21999990000");
+    await user.type(screen.getByRole("textbox", { name: "Telefone" }), "21999990000");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     expect(within(header()).getByText("Ana Fictícia")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Telefone/WhatsApp" })).toHaveValue("(21) 99999-0000");
+    expect(screen.getByRole("textbox", { name: "Telefone" })).toHaveValue("(21) 99999-0000");
   });
 
   it("422 aparece no campo do nome ou no aviso do telefone sem perder o digitado", async () => {
@@ -71,10 +71,10 @@ describe("ProfileTab (#763 CA6, CA7)", () => {
     await user.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(name).toHaveAccessibleDescription("Informe o nome, com até 120 caracteres."));
     await user.type(name, "Ana");
-    await user.type(screen.getByRole("textbox", { name: "Telefone/WhatsApp" }), "123");
+    await user.type(screen.getByRole("textbox", { name: "Telefone" }), "123");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
     expect(await screen.findByText(/Confira o telefone/, { selector: "[role=alert] p" })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Telefone/WhatsApp" })).toHaveValue("(12) 3");
+    expect(screen.getByRole("textbox", { name: "Telefone" })).toHaveValue("(12) 3");
   });
 
   it.each([

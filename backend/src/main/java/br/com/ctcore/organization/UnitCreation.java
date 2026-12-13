@@ -97,13 +97,13 @@ public class UnitCreation {
                         .param("n", n).query(Boolean.class).single());
                 candidate[0] = shortName;
                 UUID id = jdbc.sql("""
-                        insert into unit (organization_id, name, short_name, postal_code, address, city, latitude, longitude, phone, email, whatsapp, created_at)
-                        values (:org, :name, :short, :cep, :address, :city, :lat, :lon, :phone, :email, :whatsapp, :now) returning id""")
+                        insert into unit (organization_id, name, short_name, postal_code, address, city, latitude, longitude, phone, email, created_at)
+                        values (:org, :name, :short, :cep, :address, :city, :lat, :lon, :phone, :email, :now) returning id""")
                         .param("org", org).param("now", OffsetDateTime.now(clock)).param("name", unit.name()).param("short", shortName).param("cep", unit.postalCode())
                         .param("address", unit.address()).param("city", unit.city())
                         .param("lat", coordinates == null ? null : BigDecimal.valueOf(coordinates[0]))
                         .param("lon", coordinates == null ? null : BigDecimal.valueOf(coordinates[1]))
-                        .param("phone", unit.phone()).param("email", unit.email()).param("whatsapp", unit.whatsapp())
+                        .param("phone", unit.phone()).param("email", unit.email())
                         .query(UUID.class).single();
                 jdbc.sql("insert into unit_settings (organization_id, unit_id) values (:org, :unit)").param("org", org).param("unit", id).update();
                 jdbc.sql("insert into unit_short_name_history (short_name, organization_id, unit_id) values (:n, :org, :unit)")

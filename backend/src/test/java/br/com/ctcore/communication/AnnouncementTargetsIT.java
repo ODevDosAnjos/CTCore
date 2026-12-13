@@ -41,7 +41,7 @@ class AnnouncementTargetsIT extends AnnouncementBase {
         assertThat(names(coordinator.get("units"))).containsExactly("Segunda", "Unit");
         assertThat(names(coordinator.get("classes"))).containsExactly("A Titular", "B Auxiliar", "C De outro", "E Outra unidade");
         assertThat(coordinator.get("modalities")).hasSize(2);
-        assertThat(coordinator.get("classes").get(0).has("groupLink")).isTrue();
+        assertThat(coordinator.get("classes").get(0).has("groupLink")).isFalse();
 
         JsonNode admin = ok(send(HttpMethod.GET, "/announcements/targets", accountIn(t, Role.ADMINISTRATOR, t.unitId())), 200);
         assertThat(admin.get("organization").asBoolean()).isFalse();

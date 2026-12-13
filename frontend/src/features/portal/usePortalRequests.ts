@@ -41,7 +41,6 @@ export interface PortalRequestUnit {
   unitId: string;
   unit: string;
   phone: string | null;
-  whatsapp: string | null;
   email: string | null;
   classChange: boolean;
   newModality: boolean;

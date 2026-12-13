@@ -18,7 +18,6 @@ export const buttonVariants = cva(
         danger: "border border-danger-foreground/40 bg-card text-danger-foreground hover:bg-danger",
         dangerSolid: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         accent: "bg-brand text-destructive-foreground hover:bg-brand/90",
-        whatsapp: "border border-ok-foreground/40 bg-ok text-ok-foreground hover:bg-ok/80",
         // Nomes antigos (D1): continuam aceitos com o visual novo.
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
         outline: "border border-input bg-card text-foreground hover:bg-surface-soft",
