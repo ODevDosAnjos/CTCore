@@ -2,7 +2,7 @@
 
 Origem: issue #897 (Sprint 11.5 · Moldura e modelos, item P10; módulo: base), regras R9 e R10 de `docs/design/README.md` ("Regras gerais de tela"), RNF-57, decisões 59, 64 e 71 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/897-nada-tecnico-na-tela`.
 
-Tempos: especificar 10 · construir 28 · verificar 15 (regressão 13) (1 rodada) · entregar 2
+Tempos: especificar 10 · construir 31 (1 correção) · verificar 21 (regressão 17) (2 rodadas) · entregar 2
 
 ## 1. Objetivo
 
@@ -99,6 +99,10 @@ Referências visuais (46 imagens, 1440 e 390, claro e escuro): `aluno-encerrar-m
 Visual do CI: a anotar na entrega.
 Não é do item: nada.
 
+### Correção da entrega
+- CI (visual 1/2 e 2/2) reprovou 20 imagens de 4 casos; causa: `produto` (o item muda o texto dessas telas e a referência não foi regerada; o `-g` anterior não pegou esses casos): `configuracoes-organizacao` (dica de links sociais sem "diretório"), `configuracoes-transferir-coordenacao` (fundo é a mesma tela), `professor-painel-turmas` e `professor-painel-gestao-ligar` (painel do professor sem a linha do diretório). São telas previstas pelo item (texto tirado em T5); diferença de 200 a 1800 pixels, só no trecho do texto.
+- Referências regeradas (14 imagens): `configuracoes-organizacao` (1440 e 390, claro e escuro), `configuracoes-transferir-coordenacao` (1440 claro e escuro), `professor-painel-turmas` e `professor-painel-gestao-ligar` (1440 e 390, claro e escuro) — prova: `npm run test:visual:docker -- --update-snapshots -g "<4 casos>" --workers=2` → 20 passaram; sem `--update-snapshots` → 20 passaram
+
 ## Verificação
 
 ### Rodada 1 — OK — 2026-12-13, estado f50a951f40e2d84ae5bdfe08448200c41c5b61d7
@@ -120,6 +124,19 @@ Comandos: `npm run lint` e `typecheck` sem erros; `npm run build` ok; `npm test`
 Instáveis: nenhum.
 Achados:
 - sugestão, código, `frontend/src/features/teachers/TeacherForm.tsx` — o consentimento de diretório já gravado segue no envio sem campo na tela; aceito e registrado em Desvios, a #632/#169 decide o fim do campo.
+
+### Rodada 2 — OK — 2026-12-13, estado 04def99fdd6aa470b7fd909f5d938f2baff1a5b3
+
+Mudança desde a rodada 1 (estado f50a951f): só 14 imagens de referência e o arquivo do item; nenhum código ou teste. Achado obrigatório da rodada 1: nenhum (só a sugestão do TeacherForm, mantida).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA9 | PASSOU | mantido da rodada 1 (código idêntico) |
+| CA10 | PASSOU | visual docker sem --update-snapshots: `configuracoes-organizacao`, `configuracoes-transferir-coordenacao`, `professor-*`, `ficha-aluno-*`, `aluno-*`, `matricula-concluida`, `formulario-professor` → 132 passaram |
+
+Comandos: `npm run test:visual:docker -- -g "configuracoes-organizacao|configuracoes-transferir-coordenacao|professor-|ficha-aluno|aluno-|matricula-concluida|formulario-professor" --workers=2` → 132 passaram. Lint, typecheck, build, `npm test`, `mvnw test`, StudentRecordIT e e2e da ficha: mantidos da rodada 1 (diff sem código). Suíte visual inteira: no CI do PR.
+Instáveis: nenhum.
+Achados: nenhum novo.
 
 ## Entrega
 
