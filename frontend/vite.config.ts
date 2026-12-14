@@ -1,11 +1,28 @@
 /// <reference types="vitest/config" />
+import { rm } from "node:fs/promises";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+// #960: o service worker do MSW fica em public/ para o modo de desenvolvimento e os testes, mas não vai para o build publicado.
+function semMockNoBuild(): Plugin {
+  let outDir = "dist";
+  return {
+    name: "sem-mock-no-build",
+    apply: "build",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    async closeBundle() {
+      await rm(resolve(outDir, "mockServiceWorker.js"), { force: true });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), semMockNoBuild()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: { proxy: { "/api": "http://localhost:8080" } },
   test: {
