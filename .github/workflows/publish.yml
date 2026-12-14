@@ -1,11 +1,11 @@
 # Publicação das imagens (#11). Constrói a imagem de cada pasta alterada e, havendo chaves, envia ao registro.
 # Sem PUBLISH_REGISTRY, PUBLISH_REGISTRY_USER e PUBLISH_REGISTRY_TOKEN o envio é pulado e o run termina verde.
 # Ligar de verdade (registro, ambientes, aprovação de main) é a #192; ver README, seção Publicação.
+# #960: sem registro, o push para dev e main só construía imagens que não iam a lugar nenhum (o Render constrói a dele).
+# Até a #192 roda só no disparo manual; a #192 devolve o gatilho de push junto com o registro.
 name: Publish
 
 on:
-  push:
-    branches: [dev, main]
   workflow_dispatch:
 
 permissions:
