@@ -36,9 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
         "ctcore.scheduler.enabled=false",
         "spring.autoconfigure.exclude="
                 + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration"})
+                + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration"})
 @AutoConfigureMockMvc
 @Import(SessionCookieCsrfTest.Probe.class)
 class SessionCookieCsrfTest {

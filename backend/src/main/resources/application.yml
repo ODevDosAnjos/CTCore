@@ -6,12 +6,6 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:ctcore}
     username: ${DB_RUNTIME_USER:ctcore_app}
     password: ${DB_RUNTIME_PASSWORD:ctcore_app_dev}
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
-    properties:
-      hibernate.jdbc.time_zone: UTC
   flyway:
     url: ${spring.datasource.url}
     user: ${DB_MIGRATION_USER:${POSTGRES_USER:ctcore}}
@@ -71,7 +65,7 @@ ctcore:
     access-key: ${STORAGE_ACCESS_KEY:dev}
     secret-key: ${STORAGE_SECRET_KEY:dev-secret}
     url-expiry: ${STORAGE_URL_EXPIRY:5m}
-  # D2: simulated (padrão) ou off por conexão; real só depois das Sprints 22 e 23.
+  # D2: simulated (padrão) ou off por conexão; real só nas issues de conexão real (etiqueta `entrega 2 · conexões`).
   integrations:
     payment:
       mode: simulated
