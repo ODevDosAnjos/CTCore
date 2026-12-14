@@ -46,7 +46,7 @@ Plataforma SaaS de gestão para academias de artes marciais. Monorepo:
 - Cada item sai de `origin/dev` num branch `item/<número>-slug` e volta para `dev` por **um único PR**.
 - Commit do item: `#<número>: <título da issue>`. A descrição do PR traz `Closes #<número>`, para a issue fechar no merge.
 - **O agente faz o push, abre o PR e faz o merge em `dev` por squash**, só com as verificações do PR verdes.
-- **`main` é produção e é do dono.** O agente nunca faz commit, PR de item nem merge em `main`. Quando o dono decide publicar, ele revisa o que entrou na `dev` desde a última publicação e faz o PR de `dev` para `main` com o método "Merge" (nunca squash). Não há publicação por fim de sprint.
+- **`main` é produção e é do dono.** O agente nunca faz commit, PR de item nem merge em `main`. Quando o dono decide publicar, ele revisa o que entrou na `dev` desde a última publicação e faz o PR de `dev` para `main` com o método "Merge" (nunca squash). Não há publicação por fim de sprint; a rotina do dono é semanal (README, "Revisão e publicação semanal").
 - Nada de `push --force`, `rebase`, `reset --hard` ou `stash`.
 
 ## Quando o loop para
@@ -157,7 +157,7 @@ O repositório fica público durante o desenvolvimento, para o CI rodar sem limi
 ## Limitações aceitas
 
 - Desafio invisível (Turnstile, #20): o script é carregado direto no front, só quando existe `VITE_*` com a chave; sem chave nada é carregado. O nome do fornecedor só aparece em `Turnstile.tsx` e na configuração. Troca por porta ou adaptador na conexão real (#179).
-- Até a #192 não há hospedagem: não existe ambiente publicado. Tudo roda com o docker-compose e no CI do GitHub. A publicação está preparada na #11 e é ligada na #192.
+- **Staging publica cada merge na `dev`**, sozinho: front na Vercel (`stg.ctcore.com.br`), API no Render (plano gratuito, que dorme sem uso e leva minutos para subir) e banco no Supabase (README, "Ambientes"). O agente não mexe na hospedagem nem depende do staging para provar nada: a prova é local e no CI. Produção ainda não existe; é ligada na #192, a partir da `main`, pelo dono.
 
 ## Issues
 
