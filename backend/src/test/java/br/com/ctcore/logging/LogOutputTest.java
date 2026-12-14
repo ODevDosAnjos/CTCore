@@ -28,9 +28,7 @@ import org.springframework.http.ResponseEntity;
         "management.server.port=0",
         "spring.autoconfigure.exclude="
                 + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration"})
+                + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration"})
 @Import(TestProbes.class)
 @ExtendWith(OutputCaptureExtension.class)
 class LogOutputTest {
