@@ -5877,15 +5877,17 @@ export const routes: Route[] = [
     method: "get",
     path: "/portal/shell",
     resolver: () => {
+      // issue 954: `units` são as da pessoa (o Professor dá aula em duas; as demais contas têm a unidade do rodapé); `unitId` escolhe a do rodapé.
+      const portalUnits = [{ id: ADMIN_UNIT, name: "Unidade Centro", coverUrl: null as string | null }];
       // issue 789: o Professor usa a moldura do portal, sem termo; o contador é o das notificações dele (RN-NOT-03).
       if (loggedIn && activeRole() === "TEACHER") {
-        return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced: false, unreadAnnouncements: unreadNotifications(), unit: null });
+        return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced: false, unreadAnnouncements: unreadNotifications(), unit: null, units: [...portalUnits, { id: UNIT_NORTE, name: "Unidade Norte", coverUrl: null }] });
       }
       const denied = portalAccess();
       if (denied) return denied;
       if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
       const reduced = current.account.email === REDUCED_ACCOUNT;
-      return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced, unreadAnnouncements: reduced ? 0 : bellCount(), unit: { name: "Unidade Centro", address: "Rua Fictícia, 100, Centro, Rio de Janeiro", phone: "(21) 90000-0000", email: "contato@unidade.example" } });
+      return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced, unreadAnnouncements: reduced ? 0 : bellCount(), unit: { name: "Unidade Centro", address: "Rua Fictícia, 100, Centro, Rio de Janeiro", phone: "(21) 90000-0000", email: "contato@unidade.example" }, units: portalUnits });
     },
   },
   {

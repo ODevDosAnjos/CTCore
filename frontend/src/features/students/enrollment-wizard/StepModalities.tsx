@@ -275,7 +275,7 @@ export function StepModalities({
   const taken = new Set([...takenModalityIds, ...modalities.map((m) => m.modalityId).filter(Boolean)]);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">{t(`${k}intro`, { remaining: MAX_ACTIVE - activeCount })}</p>
+      <p className="text-sm text-muted-foreground">{t(`${k}intro`)}</p>
       {errors.modalities && (
         <Banner tone="danger">
           {errors.modalities}

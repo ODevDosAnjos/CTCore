@@ -307,6 +307,7 @@
     "forbiddenText": "Seu perfil não permite ver esta tela. Fale com quem administra a sua academia."
   },
   "record": {
+    "edit": "Editar",
     "actionsOf": "Ações de {{name}}"
   },
   "lastChange": {
@@ -745,7 +746,6 @@
     },
     "edit": {
       "saved": "Dados do aluno salvos.",
-      "button": "Editar Dados",
       "title": "Editar Dados Pessoais",
       "save": "Salvar",
       "error": "Não conseguimos salvar. Nada foi salvo.",
@@ -764,6 +764,11 @@
       "city": "Cidade",
       "state": "UF",
       "optional": "Opcionais",
+      "sections": {
+        "photo": "Foto",
+        "personal": "Dados pessoais",
+        "address": "Endereço do aluno"
+      },
       "healthNote": "Não guardamos dados de saúde. Atestados ficam fora do sistema.",
       "stateChoose": "Escolha a UF",
       "gender": "Sexo ou Gênero",
@@ -821,7 +826,6 @@
       "tabsLabel": "Seções da Ficha",
       "back": "Voltar para a Lista",
       "since": "aluno desde {{date}}",
-      "editData": "Editar Dados",
       "newCharge": "Nova Cobrança Avulsa",
       "tabs": {
         "summary": "Resumo",
@@ -1028,7 +1032,6 @@
         "emergencyPhone": "Telefone",
         "guardians": "Responsáveis",
         "noGuardians": "Este aluno não tem responsável vinculado.",
-        "unit": "Unidade de Cadastro",
         "modalityCol": "Modalidade",
         "classCol": "Turma",
         "statusCol": "Situação",
@@ -1036,9 +1039,10 @@
         "address": "Endereço",
         "emergencyContact": "Contato de Emergência",
         "nextDue": "Próximo Vencimento",
+        "overdueSinceLabel": "Atraso",
+        "overdueSince": "Em atraso desde {{date}} · {{amount}}",
         "nextDueValue_one": "{{date}} · {{amount}} ({{count}} modalidade)",
         "nextDueValue_other": "{{date}} · {{amount}} ({{count}} modalidades)",
-        "ageRange": "Faixa Etária",
         "birthDate": "Nascimento",
         "none": "Não Informado"
       },
@@ -1284,7 +1288,6 @@
     },
     "panel": {
       "back": "Voltar aos Professores",
-      "edit": "Editar",
       "deactivate": "Inativar",
       "deactivateDialog": {
         "title": "Inativar {{name}}",
@@ -1328,7 +1331,6 @@
         }
       },
       "management": {
-        "title": "Gestão",
         "label": "Também faz gestão nesta unidade",
         "unitLabel": "{{unit}}: também faz gestão nesta unidade",
         "invitePending": "Convite Enviado",
@@ -1402,12 +1404,24 @@
       },
       "eyebrow": "Professor",
       "role": "Professor",
-      "accessShort": {
-        "NONE": "sem acesso",
-        "PENDING": "convite enviado",
-        "ACTIVE": "acesso ativo",
-        "ENDED": "acesso encerrado"
+      "access": {
+        "title": "Acessos",
+        "portal": {
+          "title": "Portal do Professor",
+          "NONE": "Sem acesso ao portal.",
+          "PENDING": "Aguardando o professor aceitar o convite.",
+          "ACTIVE": "Acesso ativo.",
+          "ENDED": "Acesso encerrado."
+        },
+        "management": {
+          "title": "Gestão da Unidade",
+          "seat": "Cada unidade ligada ocupa uma vaga de Administrador.",
+          "cost": "Custo: {{value}} por mês por unidade."
+        }
       },
+      "modalityColumn": "Modalidade",
+      "graduationColumn": "Graduação",
+      "noGraduation": "Sem graduação",
       "lastAccess": "último acesso {{when}}",
       "classWithUnit": "{{name}} ({{unit}})",
       "classColumn": "Turma",
@@ -1799,6 +1813,7 @@
     "title": "Planos",
     "newButton": "Novo",
     "newButtonLabel": "Novo plano",
+    "search": "Buscar por Nome",
     "name": {
       "base": "{{modality}} · {{frequency}}",
       "withAge": "{{base}} · {{ageRange}}"
@@ -1816,6 +1831,8 @@
       "noAgeRange": "—",
       "edit": "Editar",
       "editFor": "Editar o plano {{name}}",
+      "menuFor": "Ações do plano {{name}}",
+      "deactivate": "Desativar",
       "columns": {
         "modality": "Modalidade",
         "name": "Plano",
@@ -1949,11 +1966,16 @@
     "search": "Buscar por Nome",
     "views": {
       "ACTIVE": "Ativos",
-      "CLOSED": "Encerrados"
+      "CLOSED": "Encerrados",
+      "ALL": "Todos"
     },
     "empty": {
       "ACTIVE": {
         "title": "Nenhum Benefício Ativo",
+        "text": "Os benefícios concedidos aparecem aqui. Use Conceder benefício para começar."
+      },
+      "ALL": {
+        "title": "Nenhum Benefício",
         "text": "Os benefícios concedidos aparecem aqui. Use Conceder benefício para começar."
       },
       "CLOSED": {
@@ -2012,6 +2034,7 @@
     "edit": {
       "button": "Editar",
       "buttonFor": "Editar o benefício de {{name}}",
+      "menuFor": "Ações do benefício de {{name}}",
       "title": "Editar Benefício",
       "submit": "Salvar",
       "cancel": "Cancelar",
@@ -2205,6 +2228,11 @@
     "newButtonLabel": "Nova turma",
     "form": {
       "newTitle": "Nova Turma",
+      "sections": {
+        "data": "Dados da turma",
+        "schedule": "Horários",
+        "team": "Professores e vagas"
+      },
       "editTitle": "Editar Turma",
       "created": "Turma criada.",
       "saved": "Turma salva.",
@@ -3059,7 +3087,7 @@
       "teachers": "Professores",
       "administrators": "Administradores",
       "collections": "Cobranças",
-      "overdue": "Em Atraso",
+      "overdue": "Atrasos",
       "dailyReceipts": "Recebimentos",
       "plans": "Planos",
       "benefits": "Benefícios",
@@ -3292,7 +3320,7 @@
       }
     },
     "modalities": {
-      "intro": "Escolha uma ou mais modalidades. Ainda cabem {{remaining}} modalidades ativas para este aluno.",
+      "intro": "Escolha uma ou mais modalidades.",
       "emptyTitle": "Nenhuma Unidade Disponível",
       "emptyText": "Você não alcança nenhuma unidade ativa. Peça acesso a uma unidade para matricular.",
       "item": "Modalidade {{n}}",
@@ -3619,8 +3647,8 @@
       }
     },
     "overdue": {
-      "open": "Em Atraso",
-      "title": "Em Atraso",
+      "open": "Atrasos",
+      "title": "Atrasos",
       "notice": "Os lembretes por e-mail são automáticos.",
       "configure": "Configurar",
       "emptyTitle": "Nenhuma Cobrança em Atraso",

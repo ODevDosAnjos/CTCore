@@ -16,6 +16,7 @@ export function RecordPage({
   badges,
   primaryAction,
   actions = [],
+  destructive,
   notice,
   tabsLabel,
   tabs,
@@ -32,6 +33,8 @@ export function RecordPage({
   primaryAction?: ReactNode;
   /** Vão para o "⋯" (nome acessível "Ações de <título>"); sem nenhuma, o menu não aparece. */
   actions?: RowAction[];
+  /** A ação destrutiva (ex.: Inativar): o modelo reserva o lugar dela, sempre por último e em vermelho; ausente enquanto ela não existe (RNF-57). */
+  destructive?: RowAction;
   /** Aviso entre o cabeçalho e as abas (ex.: visão do Professor). */
   notice?: ReactNode;
   tabsLabel: string;
@@ -44,7 +47,8 @@ export function RecordPage({
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const hasActions = !!primaryAction || actions.length > 0;
+  const all = destructive ? [...actions, { ...destructive, danger: true }] : actions;
+  const hasActions = !!primaryAction || all.length > 0;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-start gap-4">
@@ -57,7 +61,7 @@ export function RecordPage({
               hasActions && (
                 <>
                   {primaryAction}
-                  <RowMenu actions={actions} label={t("record.actionsOf", { name: title })} always />
+                  <RowMenu actions={all} label={t("record.actionsOf", { name: title })} always />
                 </>
               )
             }

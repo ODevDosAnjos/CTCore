@@ -109,7 +109,7 @@ function setup(opts: { path?: string; role?: string; detail?: () => Response | P
 
 // RNF-59 (issue 788): a edição é tela, não janela; a ficha também.
 const clickEdit = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole("button", { name: "Editar Dados" }));
+  await user.click(await screen.findByRole("button", { name: "Editar" }));
   await waitFor(() => expect(screen.getByTestId("where").textContent).toMatch(/^\/alunos\/s1\/editar/));
   return document.body;
 };
@@ -252,7 +252,7 @@ describe("StudentEditPage (RF-ALU-04, CA14, CA15)", () => {
       </ThemeProvider>,
     );
     await screen.findByText("Marta Souza");
-    expect(screen.queryByRole("button", { name: "Editar Dados" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
   });
 
   it("CA6 (issue 788): o Professor em /alunos/:id/editar não vê o formulário (guarda do mapa)", async () => {

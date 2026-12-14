@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { Outlet, useLocation } from "react-router";
 import { RouteProgress } from "@/components/layout/RouteProgress";
 import { ToastProvider } from "@/components/ui/toast";
@@ -15,13 +15,31 @@ import { useLogout } from "@/features/auth/useLogout";
 import { useSession } from "@/features/auth/SessionProvider";
 import { BellButton } from "@/features/notifications/BellButton";
 import { PaymentBanners } from "@/features/units/PaymentBanners";
-import { UnitScopeProvider } from "@/features/units/UnitScopeProvider";
+import { UnitScopeProvider, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { UnitSwitcher } from "@/features/units/UnitSwitcher";
-import { activeItemOf, canAccess, findRoute } from "@/routes";
+import { activeItemOf, canAccess, findRoute, showsConnectionNotice } from "@/routes";
 import { buildMenu } from "./buildMenu";
 import { buildTabs } from "./buildTabs";
 import { usePendingRequests } from "./usePendingRequests";
 import { PermissionsContext, useLoadPermissions } from "./usePermissions";
+
+// issue 954 (R15): só o Coordenador vê o nome da organização na marca. Para os demais a marca é a própria unidade: um bloco só, rótulo com uma e seletor com duas ou mais.
+// Carregando ou com erro o bloco é o do seletor (que traz o "Tentar de novo"); sem unidade ao alcance, fica a marca do sistema.
+function BrandedLayout({ role, org, ...rest }: Omit<ComponentProps<typeof AppLayout>, "unit" | "unitIsBrand" | "orgImage"> & { role?: string }) {
+  const scope = useUnitScope();
+  const coordinator = role === "COORDINATOR";
+  const unit = coordinator ? undefined : scope.units.find((u) => u.id === scope.selected);
+  const unitIsBrand = !coordinator && scope.status !== "forbidden" && !(scope.status === "ready" && scope.units.length === 0);
+  return (
+    <AppLayout
+      {...rest}
+      org={coordinator ? org : unit?.name}
+      orgImage={unit?.coverUrl ?? null}
+      unitIsBrand={unitIsBrand}
+      unit={(variant) => <UnitSwitcher variant={variant} brand={unitIsBrand} />}
+    />
+  );
+}
 
 // Moldura da gestão (RNF-43): rota-pai montada uma vez, com o menu pelas permissões do servidor (R7); só a área central (`<Outlet />`) troca ao navegar.
 // O menu só esconde; a barreira é o servidor (D5). O item ativo e a trilha vêm do mapa de rotas.
@@ -59,7 +77,8 @@ export function ManagementShell() {
       <ToastProvider>
       <RouteProgress />
       <UnitScopeProvider>
-        <AppLayout
+        <BrandedLayout
+          role={link?.role}
           groups={groups}
           activeId={allowed ? activeItemOf(route) : ""}
           mobileActiveId={allowed ? undefined : "home"}
@@ -71,15 +90,15 @@ export function ManagementShell() {
           tabs={buildTabs(permissions, t)}
           onLogout={side.logout}
           switchLink={many}
-          banners={allowed ? <PaymentBanners /> : undefined}
-          unit={(variant) => <UnitSwitcher variant={variant} />}
+          // issue 954: o aviso só vale no Início e no Financeiro e só para quem reconecta (escrita em Configurações da unidade, a mesma que o servidor exige).
+          banners={allowed && showsConnectionNotice(route) && permissions.UNIT_SETTINGS === "FULL" ? <PaymentBanners /> : undefined}
           bell={<BellButton />}
           userMenu={<UserMenu name={accountName} roleLabel={roleLabel} onLogout={side.logout} switchLink={many} {...photo} />}
         >
           <ScreenTrailContext.Provider value={setScreenTrail}>
             <Outlet />
           </ScreenTrailContext.Provider>
-        </AppLayout>
+        </BrandedLayout>
         {side.failed && <LogoutError onRetry={side.logout} />}
       </UnitScopeProvider>
       </ToastProvider>

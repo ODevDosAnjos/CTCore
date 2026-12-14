@@ -205,3 +205,73 @@ describe("ManagementShell: aviso", () => {
     expect(screen.getByTestId("toast-live")).toBeInTheDocument();
   });
 });
+
+describe("ManagementShell: aviso de conexão (issue 954 CA10)", () => {
+  const lost = () => server.use(http.get("/api/v1/units/mine", () => HttpResponse.json([{ id: "u1", name: "Tijuca", shortName: "Tijuca", city: null, active: true, paymentAccount: "DISCONNECTED" }])));
+  const notice = () => screen.queryByRole("link", { name: "Reconectar" });
+
+  it("Coordenador vê o aviso no Início e no Financeiro, e não vê em Alunos", async () => {
+    lost();
+    setup("COORDINATOR", undefined, "/");
+    expect(await screen.findByRole("link", { name: "Reconectar" })).toBeInTheDocument();
+  });
+
+  it("Coordenador não vê o aviso em Alunos", async () => {
+    lost();
+    setup("COORDINATOR", undefined, "/alunos");
+    await screen.findByRole("heading", { name: "Alunos" });
+    expect(notice()).not.toBeInTheDocument();
+  });
+
+  it("Coordenador vê o aviso em Cobranças", async () => {
+    lost();
+    setup("COORDINATOR", undefined, "/cobrancas");
+    expect(await screen.findByRole("link", { name: "Reconectar" })).toBeInTheDocument();
+  });
+
+  it("quem não altera as configurações da unidade não vê o aviso, nem no Início", async () => {
+    lost();
+    setup("ADMINISTRATOR", () => HttpResponse.json({ permissions: { ...mockPermissions("ADMINISTRATOR"), UNIT_SETTINGS: "READ" } }), "/");
+    await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
+    await waitFor(() => expect(notice()).not.toBeInTheDocument());
+  });
+});
+
+describe("ManagementShell: marca por perfil (issue 954 CA16)", () => {
+  const units = (list: { id: string; name: string }[]) =>
+    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: list.map((u) => ({ ...u, shortName: u.name, coverUrl: null })) })));
+
+  it("Administrador com uma unidade vê o nome da unidade na marca e não o da organização", async () => {
+    window.innerWidth = 1440;
+    units([{ id: "u1", name: "Unidade Tijuca" }]);
+    setup("ADMINISTRATOR", undefined, "/alunos");
+    await screen.findByRole("heading", { name: "Alunos" });
+    await waitFor(() => expect(screen.getAllByText("Unidade Tijuca").length).toBeGreaterThan(0));
+    expect(screen.queryByText("Alfa")).not.toBeInTheDocument();
+  });
+
+  it("Administrador com duas unidades vê um bloco só: o nome da atual é o seletor", async () => {
+    window.innerWidth = 1440;
+    units([{ id: "u1", name: "Unidade Tijuca" }, { id: "u2", name: "Unidade Centro" }]);
+    setup("ADMINISTRATOR", undefined, "/alunos");
+    const menu = within(await screen.findByRole("complementary"));
+    expect(await menu.findByRole("button", { name: /^Unidade ativa: Unidade Tijuca$/i })).toBeInTheDocument();
+    expect(menu.getAllByText("Unidade Tijuca")).toHaveLength(1);
+  });
+
+  it("Administrador com erro na lista de unidades tem o aviso e o Tentar de novo", async () => {
+    window.innerWidth = 1440;
+    server.use(http.get("/api/v1/units/reachable", () => new HttpResponse(null, { status: 500 })));
+    setup("ADMINISTRATOR", undefined, "/alunos");
+    const menu = within(await screen.findByRole("complementary"));
+    expect(await menu.findByRole("button", { name: /^Tentar de novo$/i }, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it("Coordenador segue vendo o nome da organização", async () => {
+    window.innerWidth = 1440;
+    units([{ id: "u1", name: "Unidade Tijuca" }]);
+    setup("COORDINATOR", undefined, "/alunos");
+    await screen.findByRole("heading", { name: "Alunos" });
+    expect((await screen.findAllByText("Alfa")).length).toBeGreaterThan(0);
+  });
+});

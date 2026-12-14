@@ -112,10 +112,11 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     setup();
     await ready();
     expect(screen.queryByText(/Tudo que chegou pelo portal/)).toBeNull();
-    const nav = screen.getByRole("navigation", { name: /^Pedidos$/i });
-    await waitFor(() => expect(within(nav).getByText("Pedidos do Portal").closest("[aria-current]")).toHaveTextContent("4"));
-    expect(within(nav).queryByText(/Aguardando aprovação/)).toBeNull();
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aluno", "Pedido", "Detalhe", "Recebido em", "Prazo", "Ações"]);
+    // issue 954: com uma aba só (Pedidos do Portal) não há barra de abas.
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("navigation", { name: /^Pedidos$/i })).toBeNull();
+    expect(screen.queryByText(/Aguardando aprovação/)).toBeNull();
+    expect((await screen.findAllByRole("columnheader")).map((h) => h.textContent)).toEqual(["Aluno", "Pedido", "Detalhe", "Recebido em", "Prazo", "Ações"]);
     const row = (await screen.findAllByText("Aluno Adulto Fictício"))[0].closest("tr")!;
     expect(within(row).getByText("AF")).toBeInTheDocument();
     expect(within(row).getByText("Centro")).toBeInTheDocument();

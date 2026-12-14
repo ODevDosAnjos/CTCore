@@ -5,9 +5,8 @@ import { CpfField, PhoneField } from "@/components/fields/fields";
 import { formatCep, isValidCpf, onlyDigits } from "@/components/fields/masks";
 import { STATES } from "@/components/fields/states";
 import { AddressFields, type AddressValue } from "@/components/forms/AddressFields";
-import { FormBlock, OptionalBlock } from "@/components/forms/FormPage";
+import { FormBlock, FormCard, OptionalBlock } from "@/components/forms/FormPage";
 import { Avatar } from "@/components/ui/avatar";
-import { Section } from "@/components/Card";
 import { Button } from "@/components/ui/button";
 import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
@@ -285,7 +284,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
         }}
       >
         <fieldset disabled={!!saved} className="flex flex-col gap-4">
-          <Section title={t(`${k}sections.data`)} heading={heading}>
+          <FormCard title={t(`${k}sections.data`)} heading={heading}>
             <div className="flex flex-col gap-4">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Text label={t(`${k}name`)} required value={name} onChange={setName} error={errors.name} autoComplete="off" />
@@ -378,9 +377,9 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                 {errors.bio && <p className="text-xs text-danger-foreground">{errors.bio}</p>}
               </div>
             </div>
-          </Section>
+          </FormCard>
           <FormBlock open={dataOpen}>
-          <Section title={t(`${k}sections.modalities`)} heading={heading}>
+          <FormCard title={t(`${k}sections.modalities`)} heading={heading}>
             <div className="flex flex-col gap-4">
               <fieldset aria-describedby={errors.modalities ? "teacher-modalities-erro" : undefined}>
                 <legend className="mb-1 text-sm font-medium">{t(`${k}modalities`)}</legend>
@@ -411,10 +410,10 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                 </Banner>
               ))}
             </div>
-          </Section>
+          </FormCard>
           </FormBlock>
           <FormBlock open={dataOpen}>
-          <Section title={t(`${k}sections.units`)} heading={heading}>
+          <FormCard title={t(`${k}sections.units`)} heading={heading}>
             <fieldset aria-describedby={errors.units ? "teacher-units-erro" : "teacher-units-dica"}>
               <legend className="mb-1 text-sm font-medium">{t(`${k}units`)}</legend>
               <div className="flex flex-wrap gap-2">{units.map((u) => chip(u.name, unitIds.includes(u.id), (on) => setUnitIds(on ? [...unitIds, u.id] : unitIds.filter((id) => id !== u.id))))}</div>
@@ -427,15 +426,15 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                 </p>
               )}
             </fieldset>
-          </Section>
+          </FormCard>
           </FormBlock>
           <FormBlock open={dataOpen && unitIds.length > 0}>
-          <Section title={t(`${k}sections.access`)} heading={heading}>
+          <FormCard title={t(`${k}sections.access`)} heading={heading}>
             <div className="flex flex-col gap-3">
               {teacher && <p className="text-sm">{t(`teachers.panel.accessStates.${teacher.access}`)}</p>}
               {canInvite && <Switch checked={access} onCheckedChange={setAccess} label={t(teacher ? `${k}accessLater` : `${k}access`)} description={t(`${k}accessHelp`)} />}
             </div>
-          </Section>
+          </FormCard>
           </FormBlock>
         </fieldset>
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}

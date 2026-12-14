@@ -150,7 +150,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
   it("CA4 (issue 788): Editar dados pessoais abre a tela de edição levando a consulta da lista", async () => {
     const user = userEvent.setup();
     setup("/alunos/s1?pagina=2&aba=resumo");
-    await user.click(await screen.findByRole("button", { name: /^Editar Dados$/i }));
+    await user.click(await screen.findByRole("button", { name: /^Editar$/i }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/alunos/s1/editar"));
   });
 
@@ -241,7 +241,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
       }),
     );
     const dialog = await ficha();
-    expect(await within(dialog).findByText("10/10/2026 · R$ 340,00 (2 modalidades)")).toBeInTheDocument();
+    // issue 954: com cobrança em atraso o cartão mostra o atraso (data mais antiga e soma), não o próximo vencimento.
+    expect(await within(dialog).findByText(/Em atraso desde 10\/10\/2026 · R\$\s?170,00/)).toBeInTheDocument();
     for (const name of ["Mais ações", "Baixar dados do aluno", "Anonimizar aluno", "Ver termo"]) expect(within(dialog).queryByRole(name === "Mais ações" ? "button" : "link", { name })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: /^Ações de Ana Souza$/i }));
     await user.click(await screen.findByRole("menuitem", { name: /^Nova Cobrança Avulsa$/i }));
@@ -254,7 +255,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     setup("/alunos/s1", { role: "TEACHER", direct: true });
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
-    for (const name of ["Editar Dados", "Baixar dados do aluno"]) expect(within(dialog).queryByRole("button", { name })).toBeNull();
+    for (const name of ["Editar", "Baixar dados do aluno"]) expect(within(dialog).queryByRole("button", { name })).toBeNull();
     expect(within(dialog).queryByText("Próximo Vencimento")).toBeNull();
   });
 
@@ -264,7 +265,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const page = await ficha();
     await within(page).findByText("Marta Souza");
     const head = within(page).getByRole("heading", { level: 1, name: "Ana Souza" }).closest("header") as HTMLElement;
-    expect(within(head).getByRole("button", { name: /^Editar Dados$/i })).toBeVisible();
+    expect(within(head).getByRole("button", { name: /^Editar$/i })).toBeVisible();
     expect(within(head).queryByRole("button", { name: /^Cobrar$/i })).toBeNull();
     expect(within(head).queryByRole("link", { name: /WhatsApp/ })).toBeNull();
     const contact = within(page).getByRole("heading", { level: 2, name: "Contato" }).closest("section") as HTMLElement;
@@ -309,7 +310,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const page = await ficha();
     await within(page).findByText("Marta Souza");
     expect(within(page).queryByRole("button", { name: /^Ações de/i })).toBeNull();
-    expect(within(page).queryByRole("button", { name: /^Editar Dados$/i })).toBeNull();
+    expect(within(page).queryByRole("button", { name: /^Editar$/i })).toBeNull();
   });
 
   it("CA33: aluno sem matrícula mostra Sem matrícula no cabeçalho e o estado vazio na aba", async () => {
@@ -385,7 +386,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
     expect(within(dialog).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Resumo", "Responsáveis"]);
-    expect(within(dialog).queryByRole("button", { name: /^Editar Dados$/i })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Editar$/i })).toBeNull();
     await user.click(within(dialog).getByRole("tab", { name: /^Responsáveis$/i }));
     expect(await within(dialog).findByText("Marta Souza")).toBeInTheDocument();
     for (const name of ["Tornar Financeiro", "Desligar", "Reenviar Convite", "Vincular Responsável"]) expect(within(dialog).queryByRole("button", { name })).toBeNull();

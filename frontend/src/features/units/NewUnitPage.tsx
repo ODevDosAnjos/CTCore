@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { FormFooter } from "@/components/ui/form-footer";
+import { FormCard } from "@/components/forms/FormPage";
 import { WindowSteps } from "@/components/ui/window-steps";
 import { ApiError, api } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
@@ -255,13 +256,13 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
   ];
 
   return (
-    <Card className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <WindowSteps steps={STEP_KEYS.map((k) => t(`units.new.steps.${k}`))} current={step + 1} />
       {busy && <LoadingState />}
       {failure && <Banner tone="danger">{failure}</Banner>}
       <form
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (!valid[step]) return;
@@ -269,7 +270,7 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
           else setStep(step + 1);
         }}
       >
-        {contents[step]}
+        <FormCard title={t(`units.new.steps.${STEP_KEYS[step]}`)}>{contents[step]}</FormCard>
         {/* RNF-59 (issue 788): formulário longo, com os botões do assistente fixos embaixo. */}
         <FormFooter>
           <Button asChild variant="ghost">
@@ -286,7 +287,7 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
           </Button>
         </FormFooter>
       </form>
-    </Card>
+    </div>
   );
 }
 

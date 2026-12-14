@@ -143,3 +143,51 @@ test.describe("aprovar pedido sem sair da tela a 360 px", () => {
     });
   }
 });
+
+// issue 954 (CA12): o "⋯" abre por cima da página, sem mexer na rolagem da tabela, na primeira e na última linha; o da ficha também.
+test.describe("menu da linha por cima da tabela", () => {
+  test.use({ viewport: { width: 1280, height: 480 } });
+  const frame = (page: Page) => page.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+
+  test("@critical o menu inteiro fica visível, a tabela não rola e o foco volta ao botão", async ({ page }) => {
+    await scenario(page);
+    const buttons = page.getByRole("button", { name: /^Ações do pedido de/ });
+    await expect(buttons).toHaveCount(3);
+    const box = page.locator("table").locator("xpath=ancestor::div[contains(@class,'overflow-auto')][1]");
+    expect(await box.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await box.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const menu = page.getByRole("menu");
+    for (const button of [buttons.last(), buttons.first()]) {
+      await button.scrollIntoViewIfNeeded();
+      await frame(page);
+      const before = await box.evaluate((el) => el.scrollTop);
+      const open = async () => {
+        await button.click();
+        await expect(menu).toBeVisible();
+      };
+      await open();
+      for (const item of await menu.getByRole("menuitem").all()) await expect(item).toBeInViewport({ ratio: 1 });
+      await expect(menu.getByRole("menuitem", { name: "Recusar" })).toBeInViewport({ ratio: 1 });
+      expect(await box.evaluate((el) => el.scrollTop)).toBe(before);
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(button).toBeFocused();
+      await open();
+      await page.getByRole("heading", { level: 1 }).click();
+      await expect(menu).toHaveCount(0);
+      await open();
+      await menu.getByRole("menuitem", { name: "Recusar" }).click();
+      await expect(menu).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(button).toBeFocused();
+    }
+
+    await open(page, `/alunos/${ALUNO_ADULTO}`);
+    const actions = page.getByRole("button", { name: /^Ações de/ });
+    await actions.click();
+    for (const item of await menu.getByRole("menuitem").all()) await expect(item).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(actions).toBeFocused();
+  });
+});

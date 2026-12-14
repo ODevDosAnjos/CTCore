@@ -4,9 +4,15 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.organization.OrganizationProfile;
+import br.com.ctcore.organization.UnitScope;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * RF-POR-01, RN-POR-08, RN-INA-08, RN-INA-09: moldura do portal. Marca da organização, se o portal é reduzido e o contador do sino (avisos enviados e ainda
@@ -14,7 +20,10 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class PortalShell {
-    public record View(OrganizationProfile.Brand organization, boolean reduced, int unreadAnnouncements, Unit unit) {}
+    public record View(OrganizationProfile.Brand organization, boolean reduced, int unreadAnnouncements, Unit unit, List<UnitChoice> units) {}
+
+    /** Unidade da barra do portal (issue 954): as da pessoa (alunos ligados ou, no Professor, onde ele dá aula); {@code coverUrl} é a URL assinada da capa, nula sem capa. */
+    public record UnitChoice(UUID id, String name, String coverUrl) {}
 
     /** Unidade do rodapé (dado público da academia); campos nulos quando não cadastrados. */
     public record Unit(String name, String address, String phone, String email) {}
@@ -54,8 +63,10 @@ public class PortalShell {
     private final OrganizationTransactions transactions;
     private final OrganizationProfile organization;
     private final Notifications notifications;
+    private final UnitScope unitScope;
 
-    public PortalShell(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, OrganizationProfile organization, Notifications notifications) {
+    public PortalShell(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, OrganizationProfile organization, Notifications notifications, UnitScope unitScope) {
+        this.unitScope = unitScope;
         this.notifications = notifications;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -63,29 +74,44 @@ public class PortalShell {
     }
 
     /** Quem chama já conferiu o perfil de portal e o aceite do termo. */
-    public View view(AccountPrincipal who) {
+    public View view(AccountPrincipal who, UUID unitId) {
         OrganizationProfile.Brand brand = organization.brand(who);
         return transactions.execute(() -> {
             boolean reduced = isReduced(who);
             int unread = reduced ? 0 : jdbc.sql("select count(*) " + UNREAD_FROM).param("org", who.organizationId()).param("acc", who.accountId()).query(Integer.class).single();
-            return new View(brand, reduced, unread, unit(who, reduced));
+            Map<UUID, Row> rows = unitRows(who, reduced);
+            Row shown = unitId != null && rows.containsKey(unitId) ? rows.get(unitId) : rows.values().stream().findFirst().orElse(null);
+            List<UnitChoice> units = rows.entrySet().stream().map(e -> new UnitChoice(e.getKey(), e.getValue().unit().name(), unitScope.coverUrl(e.getValue().cover()))).toList();
+            return new View(brand, reduced, unread, shown == null ? null : shown.unit(), units);
         });
     }
 
     /** #789: moldura do Professor: marca da organização e contador de notificações não lidas do vínculo; sem portal reduzido nem unidade. */
     public View teacherView(AccountPrincipal who) {
-        return new View(organization.brand(who), false, (int) notifications.unreadCount(who, null), null);
+        OrganizationProfile.Brand brand = organization.brand(who);
+        List<UnitChoice> units = transactions.execute(() -> jdbc.sql("select u.id, u.name, u.cover_photo from teacher t join teacher_unit tu on tu.organization_id = t.organization_id and tu.teacher_id = t.id "
+                + "join unit u on u.organization_id = tu.organization_id and u.id = tu.unit_id where t.organization_id = :org and t.account_id = :acc and u.active order by u.name, u.id")
+                .param("org", who.organizationId()).param("acc", who.accountId())
+                .query((rs, n) -> new UnitChoice(rs.getObject(1, UUID.class), rs.getString(2), unitScope.coverUrl(rs.getString(3)))).list());
+        return new View(brand, false, (int) notifications.unreadCount(who, null), null, units);
     }
 
-    // Reduzido: unidade de cadastro do primeiro aluno ligado (a do contato de Minhas informações). Completo: unidade da primeira modalidade ativa.
-    // Ordem estável; dentro de uma transação da organização.
-    private Unit unit(AccountPrincipal who, boolean reduced) {
+    // Reduzido: unidade de cadastro dos alunos ligados (a do contato de Minhas informações). Completo: unidades das modalidades ativas.
+    // Em ordem de nome da unidade; a primeira é a do rodapé quando não há escolha. Dentro de uma transação da organização.
+    private record Row(Unit unit, String cover) {}
+
+    private Map<UUID, Row> unitRows(AccountPrincipal who, boolean reduced) {
         String sql = reduced
-                ? "select u.name, u.address, u.phone, u.email from student s join unit u on u.organization_id = s.organization_id and u.id = s.registered_unit_id where " + LINKED + " order by s.name, s.id limit 1"
-                : "select u.name, u.address, u.phone, u.email from student s join enrollment_modality em on em.organization_id = s.organization_id and em.student_id = s.id "
-                + "and em.status = 'ACTIVE' join unit u on u.organization_id = em.organization_id and u.id = em.unit_id where " + LINKED + " order by s.name, em.id limit 1";
-        return jdbc.sql(sql).param("org", who.organizationId()).param("acc", who.accountId())
-                .query((rs, n) -> new Unit(rs.getString("name"), rs.getString("address"), rs.getString("phone"), rs.getString("email"))).optional().orElse(null);
+                ? "select u.id, u.name, u.address, u.phone, u.email, u.cover_photo from student s join unit u on u.organization_id = s.organization_id and u.id = s.registered_unit_id where " + LINKED + " order by u.name, u.id"
+                : "select u.id, u.name, u.address, u.phone, u.email, u.cover_photo from student s join enrollment_modality em on em.organization_id = s.organization_id and em.student_id = s.id "
+                + "and em.status = 'ACTIVE' join unit u on u.organization_id = em.organization_id and u.id = em.unit_id where " + LINKED + " order by u.name, u.id";
+        Map<UUID, Row> out = new LinkedHashMap<>();
+        jdbc.sql(sql).param("org", who.organizationId()).param("acc", who.accountId()).query((rs, n) -> {
+            UUID id = rs.getObject(1, UUID.class);
+            out.putIfAbsent(id, new Row(new Unit(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)), rs.getString(6)));
+            return id;
+        }).list();
+        return out;
     }
 
     /** RN-POR-08: a conta tem aluno matriculado e nenhum aluno ligado tem modalidade ativa. */

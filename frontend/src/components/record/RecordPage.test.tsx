@@ -38,6 +38,15 @@ describe("RecordPage", () => {
     expect(onDanger).toHaveBeenCalledOnce();
   });
 
+  it("issue 954 CA2: a destrutiva (prop própria) vem por último, em vermelho, depois das comuns", async () => {
+    render(<Ficha actions={[{ key: "y", label: "Reenviar convite", onSelect: () => undefined }]} destructive={{ key: "x", label: "Inativar", onSelect: () => undefined }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Ações de Ana Souza" }));
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["Reenviar convite", "Inativar"]);
+    expect(items[1].className).toContain("text-danger-foreground");
+    expect(items[0].className).not.toContain("text-danger-foreground");
+  });
+
   it("CA3, CA5: sem ação não há botão nem '⋯'; com uma só ação no menu o '⋯' aparece", () => {
     const { rerender } = render(<Ficha />);
     expect(screen.queryByRole("button", { name: /Ações de/ })).toBeNull();

@@ -29,6 +29,8 @@ export type QuickFilter = {
   onChange: (id: string) => void;
   onClear: () => void;
   /** Opção que não conta como filtro ligado (ex.: "Todas"): sem etiqueta e fora da contagem de Filtros. */ defaultId?: string;
+  /** Opção "Todos" de um filtro com padrão: também não vira etiqueta nem conta em Filtros (issue 954). */
+  allId?: string;
   extra?: ReactNode;
 };
 
@@ -71,7 +73,7 @@ export function FilterMenu({
   const active =
     sections.filter((s) => get(s.key)).length +
     extraActive +
-    (quick?.value && quick.value !== quick.defaultId ? 1 : 0);
+    (quick?.value && quick.value !== quick.defaultId && quick.value !== quick.allId ? 1 : 0);
   const toggle = (s: FilterSection, id: string) => {
     const now = csv(get(s.key));
     const next = now.includes(id)

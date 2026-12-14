@@ -57,6 +57,10 @@ export function Drawer({
         <Dialog.Overlay className={cn("fixed inset-0 z-40 duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0", scrim === "canvas" ? "bg-sidebar/30" : "bg-sidebar/70")} />
         <Dialog.Content
           aria-describedby={undefined}
+          // Com o "⋯" aberto, o Esc fecha só o menu.
+          onEscapeKeyDown={(e) => {
+            if ((e.target as HTMLElement | null)?.closest?.('[role="menu"]')) e.preventDefault();
+          }}
           onOpenAutoFocus={() => {
             opener.current = document.activeElement as HTMLElement | null;
           }}

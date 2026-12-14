@@ -118,3 +118,11 @@ Origem: retorno de uso do dono em quatro rodadas (09 e 10/12/2026) e a revisão 
 69. **Cache e banco (Decisão do dono de 10/12/2026).** Cache no navegador (TanStack Query), sem Redis; banco no Supabase, região us-west-2. Decisão técnica, sem regra de produto.
 70. **Encaixe das Sprints 11.5 e 11.6 (Decisão do dono de 11/12/2026).** Antes da 12, com parada no meio; WhatsApp sai do código na 11.5 (#898) e as taxas na 11.6 (#919); o critério da RN-COM-10 da #885 vai para a #176 (e-mail real); aviso de pagamento em duplicidade e sem baixa na 11.6 (#922).
 71. **Regras gerais de tela R1 a R14 e jornadas (Decisão do dono de 11/12/2026).** Entram em `docs/design/README.md`, "Regras gerais de tela"; a `verificar` as confere e cada defeito vira teste de jornada (`docs/plano-de-sprints.md`).
+
+## Decisões de 13/12/2026: revisão dos modelos (issue 954)
+
+72. **Botão de editar da ficha (issue 954; Decisão do dono de 13/12/2026).** O texto é "Editar" em toda ficha, de um componente só (`RecordEditButton`); a ação destrutiva fica por último no "⋯", em vermelho.
+73. **Blocos do formulário em cartões (issue 954; Decisão do dono de 13/12/2026).** Turma, aluno, unidade e professor usam `FormCard`; as janelas não.
+74. **Abas, filtro padrão e menu da linha (issue 954; Decisão do dono de 13/12/2026).** Abas só com duas ou mais (`ListTabs`); o filtro padrão não gera etiqueta e há "Todos"; o "⋯" da linha abre em camada própria e nenhuma lista tem botão solto na linha.
+75. **Aviso de conexão e nomes na moldura (issue 954; Decisão do dono de 13/12/2026).** O aviso de conexão só aparece no Início e no Financeiro, para quem reconecta; "Em atraso" vira "Atrasos" no menu e no título; fora o Coordenador, a moldura e a barra do portal mostram o nome e a foto da unidade, com seletor quando há duas, e nunca o nome da organização.
+76. **Cartão "Acessos" do professor (issue 954; Decisão do dono de 13/12/2026).** A ficha do professor reúne num cartão "Acessos" o "Portal do professor" (convite e situação do acesso) e a "Gestão da unidade" (chave por unidade, com a vaga de Administrador e o custo, RN-ASS-21); saem "Dar acesso" do "⋯", o cartão "Gestão" e a situação do acesso do subtítulo.

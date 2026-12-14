@@ -24,7 +24,7 @@ test("Ficha do aluno: uma ação visível, ⋯ com as outras, Responsáveis só 
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: "Aluno Menor Fictício", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Você Está em" }).getByText("Aluno Menor Fictício")).toHaveAttribute("aria-current", "page");
-  await expect(main.getByRole("button", { name: "Editar Dados", exact: true })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Editar", exact: true })).toBeVisible();
   await expect(main.getByRole("button", { name: "Cobrar" })).toHaveCount(0);
   await main.getByRole("button", { name: "Ações de Aluno Menor Fictício" }).click();
   await expect(page.getByRole("menuitem", { name: "Nova Cobrança Avulsa" })).toBeVisible();
@@ -39,7 +39,7 @@ test("Ficha do aluno: uma ação visível, ⋯ com as outras, Responsáveis só 
   await expect(main.getByRole("tab", { name: "Responsáveis" })).toHaveCount(0);
 });
 
-test("Ficha do professor: Editar visível, ⋯ com Dar acesso e Inativar por último, abas em ?aba= e Última alteração no fim", async ({ page }) => {
+test("Ficha do professor: Editar visível, cartão Acessos e Inativar por último, abas em ?aba= e Última alteração no fim", async ({ page }) => {
   await entrar(page);
   await abrir(page, "/professores");
   await page.getByRole("link", { name: "João Pereira" }).click();

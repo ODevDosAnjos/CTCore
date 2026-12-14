@@ -101,7 +101,7 @@ test("Em atraso: a barra de seleção só aparece com linha marcada", async ({ p
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await open(page, "/cobrancas/atrasados");
-  await expect(page.getByRole("heading", { name: "Em Atraso", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Atrasos", level: 1 })).toBeVisible();
   await expect(page.getByText(/\d+ selecionadas?/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Enviar Lembrete" })).toHaveCount(0);
   const rows = page.getByRole("checkbox", { name: "Selecionar linha" });

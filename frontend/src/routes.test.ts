@@ -3,7 +3,7 @@ import { buildTabs } from "@/features/permissions/buildTabs";
 import { menuCatalog } from "@/features/permissions/menuCatalog";
 import { notificationTarget } from "@/features/notifications/notificationActions";
 import type { NotificationType } from "@/features/notifications/useNotifications";
-import { activeItemOf, canAccess, findRoute, hrefOf, portalTabs, routes, routeById, teacherGoesHome, usesManagementShell } from "./routes";
+import { activeItemOf, canAccess, findRoute, hrefOf, portalTabs, routes, routeById, showsConnectionNotice, teacherGoesHome, usesManagementShell } from "./routes";
 
 const t = (k: string) => k;
 const ids = routes.map((r) => r.id);
@@ -176,5 +176,16 @@ describe("abas do portal por perfil (#789 CA3)", () => {
 
   it("toda aba aponta para uma rota do mapa", () => {
     for (const x of portalTabs) expect(ids).toContain(x.routeId);
+  });
+});
+
+describe("aviso de conexão da unidade (issue 954 CA10)", () => {
+  const shows = (path: string) => showsConnectionNotice(findRoute(path));
+  it("aparece no Início e no Financeiro (com as telas filhas)", () => {
+    for (const p of ["/", "/cobrancas", "/cobrancas/atrasados", "/cobrancas/recebimentos", "/cobrancas/abc", "/cobrancas/conferencia", "/planos", "/planos/abc", "/beneficios"]) expect(shows(p), p).toBe(true);
+  });
+  it("não aparece nas demais telas", () => {
+    for (const p of ["/alunos", "/alunos/abc", "/professores", "/turmas", "/agenda", "/operacao/pedidos", "/configuracoes/unidades", "/configuracoes/organizacao", "/conta"]) expect(shows(p), p).toBe(false);
+    expect(showsConnectionNotice(undefined)).toBe(false);
   });
 });

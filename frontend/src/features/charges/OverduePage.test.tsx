@@ -75,7 +75,7 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Em Atraso", level: 1 });
+const ready = () => screen.findByRole("heading", { name: "Atrasos", level: 1 });
 const tableRow = (name: string) => screen.getAllByText(name).map((e) => e.closest("tr")).find(Boolean)!;
 
 describe("OverduePage (RF-COB-06)", () => {

@@ -31,8 +31,8 @@ export interface BenefitRow {
 }
 
 /** Abas da tela: ativos e encerrados (encerrado ou vencido). */
-export type BenefitView = "ACTIVE" | "CLOSED";
-export const BENEFIT_VIEWS: BenefitView[] = ["ACTIVE", "CLOSED"];
+export type BenefitView = "ACTIVE" | "CLOSED" | "ALL";
+export const BENEFIT_VIEWS: BenefitView[] = ["ACTIVE", "CLOSED", "ALL"];
 
 // Query da tela (RNF-27) -> GET /benefits; a aba (`view`) vira status e a unidade vem da barra. `counts` leva as abas; erro sobe com o status (403 vira "sem permissão").
 export async function fetchBenefits(q: Query, unitId?: string): Promise<Page<BenefitRow>> {
@@ -42,7 +42,8 @@ export async function fetchBenefits(q: Query, unitId?: string): Promise<Page<Ben
     if (k !== "view") p.set(k, v);
   }
   const view = q.filtros.view ?? "ACTIVE";
-  p.set("status", view === "CLOSED" ? "CLOSED" : "ACTIVE");
+  // "Todos" (ALL) não manda situação: a rota devolve ativos, vencidos e encerrados; sem o parâmetro na tela vale o padrão (ativos).
+  if (view !== "ALL") p.set("status", view === "CLOSED" ? "CLOSED" : "ACTIVE");
   if (unitId) p.set("unitId", unitId);
   const data = await api<{ items: BenefitRow[]; total: number; counts: { active: number; closed: number } }>(`/benefits?${p}`);
   return { rows: data.items, total: data.total, counts: data.counts };

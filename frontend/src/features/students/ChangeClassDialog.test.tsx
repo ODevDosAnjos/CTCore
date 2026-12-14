@@ -55,7 +55,7 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
     expect(screen.getByText("Turma Principal Atual").nextElementSibling).toHaveTextContent("Turma Manhã");
     const submit = screen.getByRole("button", { name: "Trocar turma" });
     expect(submit).toBeDisabled();
-    expect(screen.getByRole("option", { name: "Turma Tarde (Qua 15h) · 18 de 25" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Turma Tarde · 18 de 25" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /Turma Manhã/ })).toBeNull();
     expect(screen.getByText("O aluno pode treinar também nesses horários")).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Nova Turma Principal"), "k3");

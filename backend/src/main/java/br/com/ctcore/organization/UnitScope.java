@@ -62,8 +62,8 @@ public class UnitScope {
         return new Result(all, who.role() == Role.COORDINATOR ? units : units.stream().filter(u -> who.units().contains(u.id())).toList());
     }
 
-    // Arquivo ausente no armazenamento vira nulo, com log (como UnitSettings.signed).
-    private String coverUrl(String file) {
+    /** URL assinada e temporária da capa de uma unidade; nula sem capa ou com o arquivo ausente no armazenamento (com log, como UnitSettings.signed). */
+    public String coverUrl(String file) {
         if (file == null) return null;
         try {
             return storage.readUrl(file);

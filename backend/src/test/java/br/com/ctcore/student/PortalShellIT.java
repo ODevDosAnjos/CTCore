@@ -29,6 +29,13 @@ class PortalShellIT extends PortalTermBase {
         return e;
     }
 
+    private void enroll(Tenant t, UUID unit, UUID student, String status) {
+        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student, unit, status, 0, null);
+        UUID by = adminJdbc().queryForList("select id from account where email = 'autor@portal.example'", UUID.class).stream().findFirst().orElseGet(() -> account("autor@portal.example"));
+        adminJdbc().update("insert into term_acceptance (id, organization_id, student_id, kind, event, version, account_id, ip) values (?, ?, ?, 'ENROLLMENT', 'ACCEPTED', 1, ?, '127.0.0.1') on conflict do nothing",
+                UUID.randomUUID(), t.orgId(), student, by);
+    }
+
     private UUID announcement(Tenant t, String kind, UUID unit, UUID klass, UUID modality, boolean sent) {
         UUID id = UUID.randomUUID();
         UUID author = adminJdbc().queryForList("select id from account where email = 'autor@portal.example'", UUID.class).stream().findFirst().orElseGet(() -> account("autor@portal.example"));
@@ -247,5 +254,73 @@ class PortalShellIT extends PortalTermBase {
         var blocked = get(portal(t, acc, Role.STUDENT), "/shell");
         assertThat(blocked.getStatus()).isEqualTo(403);
         assertThat(body(blocked).get("code").asText()).isEqualTo("TERM_PENDING");
+    }
+
+    @Test
+    @DisplayName("issue 954 CA17: units traz as unidades da pessoa (id, nome e capa); unitId escolhe a do rodapé, id alheio é ignorado; Professor recebe as unidades em que dá aula")
+    void units() throws Exception {
+        Tenant t = tenant(), other = tenant();
+        UUID acc = account("aluno@portal.example");
+        enroll(t, student(t, "Aluno Um", "1990-01-01", acc), "ACTIVE");
+        var shell = body(get(portal(t, acc, Role.STUDENT), "/shell"));
+        assertThat(shell.get("units")).hasSize(1);
+        assertThat(shell.get("units").get(0).get("id").asText()).isEqualTo(t.unitId().toString());
+        assertThat(shell.get("units").get(0).get("name").asText()).isEqualTo(shell.get("unit").get("name").asText());
+        assertThat(shell.get("units").get(0).get("coverUrl").isNull()).isTrue();
+
+        // unitId de outra organização não vira a unidade do rodapé nem entra na lista.
+        var foreign = body(get(portal(t, acc, Role.STUDENT), "/shell?unitId=" + other.unitId()));
+        assertThat(foreign.get("units")).hasSize(1);
+        assertThat(foreign.get("unit").get("name").asText()).isEqualTo(shell.get("unit").get("name").asText());
+        assertThat(body(get(portal(t, acc, Role.STUDENT), "/shell?unitId=" + t.unitId())).get("units")).hasSize(1);
+
+        // Outra pessoa da mesma organização, numa terceira unidade: nem aparece nem é escolhida.
+        UUID third = unit(t, "Unidade de Outra Pessoa");
+        enroll(t, third, student(t, "Outra Pessoa", "1990-01-01", account("outra@portal.example")), "ACTIVE");
+        var stranger = body(get(portal(t, acc, Role.STUDENT), "/shell?unitId=" + third));
+        assertThat(stranger.get("units")).hasSize(1);
+        assertThat(stranger.get("unit").get("name").asText()).isEqualTo(shell.get("unit").get("name").asText());
+
+        // Responsável com um filho em cada unidade: ordem pelo nome da unidade (não pelo do aluno) e unitId escolhe entre as duas.
+        UUID annex = unit(t, "AAA Anexo");
+        UUID parent = account("pai-unidades@portal.example");
+        UUID first = student(t, "Filho A", "2015-01-01", null), last = student(t, "Filho B", "2016-01-01", null);
+        guardian(t, parent, "52998224725", true, first, last);
+        enroll(t, first, "ACTIVE");
+        enroll(t, annex, last, "ACTIVE");
+        var both = body(get(portal(t, parent, Role.GUARDIAN), "/shell"));
+        assertThat(both.get("units")).hasSize(2);
+        assertThat(both.get("units").get(0).get("id").asText()).isEqualTo(annex.toString());
+        assertThat(both.get("units").get(1).get("id").asText()).isEqualTo(t.unitId().toString());
+        assertThat(both.get("unit").get("name").asText()).isEqualTo("AAA Anexo");
+        var picked = body(get(portal(t, parent, Role.GUARDIAN), "/shell?unitId=" + t.unitId()));
+        assertThat(picked.get("unit").get("name").asText()).isEqualTo(shell.get("unit").get("name").asText());
+
+        // Portal reduzido: a unidade de cadastro, mesmo com a modalidade encerrada em outra.
+        UUID former = account("ex-unidades@portal.example");
+        enroll(t, annex, student(t, "Ex Aluno", "1990-01-01", former), "ENDED");
+        var reduced = body(get(portal(t, former, Role.STUDENT), "/shell?unitId=" + annex));
+        assertThat(reduced.get("reduced").asBoolean()).isTrue();
+        assertThat(reduced.get("units")).hasSize(1);
+        assertThat(reduced.get("units").get(0).get("id").asText()).isEqualTo(t.unitId().toString());
+
+        AccountPrincipal prof = teacher(t, "prof-unidades@portal.example");
+        UUID teacherId = UUID.randomUUID();
+        adminJdbc().update("insert into teacher (id, organization_id, name, name_key, account_id) values (?, ?, 'Professor Fictício', 'professor ficticio', ?)", teacherId, t.orgId(), prof.accountId());
+        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", t.orgId(), teacherId, t.unitId());
+        var teacherShell = body(get(prof, "/shell"));
+        assertThat(teacherShell.get("unit").isNull()).isTrue();
+        assertThat(teacherShell.get("units")).hasSize(1);
+        assertThat(teacherShell.get("units").get(0).get("id").asText()).isEqualTo(t.unitId().toString());
+        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", t.orgId(), teacherId, annex);
+        var twoUnits = body(get(prof, "/shell")).get("units");
+        assertThat(twoUnits).hasSize(2);
+        assertThat(twoUnits.get(0).get("id").asText()).isEqualTo(annex.toString());
+    }
+
+    private UUID unit(Tenant t, String name) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
+        return id;
     }
 }
