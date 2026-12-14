@@ -119,7 +119,7 @@ O `CI` constrói a imagem do back-end quando a etapa `backend` roda e a do front
 
 ### Publicação
 
-O workflow `Publish` (`.github/workflows/publish.yml`) roda em push para `dev` e `main` e em disparo manual. Constrói a imagem de cada pasta alterada (no disparo manual, as duas) e, havendo chaves, envia com as etiquetas `<branch>` e o SHA do commit (sem `latest`). **Sem as chaves o envio é pulado, o run termina verde e o resumo diz "publicação pulada: faltam chaves".** Hoje não há registro: o fluxo está pronto e fica assim até a #192.
+O workflow `Publish` (`.github/workflows/publish.yml`) roda só no disparo manual até a #192, que devolve o gatilho de push para `dev` e `main` junto com o registro. Constrói a imagem de cada pasta alterada (no disparo manual, as duas) e, havendo chaves, envia com as etiquetas `<branch>` e o SHA do commit (sem `latest`). **Sem as chaves o envio é pulado, o run termina verde e o resumo diz "publicação pulada: faltam chaves".** Hoje não há registro: o fluxo está pronto e fica assim até a #192.
 
 | Nome | Tipo | Conteúdo |
 | --- | --- | --- |
