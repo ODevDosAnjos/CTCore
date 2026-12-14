@@ -93,9 +93,11 @@ O workflow `CI` (`.github/workflows/ci.yml`) roda em todo PR para `dev` e `main`
 | `backend` | `backend/` muda | `mvnw verify`: build, testes `*Test` e `*IT`, contrato OpenAPI, cobertura de linhas 80% (100% nos pacotes `billing`, `payment`, `subscription`, `deactivation`, `isolation`) |
 | `frontend` | `frontend/` muda | lint, tipos, build, Vitest com axe nos dois temas, cobertura de linhas 80% (100% em `src/features/{billing,charges,payments,subscription,deactivation}`) |
 | `e2e` | `frontend/` muda | Playwright na imagem oficial `mcr.microsoft.com/playwright:v1.64.1-noble` (sem `playwright install`): fluxos `@critical`; no PR para `main`, a suíte completa. Ao atualizar `@playwright/test`, a tag da imagem muda junto no `ci.yml`; um passo reprova se as versões divergirem |
+| `visual` | `frontend/` muda | teste visual (`npm run test:visual`) na mesma imagem do Playwright, em pt-BR, dividido em 2 partes; cada tela é comparada com a referência commitada em `frontend/visual/referencias` |
+| `image-backend` e `image-frontend` | a pasta muda | constroem as imagens (sem enviar), para o Dockerfile não quebrar sem ninguém ver |
 | `security` | sempre | gitleaks (segredos no histórico do PR; falso positivo só por impressão digital em `.gitleaksignore`, com o motivo) e OSV-Scanner (dependências Maven e npm com severidade alta, crítica ou sem nota; filtro em `infra/scripts/osv-high.sh`, provado por `osv-high.test.sh` no próprio job) |
 
-Cada job tem limite de tempo (`timeout-minutes`, logo após `runs-on`): `changes` e `ci-gate` 5 min; `security`, `frontend`, `image-backend` e `image-frontend` 10 min; `e2e` 15 min; `backend` 27 min (o passo do `verify` tem 22); em `publish.yml`, `changes` e `image` 10 min. Se um job passar a estourar, ajuste o `timeout-minutes` dele em `.github/workflows/ci.yml` ou `.github/workflows/publish.yml`.
+Cada job tem limite de tempo (`timeout-minutes`, logo após `runs-on`): `changes` e `ci-gate` 5 min; `security` 10 min; `frontend` e `e2e` 15 min; `image-backend` e `image-frontend` 20 min; `backend` 27 min (o passo do `verify` tem 22); `visual` 40 min por parte; em `publish.yml`, `changes` 10 min e `image` 20 min. Se um job passar a estourar, ajuste o `timeout-minutes` dele em `.github/workflows/ci.yml` ou `.github/workflows/publish.yml`.
 
 `docs/openapi.yaml`, `.github/` e `infra/scripts/changed-areas*` contam como mudança do back-end e do front-end; no PR para `main` rodam todas. A seleção é de `infra/scripts/changed-areas.sh` (prova local: `bash infra/scripts/changed-areas.test.sh`).
 
@@ -131,15 +133,36 @@ Para ligar: cadastre os três em Settings, Secrets and variables, Actions; se o 
 
 Fora deste passo, e da #192: escolher o registro, publicar em ambientes, aprovação humana de `main` e backup (RNF-17, #193).
 
+## Ambientes
+
+| Ambiente | Onde roda | O que recebe |
+| --- | --- | --- |
+| Local | docker-compose (`infra/`) e o front com MSW (`npm run dev`) | o que está na sua máquina |
+| Staging | front na Vercel (`stg.ctcore.com.br`, que repassa `/api` para a API); API no Render, plano gratuito, que dorme depois de 15 min sem uso e demora alguns minutos para voltar; banco no Supabase | cada merge na `dev`, sozinho; os dados vêm do seed de homologação (`CTCORE_SEED`, em "Dados fictícios") |
+| Produção | ainda não existe (#192); domínio `ctcore.com.br` | a `main`, quando o dono publica |
+
+Endereços e chaves da hospedagem ficam só nos painéis da Vercel, do Render e do Supabase, nunca no repositório.
+
 ## Branches
 
-- `dev` — branch de desenvolvimento e branch padrão. Todo código é escrito aqui: cada issue sai de `dev` num branch próprio e volta para `dev` por PR.
-- `main` — produção. Só recebe o `dev` por PR com o método "Merge", ao fim de cada sprint, depois da revisão completa da sprint pelo dono. Ninguém faz commit direto em `main`.
+- `dev` — branch de desenvolvimento e branch padrão. Cada issue sai de `dev` num branch `item/<número>-slug` e volta para `dev` por um único PR (squash), com o CI verde.
+- `main` — produção. Só recebe a `dev` por PR com o método "Merge" (nunca squash), quando o dono publica (rotina abaixo). Ninguém faz commit direto em `main`.
+
+## Revisão e publicação semanal
+
+Uma vez por semana o dono revisa o que o loop entregou e publica na `main`. Enquanto a produção não existe, a `main` marca a última versão revisada. Comandos para rodar na raiz do repositório:
+
+1. **O que entrou desde a última publicação:** `git fetch origin && git log --oneline origin/main..origin/dev`.
+2. **Decisões do agente:** `gh issue list --state all --label "decidido pelo agente"`. Concordou: tira a etiqueta, para a lista mostrar só o que falta revisar. Discordou: abre uma issue de correção e tira a etiqueta (AGENTS.md, "O agente decide e segue").
+3. **O que espera por você:** `gh issue list --label "depende de você"` (pendências e itens encalhados) e `gh pr list --base dev` (PRs parados).
+4. **Teste no staging:** abrir `stg.ctcore.com.br` e passar pelos fluxos críticos (`docs/plano-de-sprints.md`, "Fluxos críticos de ponta a ponta"). Defeito achado vira issue.
+5. **Publicar:** `gh pr create --base main --head dev --title "Publicação AAAA-MM-DD" --body "Revisão semanal"`. O CI roda tudo, com `e2e:full`; com ele verde, merge pelo método "Create a merge commit".
+6. **Próxima leva:** pôr `liberada` nas issues que o loop deve fazer na semana.
 
 ## Planejamento
 
-O trabalho está nas issues deste repositório, um marco (milestone) por sprint, na ordem da especificação 1.2.
+O trabalho está nas issues deste repositório. Não há sprints: o loop pega as issues com `liberada` pela fila descrita no `AGENTS.md` ("Backlog"). Os marcos servem só para acompanhar: `1.0`, `Atualizações · Funcionalidades`, `Atualizações · Polimento` e `Manutenção · Dívida técnica`.
 
 - Especificação (regra de cada código): `docs/especificacao/`
-- Ordem, qualidade e definição de pronto: `docs/plano-de-sprints.md`
+- Qualidade e definição de pronto: `docs/plano-de-sprints.md` (a tabela de sprints de lá é histórico)
 - Regras para os agentes: `AGENTS.md`
