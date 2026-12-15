@@ -1,7 +1,7 @@
 # 108 — RF-GRA-04 · Linha do tempo de graduações na ficha
 
 Origem: issue #108, `docs/especificacao/04-modalidades-e-graduacao.md` (RF-GRA-04, RN-GRA-12, e as regras do registro: RN-GRA-03, 04, 05, 09, 10, 11) e canvas `AlunoGraduacoes.dc.html` (histórico). Branch: `item/108-linha-do-tempo-graduacoes`.
-Tempos: especificar 12 · construir 31 · verificar 50 (regressão 40, 1 rodada) · entregar 3
+Tempos: especificar 12 · construir 38 (1 correção) · verificar 58 (regressão 46, 2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -102,7 +102,7 @@ Fora do escopo: anexar ou baixar comprovante, exportar e importar, editar ou exc
 
 ## Construção
 
-- T1 — arquivos: `V90__graduation_correction.sql`, `Reasons.java`, `GraduationRegistration.java`, `GraduationListController.java`, `Graduations.java`, `GraduationCorrectionIT.java` — prova: `verify -Dit.test='GraduationCorrectionIT,GraduationRegistrationIT,GraduationBatchIT,GraduationListIT' -Djacoco.skip=true` → 5 + 7 + 9 + 5 testes, 0 falhas; `bash infra/scripts/numeracao.sh` → OK. `eligible` não lê graduações, então não precisou de mudança.
+- T1 — arquivos: `V91__graduation_correction.sql (renumerada na correção da entrega; ver abaixo)`, `Reasons.java`, `GraduationRegistration.java`, `GraduationListController.java`, `Graduations.java`, `GraduationCorrectionIT.java` — prova: `verify -Dit.test='GraduationCorrectionIT,GraduationRegistrationIT,GraduationBatchIT,GraduationListIT' -Djacoco.skip=true` → 5 + 7 + 9 + 5 testes, 0 falhas; `bash infra/scripts/numeracao.sh` → OK. `eligible` não lê graduações, então não precisou de mudança.
 - T2 — arquivos: `PortalHome.java`, `PortalInfo.java`, `TeacherHome.java`, `TrainingClasses.java`, `PortalHomeIT`, `PortalInfoIT`, `TeacherHomeIT`, `TrainingClassStudentsCorrectionIT` (novo) — prova: `-Dit.test='PortalHomeIT,PortalInfoIT,GraduationCorrectionIT,TeacherHomeIT,TrainingClassStudentsCorrectionIT'` → 25 testes, 0 falhas.
 - T3 — arquivos: `StudentGraduations.java` (novo), `StudentController.java`, `StudentGraduationsIT.java` — prova: `-Dit.test='StudentGraduationsIT'` → 2 testes, 0 falhas.
 - T4 — arquivos: `docs/openapi.yaml`, `docs/especificacao/04-modalidades-e-graduacao.md` — prova: `test -Dtest='OpenApiContractTest,ContractRoutesTest'` → 7 testes OK.
@@ -153,9 +153,38 @@ Achados:
 
 ## Entrega
 
-- O que muda: linha do tempo de graduações na aba Graduações da ficha do aluno (modalidades com `GraduationBelt`, data, professor, registrado por, selos, riscado no corrigido), com o botão Corrigir para quem pode (correção por nova linha, `corrects_id`, sem apagar a original) e a migração `V90__graduation_correction.sql`.
-- Verificação: rodada 1 OK (estado `6c40480995787865c189d453a7f80d1369283c4c`), CA1 a CA11 passaram; o único diff depois dela é este arquivo.
-- Regressão local (verificação): `mvnw test` 209 OK; ITs do item 9 OK; `npm test` 3935 OK; `npm run e2e -- graduacoes` 5 OK; visual `ficha-aluno-graduacoes` 7 OK e 1 instável (1440 escuro, captura não estabilizou com 2 workers).
+- O que muda: linha do tempo de graduações na aba Graduações da ficha do aluno (modalidades com `GraduationBelt`, data, professor, registrado por, selos, riscado no corrigido), com o botão Corrigir para quem pode (correção por nova linha, `corrects_id`, sem apagar a original) e a migração `V91__graduation_correction.sql`.
+- Verificação: rodada 2 OK (estado `ba9b379b34cf8746d54bea3b0c853bc1fd21a51a`), CA1 a CA11 passaram; o único diff depois dela é este arquivo.
+- Regressão local (verificação, rodada 2): `mvnw test` 210 OK; ITs do item 48 OK; front-end sem mudança desde a rodada 1 (`npm test` 3935 OK; `npm run e2e -- graduacoes` 5 OK; visual `ficha-aluno-graduacoes` 7 OK e 1 instável: 1440 escuro, captura não estabilizou com 2 workers).
 - Decisões do agente: sem as decisões de produto em aberto no arquivo ("Decisões"; etiqueta `decidido pelo agente` na issue).
 - Limitações: `mvnw verify` completo, e2e inteiro e visual inteiro ficam para o CI do PR.
 - Achado da verificação (sugestão, não bloqueia): registro de modalidade com matrícula encerrada mostra "Corrigir", mas a janela só carrega modalidades com matrícula ativa (RN-GRA-11); ver "Achados" da rodada 1.
+
+### Correção da entrega
+
+- Causa (categoria `ambiente`, número repetido): depois de trazer a `dev`, a `V90__retention_audit_and_import_file.sql` (#113) usava o mesmo número que a migração do item; `numeracao.sh` reprovava. A do item foi renumerada para `V91__graduation_correction.sql` (`git mv`, sem mudar o conteúdo); a entrega passa a falar de `V91`.
+- Prova: `bash infra/scripts/numeracao.sh` → OK; `mvnw verify -Dit.test='GraduationCorrectionIT,StudentGraduationsIT,GraduationListIT,PortalHomeIT,PortalInfoIT,TeacherHomeIT,TrainingClassStudentsCorrectionIT' -Djacoco.skip=true` → 32 testes, 0 falhas (a primeira execução falhou por `V90` velha em `backend/target/classes`, removida; não é do código).
+
+### Rodada 2 — OK — 2026-12-15, estado ba9b379b34cf8746d54bea3b0c853bc1fd21a51a
+
+Motivo: nova verificação depois da correção da entrega (renumeração `V90` para `V91` e merge da `dev`). Diff desde a rodada 1 (estado 6c40480): só o merge da #113 (auditoria, retenção, `V90__retention_audit_and_import_file.sql`, `AGENTS.md`), o `git mv` da migração do item sem mudar conteúdo e este arquivo; nenhum arquivo do front-end mudou.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1, CA2 | PASSOU | `StudentGraduationsIT` 2 testes verdes |
+| CA3, CA4, CA7 | PASSOU | `GraduationCorrectionIT` 5 testes verdes (migração V91 aplicada pelo Flyway) |
+| CA5, CA6 | PASSOU | `GraduationListIT` 5, `PortalHomeIT` 7, `PortalInfoIT` 7, `TeacherHomeIT` 5, `TrainingClassStudentsCorrectionIT` 1, `GraduationRegistrationIT` 7, `GraduationBatchIT` 9 verdes |
+| CA8 | PASSOU | `StudentGraduationsIT` e `GraduationCorrectionIT` verdes |
+| CA9, CA10, CA11 | PASSOU (mantido da rodada 1) | front-end sem diff desde o estado da rodada 1 |
+
+Comandos:
+- `bash infra/scripts/numeracao.sh` → OK (V90 = #113, V91 = item).
+- `mvnw verify -Dit.test=<9 ITs> -Djacoco.skip=true` → 48 testes, 0 falhas (171 s).
+- `mvnw test` → 210 testes, 0 falhas (107 s).
+- Front-end (lint, typecheck, build, `npm test`, e2e, visual): não rodou de novo, sem mudança de arquivo desde a rodada 1.
+- Só do CI: `mvnw verify` completo, e2e inteiro, `test:cov`, visual inteiro.
+
+Instáveis: nenhum.
+
+Achados:
+- sugestão (mantida da rodada 1): "Corrigir" aparece em registro de modalidade com matrícula encerrada, e a janela só carrega modalidades com matrícula ativa.
