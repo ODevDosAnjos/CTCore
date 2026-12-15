@@ -62,6 +62,12 @@ public class GraduationRegistration {
     public record Input(UUID studentId, UUID modalityId, UUID levelId, Integer degree, LocalDate achievedOn, UUID teacherId, String note,
             @JsonProperty("notify") Boolean notifyStudent, String reason, String reasonText) {}
 
+    public record CorrectionInput(UUID levelId, Integer degree, LocalDate achievedOn, String reason, String reasonText) {}
+
+    /** O registro que se corrige, como está gravado. */
+    private record Wrong(UUID modalityId, UUID levelId, int degree, LocalDate achievedOn, boolean origin, boolean hasProof, String proofFile, UUID teacherId,
+            String note, boolean corrected) {}
+
     public record Created(UUID id) {}
 
     public record BatchClass(UUID id, String name, UUID unitId) {}
@@ -172,6 +178,65 @@ public class GraduationRegistration {
         });
         if (saved.notice() != null) notify(org, i.studentId(), saved.notice());
         return new Created(saved.id());
+    }
+
+    /**
+     * RN-GRA-12: corrige um registro errado com um registro novo ({@code corrects_id}) e marca o errado; nada é apagado nem avisado (D6, D7).
+     * Vale a data "não futura" e não a "não anterior à atual" (D5); precisa mudar nível, grau ou data.
+     */
+    public Created correct(AccountPrincipal who, UUID graduationId, CorrectionInput in, String ip) {
+        requireAccess(who);
+        CorrectionInput i = in == null ? new CorrectionInput(null, null, null, null, null) : in;
+        required("levelId", i.levelId());
+        required("degree", i.degree());
+        required("achievedOn", i.achievedOn());
+        Set<UUID> reach = plans.reach(who, (UUID) null);
+        UUID org = who.organizationId();
+        return transactions.execute(() -> {
+            UUID studentId = jdbc.sql("select student_id from student_graduation where organization_id = :org and id = :id").param("org", org)
+                    .param("id", graduationId).query(UUID.class).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            // Mesma ordem de travas do registro: primeiro o aluno, depois o registro.
+            Student student = student(org, studentId, reach, " for update");
+            Wrong old = jdbc.sql("select modality_id, level_id, degree, achieved_on, origin, has_proof, proof_file, teacher_id, note, corrected "
+                    + "from student_graduation where organization_id = :org and id = :id for update").param("org", org).param("id", graduationId)
+                    .query((rs, n) -> new Wrong(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getInt(3), rs.getObject(4, LocalDate.class),
+                            rs.getBoolean(5), rs.getBoolean(6), rs.getString(7), rs.getObject(8, UUID.class), rs.getString(9), rs.getBoolean(10))).single();
+            if (old.corrected()) throw new ApiStatusException(ErrorCode.CONFLICT);
+            Enrolled enrolled = enrolled(org, studentId).stream().filter(e -> e.modalityId().equals(old.modalityId())).findFirst()
+                    .orElseThrow(() -> new ApiValidationException("levelId", "o aluno não tem esta modalidade ativa com graduação"));
+            if (reach != null && !reach.contains(enrolled.unitId())) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+            Level level = levels(org, old.modalityId()).stream().filter(l -> l.id().equals(i.levelId())).findFirst()
+                    .orElseThrow(() -> new ApiValidationException("levelId", "nível de outra modalidade"));
+            if (i.degree() < 0 || i.degree() > level.maxDegree()) throw new ApiValidationException("degree", "de 0 a " + level.maxDegree());
+            if (i.achievedOn().isAfter(today(enrolled))) throw new ApiValidationException("achievedOn", "a data não pode ser futura");
+            if (level.id().equals(old.levelId()) && i.degree() == old.degree() && i.achievedOn().equals(old.achievedOn())) {
+                throw new ApiValidationException("levelId", "a correção precisa mudar o nível, o grau ou a data");
+            }
+            Reasons.Clean why = Reasons.validate(Reasons.Context.CORRECT_GRADUATION, i.reason(), i.reasonText());
+            UUID id = UUID.randomUUID();
+            jdbc.sql("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, achieved_on, origin, has_proof, proof_file, "
+                    + "registered_by_account_id, created_at, teacher_id, note, notify, corrects_id, correction_reason_code, correction_reason_text) values (:id, :org, "
+                    + ":student, :modality, :level, :degree, :on, :origin, :has, :proof, :by, :now, :teacher, :note, false, :corrects, :code, :text)")
+                    .param("id", id).param("org", org).param("student", studentId).param("modality", old.modalityId()).param("level", level.id())
+                    .param("degree", i.degree()).param("on", i.achievedOn()).param("origin", old.origin()).param("has", old.hasProof()).param("proof", old.proofFile())
+                    .param("by", who.accountId()).param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).param("teacher", old.teacherId())
+                    .param("note", old.note()).param("corrects", graduationId).param("code", why.code()).param("text", why.text()).update();
+            jdbc.sql("update student_graduation set corrected = true where organization_id = :org and id = :id").param("org", org).param("id", graduationId).update();
+            Map<String, Object> before = new LinkedHashMap<>();
+            before.put("graduationId", graduationId.toString());
+            before.put("levelId", old.levelId().toString());
+            before.put("degree", old.degree());
+            before.put("achievedOn", old.achievedOn() == null ? null : old.achievedOn().toString());
+            Map<String, Object> after = new LinkedHashMap<>();
+            after.put("graduationId", id.toString());
+            after.put("modalityId", old.modalityId().toString());
+            after.put("levelId", level.id().toString());
+            after.put("degree", i.degree());
+            after.put("achievedOn", i.achievedOn().toString());
+            audit.record(AuditEntry.coded(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "student.graduation_corrected",
+                    "student", studentId.toString(), enrolled.unitId(), before, after, why, ip));
+            return new Created(id);
+        });
     }
 
     /** Grava a graduação, a auditoria e monta o aviso; é o mesmo passo do registro individual e do lote (RN-GRA-08: nada de matrícula ou cobrança). */
@@ -370,7 +435,7 @@ public class GraduationRegistration {
 
     private Current current(UUID org, UUID student, UUID modality) {
         return jdbc.sql("select level_id, degree, achieved_on from student_graduation where organization_id = :org and student_id = :student "
-                + "and modality_id = :modality order by achieved_on desc nulls last, origin, created_at desc, id desc limit 1")
+                + "and modality_id = :modality and not corrected order by achieved_on desc nulls last, origin, created_at desc, id desc limit 1")
                 .param("org", org).param("student", student).param("modality", modality)
                 .query((rs, n) -> new Current(rs.getObject(1, UUID.class), rs.getInt(2), rs.getObject(3, LocalDate.class))).optional().orElse(null);
     }

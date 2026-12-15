@@ -107,3 +107,32 @@ test("@critical Graduar vários alunos: a gestão marca e registra dentro da mol
   await expect(page.getByRole("region", { name: "Graduação" })).toContainText("Faixa azul · 3 graus");
   await expect(page.getByText("Nova", { exact: true })).toBeVisible();
 });
+
+// RF-GRA-04 (issue 108)
+test("@critical Linha do tempo na ficha e correção de uma graduação; cabe em 360 px", async ({ page }) => {
+  await login(page, "ana@exemplo.com");
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/graduacao");
+  await page.getByRole("link", { name: "Aluno Adulto Fictício" }).click();
+  await page.getByRole("tab", { name: "Graduações" }).click();
+  const timeline = page.getByRole("region", { name: "Jiu-Jitsu" });
+  await expect(timeline.getByRole("listitem")).toHaveCount(1);
+  await expect(timeline).toContainText("12/09/2026");
+
+  await page.setViewportSize({ width: 360, height: 760 });
+  await timeline.getByRole("button", { name: /^Corrigir a graduação/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Corrigir Graduação" });
+  await expect(dialog.getByText("Registro Errado")).toBeVisible();
+  await dialog.getByLabel(/^Nível/).selectOption({ label: "Roxa" });
+  await dialog.getByLabel(/Motivo/).selectOption("WRONG_LEVEL_OR_DEGREE");
+  await dialog.getByRole("button", { name: "Corrigir", exact: true }).click();
+  await expect(page.getByText("Graduação corrigida.")).toBeVisible();
+
+  await expect(timeline.getByRole("listitem")).toHaveCount(2);
+  await expect(timeline.getByText("Corrigido", { exact: true })).toBeVisible();
+  await expect(timeline.getByText("Correção", { exact: true })).toBeVisible();
+  await expect(timeline.getByText("Motivo: Nível ou Grau Errado")).toBeVisible();
+  expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
+  await page.getByRole("tab", { name: "Histórico" }).click();
+  await expect(page.getByText("Graduação Corrigida")).toBeVisible();
+});

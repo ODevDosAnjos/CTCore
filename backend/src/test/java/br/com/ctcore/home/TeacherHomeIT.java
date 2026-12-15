@@ -170,6 +170,8 @@ class TeacherHomeIT extends OrganizationBase {
         assertThat(caioRow.belt()).isEqualTo("Azul");
         assertThat(caioRow.beltColor()).isEqualTo("#112233");
         assertThat(caioRow.degree()).isEqualTo(2);
+        adminJdbc().update("update student_graduation set corrected = true where student_id = ?", caio); // RN-GRA-12 (issue 108)
+        assertThat(at(read(principal(t, acc)), live).students().get(2).belt()).isNull();
         assertThat(l.students().get(0).belt()).isNull();
         assertThat(l.students().get(0).degree()).isZero();
         var c = at(v, cancelled);

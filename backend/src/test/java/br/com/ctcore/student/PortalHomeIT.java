@@ -327,6 +327,10 @@ class PortalHomeIT extends PortalTermBase {
         adminJdbc().update("update student_graduation set created_at = now() - interval '20 days' where level_id = ?", blue);
         assertThat(home(t, acc, Role.STUDENT, "").get("belts").toString()).contains("\"isNew\":false").doesNotContain("\"isNew\":true");
 
+        // RN-GRA-12 (issue 108): o registro corrigido sai da faixa e do "Nova".
+        adminJdbc().update("update student_graduation set corrected = true where level_id = ?", blue);
+        assertThat(home(t, acc, Role.STUDENT, "").get("belts").toString()).contains("Branca").doesNotContain("Azul");
+
         String all = get(portal(t, acc, Role.STUDENT), "/home").getContentAsString().toLowerCase();
         assertThat(all).doesNotContain("attendance", "frequency", "presen", "progress");
     }

@@ -271,6 +271,7 @@ export const resetMockSession = () => {
   unitModalities.clear();
   graduations.clear();
   mockGraduationRecords = [];
+  correctedSeeds.clear();
   modalityRequests = [];
   ageRanges = initialAgeRanges();
   termsVersions = { ENROLLMENT: [], IMAGE_USE: [] };
@@ -610,6 +611,7 @@ const GRAD_LEVELS = ["Branca", "Azul", "Roxa"].map((name, i) => ({ id: `00000000
 const white = (degree: number) => gradBelt("Branca", "#FFFFFF", degree);
 const blue = (degree: number) => gradBelt("Azul", "#0000CD", degree);
 const purple = (degree: number) => gradBelt("Roxa", "#800080", degree);
+const seedId = (n: string) => `00000000-0000-0000-0000-000000000a0${n}`;
 type GradSeed = [id: string, studentId: string, studentName: string, classIndex: number, previous: ReturnType<typeof gradBelt> | null, current: ReturnType<typeof gradBelt>, achievedOn: string];
 const gradSeeds = (): GradSeed[] => [
   ["1", STUDENT_ADULT, "Aluno Adulto Fictício", 0, blue(1), blue(2), "2026-09-12"],
@@ -619,8 +621,11 @@ const gradSeeds = (): GradSeed[] => [
   ["5", "00000000-0000-0000-0000-000000000b15", "Paulo Exemplo", 0, null, white(1), "2025-11-15"],
 ];
 // RF-GRA-02 (issue 106): os registros feitos no simulado, do mais novo para o mais antigo; os dados de partida não mudam.
-type MockRecord = { id: string; studentId: string; modalityId: string; levelId: string; degree: number; achievedOn: string; notify: boolean; row: ReturnType<typeof seedRows>[number] };
+// RN-GRA-12 (issue 108): `corrected` tira o registro errado de tudo; a correção é um registro novo (`correctsId`) com o motivo.
+type MockRecord = { id: string; studentId: string; modalityId: string; levelId: string; degree: number; achievedOn: string; notify: boolean; corrected: boolean; correctsId: string | null;
+  reason: { code: string; text: string | null } | null; teacherId: string | null; note: string | null; createdAt: string; row: ReturnType<typeof seedRows>[number] };
 let mockGraduationRecords: MockRecord[] = [];
+const correctedSeeds = new Set<string>();
 /** Níveis do registro: os configurados na modalidade ou os três dos filtros da lista. */
 const registrationLevels = (modalityId: string) =>
   (graduations.get(modalityId)?.levels.length
@@ -635,9 +640,9 @@ const registrationModalities = (studentId: string) => {
   return rows.filter((m) => graduations.get(m.modalityId)?.enabled !== false);
 };
 const currentGraduation = (studentId: string, modalityId: string) => {
-  const own = mockGraduationRecords.find((r) => r.studentId === studentId && r.modalityId === modalityId);
+  const own = mockGraduationRecords.find((r) => r.studentId === studentId && r.modalityId === modalityId && !r.corrected);
   if (own) return { levelId: own.levelId, degree: own.degree, achievedOn: own.achievedOn };
-  const seed = gradSeeds().find((g) => g[1] === studentId && initialClasses()[g[3]].modalityId === modalityId);
+  const seed = gradSeeds().find((g) => g[1] === studentId && initialClasses()[g[3]].modalityId === modalityId && !correctedSeeds.has(seedId(g[0])));
   const level = seed && registrationLevels(modalityId).find((l) => l.name === seed[5].name);
   return seed && level ? { levelId: level.id, degree: seed[5].degree, achievedOn: seed[6] } : null;
 };
@@ -651,6 +656,7 @@ const addGraduation = (student: { id: string; name: string }, modality: { modali
   const id = crypto.randomUUID();
   mockGraduationRecords.unshift({
     id, studentId: student.id, modalityId: modality.modalityId, levelId: level.id, degree, achievedOn, notify,
+    corrected: false, correctsId: null, reason: null, teacherId: null, note: null, createdAt: new Date().toISOString(),
     row: {
       id,
       student: { id: student.id, name: student.name },
@@ -696,6 +702,7 @@ const registerGraduation = (body: Record<string, unknown>) => {
   if (invalid) return bad(invalid.field, invalid.message);
   const id = addGraduation(student, modality, levels, level, degree, achievedOn, body.notify !== false, now);
   const why = needsReason ? reasonStored(body.reason, body.reasonText) : { reason: null, reasonText: null };
+  Object.assign(mockGraduationRecords[0], { teacherId: body.teacherId as string, note: note || null, reason: why.reason ? { code: why.reason, text: why.reasonText } : null });
   logStudent(student.id, "student.graduation_registered", why.reason, why.reasonText);
   return HttpResponse.json({ id }, { status: 201 });
 };
@@ -748,7 +755,7 @@ const registerBatch = (body: Record<string, unknown>) => {
   return HttpResponse.json({ ids }, { status: 201 });
 };
 const graduationRows = (role: string) => [
-  ...mockGraduationRecords.map((r) => r.row).filter((r) => role !== "ADMINISTRATOR" || r.unit.id === ADMIN_UNIT),
+  ...mockGraduationRecords.filter((r) => !r.corrected).map((r) => r.row).filter((r) => role !== "ADMINISTRATOR" || r.unit.id === ADMIN_UNIT),
   ...seedRows(role),
 ];
 // Unidade e turma são as da matrícula atual: no mock, as da turma fixa.
@@ -756,9 +763,9 @@ const seedRows = (role: string) =>
   gradSeeds().flatMap(([id, studentId, name, classIndex, previous, current, achievedOn]) => {
     const klass = initialClasses()[classIndex];
     if (role === "ADMINISTRATOR" && klass.unitId !== ADMIN_UNIT) return [];
-    if (graduations.get(klass.modalityId)?.enabled === false) return [];
+    if (graduations.get(klass.modalityId)?.enabled === false || correctedSeeds.has(seedId(id))) return [];
     return [{
-      id: `00000000-0000-0000-0000-000000000a0${id}`,
+      id: seedId(id),
       student: { id: studentId, name },
       unit: { id: klass.unitId, name: units.find((u) => u.id === klass.unitId)!.name },
       modality: { id: klass.modalityId, name: modalityCatalog.find((m) => m.id === klass.modalityId)!.name },
@@ -769,6 +776,63 @@ const seedRows = (role: string) =>
       registeredBy: "Carla Mendes",
     }];
   });
+// RF-GRA-04 (issue 108): a linha do tempo da ficha, por modalidade, da data mais recente para a mais antiga; os de partida entram como registros normais.
+const gradTimeline = (student: { id: string }, canCorrect: boolean) => {
+  const by = (name: string) => ({ id: "00000000-0000-0000-0000-0000000000c1", name });
+  const modalities = registrationModalities(student.id).map((m) => {
+    const levels = registrationLevels(m.modalityId);
+    const levelOf = (id: string) => levels.find((l) => l.id === id)!;
+    const own = mockGraduationRecords.filter((r) => r.studentId === student.id && r.modalityId === m.modalityId).map((r) => ({
+      id: r.id, level: pickLevel(levelOf(r.levelId)), degree: r.degree, achievedOn: r.achievedOn, origin: false, hasProof: false, correction: r.correctsId !== null, corrected: r.corrected,
+      reason: r.reason, teacher: mockTeachers.filter((t) => t.id === r.teacherId).map(({ id, name }) => ({ id, name }))[0] ?? null, registeredBy: by(r.row.registeredBy), note: r.note, createdAt: r.createdAt,
+    }));
+    const seeds = gradSeeds().filter((g) => g[1] === student.id && initialClasses()[g[3]].modalityId === m.modalityId).map((g) => ({
+      id: seedId(g[0]), level: pickLevel(levels.find((l) => l.name === g[5].name)!), degree: g[5].degree, achievedOn: g[6], origin: false, hasProof: false, correction: false,
+      corrected: correctedSeeds.has(seedId(g[0])), reason: null, teacher: null, registeredBy: by("Carla Mendes"), note: null, createdAt: `${g[6]}T12:00:00Z`,
+    }));
+    const items = [...own, ...seeds].sort((a, b) => (a.achievedOn < b.achievedOn ? 1 : a.achievedOn > b.achievedOn ? -1 : 0));
+    return { modality: { id: m.modalityId, name: modalityCatalog.find((x) => x.id === m.modalityId)!.name }, items };
+  });
+  return { canCorrect, modalities };
+};
+const pickLevel = (l: { id: string; name: string; color: string; secondaryColor: string | null }) => ({ id: l.id, name: l.name, color: l.color, secondaryColor: l.secondaryColor });
+const correctGraduation = (id: string, body: Record<string, unknown>) => {
+  const bad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
+  const seed = gradSeeds().find((g) => seedId(g[0]) === id);
+  const record = mockGraduationRecords.find((r) => r.id === id);
+  const target = record
+    ? { studentId: record.studentId, modalityId: record.modalityId, levelId: record.levelId, degree: record.degree, achievedOn: record.achievedOn, corrected: record.corrected }
+    : seed && (() => {
+        const modalityId = initialClasses()[seed[3]].modalityId;
+        const level = registrationLevels(modalityId).find((l) => l.name === seed[5].name)!;
+        return { studentId: seed[1], modalityId, levelId: level.id, degree: seed[5].degree, achievedOn: seed[6], corrected: correctedSeeds.has(id) };
+      })();
+  const student = target && studentFor(target.studentId);
+  if (!target || !student) return error(404, "NOT_FOUND", "Não encontrado.");
+  if (student instanceof Response) return student;
+  if (target.corrected) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+  for (const field of ["levelId", "degree", "achievedOn"]) if (body[field] === undefined || body[field] === null || body[field] === "") return bad(field, "obrigatório");
+  const modality = registrationModalities(student.id).find((m) => m.modalityId === target.modalityId);
+  if (!modality) return bad("levelId", "o aluno não tem esta modalidade ativa com graduação");
+  const levels = registrationLevels(modality.modalityId);
+  const level = levels.find((l) => l.id === body.levelId);
+  if (!level) return bad("levelId", "nível de outra modalidade");
+  const degree = body.degree as number;
+  if (!Number.isInteger(degree) || degree < 0 || degree > level.maxDegree) return bad("degree", `de 0 a ${level.maxDegree}`);
+  const achievedOn = body.achievedOn as string;
+  if (achievedOn > isoDay(new Date())) return bad("achievedOn", "a data não pode ser futura");
+  if (level.id === target.levelId && degree === target.degree && achievedOn === target.achievedOn) return bad("levelId", "a correção precisa mudar o nível, o grau ou a data");
+  const invalid = reasonCheck("CORRECT_GRADUATION", body.reason, body.reasonText);
+  if (invalid) return bad(invalid.field, invalid.message);
+  const why = reasonStored(body.reason, body.reasonText);
+  const now = currentGraduation(student.id, modality.modalityId);
+  const newId = addGraduation(student, modality, levels, level, degree, achievedOn, false, now);
+  const created = mockGraduationRecords[0];
+  Object.assign(created, { correctsId: id, reason: { code: why.reason!, text: why.reasonText }, note: null, notify: false });
+  if (record) { record.corrected = true; created.teacherId = record.teacherId; created.note = record.note; } else correctedSeeds.add(id);
+  logStudent(student.id, "student.graduation_corrected", why.reason, why.reasonText);
+  return HttpResponse.json({ id: newId }, { status: 201 });
+};
 const graduationAccess = () => {
   if (!loggedIn) return unauthenticated();
   const role = activeRole();
@@ -2068,7 +2132,7 @@ const portalHome = (studentId: string | null) => {
   const announcements = noticeSummary(selected);
   // RN-GRA-10: o registro feito no simulado passa a ser a faixa atual; "Nova" só com o aviso marcado.
   const updated = belts.map((b) => {
-    const own = mockGraduationRecords.find((r) => r.studentId === selected && r.modalityId === b.modality.id);
+    const own = mockGraduationRecords.find((r) => r.studentId === selected && r.modalityId === b.modality.id && !r.corrected);
     return own ? { ...b, levelName: own.row.current.name, color: own.row.current.color, degree: own.degree, achievedOn: own.achievedOn, isNew: own.notify } : b;
   });
   return HttpResponse.json({ ...base, lessons, announcements, belts: updated });
@@ -3991,6 +4055,13 @@ export const routes: Route[] = [
         students: batchStudents(klass),
       });
     },
+  },
+  {
+    // RN-GRA-12 (issue 108): corrige um registro com um registro novo; só Coordenador e Administrador.
+    method: "post",
+    path: "/graduations/{id}/correction",
+    resolver: async ({ request, params }) =>
+      graduationAccess() ?? correctGraduation(params.id as string, ((await request.json().catch(() => ({}))) as Record<string, unknown>) ?? {}),
   },
   {
     method: "post",
@@ -6046,6 +6117,22 @@ export const routes: Route[] = [
         // RF-ORG-08: a última ação de cadastro; só a gestão recebe (o ramo do Professor, acima, não traz).
         lastChange: { at: (studentLog[s.id] ?? []).at(-1)?.at ?? "2026-01-10T12:00:00Z", by: "Ana Coordenadora" },
       });
+    },
+  },
+  {
+    // RF-GRA-04: linha do tempo de graduações da ficha. Coordenador e Administrador (alcance do detalhe) consultam e corrigem; Professor só consulta, de aluno de turma dele.
+    method: "get",
+    path: "/students/{id}/graduations",
+    resolver: ({ params }) => {
+      if (loggedIn && activeRole() === "TEACHER") {
+        const found = mockStudents.find((x) => x.id === params.id);
+        const classUnits = found ? teacherUnitsOf(found.id) : new Set<string>();
+        if (!found || classUnits.size === 0) return error(404, "NOT_FOUND", "Não encontrado.");
+        if (![...classUnits].some((u) => teacherKeyIn(u, "studentRecord"))) return error(403, "FORBIDDEN", "Sem permissão.");
+        return HttpResponse.json(gradTimeline(found, false));
+      }
+      const s = studentFor(params.id as string);
+      return s instanceof Response ? s : HttpResponse.json(gradTimeline(s, true));
     },
   },
   {
