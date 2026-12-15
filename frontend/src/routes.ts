@@ -94,7 +94,7 @@ export const routes: AppRoute[] = [
   sub("newAnnouncementOld", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados/novo", teacher: true }),
   m("noClassDays", "/feriados-e-recessos", "NO_CLASS_DAYS", "operation", "CalendarOff"),
   sub("noClassDaysOld", "/dias-sem-aula", "noClassDays", "NO_CLASS_DAYS", { redirect: "/feriados-e-recessos" }),
-  m("graduation", "/graduacao", "GRADUATION", "operation", "Award", "off"),
+  m("graduation", "/graduacao", "GRADUATION", "operation", "Award"),
   m("trialClasses", "/aulas-experimentais", "TRIAL_CLASSES", "operation", "Ticket", "off"),
 
   m("collections", "/cobrancas", "COLLECTIONS", "finance", "Wallet"),

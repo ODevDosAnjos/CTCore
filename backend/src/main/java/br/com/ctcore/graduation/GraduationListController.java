@@ -1,0 +1,37 @@
+package br.com.ctcore.graduation;
+
+import br.com.ctcore.api.page.PageRequest;
+import br.com.ctcore.identity.AccountPrincipal;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** RF-GRA-01: a organização é sempre a do vínculo ativo da sessão; só leitura. */
+@RestController
+@RequestMapping("/api/v1/graduations")
+class GraduationListController {
+    private final Graduations graduations;
+
+    GraduationListController(Graduations graduations) {
+        this.graduations = graduations;
+    }
+
+    @GetMapping
+    Graduations.GraduationList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
+            @RequestParam(required = false) List<UUID> modalityId, @RequestParam(required = false) List<UUID> classId,
+            @RequestParam(required = false) List<UUID> levelId, @RequestParam(required = false) List<UUID> unitId,
+            @RequestParam(required = false) String from, @RequestParam(required = false) String to,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return graduations.list(who, new Graduations.Filter(q, modalityId, classId, levelId, unitId, from, to), PageRequest.of(page, size, null, Set.of()));
+    }
+
+    @GetMapping("/options")
+    Graduations.Options options(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
+        return graduations.options(who, unitId);
+    }
+}

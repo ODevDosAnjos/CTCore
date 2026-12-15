@@ -44,6 +44,7 @@ import { ClassEditPage, ClassNewPage } from "@/features/classes/ClassFormPage";
 import { PlansPage } from "@/features/plans/PlansPage";
 import { PlanPanelPage } from "@/features/plans/PlanInspectDrawer";
 import { BenefitsPage } from "@/features/benefits/BenefitsPage";
+import { GraduationsPage } from "@/features/graduations/GraduationsPage";
 import { AgendaPage } from "@/features/agenda/AgendaPage";
 import { LessonPanelPage } from "@/features/agenda/LessonPanelPage";
 import { NoClassDaysPage } from "@/features/noClassDays/NoClassDaysPage";
@@ -115,6 +116,7 @@ const screens: Record<string, ReactNode> = {
   plans: <PlansPage />,
   planPanel: <PlanPanelPage />,
   benefits: <BenefitsPage />,
+  graduation: <GraduationsPage />,
   announcements: <AnnouncementsPage />,
   newAnnouncement: <NewAnnouncementPage />,
   teacherNotices: <TeacherNoticesPage />,

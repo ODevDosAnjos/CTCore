@@ -24,6 +24,7 @@ class GraduationIT extends OrganizationBase {
 
     @AfterEach
     void clean() {
+        adminJdbc().execute("truncate student_graduation, student cascade");
         adminJdbc().update("delete from modality_request");
         adminJdbc().update("delete from graduation_level");
         adminJdbc().update("delete from organization_modality");
@@ -263,5 +264,35 @@ class GraduationIT extends OrganizationBase {
         assertThat(body(send(get(judo), cb)).findValuesAsText("name")).isEqualTo(List.of("Só da B", "Outra da B"));
         assertThat(storedLevels(a, judo)).isEqualTo(1);
         assertThat(storedLevels(b, judo)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("#105 CA11: nível usado por graduação de aluno não é excluído, com o nome e o número de alunos; sem uso é excluído")
+    void levelInUse() throws Exception {
+        var t = tenant();
+        var coordinator = member(t, Role.COORDINATOR);
+        UUID judo = id("Judô");
+        activate(coordinator, "Judô");
+        var saved = body(send(put(judo, update(true, false, level("Branca"), level("Azul"))), coordinator));
+        String white = saved.get("levels").get(0).get("id").asText(), blue = saved.get("levels").get(1).get("id").asText();
+        for (String name : new String[] {"Ana", "Bia"}) {
+            UUID student = UUID.randomUUID();
+            adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, postal_code, street, number, district, city, state) "
+                    + "values (?, ?, ?, ?, ?, date '1990-01-01', '01001000', 'Rua', '1', 'Centro', 'Cidade', 'SP')", student, t.orgId(), t.unitId(), name, name.toLowerCase());
+            for (int degree = 0; degree < 2; degree++) {
+                adminJdbc().update("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, origin, has_proof, registered_by_account_id) "
+                        + "values (?, ?, ?, ?, ?, ?, false, false, ?)", UUID.randomUUID(), t.orgId(), student, judo, UUID.fromString(blue), degree, coordinator.accountId());
+            }
+        }
+        var refused = send(put(judo, update(false, false, level(white, "Branca"))), coordinator);
+        assertThat(refused.getStatus()).isEqualTo(400);
+        var field = body(refused).findValue("fields").get(0);
+        assertThat(field.get("field").asText()).isEqualTo("levels");
+        assertThat(field.get("message").asText()).contains("Azul", "2 alunos");
+        assertThat(storedLevels(t, judo)).isEqualTo(2);
+        assertThat(body(send(get(judo), coordinator)).get("enabled").asBoolean()).isTrue();
+        assertThat(audits(t)).isEqualTo(1);
+        assertThat(send(put(judo, update(true, false, level(blue, "Azul"))), coordinator).getStatus()).isEqualTo(200);
+        assertThat(storedLevels(t, judo)).isEqualTo(1);
     }
 }

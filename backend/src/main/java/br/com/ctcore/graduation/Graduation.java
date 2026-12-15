@@ -94,6 +94,16 @@ public class Graduation {
 
     private void write(AccountPrincipal who, UUID modalityId, boolean enabled, boolean proof, List<Level> next, List<Level> current, Set<UUID> kept) {
         UUID org = who.organizationId();
+        // RN-GRA-12: nível registrado em graduação de aluno não se apaga; a recusa vem antes de qualquer escrita.
+        for (Level old : current) {
+            if (kept.contains(old.id())) continue;
+            int students = jdbc.sql("select count(distinct student_id) from student_graduation where organization_id = :org and level_id = :id")
+                    .param("org", org).param("id", old.id()).query(Integer.class).single();
+            if (students > 0) {
+                throw new ApiValidationException("levels", "o nível " + old.name() + " é usado por " + students + (students == 1 ? " aluno" : " alunos")
+                        + " e não pode ser excluído");
+            }
+        }
         jdbc.sql("update organization_modality set graduation_enabled = :e, require_origin_proof = :p, updated_at = now() "
                 + "where organization_id = :org and modality_id = :m").param("e", enabled).param("p", proof).param("org", org).param("m", modalityId).update();
         for (Level old : current) {
