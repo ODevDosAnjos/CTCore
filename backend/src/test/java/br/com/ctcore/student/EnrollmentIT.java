@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,13 +34,12 @@ class EnrollmentIT extends OrganizationBase {
     /** Uma modalidade completa da unidade: turma e plano ativos. */
     record Offer(UUID unit, UUID modality, UUID klass, UUID plan) {}
 
+    @BeforeEach
     @AfterEach
     void clean() {
-        for (String table : new String[] {"enrollment_modality_class", "enrollment_modality", "enrollment", "student_guardian", "guardian", "student", "plan",
-                "training_class_schedule", "training_class", "teacher_unit", "teacher_modality", "teacher", "unit_modality", "organization_modality"}) {
-            adminJdbc().update("delete from " + table);
-        }
-        adminJdbc().update("delete from account where email like '%.example'");
+        truncateCascade(adminJdbc(), "enrollment_modality_class", "enrollment_modality", "enrollment", "student_guardian", "guardian", "student", "plan",
+                "training_class_schedule", "training_class", "teacher_unit", "teacher_modality", "teacher", "unit_modality", "organization_modality",
+                "account_link", "account");
     }
 
     private AccountPrincipal coordinator(Tenant t) {
