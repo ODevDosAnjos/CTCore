@@ -216,7 +216,7 @@ public class TwoFactorService {
      * Password, then the code if two-step is on, for a sensitive action. Honors and feeds the login lock (RN-ACE-10):
      * a wrong password or code counts as a failure of the account's e-mail and of the IP.
      */
-    void confirm(UUID accountId, String password, String code, String ip) {
+    public void confirm(UUID accountId, String password, String code, String ip) {
         var account = jdbc.sql("select email, password_hash from account where id = :a").param("a", accountId)
                 .query((rs, n) -> new String[]{rs.getString(1), rs.getString(2)}).single();
         String email = account[0];

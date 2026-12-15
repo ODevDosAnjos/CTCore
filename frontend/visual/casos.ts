@@ -223,6 +223,9 @@ export const casos: Caso[] = [
   { nome: "conta-aluno-perfil", rota: "/conta?aba=perfil", perfil: aluno },
   { nome: "conta-aluno-notificacoes", rota: "/conta?aba=notificacoes", perfil: aluno, aguardar: '[role="switch"]' },
   { nome: "conta-aluno-privacidade", rota: "/conta?aba=privacidade", perfil: aluno },
+  // issue 118: janela de Excluir minha conta (canvas PortalExcluir) e, no segundo caso, a mesma janela com os erros de confirmação e senha
+  { nome: "conta-aluno-excluir", rota: "/conta?aba=privacidade", perfil: aluno, passos: [{ clicar: "Excluir Minha Conta" }], aguardar: "#delete-account" },
+  { nome: "conta-aluno-excluir-celular", rota: "/conta?aba=privacidade", perfil: aluno, passos: [{ clicar: "Excluir Minha Conta" }, { clicar: "Pedir Exclusão" }], aguardar: "#delete-account" },
   { nome: "configuracoes-transferir-coordenacao", rota: "/configuracoes/organizacao", perfil: "duas@exemplo.com", organizacaoCanvas: true, passos: [{ clicar: "Transferir coordenação" }, { escolher: ["Novo Coordenador", "Carla Mendes"] }, { preencher: ["Sua senha", "segredo123"] }] },
   { nome: "configuracoes-unidade-nova", rota: "/configuracoes/unidades/nova", perfil: ana },
   { nome: "configuracoes-unidade-desativar", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "lista", passos: [{ clicar: "Ações de Barra" }, { clicar: "Desativar", papel: "menuitem" }] },

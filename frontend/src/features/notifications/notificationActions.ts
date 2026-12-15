@@ -16,6 +16,8 @@ export function notificationTarget(n: Pick<AppNotification, "type" | "refType" |
     PAYMENT_PROOF: hrefOf("paymentProofs"),
     PAYMENT_REFUSED: hrefOf("collections"),
     PAYMENT_DISPUTED: hrefOf("collections"),
+    // RF-LGP-02: o pedido de exclusão de dados aparece no Início (o painel de pedidos de dados é de outra issue).
+    DATA_DELETION_REQUEST: hrefOf("home"),
     // RF-PAG-01: a conexão é da unidade; o aviso leva à aba Cobrança dela (sem unidade, à lista).
     MP_DISCONNECTED: n.unitId ? `${hrefOf("unitSettings", { id: n.unitId })}?aba=payments` : hrefOf("units"),
     SUBSCRIPTION_OVERDUE: hrefOf("organizationSettings"),
@@ -43,6 +45,7 @@ export const NOTIFICATION_LOOK: Record<NotificationType, { icon: LucideIcon; ton
   PAYMENT_PROOF: { icon: FileText, tone: "info" },
   PAYMENT_REFUSED: { icon: AlertTriangle, tone: "warn" },
   PAYMENT_DISPUTED: { icon: AlertTriangle, tone: "warn" },
+  DATA_DELETION_REQUEST: { icon: Lock, tone: "warn" },
   MP_DISCONNECTED: { icon: AlertTriangle, tone: "danger" },
   SUBSCRIPTION_OVERDUE: { icon: AlertTriangle, tone: "danger" },
 };

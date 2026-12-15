@@ -37,7 +37,7 @@ function useBelowMd() {
   return narrow;
 }
 
-// RF-ACE-04, decisão 24: "Minha conta" para qualquer perfil logado, nas mesmas abas (`?aba=`; o portal sem Privacidade, RNF-57); as rotas agem só sobre a conta da sessão (R13).
+// RF-ACE-04, decisão 24: "Minha conta" para qualquer perfil logado, nas mesmas abas (`?aba=`; no portal a Privacidade só tem o pedido de exclusão, RF-LGP-02); as rotas agem só sobre a conta da sessão (R13).
 export function AccountPage() {
   const { t } = useTranslation();
   const { state } = useSession();
@@ -48,7 +48,7 @@ export function AccountPage() {
   const [dialog, setDialog] = useState<AccessDialog>(null);
   const narrow = useBelowMd();
   const [params] = useSearchParams();
-  const ids = portal ? TABS.filter((id) => id !== "privacidade") : TABS;
+  const ids = TABS;
   const [tab, setTab] = useTabParam(ids);
   const chosen = (ids as readonly string[]).includes(params.get("aba") ?? "");
 
@@ -87,7 +87,7 @@ export function AccountPage() {
       </div>
     ),
     notificacoes: portal ? <PortalNotifications /> : <NotificationsTab />,
-    privacidade: <PrivacyTab />,
+    privacidade: <PrivacyTab portal={portal} />,
   };
   const tabs = (
     <Tabs

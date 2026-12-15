@@ -4277,6 +4277,43 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/PortalShell' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/account-deletion:
+    get:
+      summary: Organizações ligadas à conta e o que acontece em cada uma ao excluir a conta (RF-LGP-02, RN-LGP-05). Aluno e Responsável.
+      description: |
+        Para a conta da sessão (a rota não recebe id): cada organização com vínculo ativo ou encerrado de Aluno ou Responsável e ao menos uma ficha ligada
+        (a própria ou a de um filho). `activeModalities` diz se alguma ficha ligada tem modalidade ativa; `openDebtCents` soma as cobranças `OPEN` e `IN_REVIEW` das fichas ligadas
+        (centavos); `request` traz a data do pedido e o prazo quando já há pedido aberto, senão nulo. Conta sem ficha ligada em nenhuma organização: lista vazia.
+        Professor, Administrador e Coordenador: 403. Não altera dado.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Situação por organização.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AccountDeletionPreview' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Pede a exclusão da conta, uma solicitação por organização ligada (RF-LGP-02, RN-LGP-05). Aluno e Responsável.
+      description: |
+        `confirmation` precisa ser `EXCLUIR` (depois de tirar os espaços das pontas) e `password` é a senha da conta; com as duas etapas ligadas, `code` também (RN-ACE-17).
+        Cria uma solicitação `OPEN` por organização ligada que ainda não tenha pedido aberto, com `dueAt` 15 dias depois de `requestedAt`; tudo ou nada. Não anonimiza,
+        não apaga o login e não altera matrícula, cobrança nem acesso. Grava `account.deletion_requested` na auditoria de cada organização (sem senha nem dado do aluno) e, depois do commit,
+        avisa os Coordenadores (`DATA_DELETION_REQUEST`, sem e-mail na hora).
+        Erros: 400 `VALIDATION_ERROR` com `confirmation` ou `password`; 401 `INVALID_CREDENTIALS` ou `INVALID_TWO_FACTOR_CODE` (contam na trava, RN-ACE-10); 429 `TOO_MANY_REQUESTS`;
+        409 `REQUEST_ALREADY_OPEN` quando todas as organizações já têm pedido aberto; 409 `CONFLICT` quando a conta não tem organização ligada. Professor, Administrador e Coordenador: 403.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AccountDeletionInput' } } }
+      responses:
+        '201':
+          description: Solicitações criadas (só as das organizações que ainda não tinham pedido aberto).
+          content: { application/json: { schema: { $ref: '#/components/schemas/AccountDeletionResult' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { description: "Muitas tentativas (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /portal/term:
     get:
       summary: Alunos com termo de matrícula pendente que a conta aceita (RN-MAT-11, RN-MAT-14, RN-POR-03). Responsável e Aluno.
@@ -5456,7 +5493,7 @@ components:
         reaccept: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, DATA_DELETION_REQUEST]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]
@@ -8474,6 +8511,48 @@ components:
         page: { type: integer, minimum: 1 }
         size: { type: integer, minimum: 1, maximum: 50 }
         total: { type: integer, minimum: 0 }
+    AccountDeletionPreview:
+      type: object
+      required: [organizations]
+      properties:
+        organizations:
+          type: array
+          items:
+            type: object
+            required: [organizationId, name, activeModalities, openDebtCents, request]
+            properties:
+              organizationId: { type: string, format: uuid }
+              name: { type: string }
+              activeModalities: { type: boolean }
+              openDebtCents: { type: integer, format: int64, minimum: 0 }
+              request:
+                type: object
+                nullable: true
+                required: [requestedAt, dueAt]
+                properties:
+                  requestedAt: { type: string, format: date-time }
+                  dueAt: { type: string, format: date-time }
+    AccountDeletionInput:
+      type: object
+      required: [confirmation, password]
+      properties:
+        confirmation: { type: string, description: 'Deve ser "EXCLUIR".' }
+        password: { type: string }
+        code: { type: string, description: "Código das duas etapas, quando a conta as tem." }
+    AccountDeletionResult:
+      type: object
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items:
+            type: object
+            required: [organizationId, name, requestedAt, dueAt]
+            properties:
+              organizationId: { type: string, format: uuid }
+              name: { type: string }
+              requestedAt: { type: string, format: date-time }
+              dueAt: { type: string, format: date-time }
     PortalShell:
       type: object
       required: [organization, reduced, unreadAnnouncements, unit, units]
