@@ -1,7 +1,7 @@
 # 118 — RF-LGP-02 · Excluir minha conta no portal
 
 Origem: issue #118, `docs/especificacao/03-auditoria-e-lgpd.md` (RF-LGP-02, RN-LGP-05), `02-contas-e-acesso.md` (RF-ACE-04, aba Privacidade), `13-comunicacao-e-notificacoes.md` (RN-NOT-02 a 04) e canvas `PortalConta.dc.html` e `PortalExcluir.dc.html` (histórico). Branch: `item/118-excluir-minha-conta-no-portal`.
-Tempos: especificar 5 · construir 43+12 (1 rodada) · verificar 30+6 (regressão 25+4, 2 rodadas) · entregar 3 (estimado, até o push)
+Tempos: especificar 5 · construir 43+12+6 (2 rodadas) · verificar 30+6+32 (regressão 25+4+28, 3 rodadas) · entregar 4 (até o push)
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -90,7 +90,7 @@ Etapa 2: front-end.
 
 Etapa 1 (back-end e contrato) e etapa 2 (front-end) feitas num commit só no fim, pela entrega; nenhum commit foi feito pela construção.
 
-- T1 — arquivos: `backend/src/main/resources/db/migration/V91__account_deletion_request.sql`, `infra/seed/32-pedido-exclusao.sql`, `notification/NotificationType.java` — prova: `bash infra/scripts/numeracao.sh` → "Numeração sem repetição"; não existe `NotificationTypeTest`; o tipo novo e a restrição `notification_type_check` são provados pelo `PortalAccountDeletionIT` (a notificação é gravada) e pelo contrato (T4)
+- T1 — arquivos: `backend/src/main/resources/db/migration/V92__account_deletion_request.sql` (era V91, renumerada na correção da entrega), `infra/seed/32-pedido-exclusao.sql`, `notification/NotificationType.java` — prova: `bash infra/scripts/numeracao.sh` → "Numeração sem repetição"; não existe `NotificationTypeTest`; o tipo novo e a restrição `notification_type_check` são provados pelo `PortalAccountDeletionIT` (a notificação é gravada) e pelo contrato (T4)
 - T2 — arquivos: `student/PortalAccountDeletion.java`, `student/PortalAccountDeletionController.java`, `student/PortalAccountDeletionBase.java`, `student/PortalAccountDeletionIT.java`, `identity/TwoFactorService.java` (`confirm` pública), `student/PortalShell.java` (`LINKED` do pacote), `isolation/OrganizationScopeFilter.java` — prova: `./backend/mvnw -f backend/pom.xml -q verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=PortalAccountDeletionIT -Djacoco.skip=true` → 7 testes, 0 falhas (rodado de novo no fim, depois da última mudança do código)
 - T3 — arquivos: `student/PortalAccountDeletionAccessIT.java` — prova: mesmo comando com `-Dit.test=PortalAccountDeletionAccessIT` → 4 testes, 0 falhas
 - T4 — arquivos: `docs/openapi.yaml` (rotas, três esquemas e `DATA_DELETION_REQUEST` em `NotificationType`) — prova: `./backend/mvnw -f backend/pom.xml -q test -Dtest=OpenApiContractTest,ContractRoutesTest -Djacoco.skip=true` → exit 0
@@ -160,16 +160,38 @@ Achados:
 
 Resumo para o PR: a conta de Aluno e de Responsável pede a exclusão dos próprios dados em Minha conta › Privacidade (RF-LGP-02). A janela mostra, por organização ligada à conta, o que acontece (modalidade ativa e cobrança em aberto, ou prazo de 15 dias). Confirmar com "EXCLUIR", a senha e o código das duas etapas, quando existirem, cria uma solicitação por organização (`account_deletion_request`, prazo de 15 dias, RN-LGP-05), grava `account.deletion_requested` na auditoria e avisa os Coordenadores pelo sino (`DATA_DELETION_REQUEST`). Não anonimiza nada: isso é o #120.
 
-Verificação: rodada 1 OK (estado `f4d6faeb3b012fa1d90da9e7dc7822decdfcaffb`), critérios CA1 a CA14 passaram. Regressão local da verificação: `mvnw test` 209 testes verdes; `npm test` 3953 verdes; lint, typecheck e build limpos; e2e 4 de 4; visual `conta-aluno` 28 de 28.
+Verificação: rodada 3 OK (estado `3c641755e8669cd44afd1f2ed9cf7ab1feb8437c`), critérios CA1 a CA14 passaram (CA7, CA9 e CA10 reconferidos sobre a `V92`). Regressão local da verificação (rodada 1): `mvnw test` 209 testes verdes; `npm test` 3953 verdes; lint, typecheck e build limpos; e2e 4 de 4; visual `conta-aluno` 28 de 28. Na rodada 3 não rodaram lint, typecheck, build, e2e nem visual: nenhum arquivo de front do item mudou desde a rodada 1.
 
 Decisões que quem lê precisa saber: a aba Privacidade do portal passa a existir só com este cartão (D1); "Baixar meus dados" fica com o #117. A transação do pedido cruza organizações e roda em `AccountTransactions.forAccount`, fora do `OrganizationScopeFilter` (como `/auth/*`), com o RLS valendo (desvio registrado na construção). `TwoFactorService.confirm` e `PortalShell.LINKED` abriram para o pacote, não para o resto do código.
 
 Limitações: o caminho feliz das duas etapas com TOTP válido no back-end e a falha de `Notifications.publish` com o 201 mantido não têm teste de back-end (ver "Não cobertos por teste" na construção). A sugestão de CA11 (Professor) fica como anotação; o texto do critério não muda neste PR.
 
-Base: `origin/dev` avançou dois commits desde a última mesclagem (`42a20b11`, #975, e `8bd951fa`, #108, que tocam front-end de graduações e arquivos de outros itens, nenhum destes); a mesclagem sai sem conflito (checado com `git merge-tree`) e a regressão local não foi repetida, conforme "Quem roda o quê".
+Base: `origin/dev` não tinha commit além da branch na entrega (conferido com `git rev-list --count HEAD..origin/dev` = 0); a regressão local não foi repetida, conforme "Quem roda o quê".
 
 Visual do CI e espera: registrados no comentário de merge do PR.
 
 ### Correção da entrega
 - CI do PR 977 (`backend`, `mvnw verify`): `PortalAccountDeletionAccessIT.isolation:67` falhou com "expected 1, actual 2". Causa (produto, teste do item): a consulta ao `pg_class` filtrava só por `relname`, e no banco do CI há mais de um objeto com esse nome (outro IT cria outro esquema). Local só havia um, por isso o local não pegou. — arquivo: `backend/src/test/java/br/com/ctcore/student/PortalAccountDeletionAccessIT.java` (consulta por `oid = 'public.account_deletion_request'::regclass`) — prova: `mvnw verify -Dit.test=PortalAccountDeletionAccessIT,PortalAccountDeletionIT -Djacoco.skip=true` → exit 0
 - CI pegou o que o local não pegou: consulta de catálogo sem esquema no IT do item.
+- CI do PR 977 (`security`, `numeracao.sh`): a `dev` ganhou `V91__graduation_correction.sql` (#108) e o número 91 ficou repetido. Causa: ambiente (a base avançou). — arquivo: `backend/src/main/resources/db/migration/V92__account_deletion_request.sql` (renomeada de V91; o conteúdo já recria `notification_type_check` com todos os tipos do enum) — prova: `bash infra/scripts/numeracao.sh` → OK; `mvnw verify -Dit.test=PortalAccountDeletionIT,PortalAccountDeletionAccessIT -Djacoco.skip=true` → exit 0 (cópia velha em `target/classes` removida antes)
+- CI pegou o que o local não pegou: número de migração repetido com a `dev` (a `dev` avançou depois da última mesclagem).
+
+### Rodada 3 — OK — 2026-12-15, estado 3c641755e8669cd44afd1f2ed9cf7ab1feb8437c
+
+Mudança desde a rodada 2 (`git diff 5400148e TREE`): mesclagem da `dev` (#108, só front-end de graduações e arquivos de outro item) e a renumeração da migração `V91` para `V92` (correção da entrega). Conferida a `V92`: mesmo conteúdo, e a lista de `notification_type_check` tem os 11 tipos da `V85` mais `DATA_DELETION_REQUEST` (12, igual ao enum); `V90` e `V91` da `dev` não mexem nessa restrição.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA14 | PASSOU (mantido das rodadas 1 e 2) | código de produto do item inalterado; ITs rodaram de novo com a `V92` (migração aplicada pelo Flyway no Testcontainers) |
+| CA7, CA9, CA10 (RLS, índice único, sem DELETE) | PASSOU | `PortalAccountDeletionIT` e `PortalAccountDeletionAccessIT` verdes sobre a `V92` |
+| CA8 (notificação no tipo novo) | PASSOU | IT grava `DATA_DELETION_REQUEST` sem violar a restrição recriada |
+
+Comandos:
+- `bash infra/scripts/numeracao.sh`: OK (sem repetição)
+- `mvnw verify -Dit.test=PortalAccountDeletionIT,PortalAccountDeletionAccessIT -Djacoco.skip=true`: exit 0
+- `mvnw test -Djacoco.skip=true`: exit 0
+- front (de `frontend/`): `vitest run src/features/account src/features/notifications src/features/students --maxWorkers=2`: 36 arquivos, 435 testes, 0 falhas; `vitest run src/mocks/account.msw.test.ts src/routes.test.ts src/test/routePattern.test.ts`: 3 arquivos, 82 testes, 0 falhas
+- não rodou de novo: lint, typecheck, build, e2e e visual do item (nenhum arquivo do front do item mudou desde a rodada 2; o diff novo do front é do #108)
+Instáveis: uma execução agrupada dos mesmos arquivos (39 arquivos juntos, com 2 workers) teve 1 falha de 517 que não reapareceu ao rodar os mesmos arquivos em dois grupos (435 e 82 testes, 0 falhas); o teste não foi identificado no log. Registrado como falha pontual sob carga, no mesmo padrão já anotado na construção (T9).
+Achados:
+- (mantidas das rodadas 1 e 2) sugestões: cobertura de `Notifications.publish` falhando e de TOTP válido; texto do CA11; consulta `has_table_privilege` com nome sem esquema
