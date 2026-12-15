@@ -83,7 +83,7 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
     summary: <RecordSummary record={data} modalities={enrollment.data?.modalities} charges={charges.status === "ready" ? charges.data : undefined} canCollect={canEdit && canCollect} />,
     enrollment: <RecordEnrollment studentId={id} studentName={data.name} canGrant={!!permissions && permissions.BENEFITS !== "NONE"} enrollment={enrollment} onChanged={reload} />,
     financial: <StudentFinancialTab charges={charges} onChanged={() => undefined} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />,
-    graduations: <RecordGraduations />,
+    graduations: <RecordGraduations studentId={id} studentName={data.name} canRegister={!!permissions && permissions.GRADUATION === "FULL"} onChanged={reload} />,
     guardians: <RecordGuardians record={data} onChanged={reload} canManage={canEdit} />,
     history: <RecordHistory id={id} />,
   };
