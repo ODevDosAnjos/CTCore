@@ -386,7 +386,7 @@
         "denied": "Não",
         "plan": "Depende do Plano"
       },
-      "notifyGraduation": "Avisar o aluno ao registrar graduação",
+      "notifyGraduation": "Avisar o Aluno ao Registrar Graduação",
       "notifyGraduationHint": "A marcação já vem ligada no registro e pode ser mudada a cada vez",
       "on": "Ligado",
       "off": "Desligado",
@@ -3100,7 +3100,7 @@
       "text": "As graduações dos alunos aparecem aqui."
     },
     "register": {
-      "button": "Registrar Graduação",
+      "open": "Registrar Graduação",
       "title": "Registrar Graduação",
       "submit": "Registrar",
       "student": "Aluno",
@@ -3116,8 +3116,10 @@
       "notify": "Avisar o Aluno",
       "reason": "Motivo",
       "skip": "Isso pula etapas. {{from}} direto para {{to}}. Confirmar?",
-      "back": "Esta graduação volta a um nível anterior: {{from}} para {{to}}. Confirmar?",
+      "goesBack": "Esta graduação volta a um nível anterior: {{from}} para {{to}}. Confirmar?",
       "age": "Idade fora da faixa do nível {{level}}. O registro é permitido.",
+      "futureDate": "A data não pode ser futura.",
+      "earlierDate": "A data não pode ser anterior à da graduação atual.",
       "repeat": "O aluno já tem este grau ou um maior neste nível.",
       "noTeacher": "Cadastre um professor nesta modalidade para registrar a graduação.",
       "noModality": "Este aluno não tem modalidade ativa com graduação.",

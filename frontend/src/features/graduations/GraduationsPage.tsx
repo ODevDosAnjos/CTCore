@@ -37,7 +37,7 @@ export function GraduationsPage() {
   const registerButton = permissions?.GRADUATION === "FULL" && (
     <Button className="min-h-11" onClick={() => setRegistering(true)}>
       <Plus aria-hidden="true" />
-      {t("graduationList.register.button")}
+      {t("graduationList.register.open")}
     </Button>
   );
 

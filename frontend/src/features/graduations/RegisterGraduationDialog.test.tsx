@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { ToastProvider } from "@/components/ui/toast";
@@ -98,6 +98,21 @@ describe("Registrar graduação (RF-GRA-02)", () => {
     setup();
     await pick(/^Nível/, "branca");
     expect(screen.getByText(/volta a um nível anterior: Azul · 1 grau para Branca/)).toBeInTheDocument();
+  });
+
+  it("CA2: data futura ou anterior à atual avisa no campo na hora e não envia", async () => {
+    setup();
+    await pick(/^Nível/, "roxa");
+    await pick(/Professor que Graduou/, "t1");
+    await pickReason(user(), screen, "COMPETITION_RESULT");
+    const date = screen.getByLabelText(/Data da Graduação/);
+    for (const [value, message] of [["2026-10-10", "A data não pode ser futura."], ["2026-01-09", "A data não pode ser anterior à da graduação atual."]]) {
+      fireEvent.change(date, { target: { value } });
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(submit()).toBeDisabled();
+    }
+    fireEvent.change(date, { target: { value: "2026-01-10" } });
+    expect(submit()).toBeEnabled();
   });
 
   it("CA6: sem professor na modalidade avisa e não envia; CA7: sem modalidade elegível diz por quê", async () => {

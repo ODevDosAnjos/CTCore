@@ -50,7 +50,9 @@ export function RegisterGraduationDialog({ fixed, onClose, onDone }: { fixed?: {
   const needsReason = step === "skip" || step === "back";
   const tooOldOrYoung = ready && level && day && ((level.minAge !== null && ageOn(ready.birthDate, day) < level.minAge) || (level.maxAge !== null && ageOn(ready.birthDate, day) > level.maxAge));
   const teacher = modality?.teachers.some((x) => x.id === teacherId) ? teacherId : "";
-  const canSubmit = !!level && !!day && !!teacher && step !== "repeat" && (!needsReason || reasonValid(reason));
+  // R11: a data errada aparece na hora; o `min`/`max` nativo não impede digitar.
+  const dateError = day && modality && day > modality.today ? "futureDate" : day && current?.achievedOn && day < current.achievedOn ? "earlierDate" : undefined;
+  const canSubmit = !!level && !!day && !dateError && !!teacher && step !== "repeat" && (!needsReason || reasonValid(reason));
 
   const beltText = (id: string, n: number) => {
     const name = modality?.levels.find((l) => l.id === id)?.name ?? "";
@@ -161,13 +163,13 @@ export function RegisterGraduationDialog({ fixed, onClose, onDone }: { fixed?: {
                   <DegreeCounter label={t(`${k}degree`)} value={degree} max={level?.maxDegree ?? 0} onChange={setDegree} disabled={!level} />
                   {(errors.degree || step === "repeat") && <p className="text-xs text-danger-foreground">{errors.degree ?? t(`${k}repeat`)}</p>}
                 </div>
-                <Field label={t(`${k}achievedOn`)} required error={errors.achievedOn}>
+                <Field label={t(`${k}achievedOn`)} required error={dateError ? t(`${k}${dateError}`) : errors.achievedOn}>
                   {(c) => <DateField {...c} value={day} min={current?.achievedOn ?? undefined} max={modality.today} onChange={(e) => setDate(e.target.value)} />}
                 </Field>
                 <PickSelect label={t(`${k}teacher`)} required value={teacher} onChange={setTeacher} options={modality.teachers} error={errors.teacherId} disabled={modality.teachers.length === 0} />
               </div>
               {modality.teachers.length === 0 && <Banner tone="warn">{t(`${k}noTeacher`)}</Banner>}
-              {needsReason && <Banner tone="warn">{t(`${k}${step}`, { from: beltText(current!.levelId, current!.degree), to: beltText(levelId, degree) })}</Banner>}
+              {needsReason && <Banner tone="warn">{t(`${k}${step === "back" ? "goesBack" : step}`, { from: beltText(current!.levelId, current!.degree), to: beltText(levelId, degree) })}</Banner>}
               {tooOldOrYoung && <Banner tone="warn">{t(`${k}age`, { level: level.name })}</Banner>}
               <div>
                 <label htmlFor={noteId} className="text-sm font-medium">

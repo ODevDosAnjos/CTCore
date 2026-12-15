@@ -14,7 +14,7 @@ export function RecordGraduations({ studentId, studentName, canRegister, onChang
       {canRegister && (
         <Button className="min-h-11" onClick={() => setRegistering(true)}>
           <Plus aria-hidden="true" />
-          {t("graduationList.register.button")}
+          {t("graduationList.register.open")}
         </Button>
       )}
       {registering && <RegisterGraduationDialog fixed={{ id: studentId, name: studentName }} onClose={() => setRegistering(false)} onDone={onChanged} />}
