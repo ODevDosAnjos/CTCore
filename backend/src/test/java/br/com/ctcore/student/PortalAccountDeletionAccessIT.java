@@ -64,7 +64,7 @@ class PortalAccountDeletionAccessIT extends PortalAccountDeletionBase {
         assertThat(seenByB.get(0).path("organizationId").asText()).isEqualTo(b.orgId().toString());
         assertThat(seenByB.get(0).path("request").isNull()).isTrue();
         assertThat(adminJdbc().queryForObject("select count(*) from notification where link_id = ?", Integer.class, coordB.activeLinkId())).isZero();
-        assertThat(adminJdbc().queryForObject("select relrowsecurity and relforcerowsecurity from pg_class where relname = 'account_deletion_request'", Boolean.class)).isTrue();
+        assertThat(adminJdbc().queryForObject("select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.account_deletion_request'::regclass", Boolean.class)).isTrue();
         assertThat(adminJdbc().queryForObject("select has_table_privilege('ctcore_app', 'account_deletion_request', 'DELETE')", Boolean.class)).isFalse();
     }
 

@@ -1,7 +1,7 @@
 # 118 — RF-LGP-02 · Excluir minha conta no portal
 
 Origem: issue #118, `docs/especificacao/03-auditoria-e-lgpd.md` (RF-LGP-02, RN-LGP-05), `02-contas-e-acesso.md` (RF-ACE-04, aba Privacidade), `13-comunicacao-e-notificacoes.md` (RN-NOT-02 a 04) e canvas `PortalConta.dc.html` e `PortalExcluir.dc.html` (histórico). Branch: `item/118-excluir-minha-conta-no-portal`.
-Tempos: especificar 5 · construir 43 · verificar 30 (regressão 25, 1 rodada) · entregar 3 (estimado, até o push)
+Tempos: especificar 5 · construir 43+12 (1 rodada) · verificar 30+6 (regressão 25+4, 2 rodadas) · entregar 3 (estimado, até o push)
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -138,6 +138,24 @@ Achados:
 - sugestão, código, `PortalAccountDeletionIT` — cobrir o 201 com `Notifications.publish` falhando e o caminho feliz com código TOTP válido, hoje só lidos no código
 - sugestão, especificação, CA11 "o Professor não vê a aba" — o Professor é perfil de gestão no front (`MANAGEMENT_ROLES`) e vê a aba Privacidade com "Baixar meus dados", sem o cartão de exclusão; o texto do CA pode dizer "não vê o cartão"
 
+### Rodada 2 — OK — 2026-12-15, estado 5400148ec01ef8506208417a7084af961789858e
+
+Mudança desde a rodada 1 (`git diff f4d6faeb TREE`): só a consulta `pg_class` do `PortalAccountDeletionAccessIT` (por `oid = 'public.account_deletion_request'::regclass`), a mesclagem da `dev` (#975, `EnrollmentIT`) e arquivos de especificação. Nenhum código de produto nem front-end mudou; CA1 a CA14 mantidos da rodada 1, com CA9 e CA10 reconferidos.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA8, CA11 a CA14 | PASSOU (mantido da rodada 1) | sem mudança de produto; `PortalAccountDeletionIT` 7 de 7 de novo |
+| CA9, CA10 | PASSOU | `PortalAccountDeletionAccessIT` 4 de 4; a consulta de RLS agora é por `oid` do esquema `public`, a causa da falha do CI ("expected 1, actual 2") |
+
+Comandos:
+- `mvnw verify -Dit.test=PortalAccountDeletionAccessIT,PortalAccountDeletionIT -Djacoco.skip=true`: exit 0 (4 + 7 testes, 0 falhas)
+- `mvnw test -Djacoco.skip=true`: exit 0, 209 testes, 0 falhas; `numeracao.sh` OK
+- front-end não rodou de novo: nenhum arquivo do front mudou desde a rodada 1
+Instáveis: nenhum
+Achados:
+- sugestão, código, `PortalAccountDeletionAccessIT` — a linha seguinte (`has_table_privilege('ctcore_app', 'account_deletion_request', 'DELETE')`) ainda usa nome sem esquema; funciona pelo `search_path`, mas `'public.account_deletion_request'` seria mais robusto
+- (mantidas da rodada 1) cobertura de `Notifications.publish` falhando e de TOTP válido; texto do CA11
+
 ## Entrega
 
 Resumo para o PR: a conta de Aluno e de Responsável pede a exclusão dos próprios dados em Minha conta › Privacidade (RF-LGP-02). A janela mostra, por organização ligada à conta, o que acontece (modalidade ativa e cobrança em aberto, ou prazo de 15 dias). Confirmar com "EXCLUIR", a senha e o código das duas etapas, quando existirem, cria uma solicitação por organização (`account_deletion_request`, prazo de 15 dias, RN-LGP-05), grava `account.deletion_requested` na auditoria e avisa os Coordenadores pelo sino (`DATA_DELETION_REQUEST`). Não anonimiza nada: isso é o #120.
@@ -148,6 +166,10 @@ Decisões que quem lê precisa saber: a aba Privacidade do portal passa a existi
 
 Limitações: o caminho feliz das duas etapas com TOTP válido no back-end e a falha de `Notifications.publish` com o 201 mantido não têm teste de back-end (ver "Não cobertos por teste" na construção). A sugestão de CA11 (Professor) fica como anotação; o texto do critério não muda neste PR.
 
-Base: `origin/dev` avançou um commit (`42a20b11`, #975, toca só `EnrollmentIT` e a especificação dele); a mesclagem sai sem conflito e a regressão local não foi repetida, conforme "Quem roda o quê".
+Base: `origin/dev` avançou dois commits desde a última mesclagem (`42a20b11`, #975, e `8bd951fa`, #108, que tocam front-end de graduações e arquivos de outros itens, nenhum destes); a mesclagem sai sem conflito (checado com `git merge-tree`) e a regressão local não foi repetida, conforme "Quem roda o quê".
 
 Visual do CI e espera: registrados no comentário de merge do PR.
+
+### Correção da entrega
+- CI do PR 977 (`backend`, `mvnw verify`): `PortalAccountDeletionAccessIT.isolation:67` falhou com "expected 1, actual 2". Causa (produto, teste do item): a consulta ao `pg_class` filtrava só por `relname`, e no banco do CI há mais de um objeto com esse nome (outro IT cria outro esquema). Local só havia um, por isso o local não pegou. — arquivo: `backend/src/test/java/br/com/ctcore/student/PortalAccountDeletionAccessIT.java` (consulta por `oid = 'public.account_deletion_request'::regclass`) — prova: `mvnw verify -Dit.test=PortalAccountDeletionAccessIT,PortalAccountDeletionIT -Djacoco.skip=true` → exit 0
+- CI pegou o que o local não pegou: consulta de catálogo sem esquema no IT do item.
