@@ -801,7 +801,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   // só serve para evitar a rolagem errada no clique: com a página ainda crescendo, a rolagem automática fica menor e o fundo do print oscila (#530)
   if (passos.length > 0) await assentar(page, perfil);
   // Minha conta (#490, #762): o conteúdo da aba pedida
-  if (perfil && rota.startsWith("/conta")) await expect(page.getByRole("button", { name: /^Encerrar a sessão em/ }).or(page.getByText(/alterada (em|há)|nunca alterada|^Ativa$|^Desligada$|Sino da gestão|^Meus vínculos$|^Comunicados da academia$|^Baixar meus dados$/i)).first()).toBeVisible();
+  if (perfil && rota.startsWith("/conta")) await expect(page.getByRole("button", { name: /^Encerrar a sessão em/ }).or(page.getByText(/alterada (em|há)|nunca alterada|^Ativa$|^Desligada$|Sino da gestão|^Meus vínculos$|^Comunicados da academia$|^Baixar meus dados$|^Excluir minha conta$/i)).first()).toBeVisible();
   for (const p of passos) {
     if ("preencher" in p) await page.getByLabel(rotulo(p.preencher[0])).fill(p.preencher[1]);
     else if ("responder" in p) await page.evaluate((o) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(o), p.responder);

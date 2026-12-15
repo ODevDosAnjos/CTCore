@@ -20,7 +20,9 @@ public enum NotificationType {
     /** RN-PAG-13: tentativa de pagamento online recusada pelo provedor; a cobrança segue em aberto. O texto de tela é do front. */
     PAYMENT_REFUSED(Audience.UNIT_ADMINS, false),
     /** RN-PAG-16 (issue 104, D8): contestação no cartão; vai para os Administradores da unidade e os Coordenadores, sem e-mail na hora. O texto de tela é do front. */
-    PAYMENT_DISPUTED(Audience.UNIT_MANAGERS, false);
+    PAYMENT_DISPUTED(Audience.UNIT_MANAGERS, false),
+    /** RF-LGP-02 (issue 118, D8): pedido de exclusão de dados de uma conta; vai aos Coordenadores, sem e-mail na hora (RN-NOT-02). O texto de tela é do front. */
+    DATA_DELETION_REQUEST(Audience.COORDINATORS, false);
 
     public enum Audience { UNIT_ADMINS, COORDINATORS, UNIT_MANAGERS }
 

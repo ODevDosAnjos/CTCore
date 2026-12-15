@@ -29,7 +29,7 @@ public class PortalShell {
     public record Unit(String name, String address, String phone, String email) {}
 
     /** Alunos ligados à conta (:acc) na organização (:org); alias {@code s}. Mesma ligação de {@link PortalStudents#cards}. */
-    private static final String LINKED = "s.organization_id = :org and (s.account_id = :acc or exists (select 1 from student_guardian sg join guardian g "
+    static final String LINKED = "s.organization_id = :org and (s.account_id = :acc or exists (select 1 from student_guardian sg join guardian g "
             + "on g.organization_id = sg.organization_id and g.id = sg.guardian_id where sg.organization_id = s.organization_id "
             + "and sg.student_id = s.id and g.account_id = :acc))";
 

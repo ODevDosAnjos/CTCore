@@ -106,6 +106,8 @@ const accounts: Record<string, ReturnType<typeof withTwoFactor>> = {
   },
 };
 const VALID_CODES = ["123456", "RESERVA001"];
+// RF-LGP-02: o pedido de exclusão aberto da conta (um por academia; o simulado tem uma só).
+let deletionRequest: { requestedAt: string; dueAt: string } | null = null;
 const backupCodes = () => ({ backupCodes: Array.from({ length: 10 }, (_, i) => `RES${String(i + 1).padStart(2, "0")}A7K${String(i + 1).padStart(2, "0")}`) });
 // phone e photoUrl só existem depois que o Perfil grava; a mudança troca o objeto, sem alterar os iniciais.
 let current: typeof session & { account: { phone?: string | null; photoUrl?: string | null } } = session;
@@ -235,6 +237,7 @@ export const resetMockSession = () => {
   backupRemaining = 8;
   replacePending = false;
   organization = { ...initialOrganization };
+  deletionRequest = null;
   adminTwoFactor = { required: false, lastChange: null };
   units = initialUnits();
   unitDetails = {};
@@ -6148,6 +6151,44 @@ export const routes: Route[] = [
       const adult = mockStudents.find((s) => s.id === STUDENT_ADULT)!;
       const minor = mockStudents.find((s) => s.id === STUDENT_MINOR)!;
       return HttpResponse.json(activeRole() === "STUDENT" ? [card(adult, true), card(minor, false)] : [card(minor, false)]);
+    },
+  },
+  {
+    // RF-LGP-02 (#118): situação da pessoa em cada academia ligada. "reduzido@exemplo.com" não tem academia com dado ligado (lista vazia); nas demais há uma academia, com modalidades ativas e as cobranças em aberto do simulado.
+    method: "get",
+    path: "/portal/account-deletion",
+    resolver: () => {
+      const denied = portalAccess();
+      if (denied) return denied;
+      if (current.account.email === REDUCED_ACCOUNT) return HttpResponse.json({ organizations: [] });
+      const mine = portalMine().map((s) => s.id);
+      const openDebtCents = mockCharges.filter((c) => mine.includes(c.studentId) && (c.status === "OPEN" || c.status === "IN_REVIEW")).reduce((sum, c) => sum + c.amountCents, 0);
+      return HttpResponse.json({ organizations: [{ organizationId: current.links.find((l) => l.id === current.activeLinkId)!.organizationId, name: "Academia Alfa", activeModalities: true, openDebtCents, request: deletionRequest }] });
+    },
+  },
+  {
+    // RF-LGP-02 (#118): pede a exclusão. Palavra diferente de EXCLUIR ou senha vazia 400; senha "errada" e código fora de VALID_CODES 401 (com duas etapas ligadas); pedido já aberto ou sem academia 409.
+    method: "post",
+    path: "/portal/account-deletion",
+    resolver: async ({ request }) => {
+      const denied = portalAccess();
+      if (denied) return denied;
+      const { confirmation, password, code } = (await request.json()) as { confirmation?: string; password?: string; code?: string };
+      const fields = [
+        ...((confirmation ?? "").trim() === "EXCLUIR" ? [] : [{ field: "confirmation", message: "digite EXCLUIR" }]),
+        ...(password ? [] : [{ field: "password", message: "obrigatória" }]),
+      ];
+      if (fields.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", fields);
+      if (password === "errada") return error(401, "INVALID_CREDENTIALS", "E-mail ou senha incorretos.");
+      if (current.twoFactor.enabled && (!code || !VALID_CODES.includes(code))) return error(401, "INVALID_TWO_FACTOR_CODE", "Código inválido.");
+      if (current.account.email === REDUCED_ACCOUNT) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      if (deletionRequest) return error(409, "REQUEST_ALREADY_OPEN", "Já existe um pedido aberto.");
+      const now = Date.now();
+      deletionRequest = { requestedAt: new Date(now).toISOString(), dueAt: new Date(now + 15 * 86_400_000).toISOString() };
+      const organizationId = current.links.find((l) => l.id === current.activeLinkId)!.organizationId;
+      // O sino da gestão recebe o aviso (RF-LGP-02, Coordenadores da organização).
+      mockNotifications.unshift({ id: crypto.randomUUID(), unitId: null, type: "DATA_DELETION_REQUEST", createdAt: deletionRequest.requestedAt, readAt: null, refType: "deletion_request", refId: crypto.randomUUID(), params: {} });
+      return HttpResponse.json({ requests: [{ organizationId, name: "Academia Alfa", ...deletionRequest }] }, { status: 201 });
     },
   },
   {

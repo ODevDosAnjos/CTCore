@@ -4644,6 +4644,52 @@
       "saveFailed": "Não foi possível salvar. Sua mudança foi mantida; tente de novo.",
       "saved": "Preferências salvas.",
       "always": "Sempre enviamos: avisos de segurança da conta e da assinatura"
+    },
+    "deletion": {
+      "title": "Excluir Minha Conta",
+      "intro": "Pede a exclusão dos seus dados em cada academia ligada à sua conta.",
+      "open": "Excluir Minha Conta",
+      "loading": "Carregando Suas Academias…",
+      "empty": {
+        "title": "Nenhuma Academia Ligada",
+        "text": "Sua conta não tem academia ligada. Não há dados para excluir."
+      },
+      "pending": "Pedido enviado em {{date}}. A academia tem até {{due}} para anonimizar os seus dados.",
+      "allPending": "Seu pedido de exclusão já foi enviado. Acompanhe o prazo de cada academia abaixo.",
+      "dialog": {
+        "title": "Excluir Minha Conta",
+        "intro": "Seu pedido vai para cada academia ligada à sua conta. Cada uma tem até 15 dias para anonimizar seus dados.",
+        "list": "Academias",
+        "academy": "Academia",
+        "what": "O que acontece",
+        "summary": "Resumo",
+        "paid": "Valores pagos ficam guardados sem identificação, para a contabilidade da academia.",
+        "login": "Seu login é apagado quando não sobrar nenhum vínculo.",
+        "irreversible": "Não dá para desfazer depois de anonimizado.",
+        "confirmHint": "Para confirmar, digite EXCLUIR abaixo.",
+        "confirmLabel": "Digite EXCLUIR",
+        "password": "Sua senha",
+        "code": "Código do App ou de Reserva",
+        "cancel": "Cancelar",
+        "submit": "Pedir Exclusão",
+        "sending": "Enviando…"
+      },
+      "case": {
+        "both": "Você ainda tem modalidades ativas e {{value}} em aberto. A academia precisa encerrar e acertar antes de anonimizar.",
+        "active": "Você ainda tem modalidades ativas. A academia precisa encerrar antes de anonimizar.",
+        "debt": "Você tem {{value}} em aberto. A academia precisa acertar antes de anonimizar.",
+        "none": "Nada pendente. A academia pode anonimizar os seus dados.",
+        "requested": "Pedido enviado em {{date}}. Prazo da academia: {{due}}."
+      },
+      "errors": {
+        "confirmation": "Digite EXCLUIR para confirmar.",
+        "password": "Informe a sua senha.",
+        "invalidPassword": "Senha incorreta.",
+        "invalidCode": "Código incorreto.",
+        "tooMany": "Muitas tentativas. Tente de novo mais tarde.",
+        "already": "Já existe um pedido de exclusão aberto. A tela foi atualizada."
+      },
+      "done": "Pedido enviado. Cada academia tem até 15 dias para anonimizar os seus dados."
     }
   },
   "notifications": {
@@ -4727,6 +4773,10 @@
       "SUBSCRIPTION_OVERDUE": {
         "title": "Assinatura em Atraso",
         "text": "A assinatura do CTCore está em atraso."
+      },
+      "DATA_DELETION_REQUEST": {
+        "title": "Pedido de Exclusão de Dados",
+        "text": "Uma pessoa pediu a exclusão dos dados dela. O prazo para anonimizar é de 15 dias."
       }
     }
   },

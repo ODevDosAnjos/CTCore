@@ -58,13 +58,13 @@ const SEGURANCA = "/conta?aba=seguranca";
 
 const NAMES = ["Perfil", "Segurança", "Notificações", "Privacidade"];
 const IDS = ["perfil", "seguranca", "notificacoes", "privacidade"];
-// RNF-57: o portal não tem a aba Privacidade (os pedidos de dados ainda não existem).
-const TAB_COUNT = { ADMINISTRATOR: 4, STUDENT: 3 };
+// RF-LGP-02 (issue 118): o portal também tem a aba Privacidade, só com o pedido de exclusão.
+const TAB_COUNT = { ADMINISTRATOR: 4, STUDENT: 4 };
 const OFF: TwoFactor = { enabled: false, required: false };
 // Um título que só existe dentro de cada aba, por área.
 const CONTENT = {
   ADMINISTRATOR: ["Meus Vínculos", "Sessões Ativas", "Sino da Gestão", "Baixar Meus Dados"],
-  STUDENT: ["Meus Vínculos", "Sessões Ativas", "Preferências de E-mail"],
+  STUDENT: ["Meus Vínculos", "Sessões Ativas", "Preferências de E-mail", "Excluir Minha Conta"],
 };
 
 describe("AccountPage: abas (#762 CA1, CA2)", () => {
@@ -739,16 +739,19 @@ describe("AccountPage: Notificações do portal (#762 CA8)", () => {
   });
 });
 
-describe("AccountPage: Privacidade no portal (RNF-57)", () => {
+describe("AccountPage: Privacidade no portal (issue 118, RF-LGP-02)", () => {
+  const URL = "/api/v1/portal/account-deletion";
+  const alfa = { organizationId: "o", name: "Alfa", activeModalities: true, openDebtCents: 50000, request: null };
+
   it.each([
     ["STUDENT", false],
     ["GUARDIAN", true],
-  ])("%s (abaixo de 640 px: %s): sem a aba e sem Baixar meus dados nem Excluir minha conta; ?aba=privacidade abre o Perfil", async (role, narrow) => {
+  ])("%s (abaixo de 640 px: %s): a aba existe, ?aba=privacidade abre o cartão e não há Baixar meus dados", async (role, narrow) => {
     setDeviceNarrow(narrow);
-    await setup(role, OFF, "/conta?aba=privacidade");
+    await setup(role, OFF, "/conta?aba=privacidade", [http.get(URL, () => HttpResponse.json({ organizations: [alfa] }))]);
     await ready();
-    expect(screen.queryByRole("tab", { name: /^Privacidade$/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /^Perfil$/i, selected: true })).toBeInTheDocument();
-    expect(screen.queryByText(/Baixar meus dados|Excluir minha conta/)).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Privacidade$/i, selected: true })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Excluir Minha Conta", level: 2 })).toBeInTheDocument();
+    expect(screen.queryByText(/Baixar meus dados/i)).not.toBeInTheDocument();
   });
 });
