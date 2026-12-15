@@ -29,6 +29,7 @@ class DailyCatchUpIT extends PostgresIT {
 
     @Autowired LockProvider lockProvider;
     @Autowired JdbcClient jdbc;
+    @Autowired org.springframework.context.ApplicationContext context;
 
     @BeforeEach
     void clean() {
@@ -100,5 +101,19 @@ class DailyCatchUpIT extends PostgresIT {
         catchUp(DAY1, bad, good).run();
         assertThat(failing).hasValue(2);
         assertThat(ok).hasValue(1);
+    }
+
+    @Test
+    @DisplayName("CA12: as rotinas de guarda estão na lista real, com o mesmo nome da trava de cada @SchedulerLock")
+    @SuppressWarnings("unchecked")
+    void retentionJobsAreRegistered() throws Exception {
+        // montado com as tarefas reais, sem registrar outro bean (que rodaria as rotinas na partida)
+        var real = context.getAutowireCapableBeanFactory().createBean(DailyCatchUp.class);
+        var tasks = (List<DailyCatchUp.Task>) org.springframework.test.util.ReflectionTestUtils.getField(real, "tasks");
+        assertThat(tasks).extracting(DailyCatchUp.Task::name).contains("audit-retention", "import-file-retention");
+        assertThat(br.com.ctcore.audit.AuditRetentionJob.class.getMethod("run").getAnnotation(net.javacrumbs.shedlock.spring.annotation.SchedulerLock.class).name())
+                .isEqualTo("audit-retention");
+        assertThat(br.com.ctcore.storage.ImportFileRetentionJob.class.getMethod("run").getAnnotation(net.javacrumbs.shedlock.spring.annotation.SchedulerLock.class).name())
+                .isEqualTo("import-file-retention");
     }
 }
