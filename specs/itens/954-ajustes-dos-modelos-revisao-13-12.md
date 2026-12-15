@@ -2,7 +2,7 @@
 
 Origem: issue #954 (Entrega 1 · produto; módulos: base, portal), revisão do dono no staging em 13/12/2026 (#931), RNF-59, RNF-57, RNF-51, regras R2, R3, R5, R6, R7 e R9 de `docs/design/README.md` ("Regras gerais de tela"), RN-ASS-21 (`docs/especificacao`), decisões de 09 a 11/12/2026 e de 13/12/2026 em `docs/auditoria/decisoes-canvas.md`, modelos das #891 a #895 e #897. Branch: `item/954-ajustes-modelos-revisao-13-12`.
 
-Tempos: especificar 5 · construir 109 (3 rodadas) · verificar 164 (regressão 149, 3 rodadas) · entregar 6
+Tempos: especificar 5 · construir 115 (4 rodadas) · verificar 211 (regressão 193, 4 rodadas) · entregar 9 (2 rodadas)
 
 ## 1. Objetivo
 
@@ -192,6 +192,20 @@ A sugestão da rodada 2 (tipografia da marca do Coordenador x unidade) fica regi
 
 Referências visuais (acrescentar à lista do PR, marca da unidade no bloco do seletor ou na barra do professor): `cobrancas-previa-alunos`, `configuracoes-visao-geral-admin`, `configuracoes-unidade-pagamentos-admin`, `configuracoes-textos`, `configuracoes-modalidades-administrador`, `professor-comunicado-novo`.
 
+### Correção da entrega
+
+Causa: `produto` (CI do PR #964, run 49420261527; 3ª rodada de correção). 14/12/2026, 6 min.
+
+CI pegou o que o local não pegou: três specs de e2e e um caso visual que ainda esperavam o comportamento anterior ao item. Nenhum código do produto mudou.
+
+- `e2e/configuracao-unidade.spec.ts`: a faixa de conexão não aparece na aba Pagamentos; é conferida no Início e o link dela volta à aba (R9).
+- `e2e/professor-gestao.spec.ts`: cartão "Acessos" no lugar de "Gestão" (R4).
+- `e2e/sair-da-conta.spec.ts`: aluno vê o nome da unidade ("Unidade Centro") na barra do portal, não o da organização (R15).
+- `visual/telas.visual.ts` (`portal-reduzido`): o localizador de "Dados pessoais" também casava com os dois `FormCard` da vitrine, ainda na tela; agora é ancorado. Referências sem mudança.
+- `backend` (`AnnouncementSendJobIT.sendsDueOnce`) não é do item: instabilidade já aberta na issue 590.
+
+Provas, de `frontend/`: `npm run e2e -- e2e/configuracao-unidade.spec.ts e2e/professor-gestao.spec.ts e2e/sair-da-conta.spec.ts` → 27 passaram; `npm run test:visual:docker -- -g "portal-reduzido " --workers=2`, sem `--update-snapshots` → 4 passaram; `npm run lint` e `npm run typecheck` limpos.
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 14/12/2026, estado 14eac3bda1e1bfe4ae2ceab51be8b96fd5d02783
@@ -296,6 +310,28 @@ Instáveis: nenhum.
 Achados:
 - sugestão, especificação, "Correção da rodada 1" e "da rodada 2" — a lista de referências regeradas deste arquivo é parcial (375 imagens mudaram desde a base); a `entregar` deve montar a lista do PR pelo `git diff --name-only` de `frontend/visual/referencias`.
 
+### Rodada 4 — OK — 14/12/2026, estado dd28545b8594235bc4c4dcd421af3a603f329bd0
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA17 | PASSOU | mantidos das rodadas 1 a 3 (desde a rodada 3, do item só mudaram 3 specs de e2e, `visual/telas.visual.ts` e este arquivo); confirmados pela regressão desta rodada. |
+| CA18 | PASSOU | e2e dos 13 specs (75 passaram), `shell`, `noInternalAnchors` e `routePattern` dentro do `npm test`; os três specs corrigidos não perderam asserção (o da conexão passou a exigir a faixa ausente na aba e presente no Início). |
+| CA19 | PASSOU | visual dos casos do item sem `--update-snapshots`: 564 e 32 passaram, `portal-reduzido` incluído; nenhuma referência mudou nesta correção. |
+
+CI do PR #964 (run 49420261527) conferido no log: no `e2e`, 11 falhas e 160 aprovados, todas as falhas nos três specs corrigidos; no `visual`, só `portal-reduzido 1440 escuro`; no `backend`, só `AnnouncementSendJobIT.sendsDueOnce` (1204 testes), fora do item (issue 590, aberta).
+
+Comandos (logs `r4-*` no scratchpad da sessão):
+- `npm run lint`, `npm run typecheck`, `npm run build`: passaram.
+- `npx vitest run --shard=1/2` e `--shard=2/2`: 335 arquivos, 3865 testes, todos passaram.
+- `mvnw test`: 207 passaram. `mvnw verify ... -Dit.test=PortalShellIT`: 9 passaram.
+- `npm run e2e:full -- <alunos, cobrancas, ficha, filtros-lista, menu-lateral, pedidos-aprovar, portal-barra, professores, listas-modelo, unidade-do-topo, configuracao-unidade, professor-gestao, sair-da-conta>`: 75 passaram.
+- `npx playwright test --grep-invert @critical` (o que o CI do PR não roda): 56 passaram, 1 instável (abaixo).
+- `npm run test:visual:docker -- -g "<casos do item>" --workers=2 --shard=1..6/6` mais os 8 casos de gestão, sem `--update-snapshots`: 596 passaram. A suíte visual inteira é do CI.
+
+Instáveis: `alunos.spec.ts` "Ficha e edição a 360 px: sem rolagem lateral e seta de voltar pela trilha": falhou 1 vez no lote sem `@critical` (a volta à lista perdeu `?pagina=2`); passou no lote dos 13 specs e em 3 de 3 execuções do arquivo, sem retry.
+
+Achados: nenhum obrigatório.
+
 ## Entrega
 
 Ajustes nos modelos da revisão de 13/12 do dono (issue 954), para valer em todas as telas feitas depois:
@@ -307,10 +343,18 @@ Ajustes nos modelos da revisão de 13/12 do dono (issue 954), para valer em toda
 - Aviso de conexão só no Início e no Financeiro, e só com `UNIT_SETTINGS` de escrita (D4).
 - Moldura e textos: "Atrasos" no menu, título, migalhas e textos da tela (D7); quem não é Coordenador vê o nome da unidade, com seletor só das unidades da pessoa e iniciais ou foto (D9); portal com `GET /portal/shell?unitId=` e `units` (D8), contrato em `docs/openapi.yaml`, MSW e `PortalShellIT` com duas unidades.
 
-Verificação: rodada 3, OK, estado `902f8e294bf3de5c8377fb76be2dac3bf9e5ac9a`. Regressão local da entrega: não rodada aqui, porque o `AGENTS.md` deixa a regressão reduzida para a verificação e o conjunto para o CI do PR, que roda sobre a branch já com a base.
+Verificação: rodada 4, OK, estado `dd28545b8594235bc4c4dcd421af3a603f329bd0` (a correção da entrega ficou dentro desse estado). Regressão local da entrega: não rodada aqui, porque o `AGENTS.md` deixa a regressão reduzida para a verificação e o conjunto para o CI do PR, que roda sobre a branch já com a base.
 
 Decisões do agente (issue com `decidido pelo agente`): D3 (valor `todos` no endereço), D4 (quem reconecta a conta de pagamento é quem tem `UNIT_SETTINGS` de escrita), D8 (unidade do portal no endereço, guardada por vínculo) e D9 (seletor do Administrador com só as unidades dele).
 
 Limitações: a suíte visual inteira, o e2e completo e o `test:cov` ficam para o CI. A ficha do Administrador (#902) não entra. Sugestão de tipografia da marca do Coordenador x unidade (rodada 2) não aplicada.
 
 Referências visuais regeradas (375 arquivos em `frontend/visual/referencias`, por causa da moldura e dos modelos): a lista está no corpo do PR, por caso e largura.
+
+Falha do CI do PR #964 (run 49420261527, SHA `e0dd4dc607f52b7bd1ce82e4d8c46b3488692c99`, job `e2e`, 11 falhas de 171; `e2e` concluiu com falha, outros jobs ainda rodando): a regressão local não pegou porque a construção/verificação rodaram só o e2e do spec da tela.
+- `e2e/configuracao-unidade.spec.ts:220` "conexão de pagamentos da unidade: conectar, desconectar com a senha, faixa vermelha e reconectar" (2 tentativas): `getByRole('region', { name: 'Avisos de pagamentos' }).getByText(/Mercado Pago desconectado/)` não encontrado. Causa provável: aviso de conexão mudou para só Início e Financeiro (D4 / item do aviso); o spec ainda espera o banner na aba da unidade.
+- `e2e/professor-gestao.spec.ts:14:3` "Coordenador liga a gestão de um professor vendo o custo" (360 px e 1440 px, 2 tentativas cada): `getByRole('heading', { name: 'Gestão', level: 2 })` não encontrado. Causa provável: o cartão "Gestão" saiu da ficha do professor (R4); o spec ainda espera o cartão, e a gestão agora está no cartão "Acessos".
+- `e2e/sair-da-conta.spec.ts:22:3` "gestão: sair, rota protegida pede login e outro usuário entra" (desktop, light/dark, 2 tentativas cada) e `:41:3` "portal: sair a 360 px..." (light/dark): `getByRole('link', { name: 'Academia Alfa' })` não visível. Causa provável: a moldura mudou no item (rodada 2 com o seletor de unidade só quando há mais de uma unidade, D9; e a marca do Coordenador x unidade); o link de unidade/marca não aparece para este perfil.
+- `e2e/sair-da-conta.spec.ts:88:5` "moldura do portal e do acesso: axe e sem rolagem horizontal" (360 px e 1440 px, light/dark, 2 tentativas cada): mesmo `getByRole('link', { name: 'Academia Alfa' })` não visível.
+
+Opção recomendada (CORRIGIR_CODIGO; é a 3ª rodada de correção do item, a última antes do encalhe pelo limite de 3 rodadas do AGENTS.md, pois a verificação já teve 2 correções): atualizar os três specs ao comportamento novo (aviso só no Início e Financeiro; cartão "Acessos" no lugar de "Gestão"; marca/unidade da moldura para o perfil de teste) e, se o link "Academia Alfa" some por regra, confirmar pelo D9 antes de mudar o spec. Rodar `npm run e2e -- e2e/configuracao-unidade.spec.ts e2e/professor-gestao.spec.ts e2e/sair-da-conta.spec.ts` localmente antes do push.

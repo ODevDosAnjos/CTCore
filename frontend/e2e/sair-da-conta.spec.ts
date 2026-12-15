@@ -35,7 +35,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto("/agenda");
     await expect(page).toHaveURL(/\/entrar\?next=%2Fagenda$/);
     await login(page, "aluno@exemplo.com");
-    await expect(page.getByRole("link", { name: "Academia Alfa" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Unidade Centro" })).toBeVisible();
   });
 
   test(`@critical portal: sair a 360 px, rota protegida pede login e outro usuário entra (${scheme})`, async ({ page }) => {
@@ -53,7 +53,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto("/portal/agenda");
     await expect(page).toHaveURL(/\/entrar\?next=%2Fportal%2Fagenda$/);
     await login(page, "aluno@exemplo.com");
-    await expect(page.getByRole("link", { name: "Academia Alfa" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Unidade Centro" })).toBeVisible();
   });
 }
 
@@ -93,7 +93,7 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
       await login(page, "aluno@exemplo.com");
-      await expect(page.getByRole("link", { name: "Academia Alfa" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Unidade Centro" })).toBeVisible();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
       if (width === 1440) {
