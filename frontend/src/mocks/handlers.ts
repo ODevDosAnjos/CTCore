@@ -602,6 +602,43 @@ const publicBenefit = (b: MockBenefit) => {
 const benefitStart = () => isoDay(new Date());
 const visibleBenefits = (role: string | undefined) =>
   benefitRows.filter((b) => role === "COORDINATOR" || b.unit.id === ADMIN_UNIT).map(publicBenefit);
+// RF-GRA-01 (#105): graduações registradas, só leitura; a mais recente primeiro (a posição é a criação). A graduação de origem não entra.
+const gradBelt = (name: string, color: string, degree: number) => ({ name, color, secondaryColor: null, degree });
+const GRAD_LEVELS = ["Branca", "Azul", "Roxa"].map((name, i) => ({ id: `00000000-0000-0000-0000-000000000b0${i + 1}`, name }));
+const white = (degree: number) => gradBelt("Branca", "#FFFFFF", degree);
+const blue = (degree: number) => gradBelt("Azul", "#0000CD", degree);
+const purple = (degree: number) => gradBelt("Roxa", "#800080", degree);
+type GradSeed = [id: string, studentId: string, studentName: string, classIndex: number, previous: ReturnType<typeof gradBelt> | null, current: ReturnType<typeof gradBelt>, achievedOn: string];
+const gradSeeds = (): GradSeed[] => [
+  ["1", STUDENT_ADULT, "Aluno Adulto Fictício", 0, blue(1), blue(2), "2026-09-12"],
+  ["2", STUDENT_MINOR, "Aluno Menor Fictício", 1, white(3), white(4), "2026-08-22"],
+  ["3", "00000000-0000-0000-0000-000000000b13", "João Exemplo", 0, blue(4), purple(0), "2026-06-20"],
+  ["4", "00000000-0000-0000-0000-000000000b14", "Marina Exemplo", 2, white(4), blue(0), "2026-04-05"],
+  ["5", "00000000-0000-0000-0000-000000000b15", "Paulo Exemplo", 0, null, white(1), "2025-11-15"],
+];
+// Unidade e turma são as da matrícula atual: no mock, as da turma fixa.
+const graduationRows = (role: string) =>
+  gradSeeds().flatMap(([id, studentId, name, classIndex, previous, current, achievedOn]) => {
+    const klass = initialClasses()[classIndex];
+    if (role === "ADMINISTRATOR" && klass.unitId !== ADMIN_UNIT) return [];
+    if (graduations.get(klass.modalityId)?.enabled === false) return [];
+    return [{
+      id: `00000000-0000-0000-0000-000000000a0${id}`,
+      student: { id: studentId, name },
+      unit: { id: klass.unitId, name: units.find((u) => u.id === klass.unitId)!.name },
+      modality: { id: klass.modalityId, name: modalityCatalog.find((m) => m.id === klass.modalityId)!.name },
+      trainingClass: { id: klass.id, name: klass.name },
+      previous,
+      current,
+      achievedOn,
+      registeredBy: "Carla Mendes",
+    }];
+  });
+const graduationAccess = () => {
+  if (!loggedIn) return unauthenticated();
+  const role = activeRole();
+  return role === "COORDINATOR" || role === "ADMINISTRATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
+};
 // RF-PLA-03: escrita de planos; Coordenador e Administrador (só a unidade dele); demais 403. Unidade e modalidade não mudam ao editar.
 type PlanBody = { unitId?: string; modalityId?: string; ageRangeId?: string | null; valueCents?: unknown; weeklyFrequency?: unknown; validOtherUnits?: boolean; unpaidCharges?: string; paidFutureDifference?: boolean };
 const planBad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
@@ -3733,6 +3770,54 @@ export const routes: Route[] = [
         .filter((c) => !unitId || unitId.includes(c.unit.id))
         .sort(listOrder(p, (c) => c.name, (c) => mockClasses.findIndex((x) => x.id === c.id)));
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, counts });
+    },
+  },
+  {
+    // RF-GRA-01: lista de graduações, resumo do filtro inteiro; Coordenador (todas as unidades) e Administrador (só a dele); demais 403.
+    method: "get",
+    path: "/graduations",
+    resolver: ({ request }) => {
+      const denied = graduationAccess();
+      if (denied) return denied;
+      const p = new URL(request.url).searchParams;
+      const page = Number(p.get("page") ?? 1);
+      const size = Number(p.get("size") ?? 25);
+      const bad = [...multiBad(p, ["modalityId", "classId", "levelId", "unitId"]), ...periodBad(p)];
+      if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
+      if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
+      if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
+      const q = teacherKey((p.get("q") ?? "").trim());
+      const modalityId = multi(p, "modalityId"), classId = multi(p, "classId"), levelId = multi(p, "levelId"), unitId = multi(p, "unitId");
+      const from = p.get("from"), to = p.get("to");
+      const found = graduationRows(activeRole()!)
+        .filter((g) => teacherKey(g.student.name).includes(q))
+        .filter((g) => !modalityId || modalityId.includes(g.modality.id))
+        .filter((g) => !classId || classId.includes(g.trainingClass.id))
+        .filter((g) => !levelId || levelId.includes(GRAD_LEVELS.find((l) => l.name === g.current.name)!.id))
+        .filter((g) => !unitId || unitId.includes(g.unit.id))
+        .filter((g) => (!from || g.achievedOn >= from) && (!to || g.achievedOn <= to));
+      const summary = {
+        graduations: found.length,
+        degrees: found.filter((g) => g.previous?.name === g.current.name && g.current.degree > g.previous.degree).length,
+        beltChanges: found.filter((g) => g.previous && g.previous.name !== g.current.name).length,
+      };
+      return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, summary });
+    },
+  },
+  {
+    // RF-GRA-01: opções dos filtros (modalidades com graduação, níveis e turmas no alcance).
+    method: "get",
+    path: "/graduations/options",
+    resolver: ({ request }) => {
+      const denied = graduationAccess();
+      if (denied) return denied;
+      const unitId = new URL(request.url).searchParams.get("unitId");
+      const rows = graduationRows("COORDINATOR");
+      const modalities = [...new Map(rows.map((g) => [g.modality.id, { ...g.modality, levels: GRAD_LEVELS }])).values()];
+      const classes = initialClasses()
+        .filter((c) => (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT) && (!unitId || c.unitId === unitId) && modalities.some((m) => m.id === c.modalityId))
+        .map((c) => ({ id: c.id, name: c.name, modalityId: c.modalityId }));
+      return HttpResponse.json({ modalities, classes });
     },
   },
   {

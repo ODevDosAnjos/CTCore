@@ -1070,7 +1070,8 @@ paths:
         Grava de uma vez `enabled`, `requireOriginProof` e a lista completa de níveis na ordem enviada: nível com `id` é atualizado, sem
         `id` é criado e o que ficou de fora é removido; tudo ou nada. Nome de 1 a 40 caracteres e único na modalidade (sem diferenciar
         maiúsculas nem acentos), cores `#RRGGBB`, grau de 0 a 10, idades de 0 a 120 com mínima menor ou igual à máxima, até 30 níveis; ligar
-        exige ao menos um nível. Erro de campo responde 400 com o campo (ex.: `levels[2].name`); `id` de nível que não é desta modalidade
+        exige ao menos um nível. Nível usado por graduação de aluno não pode ficar de fora: 400 no campo `levels`, com o nome do nível e o número
+        de alunos, e nada é gravado. Erro de campo responde 400 com o campo (ex.: `levels[2].name`); `id` de nível que não é desta modalidade
         e organização, 400. Modalidade fora do catálogo, 404; não ativa na organização, 409 `MODALITY_NOT_ACTIVE`. Grava
         `modality.graduation_updated` na auditoria; repetir a mesma gravação responde 200 sem nova auditoria.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -2634,6 +2635,49 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /graduations:
+    get:
+      summary: Graduações registradas na organização do vínculo ativo (RF-GRA-01). Coordenador e Administrador.
+      description: |
+        Ordenadas pela criação do registro, mais recente primeiro (RNF-51). A graduação de origem não é linha nem entra no resumo, e as de
+        modalidade com graduação desligada não aparecem (RN-GRA-01). `previous` é o registro imediatamente anterior pela data da graduação, num
+        histórico único por aluno e modalidade (RN-GRA-04). `unit` e `trainingClass` são os da matrícula atual do aluno na modalidade (encerrada:
+        a última), e os filtros `unitId` e `classId` usam os mesmos. O Coordenador vê todas as unidades; o Administrador, só os alunos cuja
+        matrícula naquela modalidade é de uma unidade dele. Professor, Aluno e Responsável recebem 403. `summary` cobre o filtro inteiro:
+        `degrees` é mesmo nível com grau maior e `beltChanges` é nível diferente. Só leitura: não grava auditoria.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: q, in: query, required: false, description: "Nome do aluno, sem diferenciar acento nem maiúsculas.", schema: { type: string } }
+        - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: classId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: levelId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
+        - { name: from, in: query, required: false, description: "Data da graduação a partir de; fim antes do início ou intervalo maior que 366 dias, 400.", schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: "Data da graduação até.", schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Página de graduações.
+          content: { application/json: { schema: { $ref: '#/components/schemas/GraduationList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /graduations/options:
+    get:
+      summary: Opções dos filtros da lista de graduações (RF-GRA-01). Coordenador e Administrador.
+      description: |
+        Só modalidades com graduação ligada, com os níveis na ordem, e as turmas delas no alcance do vínculo (e da unidade pedida; fora do
+        alcance, nenhuma turma). Professor, Aluno e Responsável recebem 403.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Modalidades, níveis e turmas.
+          content: { application/json: { schema: { $ref: '#/components/schemas/GraduationOptions' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /benefits:
     get:
       summary: Tabela de benefícios da organização do vínculo ativo (RF-BEN-01). Coordenador e Administrador.
@@ -5954,6 +5998,64 @@ components:
                   startsOn: { type: string, format: date }
                   valueCents: { type: integer, format: int64 }
                   changedBy: { type: string, nullable: true }
+    GraduationBelt:
+      type: object
+      required: [name, color, secondaryColor, degree]
+      properties:
+        name: { type: string }
+        color: { type: string }
+        secondaryColor: { type: string, nullable: true }
+        degree: { type: integer, minimum: 0, maximum: 10 }
+    GraduationRow:
+      type: object
+      required: [id, student, unit, modality, trainingClass, previous, current, achievedOn, registeredBy]
+      properties:
+        id: { type: string, format: uuid }
+        student: { $ref: '#/components/schemas/ClassRef' }
+        unit: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true }
+        modality: { $ref: '#/components/schemas/ClassRef' }
+        trainingClass: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true }
+        previous: { allOf: [{ $ref: '#/components/schemas/GraduationBelt' }], nullable: true }
+        current: { $ref: '#/components/schemas/GraduationBelt' }
+        achievedOn: { type: string, format: date, nullable: true }
+        registeredBy: { type: string }
+    GraduationList:
+      type: object
+      required: [items, page, size, total, summary]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/GraduationRow' } }
+        page: { type: integer, minimum: 1 }
+        size: { type: integer }
+        total: { type: integer, format: int64 }
+        summary:
+          type: object
+          required: [graduations, degrees, beltChanges]
+          properties:
+            graduations: { type: integer, format: int64 }
+            degrees: { type: integer, format: int64 }
+            beltChanges: { type: integer, format: int64 }
+    GraduationOptions:
+      type: object
+      required: [modalities, classes]
+      properties:
+        modalities:
+          type: array
+          items:
+            type: object
+            required: [id, name, levels]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              levels: { type: array, items: { $ref: '#/components/schemas/ClassRef' } }
+        classes:
+          type: array
+          items:
+            type: object
+            required: [id, name, modalityId]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              modalityId: { type: string, format: uuid }
     BenefitRow:
       type: object
       required: [id, student, unit, modality, plan, modalityRowId, type, value, reason, reasonText, grantedBy, validUntil, status, monthlyValueCents, planValueCents, nextChargeMonth]

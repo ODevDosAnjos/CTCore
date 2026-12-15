@@ -34,8 +34,10 @@ describe("buildMenu", () => {
     const grp = (id: string, items: object[]) => ({ id, label: `menu.groups.${id}`, items });
     const agenda = it_("agenda", "/agenda");
     const announcements = it_("announcements", "/operacao/comunicados");
-    expect(bare(buildMenu(mockPermissions("TEACHER"), t))).toEqual([home, grp("operation", [agenda, announcements])]);
-    const operation = grp("operation", [agenda, it_("classes", "/turmas"), it_("requests", "/operacao/pedidos"), announcements, it_("noClassDays", "/feriados-e-recessos")]);
+    // issue 105: o Professor tem leitura de GRADUATION, mas não usa este menu (moldura do portal, issue 789) e a rota o leva ao Início.
+    const graduation = it_("graduation", "/graduacao");
+    expect(bare(buildMenu(mockPermissions("TEACHER"), t))).toEqual([home, grp("operation", [agenda, announcements, graduation])]);
+    const operation = grp("operation", [agenda, it_("classes", "/turmas"), it_("requests", "/operacao/pedidos"), announcements, it_("noClassDays", "/feriados-e-recessos"), graduation]);
     const people = grp("people", [it_("students", "/alunos"), it_("teachers", "/professores")]);
     const administrators = it_("administrators", "/administradores");
     const finance = grp("finance", [it_("collections", "/cobrancas"), it_("overdue", "/cobrancas/atrasados"), it_("dailyReceipts", "/cobrancas/recebimentos"), it_("plans", "/planos"), it_("benefits", "/beneficios")]);

@@ -95,7 +95,7 @@ describe("mapa de rotas (CA4)", () => {
 
   it("item fora do menu não tem tela", () => {
     expect(findRoute("/relatorios")).toBeUndefined();
-    expect(findRoute("/graduacao")).toBeUndefined();
+    expect(findRoute("/aulas-experimentais")).toBeUndefined();
   });
 });
 

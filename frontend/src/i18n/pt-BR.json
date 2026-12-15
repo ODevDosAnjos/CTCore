@@ -3065,6 +3065,36 @@
     "loading": "Carregando unidades…",
     "error": "Não foi possível carregar as unidades."
   },
+  "graduationList": {
+    "title": "Graduações",
+    "search": "Aluno",
+    "filters": {
+      "modality": "Modalidade",
+      "class": "Turma",
+      "level": "Nível"
+    },
+    "columns": {
+      "student": "Aluno",
+      "unit": "Unidade",
+      "modality": "Modalidade",
+      "class": "Turma",
+      "previous": "Graduação Anterior",
+      "current": "Nova Graduação",
+      "achievedOn": "Data",
+      "registeredBy": "Quem Registrou"
+    },
+    "summary": {
+      "graduations": "Graduações",
+      "degrees": "Novos graus",
+      "beltChanges": "Trocas de faixa"
+    },
+    "belt_one": "{{level}} · {{count}} grau",
+    "belt_other": "{{level}} · {{count}} graus",
+    "empty": {
+      "title": "Nenhuma Graduação Registrada",
+      "text": "As graduações dos alunos aparecem aqui."
+    }
+  },
   "menu": {
     "groups": {
       "home": "Início",
@@ -3079,7 +3109,7 @@
       "agenda": "Agenda",
       "classes": "Turmas",
       "noClassDays": "Feriados e Recessos",
-      "graduation": "Graduação",
+      "graduation": "Graduações",
       "trialClasses": "Aulas Experimentais",
       "announcements": "Comunicados",
       "students": "Alunos",
