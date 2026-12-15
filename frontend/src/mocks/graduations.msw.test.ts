@@ -124,3 +124,90 @@ describe("registrar graduação x OpenAPI (RF-GRA-02)", () => {
     expect(await home(true, 4)).toMatchObject({ levelName: "Azul", degree: 4, isNew: true });
   });
 });
+
+describe("graduar vários alunos x OpenAPI (RF-GRA-03)", () => {
+  // Relógio fixo, só Date, para não parar o MSW; o handler também lê a data daqui.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T15:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+  const today = () => new Date().toISOString().slice(0, 10);
+  const context = (classId: string) => fetch(`/api/v1/graduations/batch-context?classId=${classId}`);
+  const batch = (payload: object) => fetch("/api/v1/graduations/batch", { method: "POST", headers: json, body: JSON.stringify(payload) });
+  const classId = async () => (await body()).items[0].trainingClass.id as string;
+  type Student = { id: string; name: string; current: { levelId: string; degree: number } };
+  const setup = async () => {
+    await login("ana@exemplo.com");
+    const id = await classId();
+    const data = await (await context(id)).json();
+    const by = (name: string) => data.students.find((s: Student) => s.name.startsWith(name)) as Student;
+    const item = (s: Student, action: string) => ({ studentId: s.id, fromLevelId: s.current.levelId, fromDegree: s.current.degree, action });
+    const payload = (items: object[], extra: object = {}) => ({ classId: id, achievedOn: today(), teacherId: data.teachers[0].id, items, ...extra });
+    return { id, data, by, item, payload };
+  };
+  const field = async (res: Response) => ((await res.json()) as { fields: { field: string }[] }).fields[0].field;
+
+  it("CA2, CA6: contexto no formato do contrato, com os alunos graduáveis da turma por nome; sem sessão 401", async () => {
+    expect((await context("x")).status).toBe(401);
+    expect((await batch({})).status).toBe(401);
+    expect(Object.keys(openapi.paths["/graduations/batch"].post.responses)).toEqual(expect.arrayContaining(["201", "400", "403", "404", "409"]));
+    expect(Object.keys(openapi.paths["/graduations/batch-context"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "403", "404"]));
+    const { data } = await setup();
+    expect(Object.keys(data).sort()).toEqual([...openapi.components.schemas.GraduationBatchContext.required].sort());
+    expect(data.students.map((s: Student) => s.name)).toEqual(["Aluno Adulto Fictício", "João Exemplo", "Paulo Exemplo"]);
+    expect(data.notifyDefault).toBe(true);
+    expect(data.teachers.length).toBeGreaterThan(0);
+  });
+
+  it("CA1: três alunos de uma vez; a lista e a graduação atual mudam, os de partida ficam", async () => {
+    const { id, by, item, payload } = await setup();
+    const res = await batch(payload([item(by("Aluno"), "NEXT_DEGREE"), item(by("João"), "NEXT_DEGREE"), item(by("Paulo"), "NEXT_LEVEL")]));
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { ids: string[] }).ids).toHaveLength(3);
+    expect((await body()).total).toBe(8);
+    const after = (await (await context(id)).json()).students as Student[];
+    expect(after.map((s) => s.current.degree)).toEqual([3, 1, 0]);
+  });
+
+  it("CA2, CA3: grau máximo ou último nível recusa o lote inteiro e aponta o aluno", async () => {
+    const { by, item, payload } = await setup();
+    const bad = await batch(payload([item(by("Paulo"), "NEXT_DEGREE"), item(by("João"), "NEXT_LEVEL")]));
+    expect(bad.status).toBe(400);
+    expect(await field(bad)).toBe("items[1]");
+    expect((await body()).total).toBe(5);
+    expect(await field(await batch(payload([item(by("Paulo"), "FLY")])))).toBe("items[0]");
+  });
+
+  it("CA4, CA5, CA6: data futura ou antiga, professor, repetido e turma sem graduação", async () => {
+    const { id, by, item, payload } = await setup();
+    const one = [item(by("Paulo"), "NEXT_DEGREE")];
+    expect(await field(await batch(payload(one, { achievedOn: "2999-01-01" })))).toBe("achievedOn");
+    expect(await field(await batch(payload(one, { achievedOn: "2001-01-01" })))).toBe("achievedOn");
+    expect(await field(await batch(payload(one, { teacherId: id })))).toBe("teacherId");
+    expect(await field(await batch(payload([...one, ...one])))).toBe("items[1]");
+    expect(await field(await batch(payload([])))).toBe("items");
+    expect((await body()).total).toBe(5);
+  });
+
+  it("CA7: o mesmo lote duas vezes grava uma vez só (409 com o nome)", async () => {
+    const { by, item, payload } = await setup();
+    const send = payload([item(by("Paulo"), "NEXT_DEGREE"), item(by("João"), "NEXT_DEGREE")]);
+    expect((await batch(send)).status).toBe(201);
+    const again = await batch(send);
+    expect(again.status).toBe(409);
+    expect(((await again.json()) as { fields: { field: string; message: string }[] }).fields[0]).toMatchObject({ field: "items[0]", message: expect.stringContaining("Paulo") });
+    expect((await body()).total).toBe(7);
+  });
+
+  it("CA8: Administrador só na unidade dele, Professor 403, turma de fora 404", async () => {
+    const { id, by, item, payload } = await setup();
+    await login("admin@exemplo.com");
+    expect((await context(id)).status).toBe(200);
+    expect((await batch(payload([item(by("Paulo"), "NEXT_DEGREE")]))).status).toBe(201);
+    expect((await context("00000000-0000-0000-0000-00000000dead")).status).toBe(404);
+    await login("prof@exemplo.com");
+    expect((await context(id)).status).toBe(403);
+    expect((await batch(payload([]))).status).toBe(403);
+  });
+});

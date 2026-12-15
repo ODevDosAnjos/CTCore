@@ -74,3 +74,36 @@ test("@critical Graduação com aviso ao aluno: a gestão registra pela tela e o
   await expect(page.getByRole("region", { name: "Graduação" })).toContainText("Faixa azul · 3 graus");
   await expect(page.getByText("Nova", { exact: true })).toBeVisible();
 });
+
+// RF-GRA-03 (issue 107)
+test("@critical Graduar vários alunos: a gestão marca e registra dentro da moldura e o aluno vê Nova no Início do portal", async ({ page }) => {
+  await login(page, "ana@exemplo.com");
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
+  await open(page, "/graduacao");
+  await page.getByRole("button", { name: "Graduar Vários Alunos" }).click();
+  await expect(page).toHaveURL(/\/graduacao\/lote$/);
+  await expect(page.getByRole("heading", { name: "Graduar Vários Alunos", level: 1 })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Graduações" })).toHaveAttribute("aria-current", "page"); // dentro da moldura
+
+  await page.getByRole("combobox", { name: /^Turma/ }).selectOption({ label: "Jiu-Jitsu Adulto" });
+  await expect(page.getByText("0 de 3 marcados")).toBeVisible();
+  await page.getByRole("combobox", { name: "Graduação de Aluno Adulto Fictício" }).selectOption({ label: "Mais um Grau" });
+  await page.getByLabel(/Professor que Graduou/).selectOption({ index: 1 });
+  await expect(page.getByText("1 de 3 marcados")).toBeVisible();
+
+  await page.setViewportSize({ width: 360, height: 760 });
+  expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
+  await page.getByRole("button", { name: "Registrar 1 Graduação" }).click();
+  await expect(page.getByText("1 graduação registrada.")).toBeVisible();
+  await expect(page).toHaveURL(/\/graduacao$/);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("banner").getByRole("button", { name: /Menu da conta/i }).click();
+  await page.getByRole("menuitem", { name: "Sair da Conta" }).click();
+  await page.getByLabel("E-mail").fill("aluno@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("region", { name: "Graduação" })).toContainText("Faixa azul · 3 graus");
+  await expect(page.getByText("Nova", { exact: true })).toBeVisible();
+});

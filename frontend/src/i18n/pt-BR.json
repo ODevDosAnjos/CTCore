@@ -3070,6 +3070,46 @@
     "loading": "Carregando unidades…",
     "error": "Não foi possível carregar as unidades."
   },
+  "graduationBatch": {
+    "open": "Graduar Vários Alunos",
+    "trail": "Graduar Vários Alunos",
+    "title": "Graduar Vários Alunos",
+    "classTitle": "Turma",
+    "class": "Turma",
+    "pickClass": "Escolha a Turma",
+    "pickClassText": "Escolha a turma para ver os alunos que podem ser graduados.",
+    "empty": "Nenhum Aluno para Graduar",
+    "emptyText": "Nesta turma, nenhum aluno ativo tem graduação anterior. A primeira graduação é pelo registro individual, na lista de graduações.",
+    "studentsTitle": "Alunos",
+    "levelFilter": "Nível Atual",
+    "allLevels": "Todos os Níveis",
+    "counter": "{{marked}} de {{total}} marcados",
+    "noneInLevel": "Nenhum aluno da turma está neste nível.",
+    "choiceFor": "Graduação de {{name}}",
+    "actions": {
+      "none": "Não Graduar",
+      "NEXT_DEGREE": "Mais um Grau",
+      "NEXT_LEVEL": "Próximo Nível"
+    },
+    "maxDegree": "já está no grau máximo",
+    "lastLevel": "já está no último nível",
+    "stays": "Fica como está",
+    "recordTitle": "Registro",
+    "achievedOn": "Data da Graduação",
+    "futureDate": "A data não pode ser futura.",
+    "earlierDate": "A data não pode ser anterior à da graduação atual de um aluno marcado.",
+    "teacher": "Professor que Graduou",
+    "noTeacher": "Cadastre um professor ativo que ensine a modalidade da turma para registrar as graduações.",
+    "notify": "Avisar os alunos",
+    "submitNone": "Registrar Graduações",
+    "submit_one": "Registrar {{count}} Graduação",
+    "submit_other": "Registrar {{count}} Graduações",
+    "done_one": "{{count}} graduação registrada.",
+    "done_other": "{{count}} graduações registradas.",
+    "errors": {
+      "generic": "Não foi possível registrar as graduações. Nada foi salvo; confira a conexão e tente de novo."
+    }
+  },
   "graduationList": {
     "title": "Graduações",
     "search": "Aluno",
