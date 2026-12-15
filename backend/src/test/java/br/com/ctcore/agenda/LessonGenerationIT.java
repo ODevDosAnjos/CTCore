@@ -12,6 +12,7 @@ import java.sql.DriverManager;
 import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Period;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -158,6 +159,28 @@ class LessonGenerationIT extends AgendaBase {
         return json.readTree(r.getContentAsString());
     }
 
+    /** Dia da semana a 2 a 5 dias de {@code today} (nunca é hoje em fuso algum) sem feriado nacional na janela gerada (issue 965). */
+    static int freeWeekday(LocalDate today) {
+        for (int k : new int[] {3, 2, 4, 5}) {
+            var weekday = today.plusDays(k).getDayOfWeek();
+            if (Holidays.between(today.plusDays(k), today.plusDays(LessonGenerator.DAYS)).stream().noneMatch(h -> h.date().getDayOfWeek() == weekday)) {
+                return weekday.getValue();
+            }
+        }
+        throw new IllegalStateException("sem dia livre de feriado a partir de " + today);
+    }
+
+    @Test
+    @DisplayName("issue 965: em 15/12/2026 o dia escolhido fica a 2 a 5 dias e sem feriado nas 8 ocorrências")
+    void freeWeekdaySkipsHolidays() {
+        LocalDate today = LocalDate.of(2026, 12, 15);
+        int weekday = freeWeekday(today);
+        LocalDate first = today.plusDays(Math.floorMod(weekday - today.getDayOfWeek().getValue(), 7));
+        assertThat(first).isBetween(today.plusDays(2), today.plusDays(5));
+        var holidays = Holidays.between(today, today.plusDays(LessonGenerator.DAYS)).stream().map(Holidays.Holiday::date).toList();
+        assertThat(first.datesUntil(first.plusWeeks(8), Period.ofWeeks(1))).hasSize(8).doesNotContainAnyElementsOf(holidays);
+    }
+
     @Test
     @DisplayName("CA4, CA5, CA11: criar turma gera as 8 semanas; mudar o horário refaz só as futuras agendadas; mesmo horário não mexe")
     void createAndRegenerate() throws Exception {
@@ -165,7 +188,7 @@ class LessonGenerationIT extends AgendaBase {
         UUID head = teacher(t, "Ana", null);
         UUID judo = modality(t, "Judô");
         adminJdbc().update("insert into teacher_modality (organization_id, teacher_id, modality_id, level_id, degree) values (?, ?, ?, null, 0)", t.orgId(), head, judo);
-        int weekday = LocalDate.now(ZoneId.of("UTC")).plusDays(3).getDayOfWeek().getValue(); // nunca é hoje, em nenhum fuso
+        int weekday = freeWeekday(LocalDate.now(ZoneId.of("UTC")));
         UUID id = UUID.fromString(create(t, head, judo, weekday).get("id").asText());
         assertThat(lessons(id)).isEqualTo(8);
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'lesson.generated' and entity_id = ?", Integer.class, t.orgId(), id.toString())).isEqualTo(1);
