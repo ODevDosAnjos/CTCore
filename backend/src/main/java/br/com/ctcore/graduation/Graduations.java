@@ -51,7 +51,7 @@ public class Graduations {
     // ponytail: a janela percorre o histórico inteiro da organização a cada consulta; se pesar, gravar a anterior no registro.
     private static final String WITH = "with g as (select sg.id, sg.student_id, sg.modality_id, sg.level_id, sg.degree, sg.achieved_on, sg.origin, "
             + "sg.created_at, sg.registered_by_account_id, lag(sg.level_id) over w as prev_level, lag(sg.degree) over w as prev_degree "
-            + "from student_graduation sg where sg.organization_id = :org "
+            + "from student_graduation sg where sg.organization_id = :org and not sg.corrected "
             + "window w as (partition by sg.student_id, sg.modality_id order by sg.achieved_on nulls first, sg.origin desc, sg.created_at, sg.id)) ";
     private static final String FROM = " from g "
             + "join organization_modality om on om.organization_id = :org and om.modality_id = g.modality_id and om.graduation_enabled "

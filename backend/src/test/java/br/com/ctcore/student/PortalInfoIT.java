@@ -154,6 +154,12 @@ class PortalInfoIT extends PortalTermBase {
         assertThat(g.get("history")).hasSize(3);
         assertThat(g.get("history").get(0).get("degree").asInt()).isEqualTo(2);
         assertThat(g.get("history").get(2).get("origin").asBoolean()).isTrue();
+        // RN-GRA-12 (issue 108): o registro corrigido sai da faixa e do histórico.
+        adminJdbc().update("update student_graduation set corrected = true where degree = 2");
+        JsonNode after = null;
+        for (JsonNode x : info(t, acc, Role.STUDENT, "").get("graduation")) if (x.get("modality").get("id").asText().equals(jm.toString())) after = x;
+        assertThat(after.get("belt").get("degree").asInt()).isEqualTo(1);
+        assertThat(after.get("history")).hasSize(2);
         for (JsonNode x : i.get("graduation")) if (!x.get("modality").get("id").asText().equals(jm.toString())) {
             assertThat(x.get("belt").isNull()).isTrue();
             assertThat(x.get("history")).isEmpty();

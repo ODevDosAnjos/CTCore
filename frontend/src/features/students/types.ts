@@ -225,3 +225,24 @@ export interface ChargeDecision {
 export interface EndPreview {
   openCharges: OpenCharge[];
 }
+
+// Espelha StudentGraduationTimeline do OpenAPI (RF-GRA-04): por modalidade, da data mais recente para a mais antiga.
+export interface GraduationTimelineItem {
+  id: string;
+  level: { id: string; name: string; color: string; secondaryColor?: string | null };
+  degree: number;
+  achievedOn: string | null;
+  origin: boolean;
+  hasProof: boolean;
+  correction: boolean;
+  corrected: boolean;
+  reason: { code: string; text: string | null } | null;
+  teacher: { id: string; name: string } | null;
+  registeredBy: { id: string; name: string };
+  note: string | null;
+  createdAt: string;
+}
+export interface GraduationTimeline {
+  canCorrect: boolean;
+  modalities: { modality: { id: string; name: string }; items: GraduationTimelineItem[] }[];
+}

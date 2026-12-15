@@ -211,3 +211,58 @@ describe("graduar vários alunos x OpenAPI (RF-GRA-03)", () => {
     expect((await batch(payload([]))).status).toBe(403);
   });
 });
+
+describe("linha do tempo e correção x OpenAPI (RF-GRA-04)", () => {
+  const ADULT = "00000000-0000-0000-0000-000000000701";
+  const timeline = (id = ADULT) => fetch(`/api/v1/students/${id}/graduations`);
+  const correct = (id: string, payload: object) => fetch(`/api/v1/graduations/${id}/correction`, { method: "POST", headers: json, body: JSON.stringify(payload) });
+  const field = async (res: Response) => ((await res.json()) as { fields: { field: string }[] }).fields[0].field;
+  const setup = async () => {
+    await login("ana@exemplo.com");
+    const data = await (await timeline()).json();
+    const [m] = data.modalities;
+    const ctx = await (await fetch(`/api/v1/graduations/context?studentId=${ADULT}`)).json();
+    const level = ctx.modalities[0].levels.find((l: { name: string }) => l.name === "Roxa");
+    return { data, item: m.items[0], level, ok: { levelId: level.id, degree: 0, achievedOn: "2026-01-05", reason: "WRONG_DATE" } };
+  };
+
+  it("contrato: sem sessão 401; Professor sem alcance 404; linha no formato do contrato", async () => {
+    expect((await timeline()).status).toBe(401);
+    const { data, item } = await setup();
+    expect(Object.keys(data).sort()).toEqual([...openapi.components.schemas.StudentGraduationTimeline.required].sort());
+    expect(Object.keys(item)).toEqual(expect.arrayContaining(openapi.components.schemas.StudentGraduationTimeline.properties.modalities.items.properties.items.items.required));
+    expect(data.canCorrect).toBe(true);
+    expect(item).toMatchObject({ degree: 2, level: { name: "Azul" }, corrected: false, correction: false });
+    expect(openapi.paths["/graduations/{id}/correction"].post.responses).toHaveProperty("409");
+    await login("prof@exemplo.com");
+    expect((await timeline("00000000-0000-0000-0000-000000000b13")).status).toBe(404);
+  });
+
+  it("CA: a correção cria o registro novo, marca o errado e troca a faixa atual da lista", async () => {
+    const { item, ok } = await setup();
+    const before = await (await fetch("/api/v1/graduations")).json();
+    expect((await correct(item.id, { ...ok, reason: "OTHER", reasonText: "x" })).status).toBe(400);
+    expect((await correct(item.id, ok)).status).toBe(201);
+    const [m] = (await (await timeline()).json()).modalities;
+    expect(m.items.find((i: { id: string }) => i.id === item.id)).toMatchObject({ corrected: true });
+    expect(m.items.find((i: { correction: boolean }) => i.correction)).toMatchObject({ level: { name: "Roxa" }, degree: 0, reason: { code: "WRONG_DATE" } });
+    const after = await (await fetch("/api/v1/graduations")).json();
+    expect(after.total).toBe(before.total);
+    expect(after.items.some((i: { id: string }) => i.id === item.id)).toBe(false);
+    const history = await (await fetch(`/api/v1/students/${ADULT}/history`)).json();
+    expect(history.items[0]).toMatchObject({ action: "student.graduation_corrected", reason: "WRONG_DATE" });
+  });
+
+  it("recusas: segunda correção 409, sem mudança, data futura, nível de fora, 404 e perfis", async () => {
+    const { item, ok } = await setup();
+    expect(await field(await correct(item.id, { ...ok, levelId: item.level.id, degree: item.degree, achievedOn: item.achievedOn }))).toBe("levelId");
+    expect(await field(await correct(item.id, { ...ok, achievedOn: "2999-01-01" }))).toBe("achievedOn");
+    expect(await field(await correct(item.id, { ...ok, levelId: ADULT }))).toBe("levelId");
+    expect(await field(await correct(item.id, { ...ok, reason: undefined }))).toBe("reason");
+    expect((await correct(item.id, ok)).status).toBe(201);
+    expect((await correct(item.id, ok)).status).toBe(409);
+    expect((await correct("00000000-0000-0000-0000-00000000dead", ok)).status).toBe(404);
+    await login("prof@exemplo.com");
+    expect((await correct(item.id, ok)).status).toBe(403);
+  });
+});
