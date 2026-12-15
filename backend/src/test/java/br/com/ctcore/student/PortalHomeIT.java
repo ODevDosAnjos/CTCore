@@ -319,6 +319,11 @@ class PortalHomeIT extends PortalTermBase {
         assertThat(judoBelt.get("levelName").asText()).isEqualTo("Amarela");
         assertThat(judoBelt.get("isNew").asBoolean()).isFalse();
 
+        // RN-GRA-10 (issue 106): registro sem aviso mostra a faixa, sem "Nova".
+        adminJdbc().update("update student_graduation set notify = false where level_id = ?", blue);
+        assertThat(home(t, acc, Role.STUDENT, "").get("belts").toString()).contains("Azul").doesNotContain("\"isNew\":true");
+        adminJdbc().update("update student_graduation set notify = true where level_id = ?", blue);
+
         adminJdbc().update("update student_graduation set created_at = now() - interval '20 days' where level_id = ?", blue);
         assertThat(home(t, acc, Role.STUDENT, "").get("belts").toString()).contains("\"isNew\":false").doesNotContain("\"isNew\":true");
 

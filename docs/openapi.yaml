@@ -2663,6 +2663,46 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Registra a graduação de um aluno (RF-GRA-02). Coordenador e Administrador.
+      description: |
+        `modalityId` precisa ser uma modalidade ativa do aluno com graduação ligada (RN-GRA-11). `achievedOn` não pode ser futura (fuso da unidade
+        da matrícula) nem anterior à da graduação atual (RN-GRA-05). Repetir o nível e o grau atuais, ou baixar o grau no mesmo nível, é recusado.
+        O próximo passo (o grau seguinte do nível ou, no grau máximo, o nível seguinte com grau 0) e a primeira graduação não pedem motivo, e o
+        motivo enviado é ignorado; qualquer outra mudança exige `reason` (RN-GRA-06). `teacherId` é um professor ativo que dá a modalidade
+        (RN-GRA-14). `notify` omitido vale ligado; com ele, o portal mostra "Nova" e sai um e-mail ao aluno adulto ou ao responsável financeiro do
+        menor (RN-GRA-10). O Administrador só registra em matrícula de unidade dele (senão 404). Professor, Aluno e Responsável recebem 403.
+        Grava auditoria `student.graduation_registered`; não altera matrícula, mensalidade nem cobrança.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/GraduationRegistration' } } }
+      responses:
+        '201':
+          description: Graduação registrada.
+          content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /graduations/context:
+    get:
+      summary: Dados para registrar a graduação de um aluno (RF-GRA-02). Coordenador e Administrador.
+      description: |
+        Uma entrada por modalidade ativa do aluno com graduação ligada (no alcance do vínculo): a data de hoje da unidade, a graduação atual, os
+        níveis na ordem e os professores ativos da modalidade. `notifyDefault` é a chave da organização (RN-GRA-10). Aluno fora do alcance ou de
+        outra organização: 404. Só leitura.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: studentId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Aluno e modalidades.
+          content: { application/json: { schema: { $ref: '#/components/schemas/GraduationContext' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /graduations/options:
     get:
       summary: Opções dos filtros da lista de graduações (RF-GRA-01). Coordenador e Administrador.
@@ -6035,6 +6075,60 @@ components:
             graduations: { type: integer, format: int64 }
             degrees: { type: integer, format: int64 }
             beltChanges: { type: integer, format: int64 }
+    GraduationRegistration:
+      type: object
+      required: [studentId, modalityId, levelId, degree, achievedOn, teacherId]
+      properties:
+        studentId: { type: string, format: uuid }
+        modalityId: { type: string, format: uuid }
+        levelId: { type: string, format: uuid }
+        degree: { type: integer, minimum: 0, maximum: 10 }
+        achievedOn: { type: string, format: date }
+        teacherId: { type: string, format: uuid }
+        note: { type: string, nullable: true, maxLength: 500 }
+        notify: { type: boolean }
+        reason: { type: string, nullable: true, enum: [PREVIOUS_EXPERIENCE, COMPETITION_RESULT, ABOVE_LEVEL_SKILL, UNRECORDED_GRADUATION, OTHER, null] }
+        reasonText: { type: string, nullable: true, minLength: 3, maxLength: 200 }
+    GraduationContext:
+      type: object
+      required: [studentId, name, birthDate, notifyDefault, modalities]
+      properties:
+        studentId: { type: string, format: uuid }
+        name: { type: string }
+        birthDate: { type: string, format: date }
+        notifyDefault: { type: boolean }
+        modalities:
+          type: array
+          items:
+            type: object
+            required: [id, name, today, current, levels, teachers]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              today: { type: string, format: date }
+              current:
+                type: object
+                nullable: true
+                required: [levelId, degree, achievedOn]
+                properties:
+                  levelId: { type: string, format: uuid }
+                  degree: { type: integer }
+                  achievedOn: { type: string, format: date, nullable: true }
+              levels:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, color, secondaryColor, position, maxDegree, minAge, maxAge]
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string }
+                    color: { type: string }
+                    secondaryColor: { type: string, nullable: true }
+                    position: { type: integer }
+                    maxDegree: { type: integer, minimum: 0, maximum: 10 }
+                    minAge: { type: integer, nullable: true }
+                    maxAge: { type: integer, nullable: true }
+              teachers: { type: array, items: { $ref: '#/components/schemas/ClassRef' } }
     GraduationOptions:
       type: object
       required: [modalities, classes]

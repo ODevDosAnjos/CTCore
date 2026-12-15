@@ -29,6 +29,7 @@ public final class Reasons {
         UNLINK_GUARDIAN("GUARDIAN_REMOVED", "ADDED_BY_MISTAKE", "NO_LONGER_RESPONSIBLE"),
         CHANGE_ENROLLMENT("SCHEDULE_CHANGE", "STUDENT_REQUEST", "LEVEL_CHANGE", "PLAN_CHANGE", "MOVED"),
         END_MODALITY("CITY_CHANGE", "FINANCIAL", "SCHEDULE", "INJURY", "DISSATISFACTION"),
+        SKIP_GRADUATION_STEP("PREVIOUS_EXPERIENCE", "COMPETITION_RESULT", "ABOVE_LEVEL_SKILL", "UNRECORDED_GRADUATION"),
         REFUND("STUDENT_REQUEST", "DUPLICATE_PAYMENT", "WRONG_VALUE", "AGREEMENT", "SERVICE_NOT_PROVIDED");
 
         private final List<String> codes;
@@ -74,6 +75,8 @@ public final class Reasons {
             Map.entry("PLAN_CHANGE", "Mudança de plano"), Map.entry("MOVED", "Mudou de endereço"),
             Map.entry("CITY_CHANGE", "Mudança de cidade"), Map.entry("FINANCIAL", "Motivo financeiro"), Map.entry("SCHEDULE", "Horário"),
             Map.entry("INJURY", "Lesão"), Map.entry("DISSATISFACTION", "Insatisfação"),
+            Map.entry("PREVIOUS_EXPERIENCE", "Experiência anterior"), Map.entry("COMPETITION_RESULT", "Resultado em competição"),
+            Map.entry("ABOVE_LEVEL_SKILL", "Nível técnico acima do atual"), Map.entry("UNRECORDED_GRADUATION", "Graduação anterior não registrada"),
             Map.entry("DUPLICATE_PAYMENT", "Pagamento em duplicidade"), Map.entry("SERVICE_NOT_PROVIDED", "Serviço não prestado"));
 
     private Reasons() {}

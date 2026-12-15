@@ -219,7 +219,7 @@ class GraduationListIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA9, CA10: consultar não mexe em matrícula nem cobrança e não traz valor; matrícula encerrada continua; só GET")
+    @DisplayName("CA9, CA10: consultar não mexe em matrícula nem cobrança e não traz valor; matrícula encerrada continua")
     void readOnly() throws Exception {
         var t = tenant();
         UUID white = level(t, 0, 0, "Branca");
@@ -234,7 +234,7 @@ class GraduationListIT extends OrganizationBase {
         assertThat(names(body)).containsExactly("Ana");
         assertThat(body.toString()).doesNotContainIgnoringCase("cents").doesNotContain("value");
         assertThat(adminJdbc().queryForObject(state, String.class)).isEqualTo(before);
-        for (var write : List.of(MockMvcRequestBuilders.post("/api/v1/graduations"), MockMvcRequestBuilders.put("/api/v1/graduations"),
+        for (var write : List.of(MockMvcRequestBuilders.put("/api/v1/graduations"),
                 MockMvcRequestBuilders.delete("/api/v1/graduations"), MockMvcRequestBuilders.post("/api/v1/graduations/options"))) {
             assertThat(call(write, coord).getResponse().getStatus()).isEqualTo(405);
         }
