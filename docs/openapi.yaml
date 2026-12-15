@@ -4091,9 +4091,12 @@ paths:
         Marca da organização do vínculo (`logoUrl` é a URL temporária assinada, nulo sem logo), `reduced` (a conta tem aluno matriculado e nenhum com modalidade
         ativa) e `unreadAnnouncements` (comunicados enviados e ainda não lidos por algum aluno ligado à conta e não limpos por "Marcar todos como lidos"; 0 no portal reduzido). Considera só os alunos
         da conta da sessão. Com termo pendente que a conta deve aceitar: 403 `TERM_PENDING`. Não altera dado.
+        `unitId` (opcional): escolhe, entre as `units` da pessoa, a unidade do rodapé (`unit`); id que não é dela é ignorado e vale a primeira.
         Professor (RF-ACE-05): a mesma moldura, sem termo de portal; traz a marca da organização do vínculo, `reduced` falso, `unit` nulo e
         `unreadAnnouncements` igual ao contador de notificações não lidas do vínculo (janela de 30 dias, RN-NOT-03). Coordenador e Administrador: 403.
       security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
       responses:
         '200':
           description: Moldura.
@@ -8052,7 +8055,7 @@ components:
         total: { type: integer, minimum: 0 }
     PortalShell:
       type: object
-      required: [organization, reduced, unreadAnnouncements, unit]
+      required: [organization, reduced, unreadAnnouncements, unit, units]
       properties:
         organization:
           type: object
@@ -8065,13 +8068,23 @@ components:
         unit:
           type: object
           nullable: true
-          description: Unidade do rodapé e do contato. Portal completo, a da primeira modalidade ativa do primeiro aluno ligado; portal reduzido, a de cadastro do primeiro aluno ligado (ordem do nome); nulo sem aluno matriculado.
+          description: Unidade do rodapé e do contato. A escolhida em `unitId`, quando é uma das `units`; senão a primeira delas (ordem do nome da unidade); nula sem aluno matriculado.
           required: [name, address, phone, email]
           properties:
             name: { type: string }
             address: { type: string, nullable: true }
             phone: { type: string, nullable: true }
             email: { type: string, nullable: true }
+        units:
+          type: array
+          description: Unidades da pessoa para a barra do portal (issue 954). Aluno e Responsável, as dos alunos ligados (portal completo, as das modalidades ativas; reduzido, as de cadastro); Professor, aquelas em que ele dá aula. Em ordem de nome da unidade; o primeiro item é a unidade de `unit` quando não há `unitId`. `coverUrl` é a URL temporária assinada da foto, nula sem foto.
+          items:
+            type: object
+            required: [id, name, coverUrl]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              coverUrl: { type: string, nullable: true }
     PortalTermText:
       type: object
       required: [version, body, hash]

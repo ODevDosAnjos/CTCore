@@ -8,6 +8,7 @@ import { ListPage } from "@/components/query/ListPage";
 import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
+import { RowMenu } from "@/components/query/RowMenu";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -84,9 +85,14 @@ function Content() {
             label: t("plans.table.columns.actions"),
             hideLabel: true,
             render: (r: PlanRow) => (
-              <Button type="button" variant="ghost" className="min-h-11 px-2 font-medium" aria-label={t("plans.table.editFor", { name: r.name })} onClick={() => open(r)}>
-                {t("plans.table.edit")}
-              </Button>
+              <RowMenu
+                always
+                label={t("plans.table.menuFor", { name: r.name })}
+                actions={[
+                  { key: "edit", label: t("plans.table.edit"), onSelect: () => open(r) },
+                  ...(r.status === "ACTIVE" ? [{ key: "deactivate", label: t("plans.table.deactivate"), danger: true, onSelect: () => setDeactivating(r) }] : []),
+                ]}
+              />
             ),
           },
         ]
@@ -119,7 +125,7 @@ function Content() {
         key={version}
         header={() => <PageHeader title={t("plans.title")} />}
         primaryAction={newButton()}
-        search={false}
+        searchPlaceholder={t("plans.search")}
         columns={columns}
         cards={card}
         fetchPage={fetchPage}

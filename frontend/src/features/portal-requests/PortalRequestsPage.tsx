@@ -4,11 +4,11 @@ import { Link, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
 import type { Column } from "@/components/query/DataTable";
 import { ListPage } from "@/components/query/ListPage";
+import { ListTabs } from "@/components/query/ListTabs";
 import type { FilterSection, QuickFilter } from "@/components/query/FilterMenu";
 import { type Query } from "@/components/query/QueryPage";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu } from "@/components/query/RowMenu";
-import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { useToast } from "@/components/ui/toast";
@@ -99,19 +99,6 @@ function useSections(showUnit: boolean): FilterSection[] {
   return showUnit ? [{ key: "unitId", label: t("portalRequests.filters.unit"), options: units }] : [];
 }
 
-// Barra de abas do canvas: "Pedidos do portal N" é a tela.
-function TabBar({ total }: { total?: number }) {
-  const { t } = useTranslation();
-  return (
-    <nav aria-label={t("portalRequests.tabs.label")} className="flex flex-wrap items-center gap-4 border-b border-divider">
-      <span aria-current="page" className="-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 border-brand px-1 text-sm font-medium">
-        {t("portalRequests.tabs.requests")}
-        {total !== undefined && <Badge tone="neutral">{total}</Badge>}
-      </span>
-    </nav>
-  );
-}
-
 function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -150,7 +137,7 @@ function Content() {
         header={({ counts }) => (
           <>
             <PageHeader title={t("portalRequests.title")} />
-            <TabBar total={counts?.total} />
+            <ListTabs label={t("portalRequests.tabs.label")} tabs={[{ id: "requests", label: t("portalRequests.tabs.requests"), count: counts?.total }]} active="requests" onSelect={() => undefined} />
           </>
         )}
         columns={columns(t, actions)}

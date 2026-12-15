@@ -22,6 +22,8 @@ export function AppLayout({
   bell,
   userMenu,
   org,
+  orgImage,
+  unitIsBrand,
   roleLabel,
   badges,
   trail,
@@ -41,6 +43,10 @@ export function AppLayout({
   bell?: ReactNode;
   userMenu?: ReactNode;
   org?: string;
+  /** Foto da unidade no lugar da inicial da marca (issue 954). */
+  orgImage?: string | null;
+  /** O seletor de unidade é a marca do menu (issue 954): a marca não se repete acima dele. */
+  unitIsBrand?: boolean;
   roleLabel?: string;
   badges?: Record<string, number>;
   trail?: TrailPart[];
@@ -60,7 +66,7 @@ export function AppLayout({
   useFocusOnRoute(main);
   const fade = useRef<HTMLDivElement>(null);
   useRouteFade(fade);
-  const side = { groups, activeId, org, roleLabel, badges, onLogout, switchLink };
+  const side = { groups, activeId, org, orgImage, unitIsBrand, roleLabel, badges, onLogout, switchLink };
   return (
     <div className="min-h-screen md:flex">
       <a
@@ -77,7 +83,7 @@ export function AppLayout({
         <Sidebar {...side} collapsed={collapsed} onToggle={toggle} unitSlot={unit?.(collapsed ? "rail" : "side")} />
       </aside>
       <div className="min-w-0 flex-1">
-        <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} bell={bell} userMenu={userMenu} trail={trail} list={list} />
+        <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} orgImage={orgImage} bell={bell} userMenu={userMenu} trail={trail} list={list} />
         {banners}
         <main id="conteudo" ref={main} tabIndex={-1} className="px-4 py-6 pb-20 focus:outline-none md:pb-6">
           <div ref={fade} data-route-fade>

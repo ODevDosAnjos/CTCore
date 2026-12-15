@@ -169,6 +169,12 @@ export function findRoute(pathname: string): AppRoute | undefined {
 /** Id do item do menu que fica marcado na rota ("" se nenhum). */
 export const activeItemOf = (r: AppRoute | undefined): string => (r?.item ? r.id : (r?.menu ?? ""));
 
+/**
+ * Aviso de conexão da unidade (Mercado Pago desconectado ou expirado, issue 954): só no Início e nas telas do Financeiro (e as filhas delas:
+ * ficha da cobrança, prévia, conferência, plano). Nas demais telas ele atrapalha e não ajuda.
+ */
+export const showsConnectionNotice = (r: AppRoute | undefined): boolean => !!r && (r.id === "home" || (r.item?.group ?? routes.find((x) => x.id === r.menu)?.item?.group) === "finance");
+
 export const isManagement = (role: string | undefined) => !!role && MANAGEMENT_ROLES.includes(role);
 
 /** issue 789: a moldura da gestão (menu lateral) é do Coordenador e do Administrador; o Professor usa a do portal. */

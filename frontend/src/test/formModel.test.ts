@@ -31,3 +31,11 @@ describe("modelo de Formulário (issue 894)", () => {
     for (const tela of [...TELAS, "features/teachers/TeacherForm.tsx"]) expect(ler(tela)).not.toMatch(/>\s*\*\s*</);
   });
 });
+
+// Issue 954 CA7: nos formulários de página os blocos ficam em cartões iguais (`FormCard`); nenhum campo solto na página.
+describe("modelo de Formulário: blocos em cartões (issue 954)", () => {
+  it.each([...TELAS.filter((t) => !t.includes("TeacherNewPage") && !t.includes("TeacherEditPage")), "features/teachers/TeacherForm.tsx"])("CA7: %s monta os blocos com FormCard", (tela) => {
+    expect(ler(tela)).toMatch(/<FormCard\b/);
+    expect(ler(tela)).not.toMatch(/<Section\b/);
+  });
+});

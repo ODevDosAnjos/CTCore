@@ -651,7 +651,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       // o reduzido já caiu no Financeiro ao entrar, com os dados do MSW: sai e volta pela navegação seguinte para o layout reler a moldura e as cobranças
       await sairDaMoldura(page);
       await page.evaluate(`history.pushState({}, "", "/portal/minhas-informacoes"); dispatchEvent(new PopStateEvent("popstate"))`);
-      await expect(page.getByRole("heading", { name: "Dados pessoais", level: 2 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /^Dados pessoais$/i, level: 2 })).toBeVisible(); // ancorado: a vitrine, ainda na tela, tem "Dados pessoais (Tema ...)"
     }
     if (pedidosCanvas) {
       // #500: Pedidos do canvas (Bruno Carvalho, Academia Leão, Tijuca): Jiu-Jitsu e Muay Thai, os três pedidos da lista e o contato da unidade no aprovado

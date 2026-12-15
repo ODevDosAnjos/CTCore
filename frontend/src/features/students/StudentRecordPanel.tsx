@@ -3,13 +3,13 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams, type To } from "react-router";
 import { listSearch, useListTo } from "@/components/query/useListTo";
 import { useScreenTrail } from "@/components/layout/screenTrail";
+import { RecordEditButton } from "@/components/record/RecordEditButton";
 import { RecordPage } from "@/components/record/RecordPage";
 import type { RowAction } from "@/components/query/RowMenu";
 import { useTabParam } from "@/components/ui/useTabParam";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { StatusBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { PersonAvatar } from "@/components/ui/person-row";
 import { OneOffChargeDialog } from "@/features/charges/OneOffChargeDialog";
 import { usePermissions } from "@/features/permissions/usePermissions";
@@ -103,13 +103,7 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
             ))}
           </>
         }
-        primaryAction={
-          canEdit && (
-            <Button type="button" variant="secondary" className="min-h-11" onClick={() => void navigate(hrefOf("studentEdit", { id }) + listSearch(search))}>
-              {t("students.record.editData")}
-            </Button>
-          )
-        }
+        primaryAction={canEdit && <RecordEditButton onClick={() => void navigate(hrefOf("studentEdit", { id }) + listSearch(search))} />}
         actions={actions}
         notice={!canEdit && <Banner tone="info">{t("students.record.teacherView")}</Banner>}
         tabsLabel={t("students.record.tabsLabel")}

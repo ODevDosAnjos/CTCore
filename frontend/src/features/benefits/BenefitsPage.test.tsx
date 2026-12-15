@@ -96,6 +96,23 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
   });
 
+  it("issue 954 CA14: o padrão Ativos não vira etiqueta nem conta em Filtros; Todos tira a situação; outra escolha vira etiqueta e Limpar volta ao padrão", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText("Davi Nogueira");
+    expect(screen.queryByRole("list", { name: /Filtros ligados/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Filtros$/ })).toBeInTheDocument();
+    await pickQuick(user, /^Todos$/);
+    await waitFor(() => expect(calls.at(-1)!.has("status")).toBe(false));
+    expect(screen.queryByRole("list", { name: /Filtros ligados/i })).toBeNull();
+    await pickQuick(user, /^Encerrados/);
+    await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("CLOSED"));
+    const chips = await screen.findByRole("list", { name: /Filtros ligados/i });
+    await user.click(within(chips).getByRole("button", { name: /^Limpar$/ }));
+    await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("ACTIVE"));
+    expect(screen.queryByRole("list", { name: /Filtros ligados/i })).toBeNull();
+  });
+
   it("CA2 e #654 CA14: só as abas Ativos e Encerrados, com contagem; Encerrados leva status=CLOSED; nada de benefício alto", async () => {
     const user = userEvent.setup();
     setup();
@@ -168,8 +185,8 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     const items = [all[0], all[3], ended];
     setup({ list: () => HttpResponse.json({ items, page: 1, size: 25, total: items.length, counts }) });
     const table = within(await screen.findByRole("table"));
-    expect(table.getByRole("button", { name: /^Editar o benefício de Davi Nogueira$/i })).toHaveTextContent("Editar");
-    expect(table.getByRole("button", { name: /^Editar o benefício de Olívia Ramos$/i })).toBeInTheDocument();
+    expect(table.getByRole("button", { name: /^Ações do benefício de Davi Nogueira$/i })).toBeInTheDocument();
+    expect(table.getByRole("button", { name: /^Ações do benefício de Olívia Ramos$/i })).toBeInTheDocument();
     expect(within(table.getByText("Rui Campos").closest("tr")!).queryByRole("button")).toBeNull();
     expect(table.queryByRole("button", { name: /^Encerrar/ })).toBeNull();
   });
@@ -186,7 +203,8 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     );
     setup();
     await screen.findByText("Davi Nogueira");
-    await user.click(screen.getByRole("button", { name: /^Editar o benefício de Davi Nogueira$/i }));
+    await user.click(screen.getByRole("button", { name: /^Ações do benefício de Davi Nogueira$/i }));
+    await user.click(screen.getByRole("menuitem", { name: "Editar" }));
     expect(await screen.findByRole("dialog", { name: /^Editar Benefício$/i })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Encerrar benefício$/i }));
     expect(await screen.findByRole("dialog", { name: /^Encerrar Benefício$/i })).toBeInTheDocument();
@@ -203,7 +221,7 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     expect(await screen.findByRole("heading", { name: /^Esta área não está disponível para o seu perfil$/i })).toBeInTheDocument();
     expect(screen.queryByText("Davi Nogueira")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Conceder benefício$/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Editar o benefício de / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Ações do benefício de / })).toBeNull();
   });
 
   it("CA6: a 390 px cartões, Conceder benefício em largura total, sem tabela", async () => {
@@ -215,7 +233,7 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     expect(within(card).getByText(/^Jiu-Jitsu/)).toBeInTheDocument();
     expect(within(card).getByText("até 12/2026")).toBeInTheDocument();
     expect(within(card).getByText("Ativa")).toBeInTheDocument();
-    expect(within(card).getByRole("button", { name: /^Editar o benefício de Davi Nogueira$/i })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: /^Ações do benefício de Davi Nogueira$/i })).toBeInTheDocument();
     expect(within(screen.getByRole("search")).getByRole("button", { name: /^Conceder benefício$/i })).toBeInTheDocument();
   });
 

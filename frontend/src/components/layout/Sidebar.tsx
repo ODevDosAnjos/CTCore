@@ -18,6 +18,10 @@ export interface SidebarProps {
   groups: NavGroup[];
   activeId: string;
   org?: string;
+  /** Foto da unidade no lugar da inicial (issue 954). */
+  orgImage?: string | null;
+  /** O seletor de unidade (`unitSlot`) é a marca: sem a marca acima dele (issue 954). */
+  unitIsBrand?: boolean;
   roleLabel?: string;
   badges?: Record<string, number>;
   collapsed?: boolean;
@@ -34,7 +38,7 @@ export interface SidebarProps {
 }
 
 // Menu escuro (tokens sidebar*): grupos que abrem e fecham, item ativo, contadores, rodapé e recolher a 72 px (D1, D2).
-export function Sidebar({ groups, activeId, org, roleLabel, badges = {}, collapsed: collapsedProp = false, onToggle, onLogout, switchLink, onMenuClose, variant = "side", unitSlot }: SidebarProps) {
+export function Sidebar({ groups, activeId, org, orgImage, unitIsBrand, roleLabel, badges = {}, collapsed: collapsedProp = false, onToggle, onLogout, switchLink, onMenuClose, variant = "side", unitSlot }: SidebarProps) {
   const { t } = useTranslation();
   const uid = useId();
   const menu = variant === "menu";
@@ -90,13 +94,14 @@ export function Sidebar({ groups, activeId, org, roleLabel, badges = {}, collaps
 
   return (
     <div className={cn("flex h-full flex-col bg-sidebar text-sidebar-foreground", "transition-[width] duration-200", menu ? "w-full" : collapsed ? "w-18" : "w-62")}>
-      {!menu && (
+      {!menu && !unitIsBrand && (
         <div className={cn("flex flex-col gap-1 px-4 py-4", collapsed && "items-center px-0")}>
-          <BrandMark org={org} compact={collapsed} />
+          <BrandMark org={org} image={orgImage} compact={collapsed} />
           {!collapsed && roleLabel && <p className="truncate pl-12 text-xs opacity-70">{t("layout.area", { role: roleLabel })}</p>}
         </div>
       )}
-      {unitSlot && <div className={cn("pb-2", collapsed ? "px-2" : "px-3")}>{unitSlot}</div>}
+      {unitSlot && <div className={cn("pb-2", collapsed ? "px-2" : "px-3", unitIsBrand && !menu && "pt-3")}>{unitSlot}</div>}
+      {!menu && unitIsBrand && !collapsed && roleLabel && <p className="truncate px-6 pb-2 text-xs opacity-70">{t("layout.area", { role: roleLabel })}</p>}
       <nav aria-label={t("layout.main")} data-sidebar-scroll className={cn("flex flex-1 flex-col gap-1 overflow-y-auto p-2", !collapsed && "[scrollbar-gutter:stable]")}>
         {groups.map((g) => {
           if (g.items.length === 1 && g.items[0].id === g.id) return top(g.items[0]);

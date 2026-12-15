@@ -6,8 +6,7 @@ import { hrefOf } from "@/routes";
 import type { TFunction } from "i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { StatusBadge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import { Button } from "@/components/ui/button";
+import { RecordEditButton } from "@/components/record/RecordEditButton";
 import { RecordPage } from "@/components/record/RecordPage";
 import { RecordField, RecordFields, RecordSection } from "@/components/record/RecordSection";
 import type { RowAction } from "@/components/query/RowMenu";
@@ -22,6 +21,7 @@ import { formatDateTime } from "@/lib/format";
 import { DeactivateTeacherDialog } from "./DeactivateTeacherDialog";
 import { GrantAccessDialog } from "./GrantAccessDialog";
 import { ManagementSwitchDialog, type ManagementTarget } from "./ManagementSwitchDialog";
+import { TeacherAccessCard } from "./TeacherAccessCard";
 import { RemoveTeacherAccessDialog } from "./RemoveTeacherAccessDialog";
 import { resendTeacherInvite, useTeacher, type TeacherDetail } from "./useTeachers";
 
@@ -60,7 +60,6 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
   const subtitle = [
     t("teachers.panel.role"),
     teacher.units.map((u) => u.name).join(", ") || null,
-    t(`teachers.panel.accessShort.${teacher.access}`),
     teacher.lastAccessAt ? t("teachers.panel.lastAccess", { when: formatDateTime(teacher.lastAccessAt) }) : null,
   ]
     .filter(Boolean)
@@ -68,13 +67,9 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
 
   // R2, R4 (issue 893): "Editar" fica visível e o resto no "⋯", a destrutiva por último; sem permissão ou fora do estado a ação não entra (RNF-57).
   const manage = canWrite && teacher.status === "ACTIVE";
-  const actions: RowAction[] = [];
-  if (manage && (teacher.access === "NONE" || teacher.access === "ENDED")) actions.push({ key: "grant", label: t("teachers.panel.grant.button"), onSelect: () => setGranting(true) });
-  if (manage && teacher.access === "PENDING") actions.push({ key: "resend", label: t("teachers.panel.resend"), onSelect: () => void resend() });
-  if (manage && (teacher.access === "ACTIVE" || teacher.access === "PENDING")) actions.push({ key: "remove", label: t("teachers.panel.removeAccess.button"), onSelect: () => setRemoving(true) });
-  if (manage) actions.push({ key: "deactivate", label: t("teachers.panel.deactivate"), danger: true, onSelect: () => setDeactivating(true) });
+  // D2 (issue 954): dar acesso, reenviar convite e remover acesso moram no cartão "Acessos"; no "⋯" fica só a destrutiva.
+  const destructive: RowAction | undefined = manage ? { key: "deactivate", label: t("teachers.panel.deactivate"), danger: true, onSelect: () => setDeactivating(true) } : undefined;
 
-  const hasAccess = teacher.access === "ACTIVE" || teacher.access === "PENDING";
   const subs = teacher.substitutions;
   const rows = [
     ...teacher.classes.map((c) => ({ key: c.id, name: c.name, role: t(`teachers.panel.classRoles.${c.role}`), when: schedule(t, c.schedule), badge: false })),
@@ -87,24 +82,36 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
         {teacher.modalities.length === 0 ? (
           <p>{t("teachers.panel.none")}</p>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {teacher.modalities.map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center justify-between gap-3">
-                <ModalityDot name={m.name} />
-                {m.level !== null && m.levelColor !== null ? (
-                  <GraduationBelt
-                    name={m.level}
-                    color={m.levelColor}
-                    secondaryColor={m.levelSecondaryColor}
-                    degree={m.degree ?? 0}
-                    label={m.degree ? t("teachers.belt", { level: m.level, count: m.degree }) : t("teachers.beltNoDegree", { level: m.level })}
-                  />
-                ) : (
-                  t("format.empty")
-                )}
-              </li>
-            ))}
-          </ul>
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs text-muted-foreground">
+              <tr>
+                <th className="py-1 pr-2 font-medium">{t("teachers.panel.modalityColumn")}</th>
+                <th className="py-1 font-medium">{t("teachers.panel.graduationColumn")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {teacher.modalities.map((m) => (
+                <tr key={m.id} className="border-t border-divider">
+                  <td className="py-2 pr-2">
+                    <ModalityDot name={m.name} />
+                  </td>
+                  <td className="py-2">
+                    {m.level !== null && m.levelColor !== null ? (
+                      <GraduationBelt
+                        name={m.level}
+                        color={m.levelColor}
+                        secondaryColor={m.levelSecondaryColor}
+                        degree={m.degree ?? 0}
+                        label={m.degree ? t("teachers.belt", { level: m.level, count: m.degree }) : t("teachers.beltNoDegree", { level: m.level })}
+                      />
+                    ) : (
+                      <span className="text-muted-foreground">{t("teachers.panel.noGraduation")}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </RecordSection>
       <RecordSection title={t("teachers.panel.about")}>
@@ -116,28 +123,7 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
           <RecordField label={t("teachers.panel.email")}>{teacher.email ?? t("teachers.panel.none")}</RecordField>
         </RecordFields>
       </RecordSection>
-      {teacher.management.units.length > 0 && (
-        <RecordSection title={t("teachers.panel.management.title")}>
-          {!hasAccess && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.needsAccess")}</p>}
-          {hasAccess && !teacher.management.canChange && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.readOnly")}</p>}
-          <ul className="flex flex-col gap-3">
-            {teacher.management.units.map((u) => (
-              <li key={u.unitId} className="flex flex-wrap items-center justify-between gap-3">
-                <span className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="break-words">{u.name}</span>
-                  {u.invitePending && <StatusBadge status="PENDING" label={t("teachers.panel.management.invitePending")} />}
-                </span>
-                <Switch
-                  checked={u.enabled}
-                  label={t("teachers.panel.management.unitLabel", { unit: u.name })}
-                  disabled={!teacher.management.canChange || (!u.enabled && (!hasAccess || teacher.status !== "ACTIVE"))}
-                  onCheckedChange={() => setSwitching({ unitId: u.unitId, name: u.name, enabled: u.enabled })}
-                />
-              </li>
-            ))}
-          </ul>
-        </RecordSection>
-      )}
+      <TeacherAccessCard teacher={teacher} canWrite={canWrite} onGrant={() => setGranting(true)} onResend={() => void resend()} onRemove={() => setRemoving(true)} onSwitch={setSwitching} />
     </div>
   );
   const turmas = (
@@ -196,14 +182,8 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
           <StatusBadge status={teacher.status} label={t(`teachers.statuses.${teacher.status}`)} />
         </>
       }
-      primaryAction={
-        canWrite && (
-          <Button variant="secondary" className="min-h-11" onClick={() => void navigate(hrefOf("teacherEdit", { id: teacher.id }) + listSearch(search))}>
-            {t("teachers.panel.edit")}
-          </Button>
-        )
-      }
-      actions={actions}
+      primaryAction={canWrite && <RecordEditButton onClick={() => void navigate(hrefOf("teacherEdit", { id: teacher.id }) + listSearch(search))} />}
+      destructive={destructive}
       tabsLabel={t("teachers.record.tabsLabel")}
       tab={aba}
       onTabChange={setAba}

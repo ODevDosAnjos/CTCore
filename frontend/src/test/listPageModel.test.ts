@@ -43,7 +43,20 @@ export function importsProibidos(codigo: string): string[] {
   return achados;
 }
 
+// issue 954 CA13: a coluna de ações da linha usa o "⋯" (RowMenu); nenhum botão solto como "Editar". Única exceção: "Conferir" dos comprovantes (decisão da linha inteira + ação própria).
+const BOTAO_SOLTO_PERMITIDO = ["features/payment-proofs/PaymentProofsPage.tsx"];
+export function botaoSoltoNaLinha(codigo: string): boolean {
+  return [...codigo.matchAll(/key: "actions"/g)].some((m) => /<Button\b|<button\b/.test(codigo.slice(m.index, m.index + 500).split(/\n[ ]{2}\];|\n[ ]{2}\},\n/)[0]));
+}
+
 describe("RNF-51: listas da gestão no modelo ListPage", () => {
+  it("issue 954 CA13: nenhuma lista tem botão solto na linha (ações no menu ⋯)", () => {
+    const soltos = TELAS.filter((f) => !BOTAO_SOLTO_PERMITIDO.includes(f)).filter((f) => botaoSoltoNaLinha(readFileSync(join(process.cwd(), "src", f), "utf8")));
+    expect(soltos).toEqual([]);
+    expect(botaoSoltoNaLinha('{ key: "actions", render: (r) => <Button>Editar</Button> }')).toBe(true);
+    expect(botaoSoltoNaLinha('{ key: "actions", render: (r) => <RowMenu actions={[]} /> }')).toBe(false);
+  });
+
   it("CA1: nenhuma tela da lista importa DataTable, QueryPage, FilterSheet, PillFilter ou paginação direto", () => {
     const achados = TELAS.flatMap((f) => importsProibidos(readFileSync(join(process.cwd(), "src", f), "utf8")).map((i) => `${f}: ${i}`));
     expect(achados).toEqual([]);

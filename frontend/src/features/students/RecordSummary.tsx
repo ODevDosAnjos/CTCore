@@ -25,6 +25,13 @@ export function nextDue(charges?: ChargeList): { dueOn: string; cents: number; c
   return { dueOn, cents: same.reduce((n, c) => n + c.amountCents, 0), count: same.length };
 }
 
+// Cobranças em atraso: o vencimento mais antigo e a soma de todas (issue 954); nulo sem atraso.
+export function overdueSince(charges?: ChargeList): { dueOn: string; cents: number } | null {
+  const late = (charges?.items ?? []).filter((c) => c.status === "OVERDUE");
+  if (late.length === 0) return null;
+  return { dueOn: late.map((c) => c.dueOn).sort()[0], cents: late.reduce((n, c) => n + c.amountCents, 0) };
+}
+
 // Resumo todo em cartões iguais (R5 das regras de tela, issue 893): Modalidades, Contato, Dados pessoais, Financeiro (só com Cobranças) e, se menor, Responsáveis.
 // `charges` e `canCollect` só vêm para quem lê cobranças. Editar fica no cabeçalho da ficha.
 export function RecordSummary({
@@ -44,6 +51,7 @@ export function RecordSummary({
   const a = record.address;
   const e = record.emergency;
   const due = nextDue(charges);
+  const late = overdueSince(charges);
   const phone = (v: string | null | undefined) => (v ? formatPhone(v) : null);
   const emergency = e && [[e.name, e.relationship && `(${e.relationship})`].filter(Boolean).join(" "), phone(e.phone)].filter(Boolean).join(" · ");
   return (
@@ -93,8 +101,6 @@ export function RecordSummary({
         <RecordFields>
           {a && <Line label={t(`${k}address`)} value={[[a.street, a.number, a.complement].filter(Boolean).join(", "), a.district, `${a.city}/${a.state}`].join(" · ")} />}
           {e && <Line label={t(`${k}emergencyContact`)} value={emergency} />}
-          <Line label={t(`${k}unit`)} value={record.registeredUnit.name} />
-          <Line label={t(`${k}ageRange`)} value={record.ageRange?.name} />
           {record.birthDate && <Line label={t(`${k}birthDate`)} value={formatDate(record.birthDate)} />}
         </RecordFields>
       </RecordSection>
@@ -102,7 +108,11 @@ export function RecordSummary({
         <RecordSection title={t(`${k}financial`)}>
           <RecordFields>
             <Line label={t(`${k}situation`)} value={charges && t(isOverdue(charges) ? "students.record.financial.overdue" : "students.record.financial.current")} />
-            <Line label={t(`${k}nextDue`)} value={due && t(`${k}nextDueValue`, { count: due.count, date: formatDate(due.dueOn), amount: formatCurrency(due.cents) })} />
+            {late ? (
+              <Line label={t(`${k}overdueSinceLabel`)} value={t(`${k}overdueSince`, { date: formatDate(late.dueOn), amount: formatCurrency(late.cents) })} />
+            ) : (
+              <Line label={t(`${k}nextDue`)} value={due && t(`${k}nextDueValue`, { count: due.count, date: formatDate(due.dueOn), amount: formatCurrency(due.cents) })} />
+            )}
           </RecordFields>
         </RecordSection>
       )}

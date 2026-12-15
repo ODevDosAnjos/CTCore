@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Section } from "@/components/Card";
 import { FormFooter } from "@/components/ui/form-footer";
 import { Button } from "@/components/ui/button";
 
@@ -9,6 +10,15 @@ export function FormPage({ children, footer }: { children: ReactNode; footer: Re
       {children}
       <FormFooter>{footer}</FormFooter>
     </div>
+  );
+}
+
+/** Cartão de um bloco do formulário de página (issue 954): todos iguais, com título; os campos nunca ficam soltos na página. */
+export function FormCard({ title, children, heading = "h2" }: { title: string; children: ReactNode; heading?: "h2" | "h3" }) {
+  return (
+    <Section title={title} heading={heading}>
+      <div className="flex flex-col gap-4">{children}</div>
+    </Section>
   );
 }
 

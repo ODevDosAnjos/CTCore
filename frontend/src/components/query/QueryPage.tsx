@@ -228,7 +228,7 @@ export function QueryPage<T>({
               cards && !cardsOnly && "hidden md:block",
               (tableCard || listLayout) && "rounded-card border bg-card",
               tableCard && !listLayout && "overflow-hidden",
-              listLayout && "max-h-[calc(100dvh-20rem)] min-h-40 overflow-auto",
+              listLayout && "max-h-[calc(100dvh-20rem)] overflow-auto",
             )}
           >
             <DataTable

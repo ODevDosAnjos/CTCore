@@ -41,12 +41,10 @@ test("@critical Coordenador dá acesso a um professor", async ({ page }) => {
   await page.getByRole("link", { name: "João Pereira" }).click(); // pelo roteador, sem recarregar
   await expect(page.getByRole("heading", { name: "João Pereira", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Editar" })).toBeVisible();
-  await pick(page, "Dar Acesso");
+  await page.getByRole("button", { name: "Dar Acesso" }).click(); // issue 954: o acesso fica no cartão Acessos, fora do "⋯"
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Enviar Convite" }).click();
-  await page.getByRole("button", { name: /^Ações de / }).click();
-  await expect(page.getByRole("menuitem", { name: "Reenviar Convite" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Reenviar Convite" })).toBeVisible();
   await expect(page.getByTestId("toast-live").getByText("Convite enviado.")).toBeVisible(); // o aviso fica no canto, dentro da moldura
 });
 
@@ -166,14 +164,13 @@ test("@critical Coordenador remove o acesso de um professor", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Menu Principal", includeHidden: true })).toBeAttached(); // a gaveta abre dentro da moldura
 
-  await pick(page, "Remover Acesso");
+  await page.getByRole("button", { name: "Remover Acesso" }).click();
   const dialog = page.getByRole("dialog", { name: "Remover o Acesso de Ana Souza" });
   await expect(dialog.getByText(/Perde o acesso em:/)).toBeVisible();
   await dialog.getByRole("button", { name: "Sim, remover o acesso" }).click();
   await expect(page.getByTestId("toast-live").getByText("Acesso removido. O cadastro continua ativo.")).toBeVisible();
-  await page.getByRole("button", { name: /^Ações de / }).click();
-  await expect(page.getByRole("menuitem", { name: "Dar Acesso" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Remover Acesso" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Dar Acesso" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remover Acesso" })).toHaveCount(0);
 });
 
 const JIU_JITSU = "00000000-0000-0000-0000-000000000103";

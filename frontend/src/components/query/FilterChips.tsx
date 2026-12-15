@@ -24,7 +24,7 @@ export function buildChips({
 }): Chip[] {
   const chips: Chip[] = [];
   const q = quick?.options.find((o) => o.id === quick.value);
-  if (quick && quick.value && quick.value !== quick.defaultId && q) chips.push({ id: "quick", text: `${quick.label}: ${q.name}`, onRemove: quick.onClear });
+  if (quick && quick.value && quick.value !== quick.defaultId && quick.value !== quick.allId && q) chips.push({ id: "quick", text: `${quick.label}: ${q.name}`, onRemove: quick.onClear });
   for (const s of sections) {
     const now = csv(get(s.key));
     for (const id of now) {

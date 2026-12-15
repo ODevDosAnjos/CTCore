@@ -68,7 +68,7 @@ test("Cobranças: Ver atrasados no cabeçalho leva aos atrasados dentro da moldu
   for (const name of ["Recebimentos", "Prévia da Geração", "Ver Atrasados"]) await expect(header.getByRole("link", { name })).toBeVisible();
   await header.getByRole("link", { name: "Ver Atrasados" }).click();
   await expect(page).toHaveURL(/\/cobrancas\/atrasados$/);
-  await expect(page.getByRole("heading", { name: "Em Atraso", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Atrasos", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
 });
 

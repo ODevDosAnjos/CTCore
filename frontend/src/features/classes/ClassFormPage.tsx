@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Input, Select } from "@/components/ui/field";
 import { FormFooter } from "@/components/ui/form-footer";
+import { FormCard } from "@/components/forms/FormPage";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
@@ -232,6 +233,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
         }}
       >
         {compact && <p className="text-sm text-muted-foreground">{t("classes.form.headSwap")}</p>}
+        <FormCard title={t("classes.form.sections.data")}>
         {!klass && !scoped && (
           <Field label={t("classes.form.unit")} error={errors.unit}>
             {(c) => (
@@ -300,9 +302,11 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
             </Field>
           )}
         </div>
+        </FormCard>
         {!compact && (
+          <FormCard title={t("classes.form.sections.schedule")}>
           <fieldset aria-describedby={errors.schedule ? "class-schedule-erro" : undefined} className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium">{t("classes.form.schedule")}</legend>
+            <legend className="sr-only">{t("classes.form.schedule")}</legend>
             {rows.length > 0 && (
               <table className="w-full text-sm">
                 <thead>
@@ -365,7 +369,9 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
               </>
             )}
           </fieldset>
+          </FormCard>
         )}
+        <FormCard title={t("classes.form.sections.team")}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {!compact && (
             <NumberField
@@ -428,6 +434,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
             )}
           </Field>
         </div>
+        </FormCard>
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>
       <FormFooter>

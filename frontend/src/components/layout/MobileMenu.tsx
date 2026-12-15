@@ -19,7 +19,7 @@ export function MobileMenu(props: SidebarProps) {
       <Dialog.Portal>
         <Dialog.Content aria-describedby={undefined} className="fixed inset-0 z-50 flex w-full flex-col overflow-y-auto bg-sidebar text-sidebar-foreground">
           <div className="flex items-center justify-between px-4 py-2">
-            <BrandMark org={props.org} />
+            {props.unitIsBrand ? <span /> : <BrandMark org={props.org} image={props.orgImage} />}
             <Dialog.Title className="sr-only">{t("layout.menu")}</Dialog.Title>
             <Dialog.Close asChild>
               <Button variant="ghost" size="icon" aria-label={t("layout.closeMenu")}>

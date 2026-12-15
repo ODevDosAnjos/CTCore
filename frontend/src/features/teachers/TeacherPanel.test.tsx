@@ -26,9 +26,14 @@ const menuItems = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.keyboard("{Escape}");
   return names;
 };
+// Issue 954: dar acesso, reenviar convite e remover acesso ficam no cartão "Acessos"; no "⋯" só a destrutiva (Inativar).
+const accessCard = async () => (await screen.findByRole("heading", { level: 2, name: "Acessos" })).closest("section") as HTMLElement;
+const accessActions = async () => within(await accessCard()).queryAllByRole("button").map((b) => b.textContent ?? "");
 const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
-  await user.click(await menuButton());
-  await user.click(await screen.findByRole("menuitem", { name }));
+  if (name === "Inativar") {
+    await user.click(await menuButton());
+    await user.click(await screen.findByRole("menuitem", { name }));
+  } else await user.click(within(await accessCard()).getByRole("button", { name }));
 };
 const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
   id: "t1",
@@ -110,7 +115,8 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(screen.getByText("ana@alfa.test")).toBeInTheDocument();
     expect(screen.getByText("(11) 91234-5678")).toBeInTheDocument();
     expect(screen.getByText("Faixa Roxa · 2 graus")).toBeInTheDocument();
-    expect(screen.getByText(/Professor · Centro, Norte · sem acesso/)).toBeInTheDocument();
+    expect(screen.getByText(/Professor · Centro, Norte/)).toBeInTheDocument();
+    expect(screen.queryByText(/sem acesso$/)).toBeNull();
     expect(screen.getByRole("tab", { name: "Resumo", selected: true })).toBeInTheDocument();
   });
 
@@ -146,13 +152,14 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(within(trail).getByRole("link", { name: "Professores" })).toHaveAttribute("href", "/professores?pagina=2&status=ACTIVE");
   });
 
-  it("CA4: Editar é a única ação visível e o ⋯ traz Dar acesso e, por último, Inativar; foto aparece quando há URL; sem WhatsApp no cartão Contato", async () => {
+  it("CA4: Editar é a única ação visível do cabeçalho e o ⋯ traz só Inativar (Dar acesso mora no cartão Acessos); foto aparece quando há URL; sem WhatsApp no cartão Contato", async () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json(detail({ photoUrl: "https://files.example/f.png" })));
     await ready();
     expect(await screen.findByRole("button", { name: "Editar" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Inativar" })).toBeNull();
-    expect(await menuItems(user)).toEqual(["Dar Acesso", "Inativar"]);
+    expect(await menuItems(user)).toEqual(["Inativar"]);
+    expect(await accessActions()).toEqual(["Dar Acesso"]);
     expect(document.querySelector("img[src='https://files.example/f.png']")).not.toBeNull();
     expect(screen.queryByText("AS")).toBeNull();
     const contact = screen.getByRole("heading", { level: 2, name: "Contato" }).closest("section") as HTMLElement;
@@ -202,12 +209,12 @@ describe("TeacherPanel (RF-PRO-02)", () => {
   ] as const)("CA9: com acesso %s mostra a ação certa", async (access, label, shows) => {
     setup(() => HttpResponse.json(detail({ access })));
     await ready();
-    const items = await menuItems(userEvent.setup());
+    const items = await accessActions();
     if (shows) expect(items).toContain(label);
     expect(items.includes("Dar Acesso")).toBe(access === "NONE" || access === "ENDED");
     expect(items.includes("Reenviar Convite")).toBe(access === "PENDING");
     expect(items.includes("Remover Acesso")).toBe(access === "ACTIVE" || access === "PENDING");
-    expect(items.at(-1)).toBe("Inativar");
+    expect(await menuItems(userEvent.setup())).toEqual(["Inativar"]);
   });
 
   it("CA11: Dar acesso abre a janela com as unidades marcadas, envia e passa a mostrar Convite enviado", async () => {
@@ -228,8 +235,9 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     await user.click(within(dialog).getByRole("checkbox", { name: "Norte" }));
     await user.click(within(dialog).getByRole("button", { name: "Enviar Convite" }));
     await waitFor(() => expect(granted).toEqual({ unitIds: ["u1"] }));
-    expect(await screen.findByText(/convite enviado/)).toBeInTheDocument();
-    expect(await menuItems(user)).toEqual(["Reenviar Convite", "Remover Acesso", "Inativar"]);
+    expect(await screen.findByText(/Aguardando o professor aceitar o convite/)).toBeInTheDocument();
+    expect(await accessActions()).toEqual(["Reenviar Convite", "Remover Acesso"]);
+    expect(await menuItems(user)).toEqual(["Inativar"]);
   });
 
   it("CA11: sem unidade marcada a janela avisa e não envia; erro 409 do servidor aparece na janela", async () => {
@@ -460,7 +468,7 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
       }),
     );
     await ready();
-    await menuButton();
+    await accessCard();
     await pick(user, "Remover Acesso");
     return screen.findByRole("dialog", { name: "Remover o Acesso de Ana Souza" });
   };
@@ -475,7 +483,7 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
     expect(await screen.findByText("Acesso removido. O cadastro continua ativo.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Remover o Acesso de Ana Souza" })).toBeNull());
     expect(removed).toBe(1);
-    expect(await menuItems(user)).toEqual(["Dar Acesso", "Inativar"]);
+    expect(await accessActions()).toEqual(["Dar Acesso"]);
     expect(screen.getByText("Ativo")).toBeInTheDocument(); // o cadastro segue ativo
   });
 
@@ -519,7 +527,7 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
   it("CA12: sem acesso a ação Remover acesso não aparece (só Dar acesso)", async () => {
     setup(() => HttpResponse.json(detail({ access: "ENDED" })));
     await ready();
-    const items = await menuItems(userEvent.setup());
+    const items = await accessActions();
     expect(items).not.toContain("Remover Acesso");
     expect(items).toContain("Dar Acesso");
   });
@@ -646,5 +654,48 @@ describe("ManagementSwitchDialog (RN-ACE-27)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Também faz gestão em Centro" });
     await within(dialog).findByText(/mês por unidade/);
     expect(await axeViolations(document.body)).toEqual([]);
+  });
+});
+
+describe("issue 954: cartão Acessos e graduações", () => {
+  it("CA3: modalidade e faixa lado a lado na mesma tabela; sem graduação mostra 'Sem graduação', não '—'", async () => {
+    setup(() =>
+      HttpResponse.json(
+        detail({
+          modalities: [
+            { id: "m1", name: "Jiu-Jitsu", levelId: "l1", level: "Roxa", degree: 2, levelColor: "#7E22CE", levelSecondaryColor: null },
+            { id: "m2", name: "Muay Thai", levelId: null, level: null, degree: null, levelColor: null, levelSecondaryColor: null },
+          ],
+        }),
+      ),
+    );
+    await ready();
+    const card = (await screen.findByRole("heading", { level: 2, name: "Graduação por Modalidade" })).closest("section") as HTMLElement;
+    const muay = within(card).getByText("Muay Thai").closest("tr") as HTMLElement;
+    expect(within(muay).getByText("Sem graduação")).toBeInTheDocument();
+    expect(within(muay).queryByText("—")).toBeNull();
+    expect(within(within(card).getByText("Jiu-Jitsu").closest("tr") as HTMLElement).getByText("Faixa Roxa · 2 graus")).toBeInTheDocument();
+  });
+
+  it("CA4: o cartão Acessos tem Portal do professor e Gestão da unidade com a vaga e o custo; não há cartão Gestão nem situação no subtítulo", async () => {
+    setup(() => HttpResponse.json(detail({ access: "ACTIVE" })));
+    server.use(http.get("/api/v1/organization/admin-seat-price", () => HttpResponse.json({ adminSeatCents: 4900 })));
+    await ready();
+    const card = await accessCard();
+    expect(within(card).getByRole("heading", { level: 3, name: "Portal do Professor" })).toBeInTheDocument();
+    expect(within(card).getByText("Acesso ativo.")).toBeInTheDocument();
+    expect(within(card).getByRole("heading", { level: 3, name: "Gestão da Unidade" })).toBeInTheDocument();
+    expect(within(card).getByText(/ocupa uma vaga de Administrador/i)).toBeInTheDocument();
+    await within(card).findByText(/por mês por unidade/);
+    expect(screen.queryByRole("heading", { level: 2, name: "Gestão" })).toBeNull();
+    expect(screen.queryByText(/acesso ativo$/)).toBeNull();
+  });
+
+  it("CA5: sem poder agir (professor inativo) não há ação de acesso, nada desabilitado (RNF-57)", async () => {
+    // professor inativo: a ação de acesso não faz sentido (mesma regra de quem só lê)
+    setup(() => HttpResponse.json(detail({ status: "INACTIVE", access: "NONE", management: { canChange: false, units: [] } })));
+    await ready();
+    const card = await accessCard();
+    expect(within(card).queryAllByRole("button")).toEqual([]);
   });
 });

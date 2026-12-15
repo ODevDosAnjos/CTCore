@@ -137,7 +137,7 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Gerar próximas mensalidades$/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Nova Cobrança Avulsa$/i })).toBeNull();
-    expect(within(screen.getByRole("heading", { name: /^Cobranças$/i, level: 1 }).closest("header")!).queryByRole("link", { name: /^Em Atraso$/i })).toBeNull();
+    expect(within(screen.getByRole("heading", { name: /^Cobranças$/i, level: 1 }).closest("header")!).queryByRole("link", { name: /^Atrasos$/i })).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Nova cobrança$/i }));
     expect(await screen.findByRole("dialog", { name: /^Nova Cobrança Avulsa$/i })).toBeInTheDocument();
   });

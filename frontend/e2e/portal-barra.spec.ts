@@ -28,7 +28,7 @@ test.describe("barra do portal a 360 px", () => {
       await expect(page.getByRole("heading", { name: "Termo de Matrícula", level: 1 })).toBeVisible();
       await page.getByLabel("Li e aceito o termo de matrícula").check();
       await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
-      await expect(page.getByRole("link", { name: "Academia Alfa" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Unidade Centro" })).toBeVisible();
 
       const nav = page.getByRole("navigation", { name: "Portal" });
       await expect(nav.getByRole("link")).toHaveText(["Início", "Agenda", "Financeiro", /^Avisos/, "Eu"]); // a 360 px valem as abas de baixo, com nome curto (#418)

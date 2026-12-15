@@ -94,7 +94,10 @@ function setup(opts: { cross?: PlanOptions["crossUnitTraining"]; optionsResponse
 
 const dialog = () => screen.findByRole("dialog");
 const openEdit = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole("button", { name: /^Editar o plano Jiu-Jitsu · 2x por semana$/i }));
+  // Em tabela, o "⋯" da linha; a 360 px, o cartão inteiro abre a edição.
+  const [open] = await screen.findAllByRole("button", { name: /^(Ações do|Editar o) plano Jiu-Jitsu · 2x por semana$/i });
+  await user.click(open);
+  if (/^Ações/.test(open.getAttribute("aria-label") ?? "")) await user.click(screen.getByRole("menuitem", { name: "Editar" }));
   return within(await dialog());
 };
 

@@ -53,7 +53,7 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
     expect(queries.filter((q) => q.includes("unitId=u2") && q.includes("modalityId=mod1"))).toHaveLength(2);
     const submit = screen.getByRole("button", { name: "Transferir" });
     expect(submit).toBeDisabled();
-    expect(screen.getByRole("option", { name: "Turma Tarde (Qua 15h) · 18 de 25" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Turma Tarde · 18 de 25" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Plano Trimestral · R$ 220,00" })).toBeInTheDocument();
     expect(await screen.findByText("O vencimento passa a ser o dia 12, o dia de vencimento da Norte.")).toBeInTheDocument();
     expect(screen.queryByRole("radio")).toBeNull();

@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import type { FilterSection, QuickFilter } from "@/components/query/FilterMenu";
 import { BENEFIT_VIEWS, useBenefitModalities } from "./useBenefits";
 
-const COUNT_KEY = { ACTIVE: "active", CLOSED: "closed" } as const;
+const COUNT_KEY = { ACTIVE: "active", CLOSED: "closed", ALL: undefined } as const;
 
 // Filtros de Financeiro › Benefícios (RF-BEN-01, RNF-51): tipo e modalidade aceitam vários valores; a situação são as abas e a unidade vem da barra.
 export function useBenefitSections(): FilterSection[] {
@@ -19,7 +19,9 @@ export function benefitQuick(t: TFunction, { get, set, counts }: { get: (k: stri
   return {
     label: t("benefits.tabsLabel"),
     value: get("view"),
-    options: BENEFIT_VIEWS.map((v) => ({ id: v, name: t(`benefits.views.${v}`), count: counts?.[COUNT_KEY[v]] })),
+    defaultId: "ACTIVE",
+    allId: "ALL",
+    options: BENEFIT_VIEWS.map((v) => ({ id: v, name: t(`benefits.views.${v}`), count: COUNT_KEY[v] ? counts?.[COUNT_KEY[v]] : undefined })),
     onChange: (id) => set("view", id),
     onClear: () => set("view", ""),
   };

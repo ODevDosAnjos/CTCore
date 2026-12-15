@@ -126,7 +126,7 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     const { pick } = await mount({ age: 30 });
     await pick("Unidade", /Centro/);
     await pick("Modalidade", "Jiu-Jitsu");
-    expect(await screen.findByRole("option", { name: /^Jiu-Jitsu Adulto \(Ter 19h\) · 18 de 25/ })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: /^Jiu-Jitsu Adulto · 18 de 25/ })).toBeInTheDocument();
     expect(screen.queryByLabelText("Plano")).toBeNull();
     expect(screen.queryByLabelText("Benefício (Opcional)")).toBeNull();
     expect(screen.queryByText("Outros Horários")).toBeNull();

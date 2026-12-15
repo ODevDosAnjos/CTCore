@@ -7,6 +7,7 @@ import { ListPage } from "@/components/query/ListPage";
 import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
+import { RowMenu } from "@/components/query/RowMenu";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
@@ -52,9 +53,7 @@ function Content() {
   // D7: ativo e vencido (não encerrados) têm "Editar"; o encerrado não tem ação.
   const editButton = (r: BenefitRow) =>
     canGrant && r.status !== "ENDED" ? (
-      <Button type="button" variant="ghost" className="min-h-11 px-2 font-medium" aria-label={t("benefits.edit.buttonFor", { name: r.student.name })} onClick={() => setEditing(r)}>
-        {t("benefits.edit.button")}
-      </Button>
+      <RowMenu always label={t("benefits.edit.menuFor", { name: r.student.name })} actions={[{ key: "edit", label: t("benefits.edit.button"), onSelect: () => setEditing(r) }]} />
     ) : null;
   const status = (r: BenefitRow) => <span className="rounded-md border px-2 py-0.5 text-sm">{t(`benefits.statuses.${r.status}`)}</span>;
 
@@ -106,6 +105,7 @@ function Content() {
         cards={card}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
+        onRowClick={(r) => canGrant && r.status !== "ENDED" && setEditing(r)}
         filterKeys={["view", "type", "modalityId"]}
         sections={sections}
         period

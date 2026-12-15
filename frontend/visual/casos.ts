@@ -43,6 +43,9 @@ export type Caso = {
 
 // #895: a gaveta tem uma ação visível e as outras no "⋯" ("Ações de <título>"): estes dois passos abrem a ação pelo menu.
 const viaMais = (acao: string): Passo[] => [{ clicar: "Ações de" }, { clicar: acao, papel: "menuitem" }];
+// issue 954: a linha não tem mais botão solto. Na tabela a edição vem do "⋯"; no celular o cartão do plano é o próprio botão.
+const abrirPlano = (nome: string): Passo[] => [{ clicar: `Ações do plano ${nome}`, seExistir: true }, { clicar: "Editar", papel: "menuitem", seExistir: true }, { clicar: `Editar o plano ${nome}`, seExistir: true }];
+const abrirBeneficio = (nome: string): Passo[] => [{ clicar: `Ações do benefício de ${nome}` }, { clicar: "Editar", papel: "menuitem" }];
 
 const ana = "ana@exemplo.com"; // Coordenador, todas as áreas
 const admin = "admin@exemplo.com"; // Administrador
@@ -243,7 +246,7 @@ export const casos: Caso[] = [
   { nome: "professor-painel-turmas", rota: "/professores/00000000-0000-0000-0000-000000000501?aba=turmas", perfil: ana }, // issue 801: aba Turmas e aulas; sem canvas
   { nome: "professor-painel-gestao-ligar", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Unidade Centro: também faz gestão nesta unidade", papel: "switch" }] }, // issue 790: RN-ACE-27, a janela de ligar com o custo; sem canvas
   { nome: "professor-inativar", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana, passos: [{ clicar: "Ações de João Pereira" }, { clicar: "Inativar", papel: "menuitem" }] },
-  { nome: "professor-remover-acesso", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Ações de Ana Souza" }, { clicar: "Remover acesso", papel: "menuitem" }] }, // #610: sem canvas (a janela nasceu depois do desenho; segue a especificação e os componentes base, D-610)
+  { nome: "professor-remover-acesso", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Remover acesso" }] }, // #610: sem canvas (a janela nasceu depois do desenho; segue a especificação e os componentes base, D-610)
   { nome: "professor-modalidade-recusa", rota: "/professores/00000000-0000-0000-0000-000000000502/editar", perfil: ana, passos: [{ clicar: "Judô", papel: "checkbox" }] }, // issue 660: a edição é tela, não mais janela
   { nome: "professor-editar", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana }, // issue 660: modelo Formulário, sem canvas
   { nome: "portal-revogar-imagem", rota: "/portal/minhas-informacoes", perfil: aluno, passos: [{ clicar: "Termos e uso de imagem", seExistir: true }, { clicar: "Revogar" }], informacoesCanvas: true },
@@ -265,13 +268,13 @@ export const casos: Caso[] = [
   // Planos, alunos, matrícula, benefícios e termos (#421). Janelas abrem pelos passos.
   // Sem caso: trocar turma/plano, transferir, encerrar e passos da matrícula (id gerado ou fluxo longo no MSW); GM* são as mesmas telas a 390 px (D1).
   { nome: "plano-novo", rota: "/planos", perfil: ana, passos: [{ clicar: "Novo plano" }] },
-  { nome: "plano-editar", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Jiu-Jitsu · 3x por semana · Adulto" }, { preencher: ["Novo valor *", "19500"] }], aguardar: "#plan-form" }, // #480: com valor novo, como no canvas, para mostrar o aviso e as escolhas do reajuste
-  { nome: "plano-desativar", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Jiu-Jitsu · Livre · Adulto" }, { clicar: "Desativar plano" }] },
-  { nome: "plano-desativado", rota: "/planos", perfil: ana, passos: [{ clicar: "Editar o plano Jiu-Jitsu · 2x por semana · Adulto" }], aguardar: "#plan-history-title" },
+  { nome: "plano-editar", rota: "/planos", perfil: ana, passos: [...abrirPlano("Jiu-Jitsu · 3x por semana · Adulto"), { preencher: ["Novo valor *", "19500"] }], aguardar: "#plan-form" }, // #480: com valor novo, como no canvas, para mostrar o aviso e as escolhas do reajuste
+  { nome: "plano-desativar", rota: "/planos", perfil: ana, passos: [...abrirPlano("Jiu-Jitsu · Livre · Adulto"), { clicar: "Desativar plano" }] },
+  { nome: "plano-desativado", rota: "/planos", perfil: ana, passos: [...abrirPlano("Jiu-Jitsu · 2x por semana · Adulto")], aguardar: "#plan-history-title" },
   { nome: "beneficio-conceder", rota: "/beneficios", perfil: ana, beneficios: "davi", passos: [{ clicar: "Conceder benefício" }, ...escolhaDavi, { preencher: ["Percentual", "70"] }, { preencher: ["Validade", "2026-12-31"] }, { escolher: ["Motivo *", "Bolsa atleta"] }] },
   { nome: "beneficio-ja-tem", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Conceder benefício" }, { preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Marina"] }, { clicar: "Marina Teixeira" }, { escolher: ["Unidade", "Tijuca"] }, { escolher: ["Modalidade", "Jiu-Jitsu"] }] },
-  { nome: "beneficio-editar", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Editar o benefício de Marina Teixeira" }] },
-  { nome: "beneficio-encerrar", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [{ clicar: "Editar o benefício de Marina Teixeira" }, { clicar: "Encerrar benefício" }, { escolher: ["Motivo *", "Mudança de condição"] }] },
+  { nome: "beneficio-editar", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [...abrirBeneficio("Marina Teixeira")] },
+  { nome: "beneficio-encerrar", rota: "/beneficios", perfil: ana, beneficios: "marina", passos: [...abrirBeneficio("Marina Teixeira"), { clicar: "Encerrar benefício" }, { escolher: ["Motivo *", "Mudança de condição"] }] },
   // Cobranças, comunicação, notificações e pedidos (#422). Janelas abrem pelos passos.
   // Sem caso: recusar pedido e recusar comprovante (o MSW não tem pedido nem comprovante em aberto), recibo público (o MSW começa sem recibo, o código nasce no pagamento), painel da cobrança, registrar pagamento, cancelar, alterar vencimento e renegociar (id gerado ou fluxo longo), lembrete (seleção em lote) e imagem do comprovante; GM* são as mesmas telas a 390 px (D1).
   { nome: "cobranca-avulsa", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Nova cobrança" }] },

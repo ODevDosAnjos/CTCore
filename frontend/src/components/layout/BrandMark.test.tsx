@@ -16,3 +16,11 @@ describe("BrandMark", () => {
     expect(screen.getByText("ctcore")).toBeInTheDocument();
   });
 });
+
+describe("BrandMark com foto da unidade (issue 954)", () => {
+  it("mostra a foto no lugar da inicial e o nome ao lado", () => {
+    const { container } = render(<BrandMark org="Unidade Centro" image="data:image/png;base64,AAAA" />);
+    expect(container.querySelector("img")).toHaveAttribute("src", "data:image/png;base64,AAAA");
+    expect(screen.getByText("Unidade Centro")).toBeInTheDocument();
+  });
+});

@@ -19,6 +19,7 @@ export function teacherQuick(t: TFunction, { get, set, counts }: { get: (k: stri
     label: t("teachers.filters.status"),
     value: get("status"),
     defaultId: "ACTIVE",
+    allId: ALL_STATUS,
     options: [
       { id: "ACTIVE", name: t("teachers.filters.statusActive"), count: counts?.active },
       { id: "INACTIVE", name: t("teachers.filters.statusInactive") },

@@ -216,7 +216,7 @@ test("@critical configurações da unidade: cartão Vale para todas as unidades 
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
 });
 
-// RF-PAG-01 (issue 97): conectar, desconectar com a senha, faixa vermelha na moldura e Reconectar; tudo dentro da moldura e a 360 px sem rolagem horizontal.
+// RF-PAG-01 (issue 97): conectar, desconectar com a senha, faixa vermelha no Início e Reconectar; tudo dentro da moldura e a 360 px sem rolagem horizontal.
 test("@critical conexão de pagamentos da unidade: conectar, desconectar com a senha, faixa vermelha e reconectar", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
@@ -233,7 +233,12 @@ test("@critical conexão de pagamentos da unidade: conectar, desconectar com a s
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Confirmar" }).click();
   await expect(page.getByText("Desconectado", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Enquanto Estiver Desconectado" })).toBeVisible();
+  // issue 954: a faixa só aparece no Início e no Financeiro; o link dela leva de volta a esta aba.
+  await expect(banner).toHaveCount(0);
+  await open(page, "/");
   await expect(banner.getByText(/Mercado Pago desconectado/)).toBeVisible();
+  await banner.getByRole("link").click();
   await expect(page.getByRole("heading", { name: "Enquanto Estiver Desconectado" })).toBeVisible();
 
   await page.setViewportSize({ width: 360, height: 740 });

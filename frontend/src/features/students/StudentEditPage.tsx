@@ -20,6 +20,7 @@ import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
 import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
 import { hrefOf } from "@/routes";
+import { FormCard } from "@/components/forms/FormPage";
 import { removeStudentPhoto, updateStudent, uploadStudentPhoto, useStudentDetail } from "./useStudentRecord";
 import type { StudentDetail, StudentRef, StudentUpdate } from "./types";
 
@@ -211,14 +212,15 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
       <form
         noValidate
         id="student-edit-form"
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         aria-busy={busy}
         onSubmit={(e) => {
           e.preventDefault();
           if (!busy) void submit();
         }}
       >
-        <fieldset disabled={!!saved} className="flex flex-col gap-3">
+        <fieldset disabled={!!saved} className="flex flex-col gap-4">
+          <FormCard title={t(`${k}sections.photo`)}>
           <div className="flex flex-wrap items-center gap-3">
             {showsPhoto ? (
               <img src={student.photoUrl ?? ""} alt="" className="size-16 shrink-0 rounded-full object-cover" />
@@ -266,6 +268,8 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
               )}
             </div>
           </div>
+          </FormCard>
+          <FormCard title={t(`${k}sections.personal`)}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Text required label={t(`${k}name`)} value={name} onChange={setName} error={errors.name} autoComplete="off" />
             <Text required label={t(`${k}birthDate`)} type="date" value={birthDate} onChange={(v) => {
@@ -293,13 +297,16 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
             </div>
             <Text required label={t(`${k}email`)} type="email" value={email} onChange={setEmail} error={errors.email} autoComplete="off" onBlur={() => form.touch("email")} />
           </div>
+          </FormCard>
+          <FormCard title={t(`${k}sections.address`)}>
           <AddressFields
             value={address}
             onChange={setAddress}
             errors={errors}
             labels={{ postalCode: t(`${k}postalCode`), street: t(`${k}street`), number: t(`${k}number`), complement: t(`${k}complement`), district: t(`${k}district`), city: t(`${k}city`), state: t(`${k}state`), stateChoose: t(`${k}stateChoose`) }}
           />
-          <h2 className="border-t border-divider pt-3 text-base font-semibold">{t(`${k}optional`)}</h2>
+          </FormCard>
+          <FormCard title={t(`${k}optional`)}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block text-sm font-medium">
               {t(`${k}gender`)}
@@ -336,6 +343,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
             </div>
           </fieldset>
           <p className="text-sm text-muted-foreground">{t(`${k}healthNote`)}</p>
+          </FormCard>
         </fieldset>
         {existing && (
           <div role="alert" className="flex flex-col gap-2 rounded-md border p-3">

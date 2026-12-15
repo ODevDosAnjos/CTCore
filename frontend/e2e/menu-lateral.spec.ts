@@ -70,7 +70,7 @@ test("@critical rolagem: Minha conta não mostra barra vertical na linha de abas
   expect(await abas.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 });
 
-// #891: menu novo (sem Comunicação; Pedidos e Comunicados em Operação; Em atraso e Recebimentos em Financeiro), endereços antigos redirecionam e a unidade fica no alto do menu.
+// #891: menu novo (sem Comunicação; Pedidos e Comunicados em Operação; Atrasos e Recebimentos em Financeiro), endereços antigos redirecionam e a unidade fica no alto do menu.
 test("@critical menu novo: grupos, unidade no alto do menu e endereço antigo de Pedidos com consulta", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page, "ana@exemplo.com");
@@ -79,7 +79,7 @@ test("@critical menu novo: grupos, unidade no alto do menu e endereço antigo de
   await nav.getByRole("button", { name: "Operação" }).click();
   for (const nome of ["Agenda", "Turmas", "Pedidos", "Comunicados"]) await expect(nav.getByRole("link", { name: new RegExp(`^${nome}`) })).toBeVisible();
   await nav.getByRole("button", { name: "Financeiro" }).click();
-  for (const nome of ["Cobranças", "Em Atraso", "Recebimentos", "Planos", "Benefícios"]) await expect(nav.getByRole("link", { name: nome })).toBeVisible();
+  for (const nome of ["Cobranças", "Atrasos", "Recebimentos", "Planos", "Benefícios"]) await expect(nav.getByRole("link", { name: nome })).toBeVisible();
   await expect(page.getByRole("complementary").getByRole("group", { name: /^Unidade ativa: /i }).or(page.getByRole("complementary").getByRole("button", { name: /^Unidade ativa: /i }))).toBeVisible();
   await expect(page.getByRole("banner").getByRole("button", { name: /^Unidade ativa/i })).toHaveCount(0);
   // O link recarregaria a página e a sessão simulada se perderia: navega pelo histórico.

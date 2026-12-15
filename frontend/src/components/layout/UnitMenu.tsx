@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Building2, ChevronsUpDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { initials } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { RadioCard } from "@/components/ui/radio-card";
 import { cn } from "@/lib/utils";
@@ -24,16 +25,20 @@ export interface UnitMenuProps {
   onRetry: () => void;
   /** Fica no alto do menu lateral. "side": menu aberto (foto, nome e a lista embaixo); "rail": menu recolhido (só a foto, lista ao lado); "mobile": menu em tela cheia (folha de baixo). */
   variant?: "side" | "rail" | "mobile";
+  /** O bloco é a marca da moldura (issue 954): sem foto, as iniciais da unidade no lugar do ícone. */
+  brand?: boolean;
 }
 
 const trigger = "flex min-h-12 w-full min-w-0 items-center gap-3 rounded-md px-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const live = "hover:bg-sidebar-accent";
 
-// Foto da unidade (capa) ou ícone de prédio; decorativa, o nome já está ao lado ou no nome acessível.
-function Photo({ coverUrl }: { coverUrl?: string | null }) {
-  return coverUrl ? (
-    <img src={coverUrl} alt="" className="size-8 shrink-0 rounded-md object-cover" />
-  ) : (
+// Foto da unidade (capa) ou ícone de prédio (na marca, as iniciais); decorativa, o nome já está ao lado ou no nome acessível.
+function Photo({ coverUrl, initialsOf }: { coverUrl?: string | null; initialsOf?: string }) {
+  if (coverUrl) return <img src={coverUrl} alt="" className="size-8 shrink-0 rounded-md object-cover" />;
+  if (initialsOf) {
+    return <span aria-hidden="true" data-initials={initials(initialsOf).slice(0, 2)} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-brand font-heading text-base font-semibold text-brand-foreground before:content-[attr(data-initials)]" />;
+  }
+  return (
     <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-accent">
       <Building2 className="size-4" />
     </span>
@@ -42,7 +47,7 @@ function Photo({ coverUrl }: { coverUrl?: string | null }) {
 
 // Seletor de unidade do alto do menu lateral: uma unidade é só rótulo (nome e foto); duas ou mais abrem a lista (RF-ORG-05).
 // O servidor decide cada acesso.
-export function UnitMenu({ status, units, allUnits, selected, onSelect, onRetry, variant = "side" }: UnitMenuProps) {
+export function UnitMenu({ status, units, allUnits, selected, onSelect, onRetry, variant = "side", brand = false }: UnitMenuProps) {
   const { t } = useTranslation();
   const { open, setOpen, root, button } = usePopover();
   const [sheet, setSheet] = useState(false);
@@ -62,7 +67,7 @@ export function UnitMenu({ status, units, allUnits, selected, onSelect, onRetry,
   const label = `${t("unitScope.label")}: ${current.name}`;
   const body = (
     <>
-      <Photo coverUrl={current.coverUrl} />
+      <Photo coverUrl={current.coverUrl} initialsOf={brand ? current.name : undefined} />
       {!rail && <span className="min-w-0 flex-1 truncate font-medium">{current.name}</span>}
     </>
   );

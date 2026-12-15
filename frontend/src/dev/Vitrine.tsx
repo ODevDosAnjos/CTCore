@@ -6,7 +6,7 @@ import { Modal } from "@/components/Modal";
 import { SidePanel } from "@/components/SidePanel";
 import { Drawer } from "@/components/ui/drawer";
 import { AddressFields, type AddressValue } from "@/components/forms/AddressFields";
-import { FormBlock, FormPage, OptionalBlock } from "@/components/forms/FormPage";
+import { FormBlock, FormCard, FormPage, OptionalBlock } from "@/components/forms/FormPage";
 import { Breadcrumb } from "@/components/layout/Breadcrumb";
 import { Popover } from "@/components/ui/popover";
 import { Stepper } from "@/components/Stepper";
@@ -60,6 +60,8 @@ import { EMPTY_REASON } from "@/features/reasons/reasons";
 import { Switch } from "@/components/ui/switch";
 import { Tabs } from "@/components/ui/tabs";
 import { RecordPage } from "@/components/record/RecordPage";
+import { RecordEditButton } from "@/components/record/RecordEditButton";
+import { ListTabs } from "@/components/query/ListTabs";
 import { RecordField, RecordFields, RecordSection } from "@/components/record/RecordSection";
 
 // Vitrine só de desenvolvimento (D5): textos de exemplo fixos; a rota só existe sob import.meta.env.DEV.
@@ -282,6 +284,7 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
           ]}
           onClear={noop}
         />
+        <ListTabs label="Abas da lista" tabs={[{ id: "open", label: "Abertas", count: 4 }, { id: "done", label: "Concluídas", count: 9 }]} active="open" onSelect={noop} />
         <ListSummary items={[{ label: "Total do filtro", value: "R$ 1.200,00" }, { label: "Em aberto", value: "R$ 800,00" }, { label: "Pago", value: "R$ 400,00" }]} />
         <div className="overflow-hidden rounded-card border bg-card">
           <DataTable
@@ -431,20 +434,20 @@ function FormDemo({ theme }: { theme: string }) {
         </>
       }
     >
-      <Section title={`Dados pessoais (${theme})`}>
+      <FormCard title={`Dados pessoais (${theme})`}>
         <div className="flex items-center gap-3">
           <Avatar name={name || "Novo"} tone="neutral" size="lg" decorative />
           <Field label={`Nome do aluno (${theme})`} required hint="O próximo bloco aparece com o nome preenchido">
             {(c) => <Input {...c} value={name} onChange={(e) => setName(e.target.value)} />}
           </Field>
         </div>
-      </Section>
+      </FormCard>
       <FormBlock open={name.trim().length >= 2}>
-        <Section title={`Endereço (${theme})`}>
+        <FormCard title={`Endereço (${theme})`}>
           <OptionalBlock label="Adicionar Endereço">
             <AddressFields value={address} onChange={setAddress} errors={{ number: "Informe o número." }} labels={labels} />
           </OptionalBlock>
-        </Section>
+        </FormCard>
       </FormBlock>
     </FormPage>
   );
@@ -460,11 +463,9 @@ function FichaDemo({ theme }: { theme: string }) {
       title="Ana Souza"
       subtitle="Professora · Unidade Centro · Com acesso"
       badges={<StatusBadge status="ACTIVE" label="Ativo" />}
-      primaryAction={<Button variant="secondary" className="min-h-11">Editar</Button>}
-      actions={[
-        { key: "resend", label: "Reenviar convite", onSelect: noop },
-        { key: "off", label: "Inativar", danger: true, onSelect: noop },
-      ]}
+      primaryAction={<RecordEditButton onClick={noop} />}
+      actions={[{ key: "resend", label: "Reenviar convite", onSelect: noop }]}
+      destructive={{ key: "off", label: "Inativar", onSelect: noop }}
       tabsLabel="Abas da ficha"
       tab={tab}
       onTabChange={setTab}

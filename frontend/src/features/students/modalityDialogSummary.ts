@@ -43,11 +43,10 @@ export function scheduleText(t: TFunction, schedule: Slot[] = []): string {
     .join(", ");
 }
 
-/** "Jiu-Jitsu Adulto · Manhã (Ter e Qui 7h) · 18 de 25". */
+/** "Jiu-Jitsu Adulto · Ter e Qui 7h · 18 de 25": o nome da turma já traz o horário (RN-TUR-01), então ele não se repete entre parênteses (issue 954). */
 export function classLabel(t: TFunction, c: ClassChoice): string {
-  const when = c.schedule?.length ? ` (${scheduleText(t, c.schedule)})` : "";
   const filled = c.activeStudents === undefined ? "" : ` · ${c.capacity != null ? t(`${k}occupancy`, { count: c.activeStudents, max: c.capacity }) : t(`${k}enrolled`, { count: c.activeStudents })}`;
-  return `${c.name}${when}${filled}`;
+  return `${c.name}${filled}`;
 }
 
 /** "3x por semana" ou "Livre". */

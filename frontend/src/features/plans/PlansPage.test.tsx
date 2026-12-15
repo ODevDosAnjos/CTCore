@@ -138,12 +138,12 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     expect(livre.getByText("21")).toBeInTheDocument();
     expect(livre.getByText("Sim")).toBeInTheDocument();
     expect(livre.getByText("Ativo")).toBeInTheDocument();
-    expect(livre.getByRole("button", { name: "Editar o plano Jiu-Jitsu · Livre" })).toBeVisible();
+    expect(livre.getByRole("button", { name: "Ações do plano Jiu-Jitsu · Livre" })).toBeVisible();
     const kids = within(table.getByText("Jiu-Jitsu · 2x por semana · Infantil").closest("tr")!);
     expect(kids.getByText("Infantil")).toBeInTheDocument();
     expect(kids.getByText("Não")).toBeInTheDocument();
     expect(within(table.getByText("Jiu-Jitsu · 2x por semana · Adulto").closest("tr")!).getByText("Desativado")).toBeInTheDocument();
-    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.getByRole("searchbox", { name: "Buscar" })).toBeInTheDocument();
     await check(user, await openFilters(user), "Modalidade", "Muay Thai");
     await waitFor(() => expect(listCalls.at(-1)!.get("modalityId")).toBe("m2"));
     await waitFor(() => expect(screen.queryByText("Jiu-Jitsu · 3x por semana · Adulto")).toBeNull());
@@ -224,7 +224,8 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
   it("RN-PLA-06: Editar no plano desativado abre a gaveta de consulta; Reativar plano chama a API, fecha e recarrega", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(await screen.findByRole("button", { name: "Editar o plano Jiu-Jitsu · 2x por semana · Adulto" }));
+    await user.click(await screen.findByRole("button", { name: "Ações do plano Jiu-Jitsu · 2x por semana · Adulto" }));
+    await user.click(screen.getByRole("menuitem", { name: "Editar" }));
     const drawer = within(await screen.findByRole("dialog", { name: "Jiu-Jitsu · 2x por semana · Adulto" }));
     expect(await drawer.findByText("Desativado em 01/08/2026 por Carla Mendes")).toBeInTheDocument();
     expect(drawer.getByText("Plano desativado: só consulta. Reative para editar ou voltar a oferecer.")).toBeInTheDocument();
@@ -256,7 +257,8 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
   it("RN-PLA-07: reativar com a mesma combinação ativa (409) mostra o conflito e a gaveta continua aberta", async () => {
     const user = userEvent.setup();
     setup({ activate: () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 }) });
-    await user.click(await screen.findByRole("button", { name: "Editar o plano Jiu-Jitsu · 2x por semana · Adulto" }));
+    await user.click(await screen.findByRole("button", { name: "Ações do plano Jiu-Jitsu · 2x por semana · Adulto" }));
+    await user.click(screen.getByRole("menuitem", { name: "Editar" }));
     const drawer = within(await screen.findByRole("dialog"));
     await drawer.findByText("Desativado em 01/08/2026 por Carla Mendes");
     await user.click(drawer.getByRole("button", { name: "Reativar plano" }));

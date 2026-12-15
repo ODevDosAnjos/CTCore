@@ -39,6 +39,7 @@ export function RowMenu({ actions, label, always }: { actions: RowAction[]; /** 
   };
   return (
     <Popover
+      portal
       label={label}
       trigger={(props) => (
         <button type="button" aria-label={label} title={t("query.rowActions")} {...props} className="inline-flex size-11 items-center justify-center rounded-md hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -46,7 +47,7 @@ export function RowMenu({ actions, label, always }: { actions: RowAction[]; /** 
         </button>
       )}
     >
-      {(close) => (
+      {(_, dismiss) => (
         <div role="menu" aria-label={label} onKeyDown={move} ref={focusFirst} className="flex flex-col">
           {ordered.map((a) => (
             <button
@@ -54,7 +55,8 @@ export function RowMenu({ actions, label, always }: { actions: RowAction[]; /** 
               type="button"
               role="menuitem"
               onClick={() => {
-                close();
+                // O foco volta ao "⋯" antes de agir: a janela que a ação abrir o devolve a ele ao fechar.
+                dismiss();
                 a.onSelect();
               }}
               className={cn(ITEM, a.danger && "text-danger-foreground")}

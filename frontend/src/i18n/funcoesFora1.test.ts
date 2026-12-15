@@ -13,6 +13,7 @@ export const TERMOS: Record<string, RegExp> = {
   "até N modalidades": /at[ée] \d+ modalidades/i,
   "Vagas ativas": /vagas ativas/i,
   "versão N": /vers[ãa]o \d/i,
+  "Ainda cabem": /ainda cabem/i, // limite interno de modalidades por aluno (issue 954)
 };
 
 export const achados = (textos: Record<string, string>) =>
@@ -36,8 +37,8 @@ describe("varredura de funções de fora da 1.0 nos textos (R10)", () => {
   it("caso negativo: pega cada termo da lista", () => {
     const ruim = {
       a: "Aparece no Diretório", b: "Nome curto", c: "Links públicos", d: "Débito automático", e: "Limite de aulas experimentais",
-      f: "com Pix, cartão e boleto", g: "até 10 modalidades", h: "Vagas ativas", i: "Versão 3", ok: "Matrícula realizada",
+      f: "com Pix, cartão e boleto", g: "até 10 modalidades", h: "Vagas ativas", i: "Versão 3", j: "Ainda cabem 2 modalidades ativas", ok: "Matrícula realizada",
     };
-    expect(achados(ruim)).toHaveLength(9);
+    expect(achados(ruim)).toHaveLength(10);
   });
 });
