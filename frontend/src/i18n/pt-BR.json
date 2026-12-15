@@ -386,6 +386,10 @@
         "denied": "Não",
         "plan": "Depende do Plano"
       },
+      "notifyGraduation": "Avisar o Aluno ao Registrar Graduação",
+      "notifyGraduationHint": "A marcação já vem ligada no registro e pode ser mudada a cada vez",
+      "on": "Ligado",
+      "off": "Desligado",
       "days": "dias",
       "months": "meses",
       "range": "Use um número inteiro de {{min}} a {{max}}."
@@ -1103,6 +1107,7 @@
           "student_guardian_invite_resent": "Convite de Responsável Reenviado",
           "student_enrolled": "Matrícula Realizada",
           "student_enrollment_reopened": "Matrícula Reaberta",
+          "student_graduation_registered": "Graduação Registrada",
           "student_modality_added": "Modalidade Adicionada",
           "student_modality_ended": "Modalidade Encerrada",
           "student_modality_transferred": "Modalidade Transferida",
@@ -3093,6 +3098,37 @@
     "empty": {
       "title": "Nenhuma Graduação Registrada",
       "text": "As graduações dos alunos aparecem aqui."
+    },
+    "register": {
+      "open": "Registrar Graduação",
+      "title": "Registrar Graduação",
+      "submit": "Registrar",
+      "student": "Aluno",
+      "modality": "Modalidade",
+      "current": "Atual",
+      "next": "Nova",
+      "noCurrent": "Sem graduação",
+      "level": "Nível",
+      "degree": "Grau",
+      "achievedOn": "Data da Graduação",
+      "teacher": "Professor que Graduou",
+      "note": "Observação",
+      "notify": "Avisar o Aluno",
+      "reason": "Motivo",
+      "skip": "Isso pula etapas. {{from}} direto para {{to}}. Confirmar?",
+      "goesBack": "Esta graduação volta a um nível anterior: {{from}} para {{to}}. Confirmar?",
+      "age": "Idade fora da faixa do nível {{level}}. O registro é permitido.",
+      "futureDate": "A data não pode ser futura.",
+      "earlierDate": "A data não pode ser anterior à da graduação atual.",
+      "repeat": "O aluno já tem este grau ou um maior neste nível.",
+      "noTeacher": "Cadastre um professor nesta modalidade para registrar a graduação.",
+      "noModality": "Este aluno não tem modalidade ativa com graduação.",
+      "done": "Graduação registrada.",
+      "errors": {
+        "403": "Sem permissão para registrar esta graduação.",
+        "404": "Aluno não encontrado.",
+        "generic": "Não foi possível registrar a graduação. Tente novamente."
+      }
     }
   },
   "menu": {
@@ -3262,7 +3298,11 @@
     "INJURY": "Lesão",
     "DISSATISFACTION": "Insatisfação",
     "DUPLICATE_PAYMENT": "Pagamento em Duplicidade",
-    "SERVICE_NOT_PROVIDED": "Serviço Não Prestado"
+    "SERVICE_NOT_PROVIDED": "Serviço Não Prestado",
+    "PREVIOUS_EXPERIENCE": "Experiência Anterior",
+    "COMPETITION_RESULT": "Resultado em Competição",
+    "ABOVE_LEVEL_SKILL": "Nível Técnico Acima do Atual",
+    "UNRECORDED_GRADUATION": "Graduação Anterior Não Registrada"
   },
   "counter": {
     "nearLimit": "Faltam poucos caracteres para o limite.",

@@ -194,7 +194,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).queryByText("Emergência")).toBeNull();
   });
 
-  it("CA10: as abas se alternam por teclado; Graduações mostra só o texto", async () => {
+  it("CA10: as abas se alternam por teclado; Graduações mostra o texto e Registrar graduação", async () => {
     const user = userEvent.setup();
     setup("/alunos/s1");
     const dialog = await ficha();
@@ -208,7 +208,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(await within(dialog).findByText("Este aluno ainda não tem cobranças.")).toBeInTheDocument();
     await user.keyboard("{ArrowRight}");
     expect(within(dialog).getByText(/Um erro vira um registro de “Correção”/i)).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /^Registrar graduação$/i })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: /^Registrar graduação$/i })).toBeInTheDocument();
     await user.keyboard("{End}");
     expect(within(dialog).getByRole("tab", { name: /^Histórico$/i, selected: true })).toHaveFocus();
     await user.keyboard("{ArrowRight}");

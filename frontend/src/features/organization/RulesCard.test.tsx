@@ -9,6 +9,7 @@ const base = toDraft({
   formerStudentRetentionMonths: 12,
   trialRetentionMonths: 6,
   crossUnitTraining: "plan",
+  notifyGraduation: true,
 });
 
 function Harness({ canEdit = true, onChange }: { canEdit?: boolean; onChange?: (d: RulesDraft) => void }) {
@@ -37,7 +38,7 @@ describe("RulesCard (R5, R6, RN-ORG-13)", () => {
     expect(screen.queryByLabelText(/Experimentais por telefone|Limite de aulas experimentais/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.getAllByRole("radio").map((r) => r.closest("label")!.textContent)).toEqual(["Sim", "Não", "Depende do Plano"]);
-    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Avisar o Aluno ao Registrar Graduação" })).toBeChecked();
     expect(screen.queryByText(/comprovante|Pode ser ligado por modalidade/)).not.toBeInTheDocument();
   });
 
@@ -73,5 +74,6 @@ describe("RulesCard (R5, R6, RN-ORG-13)", () => {
     for (const label of ["Prazo para Bloquear por Atraso", "Acesso de Ex-aluno ao Histórico", "Guardar Aulas Experimentais sem Matrícula"])
       expect(screen.getByLabelText(label)).toBeDisabled();
     for (const r of screen.getAllByRole("radio")) expect(r).toBeDisabled();
+    expect(screen.getByRole("switch")).toBeDisabled();
   });
 });

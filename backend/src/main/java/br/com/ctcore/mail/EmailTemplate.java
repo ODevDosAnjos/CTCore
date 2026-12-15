@@ -40,7 +40,9 @@ public enum EmailTemplate {
     /** RN-COM-11: comprovante de Pix recusado (referência da cobrança, motivo); texto pronto via {@code sendText}. */
     PROOF_REFUSED("mail.proof-refused", false, false, Kind.ALWAYS),
     /** RN-COM-11 (issue 885): pagamento online recusado (link "Pagar de novo", valor, meio, referências); sem dado do cartão. */
-    PAYMENT_REFUSED("mail.payment-refused", false, true, Kind.ALWAYS);
+    PAYMENT_REFUSED("mail.payment-refused", false, true, Kind.ALWAYS),
+    /** RN-COM-11, RN-GRA-10 (issue 106): nova graduação (aluno, modalidade, nível e grau, data). */
+    GRADUATION("mail.graduation", false, false, Kind.ALWAYS);
 
     public enum Kind { ALWAYS, ANNOUNCEMENT }
 

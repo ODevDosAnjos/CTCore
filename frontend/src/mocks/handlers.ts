@@ -7,6 +7,7 @@ import { className } from "@/features/classes/classText";
 import { mockPermissions } from "./permissions";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
+import { stepKind } from "@/features/graduations/graduationStep";
 import type { ReasonContext } from "@/features/reasons/reasons";
 import { comEstadoForcado } from "./cenarios/estado";
 import { alunosCenario } from "./cenarios/alunos";
@@ -269,6 +270,7 @@ export const resetMockSession = () => {
   activeModalities.clear();
   unitModalities.clear();
   graduations.clear();
+  mockGraduationRecords = [];
   modalityRequests = [];
   ageRanges = initialAgeRanges();
   termsVersions = { ENROLLMENT: [], IMAGE_USE: [] };
@@ -300,7 +302,7 @@ const initialOrganization = {
   youtube: null as string | null,
   version: 0,
   lastChange: null as MockLastChange,
-  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" as string },
+  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" as string, notifyGraduation: true },
   coordinator: { name: "Ana", email: "ana@exemplo.com", twoFactorEnabled: true } as { name: string | null; email: string; twoFactorEnabled: boolean } | null,
 };
 // RF-ORG-01: faixas das regras da organização (as mesmas do servidor).
@@ -616,8 +618,85 @@ const gradSeeds = (): GradSeed[] => [
   ["4", "00000000-0000-0000-0000-000000000b14", "Marina Exemplo", 2, white(4), blue(0), "2026-04-05"],
   ["5", "00000000-0000-0000-0000-000000000b15", "Paulo Exemplo", 0, null, white(1), "2025-11-15"],
 ];
+// RF-GRA-02 (issue 106): os registros feitos no simulado, do mais novo para o mais antigo; os dados de partida não mudam.
+type MockRecord = { id: string; studentId: string; modalityId: string; levelId: string; degree: number; achievedOn: string; notify: boolean; row: ReturnType<typeof seedRows>[number] };
+let mockGraduationRecords: MockRecord[] = [];
+/** Níveis do registro: os configurados na modalidade ou os três dos filtros da lista. */
+const registrationLevels = (modalityId: string) =>
+  (graduations.get(modalityId)?.levels.length
+    ? graduations.get(modalityId)!.levels
+    : GRAD_LEVELS.map((l, i) => ({ ...l, color: ["#FFFFFF", "#0000CD", "#800080"][i], secondaryColor: null, maxDegree: 4, minAge: 16, maxAge: null }))
+  ).map((l, position) => ({ id: l.id, name: l.name, color: l.color, secondaryColor: l.secondaryColor, position, maxDegree: l.maxDegree, minAge: l.minAge, maxAge: l.maxAge }));
+// Modalidades elegíveis (RN-GRA-11): as ativas da matrícula; sem matrícula no simulado, a turma das graduações de partida.
+const registrationModalities = (studentId: string) => {
+  const rows = mockEnrollments[studentId]
+    ? mockEnrollments[studentId].modalities.filter((m) => m.status === "ACTIVE").map((m) => ({ modalityId: m.modalityId, unitId: m.unitId, classId: m.primaryClassId }))
+    : gradSeeds().filter((g) => g[1] === studentId).map((g) => initialClasses()[g[3]]).map((c) => ({ modalityId: c.modalityId, unitId: c.unitId, classId: c.id }));
+  return rows.filter((m) => graduations.get(m.modalityId)?.enabled !== false);
+};
+const currentGraduation = (studentId: string, modalityId: string) => {
+  const own = mockGraduationRecords.find((r) => r.studentId === studentId && r.modalityId === modalityId);
+  if (own) return { levelId: own.levelId, degree: own.degree, achievedOn: own.achievedOn };
+  const seed = gradSeeds().find((g) => g[1] === studentId && initialClasses()[g[3]].modalityId === modalityId);
+  const level = seed && registrationLevels(modalityId).find((l) => l.name === seed[5].name);
+  return seed && level ? { levelId: level.id, degree: seed[5].degree, achievedOn: seed[6] } : null;
+};
+const registerGraduation = (body: Record<string, unknown>) => {
+  const bad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
+  for (const field of ["studentId", "modalityId", "levelId", "degree", "achievedOn", "teacherId"]) {
+    if (body[field] === undefined || body[field] === null || body[field] === "") return bad(field, "obrigatório");
+  }
+  const note = typeof body.note === "string" ? body.note.trim() : "";
+  if (note.length > 500) return bad("note", "no máximo 500 caracteres");
+  const student = studentFor(body.studentId as string);
+  if (student instanceof Response) return student;
+  const modality = registrationModalities(student.id).find((m) => m.modalityId === body.modalityId);
+  if (!modality) return bad("modalityId", "o aluno não tem esta modalidade ativa com graduação");
+  if (activeRole() === "ADMINISTRATOR" && modality.unitId !== ADMIN_UNIT) return error(404, "NOT_FOUND", "Não encontrado.");
+  const levels = registrationLevels(modality.modalityId);
+  const level = levels.find((l) => l.id === body.levelId);
+  if (!level) return bad("levelId", "nível de outra modalidade");
+  const degree = body.degree as number;
+  if (!Number.isInteger(degree) || degree < 0 || degree > level.maxDegree) return bad("degree", `de 0 a ${level.maxDegree}`);
+  const now = currentGraduation(student.id, modality.modalityId);
+  const achievedOn = body.achievedOn as string;
+  if (achievedOn > isoDay(new Date())) return bad("achievedOn", "a data não pode ser futura");
+  if (now?.achievedOn && achievedOn < now.achievedOn) return bad("achievedOn", "a data não pode ser anterior à da graduação atual");
+  if (!mockTeachers.some((t) => t.id === body.teacherId && t.status === "ACTIVE" && t.modalities.some((m) => m.id === modality.modalityId))) {
+    return bad("teacherId", "escolha um professor ativo que ensine a modalidade");
+  }
+  const step = stepKind(levels, now, level.id, degree);
+  if (step === "repeat") return bad("degree", "o aluno já tem este grau ou um maior neste nível");
+  const needsReason = step === "skip" || step === "back";
+  const invalid = needsReason ? reasonCheck("SKIP_GRADUATION_STEP", body.reason, body.reasonText) : null;
+  if (invalid) return bad(invalid.field, invalid.message);
+  const before = now && levels.find((l) => l.id === now.levelId)!;
+  const klass = mockClasses.find((c) => c.id === modality.classId);
+  const id = crypto.randomUUID();
+  mockGraduationRecords.unshift({
+    id, studentId: student.id, modalityId: modality.modalityId, levelId: level.id, degree, achievedOn, notify: body.notify !== false,
+    row: {
+      id,
+      student: { id: student.id, name: student.name },
+      unit: { id: modality.unitId, name: units.find((u) => u.id === modality.unitId)!.name },
+      modality: { id: modality.modalityId, name: modalityCatalog.find((m) => m.id === modality.modalityId)!.name },
+      trainingClass: { id: modality.classId, name: klass?.name ?? "" },
+      previous: before ? gradBelt(before.name, before.color, now!.degree) : null,
+      current: gradBelt(level.name, level.color, degree),
+      achievedOn,
+      registeredBy: session.account.name,
+    },
+  });
+  const why = needsReason ? reasonStored(body.reason, body.reasonText) : { reason: null, reasonText: null };
+  logStudent(student.id, "student.graduation_registered", why.reason, why.reasonText);
+  return HttpResponse.json({ id }, { status: 201 });
+};
+const graduationRows = (role: string) => [
+  ...mockGraduationRecords.map((r) => r.row).filter((r) => role !== "ADMINISTRATOR" || r.unit.id === ADMIN_UNIT),
+  ...seedRows(role),
+];
 // Unidade e turma são as da matrícula atual: no mock, as da turma fixa.
-const graduationRows = (role: string) =>
+const seedRows = (role: string) =>
   gradSeeds().flatMap(([id, studentId, name, classIndex, previous, current, achievedOn]) => {
     const klass = initialClasses()[classIndex];
     if (role === "ADMINISTRATOR" && klass.unitId !== ADMIN_UNIT) return [];
@@ -1931,7 +2010,12 @@ const portalHome = (studentId: string | null) => {
           { modality: judo, levelName: "Amarela", color: "#FACC15", secondaryColor: null, degree: 0, achievedOn: null, isNew: false },
         ];
   const announcements = noticeSummary(selected);
-  return HttpResponse.json({ ...base, lessons, announcements, belts });
+  // RN-GRA-10: o registro feito no simulado passa a ser a faixa atual; "Nova" só com o aviso marcado.
+  const updated = belts.map((b) => {
+    const own = mockGraduationRecords.find((r) => r.studentId === selected && r.modalityId === b.modality.id);
+    return own ? { ...b, levelName: own.row.current.name, color: own.row.current.color, degree: own.degree, achievedOn: own.achievedOn, isNew: own.notify } : b;
+  });
+  return HttpResponse.json({ ...base, lessons, announcements, belts: updated });
 };
 // Avisos do portal (#93), em memória. `reach` são os alunos que o aviso alcança; "lido" é por aluno e "limpo" (Marcar todos como lidos) por conta, sem virar leitura.
 // Sem `modality`, o aviso alcança o aluno por qualquer modalidade dele. O sino (`/portal/shell`), o Início e a lista saem do mesmo estado.
@@ -2892,6 +2976,7 @@ export const routes: Route[] = [
           if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) fields.push({ field: `rules.${key}`, message: `use um valor de ${min} a ${max}` });
         }
         if (!["plan", "allowed", "denied"].includes(String(body.rules.crossUnitTraining))) fields.push({ field: "rules.crossUnitTraining", message: "use plan, allowed ou denied" });
+        if (typeof body.rules.notifyGraduation !== "boolean") fields.push({ field: "rules.notifyGraduation", message: "obrigatório" });
       }
       if (fields.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", fields);
       const stale = precondition(request, organization.version);
@@ -3803,6 +3888,33 @@ export const routes: Route[] = [
       };
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, summary });
     },
+  },
+  {
+    // RF-GRA-02: dados da janela de registro, por modalidade elegível.
+    method: "get",
+    path: "/graduations/context",
+    resolver: ({ request }) => {
+      const denied = graduationAccess();
+      if (denied) return denied;
+      const student = studentFor(new URL(request.url).searchParams.get("studentId") ?? "");
+      if (student instanceof Response) return student;
+      const modalities = registrationModalities(student.id)
+        .filter((m) => activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT)
+        .map((m) => ({
+          id: m.modalityId,
+          name: modalityCatalog.find((c) => c.id === m.modalityId)!.name,
+          today: isoDay(new Date()),
+          current: currentGraduation(student.id, m.modalityId),
+          levels: registrationLevels(m.modalityId),
+          teachers: mockTeachers.filter((t) => t.status === "ACTIVE" && t.modalities.some((x) => x.id === m.modalityId)).map(({ id, name }) => ({ id, name })),
+        }));
+      return HttpResponse.json({ studentId: student.id, name: student.name, birthDate: student.birthDate, notifyDefault: organization.rules.notifyGraduation, modalities });
+    },
+  },
+  {
+    method: "post",
+    path: "/graduations",
+    resolver: async ({ request }) => graduationAccess() ?? registerGraduation(((await request.json().catch(() => ({}))) as Record<string, unknown>) ?? {}),
   },
   {
     // RF-GRA-01: opções dos filtros (modalidades com graduação, níveis e turmas no alcance).

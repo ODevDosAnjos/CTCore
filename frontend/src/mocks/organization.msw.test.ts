@@ -130,7 +130,7 @@ describe("nome do titular x OpenAPI (RN-MAT-21)", () => {
 });
 
 describe("regras e Coordenador x OpenAPI (RF-ORG-01, RN-ORG-13, CA13)", () => {
-  const rules = (over: Record<string, unknown> = {}) => ({ deactivationDays: 45, formerStudentRetentionMonths: 24, trialRetentionMonths: 3, crossUnitTraining: "denied", ...over });
+  const rules = (over: Record<string, unknown> = {}) => ({ deactivationDays: 45, formerStudentRetentionMonths: 24, trialRetentionMonths: 3, crossUnitTraining: "denied", notifyGraduation: true, ...over });
 
   it("a leitura traz rules e coordinator do contrato e o PATCH com rules grava, valida a faixa e, sem rules, mantém", async () => {
     await login("ana@exemplo.com");

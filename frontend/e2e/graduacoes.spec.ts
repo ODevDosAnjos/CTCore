@@ -42,3 +42,35 @@ test("@critical Professor que abre /graduacao vai ao Início", async ({ page }) 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "Graduações" })).toHaveCount(0);
 });
+
+// RF-GRA-02 (issue 106)
+test("@critical Graduação com aviso ao aluno: a gestão registra pela tela e o aluno vê Nova no Início do portal", async ({ page }) => {
+  await login(page, "ana@exemplo.com");
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/graduacao");
+  await page.getByRole("button", { name: "Registrar Graduação" }).click();
+  const dialog = page.getByRole("dialog", { name: "Registrar Graduação" });
+  await dialog.getByRole("searchbox").fill("Aluno Adulto");
+  await dialog.getByRole("button", { name: /Aluno Adulto Fictício/ }).click();
+  await dialog.getByLabel(/^Nível/).selectOption({ label: "Azul" });
+  for (let i = 0; i < 3; i++) await dialog.getByRole("button", { name: /aumentar grau/i }).click();
+  await dialog.getByLabel(/Professor que Graduou/).selectOption({ index: 1 });
+  await expect(dialog.getByRole("checkbox", { name: "Avisar o Aluno" })).toBeChecked();
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
+  await dialog.getByRole("button", { name: "Registrar", exact: true }).click();
+  await expect(page.getByText("Graduação registrada.")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole("row").filter({ hasText: "Aluno Adulto Fictício" }).first()).toContainText("26/10/2026");
+
+  // Sair e entrar sem recarregar: o simulado guarda o registro em memória.
+  await page.getByRole("banner").getByRole("button", { name: /Menu da conta/i }).click();
+  await page.getByRole("menuitem", { name: "Sair da Conta" }).click();
+  await page.getByLabel("E-mail").fill("aluno@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("region", { name: "Graduação" })).toContainText("Faixa azul · 3 graus");
+  await expect(page.getByText("Nova", { exact: true })).toBeVisible();
+});

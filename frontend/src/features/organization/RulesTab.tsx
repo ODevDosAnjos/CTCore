@@ -87,6 +87,7 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
         (v) => v,
       ]),
       [t("organization.rules.crossUnitTraining"), mine.crossUnitTraining, current.rules.crossUnitTraining, cross],
+      [t("organization.rules.notifyGraduation"), String(mine.notifyGraduation), String(current.rules.notifyGraduation), (v) => t(`organization.rules.${v === "true" ? "on" : "off"}`)],
     ];
     return fields
       .filter(([, a, b]) => a !== b)

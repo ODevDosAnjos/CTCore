@@ -32,6 +32,7 @@ const rules: OrganizationView["rules"] = {
   formerStudentRetentionMonths: 12,
   trialRetentionMonths: 6,
   crossUnitTraining: "plan",
+  notifyGraduation: true,
 };
 const BIA = { at: "2026-05-20T15:30:00Z", by: "Bia" };
 const org: OrganizationView = {
@@ -179,6 +180,7 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
             formerStudentRetentionMonths: 24,
             trialRetentionMonths: 3,
             crossUnitTraining: "denied",
+            notifyGraduation: true,
           },
         },
       },

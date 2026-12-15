@@ -16,7 +16,7 @@ const view: OrganizationView = {
   youtube: null,
   version: 0,
   lastChange: null,
-  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" },
+  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan", notifyGraduation: true },
   coordinator: null,
 };
 const show = (v: OrganizationView, canEdit = true, removeLogo = vi.fn()) =>

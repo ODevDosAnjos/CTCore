@@ -1,22 +1,26 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
+import { Plus } from "lucide-react";
 import { ListPage } from "@/components/query/ListPage";
 import type { Page, Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { csv, type FilterSection } from "@/components/query/FilterMenu";
 import { ListSummary } from "@/components/query/ListSummary";
 import { RowCard } from "@/components/query/RowCard";
+import { Button } from "@/components/ui/button";
 import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
+import { usePermissions } from "@/features/permissions/usePermissions";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { useApiQuery } from "@/lib/useApiQuery";
 import { hrefOf } from "@/routes";
+import { RegisterGraduationDialog } from "./RegisterGraduationDialog";
 import { fetchGraduations, type Belt, type GraduationOptions, type GraduationRow } from "./useGraduations";
 
-// RF-GRA-01: graduações registradas, só consulta. A barreira de dados é o servidor (403 vira "sem permissão" na própria lista).
+// RF-GRA-01 e RF-GRA-02: graduações registradas e "Registrar graduação". A barreira de dados é o servidor (403 vira "sem permissão" na própria lista).
 export function GraduationsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -27,6 +31,15 @@ export function GraduationsPage() {
   const fetchPage = useCallback((q: Query) => fetchGraduations(q, unitId), [unitId]);
   const record = (r: GraduationRow) => hrefOf("studentRecord", { id: r.student.id });
   const open = (r: GraduationRow) => void navigate(record(r));
+  const { permissions } = usePermissions();
+  const [registering, setRegistering] = useState(false);
+  const [version, setVersion] = useState(0);
+  const registerButton = permissions?.GRADUATION === "FULL" && (
+    <Button className="min-h-11" onClick={() => setRegistering(true)}>
+      <Plus aria-hidden="true" />
+      {t("graduationList.register.open")}
+    </Button>
+  );
 
   const sections = (get: (k: string) => string): FilterSection[] => {
     const modalities = options?.modalities ?? [];
@@ -91,8 +104,12 @@ export function GraduationsPage() {
   );
 
   return (
+    <div className="flex flex-col gap-4">
     <ListPage
+      key={version}
       cacheKey="graduations"
+      primaryAction={registerButton}
+      emptyAction={registerButton}
       header={() => <PageHeader title={t("graduationList.title")} />}
       searchPlaceholder={t("graduationList.search")}
       columns={columns}
@@ -106,5 +123,7 @@ export function GraduationsPage() {
       summary={summary}
       texts={{ emptyTitle: t("graduationList.empty.title"), emptyText: t("graduationList.empty.text") }}
     />
+      {registering && <RegisterGraduationDialog onClose={() => setRegistering(false)} onDone={() => setVersion((n) => n + 1)} />}
+    </div>
   );
 }

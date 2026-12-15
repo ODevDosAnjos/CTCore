@@ -24,6 +24,19 @@ export interface GraduationRow {
   achievedOn: string | null;
   registeredBy: string | null;
 }
+// Espelha GraduationContext do OpenAPI (RF-GRA-02).
+export interface GraduationContext {
+  studentId: string;
+  name: string;
+  birthDate: string;
+  notifyDefault: boolean;
+  modalities: (Choice & {
+    today: string;
+    current: { levelId: string; degree: number; achievedOn: string | null } | null;
+    levels: (Choice & { color: string; secondaryColor: string | null; position: number; maxDegree: number; minAge: number | null; maxAge: number | null })[];
+    teachers: Choice[];
+  })[];
+}
 export interface GraduationOptions {
   modalities: (Choice & { levels: Choice[] })[];
   classes: (Choice & { modalityId: string })[];

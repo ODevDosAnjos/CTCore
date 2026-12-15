@@ -9,14 +9,14 @@ import org.junit.jupiter.api.Test;
 
 class OrganizationRulesTest {
     private static OrganizationRules.Request req(Integer days, Integer former, Integer trial, String cross) {
-        return new OrganizationRules.Request(days, former, trial, cross);
+        return new OrganizationRules.Request(days, former, trial, cross, true);
     }
 
     @Test
     @DisplayName("RF-ORG-01 / RN-ORG-13: limites das faixas são aceitos")
     void bounds() {
-        assertThat(OrganizationRules.validate(req(15, 1, 1, "plan"))).isEqualTo(new OrganizationRules(15, 1, 1, "plan"));
-        assertThat(OrganizationRules.validate(req(90, 60, 60, "allowed"))).isEqualTo(new OrganizationRules(90, 60, 60, "allowed"));
+        assertThat(OrganizationRules.validate(req(15, 1, 1, "plan"))).isEqualTo(new OrganizationRules(15, 1, 1, "plan", true));
+        assertThat(OrganizationRules.validate(req(90, 60, 60, "allowed"))).isEqualTo(new OrganizationRules(90, 60, 60, "allowed", true));
         assertThat(OrganizationRules.validate(req(30, 12, 6, "denied")).crossUnitTraining()).isEqualTo("denied");
     }
 
@@ -29,6 +29,7 @@ class OrganizationRulesTest {
         assertField(req(30, 12, 61, "plan"), "rules.trialRetentionMonths");
         assertField(req(30, 12, 6, null), "rules.crossUnitTraining");
         assertField(req(30, 12, 6, "maybe"), "rules.crossUnitTraining");
+        assertField(new OrganizationRules.Request(30, 12, 6, "plan", null), "rules.notifyGraduation");
     }
 
     private static void assertField(OrganizationRules.Request r, String field) {

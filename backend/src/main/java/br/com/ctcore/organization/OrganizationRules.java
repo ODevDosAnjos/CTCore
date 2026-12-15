@@ -5,26 +5,32 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** RF-ORG-01: as quatro regras da organização (colunas de {@code organization_settings}) e as faixas aceitas. */
+/** RF-ORG-01: as cinco regras da organização (colunas de {@code organization_settings}) e as faixas aceitas. */
 public record OrganizationRules(int deactivationDays, int formerStudentRetentionMonths, int trialRetentionMonths,
-        String crossUnitTraining) {
+        String crossUnitTraining, boolean notifyGraduation) {
     static final Set<String> CROSS_UNIT = Set.of("plan", "allowed", "denied");
 
     /** Corpo do PATCH: campo ausente vira nulo e é recusado com o campo apontado ({@code rules.<campo>}). */
     public record Request(Integer deactivationDays, Integer formerStudentRetentionMonths, Integer trialRetentionMonths,
-            String crossUnitTraining) {}
+            String crossUnitTraining, Boolean notifyGraduation) {}
 
     public static OrganizationRules validate(Request r) {
         return new OrganizationRules(
                 range("deactivationDays", r.deactivationDays(), 15, 90),
                 range("formerStudentRetentionMonths", r.formerStudentRetentionMonths(), 1, 60),
                 range("trialRetentionMonths", r.trialRetentionMonths(), 1, 60),
-                crossUnit(r.crossUnitTraining()));
+                crossUnit(r.crossUnitTraining()),
+                required("notifyGraduation", r.notifyGraduation()));
     }
 
     private static int range(String field, Integer value, int min, int max) {
         if (value == null) throw new ApiValidationException("rules." + field, "obrigatório");
         if (value < min || value > max) throw new ApiValidationException("rules." + field, "use um valor de " + min + " a " + max);
+        return value;
+    }
+
+    private static boolean required(String field, Boolean value) {
+        if (value == null) throw new ApiValidationException("rules." + field, "obrigatório");
         return value;
     }
 
@@ -39,6 +45,7 @@ public record OrganizationRules(int deactivationDays, int formerStudentRetention
         m.put("formerStudentRetentionMonths", formerStudentRetentionMonths);
         m.put("trialRetentionMonths", trialRetentionMonths);
         m.put("crossUnitTraining", crossUnitTraining);
+        m.put("notifyGraduation", notifyGraduation);
         return m;
     }
 }

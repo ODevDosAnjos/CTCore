@@ -59,3 +59,68 @@ describe("graduações x OpenAPI (RF-GRA-01)", () => {
     expect((await fetch("/api/v1/graduations/options")).status).toBe(403);
   });
 });
+
+describe("registrar graduação x OpenAPI (RF-GRA-02)", () => {
+  const ADULT = "00000000-0000-0000-0000-000000000701";
+
+  const context = (id: string) => fetch(`/api/v1/graduations/context?studentId=${id}`);
+  const register = (payload: object) => fetch("/api/v1/graduations", { method: "POST", headers: json, body: JSON.stringify(payload) });
+  const today = () => new Date().toISOString().slice(0, 10);
+  const payload = async (studentId = ADULT, levelName = "Azul", degree = 3) => {
+    const data = await (await context(studentId)).json();
+    const [m] = data.modalities;
+    const level = m.levels.find((l: { name: string }) => l.name === levelName);
+    return { studentId, modalityId: m.id, levelId: level.id, degree, achievedOn: today(), teacherId: m.teachers[0].id };
+  };
+  const field = async (res: Response) => ((await res.json()) as { fields: { field: string }[] }).fields[0].field;
+
+  it("contexto no formato do contrato; registro aparece primeiro na lista, sem mudar os de partida", async () => {
+    expect((await context(ADULT)).status).toBe(401);
+    await login("ana@exemplo.com");
+    const data = await (await context(ADULT)).json();
+    expect(Object.keys(data).sort()).toEqual([...openapi.components.schemas.GraduationContext.required].sort());
+    expect(data.notifyDefault).toBe(true);
+    expect((await register(await payload())).status).toBe(201);
+    const after = await body();
+    expect(after.total).toBe(6);
+    expect(after.items[0]).toMatchObject({ student: { name: "Aluno Adulto Fictício" }, previous: { name: "Azul", degree: 2 }, current: { name: "Azul", degree: 3 }, registeredBy: expect.any(String) });
+  });
+
+  it("CA3, CA4: pular ou voltar pede motivo; repetir e data futura são recusados", async () => {
+    await login("ana@exemplo.com");
+    for (const [level, degree] of [["Roxa", 0], ["Branca", 4]] as const) {
+      const p = await payload(ADULT, level, degree);
+      expect(await field(await register(p))).toBe("reason");
+      expect(await field(await register({ ...p, reason: "OTHER" }))).toBe("reasonText");
+    }
+    const next = await payload();
+    expect(await field(await register({ ...next, degree: 2 }))).toBe("degree");
+    expect(await field(await register({ ...next, achievedOn: "2999-01-01" }))).toBe("achievedOn");
+    expect(await field(await register({ ...next, achievedOn: "2001-01-01" }))).toBe("achievedOn");
+    expect(await field(await register({ ...next, teacherId: ADULT }))).toBe("teacherId");
+    expect((await register({ ...(await payload(ADULT, "Roxa", 0)), reason: "COMPETITION_RESULT" })).status).toBe(201);
+  });
+
+  it("CA8: Administrador fora da unidade 404; Professor 403", async () => {
+    await login("admin@exemplo.com");
+    expect((await context(ADULT)).status).toBe(200);
+    expect((await context("00000000-0000-0000-0000-000000000b13")).status).toBe(404);
+    await login("prof@exemplo.com");
+    expect((await context(ADULT)).status).toBe(403);
+    expect((await register({})).status).toBe(403);
+  });
+
+  it("CA9: o Início do portal mostra a faixa nova, com \"Nova\" só quando o aviso foi marcado", async () => {
+    const home = async (notify: boolean, degree: number) => {
+      await login("ana@exemplo.com");
+      expect((await register({ ...(await payload(ADULT, "Azul", degree)), notify })).status).toBe(201);
+      await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");
+      const [term] = await (await fetch("/api/v1/portal/term")).json();
+      if (term?.term) await fetch(`/api/v1/portal/students/${ADULT}/term-acceptance`, { method: "POST", headers: json, body: JSON.stringify({ version: term.term.version }) });
+      const res = await (await fetch("/api/v1/portal/home")).json();
+      return res.belts.find((b: { modality: { name: string } }) => b.modality.name === "Jiu-Jitsu");
+    };
+    expect(await home(false, 3)).toMatchObject({ levelName: "Azul", degree: 3, isNew: false });
+    expect(await home(true, 4)).toMatchObject({ levelName: "Azul", degree: 4, isNew: true });
+  });
+});
