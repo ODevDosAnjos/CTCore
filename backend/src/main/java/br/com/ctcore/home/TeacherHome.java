@@ -108,7 +108,7 @@ public class TeacherHome {
         jdbc.sql("select s.id, s.name, s.photo, g.name, g.color, g.secondary_color, coalesce(g.degree, 0) "
                 + "from enrollment_modality m join student s on s.organization_id = m.organization_id and s.id = m.student_id "
                 + "left join lateral (select gl.name, gl.color, gl.secondary_color, sg.degree from student_graduation sg join graduation_level gl on gl.id = sg.level_id "
-                + "where sg.organization_id = s.organization_id and sg.student_id = s.id and sg.modality_id = :modality "
+                + "where sg.organization_id = s.organization_id and sg.student_id = s.id and sg.modality_id = :modality and not sg.corrected "
                 + "order by sg.achieved_on desc nulls last, sg.created_at desc limit 1) g on true "
                 + "where m.organization_id = :org and m.status = 'ACTIVE' and (m.primary_class_id = :class or exists (select 1 from enrollment_modality_class o "
                 + "where o.organization_id = m.organization_id and o.modality_row_id = m.id and o.class_id = :class)) order by s.name_key, s.name, s.id")

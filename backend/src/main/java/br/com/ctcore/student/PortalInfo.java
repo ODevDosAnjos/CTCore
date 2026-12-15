@@ -182,7 +182,7 @@ public class PortalInfo {
     private List<Graduation> graduation(UUID org, UUID sid, List<Row> rows) {
         Map<UUID, List<Level>> byModality = new HashMap<>();
         jdbc.sql("select g.modality_id, g.id, gl.name, gl.color, gl.secondary_color, g.degree, g.achieved_on, g.origin from student_graduation g "
-                + "join graduation_level gl on gl.id = g.level_id where g.organization_id = :org and g.student_id = :sid and exists (select 1 from enrollment_modality em where "
+                + "join graduation_level gl on gl.id = g.level_id where g.organization_id = :org and g.student_id = :sid and not g.corrected and exists (select 1 from enrollment_modality em where "
                 + PortalHome.ACTIVE_ROW + " and em.modality_id = g.modality_id) order by g.achieved_on desc nulls last, g.created_at desc, g.id")
                 .param("org", org).param("sid", sid)
                 .query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), new Level(rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getString(5), rs.getInt(6),

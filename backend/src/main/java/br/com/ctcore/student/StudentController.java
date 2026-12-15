@@ -38,13 +38,16 @@ class StudentController {
     private final EnrollmentConclusion conclusion;
     private final OriginProof originProof;
     private final EnrollmentDrafts drafts;
+    private final StudentGraduations graduations;
 
     record FinancialBody(Boolean financial) {}
 
     record ReasonBody(String reason, String reasonText) {}
 
     StudentController(Students students, StudentRegistration registration, StudentGuardians guardians, StudentRecords records,
-            StudentEdit edit, Enrollments enrollments, StudentSimple simple, EnrollmentConclusion conclusion, OriginProof originProof, EnrollmentDrafts drafts) {
+            StudentEdit edit, Enrollments enrollments, StudentSimple simple, EnrollmentConclusion conclusion, OriginProof originProof, EnrollmentDrafts drafts,
+            StudentGraduations graduations) {
+        this.graduations = graduations;
         this.drafts = drafts;
         this.conclusion = conclusion;
         this.originProof = originProof;
@@ -120,6 +123,12 @@ class StudentController {
     @GetMapping("/{id}/record")
     StudentRecords.RecordView record(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
         return records.record(who, id);
+    }
+
+    /** RF-GRA-04: linha do tempo de graduações da ficha; só leitura. */
+    @GetMapping("/{id}/graduations")
+    StudentGraduations.Timeline graduations(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return graduations.timeline(who, id);
     }
 
     @GetMapping("/{id}/history")

@@ -2685,6 +2685,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /graduations/{id}/correction:
+    post:
+      summary: Corrige um registro de graduação errado (RN-GRA-12). Só quem tem Graduação completa (Coordenador e Administrador).
+      description: |
+        Grava um registro novo (`corrects_id` = o errado) e marca o errado como corrigido, na mesma transação; nada é excluído. O novo registro
+        herda do errado a origem, o comprovante, o professor e a observação. `levelId` é um nível da própria modalidade do registro, `degree` vai de 0
+        ao máximo do nível, `achievedOn` não pode ser futura (fuso da unidade; sem limite inferior) e a correção precisa mudar o nível, o grau ou a
+        data. `reason` é da lista `CORRECT_GRADUATION` (nível ou grau errado, data errada, registro em duplicidade) ou `OTHER` com `reasonText`.
+        O aluno precisa ter matrícula ativa na modalidade, com graduação ligada (400). Um registro corrigido não se corrige de novo (409); a
+        correção, sendo um registro novo, pode ser corrigida. O Administrador só corrige modalidade de unidade dele (senão 404). Professor, Aluno e
+        Responsável recebem 403. Não avisa o aluno e não altera matrícula, mensalidade nem cobrança. Grava auditoria `student.graduation_corrected`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/GraduationCorrection' } } }
+      responses:
+        '201':
+          description: Correção gravada.
+          content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /graduations/context:
     get:
       summary: Dados para registrar a graduação de um aluno (RF-GRA-02). Coordenador e Administrador.
@@ -3244,6 +3270,25 @@ paths:
         '200':
           description: Ficha.
           content: { application/json: { schema: { $ref: '#/components/schemas/StudentRecord' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /students/{id}/graduations:
+    get:
+      summary: Linha do tempo de graduações do aluno (RF-GRA-04). Coordenador e Administrador; Professor que vê a ficha.
+      description: |
+        Uma entrada por modalidade com graduação ligada em que o aluno tem registro (matrícula ativa ou encerrada), cada uma com os registros da
+        mais recente para a mais antiga (data decrescente; empate: a origem por último, depois a criação). `correction` marca o registro que corrige
+        outro (com `reason`); `corrected` marca o errado, que a tela risca. `hasProof` só vale na origem. `canCorrect` é verdadeiro só com
+        Graduação completa. Mesmo alcance da ficha (Administrador fora dele: 404); Professor precisa da chave "ver ficha do aluno" e de aluno
+        de turma ativa dele (outro aluno: 404). Aluno e Responsável recebem 403. Só leitura.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Linha do tempo.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentGraduationTimeline' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -6171,6 +6216,75 @@ components:
         notify: { type: boolean }
         reason: { type: string, nullable: true, enum: [PREVIOUS_EXPERIENCE, COMPETITION_RESULT, ABOVE_LEVEL_SKILL, UNRECORDED_GRADUATION, OTHER, null] }
         reasonText: { type: string, nullable: true, minLength: 3, maxLength: 200 }
+    GraduationCorrection:
+      type: object
+      required: [levelId, degree, achievedOn, reason]
+      properties:
+        levelId: { type: string, format: uuid }
+        degree: { type: integer, minimum: 0, maximum: 10 }
+        achievedOn: { type: string, format: date }
+        reason: { type: string, enum: [WRONG_LEVEL_OR_DEGREE, WRONG_DATE, DUPLICATE_RECORD, OTHER] }
+        reasonText: { type: string, nullable: true, minLength: 3, maxLength: 200 }
+    StudentGraduationTimeline:
+      type: object
+      required: [canCorrect, modalities]
+      properties:
+        canCorrect: { type: boolean }
+        modalities:
+          type: array
+          items:
+            type: object
+            required: [modality, items]
+            properties:
+              modality:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [id, level, degree, origin, hasProof, correction, corrected, registeredBy, createdAt]
+                  properties:
+                    id: { type: string, format: uuid }
+                    level:
+                      type: object
+                      required: [id, name, color]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        color: { type: string }
+                        secondaryColor: { type: string, nullable: true }
+                    degree: { type: integer }
+                    achievedOn: { type: string, format: date, nullable: true }
+                    origin: { type: boolean }
+                    hasProof: { type: boolean }
+                    correction: { type: boolean }
+                    corrected: { type: boolean }
+                    reason:
+                      type: object
+                      nullable: true
+                      required: [code]
+                      properties:
+                        code: { type: string }
+                        text: { type: string, nullable: true }
+                    teacher:
+                      type: object
+                      nullable: true
+                      required: [id, name]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                    registeredBy:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                    note: { type: string, nullable: true }
+                    createdAt: { type: string, format: date-time }
     GraduationContext:
       type: object
       required: [studentId, name, birthDate, notifyDefault, modalities]

@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
-import type { ChargeDecision, EndPreview, Enrollment, StudentDetail, StudentHistoryEntry, StudentRecord, StudentUpdate } from "./types";
+import type { ChargeDecision, GraduationTimeline, EndPreview, Enrollment, StudentDetail, StudentHistoryEntry, StudentRecord, StudentUpdate } from "./types";
 
 // GET de um recurso da ficha, guardado em cache: 403 vira "sem permissão" e 404 "não encontrado"; `reload` busca de novo (ex.: depois de vincular um responsável).
 // Ao recarregar, a ficha anterior segue na tela até a nova chegar (as abas e os avisos não se perdem).
@@ -17,6 +17,9 @@ export function useStudentRecord(id: string) {
 export function useStudentHistory(id: string) {
   return useResource<{ items: StudentHistoryEntry[]; page: number; size: number; total: number }>(`/students/${id}/history?page=1&size=100`);
 }
+
+// Linha do tempo de graduações da ficha (RF-GRA-04).
+export const useStudentGraduations = (id: string) => useResource<GraduationTimeline>(`/students/${id}/graduations`);
 
 // Matrícula do aluno (RN-MAT-01); só a gestão a lê, então `enabled` falso não faz pedido.
 export function useEnrollment(id: string, enabled: boolean) {

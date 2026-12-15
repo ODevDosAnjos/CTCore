@@ -323,7 +323,8 @@ export const casos: Caso[] = [
   // Abas da ficha do aluno (#467): AlunoMatricula, AlunoFinanceiro, AlunoGraduacoes, AlunoHistorico e AlunoResponsaveis. GMFicha* têm 360 px (D5 da #435).
   { nome: "ficha-aluno-matricula", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }] },
   { nome: "ficha-aluno-financeiro", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Financeiro", papel: "tab" }] },
-  { nome: "ficha-aluno-graduacoes", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Graduações", papel: "tab" }] },
+  { nome: "ficha-aluno-graduacoes", rota: "/alunos/00000000-0000-0000-0000-000000000701", perfil: ana, passos: [{ clicar: "Graduações", papel: "tab" }] },
+  { nome: "ficha-aluno-graduacoes-corrigir", rota: "/alunos/00000000-0000-0000-0000-000000000701", perfil: ana, passos: [{ clicar: "Graduações", papel: "tab" }, { clicar: "Corrigir a graduação" }] },
   { nome: "ficha-aluno-responsaveis", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }] },
   { nome: "ficha-aluno-historico", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Histórico", papel: "tab" }] },
 ];

@@ -880,7 +880,19 @@
         "current": "Em Dia"
       },
       "graduations": {
-        "text": "Da mais recente para a mais antiga. Um erro vira um registro de “Correção”."
+        "text": "Da mais recente para a mais antiga. Um erro vira um registro de “Correção”.",
+        "empty": { "title": "Nenhuma Graduação Registrada", "text": "As graduações deste aluno aparecem aqui." },
+        "noDate": "Sem data",
+        "teacher": "Professor: {{name}}",
+        "registeredBy": "Registrado por {{name}}",
+        "reason": "Motivo: {{reason}}",
+        "origin": "De Origem",
+        "withProof": "Com Comprovante",
+        "noProof": "Sem Comprovante",
+        "correction": "Correção",
+        "corrected": "Corrigido",
+        "correct": "Corrigir",
+        "correctFor": "Corrigir a graduação {{level}} de {{date}}"
       },
       "enrollment": {
         "toast": {
@@ -1108,6 +1120,7 @@
           "student_enrolled": "Matrícula Realizada",
           "student_enrollment_reopened": "Matrícula Reaberta",
           "student_graduation_registered": "Graduação Registrada",
+          "student_graduation_corrected": "Graduação Corrigida",
           "student_modality_added": "Modalidade Adicionada",
           "student_modality_ended": "Modalidade Encerrada",
           "student_modality_transferred": "Modalidade Transferida",
@@ -3139,6 +3152,24 @@
       "title": "Nenhuma Graduação Registrada",
       "text": "As graduações dos alunos aparecem aqui."
     },
+    "correct": {
+      "title": "Corrigir Graduação",
+      "submit": "Corrigir",
+      "info": "A correção cria um registro novo e mantém o errado, marcado como corrigido. O aluno não é avisado.",
+      "wrong": "Registro Errado",
+      "right": "Registro Correto",
+      "level": "Nível",
+      "degree": "Grau",
+      "achievedOn": "Data da Graduação",
+      "reason": "Motivo",
+      "done": "Graduação corrigida.",
+      "errors": {
+        "403": "Sem permissão para corrigir esta graduação.",
+        "404": "Graduação não encontrada.",
+        "409": "Esta graduação já foi corrigida. Atualize a tela.",
+        "generic": "Não foi possível corrigir a graduação. Tente novamente."
+      }
+    },
     "register": {
       "open": "Registrar Graduação",
       "title": "Registrar Graduação",
@@ -3342,7 +3373,10 @@
     "PREVIOUS_EXPERIENCE": "Experiência Anterior",
     "COMPETITION_RESULT": "Resultado em Competição",
     "ABOVE_LEVEL_SKILL": "Nível Técnico Acima do Atual",
-    "UNRECORDED_GRADUATION": "Graduação Anterior Não Registrada"
+    "UNRECORDED_GRADUATION": "Graduação Anterior Não Registrada",
+    "WRONG_LEVEL_OR_DEGREE": "Nível ou Grau Errado",
+    "WRONG_DATE": "Data Errada",
+    "DUPLICATE_RECORD": "Registro em Duplicidade"
   },
   "counter": {
     "nearLimit": "Faltam poucos caracteres para o limite.",
