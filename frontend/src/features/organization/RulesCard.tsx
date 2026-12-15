@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { NumberField } from "@/components/fields/fields";
 import { RadioCard } from "@/components/ui/radio-card";
+import { SwitchRow } from "@/features/units/SwitchRow";
 import { RANGES, type NumericRule, type RulesDraft } from "./rulesDraft";
 import type { CrossUnitTraining } from "./useOrganization";
 
@@ -79,6 +80,13 @@ export function RulesCard({ draft, onChange, canEdit, errors }: { draft: RulesDr
               </p>
             )}
           </fieldset>
+          <SwitchRow
+            label={t("organization.rules.notifyGraduation")}
+            description={t("organization.rules.notifyGraduationHint")}
+            checked={draft.notifyGraduation}
+            disabled={!canEdit}
+            onChange={(v) => set("notifyGraduation", v)}
+          />
         </div>
       </Card>
       <Card heading="h2" title={t("organization.rules.groups.trial")}>

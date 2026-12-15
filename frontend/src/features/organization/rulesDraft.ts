@@ -14,6 +14,7 @@ export interface RulesDraft {
   formerStudentRetentionMonths: string;
   trialRetentionMonths: string;
   crossUnitTraining: CrossUnitTraining;
+  notifyGraduation: boolean;
 }
 
 export const toDraft = (r: OrganizationRules): RulesDraft => ({
@@ -21,6 +22,7 @@ export const toDraft = (r: OrganizationRules): RulesDraft => ({
   formerStudentRetentionMonths: String(r.formerStudentRetentionMonths),
   trialRetentionMonths: String(r.trialRetentionMonths),
   crossUnitTraining: r.crossUnitTraining,
+  notifyGraduation: r.notifyGraduation,
 });
 
 export const toRules = (d: RulesDraft): OrganizationRules => ({
@@ -28,6 +30,7 @@ export const toRules = (d: RulesDraft): OrganizationRules => ({
   formerStudentRetentionMonths: Number(d.formerStudentRetentionMonths),
   trialRetentionMonths: Number(d.trialRetentionMonths),
   crossUnitTraining: d.crossUnitTraining,
+  notifyGraduation: d.notifyGraduation,
 });
 
 /** Campos numéricos fora da faixa (vazio, decimal ou fora do intervalo). */

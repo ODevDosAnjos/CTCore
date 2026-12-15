@@ -300,7 +300,7 @@ const initialOrganization = {
   youtube: null as string | null,
   version: 0,
   lastChange: null as MockLastChange,
-  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" as string },
+  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" as string, notifyGraduation: true },
   coordinator: { name: "Ana", email: "ana@exemplo.com", twoFactorEnabled: true } as { name: string | null; email: string; twoFactorEnabled: boolean } | null,
 };
 // RF-ORG-01: faixas das regras da organização (as mesmas do servidor).
@@ -2892,6 +2892,7 @@ export const routes: Route[] = [
           if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) fields.push({ field: `rules.${key}`, message: `use um valor de ${min} a ${max}` });
         }
         if (!["plan", "allowed", "denied"].includes(String(body.rules.crossUnitTraining))) fields.push({ field: "rules.crossUnitTraining", message: "use plan, allowed ou denied" });
+        if (typeof body.rules.notifyGraduation !== "boolean") fields.push({ field: "rules.notifyGraduation", message: "obrigatório" });
       }
       if (fields.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", fields);
       const stale = precondition(request, organization.version);

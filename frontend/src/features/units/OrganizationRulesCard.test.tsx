@@ -13,6 +13,7 @@ const rules = (r: Partial<OrganizationRules> = {}): OrganizationRules => ({
   formerStudentRetentionMonths: 12,
   trialRetentionMonths: 6,
   crossUnitTraining: "plan",
+  notifyGraduation: true,
   ...r,
 });
 const ready = (r?: Partial<OrganizationRules>): RulesState => ({ status: "ready", view: { rules: rules(r) }, retry: () => undefined });

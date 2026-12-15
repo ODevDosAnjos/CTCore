@@ -71,11 +71,11 @@ class OrganizationProfileIT extends OrganizationBase {
         }
     }
 
-    static final String RULES_DEFAULT = "{\"deactivationDays\":30,\"formerStudentRetentionMonths\":12,\"trialRetentionMonths\":6,\"crossUnitTraining\":\"plan\"}";
+    static final String RULES_DEFAULT = "{\"deactivationDays\":30,\"formerStudentRetentionMonths\":12,\"trialRetentionMonths\":6,\"crossUnitTraining\":\"plan\",\"notifyGraduation\":true}";
 
     static String rules(int days, int former, int trial, String cross) {
         return "{\"deactivationDays\":" + days + ",\"formerStudentRetentionMonths\":" + former + ",\"trialRetentionMonths\":" + trial
-                + ",\"crossUnitTraining\":\"" + cross + "\"}";
+                + ",\"crossUnitTraining\":\"" + cross + "\",\"notifyGraduation\":true}";
     }
 
     @Test
@@ -110,9 +110,15 @@ class OrganizationProfileIT extends OrganizationBase {
         var same = ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(45, 24, 3, "denied") + "}"), a, Role.COORDINATOR);
         assertThat(same.path("version").asInt()).isEqualTo(1);
         assertThat(audit(a, "organization.update")).hasSize(1);
+        // RN-GRA-10: a chave de aviso da graduação nasce ligada e o Coordenador a desliga, com auditoria
+        var off = ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(45, 24, 3, "denied").replace("\"notifyGraduation\":true", "\"notifyGraduation\":false") + "}"), a,
+                Role.COORDINATOR);
+        assertThat(off.path("rules").path("notifyGraduation").asBoolean()).isFalse();
+        assertThat(audit(a, "organization.update").get(1).get("a").toString()).contains("\"notifyGraduation\": false");
+        ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(45, 24, 3, "denied") + "}"), a, Role.COORDINATOR);
         // só regra mudou: a versão sobe e a auditoria traz as regras
-        assertThat(ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(45, 24, 4, "denied") + "}"), a, Role.COORDINATOR).path("version").asInt()).isEqualTo(2);
-        assertThat(audit(a, "organization.update")).hasSize(2);
+        assertThat(ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(45, 24, 4, "denied") + "}"), a, Role.COORDINATOR).path("version").asInt()).isEqualTo(4);
+        assertThat(audit(a, "organization.update")).hasSize(4);
     }
 
     @Test
@@ -124,7 +130,8 @@ class OrganizationProfileIT extends OrganizationBase {
             {"formerStudentRetentionMonths", rules(30, 0, 6, "plan")}, {"formerStudentRetentionMonths", rules(30, 61, 6, "plan")},
             {"trialRetentionMonths", rules(30, 12, 0, "plan")},
             {"crossUnitTraining", rules(30, 12, 6, "x")},
-            {"deactivationDays", "{\"formerStudentRetentionMonths\":12,\"trialRetentionMonths\":6,\"crossUnitTraining\":\"plan\"}"}};
+            {"deactivationDays", "{\"formerStudentRetentionMonths\":12,\"trialRetentionMonths\":6,\"crossUnitTraining\":\"plan\"}"},
+            {"notifyGraduation", "{\"deactivationDays\":30,\"formerStudentRetentionMonths\":12,\"trialRetentionMonths\":6,\"crossUnitTraining\":\"plan\"}"}};
         for (String[] b : bad) invalid(patch("{\"name\":\"Outro\",\"rules\":" + b[1] + "}"), a, "rules." + b[0]);
         assertThat(adminJdbc().queryForObject("select name || version from organization where id = ?", String.class, a.orgId())).isEqualTo("Synthetic " + a.orgId() + "0");
         ok(patch("{\"name\":\"Faixa\",\"rules\":" + rules(15, 1, 60, "allowed") + "}"), a, Role.COORDINATOR);

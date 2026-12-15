@@ -4977,12 +4977,13 @@ components:
     OrganizationRules:
       type: object
       description: 'Regras da organização (RF-ORG-01, RN-ORG-13).'
-      required: [deactivationDays, formerStudentRetentionMonths, trialRetentionMonths, crossUnitTraining]
+      required: [deactivationDays, formerStudentRetentionMonths, trialRetentionMonths, crossUnitTraining, notifyGraduation]
       properties:
         deactivationDays: { type: integer, minimum: 15, maximum: 90 }
         formerStudentRetentionMonths: { type: integer, minimum: 1, maximum: 60 }
         trialRetentionMonths: { type: integer, minimum: 1, maximum: 60 }
         crossUnitTraining: { type: string, enum: [plan, allowed, denied] }
+        notifyGraduation: { type: boolean, description: 'Padrão da marcação "Avisar o aluno" ao registrar graduação (RN-GRA-10).' }
     Coordinator:
       type: object
       nullable: true

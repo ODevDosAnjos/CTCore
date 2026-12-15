@@ -386,6 +386,10 @@
         "denied": "Não",
         "plan": "Depende do Plano"
       },
+      "notifyGraduation": "Avisar o aluno ao registrar graduação",
+      "notifyGraduationHint": "A marcação já vem ligada no registro e pode ser mudada a cada vez",
+      "on": "Ligado",
+      "off": "Desligado",
       "days": "dias",
       "months": "meses",
       "range": "Use um número inteiro de {{min}} a {{max}}."
