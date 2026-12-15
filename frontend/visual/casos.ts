@@ -131,6 +131,7 @@ export const casos: Caso[] = [
   { nome: "planos", rota: "/planos", perfil: ana, planosCanvas: true },
   { nome: "beneficios", rota: "/beneficios", perfil: ana, beneficios: "lista" },
   { nome: "graduacoes", rota: "/graduacao", perfil: ana }, // issue 105 (RF-GRA-01)
+  { nome: "graduacoes-registrar", rota: "/graduacao", perfil: ana, passos: [{ clicar: "Registrar Graduação" }, { preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Aluno Adulto"] }, { clicar: "Aluno Adulto" }, { escolher: ["Modalidade *", "Jiu-Jitsu"] }, { escolher: ["Nível *", "Roxa"] }] }, // issue 106: janela com o aviso de pulo
   { nome: "cobrancas", rota: "/cobrancas", perfil: ana },
   { nome: "cobrancas-totais", rota: "/cobrancas", perfil: ana, matricula: true }, // #892: com cobranças, os totais do filtro ficam acima da tabela
   { nome: "cobrancas-erro", rota: "/cobrancas", perfil: ana, falha: { path: "/charges", status: 500 } },
