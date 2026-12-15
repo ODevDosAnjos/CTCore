@@ -40,6 +40,18 @@ class GraduationListController {
         return registration.register(who, input, request.getRemoteAddr());
     }
 
+    @GetMapping("/batch-context")
+    GraduationRegistration.BatchContext batchContext(@AuthenticationPrincipal AccountPrincipal who, @RequestParam UUID classId) {
+        return registration.batchContext(who, classId);
+    }
+
+    @PostMapping("/batch")
+    @ResponseStatus(HttpStatus.CREATED)
+    GraduationRegistration.BatchCreated registerBatch(@AuthenticationPrincipal AccountPrincipal who, @RequestBody GraduationRegistration.BatchInput input,
+            HttpServletRequest request) {
+        return registration.registerBatch(who, input, request.getRemoteAddr());
+    }
+
     @GetMapping
     Graduations.GraduationList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
             @RequestParam(required = false) List<UUID> modalityId, @RequestParam(required = false) List<UUID> classId,

@@ -2703,6 +2703,51 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /graduations/batch-context:
+    get:
+      summary: Dados para graduar vários alunos de uma turma (RF-GRA-03). Coordenador e Administrador.
+      description: |
+        A turma, a modalidade, a data de hoje no fuso da unidade da turma, a chave de aviso da organização, os níveis na ordem, os professores ativos
+        da modalidade e os alunos graduáveis: matrícula ativa na modalidade da turma, com ela como turma principal e com graduação anterior (a
+        atual), por nome. Turma de modalidade sem graduação ligada, ou com mais de 200 alunos graduáveis, dá 400 em `classId`. Turma fora do alcance
+        ou de outra organização: 404. Só leitura.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: classId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Turma, opções e alunos.
+          content: { application/json: { schema: { $ref: '#/components/schemas/GraduationBatchContext' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /graduations/batch:
+    post:
+      summary: Gradua vários alunos de uma turma de uma vez (RF-GRA-03). Coordenador e Administrador.
+      description: |
+        Tudo ou nada (RN-GRA-13): qualquer falha em qualquer item desfaz o lote inteiro, e a resposta aponta o item (`items[i]`, com o nome do aluno).
+        De 1 a 200 itens, sem aluno repetido. Cada item leva a graduação atual vista na tela (`fromLevelId`, `fromDegree`) e a ação: `NEXT_DEGREE`
+        (mesmo nível, grau + 1; recusada no grau máximo) ou `NEXT_LEVEL` (nível seguinte pela ordem, grau 0; recusada no último nível). Se a graduação
+        atual do aluno mudou, 409 `CONFLICT` com o nome, sem gravar nada: o mesmo lote enviado duas vezes não gradua duas vezes. A data (`achievedOn`)
+        não pode ser futura no fuso da unidade da turma (400 em `achievedOn`) nem anterior à graduação atual de qualquer aluno (400 em `achievedOn`
+        com o nome do aluno). `teacherId` é um professor ativo da modalidade (RN-GRA-14). Só entram alunos da turma, com matrícula ativa e graduação
+        anterior. `notify` omitido vale ligado e vale para todos (RN-GRA-10). Grava uma auditoria `student.graduation_registered` por aluno, com
+        `batch: true`; não altera matrícula, mensalidade nem cobrança. O Administrador só grava em turma de unidade dele (senão 404). Professor, Aluno
+        e Responsável recebem 403.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/GraduationBatch' } } }
+      responses:
+        '201':
+          description: Graduações registradas, na ordem dos itens.
+          content: { application/json: { schema: { type: object, required: [ids], properties: { ids: { type: array, items: { type: string, format: uuid } } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /graduations/options:
     get:
       summary: Opções dos filtros da lista de graduações (RF-GRA-01). Coordenador e Administrador.
@@ -6129,6 +6174,71 @@ components:
                     minAge: { type: integer, nullable: true }
                     maxAge: { type: integer, nullable: true }
               teachers: { type: array, items: { $ref: '#/components/schemas/ClassRef' } }
+    GraduationBatch:
+      type: object
+      required: [classId, achievedOn, teacherId, items]
+      properties:
+        classId: { type: string, format: uuid }
+        achievedOn: { type: string, format: date }
+        teacherId: { type: string, format: uuid }
+        notify: { type: boolean }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            required: [studentId, fromLevelId, fromDegree, action]
+            properties:
+              studentId: { type: string, format: uuid }
+              fromLevelId: { type: string, format: uuid }
+              fromDegree: { type: integer, minimum: 0, maximum: 10 }
+              action: { type: string, enum: [NEXT_DEGREE, NEXT_LEVEL] }
+    GraduationBatchContext:
+      type: object
+      required: [class, modality, today, notifyDefault, levels, teachers, students]
+      properties:
+        class:
+          type: object
+          required: [id, name, unitId]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            unitId: { type: string, format: uuid }
+        modality: { $ref: '#/components/schemas/ClassRef' }
+        today: { type: string, format: date }
+        notifyDefault: { type: boolean }
+        levels:
+          type: array
+          items:
+            type: object
+            required: [id, name, color, secondaryColor, position, maxDegree, minAge, maxAge]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              color: { type: string }
+              secondaryColor: { type: string, nullable: true }
+              position: { type: integer }
+              maxDegree: { type: integer, minimum: 0, maximum: 10 }
+              minAge: { type: integer, nullable: true }
+              maxAge: { type: integer, nullable: true }
+        teachers: { type: array, items: { $ref: '#/components/schemas/ClassRef' } }
+        students:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [id, name, current]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              current:
+                type: object
+                required: [levelId, degree, achievedOn]
+                properties:
+                  levelId: { type: string, format: uuid }
+                  degree: { type: integer }
+                  achievedOn: { type: string, format: date, nullable: true }
     GraduationOptions:
       type: object
       required: [modalities, classes]

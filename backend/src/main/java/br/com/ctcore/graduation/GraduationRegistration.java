@@ -1,5 +1,6 @@
 package br.com.ctcore.graduation;
 
+import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
@@ -23,6 +24,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +47,7 @@ public class GraduationRegistration {
     private static final Logger LOG = LoggerFactory.getLogger(GraduationRegistration.class);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final int MAX_NOTE = 500;
+    private static final int MAX_BATCH = 200;
 
     public record Level(UUID id, String name, String color, String secondaryColor, int position, int maxDegree, Integer minAge, Integer maxAge) {}
 
@@ -59,6 +63,25 @@ public class GraduationRegistration {
             @JsonProperty("notify") Boolean notifyStudent, String reason, String reasonText) {}
 
     public record Created(UUID id) {}
+
+    public record BatchClass(UUID id, String name, UUID unitId) {}
+
+    public record BatchModality(UUID id, String name) {}
+
+    public record BatchStudent(UUID id, String name, Current current) {}
+
+    public record BatchContext(@JsonProperty("class") BatchClass trainingClass, BatchModality modality, LocalDate today, boolean notifyDefault,
+            List<Level> levels, List<Teacher> teachers, List<BatchStudent> students) {}
+
+    public record BatchItem(UUID studentId, UUID fromLevelId, Integer fromDegree, String action) {}
+
+    public record BatchInput(UUID classId, LocalDate achievedOn, UUID teacherId, @JsonProperty("notify") Boolean notifyStudents, List<BatchItem> items) {}
+
+    public record BatchCreated(List<UUID> ids) {}
+
+    private record ClassRow(UUID id, String name, UUID unitId, UUID modalityId, String modalityName, String zone, boolean graduation) {}
+
+    private record Person(UUID id, String name) {}
 
     private record Student(String name, LocalDate birthDate) {}
 
@@ -144,30 +167,155 @@ public class GraduationRegistration {
             Reasons.Clean why = current == null || nextStep(levels, current, level, i.degree()) ? null
                     : Reasons.validate(Reasons.Context.SKIP_GRADUATION_STEP, i.reason(), i.reasonText());
             boolean notify = i.notifyStudent() == null || i.notifyStudent();
-            UUID id = UUID.randomUUID();
-            jdbc.sql("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, achieved_on, origin, has_proof, "
-                    + "registered_by_account_id, created_at, teacher_id, skip_reason_code, skip_reason_text, note, notify) values (:id, :org, :student, "
-                    + ":modality, :level, :degree, :on, false, false, :by, :now, :teacher, :code, :text, :note, :notify)")
-                    .param("id", id).param("org", org).param("student", i.studentId()).param("modality", i.modalityId()).param("level", level.id())
-                    .param("degree", i.degree()).param("on", i.achievedOn()).param("by", who.accountId())
-                    .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).param("teacher", i.teacherId())
-                    .param("code", why == null ? null : why.code()).param("text", why == null ? null : why.text()).param("note", note)
-                    .param("notify", notify).update();
-            Map<String, Object> before = current == null ? null : new LinkedHashMap<>(Map.of("levelId", current.levelId().toString(), "degree", current.degree()));
-            Map<String, Object> after = new LinkedHashMap<>();
-            after.put("modalityId", i.modalityId().toString());
-            after.put("levelId", level.id().toString());
-            after.put("degree", i.degree());
-            after.put("achievedOn", i.achievedOn().toString());
-            after.put("teacherId", i.teacherId().toString());
-            after.put("notify", notify);
-            audit.record(AuditEntry.coded(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "student.graduation_registered",
-                    "student", i.studentId().toString(), enrolled.unitId(), before, after, why, ip));
-            String belt = i.degree() == 0 ? level.name() : level.name() + ", " + i.degree() + "º grau";
-            return new Saved(id, notify ? new Notice(student.name(), enrolled.name(), belt, i.achievedOn().format(DATE)) : null);
+            return insert(org, who, i.studentId(), student.name(), enrolled, level, i.degree(), i.achievedOn(), i.teacherId(), note, why, notify, current,
+                    false, ip);
         });
         if (saved.notice() != null) notify(org, i.studentId(), saved.notice());
         return new Created(saved.id());
+    }
+
+    /** Grava a graduação, a auditoria e monta o aviso; é o mesmo passo do registro individual e do lote (RN-GRA-08: nada de matrícula ou cobrança). */
+    private Saved insert(UUID org, AccountPrincipal who, UUID studentId, String studentName, Enrolled enrolled, Level level, int degree, LocalDate on,
+            UUID teacherId, String note, Reasons.Clean why, boolean notify, Current current, boolean batch, String ip) {
+        UUID id = UUID.randomUUID();
+        jdbc.sql("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, achieved_on, origin, has_proof, "
+                + "registered_by_account_id, created_at, teacher_id, skip_reason_code, skip_reason_text, note, notify) values (:id, :org, :student, "
+                + ":modality, :level, :degree, :on, false, false, :by, :now, :teacher, :code, :text, :note, :notify)")
+                .param("id", id).param("org", org).param("student", studentId).param("modality", enrolled.modalityId()).param("level", level.id())
+                .param("degree", degree).param("on", on).param("by", who.accountId())
+                .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).param("teacher", teacherId)
+                .param("code", why == null ? null : why.code()).param("text", why == null ? null : why.text()).param("note", note)
+                .param("notify", notify).update();
+        Map<String, Object> before = current == null ? null : new LinkedHashMap<>(Map.of("levelId", current.levelId().toString(), "degree", current.degree()));
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("modalityId", enrolled.modalityId().toString());
+        after.put("levelId", level.id().toString());
+        after.put("degree", degree);
+        after.put("achievedOn", on.toString());
+        after.put("teacherId", teacherId.toString());
+        after.put("notify", notify);
+        if (batch) after.put("batch", true);
+        audit.record(AuditEntry.coded(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "student.graduation_registered",
+                "student", studentId.toString(), enrolled.unitId(), before, after, why, ip));
+        String belt = degree == 0 ? level.name() : level.name() + ", " + degree + "º grau";
+        return new Saved(id, notify ? new Notice(studentName, enrolled.name(), belt, on.format(DATE)) : null);
+    }
+
+    /** RF-GRA-03: a turma, os alunos graduáveis dela (matrícula ativa na modalidade, turma principal, com graduação anterior) e o que a tela precisa. */
+    public BatchContext batchContext(AccountPrincipal who, UUID classId) {
+        requireAccess(who);
+        required("classId", classId);
+        Set<UUID> reach = plans.reach(who, (UUID) null);
+        UUID org = who.organizationId();
+        return transactions.execute(() -> {
+            ClassRow c = trainingClass(org, classId, reach);
+            boolean notify = jdbc.sql("select notify_graduation from organization_settings where organization_id = :org").param("org", org)
+                    .query(Boolean.class).single();
+            // ponytail: uma consulta de graduação atual por aluno (no máximo 200); juntar numa só se a lista pesar.
+            List<BatchStudent> students = eligible(org, c, null, "").stream()
+                    .map(s -> new BatchStudent(s.id(), s.name(), current(org, s.id(), c.modalityId()))).filter(s -> s.current() != null).toList();
+            if (students.size() > MAX_BATCH) throw new ApiValidationException("classId", "a turma tem mais de " + MAX_BATCH + " alunos para graduar de uma vez");
+            return new BatchContext(new BatchClass(c.id(), c.name(), c.unitId()), new BatchModality(c.modalityId(), c.modalityName()), today(c.zone()), notify,
+                    levels(org, c.modalityId()), teachers(org, c.modalityId()), students);
+        });
+    }
+
+    /** RN-GRA-13: tudo ou nada. A primeira falha, na ordem do envio, desfaz o lote inteiro e aponta o aluno. */
+    public BatchCreated registerBatch(AccountPrincipal who, BatchInput in, String ip) {
+        requireAccess(who);
+        BatchInput b = in == null ? new BatchInput(null, null, null, null, null) : in;
+        required("classId", b.classId());
+        required("achievedOn", b.achievedOn());
+        required("teacherId", b.teacherId());
+        if (b.items() == null || b.items().isEmpty() || b.items().size() > MAX_BATCH) {
+            throw new ApiValidationException("items", "de 1 a " + MAX_BATCH + " alunos");
+        }
+        Set<UUID> reach = plans.reach(who, (UUID) null);
+        UUID org = who.organizationId();
+        boolean notify = b.notifyStudents() == null || b.notifyStudents();
+        List<Saved> saved = new ArrayList<>();
+        List<UUID> students = new ArrayList<>();
+        transactions.execute(() -> {
+            ClassRow c = trainingClass(org, b.classId(), reach);
+            if (b.achievedOn().isAfter(today(c.zone()))) throw new ApiValidationException("achievedOn", "a data não pode ser futura");
+            if (teachers(org, c.modalityId()).stream().noneMatch(t -> t.id().equals(b.teacherId()))) {
+                throw new ApiValidationException("teacherId", "escolha um professor ativo que ensine a modalidade");
+            }
+            List<UUID> ids = new ArrayList<>();
+            for (int n = 0; n < b.items().size(); n++) {
+                BatchItem item = b.items().get(n);
+                if (item == null || item.studentId() == null || item.fromLevelId() == null || item.fromDegree() == null || item.action() == null) {
+                    throw new ApiValidationException("items[" + n + "]", "informe aluno, graduação atual e ação");
+                }
+                if (ids.contains(item.studentId())) throw new ApiValidationException("items[" + n + "]", "aluno repetido no lote");
+                ids.add(item.studentId());
+            }
+            // Travas na ordem do id: dois lotes que se cruzam não se esperam em círculo.
+            Map<UUID, String> names = new HashMap<>();
+            eligible(org, c, ids, " for update of s").forEach(s -> names.put(s.id(), s.name()));
+            List<Level> levels = levels(org, c.modalityId());
+            Enrolled enrolled = new Enrolled(c.modalityId(), c.modalityName(), c.unitId(), c.zone());
+            for (int n = 0; n < b.items().size(); n++) {
+                BatchItem item = b.items().get(n);
+                String at = "items[" + n + "]";
+                String name = names.get(item.studentId());
+                Current current = name == null ? null : current(org, item.studentId(), c.modalityId());
+                if (current == null) throw new ApiValidationException(at, "o aluno não está na turma, não tem matrícula ativa ou não tem graduação anterior");
+                if (!current.levelId().equals(item.fromLevelId()) || current.degree() != item.fromDegree()) {
+                    throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field(at, name + ": a graduação mudou, recarregue a tela")));
+                }
+                Level now = levels.stream().filter(l -> l.id().equals(current.levelId())).findFirst().orElseThrow();
+                Level level;
+                int degree;
+                if ("NEXT_DEGREE".equals(item.action())) {
+                    if (current.degree() >= now.maxDegree()) throw new ApiValidationException(at, name + ": já está no grau máximo do nível");
+                    level = now;
+                    degree = current.degree() + 1;
+                } else if ("NEXT_LEVEL".equals(item.action())) {
+                    level = levels.stream().filter(l -> l.position() > now.position()).findFirst()
+                            .orElseThrow(() -> new ApiValidationException(at, name + ": já está no último nível"));
+                    degree = 0;
+                } else {
+                    throw new ApiValidationException(at, "ação inválida");
+                }
+                if (current.achievedOn() != null && b.achievedOn().isBefore(current.achievedOn())) {
+                    throw new ApiValidationException("achievedOn", name + ": a data não pode ser anterior à da graduação atual");
+                }
+                saved.add(insert(org, who, item.studentId(), name, enrolled, level, degree, b.achievedOn(), b.teacherId(), null, null, notify, current, true, ip));
+                students.add(item.studentId());
+            }
+            return null;
+        });
+        for (int n = 0; n < saved.size(); n++) if (saved.get(n).notice() != null) notify(org, students.get(n), saved.get(n).notice());
+        return new BatchCreated(saved.stream().map(Saved::id).toList());
+    }
+
+    private ClassRow trainingClass(UUID org, UUID id, Set<UUID> reach) {
+        if (reach != null && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+        var query = jdbc.sql("select c.id, c.name, c.unit_id, m.id, m.name, u.timezone, exists (select 1 from organization_modality om "
+                + "where om.organization_id = c.organization_id and om.modality_id = c.modality_id and om.graduation_enabled) from training_class c "
+                + "join modality m on m.id = c.modality_id join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
+                + "where c.organization_id = :org and c.id = :id" + (reach == null ? "" : " and c.unit_id in (:reach)")).param("org", org).param("id", id);
+        if (reach != null) query = query.param("reach", reach);
+        ClassRow c = query.query((rs, n) -> new ClassRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class), rs.getObject(4, UUID.class),
+                rs.getString(5), rs.getString(6), rs.getBoolean(7))).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+        if (!c.graduation()) throw new ApiValidationException("classId", "a modalidade da turma não tem graduação ligada");
+        return c;
+    }
+
+    /** Alunos com matrícula ativa na modalidade da turma e ela como principal; com {@code ids}, só esses. Por nome, ou por id quando trava. */
+    private List<Person> eligible(UUID org, ClassRow c, List<UUID> ids, String lock) {
+        var query = jdbc.sql("select s.id, s.name from student s join enrollment_modality em on em.organization_id = s.organization_id "
+                + "and em.student_id = s.id and em.status = 'ACTIVE' and em.modality_id = :modality and em.primary_class_id = :class "
+                + "where s.organization_id = :org" + (ids == null ? "" : " and s.id in (:ids)")
+                + (lock.isEmpty() ? " order by s.name_key, s.id" : " order by s.id") + lock)
+                .param("org", org).param("modality", c.modalityId()).param("class", c.id());
+        if (ids != null) query = query.param("ids", ids);
+        return query.query((rs, n) -> new Person(rs.getObject(1, UUID.class), rs.getString(2))).list();
+    }
+
+    private LocalDate today(String zone) {
+        return LocalDate.ofInstant(clock.instant(), ZoneId.of(zone));
     }
 
     /** RN-COM-11: ao aluno adulto ou ao responsável financeiro do menor; sem endereço, nada. Falha do envio nunca desfaz o registro. */
@@ -217,7 +365,7 @@ public class GraduationRegistration {
     }
 
     private LocalDate today(Enrolled e) {
-        return LocalDate.ofInstant(clock.instant(), ZoneId.of(e.zone()));
+        return today(e.zone());
     }
 
     private Current current(UUID org, UUID student, UUID modality) {

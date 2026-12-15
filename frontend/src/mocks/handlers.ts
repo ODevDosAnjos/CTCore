@@ -7,7 +7,7 @@ import { className } from "@/features/classes/classText";
 import { mockPermissions } from "./permissions";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
-import { stepKind } from "@/features/graduations/graduationStep";
+import { nextOf, stepKind } from "@/features/graduations/graduationStep";
 import type { ReasonContext } from "@/features/reasons/reasons";
 import { comEstadoForcado } from "./cenarios/estado";
 import { alunosCenario } from "./cenarios/alunos";
@@ -641,6 +641,30 @@ const currentGraduation = (studentId: string, modalityId: string) => {
   const level = seed && registrationLevels(modalityId).find((l) => l.name === seed[5].name);
   return seed && level ? { levelId: level.id, degree: seed[5].degree, achievedOn: seed[6] } : null;
 };
+type MockLevels = ReturnType<typeof registrationLevels>;
+type MockNow = ReturnType<typeof currentGraduation>;
+/** Guarda o registro no simulado (individual e em lote) e devolve o id; a lista e o Início do portal leem dele. */
+const addGraduation = (student: { id: string; name: string }, modality: { modalityId: string; unitId: string; classId: string }, levels: MockLevels, level: MockLevels[number],
+  degree: number, achievedOn: string, notify: boolean, now: MockNow) => {
+  const before = now && levels.find((l) => l.id === now.levelId)!;
+  const klass = mockClasses.find((c) => c.id === modality.classId);
+  const id = crypto.randomUUID();
+  mockGraduationRecords.unshift({
+    id, studentId: student.id, modalityId: modality.modalityId, levelId: level.id, degree, achievedOn, notify,
+    row: {
+      id,
+      student: { id: student.id, name: student.name },
+      unit: { id: modality.unitId, name: units.find((u) => u.id === modality.unitId)!.name },
+      modality: { id: modality.modalityId, name: modalityCatalog.find((m) => m.id === modality.modalityId)!.name },
+      trainingClass: { id: modality.classId, name: klass?.name ?? "" },
+      previous: before ? gradBelt(before.name, before.color, now!.degree) : null,
+      current: gradBelt(level.name, level.color, degree),
+      achievedOn,
+      registeredBy: session.account.name,
+    },
+  });
+  return id;
+};
 const registerGraduation = (body: Record<string, unknown>) => {
   const bad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
   for (const field of ["studentId", "modalityId", "levelId", "degree", "achievedOn", "teacherId"]) {
@@ -670,26 +694,58 @@ const registerGraduation = (body: Record<string, unknown>) => {
   const needsReason = step === "skip" || step === "back";
   const invalid = needsReason ? reasonCheck("SKIP_GRADUATION_STEP", body.reason, body.reasonText) : null;
   if (invalid) return bad(invalid.field, invalid.message);
-  const before = now && levels.find((l) => l.id === now.levelId)!;
-  const klass = mockClasses.find((c) => c.id === modality.classId);
-  const id = crypto.randomUUID();
-  mockGraduationRecords.unshift({
-    id, studentId: student.id, modalityId: modality.modalityId, levelId: level.id, degree, achievedOn, notify: body.notify !== false,
-    row: {
-      id,
-      student: { id: student.id, name: student.name },
-      unit: { id: modality.unitId, name: units.find((u) => u.id === modality.unitId)!.name },
-      modality: { id: modality.modalityId, name: modalityCatalog.find((m) => m.id === modality.modalityId)!.name },
-      trainingClass: { id: modality.classId, name: klass?.name ?? "" },
-      previous: before ? gradBelt(before.name, before.color, now!.degree) : null,
-      current: gradBelt(level.name, level.color, degree),
-      achievedOn,
-      registeredBy: session.account.name,
-    },
-  });
+  const id = addGraduation(student, modality, levels, level, degree, achievedOn, body.notify !== false, now);
   const why = needsReason ? reasonStored(body.reason, body.reasonText) : { reason: null, reasonText: null };
   logStudent(student.id, "student.graduation_registered", why.reason, why.reasonText);
   return HttpResponse.json({ id }, { status: 201 });
+};
+// RF-GRA-03 (issue 107): graduar vários alunos de uma turma, tudo ou nada. Alunos: os das graduações de partida dela, com a graduação atual.
+const batchClass = (classId: string) => {
+  const klass = initialClasses().find((c) => c.id === classId && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT));
+  if (!klass) return error(404, "NOT_FOUND", "Não encontrado.");
+  if (graduations.get(klass.modalityId)?.enabled === false) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "classId", message: "a modalidade da turma não tem graduação ligada" }]);
+  return klass;
+};
+const batchStudents = (klass: { id: string; modalityId: string }) =>
+  [...new Map(gradSeeds().filter((g) => initialClasses()[g[3]].id === klass.id).map((g) => [g[1], { id: g[1], name: g[2] }])).values()]
+    .map((s) => ({ ...s, current: currentGraduation(s.id, klass.modalityId) }))
+    .filter((s): s is typeof s & { current: NonNullable<typeof s.current> } => s.current !== null)
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+const batchTeachers = (modalityId: string) => mockTeachers.filter((t) => t.status === "ACTIVE" && t.modalities.some((x) => x.id === modalityId)).map(({ id, name }) => ({ id, name }));
+const registerBatch = (body: Record<string, unknown>) => {
+  const bad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
+  for (const field of ["classId", "achievedOn", "teacherId"]) if (!body[field]) return bad(field, "obrigatório");
+  const items = body.items as { studentId?: string; fromLevelId?: string; fromDegree?: number; action?: string }[] | undefined;
+  if (!Array.isArray(items) || items.length < 1 || items.length > 200) return bad("items", "de 1 a 200 alunos");
+  const klass = batchClass(body.classId as string);
+  if (klass instanceof Response) return klass;
+  const achievedOn = body.achievedOn as string;
+  if (achievedOn > isoDay(new Date())) return bad("achievedOn", "a data não pode ser futura");
+  if (!batchTeachers(klass.modalityId).some((t) => t.id === body.teacherId)) return bad("teacherId", "escolha um professor ativo que ensine a modalidade");
+  const levels = registrationLevels(klass.modalityId);
+  const students = batchStudents(klass);
+  const plan: { student: (typeof students)[number]; level: MockLevels[number]; degree: number }[] = [];
+  for (const [n, item] of items.entries()) {
+    const at = `items[${n}]`;
+    const student = students.find((s) => s.id === item?.studentId);
+    if (plan.some((p) => p.student.id === item?.studentId)) return bad(at, "aluno repetido no lote");
+    if (!student) return bad(at, "o aluno não está na turma, não tem matrícula ativa ou não tem graduação anterior");
+    if (student.current.levelId !== item.fromLevelId || student.current.degree !== item.fromDegree) {
+      return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", [{ field: at, message: `${student.name}: a graduação mudou, recarregue a tela` }]);
+    }
+    if (item.action !== "NEXT_DEGREE" && item.action !== "NEXT_LEVEL") return bad(at, "ação inválida");
+    const next = nextOf(levels, student.current, item.action);
+    if (!next) return bad(at, `${student.name}: ${item.action === "NEXT_DEGREE" ? "já está no grau máximo do nível" : "já está no último nível"}`);
+    if (student.current.achievedOn && achievedOn < student.current.achievedOn) return bad("achievedOn", `${student.name}: a data não pode ser anterior à da graduação atual`);
+    plan.push({ student, level: levels.find((l) => l.id === next.levelId)!, degree: next.degree });
+  }
+  const ids = plan.map(({ student, level, degree }) => {
+    const modality = registrationModalities(student.id).find((m) => m.modalityId === klass.modalityId)!;
+    const id = addGraduation(student, modality, levels, level, degree, achievedOn, body.notify !== false, student.current);
+    logStudent(student.id, "student.graduation_registered", null, null);
+    return id;
+  });
+  return HttpResponse.json({ ids }, { status: 201 });
 };
 const graduationRows = (role: string) => [
   ...mockGraduationRecords.map((r) => r.row).filter((r) => role !== "ADMINISTRATOR" || r.unit.id === ADMIN_UNIT),
@@ -3915,6 +3971,31 @@ export const routes: Route[] = [
     method: "post",
     path: "/graduations",
     resolver: async ({ request }) => graduationAccess() ?? registerGraduation(((await request.json().catch(() => ({}))) as Record<string, unknown>) ?? {}),
+  },
+  {
+    // RF-GRA-03: dados da tela de lote, por turma.
+    method: "get",
+    path: "/graduations/batch-context",
+    resolver: ({ request }) => {
+      const denied = graduationAccess();
+      if (denied) return denied;
+      const klass = batchClass(new URL(request.url).searchParams.get("classId") ?? "");
+      if (klass instanceof Response) return klass;
+      return HttpResponse.json({
+        class: { id: klass.id, name: klass.name, unitId: klass.unitId },
+        modality: { id: klass.modalityId, name: modalityCatalog.find((c) => c.id === klass.modalityId)!.name },
+        today: isoDay(new Date()),
+        notifyDefault: organization.rules.notifyGraduation,
+        levels: registrationLevels(klass.modalityId),
+        teachers: batchTeachers(klass.modalityId),
+        students: batchStudents(klass),
+      });
+    },
+  },
+  {
+    method: "post",
+    path: "/graduations/batch",
+    resolver: async ({ request }) => graduationAccess() ?? registerBatch(((await request.json().catch(() => ({}))) as Record<string, unknown>) ?? {}),
   },
   {
     // RF-GRA-01: opções dos filtros (modalidades com graduação, níveis e turmas no alcance).

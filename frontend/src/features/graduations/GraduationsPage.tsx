@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import { Plus } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { ListPage } from "@/components/query/ListPage";
 import type { Page, Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
@@ -35,10 +35,16 @@ export function GraduationsPage() {
   const [registering, setRegistering] = useState(false);
   const [version, setVersion] = useState(0);
   const registerButton = permissions?.GRADUATION === "FULL" && (
-    <Button className="min-h-11" onClick={() => setRegistering(true)}>
-      <Plus aria-hidden="true" />
-      {t("graduationList.register.open")}
-    </Button>
+    <>
+      <Button variant="outline" className="min-h-11" onClick={() => void navigate(hrefOf("graduationBatch"))}>
+        <Users aria-hidden="true" />
+        {t("graduationBatch.open")}
+      </Button>
+      <Button className="min-h-11" onClick={() => setRegistering(true)}>
+        <Plus aria-hidden="true" />
+        {t("graduationList.register.open")}
+      </Button>
+    </>
   );
 
   const sections = (get: (k: string) => string): FilterSection[] => {
