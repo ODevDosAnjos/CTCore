@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { useSession } from "@/features/auth/SessionProvider";
 import { ApiError, api } from "@/lib/api";
+import { DeleteAccountCard } from "./DeleteAccountCard";
 
 // RF-LGP-01: o arquivo é montado no navegador a partir da resposta e salvo por um link criado no código.
 function DownloadData() {
@@ -46,9 +47,10 @@ function DownloadData() {
   );
 }
 
-// A gestão baixa os dados da conta (issue 764). O portal não tem a aba: os pedidos de dados entram com as issues 117 e 118 (RNF-57).
-export function PrivacyTab() {
+// A gestão baixa os dados da conta (issue 764). O portal só tem o pedido de exclusão (issue 118); "Baixar meus dados" do portal entra com a issue 117 (RNF-57).
+export function PrivacyTab({ portal = false }: { portal?: boolean }) {
   const { t } = useTranslation();
+  if (portal) return <DeleteAccountCard />;
   return (
     <div className="grid items-start gap-4 md:grid-cols-2">
       <Card heading="h2" title={t("account.portal.download.title")}>

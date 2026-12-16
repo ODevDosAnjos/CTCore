@@ -14,7 +14,8 @@ export type NotificationType =
   | "PORTAL_REQUEST"
   | "PAYMENT_PROOF"
   | "PAYMENT_REFUSED"
-  | "PAYMENT_DISPUTED";
+  | "PAYMENT_DISPUTED"
+  | "DATA_DELETION_REQUEST";
 export interface AppNotification {
   id: string;
   type: NotificationType;

@@ -126,6 +126,15 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     expect(link).toHaveAttribute("href", "/cobrancas");
   });
 
+  it("RF-LGP-02 (issue 118): o pedido de exclusão de dados mostra título e texto e leva ao Início", async () => {
+    const user = userEvent.setup();
+    const asked = { ...note("11", "DATA_DELETION_REQUEST", "TODAY", false, {}), createdAt: "2026-10-24T10:00:00Z", refType: "deletion_request" };
+    setup("COORDINATOR", { list: () => HttpResponse.json({ items: [asked], unreadCount: 1 }) });
+    const panel = await openPanel(user);
+    const link = await within(panel).findByRole("link", { name: /Pedido de exclusão de dados.*Uma pessoa pediu a exclusão dos dados dela/i });
+    expect(link).toHaveAttribute("href", "/");
+  });
+
   it("CA15: mostra os grupos, filtra as não lidas, leva ao objeto e marca todas como lidas", async () => {
     const user = userEvent.setup();
     setup("ADMINISTRATOR");

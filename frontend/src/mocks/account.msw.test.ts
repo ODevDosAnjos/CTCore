@@ -174,3 +174,57 @@ describe("vínculos da sessão x OpenAPI (#762)", () => {
     }
   });
 });
+
+describe("excluir minha conta x OpenAPI (issue 118, RF-LGP-02)", () => {
+  const PATH = "/portal/account-deletion";
+  const ask = (over: Record<string, unknown> = {}) => send("POST", PATH, { confirmation: "EXCLUIR", password: "segredo123", ...over });
+
+  it("o contrato declara as duas rotas e o tipo de notificação", () => {
+    expect(declared(PATH, "get")).toEqual(expect.arrayContaining(["200", "401", "403"]));
+    expect(declared(PATH, "post")).toEqual(expect.arrayContaining(["201", "400", "401", "403", "409", "429"]));
+    expect(openapi.components.schemas.NotificationType.enum).toContain("DATA_DELETION_REQUEST");
+  });
+
+  it("sem sessão 401; gestão 403", async () => {
+    expect((await send("GET", PATH)).status).toBe(401);
+    expect((await ask()).status).toBe(401);
+    await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "x" });
+    expect((await send("GET", PATH)).status).toBe(403);
+    expect((await ask()).status).toBe(403);
+  });
+
+  it("a situação tem o formato do contrato; 400, 401 e o pedido (201) e depois 409", async () => {
+    await send("POST", "/auth/login", { email: "aluno@exemplo.com", password: "x" });
+    const preview = await (await send("GET", PATH)).json();
+    const item = preview.organizations[0];
+    for (const k of openapi.components.schemas.AccountDeletionPreview.properties.organizations.items.required) expect(item).toHaveProperty(k);
+    expect(item.request).toBeNull();
+
+    const bad = await ask({ confirmation: "excluir" });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).fields.map((f: { field: string }) => f.field)).toEqual(["confirmation"]);
+    expect((await ask({ password: "" })).status).toBe(400);
+    const wrong = await ask({ password: "errada" });
+    expect(wrong.status).toBe(401);
+    expect((await wrong.json()).code).toBe("INVALID_CREDENTIALS");
+
+    const done = await ask({ confirmation: " EXCLUIR " });
+    expect(done.status).toBe(201);
+    const { requests } = await done.json();
+    for (const k of openapi.components.schemas.AccountDeletionResult.properties.requests.items.required) expect(requests[0]).toHaveProperty(k);
+    expect(Date.parse(requests[0].dueAt) - Date.parse(requests[0].requestedAt)).toBe(15 * 86_400_000);
+
+    expect((await (await send("GET", PATH)).json()).organizations[0].request).toEqual({ requestedAt: requests[0].requestedAt, dueAt: requests[0].dueAt });
+    const again = await ask();
+    expect(again.status).toBe(409);
+    expect((await again.json()).code).toBe("REQUEST_ALREADY_OPEN");
+  });
+
+  it("sem academia ligada a lista vem vazia e o pedido é 409 CONFLICT", async () => {
+    await send("POST", "/auth/login", { email: "reduzido@exemplo.com", password: "x" });
+    expect(await (await send("GET", PATH)).json()).toEqual({ organizations: [] });
+    const none = await ask();
+    expect(none.status).toBe(409);
+    expect((await none.json()).code).toBe("CONFLICT");
+  });
+});
