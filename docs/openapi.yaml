@@ -549,7 +549,7 @@ paths:
         alunos ativos (aluno distinto com ao menos uma modalidade ativa), dinheiro do mês corrente no fuso de cada unidade e pendências.
         `receivedCents` soma os pagamentos confirmados no mês; `receivableCents` as cobranças pendentes, vencendo hoje ou em conferência
         com vencimento até o fim do mês; `overdueCents` e `overdueCount` as em atraso, de qualquer mês. Valores em centavos.
-        `pendingProofs` conta as cobranças em conferência e `openRequests` os pedidos do portal abertos. Administrador, Professor e portal
+        `pendingProofs` conta as cobranças em conferência e `openRequests` os pedidos do portal abertos. `deletionRequests` traz os pedidos de exclusão de dados abertos da organização (RF-LGP-03), sem filtro de unidade. Administrador, Professor e portal
         recebem 403; `unitId` que não é unidade ativa da organização do vínculo, 404.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -5474,7 +5474,7 @@ components:
         by: { type: string, nullable: true }
     CoordinatorHome:
       type: object
-      required: [activeStudents, receivedCents, receivableCents, overdueCents, overdueCount, units]
+      required: [activeStudents, receivedCents, receivableCents, overdueCents, overdueCount, units, deletionRequests]
       properties:
         activeStudents: { type: integer, minimum: 0, description: Alunos distintos com ao menos uma modalidade ativa nas unidades. }
         receivedCents: { type: integer, format: int64, minimum: 0 }
@@ -5482,6 +5482,26 @@ components:
         overdueCents: { type: integer, format: int64, minimum: 0 }
         overdueCount: { type: integer, minimum: 0 }
         units: { type: array, items: { $ref: '#/components/schemas/CoordinatorHomeUnit' } }
+        deletionRequests:
+          type: array
+          description: 'RF-LGP-03: pedidos de exclusão de dados abertos da organização (não dependem de unitId), do prazo mais próximo ao mais distante. Sem dado pessoal além do nome do aluno.'
+          items: { $ref: '#/components/schemas/CoordinatorHomeDeletionRequest' }
+    CoordinatorHomeDeletionRequest:
+      type: object
+      required: [id, requestedAt, dueAt, students]
+      properties:
+        id: { type: string, format: uuid }
+        requestedAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        students:
+          type: array
+          description: Alunos ligados à conta na organização, em ordem de nome.
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
     CoordinatorHomeUnit:
       type: object
       required: [id, name, activeStudents, receivedCents, pendingProofs, openRequests]

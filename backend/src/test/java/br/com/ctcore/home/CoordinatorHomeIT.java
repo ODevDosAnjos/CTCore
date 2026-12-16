@@ -210,7 +210,7 @@ class CoordinatorHomeIT extends OrganizationBase {
         var response = call(route(null), who(a, Role.COORDINATOR)).getResponse();
         assertThat(response.getStatus()).isEqualTo(200);
         JsonNode body = json.readTree(response.getContentAsString());
-        assertThat(body.fieldNames()).toIterable().containsExactlyInAnyOrder("activeStudents", "receivedCents", "receivableCents", "overdueCents", "overdueCount", "units");
+        assertThat(body.fieldNames()).toIterable().containsExactlyInAnyOrder("activeStudents", "receivedCents", "receivableCents", "overdueCents", "overdueCount", "units", "deletionRequests");
         assertThat(body.path("units").get(0).fieldNames()).toIterable()
                 .containsExactlyInAnyOrder("id", "name", "activeStudents", "receivedCents", "pendingProofs", "openRequests");
         assertThat(body.toString()).doesNotContain(b.unitId().toString());
@@ -239,5 +239,68 @@ class CoordinatorHomeIT extends OrganizationBase {
         assertThat(raw(route(null), null).getResponse().getStatus()).isEqualTo(401);
         assertThat(call(route(null), who(t, Role.COORDINATOR)).getResponse().getStatus()).isEqualTo(200);
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ?", Integer.class, t.orgId())).isZero();
+    }
+
+    private UUID account(String email) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", id, id + "-" + email);
+        return id;
+    }
+
+    /** Pedido de exclusão da conta; {@code due} em dias a partir de 2026-10-15. */
+    private UUID deletion(Tenant t, UUID account, String status, int dueInDays) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into account_deletion_request (id, organization_id, account_id, status, requested_at, due_at, done_at) "
+                + "values (?, ?, ?, ?, '2026-10-01T12:00:00Z'::timestamptz, '2026-10-15T12:00:00Z'::timestamptz + (? * interval '1 day'), case when ? = 'DONE' then now() end)",
+                id, t.orgId(), account, status, dueInDays, status);
+        return id;
+    }
+
+    private void guardianOf(Tenant t, UUID account, UUID... students) {
+        UUID g = UUID.randomUUID();
+        adminJdbc().update("insert into guardian (id, organization_id, account_id, name, cpf, phone) values (?, ?, ?, 'Responsável', ?, '11987654321')", g, t.orgId(), account,
+                String.valueOf(10000000000L + Math.abs(g.hashCode()) % 1000000000L));
+        for (UUID s : students) adminJdbc().update("insert into student_guardian (organization_id, student_id, guardian_id, financial) values (?, ?, ?, true)", t.orgId(), s, g);
+    }
+
+    @Test
+    @DisplayName("RF-LGP-03: CA1-CA3: abertos por prazo, concluído fora, filhos em ordem de nome, independe da unidade")
+    void deletionRequests() {
+        var t = tenant();
+        UUID adult = student(t, t.unitId(), "Ana");
+        UUID accAdult = account("ana@example.com");
+        adminJdbc().update("update student set account_id = ? where id = ?", accAdult, adult);
+        UUID k1 = student(t, t.unitId(), "Zeca"), k2 = student(t, t.unitId(), "Bia");
+        UUID accGuardian = account("resp@example.com");
+        guardianOf(t, accGuardian, k1, k2);
+        UUID late = deletion(t, accGuardian, "OPEN", 9), soon = deletion(t, accAdult, "OPEN", -3);
+        deletion(t, account("done@example.com"), "DONE", 1);
+
+        for (UUID unit : new UUID[] {null, t.unitId()}) {
+            var list = read(who(t, Role.COORDINATOR), unit).deletionRequests();
+            assertThat(list).extracting(CoordinatorHome.DeletionRequest::id).containsExactly(soon, late);
+            assertThat(list.get(0).requestedAt()).isEqualTo(Instant.parse("2026-10-01T12:00:00Z"));
+            assertThat(list.get(0).dueAt()).isEqualTo(Instant.parse("2026-10-12T12:00:00Z"));
+            assertThat(list.get(0).students()).extracting(CoordinatorHome.StudentRef::id).containsExactly(adult);
+            assertThat(list.get(1).students()).extracting(CoordinatorHome.StudentRef::name).containsExactly("Bia", "Zeca");
+        }
+    }
+
+    @Test
+    @DisplayName("RF-LGP-03: CA2/CA4/CA5: sem pedido é lista vazia; pedido de outra organização não aparece; resposta sem dado pessoal")
+    void deletionRequestsIsolationAndShape() throws Exception {
+        var a = tenant();
+        var b = tenant();
+        assertThat(read(who(a, Role.COORDINATOR), null).deletionRequests()).isEmpty();
+        UUID acc = account("b@example.com");
+        adminJdbc().update("update student set account_id = ? where id = ?", acc, student(b, b.unitId(), "Bia"));
+        deletion(b, acc, "OPEN", 5);
+        assertThat(read(who(a, Role.COORDINATOR), null).deletionRequests()).isEmpty();
+        assertThat(read(who(b, Role.COORDINATOR), null).deletionRequests()).hasSize(1);
+
+        JsonNode item = json.readTree(call(route(null), who(b, Role.COORDINATOR)).getResponse().getContentAsString()).path("deletionRequests").get(0);
+        assertThat(item.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "requestedAt", "dueAt", "students");
+        assertThat(item.path("students").get(0).fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name");
+        assertThat(item.toString()).doesNotContain(acc.toString());
     }
 }

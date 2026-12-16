@@ -20,6 +20,7 @@ const home: MswOverride = {
       { id: CENTRO, name: "Unidade Centro", activeStudents: 128, receivedCents: 1845000, pendingProofs: 3, openRequests: 0 },
       { id: NORTE, name: "Unidade Norte", activeStudents: 64, receivedCents: 912000, pendingProofs: 1, openRequests: 2 },
     ],
+    deletionRequests: [{ id: "00000000-0000-0000-0000-0000000000d1", requestedAt: "2026-10-01T12:00:00Z", dueAt: "2026-10-16T12:00:00Z", students: [{ id: "00000000-0000-0000-0000-000000000702", name: "Aluno Teste" }] }],
   },
 };
 
@@ -50,6 +51,17 @@ test("@critical Início do Coordenador: resumo na moldura, atalho de Comprovante
   await page.evaluate(`history.pushState({}, "", "/"); dispatchEvent(new PopStateEvent("popstate"))`);
   await page.getByRole("link", { name: "23 cobranças" }).click();
   await expect(page).toHaveURL(/\/cobrancas\/atrasados$/);
+});
+
+test("Início do Coordenador: pedido de exclusão abre a ficha do aluno dentro da moldura", async ({ page, msw }) => {
+  await msw.override(reachable);
+  await msw.override(home);
+  await login(page);
+  const section = page.getByRole("region", { name: "Pedidos de Exclusão de Dados" });
+  await expect(section).toBeVisible();
+  await section.getByRole("link", { name: "Aluno Teste" }).click();
+  await expect(page).toHaveURL(/\/alunos\/00000000-0000-0000-0000-000000000702$/);
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
 });
 
 for (const width of [360, 1440]) {

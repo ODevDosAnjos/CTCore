@@ -6,7 +6,9 @@ import br.com.ctcore.billing.Charges;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.organization.UnitScope;
+import br.com.ctcore.student.PortalShell;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
@@ -26,7 +28,13 @@ import org.springframework.stereotype.Service;
 public class CoordinatorHome {
     public record UnitView(UUID id, String name, long activeStudents, long receivedCents, long pendingProofs, long openRequests) {}
 
-    public record View(long activeStudents, long receivedCents, long receivableCents, long overdueCents, long overdueCount, List<UnitView> units) {}
+    public record StudentRef(UUID id, String name) {}
+
+    /** RF-LGP-03: pedido de exclusão aberto da organização, com os alunos ligados à conta (sem expor a conta). */
+    public record DeletionRequest(UUID id, Instant requestedAt, Instant dueAt, List<StudentRef> students) {}
+
+    public record View(long activeStudents, long receivedCents, long receivableCents, long overdueCents, long overdueCount, List<UnitView> units,
+            List<DeletionRequest> deletionRequests) {}
 
     private record Money(long received, long receivable, long overdue, long overdueCount, long proofs) {}
 
@@ -53,7 +61,7 @@ public class CoordinatorHome {
         if (!reach.allUnits()) throw new AccessDeniedException("Permission denied");
         List<UnitScope.Reachable> units = unitId == null ? reach.units() : reach.units().stream().filter(u -> u.id().equals(unitId)).toList();
         if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-        if (units.isEmpty()) return new View(0, 0, 0, 0, 0, List.of());
+        if (units.isEmpty()) return new View(0, 0, 0, 0, 0, List.of(), transactions.execute(() -> deletionRequests(who.organizationId())));
         Map<String, Object> params = new HashMap<>();
         params.put("org", who.organizationId());
         params.put("units", units.stream().map(UnitScope.Reachable::id).toList());
@@ -78,8 +86,19 @@ public class CoordinatorHome {
             }).toList();
             List<Money> all = units.stream().map(u -> money.getOrDefault(u.id(), NONE)).toList();
             return new View(distinct, all.stream().mapToLong(Money::received).sum(), all.stream().mapToLong(Money::receivable).sum(),
-                    all.stream().mapToLong(Money::overdue).sum(), all.stream().mapToLong(Money::overdueCount).sum(), rows);
+                    all.stream().mapToLong(Money::overdue).sum(), all.stream().mapToLong(Money::overdueCount).sum(), rows, deletionRequests(who.organizationId()));
         });
+    }
+
+    /** RF-LGP-03: não depende da unidade (o pedido é da organização); roda dentro da transação com RLS. */
+    private List<DeletionRequest> deletionRequests(UUID org) {
+        record Open(UUID id, UUID account, Instant requestedAt, Instant dueAt) {}
+        List<Open> open = jdbc.sql("select id, account_id, requested_at, due_at from account_deletion_request where organization_id = :org and status = 'OPEN' order by due_at, id")
+                .param("org", org)
+                .query((rs, i) -> new Open(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getTimestamp(3).toInstant(), rs.getTimestamp(4).toInstant())).list();
+        return open.stream().map(o -> new DeletionRequest(o.id(), o.requestedAt(), o.dueAt(),
+                jdbc.sql("select s.id, s.name from student s where " + PortalShell.LINKED + " order by s.name, s.id").param("org", org).param("acc", o.account())
+                        .query((rs, i) -> new StudentRef(rs.getObject(1, UUID.class), rs.getString(2))).list())).toList();
     }
 
     private Map<UUID, Long> counts(String sql, Map<String, Object> params) {
