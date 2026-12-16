@@ -160,4 +160,60 @@ describe("GlobalSearch", () => {
     expect(within(list).getAllByRole("option").length).toBeGreaterThan(1);
     expect(await axeViolations(document.body)).toEqual([]);
   });
+
+  // RF-BUS-02
+  it("CA1/CA3: campo vazio mostra os atalhos; seta e Enter abrem o primeiro e fecham a janela", async () => {
+    const user = userEvent.setup();
+    setup();
+    const box = await open(user);
+    await user.click(box); // jsdom não aplica o CSS que esconde o botão de voltar, que fica com o foco
+    const labels = screen.getAllByRole("option").map((o) => o.textContent);
+    expect(labels).toEqual(["Cobranças", "Alunos", "Agenda", "Graduações", "Nova Matrícula", "Novo Comunicado", "Nova Turma", "Novo Professor"]);
+    expect(screen.getByText("Telas mais usadas")).toBeInTheDocument();
+    expect(screen.getByText("Ações rápidas")).toBeInTheDocument();
+    await user.keyboard("{ArrowDown}{Enter}");
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/alunos"));
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("CA7: clicar em Nova Matrícula abre a tela de matrícula", async () => {
+    const user = userEvent.setup();
+    setup();
+    await open(user);
+    await user.click(screen.getByRole("option", { name: "Nova Matrícula" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/alunos/nova-matricula"));
+  });
+
+  it("CA4/CA5: digitar troca os atalhos pela busca, apagar os traz de volta; 1 letra mantém os atalhos sem pedir ao servidor", async () => {
+    const user = userEvent.setup();
+    setup();
+    let calls = 0;
+    server.use(http.get("/api/v1/search", ({ request }) => {
+      calls++;
+      return HttpResponse.json(mockSearch(new URL(request.url).searchParams.get("q"), null));
+    }));
+    const box = await open(user);
+    await user.type(box, "a");
+    expect(screen.getByRole("option", { name: "Cobranças" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(calls).toBe(0);
+    await user.clear(box);
+    await user.type(box, "silva");
+    await screen.findAllByRole("option", { name: /Silva/ });
+    expect(screen.queryByRole("option", { name: "Cobranças" })).not.toBeInTheDocument();
+    await user.clear(box);
+    expect(await screen.findByRole("option", { name: "Cobranças" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["claro", false],
+    ["escuro", true],
+  ])("CA6: janela vazia sem violações no axe no tema %s", async (_n, dark) => {
+    setDevicePrefersDark(dark);
+    const user = userEvent.setup();
+    setup();
+    await open(user);
+    expect(within(await screen.findByRole("listbox")).getAllByRole("option")).toHaveLength(8);
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
 });

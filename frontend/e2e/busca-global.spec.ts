@@ -40,6 +40,18 @@ test("@critical Esc fecha a busca e o foco volta ao campo da barra; 'Ver todos' 
   await expect(barra).toBeFocused();
 });
 
+// RF-BUS-02 (issue 126): campo vazio mostra os atalhos; "Nova matrícula" abre dentro da moldura.
+test("@critical busca vazia mostra os atalhos e Nova Matrícula abre dentro da moldura", async ({ page }) => {
+  await entrar(page);
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("combobox", { name: "Buscar" })).toBeFocused();
+  await expect(page.getByRole("option")).toHaveText(["Cobranças", "Alunos", "Agenda", "Graduações", "Nova Matrícula", "Novo Comunicado", "Nova Turma", "Novo Professor"]);
+  await page.getByRole("option", { name: "Nova Matrícula" }).click();
+  await expect(page).toHaveURL(/\/alunos\/nova-matricula$/);
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+});
+
 test("@critical Professor não tem busca na barra", async ({ page }) => {
   await entrar(page, "prof@exemplo.com");
   await expect(page.getByRole("button", { name: /Abrir busca|Buscar pessoa/ })).toHaveCount(0);
@@ -54,6 +66,7 @@ test.describe("busca a 360 px", () => {
     await page.getByRole("banner").getByRole("button", { name: /Abrir busca|Buscar pessoa/ }).click();
     const janela = page.getByRole("dialog");
     await expect(janela).toBeVisible();
+    await expect(page.getByRole("option").first()).toBeVisible(); // atalhos com o campo vazio
     const caixa = await janela.boundingBox();
     expect(caixa).toMatchObject({ x: 0, y: 0, width: 360, height: 740 });
     await page.getByRole("combobox", { name: "Buscar" }).fill("silva");

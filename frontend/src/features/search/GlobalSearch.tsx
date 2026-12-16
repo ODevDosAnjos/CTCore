@@ -12,12 +12,12 @@ import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { hrefOf } from "@/routes";
 import { cn } from "@/lib/utils";
 import type { SearchResult } from "./types";
-import { searchScreens } from "./searchScreens";
+import { popularScreens, quickActions, searchScreens } from "./searchScreens";
 import { MIN_TERM, useGlobalSearch } from "./useGlobalSearch";
 
 interface Entry {
   key: string;
-  group: "people" | "classes" | "charges" | "screens";
+  group: "popular" | "quick" | "people" | "classes" | "charges" | "screens";
   to: string;
   title: string;
   line?: string;
@@ -26,7 +26,7 @@ interface Entry {
 }
 
 const LIMIT = 5;
-const GROUPS = ["people", "classes", "charges", "screens"] as const;
+const GROUPS = ["popular", "quick", "people", "classes", "charges", "screens"] as const;
 const LISTS = { people: "students", classes: "classes", charges: "collections" } as const;
 
 // "Ver todos" só com termo por nome: CPF, e-mail e telefone não vão para o endereço, e as listas só filtram por nome (D3).
@@ -96,11 +96,16 @@ export function GlobalSearch() {
 
   const search = useGlobalSearch(term);
   const trimmed = term.trim();
+  // RF-BUS-02: abaixo do mínimo da busca (vazio ou 1 letra) a janela mostra os atalhos.
+  const shortcuts = trimmed.length < MIN_TERM;
   const screens = useMemo(() => searchScreens(trimmed, role, permissions, t), [trimmed, role, permissions, t]);
-  const entries = useMemo<Entry[]>(
-    () => [...entriesOf(search.data, trimmed, t), ...screens.map((s) => ({ key: `screen-${s.id}`, group: "screens" as const, to: s.href, title: s.label }))],
-    [search.data, trimmed, screens, t],
-  );
+  const entries = useMemo<Entry[]>(() => {
+    if (shortcuts) {
+      const item = (group: "popular" | "quick") => (s: { id: string; label: string; href: string }) => ({ key: `${group}-${s.id}`, group, to: s.href, title: s.label });
+      return [...popularScreens(role, permissions, t).map(item("popular")), ...quickActions(role, permissions, t).map(item("quick"))];
+    }
+    return [...entriesOf(search.data, trimmed, t), ...screens.map((s) => ({ key: `screen-${s.id}`, group: "screens" as const, to: s.href, title: s.label }))];
+  }, [shortcuts, role, permissions, search.data, trimmed, screens, t]);
   const at = Math.min(active, Math.max(entries.length - 1, 0));
   useEffect(() => {
     list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
@@ -127,9 +132,9 @@ export function GlobalSearch() {
   const typed = trimmed.length >= MIN_TERM;
   const forbidden = search.status === "forbidden";
   const body = (() => {
-    if (!trimmed) return <p className="px-4 py-6 text-sm text-muted-foreground">{t("search.hint")}</p>;
-    if (forbidden) return <ForbiddenState variant="card" />;
-    if (search.status === "error") return <ErrorState variant="card" onRetry={search.reload} />;
+    if (shortcuts && !entries.length) return <p className="px-4 py-6 text-sm text-muted-foreground">{t("search.hint")}</p>;
+    if (!shortcuts && forbidden) return <ForbiddenState variant="card" />;
+    if (!shortcuts && search.status === "error") return <ErrorState variant="card" onRetry={search.reload} />;
     if (entries.length === 0) {
       if (typed && search.status !== "ready") return <LoadingState variant="card" text={t("search.loading")} />;
       return <EmptyState variant="card" title={t("search.emptyTitle")} text={t("search.emptyText")} />;
@@ -170,6 +175,7 @@ export function GlobalSearch() {
             );
           })}
         </div>
+        {shortcuts && trimmed && <p className="px-4 pb-4 text-sm text-muted-foreground">{t("search.hint")}</p>}
         {typed && search.status === "loading" && <LoadingState variant="card" text={t("search.loading")} />}
       </>
     );

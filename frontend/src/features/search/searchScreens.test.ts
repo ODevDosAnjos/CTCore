@@ -1,6 +1,6 @@
 import i18n from "@/i18n";
 import { mockPermissions } from "@/mocks/permissions";
-import { searchScreens } from "./searchScreens";
+import { popularScreens, quickActions, searchScreens } from "./searchScreens";
 
 const t = (k: string) => i18n.t(k);
 const names = (term: string, role = "ADMINISTRATOR") => searchScreens(term, role, mockPermissions(role), t).map((h) => h.label);
@@ -30,5 +30,20 @@ describe("searchScreens", () => {
   it("não mostra tela que ainda não existe (RNF-57) e termo vazio não acha nada", () => {
     expect(names("relatorios", "COORDINATOR")).toEqual([]);
     expect(names("   ")).toEqual([]);
+  });
+});
+
+// RF-BUS-02 (CA1, CA2)
+describe("atalhos da busca vazia", () => {
+  const perms = mockPermissions("COORDINATOR");
+  it("traz as telas e as ações na ordem fixa", () => {
+    expect(popularScreens("COORDINATOR", perms, t).map((h) => h.label)).toEqual(["Cobranças", "Alunos", "Agenda", "Graduações"]);
+    expect(quickActions("COORDINATOR", perms, t).map((h) => h.label)).toEqual(["Nova Matrícula", "Novo Comunicado", "Nova Turma", "Novo Professor"]);
+    expect(quickActions("COORDINATOR", perms, t)[0].href).toBe("/alunos/nova-matricula");
+  });
+
+  it("some o que o perfil não acessa", () => {
+    const sem = { ...perms, GRADUATION: "NONE" as const, COLLECTIONS: "NONE" as const };
+    expect(popularScreens("COORDINATOR", sem, t).map((h) => h.label)).toEqual(["Alunos", "Agenda"]);
   });
 });
