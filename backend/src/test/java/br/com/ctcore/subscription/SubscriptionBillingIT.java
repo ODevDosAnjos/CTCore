@@ -156,6 +156,58 @@ class SubscriptionBillingIT extends SubscriptionBase {
         assertThat(status(t)).isEqualTo("ACTIVE");
     }
 
+    private long charged(UUID invoice) {
+        return gateway.consult((String) column(invoice, "gateway_charge_id")).amountCents();
+    }
+
+    @Test
+    @DisplayName("RF-ASS-02 (RN-ASS-24): com cupom de R$ 40 e desconto de 10% do painel, pico 3, a porta recebe 26000 (só o maior abatimento) e o Pix repetido não cobra de novo")
+    void chargesBestDiscount() {
+        var t = opened();
+        var who = coordinator(t);
+        discounts.grant(t.orgId(), new Discounts.Spec(Discounts.Kind.PERCENT, 10, 2, "PANEL", null), PANEL);
+        discounts.grant(t.orgId(), new Discounts.Spec(Discounts.Kind.FIXED, 4000, 2, "COUPON", UUID.randomUUID()), PANEL);
+        var made = create(t, "2026-07-15", "2026-08-15", 3);
+        assertThat(made.totalCents()).isEqualTo(26000L);
+        assertThat(pay.pay(who, made.id(), "PIX", null, false, "d1", null).status()).isEqualTo("PENDING");
+        assertThat(charged(made.id())).isEqualTo(26000L);
+        assertThat(pay.pay(who, made.id(), "PIX", null, false, "d1", null).status()).isEqualTo("PENDING");
+        assertThat(charged(made.id())).isEqualTo(26000L);
+    }
+
+    @Test
+    @DisplayName("RF-ASS-02 (RN-ASS-22): Administrador incluído depois do fechamento não entra na fatura em aberto; a fatura seguinte inclui")
+    void newSeatOutsideOpenInvoice() {
+        var t = opened();
+        var who = coordinator(t);
+        adminJdbc().update("insert into admin_seat_log (organization_id, seats, occurred_at) values (?, 1, ?::timestamptz)", t.orgId(), "2026-06-20T12:00:00Z"); // Administrador entra depois do fechamento
+        UUID first = invoice(t, 0);
+        assertThat(pay.pay(who, first, "PIX", null, false, "s1", null).status()).isEqualTo("PENDING");
+        assertThat(charged(first)).isEqualTo(15000L);
+        int peak = Scope.run(tx, t.orgId(), () -> seats.peak(t.orgId(), LocalDate.parse("2026-06-15"), LocalDate.parse("2026-07-15")));
+        assertThat(peak).isEqualTo(1);
+        assertThat(create(t, "2026-07-15", "2026-08-15", peak).totalCents()).isEqualTo(20000L);
+    }
+
+    @Test
+    @DisplayName("RF-ASS-02 (RN-ASS-08): pagar a fatura de uma assinatura Em atraso ou Suspensa devolve o acesso na hora")
+    void paymentRestoresAccess() {
+        var t = opened();
+        var who = coordinator(t);
+        clock.day("2026-07-01"); // 6 dias de atraso: Em atraso
+        job.runOnce();
+        assertThat(status(t)).isEqualTo("OVERDUE");
+        assertThat(pay.pay(who, invoice(t, 0), "CREDIT_CARD", CARD, false, "a1", null).status()).isEqualTo("PAID");
+        assertThat(status(t)).isEqualTo("ACTIVE");
+        var u = opened();
+        var whoU = coordinator(u);
+        clock.day("2026-08-20"); // 56 dias de atraso: Suspensa
+        job.runOnce();
+        assertThat(status(u)).isEqualTo("SUSPENDED");
+        assertThat(pay.pay(whoU, invoice(u, 0), "CREDIT_CARD", CARD, false, "a2", null).status()).isEqualTo("PAID");
+        assertThat(status(u)).isEqualTo("ACTIVE");
+    }
+
     @Test
     @DisplayName("RN-ASS-06: método inválido, sem chave de idempotência, fatura de outra organização ou fatura reembolsada são recusados")
     void payValidation() {
