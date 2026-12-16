@@ -1,7 +1,7 @@
 # 135 — RF-PNL-01 · Painel da plataforma: Início
 
 Origem: issue #135 (marco 1.0, módulo: painel) e `docs/especificacao/17-painel-da-plataforma.md` (RF-PNL-01, RN-PNL-01, RN-PNL-05), `02-contas-e-acesso.md` (RN-ACE-17). Canvas: `docs/design/canvas/PainelInicio.dc.html`. Branch: `item/135-painel-plataforma-inicio`.
-Tempos: especificar 3 · construir 69
+Tempos: especificar 3 · construir 69 · verificar 20 (regressão 17) (1 rodada) · entregar 5
 
 ## 1. Objetivo
 
@@ -122,3 +122,46 @@ Desvios: o guarda de papel ficou em `PlatformOverview.read` (lança 403), sem cl
 Referências visuais: `frontend/visual/referencias/plataforma-inicio-{1440,390}-{claro,escuro}.png` (4 novas, só da tela do item; a primeira geração do 1440 estourou o tempo de 30 s com a máquina ocupada e foi refeita com 1 worker).
 Testes do item: `lint` e `typecheck` limpos; testes acima verdes. Uma rodada de `vitest related` sobre `handlers.ts` (suíte quase inteira, ocupa a máquina) teve falha de `searchScreens` (a rota nova com `item` entrava na busca; corrigido tirando o `item`) e um teste de `StepStudent` que passou isolado (lentidão).
 Desvios: `roleLabel` não vai à `AppLayout` (a barra lateral escreveria "Gestão · Dono"); o perfil aparece só no menu do avatar. O menu tem o grupo e o item "Início" (a moldura exige grupo).
+
+## Verificação
+
+### Rodada 1 — OK — 2026-12-16, estado 0ad14e49c9428dbaae68495353f8b1c150948c7a
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `PlatformAccessIT` (3 testes) |
+| CA2 | PASSOU | `PlatformIsolationIT` (2 testes: Dono/Suporte 200, 401 sem sessão; cinco perfis e equipe desativada 403) |
+| CA3 | PASSOU | `PlatformOverviewIT` (receita com variação e sem mês anterior) |
+| CA4 | PASSOU | `PlatformOverviewIT` (funil) |
+| CA5 | PASSOU | `PlatformOverviewIT` (uso) |
+| CA6 | PASSOU | `PlatformOverviewIT` (saúde) |
+| CA7 | PASSOU | `PlatformAlertsIT` (documento, telefone, pagador, sem coincidência, fora dos 30 dias) |
+| CA8 | PASSOU | `PlatformAlertsIT` |
+| CA9 | PASSOU | `PlatformAlertsIT` |
+| CA10 | PASSOU | `PlatformAlertsIT` (resposta lida como texto); `SubscriptionLifecycleIT` grava os hashes |
+| CA11 | PASSOU | `PlatformHomePage.test.tsx` (blocos, vazio, erro com nova tentativa, 403, axe nos dois temas); e2e `plataforma.spec.ts`; visual `plataforma-inicio` 4 casos (1440 e 390, claro e escuro) contra as referências commitadas |
+| CA12 | PASSOU | `PlatformHomePage.test.tsx` (CA12 e redirecionamento da equipe) |
+| CA13 | PASSOU | `PlatformAccessIT` (CA13) |
+
+Comandos:
+- `mvnw test` → 218 passam
+- `verify -Dit.test=PlatformAccessIT,PlatformOverviewIT,PlatformAlertsIT,PlatformIsolationIT,SubscriptionLifecycleIT,SeedDataIT,OpenApiContractTest,ContractRoutesTest` → 63 passam
+- `bash infra/scripts/numeracao.sh` → sem repetição (V96 e seed 34 livres na `dev` atual, que avançou só a #130)
+- `npm run lint && npm run typecheck && npm run build` → verdes
+- `npm test` → 4108 de 4109 passam; 1 falha em `StepStudent.test.tsx` (CA4 da foto), ver Instáveis
+- `npm run e2e -- plataforma.spec.ts` → 1 passa
+- `npm run test:visual:docker -- -g "plataforma-inicio" --workers=2` (sem `--update-snapshots`) → 4 passam
+- Ficam para o CI: suíte visual inteira, `verify` completo com JaCoCo, `e2e` inteiro, `test:cov`.
+
+Instáveis: `StepStudent.test.tsx` > "CA4 (item 659): o corte da foto..." (tela de alunos, fora do item): falhou 1 de 3 execuções isoladas do arquivo com `--maxWorkers=2` (passou nas outras 2), além da falha na suíte inteira. A construção já tinha visto lentidão neste arquivo. Para o maestro registrar na issue de instabilidade (#724, se aberta).
+Achados:
+- nenhum obrigatório; nenhuma sugestão.
+
+## Entrega
+
+- O que muda: a base da equipe da plataforma (conta Dono ou Suporte em `platform_staff`, login comum, área `PLATFORM`, duas etapas obrigatórias), a moldura do painel e a rota `/plataforma` com a tela "Início" (blocos de receita e perda, funil, uso, saúde técnica e alertas da RN-PNL-05), o endpoint `GET /api/v1/platform/overview` e o reembolso passando a guardar `phone_hash` e `payer_hash`.
+- Verificação: rodada 1 OK (estado `0ad14e49`), todos os CA1 a CA13 passaram (ver "Verificação").
+- Base: `origin/dev` avançou com a #130 (`4cbc9705`); trazida por merge, sem conflito. A regressão local não foi rodada de novo nesta fase (`AGENTS.md`, "Quem roda o quê": a regressão reduzida é da verificação, e o CI do PR prova o conjunto com a base).
+- Backlog: o `AGENTS.md` diz que não existe arquivo de backlog (a fila são as issues do GitHub); o passo de marcar `feito` no backlog não se aplica, e a conclusão fica registrada pelo PR e pelo merge.
+- Decisões que quem ler precisa saber: as decisões D1 a D9 acima (em especial D1, a base da equipe, e D7, os alertas calculados na leitura).
+- Limitações: erros por hora são em memória desde a subida do servidor (D6; a #193 traz a série); a referência visual `plataforma-inicio` é nova.
