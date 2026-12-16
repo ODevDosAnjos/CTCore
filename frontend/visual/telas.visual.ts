@@ -26,10 +26,10 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
     await page.getByLabel("E-mail").fill(perfil);
     await page.getByLabel("Senha").fill("segredo123");
     await page.getByRole("button", { name: "Entrar" }).click();
-    if (perfil.startsWith("duas@")) {
+    if (perfil.startsWith("duas@") || perfil.startsWith("plataforma@")) {
       await page.getByLabel("Código").fill("123456"); // envia sozinho; conta com as duas etapas ligadas
     }
-    await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible(); // portal: "Olá, <nome>" (#493)
+    await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá|^Plataforma/ })).toBeVisible(); // portal: "Olá, <nome>" (#493)
     // #501: o portal reduzido não tem Início: o "/" leva ao Financeiro; sem esperar, essa troca chegaria depois da navegação do caso
     if (perfil === "reduzido@exemplo.com") await expect(page).toHaveURL(/\/portal\/financeiro$/);
     if (oferta) {

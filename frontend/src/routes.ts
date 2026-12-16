@@ -32,7 +32,7 @@ export interface AppRoute {
   id: string;
   path: string;
   /** "management": só Coordenador, Administrador e Professor; "portal": só os demais perfis; "both": qualquer perfil logado. */
-  area: "management" | "portal" | "both";
+  area: "management" | "portal" | "both" | "platform";
   /** Nível diferente de NONE na permissão do servidor libera a rota e mostra o item no menu (D1). */
   permission?: Permission;
   /** Restringe a perfis quando não há permissão equivalente (D1). */
@@ -64,6 +64,8 @@ export const routes: AppRoute[] = [
   { id: "account", path: "/conta", area: "both" },
   { id: "confirmEmail", path: "/confirmar-email/:code", area: "both" },
   { id: "noAccess", path: "/sem-acesso", area: "both" },
+  // RF-PNL-01: painel da plataforma; só a equipe (sessão sem vínculo, com `platform`), na moldura própria (PlatformShell).
+  { id: "platformHome", path: "/plataforma", area: "platform" },
 
   m("students", "/alunos", "STUDENT_MANAGE", "people", "Users"),
   // RNF-59 (issue 788): a ficha é tela irmã da lista, com trilha; o nome do aluno entra pela tela (useScreenTrail).
@@ -211,6 +213,7 @@ export const portalTabs: PortalTabDef[] = [
 /** O mesmo critério do menu (D1): perfil da área e permissão do servidor diferente de NONE. */
 export function canAccess(r: AppRoute, role: string | undefined, permissions: PermissionMap | undefined): boolean {
   if (!role) return false;
+  if (r.area === "platform") return false; // a equipe não tem vínculo, então não tem perfil aqui
   if (r.area === "management" && !(usesManagementShell(role) || (role === "TEACHER" && r.teacher))) return false;
   if (r.area === "portal" && isManagement(role)) return false;
   if (r.roles && !r.roles.includes(role)) return false;

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate } from "react-router";
 import { useOptionalPermissions } from "@/features/permissions/usePermissions";
-import { canAccess, teacherGoesHome, type AppRoute } from "@/routes";
+import { canAccess, routeById, teacherGoesHome, type AppRoute } from "@/routes";
 import { AreaUnavailablePage } from "./AreaUnavailablePage";
 import { useSession } from "./SessionProvider";
 
@@ -12,7 +12,9 @@ export function RequireArea({ route, children }: { route: AppRoute; children: Re
   const { state } = useSession();
   const permissions = useOptionalPermissions()?.permissions;
   if (state.status !== "ready") return null;
-  const { links, activeLinkId } = state.session;
+  const { links, activeLinkId, platform } = state.session;
+  // RF-PNL-01: a equipe da plataforma que abre um endereço da gestão ou do portal cai no painel dela.
+  if (platform && !links.length) return <Navigate to={routeById("platformHome").path} replace />;
   const role = links.find((l) => l.id === activeLinkId)?.role;
   if (teacherGoesHome(route, role)) return <Navigate to="/" replace />;
   return canAccess(route, role, permissions) ? children : <AreaUnavailablePage />;

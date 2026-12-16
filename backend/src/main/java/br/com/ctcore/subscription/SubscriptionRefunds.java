@@ -48,8 +48,13 @@ public class SubscriptionRefunds {
             if (Subscriptions.today(clock).isAfter(((LocalDate) first[1]).plusDays(WINDOW_DAYS))) throw new ApiStatusException(ErrorCode.CONFLICT);
             String document = jdbc.sql("select holder_document from organization where id = :o").param("o", org).query(String.class).optional().orElse(null);
             if (document == null || document.isBlank()) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
-            int inserted = jdbc.sql("insert into subscription_refund (organization_id, invoice_id, holder_document_hash, refunded_at, registered_by) values (:o, :i, :h, :now, :by) "
-                    + "on conflict (holder_document_hash) do nothing").param("o", org).param("i", first[0]).param("h", hash(document)).param("now", OffsetDateTime.now(clock))
+            // #135 (RN-PNL-05): o telefone do Coordenador e o e-mail de cobrança, só como hash, para o painel achar quem volta a se cadastrar.
+            String phone = jdbc.sql("select a.phone from account_link l join account a on a.id = l.account_id where l.organization_id = :o and l.role = 'COORDINATOR' and l.status = 'ACTIVE' and a.phone is not null limit 1")
+                    .param("o", org).query(String.class).optional().orElse(null);
+            String payer = jdbc.sql("select billing_email from organization where id = :o").param("o", org).query(String.class).optional().orElse(null);
+            int inserted = jdbc.sql("insert into subscription_refund (organization_id, invoice_id, holder_document_hash, phone_hash, payer_hash, refunded_at, registered_by) values (:o, :i, :h, :ph, :yh, :now, :by) "
+                    + "on conflict (holder_document_hash) do nothing").param("o", org).param("i", first[0]).param("h", hash(document)).param("ph", hashOrNull(phone == null ? null : phone.replaceAll("\\D", "")))
+                    .param("yh", hashOrNull(payer == null ? null : payer.toLowerCase())).param("now", OffsetDateTime.now(clock))
                     .param("by", actor.accountId(), java.sql.Types.OTHER).update();
             if (inserted == 0) throw new ApiStatusException(ErrorCode.CONFLICT);
             jdbc.sql("update subscription_invoice set status = 'REFUNDED' where id = :i and organization_id = :o").param("i", first[0]).param("o", org).update();
@@ -63,5 +68,9 @@ public class SubscriptionRefunds {
 
     static String hash(String document) {
         return Codes.hash(document.replaceAll("\\D", ""));
+    }
+
+    private static String hashOrNull(String text) {
+        return text == null || text.isEmpty() ? null : Codes.hash(text);
     }
 }

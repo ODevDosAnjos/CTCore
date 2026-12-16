@@ -3366,6 +3366,75 @@
       "saveFailed": "Não foi possível salvar. Tente de novo."
     }
   },
+  "platform": {
+    "brand": "Plataforma",
+    "roles": {
+      "OWNER": "Dono",
+      "SUPPORT": "Suporte"
+    },
+    "menu": {
+      "home": "Início"
+    },
+    "home": {
+      "title": "Plataforma › Início",
+      "subtitle": "Plataforma ctcore · {{date}}",
+      "revenue": {
+        "title": "Receita e Clientes",
+        "forecast": "Receita mensal prevista",
+        "variationUp": "▲ {{value}} sobre o mês anterior",
+        "variationDown": "▼ {{value}} sobre o mês anterior",
+        "variationNone": "Sem mês anterior para comparar",
+        "paying": "Organizações pagantes",
+        "movement": "{{signups}} cadastros · {{cancellations}} cancelamentos"
+      },
+      "funnel": {
+        "title": "Funil de Vendas · Últimos {{days}} Dias",
+        "columns": {
+          "step": "Etapa",
+          "count": "Quantidade",
+          "percent": "%"
+        },
+        "steps": {
+          "DEMO_OPENED": "Aberturas da demonstração",
+          "SIGNUP_CLICKED": "Cliques em “Criar minha academia”",
+          "SIGNUPS": "Cadastros",
+          "PAID": "Pagos"
+        }
+      },
+      "usage": {
+        "title": "Uso do Produto",
+        "activeOrganizations": "Organizações com acesso nos últimos 7 dias",
+        "activeStudents": "Alunos ativos",
+        "paidCharges": "Cobranças pagas no mês"
+      },
+      "health": {
+        "title": "Saúde Técnica",
+        "errors": "Erros por hora",
+        "errorsNote": "Desde a subida do servidor",
+        "emailQueue": "Fila de e-mails",
+        "emailQueueNote": "{{count}} na fila",
+        "webhook": "Falhas de webhook hoje",
+        "divergences": "Divergências da conciliação"
+      },
+      "alerts": {
+        "title": "Alertas",
+        "none": "Nenhum alerta",
+        "noneText": "Nada fora do normal no momento.",
+        "kinds": {
+          "REFUND_REPEAT": "Reembolso",
+          "SEAT_SWAP": "Padrão estranho",
+          "DIVERGENCE": "Divergência",
+          "WEBHOOK_FAILURE": "Webhook"
+        },
+        "texts": {
+          "REFUND_REPEAT": "Cadastro “{{name}}” repete CNPJ, CPF, telefone ou pagador de quem recebeu reembolso em {{month}}",
+          "SEAT_SWAP": "{{name}}: {{count}} trocas de vaga de Administrador em 2 dias",
+          "DIVERGENCE": "{{name}}: divergência da conciliação em aberto",
+          "WEBHOOK_FAILURE": "{{name}}: falha de webhook em aberto"
+        }
+      }
+    }
+  },
   "layout": {
     "paymentBanner": {
       "disconnected": "Mercado Pago desconectado",

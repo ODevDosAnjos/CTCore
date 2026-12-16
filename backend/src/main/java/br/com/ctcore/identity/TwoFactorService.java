@@ -91,7 +91,8 @@ public class TwoFactorService {
         return accountTx.forAccount(accountId, () -> jdbc.sql(
                 "select exists (select 1 from account_link l where l.account_id = :a and l.status = 'ACTIVE' and (l.role = 'COORDINATOR' "
                 + "or (l.role = 'ADMINISTRATOR' and exists (select 1 from organization_settings s "
-                + "where s.organization_id = l.organization_id and s.require_admin_two_factor))))")
+                + "where s.organization_id = l.organization_id and s.require_admin_two_factor)))) "
+                + "or exists (select 1 from platform_staff p where p.account_id = :a and p.active)")
                 .param("a", accountId).query(Boolean.class).single());
     }
 

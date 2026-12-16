@@ -1,0 +1,29 @@
+import { expect, test } from "@playwright/test";
+
+// RF-PNL-01 (RNF-56): a equipe da plataforma entra com as duas etapas, cai no painel dentro da moldura própria e quem tem vínculo não o vê.
+test("@critical plataforma: a equipe entra, abre o Início na moldura própria e o Coordenador não vê o painel", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("plataforma@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.getByLabel("Código").fill("123456");
+
+  await expect(page).toHaveURL(/\/plataforma$/);
+  await expect(page.getByRole("heading", { name: "Plataforma › Início", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Funil de Vendas · Últimos 30 Dias" })).toBeVisible();
+  await expect(page.getByText("Team Rocha: 18 trocas de vaga de Administrador em 2 dias")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link")).toHaveText(["Início"]);
+  await expect(page.locator("header").first()).toBeVisible();
+
+  // Sair e entrar como Coordenadora: /plataforma é "página não encontrada" na moldura dela.
+  await page.getByRole("button", { name: /Menu da Conta/ }).first().click();
+  await page.getByRole("menuitem", { name: /Sair da Conta/ }).click();
+  await expect(page).toHaveURL(/\/entrar/);
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await page.evaluate(`history.pushState({}, "", "/plataforma"); dispatchEvent(new PopStateEvent("popstate"))`);
+  await expect(page.getByRole("heading", { name: "Página Não Encontrada" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" }).first()).toBeVisible();
+});

@@ -1,4 +1,5 @@
 import { Outlet } from "react-router";
+import { PlatformShell } from "@/features/platform/PlatformShell";
 import { ManagementShell } from "@/features/permissions/ManagementShell";
 import { PortalShell } from "@/features/portal/PortalShell";
 import { RequirePortalTerm } from "@/features/portal/RequirePortalTerm";
@@ -12,6 +13,8 @@ export function RoleShell() {
   const { state } = useSession();
   const session = state.status === "ready" ? state.session : undefined;
   const link = session?.links.find((l) => l.id === session.activeLinkId);
+  // RF-PNL-01: a equipe da plataforma não tem vínculo; a moldura dela vem da sessão (platform).
+  if (!link && session?.platform) return <PlatformShell />;
   if (!link) return <Outlet />;
   if (usesManagementShell(link.role)) return <ManagementShell key={link.id} />;
   if (link.role === "TEACHER")

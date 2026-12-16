@@ -12,7 +12,7 @@ const item = "flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm ho
 
 // Menu da conta, o mesmo na gestão e no portal (RF-ACE-10): avatar, nome, perfil e seta; abre com Minha conta,
 // Trocar academia ou área (só com mais de um vínculo), Tema e Sair da conta. `bar`: sobre a barra escura do portal.
-export function UserMenu({ name, roleLabel, onLogout, photoUrl, onPhotoError, switchLink, bar }: { name: string; roleLabel?: string; onLogout?: () => void; photoUrl?: string | null; onPhotoError?: () => void; switchLink?: boolean; bar?: boolean }) {
+export function UserMenu({ name, roleLabel, onLogout, photoUrl, onPhotoError, switchLink, bar, noAccount }: { name: string; roleLabel?: string; onLogout?: () => void; photoUrl?: string | null; onPhotoError?: () => void; switchLink?: boolean; bar?: boolean; /** Equipe da plataforma: sem a página Minha conta (RNF-57). */ noAccount?: boolean }) {
   const { t } = useTranslation();
   const { theme, toggle } = useTheme();
   const { open, setOpen, root, button } = usePopover();
@@ -39,10 +39,12 @@ export function UserMenu({ name, roleLabel, onLogout, photoUrl, onPhotoError, sw
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-40 mt-1 w-56 duration-200 animate-in fade-in-0 rounded-card border bg-popover p-1 text-popover-foreground shadow-menu">
-          <Link role="menuitem" to="/conta" onClick={() => setOpen(false)} className={item}>
-            <UserRound aria-hidden="true" className="size-4" />
-            {t("layout.myAccount")}
-          </Link>
+          {!noAccount && (
+            <Link role="menuitem" to="/conta" onClick={() => setOpen(false)} className={item}>
+              <UserRound aria-hidden="true" className="size-4" />
+              {t("layout.myAccount")}
+            </Link>
+          )}
           {switchLink && (
             <button
               type="button"
