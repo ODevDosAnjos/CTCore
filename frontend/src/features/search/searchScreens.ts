@@ -30,3 +30,16 @@ export function searchScreens(term: string, role: string | undefined, permission
     })
     .map((e) => ({ id: e.id, kind: e.kind, label: e.label, href: hrefOf(e.id) }));
 }
+
+// RF-BUS-02 (D1, D2): com o campo vazio, listas fixas (não há registro de uso); só o que tem tela e o perfil acessa.
+const POPULAR = ["collections", "students", "agenda", "graduation"];
+const QUICK = ["enrollment", "newAnnouncement", "classNew", "teacherNew"];
+
+const fixed = (ids: string[], kind: ScreenHit["kind"], label: (id: string) => string, role: string | undefined, permissions: PermissionMap | undefined): ScreenHit[] =>
+  ids.filter((id) => canAccess(routeById(id), role, permissions)).map((id) => ({ id, kind, label: label(id), href: hrefOf(id) }));
+
+export const popularScreens = (role: string | undefined, permissions: PermissionMap | undefined, t: (key: string) => string) =>
+  fixed(POPULAR, "screen", (id) => t(`menu.items.${id}`), role, permissions);
+
+export const quickActions = (role: string | undefined, permissions: PermissionMap | undefined, t: (key: string) => string) =>
+  fixed(QUICK, "action", (id) => t(`search.actions.${id}.label`), role, permissions);

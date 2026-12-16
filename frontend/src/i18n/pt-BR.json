@@ -315,6 +315,8 @@
     "seeAll": "Ver todos",
     "seeAllLabel": "Ver todos de {{group}}",
     "groups": {
+      "popular": "Telas mais usadas",
+      "quick": "Ações rápidas",
       "people": "Pessoas",
       "classes": "Turmas",
       "charges": "Mensalidades",
