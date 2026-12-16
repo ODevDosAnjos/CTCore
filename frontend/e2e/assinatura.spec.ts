@@ -12,7 +12,7 @@ async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
 }
 
-// RF-ASS-01 a RF-ASS-04 (issue 128): a tela abre dentro da moldura, o Coordenador paga uma fatura em Pix e agenda o cancelamento.
+// RF-ASS-01 a RF-ASS-03 (issue 128): a tela abre dentro da moldura, o Coordenador paga uma fatura em Pix e agenda o cancelamento.
 test("@critical assinatura: abre na moldura, paga a fatura aberta e agenda o cancelamento", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();

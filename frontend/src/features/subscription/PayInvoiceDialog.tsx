@@ -15,7 +15,7 @@ type Method = "CREDIT_CARD" | "PIX" | "BOLETO";
 type Result = { status: "PAID" | "PENDING" | "REFUSED"; pixCode: string | null };
 const METHODS: Method[] = ["CREDIT_CARD", "PIX", "BOLETO"];
 
-// RF-ASS-03 (RN-ASS-06): paga a fatura em aberto. A chave de idempotência nasce com a janela: duplo clique ou nova tentativa devolve a mesma tentativa;
+// RF-ASS-02 (RN-ASS-06): paga a fatura em aberto. A chave de idempotência nasce com a janela: duplo clique ou nova tentativa devolve a mesma tentativa;
 // só depois de recusa ou erro ela troca. Os dados do cartão ficam no CardForm; aqui só chega o código de uso único.
 export function PayInvoiceDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
   const { t } = useTranslation();

@@ -56,7 +56,7 @@ class SubscriptionIsolationIT extends SubscriptionBase {
     }
 
     @Test
-    @DisplayName("CA16: cancelar pela rota devolve as datas; sem token ou com a palavra errada, 4xx e nada muda")
+    @DisplayName("CA16 (RF-ASS-03): cancelar pela rota devolve as datas; sem token ou com a palavra errada, 4xx e nada muda")
     void cancel() throws Exception {
         var t = opened();
         var coordinator = coordinator(t);

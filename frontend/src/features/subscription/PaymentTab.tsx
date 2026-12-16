@@ -29,7 +29,11 @@ export function PaymentTab() {
           </Card>
           <BillingDataCard billing={v.billing} />
           <Card heading="h2" title={t("subscription.payment.cancelTitle")}>
-            {v.status === "CANCEL_SCHEDULED" && v.cycleEnd ? (
+            {v.status === "CLOSED" ? (
+              <Banner tone="warn">{t("subscription.payment.closed")}</Banner>
+            ) : v.status === "CANCELED" && v.cycleEnd ? (
+              <Banner tone="warn">{t("subscription.payment.canceled", { export: formatDate(v.exportUntil ?? addDays(v.cycleEnd, v.exportDays ?? 30)) })}</Banner>
+            ) : v.status === "CANCEL_SCHEDULED" && v.cycleEnd ? (
               <Banner tone="warn">{t("subscription.payment.scheduled", { date: formatDate(v.cycleEnd), export: formatDate(v.exportUntil ?? addDays(v.cycleEnd, v.exportDays ?? 30)) })}</Banner>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3">
