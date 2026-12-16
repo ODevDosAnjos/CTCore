@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { vi } from "vitest";
 import { server } from "@/mocks/server";
 import { RecordHistory } from "./RecordHistory";
 
@@ -60,6 +61,18 @@ describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
   it("CA12: erro mostra Tentar de novo", async () => {
     serve(HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }));
     expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
+  });
+
+  it("117 CA8: o download dos dados do aluno aparece em texto, sem o código", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T12:00:00Z"));
+    try {
+      serve([entry("student.data_downloaded", "2026-12-14T12:00:00Z")]);
+      expect(await screen.findByText("Dados do Aluno Baixados")).toBeInTheDocument();
+      expect(screen.queryByText("student.data_downloaded")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("pagina no front: 30 registros, 25 por página", async () => {

@@ -6241,6 +6241,27 @@ export const routes: Route[] = [
     },
   },
   {
+    // RF-LGP-01 (issue 117): dados dos alunos ligados à conta; "reduzido@exemplo.com" não tem dado de aluno.
+    method: "get",
+    path: "/portal/data-export",
+    resolver: () => {
+      const denied = portalAccess();
+      if (denied) return denied;
+      return studentDataExport(current.account.email === REDUCED_ACCOUNT ? [] : portalMine(), "meus-dados-ctcore.json");
+    },
+  },
+  {
+    // RF-LGP-01 (issue 117): o mesmo arquivo pela ficha, só para a gestão.
+    method: "get",
+    path: "/students/{id}/data-export",
+    resolver: ({ params }) => {
+      if (loggedIn && activeRole() === "TEACHER") return error(403, "FORBIDDEN", "Sem permissão.");
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      return studentDataExport([found], "dados-do-aluno-ctcore.json");
+    },
+  },
+  {
     // RF-LGP-02 (#118): situação da pessoa em cada academia ligada. "reduzido@exemplo.com" não tem academia com dado ligado (lista vazia); nas demais há uma academia, com modalidades ativas e as cobranças em aberto do simulado.
     method: "get",
     path: "/portal/account-deletion",
@@ -7095,6 +7116,15 @@ export const routes: Route[] = [
     },
   },
 ];
+
+// RF-LGP-01 (issue 117): espelha StudentDataExport do OpenAPI, com dados fictícios e sem coleções.
+function studentDataExport(list: StudentDetail[], fileName: string) {
+  const students = list.map((s) => ({
+    registration: { name: s.name, birthDate: s.birthDate, email: s.email, phone: s.phone, photo: null },
+    enrollments: [], graduations: [], charges: [], payments: [], acceptances: { terms: [], modalityConfirmations: [] },
+  }));
+  return HttpResponse.json({ generatedAt: new Date().toISOString(), organization: "Academia Alfa", students }, { headers: { "Content-Disposition": `attachment; filename="${fileName}"` } });
+}
 
 export const handlers = routes.map((r) =>
   http[r.method](`/api/v1${r.path.replace(/\{(\w+)\}/g, ":$1")}`, comEstadoForcado(r.resolver)),

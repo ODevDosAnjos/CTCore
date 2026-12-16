@@ -267,6 +267,23 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/AccountDataExport' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/data-export:
+    get:
+      summary: Baixa os dados dos alunos ligados à conta (RF-LGP-01, RN-LGP-04).
+      description: |
+        Arquivo JSON, como anexo, com os alunos ligados à conta na organização da sessão (o próprio aluno, ou os filhos do Responsável);
+        sem aluno ligado, `students` vem vazio. Aluno e Responsável; gestão ou sessão sem vínculo: 403. Não recebe id. Não leva senha, token,
+        URL assinada, id de conta, texto interno, comprovante, dado de responsável nem IP inteiro (RN-ACE-25). Grava
+        `student.data_downloaded`, uma linha por aluno, sem o conteúdo.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Arquivo `meus-dados-ctcore.json`.
+          headers:
+            Content-Disposition: { schema: { type: string }, description: "attachment; filename=\"meus-dados-ctcore.json\"" }
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentDataExport' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /auth/two-factor/replace:
     post:
       summary: Começa a trocar o aparelho das duas etapas (RF-ACE-04).
@@ -3273,6 +3290,24 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /students/{id}/data-export:
+    get:
+      summary: Baixa os dados do aluno pela ficha (RF-LGP-01, RN-LGP-04).
+      description: |
+        O mesmo arquivo de `GET /portal/data-export`, com um só aluno. Coordenador e Administrador, com o alcance da ficha (fora dele ou de
+        outra organização: 404); Professor, Aluno e Responsável recebem 403. Grava `student.data_downloaded`, sem o conteúdo.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Arquivo `dados-do-aluno-ctcore.json`.
+          headers:
+            Content-Disposition: { schema: { type: string }, description: "attachment; filename=\"dados-do-aluno-ctcore.json\"" }
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentDataExport' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /students/{id}/graduations:
     get:
       summary: Linha do tempo de graduações do aluno (RF-GRA-04). Coordenador e Administrador; Professor que vê a ficha.
@@ -4905,6 +4940,131 @@ components:
       properties:
         reauthToken: { type: string }
         expiresAt: { type: string, format: date-time }
+    StudentDataExport:
+      type: object
+      description: "Dados de aluno para o titular (RN-LGP-04). Valores em centavos; IP mascarado (RN-ACE-25)."
+      required: [generatedAt, organization, students]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        organization: { type: string }
+        students:
+          type: array
+          items:
+            type: object
+            required: [registration, enrollments, graduations, charges, payments, acceptances]
+            properties:
+              registration:
+                type: object
+                required: [name]
+                properties:
+                  name: { type: string }
+                  birthDate: { type: string, format: date, nullable: true }
+                  cpf: { type: string, nullable: true }
+                  email: { type: string, nullable: true }
+                  phone: { type: string, nullable: true }
+                  gender: { type: string, nullable: true }
+                  referral: { type: string, nullable: true }
+                  postalCode: { type: string, nullable: true }
+                  street: { type: string, nullable: true }
+                  number: { type: string, nullable: true }
+                  complement: { type: string, nullable: true }
+                  district: { type: string, nullable: true }
+                  city: { type: string, nullable: true }
+                  state: { type: string, nullable: true }
+                  emergencyName: { type: string, nullable: true }
+                  emergencyRelationship: { type: string, nullable: true }
+                  emergencyPhone: { type: string, nullable: true }
+                  registeredUnit: { type: string }
+                  createdAt: { type: string, format: date-time }
+                  photo:
+                    type: object
+                    nullable: true
+                    description: "Foto embutida; nulo sem foto ou quando o arquivo não existe."
+                    required: [contentType, base64]
+                    properties:
+                      contentType: { type: string }
+                      base64: { type: string, format: byte }
+              enrollments:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    enrolledAt: { type: string, format: date-time }
+                    modalities:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          unit: { type: string }
+                          modality: { type: string }
+                          mainClass: { type: string }
+                          plan: { type: string }
+                          dueDay: { type: integer }
+                          status: { type: string }
+                          startedAt: { type: string, format: date-time }
+                          endedAt: { type: string, format: date-time, nullable: true }
+              graduations:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    modality: { type: string }
+                    level: { type: string }
+                    degree: { type: integer }
+                    achievedOn: { type: string, format: date, nullable: true }
+                    origin: { type: boolean }
+                    hasProof: { type: boolean }
+                    corrected: { type: boolean }
+                    createdAt: { type: string, format: date-time }
+              charges:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, format: uuid }
+                    type: { type: string }
+                    referenceMonth: { type: string, format: date, nullable: true }
+                    description: { type: string, nullable: true }
+                    dueOn: { type: string, format: date }
+                    planCents: { type: integer, format: int64 }
+                    benefitCents: { type: integer, format: int64 }
+                    amountCents: { type: integer, format: int64 }
+                    status: { type: string }
+                    createdAt: { type: string, format: date-time }
+              payments:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    chargeId: { type: string, format: uuid }
+                    amountCents: { type: integer, format: int64 }
+                    feePassedCents: { type: integer, format: int64 }
+                    method: { type: string }
+                    origin: { type: string }
+                    paidAt: { type: string, format: date-time }
+                    status: { type: string }
+              acceptances:
+                type: object
+                properties:
+                  terms:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind: { type: string, enum: [ENROLLMENT, IMAGE_USE] }
+                        event: { type: string, enum: [ACCEPTED, REVOKED] }
+                        version: { type: integer }
+                        at: { type: string, format: date-time }
+                        ip: { type: string, nullable: true }
+                  modalityConfirmations:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        plan: { type: string }
+                        planValueCents: { type: integer, format: int64 }
+                        at: { type: string, format: date-time }
+                        ip: { type: string, nullable: true }
     AccountDataExport:
       type: object
       required: [generatedAt, account, links, consents, access]

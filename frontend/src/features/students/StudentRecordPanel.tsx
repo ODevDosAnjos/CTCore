@@ -6,7 +6,9 @@ import { useScreenTrail } from "@/components/layout/screenTrail";
 import { RecordEditButton } from "@/components/record/RecordEditButton";
 import { RecordPage } from "@/components/record/RecordPage";
 import type { RowAction } from "@/components/query/RowMenu";
+import { useToast } from "@/components/ui/toast";
 import { useTabParam } from "@/components/ui/useTabParam";
+import { downloadJson } from "@/lib/downloadJson";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { StatusBadge } from "@/components/ui/badge";
@@ -45,6 +47,7 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
   const { status, data, reload } = useStudentRecord(id);
   const { permissions, status: permStatus } = usePermissions();
   const [charging, setCharging] = useState(false);
+  const toast = useToast();
   // Só a gestão vê a ação; a barreira é o servidor.
   const canEdit = !!permissions && permissions.STUDENT_MANAGE !== "NONE";
   const enrollment = useEnrollment(id, canEdit);
@@ -78,6 +81,18 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
   if (canEdit && canCollect) actions.push({ key: "charge", label: t("students.record.newCharge"), onSelect: () => setCharging(true) });
   if (canEdit && enrollment.data && canAddModality(enrollment.data)) {
     actions.push({ key: "modality", label: t("students.record.enrollment.add"), onSelect: () => void navigate(`${hrefOf("enrollment")}?aluno=${id}`) });
+  }
+  // RF-LGP-01 (issue 117): só a gestão; o servidor confere o alcance.
+  if (canEdit) {
+    actions.push({
+      key: "data",
+      label: t("students.record.downloadData"),
+      onSelect: () =>
+        void downloadJson(`/students/${id}/data-export`, t("students.record.dataFileName")).then(
+          () => toast.success(t("students.record.dataDownloaded")),
+          () => toast.error(t("students.record.dataDownloadFailed")),
+        ),
+    });
   }
   const content: Record<Tab, ReactNode> = {
     summary: <RecordSummary record={data} modalities={enrollment.data?.modalities} charges={charges.status === "ready" ? charges.data : undefined} canCollect={canEdit && canCollect} />,

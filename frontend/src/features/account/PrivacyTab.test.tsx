@@ -13,13 +13,13 @@ import { PrivacyTab } from "./PrivacyTab";
 
 const URL_EXPORT = "/api/v1/auth/data-export";
 
-async function setup() {
-  await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "a@b.c", password: "x" }) });
+async function setup(portal = false, email = "a@b.c") {
+  await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "x" }) });
   return render(
     <ThemeProvider>
       <MemoryRouter>
         <SessionProvider>
-          <ToastProvider><PrivacyTab /></ToastProvider>
+          <ToastProvider><PrivacyTab portal={portal} /></ToastProvider>
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
@@ -104,5 +104,60 @@ describe("PrivacyTab: Baixar meus dados", () => {
     await userEvent.setup().click(button());
     await screen.findByRole("alert");
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+// issue 117, CA10
+describe("PrivacyTab no portal: Baixar meus dados", () => {
+  const URL_PORTAL = "/api/v1/portal/data-export";
+  const names: string[] = [];
+  const aluno = () => setup(true, "aluno@exemplo.com");
+  beforeEach(() => {
+    names.length = 0;
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    server.use(
+      http.get("/api/v1/portal/students", () => HttpResponse.json([{ id: "s1", name: "Aluno", self: true }])),
+      http.get("/api/v1/portal/account-deletion", () => HttpResponse.json({ organizations: [] })),
+    );
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("mostra o cartão ao lado de Excluir minha conta e salva o arquivo do portal", async () => {
+    await aluno();
+    expect(screen.getByRole("heading", { name: "Baixar Meus Dados", level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Excluir Minha Conta", level: 2 })).toBeInTheDocument();
+    await userEvent.setup().click(button());
+    await waitFor(() => expect(names).toEqual(["meus-dados-ctcore.json"]));
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Arquivo com os seus dados baixado.");
+  });
+
+  it("500 mostra o erro com nova tentativa, que baixa o arquivo", async () => {
+    const user = userEvent.setup();
+    server.use(http.get(URL_PORTAL, () => new HttpResponse(null, { status: 500 }), { once: true }));
+    await aluno();
+    await user.click(button());
+    await user.click(await screen.findByRole("button", { name: /Tentar de novo/i }));
+    await waitFor(() => expect(names).toHaveLength(1));
+  });
+
+  it("403 mostra sem permissão", async () => {
+    server.use(http.get(URL_PORTAL, () => new HttpResponse(null, { status: 403 })));
+    await aluno();
+    await userEvent.setup().click(button());
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
+    expect(names).toEqual([]);
+  });
+
+  it("sem aluno ligado diz que não há dados e não tem botão", async () => {
+    server.use(http.get("/api/v1/portal/students", () => HttpResponse.json([])));
+    await aluno();
+    expect(await screen.findByText("Não há dados de aluno ligados à sua conta nesta academia.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Baixar Meus Dados" })).not.toBeInTheDocument();
   });
 });

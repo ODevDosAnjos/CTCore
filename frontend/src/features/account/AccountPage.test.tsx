@@ -58,7 +58,7 @@ const SEGURANCA = "/conta?aba=seguranca";
 
 const NAMES = ["Perfil", "Segurança", "Notificações", "Privacidade"];
 const IDS = ["perfil", "seguranca", "notificacoes", "privacidade"];
-// RF-LGP-02 (issue 118): o portal também tem a aba Privacidade, só com o pedido de exclusão.
+// O portal também tem a aba Privacidade: Baixar meus dados (issue 117) e o pedido de exclusão (issue 118).
 const TAB_COUNT = { ADMINISTRATOR: 4, STUDENT: 4 };
 const OFF: TwoFactor = { enabled: false, required: false };
 // Um título que só existe dentro de cada aba, por área.
@@ -746,12 +746,13 @@ describe("AccountPage: Privacidade no portal (issue 118, RF-LGP-02)", () => {
   it.each([
     ["STUDENT", false],
     ["GUARDIAN", true],
-  ])("%s (abaixo de 640 px: %s): a aba existe, ?aba=privacidade abre o cartão e não há Baixar meus dados", async (role, narrow) => {
+  ])("%s (abaixo de 640 px: %s): a aba existe, ?aba=privacidade abre os cartões Baixar meus dados e Excluir minha conta", async (role, narrow) => {
     setDeviceNarrow(narrow);
     await setup(role, OFF, "/conta?aba=privacidade", [http.get(URL, () => HttpResponse.json({ organizations: [alfa] }))]);
     await ready();
     expect(screen.getByRole("tab", { name: /^Privacidade$/i, selected: true })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Excluir Minha Conta", level: 2 })).toBeInTheDocument();
-    expect(screen.queryByText(/Baixar meus dados/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Baixar Meus Dados", level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Baixar Meus Dados" })).toBeInTheDocument();
   });
 });
