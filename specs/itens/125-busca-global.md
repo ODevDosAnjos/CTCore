@@ -1,7 +1,7 @@
 # 125 — RF-BUS-01 · Busca global
 
 Origem: issue #125, `docs/especificacao/15-inicio-atencao-e-busca.md` (RF-BUS-01), RNF-58, RNF-57, decisões 45 e 68 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/125-busca-global`. Etiquetas: `sozinho`, `módulo: base`.
-Tempos: especificar 3 · construir 85 · verificar 7 (regressão 5; 1 rodada) · entregar 4
+Tempos: especificar 3 · construir 95 (1 correção) · verificar 7 (regressão 5; 1 rodada) · entregar 4
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -150,3 +150,7 @@ Decisões: a busca monta em `ManagementShell` (não em `RoleShell`); `Teachers.p
 Limitações: Ctrl+K e o campo dependem de sessão e de unidade escolhida; termo misto como "joao 1" amplia a busca por dígito solto (aceito no volume atual).
 
 Regressão local: a da verificação vale (base sem commits novos).
+
+### Correção da entrega
+- CI do PR 985, causa `produto`: (1) R9 reprovou `search.close` e `search.emptyTitle` (M1) — arquivos: `frontend/src/i18n/pt-BR.json` ("Fechar Busca", "Nada Encontrado"), `GlobalSearch.test.tsx`; (2) axe `label-content-name-mismatch` no campo da barra (aria-label "Abrir busca" não continha o texto visível) — removido o `aria-label` do botão desktop em `GlobalSearch.tsx` (o nome vem do texto visível); testes ajustados: `GlobalSearch.test.tsx`, `e2e/busca-global.spec.ts`, e `e2e/sair-da-conta.spec.ts` (a moldura agora tem o botão "Buscar" ativo, só "Ajuda" segue proibido) — provas: `npx vitest run src/i18n src/features/search` → 26 passaram; `npm run e2e -- e2e/sair-da-conta.spec.ts e2e/busca-global.spec.ts` → 21 passaram; `lint` e `typecheck` limpos.
+- image-backend (`dependency:go-offline`): infraestrutura, ignorado.

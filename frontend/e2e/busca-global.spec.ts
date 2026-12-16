@@ -24,12 +24,12 @@ test("@critical Coordenador busca pelo Ctrl+K e abre a ficha dentro da moldura",
   await expect(page.getByRole("combobox")).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("heading", { name: "Aluno Adulto Fictício", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
-  await expect(page.getByRole("banner").getByRole("button", { name: /Abrir busca/ })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: /Abrir busca|Buscar pessoa/ })).toBeVisible();
 });
 
 test("@critical Esc fecha a busca e o foco volta ao campo da barra; 'Ver todos' leva à lista filtrada", async ({ page }) => {
   await entrar(page);
-  const barra = page.getByRole("banner").getByRole("button", { name: /Abrir busca/ });
+  const barra = page.getByRole("banner").getByRole("button", { name: /Abrir busca|Buscar pessoa/ });
   await barra.click();
   await page.getByRole("combobox", { name: "Buscar" }).fill("silva");
   await page.getByRole("option", { name: "Ver todos de Pessoas" }).click();
@@ -42,7 +42,7 @@ test("@critical Esc fecha a busca e o foco volta ao campo da barra; 'Ver todos' 
 
 test("@critical Professor não tem busca na barra", async ({ page }) => {
   await entrar(page, "prof@exemplo.com");
-  await expect(page.getByRole("button", { name: /Abrir busca/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Abrir busca|Buscar pessoa/ })).toHaveCount(0);
 });
 
 // Celular: o ícone abre a janela em tela cheia.
@@ -51,7 +51,7 @@ test.describe("busca a 360 px", () => {
 
   test("@critical o ícone abre a janela em tela cheia, sem rolagem lateral", async ({ page }) => {
     await entrar(page);
-    await page.getByRole("banner").getByRole("button", { name: /Abrir busca/ }).click();
+    await page.getByRole("banner").getByRole("button", { name: /Abrir busca|Buscar pessoa/ }).click();
     const janela = page.getByRole("dialog");
     await expect(janela).toBeVisible();
     const caixa = await janela.boundingBox();

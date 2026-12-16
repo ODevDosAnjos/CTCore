@@ -42,7 +42,7 @@ function setup(role = "COORDINATOR") {
   );
 }
 
-const field = async () => (await screen.findAllByRole("button", { name: /Abrir busca/ }))[0];
+const field = async () => (await screen.findAllByRole("button", { name: /Abrir busca|Buscar pessoa/ }))[0];
 async function open(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await field());
   return screen.findByRole("combobox", { name: "Buscar" });
@@ -58,7 +58,7 @@ describe("GlobalSearch", () => {
   it("CA15: o Professor, na moldura do portal, não tem busca", async () => {
     setup("TEACHER");
     await screen.findByRole("main");
-    expect(screen.queryByRole("button", { name: /Abrir busca/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Abrir busca|Buscar pessoa/ })).not.toBeInTheDocument();
   });
 
   it("CA13/CA11: Ctrl+K abre; Enter escolhe o aluno, abre a ficha e fecha a janela", async () => {
@@ -137,7 +137,7 @@ describe("GlobalSearch", () => {
     server.use(http.get("/api/v1/search", () => HttpResponse.json({ people: [], peopleTotal: 0, classes: [], classesTotal: 0, charges: [], chargesTotal: 0 })));
     await user.clear(box);
     await user.type(box, "yyyy");
-    expect(await screen.findByText("Nada encontrado")).toBeInTheDocument();
+    expect(await screen.findByText("Nada Encontrado")).toBeInTheDocument();
   });
 
   it("CA14: mostra o carregando enquanto a busca não volta", async () => {

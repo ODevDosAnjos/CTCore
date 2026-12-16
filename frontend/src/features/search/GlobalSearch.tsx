@@ -181,7 +181,6 @@ export function GlobalSearch() {
         <button
           ref={field}
           type="button"
-          aria-label={t("search.open")}
           onClick={show}
           className="relative flex h-10 w-full max-w-xl items-center rounded-md border border-input bg-card pl-9 pr-3 text-left text-sm text-muted-foreground hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
