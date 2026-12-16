@@ -254,3 +254,7 @@ Achados: nenhum obrigatório.
 - Limitações: aceite dos novos Termos no login (D10) fica fora, sem Termos versionados; apagar dados da organização ao fim da Encerrada (D8) fica fora; a porta de pagamento é a simulada (o adaptador real é outro item).
 - Instável, fora do item: `src/features/account/DeleteAccountCard.test.tsx` > "DeleteAccountCard: estados (RNF-25) > sem permissão: 403" (teste da #118, vindo da `dev`); falha também na `dev` limpa (2 de 6 execuções isoladas). A verificação pediu issue técnica de instabilidade, ainda não aberta nesta entrega.
 - Conflito com a base resolvido na construção (rodada 3, `772192d8`): `NotificationType.java`, com as quatro constantes do item e a `DATA_DELETION_REQUEST` da `dev`. Conta como rodada de correção (categoria: ambiente/conflito com a base), sem mudança de regra.
+
+### Correção da entrega
+- CI do PR 979 (job `backend`): `HomologationSeedIT` 5 erros, `cannot ALTER TABLE "account_link_unit" because it has pending trigger events` (causa: `produto`; a trigger adiada `admin_seat_by_*` da V93 fica pendente depois do `infra/seed/33-assinatura.sql`, na mesma transação do seed) — arquivos: `backend/src/main/java/br/com/ctcore/seed/HomologationSeed.java` (`set constraints all immediate` antes de restaurar o `force row level security`) — prova: `mvnw verify -Dit.test=HomologationSeedIT -Djacoco.skip=true` → 8 testes, 0 falhas (antes: 5 erros, reproduzido local)
+- Nota: o resto do backend do CI passou (1290 testes, só esses 5 erros).
