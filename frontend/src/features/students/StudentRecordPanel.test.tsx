@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { App } from "@/App";
 import { StudentRecordPage } from "./StudentRecordPanel";
@@ -227,7 +228,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).getByText("Ativo")).toBeInTheDocument();
   });
 
-  it("466 CA2, CA3: Nova cobrança avulsa (no ⋯) abre a cobrança avulsa com o aluno da ficha; Próximo vencimento soma o menor dia; sem Mais ações, Baixar nem Anonimizar", async () => {
+  it("466 CA2, CA3: Nova cobrança avulsa (no ⋯) abre a cobrança avulsa com o aluno da ficha; Próximo vencimento soma o menor dia; sem Mais ações nem Anonimizar", async () => {
     const user = userEvent.setup();
     setup("/alunos/s1");
     server.use(
@@ -243,7 +244,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const dialog = await ficha();
     // issue 954: com cobrança em atraso o cartão mostra o atraso (data mais antiga e soma), não o próximo vencimento.
     expect(await within(dialog).findByText(/Em atraso desde 10\/10\/2026 · R\$\s?170,00/)).toBeInTheDocument();
-    for (const name of ["Mais ações", "Baixar dados do aluno", "Anonimizar aluno", "Ver termo"]) expect(within(dialog).queryByRole(name === "Mais ações" ? "button" : "link", { name })).toBeNull();
+    for (const name of ["Mais ações", "Anonimizar aluno", "Ver termo"]) expect(within(dialog).queryByRole(name === "Mais ações" ? "button" : "link", { name })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: /^Ações de Ana Souza$/i }));
     await user.click(await screen.findByRole("menuitem", { name: /^Nova Cobrança Avulsa$/i }));
     const charge = await screen.findByRole("dialog", { name: /^Nova Cobrança Avulsa$/i });
@@ -259,7 +260,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).queryByText("Próximo Vencimento")).toBeNull();
   });
 
-  it("893 CA2, CA8: só Editar dados fica visível; o ⋯ traz Nova cobrança avulsa e Adicionar modalidade; não há WhatsApp no cartão Contato", async () => {
+  it("893 CA2, CA8: só Editar dados fica visível; o ⋯ traz Nova cobrança avulsa, Adicionar modalidade e Baixar dados do aluno; não há WhatsApp no cartão Contato", async () => {
     const user = userEvent.setup();
     setup("/alunos/s1");
     const page = await ficha();
@@ -271,9 +272,30 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const contact = within(page).getByRole("heading", { level: 2, name: "Contato" }).closest("section") as HTMLElement;
     expect(within(contact).queryByRole("link", { name: /WhatsApp/ })).toBeNull();
     await user.click(within(head).getByRole("button", { name: /^Ações de Ana Souza$/i }));
-    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Nova Cobrança Avulsa", "Adicionar Modalidade"]);
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Nova Cobrança Avulsa", "Adicionar Modalidade", "Baixar Dados do Aluno"]);
     await user.click(screen.getByRole("menuitem", { name: /^Adicionar Modalidade$/i }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/alunos/nova-matricula"));
+  });
+
+  it.each([
+    [200, "Arquivo com os dados do aluno baixado."],
+    [500, "Não conseguimos preparar o arquivo. Tente de novo."],
+  ])("117 CA11: Baixar dados do aluno (no ⋯) com resposta %i avisa: %s", async (status, message) => {
+    const user = userEvent.setup();
+    const names: string[] = [];
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      if (this.download) names.push(this.download);
+    });
+    setup("/alunos/s1");
+    server.use(http.get("/api/v1/students/s1/data-export", () => (status === 200 ? HttpResponse.json({ students: [{}] }) : new HttpResponse(null, { status }))));
+    await screen.findByText("Marta Souza");
+    await user.click(screen.getByRole("button", { name: /^Ações de Ana Souza$/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Baixar Dados do Aluno$/i }));
+    expect(await screen.findAllByText(message)).not.toHaveLength(0);
+    expect(names).toEqual(status === 200 ? ["dados-do-aluno-ctcore.json"] : []);
+    click.mockRestore();
   });
 
   it("893 CA6, CA7: aluno adulto não tem a aba nem o cartão Responsáveis; os cartões do Resumo têm título h2", async () => {

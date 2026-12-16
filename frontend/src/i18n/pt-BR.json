@@ -831,6 +831,10 @@
       "back": "Voltar para a Lista",
       "since": "aluno desde {{date}}",
       "newCharge": "Nova Cobrança Avulsa",
+      "downloadData": "Baixar Dados do Aluno",
+      "dataFileName": "dados-do-aluno-ctcore.json",
+      "dataDownloaded": "Arquivo com os dados do aluno baixado.",
+      "dataDownloadFailed": "Não conseguimos preparar o arquivo. Tente de novo.",
       "tabs": {
         "summary": "Resumo",
         "enrollment": "Matrícula",
@@ -1109,6 +1113,8 @@
         "empty": "Ainda não há ações registradas para este aluno.",
         "reason": "Motivo: {{reason}}",
         "actions": {
+          "student_data_downloaded": "Dados do Aluno Baixados",
+
           "student_created": "Cadastro do Aluno",
           "student_updated": "Dados Pessoais Alterados",
           "student_photo_updated": "Foto do Aluno Trocada",
@@ -4624,6 +4630,8 @@
     },
     "privacy": {
       "managementDownload": "Conta, vínculos, consentimentos e acessos num arquivo.",
+      "portalDownload": "Cadastro, matrículas, graduações, cobranças, pagamentos e aceites nesta academia, num arquivo.",
+      "portalEmpty": "Não há dados de aluno ligados à sua conta nesta academia.",
       "preparing": "Preparando o arquivo…",
       "downloaded": "Arquivo com os seus dados baixado.",
       "downloadFailed": "Não conseguimos preparar o arquivo. Tente de novo.",

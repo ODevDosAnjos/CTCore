@@ -159,7 +159,7 @@ public class AccountDataExport {
     }
 
     /** RN-ACE-25: never the whole address. IPv4 loses the last number, IPv6 keeps the /48 prefix; anything else is null. */
-    static String mask(String ip) {
+    public static String mask(String ip) {
         if (ip == null) {
             return null;
         }

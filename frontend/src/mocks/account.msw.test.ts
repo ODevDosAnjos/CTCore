@@ -161,6 +161,40 @@ describe("baixar meus dados x OpenAPI (issue 764)", () => {
   });
 });
 
+describe("baixar dados do aluno x OpenAPI (issue 117)", () => {
+  const PORTAL = "/portal/data-export";
+  const FICHA = "/students/{id}/data-export";
+  const required: string[] = openapi.components.schemas.StudentDataExport.properties.students.items.required;
+
+  it("portal: sem sessão 401, gestão 403, aluno 200 com o anexo do contrato; sem aluno ligado, students vazio", async () => {
+    expect(declared(PORTAL, "get")).toEqual(["200", "401", "403"]);
+    expect((await send("GET", PORTAL)).status).toBe(401);
+    await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "x" });
+    expect((await send("GET", PORTAL)).status).toBe(403);
+    await send("POST", "/auth/login", { email: "aluno@exemplo.com", password: "x" });
+    const response = await send("GET", PORTAL);
+    expect(response.headers.get("Content-Disposition")).toBe('attachment; filename="meus-dados-ctcore.json"');
+    const file = await response.json();
+    for (const k of required) expect(file.students[0]).toHaveProperty(k);
+    await send("POST", "/auth/login", { email: "reduzido@exemplo.com", password: "x" });
+    expect((await (await send("GET", PORTAL)).json()).students).toEqual([]);
+  });
+
+  it("ficha: sem sessão 401, portal 403, gestão 200 com um aluno e 404 no que não existe", async () => {
+    expect(declared(FICHA, "get")).toEqual(["200", "401", "403", "404"]);
+    const path = (id: string) => `/students/${id}/data-export`;
+    expect((await send("GET", path("x"))).status).toBe(401);
+    await send("POST", "/auth/login", { email: "aluno@exemplo.com", password: "x" });
+    expect((await send("GET", path("x"))).status).toBe(403);
+    await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "x" });
+    expect((await send("GET", path("00000000-0000-0000-0000-00000000dead"))).status).toBe(404);
+    const id = (await (await send("GET", "/students")).json()).items[0].id;
+    const file = await (await send("GET", path(id))).json();
+    expect(file.students).toHaveLength(1);
+    for (const k of required) expect(file.students[0]).toHaveProperty(k);
+  });
+});
+
 describe("vínculos da sessão x OpenAPI (#762)", () => {
   it("cada vínculo traz os campos obrigatórios, a data de início e os alunos só para Responsável", async () => {
     const required: string[] = openapi.components.schemas.LinkView.required;
