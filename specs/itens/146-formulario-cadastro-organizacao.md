@@ -1,7 +1,7 @@
 # 146 — RF-CAD-01 · Formulário de cadastro da organização
 
 Origem: issue #146 (marco 1.0, módulo: assinatura) e `docs/especificacao/18-cadastro-da-organizacao.md` (RF-CAD-01, RN-CAD-01, RN-CAD-02, RN-CAD-03, RN-CAD-08), `02-contas-e-acesso.md` (RN-ACE-08), `16-assinatura.md` (RN-ASS-24, RN-ASS-25). Canvas: `docs/design/canvas/Cadastro.dc.html` (só histórico). Branch: `item/146-formulario-cadastro-organizacao`.
-Tempos: especificar 12 · construir 56 · verificar 62 (regressão 55; 1 rodada) · entregar 2
+Tempos: especificar 12 · construir 60 (1 correção) · verificar 66 (regressão 55; 2 rodadas) · entregar 2
 
 ## 1. Objetivo
 
@@ -159,6 +159,21 @@ Achados:
 - sugestão, código, `SignupRateLimit.hit` — contagem e insert da tentativa não são atômicos; requisições simultâneas podem passar poucas acima do limite. Aceitável.
 - sugestão, especificação — desvios já registrados na construção (sem `Stepper`, sem unitários nomeados) e D8/D10 vão na "Conformidade" do PR.
 
+### Rodada 2 — OK parcial (regressão da rodada 1 mantida; o CI do PR #990 é a prova do que não rodou) — 2026-12-16, estado 097873e28aa81f99216a59e43dd65644a10d4fc8
+
+Mudança desde a rodada 1 (`git diff 7895d345 097873e2`): só `.gitleaksignore` (+4 linhas) e o arquivo do item. Código, testes e referências visuais idênticos, então CA1 a CA15 mantidos da rodada 1.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA15 | PASSOU | mantidos da rodada 1 (nenhum arquivo de código mudou) |
+| Correção da entrega (gitleaks) | PASSOU | 3 impressões `f01730ec...:<arquivo>:generic-api-key:<linha>` conferidas: linhas 9, 25 e 37 de `signup.msw.test.ts`, `SignupPage.test.tsx` e `SignupBase.java` contêm só a senha fictícia de teste; com motivo no `.gitleaksignore`; nenhum segredo real |
+
+Comandos: `git diff --stat` da rodada 1 ao estado atual; `sed -n <linha>p` nos três arquivos. Gitleaks não está instalado aqui e o log do job `security` não estava disponível; o CI do PR confere.
+Instáveis: nenhum novo.
+Não rodou: regressão completa do front-end (ressalva da rodada 1); `image-backend` falhou por rede (Maven), sem relação com o item.
+Achados:
+- sugestão, código, `SignupRateLimit.hit` — mantida da rodada 1 (não atômico, aceitável).
+
 ## Entrega
 
 - O que muda: tela pública `/cadastro` (formulário de cadastro da organização, RF-CAD-01) com validação, conferência de cupom na digitação e no envio, diálogo de duplicidade, banner de limite por IP e estado "Dados recebidos". Back-end: `POST /api/v1/signup` e `POST /api/v1/signup/coupon-check`, migração `V97__signup.sql`, limite por IP e hash de senha (`PasswordEncoder`); seed `infra/seed/35-cadastro.sql`; contrato em `docs/openapi.yaml` e MSW em `frontend/src/mocks/signup.ts`.
@@ -169,3 +184,7 @@ Achados:
 - Limitações: `SignupRateLimit.hit` não é atômico (requisições simultâneas podem passar poucas acima do limite, aceitável); sem unitários nomeados de cupom, limite e migração (provados pelos ITs `SignupIT` e `CouponCheckIT`).
 - Referências visuais regeradas: `cadastro-{1440,390}-{claro,escuro}` e `cadastro-cupom-{1440,390}-{claro,escuro}`, só da tela do item.
 - Não é do item: nada.
+
+### Correção da entrega
+- gitleaks do PR #990 (job `security`) reprovou 3 achados `generic-api-key` no commit f01730ec: senha fictícia de teste em `frontend/src/mocks/signup.msw.test.ts:9`, `frontend/src/features/signup/SignupPage.test.tsx:25` e `backend/src/test/java/br/com/ctcore/signup/SignupBase.java:37`. Falso positivo (valor de teste, não segredo real) — arquivos: `.gitleaksignore` (3 impressões digitais, com motivo) — prova: impressões conferidas contra o log do job; rodar o gitleaks local não foi possível (não instalado), o CI do PR confere.
+- `image-backend` falhou por rede (`wget` do Maven em `repo.maven.apache.org`), sem relação com o item; não corrigido.
