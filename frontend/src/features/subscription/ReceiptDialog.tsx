@@ -8,7 +8,7 @@ import { Line } from "./SummaryTab";
 import { SubscriptionPane } from "./SubscriptionPane";
 import { period, type Invoice } from "./useSubscription";
 
-// RF-ASS-03: recibo da fatura paga, com a composição e a forma de pagamento; "Imprimir" usa a impressão do navegador.
+// RF-ASS-02: recibo da fatura paga, com a composição e a forma de pagamento; "Imprimir" usa a impressão do navegador.
 export function ReceiptDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
   const { t } = useTranslation();
   const { state } = useSession();

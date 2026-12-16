@@ -1087,7 +1087,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
   /subscription/cancel:
     post:
-      summary: Cancela a assinatura ao fim do ciclo pago (RF-ASS-04, RN-ASS-10). Só o Coordenador.
+      summary: Cancela a assinatura ao fim do ciclo pago (RF-ASS-03, RN-ASS-10). Só o Coordenador.
       description: |
         Exige `X-Reauth-Token` da ação `CANCEL_SUBSCRIPTION` (uso único; 403 `REAUTH_REQUIRED`) e a palavra `CANCELAR` em `confirmation` (400 com `field`). Tudo segue
         funcionando até `accessUntil` (o fim do ciclo); nada é devolvido; os dados ficam para exportação até `exportUntil` (30 dias depois). Já cancelada: 409.
@@ -5020,7 +5020,7 @@ components:
         discount: { nullable: true, allOf: [{ $ref: '#/components/schemas/SubscriptionDiscount' }] }
         nextInvoice: { nullable: true, allOf: [{ $ref: '#/components/schemas/SubscriptionForecast' }] }
         courtesyUntil: { type: string, format: date, nullable: true }
-        exportUntil: { type: string, format: date, nullable: true }
+        exportUntil: { type: string, format: date, nullable: true, description: 'Só o Coordenador, com cancelamento agendado ou Cancelada: o fim do ciclo (ou a data do cancelamento) mais 30 dias.' }
         seatList: { type: array, nullable: true, items: { $ref: '#/components/schemas/SubscriptionSeat' }, description: 'Só o Coordenador: ordenado por unidade e nome.' }
         exportDays: { type: integer, nullable: true, description: 'Prazo de exportação depois do cancelamento (30).' }
         billing: { nullable: true, allOf: [{ $ref: '#/components/schemas/SubscriptionBilling' }] }

@@ -190,7 +190,8 @@ public class Subscriptions {
             DiscountView discount = next.discountId() == null ? null : jdbc.sql("select kind, value, case when cycles_total is null then null else cycles_total - cycles_used end "
                     + "from subscription_discount where id = :d and organization_id = :o").param("d", next.discountId()).param("o", org)
                     .query((rs, n) -> new DiscountView(rs.getString(1), rs.getLong(2), (Integer) rs.getObject(3))).single();
-            LocalDate exportUntil = row.status() == SubscriptionSituation.CANCEL_SCHEDULED ? row.cycleEnd().plusDays(SubscriptionSituation.EXPORT_DAYS) : null;
+            LocalDate exportUntil = row.status() == SubscriptionSituation.CANCEL_SCHEDULED || row.status() == SubscriptionSituation.CANCELED
+                    ? SubscriptionSituation.canceledOn(row.facts()).plusDays(SubscriptionSituation.EXPORT_DAYS) : null;
             return new View(status, notice ? status : null, row.cycleStart(), row.cycleEnd(), seats.current(org), peak, discount,
                     new NextInvoice(next.baseCents(), next.seats(), next.seatUnitCents(), next.seatsCents(), next.discountCents(), next.totalCents(),
                             row.cycleEnd().plusDays(Invoicing.DUE_DAYS)), row.courtesyUntil(), exportUntil, seats.list(org), SubscriptionSituation.EXPORT_DAYS,

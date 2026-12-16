@@ -4678,7 +4678,9 @@
       "cancelTitle": "Cancelar Assinatura",
       "cancelText": "O cancelamento vale ao fim do ciclo pago. Nada é devolvido.",
       "cancel": "Cancelar Assinatura",
-      "scheduled": "A assinatura funciona até {{date}}; exporte seus dados até {{export}}."
+      "scheduled": "A assinatura funciona até {{date}}; exporte seus dados até {{export}}.",
+      "canceled": "A assinatura foi cancelada; exporte seus dados até {{export}}.",
+      "closed": "A assinatura está encerrada e o prazo de exportação acabou."
     },
     "card": {
       "title": "Trocar Cartão",

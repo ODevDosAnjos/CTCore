@@ -133,7 +133,7 @@ describe("PaymentTab · cancelar", () => {
     return screen.findByRole("dialog", { name: "Cancelar Assinatura" });
   };
 
-  it("CA14: mostra a data e o prazo e só cancela com a palavra e a senha, com o token de reautenticação", async () => {
+  it("RF-ASS-03, RN-ASS-10, CA14: mostra a data e o prazo e só cancela com a palavra e a senha, com o token de reautenticação", async () => {
     const user = userEvent.setup();
     const dialog = await open(user);
     expect(dialog).toHaveTextContent("até 01/01/2027");
@@ -152,7 +152,7 @@ describe("PaymentTab · cancelar", () => {
     expect(calls[1]!.body).toEqual({ confirmation: "CANCELAR" });
   });
 
-  it("CA14: senha errada não cancela e mostra o erro no campo", async () => {
+  it("RF-ASS-03, RN-ASS-10, CA14: senha errada não cancela e mostra o erro no campo", async () => {
     const user = userEvent.setup();
     const dialog = await open(user);
     record("post", "/auth/reauth", () => HttpResponse.json({ code: "INVALID_CREDENTIALS" }, { status: 401 }));
@@ -164,7 +164,7 @@ describe("PaymentTab · cancelar", () => {
     expect(calls.map((c) => c.path)).toEqual(["/auth/reauth"]);
   });
 
-  it("CA14: com duas etapas pede o código e o manda na reautenticação", async () => {
+  it("RF-ASS-03, RN-ASS-10, CA14: com duas etapas pede o código e o manda na reautenticação", async () => {
     const user = userEvent.setup();
     const dialog = await open(user, true);
     record("post", "/auth/reauth", () => HttpResponse.json({ reauthToken: "tok-2" }));
@@ -192,5 +192,19 @@ describe("PaymentTab · cancelar", () => {
     window.innerWidth = 360;
     const dialog = await open(user, true);
     expect(await axeViolations(dialog)).toEqual([]);
+  });
+});
+
+describe("PaymentTab · cancelada", () => {
+  it("RF-ASS-03, CA4: Cancelada mostra o prazo de exportação e não oferece cancelar", async () => {
+    setup("COORDINATOR", at, { view: { ...view, status: "CANCELED", exportUntil: "2027-01-31" } });
+    expect(await screen.findByText(/cancelada; exporte seus dados até 31\/01\/2027/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancelar assinatura" })).toBeNull();
+  });
+
+  it("RF-ASS-03, CA4: Encerrada mostra que o prazo acabou e não oferece cancelar", async () => {
+    setup("COORDINATOR", at, { view: { ...view, status: "CLOSED" } });
+    expect(await screen.findByText(/encerrada e o prazo de exportação acabou/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancelar assinatura" })).toBeNull();
   });
 });

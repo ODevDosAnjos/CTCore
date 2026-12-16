@@ -128,7 +128,7 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
     }
 
     @Test
-    @DisplayName("CA16 (RN-ASS-10): cancelar exige a palavra e o token; vale até o fim do ciclo, sem nova fatura, vira Cancelada e depois Encerrada, e devolve a data de exportação")
+    @DisplayName("CA16 (RF-ASS-03, RN-ASS-10, RN-LGP-09): cancelar exige a palavra e o token; vale até o fim do ciclo, sem nova fatura, vira Cancelada e depois Encerrada, e devolve a data de exportação, que a assinatura vê enquanto Cancelada e perde ao Encerrar")
     void cancellation() {
         var t = opened();
         var who = coordinator(t);
@@ -145,9 +145,11 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
         assertThat(status(t)).isEqualTo("CANCEL_SCHEDULED");
         runOn("2026-07-15");
         assertThat(status(t)).isEqualTo("CANCELED");
+        assertThat(subs.view(who).exportUntil()).isEqualTo(LocalDate.parse("2026-08-14"));
         assertThat(count("select count(*) from subscription_invoice where organization_id = ?", t.orgId())).isEqualTo(1);
         runOn("2026-08-14");
         assertThat(status(t)).isEqualTo("CLOSED");
+        assertThat(subs.view(who).exportUntil()).isNull();
         assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'subscription.cancel_requested'", t.orgId())).isEqualTo(1);
         assertThat(count("select count(*) from account_link where organization_id = ?", t.orgId())).isEqualTo(1);
     }
