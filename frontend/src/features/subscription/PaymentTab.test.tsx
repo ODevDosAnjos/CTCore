@@ -88,6 +88,44 @@ describe("PaymentTab · dados de cobrança", () => {
   });
 });
 
+describe("PaymentTab · caminhos de erro e fechar", () => {
+  it("erro sem campo ao salvar a cobrança mostra o aviso geral", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", at);
+    record("put", "/subscription/billing", () => HttpResponse.json({ code: "INTERNAL" }, { status: 500 }));
+    await user.click(await screen.findByRole("button", { name: "Salvar" }));
+    expect(await screen.findByText(/Não foi possível salvar/)).toBeInTheDocument();
+  });
+
+  it("Esc fecha a janela do cartão", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", at);
+    await user.click(await screen.findByRole("button", { name: "Trocar cartão" }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it.each([
+    ["INVALID_TWO_FACTOR_CODE", 401, /O código não confere/, true],
+    ["TOO_MANY", 429, /Muitas tentativas/, false],
+    ["INTERNAL", 500, /Não foi possível cancelar/, false],
+  ])("cancelar: erro %s aparece na janela, e Esc fecha", async (code, status, text, twoFactor) => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", at, { twoFactor });
+    await user.click(await screen.findByRole("button", { name: "Cancelar Assinatura" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancelar Assinatura" });
+    record("post", "/auth/reauth", () => HttpResponse.json({ code }, { status }));
+    await user.type(within(dialog).getByLabelText("Digite a palavra"), "CANCELAR");
+    await user.type(within(dialog).getByLabelText("Sua Senha"), "senha-teste-1");
+    if (twoFactor) await user.type(within(dialog).getByLabelText(/Código das Duas Etapas/), "123456");
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar Cancelamento" }));
+    expect(await within(dialog).findByText(text)).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
 describe("PaymentTab · cancelar", () => {
   const open = async (user: ReturnType<typeof userEvent.setup>, twoFactor = false) => {
     setup("COORDINATOR", at, { twoFactor });

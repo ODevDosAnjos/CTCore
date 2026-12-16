@@ -120,6 +120,21 @@ describe("InvoicesTab", () => {
     print.mockRestore();
   });
 
+  it("Esc fecha o recibo e a janela de pagar; a escolha de guardar o cartão alterna", async () => {
+    const user = await open();
+    setup("COORDINATOR", at);
+    await user.click((await screen.findAllByRole("button", { name: /Recibo da fatura/ }))[0]!);
+    await screen.findByRole("dialog", { name: "Recibo" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
+    const keep = await screen.findByLabelText(/Guardar o cartão/);
+    await user.click(keep);
+    expect(keep).not.toBeChecked();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it.each([
     ["claro", false],
     ["escuro", true],

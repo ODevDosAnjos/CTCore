@@ -1,7 +1,7 @@
 # 128 — RF-ASS-01 · Configurações › Assinatura
 
 Origem: issue #128 (marco 1.0, módulo: assinatura) e `docs/especificacao/16-assinatura.md` (RF-ASS-01 a 03, RN-ASS-20 a 23). Branch: `item/128-configuracoes-assinatura`.
-Tempos: especificar 12 · construir 42 (1 correção) · verificar 37 (regressão 33; 2 rodadas) · entregar 1
+Tempos: especificar 12 · construir 50 (2 correções) · verificar 37 (regressão 33; 2 rodadas) · entregar 1
 
 ## 1. Objetivo
 
@@ -175,3 +175,9 @@ Achados: nenhum obrigatório. Sugestões: 0
 - Verificação: rodada 2 OK (estado f733cf89): lint, typecheck e build verdes; `npm test` 4027 verdes; e2e de assinatura e organização 6 verdes; visual de `configuracoes-assinatura` e `configuracoes-organizacao` 20 passaram (sem `--update-snapshots`); ITs 62 verdes e 217 unitários; contrato OpenAPI verde.
 - Decisões: D1 a D9 em "Decisões". D4 (titular só em Pagamento) e D5 (e-mail de cobrança guardado, sem envio) estão marcadas como `decidido pelo agente` na issue.
 - Limitações: recibo sem PDF no servidor (D3); envio das faturas ao e-mail de cobrança fica para issue própria (D5); cartão guardado sem últimos dígitos até a conexão real (D7).
+
+### Correção da entrega
+- Causa: `produto` (teste faltando). CI do PR 982, job frontend: `test:cov` reprovou `src/features/subscription` em 94,35% de linhas (exige 100%). Reproduzido local com `npx vitest run src/features/subscription --coverage`.
+- Linhas sem teste: erro sem campo ao salvar cobrança (`BillingDataCard`), erros de duas etapas, 429 e genérico no cancelamento, `Esc` fechando as janelas de cartão, cancelamento, pagar e recibo, e a escolha "guardar o cartão" — arquivos: `frontend/src/features/subscription/PaymentTab.test.tsx`, `InvoicesTab.test.tsx` (só testes, sem mudança de código do produto) — prova: `npx vitest run src/features/subscription --coverage --coverage.include='src/features/subscription/**'` → 38 testes verdes, linhas 100% em todos os arquivos.
+- `eslint` dos testes e `npm run typecheck` verdes.
+- Tempos: construir +8 (correção da entrega)
