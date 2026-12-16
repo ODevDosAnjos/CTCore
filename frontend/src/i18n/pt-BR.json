@@ -300,6 +300,63 @@
     "toDark": "Usar Tema Escuro",
     "toLight": "Usar Tema Claro"
   },
+  "search": {
+    "title": "Busca",
+    "label": "Buscar",
+    "placeholder": "Buscar pessoa, turma, mensalidade ou tela",
+    "open": "Abrir busca",
+    "hint": "Digite ao menos 2 letras. Dá para buscar por nome, CPF, e-mail ou telefone.",
+    "shortcut": "Ctrl K",
+    "close": "Fechar busca",
+    "loading": "Buscando…",
+    "emptyTitle": "Nada encontrado",
+    "emptyText": "Tente outro nome, CPF, e-mail ou telefone.",
+    "resultsLabel": "Resultados da busca",
+    "seeAll": "Ver todos",
+    "seeAllLabel": "Ver todos de {{group}}",
+    "groups": {
+      "people": "Pessoas",
+      "classes": "Turmas",
+      "charges": "Mensalidades",
+      "screens": "Telas e ações"
+    },
+    "roles": {
+      "STUDENT": "Aluno",
+      "TEACHER": "Professor"
+    },
+    "guardianOf": "Responsável de {{student}}",
+    "age_one": "{{count}} ano",
+    "age_other": "{{count}} anos",
+    "screens": {
+      "home": "início, painel, resumo",
+      "students": "aluno, alunos, ficha, editar aluno, matriculados, cadastro",
+      "teachers": "professor, professores, sensei, instrutor, mestre",
+      "administrators": "administrador, administradores, gestores, usuários, acesso, equipe",
+      "agenda": "agenda, aulas, calendário, horários, presença",
+      "classes": "turma, turmas, horário, modalidade",
+      "requests": "pedidos, solicitações, portal, exclusão, trancamento",
+      "announcements": "comunicado, comunicados, aviso, mensagem, e-mail",
+      "noClassDays": "feriado, recesso, sem aula, férias",
+      "graduation": "faixa, faixas, cinto, nível, grau, graduar, exame",
+      "collections": "cobrança, cobranças, mensalidade, mensalidades, pagamento, financeiro, fatura",
+      "overdue": "atraso, atrasos, inadimplência, devedores, vencidas",
+      "dailyReceipts": "recebimento, recebimentos, caixa, recibo, pagamentos do dia",
+      "plans": "plano, planos, preço, valor",
+      "benefits": "benefício, benefícios, desconto, bolsa, cortesia",
+      "settingsOverview": "configurações, ajustes, visão geral",
+      "organizationSettings": "organização, academia, modalidades, faixas etárias, termos, textos",
+      "units": "unidade, unidades, filial, endereço, horário de funcionamento",
+      "subscription": "assinatura, plano do sistema, fatura do ctcore, pagamento do sistema",
+      "dataSecurity": "dados, segurança, duas etapas, senha, lgpd, privacidade"
+    },
+    "actions": {
+      "enrollment": { "label": "Nova Matrícula", "words": "matricular, nova matrícula, novo aluno, cadastrar aluno" },
+      "teacherNew": { "label": "Novo Professor", "words": "cadastrar professor, novo professor, adicionar professor" },
+      "classNew": { "label": "Nova Turma", "words": "criar turma, nova turma, cadastrar turma" },
+      "newAnnouncement": { "label": "Novo Comunicado", "words": "enviar comunicado, novo comunicado, escrever aviso" },
+      "graduationBatch": { "label": "Graduar em Lote", "words": "graduar vários, graduação em lote, trocar faixa, promover alunos" }
+    }
+  },
   "states": {
     "loading": "Carregando…",
     "loadingCard": "Carregando…",

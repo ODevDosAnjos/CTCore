@@ -5,6 +5,7 @@ import { STATES } from "@/components/fields/states";
 import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { className } from "@/features/classes/classText";
 import { mockPermissions } from "./permissions";
+import { mockSearch } from "./busca";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
 import { nextOf, stepKind } from "@/features/graduations/graduationStep";
@@ -5348,6 +5349,18 @@ export const routes: Route[] = [
       };
       mockStudents = [...mockStudents, created];
       return HttpResponse.json(created, { status: 201 });
+    },
+  },
+  {
+    // RF-BUS-01: busca global da gestão (Coordenador e Administrador); Professor e portal 403, sem sessão 401.
+    method: "get",
+    path: "/search",
+    resolver: ({ request }) => {
+      if (!loggedIn) return unauthenticated();
+      const role = activeRole();
+      if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+      const p = new URL(request.url).searchParams;
+      return HttpResponse.json(mockSearch(p.get("q"), p.get("unitId")));
     },
   },
   {

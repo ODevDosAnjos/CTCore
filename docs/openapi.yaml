@@ -3198,6 +3198,27 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /search:
+    get:
+      summary: Busca global da gestão (RF-BUS-01). Coordenador e Administrador.
+      description: >-
+        Acha pessoas (alunos, responsáveis e professores), turmas e mensalidades (cobranças) por nome, CPF (pelo início, com ou sem pontuação), e-mail
+        ou telefone; acento e maiúscula não contam. Devolve até 5 itens por grupo e o total de cada grupo. Menos de 2 caracteres dá 200 com os grupos
+        vazios. Cada grupo só vem se o perfil tem a permissão da área (alunos e responsáveis `STUDENT_MANAGE`, professores `TEACHERS`, turmas
+        `CLASSES_MANAGE`, mensalidades `COLLECTIONS`) e só com dados do alcance do vínculo (Administrador: as unidades dele). Com `unitId`, os itens dessa
+        unidade vêm primeiro; unidade de outra organização ou fora do alcance, 404. O CPF nunca vai na resposta. Só lê: não grava auditoria. A resposta
+        não fica em cache (`Cache-Control: no-store`). Professor, Aluno e Responsável recebem 403.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string } }
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Resultados por grupo.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SearchResult' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /students:
     get:
       summary: Lista paginada de alunos da organização do vínculo ativo (RF-ALU-01). Coordenador e Administrador.
@@ -4926,6 +4947,48 @@ components:
       description: "Ordenação `campo,asc|desc`; só campos que a rota declara."
       schema: { type: string, example: "name,asc" }
   schemas:
+    SearchResult:
+      type: object
+      required: [people, peopleTotal, classes, classesTotal, charges, chargesTotal]
+      properties:
+        people: { type: array, items: { $ref: '#/components/schemas/SearchPerson' } }
+        peopleTotal: { type: integer, format: int64 }
+        classes: { type: array, items: { $ref: '#/components/schemas/SearchClass' } }
+        classesTotal: { type: integer, format: int64 }
+        charges: { type: array, items: { $ref: '#/components/schemas/SearchCharge' } }
+        chargesTotal: { type: integer, format: int64 }
+    SearchPerson:
+      type: object
+      required: [type, id, name]
+      properties:
+        type: { type: string, enum: [STUDENT, GUARDIAN, TEACHER] }
+        id: { type: string, format: uuid }
+        name: { type: string }
+        photoUrl: { type: string, nullable: true }
+        unitName: { type: string, nullable: true }
+        age: { type: integer, nullable: true, description: 'Só do aluno.' }
+        studentId: { type: string, format: uuid, nullable: true, description: 'Só do responsável: o primeiro aluno ligado a ele, dentro do alcance.' }
+        studentName: { type: string, nullable: true }
+    SearchClass:
+      type: object
+      required: [id, name, unitName, modalityName]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        unitName: { type: string }
+        modalityName: { type: string }
+    SearchCharge:
+      type: object
+      required: [id, studentName, dueOn, amountCents, status, unitName]
+      properties:
+        id: { type: string, format: uuid }
+        studentName: { type: string }
+        description: { type: string, nullable: true }
+        referenceMonth: { type: string, format: date, nullable: true }
+        dueOn: { type: string, format: date }
+        amountCents: { type: integer, format: int64 }
+        status: { type: string, description: 'Situação calculada da cobrança (PENDING, DUE_TODAY, OVERDUE, PAID, PAID_LATE, CANCELED, ...).' }
+        unitName: { type: string }
     Subscription:
       type: object
       required: [status]
