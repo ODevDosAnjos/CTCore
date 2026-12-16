@@ -29,7 +29,8 @@ public class SessionService {
     public record LinkView(UUID id, UUID organizationId, String organizationName, String role, Set<UUID> unitIds,
             List<String> unitNames, OffsetDateTime lastAccessAt, LocalDate startsOn, List<String> studentNames) {}
     public record TwoFactorView(boolean enabled, boolean required, OffsetDateTime enabledAt, int backupCodesRemaining) {}
-    public record SessionView(AccountView account, List<LinkView> links, UUID activeLinkId, TwoFactorView twoFactor) {}
+    public record PlatformView(String role) {}
+    public record SessionView(AccountView account, List<LinkView> links, UUID activeLinkId, TwoFactorView twoFactor, PlatformView platform) {}
 
     record Link(UUID id, UUID organizationId, Role role) {}
 
@@ -48,10 +49,12 @@ public class SessionService {
     private final AccountAudit audit;
     private final FileStorage storage;
     private final LoginAttempts attempts;
+    private final PlatformStaff staff;
 
     public SessionService(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, Clock clock, NewAccessNotifier newAccess,
             IpLocator locator, AccountAudit audit,
-            TwoFactorService twoFactor, FileStorage storage, LoginAttempts attempts) {
+            TwoFactorService twoFactor, FileStorage storage, LoginAttempts attempts, PlatformStaff staff) {
+        this.staff = staff;
         this.attempts = attempts;
         this.storage = storage;
         this.twoFactor = twoFactor;
@@ -91,7 +94,7 @@ public class SessionService {
             UUID sessionId = jdbc.sql("insert into account_session (account_id, token_hash, active_link_id, device, ip, created_at, last_used_at, expires_at, area) "
                     + "values (:a, :h, :l, :d, :ip, :now, :now, :exp, :area) returning id")
                     .param("a", accountId).param("h", Codes.hash(token)).param("l", active).param("d", device)
-                    .param("ip", ip).param("now", now).param("exp", now.plus(idle(links))).param("area", areaOf(activeRole))
+                    .param("ip", ip).param("now", now).param("exp", now.plus(idle(links))).param("area", links.isEmpty() && staff.role(accountId).isPresent() ? "PLATFORM" : areaOf(activeRole))
                     .query(UUID.class).single();
             replaced[0] = activeRole != null && activeRole.management() ? replaceManagement(accountId, sessionId, now) : 0;
             // RN-ACE-25 (D1): every session opened is a "signed in" line of the account's recent activity.
@@ -221,7 +224,8 @@ public class SessionService {
                             l.role() == Role.GUARDIAN ? studentNames(accountId, l.id()) : List.of())).toList();
             return new SessionView(account, links, activeLinkId,
                     new TwoFactorView(enabledAt != null, twoFactor.requiredFor(accountId), enabledAt,
-                            enabledAt == null ? 0 : twoFactor.backupCodesRemaining(accountId)));
+                            enabledAt == null ? 0 : twoFactor.backupCodesRemaining(accountId)),
+                    staff.role(accountId).map(PlatformView::new).orElse(null));
         });
     }
 

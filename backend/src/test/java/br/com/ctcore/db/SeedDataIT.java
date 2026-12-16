@@ -179,8 +179,8 @@ public class SeedDataIT extends PostgresIT {
     void accountsSeed() throws IOException {
         apply(jdbc, SEED_DIR);
         apply(jdbc, SEED_DIR);
-        // 7 fáceis + convidado e desativado + 13 responsáveis convidados.
-        assertThat(count("select count(*) from account")).isEqualTo(22);
+        // 7 fáceis + convidado e desativado + 13 responsáveis convidados + 2 da equipe da plataforma.
+        assertThat(count("select count(*) from account")).isEqualTo(24);
         assertThat(count("select count(*) from account_link")).isEqualTo(23);
         assertThat(count("select count(*) from account_link_unit")).isEqualTo(5);
         assertThat(count("select count(*) from account where password_hash is null")).isEqualTo(15);
