@@ -5,7 +5,7 @@ import { vi } from "vitest";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
-import { setup } from "./testSetup";
+import { invoices, setup } from "./testSetup";
 
 const at = "/configuracoes/assinatura?aba=faturas";
 const open = async () => {
@@ -104,6 +104,28 @@ describe("InvoicesTab", () => {
     await user.dblClick(screen.getByRole("button", { name: "Gerar Pix" }));
     await screen.findByText("PIX-TESTE-1");
     expect(payments).toHaveLength(1);
+  });
+
+  it("CA5 (RF-ASS-02): a janela de pagar mostra base, vagas, desconto (só se houver) e total", async () => {
+    const user = await open();
+    const b = invoices[1];
+    setup("COORDINATOR", at, { invoices: [{ ...b!, discountCents: 1000, totalCents: 14700 }] });
+    await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Pagar Fatura" });
+    expect(within(dialog).getByText("Base")).toBeInTheDocument();
+    expect(within(dialog).getByText("Vagas de Administrador (2 × R$ 29,00)")).toBeInTheDocument();
+    expect(within(dialog).getByText("Desconto")).toBeInTheDocument();
+    expect(within(dialog).getByText("− R$ 10,00")).toBeInTheDocument();
+    expect(within(dialog).getByText("Total: R$ 147,00")).toBeInTheDocument();
+  });
+
+  it("CA5 (RF-ASS-02): sem desconto a linha de desconto não aparece", async () => {
+    const user = await open();
+    setup("COORDINATOR", at);
+    await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Pagar Fatura" });
+    expect(within(dialog).getByText("Base")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Desconto")).not.toBeInTheDocument();
   });
 
   it("CA10: o recibo mostra a composição e Imprimir chama a impressão do navegador", async () => {
