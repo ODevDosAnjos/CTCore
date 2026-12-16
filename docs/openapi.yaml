@@ -614,6 +614,33 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/PlatformOverview' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/organizations:
+    get:
+      summary: Lista de organizações do painel da plataforma (RF-PNL-02). Só a equipe da plataforma (Dono e Suporte).
+      description: |
+        Só leitura, sem auditoria. Uma linha por organização, sem dado de aluno nem CPF, CNPJ, telefone ou e-mail de ninguém (RN-PNL-01); o nome do
+        Coordenador é o único dado de pessoa. `q` busca no nome, sem caixa nem acento. `filter` (um por vez): `OVERDUE` (situação `OVERDUE` ou `READ_ONLY`),
+        `COURTESY`, `NO_ACCESS` (gestão sem acesso há 14 dias), `INCOMPLETE` (nenhuma unidade ativa com turma ou nenhum aluno) e `AT_RISK` (qualquer motivo
+        de risco). `counts` conta cada filtro sobre a busca, sem o filtro escolhido. `sort`: `name`, `joinedAt`, `lastAccessAt`, `invoiceCents`, `seatsNow`
+        (padrão `name,asc`; vazios por último); outro campo é 400. Risco (RN-PNL-04), todos os motivos que valem: `NO_ACCESS` (sem acesso há 14 dias; sem
+        nenhum acesso vale a data de entrada), `OVERDUE`, `MERCADO_PAGO` (alguma unidade ativa desconectada há 7 dias ou mais) e `STUDENTS_DROP` (alunos ativos
+        20% abaixo de dois meses antes do início do ciclo). `paymentAccount.state`: `CONNECTED` (todas as unidades ativas), `DISCONNECTED` (alguma perdeu; `since` é
+        a perda mais antiga) ou `NOT_CONNECTED`. `seatsPeak` e `invoiceCents` do ciclo atual; vazios sem assinatura ou sem fatura. Datas e prazos no fuso de Brasília.
+        Coordenador, Administrador, Professor, Aluno, Responsável e equipe desativada recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string } }
+        - { name: filter, in: query, required: false, schema: { type: string, enum: [OVERDUE, COURTESY, NO_ACCESS, INCOMPLETE, AT_RISK] } }
+        - { name: sort, in: query, required: false, schema: { type: string, example: "name,asc" } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Página de organizações com as contagens dos filtros.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PlatformOrganizationList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /organization/admin-two-factor:
     get:
       summary: Lê a exigência de duas etapas dos Administradores (RN-ACE-24). Só o Coordenador.
@@ -5789,6 +5816,58 @@ components:
         modality: { $ref: '#/components/schemas/ClassRef' }
         teacher: { $ref: '#/components/schemas/ClassRef' }
         activeStudents: { type: integer, minimum: 0, description: Alunos ativos da turma; 0 na aula avulsa. }
+    PlatformOrganizationRow:
+      type: object
+      required: [id, name, coordinatorName, city, units, seatsNow, seatsPeak, discount, invoiceCents, subscriptionStatus, courtesyUntil, paymentAccount, lastAccessAt, joinedAt, risk]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        coordinatorName: { type: string, nullable: true }
+        city: { type: string, nullable: true, description: "A da primeira unidade ativa, por nome." }
+        units: { type: integer, minimum: 0, description: Unidades ativas. }
+        seatsNow: { type: integer, minimum: 0 }
+        seatsPeak: { type: integer, minimum: 0, nullable: true, description: Pico de vagas de Administrador no ciclo atual; vazio sem assinatura. }
+        discount:
+          type: object
+          nullable: true
+          required: [kind, value]
+          properties:
+            kind: { type: string, enum: [PERCENT, FIXED] }
+            value: { type: integer, format: int64, description: Percentual (1 a 100) ou centavos. }
+        invoiceCents: { type: integer, format: int64, nullable: true, description: Total da fatura do ciclo atual. }
+        subscriptionStatus: { type: string, nullable: true, enum: [AWAITING_PAYMENT, ACTIVE, COURTESY, OVERDUE, READ_ONLY, SUSPENDED, CANCEL_SCHEDULED, CANCELED, CLOSED] }
+        courtesyUntil: { type: string, format: date, nullable: true }
+        paymentAccount:
+          type: object
+          required: [state, since]
+          properties:
+            state: { type: string, enum: [CONNECTED, DISCONNECTED, NOT_CONNECTED] }
+            since: { type: string, format: date-time, nullable: true }
+        lastAccessAt: { type: string, format: date-time, nullable: true, description: Último acesso do Coordenador ou de um Administrador. }
+        joinedAt: { type: string, format: date-time }
+        risk:
+          type: object
+          required: [atRisk, reasons]
+          properties:
+            atRisk: { type: boolean }
+            reasons: { type: array, items: { type: string, enum: [NO_ACCESS, OVERDUE, MERCADO_PAGO, STUDENTS_DROP] } }
+    PlatformOrganizationList:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          required: [counts]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PlatformOrganizationRow' } }
+            counts:
+              type: object
+              required: [all, overdue, courtesy, noAccess, incomplete, atRisk]
+              properties:
+                all: { type: integer, format: int64 }
+                overdue: { type: integer, format: int64 }
+                courtesy: { type: integer, format: int64 }
+                noAccess: { type: integer, format: int64 }
+                incomplete: { type: integer, format: int64 }
+                atRisk: { type: integer, format: int64 }
     PlatformOverview:
       type: object
       required: [revenue, funnel, usage, health, alerts]

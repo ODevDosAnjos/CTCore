@@ -3438,7 +3438,64 @@
       "SUPPORT": "Suporte"
     },
     "menu": {
-      "home": "Início"
+      "home": "Início",
+      "organizations": "Organizações"
+    },
+    "organizations": {
+      "title": "Plataforma › Organizações",
+      "search": "Buscar organização pelo nome",
+      "emptyTitle": "Nenhuma Organização",
+      "emptyText": "Quando houver organizações cadastradas, elas aparecem aqui.",
+      "columns": {
+        "name": "Organização",
+        "coordinator": "Coordenador",
+        "city": "Cidade",
+        "units": "Unidades",
+        "seats": "Vagas de Administrador",
+        "discount": "Desconto",
+        "invoice": "Fatura",
+        "status": "Assinatura",
+        "paymentAccount": "Mercado Pago",
+        "lastAccess": "Último Acesso",
+        "joined": "Entrada"
+      },
+      "seats": "{{now}} hoje · pico {{peak}}",
+      "seatsNoPeak": "{{now}} hoje",
+      "discountPercent": "{{value}}%",
+      "quick": {
+        "label": "Situação",
+        "OVERDUE": "Em atraso",
+        "COURTESY": "Cortesia",
+        "NO_ACCESS": "Sem acesso há 14 dias",
+        "INCOMPLETE": "Configuração incompleta",
+        "AT_RISK": "Em risco"
+      },
+      "status": {
+        "AWAITING_PAYMENT": "Aguardando pagamento",
+        "ACTIVE": "Ativa",
+        "COURTESY": "Cortesia",
+        "OVERDUE": "Em atraso",
+        "READ_ONLY": "Somente leitura",
+        "SUSPENDED": "Suspensa",
+        "CANCEL_SCHEDULED": "Cancelamento agendado",
+        "CANCELED": "Cancelada",
+        "CLOSED": "Encerrada"
+      },
+      "paymentAccount": {
+        "CONNECTED": "Conectado",
+        "DISCONNECTED": "Desconectado",
+        "NOT_CONNECTED": "Não conectado",
+        "since": "desde {{date}}"
+      },
+      "risk": {
+        "badge": "Em risco",
+        "reasons": {
+          "NO_ACCESS": "Gestão sem acesso há 14 dias",
+          "OVERDUE": "Fatura em atraso",
+          "MERCADO_PAGO": "Mercado Pago desconectado há 7 dias",
+          "STUDENTS_DROP": "Alunos ativos caíram 20% em 2 ciclos"
+        }
+      }
     },
     "home": {
       "title": "Plataforma › Início",

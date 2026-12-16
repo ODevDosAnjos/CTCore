@@ -50,4 +50,35 @@ class PlatformIsolationIT extends AuthBase {
         }
         assertThat(get("/api/v1/platform/overview", staffSession("off@x.test", "OWNER", false)).andReturn().getResponse().getStatus()).isEqualTo(403);
     }
+
+    @Test
+    @DisplayName("RF-PNL-02: CA1: lista de organizações: Dono e Suporte 200; sem duas etapas, sem sessão, outros perfis e equipe desativada recusados")
+    void organizationsAccess() throws Exception {
+        String url = "/api/v1/platform/organizations";
+        for (String role : List.of("OWNER", "SUPPORT")) {
+            var r = get(url, staffSession(role + "@x.test", role, true)).andReturn();
+            assertThat(r.getResponse().getStatus()).isEqualTo(200);
+            assertThat(body(r).fieldNames()).toIterable().contains("items", "page", "size", "total", "counts");
+        }
+        assertThat(get(url, null).andReturn().getResponse().getStatus()).isEqualTo(401);
+        assertThat(get(url + "?sort=password,asc", staffSession("o2@x.test", "OWNER", true)).andReturn().getResponse().getStatus()).isEqualTo(400);
+
+        UUID id = account("semduas@x.test");
+        admin.update("insert into platform_staff (account_id, role) values (?, 'OWNER')", id);
+        var gated = get(url, sessionOf("semduas@x.test")).andReturn();
+        assertThat(gated.getResponse().getStatus()).isEqualTo(403);
+        assertThat(body(gated).path("code").asText()).isEqualTo("TWO_FACTOR_SETUP_REQUIRED");
+
+        int n = 0;
+        for (String role : List.of("COORDINATOR", "ADMINISTRATOR", "TEACHER", "STUDENT", "GUARDIAN")) {
+            String email = "q" + n++ + "@x.test";
+            UUID other = account(email);
+            link(other, org(), role, "ACTIVE");
+            enableTwoFactor(other, email);
+            var r = get(url, sessionOf(email)).andReturn();
+            assertThat(r.getResponse().getStatus()).as(role).isEqualTo(403);
+            assertThat(body(r).path("code").asText()).isEqualTo("FORBIDDEN");
+        }
+        assertThat(get(url, staffSession("off2@x.test", "OWNER", false)).andReturn().getResponse().getStatus()).isEqualTo(403);
+    }
 }

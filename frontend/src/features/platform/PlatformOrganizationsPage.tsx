@@ -1,0 +1,114 @@
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import type { Column } from "@/components/query/DataTable";
+import { ListPage } from "@/components/query/ListPage";
+import { RowCard } from "@/components/query/RowCard";
+import { Badge, StatusBadge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
+import { formatCurrency, formatDate } from "@/lib/format";
+import { fetchPlatformOrganizations, type PlatformOrganizationRow } from "./usePlatformOrganizations";
+
+const QUICK = ["OVERDUE", "COURTESY", "NO_ACCESS", "INCOMPLETE", "AT_RISK"] as const;
+// Chave da contagem no contrato para cada filtro rápido.
+const COUNT_KEY = { OVERDUE: "overdue", COURTESY: "courtesy", NO_ACCESS: "noAccess", INCOMPLETE: "incomplete", AT_RISK: "atRisk" } as const;
+
+const empty = (t: TFunction) => t("format.empty");
+
+const risk = (t: TFunction, r: PlatformOrganizationRow) =>
+  r.risk.atRisk && (
+    <span className="flex flex-col gap-1">
+      <Badge tone="danger" className="self-start">
+        {t("platform.organizations.risk.badge")}
+      </Badge>
+      <span className="text-xs font-normal text-muted-foreground">{r.risk.reasons.map((x) => t(`platform.organizations.risk.reasons.${x}`)).join(" · ")}</span>
+    </span>
+  );
+
+const columns = (t: TFunction): Column<PlatformOrganizationRow>[] => [
+  {
+    key: "name",
+    label: t("platform.organizations.columns.name"),
+    sortable: true,
+    render: (r) => (
+      <span className="flex flex-col gap-1">
+        <span className="break-words font-medium">{r.name}</span>
+        {risk(t, r)}
+      </span>
+    ),
+  },
+  { key: "coordinator", label: t("platform.organizations.columns.coordinator"), render: (r) => r.coordinatorName ?? empty(t) },
+  { key: "city", label: t("platform.organizations.columns.city"), render: (r) => r.city ?? empty(t) },
+  { key: "units", label: t("platform.organizations.columns.units"), numeric: true, render: (r) => r.units },
+  {
+    key: "seatsNow",
+    label: t("platform.organizations.columns.seats"),
+    sortable: true,
+    numeric: true,
+    render: (r) => (r.seatsPeak === null ? t("platform.organizations.seatsNoPeak", { now: r.seatsNow }) : t("platform.organizations.seats", { now: r.seatsNow, peak: r.seatsPeak })),
+  },
+  {
+    key: "discount",
+    label: t("platform.organizations.columns.discount"),
+    render: (r) => (r.discount === null ? empty(t) : r.discount.kind === "PERCENT" ? t("platform.organizations.discountPercent", { value: r.discount.value }) : formatCurrency(r.discount.value)),
+  },
+  { key: "invoiceCents", label: t("platform.organizations.columns.invoice"), sortable: true, numeric: true, render: (r) => (r.invoiceCents === null ? empty(t) : formatCurrency(r.invoiceCents)) },
+  {
+    key: "status",
+    label: t("platform.organizations.columns.status"),
+    render: (r) => (r.subscriptionStatus === null ? empty(t) : <StatusBadge status={r.subscriptionStatus} label={t(`platform.organizations.status.${r.subscriptionStatus}`)} />),
+  },
+  {
+    key: "paymentAccount",
+    label: t("platform.organizations.columns.paymentAccount"),
+    render: (r) => (
+      <span className="flex flex-col gap-1">
+        <Badge tone={r.paymentAccount.state === "CONNECTED" ? "ok" : r.paymentAccount.state === "DISCONNECTED" ? "danger" : "neutral"}>{t(`platform.organizations.paymentAccount.${r.paymentAccount.state}`)}</Badge>
+        {r.paymentAccount.since && <span className="text-xs text-muted-foreground">{t("platform.organizations.paymentAccount.since", { date: formatDate(r.paymentAccount.since) })}</span>}
+      </span>
+    ),
+  },
+  { key: "lastAccessAt", label: t("platform.organizations.columns.lastAccess"), sortable: true, render: (r) => (r.lastAccessAt ? formatDate(r.lastAccessAt) : empty(t)) },
+  { key: "joinedAt", label: t("platform.organizations.columns.joined"), sortable: true, render: (r) => formatDate(r.joinedAt) },
+];
+
+const card = (t: TFunction) => (r: PlatformOrganizationRow) => (
+  <RowCard
+    title={r.name}
+    meta={
+      <>
+        <span>{[r.coordinatorName, r.city].filter(Boolean).join(" · ") || empty(t)}</span>
+        <span>{r.seatsPeak === null ? t("platform.organizations.seatsNoPeak", { now: r.seatsNow }) : t("platform.organizations.seats", { now: r.seatsNow, peak: r.seatsPeak })}</span>
+        {r.risk.atRisk && <span>{r.risk.reasons.map((x) => t(`platform.organizations.risk.reasons.${x}`)).join(" · ")}</span>}
+      </>
+    }
+    badge={r.risk.atRisk ? <Badge tone="danger">{t("platform.organizations.risk.badge")}</Badge> : r.subscriptionStatus ? <StatusBadge status={r.subscriptionStatus} label={t(`platform.organizations.status.${r.subscriptionStatus}`)} /> : undefined}
+  />
+);
+
+// RF-PNL-02: Plataforma › Organizações. Lista paginada com busca, filtro rápido com contagem e ordem no endereço (RNF-27); só dados da organização (RN-PNL-01).
+// A linha não abre nada ainda: o detalhe é a issue 137. A moldura é da rota-pai (PlatformShell).
+export function PlatformOrganizationsPage() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-4">
+      <ListPage
+        cacheKey="platform-organizations"
+        header={() => <PageHeader title={t("platform.organizations.title")} />}
+        searchPlaceholder={t("platform.organizations.search")}
+        cards={card(t)}
+        columns={columns(t)}
+        fetchPage={fetchPlatformOrganizations}
+        rowKey={(r) => r.id}
+        filterKeys={["filter"]}
+        texts={{ emptyTitle: t("platform.organizations.emptyTitle"), emptyText: t("platform.organizations.emptyText") }}
+        quick={({ get, set, counts }) => ({
+          label: t("platform.organizations.quick.label"),
+          value: get("filter"),
+          options: QUICK.map((id) => ({ id, name: t(`platform.organizations.quick.${id}`), count: counts?.[COUNT_KEY[id]] })),
+          onChange: (id) => set("filter", id),
+          onClear: () => set("filter", ""),
+        })}
+      />
+    </div>
+  );
+}
