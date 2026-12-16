@@ -1,7 +1,7 @@
 # 120 — RF-LGP-04 · Anonimizar aluno
 
 Origem: issue #120, `docs/especificacao/03-auditoria-e-lgpd.md` (RF-LGP-04, RN-LGP-05, RN-LGP-06, "Pronto quando"), `02-contas-e-acesso.md` (RN-ACE-21), `08-alunos-e-responsaveis.md` (RN-ALU-08, RF-ALU-05) e canvas `AlunoAnonimizar.dc.html` (histórico). Branch: `item/120-anonimizar-aluno`.
-Tempos: especificar 25 · construir 48 (2 rodadas) · verificar 22 (regressão 18) (1 rodada) + 32 (regressão 28) (rodada 2) · entregar 3
+Tempos: especificar 25 · construir 55 (3 rodadas) · verificar 22 (regressão 18) (1 rodada) + 32 (regressão 28) (rodada 2) · entregar 3
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -178,3 +178,6 @@ Verificado na rodada 2 (estado `1b7fb60b40c66a0778b4876d76445643254a5916`): `mvn
 Decisões: a janela abre dentro da ficha com estado local (sem rota nova). Cadastros duplicados por nome e nascimento não casam com `anonimizado-<id>` (aceito). Consultas antigas que lessem nome, CPF ou e-mail passam a ver o valor sem identificação (aceito, risco registrado na especificação).
 
 Limitações: nenhuma conhecida.
+
+### Correção da entrega
+- CI (job backend) reprovou `StudentRecordTeacherIT.allowedFields`: o campo novo `anonymizedAt` de `RecordView` não estava classificado (R17). Causa: `produto` (teste do item vizinho não atualizado). Decisão do agente: `anonymizedAt` é campo do Professor (a ficha anonimizada precisa mostrar o estado; sai nulo, e some do JSON, em aluno não anonimizado, e não expõe dado pessoal). — arquivos: `backend/src/test/java/br/com/ctcore/student/StudentRecordTeacherIT.java` — prova: `mvnw verify -Dit.test=StudentRecordTeacherIT -Djacoco.skip=true` → 3 testes, 0 falhas.
