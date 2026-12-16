@@ -43,3 +43,44 @@ describe("Início da plataforma x OpenAPI (RF-PNL-01)", () => {
     expect((await send("GET", "/platform/overview")).status).toBe(403);
   });
 });
+
+// RF-PNL-02: GET /platform/organizations na forma do contrato, com os mesmos filtros e contagens do servidor.
+describe("Lista de organizações da plataforma x OpenAPI (RF-PNL-02)", () => {
+  const list = openapi.components.schemas.PlatformOrganizationList.allOf[1];
+  const row = openapi.components.schemas.PlatformOrganizationRow;
+
+  it("o contrato declara a rota com 200, 400, 401 e 403", () => {
+    expect(Object.keys(openapi.paths["/platform/organizations"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
+  });
+
+  it("a equipe lê a página com as linhas e as contagens nos campos do contrato", async () => {
+    await loginStaff();
+    const response = await send("GET", "/platform/organizations");
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(keys(body)).toEqual(["counts", "items", "page", "size", "total"]);
+    expect(keys(body.counts)).toEqual([...list.properties.counts.required].sort());
+    for (const item of body.items) expect(keys(item)).toEqual([...row.required].sort());
+    expect(body.counts).toEqual({ all: 8, overdue: 2, courtesy: 1, noAccess: 1, incomplete: 2, atRisk: 4 });
+  });
+
+  it("filtra por um filtro rápido, busca sem caixa nem acento e ordena pelos campos declarados; as contagens não mudam com o filtro", async () => {
+    await loginStaff();
+    const overdue = await (await send("GET", "/platform/organizations?filter=OVERDUE")).json();
+    expect(overdue.items.map((i: { name: string }) => i.name)).toEqual(["Academia Dragão", "Judô Tradição"]);
+    expect(overdue.counts.all).toBe(8);
+    const search = await (await send("GET", "/platform/organizations?q=ACAO")).json();
+    expect(search.items.map((i: { name: string }) => i.name)).toEqual(["Ação Marcial Sul"]);
+    const desc = await (await send("GET", "/platform/organizations?sort=invoiceCents,desc")).json();
+    expect(desc.items[0].name).toBe("Team Rocha");
+    expect(desc.items.at(-1).invoiceCents).toBeNull();
+  });
+
+  it("recusa ordem e filtro fora da lista com 400 e quem tem vínculo com 403", async () => {
+    await loginStaff();
+    expect((await send("GET", "/platform/organizations?sort=password,asc")).status).toBe(400);
+    expect((await send("GET", "/platform/organizations?filter=OUTRO")).status).toBe(400);
+    await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
+    expect((await send("GET", "/platform/organizations")).status).toBe(403);
+  });
+});

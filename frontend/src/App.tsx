@@ -70,6 +70,7 @@ import { RequireArea } from "@/features/auth/RequireArea";
 import { NotFoundPage } from "@/features/auth/NotFoundPage";
 import { RoleShell } from "@/features/auth/RoleShell";
 import { PlatformHomePage } from "@/features/platform/PlatformHomePage";
+import { PlatformOrganizationsPage } from "@/features/platform/PlatformOrganizationsPage";
 import { useSession } from "@/features/auth/SessionProvider";
 import { routeById, routes, type AppRoute } from "@/routes";
 
@@ -93,9 +94,9 @@ function Home() {
 const P = (id: string) => routeById(id).path;
 
 // RF-PNL-01: o painel é só da equipe da plataforma; quem tem vínculo vê "página não encontrada" na moldura dele (R7). A equipe que abre endereço desconhecido volta ao painel.
-function PlatformRoute() {
+function PlatformRoute({ children }: { children: ReactNode }) {
   const { state } = useSession();
-  return state.status === "ready" && state.session.platform ? <PlatformHomePage /> : <NotFoundPage />;
+  return state.status === "ready" && state.session.platform ? children : <NotFoundPage />;
 }
 function Unknown() {
   const { state } = useSession();
@@ -210,7 +211,8 @@ export function App() {
             <Route path={P("noAccess")} element={<AreaUnavailablePage />} />
             {managementRoutes()}
             <Route path={P("home")} element={<Home />} />
-            <Route path={P("platformHome")} element={<PlatformRoute />} />
+            <Route path={P("platformHome")} element={<PlatformRoute><PlatformHomePage /></PlatformRoute>} />
+            <Route path={P("platformOrganizations")} element={<PlatformRoute><PlatformOrganizationsPage /></PlatformRoute>} />
             <Route path={P("account")} element={<AccountPage />} />
             <Route path={P("portalRequests")} element={portal("portalRequests", <PortalOwnRequestsPage />)} />
             <Route path={P("portalCard")} element={portal("portalCard", <PortalCardPage />)} />

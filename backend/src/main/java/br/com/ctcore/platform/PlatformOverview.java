@@ -11,7 +11,6 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -50,7 +49,7 @@ public class PlatformOverview {
 
     /** 403 for whoever is not active platform staff. */
     public View read(AccountPrincipal who) {
-        if (who == null || staff.role(who.accountId()).isEmpty()) throw new AccessDeniedException("Permission denied");
+        staff.require(who);
         ZonedDateTime now = clock.instant().atZone(ZONE);
         LocalDate month = now.toLocalDate().withDayOfMonth(1);
         LocalDate prev = month.minusMonths(1);

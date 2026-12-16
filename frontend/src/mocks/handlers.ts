@@ -4,7 +4,7 @@ import { isValidCpf, isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits 
 import { STATES } from "@/components/fields/states";
 import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { className } from "@/features/classes/classText";
-import { platformOverview } from "./platform";
+import { platformOrganizationList, platformOverview } from "./platform";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
@@ -3073,6 +3073,16 @@ export const routes: Route[] = [
     method: "get",
     path: "/platform/overview",
     resolver: () => (loggedIn && (current as { platform?: unknown }).platform ? HttpResponse.json(platformOverview) : error(403, "FORBIDDEN", "Sem permissão.")),
+  },
+  // RF-PNL-02: lista de organizações da plataforma; só a equipe lê, os demais recebem 403.
+  {
+    method: "get",
+    path: "/platform/organizations",
+    resolver: ({ request }) => {
+      if (!loggedIn || !(current as { platform?: unknown }).platform) return error(403, "FORBIDDEN", "Sem permissão.");
+      const { status, body } = platformOrganizationList(new URL(request.url).searchParams);
+      return HttpResponse.json(body, { status });
+    },
   },
   // Perfil da própria conta (RF-ACE-04): só com vínculo de gestão ativo.
   {

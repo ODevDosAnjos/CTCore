@@ -66,6 +66,8 @@ export const routes: AppRoute[] = [
   { id: "noAccess", path: "/sem-acesso", area: "both" },
   // RF-PNL-01: painel da plataforma; só a equipe (sessão sem vínculo, com `platform`), na moldura própria (PlatformShell).
   { id: "platformHome", path: "/plataforma", area: "platform" },
+  // RF-PNL-02: lista de organizações do painel.
+  { id: "platformOrganizations", path: "/plataforma/organizacoes", area: "platform" },
 
   m("students", "/alunos", "STUDENT_MANAGE", "people", "Users"),
   // RNF-59 (issue 788): a ficha é tela irmã da lista, com trilha; o nome do aluno entra pela tela (useScreenTrail).
