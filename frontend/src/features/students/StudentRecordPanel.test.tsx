@@ -260,7 +260,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).queryByText("Próximo Vencimento")).toBeNull();
   });
 
-  it("893 CA2, CA8: só Editar dados fica visível; o ⋯ traz Nova cobrança avulsa, Adicionar modalidade e Baixar dados do aluno; não há WhatsApp no cartão Contato", async () => {
+  it("893 CA2, CA8 · RF-ALU-05: só Editar dados fica visível; o ⋯ traz Nova cobrança avulsa, Adicionar modalidade e Baixar dados do aluno; não há WhatsApp no cartão Contato", async () => {
     const user = userEvent.setup();
     setup("/alunos/s1");
     const page = await ficha();
@@ -348,7 +348,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(page).queryByText(/Última alteração|Ainda sem alterações/)).toBeNull();
   });
 
-  it("893 CA3: na visão do Professor não há ação visível nem ⋯", async () => {
+  it("893 CA3 · RF-ALU-05: na visão do Professor não há ação visível nem ⋯", async () => {
     setup("/alunos/s1", { role: "TEACHER", direct: true });
     const page = await ficha();
     await within(page).findByText("Marta Souza");
