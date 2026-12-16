@@ -22,13 +22,19 @@ public enum SubscriptionSituation {
      */
     public record Facts(boolean activated, LocalDate cycleEnd, LocalDate courtesyUntil, boolean cancelRequested, LocalDate canceledOn, LocalDate oldestOpenDue) {}
 
-    public static SubscriptionSituation of(LocalDate today, Facts f) {
+    /** Dia em que a assinatura vira Cancelada (pedido, reembolso ou dívida), ou nulo. */
+    public static LocalDate canceledOn(Facts f) {
         LocalDate canceled = f.canceledOn();
         if (f.cancelRequested() && (canceled == null || f.cycleEnd().isBefore(canceled))) canceled = f.cycleEnd();
         if (f.oldestOpenDue() != null) {
             LocalDate byDebt = f.oldestOpenDue().plusDays(121);
             if (canceled == null || byDebt.isBefore(canceled)) canceled = byDebt;
         }
+        return canceled;
+    }
+
+    public static SubscriptionSituation of(LocalDate today, Facts f) {
+        LocalDate canceled = canceledOn(f);
         if (canceled != null && !today.isBefore(canceled)) {
             return today.isBefore(canceled.plusDays(EXPORT_DAYS)) ? CANCELED : CLOSED;
         }

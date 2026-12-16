@@ -3686,7 +3686,7 @@ export const routes: Route[] = [
       return HttpResponse.json({
         status: subscriptionStatus, notice: subscriptionNotice(), cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, seatList: subscriptionSeats, exportDays: 30, billing: subscriptionBilling, card: subscriptionCard,
         nextInvoice: { baseCents: 15000, seats: 3, seatUnitCents: 5000, seatsCents: 15000, discountCents: 0, totalCents: 30000, dueDate: "2027-01-11" },
-        courtesyUntil: null, exportUntil: subscriptionStatus === "CANCEL_SCHEDULED" ? "2027-01-31" : null,
+        courtesyUntil: null, exportUntil: subscriptionStatus === "CANCEL_SCHEDULED" || subscriptionStatus === "CANCELED" ? "2027-01-31" : null,
       });
     },
   },
@@ -3697,7 +3697,7 @@ export const routes: Route[] = [
     resolver: () => subscriptionAccess(true) ?? HttpResponse.json(subscriptionInvoices),
   },
   {
-    // RF-ASS-03 (RN-ASS-06): paga a fatura em aberto; exige Idempotency-Key. Pix e boleto ficam pendentes; o cartão com final 0002 é recusado.
+    // RF-ASS-02 (RN-ASS-06): paga a fatura em aberto; exige Idempotency-Key. Pix e boleto ficam pendentes; o cartão com final 0002 é recusado.
     method: "post",
     path: "/subscription/invoices/{id}/payments",
     resolver: async ({ request, params }) => {
@@ -3753,7 +3753,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-ASS-04 (RN-ASS-10): cancela com a reautenticação e a palavra CANCELAR; vale até o fim do ciclo, com 30 dias para exportar.
+    // RF-ASS-03 (RN-ASS-10): cancela com a reautenticação e a palavra CANCELAR; vale até o fim do ciclo, com 30 dias para exportar.
     method: "post",
     path: "/subscription/cancel",
     resolver: async ({ request }) => {

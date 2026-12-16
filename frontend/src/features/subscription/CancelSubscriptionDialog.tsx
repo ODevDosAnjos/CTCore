@@ -13,7 +13,7 @@ import { addDays } from "./useSubscription";
 
 type Errors = { word?: string; password?: string; code?: string; form?: string };
 
-// RF-ASS-04 (RN-ASS-10, RN-ACE-21): o cancelamento vale ao fim do ciclo pago; confirma com a palavra CANCELAR e a senha (mais o código, com as duas etapas).
+// RF-ASS-03 (RN-ASS-10, RN-ACE-21): o cancelamento vale ao fim do ciclo pago; confirma com a palavra CANCELAR e a senha (mais o código, com as duas etapas).
 // A senha vira o token de uso único em /auth/reauth e ele vai em X-Reauth-Token no cancelamento.
 export function CancelSubscriptionDialog({ accessUntil, exportDays, onClose }: { accessUntil: string; exportDays: number; onClose: () => void }) {
   const { t } = useTranslation();
