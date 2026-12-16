@@ -2,6 +2,7 @@ package br.com.ctcore.subscription;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -21,6 +22,17 @@ public class SeatPeaks {
 
     public int current(UUID org) {
         return jdbc.sql("select count(*) from admin_seat where organization_id = :o").param("o", org).query(Integer.class).single();
+    }
+
+    /** Uma vaga: o Administrador ativo numa unidade; sem nome, aparece o e-mail. */
+    public record Seat(UUID unitId, String unitName, String adminName) {}
+
+    /** RF-ASS-01: as vagas de hoje, uma linha por (unidade, Administrador), por unidade e nome. */
+    public List<Seat> list(UUID org) {
+        return jdbc.sql("select u.id, u.name, coalesce(nullif(btrim(a.name), ''), a.email) as who from admin_seat s "
+                + "join unit u on u.id = s.unit_id and u.organization_id = s.organization_id join account a on a.id = s.account_id "
+                + "where s.organization_id = :o order by u.name, who, u.id").param("o", org)
+                .query((rs, n) -> new Seat(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3))).list();
     }
 
     /** O maior total ativo em qualquer momento de [start, end): o total que já valia no início e cada mudança dentro do ciclo. */

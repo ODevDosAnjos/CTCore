@@ -37,8 +37,6 @@ const rules: OrganizationView["rules"] = {
 const BIA = { at: "2026-05-20T15:30:00Z", by: "Bia" };
 const org: OrganizationView = {
   name: "Academia Alfa",
-  holderDocument: "11222333000181",
-  holderName: "Leão Ltda.",
   logoUrl: null,
   website: "https://alfa.example",
   instagram: null,
@@ -169,8 +167,6 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
         version: "3",
         body: {
           name: "Academia Alfa",
-          holderName: "Leão Ltda.",
-          holderDocument: "11222333000181",
           website: "https://alfa.example",
           instagram: null,
           facebook: null,

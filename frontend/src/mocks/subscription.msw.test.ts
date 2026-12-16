@@ -16,6 +16,10 @@ const ADMIN_LINK = "00000000-0000-0000-0000-000000000011"; // varios@exemplo.com
 describe("assinatura x OpenAPI (issue 127, RN-ASS-06, 09, 10)", () => {
   it("o contrato declara as quatro rotas e os campos que o simulado devolve", () => {
     expect(Object.keys(openapi.paths["/subscription"])).toEqual(["get"]);
+    expect(Object.keys(openapi.paths["/subscription/card"])).toEqual(["put"]);
+    expect(Object.keys(openapi.paths["/subscription/billing"])).toEqual(["put"]);
+    expect(Object.keys(openapi.paths["/subscription/card"].put.responses)).toEqual(expect.arrayContaining(["200", "400", "403", "404", "503"]));
+    expect(Object.keys(openapi.paths["/subscription/billing"].put.responses)).toEqual(expect.arrayContaining(["200", "400", "403", "404"]));
     expect(Object.keys(openapi.paths["/subscription/invoices"])).toEqual(["get"]);
     expect(Object.keys(openapi.paths["/subscription/invoices/{id}/payments"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "403", "404", "409", "503"]));
     expect(Object.keys(openapi.paths["/subscription/cancel"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "403", "409"]));
@@ -25,7 +29,11 @@ describe("assinatura x OpenAPI (issue 127, RN-ASS-06, 09, 10)", () => {
     await login("ana@exemplo.com");
     const subscription = await (await send("GET", "/subscription")).json();
     expect(Object.keys(subscription).sort()).toEqual(Object.keys(openapi.components.schemas.Subscription.properties).sort());
-    expect(subscription).toMatchObject({ status: "ACTIVE", notice: null, seatsNow: 2, seatsPeak: 3 });
+    expect(subscription).toMatchObject({ status: "ACTIVE", notice: null, seatsNow: 2, seatsPeak: 3, exportDays: 30, card: { saved: false, renewAutomatically: false } });
+    expect(subscription.seatList).toHaveLength(subscription.seatsNow);
+    expect(Object.keys(subscription.seatList[0]).sort()).toEqual([...openapi.components.schemas.SubscriptionSeat.required].sort());
+    expect(Object.keys(subscription.billing).sort()).toEqual([...openapi.components.schemas.SubscriptionBilling.required].sort());
+    expect(Object.keys(subscription.card).sort()).toEqual([...openapi.components.schemas.SubscriptionCard.required].sort());
     expect(Object.keys(subscription.nextInvoice).sort()).toEqual([...openapi.components.schemas.SubscriptionForecast.required].sort());
     const invoices = await (await send("GET", "/subscription/invoices")).json();
     expect(invoices).toHaveLength(2);
@@ -52,6 +60,23 @@ describe("assinatura x OpenAPI (issue 127, RN-ASS-06, 09, 10)", () => {
     expect(await (await pay({ method: "CREDIT_CARD", cardToken: "sim-card-4242-x", renewAutomatically: true })).json()).toEqual({ status: "PAID", pixCode: null });
     expect(await (await pay({ method: "PIX" }, "k2")).json()).toEqual({ status: "PAID", pixCode: null });
     expect((await send("POST", "/subscription/invoices/00000000-0000-0000-0000-00000000ffff/payments", { method: "PIX" }, { "Idempotency-Key": "k" })).status).toBe(404);
+  });
+
+  it("troca o cartão (token obrigatório) e grava os dados de cobrança com validação; o Administrador recebe 403 nas duas", async () => {
+    await login("ana@exemplo.com");
+    expect((await send("PUT", "/subscription/card", { cardToken: " " })).status).toBe(400);
+    expect(await (await send("PUT", "/subscription/card", { cardToken: "sim-card-4242-x" })).json()).toEqual({ saved: true, renewAutomatically: true });
+    expect((await (await send("GET", "/subscription")).json()).card).toEqual({ saved: true, renewAutomatically: true });
+    for (const [body, field] of [[{ holderDocument: "123" }, "holderDocument"], [{ billingEmail: "sem-arroba" }, "billingEmail"], [{ holderName: "x".repeat(161) }, "holderName"]] as const) {
+      const res = await send("PUT", "/subscription/billing", body);
+      expect(res.status).toBe(400);
+      expect((await res.json()).fields.map((f: { field: string }) => f.field)).toContain(field);
+    }
+    expect(await (await send("PUT", "/subscription/billing", { holderName: " Dojo ", holderDocument: "11.222.333/0001-81", billingEmail: "a@exemplo.com" })).json()).toEqual({ holderName: "Dojo", holderDocument: "11222333000181", billingEmail: "a@exemplo.com" });
+    expect(await (await send("PUT", "/subscription/billing", {})).json()).toEqual({ holderName: null, holderDocument: null, billingEmail: null });
+    await login("varios@exemplo.com", ADMIN_LINK);
+    expect((await send("PUT", "/subscription/card", { cardToken: "x" })).status).toBe(403);
+    expect((await send("PUT", "/subscription/billing", {})).status).toBe(403);
   });
 
   it("cancela com o token e a palavra, uma vez só, e devolve as datas", async () => {

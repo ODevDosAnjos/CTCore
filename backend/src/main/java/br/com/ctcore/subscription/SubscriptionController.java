@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,14 +22,20 @@ class SubscriptionController {
 
     record CancelRequest(String confirmation) {}
 
+    record CardRequest(String cardToken) {}
+
+    record BillingRequest(String holderName, String holderDocument, String billingEmail) {}
+
     private final Subscriptions subscriptions;
     private final InvoicePayments payments;
     private final Cancellation cancellation;
+    private final SubscriptionSettings settings;
 
-    SubscriptionController(Subscriptions subscriptions, InvoicePayments payments, Cancellation cancellation) {
+    SubscriptionController(Subscriptions subscriptions, InvoicePayments payments, Cancellation cancellation, SubscriptionSettings settings) {
         this.subscriptions = subscriptions;
         this.payments = payments;
         this.cancellation = cancellation;
+        this.settings = settings;
     }
 
     @GetMapping
@@ -45,6 +52,16 @@ class SubscriptionController {
     InvoicePayments.Result pay(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody PayRequest body,
             @RequestHeader(value = "Idempotency-Key", required = false) String key, HttpServletRequest request) {
         return payments.pay(who, id, body.method(), body.cardToken(), body.renewAutomatically(), key, request.getRemoteAddr());
+    }
+
+    @PutMapping("/card")
+    Subscriptions.Card card(@AuthenticationPrincipal AccountPrincipal who, @RequestBody CardRequest body, HttpServletRequest request) {
+        return settings.changeCard(who, body.cardToken(), request.getRemoteAddr());
+    }
+
+    @PutMapping("/billing")
+    Subscriptions.Billing billing(@AuthenticationPrincipal AccountPrincipal who, @RequestBody BillingRequest body, HttpServletRequest request) {
+        return settings.changeBilling(who, body.holderName(), body.holderDocument(), body.billingEmail(), request.getRemoteAddr());
     }
 
     @PostMapping("/cancel")

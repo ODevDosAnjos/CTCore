@@ -42,12 +42,13 @@ describe("buildMenu", () => {
     const administrators = it_("administrators", "/administradores");
     const finance = grp("finance", [it_("collections", "/cobrancas"), it_("overdue", "/cobrancas/atrasados"), it_("dailyReceipts", "/cobrancas/recebimentos"), it_("plans", "/planos"), it_("benefits", "/beneficios")]);
     const dataSecurity = it_("dataSecurity", "/configuracoes/dados-e-seguranca");
+    const subscription = it_("subscription", "/configuracoes/assinatura");
     const org = it_("organizationSettings", "/configuracoes/organizacao");
     const units = it_("units", "/configuracoes/unidades");
     const overview = it_("settingsOverview", "/configuracoes/visao-geral");
     const rest = [home, people, operation, finance];
     const coordinatorRest = [home, grp("people", [...people.items, administrators]), operation, finance];
-    expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [overview, org, units, dataSecurity])]);
+    expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [overview, org, units, subscription, dataSecurity])]);
     expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [overview, org, units])]);
   });
 
@@ -58,12 +59,12 @@ describe("buildMenu", () => {
     expect(pt.menu.items.noClassDays).toBe("Feriados e Recessos");
   });
 
-  it("T1: item sem tela (Assinatura) não entra e nenhum item traz disabled; grupo traz o ícone", () => {
+  it("T1: item sem tela não entra, Assinatura entra para o Coordenador (issue 128), nenhum item traz disabled; grupo traz o ícone", () => {
     const p = { ...mockPermissions("COORDINATOR"), AUDIT: "NONE" as const, REQUIRE_ADMIN_TWO_FACTOR: "NONE" as const };
     const menu = buildMenu(p, t);
     const settings = menu.find((g) => g.id === "settings")!;
     expect(settings.items.map((i) => i.id)).not.toContain("dataSecurity");
-    expect(settings.items.map((i) => i.id)).not.toContain("subscription");
+    expect(settings.items.map((i) => i.id)).toContain("subscription");
     expect(menu.flatMap((g) => g.items).some((i) => "disabled" in i)).toBe(false);
     expect(menu.map((g) => g.id)).not.toContain("reports");
     // quem só tem AUDIT (sem tela) não vê Dados e segurança

@@ -29,10 +29,9 @@ import org.springframework.stereotype.Service;
 public class OrganizationProfile {
     private static final Logger LOG = LoggerFactory.getLogger(OrganizationProfile.class);
     static final int MAX_NAME = 120;
-    static final int MAX_HOLDER_NAME = 160; // RN-MAT-21: o mesmo limite do check da V64
 
     /** Resposta de GET e das escritas; {@code logoUrl} é a URL temporária assinada, nunca o caminho no armazenamento. */
-    public record OrganizationView(String name, String holderDocument, String holderName, String logoUrl, String website, String instagram,
+    public record OrganizationView(String name, String logoUrl, String website, String instagram,
             String facebook, String youtube, int version, LastChange lastChange, OrganizationRules rules, Coordinator coordinator) {}
 
     /** #627 (D1): site e redes sociais; cada um opcional, validado por {@link WebLink}; vazio, nulo ou omitido limpa. */
@@ -86,15 +85,13 @@ public class OrganizationProfile {
         });
     }
 
-    public OrganizationView update(AccountPrincipal who, String ifMatch, String name, String holderDocument, String holderName,
+    public OrganizationView update(AccountPrincipal who, String ifMatch, String name,
             Links linksRequest, OrganizationRules.Request rulesRequest, String ip) {
         requireWrite(who);
         int expectedVersion = IfMatch.version(ifMatch);
         String newName = name == null ? "" : name.trim();
         if (newName.isEmpty()) throw new ApiValidationException("name", "obrigatório");
         if (newName.length() > MAX_NAME) throw new ApiValidationException("name", "no máximo 120 caracteres");
-        String newHolder = field("holderDocument", () -> HolderDocument.normalize(holderDocument));
-        String newHolderName = NewUnit.limited("holderName", holderName, MAX_HOLDER_NAME);
         Links newLinks = (linksRequest == null ? Links.NONE : linksRequest).validated();
         OrganizationRules newRules = rulesRequest == null ? null : OrganizationRules.validate(rulesRequest);
         Loaded after = transactions.execute(() -> {
@@ -103,12 +100,12 @@ public class OrganizationProfile {
             OrganizationRules oldRules = rules(who.organizationId());
             OrganizationRules nextRules = newRules == null ? oldRules : newRules;
             boolean rulesChanged = !nextRules.equals(oldRules);
-            Row next = new Row(newName, newHolder, newHolderName, before.logo(), newLinks, before.version());
+            Row next = new Row(newName, before.holder(), before.holderName(), before.logo(), newLinks, before.version());
             if (!next.equals(before) || rulesChanged) {
-                next = new Row(newName, newHolder, newHolderName, before.logo(), newLinks, before.version() + 1);
-                jdbc.sql("update organization set name = :name, holder_document = :holder, holder_name = :holderName, website = :website, "
+                next = new Row(newName, before.holder(), before.holderName(), before.logo(), newLinks, before.version() + 1);
+                jdbc.sql("update organization set name = :name, website = :website, "
                         + "instagram = :instagram, facebook = :facebook, youtube = :youtube, version = version + 1 where id = :id")
-                        .param("name", newName).param("holder", newHolder).param("holderName", newHolderName)
+                        .param("name", newName)
                         .param("website", newLinks.website()).param("instagram", newLinks.instagram())
                         .param("facebook", newLinks.facebook()).param("youtube", newLinks.youtube())
                         .param("id", who.organizationId()).update();
@@ -216,7 +213,7 @@ public class OrganizationProfile {
     private OrganizationView view(Loaded loaded) {
         Row row = loaded.row();
         Links l = row.links();
-        return new OrganizationView(row.name(), row.holder(), row.holderName(), logoUrl(row), l.website(), l.instagram(), l.facebook(), l.youtube(),
+        return new OrganizationView(row.name(), logoUrl(row), l.website(), l.instagram(), l.facebook(), l.youtube(),
                 row.version(), loaded.last(), loaded.rules(), coordinator(loaded.coordinator()));
     }
 

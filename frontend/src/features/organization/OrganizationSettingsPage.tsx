@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EditConflictDialog, type Difference } from "@/components/EditConflictDialog";
-import { formatCpfCnpj, isValidCpfOrCnpj, onlyDigits } from "@/components/fields/masks";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
@@ -21,11 +20,10 @@ import { RulesTab } from "./RulesTab";
 import { badLinks, LINK_KEYS, SocialLinksCard, type Links } from "./SocialLinksCard";
 import type { OrganizationView } from "./useOrganization";
 
-const holderText = (view: OrganizationView) => (view.holderDocument ? formatCpfCnpj(view.holderDocument) : "");
 const linksOf = (view: OrganizationView): Links => Object.fromEntries(LINK_KEYS.map((key) => [key, view[key] ?? ""])) as Links;
 const sameLinks = (a: Links, b: Links) => LINK_KEYS.every((key) => a[key].trim() === b[key].trim());
 
-// Nome, titular e redes salvam juntos pelo rodapé; a logo envia e remove na hora. As regras têm a aba própria (issue 798) e vão no PATCH como estão.
+// Nome e redes salvam juntos pelo rodapé; a logo envia e remove na hora. As regras têm a aba própria (issue 798) e vão no PATCH como estão.
 function OrganizationForm({ view, api, canEdit, onTransferred }: { view: OrganizationView; api: Api; canEdit: boolean; onTransferred: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -34,25 +32,16 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
   const nameInput = useRef<HTMLInputElement>(null);
   const conflict = useEditConflict(api.fetchCurrent);
   const [name, setName] = useState(view.name);
-  const [holderName, setHolderName] = useState(view.holderName ?? "");
-  const [holder, setHolder] = useState(holderText(view));
-  const [holderTouched, setHolderTouched] = useState(false);
   const [links, setLinks] = useState<Links>(linksOf(view));
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const nameError = name.trim() === "" ? t("organization.nameRequired") : name.trim().length > 120 ? t("organization.nameTooLong") : undefined;
-  const holderBad = holder !== "" && !isValidCpfOrCnpj(holder);
-  const blocked = !!nameError || holderBad || badLinks(links).length > 0 || busy;
-  const dirty =
-    name.trim() !== view.name || holderName.trim() !== (view.holderName ?? "") || onlyDigits(holder) !== (view.holderDocument ?? "") || !sameLinks(links, linksOf(view));
-  const holderShown = errors.holderDocument ?? (holderTouched && holderBad ? t("organization.holderInvalid") : undefined);
+  const blocked = !!nameError || badLinks(links).length > 0 || busy;
+  const dirty = name.trim() !== view.name || !sameLinks(links, linksOf(view));
 
   function discard() {
     setName(view.name);
-    setHolderName(view.holderName ?? "");
-    setHolder(holderText(view));
-    setHolderTouched(false);
     setLinks(linksOf(view));
     setErrors({});
   }
@@ -65,8 +54,6 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
       await save(
         {
           name: name.trim(),
-          holderName: holderName.trim() || null,
-          holderDocument: holder === "" ? null : onlyDigits(holder),
           rules: view.rules,
           ...(Object.fromEntries(LINK_KEYS.map((key) => [key, links[key].trim() || null])) as Record<keyof Links, string | null>),
         },
@@ -91,8 +78,6 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
   function differences(current: OrganizationView): Difference[] {
     const fields: [string, string, string, (v: string) => string][] = [
       [t("organization.name"), name.trim(), current.name, (v) => v],
-      [t("organization.holder"), holderName.trim(), current.holderName ?? "", (v) => v],
-      [t("organization.holderDocument"), onlyDigits(holder), current.holderDocument ?? "", formatCpfCnpj],
       ...LINK_KEYS.map((key): [string, string, string, (v: string) => string] => [t(`organization.social.${key}`), links[key].trim(), current[key] ?? "", (v) => v]),
     ];
     return fields
@@ -105,9 +90,6 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
   }
   function reload(current: OrganizationView) {
     setName(current.name);
-    setHolderName(current.holderName ?? "");
-    setHolder(holderText(current));
-    setHolderTouched(false);
     setLinks(linksOf(current));
     setErrors({});
     adopt(current);
@@ -129,13 +111,6 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
         name={name}
         onName={setName}
         nameError={canEdit ? (errors.name ?? nameError) : undefined}
-        holderName={holderName}
-        onHolderName={setHolderName}
-        holderNameError={errors.holderName}
-        holder={holder}
-        onHolder={(v) => setHolder(formatCpfCnpj(v))}
-        onHolderBlur={() => setHolderTouched(true)}
-        holderError={holderShown}
         nameRef={nameInput}
         uploadLogo={api.uploadLogo}
         removeLogo={api.removeLogo}

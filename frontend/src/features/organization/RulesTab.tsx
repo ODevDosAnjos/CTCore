@@ -54,8 +54,6 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
       await save(
         {
           name: view.name,
-          holderName: view.holderName ?? null,
-          holderDocument: view.holderDocument ?? null,
           ...(Object.fromEntries(LINK_KEYS.map((key) => [key, view[key] ?? null])) as Record<(typeof LINK_KEYS)[number], string | null>),
           rules: toRules(rules),
         },

@@ -157,6 +157,9 @@ export const casos: Caso[] = [
   { nome: "comunicados-limite", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "limite" },
   { nome: "comunicados-celular", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "curta" },
   { nome: "comunicados-novo-celular", rota: "/operacao/comunicados/novo?classId=00000000-0000-0000-0000-000000000c93&type=GENERAL", perfil: ana, comunicadosCanvas: "novo-celular" },
+  { nome: "configuracoes-assinatura", rota: "/configuracoes/assinatura", perfil: ana }, // issue 128: Resumo
+  { nome: "configuracoes-assinatura-faturas", rota: "/configuracoes/assinatura?aba=faturas", perfil: ana },
+  { nome: "configuracoes-assinatura-pagamento", rota: "/configuracoes/assinatura?aba=pagamento", perfil: ana },
   { nome: "configuracoes-organizacao", rota: "/configuracoes/organizacao", perfil: ana, organizacaoCanvas: true },
   { nome: "configuracoes-organizacao-regras", rota: "/configuracoes/organizacao?aba=regras", perfil: ana, organizacaoCanvas: true }, // issue 798: aba Regras agrupada por tema
   { nome: "configuracoes-faixas-aviso", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }, { preencher: ["Nome da faixa", "Master"] }, { preencher: ["Idade mínima", "50"] }, { clicar: "Salvar" }] }, // #778: o aviso de sucesso aberto depois de salvar uma faixa etária (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
