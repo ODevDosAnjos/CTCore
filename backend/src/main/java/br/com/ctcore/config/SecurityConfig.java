@@ -43,8 +43,10 @@ public class SecurityConfig {
                         // RN-PAG-10: aviso do provedor, sem sessão; qualquer método chega ao controller, que só aceita POST (405 nos outros).
                         .requestMatchers("/api/v1/webhooks/payments").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/login/two-factor", "/api/v1/auth/password-reset",
-                                "/api/v1/auth/password-reset/*", "/api/v1/auth/invitations/*/accept").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/invitations/*", "/api/v1/public/receipts/*", "/api/v1/public/receipts/*/pdf").permitAll()
+                                "/api/v1/auth/password-reset/*", "/api/v1/auth/invitations/*/accept",
+                                "/api/v1/public/signup", "/api/v1/public/signup/coupon-check").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/invitations/*", "/api/v1/public/receipts/*", "/api/v1/public/receipts/*/pdf",
+                                "/api/v1/public/signup/options").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors))
                 // D7: toda resposta garante o cookie XSRF-TOKEN; o SPA o lê e devolve em X-XSRF-TOKEN.

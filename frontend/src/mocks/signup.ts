@@ -1,0 +1,75 @@
+import { HttpResponse } from "msw";
+import { isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits } from "@/components/fields/masks";
+import { isStrongPassword } from "@/features/auth/PasswordRules";
+import type { Route } from "./handlers";
+
+// RF-CAD-01: cadastro público da organização. Cenários pelo valor digitado:
+// cupons BEMVINDO10 (válido), FIXO (válido, valor fixo), INATIVO, VENCIDO, ESGOTADO, USADO (ALREADY_USED); outro código é NOT_FOUND.
+// CNPJ 11.222.333/0001-81 já tem cadastro (409 até confirmDuplicate); e-mail limite@exemplo.test dá 429; erro@exemplo.test dá 500; senha Senha1234 é vazada.
+export const SIGNUP_MODALITIES = [
+  { id: "00000000-0000-0000-0000-0000000005a1", name: "Boxe" },
+  { id: "00000000-0000-0000-0000-0000000005a2", name: "Jiu-Jitsu" },
+  { id: "00000000-0000-0000-0000-0000000005a3", name: "Muay Thai" },
+];
+export const SIGNUP_SOURCES = ["INDICATION", "INSTAGRAM", "GOOGLE", "EVENT", "OTHER"];
+export const DUPLICATE_DOCUMENT = "11222333000181";
+
+const error = (status: number, code: string, fields: { field: string; message: string }[] = []) =>
+  HttpResponse.json({ code, message: "m", changed: false, fields, traceId: "mock" }, { status });
+
+const COUPONS: Record<string, { kind: "PERCENT" | "FIXED"; value: number; cyclesTotal: number | null } | "INACTIVE" | "EXPIRED" | "EXHAUSTED" | "ALREADY_USED"> = {
+  BEMVINDO10: { kind: "PERCENT", value: 10, cyclesTotal: 3 },
+  FIXO: { kind: "FIXED", value: 5000, cyclesTotal: 1 },
+  INATIVO: "INACTIVE",
+  VENCIDO: "EXPIRED",
+  ESGOTADO: "EXHAUSTED",
+  USADO: "ALREADY_USED",
+};
+
+export function couponVerdict(code: string) {
+  const found = COUPONS[code.trim().toUpperCase()];
+  if (!found) return { valid: false, reason: "NOT_FOUND" };
+  return typeof found === "string" ? { valid: false, reason: found } : { valid: true, ...found };
+}
+
+type Body = Record<string, unknown> & { couponCode?: string; confirmDuplicate?: boolean };
+
+export const signupRoutes: Route[] = [
+  { method: "get", path: "/public/signup/options", resolver: () => HttpResponse.json({ modalities: SIGNUP_MODALITIES, sources: SIGNUP_SOURCES }) },
+  {
+    method: "post",
+    path: "/public/signup/coupon-check",
+    resolver: async ({ request }) => {
+      const { code } = (await request.json()) as { code?: string };
+      if (!code?.trim()) return error(400, "VALIDATION_ERROR", [{ field: "code", message: "obrigatório" }]);
+      return HttpResponse.json(couponVerdict(code));
+    },
+  },
+  {
+    method: "post",
+    path: "/public/signup",
+    resolver: async ({ request }) => {
+      const b = (await request.json().catch(() => null)) as Body | null;
+      if (!b) return error(400, "MALFORMED_REQUEST");
+      if (b.email === "limite@exemplo.test") return error(429, "TOO_MANY_REQUESTS");
+      if (b.email === "erro@exemplo.test") return error(500, "INTERNAL_ERROR");
+      if (b.email === "robo@exemplo.test") return error(400, "CHALLENGE_FAILED");
+      const fields: { field: string; message: string }[] = [];
+      const text = (k: string) => typeof b[k] === "string" && (b[k] as string).trim() !== "";
+      for (const k of ["academyName", "responsibleName", "city", "source", "uf"]) if (!text(k)) fields.push({ field: k, message: "obrigatório" });
+      if (!isValidCpfOrCnpj(String(b.document ?? ""))) fields.push({ field: "document", message: "CPF ou CNPJ inválido" });
+      if (!isValidPhone(String(b.phone ?? "")) || normalizePhone(String(b.phone ?? "")).length !== 11) fields.push({ field: "phone", message: "celular inválido" });
+      if (!Array.isArray(b.modalityIds) || b.modalityIds.length === 0) fields.push({ field: "modalityIds", message: "escolha ao menos uma modalidade" });
+      if (fields.length) return error(400, "VALIDATION_ERROR", fields);
+      const password = String(b.password ?? "");
+      if (!isStrongPassword(password)) return error(400, "PASSWORD_WEAK");
+      if (password === "Senha1234") return error(400, "PASSWORD_LEAKED");
+      if (onlyDigits(String(b.document)) === DUPLICATE_DOCUMENT && !b.confirmDuplicate) return error(409, "SIGNUP_DOCUMENT_EXISTS");
+      if (b.couponCode) {
+        const verdict = couponVerdict(b.couponCode);
+        if (!verdict.valid) return error(422, "COUPON_INVALID", [{ field: "couponCode", message: String(verdict.reason) }]);
+      }
+      return HttpResponse.json({ signupId: "00000000-0000-0000-0000-0000000005b1" }, { status: 201 });
+    },
+  },
+];

@@ -1874,6 +1874,51 @@ paths:
           description: O recibo.
           content: { application/json: { schema: { $ref: '#/components/schemas/PublicReceipt' } } }
         '404': { $ref: '#/components/responses/NotFound' }
+  /public/signup/options:
+    get:
+      summary: Opções do cadastro da organização (RF-CAD-01). Rota pública, sem sessão.
+      description: Modalidades do catálogo (id e nome) e a lista fechada de "como conheceu". Nenhum dado pessoal.
+      security: []
+      responses:
+        '200':
+          description: As opções.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SignupOptions' } } }
+  /public/signup/coupon-check:
+    post:
+      summary: Confere um cupom do cadastro (RN-CAD-08). Rota pública, sem sessão, com limite por IP.
+      description: |
+        Devolve só o veredito: `valid` com tipo, valor e ciclos, ou o motivo (`NOT_FOUND`, `INACTIVE`, `EXPIRED`, `EXHAUSTED`, `ALREADY_USED`). A conferência não diferencia
+        maiúsculas de minúsculas. `document` (opcional, no corpo, nunca na URL) só serve para `ALREADY_USED`. O uso do cupom não é contado aqui.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CouponCheckRequest' } } }
+      responses:
+        '200':
+          description: Veredito do cupom.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CouponCheckAnswer' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { description: "Limite de conferências por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/signup:
+    post:
+      summary: Cria o cadastro pendente da organização (RF-CAD-01, RN-CAD-01 a RN-CAD-03). Rota pública, sem sessão.
+      description: |
+        Etapa 1 do cadastro: guarda um cadastro pendente (não cria organização nem vínculo; isso é do pagamento). Ordem: limite por IP (5 por hora, a tentativa é gravada), desafio
+        invisível, validação, documento, cupom, gravação. CPF ou CNPJ já cadastrado em organização: 409 `SIGNUP_DOCUMENT_EXISTS` até vir `confirmDuplicate: true`. Documento com
+        reembolso anterior é aceito, só marcado no cadastro (sem aviso). E-mail que já tem conta reutiliza a conta sem alterá-la; a resposta é igual à de e-mail novo.
+        A senha só é guardada como hash. O cadastro vence em 7 dias.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SignupRequest' } } }
+      responses:
+        '201':
+          description: Cadastro pendente criado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SignupCreated' } } }
+        '400': { description: "Campo inválido (VALIDATION_ERROR, com `fields`), senha fraca ou conhecida (PASSWORD_WEAK, PASSWORD_LEAKED) ou desafio recusado (CHALLENGE_FAILED).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: "Já existe organização com o CPF ou CNPJ (SIGNUP_DOCUMENT_EXISTS). Nada é gravado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: "Cupom inválido (COUPON_INVALID, `fields` traz `couponCode` com o motivo). Nada é gravado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: "Limite de envios por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /webhooks/payments:
     post:
       summary: Aviso (webhook) do provedor de pagamento (RN-PAG-10, RN-PAG-11). Rota pública, sem sessão e sem CSRF; só POST.
@@ -5609,6 +5654,8 @@ components:
             - RESET_LINK_INVALID
             - PASSWORD_WEAK
             - PASSWORD_LEAKED
+            - SIGNUP_DOCUMENT_EXISTS
+            - COUPON_INVALID
             - MINOR_HAS_NO_ACCOUNT
             - STUDENT_CPF_EXISTS
             - STUDENT_POSSIBLE_DUPLICATE
@@ -6209,6 +6256,52 @@ components:
         observation: { type: string, nullable: true }
         receipt: { $ref: '#/components/schemas/ReceiptRef' }
         receiptEmail: { type: string, enum: [SENT, NO_ADDRESS, NOT_REQUESTED, FAILED], description: 'SENT: mensagem entregue ou guardada; NO_ADDRESS: pagador sem e-mail; NOT_REQUESTED: sendReceipt falso; FAILED: o envio não saiu (nova tentativa automática).' }
+    SignupOptions:
+      type: object
+      required: [modalities, sources]
+      properties:
+        modalities:
+          type: array
+          items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        sources: { type: array, items: { type: string, enum: [INDICATION, INSTAGRAM, GOOGLE, EVENT, OTHER] } }
+    CouponCheckRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }
+        document: { type: string, nullable: true, description: 'CPF ou CNPJ do titular, só para ALREADY_USED.' }
+    CouponCheckAnswer:
+      type: object
+      required: [valid]
+      properties:
+        valid: { type: boolean }
+        kind: { type: string, enum: [PERCENT, FIXED], nullable: true }
+        value: { type: integer, format: int64, nullable: true, description: 'Percentual (1 a 100) ou centavos.' }
+        cyclesTotal: { type: integer, nullable: true, description: Ciclos de desconto; nulo é sem fim. }
+        reason: { type: string, enum: [NOT_FOUND, INACTIVE, EXPIRED, EXHAUSTED, ALREADY_USED], nullable: true }
+    SignupRequest:
+      type: object
+      required: [academyName, document, responsibleName, email, phone, password, modalityIds, city, uf, source]
+      properties:
+        academyName: { type: string, maxLength: 120 }
+        document: { type: string, description: 'CPF ou CNPJ com dígitos verificadores, com ou sem máscara.' }
+        responsibleName: { type: string, maxLength: 120 }
+        email: { type: string, format: email }
+        phone: { type: string, description: Celular brasileiro com DDD. }
+        password: { type: string, format: password, description: RN-ACE-08. }
+        studentsRange: { type: string, nullable: true, maxLength: 20, description: Só informação. }
+        modalityIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
+        city: { type: string, maxLength: 80 }
+        uf: { type: string, pattern: '^[A-Z]{2}$' }
+        source: { type: string, enum: [INDICATION, INSTAGRAM, GOOGLE, EVENT, OTHER] }
+        couponCode: { type: string, nullable: true }
+        confirmDuplicate: { type: boolean, nullable: true }
+        challengeToken: { type: string, description: Desafio invisível (porta ChallengeVerifier). }
+    SignupCreated:
+      type: object
+      required: [signupId]
+      properties:
+        signupId: { type: string, format: uuid }
     PublicReceipt:
       type: object
       required: [unit, number, suffix, reference, amountCents, paidAt, payerInitials, note, canceled, canceledAt]

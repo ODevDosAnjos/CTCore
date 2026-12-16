@@ -11,13 +11,13 @@ const walk = (dir: string): string[] =>
 const pages = walk("src/features").filter((f) => /Page\.tsx$/.test(f));
 const read = (f: string) => readFileSync(f, "utf8");
 
-// RNF-56 (#677): a moldura é a rota-pai (ManagementShell/PortalShell/RoleShell); nenhuma tela a monta. O AuthShell só vale nas telas de acesso (D2).
+// RNF-56 (#677): a moldura é a rota-pai (ManagementShell/PortalShell/RoleShell); nenhuma tela a monta. O AuthShell só vale nas telas de acesso e no cadastro público (D2).
 const FRAME = "ManagementLayout|ManagementShell|PortalLayout|PortalShell";
 const PARENTS = /features\/(permissions\/ManagementShell|portal\/PortalShell|auth\/RoleShell)\.tsx$/;
 export function violaMoldura(caminho: string, texto: string): boolean {
   const f = caminho.split(sep).join("/");
   if (PARENTS.test(f)) return false;
-  const names = f.includes("features/auth/") ? FRAME : `${FRAME}|AuthShell`;
+  const names = f.includes("features/auth/") || f.includes("features/signup/") ? FRAME : `${FRAME}|AuthShell`;
   return new RegExp(`^\\s*import\\s.*\\b(?:${names})\\b|<(?:${names})\\b`, "m").test(texto);
 }
 
@@ -46,7 +46,7 @@ describe("moldura fixa na rota (CA9, RNF-56)", () => {
 // Telas da gestão (CA8 da #417): o título vem do PageHeader. Ficam de fora as telas de acesso, a pública, o portal (portalPages.test.ts) e as gavetas
 // sobre a lista (painel da turma, do professor e da aula, e a ficha do Professor, #470 e #472): quem tem o título é a lista.
 describe("telas da gestão (CA8)", () => {
-  const management = pages.filter((f) => !new RegExp("features/(auth|payments|portal)/|(Class|Teacher|Charge)PanelPage|LessonPanelPage|TeacherRecordPage").test(f.split(sep).join("/")));
+  const management = pages.filter((f) => !new RegExp("features/(auth|signup|payments|portal)/|(Class|Teacher|Charge)PanelPage|LessonPanelPage|TeacherRecordPage").test(f.split(sep).join("/")));
   it("encontra as telas da gestão", () => {
     expect(management.length).toBeGreaterThanOrEqual(25);
   });
