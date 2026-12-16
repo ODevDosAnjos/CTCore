@@ -4,6 +4,7 @@ import { isValidCpf, isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits 
 import { STATES } from "@/components/fields/states";
 import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { className } from "@/features/classes/classText";
+import { platformOverview } from "./platform";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
@@ -106,6 +107,15 @@ const accounts: Record<string, ReturnType<typeof withTwoFactor>> = {
     activeLinkId: "00000000-0000-0000-0000-000000000019",
   },
 };
+// RF-PNL-01: a equipe da plataforma não tem vínculo; a sessão traz `platform`. Entra com as duas etapas (RN-ACE-17).
+const platformStaff = {
+  ...withTwoFactor("plataforma@exemplo.com", true, true),
+  account: { ...session.account, id: "00000000-0000-0000-0000-0000000000a1", email: "plataforma@exemplo.com", name: "Vitor Lima" },
+  links: [] as typeof session.links,
+  activeLinkId: null as string | null,
+  platform: { role: "OWNER" as "OWNER" | "SUPPORT" },
+};
+accounts["plataforma@exemplo.com"] = platformStaff as unknown as (typeof accounts)[string];
 const VALID_CODES = ["123456", "RESERVA001"];
 // RF-LGP-02: o pedido de exclusão aberto da conta (um por academia; o simulado tem uma só).
 let deletionRequest: { requestedAt: string; dueAt: string } | null = null;
@@ -331,6 +341,7 @@ let organization = { ...initialOrganization };
 // RN-ACE-24: exigência de duas etapas dos Administradores, em memória. Ligada, toda conta com vínculo de Administrador é obrigada.
 let adminTwoFactor = { required: false, lastChange: null as MockLastChange };
 const sessionView = (s: typeof session) => ({
+  platform: null as { role: string } | null,
   ...s,
   twoFactor: {
     ...s.twoFactor,
@@ -3056,6 +3067,12 @@ export const routes: Route[] = [
     method: "get",
     path: "/auth/session",
     resolver: () => (loggedIn ? HttpResponse.json(sessionView(current)) : error(401, "UNAUTHENTICATED", "Sem sessão.")),
+  },
+  // RF-PNL-01: Início da plataforma; só a equipe (sessão com `platform`) lê, os demais recebem 403.
+  {
+    method: "get",
+    path: "/platform/overview",
+    resolver: () => (loggedIn && (current as { platform?: unknown }).platform ? HttpResponse.json(platformOverview) : error(403, "FORBIDDEN", "Sem permissão.")),
   },
   // Perfil da própria conta (RF-ACE-04): só com vínculo de gestão ativo.
   {

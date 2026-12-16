@@ -69,6 +69,7 @@ import { TeacherRecordPage } from "@/features/students/TeacherRecordPage";
 import { RequireArea } from "@/features/auth/RequireArea";
 import { NotFoundPage } from "@/features/auth/NotFoundPage";
 import { RoleShell } from "@/features/auth/RoleShell";
+import { PlatformHomePage } from "@/features/platform/PlatformHomePage";
 import { useSession } from "@/features/auth/SessionProvider";
 import { routeById, routes, type AppRoute } from "@/routes";
 
@@ -77,6 +78,7 @@ function Home() {
   const { state } = useSession();
   const session = state.status === "ready" ? state.session : undefined;
   const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
+  if (session?.platform && !session.links.length) return <Navigate to={routeById("platformHome").path} replace />;
   if (role === "COORDINATOR") return <CoordinatorHomePage />;
   if (role === "ADMINISTRATOR") return <AdministratorHomePage />;
   if (role === "TEACHER") return <TeacherHomePage />;
@@ -89,6 +91,16 @@ function Home() {
 }
 
 const P = (id: string) => routeById(id).path;
+
+// RF-PNL-01: o painel é só da equipe da plataforma; quem tem vínculo vê "página não encontrada" na moldura dele (R7). A equipe que abre endereço desconhecido volta ao painel.
+function PlatformRoute() {
+  const { state } = useSession();
+  return state.status === "ready" && state.session.platform ? <PlatformHomePage /> : <NotFoundPage />;
+}
+function Unknown() {
+  const { state } = useSession();
+  return state.status === "ready" && state.session.platform && !state.session.links.length ? <Navigate to={P("platformHome")} replace /> : <NotFoundPage />;
+}
 
 // Telas da gestão por id do mapa de rotas (`routes.ts`): endereço, acesso, menu e trilha vêm de lá.
 const screens: Record<string, ReactNode> = {
@@ -198,6 +210,7 @@ export function App() {
             <Route path={P("noAccess")} element={<AreaUnavailablePage />} />
             {managementRoutes()}
             <Route path={P("home")} element={<Home />} />
+            <Route path={P("platformHome")} element={<PlatformRoute />} />
             <Route path={P("account")} element={<AccountPage />} />
             <Route path={P("portalRequests")} element={portal("portalRequests", <PortalOwnRequestsPage />)} />
             <Route path={P("portalCard")} element={portal("portalCard", <PortalCardPage />)} />
@@ -207,7 +220,7 @@ export function App() {
             </Route>
             <Route path={P("portalFinance")} element={portal("portalFinance", <PortalFinancePage />)} />
             <Route path={P("portalInfo")} element={portal("portalInfo", <PortalInfoPage />)} />
-            <Route path="*" element={<NotFoundPage />} />
+            <Route path="*" element={<Unknown />} />
           </Route>
           </Route>
         </Route>

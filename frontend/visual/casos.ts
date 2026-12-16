@@ -69,6 +69,7 @@ export const casos: Caso[] = [
   { nome: "entrar", rota: "/entrar" },
   { nome: "inicio", rota: "/", perfil: ana },
   { nome: "inicio-administrador", rota: "/", perfil: admin }, // issue 123 (RF-INI-02)
+  { nome: "plataforma-inicio", rota: "/plataforma", perfil: "plataforma@exemplo.com" }, // issue 135 (RF-PNL-01): a equipe da plataforma entra com as duas etapas e cai no painel
   // Moldura da gestão (#417): menu, barra de cima, abas e menu de celular por perfil
   { nome: "moldura-coordenacao", rota: "/alunos", perfil: ana },
   // #624: menu recolhido (só os ícones dos grupos) e o painel flutuante de um grupo

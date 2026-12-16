@@ -1,7 +1,7 @@
 # 135 — RF-PNL-01 · Painel da plataforma: Início
 
 Origem: issue #135 (marco 1.0, módulo: painel) e `docs/especificacao/17-painel-da-plataforma.md` (RF-PNL-01, RN-PNL-01, RN-PNL-05), `02-contas-e-acesso.md` (RN-ACE-17). Canvas: `docs/design/canvas/PainelInicio.dc.html`. Branch: `item/135-painel-plataforma-inicio`.
-Tempos: especificar 3
+Tempos: especificar 3 · construir 69
 
 ## 1. Objetivo
 
@@ -83,9 +83,9 @@ Item grande, em três etapas no mesmo PR; cada etapa fecha com `lint`, `typechec
 - [x] T5: `PlatformOverviewController`, OpenAPI e isolamento de perfis — cobre CA2 — prova: `-Dit.test=PlatformIsolationIT` e `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`
 
 **Etapa 3: tela**
-- [ ] T6: MSW (`platform.ts`, handlers, cenários) e `pt-BR.json` — não cobre critério: base da tela; prova: `cd frontend && npx vitest run src/mocks/platform.msw.test.ts src/i18n`
-- [ ] T7: `PlatformShell`, rota `/plataforma`, `RoleShell`, `routes.ts`, `PlatformHomePage` com os quatro estados — cobre CA11, CA12 — prova: `cd frontend && npx vitest run src/features/platform src/routes.test.ts src/components/layout/shell.test.ts src/test/baseComponentClasses.test.ts`
-- [ ] T8: caso visual `plataforma-inicio` e e2e `plataforma.spec.ts` (equipe logada abre dentro da moldura) — cobre CA11 e o padrão de rotas e telas — prova: `cd frontend && npm run e2e -- plataforma.spec.ts` e `npm run test:visual:docker -- --update-snapshots -g "plataforma-inicio"`
+- [x] T6: MSW (`platform.ts`, handlers, cenários) e `pt-BR.json` — não cobre critério: base da tela; prova: `cd frontend && npx vitest run src/mocks/platform.msw.test.ts src/i18n`
+- [x] T7: `PlatformShell`, rota `/plataforma`, `RoleShell`, `routes.ts`, `PlatformHomePage` com os quatro estados — cobre CA11, CA12 — prova: `cd frontend && npx vitest run src/features/platform src/routes.test.ts src/components/layout/shell.test.ts src/test/baseComponentClasses.test.ts`
+- [x] T8: caso visual `plataforma-inicio` e e2e `plataforma.spec.ts` (equipe logada abre dentro da moldura) — cobre CA11 e o padrão de rotas e telas — prova: `cd frontend && npm run e2e -- plataforma.spec.ts` e `npm run test:visual:docker -- --update-snapshots -g "plataforma-inicio"`
 - Lint e tipos (`npm run lint && npm run typecheck` em `frontend/`) fecham a construção; a regressão, o visual completo e a cobertura ficam para a verificação e o CI.
 
 ## 6. Decisões
@@ -114,3 +114,11 @@ Início: 12:44.
 - T4 — arquivos: `subscription/SubscriptionRefunds.java` (`phone_hash`, `payer_hash`), `PlatformAlertsIT`, `SubscriptionLifecycleIT` (hashes gravados no reembolso) — prova: `-Dit.test=PlatformAlertsIT` → 4 passam; `-Dit.test=SubscriptionBillingIT,SubscriptionLifecycleIT` → 31 testes passam
 - T5 — arquivos: `platform/PlatformOverviewController.java`, `docs/openapi.yaml` (`/platform/overview`, `PlatformOverview`, `platform` em `SessionView`), `PlatformIsolationIT` — prova: `-Dit.test=PlatformIsolationIT` → 2 passam; `mvnw test -Dtest='OpenApiContractTest,ContractRoutesTest'` → passam
 Desvios: o guarda de papel ficou em `PlatformOverview.read` (lança 403), sem classe `PlatformStaffGuard`; os ITs de números ficam em `platform/` e o de isolamento em `identity/` (usa os apoios de `AuthBase`). A tag `platform` do OpenAPI não entrou (nenhuma outra rota usa tags).
+
+### Etapa 3
+- T6 — arquivos: `frontend/src/mocks/platform.ts`, `mocks/handlers.ts` (conta `plataforma@exemplo.com` com duas etapas e sessão sem vínculo com `platform`, `GET /platform/overview` com 403 para quem não é da equipe), `mocks/platform.msw.test.ts`, `i18n/pt-BR.json` (`platform.*`) — prova: `npx vitest run src/mocks/platform.msw.test.ts src/i18n` → 15 passam
+- T7 — arquivos: `features/platform/{PlatformShell,PlatformHomePage,usePlatformOverview}`, `PlatformHomePage.test.tsx`, `routes.ts` (área `platform`, rota `platformHome` sem `item`, para a busca não listar), `RoleShell` (sessão com `platform` e sem vínculo → `PlatformShell`), `RequireArea`, `App.tsx` (`/plataforma`, `/` e endereço desconhecido da equipe vão ao painel; quem tem vínculo vê "página não encontrada"), `SessionProvider` (tipo), `UserMenu` (`noAccount`: a equipe não tem Minha conta) — prova: `npx vitest run src/features/platform src/routes.test.ts src/components/layout/shell.test.ts src/test/baseComponentClasses.test.ts` → passam (9 do painel, com axe nos dois temas); também `src/features/search src/components src/features/permissions src/features/notifications src/features/auth src/i18n` → 107 arquivos, 1005 testes passam
+- T8 — arquivos: `frontend/e2e/plataforma.spec.ts`, `visual/casos.ts` (`plataforma-inicio`), `visual/telas.visual.ts` (entrada da equipe com as duas etapas) — prova: `npm run e2e -- plataforma.spec.ts` → 1 passa; `npm run test:visual:docker -- --update-snapshots -g "plataforma-inicio"` → 4 casos gerados
+Referências visuais: `frontend/visual/referencias/plataforma-inicio-{1440,390}-{claro,escuro}.png` (4 novas, só da tela do item; a primeira geração do 1440 estourou o tempo de 30 s com a máquina ocupada e foi refeita com 1 worker).
+Testes do item: `lint` e `typecheck` limpos; testes acima verdes. Uma rodada de `vitest related` sobre `handlers.ts` (suíte quase inteira, ocupa a máquina) teve falha de `searchScreens` (a rota nova com `item` entrava na busca; corrigido tirando o `item`) e um teste de `StepStudent` que passou isolado (lentidão).
+Desvios: `roleLabel` não vai à `AppLayout` (a barra lateral escreveria "Gestão · Dono"); o perfil aparece só no menu do avatar. O menu tem o grupo e o item "Início" (a moldura exige grupo).

@@ -7,6 +7,8 @@ export interface SessionView {
   links: { id: string; organizationId: string; organizationName: string; role: string; unitIds: string[]; unitNames?: string[]; startsOn?: string | null; studentNames?: string[]; lastAccessAt?: string | null }[];
   activeLinkId?: string | null;
   twoFactor: { enabled: boolean; required: boolean; enabledAt?: string | null; backupCodesRemaining?: number };
+  /** Só a equipe da plataforma (RF-PNL-01): a sessão dela não tem vínculo. */
+  platform?: { role: "OWNER" | "SUPPORT" } | null;
 }
 
 type State = { status: "loading" | "anon" | "error"; out?: boolean; replaced?: boolean; transferred?: boolean } | { status: "ready"; session: SessionView };
