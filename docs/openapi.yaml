@@ -596,6 +596,24 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/TeacherHome' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/overview:
+    get:
+      summary: Início do painel da plataforma (RF-PNL-01). Só a equipe da plataforma (Dono e Suporte).
+      description: |
+        Só leitura, sem auditoria. Números de todas as organizações, só agregados e nomes de organização (RN-PNL-01): nunca dado pessoal de aluno,
+        nem CPF, CNPJ, telefone ou e-mail de ninguém. Mês, dia e 48 horas no fuso de Brasília. Receita prevista = faturas da assinatura com vencimento no
+        mês, sem as reembolsadas; `variationPercent` é vazio quando o mês anterior é zero. Funil dos últimos 30 dias, com o percentual sobre as aberturas da
+        demonstração (0 quando elas são 0). `errorsPerHour` conta as respostas 5xx desde a subida do servidor. Alertas (RN-PNL-05): `REFUND_REPEAT`
+        (cadastro dos últimos 30 dias que repete documento, telefone do Coordenador ou pagador de quem teve reembolso; `month` é o mês do reembolso),
+        `SEAT_SWAP` (6 ou mais mudanças no total de vagas de Administrador em 48 horas; `quantity`), `DIVERGENCE` e `WEBHOOK_FAILURE` (abertos).
+        Coordenador, Administrador, Professor, Aluno, Responsável e equipe desativada recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Os blocos do Início e a lista de alertas.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PlatformOverview' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /organization/admin-two-factor:
     get:
       summary: Lê a exigência de duas etapas dos Administradores (RN-ACE-24). Só o Coordenador.
@@ -5510,6 +5528,10 @@ components:
           nullable: true
           description: Vazio quando a conta tem mais de um vínculo e ainda não escolheu (PUT /auth/session/link).
         twoFactor: { $ref: '#/components/schemas/TwoFactorState' }
+        platform:
+          nullable: true
+          description: Só para a equipe da plataforma ativa (RF-PNL-01); a sessão dela não tem vínculo.
+          allOf: [{ $ref: '#/components/schemas/PlatformView' }]
     InviteInfo:
       type: object
       required: [role, existingAccount, organizationId, email, expiresAt, organizationName, unitNames]
@@ -5720,6 +5742,65 @@ components:
         modality: { $ref: '#/components/schemas/ClassRef' }
         teacher: { $ref: '#/components/schemas/ClassRef' }
         activeStudents: { type: integer, minimum: 0, description: Alunos ativos da turma; 0 na aula avulsa. }
+    PlatformOverview:
+      type: object
+      required: [revenue, funnel, usage, health, alerts]
+      properties:
+        revenue:
+          type: object
+          required: [forecastCents, previousForecastCents, variationPercent, payingOrganizations, signups, cancellations]
+          properties:
+            forecastCents: { type: integer, format: int64, minimum: 0 }
+            previousForecastCents: { type: integer, format: int64, minimum: 0 }
+            variationPercent: { type: number, nullable: true, description: Vazio quando o mês anterior é zero. }
+            payingOrganizations: { type: integer, minimum: 0 }
+            signups: { type: integer, minimum: 0 }
+            cancellations: { type: integer, minimum: 0 }
+        funnel:
+          type: object
+          required: [periodDays, steps]
+          properties:
+            periodDays: { type: integer }
+            steps:
+              type: array
+              items:
+                type: object
+                required: [key, count, percent]
+                properties:
+                  key: { type: string, enum: [DEMO_OPENED, SIGNUP_CLICKED, SIGNUPS, PAID] }
+                  count: { type: integer, minimum: 0 }
+                  percent: { type: number, minimum: 0, description: Sobre as aberturas da demonstração. }
+        usage:
+          type: object
+          required: [activeOrganizations7d, activeStudents, paidChargesMonth]
+          properties:
+            activeOrganizations7d: { type: integer, minimum: 0 }
+            activeStudents: { type: integer, minimum: 0 }
+            paidChargesMonth: { type: integer, minimum: 0 }
+        health:
+          type: object
+          required: [errorsPerHour, emailQueue, webhookFailuresToday, openDivergences]
+          properties:
+            errorsPerHour: { type: number, minimum: 0 }
+            emailQueue: { type: integer, minimum: 0 }
+            webhookFailuresToday: { type: integer, minimum: 0 }
+            openDivergences: { type: integer, minimum: 0 }
+        alerts:
+          type: array
+          items:
+            type: object
+            required: [kind, organizationName, month, quantity, occurredAt]
+            properties:
+              kind: { type: string, enum: [REFUND_REPEAT, SEAT_SWAP, DIVERGENCE, WEBHOOK_FAILURE] }
+              organizationName: { type: string }
+              month: { type: string, nullable: true, pattern: '^[0-9]{4}-[0-9]{2}$', description: Só em REFUND_REPEAT (mês do reembolso). }
+              quantity: { type: integer, nullable: true, description: Só em SEAT_SWAP. }
+              occurredAt: { type: string, format: date-time }
+    PlatformView:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [OWNER, SUPPORT] }
     TeacherHome:
       type: object
       required: [lessons, unitCount]

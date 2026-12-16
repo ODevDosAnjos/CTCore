@@ -204,11 +204,17 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
         clock.day("2026-06-23");
         assertThatThrownBy(() -> refunds.register(late.orgId(), PANEL)).isInstanceOf(ApiStatusException.class);
         clock.day("2026-06-22");
+        adminJdbc().update("update organization set billing_email = 'Fatura@Exemplo.test' where id = ?", t.orgId());
+        adminJdbc().update("update account set phone = '(21) 99999-0000' where id in (select account_id from account_link where organization_id = ? and role = 'COORDINATOR')", t.orgId());
         refunds.register(t.orgId(), PANEL);
         assertThat(adminJdbc().queryForObject("select status from subscription_invoice where id = ?", String.class, invoice(t, 0))).isEqualTo("REFUNDED");
         assertThat(status(t)).isEqualTo("CANCELED");
         assertThat(count("select count(*) from subscription_refund where organization_id = ?", t.orgId())).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select holder_document_hash from subscription_refund where organization_id = ?", String.class, t.orgId())).doesNotContain("11222333000181");
+        // #135 (RN-PNL-05): telefone do Coordenador e e-mail de cobrança, só como hash.
+        var hashes = adminJdbc().queryForMap("select phone_hash, payer_hash from subscription_refund where organization_id = ?", t.orgId());
+        assertThat(hashes.get("phone_hash")).isEqualTo(br.com.ctcore.identity.Codes.hash("21999990000"));
+        assertThat(hashes.get("payer_hash")).isEqualTo(br.com.ctcore.identity.Codes.hash("fatura@exemplo.test"));
         assertThatThrownBy(() -> refunds.register(again.orgId(), PANEL)).isInstanceOf(ApiStatusException.class);
         assertThat(status(again)).isEqualTo("ACTIVE");
         assertThatThrownBy(() -> refunds.register(opened().orgId(), PANEL)).isInstanceOf(ApiStatusException.class);

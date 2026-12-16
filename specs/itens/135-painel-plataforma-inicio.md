@@ -78,9 +78,9 @@ Item grande, em três etapas no mesmo PR; cada etapa fecha com `lint`, `typechec
 - [x] T2: `PlatformStaff`, área `PLATFORM` na sessão, `platform` em `/auth/session`, duas etapas obrigatória para a equipe, `FunnelEvents` — cobre CA1, CA13 — prova: `-Dit.test=PlatformAccessIT` (a criar; a mesma forma de comando da T1)
 
 **Etapa 2: números e alertas no servidor**
-- [ ] T3: funções SQL e `PlatformOverview` (receita, funil, uso, saúde) — cobre CA3, CA4, CA5, CA6 — prova: `-Dit.test=PlatformOverviewIT`
-- [ ] T4: alertas da RN-PNL-05 e `SubscriptionRefunds` gravando `phone_hash` e `payer_hash` — cobre CA7, CA8, CA9, CA10 — prova: `-Dit.test=PlatformAlertsIT` e `-Dit.test=SubscriptionBillingIT`
-- [ ] T5: `PlatformOverviewController`, OpenAPI e isolamento de perfis — cobre CA2 — prova: `-Dit.test=PlatformIsolationIT` e `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`
+- [x] T3: funções SQL e `PlatformOverview` (receita, funil, uso, saúde) — cobre CA3, CA4, CA5, CA6 — prova: `-Dit.test=PlatformOverviewIT`
+- [x] T4: alertas da RN-PNL-05 e `SubscriptionRefunds` gravando `phone_hash` e `payer_hash` — cobre CA7, CA8, CA9, CA10 — prova: `-Dit.test=PlatformAlertsIT` e `-Dit.test=SubscriptionBillingIT`
+- [x] T5: `PlatformOverviewController`, OpenAPI e isolamento de perfis — cobre CA2 — prova: `-Dit.test=PlatformIsolationIT` e `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`
 
 **Etapa 3: tela**
 - [ ] T6: MSW (`platform.ts`, handlers, cenários) e `pt-BR.json` — não cobre critério: base da tela; prova: `cd frontend && npx vitest run src/mocks/platform.msw.test.ts src/i18n`
@@ -108,3 +108,9 @@ Início: 12:44.
 ### Etapa 1
 - T1 — arquivos: `backend/src/main/resources/db/migration/V96__platform_panel.sql` (platform_staff, funnel_event, `phone_hash`/`payer_hash`, área `PLATFORM`, cinco funções `security definer` e `platform_hash`), `infra/seed/34-plataforma.sql` (Dono e Suporte em `@ctcore.test`), `SeedDataIT` (22 → 24 contas) — prova: `verify -Dit.test=SeedDataIT` → 29 testes passam; `bash infra/scripts/numeracao.sh` → sem repetição
 - T2 — arquivos: `identity/PlatformStaff.java`, `identity/SessionService.java` (área `PLATFORM`, `platform` na `SessionView`), `identity/TwoFactorService.java` (`requiredFor` soma a equipe ativa), `isolation/OrganizationScopeFilter.java` (`/api/v1/platform/` não abre escopo de organização, a rota decide pelo papel), `platform/FunnelEvents.java`, `PlatformAccessIT` — prova: `-Dit.test=PlatformAccessIT` → 3 passam; também `SeedLoginIT,TwoFactorGateIT,SingleManagementSessionIT,AuthRoutesIT,TwoFactorServiceIT` → passam
+
+### Etapa 2
+- T3 — arquivos: `platform/PlatformOverview.java`, `monitoring/OperationalMetrics.java` (`errorsPerHour`), `PlatformBase`, `PlatformOverviewIT` — prova: `-Dit.test=PlatformOverviewIT` → 4 passam (receita com variação e sem mês anterior, funil, uso, saúde)
+- T4 — arquivos: `subscription/SubscriptionRefunds.java` (`phone_hash`, `payer_hash`), `PlatformAlertsIT`, `SubscriptionLifecycleIT` (hashes gravados no reembolso) — prova: `-Dit.test=PlatformAlertsIT` → 4 passam; `-Dit.test=SubscriptionBillingIT,SubscriptionLifecycleIT` → 31 testes passam
+- T5 — arquivos: `platform/PlatformOverviewController.java`, `docs/openapi.yaml` (`/platform/overview`, `PlatformOverview`, `platform` em `SessionView`), `PlatformIsolationIT` — prova: `-Dit.test=PlatformIsolationIT` → 2 passam; `mvnw test -Dtest='OpenApiContractTest,ContractRoutesTest'` → passam
+Desvios: o guarda de papel ficou em `PlatformOverview.read` (lança 403), sem classe `PlatformStaffGuard`; os ITs de números ficam em `platform/` e o de isolamento em `identity/` (usa os apoios de `AuthBase`). A tag `platform` do OpenAPI não entrou (nenhuma outra rota usa tags).
