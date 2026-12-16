@@ -237,6 +237,8 @@ export const resetMockSession = () => {
   organization = { ...initialOrganization };
   adminTwoFactor = { required: false, lastChange: null };
   units = initialUnits();
+  subscriptionInvoices = initialSubscriptionInvoices();
+  subscriptionStatus = "ACTIVE";
   unitDetails = {};
   staff = initialStaff();
   mockTeachers = initialTeachers();
@@ -2628,6 +2630,19 @@ const notificationUnit = (request: Request) => {
 const visibleNotifications = (unitId: string | null = null) =>
   activeRole() === "TEACHER" ? [] : mockNotifications.filter((n) => notificationGroup(n.createdAt) !== null && (unitId === null || n.unitId === null || n.unitId === unitId));
 const unreadNotifications = (unitId: string | null = null) => visibleNotifications(unitId).filter((n) => n.readAt === null).length;
+// Assinatura da plataforma (issue 127): em memória, valores fictícios em centavos. O Coordenador vê tudo; o Administrador só a situação e o aviso (RN-ASS-09).
+const initialSubscriptionInvoices = () => [
+  { id: "00000000-0000-0000-0000-000000000a02", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", dueDate: "2026-12-20", baseCents: 15000, seats: 3, seatUnitCents: 5000, seatsCents: 15000, discountCents: 0, totalCents: 30000, status: "OPEN", paidAt: null as string | null, paymentMethod: null as string | null },
+  { id: "00000000-0000-0000-0000-000000000a01", cycleStart: "2026-11-01", cycleEnd: "2026-12-01", dueDate: "2026-11-11", baseCents: 15000, seats: 2, seatUnitCents: 5000, seatsCents: 10000, discountCents: 0, totalCents: 25000, status: "PAID", paidAt: "2026-11-05T12:00:00Z" as string | null, paymentMethod: "PIX" as string | null },
+];
+let subscriptionInvoices = initialSubscriptionInvoices();
+let subscriptionStatus = "ACTIVE";
+const subscriptionAccess = (full: boolean) => {
+  if (!loggedIn) return unauthenticated();
+  const role = activeRole();
+  return role === "COORDINATOR" || (!full && role === "ADMINISTRATOR") ? null : error(403, "FORBIDDEN", "Sem permissão.");
+};
+const subscriptionNotice = () => (["OVERDUE", "READ_ONLY", "SUSPENDED", "CANCELED", "CLOSED"].includes(subscriptionStatus) ? subscriptionStatus : null);
 export const routes: Route[] = [
   {
     method: "get",
@@ -3637,6 +3652,64 @@ export const routes: Route[] = [
       if (!request.headers.get("X-Reauth-Token")) return error(403, "REAUTH_REQUIRED", "Confirme sua senha para continuar.");
       Object.assign(settings, { paymentAccount: "DISCONNECTED", paymentAccountAt: new Date().toISOString(), paymentAccountBy: null });
       return new HttpResponse(null, { status: 204 });
+    },
+  },
+  {
+    // RF-ASS-01 (RN-ASS-09): o Coordenador vê a assinatura inteira; o Administrador, só a situação e o aviso.
+    method: "get",
+    path: "/subscription",
+    resolver: () => {
+      const denied = subscriptionAccess(false);
+      if (denied) return denied;
+      if (activeRole() !== "COORDINATOR") return HttpResponse.json({ status: subscriptionStatus, notice: subscriptionNotice() });
+      return HttpResponse.json({
+        status: subscriptionStatus, notice: subscriptionNotice(), cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null,
+        nextInvoice: { baseCents: 15000, seats: 3, seatUnitCents: 5000, seatsCents: 15000, discountCents: 0, totalCents: 30000, dueDate: "2027-01-11" },
+        courtesyUntil: null, exportUntil: subscriptionStatus === "CANCEL_SCHEDULED" ? "2027-01-31" : null,
+      });
+    },
+  },
+  {
+    // RF-ASS-02: faturas, só o Coordenador.
+    method: "get",
+    path: "/subscription/invoices",
+    resolver: () => subscriptionAccess(true) ?? HttpResponse.json(subscriptionInvoices),
+  },
+  {
+    // RF-ASS-03 (RN-ASS-06): paga a fatura em aberto; exige Idempotency-Key. Pix e boleto ficam pendentes; o cartão com final 0002 é recusado.
+    method: "post",
+    path: "/subscription/invoices/{id}/payments",
+    resolver: async ({ request, params }) => {
+      const denied = subscriptionAccess(true);
+      if (denied) return denied;
+      if (!request.headers.get("Idempotency-Key")) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "Idempotency-Key", message: "obrigatório" }]);
+      const invoice = subscriptionInvoices.find((i) => i.id === String(params.id));
+      if (!invoice) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (invoice.status === "PAID") return HttpResponse.json({ status: "PAID", pixCode: null });
+      if (invoice.status !== "OPEN") return error(409, "CHARGE_NOT_PAYABLE", "Esta fatura não pode ser paga.");
+      const body = (await request.json()) as { method?: string; cardToken?: string | null };
+      if (!["PIX", "BOLETO", "CREDIT_CARD"].includes(String(body.method))) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "method", message: "PIX, BOLETO ou CREDIT_CARD" }]);
+      if (body.method !== "CREDIT_CARD") return HttpResponse.json({ status: "PENDING", pixCode: body.method === "PIX" ? "SIMULADOR-PIX-00000000" : null });
+      if (!body.cardToken) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "cardToken", message: "obrigatório no cartão" }]);
+      if (body.cardToken.startsWith("sim-card-0002-")) return HttpResponse.json({ status: "REFUSED", pixCode: null });
+      Object.assign(invoice, { status: "PAID", paidAt: new Date().toISOString(), paymentMethod: "CREDIT_CARD" });
+      subscriptionStatus = "ACTIVE";
+      return HttpResponse.json({ status: "PAID", pixCode: null });
+    },
+  },
+  {
+    // RF-ASS-04 (RN-ASS-10): cancela com a reautenticação e a palavra CANCELAR; vale até o fim do ciclo, com 30 dias para exportar.
+    method: "post",
+    path: "/subscription/cancel",
+    resolver: async ({ request }) => {
+      const denied = subscriptionAccess(true);
+      if (denied) return denied;
+      if (!request.headers.get("X-Reauth-Token")) return error(403, "REAUTH_REQUIRED", "Confirme sua senha para continuar.");
+      const body = (await request.json()) as { confirmation?: string };
+      if (String(body.confirmation ?? "").trim().toUpperCase() !== "CANCELAR") return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "confirmation", message: "digite CANCELAR" }]);
+      if (subscriptionStatus === "CANCEL_SCHEDULED") return error(409, "CONFLICT", "Conflito.");
+      subscriptionStatus = "CANCEL_SCHEDULED";
+      return HttpResponse.json({ accessUntil: "2027-01-01", exportUntil: "2027-01-31" });
     },
   },
   {

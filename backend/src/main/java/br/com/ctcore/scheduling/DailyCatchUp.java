@@ -8,6 +8,7 @@ import br.com.ctcore.notification.NotificationRetentionJob;
 import br.com.ctcore.payment.PaymentReconciliation;
 import br.com.ctcore.student.MajorityNoticeJob;
 import br.com.ctcore.student.PortalRequestJob;
+import br.com.ctcore.subscription.SubscriptionDailyJob;
 import br.com.ctcore.storage.ImportFileRetentionJob;
 import java.time.Clock;
 import java.time.Duration;
@@ -50,7 +51,7 @@ public class DailyCatchUp {
     @org.springframework.beans.factory.annotation.Autowired
     public DailyCatchUp(LessonGenerationJob lessons, ChargeGenerationJob charges, NotificationRetentionJob retention,
             InvitePendingJob invites, MajorityNoticeJob majority, PortalRequestJob portal, PaymentReconciliation reconciliation,
-            AuditRetentionJob auditRetention, ImportFileRetentionJob importFileRetention,
+            AuditRetentionJob auditRetention, ImportFileRetentionJob importFileRetention, SubscriptionDailyJob subscriptions,
             LockProvider lockProvider, JdbcClient jdbc, Clock clock) {
         this(List.of(
                 new Task("lesson-generation", UTC, lessons::runOnce),
@@ -61,7 +62,8 @@ public class DailyCatchUp {
                 new Task("student-portal-request", UTC, portal::runOnce),
                 new Task("payment-reconciliation-nightly", SAO_PAULO, reconciliation::runNightly),
                 new Task("audit-retention", UTC, auditRetention::runOnce),
-                new Task("import-file-retention", UTC, importFileRetention::runOnce)),
+                new Task("import-file-retention", UTC, importFileRetention::runOnce),
+                new Task("subscription-daily", SAO_PAULO, subscriptions::runOnce)),
                 lockProvider, jdbc, clock);
     }
 

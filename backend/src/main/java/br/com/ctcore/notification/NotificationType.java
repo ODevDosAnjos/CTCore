@@ -20,7 +20,15 @@ public enum NotificationType {
     /** RN-PAG-13: tentativa de pagamento online recusada pelo provedor; a cobrança segue em aberto. O texto de tela é do front. */
     PAYMENT_REFUSED(Audience.UNIT_ADMINS, false),
     /** RN-PAG-16 (issue 104, D8): contestação no cartão; vai para os Administradores da unidade e os Coordenadores, sem e-mail na hora. O texto de tela é do front. */
-    PAYMENT_DISPUTED(Audience.UNIT_MANAGERS, false);
+    PAYMENT_DISPUTED(Audience.UNIT_MANAGERS, false),
+    /** Issue 127 (RN-ASS-07): fatura da assinatura a 7 e a 1 dia do vencimento; o e-mail leva valor, data e caminho (params.emailArgs). */
+    SUBSCRIPTION_INVOICE_DUE(Audience.COORDINATORS, true),
+    /** Issue 127 (D5): a situação da assinatura muda no dia seguinte; params.status e params.date. */
+    SUBSCRIPTION_STATUS_CHANGE(Audience.COORDINATORS, true),
+    /** Issue 127 (RN-ASS-13): a cortesia termina em 7 ou 1 dia. */
+    SUBSCRIPTION_COURTESY_ENDING(Audience.COORDINATORS, true),
+    /** Issue 127 (RN-ASS-14): reajuste de preço com 30 dias de aviso. */
+    SUBSCRIPTION_PRICE_CHANGE(Audience.COORDINATORS, true);
 
     public enum Audience { UNIT_ADMINS, COORDINATORS, UNIT_MANAGERS }
 
