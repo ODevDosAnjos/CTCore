@@ -157,7 +157,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
 
   it("CA9: abrir /alunos/:id direto mostra o painel; id inexistente mostra o estado de não encontrado", async () => {
     setup("/alunos/s1");
-    expect(await within(await ficha()).findByText("Ana Souza")).toBeInTheDocument();
+    expect(await within(await ficha()).findByRole("heading", { level: 1, name: "Ana Souza" })).toBeInTheDocument();
   });
 
   it("CA8: F5 mantém a aba (?aba=) e aba inválida vale o Resumo, sem erro", async () => {
@@ -272,7 +272,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const contact = within(page).getByRole("heading", { level: 2, name: "Contato" }).closest("section") as HTMLElement;
     expect(within(contact).queryByRole("link", { name: /WhatsApp/ })).toBeNull();
     await user.click(within(head).getByRole("button", { name: /^Ações de Ana Souza$/i }));
-    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Nova Cobrança Avulsa", "Adicionar Modalidade", "Baixar Dados do Aluno"]);
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Nova Cobrança Avulsa", "Adicionar Modalidade", "Baixar Dados do Aluno", "Anonimizar Aluno"]);
     await user.click(screen.getByRole("menuitem", { name: /^Adicionar Modalidade$/i }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/alunos/nova-matricula"));
   });
@@ -296,6 +296,27 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(await screen.findAllByText(message)).not.toHaveLength(0);
     expect(names).toEqual(status === 200 ? ["dados-do-aluno-ctcore.json"] : []);
     click.mockRestore();
+  });
+
+  it("120 CA1: Anonimizar Aluno (no ⋯) abre a janela com a consulta", async () => {
+    const user = userEvent.setup();
+    setup("/alunos/s1");
+    server.use(http.get("/api/v1/students/s1/anonymization-check", () => HttpResponse.json({ name: "Ana Souza", status: "NONE", formerSince: null, activeModalities: 0, openDebtCents: 0, deletionRequest: null, anonymized: false, canAnonymize: true })));
+    await screen.findByText("Marta Souza");
+    await user.click(screen.getByRole("button", { name: /^Ações de Ana Souza$/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Anonimizar Aluno$/i }));
+    expect(await screen.findByRole("dialog", { name: "Anonimizar Aluno" })).toBeInTheDocument();
+    expect(await screen.findByLabelText("Digite ANONIMIZAR para Confirmar")).toBeInTheDocument();
+  });
+
+  it("120 CA2: ficha anonimizada mostra o selo e não tem Editar nem o ⋯", async () => {
+    setup("/alunos/s1");
+    record = baseRecord({ name: "Aluno anonimizado", anonymizedAt: "2026-12-16T12:00:00Z" });
+    const page = await ficha();
+    const head = (await within(page).findByRole("heading", { level: 1, name: "Aluno anonimizado" })).closest("header") as HTMLElement;
+    expect(within(page).getByText("Anonimizado")).toBeInTheDocument();
+    expect(within(head).queryByRole("button", { name: /^Editar$/i })).toBeNull();
+    expect(within(head).queryByRole("button", { name: /^Ações de/i })).toBeNull();
   });
 
   it("893 CA6, CA7: aluno adulto não tem a aba nem o cartão Responsáveis; os cartões do Resumo têm título h2", async () => {

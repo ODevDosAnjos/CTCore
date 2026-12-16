@@ -213,6 +213,7 @@ public class EnrollmentConclusion {
             jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", org).param("id", studentId)
                     .query(UUID.class).optional().orElseThrow(EnrollmentConclusion::missing);
             Students.Detail student = students.detail(who, studentId);
+            students.requireNotAnonymized(org, studentId);
             for (Enrollments.ModalityInput m : inputs) { // unidade de outra organização não existe para quem chama (antes do alcance)
                 jdbc.sql("select id from unit where organization_id = :org and id = :id").param("org", org).param("id", m.unitId()).query(UUID.class)
                         .optional().orElseThrow(EnrollmentConclusion::missing);

@@ -260,6 +260,7 @@ export const resetMockSession = () => {
   teacherResends = 0;
   teacherRemoved = {};
   mockStudents = initialStudents();
+  studentAnonymizedAt = {};
   guardianResends = 0;
   mockEnrollments = {};
   mockProofs.clear();
@@ -1547,6 +1548,8 @@ const initialStudents = (): StudentDetail[] => [
   { id: STUDENT_MINOR, registeredUnitId: ADMIN_UNIT, name: "Aluno Menor Fictício", birthDate: "2014-05-02", minor: true, postalCode: "01001000", street: "Rua Fictícia", number: "2", complement: null, district: "Centro", city: "Rio de Janeiro", state: "RJ", cpf: null, email: null, phone: null, gender: null, referral: null, emergencyName: null, emergencyRelationship: null, emergencyPhone: null, photoUrl: null, emailProblem: false, guardians: [{ guardianId: "00000000-0000-0000-0000-000000000801", name: "Responsável Um Fictício", email: "responsavel1@alfa.test", phone: "21900000011", financial: true, access: "PENDING", emailProblem: false }] },
 ];
 let mockStudents = initialStudents();
+// RF-LGP-04 (issue 120): quando cada aluno foi anonimizado; o resto do cadastro é trocado na própria ficha em memória.
+let studentAnonymizedAt: Record<string, string> = {};
 let guardianResends = 0;
 // RN-MAT-01, 02, 03, 19 (#63): matrícula em memória, com as mesmas recusas do servidor (400, 403 fora do alcance, 404, 409 e 422).
 type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "ENDED"; startedAt: string; endedAt: string | null };
@@ -1843,6 +1846,18 @@ const studentAccess = () => {
   if (!loggedIn) return unauthenticated();
   const role = activeRole();
   return role === "COORDINATOR" || role === "ADMINISTRATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
+};
+// RF-LGP-04: o que a janela de anonimização mostra; o pedido do portal vale para os alunos da conta de teste.
+const anonymizationCheck = (s: StudentDetail) => {
+  const rows = mockEnrollments[s.id]?.modalities ?? [];
+  const activeModalities = rows.filter((m) => m.status === "ACTIVE").length;
+  const openDebtCents = mockCharges.filter((c) => c.studentId === s.id && (c.status === "OPEN" || c.status === "IN_REVIEW")).reduce((sum, c) => sum + c.amountCents, 0);
+  const anonymized = !!studentAnonymizedAt[s.id];
+  return {
+    name: s.name, status: enrollmentStatus(s.id), formerSince: rows.length && activeModalities === 0 ? (rows.map((m) => m.endedAt).sort().at(-1) ?? null) : null,
+    activeModalities, openDebtCents, deletionRequest: s.id === STUDENT_ADULT || s.id === STUDENT_MINOR ? deletionRequest : null, anonymized,
+    canAnonymize: !anonymized && activeModalities === 0 && openDebtCents === 0,
+  };
 };
 const studentFor = (id: string) => {
   const denied = studentAccess();
@@ -6229,6 +6244,7 @@ export const routes: Route[] = [
         guardians: s.guardians,
         // RF-ORG-08: a última ação de cadastro; só a gestão recebe (o ramo do Professor, acima, não traz).
         lastChange: { at: (studentLog[s.id] ?? []).at(-1)?.at ?? "2026-01-10T12:00:00Z", by: "Ana Coordenadora" },
+        ...(studentAnonymizedAt[s.id] ? { anonymizedAt: studentAnonymizedAt[s.id] } : {}),
       });
     },
   },
@@ -6369,6 +6385,35 @@ export const routes: Route[] = [
       const found = studentFor(params.id as string);
       if (found instanceof Response) return found;
       return studentDataExport([found], "dados-do-aluno-ctcore.json");
+    },
+  },
+  {
+    // RF-LGP-04 (issue 120): o resumo da janela. Mesmo alcance da ficha; a situação sai da matrícula e das cobranças do simulado.
+    method: "get",
+    path: "/students/{id}/anonymization-check",
+    resolver: ({ params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      return HttpResponse.json(anonymizationCheck(found));
+    },
+  },
+  {
+    // RF-LGP-04: palavra errada 400; sem token 403; já anonimizado ou com impedimento 409. Anonimiza a ficha em memória.
+    method: "post",
+    path: "/students/{id}/anonymization",
+    resolver: async ({ request, params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      const { confirmation } = (await request.json()) as { confirmation?: string };
+      if (studentAnonymizedAt[found.id]) return error(409, "STUDENT_ANONYMIZED", "Este aluno já foi anonimizado.");
+      if ((confirmation ?? "").trim().toUpperCase() !== "ANONIMIZAR") return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "confirmation", message: "digite ANONIMIZAR" }]);
+      const check = anonymizationCheck(found);
+      if (!check.canAnonymize) return error(409, "ANONYMIZATION_BLOCKED", "Aluno com impedimento.", [{ field: "activeModalities", message: String(check.activeModalities) }, { field: "openDebtCents", message: String(check.openDebtCents) }]);
+      if (!request.headers.get("X-Reauth-Token")) return error(403, "REAUTH_REQUIRED", "Confirme sua senha para continuar.");
+      Object.assign(found, { name: "Aluno anonimizado", cpf: null, email: null, phone: null, photoUrl: null, gender: null, referral: null, emergencyName: null, emergencyRelationship: null, emergencyPhone: null, birthDate: `${found.birthDate.slice(0, 4)}-01-01`, postalCode: "00000000", street: "-", number: "-", complement: null, district: "-", city: "-", state: "-", guardians: [] });
+      studentAnonymizedAt[found.id] = new Date().toISOString();
+      logStudent(found.id, "student.anonymized", null);
+      return new HttpResponse(null, { status: 200 });
     },
   },
   {

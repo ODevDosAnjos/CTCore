@@ -42,14 +42,14 @@ public class StudentRecords {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record RecordView(UUID id, String name, String photoUrl, LocalDate birthDate, int age, boolean minor, Students.UnitRef registeredUnit,
             Students.RangeRef ageRange, List<StudentSeal> seals, Contact contact, String cpf, Address address, Emergency emergency,
-            List<Guardian> guardians, LastChange lastChange) {}
+            List<Guardian> guardians, LastChange lastChange, OffsetDateTime anonymizedAt) {}
 
     public record HistoryEntry(String action, OffsetDateTime at, String actor, String actorProfile, String reason, String reasonText) {}
 
     /** Ações de auditoria que alteram o cadastro do aluno (as de e-mail, aviso e rascunho não contam). */
     static final List<String> LAST_CHANGE_ACTIONS = List.of("student.created", "student.updated", "student.photo_updated", "student.photo_removed",
             "student.modality_added", "student.modality_ended", "student.class_changed", "student.plan_changed", "student.modality_transferred",
-            "student.guardian_linked", "student.guardian_unlinked", "student.guardian_financial_changed", "student.enrolled");
+            "student.guardian_linked", "student.guardian_unlinked", "student.guardian_financial_changed", "student.enrolled", "student.anonymized");
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -126,7 +126,7 @@ public class StudentRecords {
                 row.ageRange(), teacher ? null : row.seals(), contacts ? new Contact(d.phone(), d.email(), d.emailProblem()) : null,
                 teacher ? null : d.cpf(),
                 teacher ? null : new Address(d.postalCode(), d.street(), d.number(), d.complement(), d.district(), d.city(), d.state()),
-                contacts ? new Emergency(d.emergencyName(), d.emergencyRelationship(), d.emergencyPhone()) : null, guardians, lastChange);
+                contacts ? new Emergency(d.emergencyName(), d.emergencyRelationship(), d.emergencyPhone()) : null, guardians, lastChange, d.anonymizedAt());
     }
 
     /** Eventos internos (rascunho da matrícula): ficam na auditoria e não aparecem no histórico da ficha. */

@@ -232,7 +232,7 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
   it("893 CA6: adulto não tem a aba nem o cartão Responsáveis, e ?aba=responsaveis cai no Resumo; o menor tem os dois", async () => {
     setup("/alunos/s1?aba=responsaveis");
     record = { ...baseRecord(), minor: false, age: 30 };
-    await screen.findByText("Ana Souza");
+    await screen.findByRole("heading", { level: 1, name: "Ana Souza" });
     const main = screen.getByRole("main");
     expect(await within(main).findByRole("tab", { name: /^Resumo$/i, selected: true })).toBeInTheDocument();
     expect(within(main).queryByRole("tab", { name: /^Responsáveis$/i })).toBeNull();

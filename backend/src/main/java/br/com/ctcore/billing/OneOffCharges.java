@@ -72,6 +72,8 @@ public class OneOffCharges {
                     + "(select guardian_id from student_guardian where student_id = s.id and financial limit 1) from student s where s.id = :id and s.organization_id = :org")
                     .param("today", today).param("id", studentId).param("org", org)
                     .query((rs, n) -> new Student(rs.getBoolean(1), rs.getObject(2, UUID.class))).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            if (jdbc.sql("select anonymized_at is not null from student where organization_id = :org and id = :id").param("org", org).param("id", studentId)
+                    .query(Boolean.class).single()) throw new ApiStatusException(ErrorCode.STUDENT_ANONYMIZED);
             if (dueOn.isBefore(today)) throw new ApiValidationException("dueOn", "não pode ser anterior a hoje");
             boolean enrolled = jdbc.sql("select exists (select 1 from enrollment_modality where student_id = :student and unit_id = :unit and organization_id = :org)")
                     .param("student", studentId).param("unit", unit).param("org", org).query(Boolean.class).single();
