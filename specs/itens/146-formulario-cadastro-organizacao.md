@@ -44,7 +44,7 @@ Fora do escopo: SMS e link de e-mail (#147); aceite, primeira fatura, criação 
 
 ## 4. Plano técnico
 
-- Dados: migração `V97__signup.sql` (número livre em `origin/dev`; conferir com `bash infra/scripts/numeracao.sh`). Tabelas da plataforma, sem organização e sem RLS, como `platform_staff`/`subscription_price`:
+- Dados: migração `V98__signup.sql` (número livre em `origin/dev`; conferir com `bash infra/scripts/numeracao.sh`). Tabelas da plataforma, sem organização e sem RLS, como `platform_staff`/`subscription_price`:
   - `coupon` (id, `code` com índice único em `lower(code)`, `kind` PERCENT|FIXED, `value` bigint, `cycles_total` int nulo, `valid_until` date nulo, `max_uses` int nulo, `active`, `created_at`); o papel de execução só lê (o RF-PNL-12 abrirá a escrita), como em `V19__modality.sql`.
   - `signup` (id, `academy_name`, `holder_document`, `responsible_name`, `email`, `phone`, `password_hash` nulo quando já há conta, `account_id` nulo, `students_range` nulo, `modality_ids uuid[]`, `city`, `uf`, `source`, `coupon_id` nulo, `duplicate_confirmed`, `prior_refund`, `ip`, `created_at`, `expires_at`); só `insert`/`select` para o papel de execução.
   - `signup_attempt` (id, `ip`, `kind` SIGNUP|COUPON, `occurred_at`) com índice em `(ip, occurred_at)`: base do limite por IP (RN-CAD-01).
@@ -58,7 +58,7 @@ Fora do escopo: SMS e link de e-mail (#147); aceite, primeira fatura, criação 
 - Interface: página pública `/cadastro` (`SignupPage`) dentro de `AuthShell`, com o `Stepper` (etapa 1 de 4: Seus dados, Telefone, E-mail, Aceite e pagamento; as outras etapas só aparecem quando #147 e #148 existirem, ver D9), campos pelo modelo de formulário (`Field`, máscaras de `components/fields/masks.ts`: `isValidCpfOrCnpj`, `formatCpfCnpj`, `isValidPhone`), `PasswordFields`/`PasswordRules` (RN-ACE-08), `Turnstile`, cupom com conferência debounced, diálogo de duplicidade (`ConfirmDialog`), banner de limite e de erro. Estados: carregando (botão e campos), erro, limite, duplicidade, enviado (D9). Textos em `pt-BR.json`.
 - Segurança: rotas públicas e de escrita anônima: CSRF (cookie `XSRF-TOKEN` já garantido em toda resposta), desafio, limite por IP (`request.getRemoteAddr()` como o login; `ctcore.security.signup.ip-max-per-hour`, padrão 5, e `coupon-max-per-hour`, padrão 30), senha só como hash (`PasswordEncoder`), documento/e-mail/telefone/senha fora de log e de resposta, sem enumeração de e-mail, função `security definer` devolvendo só veredito. Dado pessoal em query string: nenhum (o documento vai no corpo do `coupon-check`).
 - Arquivos:
-  - A criar (back-end), pacote `br.com.ctcore.signup`: `SignupController`, `Signup` (regras e gravação), `SignupRateLimit`, `CouponCheck`; `V97__signup.sql`; `infra/seed/35-cadastro.sql`.
+  - A criar (back-end), pacote `br.com.ctcore.signup`: `SignupController`, `Signup` (regras e gravação), `SignupRateLimit`, `CouponCheck`; `V98__signup.sql`; `infra/seed/35-cadastro.sql`.
   - A alterar (back-end): `config/SecurityConfig.java` (`permitAll` das três rotas), `api/error/ErrorCode.java` (`SIGNUP_DOCUMENT_EXISTS`, `COUPON_INVALID`, se faltarem), `docs/openapi.yaml`.
   - A criar (front-end), `frontend/src/features/signup/`: `SignupPage.tsx`, `SignupForm.tsx`, `CouponField.tsx`, `DuplicateDocumentDialog.tsx`, `useSignup.ts`, testes `SignupPage.test.tsx`, `CouponField.test.tsx`; `frontend/e2e/signup.spec.ts`.
   - A alterar (front-end): `App.tsx` (rota pública `/cadastro` junto de `/entrar`), `routes.ts` só se o mapa exigir (rota sem moldura, como `/entrar`), `mocks/handlers.ts` (+ `mocks/signup.ts` a criar) com os três handlers e cupons de cenário, `pt-BR.json`, caso visual "Cadastro" em `frontend/visual` e suas referências (2 temas, 360 px e desktop).
@@ -69,7 +69,7 @@ Fora do escopo: SMS e link de e-mail (#147); aceite, primeira fatura, criação 
 
 Etapa 1 — back-end.
 
-- [x] T1: migração `V97__signup.sql` (tabelas, índices, funções, grants) e seed `35-cadastro.sql` — não cobre critério: base de dados de CA4 a CA12; confirma o número livre — prova: `bash infra/scripts/numeracao.sh` e `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=SignupMigrationIT -Djacoco.skip=true`
+- [x] T1: migração `V98__signup.sql` (tabelas, índices, funções, grants) e seed `35-cadastro.sql` — não cobre critério: base de dados de CA4 a CA12; confirma o número livre — prova: `bash infra/scripts/numeracao.sh` e `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=SignupMigrationIT -Djacoco.skip=true`
 - [x] T2: `CouponCheck` e `POST /coupon-check` (cinco motivos, caixa, titular por documento, uso só após pagamento) — cobre CA9, CA10 — prova: `-Dit.test=CouponCheckIT` (mesmo comando de IT acima) e `-Dtest=CouponCheckTest`
 - [x] T3: `Signup` + `SignupController` `POST /` e `GET /options`: limite por IP, desafio, validação de documento/celular/senha, duplicidade com `confirmDuplicate`, reembolso prévio, conta existente, cupom, gravação com hash e `expires_at` — cobre CA2, CA3, CA4, CA5, CA6, CA7, CA8, CA11, CA12, CA13 — prova: `-Dit.test=SignupIT` e `-Dtest=SignupRateLimitTest` (relógio fixo, `truncate ... cascade` das tabelas usadas)
 - [x] T4: `SecurityConfig` (rotas públicas), `ErrorCode`, `docs/openapi.yaml` — cobre CA13 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`
@@ -99,7 +99,7 @@ Etapa 2 — front-end.
 
 ## Construção
 
-- T1 — arquivos: `backend/src/main/resources/db/migration/V97__signup.sql`, `infra/seed/35-cadastro.sql` — prova: `bash infra/scripts/numeracao.sh` → ok; `-Dit.test=SeedDataIT` → 29 testes passam; `-Dit.test=HomologationSeedIT` → 8 passam; a migração roda em todos os ITs abaixo.
+- T1 — arquivos: `backend/src/main/resources/db/migration/V98__signup.sql`, `infra/seed/35-cadastro.sql` — prova: `bash infra/scripts/numeracao.sh` → ok; `-Dit.test=SeedDataIT` → 29 testes passam; `-Dit.test=HomologationSeedIT` → 8 passam; a migração roda em todos os ITs abaixo.
 - T2 — arquivos: `signup/CouponCheck.java`, `signup/SignupController.java` (`POST /coupon-check`), `signup/SignupRateLimit.java`, `SignupBase.java`, `CouponCheckIT.java` — prova: `-Dit.test=CouponCheckIT` → 4 passam (válido sem diferenciar caixa, cinco motivos, uso sem pagamento não conta, 31ª conferência dá 429).
 - T3 — arquivos: `signup/Signup.java`, `signup/SignupController.java` (`POST /`, `GET /options`), `SignupIT.java` — prova: `-Dit.test=SignupIT` → 9 passam (CA2 a CA8, CA11 a CA13; relógio fixo no 429 e na volta uma hora depois).
 - T4 — arquivos: `config/SecurityConfig.java`, `api/error/ErrorCode.java`, `messages.properties`, `docs/openapi.yaml` — prova: `-Dtest='OpenApiContractTest,ContractRoutesTest'` → verde.
@@ -176,7 +176,7 @@ Achados:
 
 ## Entrega
 
-- O que muda: tela pública `/cadastro` (formulário de cadastro da organização, RF-CAD-01) com validação, conferência de cupom na digitação e no envio, diálogo de duplicidade, banner de limite por IP e estado "Dados recebidos". Back-end: `POST /api/v1/signup` e `POST /api/v1/signup/coupon-check`, migração `V97__signup.sql`, limite por IP e hash de senha (`PasswordEncoder`); seed `infra/seed/35-cadastro.sql`; contrato em `docs/openapi.yaml` e MSW em `frontend/src/mocks/signup.ts`.
+- O que muda: tela pública `/cadastro` (formulário de cadastro da organização, RF-CAD-01) com validação, conferência de cupom na digitação e no envio, diálogo de duplicidade, banner de limite por IP e estado "Dados recebidos". Back-end: `POST /api/v1/signup` e `POST /api/v1/signup/coupon-check`, migração `V98__signup.sql`, limite por IP e hash de senha (`PasswordEncoder`); seed `infra/seed/35-cadastro.sql`; contrato em `docs/openapi.yaml` e MSW em `frontend/src/mocks/signup.ts`.
 - Verificação: rodada 1 `OK parcial` (estado `7895d345a2c59bed384cce855d72fb534e349da8`). Entre o estado verificado e agora só o arquivo do item mudou (conferido pela árvore de Git). Critérios CA1 a CA15 passaram; comandos e saídas na seção "Verificação".
 - Regressão local: `npm test` completo do front-end não terminou em 20 min (ambiente, não bloqueou). Não rodou nesta fase: a base `origin/dev` não avançou (`9bddc36c`), então a regressão da verificação vale. O CI do PR é a prova do conjunto.
 - Falha isolada: `DeleteAccountCard.test.tsx` "sem permissão: 403" falhou 1 vez na suíte sob carga e passou 3 de 3 isolado. Instabilidade já anotada na construção e no PR; issue `#724` (instabilidade) está fechada, então nenhuma issue nova foi aberta, conforme "Autonomia" regra 3.
@@ -188,3 +188,6 @@ Achados:
 ### Correção da entrega
 - gitleaks do PR #990 (job `security`) reprovou 3 achados `generic-api-key` no commit f01730ec: senha fictícia de teste em `frontend/src/mocks/signup.msw.test.ts:9`, `frontend/src/features/signup/SignupPage.test.tsx:25` e `backend/src/test/java/br/com/ctcore/signup/SignupBase.java:37`. Falso positivo (valor de teste, não segredo real) — arquivos: `.gitleaksignore` (3 impressões digitais, com motivo) — prova: impressões conferidas contra o log do job; rodar o gitleaks local não foi possível (não instalado), o CI do PR confere.
 - `image-backend` falhou por rede (`wget` do Maven em `repo.maven.apache.org`), sem relação com o item; não corrigido.
+
+### Renumeração da migração (merge com a dev, 16/12/2026)
+Causa da rodada de CI: `ambiente`/numeração. O item #136 entrou na `dev` com `V97__platform_organizations.sql`; a migração deste item passou de `V97__signup.sql` para `V98__signup.sql` (regra "Número repetido" do AGENTS.md). Conteúdo inalterado.
