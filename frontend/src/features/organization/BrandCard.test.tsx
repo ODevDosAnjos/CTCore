@@ -7,8 +7,6 @@ import type { OrganizationView } from "./useOrganization";
 
 const view: OrganizationView = {
   name: "Academia Leão",
-  holderDocument: null,
-  holderName: null,
   logoUrl: null,
   website: null,
   instagram: null,
@@ -27,11 +25,6 @@ const show = (v: OrganizationView, canEdit = true, removeLogo = vi.fn()) =>
       canEdit={canEdit}
       name={v.name}
       onName={vi.fn()}
-      holderName={v.holderName ?? ""}
-      onHolderName={vi.fn()}
-      holder=""
-      onHolder={vi.fn()}
-      onHolderBlur={vi.fn()}
       uploadLogo={vi.fn()}
       removeLogo={removeLogo}
     />
@@ -62,12 +55,10 @@ describe("BrandCard (R2)", () => {
     expect(screen.getByRole("button", { name: "Remover Logo" })).toBeInTheDocument();
   });
 
-  it("issue 768, CA5: o titular tem nome (até 160) e documento em campos separados; em leitura, os dois desabilitados", () => {
-    show({ ...view, holderName: "Leão Ltda." }, false);
-    expect(screen.getByLabelText("Titular (Razão Social ou Nome)")).toHaveValue("Leão Ltda.");
-    expect(screen.getByLabelText("Titular (Razão Social ou Nome)")).toHaveAttribute("maxlength", "160");
-    expect(screen.getByLabelText("Titular (Razão Social ou Nome)")).toBeDisabled();
-    expect(screen.getByLabelText("CNPJ ou CPF do Titular")).toBeDisabled();
+  it("issue 128, CA13: o cartão da marca não tem titular nem documento", () => {
+    show(view, true);
+    expect(screen.queryByLabelText("Titular (Razão Social ou Nome)")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("CNPJ ou CPF do Titular")).not.toBeInTheDocument();
   });
 
   it("o nome é obrigatório e, somente leitura, não há botões de logo", () => {

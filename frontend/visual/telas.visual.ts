@@ -114,8 +114,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
           body: {
             ...base,
             name: "Academia Leão",
-            holderDocument: "11222333000181",
-            holderName: "Leão Artes Marciais Ltda.",
             website: "https://academialeao.example",
             instagram: "https://instagram.com/academialeao",
             facebook: null,

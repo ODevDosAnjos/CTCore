@@ -62,7 +62,7 @@ class OrganizationProfileIT extends OrganizationBase {
         var a = tenant();
         for (Role role : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR}) {
             var view = ok(get(), a, role);
-            assertThat(view.fieldNames()).toIterable().containsExactlyInAnyOrder("name", "holderDocument", "holderName", "logoUrl", "website", "instagram", "facebook", "youtube",
+            assertThat(view.fieldNames()).toIterable().containsExactlyInAnyOrder("name", "logoUrl", "website", "instagram", "facebook", "youtube",
                     "version", "lastChange", "rules", "coordinator");
             assertThat(view.path("name").asText()).isEqualTo("Synthetic " + a.orgId());
             assertThat(view.path("logoUrl").isNull()).isTrue();
@@ -151,47 +151,25 @@ class OrganizationProfileIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA3 / CA6 / CA7: PATCH salva nome e titular (só dígitos) e a leitura devolve; vazio salva nulo")
+    @DisplayName("CA3 / CA6: PATCH salva o nome aparado e a leitura devolve")
     void update() throws Exception {
         var a = tenant();
-        var view = ok(patch("{\"name\":\"  Dojo Alfa \",\"holderDocument\":\"11.222.333/0001-81\"}"), a, Role.COORDINATOR);
+        var view = ok(patch("{\"name\":\"  Dojo Alfa \"}"), a, Role.COORDINATOR);
         assertThat(view.path("name").asText()).isEqualTo("Dojo Alfa");
-        assertThat(view.path("holderDocument").asText()).isEqualTo("11222333000181");
         assertThat(ok(get(), a, Role.ADMINISTRATOR)).isEqualTo(view);
-        var cleared = ok(patch("{\"name\":\"Dojo Alfa\",\"holderDocument\":null}"), a, Role.COORDINATOR);
-        assertThat(cleared.path("holderDocument").isNull()).isTrue();
-        assertThat(ok(patch("{\"name\":\"Dojo\",\"holderDocument\":\"529.982.247-25\"}"), a, Role.COORDINATOR).path("holderDocument").asText())
-                .isEqualTo("52998224725");
     }
 
     @Test
-    @DisplayName("RN-MAT-21: nome do titular grava aparado, não exige documento, sobe a versão e audita antes e depois; vazio, nulo e omitido apagam")
-    void holderName() throws Exception {
+    @DisplayName("#128 CA13: titular e documento saíram do PATCH e da resposta: enviados, são ignorados; omitidos, não apagam o que existe")
+    void holderOutOfPatch() throws Exception {
         var a = tenant();
-        int version = 0;
-        for (String erase : new String[] {",\"holderName\":\"\"", ",\"holderName\":\"   \"", ",\"holderName\":null", ""}) {
-            var view = ok(patch("{\"name\":\"Dojo\",\"holderName\":\"  Dojo Ltda.  \"}"), a, Role.COORDINATOR);
-            assertThat(view.path("holderName").asText()).isEqualTo("Dojo Ltda.");
-            assertThat(view.path("holderDocument").isNull()).isTrue();
-            assertThat(view.path("version").asInt()).isEqualTo(++version);
-            assertThat(ok(get(), a, Role.ADMINISTRATOR)).isEqualTo(view);
-            var cleared = ok(patch("{\"name\":\"Dojo\"" + erase + "}"), a, Role.COORDINATOR);
-            assertThat(cleared.path("holderName").isNull()).as(erase).isTrue();
-            assertThat(cleared.path("version").asInt()).isEqualTo(++version);
-            assertThat(lastHolderName(a)).as(erase).isEqualTo("Dojo Ltda.>null");
-        }
-        // só o documento: o nome continua nulo; os dois juntos: documento mascarado na auditoria, nome com o valor
-        assertThat(ok(patch("{\"name\":\"Dojo\",\"holderDocument\":\"52998224725\"}"), a, Role.COORDINATOR).path("holderName").isNull()).isTrue();
-        String both = "{\"name\":\"Dojo\",\"holderDocument\":\"52998224725\",\"holderName\":\"" + "x".repeat(160) + "\"}";
-        version = ok(patch(both), a, Role.COORDINATOR).path("version").asInt();
-        int audits = audit(a, "organization.update").size();
-        assertThat(ok(patch(both), a, Role.COORDINATOR).path("version").asInt()).isEqualTo(version);
-        assertThat(audit(a, "organization.update")).hasSize(audits);
-        assertThat(audit(a, "organization.update").toString()).contains("x".repeat(160)).doesNotContain("52998224725");
-        var before = row(a);
-        invalid(patch("{\"name\":\"Dojo\",\"holderName\":\"" + "x".repeat(161) + "\"}"), a, "holderName");
-        assertThat(row(a)).isEqualTo(before);
-        assertThat(audit(a, "organization.update")).hasSize(audits);
+        adminJdbc().update("update organization set holder_name = ?, holder_document = ? where id = ?", "Dojo Ltda.", "11222333000181", a.orgId());
+        var view = ok(patch("{\"name\":\"Dojo\",\"holderName\":\"Outro\",\"holderDocument\":\"52998224725\"}"), a, Role.COORDINATOR);
+        assertThat(view.has("holderName")).isFalse();
+        assertThat(view.has("holderDocument")).isFalse();
+        ok(patch("{\"name\":\"Dojo 2\"}"), a, Role.COORDINATOR);
+        assertThat(adminJdbc().queryForMap("select holder_name, holder_document from organization where id = ?", a.orgId()).toString())
+                .contains("Dojo Ltda.").contains("11222333000181");
     }
 
     private String links(Tenant t) {
@@ -258,20 +236,14 @@ class OrganizationProfileIT extends OrganizationBase {
         assertThat(links(b)).isEqualTo(beforeB);
     }
 
-    // Antes e depois do nome do titular no último organization.update, como "antes>depois".
-    private String lastHolderName(Tenant t) {
-        return adminJdbc().queryForObject("select coalesce(before_data->>'holderName', 'null') || '>' || coalesce(after_data->>'holderName', 'null') "
-                + "from audit_log where organization_id = ? and action = 'organization.update' order by occurred_at desc limit 1", String.class, t.orgId());
-    }
-
     @Test
-    @DisplayName("RN-MAT-21 / RNF-26: Administrador, Professor e portal não gravam o titular (403); o PATCH de uma organização não altera a outra")
+    @DisplayName("RNF-26: Administrador, Professor e portal não gravam a organização (403); o PATCH de uma organização não altera a outra")
     void holderNameRefused() throws Exception {
         var a = tenant();
         var b = tenant();
         var beforeA = row(a);
         var beforeB = row(b);
-        String body = "{\"name\":\"Hack\",\"holderName\":\"Invasora Ltda.\"}";
+        String body = "{\"name\":\"Hack\"}";
         for (Role role : new Role[] {Role.ADMINISTRATOR, Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(call(patch(body), who(a, role)).getResponse().getStatus()).as(role.name()).isEqualTo(403);
         }
@@ -326,8 +298,6 @@ class OrganizationProfileIT extends OrganizationBase {
         invalid(patch("{\"name\":\"\"}"), a, "name");
         invalid(patch("{\"name\":\"   \"}"), a, "name");
         invalid(patch("{\"name\":\"" + longName + "\"}"), a, "name");
-        invalid(patch("{\"name\":\"ok\",\"holderDocument\":\"529.982.247-26\"}"), a, "holderDocument");
-        invalid(patch("{\"name\":\"ok\",\"holderDocument\":\"abc\"}"), a, "holderDocument");
         assertThat(ok(patch("{\"name\":\"" + "x".repeat(120) + "\"}"), a, Role.COORDINATOR).path("name").asText()).hasSize(120);
         assertThat(row(a)).isNotEqualTo(before);
         var current = row(a);
@@ -405,7 +375,7 @@ class OrganizationProfileIT extends OrganizationBase {
     void auditTrail() throws Exception {
         var a = tenant();
         var coordinator = who(a, Role.COORDINATOR);
-        assertThat(call(patch("{\"name\":\"Novo\",\"holderDocument\":\"52998224725\"}"), coordinator).getResponse().getStatus()).isEqualTo(200);
+        assertThat(call(patch("{\"name\":\"Novo\"}"), coordinator).getResponse().getStatus()).isEqualTo(200);
         var rows = audit(a, "organization.update");
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0).get("actor_profile")).isEqualTo("COORDINATOR");
@@ -414,10 +384,10 @@ class OrganizationProfileIT extends OrganizationBase {
         assertThat(rows.get(0).get("a").toString()).contains("Novo").doesNotContain("52998224725");
         assertThat(rows.get(0).get("b").toString()).contains("Synthetic");
 
-        call(patch("{\"name\":\"Novo\",\"holderDocument\":\"52998224725\"}"), coordinator);
+        call(patch("{\"name\":\"Novo\"}"), coordinator);
         call(patch("{\"name\":\"\"}"), coordinator);
         call(patch("{\"name\":\"Hack\"}"), who(a, Role.ADMINISTRATOR));
-        call(patch("{\"name\":\"Só nome\",\"holderDocument\":\"52998224725\"}"), coordinator);
+        call(patch("{\"name\":\"Só nome\"}"), coordinator);
         rows = audit(a, "organization.update");
         assertThat(rows).hasSize(2);
         assertThat(rows).anySatisfy(r -> assertThat(r.get("a").toString()).contains("Só nome"));

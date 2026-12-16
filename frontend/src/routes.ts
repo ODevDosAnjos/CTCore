@@ -137,7 +137,7 @@ export const routes: AppRoute[] = [
   sub("permissionsTableOld", "/configuracoes/usuarios/permissoes", "units", "UNIT_SETTINGS", { redirect: "/configuracoes/unidade/permissoes" }),
   sub("permissionsTableLegacy", "/configuracoes/unidade/permissoes", "units", "UNIT_SETTINGS"),
   sub("permissionsTable", "/configuracoes/unidades/:id/permissoes", "units", "UNIT_SETTINGS", { trail: "permissionsTable.title" }),
-  m("subscription", "/configuracoes/assinatura", "SUBSCRIPTION", "settings", "CreditCard", "off"),
+  m("subscription", "/configuracoes/assinatura", "SUBSCRIPTION", "settings", "CreditCard"),
   // #628: a única aba pronta é Duas etapas, só do Coordenador.
   m("dataSecurity", "/configuracoes/dados-e-seguranca", "REQUIRE_ADMIN_TWO_FACTOR", "settings", "ScrollText"),
 

@@ -20,8 +20,6 @@ export interface Coordinator {
 // Espelha OrganizationView do OpenAPI (docs/openapi.yaml). `logoUrl` é a URL temporária assinada.
 export interface OrganizationView {
   name: string;
-  holderDocument: string | null;
-  holderName: string | null;
   logoUrl: string | null;
   website: string | null;
   instagram: string | null;
@@ -34,8 +32,6 @@ export interface OrganizationView {
 }
 export interface OrganizationUpdate {
   name: string;
-  holderDocument: string | null;
-  holderName: string | null;
   website?: string | null;
   instagram?: string | null;
   facebook?: string | null;

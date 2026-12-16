@@ -22,10 +22,9 @@ test("@critical configurações da organização: Coordenador edita e Administra
 
   await page.getByLabel(/^Nome da organização/i).fill("Dojo Novo");
   await expect(page.getByLabel("Cor principal")).toHaveCount(0); // #754: a marca é só nome e logo
-  // RN-MAT-21 e RNF-56: nome e documento do titular, na tela dentro da moldura.
+  // RNF-56: a tela abre dentro da moldura. O titular não é mais daqui (issue 128): fica em Assinatura › Pagamento.
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
-  await page.getByLabel("Titular (Razão Social ou Nome)").fill("Dojo Novo Ltda.");
-  await page.getByLabel("CNPJ ou CPF do Titular").fill("11222333000181");
+  await expect(page.getByLabel("Titular (Razão Social ou Nome)")).toHaveCount(0);
   // Issue 627: site e redes no mesmo formulário; URL sem https mostra o erro e recusa o Salvar.
   await page.getByLabel("Instagram", { exact: true }).fill("instagram.com/dojo");
   await expect(page.getByText("Use um endereço completo, começando com https://")).toBeVisible();
@@ -39,8 +38,6 @@ test("@critical configurações da organização: Coordenador edita e Administra
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/organizacao");
   await expect(page.getByLabel(/^Nome da organização/i)).toHaveValue("Dojo Novo");
-  await expect(page.getByLabel("Titular (Razão Social ou Nome)")).toHaveValue("Dojo Novo Ltda.");
-  await expect(page.getByLabel("CNPJ ou CPF do Titular")).toHaveValue("11.222.333/0001-81");
   await expect(page.getByLabel("Instagram", { exact: true })).toHaveValue("https://instagram.com/dojo");
   await expect(page.getByLabel("Site", { exact: true })).toHaveValue("https://dojo.example");
   await page.setViewportSize({ width: 360, height: 740 });
@@ -55,8 +52,6 @@ test("@critical configurações da organização: Coordenador edita e Administra
   await open(page, "/configuracoes/organizacao");
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
   await expect(page.getByLabel(/^Nome da organização/i)).toBeDisabled();
-  await expect(page.getByLabel("Titular (Razão Social ou Nome)")).toBeDisabled();
-  await expect(page.getByLabel("CNPJ ou CPF do Titular")).toBeDisabled();
   await expect(page.getByLabel("Site", { exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Salvar" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Enviar Logo" })).toHaveCount(0);

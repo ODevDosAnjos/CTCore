@@ -12,3 +12,7 @@ select s.organization_id, s.cycle_start, s.cycle_end, date '2026-12-11', 15000, 
 from subscription s
 where s.organization_id in (md5('ctcore-seed-org-1')::uuid, md5('ctcore-seed-org-2')::uuid)
 on conflict do nothing;
+
+-- Dados de cobranca (issue 128): e-mail das faturas e titular ficticios, so onde ainda estao vazios (idempotente).
+update organization set billing_email = 'faturas-' || substr(id::text, 1, 8) || '@exemplo.test'
+where id in (md5('ctcore-seed-org-1')::uuid, md5('ctcore-seed-org-2')::uuid) and billing_email is null;

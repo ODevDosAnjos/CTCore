@@ -63,6 +63,14 @@ O Coordenador é avisado antes de cada mudança de situação.
 - **RN-ASS-24.** Desconto é percentual ou valor fixo em reais, sobre a fatura inteira (base e vagas), por um número de ciclos ou sem prazo. Ele vem do painel (RF-PNL-04) ou de cupom informado no cadastro da organização (RF-PNL-12, `18`). Descontos não acumulam: com mais de um válido no ciclo, vale o que dá o maior abatimento naquela fatura. A fatura nunca fica negativa. Conceder, trocar e encerrar desconto vai para a auditoria.
 - **RN-ASS-25.** A primeira fatura é a base, com o desconto do cupom do cadastro, se houver. Ela não tem vagas: a organização nasce só com o Coordenador.
 
+### Detalhes decididos na tela (issue 128)
+
+- O "até quando" do desconto aparece em ciclos restantes ("por mais 2 ciclos", "sem prazo"), que é o que o servidor sabe.
+- O recibo é uma janela da própria tela, montada com os dados da fatura e do titular e impressa pelo navegador; o servidor não gera PDF.
+- O e-mail de cobrança (`organization.billing_email`) é guardado e mostrado; os avisos de vencimento seguem para os Coordenadores pela notificação. O envio das faturas a esse endereço fica para outra issue.
+- O cartão guardado aparece como "cartão guardado, renovação automática", sem os últimos dígitos: o servidor guarda só a referência do provedor.
+- A troca de cartão e os dados de cobrança são do Coordenador e não são barrados por somente leitura nem suspensão.
+
 ### Detalhes decididos na construção (issue 127)
 
 - **Ciclo (RN-ASS-20).** Mensal, ancorado no dia da abertura; mês curto ajusta ao último dia. A fatura do ciclo nasce no dia em que ele começa, com o pico do ciclo que fechou, e vence 10 dias depois de `max(início do ciclo, dia da geração)`.
@@ -76,7 +84,7 @@ O Coordenador é avisado antes de cada mudança de situação.
 
 ## Requisitos
 
-- **RF-ASS-01.** Configurações › Assinatura (Coordenador), em abas: **Resumo**, **Faturas** e **Pagamento**. Resumo: situação, vagas de Administrador ativas hoje (por unidade, com o nome de quem ocupa), pico de vagas do ciclo, desconto ativo (tipo, valor e até quando), valor previsto da próxima fatura (base, vagas, desconto e total), data da próxima fatura. Faturas: histórico com recibo e "Pagar" na fatura em aberto (RF-ASS-02). Pagamento: forma de pagamento (trocar cartão), dados de cobrança (titular, CNPJ ou CPF e e-mail que recebe as faturas, que saem de Configurações › Organização) e "Cancelar assinatura" (RF-ASS-03).
+- **RF-ASS-01.** Configurações › Assinatura (Coordenador), em abas: **Resumo**, **Faturas** e **Pagamento**. Resumo: situação, vagas de Administrador ativas hoje (por unidade, com o nome de quem ocupa), pico de vagas do ciclo, desconto ativo (tipo, valor e até quando), valor previsto da próxima fatura (base, vagas, desconto e total), data da próxima fatura. Faturas: histórico com recibo e "Pagar" na fatura em aberto (RF-ASS-02). Pagamento: forma de pagamento (trocar cartão), dados de cobrança (titular, CNPJ ou CPF e e-mail que recebe as faturas, só do Coordenador; saíram de Configurações › Organização) e "Cancelar assinatura" (RF-ASS-03).
 - **RF-ASS-02.** Pagar fatura em aberto (cartão, Pix, boleto).
 - **RF-ASS-03.** Cancelar assinatura, mostrando até quando funciona e o prazo de exportação.
 - **RF-ASS-04.** Faixa no topo da gestão para Coordenador e Administradores conforme a situação.

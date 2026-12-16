@@ -469,10 +469,10 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     patch:
-      summary: Altera nome, titular e regras (RF-ORG-01). Só o Coordenador.
+      summary: Altera nome, redes e regras (RF-ORG-01). Só o Coordenador.
       description: |
-        Nome, nome e documento do titular são enviados juntos e `rules` é opcional (mudança de regra grava antes e depois na auditoria); `holderName` (aparado, até 160 caracteres) e `holderDocument` são independentes e, vazios, nulos ou omitidos, apagam o valor (RN-MAT-21). Site e redes (`website`, `instagram`, `facebook`, `youtube`, #627) seguem a mesma regra: URL http ou https com domínio, até 200 caracteres; vazio, nulo ou omitido limpa. CPF/CNPJ inválido, URL inválida, `holderName` acima de 160 ou nome fora de 1 a 120 caracteres respondem 400 VALIDATION_ERROR com o campo
-        apontado e nada é salvo. Grava `organization.update` na auditoria quando algum valor muda, com antes e depois (o documento do titular mascarado).
+        O nome é obrigatório e `rules` é opcional (mudança de regra grava antes e depois na auditoria). Titular e documento não são mais recebidos aqui (#128): estão em `PUT /subscription/billing`; se enviados, são ignorados e o valor guardado não muda. Site e redes (`website`, `instagram`, `facebook`, `youtube`, #627) seguem a mesma regra: URL http ou https com domínio, até 200 caracteres; vazio, nulo ou omitido limpa. URL inválida ou nome fora de 1 a 120 caracteres respondem 400 VALIDATION_ERROR com o campo
+        apontado e nada é salvo. Grava `organization.update` na auditoria quando algum valor muda, com antes e depois (sem titular nem documento).
         Exige `If-Match` com o `version` lido (RNF-15): versão diferente da atual responde 409 `EDIT_CONFLICT` e nada é gravado; cabeçalho
         ausente ou não numérico responde 428 `PRECONDITION_REQUIRED`. A permissão é conferida antes da versão. A versão só sobe quando algum
         valor muda.
@@ -981,6 +981,7 @@ paths:
       description: |
         O Coordenador recebe a situação, o ciclo, as vagas de Administrador agora e o pico do ciclo, o desconto vigente, a previsão da próxima fatura, a cortesia e,
         com o cancelamento agendado, a data limite da exportação. O Administrador recebe só `status` e `notice` (nulo quando não há aviso); os demais campos vêm nulos.
+        O Coordenador recebe também `seatList` (as vagas de hoje, uma linha por unidade e Administrador, sem o Coordenador), `exportDays`, `billing` (titular, documento só dígitos e e-mail das faturas) e `card` (se há cartão guardado e se renova sozinho; nunca a referência).
         Professor, Aluno e Responsável: 403. Organização sem assinatura: 404. Esta rota nunca é barrada pela situação da assinatura.
       security: [{ sessionCookie: [] }]
       responses:
@@ -1027,6 +1028,45 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /subscription/card:
+    put:
+      summary: Troca o cartão guardado e liga a renovação automática (RF-ASS-01). Só o Coordenador.
+      description: |
+        `cardToken` é o código do formulário do provedor (o número nunca chega aqui); o servidor guarda só a referência devolvida pelo provedor e grava
+        `subscription.card_changed` na auditoria sem o código nem a referência. Código vazio: 400 com `field`. Organização sem assinatura: 404. Provedor desligado: 503
+        `PAYMENT_UNAVAILABLE`. Esta rota nunca é barrada pela situação da assinatura.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [cardToken], properties: { cardToken: { type: string } } } } }
+      responses:
+        '200':
+          description: O cartão ficou guardado, com renovação automática.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionCard' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /subscription/billing:
+    put:
+      summary: Grava titular, CNPJ ou CPF e e-mail das faturas (RF-ASS-01). Só o Coordenador.
+      description: |
+        Campos vazios, nulos ou omitidos limpam o valor. O documento é validado (CPF ou CNPJ) e guardado só com dígitos; titular até 160 caracteres; e-mail válido de até 254.
+        Erro de validação: 400 com `field`. Sobe a versão da organização e grava `subscription.billing_changed` com o documento mascarado, quando algo muda.
+        Organização sem assinatura: 404. Esta rota nunca é barrada pela situação da assinatura.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionBillingRequest' } } }
+      responses:
+        '200':
+          description: Os dados gravados.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionBilling' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /subscription/cancel:
     post:
       summary: Cancela a assinatura ao fim do ciclo pago (RF-ASS-04, RN-ASS-10). Só o Coordenador.
@@ -4850,6 +4890,36 @@ components:
         nextInvoice: { nullable: true, allOf: [{ $ref: '#/components/schemas/SubscriptionForecast' }] }
         courtesyUntil: { type: string, format: date, nullable: true }
         exportUntil: { type: string, format: date, nullable: true }
+        seatList: { type: array, nullable: true, items: { $ref: '#/components/schemas/SubscriptionSeat' }, description: 'Só o Coordenador: ordenado por unidade e nome.' }
+        exportDays: { type: integer, nullable: true, description: 'Prazo de exportação depois do cancelamento (30).' }
+        billing: { nullable: true, allOf: [{ $ref: '#/components/schemas/SubscriptionBilling' }] }
+        card: { nullable: true, allOf: [{ $ref: '#/components/schemas/SubscriptionCard' }] }
+    SubscriptionSeat:
+      type: object
+      required: [unitId, unitName, adminName]
+      properties:
+        unitId: { type: string, format: uuid }
+        unitName: { type: string }
+        adminName: { type: string, description: 'Nome do Administrador; o e-mail quando ele não tem nome.' }
+    SubscriptionBilling:
+      type: object
+      required: [holderName, holderDocument, billingEmail]
+      properties:
+        holderName: { type: string, nullable: true, maxLength: 160 }
+        holderDocument: { type: string, nullable: true, pattern: '^([0-9]{11}|[0-9]{14})$', description: 'CPF ou CNPJ, só dígitos.' }
+        billingEmail: { type: string, nullable: true, maxLength: 254 }
+    SubscriptionCard:
+      type: object
+      required: [saved, renewAutomatically]
+      properties:
+        saved: { type: boolean }
+        renewAutomatically: { type: boolean }
+    SubscriptionBillingRequest:
+      type: object
+      properties:
+        holderName: { type: string, nullable: true, maxLength: 160, description: 'Aparado; vazio, nulo ou omitido limpa.' }
+        holderDocument: { type: string, nullable: true, description: 'CPF ou CNPJ, com ou sem máscara; vazio, nulo ou omitido limpa.' }
+        billingEmail: { type: string, nullable: true, maxLength: 254, description: 'Vazio, nulo ou omitido limpa.' }
     SubscriptionDiscount:
       type: object
       required: [kind, value]
@@ -5431,13 +5501,11 @@ components:
         traceId: { type: string }
     OrganizationView:
       type: object
-      required: [name, holderDocument, holderName, logoUrl, website, instagram, facebook, youtube, version, lastChange, rules, coordinator]
+      required: [name, logoUrl, website, instagram, facebook, youtube, version, lastChange, rules, coordinator]
       properties:
         version: { type: integer, minimum: 0, description: 'Versão para o If-Match da próxima gravação (RNF-15).' }
         lastChange: { $ref: '#/components/schemas/LastChange' }
         name: { type: string, minLength: 1, maxLength: 120 }
-        holderDocument: { type: string, nullable: true, pattern: '^([0-9]{11}|[0-9]{14})$', description: 'CPF ou CNPJ do titular, só dígitos.' }
-        holderName: { type: string, nullable: true, maxLength: 160, description: 'Razão social ou nome do titular (RN-MAT-21).' }
         logoUrl: { type: string, nullable: true, description: 'URL temporária assinada da logo (512 x 512); nula sem logo.' }
         website: { type: string, nullable: true, maxLength: 200, description: 'Site da organização (http ou https), usado no diretório (#627).' }
         instagram: { type: string, nullable: true, maxLength: 200, description: 'URL do Instagram da organização.' }
@@ -5609,8 +5677,6 @@ components:
       required: [name]
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
-        holderDocument: { type: string, nullable: true, description: 'CPF ou CNPJ, com ou sem máscara; vazio ou nulo limpa.' }
-        holderName: { type: string, nullable: true, maxLength: 160, description: 'Razão social ou nome do titular, aparado; vazio, nulo ou omitido limpa.' }
         website: { $ref: '#/components/schemas/WebLink' }
         instagram: { $ref: '#/components/schemas/WebLink' }
         facebook: { $ref: '#/components/schemas/WebLink' }

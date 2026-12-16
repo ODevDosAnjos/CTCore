@@ -41,18 +41,18 @@ const list = async () => {
 };
 
 describe("SettingsIndexPage (R8, GMConfig)", () => {
-  it("CA17: o Coordenador vê os links permitidos, na ordem do menu, sem Assinatura (#787) e Dados e segurança com tela (#628)", async () => {
+  it("CA17: o Coordenador vê os links permitidos, na ordem do menu, com Assinatura (#128) e Dados e segurança com tela (#628)", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     const items = await list();
     expect(items.getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "Visão Geral", "Organização", "Unidades", "Dados e Segurança",
+      "Visão Geral", "Organização", "Unidades", "Assinatura", "Dados e Segurança",
     ]);
     expect(items.getByRole("link", { name: "Unidades" })).toHaveAttribute("href", "/configuracoes/unidades");
     expect(items.getByRole("link", { name: "Visão Geral" })).toHaveAttribute("href", "/configuracoes/visao-geral");
     expect(items.getByRole("link", { name: "Organização" })).toHaveAttribute("href", "/configuracoes/organizacao");
     expect(items.getByRole("link", { name: "Dados e Segurança" })).toHaveAttribute("href", "/configuracoes/dados-e-seguranca");
-    expect(items.queryByText("Assinatura")).not.toBeInTheDocument();
+    expect(items.getByRole("link", { name: "Assinatura" })).toHaveAttribute("href", "/configuracoes/assinatura");
     expect(screen.queryByText("Assinatura e Unidades aparecem só para o Coordenador.")).not.toBeInTheDocument();
     await user.click(items.getByRole("link", { name: "Organização" }));
     expect(screen.queryByRole("heading", { name: "Configurações", level: 1 })).not.toBeInTheDocument();

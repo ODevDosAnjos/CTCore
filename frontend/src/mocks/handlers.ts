@@ -242,6 +242,8 @@ export const resetMockSession = () => {
   units = initialUnits();
   subscriptionInvoices = initialSubscriptionInvoices();
   subscriptionStatus = "ACTIVE";
+  subscriptionBilling = { ...initialSubscriptionBilling };
+  subscriptionCard = { saved: false, renewAutomatically: false };
   unitDetails = {};
   staff = initialStaff();
   mockTeachers = initialTeachers();
@@ -299,8 +301,6 @@ export const resetMockSession = () => {
 type MockLastChange = { at: string; by: string | null } | null;
 const initialOrganization = {
   name: "Academia Alfa",
-  holderDocument: null as string | null,
-  holderName: null as string | null,
   logoUrl: null as string | null,
   website: null as string | null,
   instagram: null as string | null,
@@ -432,7 +432,7 @@ const formatDocument = (d: string) =>
 const termUnit = (id: string) => {
   const u = unitDetail(id);
   // Com CNPJ, razão social e documento são os da unidade; sem CNPJ, os do titular.
-  const [legalName, document] = u.cnpj ? [u.legalName, u.cnpj] : [organization.holderName, organization.holderDocument];
+  const [legalName, document] = u.cnpj ? [u.legalName, u.cnpj] : [subscriptionBilling.holderName, subscriptionBilling.holderDocument];
   const cep = u.postalCode?.replace(/^(\d{5})(\d{3})$/, "$1-$2");
   const raw = [u.name, legalName ?? "", formatDocument(document ?? ""), [u.address, u.city, cep && `CEP ${cep}`].filter(Boolean).join(", ")];
   return {
@@ -2640,6 +2640,14 @@ const initialSubscriptionInvoices = () => [
 ];
 let subscriptionInvoices = initialSubscriptionInvoices();
 let subscriptionStatus = "ACTIVE";
+// Dados de cobrança (RF-ASS-01, issue 128): titular, documento e e-mail das faturas moram na assinatura, não na organização.
+const initialSubscriptionBilling = { holderName: null as string | null, holderDocument: null as string | null, billingEmail: null as string | null };
+let subscriptionBilling = { ...initialSubscriptionBilling };
+let subscriptionCard = { saved: false, renewAutomatically: false };
+const subscriptionSeats = [
+  { unitId: "00000000-0000-0000-0000-000000000021", unitName: "Unidade Centro", adminName: "Bruno" },
+  { unitId: "00000000-0000-0000-0000-000000000021", unitName: "Unidade Centro", adminName: "Carla" },
+];
 const subscriptionAccess = (full: boolean) => {
   if (!loggedIn) return unauthenticated();
   const role = activeRole();
@@ -3097,16 +3105,12 @@ export const routes: Route[] = [
       if (denied) return denied;
       const missing = precondition(request);
       if (missing) return missing;
-      const body = (await request.json()) as { name?: string; holderDocument?: string | null; holderName?: string | null; rules?: Record<string, unknown> } & Partial<
+      const body = (await request.json()) as { name?: string; rules?: Record<string, unknown> } & Partial<
         Record<(typeof LINK_KEYS)[number], string | null>
       >;
       const name = (body.name ?? "").trim();
-      const holderName = (body.holderName ?? "").trim() || null;
-      const holder = body.holderDocument ? body.holderDocument : null;
       const fields: { field: string; message: string }[] = [];
       if (!name || name.length > 120) fields.push({ field: "name", message: "entre 1 e 120 caracteres" });
-      if (holder !== null && !isValidCpfOrCnpj(holder)) fields.push({ field: "holderDocument", message: "CPF ou CNPJ inválido" });
-      if (holderName !== null && holderName.length > 160) fields.push({ field: "holderName", message: "no máximo 160 caracteres" });
       for (const key of LINK_KEYS) if (!isWebLink(body[key])) fields.push({ field: key, message: "URL inválida (use http:// ou https://)" });
       if (body.rules) {
         for (const [key, min, max] of ruleRanges) {
@@ -3121,11 +3125,9 @@ export const routes: Route[] = [
       if (stale) return stale;
       const rules = body.rules ? (body.rules as typeof organization.rules) : organization.rules;
       const links = Object.fromEntries(LINK_KEYS.map((key) => [key, (body[key] ?? "").trim() || null])) as Record<(typeof LINK_KEYS)[number], string | null>;
-      const next = { ...organization, name, holderName, holderDocument: holder ? onlyDigits(holder) : null, rules, ...links };
+      const next = { ...organization, name, rules, ...links };
       const changed =
         next.name !== organization.name ||
-        next.holderName !== organization.holderName ||
-        next.holderDocument !== organization.holderDocument ||
         JSON.stringify(rules) !== JSON.stringify(organization.rules) ||
         LINK_KEYS.some((key) => next[key] !== organization[key]);
       organization = changed ? { ...next, version: organization.version + 1, lastChange: changedNow() } : organization;
@@ -3666,7 +3668,7 @@ export const routes: Route[] = [
       if (denied) return denied;
       if (activeRole() !== "COORDINATOR") return HttpResponse.json({ status: subscriptionStatus, notice: subscriptionNotice() });
       return HttpResponse.json({
-        status: subscriptionStatus, notice: subscriptionNotice(), cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null,
+        status: subscriptionStatus, notice: subscriptionNotice(), cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, seatList: subscriptionSeats, exportDays: 30, billing: subscriptionBilling, card: subscriptionCard,
         nextInvoice: { baseCents: 15000, seats: 3, seatUnitCents: 5000, seatsCents: 15000, discountCents: 0, totalCents: 30000, dueDate: "2027-01-11" },
         courtesyUntil: null, exportUntil: subscriptionStatus === "CANCEL_SCHEDULED" ? "2027-01-31" : null,
       });
@@ -3697,7 +3699,41 @@ export const routes: Route[] = [
       if (body.cardToken.startsWith("sim-card-0002-")) return HttpResponse.json({ status: "REFUSED", pixCode: null });
       Object.assign(invoice, { status: "PAID", paidAt: new Date().toISOString(), paymentMethod: "CREDIT_CARD" });
       subscriptionStatus = "ACTIVE";
+      if ((body as { renewAutomatically?: boolean }).renewAutomatically) subscriptionCard = { saved: true, renewAutomatically: true };
       return HttpResponse.json({ status: "PAID", pixCode: null });
+    },
+  },
+  {
+    // RF-ASS-01 (issue 128): troca o cartão guardado; o servidor devolve só se há cartão e se renova.
+    method: "put",
+    path: "/subscription/card",
+    resolver: async ({ request }) => {
+      const denied = subscriptionAccess(true);
+      if (denied) return denied;
+      const body = (await request.json()) as { cardToken?: string | null };
+      if (!body.cardToken?.trim()) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "cardToken", message: "obrigatório" }]);
+      subscriptionCard = { saved: true, renewAutomatically: true };
+      return HttpResponse.json(subscriptionCard);
+    },
+  },
+  {
+    // RF-ASS-01 (issue 128): dados de cobrança; documento só com dígitos, campos vazios limpam.
+    method: "put",
+    path: "/subscription/billing",
+    resolver: async ({ request }) => {
+      const denied = subscriptionAccess(true);
+      if (denied) return denied;
+      const body = (await request.json()) as { holderName?: string | null; holderDocument?: string | null; billingEmail?: string | null };
+      const holderName = (body.holderName ?? "").trim() || null;
+      const document = (body.holderDocument ?? "").trim() || null;
+      const billingEmail = (body.billingEmail ?? "").trim() || null;
+      const fields: { field: string; message: string }[] = [];
+      if (holderName !== null && holderName.length > 160) fields.push({ field: "holderName", message: "no máximo 160 caracteres" });
+      if (document !== null && !isValidCpfOrCnpj(document)) fields.push({ field: "holderDocument", message: "CPF ou CNPJ inválido" });
+      if (billingEmail !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(billingEmail)) fields.push({ field: "billingEmail", message: "e-mail inválido" });
+      if (fields.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", fields);
+      subscriptionBilling = { holderName, holderDocument: document ? onlyDigits(document) : null, billingEmail };
+      return HttpResponse.json(subscriptionBilling);
     },
   },
   {

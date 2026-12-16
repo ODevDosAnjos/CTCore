@@ -11,6 +11,7 @@ import { RequireSession } from "@/features/auth/RequireSession";
 import { RequireTwoFactor, TWO_FACTOR_REQUIRED_PATH } from "@/features/auth/RequireTwoFactor";
 import { TwoFactorRequiredPage } from "@/features/auth/TwoFactorRequiredPage";
 import { DataSecurityPage } from "@/features/data-security/DataSecurityPage";
+import { SubscriptionPage } from "@/features/subscription/SubscriptionPage";
 import { OrganizationSettingsPage } from "@/features/organization/OrganizationSettingsPage";
 import { NewUnitPage } from "@/features/units/NewUnitPage";
 import { LegacyUnitRedirect } from "@/features/units/LegacyUnitRedirect";
@@ -125,6 +126,7 @@ const screens: Record<string, ReactNode> = {
   settings: <SettingsIndexPage />,
   settingsOverview: <SettingsOverviewPage />,
   organizationSettings: <OrganizationSettingsPage />,
+  subscription: <SubscriptionPage />,
   dataSecurity: <DataSecurityPage />,
   units: <UnitsPage />,
   newUnit: <NewUnitPage />,

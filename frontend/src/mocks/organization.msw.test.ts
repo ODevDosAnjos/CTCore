@@ -46,23 +46,23 @@ describe("organização x OpenAPI (CA21)", () => {
     expect(Object.keys(read).sort()).toEqual([...required].sort());
     expect(Object.keys(openapi.components.schemas.OrganizationView.properties).sort()).toEqual([...required].sort());
 
-    const saved = await patch({ name: " Dojo ", color: "#1A56DB", holderDocument: "11.222.333/0001-81" });
+    const saved = await patch({ name: " Dojo ", color: "#1A56DB" });
     expect(saved.status).toBe(200);
     const body = await saved.json();
-    expect(body).toMatchObject({ name: "Dojo", holderDocument: "11222333000181", logoUrl: null, version: 1 });
+    expect(body).toMatchObject({ name: "Dojo", logoUrl: null, version: 1 });
     expect(body).not.toHaveProperty("color");
     expect(await (await get()).json()).toMatchObject({ name: "Dojo" });
 
     // A cor saiu (#758): mandada por engano, válida ou não, é ignorada e sozinha não sobe a versão.
     for (const color of ["#1a56db", "#ffeb3b", "azul"]) {
-      const ignored = await patch({ name: "Dojo", color, holderDocument: "11.222.333/0001-81" });
+      const ignored = await patch({ name: "Dojo", color });
       expect(ignored.status).toBe(200);
       expect(await ignored.json()).toEqual(body);
     }
 
     const invalid = [
       [{ name: "" }, "name"],
-      [{ name: "ok", holderDocument: "123" }, "holderDocument"],
+      [{ name: "x".repeat(121) }, "name"],
     ] as const;
     for (const [body, field] of invalid) {
       const res = await patch(body);
@@ -105,27 +105,18 @@ describe("organização x OpenAPI (CA21)", () => {
   });
 });
 
-describe("nome do titular x OpenAPI (RN-MAT-21)", () => {
-  it("issue 768, CA7: o PATCH apara, grava, sobe a versão só quando muda; vazio, nulo ou omitido apagam; 161 é recusado no campo", async () => {
+describe("titular fora da organização x OpenAPI (issue 128, D4)", () => {
+  it("o contrato e a resposta não têm titular nem documento e o PATCH os ignora sem apagar o que a assinatura guarda", async () => {
     await login("ana@exemplo.com");
     for (const schema of ["OrganizationView", "OrganizationUpdateRequest"]) {
-      expect(openapi.components.schemas[schema].properties.holderName).toMatchObject({ nullable: true, maxLength: 160 });
+      expect(openapi.components.schemas[schema].properties).not.toHaveProperty("holderName");
+      expect(openapi.components.schemas[schema].properties).not.toHaveProperty("holderDocument");
     }
-    let version = 0;
-    for (const erase of [{ holderName: "" }, { holderName: "   " }, { holderName: null }, {}]) {
-      const saved = await (await patch({ name: "Dojo", holderName: "  Dojo Ltda.  " })).json();
-      expect(saved).toMatchObject({ holderName: "Dojo Ltda.", holderDocument: null });
-      expect(saved.version).toBe(++version);
-      expect((await (await patch({ name: "Dojo", holderName: "Dojo Ltda." })).json()).version).toBe(version);
-      const cleared = await (await patch({ name: "Dojo", ...erase })).json();
-      expect(cleared.holderName).toBeNull();
-      expect(cleared.version).toBe(++version);
-    }
-    expect((await patch({ name: "Dojo", holderName: "x".repeat(160) })).status).toBe(200);
-    const refused = await patch({ name: "Dojo", holderName: "x".repeat(161) });
-    expect(refused.status).toBe(400);
-    expect((await refused.json()).fields.map((f: { field: string }) => f.field)).toContain("holderName");
-    expect((await (await get()).json()).holderName).toBe("x".repeat(160));
+    await fetch("/api/v1/subscription/billing", { method: "PUT", headers: json, body: JSON.stringify({ holderName: "Dojo Ltda.", holderDocument: "11.222.333/0001-81", billingEmail: "cobranca@exemplo.com" }) });
+    const saved = await (await patch({ name: "Dojo", holderName: "Outro", holderDocument: "52998224725" })).json();
+    expect(saved).not.toHaveProperty("holderName");
+    expect(saved).not.toHaveProperty("holderDocument");
+    expect((await (await fetch("/api/v1/subscription")).json()).billing).toEqual({ holderName: "Dojo Ltda.", holderDocument: "11222333000181", billingEmail: "cobranca@exemplo.com" });
   });
 });
 

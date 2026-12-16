@@ -56,7 +56,14 @@ public class Subscriptions {
 
     /** Coordenador: tudo. Administrador: só {@code status} e {@code notice} (RN-ASS-09). */
     public record View(String status, String notice, LocalDate cycleStart, LocalDate cycleEnd, Integer seatsNow, Integer seatsPeak, DiscountView discount,
-            NextInvoice nextInvoice, LocalDate courtesyUntil, LocalDate exportUntil) {}
+            NextInvoice nextInvoice, LocalDate courtesyUntil, LocalDate exportUntil, List<SeatPeaks.Seat> seatList, Integer exportDays, Billing billing,
+            Card card) {}
+
+    /** Dados de cobrança (RF-ASS-01): titular, documento só com dígitos e e-mail das faturas. */
+    public record Billing(String holderName, String holderDocument, String billingEmail) {}
+
+    /** O servidor guarda só a referência do provedor: aqui vai apenas se há cartão e se renova sozinho. */
+    public record Card(boolean saved, boolean renewAutomatically) {}
 
     public record InvoiceView(UUID id, LocalDate cycleStart, LocalDate cycleEnd, LocalDate dueDate, long baseCents, int seats, long seatUnitCents, long seatsCents,
             long discountCents, long totalCents, String status, OffsetDateTime paidAt, String paymentMethod) {}
@@ -177,7 +184,7 @@ public class Subscriptions {
                 case OVERDUE, READ_ONLY, SUSPENDED, CANCELED, CLOSED -> true;
                 default -> false;
             };
-            if (access != Access.FULL) return new View(status, notice ? status : null, null, null, null, null, null, null, null, null);
+            if (access != Access.FULL) return new View(status, notice ? status : null, null, null, null, null, null, null, null, null, null, null, null, null);
             int peak = Math.max(seats.peak(org, row.cycleStart(), row.cycleEnd()), seats.current(org));
             Invoicing.Composition next = invoicing.compose(org, peak, row.cycleEnd());
             DiscountView discount = next.discountId() == null ? null : jdbc.sql("select kind, value, case when cycles_total is null then null else cycles_total - cycles_used end "
@@ -186,8 +193,14 @@ public class Subscriptions {
             LocalDate exportUntil = row.status() == SubscriptionSituation.CANCEL_SCHEDULED ? row.cycleEnd().plusDays(SubscriptionSituation.EXPORT_DAYS) : null;
             return new View(status, notice ? status : null, row.cycleStart(), row.cycleEnd(), seats.current(org), peak, discount,
                     new NextInvoice(next.baseCents(), next.seats(), next.seatUnitCents(), next.seatsCents(), next.discountCents(), next.totalCents(),
-                            row.cycleEnd().plusDays(Invoicing.DUE_DAYS)), row.courtesyUntil(), exportUntil);
+                            row.cycleEnd().plusDays(Invoicing.DUE_DAYS)), row.courtesyUntil(), exportUntil, seats.list(org), SubscriptionSituation.EXPORT_DAYS,
+                    billing(org), new Card(row.cardReference() != null, row.renew()));
         });
+    }
+
+    Billing billing(UUID org) {
+        return jdbc.sql("select holder_name, holder_document, billing_email from organization where id = :o").param("o", org)
+                .query((rs, n) -> new Billing(rs.getString(1), rs.getString(2), rs.getString(3))).single();
     }
 
     /** RN-ASS-09: só o Coordenador vê as faturas. */

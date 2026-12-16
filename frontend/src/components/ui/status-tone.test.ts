@@ -31,6 +31,9 @@ describe("statusTone (CA4)", () => {
     expect(toneOf("DUE_SOON")).toBe("warn");
     expect(toneOf("IN_REVIEW")).toBe("info");
     expect(toneOf("BIRTHDAY_TODAY")).toBe("acc");
+    expect(toneOf("READ_ONLY")).toBe("danger");
+    expect(toneOf("AWAITING_PAYMENT")).toBe("warn");
+    expect(toneOf("COURTESY")).toBe("info");
     expect(toneOf("XYZ")).toBe("neutral");
   });
 });
