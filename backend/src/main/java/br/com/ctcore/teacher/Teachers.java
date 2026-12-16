@@ -312,7 +312,7 @@ public class Teachers {
                 .param("id", teacherId).query((rs, n) -> new AssistantClass(rs.getObject(1, UUID.class), rs.getString(2), "ASSISTANT", rs.getString(3))).list();
     }
 
-    String photoUrl(String photo) {
+    public String photoUrl(String photo) {
         if (photo == null) return null;
         try {
             return storage.readUrl(photo);

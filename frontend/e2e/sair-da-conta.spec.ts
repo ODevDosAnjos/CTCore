@@ -74,7 +74,7 @@ for (const scheme of ["light", "dark"] as const) {
         await page.setViewportSize({ width, height: 800 });
         await login(page, "ana@exemplo.com", path);
         await expect(page.getByRole("main")).toBeVisible();
-        await expect(page.getByRole("button", { name: /^Buscar|^Ajuda/ })).toHaveCount(0); // nada desabilitado na moldura (#786)
+        await expect(page.getByRole("button", { name: /^Ajuda/ })).toHaveCount(0); // nada desabilitado na moldura (#786)
         expect(await noOverflow(page)).toBe(true);
         expect(await violations(page)).toEqual([]);
       });

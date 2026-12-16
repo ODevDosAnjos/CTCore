@@ -19,6 +19,7 @@ export function AppLayout({
   activeId,
   mobileActiveId = activeId,
   unit,
+  search,
   bell,
   userMenu,
   org,
@@ -40,6 +41,8 @@ export function AppLayout({
   mobileActiveId?: string;
   /** Seletor de unidade, no alto do menu: "side" (aberto), "rail" (recolhido) ou "mobile" (tela cheia). */
   unit?: (variant: "side" | "rail" | "mobile") => ReactNode;
+  /** Busca global na barra de cima (RF-BUS-01). */
+  search?: ReactNode;
   bell?: ReactNode;
   userMenu?: ReactNode;
   org?: string;
@@ -83,7 +86,7 @@ export function AppLayout({
         <Sidebar {...side} collapsed={collapsed} onToggle={toggle} unitSlot={unit?.(collapsed ? "rail" : "side")} />
       </aside>
       <div className="min-w-0 flex-1">
-        <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} orgImage={orgImage} bell={bell} userMenu={userMenu} trail={trail} list={list} />
+        <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} orgImage={orgImage} search={search} bell={bell} userMenu={userMenu} trail={trail} list={list} />
         {banners}
         <main id="conteudo" ref={main} tabIndex={-1} className="px-4 py-6 pb-20 focus:outline-none md:pb-6">
           <div ref={fade} data-route-fade>

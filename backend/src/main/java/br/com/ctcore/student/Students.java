@@ -364,7 +364,7 @@ public class Students {
     }
 
     /** RN-ALU-07 (D11): o aluno tem modalidade (ativa ou encerrada) numa das unidades; sem nenhuma modalidade, vale a unidade de cadastro. Alias {@code s}. */
-    private static String inUnits(String units) {
+    public static String inUnits(String units) {
         String mine = "from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id";
         return "(exists (select 1 " + mine + " and m.unit_id in (" + units + ")) or (not exists (select 1 " + mine + ") and s.registered_unit_id in (" + units + ")))";
     }

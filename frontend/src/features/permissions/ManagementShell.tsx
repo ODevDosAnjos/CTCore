@@ -11,6 +11,7 @@ import { useAccountPhoto } from "@/features/account/useAccount";
 import { AreaUnavailablePage } from "@/features/auth/AreaUnavailablePage";
 import { useHasManyLinks } from "@/features/auth/ChooseLinkTrigger";
 import { LogoutError } from "@/features/auth/LogoutButton";
+import { GlobalSearch } from "@/features/search/GlobalSearch";
 import { useLogout } from "@/features/auth/useLogout";
 import { useSession } from "@/features/auth/SessionProvider";
 import { BellButton } from "@/features/notifications/BellButton";
@@ -92,6 +93,7 @@ export function ManagementShell() {
           switchLink={many}
           // issue 954: o aviso só vale no Início e no Financeiro e só para quem reconecta (escrita em Configurações da unidade, a mesma que o servidor exige).
           banners={allowed && showsConnectionNotice(route) && permissions.UNIT_SETTINGS === "FULL" ? <PaymentBanners /> : undefined}
+          search={<GlobalSearch />}
           bell={<BellButton />}
           userMenu={<UserMenu name={accountName} roleLabel={roleLabel} onLogout={side.logout} switchLink={many} {...photo} />}
         >
