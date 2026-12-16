@@ -1,6 +1,13 @@
 package br.com.ctcore.subscription;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import br.com.ctcore.api.error.ApiStatusException;
+import br.com.ctcore.integration.PaymentGateway;
 
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -67,6 +74,21 @@ class SubscriptionScreenIT extends SubscriptionBase {
         assertThat(body.path("seatsNow").asInt()).isEqualTo(2);
         assertThat(body.path("seatsPeak").asInt()).isEqualTo(3);
         assertThat(body.path("nextInvoice").path("seats").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("CA11: provedor desligado ou que falha ao guardar o cartão devolve PAYMENT_UNAVAILABLE e não grava nada")
+    void cardGatewayUnavailable() {
+        var t = opened();
+        var who = coordinator(t);
+        PaymentGateway off = mock(PaymentGateway.class);
+        when(off.isEnabled()).thenReturn(false);
+        assertThatThrownBy(() -> new SubscriptionSettings(jdbc, tx, permissions, off, audit, subs).changeCard(who, "tok", "127.0.0.1")).isInstanceOf(ApiStatusException.class);
+        PaymentGateway down = mock(PaymentGateway.class);
+        when(down.isEnabled()).thenReturn(true);
+        when(down.saveCard(anyString())).thenThrow(new IllegalStateException("fora do ar"));
+        assertThatThrownBy(() -> new SubscriptionSettings(jdbc, tx, permissions, down, audit, subs).changeCard(who, "tok", "127.0.0.1")).isInstanceOf(ApiStatusException.class);
+        assertThat(adminJdbc().queryForObject("select card_reference from subscription where organization_id = ?", String.class, t.orgId())).isNull();
     }
 
     @Test

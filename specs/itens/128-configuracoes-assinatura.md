@@ -181,3 +181,8 @@ Achados: nenhum obrigatório. Sugestões: 0
 - Linhas sem teste: erro sem campo ao salvar cobrança (`BillingDataCard`), erros de duas etapas, 429 e genérico no cancelamento, `Esc` fechando as janelas de cartão, cancelamento, pagar e recibo, e a escolha "guardar o cartão" — arquivos: `frontend/src/features/subscription/PaymentTab.test.tsx`, `InvoicesTab.test.tsx` (só testes, sem mudança de código do produto) — prova: `npx vitest run src/features/subscription --coverage --coverage.include='src/features/subscription/**'` → 38 testes verdes, linhas 100% em todos os arquivos.
 - `eslint` dos testes e `npm run typecheck` verdes.
 - Tempos: construir +8 (correção da entrega)
+
+### Correção da entrega (2)
+- Causa: `produto` (teste faltando). CI do PR 982, job backend: JaCoCo reprovou o pacote `subscription` em 0,99 de linhas (exige 1,00). Linhas sem teste em `SubscriptionSettings.changeCard`: provedor desligado e falha do provedor ao guardar o cartão (`PAYMENT_UNAVAILABLE`).
+- Teste novo `cardGatewayUnavailable` — arquivos: `backend/src/test/java/br/com/ctcore/subscription/SubscriptionScreenIT.java` (só teste) — prova: `mvnw verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=SubscriptionScreenIT` → 7 testes verdes; relatório JaCoCo sem linha `nc` em `SubscriptionSettings`, `SeatPeaks` e nas linhas novas de `Subscriptions`/`SubscriptionController`.
+- Não rodou: o `verify` completo (fica para o CI do PR).
