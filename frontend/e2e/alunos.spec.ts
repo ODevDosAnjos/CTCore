@@ -222,3 +222,27 @@ test("@critical Coordenador combina faixas etárias no endereço e limpa os filt
   await page.getByRole("button", { name: "Limpar Filtros" }).click();
   await expect(page).not.toHaveURL(/ageRangeId/);
 });
+
+// RF-LGP-04 (issue 120): o Coordenador anonimiza o aluno pelo ⋯ da ficha, com a palavra e a senha; a ficha passa a mostrar o selo.
+test("@critical Coordenador anonimiza um aluno", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/alunos/00000000-0000-0000-0000-000000000701");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Aluno Adulto Fictício", level: 1 })).toBeVisible();
+  await main.getByRole("button", { name: "Ações de Aluno Adulto Fictício" }).click();
+  await page.getByRole("menuitem", { name: "Anonimizar Aluno" }).click();
+  const dialog = page.getByRole("dialog", { name: "Anonimizar Aluno" });
+  await dialog.getByLabel("Digite ANONIMIZAR para Confirmar").fill("ANONIMIZAR");
+  await dialog.getByRole("button", { name: "Anonimizar aluno" }).click();
+  const reauth = page.getByRole("dialog", { name: "Confirme que É Você" });
+  await reauth.getByLabel("Senha").fill("segredo123");
+  await reauth.getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.getByText("Aluno anonimizado.")).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Aluno anonimizado", level: 1 })).toBeVisible();
+  await expect(main.getByText("Anonimizado", { exact: true })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Editar", exact: true })).toHaveCount(0);
+});

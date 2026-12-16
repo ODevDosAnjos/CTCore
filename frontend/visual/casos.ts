@@ -329,6 +329,9 @@ export const casos: Caso[] = [
   { nome: "ficha-aluno-graduacoes", rota: "/alunos/00000000-0000-0000-0000-000000000701", perfil: ana, passos: [{ clicar: "Graduações", papel: "tab" }] },
   { nome: "ficha-aluno-graduacoes-corrigir", rota: "/alunos/00000000-0000-0000-0000-000000000701", perfil: ana, passos: [{ clicar: "Graduações", papel: "tab" }, { clicar: "Corrigir a graduação" }] },
   { nome: "ficha-aluno-responsaveis", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }] },
+  // Issue 120 (RF-LGP-04): a janela Anonimizar aluno com a palavra digitada e a ficha depois de anonimizada (selo, sem Editar nem ⋯).
+  { nome: "ficha-aluno-anonimizar", rota: "/alunos/00000000-0000-0000-0000-000000000724", perfil: ana, passos: [{ clicar: "Ações de" }, { clicar: "Anonimizar Aluno", papel: "menuitem" }, { preencher: ["Digite ANONIMIZAR para Confirmar", "ANONIMIZAR"] }] },
+  { nome: "ficha-aluno-anonimizado", rota: "/alunos/00000000-0000-0000-0000-000000000724", perfil: ana, passos: [{ clicar: "Ações de" }, { clicar: "Anonimizar Aluno", papel: "menuitem" }, { preencher: ["Digite ANONIMIZAR para Confirmar", "ANONIMIZAR"] }, { clicar: "Anonimizar aluno" }, { preencher: ["Senha", "segredo123"] }, { clicar: "Confirmar" }], aguardar: "h1:has-text('Aluno anonimizado')" },
   { nome: "ficha-aluno-historico", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Histórico", papel: "tab" }] },
 ];
 

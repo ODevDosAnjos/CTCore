@@ -159,6 +159,7 @@ public class StudentGuardians {
         Students.Detail d = students.detail(who, studentId);
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", who.organizationId())
                 .param("id", studentId).query(UUID.class).single();
+        students.requireNotAnonymized(who.organizationId(), studentId);
         return d;
     }
 

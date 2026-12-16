@@ -17,6 +17,7 @@ import { OneOffChargeDialog } from "@/features/charges/OneOffChargeDialog";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { StudentFinancialTab, isOverdue } from "./StudentFinancialTab";
 import { hrefOf } from "@/routes";
+import { AnonymizeStudentDialog } from "./AnonymizeStudentDialog";
 import { RecordEnrollment, canAddModality } from "./RecordEnrollment";
 import { RecordGraduations } from "./RecordGraduations";
 import { RecordGuardians } from "./RecordGuardians";
@@ -47,6 +48,7 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
   const { status, data, reload } = useStudentRecord(id);
   const { permissions, status: permStatus } = usePermissions();
   const [charging, setCharging] = useState(false);
+  const [anonymizing, setAnonymizing] = useState(false);
   const toast = useToast();
   // Só a gestão vê a ação; a barreira é o servidor.
   const canEdit = !!permissions && permissions.STUDENT_MANAGE !== "NONE";
@@ -94,6 +96,9 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
         ),
     });
   }
+  // RF-LGP-04 (issue 120): só a gestão; depois de anonimizada a ficha não tem mais ação nem edição.
+  if (canEdit) actions.push({ key: "anonymize", label: t("students.record.anonymize.menu"), onSelect: () => setAnonymizing(true) });
+  const anonymized = !!data.anonymizedAt;
   const content: Record<Tab, ReactNode> = {
     summary: <RecordSummary record={data} modalities={enrollment.data?.modalities} charges={charges.status === "ready" ? charges.data : undefined} canCollect={canEdit && canCollect} />,
     enrollment: <RecordEnrollment studentId={id} studentName={data.name} canGrant={!!permissions && permissions.BENEFITS !== "NONE"} enrollment={enrollment} onChanged={reload} />,
@@ -111,6 +116,7 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
         subtitle={line}
         badges={
           <>
+            {anonymized && <StatusBadge status="NONE" label={t("students.record.anonymize.seal")} />}
             {enrollStatus && <StatusBadge status={enrollStatus} label={t(`students.statuses.${enrollStatus}`)} />}
             {overdue !== undefined && <StatusBadge status={overdue ? "OVERDUE" : "CURRENT"} label={t(overdue ? "students.record.financial.overdue" : "students.record.financial.current")} />}
             {(data.seals ?? []).map((seal) => (
@@ -118,8 +124,8 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
             ))}
           </>
         }
-        primaryAction={canEdit && <RecordEditButton onClick={() => void navigate(hrefOf("studentEdit", { id }) + listSearch(search))} />}
-        actions={actions}
+        primaryAction={canEdit && !anonymized && <RecordEditButton onClick={() => void navigate(hrefOf("studentEdit", { id }) + listSearch(search))} />}
+        actions={anonymized ? [] : actions}
         notice={!canEdit && <Banner tone="info">{t("students.record.teacherView")}</Banner>}
         tabsLabel={t("students.record.tabsLabel")}
         tabs={visible.map((x) => ({ id: TAB_URL[x], label: t(`students.record.tabs.${x}`), content: content[x] }))}
@@ -127,6 +133,7 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
         onTabChange={setUrlTab}
         lastChange={canEdit ? (data.lastChange ?? null) : undefined}
       >
+        <AnonymizeStudentDialog studentId={id} open={anonymizing} onClose={() => setAnonymizing(false)} onDone={reload} />
         {charging && <OneOffChargeDialog student={{ id, name: data.name }} onClose={() => setCharging(false)} onDone={() => charges.reload()} />}
       </RecordPage>
     </div>

@@ -72,6 +72,7 @@ public class EnrollmentDrafts {
         return transactions.execute(() -> {
             UUID org = who.organizationId();
             Students.Detail student = students.detail(who, studentId);
+            students.requireNotAnonymized(org, studentId);
             boolean active = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status = 'ACTIVE'")
                     .param("org", org).param("s", studentId).query(Integer.class).single() > 0;
             if (active) throw new ApiStatusException(ErrorCode.CONFLICT); // o aluno já tem matrícula ativa: não há o que retomar

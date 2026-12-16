@@ -18,6 +18,12 @@ async function pick(user: ReturnType<typeof userEvent.setup>, filter: string, op
 }
 
 describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
+  it("120: mostra os textos da anonimização e do pedido de exclusão concluído", async () => {
+    serve([entry("student.anonymized", ago(1)), entry("deletion_request.completed", ago(1), null)]);
+    expect(await screen.findByText("Aluno Anonimizado")).toBeInTheDocument();
+    expect(screen.getByText("Pedido de Exclusão Concluído")).toBeInTheDocument();
+  });
+
   it("CA11: filtra por Área e por Período; Sistema sem ator; sem Ver na auditoria", async () => {
     const user = userEvent.setup();
     serve([

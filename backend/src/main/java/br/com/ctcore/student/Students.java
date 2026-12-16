@@ -51,7 +51,7 @@ public class Students {
     public record Detail(UUID id, UUID registeredUnitId, String name, LocalDate birthDate, boolean minor, String postalCode, String street,
             String number, String complement, String district, String city, String state, String cpf, String email, String phone,
             String gender, String referral, String emergencyName, String emergencyRelationship, String emergencyPhone, String photoUrl,
-            boolean emailProblem, List<GuardianRow> guardians) {}
+            boolean emailProblem, OffsetDateTime anonymizedAt, List<GuardianRow> guardians) {}
 
     public record UnitRef(UUID id, String name) {}
 
@@ -403,6 +403,13 @@ public class Students {
                 .query((rs, n) -> new Ref(rs.getObject(1, UUID.class), rs.getString(2), photoUrl(rs.getString(3)))).optional();
     }
 
+    /** RF-LGP-04: aluno anonimizado não aceita alteração (409); quem não existe fica para o 404 de quem chama. Roda dentro da transação da organização. */
+    void requireNotAnonymized(UUID organizationId, UUID id) {
+        boolean anonymized = jdbc.sql("select anonymized_at is not null from student where organization_id = :org and id = :id").param("org", organizationId)
+                .param("id", id).query(Boolean.class).optional().orElse(false);
+        if (anonymized) throw new ApiStatusException(ErrorCode.STUDENT_ANONYMIZED);
+    }
+
     /** Roda dentro da transação da organização; fora do alcance de quem chama, 404. */
     Detail detail(AccountPrincipal who, UUID id) {
         boolean admin = who.role() == Role.ADMINISTRATOR;
@@ -410,7 +417,7 @@ public class Students {
         if (admin && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         var query = jdbc.sql("select id, registered_unit_id, name, birth_date, postal_code, street, number, complement, district, city, state, cpf, email, "
                 + "phone, gender, referral, emergency_name, emergency_relationship, emergency_phone, photo, email_problem_at is not null, "
-                + "(select u.timezone from unit u where u.id = registered_unit_id) from student s "
+                + "(select u.timezone from unit u where u.id = registered_unit_id), anonymized_at from student s "
                 + "where s.organization_id = :org and s.id = :id" + (admin ? " and " + inUnits(":reach") : ""))
                 .param("org", who.organizationId()).param("id", id);
         if (admin) query = query.param("reach", reach);
@@ -418,7 +425,7 @@ public class Students {
                 rs.getObject(4, LocalDate.class), !InviteRules.adult(rs.getObject(4, LocalDate.class), today(rs.getString(22))), rs.getString(5), rs.getString(6),
                 rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getString(11), rs.getString(12), rs.getString(13),
                 rs.getString(14), rs.getString(15), rs.getString(16), rs.getString(17), rs.getString(18), rs.getString(19), photoUrl(rs.getString(20)),
-                rs.getBoolean(21), guardians(who.organizationId(), id))).optional()
+                rs.getBoolean(21), rs.getObject(23, OffsetDateTime.class), guardians(who.organizationId(), id))).optional()
                 .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 

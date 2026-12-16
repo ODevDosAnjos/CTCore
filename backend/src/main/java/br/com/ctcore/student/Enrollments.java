@@ -120,6 +120,7 @@ public class Enrollments {
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", who.organizationId()).param("id", studentId)
                 .query(UUID.class).optional().orElseThrow(Enrollments::missing);
         students.detail(who, studentId);
+        students.requireNotAnonymized(who.organizationId(), studentId);
         return doAdd(who, studentId, inputs, ip);
     }
 
@@ -288,6 +289,7 @@ public class Enrollments {
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", org).param("id", studentId)
                 .query(UUID.class).optional().orElseThrow(Enrollments::missing);
         students.detail(who, studentId);
+        students.requireNotAnonymized(org, studentId);
         Row row = jdbc.sql("select unit_id, modality_id, primary_class_id, plan_id, next_plan_id from enrollment_modality "
                 + "where organization_id = :org and id = :id and student_id = :s and status = 'ACTIVE'").param("org", org).param("id", rowId).param("s", studentId)
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),

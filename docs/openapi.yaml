@@ -3422,6 +3422,56 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /students/{id}/anonymization-check:
+    get:
+      summary: O que a janela "Anonimizar aluno" mostra (RF-LGP-04, RN-LGP-05).
+      description: |
+        Coordenador e Administrador, com o alcance da ficha (fora dele ou de outra organização: 404); Professor, Aluno e Responsável recebem 403.
+        `status` é a situação calculada das modalidades (`NONE` nunca matriculado, `ACTIVE`, `FORMER`); `canAnonymize` é verdadeiro só sem
+        modalidade ativa, sem cobrança `OPEN` ou `IN_REVIEW` e com o aluno ainda não anonimizado. `deletionRequest` traz o pedido de exclusão
+        aberto pelo portal para a conta do aluno ou dos responsáveis, ou é nulo. Só leitura, sem auditoria. Aluno já anonimizado mostra `name` "Aluno anonimizado".
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Resumo para a janela.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentAnonymizationCheck' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /students/{id}/anonymization:
+    post:
+      summary: Anonimiza o aluno, sem volta (RF-LGP-04, RN-LGP-06).
+      description: |
+        Exige `X-Reauth-Token` da ação `ANONYMIZE_STUDENT` (uso único; sem token válido, 403 REAUTH_REQUIRED) e a confirmação digitada `ANONIMIZAR`
+        (sem diferenciar maiúsculas, sem espaços nas pontas; senão 400 VALIDATION_ERROR no campo `confirmation`). Mesmas permissões e alcance da consulta.
+        Com modalidade ativa ou cobrança em aberto, 409 `ANONYMIZATION_BLOCKED` e `fields` traz `activeModalities` e `openDebtCents` (texto); nada muda
+        e o token não é gasto. Aluno já anonimizado: 409 `STUDENT_ANONYMIZED`, o mesmo código de toda alteração da ficha dele (dados, foto, responsáveis,
+        matrícula, rascunho, cobrança avulsa). Troca nome, CPF, e-mail, telefone, endereço, contato de emergência e foto por valores sem identificação, o
+        nascimento por 1º de janeiro do mesmo ano, e desfaz o vínculo com a conta e com os responsáveis; matrícula, cobranças, pagamentos e graduações ficam.
+        Conclui o pedido de exclusão do portal quando a conta não tem mais ficha por anonimizar. Grava `student.anonymized` (e `deletion_request.completed`),
+        sem dado pessoal.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-Reauth-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmation]
+              properties:
+                confirmation: { type: string, description: 'ANONIMIZAR.' }
+      responses:
+        '200': { description: Aluno anonimizado. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /students/{id}/graduations:
     get:
       summary: Linha do tempo de graduações do aluno (RF-GRA-04). Coordenador e Administrador; Professor que vê a ficha.
@@ -5444,6 +5494,8 @@ components:
             - PRECONDITION_REQUIRED
             - UNIT_LIMIT_REACHED
             - UNIT_HAS_BLOCKERS
+            - ANONYMIZATION_BLOCKED
+            - STUDENT_ANONYMIZED
             - LAST_UNIT_ADMINISTRATOR
             - MODALITY_IN_USE
             - UNIT_MODALITY_IN_USE
@@ -5707,6 +5759,24 @@ components:
       nullable: true
       maxLength: 200
       description: 'URL com http ou https e domínio com ponto, aparada, até 200 caracteres (#627, D2); vazia, nula ou omitida limpa. Fora disso, 400 VALIDATION_ERROR com o campo.'
+    StudentAnonymizationCheck:
+      type: object
+      required: [name, status, formerSince, activeModalities, openDebtCents, deletionRequest, anonymized, canAnonymize]
+      properties:
+        name: { type: string }
+        status: { type: string, enum: [NONE, ACTIVE, FORMER] }
+        formerSince: { type: string, format: date-time, nullable: true, description: 'Fim da última modalidade encerrada.' }
+        activeModalities: { type: integer, minimum: 0 }
+        openDebtCents: { type: integer, format: int64, minimum: 0, description: 'Soma das cobranças OPEN e IN_REVIEW.' }
+        deletionRequest:
+          type: object
+          nullable: true
+          required: [requestedAt, dueAt]
+          properties:
+            requestedAt: { type: string, format: date-time }
+            dueAt: { type: string, format: date-time }
+        anonymized: { type: boolean }
+        canAnonymize: { type: boolean }
     UnitDeactivationCheck:
       type: object
       required: [activeStudents, activeClasses, pendingProofs, lastActiveUnit, canDeactivate]
@@ -8260,10 +8330,11 @@ components:
           items: { $ref: '#/components/schemas/StudentGuardianRow' }
     StudentRecord:
       type: object
-      description: Os campos `birthDate`, `seals`, `contact`, `cpf`, `address` e `emergency` podem faltar na ficha do Professor.
+      description: Os campos `birthDate`, `seals`, `contact`, `cpf`, `address` e `emergency` podem faltar na ficha do Professor. `anonymizedAt` só vem no aluno anonimizado (RF-LGP-04).
       required: [id, name, photoUrl, age, minor, ageRange, registeredUnit, guardians]
       properties:
         id: { type: string, format: uuid }
+        anonymizedAt: { type: string, format: date-time }
         name: { type: string }
         photoUrl: { type: string, nullable: true }
         birthDate: { type: string, format: date }

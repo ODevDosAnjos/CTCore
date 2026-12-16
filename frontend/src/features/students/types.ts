@@ -153,6 +153,8 @@ export interface StudentRecord {
   guardians: StudentRecordGuardian[];
   /** RF-ORG-08: só na ficha da gestão; ausente sem registro de auditoria. */
   lastChange?: { at: string; by: string | null };
+  /** Quando o aluno foi anonimizado (RF-LGP-04); some quando não foi. */
+  anonymizedAt?: string;
 }
 export interface StudentHistoryEntry {
   action: string;
