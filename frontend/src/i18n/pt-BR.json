@@ -69,6 +69,71 @@
       }
     }
   },
+  "signup": {
+    "title": "Cadastro",
+    "subtitle": "Seus dados. Nada é cobrado agora.",
+    "loadError": "Não foi possível carregar o cadastro",
+    "academyName": "Nome da academia",
+    "document": "CNPJ ou CPF do titular",
+    "documentInvalid": "CPF ou CNPJ inválido",
+    "responsibleName": "Nome do responsável",
+    "email": "E-mail",
+    "emailInvalid": "Informe um e-mail válido.",
+    "phone": "Celular",
+    "phoneInvalid": "Informe um celular com DDD.",
+    "password": "Senha",
+    "studentsRange": "Quantidade aproximada de alunos",
+    "studentsRangeNone": "Prefiro não informar",
+    "studentsRanges": {
+      "UP_TO_20": "Até 20",
+      "FROM_21_TO_50": "De 21 a 50",
+      "FROM_51_TO_100": "De 51 a 100",
+      "OVER_100": "Mais de 100"
+    },
+    "modalities": "Modalidades oferecidas",
+    "modalitiesRequired": "Escolha ao menos uma modalidade.",
+    "city": "Cidade",
+    "uf": "UF",
+    "ufChoose": "Escolha",
+    "source": "Como conheceu",
+    "sourceChoose": "Escolha uma opção",
+    "sources": {
+      "INDICATION": "Indicação",
+      "INSTAGRAM": "Instagram",
+      "GOOGLE": "Google",
+      "EVENT": "Evento",
+      "OTHER": "Outro"
+    },
+    "required": "Campo obrigatório.",
+    "coupon": "Cupom (opcional)",
+    "couponChecking": "Conferindo o cupom…",
+    "couponValidPercent": "Cupom válido: {{value}}% de desconto.",
+    "couponValidFixed": "Cupom válido: {{value}} de desconto.",
+    "couponCycles_one": "Vale para a primeira cobrança.",
+    "couponCycles_other": "Vale para as {{count}} primeiras cobranças.",
+    "couponReasons": {
+      "NOT_FOUND": "Cupom não encontrado.",
+      "INACTIVE": "Este cupom não está mais ativo.",
+      "EXPIRED": "Este cupom venceu.",
+      "EXHAUSTED": "Este cupom atingiu o limite de usos.",
+      "ALREADY_USED": "Este titular já usou este cupom."
+    },
+    "couponHint": "Pode enviar sem cupom: é só apagar o campo.",
+    "submit": "Enviar Cadastro",
+    "sending": "Enviando…",
+    "tooMany": "Muitas tentativas deste endereço. Espere cerca de uma hora e tente de novo. O que você digitou continua aqui.",
+    "challenge": "Não conseguimos confirmar que é você. Tente de novo.",
+    "duplicate": {
+      "title": "Este CPF ou CNPJ Já Tem Cadastro",
+      "text": "Já existe uma academia cadastrada com este documento. Se você é o titular de outra academia, pode cadastrar mesmo assim.",
+      "confirm": "Quero Cadastrar Mesmo Assim",
+      "cancel": "Voltar e Revisar"
+    },
+    "done": {
+      "title": "Dados Recebidos",
+      "text": "Recebemos os dados da academia {{name}}. O cadastro fica guardado por 7 dias."
+    }
+  },
   "auth": {
     "logout": {
       "label": "Sair da Conta",

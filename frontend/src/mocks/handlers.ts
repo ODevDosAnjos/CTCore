@@ -7,6 +7,7 @@ import { className } from "@/features/classes/classText";
 import { platformOrganizationList, platformOverview } from "./platform";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
+import { signupRoutes } from "./signup";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
 import { nextOf, stepKind } from "@/features/graduations/graduationStep";
@@ -7310,6 +7311,8 @@ export const routes: Route[] = [
       return HttpResponse.json({ name: `announcement-${crypto.randomUUID()}.png`, url: MOCK_LOGO });
     },
   },
+
+  ...signupRoutes,
 ];
 
 // RF-LGP-01 (issue 117): espelha StudentDataExport do OpenAPI, com dados fictícios e sem coleções.

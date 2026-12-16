@@ -67,6 +67,8 @@ export const casos: Caso[] = [
   { nome: "vitrine", rota: "/dev/vitrine", fullPage: true },
   { nome: "vitrine-avisos", rota: "/dev/vitrine", passos: [{ clicar: "Mostrar avisos" }] }, // #774: Toast aberto; sem tela no canvas, o caso só guarda a referência
   { nome: "entrar", rota: "/entrar" },
+  { nome: "cadastro", rota: "/cadastro" }, // issue 146 (RF-CAD-01): etapa "Seus dados", pública
+  { nome: "cadastro-cupom", rota: "/cadastro", passos: [{ preencher: ["Cupom (opcional)", "bemvindo10"] }, { clicar: "Enviar Cadastro" }] }, // cupom válido e erros de campo no mesmo print
   { nome: "inicio", rota: "/", perfil: ana },
   { nome: "inicio-administrador", rota: "/", perfil: admin }, // issue 123 (RF-INI-02)
   { nome: "plataforma-inicio", rota: "/plataforma", perfil: "plataforma@exemplo.com" }, // issue 135 (RF-PNL-01): a equipe da plataforma entra com as duas etapas e cai no painel
