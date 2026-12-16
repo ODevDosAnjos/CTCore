@@ -154,7 +154,7 @@ Sugestões: 1
 - Achado 1 (visual `ficha-aluno-anonimizado` instável; causa: `produto`/`teste instável`, o caso capturava a janela ainda aberta) — arquivos: `AnonymizeStudentDialog.tsx` (`close()` não troca mais a chave; a chave muda ao abrir, ajuste de estado na renderização), `frontend/visual/casos.ts` (o caso espera o título "Aluno anonimizado" da ficha antes do print), 4 referências `ficha-aluno-anonimizado-*.png` regeradas (janela fechada, selo "Anonimizado", conferido) — prova: `npm run test:visual:docker -- -g "ficha-aluno-anonimiz" --workers=2` 3 vezes seguidas → 8 passaram em todas; `vitest run src/features/students` → 301 passaram
 - Sugestão (opcional) — `OneOffCharges.java`: conferência `anonymized_at` duplicada removida — prova: `mvnw -o compile` ok
 Testes do item: `npm run lint`, `npm run typecheck`, `npx vitest run src/test` (64) → ok
-Tempos: construir +8 (correção, rodada 1) · entregar 3
+Tempos: construir +8 (correção, rodada 1)
 
 ### Rodada 2 — OK — 2026-12-16, estado 1b7fb60b40c66a0778b4876d76445643254a5916
 
