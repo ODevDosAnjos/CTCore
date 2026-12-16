@@ -15,7 +15,11 @@ export type NotificationType =
   | "PAYMENT_PROOF"
   | "PAYMENT_REFUSED"
   | "PAYMENT_DISPUTED"
-  | "DATA_DELETION_REQUEST";
+  | "DATA_DELETION_REQUEST"
+  | "SUBSCRIPTION_INVOICE_DUE"
+  | "SUBSCRIPTION_STATUS_CHANGE"
+  | "SUBSCRIPTION_COURTESY_ENDING"
+  | "SUBSCRIPTION_PRICE_CHANGE";
 export interface AppNotification {
   id: string;
   type: NotificationType;

@@ -46,7 +46,7 @@ describe("RNF-56: padrão de rotas", () => {
   });
 
   it("CA6: todo tipo de notificação leva a uma rota do mapa", () => {
-    const tipos: NotificationType[] = ["PAYMENT_RECEIVED", "STUDENT_MAJORITY", "EMAIL_PROBLEM", "INVITE_PENDING", "CLOSURE_REQUEST", "MP_DISCONNECTED", "SUBSCRIPTION_OVERDUE", "PORTAL_REQUEST", "PAYMENT_PROOF", "PAYMENT_REFUSED", "PAYMENT_DISPUTED", "DATA_DELETION_REQUEST"];
+    const tipos: NotificationType[] = ["PAYMENT_RECEIVED", "STUDENT_MAJORITY", "EMAIL_PROBLEM", "INVITE_PENDING", "CLOSURE_REQUEST", "MP_DISCONNECTED", "SUBSCRIPTION_OVERDUE", "PORTAL_REQUEST", "PAYMENT_PROOF", "PAYMENT_REFUSED", "PAYMENT_DISPUTED", "DATA_DELETION_REQUEST", "SUBSCRIPTION_INVOICE_DUE", "SUBSCRIPTION_STATUS_CHANGE", "SUBSCRIPTION_COURTESY_ENDING", "SUBSCRIPTION_PRICE_CHANGE"];
     const hrefs = tipos.flatMap((type) => [notificationTarget({ type, refType: null, refId: null }), notificationTarget({ type, refType: "student", refId: "x" })]);
     expect(hrefs.flatMap(semRota)).toEqual([]);
   });

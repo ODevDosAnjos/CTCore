@@ -40,6 +40,12 @@ public interface PaymentGateway {
     /** Liga a conta de recebimento da unidade (RN-PAG-01) e devolve a referência dela, que nunca sai do servidor. Cada chamada devolve uma referência nova. */
     String connectAccount(java.util.UUID unitId);
 
+    /**
+     * Issue 127 (RN-ASS-06): guarda o cartão do código do formulário do provedor e devolve a referência para as cobranças seguintes; a referência nunca sai do servidor
+     * e não leva o número do cartão. Passada como {@code cardToken} de {@link #createCharge}, cobra o cartão guardado.
+     */
+    String saveCard(String cardToken);
+
     /** Repete o aviso do estado atual, sem alterá-lo. */
     PaymentCharge resendNotice(String id);
 }

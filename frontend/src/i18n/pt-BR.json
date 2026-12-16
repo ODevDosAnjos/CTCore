@@ -4828,6 +4828,22 @@
       "DATA_DELETION_REQUEST": {
         "title": "Pedido de Exclusão de Dados",
         "text": "Uma pessoa pediu a exclusão dos dados dela. O prazo para anonimizar é de 15 dias."
+      },
+      "SUBSCRIPTION_INVOICE_DUE": {
+        "title": "Fatura da Assinatura a Vencer",
+        "text": "Uma fatura da assinatura do CTCore está perto do vencimento."
+      },
+      "SUBSCRIPTION_STATUS_CHANGE": {
+        "title": "Mudança na Assinatura",
+        "text": "A situação da assinatura do CTCore muda amanhã."
+      },
+      "SUBSCRIPTION_COURTESY_ENDING": {
+        "title": "Cortesia Perto do Fim",
+        "text": "O período de cortesia da assinatura do CTCore está terminando."
+      },
+      "SUBSCRIPTION_PRICE_CHANGE": {
+        "title": "Reajuste da Assinatura",
+        "text": "O preço da assinatura do CTCore vai mudar."
       }
     }
   },

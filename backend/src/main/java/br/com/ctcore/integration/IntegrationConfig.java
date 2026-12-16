@@ -45,6 +45,7 @@ public class IntegrationConfig {
             @Override public PaymentCharge resolveDispute(String id, boolean payerWins) { return off(); }
             @Override public PaymentCharge resendNotice(String id) { return off(); }
             @Override public String connectAccount(java.util.UUID unitId) { off(); return null; }
+            @Override public String saveCard(String cardToken) { off(); return null; }
         };
     }
 

@@ -63,6 +63,17 @@ O Coordenador é avisado antes de cada mudança de situação.
 - **RN-ASS-24.** Desconto é percentual ou valor fixo em reais, sobre a fatura inteira (base e vagas), por um número de ciclos ou sem prazo. Ele vem do painel (RF-PNL-04) ou de cupom informado no cadastro da organização (RF-PNL-12, `18`). Descontos não acumulam: com mais de um válido no ciclo, vale o que dá o maior abatimento naquela fatura. A fatura nunca fica negativa. Conceder, trocar e encerrar desconto vai para a auditoria.
 - **RN-ASS-25.** A primeira fatura é a base, com o desconto do cupom do cadastro, se houver. Ela não tem vagas: a organização nasce só com o Coordenador.
 
+### Detalhes decididos na construção (issue 127)
+
+- **Ciclo (RN-ASS-20).** Mensal, ancorado no dia da abertura; mês curto ajusta ao último dia. A fatura do ciclo nasce no dia em que ele começa, com o pico do ciclo que fechou, e vence 10 dias depois de `max(início do ciclo, dia da geração)`.
+- **Desconto (RN-ASS-24).** Só o maior abatimento entra na fatura. Gasta um ciclo apenas o desconto aplicado; o percentual é truncado ao centavo; a fatura nunca fica negativa. Cupom e desconto do painel usam a mesma tabela.
+- **Fatura de R$ 0.** Nasce paga, sem chamar a porta de pagamento, e conta como pagamento para o uso do cupom.
+- **Cortesia (RN-ASS-13).** Soma os dias a partir do maior entre hoje, o fim do último ciclo e a cortesia vigente; a próxima fatura nasce nesse dia.
+- **Reembolso (RN-ASS-11).** Registrar o reembolso integral cancela a assinatura na hora e marca a fatura como reembolsada; o documento é guardado só como hash, único por titular.
+- **Situação.** Calculada por função pura a partir do vencimento (atraso, somente leitura, suspensa) e gravada pela tarefa diária e ao pagar, conceder ou cancelar. Organização sem linha de assinatura não sofre restrição.
+- **Barreira da API.** Somente leitura recusa escrita da gestão (`SUBSCRIPTION_READ_ONLY`); Suspensa, Cancelada e Encerrada recusam gestão e portal (`SUBSCRIPTION_SUSPENDED`). Ficam livres a rota de assinatura, a autenticação e o aviso do provedor.
+- **Fora desta entrega.** Apagar dados na Encerrada e o novo aceite dos Termos (segunda frase da RN-ASS-14).
+
 ## Requisitos
 
 - **RF-ASS-01.** Configurações › Assinatura (Coordenador), em abas: **Resumo**, **Faturas** e **Pagamento**. Resumo: situação, vagas de Administrador ativas hoje (por unidade, com o nome de quem ocupa), pico de vagas do ciclo, desconto ativo (tipo, valor e até quando), valor previsto da próxima fatura (base, vagas, desconto e total), data da próxima fatura. Faturas: histórico com recibo e "Pagar" na fatura em aberto (RF-ASS-02). Pagamento: forma de pagamento (trocar cartão), dados de cobrança (titular, CNPJ ou CPF e e-mail que recebe as faturas, que saem de Configurações › Organização) e "Cancelar assinatura" (RF-ASS-03).

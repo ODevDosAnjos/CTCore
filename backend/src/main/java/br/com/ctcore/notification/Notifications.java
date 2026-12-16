@@ -91,7 +91,9 @@ public class Notifications {
             });
             if (!urgentTo.isEmpty()) {
                 // Só o tipo de unidade com nome leva argumento: os demais textos ficam sem formatação.
-                Object[] args = params != null && params.get("unitName") != null ? new Object[] {params.get("unitName")} : null;
+                // Issue 127: os avisos da assinatura levam valor e data prontos em emailArgs (texto, sem formatação no front).
+                Object[] args = params != null && params.get("emailArgs") instanceof List<?> list ? list.toArray()
+                        : params != null && params.get("unitName") != null ? new Object[] {params.get("unitName")} : null;
                 String subject = messages.getMessage("notification." + type + ".subject", args, PT_BR);
                 String body = messages.getMessage("notification." + type + ".body", args, PT_BR);
                 for (String to : urgentTo) email.sendText(organizationId, to, EmailTemplate.NOTIFICATION_URGENT, subject, body);
