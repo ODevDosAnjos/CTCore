@@ -2,6 +2,7 @@ package br.com.ctcore.identity;
 
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -18,5 +19,10 @@ public class PlatformStaff {
     /** The role of an active staff member, or empty. */
     public Optional<String> role(UUID accountId) {
         return jdbc.sql("select role from platform_staff where account_id = :a and active").param("a", accountId).query(String.class).optional();
+    }
+
+    /** 403 for whoever is not active platform staff. */
+    public void require(AccountPrincipal who) {
+        if (who == null || role(who.accountId()).isEmpty()) throw new AccessDeniedException("Permission denied");
     }
 }
