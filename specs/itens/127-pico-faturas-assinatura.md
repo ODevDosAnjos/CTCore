@@ -1,7 +1,7 @@
 # 127 — Pico de alunos, faturas e situações da assinatura no servidor
 
 Origem: issue #127 (marco 1.0, módulo: assinatura) e `docs/especificacao/16-assinatura.md`. Branch: `item/127-pico-faturas-assinatura`.
-Tempos: especificar 9 · construir 90 (2 rodadas) · verificar 76 (regressão 66, 2 rodadas) · entregar 3
+Tempos: especificar 9 · construir 106 (3 rodadas) · verificar 107 (regressão 94, 3 rodadas) · entregar 4 (2 rodadas)
 
 ## 1. Objetivo
 
@@ -164,6 +164,14 @@ Causa: produto (cobertura do pacote) e número repetido com a dev. 21:11 a 21:26
 - Cobertura de 100% no pacote `subscription` — arquivos: `backend/src/main/java/br/com/ctcore/subscription/Discounts.java` (removido `active`, sem uso), `backend/src/test/java/br/com/ctcore/subscription/SubscriptionLifecycleIT.java` (4 testes: provedor que falha em pagamento e em renovação, `run()` com uma organização que lança, rótulo de cada situação, previsão com desconto ativo) — prova: `mvnw verify -Dtest=NaoExiste -Dit.test='SeatPeaksIT,SubscriptionBillingIT,SubscriptionLifecycleIT,SubscriptionGuardIT,SubscriptionIsolationIT,SeedDataIT'` com JaCoCo → 65 testes, 0 falhas, nenhuma linha `nc` em `target/site/jacoco/br.com.ctcore.subscription` e sem violação do pacote (o comando termina em falha só pelas regras de bundle, `payment`, `billing` e `isolation`, que não valem em execução parcial).
 - Número repetido com a dev (#118) — migração renomeada para `V93__subscription.sql` e seed para `infra/seed/33-assinatura.sql`; o `check` de `notification.type` da V93 passou a incluir `DATA_DELETION_REQUEST`, que a V92 da dev acrescentou e que a V93 apagaria — prova: `bash infra/scripts/numeracao.sh` → ok na árvore do item; `SeedDataIT` 29/29 no comando acima. A dev não foi mesclada aqui.
 
+### Correção da entrega
+
+Causa: ambiente (conflito com a base) e produto (tipos de aviso fora do contrato). 22:10 a 22:26. Rodada de correção 2.
+- Conflito com `origin/dev` `1fcd3fc` (#118) em `NotificationType.java`: mantidas `DATA_DELETION_REQUEST` e as quatro constantes do item; mesclagem concluída no commit `772192d8` (`Merge origin/dev into item/127`) — prova: `mvnw verify` com `OpenApiContractTest`, `ContractRoutesTest`, `SubscriptionSituationTest`, `SubscriptionGuardFilterTest` e os ITs do item (`-Djacoco.skip=true`) → 14 rápidos e 65 de integração, 0 falhas; `numeracao.sh` ok.
+- Achado ao conferir o OpenAPI: os quatro tipos de aviso do item não estavam no enum do contrato nem no front, e o painel de notificações quebraria ao receber um (`NOTIFICATION_LOOK[n.type]` indefinido) — arquivos (sem commit): `docs/openapi.yaml`, `frontend/src/features/notifications/{useNotifications.ts,notificationActions.ts}`, `frontend/src/i18n/pt-BR.json`, `frontend/src/routes.test.ts`, `frontend/src/test/routePattern.test.ts` — prova: `npm run lint`, `npm run typecheck`, `npx vitest run src/features/notifications src/routes.test.ts src/test/routePattern.test.ts src/mocks/subscription.msw.test.ts` e `mvnw test -Dtest='OpenApiContractTest,ContractRoutesTest'` → passaram.
+- Desvio: o plano dizia "Interface: não muda"; entram título, texto, ícone e destino dos quatro avisos no painel que já existe, sem tela nova. Referências visuais: nenhuma regerada.
+- Ambiente: um `vitest related src/mocks/handlers.ts` não terminou em 7 min (puxa quase a suíte inteira) e foi encerrado; trocado pelos testes do item acima.
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 2026-12-15, estado 13ca312f508c9ea1b8400ed0b45d93251d68b1cc
@@ -213,11 +221,36 @@ Instáveis: `src/features/students/enrollment-wizard/StepStudent.test.tsx` > "CA
 Achados:
 - sugestão, código, `notification/NotificationType.java`, `docs/openapi.yaml`, `frontend/src/mocks/handlers.ts` — a `origin/dev` (#118) mudou os mesmos arquivos depois da base do item; na entrega pode haver conflito, a resolver mantendo os tipos e rotas dos dois.
 
+### Rodada 3 — OK — 2026-12-15, estado 14ac3a2c6b967d9abe68b9ee3ec9b9cb40b24774
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1, CA2, CA3, CA5 | PASSOU | `SeatPeaksIT` 5/5, rodado de novo |
+| CA4, CA6, CA7, CA8, CA9, CA10, CA19 | PASSOU | `SubscriptionBillingIT` 10/10 e `SubscriptionLifecycleIT` 14/14 |
+| CA11, CA12, CA13, CA16, CA17, CA18, CA20, CA21 | PASSOU | `SubscriptionLifecycleIT` 14/14 e `SubscriptionSituationTest` 4/4 |
+| CA14, CA22 | PASSOU | `SubscriptionGuardIT` 3/3 e `SubscriptionGuardFilterTest` 3/3 |
+| CA15 | PASSOU | `SubscriptionIsolationIT` 4/4 |
+
+Desde a rodada 2: mesclagem da `origin/dev` 1fcd3fc (`772192d8`; conflito resolvido com `DATA_DELETION_REQUEST` e as quatro constantes do item, `check` da V93 com os dois) e os quatro tipos de aviso no enum do OpenAPI e, no front, no tipo, no ícone, no destino e no pt-BR, com os dois testes de rota cobrindo os quatro. Nenhuma tela criada nem mudança no que as telas atuais mostram.
+
+Comandos:
+- `mvnw test`: 217 testes, 0 falhas (inclui os testes de contrato).
+- `mvnw verify -Dtest=NaoExiste -Dit.test='SeatPeaksIT,SubscriptionBillingIT,SubscriptionLifecycleIT,SubscriptionGuardIT,SubscriptionIsolationIT,SeedDataIT'` com JaCoCo: 65 testes, 0 falhas; nenhuma linha `nc` no pacote `subscription`; o comando termina em falha só pelas regras de bundle, `payment`, `billing` e `isolation`, que não valem em execução parcial.
+- `bash infra/scripts/numeracao.sh`: OK.
+- Front: `npm run lint`, `npm run typecheck`, `npm run build`: limpos; `npm test` em 3 partes (`--shard`): 342 arquivos, 3968 testes, 3967 passaram e 1 falhou (instável, abaixo).
+- Visual e e2e: não se aplicam (sem tela criada ou alterada).
+
+Instáveis: `src/features/account/DeleteAccountCard.test.tsx` > "DeleteAccountCard: estados (RNF-25) > sem permissão: 403" (teste da #118, vindo da dev, fora do diff do item). Só o arquivo, com `--maxWorkers=2`: na branch falhou em 3 de 6 execuções (além da falha na suíte); na `origin/dev` 1fcd3fc limpa (`git archive`, sem o diff do item) falhou em 2 de 6, no mesmo teste. Falha também da base: pede issue técnica de instabilidade.
+
+Achados: nenhum obrigatório.
+
 ## Entrega
 
 - O que muda: pacote `subscription` (vagas de Administrador e pico do ciclo, fatura mensal com vagas menos o maior desconto, pagamento pela porta, situações por função pura com aviso ao Coordenador antes de cada mudança, somente leitura e suspensão no filtro da API da gestão e do portal, cancelamento ao fim do ciclo, cortesia, desconto, reembolso integral registrado e reajuste com aviso). Migração `V93__subscription.sql`, seed `infra/seed/33-assinatura.sql`, quatro rotas do Coordenador em `docs/openapi.yaml`, especificação `docs/especificacao/16-assinatura.md`.
-- Verificado (rodada 2, estado `fc74c0cd`, OK): `mvnw test` 217/217; ITs do item 65/65 com JaCoCo, sem linha descoberta no pacote `subscription`; `numeracao.sh` OK; front `lint`, `typecheck`, `build` limpos; `npm test` em 3 partes, 3939 de 3940 (a falha é instável, abaixo). Visual e e2e não se aplicam (sem tela).
-- Regressão: não rodada de novo aqui. Esta branch traz `origin/dev` (#118, `1fcd3fc`); o CI do PR roda a regressão completa sobre a branch já com a base.
+- Verificado (rodada 3, estado `14ac3a2c`, OK): `mvnw test` 217/217; ITs do item 65/65 com JaCoCo, sem linha descoberta no pacote `subscription`; `numeracao.sh` OK; front `lint`, `typecheck`, `build` limpos; `npm test` em 3 partes, 3967 de 3968 (a falha é instável, abaixo). Visual e e2e não se aplicam (sem tela).
+- Regressão: não rodada de novo aqui. A `origin/dev` não avançou desde a `1fcd3fc`, que a construção já trouxe (`772192d8`); o CI do PR roda a regressão completa sobre a branch já com a base.
+- Backlog: `specs/backlog.md` não existe mais (AGENTS.md, "Backlog"); a situação do item é o `Closes #127` do merge, sem marcação em arquivo.
 - Decisões que quem lê precisa saber: D1 a D13 na seção "Decisões" (ciclo mensal ancorado no primeiro pagamento; vencimento 10 dias após a geração; organização sem linha em `subscription` não sofre restrição; reembolso integral cancela na hora; situação calculada por função pura; cortesia desloca o ciclo).
 - Limitações: aceite dos novos Termos no login (D10) fica fora, sem Termos versionados; apagar dados da organização ao fim da Encerrada (D8) fica fora; a porta de pagamento é a simulada (o adaptador real é outro item).
-- Instável, fora do item: `src/features/students/enrollment-wizard/StepStudent.test.tsx` ("CA4 (item 659)…"), 1 de 4 execuções na suíte; o arquivo sozinho passou 15/15 nas três vezes.
+- Instável, fora do item: `src/features/account/DeleteAccountCard.test.tsx` > "DeleteAccountCard: estados (RNF-25) > sem permissão: 403" (teste da #118, vindo da `dev`); falha também na `dev` limpa (2 de 6 execuções isoladas). A verificação pediu issue técnica de instabilidade, ainda não aberta nesta entrega.
+- Conflito com a base resolvido na construção (rodada 3, `772192d8`): `NotificationType.java`, com as quatro constantes do item e a `DATA_DELETION_REQUEST` da `dev`. Conta como rodada de correção (categoria: ambiente/conflito com a base), sem mudança de regra.
