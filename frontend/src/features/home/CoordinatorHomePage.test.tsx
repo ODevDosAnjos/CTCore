@@ -29,7 +29,9 @@ const allView: CoordinatorHomeData = {
     { id: A, name: "Barra", activeStudents: 128, receivedCents: 1845000, pendingProofs: 3, openRequests: 0 },
     { id: B, name: "Tijuca", activeStudents: 64, receivedCents: 912000, pendingProofs: 1, openRequests: 2 },
   ],
+  deletionRequests: [],
 };
+const pedido = { id: "r1", requestedAt: "2026-11-01T15:00:00Z", dueAt: "2026-11-21T15:00:00Z", students: [{ id: "s1", name: "Bia Souza" }, { id: "s2", name: "Caio Souza" }] };
 const oneView: CoordinatorHomeData = { ...allView, activeStudents: 64, units: [allView.units[1]] };
 
 const session = (role: string): SessionView => ({
@@ -191,6 +193,42 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
   ])("CA9: sem violações no axe no tema %s", async (_n, dark) => {
     setDevicePrefersDark(dark);
     const { container } = setup();
+    await ready();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it.each([
+    ["2026-11-21T15:00:00Z", "faltam 10 dias"],
+    ["2026-11-12T15:00:00Z", "falta 1 dia"],
+    ["2026-11-11T20:00:00Z", "vence hoje"],
+    ["2026-11-08T15:00:00Z", "prazo vencido há 3 dias"],
+  ])("RF-LGP-03 CA6: pedido com prazo %s mostra %s, nome como link para a ficha e a data do pedido", async (dueAt, label) => {
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, deletionRequests: [{ ...pedido, dueAt }] }));
+    await ready();
+    const section = within(screen.getByRole("region", { name: /^Pedidos de exclusão de dados$/i }));
+    expect(section.getByRole("link", { name: "Bia Souza" })).toHaveAttribute("href", "/alunos/s1");
+    expect(section.getByRole("link", { name: "Caio Souza" })).toHaveAttribute("href", "/alunos/s2");
+    expect(section.getByText(`Pedido em 01/11/2026 · ${label}`)).toBeInTheDocument();
+  });
+
+  it("RF-LGP-03 CA7: sem pedido a seção não existe", async () => {
+    setup();
+    await ready();
+    expect(screen.queryByRole("heading", { name: /Pedidos de exclusão/i })).not.toBeInTheDocument();
+  });
+
+  it("RF-LGP-03 CA7: com a unidade escolhida no topo a seção continua", async () => {
+    localStorage.setItem("ctcore.unitScope.l1", B);
+    setup("COORDINATOR", () => HttpResponse.json({ ...oneView, deletionRequests: [pedido] }));
+    expect(await screen.findByRole("heading", { name: /^Pedidos de exclusão de dados$/i, level: 2 })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["claro", false],
+    ["escuro", true],
+  ])("RF-LGP-03 CA8: seção de pedidos sem violações no axe no tema %s", async (_n, dark) => {
+    setDevicePrefersDark(dark);
+    const { container } = setup("COORDINATOR", () => HttpResponse.json({ ...allView, deletionRequests: [pedido] }));
     await ready();
     expect(await axeViolations(container)).toEqual([]);
   });

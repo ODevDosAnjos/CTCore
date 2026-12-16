@@ -57,7 +57,16 @@
       "openProofs": "Comprovantes da {{unit}}: {{value}}",
       "openRequests": "Pedidos da {{unit}}: {{value}}",
       "empty": "Nenhuma unidade ativa",
-      "emptyText": "Quando houver uma unidade ativa, o resumo dela aparece aqui."
+      "emptyText": "Quando houver uma unidade ativa, o resumo dela aparece aqui.",
+      "deletion": {
+        "title": "Pedidos de Exclusão de Dados",
+        "requested": "Pedido em {{date}}",
+        "left_one": "falta {{count}} dia",
+        "left_other": "faltam {{count}} dias",
+        "today": "vence hoje",
+        "late_one": "prazo vencido há {{count}} dia",
+        "late_other": "prazo vencido há {{count}} dias"
+      }
     }
   },
   "auth": {
