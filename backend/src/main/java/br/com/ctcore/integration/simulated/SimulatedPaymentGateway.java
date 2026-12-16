@@ -42,7 +42,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
      */
     private static PaymentStatus cardStatus(PaymentMethod method, String cardToken) {
         if (cardToken == null || (method != PaymentMethod.CREDIT_CARD && method != PaymentMethod.DEBIT_CARD)) return PaymentStatus.PENDING;
-        return cardToken.startsWith("sim-card-0002-") ? PaymentStatus.REFUSED : PaymentStatus.APPROVED;
+        return cardToken.matches("sim-(card|saved)-0002-.*") ? PaymentStatus.REFUSED : PaymentStatus.APPROVED;
     }
 
     @Override public PaymentCharge approve(String id) { return move(id, PaymentStatus.PENDING, PaymentStatus.APPROVED); }
@@ -86,6 +86,14 @@ public class SimulatedPaymentGateway implements PaymentGateway {
 
     @Override
     public synchronized PaymentCharge resendNotice(String id) { return get(id); }
+
+    /** Issue 127: a referência do cartão guardado ({@code sim-saved-<4 últimos>-<uuid>}) é cobrada como cartão aprovado, salvo o de final 0002. */
+    @Override
+    public String saveCard(String cardToken) {
+        if (cardToken == null || cardToken.isBlank()) throw new IllegalArgumentException("cardToken is required");
+        String last4 = cardToken.matches("sim-card-\\d{4}-.*") ? cardToken.substring(9, 13) : "0000";
+        return "sim-saved-" + last4 + "-" + UUID.randomUUID();
+    }
 
     @Override
     public String connectAccount(UUID unitId) {

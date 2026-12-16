@@ -975,6 +975,80 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /subscription:
+    get:
+      summary: Situação da assinatura da própria organização (RF-ASS-01, RN-ASS-09, 17). Coordenador completo; Administrador só situação e aviso.
+      description: |
+        O Coordenador recebe a situação, o ciclo, as vagas de Administrador agora e o pico do ciclo, o desconto vigente, a previsão da próxima fatura, a cortesia e,
+        com o cancelamento agendado, a data limite da exportação. O Administrador recebe só `status` e `notice` (nulo quando não há aviso); os demais campos vêm nulos.
+        Professor, Aluno e Responsável: 403. Organização sem assinatura: 404. Esta rota nunca é barrada pela situação da assinatura.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: A assinatura.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /subscription/invoices:
+    get:
+      summary: Faturas da assinatura, da mais nova para a mais antiga (RF-ASS-02, RN-ASS-09). Só o Coordenador.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: As faturas da organização, com a composição gravada em cada uma (valores em centavos).
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SubscriptionInvoice' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /subscription/invoices/{id}/payments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Paga a fatura em aberto (RF-ASS-03, RN-ASS-06, 08). Só o Coordenador.
+      description: |
+        Exige `Idempotency-Key` (400 sem ela); a mesma chave não cobra de novo, e fatura já paga devolve `PAID` sem cobrar. `method`: `PIX`, `BOLETO` ou `CREDIT_CARD`;
+        o cartão leva só o código do formulário do provedor em `cardToken` (o número nunca chega aqui nem à auditoria). `renewAutomatically` guarda o cartão para as
+        faturas seguintes. Pix e boleto devolvem `PENDING` (com `pixCode` no Pix) e a fatura é quitada quando o provedor confirma; cartão recusado devolve `REFUSED` e a
+        fatura segue aberta. Pagar uma assinatura Somente leitura ou Suspensa devolve o acesso completo na hora. Fatura de outra organização: 404; reembolsada: 409.
+        Provedor desligado: 503 `PAYMENT_UNAVAILABLE`. Esta rota nunca é barrada pela situação da assinatura.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionPaymentRequest' } } }
+      responses:
+        '200':
+          description: O resultado da cobrança.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionPaymentResult' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /subscription/cancel:
+    post:
+      summary: Cancela a assinatura ao fim do ciclo pago (RF-ASS-04, RN-ASS-10). Só o Coordenador.
+      description: |
+        Exige `X-Reauth-Token` da ação `CANCEL_SUBSCRIPTION` (uso único; 403 `REAUTH_REQUIRED`) e a palavra `CANCELAR` em `confirmation` (400 com `field`). Tudo segue
+        funcionando até `accessUntil` (o fim do ciclo); nada é devolvido; os dados ficam para exportação até `exportUntil` (30 dias depois). Já cancelada: 409.
+        Grava `subscription.cancel_requested` na auditoria. Esta rota nunca é barrada pela situação da assinatura.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: X-Reauth-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [confirmation], properties: { confirmation: { type: string } } } } }
+      responses:
+        '200':
+          description: As datas do cancelamento.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionCancellation' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /units/{unitId}/modalities:
     parameters:
       - { name: unitId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4762,6 +4836,74 @@ components:
       description: "Ordenação `campo,asc|desc`; só campos que a rota declara."
       schema: { type: string, example: "name,asc" }
   schemas:
+    Subscription:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [AWAITING_PAYMENT, ACTIVE, COURTESY, OVERDUE, READ_ONLY, SUSPENDED, CANCEL_SCHEDULED, CANCELED, CLOSED] }
+        notice: { type: string, nullable: true, description: 'A situação, quando pede aviso ao gestor (atraso, somente leitura, suspensa, cancelada, encerrada).' }
+        cycleStart: { type: string, format: date, nullable: true }
+        cycleEnd: { type: string, format: date, nullable: true, description: 'Fim do ciclo (exclusivo).' }
+        seatsNow: { type: integer, nullable: true }
+        seatsPeak: { type: integer, nullable: true, description: 'Maior total de vagas do ciclo corrente.' }
+        discount: { nullable: true, allOf: [{ $ref: '#/components/schemas/SubscriptionDiscount' }] }
+        nextInvoice: { nullable: true, allOf: [{ $ref: '#/components/schemas/SubscriptionForecast' }] }
+        courtesyUntil: { type: string, format: date, nullable: true }
+        exportUntil: { type: string, format: date, nullable: true }
+    SubscriptionDiscount:
+      type: object
+      required: [kind, value]
+      properties:
+        kind: { type: string, enum: [PERCENT, FIXED] }
+        value: { type: integer, format: int64, description: 'Percentual (1 a 100) ou centavos.' }
+        cyclesLeft: { type: integer, nullable: true }
+    SubscriptionForecast:
+      type: object
+      required: [baseCents, seats, seatUnitCents, seatsCents, discountCents, totalCents, dueDate]
+      properties:
+        baseCents: { type: integer, format: int64 }
+        seats: { type: integer }
+        seatUnitCents: { type: integer, format: int64 }
+        seatsCents: { type: integer, format: int64 }
+        discountCents: { type: integer, format: int64 }
+        totalCents: { type: integer, format: int64 }
+        dueDate: { type: string, format: date }
+    SubscriptionInvoice:
+      type: object
+      required: [id, cycleStart, cycleEnd, dueDate, baseCents, seats, seatUnitCents, seatsCents, discountCents, totalCents, status]
+      properties:
+        id: { type: string, format: uuid }
+        cycleStart: { type: string, format: date }
+        cycleEnd: { type: string, format: date }
+        dueDate: { type: string, format: date }
+        baseCents: { type: integer, format: int64 }
+        seats: { type: integer }
+        seatUnitCents: { type: integer, format: int64 }
+        seatsCents: { type: integer, format: int64 }
+        discountCents: { type: integer, format: int64 }
+        totalCents: { type: integer, format: int64 }
+        status: { type: string, enum: [OPEN, PAID, REFUNDED] }
+        paidAt: { type: string, format: date-time, nullable: true }
+        paymentMethod: { type: string, nullable: true }
+    SubscriptionPaymentRequest:
+      type: object
+      required: [method]
+      properties:
+        method: { type: string, enum: [PIX, BOLETO, CREDIT_CARD] }
+        cardToken: { type: string, nullable: true, description: 'Código do formulário do provedor; nunca o número do cartão.' }
+        renewAutomatically: { type: boolean }
+    SubscriptionPaymentResult:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [PAID, PENDING, REFUSED] }
+        pixCode: { type: string, nullable: true }
+    SubscriptionCancellation:
+      type: object
+      required: [accessUntil, exportUntil]
+      properties:
+        accessUntil: { type: string, format: date }
+        exportUntil: { type: string, format: date }
     LoginRequest:
       type: object
       required: [email, password]
@@ -5276,6 +5418,8 @@ components:
             - PAYMENT_UNAVAILABLE
             - PAYMENT_METHOD_DISABLED
             - PIX_KEY_UNAVAILABLE
+            - SUBSCRIPTION_READ_ONLY
+            - SUBSCRIPTION_SUSPENDED
             - INVALID_POSTAL_CODE
             - POSTAL_CODE_NOT_FOUND
             - INTERNAL_ERROR
@@ -5653,7 +5797,7 @@ components:
         reaccept: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, DATA_DELETION_REQUEST]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]

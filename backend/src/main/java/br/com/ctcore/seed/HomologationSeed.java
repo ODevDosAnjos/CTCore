@@ -114,6 +114,7 @@ public class HomologationSeed {
                 }
                 for (String t : forced) st.execute("alter table " + ident(t) + " no force row level security");
                 for (Path f : files) st.execute(Files.readString(f, StandardCharsets.UTF_8));
+                st.execute("set constraints all immediate"); // fires the deferred seat-log triggers (#127); ALTER TABLE fails with pending events
                 for (String t : forced) st.execute("alter table " + ident(t) + " force row level security");
                 st.execute("delete from ctcore_seed_state");
                 try (PreparedStatement ins = c.prepareStatement("insert into ctcore_seed_state (hash) values (?)")) {

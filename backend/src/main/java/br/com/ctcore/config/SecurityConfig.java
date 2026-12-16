@@ -7,6 +7,7 @@ import br.com.ctcore.identity.TwoFactorGateFilter;
 import br.com.ctcore.identity.TwoFactorService;
 import br.com.ctcore.isolation.OrganizationScopeFilter;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.subscription.SubscriptionGuardFilter;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -34,6 +35,7 @@ public class SecurityConfig {
         http.addFilterBefore(new SessionAuthenticationFilter(sessions), AnonymousAuthenticationFilter.class)
                 .addFilterAfter(new TwoFactorGateFilter(twoFactor, errors), SessionAuthenticationFilter.class)
                 .addFilterAfter(new OrganizationScopeFilter(errors, transactions, jdbc), AnonymousAuthenticationFilter.class)
+                .addFilterAfter(new SubscriptionGuardFilter(transactions, jdbc, errors), OrganizationScopeFilter.class)
                 // Sessão no servidor (account_session), nunca no contêiner.
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
