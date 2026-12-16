@@ -36,6 +36,10 @@ describe("Início do Coordenador x OpenAPI (RF-INI-01)", () => {
     expect(view.units.map((u: { id: string }) => u.id)).toEqual([CENTRO]);
     for (const u of view.units) expect(Object.keys(u).sort()).toEqual(required("CoordinatorHomeUnit"));
     expect(view.activeStudents).toBe(view.units[0].activeStudents);
+    // RF-LGP-03: pedidos de exclusão abertos, na forma do contrato.
+    expect(view.deletionRequests).toHaveLength(1);
+    expect(Object.keys(view.deletionRequests[0]).sort()).toEqual(required("CoordinatorHomeDeletionRequest"));
+    expect(Object.keys(view.deletionRequests[0].students[0]).sort()).toEqual(["id", "name"]);
   });
 
   it("com unitId, só a unidade; unidade desativada ou inexistente 404", async () => {

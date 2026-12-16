@@ -8,7 +8,7 @@ import { Stat } from "@/components/ui/stat";
 import { useSession } from "@/features/auth/SessionProvider";
 import { useResource } from "@/features/students/useStudentRecord";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
-import { DEFAULT_TZ, formatCurrency } from "@/lib/format";
+import { DEFAULT_TZ, formatCurrency, formatDate, relativeDay } from "@/lib/format";
 import { hrefOf } from "@/routes";
 
 // Espelha CoordinatorHome do OpenAPI (RF-INI-01); valores em centavos.
@@ -27,11 +27,26 @@ export interface CoordinatorHomeData {
   overdueCents: number;
   overdueCount: number;
   units: CoordinatorHomeUnit[];
+  deletionRequests: CoordinatorHomeDeletionRequest[];
+}
+// RF-LGP-03: pedido de exclusão aberto da organização, com os alunos ligados à conta.
+export interface CoordinatorHomeDeletionRequest {
+  id: string;
+  requestedAt: string;
+  dueAt: string;
+  students: { id: string; name: string }[];
 }
 
 type Row = { id: string; name: string; pendingProofs: number; openRequests: number; total?: boolean };
 
 const LINK = "inline-flex min-h-11 min-w-11 items-center justify-end font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+// RF-LGP-03: dias de calendário até o prazo (D4); prazo passado continua na lista enquanto o pedido está aberto.
+export function deadlineLabel(t: (key: string, options: { count: number }) => string, dueAt: string, now: Date): string {
+  const late = relativeDay(dueAt, now) ?? 0;
+  if (late === 0) return t("home.coordinator.deletion.today", { count: 0 });
+  return late > 0 ? t("home.coordinator.deletion.late", { count: late }) : t("home.coordinator.deletion.left", { count: -late });
+}
 
 // RF-INI-01: Início do Coordenador. Resumo da organização (ou da unidade escolhida no topo, RNF-58), cada número com atalho para quem resolve.
 export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Date }) {
@@ -102,6 +117,24 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
         <Section title={t("home.coordinator.pendings")} heading="h2">
           <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} order="" onOrder={() => {}} />
         </Section>
+        {data.deletionRequests.length > 0 && (
+          <Section title={t("home.coordinator.deletion.title")} heading="h2">
+            <ul className="flex flex-col gap-3">
+              {data.deletionRequests.map((r) => (
+                <li key={r.id} className="flex flex-col gap-1">
+                  <span className="flex flex-wrap gap-x-2">
+                    {r.students.map((s) => (
+                      <Link key={s.id} to={hrefOf("studentRecord", { id: s.id })} className="font-semibold text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        {s.name}
+                      </Link>
+                    ))}
+                  </span>
+                  <span>{t("home.coordinator.deletion.requested", { date: formatDate(r.requestedAt) })} · {deadlineLabel(t, r.dueAt, now())}</span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
       </>
     );
   }

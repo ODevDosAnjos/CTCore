@@ -3667,6 +3667,7 @@ export const routes: Route[] = [
         overdueCents: sum("overdueCents"),
         overdueCount: sum("overdueCount"),
         units: rows.map(({ id, name, activeStudents, receivedCents, pendingProofs, openRequests }) => ({ id, name, activeStudents, receivedCents, pendingProofs, openRequests })),
+        deletionRequests: [{ id: "00000000-0000-0000-0000-0000000000d1", requestedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), dueAt: new Date(Date.now() + 10 * 86_400_000).toISOString(), students: [{ id: "00000000-0000-0000-0000-0000000000e1", name: "Bruno Lima" }] }],
       });
     },
   },
