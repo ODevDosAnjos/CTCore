@@ -49,21 +49,21 @@ function ModalityCard({ row, onAction, canGrant }: { row: EnrollmentModality; on
         <div className="flex flex-wrap gap-2">
           {row.canEdit && (
             <>
-              <Button type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "class", row })}>
+              <Button writes type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "class", row })}>
 {t(`${k}actions.class`)}
 </Button>
-              <Button type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "plan", row })}>
+              <Button writes type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "plan", row })}>
 {t(`${k}actions.plan`)}
 </Button>
               {canGrant && (
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "benefit", row })}>
+                <Button writes type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "benefit", row })}>
 {t(`${k}actions.benefit`)}
 </Button>
               )}
-              <Button type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "transfer", row })}>
+              <Button writes type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "transfer", row })}>
 {t(`${k}actions.transfer`)}
 </Button>
-              <Button type="button" variant="danger" className="min-h-11" onClick={() => onAction({ kind: "end", row })}>
+              <Button writes type="button" variant="danger" className="min-h-11" onClick={() => onAction({ kind: "end", row })}>
 {t(`${k}actions.end`)}
 </Button>
             </>

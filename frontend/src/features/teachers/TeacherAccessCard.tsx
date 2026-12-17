@@ -59,17 +59,17 @@ export function TeacherAccessCard({
             </span>
             <span className="flex flex-wrap items-center gap-2">
               {manage && (access === "NONE" || access === "ENDED") && (
-                <Button type="button" variant="secondary" className="min-h-11" onClick={onGrant}>
+                <Button writes type="button" variant="secondary" className="min-h-11" onClick={onGrant}>
                   {t("teachers.panel.grant.button")}
                 </Button>
               )}
               {manage && access === "PENDING" && (
-                <Button type="button" variant="secondary" className="min-h-11" onClick={onResend}>
+                <Button writes type="button" variant="secondary" className="min-h-11" onClick={onResend}>
                   {t("teachers.panel.resend")}
                 </Button>
               )}
               {manage && hasAccess && (
-                <Button type="button" variant="secondary" className="min-h-11" onClick={onRemove}>
+                <Button writes type="button" variant="secondary" className="min-h-11" onClick={onRemove}>
                   {t("teachers.panel.removeAccess.button")}
                 </Button>
               )}

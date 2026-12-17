@@ -77,7 +77,7 @@ function Own({
               {m.graduationEnabled && <Badge tone="info">{t("modalities.graduationBadge", { count: m.levelCount })}</Badge>}
               {m.activeClasses === 0 && <Badge tone="neutral">{t("modalities.noClasses")}</Badge>}
               <div className="ml-auto">
-                <Button variant="secondary" size="sm" onClick={() => onGraduation(m)}>
+                <Button writes variant="secondary" size="sm" onClick={() => onGraduation(m)}>
                   {t("modalities.graduation.button")}
                   <span className="sr-only"> {m.name}</span>
                 </Button>
@@ -102,7 +102,7 @@ function Available({ items, onActivate }: { items: Modality[]; onActivate: (m: M
               <p className="break-words text-sm font-semibold">{m.name}</p>
               <p className="text-xs text-muted-foreground">{t("modalities.catalog")}</p>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => onActivate(m)}>
+            <Button writes variant="ghost" size="sm" onClick={() => onActivate(m)}>
               <Plus aria-hidden />
               {t("modalities.activate")}
               <span className="sr-only"> {m.name}</span>
@@ -195,7 +195,7 @@ export function ModalitiesTab() {
     <div className="flex flex-col gap-5">
       {canManage && (
         <div className="flex justify-end">
-          <Button variant="ghost" onClick={() => setAsking(true)}>
+          <Button writes variant="ghost" onClick={() => setAsking(true)}>
             <CircleHelp aria-hidden />
             {t("modalities.notFound")}
           </Button>

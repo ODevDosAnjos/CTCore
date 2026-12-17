@@ -4683,6 +4683,10 @@
   },
   "subscription": {
     "title": "Assinatura",
+    "readOnly": {
+      "reason": "Assinatura em somente leitura: pague a fatura para voltar a cadastrar e alterar.",
+      "toast": "Assinatura em somente leitura: esta ação não foi feita. Pague a fatura para voltar a cadastrar e alterar."
+    },
     "tabs": {
       "label": "Seções da Assinatura",
       "resumo": "Resumo",

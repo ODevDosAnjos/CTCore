@@ -56,7 +56,7 @@ export function UnitDataTab({ d, set, problems, errors, detail, photos }: TabPro
           <div className="flex flex-col items-start gap-1">
             <Text label={t("unitSettings.shortName")} value={adjusted ?? shortName} onChange={() => undefined} readOnly help={t("unitSettings.shortNameHelp")} />
             {adjusted === undefined && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => setAdjusting(true)}>
+              <Button writes type="button" variant="secondary" size="sm" onClick={() => setAdjusting(true)}>
                 {t("units.adjust")}
               </Button>
             )}

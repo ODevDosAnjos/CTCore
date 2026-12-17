@@ -97,7 +97,7 @@ function Content() {
       <span className="text-sm font-medium" role="status">
         {t("charges.overdue.selected", { count: selected.size })}
       </span>
-      <Button type="button" className="min-h-11" disabled={tooMany} onClick={() => setSending(true)}>
+      <Button writes type="button" className="min-h-11" disabled={tooMany} onClick={() => setSending(true)}>
         {t("charges.overdue.send")}
       </Button>
       {tooMany && <Banner tone="danger">{t("charges.overdue.tooMany")}</Banner>}

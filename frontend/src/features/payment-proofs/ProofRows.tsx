@@ -23,17 +23,17 @@ export function GroupActions({ group, onDecide, onReview, confirmLabel }: { grou
   const { t } = useTranslation();
   if (group.items.length > 1)
     return (
-      <Button className="min-h-11" aria-label={t("paymentProofs.actions.reviewFor", { student: group.studentName })} onClick={() => onReview(group)}>
+      <Button writes className="min-h-11" aria-label={t("paymentProofs.actions.reviewFor", { student: group.studentName })} onClick={() => onReview(group)}>
         {t("paymentProofs.actions.review")}
       </Button>
     );
   const proof = group.items[0];
   return (
     <span className="flex flex-wrap gap-2">
-      <Button className="min-h-11" aria-label={t("paymentProofs.actions.confirmFor", { student: group.studentName })} onClick={() => onDecide({ proof, mode: "confirm" })}>
+      <Button writes className="min-h-11" aria-label={t("paymentProofs.actions.confirmFor", { student: group.studentName })} onClick={() => onDecide({ proof, mode: "confirm" })}>
         {confirmLabel ?? t("paymentProofs.actions.confirm")}
       </Button>
-      <Button variant="outline" className="min-h-11" aria-label={t("paymentProofs.actions.refuseFor", { student: group.studentName })} onClick={() => onDecide({ proof, mode: "refuse" })}>
+      <Button writes variant="outline" className="min-h-11" aria-label={t("paymentProofs.actions.refuseFor", { student: group.studentName })} onClick={() => onDecide({ proof, mode: "refuse" })}>
         {t("paymentProofs.actions.refuse")}
       </Button>
     </span>

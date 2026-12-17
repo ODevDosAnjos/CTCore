@@ -45,7 +45,7 @@ function Content() {
 
   const grantButton = (full = false) =>
     canGrant && (
-      <Button className={full ? "min-h-11 w-full" : "min-h-11"} onClick={() => setGranting(true)} aria-label={t("benefits.grant.buttonLabel")}>
+      <Button writes className={full ? "min-h-11 w-full" : "min-h-11"} onClick={() => setGranting(true)} aria-label={t("benefits.grant.buttonLabel")}>
         <Plus aria-hidden="true" />
         {t("benefits.grant.button")}
       </Button>

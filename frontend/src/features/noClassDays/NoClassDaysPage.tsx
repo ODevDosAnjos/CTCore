@@ -70,7 +70,7 @@ function Content() {
   const holidayActions = (h: Holiday) => (
     <>
       {canSkip(h) && (
-        <Button variant="secondary" className="min-h-11" disabled={skipping === h.id} aria-label={t("noClassDays.holidaysSection.skipLabel", { name: holidayName(h), date: br(h.date) })} onClick={() => void skip(h)}>
+        <Button writes variant="secondary" className="min-h-11" disabled={skipping === h.id} aria-label={t("noClassDays.holidaysSection.skipLabel", { name: holidayName(h), date: br(h.date) })} onClick={() => void skip(h)}>
           {t("noClassDays.holidaysSection.skip")}
         </Button>
       )}
@@ -94,10 +94,10 @@ function Content() {
       )}
       {canManage && d.canEdit && (
         <>
-          <Button variant="secondary" className="min-h-11" aria-label={t("noClassDays.list.editLabel", { reason: dayReason(t, d) })} onClick={() => setDialog({ kind: "edit", item: d })}>
+          <Button writes variant="secondary" className="min-h-11" aria-label={t("noClassDays.list.editLabel", { reason: dayReason(t, d) })} onClick={() => setDialog({ kind: "edit", item: d })}>
             {t("noClassDays.list.edit")}
           </Button>
-          <Button variant="ghost" size="icon" className="min-h-11" aria-label={t("noClassDays.list.undoLabel", { reason: dayReason(t, d) })} onClick={() => setDialog({ kind: "undo", item: d })}>
+          <Button writes variant="ghost" size="icon" className="min-h-11" aria-label={t("noClassDays.list.undoLabel", { reason: dayReason(t, d) })} onClick={() => setDialog({ kind: "undo", item: d })}>
             <Undo2 aria-hidden="true" />
           </Button>
         </>
@@ -105,7 +105,7 @@ function Content() {
     </>
   );
   const newButton = canManage && (
-    <Button className={narrow ? "w-full min-h-11" : "min-h-11"} onClick={() => setDialog({ kind: "new" })}>
+    <Button writes className={narrow ? "w-full min-h-11" : "min-h-11"} onClick={() => setDialog({ kind: "new" })}>
       <Plus aria-hidden="true" />
       {t("noClassDays.new")}
     </Button>

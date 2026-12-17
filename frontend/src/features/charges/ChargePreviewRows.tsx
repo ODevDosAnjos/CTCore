@@ -26,10 +26,10 @@ function LineActions({ line, canAdjust, onAct }: { line: PreviewLine; canAdjust:
   if (!canAdjust || !line.adjustable) return null;
   return (
     <div className="flex flex-wrap gap-2 sm:justify-end">
-      <Button type="button" variant="outline" className="min-h-11" aria-label={t("charges.preview.cancel.open", who)} onClick={() => onAct("cancel")}>
+      <Button writes type="button" variant="outline" className="min-h-11" aria-label={t("charges.preview.cancel.open", who)} onClick={() => onAct("cancel")}>
         {t("charges.preview.cancel.title")}
       </Button>
-      <Button type="button" variant="outline" className="min-h-11" aria-label={t("charges.preview.benefit.open", who)} onClick={() => onAct("benefit")}>
+      <Button writes type="button" variant="outline" className="min-h-11" aria-label={t("charges.preview.benefit.open", who)} onClick={() => onAct("benefit")}>
         {t("charges.preview.benefit.title")}
       </Button>
     </div>

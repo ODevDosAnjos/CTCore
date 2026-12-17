@@ -1,10 +1,19 @@
 import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
-import { ApiError, api } from "./api";
+import { ApiError, api, setReadOnlyHandler } from "./api";
 
 describe("api", () => {
   afterEach(() => {
     document.cookie = "XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  });
+
+  it("SUBSCRIPTION_READ_ONLY avisa o ouvinte e segue como erro", async () => {
+    const seen = vi.fn();
+    setReadOnlyHandler(seen);
+    server.use(http.post("/api/v1/x", () => HttpResponse.json({ code: "SUBSCRIPTION_READ_ONLY" }, { status: 403 })));
+    await expect(api("/x", { method: "POST" })).rejects.toMatchObject({ status: 403, code: "SUBSCRIPTION_READ_ONLY" });
+    expect(seen).toHaveBeenCalledOnce();
+    setReadOnlyHandler(undefined);
   });
 
   it("202 sem corpo é sucesso", async () => {

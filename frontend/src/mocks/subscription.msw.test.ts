@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { setMockSubscriptionStatus } from "./handlers";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -88,5 +89,20 @@ describe("assinatura x OpenAPI (issue 127, RN-ASS-06, 09, 10)", () => {
     expect(Object.keys(await done.json()).sort()).toEqual([...openapi.components.schemas.SubscriptionCancellation.required].sort());
     expect((await send("POST", "/subscription/cancel", { confirmation: "CANCELAR" }, { "X-Reauth-Token": "t" })).status).toBe(409);
     expect((await (await send("GET", "/subscription")).json()).status).toBe("CANCEL_SCHEDULED");
+  });
+});
+
+describe("somente leitura no mock (RF-ASS-05)", () => {
+  afterEach(() => setMockSubscriptionStatus("ACTIVE"));
+
+  it("escrita da gestão volta 403 SUBSCRIPTION_READ_ONLY; GET, /subscription e /auth seguem livres", async () => {
+    await login("ana@exemplo.com");
+    setMockSubscriptionStatus("READ_ONLY");
+    const blocked = await send("POST", "/units", {});
+    expect(blocked.status).toBe(403);
+    expect((await blocked.json()).code).toBe("SUBSCRIPTION_READ_ONLY");
+    expect((await send("GET", "/units")).status).not.toBe(403);
+    expect((await send("PUT", "/subscription/billing", { holderName: "A", holderDocument: null, billingEmail: null })).status).not.toBe(403);
+    expect((await send("PUT", "/auth/session/link", { linkId: "x" })).status).not.toBe(403);
   });
 });

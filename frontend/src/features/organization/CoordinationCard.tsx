@@ -31,7 +31,7 @@ export function CoordinationCard({ coordinator, canTransfer, onDone }: { coordin
           <p className="text-sm text-muted-foreground">{t("organization.coordination.none")}</p>
         )}
         {canTransfer && (
-          <Button variant="danger" size="sm" className="ml-auto" onClick={() => setOpen(true)}>
+          <Button writes variant="danger" size="sm" className="ml-auto" onClick={() => setOpen(true)}>
             {t("organization.transfer.open")}
           </Button>
         )}

@@ -70,7 +70,7 @@ export function UnitPhotosCard({ detail, photos }: { detail: UnitDetail; photos:
                 {detail.coverPhoto ? t("unitSettings.photos.coverReplace") : t("unitSettings.photos.coverUpload")}
               </Button>
               {detail.coverPhoto && (
-                <Button type="button" variant="secondary" size="sm" onClick={() => setRemoving({ cover: true })}>
+                <Button writes type="button" variant="secondary" size="sm" onClick={() => setRemoving({ cover: true })}>
                   {t("unitSettings.photos.coverRemove")}
                 </Button>
               )}
@@ -90,7 +90,7 @@ export function UnitPhotosCard({ detail, photos }: { detail: UnitDetail; photos:
               {detail.photos.map((photo, i) => (
                 <li key={photo.id} className="flex flex-col gap-1">
                   <img src={photo.url} alt={t("unitSettings.photos.photoAlt", { n: i + 1 })} width={192} height={144} className="aspect-[4/3] w-full rounded-card border object-cover" />
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setRemoving({ cover: false, id: photo.id, n: i + 1 })}>
+                  <Button writes type="button" variant="ghost" size="sm" onClick={() => setRemoving({ cover: false, id: photo.id, n: i + 1 })}>
                     {t("unitSettings.photos.remove", { n: i + 1 })}
                   </Button>
                 </li>

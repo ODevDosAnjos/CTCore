@@ -14,7 +14,13 @@ export function setSessionReplacedHandler(fn: (() => void) | undefined) {
   onSessionReplaced = fn;
 }
 
-let onWriteDone: (() => void) | undefined;
+let onReadOnly: (() => void) | undefined;
+/** RF-ASS-05: a moldura é avisada quando o servidor recusa uma escrita com SUBSCRIPTION_READ_ONLY (a situação mudou com a tela aberta). */
+export function setReadOnlyHandler(fn: (() => void) | undefined) {
+  onReadOnly = fn;
+}
+
+let onWriteDone:(() => void) | undefined;
 /** Escrita (método diferente de GET) concluída com sucesso: o cache de consultas é invalidado. */
 export function setWriteDoneHandler(fn: (() => void) | undefined) {
   onWriteDone = fn;
@@ -29,6 +35,7 @@ const cookie = (name: string) =>
 async function failure(res: Response): Promise<ApiError> {
   const err = await res.json().catch(() => ({}));
   if (err.code === "SESSION_REPLACED") onSessionReplaced?.();
+  if (err.code === "SUBSCRIPTION_READ_ONLY") onReadOnly?.();
   return new ApiError(res.status, err.code ?? "INTERNAL_ERROR", err.fields ?? []);
 }
 

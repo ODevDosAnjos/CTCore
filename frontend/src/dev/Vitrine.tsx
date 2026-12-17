@@ -14,6 +14,7 @@ import { BrandMark } from "@/components/layout/BrandMark";
 import { UnitMenu } from "@/components/layout/UnitMenu";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+import { ReadOnlyContext } from "@/features/subscription/ReadOnlyContext";
 import { DataTable } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { FilterChips } from "@/components/query/FilterChips";
@@ -146,6 +147,10 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
           ))}
           <Button loading>Carregando</Button>
           <Button disabled disabledReason="Motivo de exemplo">Desabilitado</Button>
+          {/* RF-ASS-05: botão de escrita com a assinatura em somente leitura */}
+          <ReadOnlyContext.Provider value>
+            <Button writes>Escrita em somente leitura</Button>
+          </ReadOnlyContext.Provider>
         </div>
       </Section>
       <Section heading="h2" title={`Selos e avisos (${theme})`}>

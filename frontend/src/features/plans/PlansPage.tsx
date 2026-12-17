@@ -46,7 +46,7 @@ function Content() {
   const frequency = (p: PlanRow) => (p.weeklyFrequency === null ? t("plans.table.free") : t("plans.table.perWeek", { count: p.weeklyFrequency }));
   const newButton = () =>
     canManage && (
-      <Button className="min-h-11" onClick={() => setEditing("new")} aria-label={t("plans.newButtonLabel")}>
+      <Button writes className="min-h-11" onClick={() => setEditing("new")} aria-label={t("plans.newButtonLabel")}>
         <Plus aria-hidden="true" />
         {t("plans.newButton")}
       </Button>

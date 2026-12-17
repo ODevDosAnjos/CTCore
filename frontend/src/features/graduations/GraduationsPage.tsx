@@ -36,11 +36,11 @@ export function GraduationsPage() {
   const [version, setVersion] = useState(0);
   const registerButton = permissions?.GRADUATION === "FULL" && (
     <>
-      <Button variant="outline" className="min-h-11" onClick={() => void navigate(hrefOf("graduationBatch"))}>
+      <Button writes variant="outline" className="min-h-11" onClick={() => void navigate(hrefOf("graduationBatch"))}>
         <Users aria-hidden="true" />
         {t("graduationBatch.open")}
       </Button>
-      <Button className="min-h-11" onClick={() => setRegistering(true)}>
+      <Button writes className="min-h-11" onClick={() => setRegistering(true)}>
         <Plus aria-hidden="true" />
         {t("graduationList.register.open")}
       </Button>

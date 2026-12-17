@@ -103,7 +103,7 @@ function Editor({ model, canManage, api }: { model: TextModel; canManage: boolea
               {t("texts.editor.title", { name })}
             </h2>
             {model.custom && (
-              <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={!canManage || busy} onClick={() => setConfirming(true)}>
+              <Button writes type="button" variant="ghost" size="sm" className="min-h-11" disabled={!canManage || busy} onClick={() => setConfirming(true)}>
                 <Undo2 aria-hidden className="size-4" />
                 {t("texts.reset")}
               </Button>

@@ -44,14 +44,14 @@ export function AgeRangesTab() {
     return count === 2 ? t("ageRanges.usedIn.two", { first: names[0], second: names[1] }) : t("ageRanges.usedIn.many", { count });
   };
   const create = api.canManage && (
-    <Button onClick={() => open(null)} aria-label={t("ageRanges.createLabel")}>
+    <Button writes onClick={() => open(null)} aria-label={t("ageRanges.createLabel")}>
       <Plus aria-hidden="true" />
       {t("ageRanges.create")}
     </Button>
   );
   const pencil = (r: AgeRange) =>
     api.canManage ? (
-      <Button type="button" variant="outline" size="icon" className="min-h-11 min-w-11" aria-label={t("ageRanges.editFor", { name: r.name })} title={t("ageRanges.edit")} onClick={() => open(r)}>
+      <Button writes type="button" variant="outline" size="icon" className="min-h-11 min-w-11" aria-label={t("ageRanges.editFor", { name: r.name })} title={t("ageRanges.edit")} onClick={() => open(r)}>
         <Pencil aria-hidden="true" />
       </Button>
     ) : null;

@@ -171,7 +171,7 @@ function DisableDialog({
             <Button type="button" variant="ghost" onClick={onClose}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" form="disable-two-factor" loading={sending}>
+            <Button type="submit" writes={false} form="disable-two-factor" loading={sending}>
               {sending ? t("account.twoFactor.disabling") : t("account.twoFactor.disableSubmit")}
             </Button>
           </>

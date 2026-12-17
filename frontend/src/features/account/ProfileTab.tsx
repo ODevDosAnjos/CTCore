@@ -122,7 +122,7 @@ function DataCard({ account }: { account: SessionView["account"] }) {
           <PhoneField label={t(`${k}phone`)} initial={account.phone ?? ""} onChange={setPhone} autoComplete="tel" />
         </div>
         <div className="flex justify-end">
-          <Button type="submit" loading={busy}>
+          <Button type="submit" writes={false} loading={busy}>
             {t(`${k}${busy ? "saving" : "save"}`)}
           </Button>
         </div>
