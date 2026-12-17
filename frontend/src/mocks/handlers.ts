@@ -4,7 +4,7 @@ import { isValidCpf, isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits 
 import { STATES } from "@/components/fields/states";
 import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { className } from "@/features/classes/classText";
-import { platformOrganizationDetail, platformOrganizationList, platformOverview } from "./platform";
+import { platformAction, platformOrganizationDetail, platformOrganizationList, platformOverview } from "./platform";
 import { isCalendarDate } from "@/lib/format";
 import { latestDate, newsContent } from "@/features/news/content";
 import { mockPermissions } from "./permissions";
@@ -3117,6 +3117,33 @@ export const routes: Route[] = [
       return new HttpResponse(null, { status: 204 });
     },
   },
+  // RF-PNL-04: ações da equipe sobre a organização (as regras estão em platformAction).
+  ...(
+    [
+      ["post", "courtesy"],
+      ["post", "discount"],
+      ["put", "discount"],
+      ["delete", "discount"],
+      ["post", "suspension"],
+      ["delete", "suspension"],
+      ["post", "cancellation"],
+      ["post", "refund"],
+      ["post", "coordinator-invite/resend"],
+      ["post", "coordination-transfer"],
+      ["put", "features/{key}"],
+    ] as const
+  ).map(([method, tail]) => ({
+    method,
+    path: `/platform/organizations/{id}/${tail}`,
+    resolver: async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+      const role = (current as { platform?: { role: "OWNER" | "SUPPORT" } | null }).platform?.role;
+      if (!loggedIn || !role) return error(403, "FORBIDDEN", "Sem permissão.");
+      const body = method === "delete" ? {} : ((await request.json().catch(() => ({}))) as Record<string, unknown>);
+      const real = tail.startsWith("features") ? `features/${String(params.key)}` : method === "delete" && tail === "discount" ? "end-discount" : tail;
+      const r = platformAction(role, method.toUpperCase(), String(params.id), real, body, new URL(request.url).searchParams.get("discountId"));
+      return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
+    },
+  })),
   // Perfil da própria conta (RF-ACE-04): só com vínculo de gestão ativo.
   {
     method: "put",

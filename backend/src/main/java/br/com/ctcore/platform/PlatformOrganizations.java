@@ -44,15 +44,15 @@ public class PlatformOrganizations {
     public record Document(String kind, String masked) {}
     public record DetailUnit(String name, String city, boolean active, PaymentAccount paymentAccount, List<String> administrators) {}
     /** seats: vagas que a pessoa ocupa (um Administrador ocupa uma por unidade; o Coordenador, nenhuma). */
-    public record Person(String name, String role, String status, OffsetDateTime lastAccessAt, List<String> units, int seats) {}
+    public record Person(java.util.UUID accountId, String name, String role, String status, OffsetDateTime lastAccessAt, List<String> units, int seats) {}
     public record SubscriptionInfo(String status, java.time.LocalDate cycleStart, java.time.LocalDate cycleEnd, java.time.LocalDate courtesyUntil,
-            OffsetDateTime cancelRequestedAt, int seatsNow, Integer seatsPeak, Long invoiceCents) {}
-    public record ActiveDiscount(String kind, long value, int cyclesUsed, Integer cyclesTotal, String source) {}
+            OffsetDateTime cancelRequestedAt, OffsetDateTime suspendedAt, int seatsNow, Integer seatsPeak, Long invoiceCents) {}
+    public record ActiveDiscount(java.util.UUID id, String kind, long value, int cyclesUsed, Integer cyclesTotal, String source) {}
     public record CouponUsed(String code, String kind, long value, Integer cyclesTotal) {}
     public record Invoice(java.time.LocalDate cycleStart, java.time.LocalDate cycleEnd, java.time.LocalDate dueDate, long baseCents, int seats, long discountCents,
             long totalCents, String status, OffsetDateTime paidAt, String paymentMethod) {}
     public record Detail(Row organization, Document document, List<DetailUnit> units, List<Person> people, SubscriptionInfo subscription, ActiveDiscount activeDiscount,
-            CouponUsed coupon, List<Invoice> invoices, List<String> features) {}
+            CouponUsed coupon, List<Invoice> invoices, List<String> features, List<String> featureCatalog) {}
 
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
@@ -110,13 +110,13 @@ public class PlatformOrganizations {
         j.path("units").forEach(u -> units.add(new DetailUnit(text(u, "name"), text(u, "city"), u.path("active").asBoolean(),
                 new PaymentAccount(text(u, "payment_state"), time(u, "payment_since")), strings(u.path("administrators")))));
         var people = new ArrayList<Person>();
-        j.path("people").forEach(p -> people.add(new Person(text(p, "name"), text(p, "role"), text(p, "status"), time(p, "last_access_at"),
+        j.path("people").forEach(p -> people.add(new Person(java.util.UUID.fromString(text(p, "account_id")), text(p, "name"), text(p, "role"), text(p, "status"), time(p, "last_access_at"),
                 strings(p.path("units")), p.path("seats").asInt())));
         var sub = j.path("subscription");
         SubscriptionInfo subscription = sub.isNull() ? null : new SubscriptionInfo(text(sub, "status"), date(sub, "cycle_start"), date(sub, "cycle_end"),
-                date(sub, "courtesy_until"), time(sub, "cancel_requested_at"), row.seatsNow(), row.seatsPeak(), row.invoiceCents());
+                date(sub, "courtesy_until"), time(sub, "cancel_requested_at"), time(sub, "suspended_at"), row.seatsNow(), row.seatsPeak(), row.invoiceCents());
         var d = j.path("discount_active");
-        ActiveDiscount discount = d.isNull() ? null : new ActiveDiscount(text(d, "kind"), d.path("value").asLong(), d.path("cycles_used").asInt(),
+        ActiveDiscount discount = d.isNull() ? null : new ActiveDiscount(java.util.UUID.fromString(text(d, "id")), text(d, "kind"), d.path("value").asLong(), d.path("cycles_used").asInt(),
                 number(d, "cycles_total"), text(d, "source"));
         var c = j.path("coupon");
         CouponUsed coupon = c.isNull() ? null : new CouponUsed(text(c, "code"), text(c, "kind"), c.path("value").asLong(), number(c, "cycles_total"));
@@ -124,7 +124,7 @@ public class PlatformOrganizations {
         j.path("invoices").forEach(v -> invoices.add(new Invoice(date(v, "cycle_start"), date(v, "cycle_end"), date(v, "due_date"), v.path("base_cents").asLong(),
                 v.path("seats").asInt(), v.path("discount_cents").asLong(), v.path("total_cents").asLong(), text(v, "status"), time(v, "paid_at"),
                 text(v, "payment_method"))));
-        return new Detail(row, document(text(j, "document")), units, people, subscription, discount, coupon, invoices, strings(j.path("features")));
+        return new Detail(row, document(text(j, "document")), units, people, subscription, discount, coupon, invoices, strings(j.path("features")), strings(j.path("feature_catalog")));
     }
 
     /** CNPJ inteiro; CPF só com os dois dígitos finais (RN-PNL-01). */

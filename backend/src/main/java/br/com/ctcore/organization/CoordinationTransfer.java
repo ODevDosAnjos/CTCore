@@ -10,6 +10,7 @@ import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.CriticalAction;
 import br.com.ctcore.identity.CriticalActionGuard;
+import br.com.ctcore.subscription.Scope;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
@@ -67,13 +68,43 @@ public class CoordinationTransfer {
         Set<UUID> keep = keepSet(keepUnitIds);
         Target target = transactions.execute(() -> {
             Target found = find(who, wanted);
-            if (found != null) checkUnits(who, found, keep);
+            if (found != null) checkUnits(who.organizationId(), who.accountId(), found, keep);
             return found;
         });
         if (target == null) throw new ApiValidationException("email", "informe um Administrador ativo da organização");
         guard.consume(who, CriticalAction.TRANSFER_COORDINATION, reauthToken);
         String organizationName = transactions.execute(() -> swap(who, target, keep, ip));
         email.send(target.email(), EmailTemplate.COORDINATION_TRANSFERRED, organizationName);
+    }
+
+    /**
+     * RF-PNL-04 (R11, D5): a equipe da plataforma passa a coordenação a um Administrador ativo da organização, com a comprovação na auditoria. O antigo Coordenador deixa a
+     * gestão e as sessões dele caem; tudo ou nada, e-mail só depois do commit. 409 sem Coordenador ativo ou se uma unidade ativa ficaria sem Administrador; 400 no campo accountId se o
+     * alvo não é Administrador ativo da organização.
+     */
+    public void transferByPlatform(UUID org, UUID targetAccountId, String proof, AuditActor actor, String ip) {
+        String[] name = new String[1];
+        Target target = Scope.run(transactions, org, () -> {
+            name[0] = jdbc.sql("select name from organization where id = :org for update").param("org", org).query(String.class).optional()
+                    .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            UUID coordinator = jdbc.sql("select account_id from account_link where organization_id = :org and role = 'COORDINATOR' and status = 'ACTIVE' limit 1")
+                    .param("org", org).query(UUID.class).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.CONFLICT));
+            Target found = jdbc.sql("""
+                    select l.id, a.id as account_id, a.email from account_link l join account a on a.id = l.account_id
+                    where l.organization_id = :org and l.role = 'ADMINISTRATOR' and l.status = 'ACTIVE' and a.status = 'ACTIVE' and a.id = :target and a.id <> :self""")
+                    .param("org", org).param("target", targetAccountId).param("self", coordinator)
+                    .query((rs, n) -> new Target(rs.getObject("id", UUID.class), rs.getObject("account_id", UUID.class), rs.getString("email"))).optional()
+                    .orElseThrow(() -> new ApiValidationException("accountId", "informe um Administrador ativo da organização"));
+            checkUnits(org, coordinator, found, Set.of());
+            endManagement(org, coordinator);
+            becomes(org, found.accountId(), found.linkId(), "COORDINATOR");
+            audit.record(new AuditEntry(actor, "organization.coordination_transferred", "organization", org.toString(), null,
+                    Map.of("coordinatorAccount", coordinator.toString(), "administratorAccount", found.accountId().toString()),
+                    Map.of("coordinatorAccount", found.accountId().toString(), "administratorAccount", coordinator.toString(), "keptUnitIds", List.of(), "seats", 0,
+                            "proof", proof), null, ip));
+            return found;
+        });
+        email.send(target.email(), EmailTemplate.COORDINATION_TRANSFERRED, name[0]);
     }
 
     private static Set<UUID> keepSet(List<UUID> ids) {
@@ -84,8 +115,7 @@ public class CoordinationTransfer {
     }
 
     /** R2 (só unidade ativa da organização) e R5/RN-ORG-07 (nenhuma unidade ativa fica sem Administrador ativo). */
-    private void checkUnits(AccountPrincipal who, Target target, Set<UUID> keep) {
-        UUID org = who.organizationId();
+    private void checkUnits(UUID org, UUID self, Target target, Set<UUID> keep) {
         if (!keep.isEmpty()) {
             int active = jdbc.sql("select count(*) from unit where organization_id = :org and active and id in (:u)")
                     .param("org", org).param("u", keep).query(Integer.class).single();
@@ -97,7 +127,7 @@ public class CoordinationTransfer {
                     select 1 from account_link_unit lu join account_link l on l.id = lu.link_id
                     where lu.unit_id = tu.unit_id and l.organization_id = :org and l.role = 'ADMINISTRATOR' and l.status = 'ACTIVE'
                     and l.id <> :t and l.account_id <> :self)""")
-                .param("t", target.linkId()).param("org", org).param("self", who.accountId()).query(UUID.class).list());
+                .param("t", target.linkId()).param("org", org).param("self", self).query(UUID.class).list());
         left.removeAll(keep);
         if (!left.isEmpty()) {
             throw new ApiStatusException(ErrorCode.LAST_UNIT_ADMINISTRATOR,
@@ -120,7 +150,7 @@ public class CoordinationTransfer {
         String name = jdbc.sql("select name from organization where id = :org for update").param("org", org).query(String.class).single();
         UUID mine = jdbc.sql("select id from account_link where organization_id = :org and account_id = :self and role = 'COORDINATOR' and status = 'ACTIVE'")
                 .param("org", org).param("self", who.accountId()).query(UUID.class).optional().orElseThrow(() -> new AccessDeniedException("Not the active coordinator"));
-        checkUnits(who, target, keep);
+        checkUnits(org, who.accountId(), target, keep);
         UUID demoted = keep.isEmpty() ? null : becomes(org, who.accountId(), mine, "ADMINISTRATOR");
         boolean targetStillAdministrator = jdbc.sql("select count(*) from account_link where id = :id and organization_id = :org and role = 'ADMINISTRATOR' and status = 'ACTIVE'")
                 .param("id", target.linkId()).param("org", org).query(Integer.class).single() == 1;

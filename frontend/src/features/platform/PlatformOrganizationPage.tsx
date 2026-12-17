@@ -3,6 +3,9 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useParams } from "react-router";
 import { Section } from "@/components/Card";
+import { useSession } from "@/features/auth/SessionProvider";
+import { PlatformOrganizationActions } from "./PlatformOrganizationActions";
+import { PlatformOrganizationFeatures } from "./PlatformOrganizationFeatures";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { DataTable, type Column } from "@/components/query/DataTable";
 import { useListTo } from "@/components/query/useListTo";
@@ -77,8 +80,8 @@ function Table<T>({ columns, rows, rowKey, empty }: { columns: Column<T>[]; rows
   return rows.length === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : <DataTable columns={columns} rows={rows} rowKey={rowKey} order="" onOrder={() => {}} />;
 }
 
-function Detail({ d }: { d: PlatformOrganizationDetail }) {
-  const { t, i18n } = useTranslation();
+function Detail({ id, d, role, reload }: { id: string; d: PlatformOrganizationDetail; role: "OWNER" | "SUPPORT"; reload: () => void }) {
+  const { t } = useTranslation();
   const o = d.organization;
   const s = d.subscription;
   const x = d.activeDiscount;
@@ -144,19 +147,8 @@ function Detail({ d }: { d: PlatformOrganizationDetail }) {
       <Section title={t("platform.organization.invoices.title")} heading="h2">
         <Table columns={invoiceColumns(t)} rows={d.invoices} rowKey={(i) => i.cycleStart} empty={t("platform.organization.invoices.empty")} />
       </Section>
-      <Section title={t("platform.organization.features.title")} heading="h2">
-        {d.features.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("platform.organization.features.empty")}</p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {d.features.map((key) => (
-              <li key={key}>
-                <Badge tone="neutral">{i18n.exists(`platform.organization.features.keys.${key}`) ? t(`platform.organization.features.keys.${key}`) : key}</Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      <PlatformOrganizationFeatures id={id} role={role} detail={d} reload={reload} />
+      <PlatformOrganizationActions id={id} role={role} detail={d} reload={reload} />
     </>
   );
 }
@@ -166,6 +158,8 @@ export function PlatformOrganizationPage() {
   const { t } = useTranslation();
   const { id = "" } = useParams();
   const api = usePlatformOrganization(id);
+  const { state } = useSession();
+  const role = (state.status === "ready" && state.session.platform?.role) || "SUPPORT";
   const list = useListTo(routeById("platformOrganizations").path);
   useScreenTrail({ list, parts: [{ label: api.data?.organization.name ?? t("platform.organization.trail") }] });
   let body;
@@ -173,6 +167,6 @@ export function PlatformOrganizationPage() {
   else if (api.status === "forbidden") body = <ForbiddenState variant="card" />;
   else if (api.status === "notFound") body = <EmptyState title={t("platform.organization.notFoundTitle")} text={t("platform.organization.notFoundText")} />;
   else if (!api.data) body = <ErrorState variant="card" onRetry={api.reload} />;
-  else body = <Detail d={api.data} />;
+  else body = <Detail id={id} d={api.data} role={role} reload={api.reload} />;
   return <div className="flex flex-col gap-4">{body}</div>;
 }

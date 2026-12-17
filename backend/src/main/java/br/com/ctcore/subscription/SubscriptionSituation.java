@@ -20,7 +20,12 @@ public enum SubscriptionSituation {
      * @param canceledOn       cancelamento imediato (reembolso), ou nulo
      * @param oldestOpenDue    vencimento da fatura em aberto mais antiga, ou nulo
      */
-    public record Facts(boolean activated, LocalDate cycleEnd, LocalDate courtesyUntil, boolean cancelRequested, LocalDate canceledOn, LocalDate oldestOpenDue) {}
+    public record Facts(boolean activated, LocalDate cycleEnd, LocalDate courtesyUntil, boolean cancelRequested, LocalDate canceledOn, LocalDate oldestOpenDue,
+            boolean suspended) {
+        public Facts(boolean activated, LocalDate cycleEnd, LocalDate courtesyUntil, boolean cancelRequested, LocalDate canceledOn, LocalDate oldestOpenDue) {
+            this(activated, cycleEnd, courtesyUntil, cancelRequested, canceledOn, oldestOpenDue, false);
+        }
+    }
 
     /** Dia em que a assinatura vira Cancelada (pedido, reembolso ou dívida), ou nulo. */
     public static LocalDate canceledOn(Facts f) {
@@ -38,6 +43,7 @@ public enum SubscriptionSituation {
         if (canceled != null && !today.isBefore(canceled)) {
             return today.isBefore(canceled.plusDays(EXPORT_DAYS)) ? CANCELED : CLOSED;
         }
+        if (f.suspended()) return SUSPENDED;
         if (f.oldestOpenDue() != null) {
             long late = ChronoUnit.DAYS.between(f.oldestOpenDue(), today);
             if (late > 30) return SUSPENDED;
