@@ -16,6 +16,7 @@ backend/target/
 # Front-end
 frontend/node_modules/
 frontend/dist/
+frontend/dist-site/
 frontend/coverage/
 frontend/playwright-report/
 frontend/test-results/

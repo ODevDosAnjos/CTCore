@@ -7,7 +7,7 @@ const proibido = /href=(?:"\/(?!\/)|\{\s*["'`]\/)|window\.(?:history|location)\b
 function arquivos(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
-    if (e.isDirectory()) return e.name === "test" ? [] : arquivos(p);
+    if (e.isDirectory()) return e.name === "test" || e.name === "site" ? [] : arquivos(p); // site: páginas estáticas de várias páginas, em que <a href="/precos"> é o certo (RNF-43 vale para o app com roteador)
     return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : [];
   });
 }

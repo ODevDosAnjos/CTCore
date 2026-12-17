@@ -87,6 +87,10 @@ test("sino 99+", async ({ page, msw }) => {
 });
 ```
 
+## Site pré-renderizado
+
+O site público (Início, Funcionalidades, Preços, Contato, Termos, Privacidade e Conferir recibo, item 168) é HTML estático, sem React no navegador e sem código do app. Páginas e textos ficam em `src/site/` (`textos.pt-BR.json` guarda todo o texto; `paginas.ts` lista as páginas). `npm run build:site` gera `dist-site/` (uma pasta por página, `404.html`, `sitemap.xml`, `robots.txt`, `og.png`) e confere o orçamento de bytes (`scripts/conferir-site.mjs`); `npm run build` já o roda. Endereços: `VITE_SITE_URL` (padrão `https://ctcore.com.br`) e `VITE_APP_URL` (padrão `https://app.ctcore.com.br`). Em desenvolvimento, `npm run dev` serve cada página em `/site/<página>` (ex.: `/site/precos`), que é o que o teste visual e o e2e abrem. `node scripts/gerar-og.mjs` refaz `public-site/og.png`. O app (`index.html`, `nginx.conf`, `vercel.json`) responde `noindex`.
+
 ## Imagem Docker
 
 `docker build -t ctcore-frontend frontend` (Node 24 gera o `dist`; nginx sem root serve em `8080`). `docker run --rm -p 8082:8080 ctcore-frontend`: `/` e rotas do app (ex.: `/qualquer`) devolvem `index.html`, `/assets/*` inexistente e `/api/*` devolvem 404. O CI constrói esta imagem quando a etapa `frontend` roda. Publicação: README da raiz.

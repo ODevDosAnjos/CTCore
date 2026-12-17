@@ -5,7 +5,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import i18next from "eslint-plugin-i18next";
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "public"] },
+  { ignores: ["dist", "dist-site", "coverage", "public", "public-site"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended, reactHooks.configs.flat.recommended],

@@ -7,6 +7,7 @@ const mapa = readFileSync("src/routes.ts", "utf8"); // lido como texto: importar
 // As rotas vêm do App (telas públicas) e do mapa de rotas (RNF-43, `src/routes.ts`).
 const paths = [...[...app.matchAll(/<Route path="([^"]+)/g)].map((m) => m[1]), ...[...mapa.matchAll(/"(\/[^"]*)"/g)].map((m) => m[1])];
 const casa = (rota: string) =>
+  /^\/site\/[a-z]+$/.test(rota) || // item 168: o site é servido pelo plugin siteDev, fora do App
   paths.some((p) => p === "*" || new RegExp(`^${p.replace(/\/:\w+\??/g, "(/[^/]+)?")}/?$`).test(rota.split("?")[0]));
 
 describe("casos do teste visual", () => {
