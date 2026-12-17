@@ -9,7 +9,7 @@ A organização se cadastra, paga, configura e começa a usar sem ajuda da equip
 ## Fluxo
 
 1. Formulário em `ctcore.com.br/cadastro`: nome da academia, CNPJ ou CPF do titular, nome do responsável, e-mail, telefone celular, senha, quantidade aproximada de alunos (só informação, não muda o preço), modalidades oferecidas, cidade e UF, como conheceu a ctcore e cupom (opcional, RF-PNL-12).
-2. Confirmação do telefone por código SMS e do e-mail por link.
+2. Confirmação do telefone por código SMS e do e-mail por link. **Sem SMS na 1.0** (pendência P9): só o e-mail é confirmado; o telefone vale sem confirmação até a conexão real de SMS (#177).
 3. Aceite dos Termos de uso, do contrato de tratamento de dados e da política de privacidade.
 4. Primeira fatura: a base, com o desconto do cupom, se houver (RN-ASS-25), e pagamento. A assinatura fica "Aguardando pagamento".
 5. Com o pagamento confirmado: a organização nasce com uma unidade e as configurações padrão, a conta vira Coordenador e configura as duas etapas.
@@ -30,7 +30,7 @@ A organização se cadastra, paga, configura e começa a usar sem ajuda da equip
 ## Requisitos
 
 - **RF-CAD-01.** Formulário de cadastro com validação de CNPJ/CPF, telefone e senha (RN-ACE-08) e o campo de cupom (RN-CAD-08).
-- **RF-CAD-02.** Telas de confirmação de telefone e de e-mail. O código SMS vale 10 minutos, pode ser reenviado após 60 segundos, até 3 vezes; depois disso, a pessoa espera 1 hora ou fala com o suporte. A mesma regra vale no autocadastro e na troca de telefone pelo portal.
+- **RF-CAD-02.** Telas de confirmação de telefone e de e-mail. O código SMS vale 10 minutos, pode ser reenviado após 60 segundos, até 3 vezes; depois disso, a pessoa espera 1 hora ou fala com o suporte. A mesma regra vale no autocadastro e na troca de telefone pelo portal. **Sem SMS na 1.0** (pendência P9, issue 147): só o e-mail é confirmado, por link que vale 24 horas e é de uso único; o reenvio do e-mail segue a mesma forma (60 segundos, até 3 reenvios, depois 1 hora contada do último envio). A tela e o código SMS entram com a conexão real de SMS (#177).
 - **RF-CAD-03.** Tela de aceite e de pagamento da primeira fatura, com a base, o desconto do cupom (tipo, valor e por quantos ciclos) e o total (RN-ASS-25).
 - **RF-CAD-04.** Assistente em etapas com progresso, "Pular" e "Continuar depois".
 - **RF-CAD-05.** Checklist "Primeiros passos" no Início do Coordenador e do Administrador da unidade.

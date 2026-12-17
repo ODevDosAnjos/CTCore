@@ -1,3 +1,4 @@
+import { resetSignupEmailMock } from "./signup";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -46,5 +47,39 @@ describe("Cadastro x OpenAPI (RF-CAD-01)", () => {
     expect(bad.status).toBe(400);
     expect((await bad.json()).fields[0].field).toBe("document");
     expect((await send("POST", "/public/signup", { ...valid, email: "limite@exemplo.test" })).status).toBe(429);
+  });
+});
+
+describe("Confirmação do e-mail x OpenAPI (RF-CAD-02)", () => {
+  const id = "00000000-0000-0000-0000-0000000005b1";
+  beforeEach(() => resetSignupEmailMock());
+
+  it("o contrato declara as três rotas públicas e o estado só traz o que o contrato lista", async () => {
+    for (const p of ["/public/signup/{signupId}/email-status", "/public/signup/{signupId}/email/resend", "/public/signup/email/confirm"]) {
+      expect(Object.values(openapi.paths[p])[0]).toHaveProperty("security", []);
+    }
+    const body = await (await send("GET", `/public/signup/${id}/email-status`)).json();
+    for (const k of openapi.components.schemas.SignupEmailStatus.required) expect(body).toHaveProperty(k);
+    expect(Object.keys(body).sort()).toEqual([...openapi.components.schemas.SignupEmailStatus.required].sort());
+    expect((await send("GET", "/public/signup/00000000-0000-0000-0000-000000000000/email-status")).status).toBe(404);
+  });
+
+  it("o link valido confirma e o resto dá CONFIRMATION_INVALID, 429 ou 500", async () => {
+    expect(openapi.components.schemas.Error.properties.code.enum).toContain("CONFIRMATION_INVALID");
+    const bad = await send("POST", "/public/signup/email/confirm", { code: "qualquer" });
+    expect([bad.status, (await bad.json()).code]).toEqual([400, "CONFIRMATION_INVALID"]);
+    expect((await send("POST", "/public/signup/email/confirm", { code: "limite" })).status).toBe(429);
+    expect((await send("POST", "/public/signup/email/confirm", { code: "erro" })).status).toBe(500);
+    const ok = await send("POST", "/public/signup/email/confirm", { code: "valido" });
+    expect([ok.status, await ok.json()]).toEqual([200, { signupId: id }]);
+    expect((await (await send("GET", `/public/signup/${id}/email-status`)).json()).confirmed).toBe(true);
+  });
+
+  it("o reenvio espera 60 s depois de cada envio e dá 429 com retryAfterSeconds", async () => {
+    expect((await send("POST", `/public/signup/${id}/email/resend`)).status).toBe(204);
+    const early = await send("POST", `/public/signup/${id}/email/resend`);
+    expect([early.status, (await early.json()).fields[0]]).toEqual([429, { field: "retryAfterSeconds", message: "60" }]);
+    for (let i = 0; i < 12; i++) await send("GET", `/public/signup/${id}/email-status`);
+    expect((await send("POST", `/public/signup/${id}/email/resend`)).status).toBe(204);
   });
 });

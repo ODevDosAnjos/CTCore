@@ -56,3 +56,46 @@ export function useSignupOptions() {
   }, []);
   return { ...state, reload };
 }
+
+// RF-CAD-02: confirmação do e-mail do cadastro. O código do link vai no corpo, nunca na URL da API.
+export interface SignupEmailStatus {
+  confirmed: boolean;
+  emailMasked: string;
+  /** Segundos até o reenvio valer (0: já vale). */
+  resendWaitSeconds: number;
+  resendsLeft: number;
+}
+
+export const confirmSignupEmail = (code: string) => api<{ signupId: string }>("/public/signup/email/confirm", { method: "POST", body: { code } });
+
+export const resendSignupEmail = (signupId: string) => api<void>(`/public/signup/${signupId}/email/resend`, { method: "POST" });
+
+export const SIGNUP_EMAIL_POLL_MS = 5000;
+
+/** Estado da confirmação, consultado a cada poucos segundos até confirmar (D7); `refresh` consulta na hora. */
+export function useSignupEmailStatus(signupId: string) {
+  const [state, setState] = useState<{ status: "loading" | "error" | "ready"; data?: SignupEmailStatus }>({ status: "loading" });
+  const confirmed = state.data?.confirmed;
+  const refresh = useCallback(async () => {
+    try {
+      const data = await api<SignupEmailStatus>(`/public/signup/${signupId}/email-status`);
+      setState({ status: "ready", data });
+    } catch {
+      setState((s) => (s.data ? s : { status: "error" }));
+    }
+  }, [signupId]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial do estado da confirmação
+    void refresh();
+  }, [refresh]);
+  useEffect(() => {
+    if (confirmed) return;
+    const timer = setInterval(() => void refresh(), SIGNUP_EMAIL_POLL_MS);
+    return () => clearInterval(timer);
+  }, [confirmed, refresh]);
+  const retry = useCallback(() => {
+    setState({ status: "loading" });
+    void refresh();
+  }, [refresh]);
+  return { ...state, refresh, retry };
+}

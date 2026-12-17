@@ -46,6 +46,11 @@ public class EmailAccountMailer implements AccountMailer {
     }
 
     @Override
+    public void signupEmail(String to, String code) {
+        email.send(to, EmailTemplate.SIGNUP_CONFIRM, baseUrl + "/cadastro/confirmar-email/" + code);
+    }
+
+    @Override
     public void emailChanged(String to) {
         email.send(to, EmailTemplate.EMAIL_CHANGED);
     }

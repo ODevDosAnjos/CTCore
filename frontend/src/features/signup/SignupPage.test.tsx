@@ -76,13 +76,12 @@ describe("SignupPage (RF-CAD-01)", () => {
     expect(await screen.findByText("Essa senha é muito conhecida. Escolha outra.", { selector: "p" })).toBeInTheDocument();
   });
 
-  it("CA15: envio válido chega a Dados Recebidos", async () => {
+  it("CA15 (e RF-CAD-02): envio válido chega a Confirme Seu E-mail", async () => {
     const user = userEvent.setup();
     open();
     await fill(user);
     await send(user);
-    expect(await screen.findByRole("heading", { name: "Dados Recebidos" })).toBeInTheDocument();
-    expect(screen.getByText(/Academia Fictícia/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Confirme Seu E-mail" })).toBeInTheDocument();
   });
 
   it("CA6: documento já cadastrado abre o aviso e só envia com a confirmação", async () => {
@@ -93,7 +92,7 @@ describe("SignupPage (RF-CAD-01)", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Este CPF ou CNPJ Já Tem Cadastro")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Quero Cadastrar Mesmo Assim" }));
-    expect(await screen.findByRole("heading", { name: "Dados Recebidos" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Confirme Seu E-mail" })).toBeInTheDocument();
   });
 
   it("CA4: limite de tentativas mostra a mensagem sem perder o que foi digitado", async () => {
@@ -127,7 +126,7 @@ describe("SignupPage (RF-CAD-01)", () => {
     expect(await screen.findByText("Este cupom venceu.")).toBeInTheDocument();
     await user.clear(screen.getByLabelText(/^Cupom/));
     await send(user);
-    expect(await screen.findByRole("heading", { name: "Dados Recebidos" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Confirme Seu E-mail" })).toBeInTheDocument();
   });
 
   it.each([

@@ -129,9 +129,24 @@
       "confirm": "Quero Cadastrar Mesmo Assim",
       "cancel": "Voltar e Revisar"
     },
-    "done": {
-      "title": "Dados Recebidos",
-      "text": "Recebemos os dados da academia {{name}}. O cadastro fica guardado por 7 dias."
+    "emailStep": {
+      "title": "Confirme Seu E-mail",
+      "step": "Etapa {{current}} de {{total}}: E-mail",
+      "text": "Enviamos um link para {{email}}. Abra o link para continuar o cadastro. Esta tela continua sozinha quando o e-mail for confirmado.",
+      "loadError": "Não foi possível carregar o cadastro",
+      "resend": "Reenviar E-mail",
+      "resendIn": "Reenviar E-mail em {{count}} s",
+      "check": "Já confirmei",
+      "sent": "Enviamos um novo link. O anterior deixou de valer.",
+      "resendFailed": "Não foi possível reenviar agora. Tente de novo em instantes.",
+      "limit_one": "Tente de novo em {{count}} minuto ou fale com o suporte.",
+      "limit_other": "Tente de novo em {{count}} minutos ou fale com o suporte.",
+      "confirmedTitle": "E-mail Confirmado",
+      "confirmedText": "Seu e-mail está confirmado.",
+      "linkTitle": "Confirmando o E-mail",
+      "linkOk": "Seu e-mail está confirmado. Volte à tela do cadastro: ela continua sozinha.",
+      "invalidTitle": "Este Link Não Vale Mais",
+      "invalidText": "O link já foi usado, foi substituído por um mais novo ou venceu. Peça um novo e-mail."
     }
   },
   "auth": {

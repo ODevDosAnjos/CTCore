@@ -70,6 +70,9 @@ export const casos: Caso[] = [
   { nome: "entrar", rota: "/entrar" },
   { nome: "cadastro", rota: "/cadastro" }, // issue 146 (RF-CAD-01): etapa "Seus dados", pública
   { nome: "cadastro-cupom", rota: "/cadastro", passos: [{ preencher: ["Cupom (opcional)", "bemvindo10"] }, { clicar: "Enviar Cadastro" }] }, // cupom válido e erros de campo no mesmo print
+  // issue 147 (RF-CAD-02): etapa "E-mail" (reenvio liberado, para o print não depender do relógio) e o link inválido
+  { nome: "cadastro-email", rota: "/cadastro", passos: [{ preencher: ["Nome da academia *", "Academia Fictícia"] }, { preencher: ["CNPJ ou CPF do titular *", "52998224725"] }, { preencher: ["Nome do responsável *", "Maria Teste"] }, { preencher: ["E-mail *", "maria@exemplo.test"] }, { preencher: ["Celular *", "11912345678"] }, { preencher: ["Senha *", "Zq7wertyuiop"] }, { clicar: "Boxe", papel: "checkbox" }, { preencher: ["Cidade *", "São Paulo"] }, { escolher: ["UF *", "SP"] }, { escolher: ["Como conheceu *", "Google"] }, { clicar: "Enviar Cadastro" }] },
+  { nome: "cadastro-email-link", rota: "/cadastro/confirmar-email/invalido" },
   { nome: "inicio", rota: "/", perfil: ana },
   { nome: "inicio-administrador", rota: "/", perfil: admin }, // issue 123 (RF-INI-02)
   { nome: "plataforma-inicio", rota: "/plataforma", perfil: "plataforma@exemplo.com" }, // issue 135 (RF-PNL-01): a equipe da plataforma entra com as duas etapas e cai no painel

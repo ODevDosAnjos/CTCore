@@ -1946,6 +1946,45 @@ paths:
         '409': { description: "Já existe organização com o CPF ou CNPJ (SIGNUP_DOCUMENT_EXISTS). Nada é gravado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: "Cupom inválido (COUPON_INVALID, `fields` traz `couponCode` com o motivo). Nada é gravado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Limite de envios por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/signup/{signupId}/email-status:
+    get:
+      summary: Estado da confirmação do e-mail do cadastro (RF-CAD-02). Rota pública, sem sessão.
+      description: Só diz se o e-mail está confirmado, o endereço mascarado e em quantos segundos o reenvio volta a valer; nenhum outro dado do cadastro. Cadastro inexistente ou vencido, 404.
+      security: []
+      parameters:
+        - { name: signupId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Estado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SignupEmailStatus' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /public/signup/{signupId}/email/resend:
+    post:
+      summary: Reenvia o e-mail de confirmação (RF-CAD-02). Rota pública, sem sessão.
+      description: |
+        Só vale 60 segundos depois do último envio e até 3 reenvios; depois do terceiro, 1 hora contada do último envio (429 com `retryAfterSeconds` em `fields`).
+        O novo link invalida o anterior. Limite por IP na última hora. Cadastro inexistente ou vencido, 404.
+      security: []
+      parameters:
+        - { name: signupId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: "E-mail reenviado (ou nada a fazer, se já confirmado)." }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { description: "Ainda em espera ou limite por IP (TOO_MANY_REQUESTS; `fields` traz `retryAfterSeconds`).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/signup/email/confirm:
+    post:
+      summary: Confirma o e-mail do cadastro com o código do link (RF-CAD-02). Rota pública, sem sessão.
+      description: O código vai no corpo, nunca na URL da API. Uso único e vale 24 horas; código desconhecido, usado, substituído ou vencido dá o mesmo erro.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string } } } } }
+      responses:
+        '200':
+          description: E-mail confirmado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SignupCreated' } } }
+        '400': { description: "Código inválido (CONFIRMATION_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: "Limite por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /webhooks/payments:
     post:
       summary: Aviso (webhook) do provedor de pagamento (RN-PAG-10, RN-PAG-11). Rota pública, sem sessão e sem CSRF; só POST.
@@ -5677,6 +5716,7 @@ components:
             - INVALID_CREDENTIALS
             - TOO_MANY_REQUESTS
             - CHALLENGE_FAILED
+            - CONFIRMATION_INVALID
             - INVITE_INVALID
             - RESET_LINK_INVALID
             - PASSWORD_WEAK
@@ -6381,6 +6421,14 @@ components:
       required: [signupId]
       properties:
         signupId: { type: string, format: uuid }
+    SignupEmailStatus:
+      type: object
+      required: [confirmed, emailMasked, resendWaitSeconds, resendsLeft]
+      properties:
+        confirmed: { type: boolean }
+        emailMasked: { type: string, example: 'm***@academialeao.example' }
+        resendWaitSeconds: { type: integer, minimum: 0, description: "Segundos até o reenvio valer (0: já vale)." }
+        resendsLeft: { type: integer, minimum: 0, maximum: 3 }
     PublicReceipt:
       type: object
       required: [unit, number, suffix, reference, amountCents, paidAt, payerInitials, note, canceled, canceledAt]
