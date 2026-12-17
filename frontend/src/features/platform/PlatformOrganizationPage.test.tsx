@@ -82,7 +82,7 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
     expect(block("Desconto e Cupom").getByText(/PROMO20 · 20% · 3 ciclos/)).toBeInTheDocument();
     expect(block("Faturas").getAllByRole("row")).toHaveLength(4);
     expect(block("Faturas").getByText("Pix")).toBeInTheDocument();
-    expect(block("Recursos Ligados").getByText("student_portal")).toBeInTheDocument();
+    expect(block("Recursos Ligados").getByRole("switch", { name: "student_portal" })).toBeChecked();
     expect(screen.queryByRole("button", { name: /Entrar em modo suporte/ })).not.toBeInTheDocument();
   });
 
@@ -94,7 +94,7 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
     expect(block("Desconto e Cupom").getByText("Nenhum desconto ativo.")).toBeInTheDocument();
     expect(block("Desconto e Cupom").getByText("Nenhum cupom usado.")).toBeInTheDocument();
     expect(block("Faturas").getByText("Nenhuma fatura.")).toBeInTheDocument();
-    expect(block("Recursos Ligados").getByText("Nenhum recurso ligado.")).toBeInTheDocument();
+    expect(block("Recursos Ligados").getByRole("switch", { name: "student_portal" })).not.toBeChecked();
   });
 
   it("organização em risco mostra o selo e os motivos; Mercado Pago desconectado mostra desde quando", async () => {

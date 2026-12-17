@@ -1,5 +1,6 @@
 package br.com.ctcore.identity;
 
+import br.com.ctcore.audit.AuditActor;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
@@ -24,5 +25,16 @@ public class PlatformStaff {
     /** 403 for whoever is not active platform staff. */
     public void require(AccountPrincipal who) {
         if (who == null || role(who.accountId()).isEmpty()) throw new AccessDeniedException("Permission denied");
+    }
+
+    /** 403 for anyone but the Owner (Support only transfers the coordination, RF-PNL-04 D6). */
+    public void requireOwner(AccountPrincipal who) {
+        if (who == null || !"OWNER".equals(role(who.accountId()).orElse(null))) throw new AccessDeniedException("Permission denied");
+    }
+
+    /** The audit actor of an active staff member (RN-ASS-17). */
+    public AuditActor actor(AccountPrincipal who) {
+        String role = role(who.accountId()).orElseThrow(() -> new AccessDeniedException("Permission denied"));
+        return new AuditActor("OWNER".equals(role) ? AuditActor.Type.PLATFORM_OWNER : AuditActor.Type.PLATFORM_SUPPORT, who.accountId(), role);
     }
 }

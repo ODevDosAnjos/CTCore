@@ -58,4 +58,12 @@ class SubscriptionSituationTest {
             assertThat(s.blocksWrites()).isTrue();
         }
     }
+
+    @Test
+    @DisplayName("RF-PNL-04 (D3): a marca de suspensão da plataforma vale até reativar, mesmo em dia; cancelada vale mais")
+    void platformSuspension() {
+        assertThat(SubscriptionSituation.of(TODAY, new Facts(true, TODAY.plusDays(20), null, false, null, null, true))).isEqualTo(SubscriptionSituation.SUSPENDED);
+        assertThat(SubscriptionSituation.of(TODAY, new Facts(true, TODAY.plusDays(20), TODAY.plusDays(20), false, null, TODAY, true))).isEqualTo(SubscriptionSituation.SUSPENDED);
+        assertThat(SubscriptionSituation.of(TODAY, new Facts(true, TODAY.plusDays(20), null, false, TODAY, null, true))).isEqualTo(SubscriptionSituation.CANCELED);
+    }
 }

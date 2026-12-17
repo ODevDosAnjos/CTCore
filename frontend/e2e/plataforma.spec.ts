@@ -30,6 +30,15 @@ test("@critical plataforma: a equipe entra, abre o Início na moldura própria e
   await expect(page.getByRole("heading", { name: "Faturas" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Organizações" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("header").first()).toBeVisible();
+  // RF-PNL-04: o Owner suspende e reativa pela ficha; a situação muda e o aviso aparece.
+  await page.getByRole("button", { name: "Suspender" }).click();
+  await page.getByLabel("Motivo").fill("Inadimplência confirmada");
+  await page.getByRole("button", { name: "Sim, Suspender" }).click();
+  await expect(page.getByText("Assinatura suspensa.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reativar" })).toBeVisible();
+  await page.getByRole("button", { name: "Reativar" }).click();
+  await page.getByRole("button", { name: "Sim, Reativar" }).click();
+  await expect(page.getByRole("button", { name: "Suspender" })).toBeVisible();
   await page.getByRole("navigation", { name: "Você Está em" }).getByRole("link", { name: "Organizações" }).click();
   await expect(page).toHaveURL(/\/plataforma\/organizacoes$/);
   await expect(page.getByRole("heading", { name: "Plataforma › Organizações", level: 1 })).toBeVisible();

@@ -123,11 +123,13 @@ class PlatformOrganizationDetailIT extends PlatformBase {
         admin.update("insert into subscription_discount (organization_id, kind, value, source) values (?, 'FIXED', 2500, 'PANEL')", panel);
 
         var d = detail(active);
-        assertThat(d.activeDiscount()).isEqualTo(new PlatformOrganizations.ActiveDiscount("PERCENT", 10, 1, 3, "COUPON"));
+        assertThat(d.activeDiscount()).isEqualTo(new PlatformOrganizations.ActiveDiscount(d.activeDiscount().id(), "PERCENT", 10, 1, 3, "COUPON"));
+        assertThat(d.activeDiscount().id()).isEqualTo(admin.queryForObject("select id from subscription_discount where organization_id = ?", UUID.class, active));
         assertThat(d.coupon()).isEqualTo(new PlatformOrganizations.CouponUsed("PROMO10", "PERCENT", 10, 3));
         assertThat(detail(spent).activeDiscount()).isNull();
         assertThat(detail(spent).coupon().code()).isEqualTo("PROMO10");
-        assertThat(detail(panel).activeDiscount()).isEqualTo(new PlatformOrganizations.ActiveDiscount("FIXED", 2500, 0, null, "PANEL"));
+        var p = detail(panel).activeDiscount();
+        assertThat(p).isEqualTo(new PlatformOrganizations.ActiveDiscount(p.id(), "FIXED", 2500, 0, null, "PANEL"));
         assertThat(detail(panel).coupon()).isNull();
     }
 
@@ -162,5 +164,21 @@ class PlatformOrganizationDetailIT extends PlatformBase {
         UUID o = org("Recursos", "2026-12-10T12:00:00Z");
         admin.update("insert into organization_feature (organization_id, feature_key, enabled) values (?, 'zeta', true), (?, 'alfa', true), (?, 'beta', false)", o, o, o);
         assertThat(detail(o).features()).containsExactly("alfa", "zeta");
+    }
+
+    @Test
+    @DisplayName("RF-PNL-04: CA13: a ficha traz o id da conta de cada pessoa, a marca de suspensão e o catálogo de recursos (vazios quando não há)")
+    void actionFields() {
+        UUID o = healthy("Acoes");
+        UUID adm = person(o, "Adm", "ADMINISTRATOR", "ACTIVE");
+        assertThat(detail(o).people()).extracting(PlatformOrganizations.Person::accountId).contains(adm);
+        assertThat(detail(o).subscription().suspendedAt()).isNull();
+        assertThat(detail(o).featureCatalog()).isEmpty();
+        admin.update("update subscription set suspended_at = '2026-12-15T12:00:00Z' where organization_id = ?", o);
+        admin.update("insert into platform_feature (feature_key) values ('zeta'), ('alfa')");
+        var d = detail(o);
+        assertThat(d.subscription().suspendedAt()).isEqualTo(OffsetDateTime.parse("2026-12-15T12:00:00Z"));
+        assertThat(d.featureCatalog()).containsExactly("alfa", "zeta");
+        admin.update("delete from platform_feature");
     }
 }

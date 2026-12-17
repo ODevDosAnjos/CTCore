@@ -7,18 +7,19 @@ export interface PlatformOrganizationDetail {
   organization: PlatformOrganizationRow;
   document: { kind: "CNPJ" | "CPF"; masked: string } | null;
   units: { name: string; city: string | null; active: boolean; paymentAccount: { state: PaymentAccountState; since: string | null }; administrators: string[] }[];
-  people: { name: string | null; role: "COORDINATOR" | "ADMINISTRATOR"; status: "ACTIVE" | "PENDING"; lastAccessAt: string | null; units: string[]; seats: number }[];
+  people: { accountId: string; name: string | null; role: "COORDINATOR" | "ADMINISTRATOR"; status: "ACTIVE" | "PENDING"; lastAccessAt: string | null; units: string[]; seats: number }[];
   subscription: {
     status: string;
     cycleStart: string;
     cycleEnd: string;
     courtesyUntil: string | null;
     cancelRequestedAt: string | null;
+    suspendedAt: string | null;
     seatsNow: number;
     seatsPeak: number | null;
     invoiceCents: number | null;
   } | null;
-  activeDiscount: { kind: "PERCENT" | "FIXED"; value: number; cyclesUsed: number; cyclesTotal: number | null; source: "PANEL" | "COUPON" } | null;
+  activeDiscount: { id: string; kind: "PERCENT" | "FIXED"; value: number; cyclesUsed: number; cyclesTotal: number | null; source: "PANEL" | "COUPON" } | null;
   coupon: { code: string; kind: "PERCENT" | "FIXED"; value: number; cyclesTotal: number | null } | null;
   invoices: {
     cycleStart: string;
@@ -33,6 +34,8 @@ export interface PlatformOrganizationDetail {
     paymentMethod: "PIX" | "CREDIT_CARD" | "BOLETO" | null;
   }[];
   features: string[];
+  /** Recursos que a equipe liga e desliga por organização (RF-PNL-04). */
+  featureCatalog: string[];
 }
 
 // 403 vira "sem permissão" e 404 "organização não encontrada" (o servidor é a barreira).
