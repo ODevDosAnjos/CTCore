@@ -30,7 +30,9 @@ public enum NotificationType {
     /** Issue 127 (RN-ASS-13): a cortesia termina em 7 ou 1 dia. */
     SUBSCRIPTION_COURTESY_ENDING(Audience.COORDINATORS, true),
     /** Issue 127 (RN-ASS-14): reajuste de preço com 30 dias de aviso. */
-    SUBSCRIPTION_PRICE_CHANGE(Audience.COORDINATORS, true);
+    SUBSCRIPTION_PRICE_CHANGE(Audience.COORDINATORS, true),
+    /** Issue 142 (RN-PNL-09, D5): aviso importante da plataforma; vai aos Coordenadores de cada organização ativa, e-mail na hora com título e texto (params.emailArgs). */
+    PLATFORM_NOTICE(Audience.COORDINATORS, true);
 
     public enum Audience { UNIT_ADMINS, COORDINATORS, UNIT_MANAGERS }
 
