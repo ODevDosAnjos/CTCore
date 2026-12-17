@@ -4,7 +4,7 @@ import { isValidCpf, isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits 
 import { STATES } from "@/components/fields/states";
 import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { className } from "@/features/classes/classText";
-import { platformOrganizationList, platformOverview } from "./platform";
+import { platformOrganizationDetail, platformOrganizationList, platformOverview } from "./platform";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
 import { signupRoutes } from "./signup";
@@ -3084,6 +3084,16 @@ export const routes: Route[] = [
     resolver: ({ request }) => {
       if (!loggedIn || !(current as { platform?: unknown }).platform) return error(403, "FORBIDDEN", "Sem permissão.");
       const { status, body } = platformOrganizationList(new URL(request.url).searchParams);
+      return HttpResponse.json(body, { status });
+    },
+  },
+  // RF-PNL-03: ficha de uma organização; só a equipe lê (403 aos demais), id desconhecido é 404.
+  {
+    method: "get",
+    path: "/platform/organizations/{id}",
+    resolver: ({ params }) => {
+      if (!loggedIn || !(current as { platform?: unknown }).platform) return error(403, "FORBIDDEN", "Sem permissão.");
+      const { status, body } = platformOrganizationDetail(String(params.id));
       return HttpResponse.json(body, { status });
     },
   },

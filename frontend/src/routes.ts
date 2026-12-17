@@ -68,6 +68,8 @@ export const routes: AppRoute[] = [
   { id: "platformHome", path: "/plataforma", area: "platform" },
   // RF-PNL-02: lista de organizações do painel.
   { id: "platformOrganizations", path: "/plataforma/organizacoes", area: "platform" },
+  // RF-PNL-03 (RNF-59): a ficha é tela irmã da lista, com trilha; o nome da organização entra pela tela (useScreenTrail).
+  { id: "platformOrganization", path: "/plataforma/organizacoes/:id", area: "platform", menu: "platformOrganizations", trail: "platform.organization.trail" },
 
   m("students", "/alunos", "STUDENT_MANAGE", "people", "Users"),
   // RNF-59 (issue 788): a ficha é tela irmã da lista, com trilha; o nome do aluno entra pela tela (useScreenTrail).

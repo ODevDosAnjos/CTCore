@@ -72,6 +72,7 @@ import { NotFoundPage } from "@/features/auth/NotFoundPage";
 import { RoleShell } from "@/features/auth/RoleShell";
 import { PlatformHomePage } from "@/features/platform/PlatformHomePage";
 import { PlatformOrganizationsPage } from "@/features/platform/PlatformOrganizationsPage";
+import { PlatformOrganizationPage } from "@/features/platform/PlatformOrganizationPage";
 import { useSession } from "@/features/auth/SessionProvider";
 import { routeById, routes, type AppRoute } from "@/routes";
 
@@ -215,6 +216,7 @@ export function App() {
             <Route path={P("home")} element={<Home />} />
             <Route path={P("platformHome")} element={<PlatformRoute><PlatformHomePage /></PlatformRoute>} />
             <Route path={P("platformOrganizations")} element={<PlatformRoute><PlatformOrganizationsPage /></PlatformRoute>} />
+            <Route path={P("platformOrganization")} element={<PlatformRoute><PlatformOrganizationPage /></PlatformRoute>} />
             <Route path={P("account")} element={<AccountPage />} />
             <Route path={P("portalRequests")} element={portal("portalRequests", <PortalOwnRequestsPage />)} />
             <Route path={P("portalCard")} element={portal("portalCard", <PortalCardPage />)} />

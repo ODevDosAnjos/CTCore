@@ -93,6 +93,23 @@ abstract class PlatformBase extends PostgresIT {
         return list(NOW, null, filter, null, null, null);
     }
 
+    PlatformOrganizations.Detail detail(String instant, UUID id) {
+        return new PlatformOrganizations(jdbc, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC), staff).detail(principal(owner), id);
+    }
+
+    PlatformOrganizations.Detail detail(UUID id) {
+        return detail(NOW, id);
+    }
+
+    /** Conta com vínculo em {@code org} e as unidades dadas (vínculo de unidade só quando há unidade). */
+    UUID person(UUID org, String name, String role, String status, UUID... units) {
+        UUID account = UUID.randomUUID(), link = UUID.randomUUID();
+        admin.update("insert into account (id, email, name, status) values (?, ?, ?, 'ACTIVE')", account, account + "@example.test", name);
+        admin.update("insert into account_link (id, account_id, organization_id, role, status) values (?, ?, ?, ?, ?)", link, account, org, role, status);
+        for (UUID u : units) admin.update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", link, org, u);
+        return account;
+    }
+
     PlatformOrganizations.Row row(String name) {
         return list(null).items().stream().filter(r -> r.name().equals(name)).findFirst().orElseThrow();
     }
