@@ -1,7 +1,7 @@
 # 175 — RF-AJU-04 · Novidades com abas Novidades, Em breve e Sugestões
 
 Origem: issue #175 (Sprint 17), `docs/especificacao/15-inicio-atencao-e-busca.md` (RF-AJU-04, RF-AJU-06), RF-ACE-10, RNF-57 e decisões 40 e 45 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/175-novidades-abas`.
-Tempos: especificar 8 · construir 12 · verificar 45 (regressão 40, 1 rodada) · entregar 6
+Tempos: especificar 8 · construir 12 · verificar 45+32 (regressão 40+30, 2 rodadas) · entregar 6
 
 ## 1. Objetivo
 
@@ -110,7 +110,8 @@ Achados:
 ## Entrega
 
 - O que muda: página "Novidades" na gestão (abas Novidades, Em breve e Sugestões, esta só quando a #797 existir), ponto no avatar para novidade não vista, conteúdo em `frontend/src/features/news/novidades.json`, rota `PUT /auth/news-seen` com auditoria e migração `V103__account_news_seen.sql` (renumerada, a `dev` já tem V102).
-- Verificado: rodada 1 OK (estado `ce4cfff76d0c8d5a25c832dae51a62173ec7e190`); conferência visual local com 8 casos passando; `AccountNewsIT` e `mvnw test` verdes.
+- Verificado: rodada 2 OK (estado `cd8633891c742b8e751c36b9bab871bf5e30cfe5`), depois do merge de `origin/dev` (#138, conflito em `mocks/handlers.ts` resolvido); conferência visual local com 8 casos passando; `AccountNewsIT` e `mvnw test` verdes.
+- Instável fora do item: `DeleteAccountCard.test.tsx` > "sem permissão: 403" falhou 1 vez na suíte inteira e passou 3 de 3 isolado; registrado na #978.
 - Decisões do agente: aba Sugestões escondida até a #797 (RNF-57), registrada em "Decisões" (D2).
 - Limitação: `until` futuro distante é aceito pelo PUT e silenciaria as notas seguintes da conta; limitar a data exige relógio injetado (sugestão da verificação, fora deste item).
 - Fora do escopo: nenhuma tela extra; a issue #175 segue o fluxo de merge do PR.
@@ -120,3 +121,12 @@ Achados:
 ### Correção da entrega
 - conflito com a base: `git merge origin/dev` (traz #138) — conflito só em `frontend/src/mocks/handlers.ts` (imports e rotas do MSW); resolvido mantendo as duas versões (`platformAction` e as rotas `/platform/organizations/{id}/*` da `dev` + `/auth/news-seen` do item); commit `Merge origin/dev into item/175`; `numeracao.sh` ok (V103 segue livre) — prova: `lint` e `typecheck` ok; `vitest run src/mocks src/features/news UserMenu ManagementShell routes.test.ts` → 78 arquivos, 615 testes ok
 - Causa da rodada: produto/base (conflito de mesclagem), sem mudança de regra.
+
+### Rodada 2 — OK — 2026-12-17, estado cd8633891c742b8e751c36b9bab871bf5e30cfe5
+
+Mudança desde a rodada 1: merge de `origin/dev` (#138), conflito só em `mocks/handlers.ts`, resolvido mantendo as duas versões (imports `platformAction` e `getNewsSeen`/`news-seen` presentes; rotas da #138 e do item lado a lado). Todos os critérios mantidos da rodada 1 e reconferidos pela regressão abaixo (CA10 e CA11 pelo IT, CA8, CA9 e CA12 pelo vitest e e2e, CA13 pelo visual).
+
+Comandos: `npm run lint && typecheck && build` ok; `npm test` 370 arquivos, 4314 ok e 1 falha em `DeleteAccountCard.test.tsx` (sem permissão: 403), arquivo que o item não toca; 3 execuções isoladas com `--maxWorkers=2` → 14 de 14 passaram; `e2e/novidades.spec.ts` 2 passed; `test:visual:docker -- -g novidades --workers=2` 8 passed; `mvnw test` 220 ok; `AccountNewsIT` 2 ok; `numeracao.sh` ok (V103 livre).
+Instáveis: `DeleteAccountCard.test.tsx` > "sem permissão: 403" — 1 falha na suíte inteira, 0 falhas em 3 execuções isoladas (fora do item).
+Achados:
+- sugestão (mantida da rodada 1): limitar `until` futuro em `AccountNewsController.markSeen` (exige relógio injetado).
