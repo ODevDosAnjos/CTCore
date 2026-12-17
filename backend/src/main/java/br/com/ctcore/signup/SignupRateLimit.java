@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 /** RN-CAD-01: every attempt of an IP goes to signup_attempt (accepted or not); past the limit in the last hour the answer is 429 (D4). */
 @Component
 class SignupRateLimit {
-    enum Kind { SIGNUP, COUPON }
+    enum Kind { SIGNUP, COUPON, CONFIRM }
 
     private final JdbcClient jdbc;
     private final Clock clock;

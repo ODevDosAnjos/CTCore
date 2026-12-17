@@ -8,6 +8,8 @@ public enum EmailTemplate {
     INVITE("mail.invite", true, true, Kind.ALWAYS),
     PASSWORD_RESET("mail.reset", true, true, Kind.ALWAYS),
     EMAIL_CHANGE("mail.email-change", true, true, Kind.ALWAYS),
+    /** RF-CAD-02: link to confirm the e-mail of the sign-up. */
+    SIGNUP_CONFIRM("mail.signup-confirm", true, true, Kind.ALWAYS),
     EMAIL_CHANGED("mail.email-changed", false, false, Kind.ALWAYS),
     PASSWORD_CHANGED("mail.password-changed", false, false, Kind.ALWAYS),
     NEW_ACCESS("mail.new-access", false, false, Kind.ALWAYS),

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// RF-CAD-01: o cadastro público abre sem sessão, confere o cupom e chega a "Dados Recebidos" dentro da página pública.
+// RF-CAD-01: o cadastro público abre sem sessão, confere o cupom e chega a "Confirme Seu E-mail" dentro da página pública.
 test("@critical cadastro: preenche, confere o cupom e envia", async ({ page }) => {
   await page.goto("/cadastro");
   await expect(page.getByRole("heading", { name: "Cadastro" })).toBeVisible();
@@ -20,6 +20,6 @@ test("@critical cadastro: preenche, confere o cupom e envia", async ({ page }) =
   await expect(page.getByText(/Cupom válido: 10% de desconto/)).toBeVisible();
 
   await page.getByRole("button", { name: "Enviar Cadastro" }).click();
-  await expect(page.getByRole("heading", { name: "Dados Recebidos" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confirme Seu E-mail" })).toBeVisible();
   await expect(page).toHaveURL(/\/cadastro$/);
 });

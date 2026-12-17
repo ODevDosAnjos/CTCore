@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { ToastProvider } from "@/components/ui/toast";
 import { LoginPage } from "@/features/auth/LoginPage";
+import { ConfirmEmailLinkPage } from "@/features/signup/ConfirmEmailLinkPage";
 import { SignupPage } from "@/features/signup/SignupPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { AreaUnavailablePage } from "@/features/auth/AreaUnavailablePage";
@@ -200,6 +201,7 @@ export function App() {
       )}
       <Route path="/entrar" element={<LoginPage />} />
       <Route path="/cadastro" element={<SignupPage />} />
+      <Route path="/cadastro/confirmar-email/:code" element={<ConfirmEmailLinkPage />} />
       <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
       <Route path="/redefinir-senha/:code" element={<ResetPasswordPage />} />
       <Route path="/convite/:code" element={<InvitePage />} />

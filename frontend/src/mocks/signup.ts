@@ -69,7 +69,56 @@ export const signupRoutes: Route[] = [
         const verdict = couponVerdict(b.couponCode);
         if (!verdict.valid) return error(422, "COUPON_INVALID", [{ field: "couponCode", message: String(verdict.reason) }]);
       }
-      return HttpResponse.json({ signupId: "00000000-0000-0000-0000-0000000005b1" }, { status: 201 });
+      return HttpResponse.json({ signupId: SIGNUP_ID }, { status: 201 });
     },
   },
 ];
+
+// RF-CAD-02: confirmação do e-mail. O estado vive no módulo (um cadastro só); `resetSignupEmailMock` volta ao início.
+// Link: "valido" confirma; "limite" dá 429; "erro" dá 500; qualquer outro código é CONFIRMATION_INVALID.
+// A consulta confirma sozinha depois de `confirmAfterPolls` consultas (padrão: nunca). O reenvio começa liberado (tela estável no teste visual); depois de cada reenvio espera 60 s
+// (5 s a menos por consulta) e o 4º dá 429.
+export const SIGNUP_ID = "00000000-0000-0000-0000-0000000005b1";
+export const signupEmailMock = { confirmed: false, polls: 0, resends: 0, confirmAfterPolls: Infinity };
+export function resetSignupEmailMock() {
+  Object.assign(signupEmailMock, { confirmed: false, polls: 0, resends: 0, confirmAfterPolls: Infinity });
+}
+const resendWait = () => (signupEmailMock.resends >= 3 ? 3600 : signupEmailMock.resends === 0 ? 0 : Math.max(0, 60 - signupEmailMock.polls * 5));
+const known = (id: string) => id === SIGNUP_ID;
+
+signupRoutes.push(
+  {
+    method: "get",
+    path: "/public/signup/{signupId}/email-status",
+    resolver: ({ params }) => {
+      if (!known(String(params.signupId))) return error(404, "NOT_FOUND");
+      signupEmailMock.polls++;
+      if (signupEmailMock.polls >= signupEmailMock.confirmAfterPolls) signupEmailMock.confirmed = true;
+      return HttpResponse.json({ confirmed: signupEmailMock.confirmed, emailMasked: "m***@exemplo.test", resendWaitSeconds: resendWait(), resendsLeft: 3 - signupEmailMock.resends });
+    },
+  },
+  {
+    method: "post",
+    path: "/public/signup/{signupId}/email/resend",
+    resolver: ({ params }) => {
+      if (!known(String(params.signupId))) return error(404, "NOT_FOUND");
+      const wait = resendWait();
+      if (wait > 0) return error(429, "TOO_MANY_REQUESTS", [{ field: "retryAfterSeconds", message: String(wait) }]);
+      signupEmailMock.resends++;
+      signupEmailMock.polls = 0;
+      return new HttpResponse(null, { status: 204 });
+    },
+  },
+  {
+    method: "post",
+    path: "/public/signup/email/confirm",
+    resolver: async ({ request }) => {
+      const { code } = (await request.json().catch(() => ({}))) as { code?: string };
+      if (code === "limite") return error(429, "TOO_MANY_REQUESTS");
+      if (code === "erro") return error(500, "INTERNAL_ERROR");
+      if (code !== "valido") return error(400, "CONFIRMATION_INVALID");
+      signupEmailMock.confirmed = true;
+      return HttpResponse.json({ signupId: SIGNUP_ID });
+    },
+  },
+);
