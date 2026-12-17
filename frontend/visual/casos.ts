@@ -354,6 +354,14 @@ export const casos: Caso[] = [
   { nome: "ficha-aluno-anonimizar", rota: "/alunos/00000000-0000-0000-0000-000000000724", perfil: ana, passos: [{ clicar: "Ações de" }, { clicar: "Anonimizar Aluno", papel: "menuitem" }, { preencher: ["Digite ANONIMIZAR para Confirmar", "ANONIMIZAR"] }] },
   { nome: "ficha-aluno-anonimizado", rota: "/alunos/00000000-0000-0000-0000-000000000724", perfil: ana, passos: [{ clicar: "Ações de" }, { clicar: "Anonimizar Aluno", papel: "menuitem" }, { preencher: ["Digite ANONIMIZAR para Confirmar", "ANONIMIZAR"] }, { clicar: "Anonimizar aluno" }, { preencher: ["Senha", "segredo123"] }, { clicar: "Confirmar" }], aguardar: "h1:has-text('Aluno anonimizado')" },
   { nome: "ficha-aluno-historico", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Histórico", papel: "tab" }] },
+  // Item 168: site pré-renderizado (sem MSW nem app), servido em /site/<página> só no desenvolvimento.
+  { nome: "site-inicio", rota: "/site/inicio", fullPage: true },
+  { nome: "site-funcionalidades", rota: "/site/funcionalidades", fullPage: true },
+  { nome: "site-precos", rota: "/site/precos", fullPage: true },
+  { nome: "site-contato", rota: "/site/contato", fullPage: true },
+  { nome: "site-termos", rota: "/site/termos", fullPage: true },
+  { nome: "site-privacidade", rota: "/site/privacidade", fullPage: true },
+  { nome: "site-recibo", rota: "/site/recibo", fullPage: true },
 ];
 
 export const larguras = [

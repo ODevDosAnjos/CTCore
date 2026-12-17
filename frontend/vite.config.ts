@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { siteDev, siteTokens } from "./vite.site.ts";
 
 // #960: o service worker do MSW fica em public/ para o modo de desenvolvimento e os testes, mas não vai para o build publicado.
 function semMockNoBuild(): Plugin {
@@ -22,7 +23,7 @@ function semMockNoBuild(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), semMockNoBuild()],
+  plugins: [siteTokens(), react(), tailwindcss(), semMockNoBuild(), siteDev()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: { proxy: { "/api": "http://localhost:8080" } },
   test: {
