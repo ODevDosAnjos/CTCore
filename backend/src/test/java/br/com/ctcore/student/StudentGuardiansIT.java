@@ -288,6 +288,8 @@ class StudentGuardiansIT extends OrganizationBase {
             assertThat(rows).as(action).isNotEmpty();
             for (String row : rows) assertThat(row).contains(id).doesNotContain(G1_CPF).doesNotContain(G2_CPF).doesNotContain("ficticia.example").doesNotContain("98765");
         }
+        assertThat(adminJdbc().queryForObject("select after_data->>'channel' from audit_log where action = 'student.guardian_invite_resent' and organization_id = ?", String.class, t.orgId()))
+                .isEqualTo("email");
         assertThat(adminJdbc().queryForList("select reason_code from audit_log where action = 'student.guardian_linked' and organization_id = ?", String.class, t.orgId()))
                 .contains("GUARDIAN_ADDED");
         assertThat(adminJdbc().queryForObject("select reason_code from audit_log where action = 'student.guardian_unlinked' and organization_id = ?", String.class, t.orgId()))

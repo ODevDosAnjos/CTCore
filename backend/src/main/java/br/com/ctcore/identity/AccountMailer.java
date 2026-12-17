@@ -6,6 +6,11 @@ import java.time.Instant;
 public interface AccountMailer {
     void invite(String to, String code);
 
+    /** RN-ACE-26: o endereço do convite (o mesmo do e-mail), para a gestão copiar. */
+    default String inviteLink(String code) {
+        return code;
+    }
+
     void passwordReset(String to, String code);
 
     void passwordChanged(String to);

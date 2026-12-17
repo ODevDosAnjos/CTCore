@@ -284,6 +284,7 @@ export const resetMockSession = () => {
   mockStudents = initialStudents();
   studentAnonymizedAt = {};
   guardianResends = 0;
+  studentPortalAccess = initialPortalAccess();
   mockEnrollments = {};
   mockProofs.clear();
   mockStartedUnits.length = 0;
@@ -1574,6 +1575,9 @@ let mockStudents = initialStudents();
 // RF-LGP-04 (issue 120): quando cada aluno foi anonimizado; o resto do cadastro é trocado na própria ficha em memória.
 let studentAnonymizedAt: Record<string, string> = {};
 let guardianResends = 0;
+// RN-ACE-26 (issue 730): acesso próprio do aluno adulto com e-mail; Bruno (cenário) tem o convite pendente.
+const initialPortalAccess = (): Record<string, "PENDING" | "ACTIVE"> => ({ "00000000-0000-0000-0000-000000000721": "PENDING" });
+let studentPortalAccess = initialPortalAccess();
 // RN-MAT-01, 02, 03, 19 (#63): matrícula em memória, com as mesmas recusas do servidor (400, 403 fora do alcance, 404, 409 e 422).
 type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "ENDED"; startedAt: string; endedAt: string | null };
 export type MockEnrollment = { id: string; enrolledAt: string; reopenedAt: string | null; modalities: MockEnrollmentModality[] };
@@ -1881,6 +1885,12 @@ const anonymizationCheck = (s: StudentDetail) => {
     activeModalities, openDebtCents, deletionRequest: s.id === STUDENT_ADULT || s.id === STUDENT_MINOR ? deletionRequest : null, anonymized,
     canAnonymize: !anonymized && activeModalities === 0 && openDebtCents === 0,
   };
+};
+const inviteLinkResponse = (studentId: string, guardianId: string | null) => {
+  if (guardianResends >= 3) return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
+  guardianResends += 1;
+  logStudent(studentId, guardianId ? "student.guardian_invite_resent" : "student.invite_resent", null);
+  return HttpResponse.json({ link: `https://app.exemplo.test/convite/mock${guardianResends}`, expiresAt: new Date(Date.now() + 7 * 864e5).toISOString() }, { headers: { "Cache-Control": "no-store" } });
 };
 const studentFor = (id: string) => {
   const denied = studentAccess();
@@ -6381,6 +6391,7 @@ export const routes: Route[] = [
         // RF-ORG-08: a última ação de cadastro; só a gestão recebe (o ramo do Professor, acima, não traz).
         lastChange: { at: (studentLog[s.id] ?? []).at(-1)?.at ?? "2026-01-10T12:00:00Z", by: "Ana Coordenadora" },
         ...(studentAnonymizedAt[s.id] ? { anonymizedAt: studentAnonymizedAt[s.id] } : {}),
+        ...(!s.minor && studentPortalAccess[s.id] ? { portalAccess: studentPortalAccess[s.id] } : {}),
       });
     },
   },
@@ -6485,6 +6496,29 @@ export const routes: Route[] = [
       guardianResends += 1;
       logStudent(found.id, "student.guardian_invite_resent", null);
       return new HttpResponse(null, { status: 204 });
+    },
+  },
+  {
+    // RN-ACE-26 (issue 730): copiar o link de um convite novo; conta no mesmo limite de 3 reenvios por dia do e-mail. Acesso ativo dá 409.
+    method: "post",
+    path: "/students/{id}/guardians/{guardianId}/invite/link",
+    resolver: ({ params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      const guardian = found.guardians.find((g) => g.guardianId === params.guardianId);
+      if (!guardian) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (guardian.access === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      return inviteLinkResponse(found.id, guardian.guardianId);
+    },
+  },
+  {
+    method: "post",
+    path: "/students/{id}/portal-invite/link",
+    resolver: ({ params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      if (found.minor || studentPortalAccess[found.id] !== "PENDING") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      return inviteLinkResponse(found.id, null);
     },
   },
   {

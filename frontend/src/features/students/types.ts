@@ -155,6 +155,13 @@ export interface StudentRecord {
   lastChange?: { at: string; by: string | null };
   /** Quando o aluno foi anonimizado (RF-LGP-04); some quando não foi. */
   anonymizedAt?: string;
+  /** RN-ACE-26: acesso próprio do aluno adulto com conta de portal; só na ficha da gestão. */
+  portalAccess?: "PENDING" | "ACTIVE";
+}
+/** RN-ACE-26: o link do convite novo, mostrado uma única vez. */
+export interface InviteLink {
+  link: string;
+  expiresAt: string;
 }
 export interface StudentHistoryEntry {
   action: string;
