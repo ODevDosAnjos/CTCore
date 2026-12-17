@@ -3,7 +3,7 @@ import { api, ApiError, setSessionReplacedHandler } from "@/lib/api";
 import { clearQueries } from "@/lib/queryClient";
 
 export interface SessionView {
-  account: { id: string; email: string; name?: string | null; passwordChangedAt?: string | null; phone?: string | null; photoUrl?: string | null };
+  account: { id: string; email: string; name?: string | null; passwordChangedAt?: string | null; phone?: string | null; photoUrl?: string | null; newsSeenUntil?: string | null };
   links: { id: string; organizationId: string; organizationName: string; role: string; unitIds: string[]; unitNames?: string[]; startsOn?: string | null; studentNames?: string[]; lastAccessAt?: string | null }[];
   activeLinkId?: string | null;
   twoFactor: { enabled: boolean; required: boolean; enabledAt?: string | null; backupCodesRemaining?: number };

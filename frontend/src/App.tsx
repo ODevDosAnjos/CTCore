@@ -55,6 +55,7 @@ import { LessonPanelPage } from "@/features/agenda/LessonPanelPage";
 import { NoClassDaysPage } from "@/features/noClassDays/NoClassDaysPage";
 import { PermissionsTablePage } from "@/features/users/PermissionsTablePage";
 import { AdministratorsPage } from "@/features/users/AdministratorsPage";
+import { NewsPage } from "@/features/news/NewsPage";
 import { AccountPage } from "@/features/account/AccountPage";
 import { ConfirmEmailPage } from "@/features/account/ConfirmEmailPage";
 import { ModalityConfirmations } from "@/features/portal/ModalityConfirmations";
@@ -140,6 +141,7 @@ const screens: Record<string, ReactNode> = {
   announcements: <AnnouncementsPage />,
   newAnnouncement: <NewAnnouncementPage />,
   teacherNotices: <TeacherNoticesPage />,
+  news: <NewsPage />,
   settings: <SettingsIndexPage />,
   settingsOverview: <SettingsOverviewPage />,
   organizationSettings: <OrganizationSettingsPage />,

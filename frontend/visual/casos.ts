@@ -102,6 +102,8 @@ export const casos: Caso[] = [
   { nome: "assinatura-faixa-somente-leitura", rota: "/", perfil: ana, assinatura: "READ_ONLY" },
   { nome: "assinatura-faixa-suspensa", rota: "/", perfil: ana, assinatura: "SUSPENDED" },
   { nome: "assinatura-faixa-administrador", rota: "/", perfil: admin, assinatura: "OVERDUE" },
+  { nome: "novidades", rota: "/novidades", perfil: ana }, // issue 175 (RF-AJU-04): notas por data e área
+  { nome: "novidades-em-breve", rota: "/novidades?aba=em-breve", perfil: ana },
   { nome: "moldura-sino-99-mais", rota: "/alunos", perfil: ana, naoLidas: 120 },
   // Moldura do portal (#418): barra com a marca, abas, sino, rodapé e faixa de acesso reduzido; a 390 px, barra de cima e abas embaixo
   { nome: "portal-aluno", rota: "/", perfil: aluno },
