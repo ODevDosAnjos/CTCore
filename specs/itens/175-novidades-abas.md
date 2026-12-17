@@ -114,3 +114,9 @@ Achados:
 - Decisões do agente: aba Sugestões escondida até a #797 (RNF-57), registrada em "Decisões" (D2).
 - Limitação: `until` futuro distante é aceito pelo PUT e silenciaria as notas seguintes da conta; limitar a data exige relógio injetado (sugestão da verificação, fora deste item).
 - Fora do escopo: nenhuma tela extra; a issue #175 segue o fluxo de merge do PR.
+
+## Construção (correção)
+
+### Correção da entrega
+- conflito com a base: `git merge origin/dev` (traz #138) — conflito só em `frontend/src/mocks/handlers.ts` (imports e rotas do MSW); resolvido mantendo as duas versões (`platformAction` e as rotas `/platform/organizations/{id}/*` da `dev` + `/auth/news-seen` do item); commit `Merge origin/dev into item/175`; `numeracao.sh` ok (V103 segue livre) — prova: `lint` e `typecheck` ok; `vitest run src/mocks src/features/news UserMenu ManagementShell routes.test.ts` → 78 arquivos, 615 testes ok
+- Causa da rodada: produto/base (conflito de mesclagem), sem mudança de regra.
