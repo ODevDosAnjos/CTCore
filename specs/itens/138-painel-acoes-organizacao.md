@@ -1,7 +1,7 @@
 # 138 — RF-PNL-04 · Painel: ações sobre a organização
 
 Origem: issue #138 (marco 1.0, módulo: painel) e `docs/especificacao/17-painel-da-plataforma.md` (RF-PNL-04, RN-PNL-07), `16-assinatura.md` (RN-ASS-11, 13, 17, 24). Canvas: `docs/design/canvas/PainelOrganizacao.dc.html`, bloco "Ações" e "Recursos ligados" (só histórico). Branch: `item/138-painel-acoes-organizacao`.
-Tempos: especificar 4 · construir 32 · verificar 25 (regressão 20; 1 rodada) · entregar 3
+Tempos: especificar 4 · construir 32 + 6 (1 correção) · verificar 25 + 25 (regressão 22; 2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -128,6 +128,9 @@ Desvios: Scope passou a public; resendCoordinator(actor, org) sem linkId (acha o
 Referências visuais: plataforma-organizacao (4, ganhou Ações e interruptores) e plataforma-organizacao-acoes (4, novo); conferência sem atualizar → 12/12.
 Não é do item: nada.
 
+### Correção da entrega
+- conflito com a base (`V100` repetido com `V100__signup_email_confirmation.sql` da #147; merge da `dev` já concluído em `0e6f1df7`) — causa: produto (número de migração) — arquivos: `V100__platform_organization_actions.sql` renomeada para `V101__platform_organization_actions.sql` (git mv) — prova: `bash infra/scripts/numeracao.sh` → ok; `mvnw verify -Dtest='OpenApiContractTest,ContractRoutesTest,NoVendorNamesTest' -Dit.test='PlatformOrganizationDetailIT,PlatformActionsIT,PlatformSubscriptionActionsIT,PlatformCoordinatorActionsIT,PlatformFeaturesIT,PlatformActionsIsolationIT'` → passou (o `V100__platform...` velho em `target/classes` foi removido; causava "mais de uma migração com versão 100" só local).
+
 ## Verificação
 
 ### Rodada 1 — OK — 2026-12-17, estado 53084fb610a36b36684200adefaec7af4628c6fa
@@ -152,10 +155,19 @@ Achados:
 - sugestão, código, `V100__platform_organization_actions.sql` — a `origin/dev` já tem `V100__signup_email_confirmation.sql` (#147) e mexeu em `docs/openapi.yaml`, `pt-BR.json`, `mocks` e `visual/casos.ts`. Na entrega, ao trazer a `dev`, renumerar a migração para V101 (próximo livre) e resolver os conflitos mantendo os dois lados; `bash infra/scripts/numeracao.sh` deve passar na árvore mesclada.
 - sugestão, especificação — "Desvios" do arquivo: e2e cobre só o Dono (aceito, o Suporte está no vitest).
 
+### Rodada 2 — OK — 2026-12-17, estado 9e4eaf579045b1cc0d4a948847ee11acdbff30a5
+
+Todos os critérios CA1 a CA16: mantidos da rodada 1, reconferidos pelos testes abaixo (a mudança desde a rodada 1 é a renumeração V100 para V101 e a mesclagem da `dev` com a #147).
+
+Comandos: `numeracao.sh` ok; sem marcas de conflito em openapi, pt-BR e casos.ts; pt-BR.json válido; `mvnw verify` com OpenApiContractTest, ContractRoutesTest, NoVendorNamesTest, SubscriptionSituationTest e ITs Platform* (6), PlatformOrganizationDetailPrivacyIT, SignupEmailConfirmationIT, InviteIT, CoordinationTransferIT → exit 0; front `lint`, `typecheck`, `build` limpos; `npm test` 363 arquivos / 4236 testes; e2e plataforma.spec.ts e cadastro-email.spec.ts 2/2; visual `-g plataforma-organizac` 12/12 sem atualizar.
+Não rodou: `mvnw test` completo (rodada 1: 220/220; a mesclagem só trouxe a #147, coberta pelo IT dela).
+Instáveis: nenhum.
+Achados: nenhum. Achado da rodada 1 (renumerar V100) resolvido: migração é V101.
+
 ## Entrega
 
 - O que muda: o painel da plataforma ganha as ações sobre a organização (cortesia, desconto, suspender, reativar, cancelar, reembolso, transferir coordenação, reenviar convite do Coordenador) e o bloco de interruptores de recursos. Migração `V100__platform_organization_actions.sql` (`platform_feature`, marca de suspensão, desconto ativo), endpoints em `PlatformActionsController` e `docs/openapi.yaml`, MSW e telas em `frontend/src/features/platform`.
-- Verificação: rodada 1 OK no estado `53084fb6`; regressão local da verificação registrada em "Verificação".
+- Verificação: rodada 2 OK no estado `9e4eaf57` (rodada 1 OK no `53084fb6`, antes da renumeração); regressão local da verificação registrada em "Verificação".
 - Decisões: D1 a D10 acima (entre elas: botão de modo suporte fica para a #133; ações não pedem senha nova; suspender grava marca e não nova situação gravada à mão).
 - Limitações: anexo da comprovação de transferência fica para depois (D5); e2e cobre só o Dono, o Suporte está coberto no vitest.
-- Conflito conhecido com a base: `origin/dev` trouxe `V100__signup_email_confirmation.sql` (#147). Esta migração precisa ir para o próximo número livre (`numeracao.sh` reprova número repetido).
+- Conflito com a base resolvido: `origin/dev` trouxe `V100__signup_email_confirmation.sql` (#147); esta migração é `V101` (`numeracao.sh` ok).
