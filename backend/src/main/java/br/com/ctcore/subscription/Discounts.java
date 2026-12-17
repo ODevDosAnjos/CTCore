@@ -43,10 +43,15 @@ public class Discounts {
         for (var row : jdbc.sql("select id, kind, value from subscription_discount where organization_id = :o and ended_at is null "
                 + "and (cycles_total is null or cycles_used < cycles_total) order by created_at, id").param("o", org)
                 .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3)}).list()) {
-            long cents = Kind.valueOf((String) row[1]) == Kind.PERCENT ? subtotalCents * (long) row[2] / 100 : Math.min((long) row[2], subtotalCents);
+            long cents = abatement(Kind.valueOf((String) row[1]), (long) row[2], subtotalCents);
             if (best == null || cents > best.cents()) best = new Chosen((UUID) row[0], cents);
         }
         return best;
+    }
+
+    /** A conta do abatimento, a mesma na fatura e na previsão do cadastro: percentual truncado ao centavo; fixo limitado ao subtotal. */
+    public static long abatement(Kind kind, long value, long subtotalCents) {
+        return kind == Kind.PERCENT ? subtotalCents * value / 100 : Math.min(value, subtotalCents);
     }
 
     /** Gasta um ciclo do desconto aplicado; ao esgotar, ele termina e vai para a auditoria. */

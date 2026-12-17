@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,13 +31,16 @@ class SignupController {
     private final SignupRateLimit limit;
     private final CouponCheck coupons;
     private final SignupEmailConfirmation confirmation;
+    private final SignupFirstInvoice firstInvoice;
     private final JdbcClient jdbc;
 
-    SignupController(Signup signup, SignupRateLimit limit, CouponCheck coupons, SignupEmailConfirmation confirmation, @org.springframework.context.annotation.Lazy JdbcClient jdbc) {
+    SignupController(Signup signup, SignupRateLimit limit, CouponCheck coupons, SignupEmailConfirmation confirmation, SignupFirstInvoice firstInvoice,
+            @org.springframework.context.annotation.Lazy JdbcClient jdbc) {
         this.signup = signup;
         this.limit = limit;
         this.coupons = coupons;
         this.confirmation = confirmation;
+        this.firstInvoice = firstInvoice;
         this.jdbc = jdbc;
     }
 
@@ -73,6 +77,18 @@ class SignupController {
     ResponseEntity<Void> resend(@PathVariable UUID signupId, HttpServletRequest request) {
         confirmation.resend(signupId, request.getRemoteAddr());
         return ResponseEntity.noContent().build();
+    }
+
+    /** RF-CAD-03 (D8): the first invoice; with a charge waiting for the provider it asks about it and activates when approved. */
+    @GetMapping("/{signupId}/first-invoice")
+    SignupFirstInvoice.View firstInvoice(@PathVariable UUID signupId) {
+        return firstInvoice.view(signupId);
+    }
+
+    @PostMapping("/{signupId}/payment")
+    SignupFirstInvoice.Result pay(@PathVariable UUID signupId, @RequestBody(required = false) SignupFirstInvoice.PayRequest body,
+            @RequestHeader(value = "Idempotency-Key", required = false) String key, HttpServletRequest request) {
+        return firstInvoice.pay(signupId, body, key, request.getRemoteAddr());
     }
 
     @PostMapping("/email/confirm")

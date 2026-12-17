@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { ErrorState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
@@ -10,6 +11,7 @@ import { resendSignupEmail, useSignupEmailStatus } from "./useSignup";
 /** RF-CAD-02: etapa "E-mail" do cadastro. Continua sozinha quando o link é aberto, mesmo em outro aparelho (consulta periódica). */
 export function ConfirmEmailStep({ signupId }: { signupId: string }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { status, data, refresh, retry } = useSignupEmailStatus(signupId);
   const [wait, setWait] = useState(0);
   const [notice, setNotice] = useState<"sent" | "failed" | null>(null);
@@ -20,6 +22,11 @@ export function ConfirmEmailStep({ signupId }: { signupId: string }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a contagem local recomeça do valor que o servidor mandou
     if (serverWait !== undefined) setWait(serverWait);
   }, [serverWait]);
+  const confirmed = data?.confirmed;
+  useEffect(() => {
+    // D12: confirmado o e-mail, o cadastro segue sozinho para a etapa "Aceite e pagamento"
+    if (confirmed) navigate(`/cadastro/aceite/${signupId}`, { replace: true });
+  }, [confirmed, navigate, signupId]);
   useEffect(() => {
     if (wait <= 0) return;
     const timer = setTimeout(() => setWait((s) => s - 1), 1000);
@@ -43,11 +50,10 @@ export function ConfirmEmailStep({ signupId }: { signupId: string }) {
     }
   }
 
-  if (data?.confirmed) {
+  if (confirmed) {
     return (
       <AuthShell title={t("signup.emailStep.confirmedTitle")} focusTitle>
-        <p className="text-sm text-muted-foreground">{t("signup.emailStep.step", { current: 2, total: 2 })}</p>
-        <Banner tone="ok">{t("signup.emailStep.confirmedText")}</Banner>
+        <LoadingState />
       </AuthShell>
     );
   }
@@ -57,7 +63,7 @@ export function ConfirmEmailStep({ signupId }: { signupId: string }) {
       {status === "error" && <ErrorState title={t("signup.emailStep.loadError")} onRetry={retry} />}
       {data && (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">{t("signup.emailStep.step", { current: 2, total: 2 })}</p>
+          <p className="text-sm text-muted-foreground">{t("signup.emailStep.step", { current: 2, total: 3 })}</p>
           <p>{t("signup.emailStep.text", { email: data.emailMasked })}</p>
           {wait > 60 && <Banner tone="warn">{t("signup.emailStep.limit", { count: Math.ceil(wait / 60) })}</Banner>}
           {notice === "sent" && <Banner tone="ok">{t("signup.emailStep.sent")}</Banner>}

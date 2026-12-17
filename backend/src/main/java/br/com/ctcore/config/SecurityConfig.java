@@ -45,9 +45,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/login/two-factor", "/api/v1/auth/password-reset",
                                 "/api/v1/auth/password-reset/*", "/api/v1/auth/invitations/*/accept",
                                 "/api/v1/public/signup", "/api/v1/public/signup/coupon-check", "/api/v1/public/signup/email/confirm",
-                                "/api/v1/public/signup/*/email/resend").permitAll()
+                                "/api/v1/public/signup/*/email/resend", "/api/v1/public/signup/*/payment").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/invitations/*", "/api/v1/public/receipts/*", "/api/v1/public/receipts/*/pdf",
-                                "/api/v1/public/signup/options", "/api/v1/public/signup/*/email-status").permitAll()
+                                "/api/v1/public/signup/options", "/api/v1/public/signup/*/email-status", "/api/v1/public/signup/*/first-invoice").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors))
                 // D7: toda resposta garante o cookie XSRF-TOKEN; o SPA o lê e devolve em X-XSRF-TOKEN.

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { resetSignupEmailMock } from "@/mocks/signup";
+import { resetSignupEmailMock, SIGNUP_ID } from "@/mocks/signup";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -14,6 +14,7 @@ function open(code: string) {
         <Routes>
           <Route path="/cadastro/confirmar-email/:code" element={<ConfirmEmailLinkPage />} />
           <Route path="/cadastro" element={<h1>Tela do cadastro</h1>} />
+          <Route path="/cadastro/aceite/:signupId" element={<h1>Tela do aceite</h1>} />
         </Routes>
       </MemoryRouter>
     </ThemeProvider>,
@@ -26,6 +27,14 @@ describe("ConfirmEmailLinkPage (RF-CAD-02)", () => {
   it("CA2: link válido mostra E-mail Confirmado", async () => {
     open("valido");
     expect(await screen.findByRole("heading", { name: "E-mail Confirmado" })).toBeInTheDocument();
+  });
+
+  it("RF-CAD-03: Continuar o Cadastro leva ao aceite e pagamento", async () => {
+    const user = userEvent.setup();
+    open("valido");
+    await user.click(await screen.findByRole("button", { name: "Continuar o Cadastro" }));
+    expect(await screen.findByRole("heading", { name: "Tela do aceite" })).toBeInTheDocument();
+    expect(SIGNUP_ID).toBeTruthy();
   });
 
   it("CA8: link inválido mostra o erro com Reenviar E-mail, que leva ao cadastro", async () => {

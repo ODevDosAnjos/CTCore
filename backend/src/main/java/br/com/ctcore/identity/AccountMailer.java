@@ -16,6 +16,9 @@ public interface AccountMailer {
     /** RF-CAD-02: link to confirm the e-mail of the sign-up. */
     default void signupEmail(String to, String code) {}
 
+    /** RN-CAD-04 (issue 148): reminder to pay the first invoice, with the days left before the sign-up is erased. */
+    default void signupReminder(String to, java.util.UUID signupId, int daysLeft) {}
+
     /** RN-ACE-15: notice to the old address after the change. */
     default void emailChanged(String to) {}
 

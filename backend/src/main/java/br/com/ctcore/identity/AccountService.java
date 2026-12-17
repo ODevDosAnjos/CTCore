@@ -47,6 +47,13 @@ public class AccountService {
         return find(email).orElseThrow();
     }
 
+    /** Sign-up (issue 148): the account of the e-mail, or a new ACTIVE one with the hash chosen at the sign-up; an existing account is never touched (RN-ACE-09). */
+    public UUID provisionWithHash(String email, String name, String phone, String passwordHash) {
+        jdbc.sql("insert into account (email, name, phone, password_hash, status) values (:e, :n, :p, :h, 'ACTIVE') on conflict do nothing")
+                .param("e", email.strip()).param("n", name).param("p", phone).param("h", passwordHash).update();
+        return find(email).orElseThrow();
+    }
+
     /** Account for the e-mail, case-insensitive. */
     public java.util.Optional<UUID> find(String email) {
         return jdbc.sql("select id from account where lower(email) = lower(:e)").param("e", email.strip()).query(UUID.class).optional();

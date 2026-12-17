@@ -1,4 +1,4 @@
-import { resetSignupEmailMock } from "./signup";
+import { firstInvoiceMock, resetFirstInvoiceMock, resetSignupEmailMock } from "./signup";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -81,5 +81,46 @@ describe("Confirmação do e-mail x OpenAPI (RF-CAD-02)", () => {
     expect([early.status, (await early.json()).fields[0]]).toEqual([429, { field: "retryAfterSeconds", message: "60" }]);
     for (let i = 0; i < 12; i++) await send("GET", `/public/signup/${id}/email-status`);
     expect((await send("POST", `/public/signup/${id}/email/resend`)).status).toBe(204);
+  });
+});
+
+describe("Primeira fatura e pagamento x OpenAPI (RF-CAD-03)", () => {
+  const id = "00000000-0000-0000-0000-0000000005b1";
+  const accepted = { TERMS: true, DPA: true, PRIVACY: true };
+  const pay = (body: unknown, key: string | null = "k1", signup = id) =>
+    fetch(`/api/v1/public/signup/${signup}/payment`, { method: "POST", headers: { "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) }, body: JSON.stringify(body) });
+  beforeEach(() => resetFirstInvoiceMock());
+
+  it("o contrato declara as duas rotas públicas e os campos da fatura", async () => {
+    expect(openapi.paths["/public/signup/{signupId}/first-invoice"].get.security).toEqual([]);
+    expect(openapi.paths["/public/signup/{signupId}/payment"].post.security).toEqual([]);
+    const body = await (await send("GET", `/public/signup/${id}/first-invoice`)).json();
+    for (const k of openapi.components.schemas.SignupFirstInvoice.required) expect(body).toHaveProperty(k);
+    expect(body.state).toBe("AWAITING");
+  });
+
+  it("erros: 404 desconhecido, 409 e-mail pendente, 500", async () => {
+    expect((await send("GET", "/public/signup/00000000-0000-0000-0000-00000000dead/first-invoice")).status).toBe(404);
+    const pending = await send("GET", "/public/signup/00000000-0000-0000-0000-0000000005b4/first-invoice");
+    expect([pending.status, (await pending.json()).code]).toEqual([409, "SIGNUP_EMAIL_PENDING"]);
+    expect((await send("GET", "/public/signup/00000000-0000-0000-0000-0000000005b6/first-invoice")).status).toBe(500);
+  });
+
+  it("pagamento exige os três aceites, a chave e o método; cartão 0002 é recusado, 4242 aprova e repetir não cobra de novo", async () => {
+    const bad = await pay({ accepted: { TERMS: true }, method: "PIX" }, null);
+    expect(bad.status).toBe(400);
+    const fields = (await bad.json()).fields.map((f: { field: string }) => f.field);
+    expect(fields).toEqual(expect.arrayContaining(["Idempotency-Key", "accepted.DPA", "accepted.PRIVACY"]));
+    expect(await (await pay({ accepted, method: "CREDIT_CARD", cardToken: "sim-card-0002-x" })).json()).toMatchObject({ status: "REFUSED" });
+    expect(await (await pay({ accepted, method: "CREDIT_CARD", cardToken: "sim-card-4242-x" })).json()).toMatchObject({ status: "PAID" });
+    expect(await (await pay({ accepted, method: "CREDIT_CARD", cardToken: "sim-card-4242-x" })).json()).toMatchObject({ status: "PAID" });
+    expect(firstInvoiceMock.payments).toBe(2);
+  });
+
+  it("Pix fica pendente (409 ao repetir) e a consulta ativa depois das consultas combinadas", async () => {
+    expect(await (await pay({ accepted, method: "PIX" })).json()).toMatchObject({ status: "PENDING" });
+    expect((await pay({ accepted, method: "PIX" }, "k2")).status).toBe(409);
+    expect((await (await send("GET", `/public/signup/${id}/first-invoice`)).json()).state).toBe("PENDING");
+    expect((await (await send("GET", `/public/signup/${id}/first-invoice`)).json()).state).toBe("ACTIVE");
   });
 });
