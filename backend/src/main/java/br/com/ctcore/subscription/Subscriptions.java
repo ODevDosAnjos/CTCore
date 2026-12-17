@@ -114,6 +114,11 @@ public class Subscriptions {
      * Fatura de R$ 0 nasce paga e ativa a assinatura (D9). Devolve o id da primeira fatura. Idempotência: abrir duas vezes viola a chave primária.
      */
     public UUID open(UUID org, Discounts.Spec coupon) {
+        return open(org, coupon, null);
+    }
+
+    /** {@code priceDay}: o dia do preço da primeira fatura (o dia da cobrança do cadastro, D4 da issue 148); nulo é hoje. */
+    public UUID open(UUID org, Discounts.Spec coupon, LocalDate priceDay) {
         return Scope.run(transactions, org, () -> {
             LocalDate today = today(clock);
             LocalDate end = nextEnd(today, today.getDayOfMonth());
@@ -123,9 +128,19 @@ public class Subscriptions {
             audit.record(new AuditEntry(SYSTEM, "subscription.opened", "subscription", org.toString(), null, null,
                     Map.of("status", "AWAITING_PAYMENT", "cycleStart", today.toString(), "cycleEnd", end.toString()), null, null));
             if (coupon != null) discounts.insert(org, coupon, SYSTEM, "subscription.discount_granted");
-            Invoicing.Created first = invoicing.create(org, today, end, today, 0);
+            Invoicing.Created first = invoicing.create(org, today, end, priceDay == null ? today : priceDay, 0);
             if (first.paid()) invoicePaid(org, first.id(), "FREE", SYSTEM, null);
             return first.id();
+        });
+    }
+
+    /** Cadastro (issue 148): quita a primeira fatura com a cobrança já aprovada e ativa a assinatura. */
+    public void payFirstInvoice(UUID org, UUID invoiceId, String method, String chargeId) {
+        Scope.run(transactions, org, () -> {
+            jdbc.sql("update subscription_invoice set status = 'PAID', paid_at = :now, payment_method = :m, gateway_charge_id = :c where id = :i and organization_id = :o")
+                    .param("now", OffsetDateTime.now(clock)).param("m", method).param("c", chargeId).param("i", invoiceId).param("o", org).update();
+            invoicePaid(org, invoiceId, method, SYSTEM, null);
+            return null;
         });
     }
 

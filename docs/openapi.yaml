@@ -2173,6 +2173,48 @@ paths:
         '204': { description: "E-mail reenviado (ou nada a fazer, se já confirmado)." }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { description: "Ainda em espera ou limite por IP (TOO_MANY_REQUESTS; `fields` traz `retryAfterSeconds`).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/signup/{signupId}/first-invoice:
+    get:
+      summary: Primeira fatura do cadastro (RF-CAD-03). Rota pública, sem sessão.
+      description: |
+        A base da tabela de preços do dia, o desconto do cupom do cadastro (tipo, valor, ciclos e o abatimento em centavos, nunca acima da base) e o total, sem vagas (RN-ASS-25).
+        Total zero (cupom de 100%): `methods` vazio e o aceite basta para ativar (P7). Com um Pix ou boleto pendente (`state: PENDING`), esta consulta pergunta à porta de pagamento e,
+        se a cobrança foi aprovada, ativa a organização e devolve `ACTIVE`; cobrança expirada ou recusada volta a `AWAITING` (D8). Por isso o GET tem efeito.
+        Cadastro inexistente ou vencido, 404 igual; e-mail ainda não confirmado, 409 `SIGNUP_EMAIL_PENDING`. Nenhum documento, telefone nem e-mail na resposta.
+      security: []
+      parameters:
+        - { name: signupId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: A fatura e o estado do cadastro.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SignupFirstInvoice' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "E-mail do cadastro ainda não confirmado (SIGNUP_EMAIL_PENDING).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/signup/{signupId}/payment:
+    post:
+      summary: Aceita os documentos e paga a primeira fatura do cadastro (RF-CAD-03). Rota pública, sem sessão, com CSRF.
+      description: |
+        Exige `Idempotency-Key` (400 sem ela) e os três aceites (`accepted.TERMS`, `accepted.DPA`, `accepted.PRIVACY` verdadeiros); cada aceite grava documento, versão, data, hora e IP.
+        O valor é sempre o do servidor. `method`: `CREDIT_CARD` (com `cardToken`, código de uso único do formulário do provedor, nunca guardado nem registrado), `PIX` ou `BOLETO`;
+        com total zero não há meio nem cobrança. `PAID`: a organização, a unidade, o vínculo de Coordenador e a assinatura Ativa com a primeira fatura quitada nasceram agora (RN-CAD-04);
+        `PENDING` (Pix e boleto): nada foi criado, a tela consulta o `first-invoice`; `REFUSED`: nada foi criado e outra tentativa vale. A mesma chave devolve o mesmo resultado sem nova cobrança.
+        Com uma cobrança pendente, outra tentativa dá 409 `PAYMENT_PENDING`. Limite por IP na última hora.
+      security: []
+      parameters:
+        - { name: signupId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SignupPaymentRequest' } } }
+      responses:
+        '200':
+          description: Resultado do pagamento.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SignupPaymentResult' } } }
+        '400': { description: "Aceite, chave, meio ou código do cartão faltando (VALIDATION_ERROR, `fields` traz o campo). Nada é cobrado nem criado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "E-mail não confirmado (SIGNUP_EMAIL_PENDING) ou pagamento pendente (PAYMENT_PENDING).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: "Limite por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Porta de pagamento desligada (PAYMENT_UNAVAILABLE).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /public/signup/email/confirm:
     post:
       summary: Confirma o e-mail do cadastro com o código do link (RF-CAD-02). Rota pública, sem sessão.
@@ -5924,6 +5966,8 @@ components:
             - PASSWORD_WEAK
             - PASSWORD_LEAKED
             - SIGNUP_DOCUMENT_EXISTS
+            - SIGNUP_EMAIL_PENDING
+            - PAYMENT_PENDING
             - COUPON_INVALID
             - MINOR_HAS_NO_ACCOUNT
             - STUDENT_CPF_EXISTS
@@ -6743,6 +6787,52 @@ components:
         emailMasked: { type: string, example: 'm***@academialeao.example' }
         resendWaitSeconds: { type: integer, minimum: 0, description: "Segundos até o reenvio valer (0: já vale)." }
         resendsLeft: { type: integer, minimum: 0, maximum: 3 }
+    SignupFirstInvoice:
+      type: object
+      required: [state, baseCents, discount, totalCents, methods, documents, pixCode]
+      properties:
+        state: { type: string, enum: [AWAITING, PENDING, ACTIVE], description: "AWAITING: falta pagar; PENDING: Pix ou boleto esperando a porta; ACTIVE: a organização já foi criada (os valores vêm zerados)." }
+        baseCents: { type: integer, format: int64 }
+        discount:
+          type: object
+          nullable: true
+          required: [kind, value, cyclesTotal, cents]
+          properties:
+            kind: { type: string, enum: [PERCENT, FIXED] }
+            value: { type: integer, format: int64, description: "Percentual (1 a 100) ou centavos." }
+            cyclesTotal: { type: integer, nullable: true, description: "Nulo: sem prazo." }
+            cents: { type: integer, format: int64, description: "O abatimento na primeira fatura, nunca acima da base." }
+        totalCents: { type: integer, format: int64 }
+        methods: { type: array, items: { type: string, enum: [BOLETO, CREDIT_CARD, PIX] }, description: "Vazio com total zero." }
+        documents:
+          type: array
+          items:
+            type: object
+            required: [kind, version]
+            properties:
+              kind: { type: string, enum: [TERMS, DPA, PRIVACY] }
+              version: { type: integer }
+        pixCode: { type: string, nullable: true, description: "Código copia e cola do Pix pendente." }
+    SignupPaymentRequest:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: object
+          required: [TERMS, DPA, PRIVACY]
+          properties:
+            TERMS: { type: boolean }
+            DPA: { type: boolean }
+            PRIVACY: { type: boolean }
+        method: { type: string, enum: [CREDIT_CARD, PIX, BOLETO], description: "Obrigatório com total acima de zero." }
+        cardToken: { type: string, description: "Só no cartão: código de uso único do formulário do provedor." }
+        renewAutomatically: { type: boolean, description: "Só no cartão; guarda o cartão aprovado para as próximas faturas (padrão: sim)." }
+    SignupPaymentResult:
+      type: object
+      required: [status, pixCode]
+      properties:
+        status: { type: string, enum: [PAID, PENDING, REFUSED] }
+        pixCode: { type: string, nullable: true }
     PublicReceipt:
       type: object
       required: [unit, number, suffix, reference, amountCents, paidAt, payerInitials, note, canceled, canceledAt]

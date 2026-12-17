@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { resetSignupEmailMock, SIGNUP_ID, signupEmailMock } from "@/mocks/signup";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
@@ -9,11 +9,18 @@ import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { ConfirmEmailStep } from "./ConfirmEmailStep";
 
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
 function open() {
   return render(
     <ThemeProvider>
       <MemoryRouter>
-        <ConfirmEmailStep signupId={SIGNUP_ID} />
+        <Routes>
+          <Route path="/" element={<ConfirmEmailStep signupId={SIGNUP_ID} />} />
+          <Route path="*" element={<Where />} />
+        </Routes>
       </MemoryRouter>
     </ThemeProvider>,
   );
@@ -28,7 +35,7 @@ describe("ConfirmEmailStep (RF-CAD-02)", () => {
     expect(await screen.findByText(/m\*\*\*@exemplo\.test/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reenviar E-mail" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Já confirmei" })).toBeEnabled();
-    expect(screen.getByText("Etapa 2 de 2: E-mail")).toBeInTheDocument();
+    expect(screen.getByText("Etapa 2 de 3: E-mail")).toBeInTheDocument();
   });
 
   it("CA3: avança sozinha quando o servidor passa a dizer confirmado (consulta a cada 5 s)", async () => {
@@ -37,7 +44,13 @@ describe("ConfirmEmailStep (RF-CAD-02)", () => {
     open();
     expect(await screen.findByRole("heading", { name: "Confirme Seu E-mail" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(11000));
-    expect(await screen.findByRole("heading", { name: "E-mail Confirmado" })).toBeInTheDocument();
+    expect(await screen.findByTestId("where")).toHaveTextContent("/cadastro/aceite/");
+  });
+
+  it("RF-CAD-03: confirmado o e-mail, segue sozinho para o aceite e pagamento", async () => {
+    signupEmailMock.confirmed = true;
+    open();
+    expect(await screen.findByTestId("where")).toHaveTextContent(`/cadastro/aceite/${SIGNUP_ID}`);
   });
 
   it("CA3: Já confirmei consulta na hora", async () => {
@@ -46,7 +59,7 @@ describe("ConfirmEmailStep (RF-CAD-02)", () => {
     await screen.findByText(/m\*\*\*@/);
     signupEmailMock.confirmed = true;
     await user.click(screen.getByRole("button", { name: "Já confirmei" }));
-    expect(await screen.findByRole("heading", { name: "E-mail Confirmado" })).toBeInTheDocument();
+    expect(await screen.findByTestId("where")).toHaveTextContent("/cadastro/aceite/");
   });
 
   it("CA4: o reenvio avisa que o link anterior caiu e passa a contar", async () => {

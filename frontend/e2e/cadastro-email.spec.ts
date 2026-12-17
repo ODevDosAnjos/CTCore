@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// RF-CAD-02: depois de enviar "Seus dados", o cadastro pede a confirmação do e-mail; abrir o link chega a "E-mail Confirmado" dentro da página pública.
+// RF-CAD-02: depois de enviar "Seus dados", o cadastro pede a confirmação do e-mail; abrir o link chega a "E-mail Confirmado" (com o botão para continuar) dentro da página pública.
 test("@critical cadastro: envia os dados, pede a confirmação do e-mail e confirma pelo link", async ({ page }) => {
   await page.goto("/cadastro");
   await page.getByLabel(/^Nome da academia/).fill("Academia Fictícia");

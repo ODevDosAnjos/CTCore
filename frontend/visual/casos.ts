@@ -73,6 +73,9 @@ export const casos: Caso[] = [
   // issue 147 (RF-CAD-02): etapa "E-mail" (reenvio liberado, para o print não depender do relógio) e o link inválido
   { nome: "cadastro-email", rota: "/cadastro", passos: [{ preencher: ["Nome da academia *", "Academia Fictícia"] }, { preencher: ["CNPJ ou CPF do titular *", "52998224725"] }, { preencher: ["Nome do responsável *", "Maria Teste"] }, { preencher: ["E-mail *", "maria@exemplo.test"] }, { preencher: ["Celular *", "11912345678"] }, { preencher: ["Senha *", "Zq7wertyuiop"] }, { clicar: "Boxe", papel: "checkbox" }, { preencher: ["Cidade *", "São Paulo"] }, { escolher: ["UF *", "SP"] }, { escolher: ["Como conheceu *", "Google"] }, { clicar: "Enviar Cadastro" }] },
   { nome: "cadastro-email-link", rota: "/cadastro/confirmar-email/invalido" },
+  // issue 148 (RF-CAD-03): etapa "Aceite e pagamento" com cupom (desconto) e o Pix pendente depois do envio
+  { nome: "cadastro-aceite", rota: "/cadastro/aceite/00000000-0000-0000-0000-0000000005b2" },
+  { nome: "cadastro-aceite-pix", rota: "/cadastro/aceite/00000000-0000-0000-0000-0000000005b1", passos: [{ clicar: "Li e aceito os Termos de uso", papel: "checkbox" }, { clicar: "Li e aceito o contrato de tratamento de dados", papel: "checkbox" }, { clicar: "Li e aceito a política de privacidade", papel: "checkbox" }, { clicar: "Pix", papel: "radio" }, { clicar: "Gerar Pix" }] },
   { nome: "inicio", rota: "/", perfil: ana },
   { nome: "inicio-administrador", rota: "/", perfil: admin }, // issue 123 (RF-INI-02)
   { nome: "plataforma-inicio", rota: "/plataforma", perfil: "plataforma@exemplo.com" }, // issue 135 (RF-PNL-01): a equipe da plataforma entra com as duas etapas e cai no painel

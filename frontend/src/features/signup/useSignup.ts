@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 
 // RF-CAD-01: rotas públicas do cadastro (sem sessão). O documento do cupom vai no corpo, nunca na URL.
 export interface SignupOptions {
@@ -93,6 +93,62 @@ export function useSignupEmailStatus(signupId: string) {
     const timer = setInterval(() => void refresh(), SIGNUP_EMAIL_POLL_MS);
     return () => clearInterval(timer);
   }, [confirmed, refresh]);
+  const retry = useCallback(() => {
+    setState({ status: "loading" });
+    void refresh();
+  }, [refresh]);
+  return { ...state, refresh, retry };
+}
+
+// RF-CAD-03: primeira fatura, aceite e pagamento do cadastro. Só o servidor calcula o valor; a chave de idempotência nasce a cada tentativa.
+export type PayMethod = "CREDIT_CARD" | "PIX" | "BOLETO";
+
+export interface FirstInvoice {
+  /** AWAITING: falta pagar; PENDING: Pix ou boleto esperando o provedor; ACTIVE: a organização já foi criada. */
+  state: "AWAITING" | "PENDING" | "ACTIVE";
+  baseCents: number;
+  discount: { kind: "PERCENT" | "FIXED"; value: number; cyclesTotal: number | null; cents: number } | null;
+  totalCents: number;
+  methods: PayMethod[];
+  documents: { kind: "TERMS" | "DPA" | "PRIVACY"; version: number }[];
+  pixCode: string | null;
+}
+
+export interface PaymentResult {
+  status: "PAID" | "PENDING" | "REFUSED";
+  pixCode: string | null;
+}
+
+export type PaymentBody = { accepted: Record<"TERMS" | "DPA" | "PRIVACY", boolean>; method?: PayMethod; cardToken?: string; renewAutomatically?: boolean };
+
+export const payFirstInvoice = (signupId: string, body: PaymentBody, key: string) =>
+  api<PaymentResult>(`/public/signup/${signupId}/payment`, { method: "POST", body, headers: { "Idempotency-Key": key } });
+
+export const FIRST_INVOICE_POLL_MS = 5000;
+
+/** A fatura do cadastro; com Pix ou boleto pendente consulta a cada poucos segundos (D8), e `refresh` consulta na hora. */
+export function useFirstInvoice(signupId: string) {
+  const [state, setState] = useState<{ status: "loading" | "error" | "gone" | "emailPending" | "ready"; data?: FirstInvoice }>({ status: "loading" });
+  const pending = state.data?.state === "PENDING";
+  const refresh = useCallback(async () => {
+    try {
+      const data = await api<FirstInvoice>(`/public/signup/${signupId}/first-invoice`);
+      setState({ status: "ready", data });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) setState({ status: "gone" });
+      else if (e instanceof ApiError && e.code === "SIGNUP_EMAIL_PENDING") setState({ status: "emailPending" });
+      else setState((s) => (s.data ? s : { status: "error" }));
+    }
+  }, [signupId]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial da fatura
+    void refresh();
+  }, [refresh]);
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => void refresh(), FIRST_INVOICE_POLL_MS);
+    return () => clearInterval(timer);
+  }, [pending, refresh]);
   const retry = useCallback(() => {
     setState({ status: "loading" });
     void refresh();

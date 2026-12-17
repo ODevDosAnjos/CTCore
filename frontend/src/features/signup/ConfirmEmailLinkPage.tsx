@@ -14,12 +14,16 @@ export function ConfirmEmailLinkPage() {
   const { code = "" } = useParams();
   const navigate = useNavigate();
   const [state, setState] = useState<"loading" | "ok" | "invalid" | "error">("loading");
+  const [signupId, setSignupId] = useState("");
   const started = useRef(false);
 
   function run() {
     setState("loading");
     confirmSignupEmail(code)
-      .then(() => setState("ok"))
+      .then((r) => {
+        setSignupId(r.signupId);
+        setState("ok");
+      })
       .catch((e) => setState(e instanceof ApiError && e.code === "CONFIRMATION_INVALID" ? "invalid" : "error"));
   }
   useEffect(() => {
@@ -32,7 +36,10 @@ export function ConfirmEmailLinkPage() {
   if (state === "ok") {
     return (
       <AuthShell title={t("signup.emailStep.confirmedTitle")} focusTitle>
-        <Banner tone="ok">{t("signup.emailStep.linkOk")}</Banner>
+        <div className="space-y-4">
+          <Banner tone="ok">{t("signup.emailStep.linkOk")}</Banner>
+          <Button onClick={() => navigate(`/cadastro/aceite/${signupId}`)}>{t("signup.emailStep.continue")}</Button>
+        </div>
       </AuthShell>
     );
   }
