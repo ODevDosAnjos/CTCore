@@ -23,6 +23,17 @@ test("@critical plataforma: a equipe entra, abre o Início na moldura própria e
   await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Organizações" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("header").first()).toBeVisible();
 
+  // RF-PNL-03: o nome abre a ficha dentro da moldura, com Organizações ativo e a trilha; voltar pela trilha mostra a lista.
+  await page.getByRole("link", { name: "Team Rocha" }).click();
+  await expect(page).toHaveURL(/\/plataforma\/organizacoes\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Team Rocha", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Faturas" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Organizações" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("header").first()).toBeVisible();
+  await page.getByRole("navigation", { name: "Você Está em" }).getByRole("link", { name: "Organizações" }).click();
+  await expect(page).toHaveURL(/\/plataforma\/organizacoes$/);
+  await expect(page.getByRole("heading", { name: "Plataforma › Organizações", level: 1 })).toBeVisible();
+
   // Sair e entrar como Coordenadora: /plataforma é "página não encontrada" na moldura dela.
   await page.getByRole("button", { name: /Menu da Conta/ }).first().click();
   await page.getByRole("menuitem", { name: /Sair da Conta/ }).click();

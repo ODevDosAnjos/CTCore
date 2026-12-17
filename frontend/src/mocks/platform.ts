@@ -98,3 +98,45 @@ export function platformOrganizationList(params: URLSearchParams): { status: num
     },
   };
 }
+
+// RF-PNL-03: a ficha de uma organização (GET /platform/organizations/{id}), na forma do contrato, montada das mesmas oito organizações da lista.
+// Só nomes, contagens, valores e datas; o CPF vem mascarado (RN-PNL-01).
+const people = ["Marcos Rocha", "Paula Torres", "Renato Silveira", "Helena Brandão", "Caio Mendes", "Iara Campos", "Lúcia Prado"];
+export function platformOrganizationDetail(id: string): { status: number; body: Record<string, unknown> } {
+  const found = organizations.find((o) => o.id === id);
+  if (!found) return { status: 404, body: { code: "NOT_FOUND", message: "Organização não encontrada." } };
+  const organization = { ...found, incomplete: undefined };
+  const n = organizations.indexOf(found) + 1;
+  const names = Array.from({ length: found.units }, (_, i) => `Unidade ${["Centro", "Norte", "Sul"][i] ?? i + 1}`);
+  const admins = found.seatsNow > 0 ? [`Administrador de ${found.name.split(" ")[0]}`] : [];
+  const sub = found.subscriptionStatus;
+  const invoices = sub === null ? [] : [
+    { cycleStart: "2026-12-01", cycleEnd: "2027-01-01", dueDate: "2026-12-10", baseCents: 15000, seats: found.seatsNow, discountCents: found.discount ? 2000 : 0, totalCents: found.invoiceCents ?? 15000, status: "OPEN", paidAt: null, paymentMethod: null },
+    { cycleStart: "2026-11-01", cycleEnd: "2026-12-01", dueDate: "2026-11-10", baseCents: 15000, seats: found.seatsNow, discountCents: 0, totalCents: 15000, status: "PAID", paidAt: "2026-11-09T13:00:00Z", paymentMethod: "PIX" },
+    { cycleStart: "2026-10-01", cycleEnd: "2026-11-01", dueDate: "2026-10-10", baseCents: 15000, seats: 0, discountCents: 0, totalCents: 15000, status: "PAID", paidAt: "2026-10-10T13:00:00Z", paymentMethod: "CREDIT_CARD" },
+  ];
+  return {
+    status: 200,
+    body: {
+      organization,
+      document: n === 1 ? { kind: "CNPJ", masked: "12.345.678/0001-99" } : n === 2 ? { kind: "CPF", masked: "***.***.***-12" } : null,
+      units: names.map((name, i) => ({
+        name,
+        city: found.city,
+        active: true,
+        paymentAccount: i === 0 ? found.paymentAccount : { state: "CONNECTED", since: null },
+        administrators: i < admins.length ? admins : [],
+      })),
+      people: [
+        ...(found.coordinatorName ? [{ name: found.coordinatorName, role: "COORDINATOR", status: "ACTIVE", lastAccessAt: found.lastAccessAt, units: [], seats: 0 }] : []),
+        ...admins.map((name) => ({ name, role: "ADMINISTRATOR", status: "ACTIVE", lastAccessAt: found.lastAccessAt, units: names.slice(0, found.seatsNow), seats: found.seatsNow })),
+        ...(n === 1 ? [{ name: people[6], role: "ADMINISTRATOR", status: "PENDING", lastAccessAt: null, units: [names[1]], seats: 0 }] : []),
+      ],
+      subscription: sub === null ? null : { status: sub, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", courtesyUntil: found.courtesyUntil, cancelRequestedAt: n === 5 ? "2026-12-12T12:00:00Z" : null, seatsNow: found.seatsNow, seatsPeak: found.seatsPeak, invoiceCents: found.invoiceCents },
+      activeDiscount: found.discount ? { ...found.discount, cyclesUsed: 1, cyclesTotal: n === 1 ? 3 : null, source: n === 1 ? "COUPON" : "PANEL" } : null,
+      coupon: n === 1 ? { code: "PROMO20", kind: "PERCENT", value: 20, cyclesTotal: 3 } : null,
+      invoices,
+      features: n === 1 ? ["reports", "student_portal"] : [],
+    },
+  };
+}
