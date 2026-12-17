@@ -35,7 +35,7 @@ test("@critical assinatura: abre na moldura, paga a fatura aberta e agenda o can
   await dialog.getByLabel("Digite a palavra").fill("CANCELAR");
   await dialog.getByLabel("Sua Senha").fill("segredo123");
   await dialog.getByRole("button", { name: "Confirmar Cancelamento" }).click();
-  await expect(page.getByText(/A assinatura funciona até/)).toBeVisible();
+  await expect(page.getByText(/A assinatura funciona até/).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancelar Assinatura" })).toHaveCount(0);
 
   await page.setViewportSize({ width: 360, height: 740 });
