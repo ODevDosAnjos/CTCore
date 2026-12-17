@@ -39,7 +39,7 @@ Fora do escopo: SMS, tela de telefone e troca de telefone pelo portal (#177); ac
 
 ## 4. Plano técnico
 
-- Dados: `V99__signup_email_confirmation.sql` (próximo número livre da `dev`; conferir com `bash infra/scripts/numeracao.sh`): `alter table signup add column email_confirmed_at timestamptz`; tabela `signup_confirmation` (id, `signup_id` references signup, `code_hash` único, `sent_at`, `expires_at`, `used_at` nulo, `ip`); índice em `(signup_id, sent_at)`; `signup_attempt.kind` aceita também `CONFIRM`; `grant update (email_confirmed_at) on signup` e `insert, select, update (used_at)` em `signup_confirmation` ao papel de execução (padrão da V98). Reverter à mão: drop da tabela e das colunas. Sem seed novo (o `SeedDataIT` não muda).
+- Dados: `V100__signup_email_confirmation.sql` (próximo número livre da `dev`; conferir com `bash infra/scripts/numeracao.sh`): `alter table signup add column email_confirmed_at timestamptz`; tabela `signup_confirmation` (id, `signup_id` references signup, `code_hash` único, `sent_at`, `expires_at`, `used_at` nulo, `ip`); índice em `(signup_id, sent_at)`; `signup_attempt.kind` aceita também `CONFIRM`; `grant update (email_confirmed_at) on signup` e `insert, select, update (used_at)` em `signup_confirmation` ao papel de execução (padrão da V98). Reverter à mão: drop da tabela e das colunas. Sem seed novo (o `SeedDataIT` não muda).
 - API (`docs/openapi.yaml`, `ContractRoutesTest`; todas públicas em `/api/v1/public/signup`, liberadas em `SecurityConfig` só esses caminhos):
   - `GET /{signupId}/email-status` → 200 `{confirmed, emailMasked, canResendAt, resendsLeft}`; 404.
   - `POST /{signupId}/email/resend` → 204; 404; 429 `TOO_MANY_REQUESTS` com `retryAfterSeconds`.
@@ -50,7 +50,7 @@ Fora do escopo: SMS, tela de telefone e troca de telefone pelo portal (#177); ac
 - Interface (`frontend/src/features/signup/`): `SignupPage` troca o estado "Dados recebidos" (D9 da #146) pelo passo `ConfirmEmailStep` (a criar): `Stepper` com "Seus dados" e "E-mail", endereço mascarado, "Reenviar e-mail" com contagem, "Já confirmei" (consulta na hora), consulta periódica (`useSignupEmailStatus` em `useSignup.ts`, intervalo de 5 s, pára ao confirmar), banner de limite, estado "E-mail confirmado" sem botão para etapa que não existe (#148 troca isso pela navegação ao aceite). `ConfirmEmailLinkPage` (a criar) para `/cadastro/confirmar-email/:code` (confirma ao abrir, mostra sucesso ou erro com "Reenviar e-mail" levando a `/cadastro`). `App.tsx`: rota pública nova junto de `/cadastro`; `routePattern.test.ts` ganha a rota na lista de telas públicas (como `/cadastro`). MSW em `mocks/signup.ts` com os três handlers e cenários (confirmado depois de N consultas, link inválido, limite 429, erro 500); `pt-BR.json` bloco `signup.email`; casos visuais `cadastro-email` e `cadastro-email-link` (1440 e 390, dois temas).
 - Segurança: CSRF já garantido; limite por IP; código de 32 bytes, só hash; uso único; vencimento; `signupId` UUID aleatório (não enumerável) e sem dado pessoal nas respostas; e-mail só mascarado; nada de código, e-mail ou `signupId` em log; `Referrer-Policy` da página do link já vem da moldura pública (conferir); resposta de 404 única.
 - Arquivos:
-  - A criar (back-end): `signup/SignupEmailConfirmation.java`, `V99__signup_email_confirmation.sql`, `SignupEmailConfirmationIT.java` e `SignupEmailConfirmationTest.java` (limite com relógio fixo).
+  - A criar (back-end): `signup/SignupEmailConfirmation.java`, `V100__signup_email_confirmation.sql`, `SignupEmailConfirmationIT.java` e `SignupEmailConfirmationTest.java` (limite com relógio fixo).
   - A alterar (back-end): `signup/SignupController.java` (3 rotas), `signup/Signup.java` (envia o primeiro e-mail ao gravar), `signup/SignupRateLimit.java` (`Kind.CONFIRM`), `config/SecurityConfig.java`, `api/error/ErrorCode.java` (`CONFIRMATION_INVALID`), `messages.properties`, `mail/EmailTemplate.java`, `identity/AccountMailer.java` e `EmailAccountMailer.java`, `docs/openapi.yaml`, `SignupIT.java` (CA1).
   - A criar (front-end): `features/signup/ConfirmEmailStep.tsx`, `ConfirmEmailLinkPage.tsx`, testes `ConfirmEmailStep.test.tsx`, `ConfirmEmailLinkPage.test.tsx`; `frontend/e2e/cadastro-email.spec.ts`.
   - A alterar (front-end): `SignupPage.tsx`, `useSignup.ts`, `App.tsx`, `mocks/signup.ts`, `pt-BR.json`, `test/routePattern.test.ts`, `visual/casos.ts` e referências só das telas do item.
@@ -62,7 +62,7 @@ Fora do escopo: SMS, tela de telefone e troca de telefone pelo portal (#177); ac
 
 Etapa 1 — back-end.
 
-- [x] T1: migração `V99__signup_email_confirmation.sql` — não cobre critério: base de CA1 a CA10; confirma o número livre — prova: `bash infra/scripts/numeracao.sh` e a migração roda no IT da T3.
+- [x] T1: migração `V100__signup_email_confirmation.sql` — não cobre critério: base de CA1 a CA10; confirma o número livre — prova: `bash infra/scripts/numeracao.sh` e a migração roda no IT da T3.
 - [x] T2: `SignupEmailConfirmation` (envio, confirmação, status, reenvio com 60 s, 3 reenvios e 1 hora, invalidação do anterior), `EmailTemplate`/mailer/`messages.properties` — cobre CA1, CA2, CA4, CA5, CA7, CA10 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest=SignupEmailConfirmationTest` (relógio fixo)
 - [x] T3: rotas em `SignupController`, `Signup` envia o primeiro e-mail, `SecurityConfig`, `ErrorCode`, `Kind.CONFIRM`, `docs/openapi.yaml` — cobre CA1, CA2, CA6, CA7, CA11 — prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=SignupEmailConfirmationIT -Djacoco.skip=true`, depois `-Dit.test=SignupIT` e `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'` (`truncate ... cascade` das tabelas usadas)
 
@@ -91,7 +91,7 @@ Etapa 2 — front-end (de dentro de `frontend/`).
 
 ## Construção
 
-- T1 — `backend/src/main/resources/db/migration/V99__signup_email_confirmation.sql` — prova: `bash infra/scripts/numeracao.sh` → "Numeração sem repetição" (sem repetição); a migração rodou no IT da T3. A migração também acrescenta `SIGNUP_CONFIRM` ao check `email_message_template_check` (sem isso o envio falha).
+- T1 — `backend/src/main/resources/db/migration/V100__signup_email_confirmation.sql` — prova: `bash infra/scripts/numeracao.sh` → "Numeração sem repetição" (sem repetição); a migração rodou no IT da T3. A migração também acrescenta `SIGNUP_CONFIRM` ao check `email_message_template_check` (sem isso o envio falha).
 - T2 — `signup/SignupEmailConfirmation.java`, `mail/EmailTemplate.java`, `identity/AccountMailer.java` e `EmailAccountMailer.java`, `messages.properties` — prova: coberta pelo `SignupEmailConfirmationIT` (relógio fixo `MutableClock`); não há `SignupEmailConfirmationTest` separado (desvio abaixo).
 - T3 — `SignupController` (3 rotas), `Signup` (envia o 1º e-mail), `SecurityConfig`, `ErrorCode.CONFIRMATION_INVALID` (+ `error.CONFIRMATION_INVALID` em `messages.properties`), `SignupRateLimit.Kind.CONFIRM`, `docs/openapi.yaml` — prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=SignupEmailConfirmationIT,SignupIT -Djacoco.skip=true` → ver "Testes do item"; `OpenApiContractTest,ContractRoutesTest` → ver "Testes do item".
 - T4 — `frontend/src/mocks/signup.ts` (estado `signupEmailMock`, 3 handlers), `mocks/signup.msw.test.ts` — prova: `npx vitest run src/mocks/signup.msw.test.ts` → passou.
@@ -165,9 +165,12 @@ Sugestões: as duas da rodada 1 seguem (propriedade `confirm-max-per-hour` não 
 
 ## Entrega
 
-- O que muda: cadastro confirma o e-mail antes de seguir. `POST` de confirmação e de reenvio com CSRF e limite por IP; `GET` do estado devolve só `{confirmed}`; tela `ConfirmEmailStep` com "Reenviar E-mail", "Já confirmei" e consulta a cada 5 s; rota pública `/cadastro/confirmar-email/:code` (`ConfirmEmailLinkPage`); migração `V99__signup_email_confirmation.sql`; mensagens em `pt-BR.json`; casos visuais `cadastro-email` e `cadastro-email-link`.
+- O que muda: cadastro confirma o e-mail antes de seguir. `POST` de confirmação e de reenvio com CSRF e limite por IP; `GET` do estado devolve só `{confirmed}`; tela `ConfirmEmailStep` com "Reenviar E-mail", "Já confirmei" e consulta a cada 5 s; rota pública `/cadastro/confirmar-email/:code` (`ConfirmEmailLinkPage`); migração `V100__signup_email_confirmation.sql`; mensagens em `pt-BR.json`; casos visuais `cadastro-email` e `cadastro-email-link`.
 - Verificação: rodada 2, `OK` no estado 07c0df00. Front: `lint`, `typecheck`, `build`, `npm test` (4215 passaram), `e2e -- cadastro` (2), visual `cadastro` (16 passaram). Back-end: `SignupEmailConfirmationIT` na rodada 1.
 - Referências visuais regeradas (motivo: tela nova do item): `cadastro-email-{1440,390}-{claro,escuro}` e `cadastro-email-link-{1440,390}-{claro,escuro}`.
 - Decisões: ver "Decisões" (D1 a D9) e "Construção".
 - Limitações: sem SMS (P9). Sugestões da verificação registradas na rodada 2 (propriedade `confirm-max-per-hour` não criada; "Reenviar E-mail" no link leva a `/cadastro` vazio).
 - Backlog: não há arquivo `specs/backlog.md` (AGENTS.md); a situação vale pela issue e pelo PR.
+
+### Correção CI (rodada 1, causa: ambiente/numeração)
+- `numeracao.sh` reprovou no CI: V99 repetido com a #137 (entrou na dev depois). Migração renumerada para `V100__signup_email_confirmation.sql`; `bash infra/scripts/numeracao.sh` verde.
