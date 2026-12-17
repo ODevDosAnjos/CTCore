@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Link, useLocation } from "react-router";
 import type { TFunction } from "i18next";
 import type { Column } from "@/components/query/DataTable";
 import { ListPage } from "@/components/query/ListPage";
@@ -6,6 +7,7 @@ import { RowCard } from "@/components/query/RowCard";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { hrefOf } from "@/routes";
 import { fetchPlatformOrganizations, type PlatformOrganizationRow } from "./usePlatformOrganizations";
 
 const QUICK = ["OVERDUE", "COURTESY", "NO_ACCESS", "INCOMPLETE", "AT_RISK"] as const;
@@ -24,14 +26,18 @@ const risk = (t: TFunction, r: PlatformOrganizationRow) =>
     </span>
   );
 
-const columns = (t: TFunction): Column<PlatformOrganizationRow>[] => [
+const link = (r: PlatformOrganizationRow, search: string) => ({ to: hrefOf("platformOrganization", { id: r.id }) + search });
+
+const columns = (t: TFunction, search: string): Column<PlatformOrganizationRow>[] => [
   {
     key: "name",
     label: t("platform.organizations.columns.name"),
     sortable: true,
     render: (r) => (
       <span className="flex flex-col gap-1">
-        <span className="break-words font-medium">{r.name}</span>
+        <Link {...link(r, search)} className="inline-flex min-h-11 min-w-0 items-center break-words font-bold">
+          {r.name}
+        </Link>
         {risk(t, r)}
       </span>
     ),
@@ -71,9 +77,13 @@ const columns = (t: TFunction): Column<PlatformOrganizationRow>[] => [
   { key: "joinedAt", label: t("platform.organizations.columns.joined"), sortable: true, render: (r) => formatDate(r.joinedAt) },
 ];
 
-const card = (t: TFunction) => (r: PlatformOrganizationRow) => (
+const card = (t: TFunction, search: string) => (r: PlatformOrganizationRow) => (
   <RowCard
-    title={r.name}
+    title={
+      <Link {...link(r, search)} className="inline-flex min-h-11 items-center font-bold">
+        {r.name}
+      </Link>
+    }
     meta={
       <>
         <span>{[r.coordinatorName, r.city].filter(Boolean).join(" · ") || empty(t)}</span>
@@ -86,17 +96,18 @@ const card = (t: TFunction) => (r: PlatformOrganizationRow) => (
 );
 
 // RF-PNL-02: Plataforma › Organizações. Lista paginada com busca, filtro rápido com contagem e ordem no endereço (RNF-27); só dados da organização (RN-PNL-01).
-// A linha não abre nada ainda: o detalhe é a issue 137. A moldura é da rota-pai (PlatformShell).
+// O nome da linha abre a ficha (RF-PNL-03), levando a consulta no endereço para a trilha voltar à lista como estava. A moldura é da rota-pai (PlatformShell).
 export function PlatformOrganizationsPage() {
   const { t } = useTranslation();
+  const { search } = useLocation();
   return (
     <div className="flex flex-col gap-4">
       <ListPage
         cacheKey="platform-organizations"
         header={() => <PageHeader title={t("platform.organizations.title")} />}
         searchPlaceholder={t("platform.organizations.search")}
-        cards={card(t)}
-        columns={columns(t)}
+        cards={card(t, search)}
+        columns={columns(t, search)}
         fetchPage={fetchPlatformOrganizations}
         rowKey={(r) => r.id}
         filterKeys={["filter"]}

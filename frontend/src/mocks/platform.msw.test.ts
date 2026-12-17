@@ -84,3 +84,41 @@ describe("Lista de organizações da plataforma x OpenAPI (RF-PNL-02)", () => {
     expect((await send("GET", "/platform/organizations")).status).toBe(403);
   });
 });
+
+// RF-PNL-03: GET /platform/organizations/{id} na forma do contrato.
+describe("Ficha da organização da plataforma x OpenAPI (RF-PNL-03)", () => {
+  const detail = openapi.components.schemas.PlatformOrganizationDetail;
+  const idOf = async (name: string) => (await (await send("GET", `/platform/organizations?q=${encodeURIComponent(name)}`)).json()).items[0].id as string;
+
+  it("o contrato declara a rota com 200, 400, 401, 403 e 404", () => {
+    expect(Object.keys(openapi.paths["/platform/organizations/{id}"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
+  });
+
+  it("a equipe lê a ficha nos campos do contrato, com o CPF mascarado e sem dado de contato", async () => {
+    await loginStaff();
+    for (const name of ["Team Rocha", "Academia Dragão", "Nova Academia", "Dojo Aurora"]) {
+      const response = await send("GET", `/platform/organizations/${await idOf(name)}`);
+      expect(response.status).toBe(200);
+      const body = await response.json();
+      expect(keys(body)).toEqual([...detail.required].sort());
+      for (const u of body.units) expect(keys(u)).toEqual([...detail.properties.units.items.required].sort());
+      for (const p of body.people) expect(keys(p)).toEqual([...detail.properties.people.items.required].sort());
+      for (const i of body.invoices) expect(keys(i)).toEqual([...detail.properties.invoices.items.required].sort());
+      if (body.subscription) expect(keys(body.subscription)).toEqual([...detail.properties.subscription.required].sort());
+      expect(JSON.stringify(body)).not.toMatch(/@|\d{3}\.\d{3}\.\d{3}-\d{2}/);
+    }
+    const rocha = await (await send("GET", `/platform/organizations/${await idOf("Team Rocha")}`)).json();
+    expect(rocha.coupon.code).toBe("PROMO20");
+    const novo = await (await send("GET", `/platform/organizations/${await idOf("Nova Academia")}`)).json();
+    expect(novo.subscription).toBeNull();
+    const dragao = await (await send("GET", `/platform/organizations/${await idOf("Academia Dragão")}`)).json();
+    expect(dragao.document).toEqual({ kind: "CPF", masked: "***.***.***-12" });
+  });
+
+  it("id desconhecido é 404 e quem tem vínculo recebe 403", async () => {
+    await loginStaff();
+    expect((await send("GET", "/platform/organizations/00000000-0000-0000-0000-000000000000")).status).toBe(404);
+    await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
+    expect((await send("GET", "/platform/organizations/00000000-0000-0000-0000-0000000e0001")).status).toBe(403);
+  });
+});

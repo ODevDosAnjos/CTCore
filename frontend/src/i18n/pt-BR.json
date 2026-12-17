@@ -3497,6 +3497,76 @@
         }
       }
     },
+    "organization": {
+      "trail": "Organização",
+      "notFoundTitle": "Organização Não Encontrada",
+      "notFoundText": "Confira o endereço ou volte para a lista de organizações.",
+      "data": {
+        "title": "Dados da Organização",
+        "coordinator": "Coordenador",
+        "city": "Cidade",
+        "document": "Documento do titular",
+        "documentKind": { "CNPJ": "CNPJ {{value}}", "CPF": "CPF {{value}}" },
+        "joined": "Entrada",
+        "lastAccess": "Último acesso",
+        "paymentAccount": "Mercado Pago",
+        "risk": "Situação",
+        "healthy": "Sem motivo de risco"
+      },
+      "units": {
+        "title": "Unidades",
+        "empty": "Nenhuma unidade cadastrada.",
+        "columns": { "name": "Unidade", "city": "Cidade", "state": "Situação", "paymentAccount": "Mercado Pago", "administrators": "Administradores" },
+        "active": "Ativa",
+        "inactive": "Inativa"
+      },
+      "people": {
+        "title": "Equipe e Vagas",
+        "empty": "Nenhum Coordenador nem Administrador.",
+        "seats": "Vagas de Administrador: {{now}} hoje · pico {{peak}}",
+        "seatsNoPeak": "Vagas de Administrador: {{now}} hoje",
+        "columns": { "name": "Nome", "role": "Perfil", "status": "Situação", "lastAccess": "Último Acesso", "units": "Unidades", "seats": "Vagas" },
+        "roles": { "COORDINATOR": "Coordenador", "ADMINISTRATOR": "Administrador" },
+        "statuses": { "ACTIVE": "Ativo", "PENDING": "Convite pendente" },
+        "unnamed": "Sem nome"
+      },
+      "subscription": {
+        "title": "Assinatura",
+        "empty": "Sem assinatura.",
+        "status": "Situação",
+        "cycle": "Ciclo",
+        "cycleValue": "{{start}} a {{end}}",
+        "courtesyUntil": "Cortesia até",
+        "cancelRequestedAt": "Cancelamento pedido em",
+        "seats": "Vagas",
+        "invoice": "Fatura do ciclo"
+      },
+      "discount": {
+        "title": "Desconto e Cupom",
+        "active": "Desconto ativo",
+        "none": "Nenhum desconto ativo.",
+        "percent": "{{value}}%",
+        "cycles": "{{used}} de {{total}} ciclos",
+        "noEnd": "{{used}} ciclos · sem prazo",
+        "source": { "PANEL": "Concedido no painel", "COUPON": "Cupom" },
+        "coupon": "Cupom usado no cadastro",
+        "couponNone": "Nenhum cupom usado.",
+        "couponValue": "{{code}} · {{value}}",
+        "couponCycles": "{{count}} ciclos",
+        "couponNoEnd": "sem prazo"
+      },
+      "invoices": {
+        "title": "Faturas",
+        "empty": "Nenhuma fatura.",
+        "columns": { "cycle": "Ciclo", "due": "Vencimento", "base": "Base", "seats": "Vagas", "discount": "Desconto", "total": "Total", "status": "Situação", "paidAt": "Pago em", "method": "Forma de Pagamento" },
+        "statuses": { "OPEN": "Em aberto", "PAID": "Paga", "REFUNDED": "Reembolsada" },
+        "methods": { "PIX": "Pix", "CREDIT_CARD": "Cartão de crédito", "BOLETO": "Boleto" }
+      },
+      "features": {
+        "title": "Recursos Ligados",
+        "empty": "Nenhum recurso ligado."
+      }
+    },
     "home": {
       "title": "Plataforma › Início",
       "subtitle": "Plataforma ctcore · {{date}}",
@@ -4749,7 +4819,7 @@
     "pay": {
       "title": "Pagar Fatura",
       "total": "Total: {{value}}",
-      "method": "Forma de pagamento",
+      "method": "Forma de Pagamento",
       "methods": {
         "CREDIT_CARD": "Cartão",
         "PIX": "Pix",
@@ -4780,7 +4850,7 @@
       "seats": "Vagas de Administrador ({{count}} × {{price}})",
       "discount": "Desconto",
       "total": "Total pago",
-      "method": "Forma de pagamento",
+      "method": "Forma de Pagamento",
       "paidAt": "Pago em",
       "methods": {
         "CREDIT_CARD": "Cartão",

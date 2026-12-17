@@ -641,6 +641,28 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/organizations/{id}:
+    get:
+      summary: Ficha de uma organização do painel da plataforma (RF-PNL-03). Só a equipe da plataforma (Dono e Suporte).
+      description: |
+        Só leitura, sem auditoria. Dados da organização, nunca de alunos (RN-PNL-01): sem e-mail, telefone, endereço, referência de cartão nem CPF inteiro; os
+        nomes do Coordenador e dos Administradores são os únicos dados de pessoa. `organization` é a mesma linha da lista (mesmo risco, RN-PNL-04). `document`:
+        CNPJ inteiro; CPF mascarado no servidor (`***.***.***-12`). `people`: Coordenador e Administradores com vínculo ativo ou pendente; `seats` é a vaga
+        que cada um ocupa (um Administrador ocupa uma por unidade; o Coordenador, nenhuma; a soma é `seatsNow`). `subscription` vazia sem assinatura.
+        `activeDiscount`: só o que vale hoje; `coupon`: o cupom usado no cadastro, mesmo com o desconto dele já esgotado. `invoices`: as 12 mais recentes por
+        ciclo. `features`: só as chaves ligadas (RN-PNL-07). Organização inexistente é 404; id que não é UUID, 400. Coordenador, Administrador, Professor, Aluno,
+        Responsável e equipe desativada recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: A ficha da organização.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PlatformOrganizationDetail' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /organization/admin-two-factor:
     get:
       summary: Lê a exigência de duas etapas dos Administradores (RN-ACE-24). Só o Coordenador.
@@ -5868,6 +5890,96 @@ components:
                 noAccess: { type: integer, format: int64 }
                 incomplete: { type: integer, format: int64 }
                 atRisk: { type: integer, format: int64 }
+    PlatformOrganizationDetail:
+      type: object
+      required: [organization, document, units, people, subscription, activeDiscount, coupon, invoices, features]
+      properties:
+        organization: { $ref: '#/components/schemas/PlatformOrganizationRow' }
+        document:
+          type: object
+          nullable: true
+          required: [kind, masked]
+          properties:
+            kind: { type: string, enum: [CNPJ, CPF] }
+            masked: { type: string, description: CNPJ inteiro; CPF só com os dois dígitos finais. }
+        units:
+          type: array
+          items:
+            type: object
+            required: [name, city, active, paymentAccount, administrators]
+            properties:
+              name: { type: string }
+              city: { type: string, nullable: true }
+              active: { type: boolean }
+              paymentAccount:
+                type: object
+                required: [state, since]
+                properties:
+                  state: { type: string, enum: [CONNECTED, DISCONNECTED, NOT_CONNECTED] }
+                  since: { type: string, format: date-time, nullable: true }
+              administrators: { type: array, items: { type: string }, description: Nomes dos Administradores ativos da unidade. }
+        people:
+          type: array
+          items:
+            type: object
+            required: [name, role, status, lastAccessAt, units, seats]
+            properties:
+              name: { type: string, nullable: true }
+              role: { type: string, enum: [COORDINATOR, ADMINISTRATOR] }
+              status: { type: string, enum: [ACTIVE, PENDING] }
+              lastAccessAt: { type: string, format: date-time, nullable: true }
+              units: { type: array, items: { type: string } }
+              seats: { type: integer, minimum: 0 }
+        subscription:
+          type: object
+          nullable: true
+          required: [status, cycleStart, cycleEnd, courtesyUntil, cancelRequestedAt, seatsNow, seatsPeak, invoiceCents]
+          properties:
+            status: { type: string, enum: [AWAITING_PAYMENT, ACTIVE, COURTESY, OVERDUE, READ_ONLY, SUSPENDED, CANCEL_SCHEDULED, CANCELED, CLOSED] }
+            cycleStart: { type: string, format: date }
+            cycleEnd: { type: string, format: date, description: Exclusivo. }
+            courtesyUntil: { type: string, format: date, nullable: true }
+            cancelRequestedAt: { type: string, format: date-time, nullable: true }
+            seatsNow: { type: integer, minimum: 0 }
+            seatsPeak: { type: integer, minimum: 0, nullable: true }
+            invoiceCents: { type: integer, format: int64, nullable: true }
+        activeDiscount:
+          type: object
+          nullable: true
+          required: [kind, value, cyclesUsed, cyclesTotal, source]
+          properties:
+            kind: { type: string, enum: [PERCENT, FIXED] }
+            value: { type: integer, format: int64 }
+            cyclesUsed: { type: integer, minimum: 0 }
+            cyclesTotal: { type: integer, nullable: true, description: "Vazio: sem prazo." }
+            source: { type: string, enum: [PANEL, COUPON] }
+        coupon:
+          type: object
+          nullable: true
+          required: [code, kind, value, cyclesTotal]
+          properties:
+            code: { type: string }
+            kind: { type: string, enum: [PERCENT, FIXED] }
+            value: { type: integer, format: int64 }
+            cyclesTotal: { type: integer, nullable: true }
+        invoices:
+          type: array
+          maxItems: 12
+          items:
+            type: object
+            required: [cycleStart, cycleEnd, dueDate, baseCents, seats, discountCents, totalCents, status, paidAt, paymentMethod]
+            properties:
+              cycleStart: { type: string, format: date }
+              cycleEnd: { type: string, format: date }
+              dueDate: { type: string, format: date }
+              baseCents: { type: integer, format: int64 }
+              seats: { type: integer, minimum: 0 }
+              discountCents: { type: integer, format: int64 }
+              totalCents: { type: integer, format: int64 }
+              status: { type: string, enum: [OPEN, PAID, REFUNDED] }
+              paidAt: { type: string, format: date-time, nullable: true }
+              paymentMethod: { type: string, nullable: true, enum: [PIX, CREDIT_CARD, BOLETO] }
+        features: { type: array, items: { type: string }, description: "Chaves dos recursos ligados, em ordem alfabética." }
     PlatformOverview:
       type: object
       required: [revenue, funnel, usage, health, alerts]
