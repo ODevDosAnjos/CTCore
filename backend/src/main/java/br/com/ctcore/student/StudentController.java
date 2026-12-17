@@ -6,7 +6,9 @@ import br.com.ctcore.identity.AccountPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,13 +39,18 @@ class StudentController {
     private final StudentSimple simple;
     private final EnrollmentConclusion conclusion;
     private final OriginProof originProof;
+    private final EnrollmentDrafts drafts;
+    private final StudentGraduations graduations;
 
     record FinancialBody(Boolean financial) {}
 
-    record ReasonBody(String reason) {}
+    record ReasonBody(String reason, String reasonText) {}
 
     StudentController(Students students, StudentRegistration registration, StudentGuardians guardians, StudentRecords records,
-            StudentEdit edit, Enrollments enrollments, StudentSimple simple, EnrollmentConclusion conclusion, OriginProof originProof) {
+            StudentEdit edit, Enrollments enrollments, StudentSimple simple, EnrollmentConclusion conclusion, OriginProof originProof, EnrollmentDrafts drafts,
+            StudentGraduations graduations) {
+        this.graduations = graduations;
+        this.drafts = drafts;
         this.conclusion = conclusion;
         this.originProof = originProof;
         this.simple = simple;
@@ -57,13 +64,15 @@ class StudentController {
 
     @GetMapping
     Students.StudentList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
-            @RequestParam(required = false) UUID unitId, @RequestParam(required = false) UUID ageRangeId, @RequestParam(required = false) String seal,
-            @RequestParam(required = false) UUID modalityId, @RequestParam(required = false) UUID classId, @RequestParam(required = false) UUID levelId,
-            @RequestParam(required = false) String status, @RequestParam(required = false) String financial, @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) java.util.List<UUID> ageRangeId,
+            @RequestParam(required = false) String seal, @RequestParam(required = false) java.util.List<UUID> modalityId,
+            @RequestParam(required = false) java.util.List<UUID> classId, @RequestParam(required = false) UUID levelId,
+            @RequestParam(required = false) String status, @RequestParam(required = false) String financial, @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to, @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size, @RequestParam(required = false) String sort) {
         String field = "name".equals(sort) ? "name,asc" : sort;
-        return students.list(who, new Students.Filter(q, unitId, ageRangeId, seal, modalityId, classId, levelId, status, financial),
-                PageRequest.of(page, size, field, Set.of("name")));
+        return students.list(who, new Students.Filter(q, unitId, ageRangeId, seal, modalityId, classId, levelId, status, financial, from, to),
+                PageRequest.of(page, size, field, Set.of("name", "createdAt")));
     }
 
     /** R22: lista simples de uma turma ou aula, para o Professor e para a gestão. */
@@ -116,6 +125,12 @@ class StudentController {
     @GetMapping("/{id}/record")
     StudentRecords.RecordView record(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
         return records.record(who, id);
+    }
+
+    /** RF-GRA-04: linha do tempo de graduações da ficha; só leitura. */
+    @GetMapping("/{id}/graduations")
+    StudentGraduations.Timeline graduations(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return graduations.timeline(who, id);
     }
 
     @GetMapping("/{id}/history")
@@ -186,6 +201,24 @@ class StudentController {
         return originProof.store(who, id, file.getBytes(), request.getRemoteAddr());
     }
 
+    /** RN-MAT-24 (#659): a matrícula em andamento do aluno. */
+    @GetMapping("/{id}/enrollment/draft")
+    EnrollmentDrafts.Draft draft(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return drafts.get(who, id);
+    }
+
+    @PutMapping("/{id}/enrollment/draft")
+    EnrollmentDrafts.Draft saveDraft(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody EnrollmentDrafts.Input body,
+            HttpServletRequest request) {
+        return drafts.save(who, id, body, request.getRemoteAddr());
+    }
+
+    @DeleteMapping("/{id}/enrollment/draft")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void discardDraft(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
+        drafts.discard(who, id, request.getRemoteAddr());
+    }
+
     @GetMapping("/{id}/enrollment")
     Enrollments.Enrollment enrollment(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
         return enrollments.get(who, id);
@@ -206,12 +239,29 @@ class StudentController {
     @PostMapping("/{id}/guardians/{guardianId}/unlink")
     Students.Detail unlink(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID guardianId,
             @RequestBody ReasonBody body, HttpServletRequest request) {
-        return guardians.unlink(who, id, guardianId, body == null ? null : body.reason(), request.getRemoteAddr());
+        return guardians.unlink(who, id, guardianId, body == null ? null : body.reason(), body == null ? null : body.reasonText(), request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/guardians/{guardianId}/invite")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void invite(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID guardianId, HttpServletRequest request) {
         guardians.resendInvite(who, id, guardianId, request.getRemoteAddr());
+    }
+
+    /** RN-ACE-26: o link só vale na resposta, que não pode ficar em cache. */
+    @PostMapping("/{id}/guardians/{guardianId}/invite/link")
+    ResponseEntity<StudentGuardians.InviteLink> copyInviteLink(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id,
+            @PathVariable UUID guardianId, HttpServletRequest request) {
+        return noStore(guardians.copyInviteLink(who, id, guardianId, request.getRemoteAddr()));
+    }
+
+    @PostMapping("/{id}/portal-invite/link")
+    ResponseEntity<StudentGuardians.InviteLink> copyStudentInviteLink(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id,
+            HttpServletRequest request) {
+        return noStore(guardians.copyStudentInviteLink(who, id, request.getRemoteAddr()));
+    }
+
+    private static ResponseEntity<StudentGuardians.InviteLink> noStore(StudentGuardians.InviteLink body) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 }

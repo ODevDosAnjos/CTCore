@@ -24,7 +24,7 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
   it("o contrato declara as duas rotas, os esquemas e o código de erro", () => {
     expect(Object.keys(openapi.paths["/announcements"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
     expect(Object.keys(openapi.paths["/announcements/{id}"].delete.responses)).toEqual(expect.arrayContaining(["204", "401", "403", "404", "409"]));
-    expect(openapi.components.schemas.AnnouncementType.enum).toHaveLength(5);
+    expect(openapi.components.schemas.AnnouncementType.enum).toHaveLength(7);
     expect(openapi.components.schemas.AnnouncementItem.required).toEqual(expect.arrayContaining(["target", "status", "recipients", "reads"]));
     expect(openapi.components.schemas.Error.properties.code.enum).toContain("ANNOUNCEMENT_ALREADY_SENT");
   });
@@ -36,7 +36,7 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     expect((await send("GET", "/announcements")).status).toBe(403);
     expect((await send("DELETE", `/announcements/${SCHEDULED_UNIT}`)).status).toBe(403);
     await login("ana@exemplo.com");
-    for (const bad of ["?type=OTHER", "?from=2026-10-11&to=2026-10-10", "?from=ontem", "?sort=body,asc", "?size=10", "?classId=x"]) {
+    for (const bad of ["?type=NOPE", "?from=2026-10-11&to=2026-10-10", "?from=ontem", "?sort=body,asc", "?size=10", "?classId=x"]) {
       expect((await send("GET", `/announcements${bad}`)).status, bad).toBe(400);
     }
     expect((await send("GET", `/announcements?unitId=${MISSING}`)).status).toBe(404);
@@ -81,5 +81,77 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     await login("varios@exemplo.com", TEACHER_LINK);
     expect((await send("DELETE", `/announcements/${SENT_ALL}`)).status).toBe(403);
     expect((await send("DELETE", `/announcements/${SCHEDULED_TEACHER}`)).status).toBe(204);
+  });
+});
+
+describe("comunicados x OpenAPI (#491): pinnedUntil, estimatedRecipients, adults/guardians e daily-limit", () => {
+  const UNIT = "00000000-0000-0000-0000-000000000021";
+  const get = async (path: string) => (await send("GET", path)).json();
+
+  it("o contrato declara os campos e a rota novos", () => {
+    expect(openapi.components.schemas.AnnouncementItem.properties).toHaveProperty("pinnedUntil");
+    expect(openapi.components.schemas.AnnouncementItem.properties).toHaveProperty("estimatedRecipients");
+    expect(openapi.components.schemas.AnnouncementPreview.required).toEqual(expect.arrayContaining(["students", "adults", "guardians"]));
+    expect(Object.keys(openapi.paths["/announcements/daily-limit"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
+  });
+
+  it("a lista traz pinnedUntil (nulo) e estimatedRecipients só no agendado", async () => {
+    await login("ana@exemplo.com");
+    const items = (await get("/announcements")).items as { status: string; pinnedUntil: string | null; estimatedRecipients: number | null }[];
+    expect(items.filter((i) => i.status === "SENT").every((i) => i.estimatedRecipients === null && i.pinnedUntil === null)).toBe(true);
+    expect(items.filter((i) => i.status === "SCHEDULED").every((i) => Number.isInteger(i.estimatedRecipients))).toBe(true);
+  });
+
+  it("a prévia separa adultos e responsáveis (somam recipients)", async () => {
+    await login("ana@exemplo.com");
+    const res = await fetch("/api/v1/announcements/preview", { method: "POST", headers: json, body: JSON.stringify({ targetKind: "UNIT", unitId: UNIT, channels: [] }) });
+    const p = await res.json();
+    expect(p.adults + p.guardians).toBe(p.recipients);
+    expect(p.guardians).toBeGreaterThan(0);
+  });
+
+  it("daily-limit: Coordenador traz unit e organization; Administrador só unit; 401, 404 e 403", async () => {
+    expect((await send("GET", `/announcements/daily-limit?unitId=${UNIT}`)).status).toBe(401);
+    await login("ana@exemplo.com");
+    const body = await get(`/announcements/daily-limit?unitId=${UNIT}`);
+    expect(body.unit).toMatchObject({ id: UNIT, used: 0, limit: 20 });
+    expect(body.organization).toEqual({ used: 0, limit: 20 });
+    expect((await send("GET", `/announcements/daily-limit?unitId=${MISSING}`)).status).toBe(404);
+    await login("varios@exemplo.com", ADMIN_LINK);
+    expect((await get(`/announcements/daily-limit?unitId=${UNIT}`)).organization).toBeNull();
+    await login("varios@exemplo.com", STUDENT_LINK);
+    expect((await send("GET", "/announcements/daily-limit")).status).toBe(403);
+  });
+});
+
+describe("comunicados x OpenAPI (issue 658): autor, modalidade, autores e tipos novos", () => {
+  const ANA = "00000000-0000-0000-0000-000000000001";
+  const VERA = "00000000-0000-0000-0000-000000000009";
+
+  it("o contrato declara os filtros, a rota de autores e os sete tipos", () => {
+    const names = openapi.paths["/announcements"].get.parameters.map((p: { name?: string }) => p.name);
+    expect(names).toEqual(expect.arrayContaining(["authorId", "modalityId"]));
+    expect(Object.keys(openapi.paths["/announcements/authors"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
+    expect(openapi.components.schemas.AnnouncementAuthors.properties.items.items.required).toEqual(["id", "name"]);
+    expect(openapi.components.schemas.AnnouncementType.enum).toEqual(expect.arrayContaining(["EXTRA_CLASS", "OTHER"]));
+  });
+
+  it("filtra por autor e por modalidade (a da turma do destino); id inválido 400", async () => {
+    await login("ana@exemplo.com");
+    expect(await titles(`?authorId=${VERA}`)).toEqual(["Professor substituto"]);
+    expect(await titles(`?authorId=${ANA},${VERA}`)).toHaveLength(4);
+    const targets = await (await send("GET", "/announcements/targets")).json();
+    const modality = targets.classes.find((c: { id: string }) => c.id === CLASS).modalityId;
+    expect(await titles(`?modalityId=${modality}`)).toEqual(["Professor substituto", "Aula de sexta cancelada"]);
+    expect(await titles(`?modalityId=${modality}&authorId=${ANA}`)).toEqual(["Aula de sexta cancelada"]);
+    for (const bad of ["?authorId=x", "?modalityId=x"]) expect((await send("GET", `/announcements${bad}`)).status, bad).toBe(400);
+  });
+
+  it("autores no alcance da lista, por nome; 401 sem sessão e 403 no portal", async () => {
+    expect((await send("GET", "/announcements/authors")).status).toBe(401);
+    await login("ana@exemplo.com");
+    expect((await (await send("GET", "/announcements/authors")).json()).items).toEqual([{ id: ANA, name: "Ana" }, { id: VERA, name: "Vera" }]);
+    await login("varios@exemplo.com", STUDENT_LINK);
+    expect((await send("GET", "/announcements/authors")).status).toBe(403);
   });
 });

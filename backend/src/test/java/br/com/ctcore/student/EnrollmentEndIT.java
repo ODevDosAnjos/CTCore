@@ -53,7 +53,7 @@ class EnrollmentEndIT extends OrganizationBase {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(),
                 "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, due_days) values (?, ?, '{5,10}') on conflict do nothing", t.orgId(), id);
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
         return id;
     }
 
@@ -72,8 +72,8 @@ class EnrollmentEndIT extends OrganizationBase {
         UUID klass = UUID.randomUUID(), plan = UUID.randomUUID();
         adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')",
                 klass, t.orgId(), unit, "Turma " + tag, Modalities.normalize("Turma " + tag), modality, teacher);
-        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, 15000, 'ACTIVE')",
-                plan, t.orgId(), unit, modality, "Plano " + tag, Modalities.normalize("Plano " + tag));
+        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, 15000, 'ACTIVE')",
+                plan, t.orgId(), unit, modality, EnrollmentFixtures.planAgeRange(adminJdbc(), t.orgId(), plan), "Plano " + tag, Modalities.normalize("Plano " + tag));
         return new Offer(unit, modality, klass, plan);
     }
 
@@ -124,8 +124,8 @@ class EnrollmentEndIT extends OrganizationBase {
     }
 
     private void benefit(UUID row, UUID account) {
-        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, status) "
-                + "select ?, em.organization_id, em.id, em.student_id, em.unit_id, 'PERCENT', 10, 'Motivo', 'Mestre', ?, 'ACTIVE' from enrollment_modality em where em.id = ?",
+        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, status) "
+                + "select ?, em.organization_id, em.id, em.student_id, em.unit_id, 'PERCENT', 10, 'Motivo', ?, 'ACTIVE' from enrollment_modality em where em.id = ?",
                 UUID.randomUUID(), account, row);
     }
 
@@ -148,6 +148,7 @@ class EnrollmentEndIT extends OrganizationBase {
         // Corpo inválido: 400 e nada muda.
         assertThat(end(s, rowA, null, null, gestor).getStatus()).isEqualTo(400);
         assertThat(end(s, rowA, "NOPE", null, gestor).getStatus()).isEqualTo(400);
+        assertThat(send(HttpMethod.POST, "/" + s + "/modalities/" + rowA + "/end", json.createObjectNode().put("reason", "OTHER"), gestor).getStatus()).isEqualTo(400);
         assertThat(end(s, rowA, "FINANCIAL", "x".repeat(501), gestor).getStatus()).isEqualTo(400);
         assertThat(count("select count(*) from enrollment_modality where id = ? and status = 'ACTIVE'", rowA)).isEqualTo(1);
         assertThat(audits(t, "student.modality_ended")).isZero();
@@ -172,13 +173,13 @@ class EnrollmentEndIT extends OrganizationBase {
         assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'student.modality_ended' and unit_id = ?", t.orgId(), t.unitId())).isEqualTo(1);
 
         // Já encerrada: 404 nas duas rotas. Vaga liberada: dá para matricular de novo.
-        assertThat(end(s, rowA, "OTHER", null, gestor).getStatus()).isEqualTo(404);
+        assertThat(end(s, rowA, "CITY_CHANGE", null, gestor).getStatus()).isEqualTo(404);
         assertThat(preview(s, rowA, gestor).getStatus()).isEqualTo(404);
         UUID again = enroll(s, offer(t, t.unitId(), bjj, "A2"), gestor);
         assertThat(again).isNotEqualTo(rowA);
 
         // Observação de 500 caracteres e ausente valem; só espaços vira ausente.
-        ok(end(s, again, "OTHER", "y".repeat(500), gestor), 200);
+        ok(end(s, again, "CITY_CHANGE", "y".repeat(500), gestor), 200);
         assertThat(count("select count(*) from audit_log where action = 'student.modality_ended' and after_data->>'hasNote' = 'true'")).isEqualTo(2);
         UUID blank = enroll(s, offer(t, t.unitId(), bjj, "A3"), gestor);
         ok(end(s, blank, "SCHEDULE", "   ", gestor), 200);
@@ -202,17 +203,17 @@ class EnrollmentEndIT extends OrganizationBase {
 
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             AccountPrincipal who = principal(t, role, t.unitId(), b);
-            assertThat(end(s, rowA, "OTHER", null, who).getStatus()).as(role.name()).isEqualTo(403);
+            assertThat(end(s, rowA, "CITY_CHANGE", null, who).getStatus()).as(role.name()).isEqualTo(403);
             assertThat(preview(s, rowA, who).getStatus()).as(role.name()).isEqualTo(403);
         }
-        assertThat(end(s, rowA, "OTHER", null, null).getStatus()).isEqualTo(401);
+        assertThat(end(s, rowA, "CITY_CHANGE", null, null).getStatus()).isEqualTo(401);
         assertThat(preview(s, rowA, null).getStatus()).isEqualTo(401);
-        assertThat(end(s, rowB, "OTHER", null, adminA).getStatus()).isEqualTo(403);
+        assertThat(end(s, rowB, "CITY_CHANGE", null, adminA).getStatus()).isEqualTo(403);
         assertThat(preview(s, rowB, adminA).getStatus()).isEqualTo(403);
-        assertThat(end(s, UUID.randomUUID(), "OTHER", null, gestor).getStatus()).isEqualTo(404);
-        assertThat(end(UUID.randomUUID(), rowA, "OTHER", null, gestor).getStatus()).isEqualTo(404);
+        assertThat(end(s, UUID.randomUUID(), "CITY_CHANGE", null, gestor).getStatus()).isEqualTo(404);
+        assertThat(end(UUID.randomUUID(), rowA, "CITY_CHANGE", null, gestor).getStatus()).isEqualTo(404);
         AccountPrincipal foreign = principal(other, Role.COORDINATOR, other.unitId());
-        assertThat(end(s, rowA, "OTHER", null, foreign).getStatus()).isEqualTo(404);
+        assertThat(end(s, rowA, "CITY_CHANGE", null, foreign).getStatus()).isEqualTo(404);
         assertThat(preview(s, rowA, foreign).getStatus()).isEqualTo(404);
         assertThat(count("select count(*) from enrollment_modality where student_id = ? and status = 'ACTIVE'", s)).isEqualTo(2);
         assertThat(audits(t, "student.modality_ended")).isZero();
@@ -232,7 +233,7 @@ class EnrollmentEndIT extends OrganizationBase {
             }
         }
 
-        ok(end(s, rowA, "OTHER", null, adminA), 200);
+        ok(end(s, rowA, "CITY_CHANGE", null, adminA), 200);
     }
 
     @Test

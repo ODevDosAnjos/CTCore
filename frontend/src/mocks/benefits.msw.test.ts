@@ -16,22 +16,38 @@ describe("tabela de benefícios x OpenAPI (RF-BEN-01, CA12)", () => {
     expect((await benefits()).status).toBe(401);
     const get = openapi.paths["/benefits"].get;
     expect(Object.keys(get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
-    expect(get.parameters.map((p: { name?: string }) => p.name).filter(Boolean)).toEqual(expect.arrayContaining(["q", "type", "modalityId", "unitId", "status", "high"]));
+    expect(get.parameters.map((p: { name?: string }) => p.name).filter(Boolean)).toEqual(expect.arrayContaining(["q", "type", "modalityId", "unitId", "status"]));
+    expect(get.parameters.map((p: { name?: string }) => p.name)).not.toContain("high");
   });
 
-  it("Coordenador: itens no formato do contrato, ordenados pelo aluno; filtros combinam; valores inválidos dão 400", async () => {
+  it("Coordenador: itens no formato do contrato, do mais recente ao mais antigo; filtros combinam; valores inválidos dão 400", async () => {
     await login("ana@exemplo.com");
     const data = await (await benefits()).json();
     const required = openapi.components.schemas.BenefitRow.required as string[];
     expect(data.total).toBe(5);
     for (const item of data.items) expect(Object.keys(item).sort()).toEqual([...required].sort());
-    expect(names(data)).toEqual(["Ana Souza", "Bruno Lima", "Carla Dias", "Davi Rocha", "Eva Melo"]);
-    expect(names(await (await benefits("?high=true")).json())).toEqual(["Bruno Lima", "Davi Rocha"]);
+    expect(names(data)).toEqual(["Eva Melo", "Davi Rocha", "Carla Dias", "Bruno Lima", "Ana Souza"]);
+    // #654: não existe benefício alto; o parâmetro desconhecido é ignorado.
+    expect((await (await benefits("?high=true")).json()).total).toBe(5);
+    expect(data.items[0]).not.toHaveProperty("high");
     expect((await (await benefits("?status=EXPIRED&type=PERCENT")).json()).total).toBe(1);
     expect((await (await benefits("?q=bruno")).json()).items[0].monthlyValueCents).toBe(8000);
     expect((await benefits("?type=X")).status).toBe(400);
     expect((await benefits("?status=XYZ")).status).toBe(400);
     expect((await benefits("?size=10")).status).toBe(400);
+  });
+
+  it("RF-BEN-01 (#481): CLOSED junta encerrado e vencido; counts ignora status (sem high); linhas trazem planValueCents e nextChargeMonth", async () => {
+    await login("ana@exemplo.com");
+    expect(names(await (await benefits("?status=CLOSED")).json())).toEqual(["Eva Melo", "Carla Dias"]);
+    const data = await (await benefits("?status=CLOSED")).json();
+    expect(data.counts).toEqual({ active: 3, closed: 2 });
+    expect((await (await benefits("?q=bruno")).json()).counts).toEqual({ active: 1, closed: 0 });
+    const bruno = (await (await benefits("?q=bruno")).json()).items[0];
+    expect(bruno.planValueCents).toBe(20000);
+    expect(bruno.nextChargeMonth).toMatch(/^[0-9]{4}-[0-9]{2}$/);
+    expect(bruno.plan.name).toBeTruthy();
+    expect(bruno.modalityRowId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("Administrador só vê a unidade dele; Professor e portal recebem 403", async () => {

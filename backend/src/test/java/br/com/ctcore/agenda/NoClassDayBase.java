@@ -58,7 +58,12 @@ abstract class NoClassDayBase extends AgendaBase {
         m.put("unitIds", java.util.Arrays.stream(units).map(UUID::toString).toList());
         m.put("startsOn", start);
         m.put("endsOn", end);
-        m.put("reason", reason);
+        if (reason != null && br.com.ctcore.reason.Reasons.Context.NO_CLASS_DAY.codes().contains(reason)) {
+            m.put("reason", reason);
+        } else {
+            m.put("reason", "OTHER");
+            m.put("reasonText", reason);
+        }
         m.put("notice", Map.of("mode", "NONE"));
         return m;
     }

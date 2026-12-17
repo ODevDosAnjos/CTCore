@@ -58,6 +58,9 @@ class BlockWarningIT extends ReminderBase {
             assertThat(m.content()).contains("5 dias").contains("10/09/2026");
         });
         assertThat(adminJdbc().queryForObject("select count(*) from sms_log where student_id = ?", Integer.class, s)).isEqualTo(1);
+        // RN-COB-21 (issue 98, CA8): o aviso de bloqueio por e-mail traz o botão "Pagar agora" com o link da cobrança.
+        assertThat(outbox.list()).filteredOn(m -> m.type() == Outbox.Type.EMAIL).singleElement().satisfies(m -> assertThat(m.content())
+                .contains("Pagar agora", "https://app.test/portal/financeiro?cobranca=" + c, "5 dias").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
         assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("rem-bloqueio") || e.getFormattedMessage().contains("11912345678")
                 || e.getFormattedMessage().contains("bloqueado"));
     }

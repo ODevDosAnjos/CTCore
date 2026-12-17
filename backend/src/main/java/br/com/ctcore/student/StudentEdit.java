@@ -74,6 +74,7 @@ public class StudentEdit {
 
     private Students.Detail apply(AccountPrincipal who, UUID id, StudentRegistration.Clean c, String ip) {
         Students.Detail old = students.detail(who, id);
+        students.requireNotAnonymized(who.organizationId(), id);
         if (!c.adult() && old.guardians().isEmpty()) {
             throw new ApiValidationException("birthDate", "aluno menor de 18 anos precisa de ao menos um responsável");
         }
@@ -124,14 +125,22 @@ public class StudentEdit {
     public Students.Detail replacePhoto(AccountPrincipal who, UUID id, byte[] content, String ip) {
         students.requireAccess(who);
         // Sem alcance ou fora da organização: 404 antes de gravar o arquivo.
-        savePhoto(who.organizationId(), id, content, actor(who), ip, () -> transactions.execute(() -> students.detail(who, id)));
+        savePhoto(who.organizationId(), id, content, actor(who), ip, () -> transactions.execute(() -> {
+            students.detail(who, id);
+            students.requireNotAnonymized(who.organizationId(), id);
+            return null;
+        }));
         return transactions.execute(() -> students.detail(who, id));
     }
 
     public Students.Detail removePhoto(AccountPrincipal who, UUID id, String ip) {
         students.requireAccess(who);
         // Sem alcance ou fora da organização: 404 (o detalhe confere o alcance antes da troca).
-        transactions.execute(() -> students.detail(who, id));
+        transactions.execute(() -> {
+            students.detail(who, id);
+            students.requireNotAnonymized(who.organizationId(), id);
+            return null;
+        });
         clearPhoto(who.organizationId(), id, actor(who), ip);
         return transactions.execute(() -> students.detail(who, id));
     }

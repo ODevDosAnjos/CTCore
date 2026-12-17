@@ -101,6 +101,7 @@ class StudentSealsIT extends OrganizationBase {
     private List<String> names(JsonNode b) {
         List<String> out = new ArrayList<>();
         b.get("items").forEach(i -> out.add(i.get("name").asText()));
+        java.util.Collections.sort(out); // a ordem padrão é a criação (D3); estes testes conferem quem aparece
         return out;
     }
 
@@ -335,8 +336,8 @@ class StudentSealsIT extends OrganizationBase {
     private void benefit(Tenant t, UUID row, String type, long value, String validUntil, String status) {
         UUID account = UUID.randomUUID();
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Gestora', 'ACTIVE')", account, "sch-" + account + ".example");
-        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, "
-                + "valid_until, status, ended_at) select ?, em.organization_id, em.id, em.student_id, em.unit_id, ?, ?, 'Motivo', 'Mestre', ?, "
+        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, "
+                + "valid_until, status, ended_at) select ?, em.organization_id, em.id, em.student_id, em.unit_id, ?, ?, 'Motivo', ?, "
                 + (validUntil == null ? "null" : "date '" + validUntil + "'") + ", ?, case when ? = 'ENDED' then now() end from enrollment_modality em where em.id = ?",
                 UUID.randomUUID(), type, value, account, status, status, row);
     }

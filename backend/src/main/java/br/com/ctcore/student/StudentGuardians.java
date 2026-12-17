@@ -13,6 +13,7 @@ import br.com.ctcore.identity.InviteService;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
+import br.com.ctcore.reason.Reasons;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -31,12 +32,15 @@ import org.springframework.stereotype.Service;
 @Service
 public class StudentGuardians {
     /** Corpo de um responsável; {@code financial} e {@code reason} só valem em ligar e trocar. */
-    public record Input(String name, String cpf, String email, String phone, Boolean financial, String reason) {}
+    public record Input(String name, String cpf, String email, String phone, Boolean financial, String reason, String reasonText) {}
 
     record Clean(String name, String cpf, String email, String phone, boolean financial) {}
 
     /** E-mail de convite a enviar depois do commit. */
     public record Mail(String email, String code) {}
+
+    /** RN-ACE-26: o link do convite novo, mostrado uma única vez. */
+    public record InviteLink(String link, java.time.OffsetDateTime expiresAt) {}
 
     private record Existing(UUID id, String cpf, UUID accountId) {}
 
@@ -95,11 +99,6 @@ public class StudentGuardians {
         return out;
     }
 
-    static String reason(String raw) {
-        String r = raw == null ? "" : raw.strip();
-        if (r.length() < 3 || r.length() > 200) throw new ApiValidationException("reason", "de 3 a 200 caracteres");
-        return r;
-    }
 
     public void send(List<Mail> mails) {
         for (Mail m : mails) {
@@ -108,7 +107,7 @@ public class StudentGuardians {
     }
 
     /** Dentro da transação da organização, com a linha do aluno já travada. Liga o responsável e devolve o e-mail de convite, se houver. */
-    Mail attach(AccountPrincipal who, UUID studentId, Clean g, String reason, String ip) {
+    Mail attach(AccountPrincipal who, UUID studentId, Clean g, Reasons.Clean reason, String ip) {
         UUID org = who.organizationId();
         if (count(org, studentId) >= 2) throw new ApiStatusException(ErrorCode.GUARDIAN_LIMIT);
         try {
@@ -145,7 +144,7 @@ public class StudentGuardians {
             }
             jdbc.sql("insert into student_guardian (organization_id, student_id, guardian_id, financial) values (:org, :s, :g, :f)")
                     .param("org", org).param("s", studentId).param("g", guardianId).param("f", g.financial()).update();
-            audit.record(new AuditEntry(actor(who), "student.guardian_linked", "student", studentId.toString(), null, null,
+            audit.record(AuditEntry.coded(actor(who), "student.guardian_linked", "student", studentId.toString(), null, null,
                     Map.of("guardianId", guardianId.toString(), "financial", g.financial()), reason, ip));
             return issued == null || issued.code() == null ? null : new Mail(g.email(), issued.code());
         } catch (DuplicateKeyException e) {
@@ -163,12 +162,13 @@ public class StudentGuardians {
         Students.Detail d = students.detail(who, studentId);
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", who.organizationId())
                 .param("id", studentId).query(UUID.class).single();
+        students.requireNotAnonymized(who.organizationId(), studentId);
         return d;
     }
 
     public Students.Detail link(AccountPrincipal who, UUID studentId, Input body, String ip) {
         students.requireAccess(who);
-        String reason = reason(body == null ? null : body.reason());
+        Reasons.Clean reason = Reasons.validate(Reasons.Context.LINK_GUARDIAN, body == null ? null : body.reason(), body == null ? null : body.reasonText());
         List<Mail> mails = new ArrayList<>();
         Students.Detail detail = transactions.execute(() -> {
             lock(who, studentId);
@@ -208,9 +208,9 @@ public class StudentGuardians {
         }
     }
 
-    public Students.Detail unlink(AccountPrincipal who, UUID studentId, UUID guardianId, String rawReason, String ip) {
+    public Students.Detail unlink(AccountPrincipal who, UUID studentId, UUID guardianId, String rawReason, String reasonText, String ip) {
         students.requireAccess(who);
-        String reason = reason(rawReason);
+        Reasons.Clean reason = Reasons.validate(Reasons.Context.UNLINK_GUARDIAN, rawReason, reasonText);
         String[] notify = new String[1];
         Students.Detail detail = transactions.execute(() -> {
             Students.Detail d = lock(who, studentId);
@@ -231,7 +231,7 @@ public class StudentGuardians {
             int left = jdbc.sql("select count(*) from student_guardian where organization_id = :org and guardian_id = :g").param("org", who.organizationId())
                     .param("g", guardianId).query(Integer.class).single();
             if (left == 0) endAccess(who.organizationId(), accountId, studentId);
-            audit.record(new AuditEntry(actor(who), "student.guardian_unlinked", "student", studentId.toString(), null, null,
+            audit.record(AuditEntry.coded(actor(who), "student.guardian_unlinked", "student", studentId.toString(), null, null,
                     Map.of("guardianId", guardianId.toString()), reason, ip));
             return students.detail(who, studentId);
         });
@@ -250,8 +250,38 @@ public class StudentGuardians {
     }
 
     public void resendInvite(AccountPrincipal who, UUID studentId, UUID guardianId, String ip) {
+        UUID accountId = guardianAccount(who, studentId, guardianId);
+        invites.resendGuardian(inviter(who), who.organizationId(), accountId);
+        auditResend(who, studentId, guardianId, "email", ip);
+    }
+
+    /** RN-ACE-26: convite novo sem e-mail; o link volta uma única vez, na resposta. */
+    public InviteLink copyInviteLink(AccountPrincipal who, UUID studentId, UUID guardianId, String ip) {
+        UUID accountId = guardianAccount(who, studentId, guardianId);
+        var issued = invites.copyGuardianLink(inviter(who), who.organizationId(), accountId);
+        return linkResponse(who, studentId, guardianId, issued, ip);
+    }
+
+    /** RN-ACE-26: o mesmo para o aluno adulto (acesso próprio pendente, achado pelo e-mail dele); menor ou sem acesso pendente, 409. */
+    public InviteLink copyStudentInviteLink(AccountPrincipal who, UUID studentId, String ip) {
         students.requireAccess(who);
         UUID accountId = transactions.execute(() -> {
+            Students.Detail d = lock(who, studentId);
+            if (d.minor() || d.email() == null) throw new ApiStatusException(ErrorCode.CONFLICT);
+            var link = jdbc.sql("select a.id, l.status from account a join account_link l on l.account_id = a.id and l.organization_id = :org "
+                    + "and l.role = 'STUDENT' where lower(a.email) = lower(:e)").param("org", who.organizationId()).param("e", d.email())
+                    .query((rs, n) -> new Object[]{rs.getObject(1, UUID.class), rs.getString(2)}).optional()
+                    .orElseThrow(() -> new ApiStatusException(ErrorCode.CONFLICT));
+            if ("ACTIVE".equals(link[1])) throw new IdentityException(IdentityException.Code.ALREADY_LINKED, null);
+            return (UUID) link[0];
+        });
+        var issued = invites.copyStudentLink(inviter(who), who.organizationId(), accountId);
+        return linkResponse(who, studentId, null, issued, ip);
+    }
+
+    private UUID guardianAccount(AccountPrincipal who, UUID studentId, UUID guardianId) {
+        students.requireAccess(who);
+        return transactions.execute(() -> {
             lock(who, studentId);
             requireLinked(who, studentId, guardianId);
             UUID account = jdbc.sql("select account_id from guardian where organization_id = :org and id = :g").param("org", who.organizationId())
@@ -261,11 +291,28 @@ public class StudentGuardians {
             if (status.equals("ACTIVE")) throw new IdentityException(IdentityException.Code.ALREADY_LINKED, null);
             return account;
         });
-        invites.resendGuardian(inviter(who), who.organizationId(), accountId);
+    }
+
+    private InviteLink linkResponse(AccountPrincipal who, UUID studentId, UUID guardianId, InviteService.Issued issued, String ip) {
+        return transactions.execute(() -> {
+            auditResendInside(who, studentId, guardianId, "copy", ip);
+            var expires = jdbc.sql("select expires_at from account_invite where id = :i").param("i", issued.inviteId())
+                    .query(java.time.OffsetDateTime.class).single();
+            return new InviteLink(invites.inviteLink(issued.code()), expires);
+        });
+    }
+
+    /** RN-ACE-13: reenvio e cópia entram na auditoria do aluno como reenvio, só com o canal (sem link, código nem e-mail). */
+    private void auditResend(AccountPrincipal who, UUID studentId, UUID guardianId, String channel, String ip) {
         transactions.execute(() -> {
-            audit.record(new AuditEntry(actor(who), "student.guardian_invite_resent", "student", studentId.toString(), null, null,
-                    Map.of("guardianId", guardianId.toString()), null, ip));
+            auditResendInside(who, studentId, guardianId, channel, ip);
             return null;
         });
+    }
+
+    private void auditResendInside(AccountPrincipal who, UUID studentId, UUID guardianId, String channel, String ip) {
+        Map<String, Object> after = guardianId == null ? Map.of("channel", channel) : Map.of("guardianId", guardianId.toString(), "channel", channel);
+        audit.record(new AuditEntry(actor(who), guardianId == null ? "student.invite_resent" : "student.guardian_invite_resent", "student",
+                studentId.toString(), null, null, after, null, ip));
     }
 }

@@ -83,7 +83,7 @@ describe("alunos e responsáveis x OpenAPI (RF-ALU-01, CA23)", () => {
     expect((await (await send("POST", "/students", warn)).json()).code).toBe("STUDENT_POSSIBLE_DUPLICATE");
     expect((await send("POST", "/students", { ...warn, confirmDuplicate: true })).status).toBe(201);
     const found = await (await send("GET", "/students/lookup?cpf=52998224725")).json();
-    expect(found).toEqual({ id: ADULT, name: "Aluno Adulto Fictício", photoUrl: null, enrollmentStatus: "NONE" });
+    expect(found).toEqual({ id: ADULT, name: "Aluno Adulto Fictício", photoUrl: null, enrollmentStatus: "NONE", draftStep: null });
     expect((await send("GET", "/students/lookup?cpf=11144477735")).status).toBe(404);
     expect((await send("GET", "/students/lookup?cpf=123")).status).toBe(400);
   });
@@ -93,18 +93,18 @@ describe("alunos e responsáveis x OpenAPI (RF-ALU-01, CA23)", () => {
     const base = `/students/${MINOR}/guardians`;
     expect((await send("POST", base, guardian())).status).toBe(400);
     expect((await send("POST", base, guardian({ reason: "ab" }))).status).toBe(400);
-    expect((await send("POST", base, guardian({ cpf: "98765432100" , reason: "Pedido" }))).status).toBe(409);
-    const linked = await send("POST", base, guardian({ reason: "Pedido da família" }));
+    expect((await send("POST", base, guardian({ cpf: "98765432100" , reason: "GUARDIAN_ADDED" }))).status).toBe(409);
+    const linked = await send("POST", base, guardian({ reason: "GUARDIAN_ADDED" }));
     expect(linked.status).toBe(200);
-    expect((await send("POST", base, guardian({ name: "Terceiro", cpf: "39053344705", email: "t@alfa.test", reason: "Outro" }))).status).toBe(409);
+    expect((await send("POST", base, guardian({ name: "Terceiro", cpf: "39053344705", email: "t@alfa.test", reason: "GUARDIAN_ADDED" }))).status).toBe(409);
     const second = (await linked.json()).guardians.find((g: { name: string }) => g.name === "Resp Dois").guardianId;
     expect((await send("PUT", `${base}/${second}`, { financial: false })).status).toBe(400);
     const swapped = await (await send("PUT", `${base}/${second}`, { financial: true })).json();
     expect(swapped.guardians[0].guardianId).toBe(second);
     expect((await send("POST", `${base}/${second}/unlink`, { reason: "x" })).status).toBe(400);
-    const left = await (await send("POST", `${base}/${second}/unlink`, { reason: "Pedido do responsável" })).json();
+    const left = await (await send("POST", `${base}/${second}/unlink`, { reason: "GUARDIAN_REMOVED" })).json();
     expect(left.guardians).toMatchObject([{ guardianId: GUARDIAN, financial: true }]);
-    const refused = await send("POST", `${base}/${GUARDIAN}/unlink`, { reason: "Tentativa" });
+    const refused = await send("POST", `${base}/${GUARDIAN}/unlink`, { reason: "GUARDIAN_REMOVED" });
     expect(refused.status).toBe(409);
     expect((await refused.json()).code).toBe("MINOR_NEEDS_GUARDIAN");
   });
@@ -146,9 +146,27 @@ describe("lista de alunos x OpenAPI (RF-ALU-01, CA11)", () => {
     expect((await send("GET", "/students?ageRangeId=00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
   });
 
+  it("RNF-51: vários valores por filtro (OU), período, ordem padrão pela criação e contrato em lista", async () => {
+    for (const name of ["unitId", "ageRangeId", "modalityId", "classId"]) {
+      expect(openapi.paths["/students"].get.parameters.find((p: { name: string }) => p.name === name)).toMatchObject({ style: "form", explode: false, schema: { type: "array", maxItems: 50 } });
+    }
+    await login("ana@exemplo.com");
+    const names = async (qs: string) => ((await (await send("GET", `/students${qs}`)).json()).items as { name: string }[]).map((s) => s.name);
+    expect(await names("")).toEqual(["Aluno Menor Fictício", "Aluno Adulto Fictício"]);
+    expect(await names("?sort=name,desc")).toEqual(["Aluno Menor Fictício", "Aluno Adulto Fictício"]);
+    expect(await names(`?unitId=${CENTRO},${NORTE}`)).toHaveLength(2);
+    const ids = ((await (await send("GET", "/students")).json()) as { items: { ageRange: { id: string } }[] }).items.map((s) => s.ageRange.id);
+    expect(await names(`?ageRangeId=${ids.join(",")}`)).toHaveLength(2);
+    expect(await names("?from=2026-01-10&to=2026-01-10")).toHaveLength(2);
+    expect(await names("?from=2026-02-01")).toEqual([]);
+    expect((await send("GET", "/students?from=2026-02-01&to=2026-01-01")).status).toBe(400);
+    expect((await send("GET", "/students?from=2025-01-01&to=2026-12-31")).status).toBe(400);
+    expect((await send("GET", `/students?unitId=${Array.from({ length: 51 }, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`).join(",")}`)).status).toBe(400);
+  });
+
   it("lista no formato do servidor, ordenada por nome, sem dado pessoal, e filtra por nome, unidade e faixa", async () => {
     await login("ana@exemplo.com");
-    const all = await (await send("GET", "/students")).json();
+    const all = await (await send("GET", "/students?sort=name")).json();
     expect(all).toMatchObject({ page: 1, size: 25, total: 2 });
     expect(all.items.map((s: { name: string }) => s.name)).toEqual(["Aluno Adulto Fictício", "Aluno Menor Fictício"]);
     for (const row of all.items) {
@@ -168,7 +186,7 @@ describe("lista de alunos x OpenAPI (RF-ALU-01, CA11)", () => {
 
   it("selos (RF-ALU-02): adulto sem e-mail é incompleto, menor com financeiro completo não tem selo, aniversariante de hoje, filtro e 400", async () => {
     await login("ana@exemplo.com");
-    const rows = async (qs = "") => (await (await send("GET", `/students${qs}`)).json()).items as { name: string; seals: string[] }[];
+    const rows = async (qs = "") => (await (await send("GET", `/students${qs || "?sort=name"}`)).json()).items as { name: string; seals: string[] }[];
     expect(openapi.paths["/students"].get.parameters.some((p: { name: string }) => p.name === "seal")).toBe(true);
     expect(openapi.components.schemas.StudentSeal.enum).toEqual(["INCOMPLETE_REGISTRATION", "EMAIL_PROBLEM", "BIRTHDAY_TODAY", "NEW", "SCHOLARSHIP", "TERM_PENDING"]);
     expect((await rows()).map((r) => r.seals)).toEqual([["INCOMPLETE_REGISTRATION"], []]);
@@ -203,7 +221,7 @@ describe("lista de alunos com matrícula x OpenAPI (RF-ALU-01, RF-ALU-02, R18 a 
     expect(openapi.components.schemas.StudentRow.required).toEqual(expect.arrayContaining(["status", "modalities"]));
     expect(openapi.components.schemas.StudentList.allOf[1].required).toContain("counts");
     expect(Object.keys(openapi.paths["/students/simple"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
-    expect(openapi.components.schemas.StudentSimple.required.sort()).toEqual(["belt", "blocked", "id", "name", "photoUrl"]);
+    expect(openapi.components.schemas.StudentSimple.required.sort()).toEqual(["belt", "beltColor", "beltSecondaryColor", "blocked", "degree", "id", "name", "photoUrl"]);
   });
 
   it("a linha traz status e modalidades ativas, o selo Novo e as contagens; filtros por modalidade, turma, nível e situação combinam", async () => {
@@ -238,7 +256,7 @@ describe("lista de alunos com matrícula x OpenAPI (RF-ALU-01, RF-ALU-02, R18 a 
     await login("ana@exemplo.com");
     await enrollAdult();
     const mine = await (await send("GET", `/students/simple?classId=${BJJ_CLASS}`)).json();
-    expect(mine).toEqual([{ id: ADULT, name: "Aluno Adulto Fictício", photoUrl: null, belt: null, blocked: false }]);
+    expect(mine).toEqual([{ id: ADULT, name: "Aluno Adulto Fictício", photoUrl: null, belt: "Branca", beltColor: "#FFFFFF", beltSecondaryColor: null, degree: 0, blocked: false }]);
     expect((await send("GET", "/students/simple")).status).toBe(400);
     expect((await send("GET", `/students/simple?classId=${BJJ_CLASS}&lessonId=${BJJ_CLASS}-2026-01-05-19:00`)).status).toBe(400);
     expect(await (await send("GET", `/students/simple?lessonId=${BJJ_CLASS}-2026-01-05-19:00`)).json()).toEqual(mine);

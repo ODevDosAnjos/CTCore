@@ -1,3 +1,5 @@
+import { reasonCheck } from "./reasons";
+
 // RF-AGE-05: as regras puras do servidor que o simulado repete (feriados nacionais e validação do corpo), sem estado.
 export interface MockHoliday {
   code: string;
@@ -52,12 +54,26 @@ export function nextHolidays(today: string): MockHoliday[] {
   return all.filter((h) => h.date >= today && h.date < end).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// Nomes fixos do simulado (os da tela vêm do pt-BR), como o servidor grava no motivo do feriado.
+export const HOLIDAY_NAMES: Record<string, string> = {
+  NEW_YEAR: "Confraternização Universal",
+  GOOD_FRIDAY: "Sexta-feira Santa",
+  TIRADENTES: "Tiradentes",
+  LABOUR_DAY: "Dia do Trabalho",
+  INDEPENDENCE: "Independência do Brasil",
+  APARECIDA: "Nossa Senhora Aparecida",
+  ALL_SOULS: "Finados",
+  REPUBLIC: "Proclamação da República",
+  BLACK_AWARENESS: "Consciência Negra",
+  CHRISTMAS: "Natal",
+};
+
 export interface DayBody {
   unitIds?: string[];
   startsOn?: string;
   endsOn?: string;
   reason?: string;
-  holiday?: boolean;
+  reasonText?: string;
   classIds?: string[];
   notice?: { mode?: string; sendAt?: string };
 }
@@ -71,15 +87,16 @@ export function validateDay(b: DayBody, today: string, full: boolean): { field: 
   if (!isDate(b.endsOn)) return { field: "endsOn", message: "data inválida, use yyyy-MM-dd" };
   if (b.endsOn < b.startsOn) return { field: "endsOn", message: "não pode ser anterior a startsOn" };
   if (days(b.startsOn, b.endsOn) + 1 > 90) return { field: "endsOn", message: "período de no máximo 90 dias" };
-  const reason = (b.reason ?? "").trim();
-  if (full && (reason.length < 1 || reason.length > 120)) return { field: "reason", message: "de 1 a 120 caracteres" };
+  const bad = full ? reasonCheck("NO_CLASS_DAY", b.reason, b.reasonText) : null;
+  if (bad) return bad;
   if (b.startsOn < today) return { field: "startsOn", message: "o início não pode ficar no passado" };
   if (full && b.notice) {
     if (!["NONE", "NOW", "SCHEDULED"].includes(b.notice.mode ?? "")) return { field: "notice", message: "modo inválido" };
     if (b.notice.mode === "SCHEDULED") {
       const at = Date.parse(b.notice.sendAt ?? "");
       if (Number.isNaN(at)) return { field: "notice", message: "sendAt obrigatório para aviso agendado" };
-      if (at <= Date.now() || at >= new Date(`${b.startsOn}T00:00:00`).getTime()) return { field: "notice", message: "sendAt precisa ser futuro e antes do início do dia" };
+      // RF-AGE-05 (issue 657): até 24 horas antes do início do dia.
+      if (at <= Date.now() || at > new Date(`${b.startsOn}T00:00:00`).getTime() - 86_400_000) return { field: "notice", message: "sendAt precisa ser futuro e até 24 horas antes do início do dia" };
     }
   }
   return null;

@@ -2,7 +2,10 @@ package br.com.ctcore.student;
 
 import br.com.ctcore.trainingclass.TrainingClasses.AgeRangeRef;
 
-/** RF-MAT-02: avisos da turma escolhida na matrícula. Só informam; nada impede a matrícula (RN-MOD-07, RN-TUR-02). */
+/**
+ * RF-MAT-02: faixa etária e capacidade da turma escolhida na matrícula. A capacidade só informa (RN-TUR-02); a faixa fora impede a matrícula e a troca de
+ * turma no servidor (RN-MAT-23, #659), pelo mesmo {@link #outOfRange}.
+ */
 public record ClassWarnings(int studentAge, AgeRangeRef ageRange, boolean ageOutOfRange, Integer capacity, int activeStudents, boolean overCapacity) {
     /** RN-MOD-07: fora da faixa quando a turma tem faixa e a idade é menor que a mínima ou maior que a máxima. */
     static boolean outOfRange(int age, AgeRangeRef range) {

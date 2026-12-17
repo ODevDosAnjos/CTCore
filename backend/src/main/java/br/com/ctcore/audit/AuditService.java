@@ -45,14 +45,14 @@ public class AuditService {
         var values = AuditSanitizer.diff(e.before(), e.after());
         jdbc.sql("""
                 insert into audit_log (organization_id, unit_id, actor_type, actor_id, actor_profile, action,
-                    entity_type, entity_id, before_data, after_data, reason, ip, occurred_at)
+                    entity_type, entity_id, before_data, after_data, reason, reason_code, ip, occurred_at)
                 values (:org, :unit, :type, :actor, :profile, :action, :entity, :id,
-                    cast(:before as jsonb), cast(:after as jsonb), :reason, :ip, :at)""")
+                    cast(:before as jsonb), cast(:after as jsonb), :reason, :code, :ip, :at)""")
                 .param("org", org).param("unit", e.unitId()).param("type", e.actor().type().name())
                 .param("actor", e.actor().accountId()).param("profile", e.actor().profile())
                 .param("action", e.action()).param("entity", e.entityType()).param("id", e.entityId())
                 .param("before", write(values.get(0))).param("after", write(values.get(1)))
-                .param("reason", e.reason()).param("ip", e.ip())
+                .param("reason", e.reason()).param("code", e.reasonCode()).param("ip", e.ip())
                 .param("at", OffsetDateTime.now(clock)).update();
         LOG.info("audit action={} entity={} id={}", e.action(), e.entityType(), e.entityId());
     }

@@ -3,6 +3,7 @@ package br.com.ctcore.student;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.api.page.PageResponse;
 import br.com.ctcore.billing.Charges;
@@ -42,15 +43,15 @@ public class Students {
     /** O que a recusa por duplicidade e a busca por CPF mostram: só nome e foto (RN-ALU-06). */
     public record Ref(UUID id, String name, String photoUrl) {}
 
-    /** R8: a busca da matrícula; {@code enrollmentStatus} é NONE, ACTIVE ou FORMER. */
-    public record Lookup(UUID id, String name, String photoUrl, String enrollmentStatus) {}
+    /** R8: a busca da matrícula; {@code enrollmentStatus} é NONE, ACTIVE ou FORMER; {@code draftStep}, a etapa da matrícula em andamento (RN-MAT-24, #659), ou nulo. */
+    public record Lookup(UUID id, String name, String photoUrl, String enrollmentStatus, String draftStep) {}
 
     public record GuardianRow(UUID guardianId, String name, String email, String phone, boolean financial, String access, boolean emailProblem) {}
 
     public record Detail(UUID id, UUID registeredUnitId, String name, LocalDate birthDate, boolean minor, String postalCode, String street,
             String number, String complement, String district, String city, String state, String cpf, String email, String phone,
             String gender, String referral, String emergencyName, String emergencyRelationship, String emergencyPhone, String photoUrl,
-            boolean emailProblem, List<GuardianRow> guardians) {}
+            boolean emailProblem, OffsetDateTime anonymizedAt, List<GuardianRow> guardians) {}
 
     public record UnitRef(UUID id, String name) {}
 
@@ -71,13 +72,13 @@ public class Students {
     public record Counts(long active, long former, long overdue) {}
 
     /** R19: filtros da lista; {@code status} é ACTIVE ou FORMER (filtro rápido). */
-    public record Filter(String q, UUID unitId, UUID ageRangeId, String seal, UUID modalityId, UUID classId, UUID levelId, String status, String financial) {}
+    public record Filter(String q, List<UUID> unitId, List<UUID> ageRangeId, String seal, List<UUID> modalityId, List<UUID> classId, UUID levelId, String status,
+            String financial, String from, String to) {}
 
     public record StudentList(List<Row> items, int page, int size, long total, Counts counts) {}
 
-    /** RF-ALU-06: aniversariante do dia, sem CPF, e-mail, endereço nem data de nascimento; o contato é o do WhatsApp. */
-    public record Birthday(UUID id, String name, String photoUrl, int age, RangeRef ageRange, UnitRef registeredUnit, String contactName,
-            String contactPhone, boolean contactIsGuardian) {}
+    /** RF-ALU-06: aniversariante do dia, sem CPF, e-mail, endereço nem data de nascimento. */
+    public record Birthday(UUID id, String name, String photoUrl, int age, RangeRef ageRange, UnitRef registeredUnit) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -106,25 +107,30 @@ public class Students {
     public StudentList list(AccountPrincipal who, Filter f, PageRequest page) {
         requireAccess(who);
         String q = f.q(), seal = f.seal();
-        UUID unitId = f.unitId(), ageRangeId = f.ageRangeId();
+        List<UUID> unitIds = MultiFilter.of("unitId", f.unitId()), ageRangeIds = MultiFilter.of("ageRangeId", f.ageRangeId());
+        List<UUID> modalityIds = MultiFilter.of("modalityId", f.modalityId()), classIds = MultiFilter.of("classId", f.classId());
+        LocalDate[] period = MultiFilter.period(f.from(), f.to());
         StudentSeal wanted = seal == null ? null : StudentSeal.parse(seal).orElseThrow(() -> new ApiValidationException("seal", "inválido"));
         if (f.status() != null && !f.status().equals("ACTIVE") && !f.status().equals("FORMER")) throw new ApiValidationException("status", "inválido");
         if (f.financial() != null && !f.financial().equals("OVERDUE")) throw new ApiValidationException("financial", "inválido");
         return transactions.execute(() -> {
             // R19: unidade ou turma que não existe na organização é 404, como a faixa etária.
-            if (unitId != null) exists("unit", who.organizationId(), unitId);
-            if (f.classId() != null) exists("training_class", who.organizationId(), f.classId());
-            Integer min = null, max = null;
-            if (ageRangeId != null) {
-                var limits = jdbc.sql("select min_age, max_age from age_range where organization_id = :org and id = :id").param("org", who.organizationId())
-                        .param("id", ageRangeId).query((rs, n) -> new Integer[] {rs.getInt(1), (Integer) rs.getObject(2)}).optional()
-                        .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-                min = limits[0];
-                max = limits[1];
+            if (unitIds != null) unitIds.forEach(id -> exists("unit", who.organizationId(), id));
+            if (classIds != null) classIds.forEach(id -> exists("training_class", who.organizationId(), id));
+            // Várias faixas: a pessoa cabe se estiver em qualquer uma (OU).
+            List<Integer[]> limits = new java.util.ArrayList<>();
+            if (ageRangeIds != null) {
+                for (UUID id : ageRangeIds) {
+                    limits.add(jdbc.sql("select min_age, max_age from age_range where organization_id = :org and id = :id").param("org", who.organizationId())
+                            .param("id", id).query((rs, n) -> new Integer[] {rs.getInt(1), (Integer) rs.getObject(2)}).optional()
+                            .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND)));
+                }
             }
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-            if (admin && (reach.isEmpty() || unitId != null && !reach.contains(unitId))) {
+            // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
+            List<UUID> units = admin ? MultiFilter.within(unitIds, reach) : unitIds;
+            if (admin && (reach.isEmpty() || units != null && units.isEmpty())) {
                 return new StudentList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0));
             }
 
@@ -137,34 +143,49 @@ public class Students {
                 where.append(" and s.name_key like :q escape '\\'");
                 params.put("q", "%" + Modalities.normalize(q).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
             }
-            if (unitId != null) {
+            if (units != null) {
                 where.append(" and ").append(inUnits(":unit"));
-                params.put("unit", unitId);
+                params.put("unit", units);
             }
-            if (min != null) {
-                where.append(" and ").append(age).append(" >= :min");
-                params.put("min", min);
-                if (max != null) {
-                    where.append(" and ").append(age).append(" <= :max");
-                    params.put("max", max);
+            if (!limits.isEmpty()) {
+                List<String> ors = new java.util.ArrayList<>();
+                for (int i = 0; i < limits.size(); i++) {
+                    String one = age + " >= :min" + i;
+                    params.put("min" + i, limits.get(i)[0]);
+                    if (limits.get(i)[1] != null) {
+                        one += " and " + age + " <= :max" + i;
+                        params.put("max" + i, limits.get(i)[1]);
+                    }
+                    ors.add("(" + one + ")");
                 }
+                where.append(" and (").append(String.join(" or ", ors)).append(")");
+            }
+            // D9: o período do aluno é a data de cadastro, no fuso da unidade de cadastro.
+            if (period[0] != null) {
+                where.append(" and (s.created_at at time zone u.timezone)::date >= :from");
+                params.put("from", period[0]);
+            }
+            if (period[1] != null) {
+                where.append(" and (s.created_at at time zone u.timezone)::date <= :to");
+                params.put("to", period[1]);
             }
             where.append(reachPredicate(admin));
             if (admin) params.put("reach", reach);
             // R20: as contagens dos filtros rápidos valem só para o alcance e a unidade.
-            Counts counts = counts("s.organization_id = :org" + (unitId != null ? " and " + inUnits(":unit") : "") + reachPredicate(admin), params);
+            Counts counts = counts("s.organization_id = :org" + (units != null ? " and " + inUnits(":unit") : "") + reachPredicate(admin), params);
             if (wanted != null) where.append(" and ").append(sealPredicate(wanted, age));
             // Modalidade e turma valem na mesma linha da matrícula (a turma é principal ou outro horário dela).
-            if (f.modalityId() != null || f.classId() != null) {
+            // "exists" evita repetir o aluno que tem duas das modalidades escolhidas.
+            if (modalityIds != null || classIds != null) {
                 where.append(" and exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id and m.status = 'ACTIVE'");
-                if (f.modalityId() != null) {
-                    where.append(" and m.modality_id = :modality");
-                    params.put("modality", f.modalityId());
+                if (modalityIds != null) {
+                    where.append(" and m.modality_id in (:modality)");
+                    params.put("modality", modalityIds);
                 }
-                if (f.classId() != null) {
-                    where.append(" and (m.primary_class_id = :class or exists (select 1 from enrollment_modality_class o where o.organization_id = m.organization_id "
-                            + "and o.modality_row_id = m.id and o.class_id = :class))");
-                    params.put("class", f.classId());
+                if (classIds != null) {
+                    where.append(" and (m.primary_class_id in (:class) or exists (select 1 from enrollment_modality_class o where o.organization_id = m.organization_id "
+                            + "and o.modality_row_id = m.id and o.class_id in (:class)))");
+                    params.put("class", classIds);
                 }
                 where.append(")");
             }
@@ -179,7 +200,11 @@ public class Students {
             long total = jdbc.sql("select count(*) from student s join unit u on u.id = s.registered_unit_id " + PAYER + " where " + where).params(params).query(Long.class).single();
             params.put("limit", page.size());
             params.put("offset", page.offset());
-            List<Row> rows = rows(where.toString(), params, "order by s.name_key, s.name, s.id limit :limit offset :offset");
+            // D3: a ordem padrão é a criação, mais recente primeiro; "name" ordena pelo nome. O id desempata.
+            var sort = page.sort() == null ? new PageRequest.Sort("createdAt", true) : page.sort();
+            String dir = sort.desc() ? " desc" : " asc";
+            String order = "name".equals(sort.field()) ? "s.name_key" + dir + ", s.name" + dir : "s.created_at" + dir;
+            List<Row> rows = rows(where.toString(), params, "order by " + order + ", s.id limit :limit offset :offset");
             return new StudentList(rows, page.page(), page.size(), total, counts);
         });
     }
@@ -267,7 +292,7 @@ public class Students {
      * RF-ALU-06, dentro da transação da organização: quem faz aniversário hoje (mesmo predicado do selo) e tem modalidade ativa (R17). Administrador: unidades do alcance;
      * Professor: quem chama filtra por {@code reachable} (turmas dele). {@code contacts} liga o telefone.
      */
-    List<Birthday> birthdays(AccountPrincipal who, boolean contacts, java.util.function.Predicate<UUID> reachable) {
+    List<Birthday> birthdays(AccountPrincipal who, java.util.function.Predicate<UUID> reachable) {
         boolean admin = who.role() == Role.ADMINISTRATOR;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
         if (admin && reach.isEmpty()) return List.of();
@@ -276,15 +301,10 @@ public class Students {
         params.put("now", nowUtc());
         if (admin) params.put("reach", reach);
         String age = AGE;
-        return jdbc.sql("select s.id, s.name, s.photo, " + age + ", r.id, r.name, u.id, u.name, c.name, c.phone, c.guardian "
+        return jdbc.sql("select s.id, s.name, s.photo, " + age + ", r.id, r.name, u.id, u.name "
                 + "from student s join unit u on u.id = s.registered_unit_id "
                 + "left join lateral (select a.id, a.name from age_range a where a.organization_id = s.organization_id and a.min_age <= " + age
                 + " and (a.max_age is null or a.max_age >= " + age + ") order by a.min_age desc, a.name_key limit 1) r on true "
-                + "left join lateral (select x.name, x.phone, x.guardian from (select s.name, s.phone, false as guardian, 0 as rank "
-                + "union all select g.name, g.phone, true, case when sg.financial then 1 else 2 end from student_guardian sg "
-                + "join guardian g on g.organization_id = sg.organization_id and g.id = sg.guardian_id "
-                + "where sg.organization_id = s.organization_id and sg.student_id = s.id) x where coalesce(trim(x.phone), '') <> '' "
-                + "order by x.rank, x.name limit 1) c on true "
                 + "where s.organization_id = :org and " + sealPredicate(StudentSeal.BIRTHDAY_TODAY, age) + reachPredicate(admin)
                 + " and exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id and m.status = 'ACTIVE'"
                 + (admin ? " and m.unit_id in (:reach)" : "") + ")"
@@ -292,10 +312,8 @@ public class Students {
                 .params(params)
                 .query((rs, n) -> {
                     UUID rangeId = rs.getObject(5, UUID.class);
-                    String phone = contacts ? rs.getString(10) : null;
                     return new Birthday(rs.getObject(1, UUID.class), rs.getString(2), photoUrl(rs.getString(3)), rs.getInt(4),
-                            rangeId == null ? null : new RangeRef(rangeId, rs.getString(6)), new UnitRef(rs.getObject(7, UUID.class), rs.getString(8)),
-                            phone == null ? null : rs.getString(9), phone, phone != null && rs.getBoolean(11));
+                            rangeId == null ? null : new RangeRef(rangeId, rs.getString(6)), new UnitRef(rs.getObject(7, UUID.class), rs.getString(8)));
                 }).list().stream().filter(b -> reachable == null || reachable.test(b.id())).toList();
     }
 
@@ -346,7 +364,7 @@ public class Students {
     }
 
     /** RN-ALU-07 (D11): o aluno tem modalidade (ativa ou encerrada) numa das unidades; sem nenhuma modalidade, vale a unidade de cadastro. Alias {@code s}. */
-    private static String inUnits(String units) {
+    public static String inUnits(String units) {
         String mine = "from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id";
         return "(exists (select 1 " + mine + " and m.unit_id in (" + units + ")) or (not exists (select 1 " + mine + ") and s.registered_unit_id in (" + units + ")))";
     }
@@ -363,10 +381,11 @@ public class Students {
         if (hasCpf == hasEmail) throw new ApiValidationException(hasCpf ? "email" : "cpf", "informe o CPF ou o e-mail, só um dos dois");
         String cpf = hasCpf ? StudentRegistration.cpf("cpf", rawCpf) : null;
         String email = hasEmail ? br.com.ctcore.organization.NewUnit.email("email", rawEmail.strip()) : null;
-        return transactions.execute(() -> jdbc.sql("select s.id, s.name, s.photo, " + STATUS + " from student s where s.organization_id = :org and "
+        return transactions.execute(() -> jdbc.sql("select s.id, s.name, s.photo, " + STATUS + ", (select d.step from enrollment_draft d "
+                + "where d.organization_id = s.organization_id and d.student_id = s.id) from student s where s.organization_id = :org and "
                 + (cpf != null ? "s.cpf = :v" : "lower(s.email) = lower(:v)") + " order by s.created_at, s.id limit 1")
                 .param("org", who.organizationId()).param("v", cpf != null ? cpf : email)
-                .query((rs, n) -> new Lookup(rs.getObject(1, UUID.class), rs.getString(2), photoUrl(rs.getString(3)), rs.getString(4))).optional())
+                .query((rs, n) -> new Lookup(rs.getObject(1, UUID.class), rs.getString(2), photoUrl(rs.getString(3)), rs.getString(4), rs.getString(5))).optional())
                 .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 
@@ -384,6 +403,13 @@ public class Students {
                 .query((rs, n) -> new Ref(rs.getObject(1, UUID.class), rs.getString(2), photoUrl(rs.getString(3)))).optional();
     }
 
+    /** RF-LGP-04: aluno anonimizado não aceita alteração (409); quem não existe fica para o 404 de quem chama. Roda dentro da transação da organização. */
+    void requireNotAnonymized(UUID organizationId, UUID id) {
+        boolean anonymized = jdbc.sql("select anonymized_at is not null from student where organization_id = :org and id = :id").param("org", organizationId)
+                .param("id", id).query(Boolean.class).optional().orElse(false);
+        if (anonymized) throw new ApiStatusException(ErrorCode.STUDENT_ANONYMIZED);
+    }
+
     /** Roda dentro da transação da organização; fora do alcance de quem chama, 404. */
     Detail detail(AccountPrincipal who, UUID id) {
         boolean admin = who.role() == Role.ADMINISTRATOR;
@@ -391,7 +417,7 @@ public class Students {
         if (admin && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         var query = jdbc.sql("select id, registered_unit_id, name, birth_date, postal_code, street, number, complement, district, city, state, cpf, email, "
                 + "phone, gender, referral, emergency_name, emergency_relationship, emergency_phone, photo, email_problem_at is not null, "
-                + "(select u.timezone from unit u where u.id = registered_unit_id) from student s "
+                + "(select u.timezone from unit u where u.id = registered_unit_id), anonymized_at from student s "
                 + "where s.organization_id = :org and s.id = :id" + (admin ? " and " + inUnits(":reach") : ""))
                 .param("org", who.organizationId()).param("id", id);
         if (admin) query = query.param("reach", reach);
@@ -399,7 +425,7 @@ public class Students {
                 rs.getObject(4, LocalDate.class), !InviteRules.adult(rs.getObject(4, LocalDate.class), today(rs.getString(22))), rs.getString(5), rs.getString(6),
                 rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getString(11), rs.getString(12), rs.getString(13),
                 rs.getString(14), rs.getString(15), rs.getString(16), rs.getString(17), rs.getString(18), rs.getString(19), photoUrl(rs.getString(20)),
-                rs.getBoolean(21), guardians(who.organizationId(), id))).optional()
+                rs.getBoolean(21), rs.getObject(23, OffsetDateTime.class), guardians(who.organizationId(), id))).optional()
                 .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 

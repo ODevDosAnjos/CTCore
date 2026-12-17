@@ -55,6 +55,7 @@ export interface StudentGuardianInput {
   phone: string;
   financial?: boolean;
   reason?: string;
+  reasonText?: string;
 }
 
 export interface StudentInput {
@@ -97,6 +98,9 @@ export interface StudentSimple {
   name: string;
   photoUrl: string | null;
   belt: string | null;
+  beltColor: string | null;
+  beltSecondaryColor: string | null;
+  degree: number;
   blocked: boolean;
 }
 export interface StudentRow {
@@ -147,6 +151,17 @@ export interface StudentRecord {
   address?: { postalCode: string; street: string; number: string; complement: string | null; district: string; city: string; state: string };
   emergency?: { name: string | null; relationship: string | null; phone: string | null };
   guardians: StudentRecordGuardian[];
+  /** RF-ORG-08: só na ficha da gestão; ausente sem registro de auditoria. */
+  lastChange?: { at: string; by: string | null };
+  /** Quando o aluno foi anonimizado (RF-LGP-04); some quando não foi. */
+  anonymizedAt?: string;
+  /** RN-ACE-26: acesso próprio do aluno adulto com conta de portal; só na ficha da gestão. */
+  portalAccess?: "PENDING" | "ACTIVE";
+}
+/** RN-ACE-26: o link do convite novo, mostrado uma única vez. */
+export interface InviteLink {
+  link: string;
+  expiresAt: string;
 }
 export interface StudentHistoryEntry {
   action: string;
@@ -154,12 +169,13 @@ export interface StudentHistoryEntry {
   actor: string | null;
   actorProfile: string | null;
   reason: string | null;
+  reasonText: string | null;
 }
 
 // Corpo de PUT /students/{id} (RF-ALU-04): os dados pessoais de StudentInput, sem unidade de cadastro nem responsáveis.
 export type StudentUpdate = Omit<StudentInput, "registeredUnitId" | "guardians">;
 
-// RF-ALU-06 (docs/openapi.yaml: StudentBirthday): aniversariante de hoje; o contato é o do WhatsApp (nulo sem telefone ou sem permissão).
+// RF-ALU-06 (docs/openapi.yaml: StudentBirthday): aniversariante de hoje.
 export interface StudentBirthday {
   id: string;
   name: string;
@@ -167,9 +183,6 @@ export interface StudentBirthday {
   age: number;
   ageRange: { id: string; name: string } | null;
   registeredUnit: { id: string; name: string };
-  contactName: string | null;
-  contactPhone: string | null;
-  contactIsGuardian: boolean;
 }
 
 // Espelha Enrollment e EnrollmentModality do OpenAPI (RN-MAT-01, 02): a matrícula do aluno; `canEdit` vale por unidade (RN-ALU-07).
@@ -216,7 +229,29 @@ export interface ChargeDecision {
   chargeId: string;
   action: "KEEP" | "CANCEL";
   reason?: string;
+  reasonText?: string;
 }
 export interface EndPreview {
   openCharges: OpenCharge[];
+}
+
+// Espelha StudentGraduationTimeline do OpenAPI (RF-GRA-04): por modalidade, da data mais recente para a mais antiga.
+export interface GraduationTimelineItem {
+  id: string;
+  level: { id: string; name: string; color: string; secondaryColor?: string | null };
+  degree: number;
+  achievedOn: string | null;
+  origin: boolean;
+  hasProof: boolean;
+  correction: boolean;
+  corrected: boolean;
+  reason: { code: string; text: string | null } | null;
+  teacher: { id: string; name: string } | null;
+  registeredBy: { id: string; name: string };
+  note: string | null;
+  createdAt: string;
+}
+export interface GraduationTimeline {
+  canCorrect: boolean;
+  modalities: { modality: { id: string; name: string }; items: GraduationTimelineItem[] }[];
 }

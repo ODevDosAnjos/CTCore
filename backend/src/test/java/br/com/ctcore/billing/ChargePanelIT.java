@@ -27,6 +27,7 @@ class ChargePanelIT extends ChargeActionsBase {
                 id, t.orgId(), t.unitId(), s, row, plan, benefit);
         assertThat(ok(send(HttpMethod.POST, "/charges/" + id + "/payments", "{\"method\":\"CASH\",\"observation\":\"balcão\"}", admin), 201).get("receipt")).isNotNull();
 
+        adminJdbc().update("update student set email = 'pagador@example.com' where id = ?", s);
         JsonNode d = ok(send(HttpMethod.GET, "/charges/" + id, null, admin), 200);
         assertThat(d.get("charge").get("status").asText()).isIn("PAID", "PAID_LATE");
         assertThat(d.get("composition").get("planCents").asLong()).isEqualTo(15000);
@@ -35,12 +36,20 @@ class ChargePanelIT extends ChargeActionsBase {
         assertThat(d.get("composition").get("amountCents").asLong()).isEqualTo(13500);
         assertThat(d.get("composition").get("plan").get("id").asText()).isEqualTo(plan.toString());
         assertThat(d.get("payer").get("kind").asText()).isEqualTo("STUDENT");
+        assertThat(d.get("payer").get("email").asText()).isEqualTo("pagador@example.com");
+        assertThat(d.get("createdOn").asText()).isEqualTo(LocalDate.now(java.time.ZoneId.of(adminJdbc().queryForObject("select timezone from unit where id = ?", String.class, t.unitId()))).toString());
         assertThat(d.get("payments")).hasSize(1);
         JsonNode p = d.get("payments").get(0);
         assertThat(p.get("method").asText()).isEqualTo("CASH");
         assertThat(p.get("registeredBy").get("name").asText()).isEqualTo("Gestora Sintética");
         assertThat(p.get("receipt").get("number").asInt()).isEqualTo(1);
         assertThat(p.get("receipt").get("code").asText()).hasSize(16);
+        // Issue 104 (CA1): a paga libera o estorno; recibo vigente sem sufixo, nada estornado ainda.
+        assertThat(p.get("receipt").get("suffix").asText()).isEmpty();
+        assertThat(p.get("receipt").get("canceled").asBoolean()).isFalse();
+        assertThat(p.get("refundedCents").asLong()).isZero();
+        assertThat(d.get("refunds")).isEmpty();
+        assertThat(d.get("actions").get("refund").asBoolean()).isTrue();
         assertThat(d.get("reminders")).isEmpty();
         assertThat(d.get("origin").isNull()).isTrue();
         assertThat(d.get("replacedBy")).isEmpty();
@@ -59,12 +68,12 @@ class ChargePanelIT extends ChargeActionsBase {
         UUID original = open(t, s, 10000);
         adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", guardian, original);
         String first = LocalDate.now().plusDays(3).toString();
-        JsonNode created = ok(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(original), null, first, 2, "Dificuldade"), admin), 201);
+        JsonNode created = ok(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(original), null, first, 2, "OTHER|Dificuldade"), admin), 201);
         UUID parcela = UUID.fromString(created.get(0).get("id").asText());
 
         JsonNode o = ok(send(HttpMethod.GET, "/charges/" + original, null, admin), 200);
         assertThat(o.get("charge").get("status").asText()).isEqualTo("RENEGOTIATED");
-        assertThat(o.get("reason").asText()).isEqualTo("Dificuldade");
+        assertThat(o.get("reasonText").asText()).isEqualTo("Dificuldade");
         assertThat(o.get("replacedBy")).hasSize(2);
         assertThat(o.get("replacedBy").get(0).get("status").asText()).isEqualTo("OPEN");
         assertThat(o.get("payer").get("kind").asText()).isEqualTo("GUARDIAN");
@@ -74,6 +83,8 @@ class ChargePanelIT extends ChargeActionsBase {
         assertThat(p.get("charge").get("type").asText()).isEqualTo("INSTALLMENT");
         assertThat(p.get("replacedBy")).isEmpty();
         assertThat(p.get("actions").get("renegotiate").asBoolean()).isTrue();
+        assertThat(p.get("actions").get("refund").asBoolean()).isFalse();
+        assertThat(o.get("actions").get("refund").asBoolean()).isFalse();
     }
 
     @Test
@@ -84,11 +95,12 @@ class ChargePanelIT extends ChargeActionsBase {
         UUID s = student(t), other = student(t);
         UUID id = open(t, s, 5000);
         open(t, other, 7000);
-        send(HttpMethod.POST, "/charges/" + id + "/cancel", "{\"reason\":\"Mudou\"}", admin);
+        send(HttpMethod.POST, "/charges/" + id + "/cancel", "{\"reason\":\"OTHER\",\"reasonText\":\"Mudou\"}", admin);
         JsonNode d = ok(send(HttpMethod.GET, "/charges/" + id, null, admin), 200);
         assertThat(d.get("canceledBy").get("name").asText()).isEqualTo("Gestora Sintética");
         assertThat(d.get("canceledAt").isNull()).isFalse();
-        assertThat(d.get("reason").asText()).isEqualTo("Mudou");
+        assertThat(d.get("reasonText").asText()).isEqualTo("Mudou");
+        assertThat(d.get("actions").get("refund").asBoolean()).isFalse();
 
         JsonNode list = ok(send(HttpMethod.GET, "/charges?studentId=" + s, null, admin), 200);
         assertThat(list.get("items")).hasSize(1);

@@ -86,7 +86,7 @@ public class MajorityNoticeJob {
         // Cadastrado menor: o cadastro é anterior ao 18º aniversário.
         // S8, R28: "hoje" e o dia do cadastro são os do fuso da unidade de cadastro.
         var due = jdbc.sql("select s.id, s.name, s.registered_unit_id from student s join unit u on u.id = s.registered_unit_id and u.organization_id = s.organization_id "
-                + "where s.organization_id = :org and s.majority_notice_at is null "
+                + "where s.organization_id = :org and s.majority_notice_at is null and s.anonymized_at is null "
                 + "and (s.birth_date + interval '18 years')::date <= (cast(:now as timestamptz) at time zone u.timezone)::date "
                 + "and (s.created_at at time zone u.timezone)::date < (s.birth_date + interval '18 years')::date "
                 + "order by s.id").param("org", org).param("now", now)

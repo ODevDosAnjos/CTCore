@@ -12,7 +12,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * RN-COB-02: tarefa diária (05:00 UTC) que cria as mensalidades que vencem nos próximos 10 dias. Uma transação por unidade (tudo ou nada, RNF-13);
+ * RN-COB-02: tarefa diária (02:00 de Brasília) que cria a mensalidade do mês corrente (fuso da unidade) de cada modalidade ativa que ainda não a tem. No dia 1º
+ * cria o mês; nos demais dias recupera o que faltou do mês corrente (D2); nunca cria mês posterior. Uma transação por unidade (tudo ou nada, RNF-13);
  * a unidade com falha vai para o log e não impede as demais.
  */
 @Component
@@ -29,7 +30,7 @@ public class ChargeGenerationJob {
         this.generation = generation;
     }
 
-    @Scheduled(cron = "0 0 5 * * *", zone = "UTC")
+    @Scheduled(cron = "0 0 2 * * *", zone = "America/Sao_Paulo")
     @SchedulerLock(name = "billing-monthly-generation", lockAtMostFor = "PT30M")
     public void run() {
         runOnce();

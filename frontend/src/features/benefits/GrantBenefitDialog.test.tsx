@@ -1,37 +1,47 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { pickReason } from "@/test/reason";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { server } from "@/mocks/server";
 import { enrollmentOf, modalityRow } from "@/features/students/enrollmentFixtures";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { GrantBenefitDialog, type GrantTarget } from "./GrantBenefitDialog";
 import type { BenefitRow } from "./useBenefits";
 
-const fixed: GrantTarget = { studentId: "s1", studentName: "Ana Souza", modalityRowId: "m1", modalityName: "Jiu-Jitsu" };
+const session: SessionView = {
+  account: { id: "a", email: "x@x.com", name: "Carla Mendes" },
+  links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role: "COORDINATOR", unitIds: [] }],
+  activeLinkId: "l1",
+  twoFactor: { enabled: false, required: false },
+};
+const fixed: GrantTarget = { studentId: "s1", studentName: "Davi Nogueira", modalityRowId: "m1", modalityName: "Jiu-Jitsu", unitName: "Tijuca" };
 const current: BenefitRow = {
   id: "b0",
-  student: { id: "s1", name: "Ana Souza" },
-  unit: { id: "u1", name: "Centro" },
+  student: { id: "s1", name: "Davi Nogueira" },
+  unit: { id: "u1", name: "Tijuca" },
   modality: { id: "mod1", name: "Jiu-Jitsu" },
+  plan: { id: "p1", name: "Kids 2x" },
+  modalityRowId: "m1",
   type: "PERCENT",
-  value: 20,
-  reason: "Antigo",
-  decidedBy: "Mestre",
+  value: 50,
+  reason: "FAMILY",
+  reasonText: null,
   grantedBy: "Gestora",
-  validUntil: null,
+  validUntil: "2099-12-31",
   status: "ACTIVE",
-  high: false,
-  monthlyValueCents: 12000,
+  monthlyValueCents: 7500,
+  planValueCents: 15000,
+  nextChargeMonth: "2026-11",
 };
 const previewOf = (over: Record<string, unknown> = {}) => ({
-  plan: { id: "p1", name: "Plano Mensal", valueCents: 15000 },
+  plan: { id: "p1", name: "Kids 2x", valueCents: 15000 },
   current: null,
-  newMonthlyValueCents: 10500,
-  effectiveFrom: "2026-12",
-  replaces: false,
-  high: false,
+  newMonthlyValueCents: 4500,
+  effectiveFrom: "2026-11",
   ...over,
 });
 
@@ -44,6 +54,7 @@ function setup(preview: Record<string, unknown> = previewOf(), post?: () => Resp
   onDone.mockClear();
   onClose.mockClear();
   server.use(
+    http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
     http.post("/api/v1/benefits/preview", () => HttpResponse.json(preview)),
     http.post("/api/v1/benefits", async ({ request }) => {
       granted.push(await request.json());
@@ -52,129 +63,225 @@ function setup(preview: Record<string, unknown> = previewOf(), post?: () => Resp
   );
   return render(
     <ThemeProvider>
-      <GrantBenefitDialog {...props} onClose={onClose} onDone={onDone} />
+      <SessionProvider>
+        <ToastProvider>
+          <GrantBenefitDialog {...props} onClose={onClose} onDone={onDone} />
+        </ToastProvider>
+      </SessionProvider>
     </ThemeProvider>,
   );
 }
 
-const fill = async (user: ReturnType<typeof userEvent.setup>, percent = "30") => {
-  await user.type(screen.getByLabelText("Percentual (1 a 100)"), percent);
-  await user.type(screen.getByLabelText("Motivo"), "Bolsa social");
-  await user.type(screen.getByLabelText("Decidido por"), "Mestre Silva");
+const fill = async (user: ReturnType<typeof userEvent.setup>, percent = "70") => {
+  await user.type(await screen.findByLabelText("Percentual"), percent);
+  await pickReason(user, screen, "OTHER", "Atleta da equipe");
 };
+const grant = () => screen.getByRole("button", { name: "Conceder benefício" });
 
-describe("janela Conceder benefício (RF-BEN-02, CA13, CA14)", () => {
-  it("da ficha: mostra plano, benefício, nova mensalidade e o mês; confirma sem substituição", async () => {
+describe("janela Conceder benefício (RF-BEN-02)", () => {
+  it("campos e resumo, sem Decidido por, sem Desconto de professor, sem dicas de regra nem aviso de benefício alto; grava sem replaceExisting", async () => {
     const user = userEvent.setup();
     setup();
-    expect(screen.getByText("Ana Souza · Jiu-Jitsu")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Conceder" })).toBeDisabled();
+    const dialog = screen.getByRole("dialog", { name: "Conceder benefício em Jiu-Jitsu" });
+    expect(within(dialog).getByText("Davi Nogueira")).toBeInTheDocument();
+    expect(within(dialog).getByText("Tijuca")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Kids 2x · R$ 150,00")).toBeInTheDocument();
+    expect(within(dialog).getByRole("radio", { name: /Bolsa/ })).toBeChecked();
+    expect(within(dialog).queryByText("Percentual de 1 a 100%")).toBeNull();
+    expect(within(dialog).queryByText("Nunca deixa abaixo de zero")).toBeNull();
+    expect(within(dialog).getByText("%")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Lançado por/)).toBeNull();
+    expect(within(dialog).queryByRole("combobox", { name: /Decidido por/ })).toBeNull();
+    expect(within(dialog).queryByLabelText(/Desconto de professor/)).toBeNull();
+    expect(within(dialog).getByRole("option", { name: "Professor da Academia" })).toBeInTheDocument();
+    expect(grant()).toBeDisabled();
     await fill(user);
-    expect(await screen.findByText("Nova mensalidade: R$ 105,00")).toBeInTheDocument();
-    expect(screen.getByText("Plano: Plano Mensal (R$ 150,00)")).toBeInTheDocument();
-    expect(screen.getByText("Benefício: bolsa de 30%")).toBeInTheDocument();
-    expect(screen.getByText("Vale a partir de 12/2026")).toBeInTheDocument();
-    expect(screen.queryByText(/será encerrado/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Conceder" }));
+    expect(await screen.findByText("Plano: Kids 2x · R$ 150,00")).toBeInTheDocument();
+    expect(screen.getByText("Benefício: bolsa de 70%")).toBeInTheDocument();
+    expect(screen.getByText("Nova mensalidade: R$ 45,00")).toBeInTheDocument();
+    expect(screen.getByText("Vale a partir de nov/2026; a cobrança de out/2026 já gerada não muda.")).toBeInTheDocument();
+    expect(screen.queryByText(/Acima de 50%/)).toBeNull();
+    await user.click(grant());
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(granted).toEqual([{ studentId: "s1", modalityRowId: "m1", type: "PERCENT", value: 30, reason: "Bolsa social", decidedBy: "Mestre Silva", validUntil: null, replaceExisting: false }]);
+    expect(granted).toEqual([{ studentId: "s1", modalityRowId: "m1", type: "PERCENT", value: 70, reason: "OTHER", reasonText: "Atleta da equipe", validUntil: null }]);
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("com benefício ativo avisa que será encerrado e confirma com replaceExisting; desconto em reais vai em centavos", async () => {
+  it("desconto em reais mostra o valor; 100% mostra a nota de mensalidade zero", async () => {
     const user = userEvent.setup();
-    setup(previewOf({ current, replaces: true, newMonthlyValueCents: 10000 }));
-    await user.selectOptions(screen.getByLabelText("Tipo"), "AMOUNT");
-    await user.type(screen.getByLabelText("Valor do desconto"), "5000");
-    await user.type(screen.getByLabelText("Motivo"), "Troca");
-    await user.type(screen.getByLabelText("Decidido por"), "Direção");
-    expect(await screen.findByText(/será encerrado e substituído/)).toBeInTheDocument();
-    expect(screen.getByText(/\(20%\)/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Conceder" }));
-    await waitFor(() => expect(granted).toHaveLength(1));
-    expect(granted[0]).toMatchObject({ type: "AMOUNT", value: 5000, replaceExisting: true });
+    setup();
+    await fill(user, "30");
+    await screen.findByText("Benefício: bolsa de 30%");
+    await user.click(screen.getByRole("radio", { name: /Desconto em reais/i }));
+    await user.type(screen.getByLabelText("Valor"), "3000");
+    expect(await screen.findByText("Benefício: desconto de R$ 30,00")).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: /Bolsa/ }));
+    server.use(http.post("/api/v1/benefits/preview", () => HttpResponse.json(previewOf({ newMonthlyValueCents: 0 }))));
+    await user.clear(screen.getByLabelText("Percentual"));
+    await user.type(screen.getByLabelText("Percentual"), "100");
+    expect(await screen.findByText("Esta modalidade não vai gerar mensalidade. O aluno segue Ativo.")).toBeInTheDocument();
   });
 
-  it("mensalidade zero informa que não gera mensalidade e que o aluno segue Ativo", async () => {
+  it("#654 CA10: percentual não passa de 100; desconto mostra R$ 0,00 vazio e acusa valor acima do plano", async () => {
     const user = userEvent.setup();
-    setup(previewOf({ newMonthlyValueCents: 0, high: true }));
-    await fill(user, "100");
-    expect(await screen.findByText("Esta modalidade não vai gerar mensalidade. O aluno segue Ativo.")).toBeInTheDocument();
-    expect(screen.getByText("Benefício alto")).toBeInTheDocument();
+    setup();
+    await screen.findByText("Kids 2x · R$ 150,00");
+    await user.type(screen.getByLabelText("Percentual"), "999");
+    expect(screen.getByLabelText("Percentual")).toHaveValue("99");
+    await user.click(screen.getByRole("radio", { name: /Desconto em reais/i }));
+    const valor = screen.getByLabelText("Valor");
+    expect(valor).toHaveValue("");
+    expect(valor).toHaveAttribute("placeholder", "R$ 0,00");
+    await user.paste("150,01");
+    await user.tab();
+    expect(await screen.findByText(/R\$ 150,00/)).toBeInTheDocument();
+    await user.clear(valor);
+    await user.type(valor, "15000");
+    expect(valor).toHaveValue("R$ 150,00");
+    expect(await screen.findByText("Benefício: desconto de R$ 150,00")).toBeInTheDocument();
+  });
+
+  it.each([["Bolsa"], ["Desconto em Reais"]])("#654 CA10: Integral em %s desabilita o valor, resume bolsa de 100% e mensalidade zero e envia PERCENT/100", async (tipo) => {
+    const user = userEvent.setup();
+    setup(previewOf({ newMonthlyValueCents: 0 }));
+    await screen.findByText("Kids 2x · R$ 150,00");
+    await user.click(screen.getByRole("radio", { name: new RegExp(tipo) }));
+    await user.click(screen.getByRole("checkbox", { name: "Integral" }));
+    expect(screen.getByLabelText(tipo === "Bolsa" ? "Percentual" : "Valor")).toBeDisabled();
+    await pickReason(user, screen, "ATHLETE_SCHOLARSHIP");
+    expect(await screen.findByText("Benefício: bolsa de 100%")).toBeInTheDocument();
+    expect(screen.getByText("Nova mensalidade: R$ 0,00")).toBeInTheDocument();
+    await user.click(grant());
+    await waitFor(() => expect(granted).toHaveLength(1));
+    expect(granted[0]).toMatchObject({ type: "PERCENT", value: 100 });
+  });
+
+  it("#654 CA9: com benefício na modalidade mostra o aviso e Editar o benefício atual; Conceder fica desabilitado; Editar troca pela janela de editar", async () => {
+    const user = userEvent.setup();
+    setup(previewOf({ current }));
+    expect(await screen.findByText("Este aluno já tem um benefício em Jiu-Jitsu.")).toBeInTheDocument();
+    expect(grant()).toBeDisabled();
+    expect(screen.queryByRole("dialog", { name: "Substituir benefício?" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Editar o Benefício Atual" }));
+    const edit = await screen.findByRole("dialog", { name: "Editar Benefício" });
+    expect(screen.queryByRole("dialog", { name: /Conceder benefício/ })).toBeNull();
+    expect(within(edit).getByLabelText("Percentual")).toHaveValue("50");
+    expect(within(edit).getByRole("combobox", { name: /Motivo/ })).toHaveValue("FAMILY");
+    expect(granted).toEqual([]);
+  });
+
+  it("409 mostra que o aluno já tem benefício e não fecha", async () => {
+    const user = userEvent.setup();
+    setup(previewOf(), () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 }));
+    await fill(user);
+    await screen.findByText("Nova mensalidade: R$ 45,00");
+    await user.click(grant());
+    expect(await screen.findByText("Este aluno já tem um benefício nesta modalidade. Nada foi salvo.")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("mostra o erro do servidor no campo e não fecha", async () => {
     const user = userEvent.setup();
-    setup(previewOf(), () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "reason", message: "de 2 a 200 caracteres" }] }, { status: 400 }));
+    setup(previewOf(), () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "reason", message: "motivo inválido" }] }, { status: 400 }));
     await fill(user);
-    await screen.findByText("Nova mensalidade: R$ 105,00");
-    await user.click(screen.getByRole("button", { name: "Conceder" }));
-    expect(await screen.findByText("de 2 a 200 caracteres")).toBeInTheDocument();
+    await screen.findByText("Nova mensalidade: R$ 45,00");
+    await user.click(grant());
+    expect(await screen.findByText("motivo inválido")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("falha no resumo pede nova tentativa", async () => {
+  it("sem valor ou motivo o botão fica desabilitado; falha no resumo pede nova tentativa", async () => {
     const user = userEvent.setup();
     setup();
+    expect(grant()).toBeDisabled();
+    await screen.findByText("Kids 2x · R$ 150,00");
     server.use(http.post("/api/v1/benefits/preview", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
-    await fill(user);
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Conceder" })).toBeDisabled();
+    await pickReason(user, screen, "OTHER", "Atleta");
+    await user.type(screen.getByLabelText("Percentual"), "70");
+    expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
+    expect(grant()).toBeDisabled();
   });
 
-  it("de /beneficios: busca o aluno, escolhe a modalidade e mostra o resumo; aluno sem modalidade ativa é vazio", async () => {
+  it("#654 CA11: de /beneficios, cascata aluno → unidade → modalidade → plano; uma unidade só já vem escolhida", async () => {
     const user = userEvent.setup();
     server.use(
-      http.get("/api/v1/students", () => HttpResponse.json({ items: [{ id: "s1", name: "Ana Souza" }, { id: "s2", name: "Beto Lima" }], page: 1, size: 25, total: 2 })),
-      http.get("/api/v1/students/s1/enrollment", () => HttpResponse.json(enrollmentOf([modalityRow(), modalityRow({ id: "m2", canEdit: false })]))),
+      http.get("/api/v1/students", () => HttpResponse.json({ items: [{ id: "s1", name: "Davi Nogueira" }, { id: "s2", name: "Beto Lima" }, { id: "s3", name: "Caio Reis" }], page: 1, size: 25, total: 3 })),
+      http.get("/api/v1/students/s1/enrollment", () =>
+        HttpResponse.json(
+          enrollmentOf([
+            modalityRow(),
+            modalityRow({ id: "m3", modality: { id: "mod3", name: "Judô" }, plan: { id: "p3", name: "Plano Judô" } }),
+            modalityRow({ id: "m4", unit: { id: "u2", name: "Norte" }, modality: { id: "mod4", name: "Boxe" } }),
+            modalityRow({ id: "m2", canEdit: false }),
+          ]),
+        ),
+      ),
       http.get("/api/v1/students/s2/enrollment", () => HttpResponse.json(enrollmentOf([modalityRow({ status: "ENDED" })]))),
+      http.get("/api/v1/students/s3/enrollment", () => HttpResponse.json(enrollmentOf([modalityRow({ id: "m5", unit: { id: "u2", name: "Norte" } })]))),
     );
     setup(previewOf(), undefined, {});
-    await user.type(screen.getByLabelText("Buscar aluno por nome"), "an");
-    await user.selectOptions(await screen.findByLabelText("Aluno"), "s2");
-    expect(await screen.findByText("Sem modalidade ativa")).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Aluno"), "s1");
-    const select = await screen.findByLabelText("Modalidade");
-    expect(screen.getAllByRole("option", { name: "Jiu-Jitsu · Centro" })).toHaveLength(1);
-    await user.selectOptions(select, "m1");
+    expect(screen.getByLabelText("Unidade")).toBeDisabled();
+    expect(screen.getByLabelText("Modalidade")).toBeDisabled();
+    await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "da");
+    await user.click(await screen.findByRole("button", { name: /Beto Lima/ }));
+    expect(await screen.findByText(/Este aluno não tem modalidade ativa/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Trocar o aluno Beto Lima" }));
+    await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "da");
+    await user.click(await screen.findByRole("button", { name: /Davi Nogueira/ }));
+    const unit = screen.getByLabelText("Unidade");
+    await waitFor(() => expect(unit).toBeEnabled());
+    expect(within(unit).getAllByRole("option").map((o) => o.textContent).slice(1)).toEqual(["Centro", "Norte"]);
+    expect(screen.getByLabelText("Modalidade")).toBeDisabled();
+    await user.selectOptions(unit, "u1");
+    const modality = screen.getByLabelText("Modalidade");
+    expect(modality).toBeEnabled();
+    expect(within(modality).getAllByRole("option").map((o) => o.textContent).slice(1)).toEqual(["Jiu-Jitsu", "Judô"]);
+    await user.selectOptions(modality, "m1");
+    expect(await screen.findByText("Kids 2x · R$ 150,00")).toBeInTheDocument();
+    expect(screen.getByText("Plano")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Desconto de professor/)).toBeNull();
     await fill(user);
-    expect(await screen.findByText("Nova mensalidade: R$ 105,00")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Conceder" }));
+    expect(await screen.findByText("Nova mensalidade: R$ 45,00")).toBeInTheDocument();
+    await user.click(grant());
     await waitFor(() => expect(granted[0]).toMatchObject({ studentId: "s1", modalityRowId: "m1" }));
+  });
+
+  it("#654 CA11 (D5): aluno com uma unidade e uma modalidade já vem com elas escolhidas", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("/api/v1/students", () => HttpResponse.json({ items: [{ id: "s3", name: "Caio Reis" }], page: 1, size: 25, total: 1 })),
+      http.get("/api/v1/students/s3/enrollment", () => HttpResponse.json(enrollmentOf([modalityRow({ id: "m5", unit: { id: "u2", name: "Norte" } })]))),
+    );
+    setup(previewOf(), undefined, {});
+    await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "ca");
+    await user.click(await screen.findByRole("button", { name: /Caio Reis/ }));
+    await waitFor(() => expect(screen.getByLabelText("Unidade")).toHaveValue("u2"));
+    expect(screen.getByLabelText("Modalidade")).toHaveValue("m5");
+    expect(await screen.findByText("Kids 2x · R$ 150,00")).toBeInTheDocument();
   });
 
   it("sem permissão na busca de alunos mostra o estado de sem permissão", async () => {
     const user = userEvent.setup();
     server.use(http.get("/api/v1/students", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
     setup(previewOf(), undefined, {});
-    await user.type(screen.getByLabelText("Buscar aluno por nome"), "an");
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "da");
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it.each([
     ["claro", false],
     ["escuro", true],
-  ])("a 360 px não tem violações no axe no tema %s", async (_n, dark) => {
+  ])("a 360 px não tem violações no axe no tema %s (formulário e aviso de benefício atual)", async (_n, dark) => {
     const user = userEvent.setup();
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
-    setup(previewOf({ current, replaces: true }));
+    const view = setup();
     await fill(user);
-    await screen.findByText(/será encerrado e substituído/);
+    await screen.findByText("Nova mensalidade: R$ 45,00");
     expect(await axeViolations(document.body)).toEqual([]);
-  });
-});
-
-describe("desconto de professor (RN-PRO-08)", () => {
-  it("o campo opcional lista professores ativos e envia o teacherId escolhido", async () => {
-    const user = userEvent.setup();
-    server.use(http.get("/api/v1/teachers", () => HttpResponse.json({ items: [{ id: "t1", name: "Mestre João" }], page: 1, size: 100, total: 1 })));
-    setup();
-    await user.selectOptions(await screen.findByLabelText("Desconto de professor (opcional)"), "t1");
-    await fill(user);
-    await screen.findByText("Nova mensalidade: R$ 105,00");
-    await user.click(screen.getByRole("button", { name: "Conceder" }));
-    await waitFor(() => expect(granted).toHaveLength(1));
-    expect(granted[0]).toMatchObject({ teacherId: "t1" });
+    view.unmount();
+    setup(previewOf({ current }));
+    await screen.findByText("Este aluno já tem um benefício em Jiu-Jitsu.");
+    expect(await axeViolations(document.body)).toEqual([]);
   });
 });

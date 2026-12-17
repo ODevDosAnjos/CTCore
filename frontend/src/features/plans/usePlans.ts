@@ -1,32 +1,7 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { useMemo } from "react";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 import type { Page, Query } from "@/components/query/QueryPage";
-
-// Espelha PlanSummary do OpenAPI (docs/openapi.yaml).
-export interface PlanSummary {
-  plans: { active: number; inactive: number; studentsUsing: number; minValueCents: number | null; maxValueCents: number | null };
-  benefits: { active: number; high: number };
-}
-type Result = { key: string; summary?: PlanSummary; status?: "forbidden" | "error" };
-
-// RF-PLA-01: resumo da unidade escolhida (unitId nulo = todas do alcance); pede de novo ao trocar de unidade ou ao tentar de novo.
-export function usePlanSummary(unitId: string | null) {
-  const [tick, setTick] = useState(0);
-  const key = `${unitId ?? ""}:${tick}`;
-  const [done, setDone] = useState<Result>();
-  useEffect(() => {
-    let alive = true;
-    api<PlanSummary>(`/plans/summary${unitId ? `?unitId=${encodeURIComponent(unitId)}` : ""}`).then(
-      (summary) => alive && setDone({ key, summary }),
-      (e) => alive && setDone({ key, status: e instanceof ApiError && e.status === 403 ? "forbidden" : "error" }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [key, unitId]);
-  const current = done?.key === key ? done : undefined;
-  return { summary: current?.summary, status: !current ? "loading" : (current.status ?? "ready"), retry: () => setTick((n) => n + 1) } as const;
-}
 
 interface Choice {
   id: string;
@@ -38,46 +13,66 @@ export interface PlanRow {
   id: string;
   unit: Choice;
   modality: Choice;
+  ageRange: Choice | null;
+  // Gerado pelo servidor (RN-PLA-07).
   name: string;
   valueCents: number;
-  weeklyFrequency: 2 | 3 | null;
+  weeklyFrequency: 1 | 2 | 3 | null;
   validOtherUnits: boolean;
   studentsUsing: number;
   status: "ACTIVE" | "INACTIVE";
 }
 
 // Query da tela (RNF-27) -> GET /plans; erro sobe com o status (403 vira "sem permissão").
-export async function fetchPlans(q: Query): Promise<Page<PlanRow>> {
+export async function fetchPlans(q: Query, unitId?: string): Promise<Page<PlanRow>> {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho) });
   if (q.q) p.set("q", q.q);
+  if (unitId) p.set("unitId", unitId);
   for (const [k, v] of Object.entries(q.filtros)) p.set(k, v);
   const data = await api<{ items: PlanRow[]; total: number }>(`/plans?${p}`);
   return { rows: data.items, total: data.total };
 }
 
-// Opções dos filtros (modalidades ativas e unidades do alcance). Falha deixa a opção vazia; a lista segue.
+// Modalidades ativas para a pílula de filtro da tela de planos; falha deixa a lista vazia.
+const NO_CHOICES: Choice[] = [];
+export function usePlanModalities() {
+  const m = useApiQuery<(Choice & { active: boolean })[]>("/modalities").data;
+  return useMemo(() => m?.filter((x) => x.active) ?? NO_CHOICES, [m]);
+}
+
+// Opções das pílulas de filtro (modalidades ativas e unidades do alcance). Falha deixa as opções vazias.
+const NO_UNITS: Choice[] = [];
 export function usePlanFilterOptions() {
-  const [options, setOptions] = useState<{ modalities: Choice[]; units: Choice[] }>({ modalities: [], units: [] });
-  useEffect(() => {
-    let alive = true;
-    Promise.all([api<(Choice & { active: boolean })[]>("/modalities"), api<{ units: Choice[] }>("/units/reachable")]).then(
-      ([m, u]) => alive && setOptions({ modalities: m.filter((x) => x.active), units: u.units }),
-      () => undefined,
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return options;
+  const modalities = usePlanModalities();
+  const units = useApiQuery<{ units: Choice[] }>("/units/reachable").data?.units ?? NO_UNITS;
+  return useMemo(() => ({ modalities, units }), [modalities, units]);
+}
+
+// Espelha PlanDetail do OpenAPI (RN-PLA-06): o plano com a última alteração, quem desativou e o histórico de valor (mais novo primeiro).
+export interface PlanDetail extends PlanRow {
+  lastChange: { at: string; by: string | null } | null;
+  deactivation: { at: string; by: string | null } | null;
+  valueHistory: { startsOn: string; valueCents: number; changedBy: string | null }[];
+}
+export const fetchPlanDetail = (id: string) => api<PlanDetail>(`/plans/${id}`);
+
+// Detalhe do plano; só carrega com id. 403 vira "sem permissão".
+export function usePlanDetail(id: string | undefined) {
+  const q = useApiQuery<PlanDetail>(id ? `/plans/${id}` : null);
+  return {
+    status: q.status === "notFound" ? "error" : q.status,
+    detail: q.data,
+    retry: q.reload,
+  } as const;
 }
 
 // Espelham PlanInput, PlanOptions e PlanValueImpact do OpenAPI (RF-PLA-03).
 export interface PlanInput {
   unitId?: string;
   modalityId?: string;
-  name: string;
+  ageRangeId: string | null;
   valueCents: number;
-  weeklyFrequency: 2 | 3 | null;
+  weeklyFrequency: 1 | 2 | 3 | null;
   validOtherUnits: boolean;
   unpaidCharges?: "KEEP" | "ADJUST";
   paidFutureDifference?: boolean;
@@ -85,6 +80,7 @@ export interface PlanInput {
 export interface PlanOptions {
   crossUnitTraining: "plan" | "allowed" | "denied";
   units: { id: string; name: string; modalities: Choice[] }[];
+  ageRanges: Choice[];
 }
 export interface PlanValueImpact {
   studentsAffected: number;
@@ -101,52 +97,16 @@ export const fetchValueImpact = (id: string, valueCents: number) => api<PlanValu
 
 // Opções da janela; só carregam com a janela aberta. 403 vira "sem permissão".
 export function usePlanOptions(enabled: boolean) {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<{ tick: number; options?: PlanOptions; forbidden?: boolean }>();
-  useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    api<PlanOptions>("/plans/options").then(
-      (options) => alive && setDone({ tick, options }),
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [enabled, tick]);
-  const current = done?.tick === tick ? done : undefined;
+  const q = useApiQuery<PlanOptions>(enabled ? "/plans/options" : null);
   return {
-    status: !current ? "loading" : current.options ? "ready" : current.forbidden ? "forbidden" : "error",
-    options: current?.options,
-    retry: () => setTick((n) => n + 1),
+    status: q.status === "idle" ? "loading" : q.status === "notFound" ? "error" : q.status,
+    options: q.data,
+    retry: q.reload,
   } as const;
 }
 
 // Impacto de mudar o valor; refeito a cada valor válido diferente do atual (RN-PLA-04).
 export function usePlanImpact(planId: string | undefined, cents: number | null) {
-  const [done, setDone] = useState<{ key: string; impact?: PlanValueImpact }>();
-  const key = `${planId}:${cents}`;
-  useEffect(() => {
-    if (!planId || cents === null) return;
-    let alive = true;
-    fetchValueImpact(planId, cents).then(
-      (impact) => alive && setDone({ key, impact }),
-      () => alive && setDone({ key }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [planId, cents, key]);
-  const current = planId && cents !== null && done?.key === key ? done : undefined;
-  return { status: !planId || cents === null ? "idle" : !current ? "loading" : current.impact ? "ready" : "error", impact: current?.impact } as const;
+  const q = useApiQuery<PlanValueImpact>(planId && cents !== null ? `/plans/${planId}/value-impact?valueCents=${cents}` : null);
+  return { status: q.status === "idle" ? "idle" : q.status === "ready" ? "ready" : q.status === "loading" ? "loading" : "error", impact: q.data } as const;
 }
-
-// Reais digitados ("150", "150,5", "1.234,56") -> centavos, sem ponto flutuante; fora de R$ 0,01 a R$ 999.999,99 (ou ilegível) é nulo.
-export function reaisToCents(raw: string): number | null {
-  const m = /^(\d{1,3}(?:\.\d{3})+|\d{1,6})(?:,(\d{1,2}))?$/.exec(raw.trim());
-  if (!m) return null;
-  const cents = Number(m[1].replace(/\./g, "")) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
-  return cents >= 1 && cents <= 99_999_999 ? cents : null;
-}
-
-export const centsToReais = (cents: number) => `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, "0")}`;

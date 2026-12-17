@@ -83,11 +83,11 @@ describe("textos x OpenAPI (RF-COM-03, CA19)", () => {
     expect((await list()).status).toBe(403);
   });
 
-  it("GET /announcements/templates traz os cinco tipos e usa o texto próprio quando há", async () => {
+  it("GET /announcements/templates traz os sete tipos (issue 658) e usa o texto próprio quando há", async () => {
     await login("ana@exemplo.com");
     const before = await (await fetch("/api/v1/announcements/templates")).json();
     expect(Object.keys(before).sort()).toEqual(required("AnnouncementTemplates"));
-    expect(Object.keys(before.templates).sort()).toEqual(["CANCELED_CLASS", "GENERAL", "NO_CLASS_DAY", "SCHEDULE_CHANGE", "TEACHER_CHANGE"]);
+    expect(Object.keys(before.templates).sort()).toEqual(["CANCELED_CLASS", "EXTRA_CLASS", "GENERAL", "NO_CLASS_DAY", "OTHER", "SCHEDULE_CHANGE", "TEACHER_CHANGE"]);
     expect(before.templates.CANCELED_CLASS.body).toContain("{turma}");
     await put("ANNOUNCEMENT_GENERAL", { subject: "Meu aviso", body: "Texto de {unidade}" });
     const after = await (await fetch("/api/v1/announcements/templates")).json();

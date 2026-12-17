@@ -1,24 +1,35 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { LOGO_SIZE } from "./logoFile";
 
 const PREVIEW = 256;
 const clamp = (n: number) => Math.min(100, Math.max(0, n));
 
-// Corte quadrado da logo (RF-ORG-01, D6): feito no navegador, saída 512 x 512 em PNG; o servidor só confere o resultado.
+/** Saída do corte; a proporção do recorte segue a dela. */
+export type CropOutput = { width: number; height: number; type: string };
+const LOGO_OUTPUT: CropOutput = { width: LOGO_SIZE, height: LOGO_SIZE, type: "image/png" };
+
+// Corte da logo (RF-ORG-01, D6): feito no navegador, saída 512 x 512 em PNG por padrão; o servidor só confere o resultado.
+// Com `output` (ex.: foto da unidade 1200 x 900 em JPEG, issue 627), o recorte fica na proporção pedida.
 export function LogoCropDialog({
   file,
   onCancel,
   onConfirm,
   labels,
+  positionControls = true,
+  output = LOGO_OUTPUT,
 }: {
   file: File;
   onCancel: () => void;
   onConfirm: (logo: Blob) => Promise<void>;
   /** Textos próprios quando o corte serve a outra imagem (ex.: foto do professor); o padrão é o da logo. */
   labels?: { title: string; hint: string; preview: string; error: string };
+  /** Sem os controles de posição, o ajuste é só por ampliação e arrastando a imagem (matrícula, D6 do item 659). */
+  positionControls?: boolean;
+  output?: CropOutput;
 }) {
   const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -36,38 +47,51 @@ export function LogoCropDialog({
     img.onload = () => setImage(img);
     img.onerror = () => setFailed(true);
     img.src = url;
-    return () => URL.revokeObjectURL(url);
+    // Com o efeito repetido (StrictMode), a imagem anterior não pode marcar erro depois que a URL dela foi revogada.
+    return () => {
+      img.onload = null;
+      img.onerror = null;
+      URL.revokeObjectURL(url);
+    };
   }, [file]);
 
-  // Quadrado de origem: lado = menor dimensão / ampliação; a posição (0 a 100) anda dentro do que sobra.
-  function draw(target: HTMLCanvasElement, size: number) {
+  const ratio = output.width / output.height;
+  const previewHeight = Math.round(PREVIEW / ratio);
+  // Retângulo de origem na proporção da saída: o maior que cabe, dividido pela ampliação; a posição (0 a 100) anda dentro do que sobra.
+  function source(img: HTMLImageElement) {
+    const fitsWidth = img.width / img.height <= ratio;
+    const w = (fitsWidth ? img.width : img.height * ratio) / zoom;
+    return { w, h: w / ratio };
+  }
+
+  function draw(target: HTMLCanvasElement, width: number, height: number) {
     const ctx = target.getContext("2d");
     if (!ctx || !image) return;
-    const side = Math.min(image.width, image.height) / zoom;
-    target.width = size;
-    target.height = size;
-    ctx.drawImage(image, ((image.width - side) * px) / 100, ((image.height - side) * py) / 100, side, side, 0, 0, size, size);
+    const { w, h } = source(image);
+    target.width = width;
+    target.height = height;
+    ctx.drawImage(image, ((image.width - w) * px) / 100, ((image.height - h) * py) / 100, w, h, 0, 0, width, height);
   }
 
   useEffect(() => {
-    if (canvas.current) draw(canvas.current, PREVIEW);
+    if (canvas.current) draw(canvas.current, PREVIEW, previewHeight);
   });
 
   function move(e: PointerEvent<HTMLCanvasElement>) {
     if (!drag.current || !image) return;
-    const side = Math.min(image.width, image.height) / zoom;
+    const { w, h } = source(image);
     const dx = e.clientX - drag.current.x;
     const dy = e.clientY - drag.current.y;
     drag.current = { x: e.clientX, y: e.clientY };
-    // Arrastar a imagem para a direita leva o quadrado para a esquerda.
-    setPx((p) => clamp(p - (dx / PREVIEW) * 100 * (side / Math.max(image.width - side, 1))));
-    setPy((p) => clamp(p - (dy / PREVIEW) * 100 * (side / Math.max(image.height - side, 1))));
+    // Arrastar a imagem para a direita leva o recorte para a esquerda.
+    setPx((p) => clamp(p - (dx / PREVIEW) * 100 * (w / Math.max(image.width - w, 1))));
+    setPy((p) => clamp(p - (dy / previewHeight) * 100 * (h / Math.max(image.height - h, 1))));
   }
 
   async function confirm() {
     const out = document.createElement("canvas");
-    draw(out, LOGO_SIZE);
-    const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, "image/png"));
+    draw(out, output.width, output.height);
+    const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, output.type, 0.9));
     setBusy(true);
     try {
       if (!blob) throw new Error("crop");
@@ -91,17 +115,15 @@ export function LogoCropDialog({
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">{labels?.hint ?? t("organization.crop.hint")}</p>
         {failed && (
-          <p role="alert" className="text-destructive">
-            {image ? (labels?.error ?? t("organization.logoError")) : t("organization.crop.loadError")}
-          </p>
+          <Banner tone="danger">{image ? (labels?.error ?? t("organization.logoError")) : t("organization.crop.loadError")}</Banner>
         )}
         <canvas
           ref={canvas}
           role="img"
           aria-label={labels?.preview ?? t("organization.crop.preview")}
           width={PREVIEW}
-          height={PREVIEW}
-          className="mx-auto size-64 max-w-full touch-none rounded-md border"
+          height={previewHeight}
+          className={`mx-auto max-w-full touch-none rounded-md border ${ratio === 1 ? "size-64" : "h-48 w-64"}`}
           onPointerDown={(e) => {
             drag.current = { x: e.clientX, y: e.clientY };
             e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -111,10 +133,10 @@ export function LogoCropDialog({
           onPointerCancel={() => (drag.current = null)}
         />
         {slider(t("organization.crop.zoom"), zoom, setZoom, 1, 4, 0.05)}
-        {slider(t("organization.crop.horizontal"), px, setPx, 0, 100, 1)}
-        {slider(t("organization.crop.vertical"), py, setPy, 0, 100, 1)}
+        {positionControls && slider(t("organization.crop.horizontal"), px, setPx, 0, 100, 1)}
+        {positionControls && slider(t("organization.crop.vertical"), py, setPy, 0, 100, 1)}
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onCancel}>
+          <Button variant="secondary" onClick={onCancel}>
             {t("common.cancel")}
           </Button>
           <Button disabled={!image || busy} onClick={confirm}>

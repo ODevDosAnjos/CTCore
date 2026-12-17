@@ -71,8 +71,8 @@ class PortalInfoIT extends PortalTermBase {
     }
 
     private void benefit(Tenant t, UUID student, UUID row, String type, long value, String validUntil, String status) {
-        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, valid_until, status, ended_at) "
-                + "values (?, ?, ?, ?, ?, ?, ?, 'Motivo de teste', 'Decisão', ?, ?::date, ?, case when ? = 'ENDED' then now() end)",
+        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, valid_until, status, ended_at) "
+                + "values (?, ?, ?, ?, ?, ?, ?, 'Motivo de teste', ?, ?::date, ?, case when ? = 'ENDED' then now() end)",
                 UUID.randomUUID(), t.orgId(), row, student, t.unitId(), type, value, author(), validUntil, status, status);
     }
 
@@ -87,7 +87,7 @@ class PortalInfoIT extends PortalTermBase {
         UUID acc = account("aluno@portal.example");
         UUID s = student(t, "Aluno Um", "1990-01-01", acc);
         adminJdbc().update("update student set cpf = '52998224725', phone = '11987654321', email = 'aluno@portal.example', emergency_name = 'Mãe', emergency_relationship = 'Mãe', emergency_phone = '11911112222' where id = ?", s);
-        adminJdbc().update("update unit set phone = '1133334444', whatsapp = null, email = 'unidade@portal.example' where id = ?", t.unitId());
+        adminJdbc().update("update unit set phone = '1133334444', email = 'unidade@portal.example' where id = ?", t.unitId());
 
         var jiu = enroll(t, s, "ACTIVE", 0);
         var judo = enroll(t, s, "ACTIVE", 1);
@@ -129,7 +129,7 @@ class PortalInfoIT extends PortalTermBase {
         JsonNode jt = null;
         for (JsonNode tr : i.get("trainings")) if (tr.get("modality").get("id").asText().equals(jm.toString())) jt = tr;
         assertThat(jt.get("unit").get("phone").asText()).isEqualTo("1133334444");
-        assertThat(jt.get("unit").get("whatsapp").isNull()).isTrue();
+        assertThat(jt.get("unit").has("whatsapp")).isFalse();
         assertThat(jt.get("mainClass").get("teacherName").asText()).isEqualTo("Prof. X");
         assertThat(jt.get("mainClass").get("schedule")).hasSize(2);
         assertThat(jt.get("mainClass").get("schedule").get(0).get("weekday").asInt()).isEqualTo(1);
@@ -143,7 +143,7 @@ class PortalInfoIT extends PortalTermBase {
         assertThat(plan.get("benefitCents").asLong()).isEqualTo(2000);
         assertThat(plan.get("monthlyCents").asLong()).isEqualTo(18000);
         assertThat(plan.get("benefit").get("type").asText()).isEqualTo("PERCENT");
-        assertThat(plan.get("dueDay").asInt()).isEqualTo(5);
+        assertThat(plan.get("dueDay").asInt()).isEqualTo(10); // RN-COB-01: o dia da unidade (padrão)
         assertThat(plan.get("nextPlan").get("valueCents").asLong()).isEqualTo(25000);
         adminJdbc().update("update plan set value_cents = 22000 where id = ?", jiu.plan());
         assertThat(info(t, acc, Role.STUDENT, "").get("plans").toString()).contains("\"monthlyCents\":19800");
@@ -154,6 +154,12 @@ class PortalInfoIT extends PortalTermBase {
         assertThat(g.get("history")).hasSize(3);
         assertThat(g.get("history").get(0).get("degree").asInt()).isEqualTo(2);
         assertThat(g.get("history").get(2).get("origin").asBoolean()).isTrue();
+        // RN-GRA-12 (issue 108): o registro corrigido sai da faixa e do histórico.
+        adminJdbc().update("update student_graduation set corrected = true where degree = 2");
+        JsonNode after = null;
+        for (JsonNode x : info(t, acc, Role.STUDENT, "").get("graduation")) if (x.get("modality").get("id").asText().equals(jm.toString())) after = x;
+        assertThat(after.get("belt").get("degree").asInt()).isEqualTo(1);
+        assertThat(after.get("history")).hasSize(2);
         for (JsonNode x : i.get("graduation")) if (!x.get("modality").get("id").asText().equals(jm.toString())) {
             assertThat(x.get("belt").isNull()).isTrue();
             assertThat(x.get("history")).isEmpty();

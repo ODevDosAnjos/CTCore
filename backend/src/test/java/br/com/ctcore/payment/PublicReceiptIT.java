@@ -54,7 +54,7 @@ class PublicReceiptIT extends OrganizationBase {
         var response = open(code);
         assertThat(response.getStatus()).isEqualTo(200);
         JsonNode b = json.readTree(response.getContentAsString());
-        assertThat(b.fieldNames()).toIterable().containsExactlyInAnyOrder("unit", "number", "reference", "amountCents", "paidAt", "payerInitials");
+        assertThat(b.fieldNames()).toIterable().containsExactlyInAnyOrder("unit", "number", "suffix", "reference", "amountCents", "paidAt", "payerInitials", "note", "canceled", "canceledAt");
         assertThat(b.get("unit").asText()).isEqualTo("Unit");
         assertThat(b.get("number").asInt()).isEqualTo(7);
         assertThat(b.get("reference").asText()).isEqualTo(modality + " · nov/2026");
@@ -99,6 +99,6 @@ class PublicReceiptIT extends OrganizationBase {
             assertThat(open(bad).getStatus()).as(bad).isEqualTo(404);
         }
         assertThat(adminJdbc().queryForList("select unnest(proargnames) from pg_proc where proname = 'public_receipt' and pronamespace = current_schema()::regnamespace", String.class))
-                .containsExactly("p_code", "unit_name", "number", "reference", "amount_cents", "paid_at", "payer_initials");
+                .containsExactly("p_code", "unit_name", "number", "suffix", "reference", "amount_cents", "paid_at", "payer_initials", "note", "canceled_at");
     }
 }

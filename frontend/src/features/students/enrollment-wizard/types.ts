@@ -1,3 +1,4 @@
+import type { ReasonValue } from "@/features/reasons/reasons";
 import type { Enrollment, EnrollmentStatus } from "../types";
 
 // Espelha EnrollmentConclusionRequest, EnrollmentPreview, EnrollmentConcluded e OriginProofStored do OpenAPI (RF-MAT-01, #67). Valores em centavos.
@@ -5,7 +6,7 @@ export interface BenefitInput {
   type: "PERCENT" | "AMOUNT";
   value: number;
   reason: string;
-  decidedBy: string;
+  reasonText?: string;
   validUntil?: string | null;
 }
 export interface OriginInput {
@@ -20,7 +21,6 @@ export interface ConclusionModality {
   primaryClassId: string;
   otherClassIds: string[];
   planId: string;
-  dueDay?: number | null;
   benefit?: BenefitInput | null;
   origin?: OriginInput | null;
 }
@@ -28,7 +28,7 @@ export interface ConclusionUnit {
   unitId: string;
   feeExempt?: boolean;
   feeExemptReason?: string | null;
-  secondDueOn?: string | null;
+  feeExemptReasonText?: string | null;
 }
 export interface ConclusionRequest {
   modalities: ConclusionModality[];
@@ -52,9 +52,9 @@ export interface PreviewUnit {
   feeCents: number;
   feeExempt: boolean;
   feeExemptReason: string | null;
+  feeExemptReasonText: string | null;
   firstChargeCents: number;
   secondDueOn: string;
-  suggestedSecondDueOn: string;
 }
 export interface OpenDebt {
   count: number;
@@ -83,14 +83,14 @@ export interface EnrollmentConcluded {
   charges: EnrollmentCharge[];
 }
 
-// Rascunho do assistente: fica no componente (nada em armazenamento do navegador).
+// Rascunho do assistente: fica no componente e é guardado no servidor a partir do cadastro do aluno (RN-MAT-24, `useEnrollmentDraft`); nada em
+// armazenamento do navegador.
 export interface BenefitDraft {
   on: boolean;
   type: "PERCENT" | "AMOUNT";
   percent: string;
   amount: number | null;
-  reason: string;
-  decidedBy: string;
+  reason: ReasonValue;
   validUntil: string;
 }
 export interface OriginDraft {
@@ -113,16 +113,27 @@ export interface ModalityDraft {
   origin: OriginDraft;
 }
 export interface UnitDraft {
-  dueDay: string;
   feeExempt: boolean;
-  feeExemptReason: string;
-  secondDueOn: string;
+  feeExemptReason: ReasonValue;
 }
+export type DraftStep = "STUDENT" | "MODALITIES" | "SUMMARY";
 export interface WizardStudent {
   id: string;
   name: string;
   photoUrl: string | null;
   enrollmentStatus: EnrollmentStatus;
+  /** Etapa do rascunho guardado (RN-MAT-24); nulo sem rascunho. */
+  draftStep?: DraftStep | null;
+}
+// Espelha EnrollmentDraft do OpenAPI: `data` é opaco para o servidor.
+export interface SavedDraft {
+  modalities: ModalityDraft[];
+  units: Drafts;
+}
+export interface EnrollmentDraft {
+  step: DraftStep;
+  data: Partial<SavedDraft>;
+  updatedAt: string;
 }
 export type Drafts = Record<string, UnitDraft>;
 
@@ -135,3 +146,39 @@ export interface ClassWarnings {
   activeStudents: number;
   overCapacity: boolean;
 }
+
+// Rascunho da etapa 1 (fica no Wizard para não se perder ao voltar). CPF e celular são só dígitos.
+export interface GuardianDraft {
+  key: string;
+  name: string;
+  cpf: string;
+  email: string;
+  phone: string;
+  financial: boolean;
+}
+export interface StudentDraft {
+  cpf: string;
+  unitId: string;
+  name: string;
+  birthDate: string;
+  email: string;
+  phone: string;
+  postalCode: string;
+  street: string;
+  number: string;
+  district: string;
+  city: string;
+  state: string;
+  referral: string;
+  emergencyName: string;
+  emergencyRelationship: string;
+  emergencyPhone: string;
+  guardians: GuardianDraft[];
+  photo: Blob | null;
+}
+let guardianSeq = 0;
+export const newGuardian = (financial: boolean): GuardianDraft => ({ key: `g${++guardianSeq}`, name: "", cpf: "", email: "", phone: "", financial });
+export const emptyStudentDraft = (): StudentDraft => ({
+  cpf: "", unitId: "", name: "", birthDate: "", email: "", phone: "", postalCode: "", street: "", number: "", district: "", city: "", state: "",
+  referral: "", emergencyName: "", emergencyRelationship: "", emergencyPhone: "", guardians: [newGuardian(true)], photo: null,
+});

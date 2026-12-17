@@ -19,7 +19,7 @@ Saber quem fez o quê, quando e onde, e cumprir a LGPD: a organização é a con
 - **RN-AUD-01.** A auditoria é uma tabela só de inclusão no PostgreSQL. Nada é editado nem apagado, nem pela equipe da plataforma.
 - **RN-AUD-02.** Entram na auditoria: toda criação, alteração e exclusão de dado de negócio; todo pagamento, estorno, cancelamento, renegociação; mudanças de vínculo e de permissão; exportações e importações; aceites; acessos e ações do suporte da plataforma; mudanças de situação da assinatura; ações vindas do portal e dos formulários públicos, com origem portal (a dispensa de avisos, o aceite, o pedido e a troca de e-mail pelo portal). As ações de LGPD do portal ("Baixar meus dados", "Excluir minha conta") são ligadas na Sprint 13.
 - **RN-AUD-03.** Senha, tokens e dados de cartão nunca entram na auditoria.
-- **RN-AUD-04.** Guardada por 5 anos enquanto a organização for cliente. Depois do cancelamento, segue o prazo de exclusão dos dados.
+- **RN-AUD-04.** Guardada por 5 anos enquanto a organização for cliente. Depois do cancelamento, segue o prazo de exclusão dos dados. Uma rotina diária apaga, por organização, o registro com 5 anos ou mais; é o único caminho de apagar auditoria e cada rodada que apaga grava um registro `audit.retention_purged`, sem os dados apagados.
 - **RN-AUD-05.** O Coordenador vê a auditoria da organização inteira; o Administrador, só a das suas unidades; o Professor não vê.
 
 ### LGPD
@@ -31,20 +31,20 @@ Saber quem fez o quê, quando e onde, e cumprir a LGPD: a organização é a con
 - **RN-LGP-05.** Exclusão a pedido: o pedido feito no portal vira uma solicitação para cada organização ligada à conta, que anonimiza os dados em até 15 dias. Só é possível anonimizar aluno inativo ou ex-aluno sem débito. O financeiro fica guardado sem identificação. O login é apagado quando não sobra nenhum vínculo.
 - **RN-LGP-06.** Anonimizar substitui nome, CPF, e-mail, telefone, endereço, nascimento (mantém só o ano), foto e contatos por valores sem identificação, de forma irreversível, com confirmação digitada.
 - **RN-LGP-07.** Aula experimental não convertida é anonimizada no prazo da organização (padrão 6 meses).
-- **RN-LGP-08.** Arquivo de importação é apagado em até 30 dias.
+- **RN-LGP-08.** Arquivo de importação é apagado em até 30 dias. Uma rotina diária apaga do armazenamento e do registro o arquivo com 30 dias ou mais; o que falhar é tentado de novo no dia seguinte.
 - **RN-LGP-09.** Depois do cancelamento da assinatura, a exportação fica disponível por 30 dias; depois os dados da organização são apagados. Encerramento da plataforma: aviso de 60 dias com exportação durante todo o período.
 - **RN-LGP-10.** O acesso de suporte da plataforma segue `17` e consta no contrato de tratamento de dados.
 - **RN-LGP-11.** Logs técnicos sem dado sensível, guardados por 30 dias.
-- **RN-LGP-12.** Existe um procedimento escrito para incidente de segurança, com quem avisa as organizações e em quanto tempo (documento operacional, fora do código).
+- **RN-LGP-12.** Existe um procedimento escrito para incidente de segurança, com quem avisa as organizações e em quanto tempo (documento operacional, fora do código: `docs/operacao/incidente-de-seguranca.md`). O Dono da plataforma avisa o Coordenador de cada organização afetada em até 24 horas depois de confirmar o incidente que envolve dado pessoal.
 
 Os prazos desta seção são decisões de produto e precisam da confirmação de um advogado antes de entrar nos Termos.
 
 ## Requisitos
 
-- **RF-AUD-01.** Configurações › Auditoria: lista com quando, quem (nome e perfil), o que aconteceu e onde. Filtros por período, pessoa, unidade e área (Alunos, Financeiro, Agenda, Comunicação, Configurações, Acesso).
+- **RF-AUD-01.** Configurações › Dados e segurança › Auditoria: lista com quando, quem (nome e perfil), o que aconteceu e onde. Filtros por período, pessoa, unidade e área (Alunos, Financeiro, Agenda, Comunicação, Configurações, Acesso).
 - **RF-AUD-02.** O painel do registro mostra o valor antes e depois de cada campo, o motivo e o atalho para o item.
 - **RF-AUD-03.** Exportar a auditoria filtrada em CSV (vai para a própria auditoria).
-- **RF-LGP-01.** Botão "Baixar meus dados" no portal e "Baixar dados do aluno" na ficha (RN-LGP-04).
+- **RF-LGP-01.** Botão "Baixar meus dados" em Minha conta › Privacidade, para qualquer conta, e "Baixar dados do aluno" na ficha (RN-LGP-04). Para quem não é aluno nem responsável, o arquivo traz a conta (nome, e-mail, telefone, foto), os vínculos, os consentimentos e os acessos registrados; para aluno e responsável, o que a RN-LGP-04 lista. (Alterado em 19/11/2026: antes só no portal.)
 - **RF-LGP-02.** "Excluir minha conta" no portal, explicando o que acontece em cada organização (RN-LGP-05).
 - **RF-LGP-03.** Pedidos de exclusão aparecem no "Precisa de atenção" com o prazo de 15 dias.
 - **RF-LGP-04.** "Anonimizar aluno" na ficha, com confirmação digitada.

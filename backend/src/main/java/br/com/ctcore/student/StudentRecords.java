@@ -7,6 +7,7 @@ import br.com.ctcore.api.page.PageResponse;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.organization.LastChange;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -41,9 +42,14 @@ public class StudentRecords {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record RecordView(UUID id, String name, String photoUrl, LocalDate birthDate, int age, boolean minor, Students.UnitRef registeredUnit,
             Students.RangeRef ageRange, List<StudentSeal> seals, Contact contact, String cpf, Address address, Emergency emergency,
-            List<Guardian> guardians) {}
+            List<Guardian> guardians, LastChange lastChange, OffsetDateTime anonymizedAt, String portalAccess) {}
 
-    public record HistoryEntry(String action, OffsetDateTime at, String actor, String actorProfile, String reason) {}
+    public record HistoryEntry(String action, OffsetDateTime at, String actor, String actorProfile, String reason, String reasonText) {}
+
+    /** Ações de auditoria que alteram o cadastro do aluno (as de e-mail, aviso e rascunho não contam). */
+    static final List<String> LAST_CHANGE_ACTIONS = List.of("student.created", "student.updated", "student.photo_updated", "student.photo_removed",
+            "student.modality_added", "student.modality_ended", "student.class_changed", "student.plan_changed", "student.modality_transferred",
+            "student.guardian_linked", "student.guardian_unlinked", "student.guardian_financial_changed", "student.enrolled", "student.anonymized");
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -76,7 +82,9 @@ public class StudentRecords {
             // Administrador fora do alcance: o mesmo 404 de aluno inexistente (RN-ALU-07).
             var detail = students.detail(who, id);
             var row = students.row(who.organizationId(), id).orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            return assemble(row, detail, teacher, contacts);
+            // RF-ORG-08: só a gestão vê a última alteração (o Professor não vê o histórico).
+            LastChange last = teacher ? null : LastChange.find(jdbc, who.organizationId(), "student", id, LAST_CHANGE_ACTIONS);
+            return assemble(row, detail, teacher, contacts, last, teacher ? null : portalAccess(who.organizationId(), detail));
         });
     }
 
@@ -87,13 +95,7 @@ public class StudentRecords {
         if (!teacher && who.role() != Role.ADMINISTRATOR) throw new AccessDeniedException("Permission denied");
         var effective = permissions.effective(who);
         if (effective.get(teacher ? Permission.STUDENT_VIEW : Permission.STUDENT_MANAGE) == Access.NONE) throw new AccessDeniedException("Permission denied");
-        return transactions.execute(() -> {
-            if (!teacher) return students.birthdays(who, true, null);
-            // O contato do Professor vale pela chave na unidade da turma do aluno (R16).
-            return students.birthdays(who, true, id -> teacherReach(who, id)).stream()
-                    .map(b -> contactsIn(who, teacherUnits(who, b.id())) ? b
-                            : new Students.Birthday(b.id(), b.name(), b.photoUrl(), b.age(), b.ageRange(), b.registeredUnit(), null, null, false)).toList();
-        });
+        return transactions.execute(() -> students.birthdays(who, teacher ? id -> teacherReach(who, id) : null));
     }
 
     /** R16: o aluno está em turma ativa do Professor (titular ou auxiliar) com a modalidade ativa ligada a ela (principal ou outro horário). */
@@ -117,15 +119,26 @@ public class StudentRecords {
     }
 
     /** R4: o corte de campos do Professor; {@code contacts} liga telefone, e-mail e emergência (ver contatos). */
-    static RecordView assemble(Students.Row row, Students.Detail d, boolean teacher, boolean contacts) {
+    static RecordView assemble(Students.Row row, Students.Detail d, boolean teacher, boolean contacts, LastChange lastChange, String portalAccess) {
         List<Guardian> guardians = d.guardians().stream().map(g -> new Guardian(g.guardianId(), g.name(), contacts ? g.email() : null,
                 contacts ? g.phone() : null, teacher ? null : g.financial(), teacher ? null : g.access(), contacts ? g.emailProblem() : null)).toList();
         return new RecordView(row.id(), row.name(), row.photoUrl(), teacher ? null : row.birthDate(), row.age(), row.minor(), row.registeredUnit(),
                 row.ageRange(), teacher ? null : row.seals(), contacts ? new Contact(d.phone(), d.email(), d.emailProblem()) : null,
                 teacher ? null : d.cpf(),
                 teacher ? null : new Address(d.postalCode(), d.street(), d.number(), d.complement(), d.district(), d.city(), d.state()),
-                contacts ? new Emergency(d.emergencyName(), d.emergencyRelationship(), d.emergencyPhone()) : null, guardians);
+                contacts ? new Emergency(d.emergencyName(), d.emergencyRelationship(), d.emergencyPhone()) : null, guardians, lastChange, d.anonymizedAt(), portalAccess);
     }
+
+    /** RN-ACE-26: situação do acesso próprio do aluno adulto (vínculo STUDENT achado pelo e-mail dele); nulo sem conta. */
+    private String portalAccess(UUID org, Students.Detail d) {
+        if (d.minor() || d.email() == null) return null;
+        return jdbc.sql("select l.status from account a join account_link l on l.account_id = a.id and l.organization_id = :org and l.role = 'STUDENT' "
+                + "where lower(a.email) = lower(:e) and l.status in ('PENDING', 'ACTIVE')").param("org", org).param("e", d.email())
+                .query(String.class).optional().orElse(null);
+    }
+
+    /** Eventos internos (rascunho da matrícula): ficam na auditoria e não aparecem no histórico da ficha. */
+    static final List<String> INTERNAL_ACTIONS = List.of("student.enrollment_draft_saved", "student.enrollment_draft_discarded");
 
     /** R5: ações auditadas do aluno, da mais recente para a mais antiga, sem os valores antes e depois. */
     public PageResponse<HistoryEntry> history(AccountPrincipal who, UUID id, PageRequest page) {
@@ -133,13 +146,13 @@ public class StudentRecords {
         return transactions.execute(() -> {
             students.detail(who, id);
             String from = " from audit_log a left join account c on c.id = a.actor_id where a.organization_id = :org "
-                    + "and a.entity_type = 'student' and a.entity_id = :id";
-            long total = jdbc.sql("select count(*)" + from).param("org", who.organizationId()).param("id", id.toString()).query(Long.class).single();
-            var items = jdbc.sql("select a.action, a.occurred_at, coalesce(nullif(btrim(c.name), ''), c.email), a.actor_profile, a.reason" + from
+                    + "and a.entity_type = 'student' and a.entity_id = :id and a.action not in (:internal)";
+            long total = jdbc.sql("select count(*)" + from).param("org", who.organizationId()).param("id", id.toString()).param("internal", INTERNAL_ACTIONS).query(Long.class).single();
+            var items = jdbc.sql("select a.action, a.occurred_at, coalesce(nullif(btrim(c.name), ''), c.email), a.actor_profile, a.reason_code, a.reason" + from
                     + " order by a.occurred_at desc, a.id desc limit :limit offset :offset")
-                    .param("org", who.organizationId()).param("id", id.toString()).param("limit", page.size()).param("offset", page.offset())
+                    .param("org", who.organizationId()).param("id", id.toString()).param("internal", INTERNAL_ACTIONS).param("limit", page.size()).param("offset", page.offset())
                     .query((rs, n) -> new HistoryEntry(rs.getString(1), rs.getObject(2, OffsetDateTime.class), rs.getString(3), rs.getString(4),
-                            rs.getString(5))).list();
+                            rs.getString(5), rs.getString(6))).list();
             return PageResponse.of(items, page, total);
         });
     }

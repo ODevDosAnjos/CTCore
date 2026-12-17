@@ -71,17 +71,17 @@ class ReceiptFiles {
 
     private Row row(String code) {
         return jdbc.sql("select organization_id, logo, unit_name, cnpj, address, timezone, number, code, amount_cents, fee_passed_cents, method, paid_at, "
-                + "student_name, payer_name, payer_cpf, reference from receipt_pdf_data(:code)").param("code", code)
+                + "student_name, payer_name, payer_cpf, reference, suffix, note, canceled_at from receipt_pdf_data(:code)").param("code", code)
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), new ReceiptPdf.Data(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
                         rs.getInt(7), rs.getString(8), rs.getLong(9), rs.getLong(10), rs.getString(11), rs.getObject(12, OffsetDateTime.class), rs.getString(13),
-                        rs.getString(14), rs.getString(15), rs.getString(16))))
+                        rs.getString(14), rs.getString(15), rs.getString(16), rs.getString(17), rs.getString(18), rs.getObject(19, OffsetDateTime.class))))
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 
     private ResponseEntity<byte[]> pdf(Row row, boolean fullCpf) throws IOException {
         byte[] pdf = ReceiptPdf.render(row.data(), logo(row.organization(), row.data().logo()), fullCpf);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore().cachePrivate())
-                .header("X-Content-Type-Options", "nosniff").header("Content-Disposition", "inline; filename=\"recibo-" + row.data().number() + ".pdf\"").body(pdf);
+                .header("X-Content-Type-Options", "nosniff").header("Content-Disposition", "inline; filename=\"recibo-" + row.data().fullNumber() + ".pdf\"").body(pdf);
     }
 
     /** A logo é lida no contexto da organização do recibo, fechado no fim (nada vaza para a próxima requisição). Sem logo ou com falha, o PDF sai sem ela. */

@@ -36,18 +36,18 @@ class ReminderCustomTextIT extends ReminderBase {
     }
 
     @Test
-    @DisplayName("CA7: o texto próprio sai com nome, descrição, valor, data e unidade; {link_pagamento} sai vazio; o nome com <b> sai escapado")
+    @DisplayName("CA7: o texto próprio sai com nome, descrição, valor, data e unidade; {link_pagamento} sai com o link da cobrança no portal (issue 98, CA8); o nome com <b> sai escapado")
     void customText() {
         var t = tenant();
         custom(t, "REMINDER_BEFORE", "Olá, {nome}", "Olá, {nome}: {descricao} de {valor} vence em {vencimento} ({unidade}). {link_pagamento}");
         UUID s = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Maria <b>Souza");
         adminJdbc().update("update student set email = 'rem-custom-a@example.com' where id = ?", s);
-        charge(t, s, "2026-10-08", "OPEN");
+        UUID c = charge(t, s, "2026-10-08", "OPEN");
         assertThat(job().runOnce()).isEqualTo(1);
         var m = sent("rem-custom-a@example.com");
         assertThat(m.subject()).isEqualTo("Olá, Maria <b>Souza");
         assertThat(m.content()).contains("Olá, Maria &lt;b&gt;Souza: ", "150,00", "vence em 08/10/2026 (Unit).").doesNotContain("<b>").doesNotContain("{");
-        assertThat(m.content()).doesNotContain("http");
+        assertThat(m.content()).contains("https://app.test/portal/financeiro?cobranca=" + c);
         assertThat(mails("rem-custom-a%")).singleElement().satisfies(r -> assertThat(r).containsEntry("template", "REMINDER_BEFORE").containsEntry("status", "SENT"));
     }
 
@@ -58,10 +58,12 @@ class ReminderCustomTextIT extends ReminderBase {
         var b = tenant();
         custom(a, "REMINDER_BEFORE", "Assunto de A", "Texto de A {nome}");
         UUID s = adult(b, "rem-custom-b@example.com");
-        charge(b, s, "2026-10-08", "OPEN");
+        UUID c = charge(b, s, "2026-10-08", "OPEN");
         assertThat(job().runOnce()).isEqualTo(1);
         var m = sent("rem-custom-b@example.com");
         assertThat(m.subject()).isEqualTo("Lembrete: sua cobrança vence em breve");
         assertThat(m.content()).contains("Lembrete de cobrança: ", ", no valor de ", ", com vencimento em 08/10/2026.").doesNotContain("Texto de A");
+        assertThat(m.content()).contains("Pagar agora", "https://app.test/portal/financeiro?cobranca=" + c).doesNotContain("Abrir o Link").doesNotContainIgnoringCase("taxa")
+                .doesNotContainIgnoringCase("whatsapp");
     }
 }

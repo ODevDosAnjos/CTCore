@@ -105,7 +105,7 @@ public class EmailService {
         String subject = messages.getMessage(template.key + ".subject", null, PT_BR);
         Object[] safe = Arrays.stream(args).map(a -> HtmlUtils.htmlEscape(String.valueOf(a), "UTF-8")).toArray();
         String body = EmailLayout.html(messages.getMessage(template.key + ".body", safe, PT_BR),
-                template.link ? (String) safe[0] : null, messages.getMessage("mail.button", null, PT_BR));
+                template.link ? (String) safe[0] : null, messages.getMessage(template.key + ".button", null, messages.getMessage("mail.button", null, PT_BR), PT_BR));
         return insert(organizationId, skip, to, template, subject, body);
     }
 

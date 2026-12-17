@@ -158,13 +158,13 @@ public class PortalHome {
         return new Notices(unread, items);
     }
 
-    // D5: o registro mais recente de cada modalidade ativa; "Nova" só para registro que não é de origem, dos últimos 14 dias.
+    // D5: o registro mais recente de cada modalidade ativa; "Nova" só para registro com aviso, que não é de origem, dos últimos 14 dias.
     List<Belt> belts(UUID org, UUID student, OffsetDateTime now) {
         return jdbc.sql("select * from (select distinct on (g.modality_id) md.id, md.name, gl.name as level_name, gl.color, gl.secondary_color, g.degree, g.achieved_on, "
-                + "(not g.origin and g.created_at >= cast(:now as timestamptz) - interval '14 days') as is_new "
+                + "(not g.origin and g.notify and g.created_at >= cast(:now as timestamptz) - interval '14 days') as is_new "
                 + "from student_graduation g join graduation_level gl on gl.id = g.level_id join modality md on md.id = g.modality_id "
-                + "where g.organization_id = :org and g.student_id = :sid and exists (select 1 from enrollment_modality em where " + ACTIVE_ROW + " and em.modality_id = g.modality_id) "
-                + "order by g.modality_id, g.achieved_on desc nulls last, g.created_at desc) b order by b.name")
+                + "where g.organization_id = :org and g.student_id = :sid and not g.corrected and exists (select 1 from enrollment_modality em where " + ACTIVE_ROW + " and em.modality_id = g.modality_id) "
+                + "order by g.modality_id, g.achieved_on desc nulls last, g.origin, g.created_at desc) b order by b.name")
                 .param("org", org).param("sid", student).param("now", now)
                 .query((rs, n) -> new Belt(ref(rs.getObject(1, UUID.class), rs.getString(2)), rs.getString(3), rs.getString(4), rs.getString(5), rs.getInt(6),
                         rs.getObject(7, LocalDate.class), rs.getBoolean(8))).list();

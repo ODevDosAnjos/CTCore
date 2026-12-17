@@ -41,7 +41,7 @@ class EmailProblemsIT extends OrganizationBase {
 
     private JsonNode guardian() {
         return json.createObjectNode().put("name", "Resp Um").put("cpf", "52998224725").put("email", "resp@ficticia.example")
-                .put("phone", "11987654321").put("reason", "Ligar");
+                .put("phone", "11987654321").put("reason", "GUARDIAN_ADDED");
     }
 
     @Test
@@ -64,7 +64,7 @@ class EmailProblemsIT extends OrganizationBase {
         JsonNode detail = send(HttpMethod.GET, "/" + id, json.createObjectNode(), who);
         assertThat(detail.get("emailProblem").asBoolean()).isTrue();
         assertThat(detail.get("guardians").get(0).get("emailProblem").asBoolean()).isTrue();
-        send(HttpMethod.POST, "/" + id + "/guardians/" + g + "/unlink", json.createObjectNode().put("reason", "Motivo"), who);
+        send(HttpMethod.POST, "/" + id + "/guardians/" + g + "/unlink", json.createObjectNode().put("reason", "GUARDIAN_REMOVED"), who);
         assertThat(adminJdbc().queryForObject("select count(*) from email_message where template = 'GUARDIAN_UNLINKED'", Long.class)).isZero();
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'student.email_problem_marked'", Long.class, t.orgId()))
                 .isEqualTo(2);
@@ -75,7 +75,7 @@ class EmailProblemsIT extends OrganizationBase {
                 .isEqualTo(2);
         assertThat(send(HttpMethod.GET, "/" + id, json.createObjectNode(), who).get("emailProblem").asBoolean()).isFalse();
         send(HttpMethod.POST, "/" + id + "/guardians", guardian(), who);
-        send(HttpMethod.POST, "/" + id + "/guardians/" + g + "/unlink", json.createObjectNode().put("reason", "Outra vez"), who);
+        send(HttpMethod.POST, "/" + id + "/guardians/" + g + "/unlink", json.createObjectNode().put("reason", "GUARDIAN_REMOVED"), who);
         assertThat(adminJdbc().queryForObject("select count(*) from email_message where template = 'GUARDIAN_UNLINKED'", Long.class)).isEqualTo(1);
     }
 }

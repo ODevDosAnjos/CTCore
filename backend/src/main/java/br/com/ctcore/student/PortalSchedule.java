@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * RF-POR-04, RN-POR-01, RN-POR-02, RN-POR-04, RN-POR-05, RN-POR-06, RN-POR-08, RN-POR-09, RN-AGE-03, RN-AGE-04, RN-AGE-05: aba Agenda do portal. As aulas de uma
- * semana (segunda a domingo) do aluno escolhido, com o alcance do Início, e os dias sem aula que valem para ele. Só leitura; do professor, só o nome; sem presença,
+ * semana (domingo a sábado) do aluno escolhido, com o alcance do Início, e os dias sem aula que valem para ele. Só leitura; do professor, só o nome; sem presença,
  * frequência, progresso, lista de espera nem cobrança.
  */
 @Service
@@ -79,7 +79,7 @@ public class PortalSchedule {
             String zone = jdbc.sql("select u.timezone from student s join unit u on u.organization_id = s.organization_id and u.id = s.registered_unit_id "
                     + "where s.organization_id = :org and s.id = :sid").param("org", org).param("sid", selected).query(String.class).optional().orElse("America/Sao_Paulo");
             LocalDate today = now.atZoneSameInstant(ZoneId.of(zone)).toLocalDate();
-            LocalDate start = (week != null ? week : today).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            LocalDate start = (week != null ? week : today).with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
             LocalDate end = start.plusDays(6);
             if (shell.reduced(who)) return new View(true, links, selected, chosen, start, end, today, zone, List.of(), List.of());
             List<Lesson> lessons = lessons(org, selected, start, end, now).stream().filter(l -> chosen == Scope.ALL || l.kind().equals("MAIN")).toList();

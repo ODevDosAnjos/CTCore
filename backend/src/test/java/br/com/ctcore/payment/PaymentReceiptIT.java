@@ -82,7 +82,7 @@ class PaymentReceiptIT extends OrganizationBase {
         assertThat(r.getHeader("Cache-Control")).contains("no-store", "private");
         assertThat(r.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
         assertThat(text(r)).contains("Unit", "CNPJ: 12.345.678/0001-90", "Rua das Flores, 10, Centro", "Recibo nº 1", "Pago por: Maria Souza · CPF ***.456.789-**",
-                "Aluno: Maria Souza", "Referente a: " + modality + " · nov/2026", "Valor: R$ 150,00", "Meio: Pix na chave", ReceiptPdf.NOT_INVOICE, "ctcore.com.br/recibo/" + code);
+                "Aluno: Maria Souza", "Referente a: " + modality + " · nov/2026", "Valor: R$ 150,00", "Meio: Pix na Chave", ReceiptPdf.NOT_INVOICE, "ctcore.com.br/recibo/" + code);
         try (var doc = Loader.loadPDF(r.getContentAsByteArray())) {
             var names = doc.getPage(0).getResources().getXObjectNames();
             assertThat(names).hasSize(1);

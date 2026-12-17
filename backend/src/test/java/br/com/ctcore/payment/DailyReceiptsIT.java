@@ -1,8 +1,10 @@
 package br.com.ctcore.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -41,6 +43,14 @@ class DailyReceiptsIT extends OrganizationBase {
         BillingFixtures.cleanAll(adminJdbc());
         adminJdbc().update("delete from student");
         adminJdbc().update("delete from account where email like 'day-%@example.com'");
+    }
+
+    /** Unidade criada em 2026-10-15 (São Paulo), antes do relógio fixo de 2026-10-20 (#652). */
+    @Override
+    protected Tenant tenant() {
+        var t = super.tenant();
+        adminJdbc().update("update unit set created_at = timestamptz '2026-10-15T12:00:00Z' where id = ?", t.unitId());
+        return t;
     }
 
     /** 2026-10-20 12:00 em São Paulo. */
@@ -101,6 +111,22 @@ class DailyReceiptsIT extends OrganizationBase {
         assertThat(first.receiptNumber()).isPositive();
         assertThat(first.paidAt().toInstant()).isEqualTo(Instant.parse("2026-10-20T14:00:00Z"));
         assertThat(first.registeredBy().id()).isEqualTo(coord.accountId());
+    }
+
+    @Test
+    @DisplayName("CA15: a taxa repassada soma por meio; meio manual vem com zero")
+    void feePassedByMethod() {
+        var t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR, "Ana Admin");
+        pay(adminJdbc(), t, "Online A", 3000, "PIX_MP", "PORTAL", "2026-10-20T13:00:00Z", null, "CONFIRMED");
+        pay(adminJdbc(), t, "Online B", 2000, "PIX_MP", "PORTAL", "2026-10-20T13:30:00Z", null, "CONFIRMED");
+        pay(adminJdbc(), t, "Balcao", 1000, "CASH", "MANAGEMENT", "2026-10-20T14:00:00Z", admin.accountId(), "CONFIRMED");
+        adminJdbc().update("update payment set fee_passed_cents = 99 where method = 'PIX_MP' and unit_id = ?", t.unitId());
+
+        var d = day(admin, t.unitId(), null);
+
+        assertThat(d.byMethod()).extracting(DailyReceipts.ByMethod::method, DailyReceipts.ByMethod::feePassedCents)
+                .containsExactlyInAnyOrder(tuple("PIX_MP", 198L), tuple("CASH", 0L));
     }
 
     @Test
@@ -180,5 +206,35 @@ class DailyReceiptsIT extends OrganizationBase {
         assertThat(foreign.get("count").asInt()).isZero();
         assertThat(foreign.get("date").asText()).isEqualTo("2026-01-01");
         assertThat(day(admin, other.unitId(), null).date()).isEqualTo(LocalDate.parse("2026-10-20"));
+    }
+
+    @Test
+    @DisplayName("#652 CA11: data futura ou anterior à criação da unidade é 400 no campo date; o primeiro dia responde com today e since no fuso da unidade; unidade de fora não revela a criação")
+    void calendarBounds() throws Exception {
+        var t = tenant();
+        var other = tenant();
+        var admin = account(t, Role.ADMINISTRATOR, "Ana Admin");
+        // 2026-10-16 02:00 UTC ainda é 15/10 (23h) em São Paulo: o since sai no fuso da unidade.
+        adminJdbc().update("update unit set created_at = timestamptz '2026-10-16T02:00:00Z' where id = ?", t.unitId());
+
+        for (String bad : new String[] {"2026-10-21", "2026-10-14"}) {
+            assertThatThrownBy(() -> day(admin, t.unitId(), bad)).as(bad).isInstanceOfSatisfying(ApiValidationException.class,
+                    e -> assertThat(e.fields).extracting(f -> f.field()).containsExactly("date"));
+        }
+        var first = day(admin, t.unitId(), "2026-10-15");
+        assertThat(first.date()).isEqualTo(LocalDate.parse("2026-10-15"));
+        assertThat(first.today()).isEqualTo(LocalDate.parse("2026-10-20"));
+        assertThat(first.since()).isEqualTo(LocalDate.parse("2026-10-15"));
+
+        var foreign = day(admin, other.unitId(), null);
+        assertThat(foreign.since()).isEqualTo(foreign.today()).isEqualTo(LocalDate.parse("2026-10-20"));
+
+        String url = "/api/v1/billing/daily-receipts?unitId=" + t.unitId();
+        var before = call(MockMvcRequestBuilders.get(url + "&date=2026-10-14"), admin).getResponse();
+        assertThat(before.getStatus()).isEqualTo(400);
+        assertThat(before.getContentAsString()).contains("date");
+        JsonNode body = json.readTree(call(MockMvcRequestBuilders.get(url + "&date=2026-10-15"), admin).getResponse().getContentAsString());
+        assertThat(body.get("since").asText()).isEqualTo("2026-10-15");
+        assertThat(body.get("today").asText()).isNotBlank();
     }
 }

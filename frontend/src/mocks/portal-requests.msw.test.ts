@@ -24,16 +24,18 @@ const required = (name: string): string[] => [...openapi.components.schemas[name
 // Gestão prepara o aluno: matrícula em Judô, uma segunda turma e um segundo plano de Judô, Boxe ofertado na unidade. Depois a conta do aluno aceita o termo.
 async function setup() {
   await login("ana@exemplo.com");
-  const klass = await (await send("POST", "/classes", { unitId: CENTRO, name: "Judô Noite", modalityId: JUDO, schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
+  // RN-MAT-23 (#659): o adulto não cabe na Judô Infantil; a turma dele é uma turma de Judô sem faixa etária.
+  const home = await (await send("POST", "/classes", { unitId: CENTRO, capacity: 10, modalityId: JUDO, schedule: [{ weekday: 6, startsAt: "09:00", endsAt: "10:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
+  const klass = await (await send("POST", "/classes", { unitId: CENTRO, capacity: 10, modalityId: JUDO, schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
   const plan = await (await send("POST", "/plans", { unitId: CENTRO, modalityId: JUDO, name: "Judô Livre", valueCents: 20000, weeklyFrequency: null, validOtherUnits: false })).json();
   await send("PUT", `/modalities/${BOXE}/activation`, { active: true });
   await send("PUT", `/units/${CENTRO}/modalities/${BOXE}`, { offered: true });
-  const enrollment = await (await send("POST", `/students/${ADULT}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JUDO, primaryClassId: JUDO_CLASS, planId: JUDO_PLAN, dueDay: 5 }] })).json();
+  const enrollment = await (await send("POST", `/students/${ADULT}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JUDO, primaryClassId: home.id, planId: JUDO_PLAN, dueDay: 5 }] })).json();
   const row = enrollment.modalities[0].id as string;
   await login("varios@exemplo.com", STUDENT_LINK);
   const pending = await (await send("GET", "/portal/term")).json();
   await send("POST", `/portal/students/${ADULT}/term-acceptance`, { version: pending[0].term.version });
-  return { row, klass: klass.id as string, plan: plan.id as string };
+  return { row, home: home.id as string, klass: klass.id as string, plan: plan.id as string };
 }
 
 describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
@@ -66,11 +68,17 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
   });
 
   it("as opções trazem turma, plano e oferta; os quatro pedidos nascem abertos sem mexer na matrícula", async () => {
-    const { row, klass, plan } = await setup();
+    const { row, home, klass, plan } = await setup();
     const options = await (await send("GET", `/portal/students/${ADULT}/request-options`)).json();
     expect(Object.keys(options).sort()).toEqual(required("PortalRequestOptions"));
-    expect(options.modalities[0]).toMatchObject({ modalityRowId: row, classes: [{ id: klass }], plans: [{ id: plan }], closureRequestedAt: null });
+    expect(options.modalities[0]).toMatchObject({ modalityRowId: row, classes: [{ id: JUDO_CLASS }, { id: klass }], plans: [{ id: plan }], closureRequestedAt: null });
     expect(options.offers).toEqual([expect.objectContaining({ unitId: CENTRO, modalityId: BOXE })]);
+    // #500: a turma traz dias, horário e professor; o plano diz se cabe no aluno (contrato)
+    const choice = options.modalities[0].classes[1]; // a turma nova (a [0] é a Judô Infantil)
+    expect(Object.keys(choice).sort()).toEqual(required("PortalRequestClassChoice"));
+    expect(choice).toMatchObject({ schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], teacher: expect.any(String) });
+    expect(Object.keys(options.modalities[0].plans[0]).sort()).toEqual([...required("PortalRequestPlanChoice"), "unavailableReason"].sort());
+    expect(options.modalities[0].plans[0]).toMatchObject({ available: true, unavailableReason: null });
 
     for (const body of [
       { kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: klass },
@@ -84,17 +92,17 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
       expect(view.status).toBe("OPEN");
     }
     const enrollment = await (await send("GET", `/portal/students/${ADULT}/request-options`)).json();
-    expect(enrollment.modalities[0].currentClass.id).toBe(JUDO_CLASS);
+    expect(enrollment.modalities[0].currentClass.id).toBe(home);
     expect(enrollment.modalities[0].currentPlan.id).toBe(JUDO_PLAN);
     expect(await (await send("GET", `/portal/students/${ADULT}/requests`)).json()).toHaveLength(3);
   });
 
   it("dados inválidos dão 400; repetir dá 409 REQUEST_ALREADY_OPEN; aluno de outra conta 404", async () => {
-    const { row, klass } = await setup();
+    const { row, home, klass } = await setup();
     const bad = (body: unknown) => send("POST", `/portal/students/${ADULT}/requests`, body);
     expect((await bad({ kind: "NOPE" })).status).toBe(400);
     expect((await bad({ kind: "CLOSURE", modalityRowId: row, reason: "NOPE" })).status).toBe(400);
-    expect((await bad({ kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: JUDO_CLASS })).status).toBe(400);
+    expect((await bad({ kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: home })).status).toBe(400);
     expect((await bad({ kind: "PLAN_CHANGE", modalityRowId: row, targetPlanId: JUDO_PLAN })).status).toBe(400);
     expect((await bad({ kind: "NEW_MODALITY", targetUnitId: CENTRO, targetModalityId: JUDO })).status).toBe(400);
     expect((await bad({ kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: klass, note: "x".repeat(501) })).status).toBe(400);
@@ -105,6 +113,31 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
     expect(again.status).toBe(409);
     expect((await again.json()).code).toBe("REQUEST_ALREADY_OPEN");
     expect((await send("GET", `/portal/students/00000000-0000-0000-0000-000000000702/requests`)).status).toBe(404);
+  });
+
+  it("RN-MAT-16a: com as três chaves desligadas na unidade, os três pedidos dão 409 PORTAL_REQUEST_DISABLED, units traz contato e chaves e o encerramento passa", async () => {
+    const { row, klass, plan } = await setup();
+    await login("ana@exemplo.com");
+    const unit = await (await send("GET", `/units/${CENTRO}`)).json();
+    const off = { classChange: false, newModality: false, planChange: false };
+    const saved = await fetch(`/api/v1/units/${CENTRO}`, { method: "PUT", headers: { ...json, "If-Match": String(unit.version) }, body: JSON.stringify({ ...unit, settings: { ...unit.settings, portalRequests: off } }) });
+    expect(saved.status).toBe(200);
+    await login("varios@exemplo.com", STUDENT_LINK);
+    const options = await (await send("GET", `/portal/students/${ADULT}/request-options`)).json();
+    expect(Object.keys(options.units[0]).sort()).toEqual(required("PortalRequestUnit"));
+    expect(options.units).toEqual([expect.objectContaining({ unitId: CENTRO, phone: expect.any(String), ...off })]);
+    for (const body of [
+      { kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: klass },
+      { kind: "PLAN_CHANGE", modalityRowId: row, targetPlanId: plan },
+      { kind: "NEW_MODALITY", targetUnitId: CENTRO, targetModalityId: BOXE },
+    ]) {
+      const refused = await send("POST", `/portal/students/${ADULT}/requests`, body);
+      expect(refused.status).toBe(409);
+      expect((await refused.json()).code).toBe("PORTAL_REQUEST_DISABLED");
+    }
+    expect(await (await send("GET", `/portal/students/${ADULT}/requests`)).json()).toEqual([]);
+    expect(openapi.components.schemas.Error.properties.code.enum).toContain("PORTAL_REQUEST_DISABLED");
+    expect((await send("POST", `/portal/students/${ADULT}/requests`, { kind: "CLOSURE", modalityRowId: row, reason: "FINANCIAL" })).status).toBe(201);
   });
 
   it("encerramento aberto marca a modalidade, trava troca de turma e de plano, e a gestão encerra", async () => {
@@ -131,8 +164,17 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
 
     await login("varios@exemplo.com", ADMIN_LINK);
     const open = await (await send("GET", "/portal-requests")).json();
-    expect(Object.keys(open).sort()).toEqual(["items", "page", "size", "total"]);
+    expect(Object.keys(open).sort()).toEqual(["counts", "items", "page", "size", "total"]);
     expect(open.items.map((r: { kind: string }) => r.kind)).toEqual(["CLASS_CHANGE", "PLAN_CHANGE"]);
+    // Contagens dos abertos, sem o filtro de tipo; prazo, turma e plano atuais em cada pedido.
+    expect(open.counts).toEqual({ total: 2, CLASS_CHANGE: 1, NEW_MODALITY: 0, PLAN_CHANGE: 1, CLOSURE: 0 });
+    expect(Object.keys(open.counts).sort()).toEqual(Object.keys(openapi.components.schemas.PortalRequestCounts.properties).sort());
+    expect((await (await send("GET", "/portal-requests?kind=PLAN_CHANGE")).json()).counts.total).toBe(2);
+    expect((await (await send("GET", `/portal-requests?unitId=00000000-0000-0000-0000-000000000022`)).json()).counts.total).toBe(0);
+    const [{ createdAt, expiresAt, currentClass, currentPlan }] = open.items;
+    expect(Date.parse(expiresAt) - Date.parse(createdAt.slice(0, 10))).toBeGreaterThanOrEqual(29 * 86_400_000);
+    expect(expiresAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect([currentClass, currentPlan].every((v) => typeof v === "string")).toBe(true);
     expect((await (await send("GET", "/portal-requests?kind=PLAN_CHANGE")).json()).items).toHaveLength(1);
     expect((await (await send("GET", `/portal-requests?unitId=00000000-0000-0000-0000-000000000022`)).json()).items).toEqual([]);
     expect((await send("GET", "/portal-requests?status=NOPE")).status).toBe(400);
@@ -146,9 +188,9 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
     expect((await repeated.json()).code).toBe("REQUEST_NOT_OPEN");
 
     expect((await send("POST", `/portal-requests/${second.id}/refuse`, {})).status).toBe(400);
-    expect((await send("POST", `/portal-requests/${second.id}/refuse`, { message: "ok" })).status).toBe(400);
+    expect((await send("POST", `/portal-requests/${second.id}/refuse`, { reason: "OTHER", reasonText: "ok" })).status).toBe(400);
     expect((await (await send("GET", `/portal-requests/${second.id}`)).json()).status).toBe("OPEN");
-    expect(await (await send("POST", `/portal-requests/${second.id}/refuse`, { message: "Sem vaga no plano" })).json()).toMatchObject({ status: "REFUSED", response: "Sem vaga no plano" });
+    expect(await (await send("POST", `/portal-requests/${second.id}/refuse`, { reason: "NO_VACANCY" })).json()).toMatchObject({ status: "REFUSED", responseCode: "NO_VACANCY" });
     expect((await (await send("GET", "/portal-requests")).json()).items).toEqual([]);
     expect((await (await send("GET", "/portal-requests?status=ALL")).json()).items).toHaveLength(2);
     expect((await send("GET", "/portal-requests/00000000-0000-0000-0000-0000000009ff")).status).toBe(404);

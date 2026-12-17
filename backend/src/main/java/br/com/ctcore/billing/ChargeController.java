@@ -9,7 +9,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** RF-COB-03, RN-COB-06: a organização vem da sessão; a unidade da modalidade é conferida na permissão. */
+/** RF-COB-03: a organização vem da sessão; a unidade da modalidade é conferida na permissão. */
 @RestController
 class ChargeController {
     private final MonthlyGeneration generation;
@@ -26,8 +25,11 @@ class ChargeController {
 
     private final OneOffCharges oneOff;
     private final OverdueCharges overdue;
+    private final br.com.ctcore.payment.Refunds refunds;
 
-    ChargeController(MonthlyGeneration generation, Charges charges, ChargeActions actions, OneOffCharges oneOff, OverdueCharges overdue) {
+    ChargeController(MonthlyGeneration generation, Charges charges, ChargeActions actions, OneOffCharges oneOff, OverdueCharges overdue,
+            br.com.ctcore.payment.Refunds refunds) {
+        this.refunds = refunds;
         this.overdue = overdue;
         this.oneOff = oneOff;
         this.actions = actions;
@@ -37,10 +39,10 @@ class ChargeController {
 
     /** RF-COB-01: a lista de cobranças; só leitura. */
     @GetMapping("/api/v1/charges")
-    Charges.ChargeList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q, @RequestParam(required = false) UUID unitId,
+    Charges.ChargeList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q, @RequestParam(required = false) java.util.List<UUID> unitId,
             @RequestParam(required = false) String quick, @RequestParam(required = false) String from, @RequestParam(required = false) String to,
-            @RequestParam(required = false) String status, @RequestParam(required = false) String type, @RequestParam(required = false) UUID modalityId,
-            @RequestParam(required = false) UUID classId, @RequestParam(required = false) UUID studentId, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) java.util.List<String> status, @RequestParam(required = false) java.util.List<String> type,
+            @RequestParam(required = false) java.util.List<UUID> modalityId, @RequestParam(required = false) java.util.List<UUID> classId, @RequestParam(required = false) UUID studentId, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String sort) {
         return charges.list(who, new Charges.Filter(q, unitId, quick, from, to, status, type, modalityId, classId, studentId),
                 PageRequest.of(page, size, sort, Charges.SORT_FIELDS));
@@ -48,8 +50,9 @@ class ChargeController {
 
     /** RF-COB-06: cobranças em atraso, com dias de atraso, último lembrete e dias até o bloqueio. Antes de {@code /charges/{id}}. */
     @GetMapping("/api/v1/charges/overdue")
-    OverdueCharges.OverdueList overdue(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q, @RequestParam(required = false) UUID unitId,
-            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size, @RequestParam(required = false) String sort) {
+    OverdueCharges.OverdueList overdue(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
+            @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort) {
         return overdue.list(who, new OverdueCharges.Filter(q, unitId), PageRequest.of(page, size, sort, OverdueCharges.SORT_FIELDS));
     }
 
@@ -65,11 +68,19 @@ class ChargeController {
         return actions.detail(who, id);
     }
 
-    public record CancelInput(String reason) {}
+    public record CancelInput(String reason, String reasonText) {}
 
     @PostMapping("/api/v1/charges/{id}/cancel")
     ChargeActions.Detail cancel(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody CancelInput input, HttpServletRequest request) {
-        return actions.cancel(who, id, input.reason(), request.getRemoteAddr());
+        return actions.cancel(who, id, input.reason(), input.reasonText(), request.getRemoteAddr());
+    }
+
+    /** RF-PAG-08 (issue 104): estorno total ou parcial do pagamento da cobrança paga; devolve o painel. A mesma chave repetida não estorna de novo. */
+    @PostMapping("/api/v1/charges/{id}/refund")
+    ChargeActions.Detail refund(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody br.com.ctcore.payment.Refunds.Input input,
+            HttpServletRequest request) {
+        refunds.refund(who, id, input, request.getRemoteAddr());
+        return actions.detail(who, id);
     }
 
     @PostMapping("/api/v1/charges/renegotiate")
@@ -79,15 +90,8 @@ class ChargeController {
     }
 
     @GetMapping("/api/v1/billing/generation-preview")
-    MonthlyGeneration.Preview preview(@AuthenticationPrincipal AccountPrincipal who, @RequestParam UUID unitId, @RequestParam(required = false) Integer days) {
-        return generation.preview(who, unitId, days);
-    }
-
-    @PostMapping("/api/v1/students/{id}/modalities/{modalityRowId}/charges/advance")
-    @ResponseStatus(HttpStatus.CREATED)
-    List<MonthlyGeneration.Created> advance(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID modalityRowId,
-            @RequestBody MonthlyGeneration.Advance input, HttpServletRequest request) {
-        return generation.advance(who, id, modalityRowId, input, request.getRemoteAddr());
+    MonthlyGeneration.Preview preview(@AuthenticationPrincipal AccountPrincipal who, @RequestParam UUID unitId) {
+        return generation.preview(who, unitId);
     }
 
     /** RN-COB-11: cobrança avulsa; 201 ao criar, 200 na repetição do mesmo requestId. */
@@ -96,12 +100,6 @@ class ChargeController {
             HttpServletRequest request) {
         var result = oneOff.create(who, id, input, request.getRemoteAddr());
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.row());
-    }
-
-    @PatchMapping("/api/v1/students/{id}/modalities/{modalityRowId}/next-charge")
-    MonthlyGeneration.Adjusted changeNextDue(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID modalityRowId,
-            @RequestBody MonthlyGeneration.ChangeDue input, HttpServletRequest request) {
-        return generation.changeNextDue(who, id, modalityRowId, input, request.getRemoteAddr());
     }
 
     @PostMapping("/api/v1/students/{id}/modalities/{modalityRowId}/next-charge/cancel")

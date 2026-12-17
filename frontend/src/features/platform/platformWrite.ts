@@ -1,0 +1,27 @@
+import type { TFunction } from "i18next";
+import { api, ApiError } from "@/lib/api";
+
+/** Erro de uma escrita do painel (RF-PNL-08): o texto da janela e, quando o servidor aponta um campo, o texto de cada campo. */
+export class WriteError extends Error {
+  constructor(
+    message: string,
+    public fields: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+/** Escreve e traduz o erro (`scope`: "notice" ou "note"); 400 com campo vira erro do campo, o resto vira o texto da janela. */
+export async function writePlatform(t: TFunction, scope: "notice" | "note", path: string, method: "POST" | "PUT" | "DELETE", body?: unknown): Promise<{ id?: string } | undefined> {
+  const text = (key: string) => t(`platform.notices.${scope}.errors.${key}`);
+  try {
+    return await api<{ id?: string } | undefined>(path, { method, body });
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw new WriteError(text("generic"));
+    if (e.status === 400 && e.fields.length > 0) {
+      const fields = Object.fromEntries(e.fields.map((f) => [f.field, text(f.field === "title" ? "headline" : f.field)]));
+      throw new WriteError(text("generic"), fields);
+    }
+    throw new WriteError(text({ 403: "forbidden", 404: "notFound", 409: "conflict" }[e.status] ?? "generic"));
+  }
+}

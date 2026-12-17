@@ -27,7 +27,12 @@ public class EmailAccountMailer implements AccountMailer {
 
     @Override
     public void invite(String to, String code) {
-        email.send(to, EmailTemplate.INVITE, baseUrl + "/convite/" + code);
+        email.send(to, EmailTemplate.INVITE, inviteLink(code));
+    }
+
+    @Override
+    public String inviteLink(String code) {
+        return baseUrl + "/convite/" + code;
     }
 
     @Override
@@ -43,6 +48,16 @@ public class EmailAccountMailer implements AccountMailer {
     @Override
     public void emailChange(String to, String code) {
         email.send(to, EmailTemplate.EMAIL_CHANGE, baseUrl + "/confirmar-email/" + code);
+    }
+
+    @Override
+    public void signupEmail(String to, String code) {
+        email.send(to, EmailTemplate.SIGNUP_CONFIRM, baseUrl + "/cadastro/confirmar-email/" + code);
+    }
+
+    @Override
+    public void signupReminder(String to, java.util.UUID signupId, int daysLeft) {
+        email.send(to, EmailTemplate.SIGNUP_REMINDER, baseUrl + "/cadastro/aceite/" + signupId, daysLeft);
     }
 
     @Override

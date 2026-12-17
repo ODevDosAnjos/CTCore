@@ -29,6 +29,7 @@ class ModalityIT extends OrganizationBase {
     @AfterEach
     void cleanModalityTables() {
         adminJdbc().update("delete from modality_request");
+        adminJdbc().update("delete from unit_modality");
         adminJdbc().update("delete from graduation_level");
         adminJdbc().update("delete from organization_modality");
     }
@@ -97,6 +98,114 @@ class ModalityIT extends OrganizationBase {
         assertThat(audits(t, "modality.deactivated")).isEqualTo(1);
         assertThat(send(activate(UUID.randomUUID(), "{\"active\":true}"), coordinator).getStatus()).isEqualTo(404);
         assertThat(send(activate(id("Judô"), "{}"), coordinator).getStatus()).isEqualTo(400);
+    }
+
+    private JsonNode itemOf(JsonNode list, UUID id) {
+        for (JsonNode n : list) if (n.get("id").asText().equals(id.toString())) return n;
+        throw new AssertionError("modalidade fora da lista: " + id);
+    }
+
+    @Test
+    @DisplayName("CA10, D1, D3: a lista traz levelCount e offeredUnits (unidades ativas que oferecem, em ordem de nome); o Administrador só as do alcance dele; outra organização não aparece")
+    void levelCountAndOfferedUnits() throws Exception {
+        var t = tenant();
+        var other = tenant();
+        var coordinator = member(t, Role.COORDINATOR);
+        UUID judo = id("Judô");
+        send(activate(judo, "{\"active\":true}"), coordinator);
+        send(activate(judo, "{\"active\":true}"), member(other, Role.COORDINATOR));
+        UUID second = UUID.randomUUID();
+        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Barra', ?)", second, t.orgId(), "barra-" + second);
+        for (UUID unit : new UUID[] {t.unitId(), second}) {
+            adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true)", t.orgId(), unit, judo);
+        }
+        adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true)", other.orgId(), other.unitId(), judo);
+        int levels = adminJdbc().queryForObject("select count(*) from graduation_level where organization_id = ? and modality_id = ?", Integer.class, t.orgId(), judo);
+
+        var mine = itemOf(body(send(list(), coordinator)), judo);
+        assertThat(mine.get("levelCount").asInt()).isEqualTo(levels);
+        assertThat(json.convertValue(mine.get("offeredUnits"), List.class)).containsExactly("Barra", "Unit");
+        var scoped = itemOf(body(send(list(), member(t, Role.ADMINISTRATOR))), judo);
+        assertThat(json.convertValue(scoped.get("offeredUnits"), List.class)).containsExactly("Unit");
+        var inactive = itemOf(body(send(list(), coordinator)), id("Boxe"));
+        assertThat(inactive.get("offeredUnits")).isEmpty();
+        assertThat(inactive.get("levelCount").asInt()).isZero();
+        assertThat(itemOf(body(send(list(), member(other, Role.COORDINATOR))), judo).get("offeredUnits")).hasSize(1);
+
+        adminJdbc().update("update unit set active = false where id = ?", second);
+        assertThat(json.convertValue(itemOf(body(send(list(), coordinator)), judo).get("offeredUnits"), List.class)).containsExactly("Unit");
+        assertThat(send(list(), member(t, Role.TEACHER)).getStatus()).isEqualTo(403);
+    }
+
+    private UUID student(Tenant t, UUID unit) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, postal_code, street, number, district, city, state) "
+                + "values (?, ?, ?, 'Aluno Sintético', ?, date '1990-01-01', '01001000', 'Rua', '1', 'Centro', 'Cidade', 'SP')", id, t.orgId(), unit, "aluno " + id);
+        return id;
+    }
+
+    private UUID klass(Tenant t, UUID unit, UUID modality, String status) {
+        UUID teacher = UUID.randomUUID(), id = UUID.randomUUID();
+        adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, 'Professor', ?)", teacher, t.orgId(), "professor " + teacher);
+        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, ?)",
+                id, t.orgId(), unit, "T" + id, "t" + id, modality, teacher, status);
+        return id;
+    }
+
+    @Test
+    @DisplayName("#633 CA1, D1: activeClasses e activeStudents no alcance do perfil; matrícula encerrada e turma inativa fora; outra organização fora; inativa 0 e 0")
+    void activeCounts() throws Exception {
+        truncateCascade(adminJdbc(), "enrollment_modality", "enrollment", "student", "plan", "training_class", "teacher");
+        try {
+            var t = tenant();
+            var other = tenant();
+            var coordinator = member(t, Role.COORDINATOR);
+            UUID judo = id("Judô");
+            send(activate(judo, "{\"active\":true}"), coordinator);
+            send(activate(judo, "{\"active\":true}"), member(other, Role.COORDINATOR));
+            UUID barra = UUID.randomUUID();
+            adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Barra', ?)", barra, t.orgId(), "barra-" + barra);
+            UUID inUnit = klass(t, t.unitId(), judo, "ACTIVE"), inBarra = klass(t, barra, judo, "ACTIVE");
+            klass(t, t.unitId(), judo, "INACTIVE");
+            var db = adminJdbc();
+            br.com.ctcore.student.EnrollmentFixtures.enroll(db, t.orgId(), student(t, t.unitId()), t.unitId(), "ACTIVE", judo, inUnit, inBarra, null);
+            br.com.ctcore.student.EnrollmentFixtures.enroll(db, t.orgId(), student(t, t.unitId()), t.unitId(), "ACTIVE", judo, inUnit, null, null);
+            br.com.ctcore.student.EnrollmentFixtures.enroll(db, t.orgId(), student(t, barra), barra, "ACTIVE", judo, inBarra, null, null);
+            br.com.ctcore.student.EnrollmentFixtures.enroll(db, t.orgId(), student(t, t.unitId()), t.unitId(), "ENDED", judo, inUnit, null, null);
+            UUID foreign = klass(other, other.unitId(), judo, "ACTIVE");
+            br.com.ctcore.student.EnrollmentFixtures.enroll(db, other.orgId(), student(other, other.unitId()), other.unitId(), "ACTIVE", judo, foreign, null, null);
+
+            var mine = itemOf(body(send(list(), coordinator)), judo);
+            assertThat(mine.get("activeClasses").asInt()).isEqualTo(2);
+            assertThat(mine.get("activeStudents").asInt()).isEqualTo(3);
+            var scoped = itemOf(body(send(list(), member(t, Role.ADMINISTRATOR))), judo);
+            assertThat(scoped.get("activeClasses").asInt()).isEqualTo(1);
+            assertThat(scoped.get("activeStudents").asInt()).isEqualTo(2);
+            var boxe = itemOf(body(send(list(), coordinator)), id("Boxe"));
+            assertThat(boxe.get("activeClasses").asInt()).isZero();
+            assertThat(boxe.get("activeStudents").asInt()).isZero();
+            var foreignView = itemOf(body(send(list(), member(other, Role.COORDINATOR))), judo);
+            assertThat(foreignView.get("activeClasses").asInt()).isEqualTo(1);
+            assertThat(foreignView.get("activeStudents").asInt()).isEqualTo(1);
+        } finally {
+            truncateCascade(adminJdbc(), "enrollment_modality", "enrollment", "student", "plan", "training_class", "teacher");
+        }
+    }
+
+    @Test
+    @DisplayName("CA11, D2: a recusa de desativar traz, além das contagens, um item class por turma ativa")
+    void inUseListsClasses() throws Exception {
+        var t = tenant();
+        var coordinator = member(t, Role.COORDINATOR);
+        UUID judo = id("Judô");
+        send(activate(judo, "{\"active\":true}"), coordinator);
+        when(usage.activeClasses(judo)).thenReturn(2);
+        when(usage.activeClassNames(judo)).thenReturn(List.of("Judô Adulto (Unit)", "Judô Kids (Barra)"));
+        var refused = body(send(activate(judo, "{\"active\":false}"), coordinator));
+        assertThat(refused.get("code").asText()).isEqualTo("MODALITY_IN_USE");
+        List<String> fields = new java.util.ArrayList<>();
+        refused.get("fields").forEach(f -> fields.add(f.get("field").asText() + "=" + f.get("message").asText()));
+        assertThat(fields).containsExactly("activeClasses=2", "activeStudents=0", "class=Judô Adulto (Unit)", "class=Judô Kids (Barra)");
     }
 
     @Test

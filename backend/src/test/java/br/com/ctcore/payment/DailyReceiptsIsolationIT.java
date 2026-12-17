@@ -33,7 +33,7 @@ class DailyReceiptsIsolationIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA7: a organização B não vê o dia da unidade da A, e o papel de execução da B não lê pagamento da A mesmo sem filtro")
+    @DisplayName("CA7 / #652 CA11: a organização B não vê o dia da unidade da A nem a data de criação dela, e o papel de execução da B não lê pagamento da A mesmo sem filtro")
     void otherOrganizationSeesNothing() throws Exception {
         var a = tenant();
         var b = tenant();
@@ -46,6 +46,8 @@ class DailyReceiptsIsolationIT extends OrganizationBase {
         var foreign = json.readTree(call(MockMvcRequestBuilders.get(url), adminB).getResponse().getContentAsString());
         assertThat(foreign.get("count").asInt()).isZero();
         assertThat(foreign.get("payments")).isEmpty();
+        // #652 CA11: a data de criação da unidade da A não vaza para a B.
+        assertThat(foreign.get("since").asText()).isEqualTo(foreign.get("today").asText());
 
         try (var app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); var sql = app.createStatement()) {
             app.setAutoCommit(false);

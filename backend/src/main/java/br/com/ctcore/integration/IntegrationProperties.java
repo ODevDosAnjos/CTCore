@@ -10,8 +10,12 @@ public class IntegrationProperties implements InitializingBean {
 
     public static class Connection {
         private String mode = "simulated";
+        private String baseUrl;
         public String getMode() { return mode; }
         public void setMode(String mode) { this.mode = mode; }
+        /** Só o adaptador real do CEP lê; o teste aponta a um servidor local. */
+        public String getBaseUrl() { return baseUrl; }
+        public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
     }
 
     private final Connection payment = new Connection();
@@ -21,6 +25,7 @@ public class IntegrationProperties implements InitializingBean {
     private final Connection challenge = new Connection();
     private final Connection map = new Connection();
     private final Connection metrics = new Connection();
+    private final Connection postalCode = new Connection();
 
     public Connection getPayment() { return payment; }
     public Connection getEmail() { return email; }
@@ -29,6 +34,7 @@ public class IntegrationProperties implements InitializingBean {
     public Connection getChallenge() { return challenge; }
     public Connection getMap() { return map; }
     public Connection getMetrics() { return metrics; }
+    public Connection getPostalCode() { return postalCode; }
 
     @Override
     public void afterPropertiesSet() {
@@ -39,15 +45,17 @@ public class IntegrationProperties implements InitializingBean {
         modeOf("challenge", challenge);
         modeOf("map", map);
         modeOf("metrics", metrics);
+        modeOf("postal-code", postalCode);
     }
 
     /** Lança IllegalStateException citando a chave e os valores aceitos. */
     public static IntegrationMode modeOf(String name, Connection c) {
         String v = c.getMode() == null ? "" : c.getMode().trim().toUpperCase(Locale.ROOT);
+        boolean hasReal = name.equals("postal-code");
         for (IntegrationMode m : IntegrationMode.values()) {
-            if (m.name().equals(v)) return m;
+            if (m.name().equals(v) && (m != IntegrationMode.REAL || hasReal)) return m;
         }
         throw new IllegalStateException("Invalid ctcore.integrations." + name + ".mode=" + c.getMode()
-                + "; accepted values: simulated, off (real does not exist yet)");
+                + "; accepted values: simulated, off" + (hasReal ? ", real" : " (real does not exist yet)"));
     }
 }

@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -35,8 +36,10 @@ class ReminderSender {
     private final EmailService email;
     private final Clock clock;
     private final TextModels texts;
+    private final String baseUrl;
 
-    ReminderSender(@Lazy JdbcClient jdbc, EmailService email, Clock clock, TextModels texts) {
+    ReminderSender(@Lazy JdbcClient jdbc, EmailService email, Clock clock, TextModels texts, @Value("${ctcore.app.base-url}") String baseUrl) {
+        this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.texts = texts;
         this.jdbc = jdbc;
         this.email = email;
@@ -79,16 +82,16 @@ class ReminderSender {
         Result result = Result.NO_ADDRESS;
         UUID message = null;
         if (to != null && to.contains("@")) {
-            Object[] args = {describe(row.get("description"), row.get("reference_month")), money(row.get("amount_cents")), date(row.get("due_on")), days};
+            Object[] args = {ChargeNoticeJob.payLink(baseUrl, chargeId), describe(row.get("description"), row.get("reference_month")), money(row.get("amount_cents")), date(row.get("due_on")), days};
             TextModel model = TextModel.reminder(template);
             var own = model == null ? java.util.Optional.<TextModels.Text>empty() : texts.custom(org, model);
             if (own.isPresent()) {
-                // RN-COM-12: texto próprio da organização; {link_pagamento} sai vazio até haver pagamento online (D4)
-                Map<String, String> values = Map.of("nome", String.valueOf(row.get("person")), "valor", (String) args[1], "vencimento", (String) args[2],
-                        "unidade", String.valueOf(row.get("unit_name")), "descricao", (String) args[0], "link_pagamento", "");
+                // RN-COM-12, RN-COB-21: texto próprio da organização; {link_pagamento} é o mesmo link do botão "Pagar agora"
+                Map<String, String> values = Map.of("nome", String.valueOf(row.get("person")), "valor", (String) args[2], "vencimento", (String) args[3],
+                        "unidade", String.valueOf(row.get("unit_name")), "descricao", (String) args[1], "link_pagamento", (String) args[0]);
                 message = email.sendText(org, to.strip(), template, TextModels.fill(own.get().subject(), values), TextModels.fill(own.get().body(), values));
             } else {
-                message = email.send(org, to.strip(), template, days == null ? Arrays.copyOf(args, 3) : args);
+                message = email.send(org, to.strip(), template, days == null ? Arrays.copyOf(args, 4) : args);
             }
             result = "SKIPPED".equals(jdbc.sql("select status from email_message where id = :id").param("id", message).query(String.class).single())
                     ? Result.EMAIL_PROBLEM : Result.SENT;

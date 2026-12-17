@@ -144,6 +144,7 @@ class AgendaLessonEditIT extends AgendaBase {
         assertThat(d.get("substitute").asBoolean()).isTrue();
         assertThat(d.get("head").get("name").asText()).isEqualTo("Ana");
         assertThat(row(l1)).endsWith("true true");
+        assertThat(adminJdbc().queryForObject("select title from lesson where id = ?", String.class, l1)).as("issue 655 CA12: aula de turma não ganha título").isNull();
         assertThat(row(l2)).isEqualTo(TODAY.plusDays(10) + " 19:00:00 20:00:00 false false");
         assertThat(adminJdbc().queryForObject("select head_teacher_id from training_class where id = ?", UUID.class, c)).isEqualTo(ana);
         String after = adminJdbc().queryForObject("select after_data::text from audit_log where action = 'lesson.updated' and entity_id = ?",
@@ -261,10 +262,10 @@ class AgendaLessonEditIT extends AgendaBase {
         var noReason = body("THIS", TODAY.minusDays(5), "19:00", "20:00", beto);
         assertThat(put(recent, noReason, admin).getStatus()).isEqualTo(400);
         assertThat(field(put(recent, body("THIS", TODAY.minusDays(4), "19:00", "20:00", beto), admin))).isEqualTo("date");
-        noReason.put("reason", "Troca registrada");
+        noReason.put("reason", "WRONG_TEACHER_RECORDED");
         assertThat(ok(put(recent, noReason, admin)).get("teacher").get("name").asText()).isEqualTo("Beto");
         var oldBody = body("THIS", TODAY.minusDays(40), "19:00", "20:00", beto);
-        oldBody.put("reason", "x");
+        oldBody.put("reason", "SUBSTITUTE_NOT_RECORDED");
         assertThat(put(old, oldBody, admin).getStatus()).isEqualTo(409);
         adminJdbc().update(NO_AGENDA_EDIT, t.unitId());
         assertThat(put(mine, body("THIS", TODAY.plusDays(3), "18:00", "19:00", ana), me).getStatus()).isEqualTo(403);

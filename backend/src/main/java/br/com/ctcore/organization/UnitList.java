@@ -10,6 +10,7 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
+import br.com.ctcore.permission.PermissionTable;
 import br.com.ctcore.permission.Permissions;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -25,17 +26,20 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
-/** RF-ORG-02: lista de unidades da organização do vínculo ativo e ajuste único do nome curto (RN-ORG-15). Só o Coordenador (FULL). */
+/**
+ * RF-ORG-02: lista de unidades da organização do vínculo ativo (linha UNIT_SETTINGS: todas para o Coordenador, só as suas para o
+ * Administrador) e ajuste único do nome curto (RN-ORG-15), só do Coordenador (linha UNITS).
+ */
 @Service
 public class UnitList {
     public record Administrator(String name) {}
 
     public record UnitSummary(UUID id, String name, String shortName, boolean shortNameAdjusted, String city, int activeStudents,
-            List<Administrator> administrators, boolean active) {}
+            List<Administrator> administrators, boolean active, OffsetDateTime deactivatedAt) {}
 
-    private record Row(UUID id, String name, String shortName, boolean adjusted, String city, boolean active) {}
+    private record Row(UUID id, String name, String shortName, boolean adjusted, String city, boolean active, OffsetDateTime deactivatedAt) {}
 
-    private static final String COLUMNS = "select id, name, short_name, short_name_adjusted, city, active from unit ";
+    private static final String COLUMNS = "select id, name, short_name, short_name_adjusted, city, active, deactivated_at from unit ";
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -55,12 +59,15 @@ public class UnitList {
     }
 
     public List<UnitSummary> list(AccountPrincipal who) {
-        requireFull(who);
+        if (who == null || who.organizationId() == null || PermissionTable.grant(who.role(), Permission.UNIT_SETTINGS).access() == Access.NONE) {
+            throw new AccessDeniedException("Permission denied");
+        }
+        List<Row> rows = transactions.execute(() -> jdbc.sql(COLUMNS + "where organization_id = :org order by name, id")
+                .param("org", who.organizationId()).query(UnitList::row).list());
+        List<Row> reachable = rows.stream().filter(r -> permissions.grant(who, Permission.UNIT_SETTINGS, r.id()) != Access.NONE).toList();
         return transactions.execute(() -> {
             Map<UUID, List<Administrator>> admins = administrators(who.organizationId());
-            return jdbc.sql(COLUMNS + "where organization_id = :org order by name, id")
-                    .param("org", who.organizationId()).query(UnitList::row).list().stream()
-                    .map(r -> summary(r, admins)).toList();
+            return reachable.stream().map(r -> summary(r, admins)).toList();
         });
     }
 
@@ -92,7 +99,7 @@ public class UnitList {
                     .param("n", shortName).param("id", unitId).param("org", who.organizationId()).update();
             audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "unit.short_name.update",
                     "unit", unitId.toString(), unitId, Map.of("shortName", before.shortName()), Map.of("shortName", shortName), null, ip));
-            return summary(new Row(unitId, before.name(), shortName, true, before.city(), before.active()), administrators(who.organizationId()));
+            return summary(new Row(unitId, before.name(), shortName, true, before.city(), before.active(), before.deactivatedAt()), administrators(who.organizationId()));
         });
     }
 
@@ -115,10 +122,10 @@ public class UnitList {
 
     private UnitSummary summary(Row r, Map<UUID, List<Administrator>> admins) {
         return new UnitSummary(r.id(), r.name(), r.shortName(), r.adjusted(), r.city(), blockers.activeStudents(r.id()),
-                admins.getOrDefault(r.id(), List.of()), r.active());
+                admins.getOrDefault(r.id(), List.of()), r.active(), r.deactivatedAt());
     }
 
     private static Row row(ResultSet rs, int i) throws SQLException {
-        return new Row(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4), rs.getString(5), rs.getBoolean(6));
+        return new Row(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4), rs.getString(5), rs.getBoolean(6), rs.getObject(7, OffsetDateTime.class));
     }
 }

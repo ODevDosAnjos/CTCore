@@ -1,8 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { WhatsAppButton } from "@/components/whatsapp";
 import { useBirthdays } from "./useBirthdays";
-import type { StudentBirthday } from "./types";
 
 const initials = (name: string) =>
   name
@@ -16,10 +14,6 @@ const initials = (name: string) =>
 export function BirthdaysCard() {
   const { t } = useTranslation();
   const { status, data, reload } = useBirthdays();
-  const message = (b: StudentBirthday) =>
-    b.contactIsGuardian
-      ? t("birthdays.messageGuardian", { contact: b.contactName, name: b.name, unit: b.registeredUnit.name })
-      : t("birthdays.messageStudent", { name: b.name, unit: b.registeredUnit.name });
   return (
     <section aria-labelledby="birthdays-title" className="mt-6 rounded-lg border p-4">
       <h2 id="birthdays-title" className="text-lg font-semibold">
@@ -47,7 +41,6 @@ export function BirthdaysCard() {
                   {b.ageRange ? ` · ${b.ageRange.name}` : ""}
                 </p>
               </div>
-              <WhatsAppButton phone={b.contactPhone ?? undefined} message={message(b)} />
             </li>
           ))}
         </ul>

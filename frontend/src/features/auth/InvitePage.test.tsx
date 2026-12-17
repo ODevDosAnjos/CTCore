@@ -34,25 +34,33 @@ function open(path: string) {
 }
 
 type User = ReturnType<typeof userEvent.setup>;
-const submitBtn = () => screen.getByRole("button", { name: "Criar senha e entrar" });
+const submitBtn = () => screen.getByRole("button", { name: "Criar Senha e Entrar" });
 async function fillNew(user: User, password = "Senha123", confirm = password) {
   await user.type(await screen.findByLabelText("Senha"), password);
-  await user.type(screen.getByLabelText("Confirmar senha"), confirm);
+  await user.type(screen.getByLabelText("Repita a Senha"), confirm);
 }
 
 describe("InvitePage", () => {
-  it("CA1: mostra nome e e-mail somente leitura e a validade", async () => {
+  it("CA1: mostra nome e e-mail somente leitura, a validade e o cartão do vínculo", async () => {
     open("/convite/valido");
     const email = await screen.findByLabelText("E-mail");
     expect(email).toHaveValue("novo@exemplo.com");
     expect(email).toHaveAttribute("readonly");
     expect(email).toHaveAttribute("autocomplete", "username");
     expect(screen.getByLabelText("Nome")).toHaveValue("Nova Pessoa");
-    expect(screen.getByText(/Vale até 31\/12\/2026 12h30/)).toBeInTheDocument();
+    expect(screen.getByText("Convite da Academia Alfa · vale até 31/12/2026")).toBeInTheDocument();
+    expect(screen.getByText("Administrador na Academia Alfa")).toBeInTheDocument();
+    expect(screen.getByText("Unidade Centro · convite de Ana")).toBeInTheDocument();
+  });
+
+  it("unidade cujo nome já começa por Unidade não repete a palavra (#733)", async () => {
+    server.use(http.get(URL_INFO, () => HttpResponse.json({ email: "a@x.com", name: null, expiresAt: "2026-12-31T15:30:00Z", existingAccount: false, role: "TEACHER", organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Unidade Principal"] })));
+    open("/convite/qualquer");
+    expect(await screen.findByText("Unidade Principal · convite de Ana")).toBeInTheDocument();
   });
 
   it("CA1: convite sem nome não mostra o campo Nome", async () => {
-    server.use(http.get(URL_INFO, () => HttpResponse.json({ email: "a@x.com", name: null, expiresAt: "2026-12-31T15:30:00Z", existingAccount: false, role: "TEACHER", organizationId: "o" })));
+    server.use(http.get(URL_INFO, () => HttpResponse.json({ email: "a@x.com", name: null, expiresAt: "2026-12-31T15:30:00Z", existingAccount: false, role: "TEACHER", organizationName: "Academia Alfa", invitedByName: null, unitNames: [] })));
     open("/convite/qualquer");
     await screen.findByLabelText("E-mail");
     expect(screen.queryByLabelText("Nome")).toBeNull();
@@ -64,11 +72,11 @@ describe("InvitePage", () => {
     await fillNew(user, "fraca", "fraca");
     expect(submitBtn()).toBeDisabled();
     await user.clear(screen.getByLabelText("Senha"));
-    await user.clear(screen.getByLabelText("Confirmar senha"));
+    await user.clear(screen.getByLabelText("Repita a Senha"));
     await fillNew(user, "Senha123", "Senha124");
     expect(submitBtn()).toBeDisabled();
-    await user.clear(screen.getByLabelText("Confirmar senha"));
-    await user.type(screen.getByLabelText("Confirmar senha"), "Senha123");
+    await user.clear(screen.getByLabelText("Repita a Senha"));
+    await user.type(screen.getByLabelText("Repita a Senha"), "Senha123");
     expect(submitBtn()).toBeEnabled();
   });
 
@@ -77,7 +85,7 @@ describe("InvitePage", () => {
     open("/convite/valido");
     await fillNew(user);
     await user.click(submitBtn());
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
   });
 
@@ -89,7 +97,7 @@ describe("InvitePage", () => {
     expect(await screen.findByText("Essa senha é muito conhecida. Escolha outra.")).toBeInTheDocument();
     expect(screen.getByLabelText("Senha")).toHaveFocus();
     expect(screen.getByLabelText("Senha")).toHaveValue("Password1");
-    expect(screen.getByLabelText("Confirmar senha")).toHaveValue("Password1");
+    expect(screen.getByLabelText("Repita a Senha")).toHaveValue("Password1");
   });
 
   it("CA5: senha fraca para o servidor mostra o erro com as exigências", async () => {
@@ -99,48 +107,45 @@ describe("InvitePage", () => {
     await fillNew(user);
     await user.click(submitBtn());
     expect(await screen.findByText("A senha não atende às exigências abaixo.")).toBeInTheDocument();
-    expect(screen.getByText("A senha precisa ter:")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Regras da Senha" })).toBeInTheDocument();
   });
 
-  it.each([
-    ["vencido", "Este convite venceu"],
-    ["usado", "Este convite já foi usado"],
-    ["cancelado", "Este convite foi cancelado"],
-    ["desconhecido", "O link não leva a um convite"],
-  ])("CA6: código %s explica e orienta, sem formulário", async (code, text) => {
+  it.each(["vencido", "usado", "cancelado", "desconhecido"])("CA11: código %s mostra a mesma tela, sem formulário nem organização", async (code) => {
     open(`/convite/${code}`);
-    expect(await screen.findByRole("heading", { name: "Este convite não é válido" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(text);
-    expect(screen.getByText("Peça um novo convite a quem convidou você.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Este Convite Venceu" })).toBeInTheDocument();
+    expect(screen.getByText("Convites valem 7 dias e só podem ser usados uma vez.")).toBeInTheDocument();
+    expect(screen.getByText(/Se já criou sua senha, é só entrar/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir para o Login" })).toHaveAttribute("href", "/entrar");
+    expect(screen.queryByText(/Academia Alfa/)).toBeNull();
     expect(screen.queryByLabelText("Senha")).toBeNull();
-    expect(screen.queryByRole("button", { name: /senha e entrar/ })).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("CA6: motivo DEACTIVATED cai na explicação genérica", async () => {
-    server.use(http.get(URL_INFO, () => err(410, "INVITE_INVALID", [{ field: "reason", message: "DEACTIVATED" }])));
-    open("/convite/x");
-    expect(await screen.findByRole("alert")).toHaveTextContent("O link não leva a um convite");
-  });
-
-  it("CA7: 410 no aceite troca para a explicação do motivo", async () => {
+  it("CA11: 410 no aceite troca para a tela de convite vencido", async () => {
     const user = userEvent.setup();
     server.use(http.post(URL_ACCEPT, () => err(410, "INVITE_INVALID", [{ field: "reason", message: "USED" }])));
     open("/convite/valido");
     await fillNew(user);
     await user.click(submitBtn());
-    expect(await screen.findByRole("alert")).toHaveTextContent("Este convite já foi usado");
+    expect(await screen.findByRole("heading", { name: "Este Convite Venceu" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Senha")).toBeNull();
   });
 
   it("CA8: conta existente pede só a senha atual; 401 limpa e devolve o foco; 429 avisa", async () => {
     const user = userEvent.setup();
     open("/convite/existente");
-    const campo = await screen.findByLabelText("Sua senha atual");
+    const campo = await screen.findByLabelText("Sua Senha Atual");
     expect(campo).toHaveAttribute("autocomplete", "current-password");
-    expect(screen.queryByLabelText("Confirmar senha")).toBeNull();
-    expect(screen.queryByText("A senha precisa ter:")).toBeNull();
-    expect(screen.getByText(/entra na conta que você já tem/)).toBeInTheDocument();
-    const botao = screen.getByRole("button", { name: "Aceitar convite e entrar" });
+    expect(screen.queryByLabelText("Repita a Senha")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Regras da Senha" })).toBeNull();
+    expect(screen.getByText("Você já tem conta no ctcore com este e-mail.")).toBeInTheDocument();
+    expect(screen.getByText(/^Unidades Centro e Norte · convite de Ana · vale até \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument();
+    expect(screen.getByText("O novo vínculo aparece na escolha de organização, ao lado dos que você já tem.")).toBeInTheDocument();
+    expect(screen.getByLabelText("E-mail")).toHaveAttribute("readonly");
+    expect(screen.getByRole("link", { name: "Esqueci Minha Senha" })).toHaveAttribute("href", "/esqueci-senha");
+    await user.click(screen.getByRole("button", { name: "Mostrar" }));
+    expect(campo).toHaveAttribute("type", "text");
+    const botao = screen.getByRole("button", { name: "Aceitar e Entrar" });
     expect(botao).toBeDisabled();
     await user.type(campo, "errada");
     expect(botao).toBeEnabled();
@@ -154,14 +159,14 @@ describe("InvitePage", () => {
     await user.clear(campo);
     await user.type(campo, "certa");
     await user.click(botao);
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
   });
 
   it("CA10: 500 na consulta mostra erro e Tentar de novo repete", async () => {
     const user = userEvent.setup();
     server.use(http.get(URL_INFO, () => err(500, "INTERNAL_ERROR")));
     open("/convite/valido");
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     server.resetHandlers();
     await user.click(retry);
     expect(await screen.findByLabelText("E-mail")).toHaveValue("novo@exemplo.com");
@@ -182,14 +187,14 @@ describe("InvitePage", () => {
     open("/convite/valido");
     await fillNew(user);
     await user.click(submitBtn());
-    const botao = await screen.findByRole("button", { name: "Entrando..." });
-    expect(botao).toBeDisabled();
+    const botao = await screen.findByRole("button", { name: /Entrando…/i });
+    expect(botao).toHaveAttribute("aria-busy", "true");
     await user.click(botao);
     release();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     server.resetHandlers();
     await user.click(retry);
-    expect(await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
     expect(calls).toHaveBeenCalledTimes(1);
   });
 
@@ -205,7 +210,7 @@ describe("InvitePage", () => {
     open("/convite/valido");
     await fillNew(user);
     await user.click(submitBtn());
-    await screen.findByRole("heading", { name: "Bem-vindo ao ctcore" });
+    await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ });
     const seen = JSON.stringify(spies.flatMap((s) => s.mock.calls));
     expect(seen).not.toContain("valido");
     expect(seen).not.toContain("Senha123");

@@ -12,6 +12,7 @@ import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -112,6 +113,10 @@ public class TextModels {
             Text t = item.custom() != null ? item.custom() : item.platform();
             out.put(item.key().substring("ANNOUNCEMENT_".length()), new Template(t.subject(), t.body()));
         }
+        // Issue 658 (D3): "Aula avulsa" tem texto fixo da plataforma e "Outro" começa vazio; os dois ficam fora de Configurações › Textos (RN-COM-12).
+        out.put("EXTRA_CLASS", new Template(messages.getMessage("announcement.template.EXTRA_CLASS.title", null, PT_BR),
+                messages.getMessage("announcement.template.EXTRA_CLASS.body", null, PT_BR)));
+        out.put("OTHER", new Template("", ""));
         return new Templates(out);
     }
 
@@ -140,9 +145,14 @@ public class TextModels {
     static void validate(TextModel model, String field, String text, int max) {
         if (text.isEmpty()) throw new ApiValidationException(field, "obrigatório");
         if (text.length() > max) throw new ApiValidationException(field, "no máximo " + max + " caracteres");
+        checkFields(model.fields, field, text);
+    }
+
+    /** Só os campos automáticos: 400 no campo com campo desconhecido ou chave sem fecho (usado também pelo termo de matrícula, RN-MAT-21). */
+    public static void checkFields(Collection<String> allowed, String field, String text) {
         Matcher m = FIELD.matcher(text);
         while (m.find()) {
-            if (!model.fields.contains(m.group(1))) throw new ApiValidationException(field, "campo automático desconhecido: {" + m.group(1) + "}");
+            if (!allowed.contains(m.group(1))) throw new ApiValidationException(field, "campo automático desconhecido: {" + m.group(1) + "}");
         }
         String rest = FIELD.matcher(text).replaceAll("");
         if (rest.indexOf('{') >= 0 || rest.indexOf('}') >= 0) throw new ApiValidationException(field, "chave { } sem fecho");

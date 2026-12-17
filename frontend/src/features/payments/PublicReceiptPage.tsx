@@ -2,19 +2,25 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
-import { formatCurrency, formatDateTime } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { ThemeToggle } from "@/theme/ThemeToggle";
 import { receiptPdfUrl } from "./usePayment";
 
 interface PublicReceipt {
   unit: string;
   number: number;
+  /** RF-PAG-08: vazio no original; A, B… no recibo emitido por estorno parcial. */
+  suffix: string;
   reference: string;
   amountCents: number;
   paidAt: string;
   payerInitials: string;
+  note: string | null;
+  canceled: boolean;
+  canceledAt: string | null;
 }
 type Load = { status: "loading" } | { status: "error" } | { status: "notFound" } | { status: "ready"; data: PublicReceipt };
 
@@ -46,7 +52,9 @@ export function PublicReceiptPage() {
     const r = load.data;
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-xl font-semibold">{t("publicReceipt.title", { number: r.number })}</h1>
+        <h1 className="text-xl font-semibold">{t("publicReceipt.title", { number: r.suffix ? `${r.number}-${r.suffix}` : r.number })}</h1>
+        {/* RF-PAG-08 (D6): o recibo cancelado por estorno continua abrindo, para quem guardou o link saber que ele não vale mais. */}
+        {r.canceled && <Banner tone="warn">{t("publicReceipt.canceled", { date: formatDate(r.canceledAt ?? "") })}</Banner>}
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
           <dt className="text-muted-foreground">{t("publicReceipt.unit")}</dt>
           <dd className="break-words">{r.unit}</dd>
@@ -58,6 +66,12 @@ export function PublicReceiptPage() {
           <dd>{formatDateTime(r.paidAt)}</dd>
           <dt className="text-muted-foreground">{t("publicReceipt.payer")}</dt>
           <dd>{r.payerInitials}</dd>
+          {r.note && (
+            <>
+              <dt className="text-muted-foreground">{t("publicReceipt.note")}</dt>
+              <dd className="break-words">{r.note}</dd>
+            </>
+          )}
         </dl>
         <Button asChild className="min-h-11 self-start">
           <a href={receiptPdfUrl(code)}>{t("publicReceipt.download")}</a>

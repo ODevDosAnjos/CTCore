@@ -2,13 +2,16 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
+import { Banner } from "@/components/ui/banner";
+import { Input } from "@/components/ui/field";
+import { ReasonSelect } from "@/components/ReasonSelect";
+import { EMPTY_REASON, reasonBody, reasonValid, type ReasonValue } from "@/features/reasons/reasons";
 import { CpfField, PhoneField } from "@/components/fields/fields";
 import { isValidCpf, isValidPhone } from "@/components/fields/masks";
 import { api, ApiError } from "@/lib/api";
 import type { StudentGuardianInput } from "./types";
 
-const inputClass = "min-h-11 w-full rounded-md border bg-background px-2";
-const empty = { name: "", cpf: "", email: "", phone: "", financial: false, reason: "" };
+const empty = { name: "", cpf: "", email: "", phone: "", financial: false, reason: EMPTY_REASON as ReasonValue };
 
 // RN-RSP-02: vincula um responsável (nome, CPF, e-mail, celular, financeiro e o motivo que o servidor exige). Erro do servidor aparece junto do campo ou no alto, sem fechar.
 export function GuardianLinkDialog({ studentId, open, onOpenChange, onLinked }: { studentId: string; open: boolean; onOpenChange: (o: boolean) => void; onLinked: (name: string) => void }) {
@@ -24,10 +27,10 @@ export function GuardianLinkDialog({ studentId, open, onOpenChange, onLinked }: 
     cpf: !isValidCpf(form.cpf),
     email: !/^\S+@\S+\.\S+$/.test(form.email.trim()),
     phone: !isValidPhone(form.phone),
-    reason: form.reason.trim().length < 3,
+    reason: !reasonValid(form.reason),
   };
   const error = (field: string) => (server?.fields[field] ? t("students.record.guardians.errors.VALIDATION_ERROR") : shown && local[field] ? t("students.record.guardians.required") : undefined);
-  const errs = { name: error("name"), cpf: error("cpf"), email: error("email"), phone: error("phone"), reason: error("reason") };
+  const errs = { name: error("name"), cpf: error("cpf"), email: error("email"), phone: error("phone"), reason: undefined };
 
   function close(o: boolean) {
     if (!o) {
@@ -44,7 +47,7 @@ export function GuardianLinkDialog({ studentId, open, onOpenChange, onLinked }: 
     if (busy || Object.values(local).some(Boolean)) return;
     setBusy(true);
     setServer(null);
-    const body: StudentGuardianInput = { name: form.name.trim(), cpf: form.cpf, email: form.email.trim(), phone: form.phone, financial: form.financial, reason: form.reason.trim() };
+    const body: StudentGuardianInput = { name: form.name.trim(), cpf: form.cpf, email: form.email.trim(), phone: form.phone, financial: form.financial, ...reasonBody(form.reason) };
     try {
       await api(`/students/${studentId}/guardians`, { method: "POST", body });
       onLinked(body.name);
@@ -66,44 +69,38 @@ export function GuardianLinkDialog({ studentId, open, onOpenChange, onLinked }: 
     <Modal open={open} onOpenChange={close} title={t("students.record.guardians.linkTitle")}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-3">
         {serverText && (
-          <p role="alert" className="text-sm text-destructive">
+          <Banner tone="danger">
             {serverText}
-          </p>
+          </Banner>
         )}
         <div>
           <label htmlFor="guardian-name" className="block text-sm font-medium">
             {t("students.record.guardians.name")}
           </label>
-          <input id="guardian-name" className={inputClass} value={form.name} onChange={(e) => set("name", e.target.value)} autoComplete="off" aria-invalid={Boolean(errs.name) || undefined} />
-          {errs.name && <p className="text-sm text-destructive">{errs.name}</p>}
+          <Input id="guardian-name" value={form.name} onChange={(e) => set("name", e.target.value)} autoComplete="off" aria-invalid={Boolean(errs.name) || undefined} />
+          {errs.name && <p className="text-sm text-danger-foreground">{errs.name}</p>}
         </div>
         <CpfField label={t("students.record.guardians.cpf")} onChange={(v) => set("cpf", v)} />
-        {errs.cpf && <p className="text-sm text-destructive">{errs.cpf}</p>}
+        {errs.cpf && <p className="text-sm text-danger-foreground">{errs.cpf}</p>}
         <div>
           <label htmlFor="guardian-email" className="block text-sm font-medium">
             {t("students.record.guardians.email")}
           </label>
-          <input id="guardian-email" type="email" className={inputClass} value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="off" aria-invalid={Boolean(errs.email) || undefined} />
-          {errs.email && <p className="text-sm text-destructive">{errs.email}</p>}
+          <Input id="guardian-email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="off" aria-invalid={Boolean(errs.email) || undefined} />
+          {errs.email && <p className="text-sm text-danger-foreground">{errs.email}</p>}
         </div>
         <PhoneField label={t("students.record.guardians.phone")} onChange={(v) => set("phone", v)} />
-        {errs.phone && <p className="text-sm text-destructive">{errs.phone}</p>}
+        {errs.phone && <p className="text-sm text-danger-foreground">{errs.phone}</p>}
         <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" className="size-5" checked={form.financial} onChange={(e) => set("financial", e.target.checked)} />
           {t("students.record.guardians.makeItFinancial")}
         </label>
-        <div>
-          <label htmlFor="guardian-reason" className="block text-sm font-medium">
-            {t("students.record.guardians.reason")}
-          </label>
-          <textarea id="guardian-reason" className="w-full rounded-md border bg-background p-2" value={form.reason} onChange={(e) => set("reason", e.target.value)} aria-invalid={Boolean(errs.reason) || undefined} />
-          {errs.reason && <p className="text-sm text-destructive">{errs.reason}</p>}
-        </div>
+        <ReasonSelect context="LINK_GUARDIAN" label={t("students.record.guardians.reason")} value={form.reason} onChange={(v) => set("reason", v)} error={server?.fields.reason ? t("students.record.guardians.errors.VALIDATION_ERROR") : shown && !form.reason.code ? t("reasons.required") : undefined} textError={server?.fields.reasonText ? server.fields.reasonText : undefined} />
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={() => close(false)}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" className="min-h-11" disabled={busy}>
+          <Button type="submit" className="min-h-11" loading={busy}>
             {t("students.record.guardians.submit")}
           </Button>
         </div>

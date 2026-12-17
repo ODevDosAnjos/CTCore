@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -13,6 +15,13 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** Apoio das rotas de /units: unidades e Administradores criados direto no banco, fora da RLS. */
 abstract class UnitBase extends OrganizationBase {
     @Autowired ObjectMapper json;
+
+    /** unit.short_name é único no banco inteiro: cada teste começa limpo, sem depender da ordem das classes. */
+    @BeforeEach
+    @AfterEach
+    void cleanDatabase() {
+        truncateCascade(adminJdbc(), "organization", "account");
+    }
 
     protected static MockHttpServletRequestBuilder list() {
         return MockMvcRequestBuilders.get("/api/v1/units");
@@ -39,16 +48,24 @@ abstract class UnitBase extends OrganizationBase {
         ObjectNode n = json.createObjectNode();
         n.put("name", "Unidade");
         ObjectNode s = n.putObject("settings");
-        s.putArray("dueDays").add(1).add(5).add(10).add(15);
+        s.put("dueDay", 10);
         s.put("enrollmentFeeEnabled", false).put("enrollmentFeeCents", 0);
         ObjectNode fees = s.putObject("feesCents");
         for (String key : new String[] {"cash", "pix", "bankSlip", "creditCard", "debitCard", "automaticDebit", "manualPix", "terminalCard", "transfer"}) {
             fees.put(key, 0);
         }
-        s.putArray("reminderDays").add(-3).add(0).add(3).add(10);
+        ObjectNode r = s.putObject("reminders");
+        r.putObject("before").put("enabled", true).put("days", 3);
+        r.putObject("due").put("enabled", true);
+        r.putObject("afterFirst").put("enabled", true).put("days", 3);
+        r.putObject("afterSecond").put("enabled", true).put("days", 10);
         s.putObject("teacherPermissions").put("announcements", true).put("agendaEdit", true).put("studentContacts", true).put("trialClasses", true).put("studentRecord", false);
         s.put("directoryEnabled", false).put("trialLinkEnabled", true).put("selfRegistrationLinkEnabled", true);
         s.put("remindersEnabled", true).put("remindersHour", 9);
+        s.put("trialLimit", 2);
+        s.putObject("portalRequests").put("classChange", true).put("newModality", true).put("planChange", true);
+        s.putObject("onlineMethods").put("pix", true).put("creditCard", true).put("debitCard", true).put("bankSlip", true).put("automaticDebit", true);
+        s.put("pixKeyFallbackEnabled", true);
         return n;
     }
 
