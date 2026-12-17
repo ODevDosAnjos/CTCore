@@ -41,3 +41,25 @@ test("@critical assinatura: abre na moldura, paga a fatura aberta e agenda o can
   await page.setViewportSize({ width: 360, height: 740 });
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
 });
+
+// RF-ASS-04 (issue 131): em atraso, a faixa aparece no Início e "Pagar fatura" leva às faturas, dentro da moldura.
+test("@critical assinatura em atraso: a faixa aparece no Início e leva às faturas", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.waitForFunction("window.__mswOverride");
+  await page.evaluate(() => {
+    const body = { status: "OVERDUE", notice: "OVERDUE", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null }, card: { saved: false, renewAutomatically: false } };
+    (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride({ method: "get", path: "/subscription", status: 200, body });
+  });
+  // sem recarregar a página: o override vive na memória dela
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  const faixa = page.getByRole("region", { name: "Aviso da assinatura" });
+  await expect(faixa).toContainText("Assinatura em Atraso");
+  await faixa.getByRole("link", { name: "Pagar fatura" }).click();
+  await expect(page).toHaveURL(/\/configuracoes\/assinatura\?aba=faturas$/);
+  await expect(page.getByRole("tab", { name: "Faturas", selected: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(faixa).toBeVisible();
+});

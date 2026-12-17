@@ -26,6 +26,8 @@ describe("mapa de rotas (CA4)", () => {
     }
     expect(notificationTarget({ type: "MP_DISCONNECTED", refType: null, refId: null, unitId: "u1" })).toBe("/configuracoes/unidades/u1?aba=payments");
     expect(notificationTarget({ type: "EMAIL_PROBLEM", refType: "student", refId: "7" })).toBe("/alunos/7");
+    // RF-ASS-04 (D4): a notificação de assinatura leva à tela onde se paga.
+    for (const type of types.filter((x) => x.startsWith("SUBSCRIPTION_"))) expect(notificationTarget({ type, refType: null, refId: null })).toBe("/configuracoes/assinatura");
   });
 
   it("o item ativo e a trilha vêm do mapa", () => {

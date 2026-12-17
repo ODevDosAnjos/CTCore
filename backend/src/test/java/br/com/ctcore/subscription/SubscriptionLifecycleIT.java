@@ -17,6 +17,7 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.IdentityException;
 import br.com.ctcore.integration.PaymentGateway;
 import java.time.LocalDate;
+import br.com.ctcore.identity.Role;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -63,6 +64,23 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
         assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'subscription.status_changed' and actor_type = 'SYSTEM' "
                 + "and before_data is not null and after_data is not null", t.orgId())).isEqualTo(5);
         assertThat(notices(t, "SUBSCRIPTION_OVERDUE")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RF-ASS-04 (R8): entrar em atraso avisa o Coordenador, não o Administrador, com e-mail urgente, uma vez só mesmo que a tarefa rode de novo")
+    void overdueNoticeToCoordinators() {
+        var t = opened();
+        var first = coordinator(t);
+        var admin = member(t, Role.ADMINISTRATOR);
+        runOn("2026-06-25");
+        assertThat(notices(t, "SUBSCRIPTION_OVERDUE")).isZero();
+        runOn("2026-06-26");
+        runOn("2026-06-26");
+        String sql = "select count(*) from notification n join account_link l on l.id = n.link_id where n.organization_id = ? and n.type = 'SUBSCRIPTION_OVERDUE' and l.account_id = ?";
+        assertThat(count(sql, t.orgId(), first.accountId())).isEqualTo(1);
+        assertThat(count(sql, t.orgId(), admin.accountId())).isZero();
+        var mails = adminJdbc().queryForList("select to_email from email_message where organization_id = ? and template = 'NOTIFICATION_URGENT' and subject = 'A assinatura do CTCore está em atraso'", t.orgId());
+        assertThat(mails).extracting(m -> m.get("to_email")).containsExactly("sub-" + first.accountId() + "@example.com");
     }
 
     @Test

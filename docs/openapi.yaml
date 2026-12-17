@@ -1027,7 +1027,7 @@ paths:
         O Coordenador recebe a situação, o ciclo, as vagas de Administrador agora e o pico do ciclo, o desconto vigente, a previsão da próxima fatura, a cortesia e,
         com o cancelamento agendado, a data limite da exportação. O Administrador recebe só `status` e `notice` (nulo quando não há aviso); os demais campos vêm nulos.
         O Coordenador recebe também `seatList` (as vagas de hoje, uma linha por unidade e Administrador, sem o Coordenador), `exportDays`, `billing` (titular, documento só dígitos e e-mail das faturas) e `card` (se há cartão guardado e se renova sozinho; nunca a referência).
-        Professor, Aluno e Responsável: 403. Organização sem assinatura: 404. Esta rota nunca é barrada pela situação da assinatura.
+        O Coordenador e o Administrador usam `notice` para a faixa de situação no topo da gestão (RF-ASS-04). Professor, Aluno e Responsável: 403. Organização sem assinatura: 404. Esta rota nunca é barrada pela situação da assinatura.
       security: [{ sessionCookie: [] }]
       responses:
         '200':

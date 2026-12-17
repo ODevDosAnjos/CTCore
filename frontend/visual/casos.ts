@@ -36,6 +36,7 @@ export type Caso = {
   reduzidoCanvas?: boolean; // #501: antes de abrir a tela, o Financeiro reduzido do canvas (Gabriel Rocha, Academia Leão, Tijuca: Muay Thai ago/2026 vencida e o recibo de jul/2026)
   pedidosCanvas?: "lista" | "turma" | "plano" | "modalidade" | "encerrar" | "bloqueado" | "desligado"; // desligado (issue 639): troca de turma desligada na Tijuca; #500: antes de abrir a tela, Bruno Carvalho com Jiu-Jitsu e Muay Thai (Tijuca), os três pedidos do canvas e a unidade Tijuca da Academia Leão; o variante decide o que a janela mostra (bloqueado: encerramento aberto no Muay Thai; modalidade: só o Jiu-Jitsu e a oferta do Muay Thai)
   naoLidas?: number; // #891: antes de abrir a tela, o sino da barra responde com este número de não lidas
+  assinatura?: "OVERDUE" | "READ_ONLY" | "SUSPENDED"; // issue 131: antes de abrir a tela, a assinatura nesta situação (a faixa do topo)
   falha?: { path: string; status: number }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
   passos?: Passo[];
   aguardar?: string; // seletor do conteúdo final da janela aberta pelos passos (ex.: o QR); o print só sai com ele presente
@@ -89,6 +90,11 @@ export const casos: Caso[] = [
   // #891: a lista de unidades aberta no alto do menu lateral (a 1440 px; no celular, a folha) e o sino com número de dois dígitos e "99+"
   { nome: "moldura-unidade-lista", rota: "/alunos", perfil: ana, passos: [{ clicar: "Unidade ativa", seExistir: true }] },
   { nome: "moldura-sino-dois-digitos", rota: "/alunos", perfil: ana, naoLidas: 12 },
+  // issue 131 (RF-ASS-04): a faixa de situação da assinatura, no Início, por situação; o Administrador vê só o aviso
+  { nome: "assinatura-faixa-atraso", rota: "/", perfil: ana, assinatura: "OVERDUE" },
+  { nome: "assinatura-faixa-somente-leitura", rota: "/", perfil: ana, assinatura: "READ_ONLY" },
+  { nome: "assinatura-faixa-suspensa", rota: "/", perfil: ana, assinatura: "SUSPENDED" },
+  { nome: "assinatura-faixa-administrador", rota: "/", perfil: admin, assinatura: "OVERDUE" },
   { nome: "moldura-sino-99-mais", rota: "/alunos", perfil: ana, naoLidas: 120 },
   // Moldura do portal (#418): barra com a marca, abas, sino, rodapé e faixa de acesso reduzido; a 390 px, barra de cima e abas embaixo
   { nome: "portal-aluno", rota: "/", perfil: aluno },

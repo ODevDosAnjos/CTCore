@@ -177,4 +177,26 @@ class SubscriptionScreenIT extends SubscriptionBase {
             assertThat(send("PUT", "/api/v1/subscription/billing", "{\"holderName\":\"X\"}", coordinator).getStatus()).as(status).isEqualTo(200);
         }
     }
+
+    @Test
+    @DisplayName("RF-ASS-04 (R7): o aviso vem preenchido só em atraso, somente leitura, suspensa, cancelada e encerrada, para Coordenador e Administrador; o Administrador não recebe valores; outra organização não vê a situação")
+    void noticePerStatus() throws Exception {
+        var shown = java.util.Set.of("OVERDUE", "READ_ONLY", "SUSPENDED", "CANCELED", "CLOSED");
+        var t = opened();
+        var other = opened();
+        var coordinator = coordinator(t);
+        var admin = member(t, Role.ADMINISTRATOR);
+        var otherCoordinator = coordinator(other);
+        for (String status : new String[] {"AWAITING_PAYMENT", "ACTIVE", "COURTESY", "OVERDUE", "READ_ONLY", "SUSPENDED", "CANCEL_SCHEDULED", "CANCELED", "CLOSED"}) {
+            adminJdbc().update("update subscription set status = ? where organization_id = ?", status, t.orgId());
+            String expected = shown.contains(status) ? "\"notice\":\"" + status + "\"" : "\"notice\":null";
+            // CANCELED e CLOSED: a barreira recusa a gestão, mas a rota de assinatura segue liberada (D2 da issue 131)
+            assertThat(send("GET", "/api/v1/subscription", null, coordinator).getContentAsString()).as("coordenador " + status).contains(expected);
+            var seen = send("GET", "/api/v1/subscription", null, admin);
+            assertThat(seen.getStatus()).as("administrador " + status).isEqualTo(200);
+            assertThat(seen.getContentAsString()).as("administrador " + status).contains(expected).contains("\"status\":\"" + status + "\"")
+                    .doesNotContain("totalCents").doesNotContain("seatList\":[").doesNotContain("holderName\":\"").doesNotContain("\"saved\"");
+            assertThat(send("GET", "/api/v1/subscription", null, otherCoordinator).getContentAsString()).as("outra organização " + status).contains("\"status\":\"AWAITING_PAYMENT\"");
+        }
+    }
 }
