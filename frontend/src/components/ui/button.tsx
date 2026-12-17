@@ -4,6 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+import { useReadOnly } from "@/features/subscription/ReadOnlyContext";
 
 // Altura visual do canvas (32/40/48 px); o alvo de toque de 44 px (RNF-20, D2) vem da área
 // invisível do `after:`, que cresce até 44 px quando o botão é menor.
@@ -42,6 +43,8 @@ export interface ButtonProps extends React.ComponentProps<"button">, VariantProp
   loading?: boolean;
   /** Com `disabled`, mantém o botão focável e explica o motivo. */
   disabledReason?: string;
+  /** Botão que cria ou altera dado: em Somente leitura da assinatura (RF-ASS-05) fica desabilitado com o motivo. Sem a propriedade, vale `type="submit"`; `false` libera. */
+  writes?: boolean;
 }
 
 export function Button({
@@ -52,6 +55,7 @@ export function Button({
   icon,
   loading,
   disabledReason,
+  writes,
   children,
   onClick,
   disabled,
@@ -59,6 +63,7 @@ export function Button({
 }: ButtonProps) {
   const { t } = useTranslation();
   const reasonId = React.useId();
+  const readOnly = useReadOnly();
   const classes = cn(buttonVariants({ variant, size, className }));
   if (asChild) {
     return (
@@ -67,25 +72,27 @@ export function Button({
       </Slot>
     );
   }
-  const explained = Boolean(disabled && disabledReason);
+  const locked = readOnly && !disabled && (writes ?? rest.type === "submit");
+  const reason = locked ? t("subscription.readOnly.reason") : disabledReason;
+  const explained = Boolean((disabled || locked) && reason);
   const blocked = Boolean(loading) || explained;
   return (
     <button
       {...rest}
       className={classes}
-      disabled={explained ? undefined : disabled}
+      disabled={explained ? undefined : disabled || locked}
       aria-disabled={blocked || undefined}
       aria-busy={loading || undefined}
       aria-describedby={explained ? reasonId : rest["aria-describedby"]}
-      title={explained ? disabledReason : rest.title}
-      onClick={blocked ? undefined : onClick}
+      title={explained ? reason : rest.title}
+      onClick={blocked ? (e) => e.preventDefault() : onClick}
     >
       {loading ? <Loader2 aria-hidden className="animate-spin" /> : icon}
       {loading && <span className="sr-only">{t("ui.loading")}</span>}
       {children}
       {explained && (
         <span id={reasonId} className="sr-only">
-          {disabledReason}
+          {reason}
         </span>
       )}
     </button>

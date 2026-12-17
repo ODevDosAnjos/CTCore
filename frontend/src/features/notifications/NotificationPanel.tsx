@@ -76,7 +76,7 @@ export function NotificationPanel({
       active ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-surface-soft",
     );
   const markAllButton = (
-    <Button variant="ghost" size="sm" disabled={unreadItems.length === 0} onClick={markAll}>
+    <Button writes variant="ghost" size="sm" disabled={unreadItems.length === 0} onClick={markAll}>
       {phone ? t("notifications.markAllShort") : t("notifications.markAll")}
     </Button>
   );

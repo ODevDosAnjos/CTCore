@@ -79,7 +79,7 @@ export function ChangeEmailForm({ onClose }: { onClose: () => void }) {
           <Button type="button" variant="ghost" onClick={onClose}>
             {t("account.email.cancel")}
           </Button>
-          <Button type="submit" form={FORM} loading={sending}>
+          <Button type="submit" writes={false} form={FORM} loading={sending}>
             {sending ? t("account.email.sending") : t("account.email.submit")}
           </Button>
         </>

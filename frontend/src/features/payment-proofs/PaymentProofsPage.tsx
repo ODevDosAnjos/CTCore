@@ -55,7 +55,7 @@ function Content() {
       hideLabel: true,
       render: (g) => (
         <span className="flex justify-end">
-          <Button variant="outline" className="min-h-11" aria-label={t("paymentProofs.actions.reviewFor", { student: g.studentName })} onClick={() => setReviewing(g)}>
+          <Button writes variant="outline" className="min-h-11" aria-label={t("paymentProofs.actions.reviewFor", { student: g.studentName })} onClick={() => setReviewing(g)}>
             {t("paymentProofs.actions.review")}
           </Button>
         </span>

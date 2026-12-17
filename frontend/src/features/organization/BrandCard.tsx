@@ -87,7 +87,7 @@ export function BrandCard({
                     {view.logoUrl ? t("organization.logoReplace") : t("organization.logoUpload")}
                   </Button>
                   {view.logoUrl && (
-                    <Button variant="secondary" size="sm" onClick={() => setRemoving(true)}>
+                    <Button writes variant="secondary" size="sm" onClick={() => setRemoving(true)}>
                       {t("organization.logoRemove")}
                     </Button>
                   )}

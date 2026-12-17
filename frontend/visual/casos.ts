@@ -145,6 +145,7 @@ export const casos: Caso[] = [
   { nome: "graduacoes-lote", rota: "/graduacao/lote?turma=00000000-0000-0000-0000-000000000601", perfil: ana, passos: [{ escolher: ["Graduação de Aluno Adulto Fictício", "Mais um Grau"] }, { escolher: ["Graduação de Paulo Exemplo", "Próximo Nível"] }] }, // issue 107: lote com marcações
   { nome: "cobrancas", rota: "/cobrancas", perfil: ana },
   { nome: "cobrancas-totais", rota: "/cobrancas", perfil: ana, matricula: true }, // #892: com cobranças, os totais do filtro ficam acima da tabela
+  { nome: "cobrancas-somente-leitura", rota: "/cobrancas", perfil: ana, assinatura: "READ_ONLY" }, // issue 132 (RF-ASS-05): Nova cobrança desabilitada com o motivo
   { nome: "cobrancas-erro", rota: "/cobrancas", perfil: ana, falha: { path: "/charges", status: 500 } },
   { nome: "cobrancas-atrasados", rota: "/cobrancas/atrasados", perfil: ana },
   { nome: "cobrancas-conferencia", rota: "/cobrancas/conferencia", perfil: ana },

@@ -55,7 +55,7 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
   const canNotify = !!permissions && permissions.ANNOUNCEMENTS !== "NONE" && !inactive;
 
   const edit = (
-    <Button key="edit" variant="secondary" className={narrow ? "w-full min-h-11" : "min-h-11"} disabled={!canManage || inactive} onClick={() => void navigate(hrefOf("classEdit", { id: klass.id }) + listSearch(search))} aria-label={narrow ? t("classes.panel.editNarrowLabel") : undefined}>
+    <Button writes key="edit" variant="secondary" className={narrow ? "w-full min-h-11" : "min-h-11"} disabled={!canManage || inactive} onClick={() => void navigate(hrefOf("classEdit", { id: klass.id }) + listSearch(search))} aria-label={narrow ? t("classes.panel.editNarrowLabel") : undefined}>
       {t(narrow ? "classes.panel.editNarrow" : "classes.panel.edit")}
     </Button>
   );
@@ -70,7 +70,7 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
   );
 
   const deactivate = (
-    <Button key="deactivate" variant="danger" className={narrow ? "w-full min-h-11" : "ml-auto min-h-11"} disabled={!canManage || inactive} onClick={() => setDeactivating(true)} aria-label={narrow ? t("classes.panel.deactivateNarrowLabel") : undefined}>
+    <Button writes key="deactivate" variant="danger" className={narrow ? "w-full min-h-11" : "ml-auto min-h-11"} disabled={!canManage || inactive} onClick={() => setDeactivating(true)} aria-label={narrow ? t("classes.panel.deactivateNarrowLabel") : undefined}>
       {t(narrow ? "classes.panel.deactivateNarrow" : "classes.panel.deactivate")}
     </Button>
   );

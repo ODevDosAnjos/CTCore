@@ -58,16 +58,16 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
                 {canManage && (
                   <div className="flex flex-wrap gap-2">
                     {g.access === "PENDING" && (
-                      <Button variant="secondary" className="min-h-11" loading={busyKey === `invite-${g.guardianId}`} onClick={() => run(() => api(`${base}/${g.guardianId}/invite`, { method: "POST" }), t(`${k}resent`, { name: g.name }), `invite-${g.guardianId}`)}>
+                      <Button writes variant="secondary" className="min-h-11" loading={busyKey === `invite-${g.guardianId}`} onClick={() => run(() => api(`${base}/${g.guardianId}/invite`, { method: "POST" }), t(`${k}resent`, { name: g.name }), `invite-${g.guardianId}`)}>
                         {t(`${k}resend`)}
                       </Button>
                     )}
                     {!g.financial && (
-                      <Button variant="ghost" className="min-h-11" loading={busyKey === `fin-${g.guardianId}`} onClick={() => run(() => api(`${base}/${g.guardianId}`, { method: "PUT", body: { financial: true } }), t(`${k}madeFinancial`, { name: g.name }), `fin-${g.guardianId}`)}>
+                      <Button writes variant="ghost" className="min-h-11" loading={busyKey === `fin-${g.guardianId}`} onClick={() => run(() => api(`${base}/${g.guardianId}`, { method: "PUT", body: { financial: true } }), t(`${k}madeFinancial`, { name: g.name }), `fin-${g.guardianId}`)}>
                         {t(`${k}makeFinancial`)}
                       </Button>
                     )}
-                    <Button variant="danger" className="min-h-11" onClick={() => setUnlinking(g)}>
+                    <Button writes variant="danger" className="min-h-11" onClick={() => setUnlinking(g)}>
                       {t(`${k}unlink`)}
                     </Button>
                   </div>
@@ -80,7 +80,7 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
       {canManage && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
-            <Button className="min-h-11 w-full sm:w-auto" disabled={full} onClick={() => setLinking(true)}>
+            <Button writes className="min-h-11 w-full sm:w-auto" disabled={full} onClick={() => setLinking(true)}>
               {t(`${k}link`)}
             </Button>
             {full && <span className="text-sm text-muted-foreground">{t(`${k}limit`)}</span>}

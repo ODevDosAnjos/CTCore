@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Mail } from "lucide-react";
 import { Button } from "./button";
 import { axeViolations } from "@/test/axe";
+import { ReadOnlyContext } from "@/features/subscription/ReadOnlyContext";
 
 const VARIANTS = ["primary", "secondary", "ghost", "danger", "dangerSolid", "accent", "default", "outline"] as const;
 const SIZES = { sm: "h-8", md: "h-10", lg: "h-12" } as const;
@@ -76,5 +77,48 @@ describe("Button", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
     rerender(<Button disabled>Ir</Button>);
     expect(screen.getByRole("button")).toBeDisabled();
+  });
+});
+
+describe("Button em Somente leitura (RF-ASS-05)", () => {
+  const reason = "Assinatura em somente leitura: pague a fatura para voltar a cadastrar e alterar.";
+  const ro = (ui: React.ReactElement) => render(<ReadOnlyContext.Provider value>{ui}</ReadOnlyContext.Provider>);
+
+  it("CA1: submit fica desabilitado, focável, com o motivo, e o clique não envia", async () => {
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+    const { container } = ro(<form onSubmit={onSubmit}><Button type="submit">Salvar</Button></form>);
+    const b = screen.getByRole("button", { name: /Salvar/ });
+    expect(b).toHaveAttribute("aria-disabled", "true");
+    expect(b).toHaveAccessibleDescription(reason);
+    expect(b).toHaveAttribute("title", reason);
+    b.focus();
+    expect(b).toHaveFocus();
+    await userEvent.click(b);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("CA1: writes trava botão de clique; sem writes e sem submit segue ativo; writes=false libera o submit", async () => {
+    const onClick = vi.fn();
+    ro(<><Button writes onClick={onClick}>Apagar</Button><Button type="button">Ver</Button><Button type="submit" writes={false}>Buscar</Button></>);
+    await userEvent.click(screen.getByRole("button", { name: /Apagar/ }));
+    expect(onClick).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Ver" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("button", { name: "Buscar" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("CA3: link (asChild) nunca é barrado", () => {
+    ro(<Button asChild writes><a href="/x">Ir</a></Button>);
+    expect(screen.getByRole("link", { name: "Ir" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("CA4: fora de Somente leitura nada muda", () => {
+    render(<Button type="submit" writes>Salvar</Button>);
+    expect(screen.getByRole("button")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("mantém o motivo próprio de quem já vinha desabilitado", () => {
+    ro(<Button writes disabled disabledReason="Outro motivo">Salvar</Button>);
+    expect(screen.getByRole("button")).toHaveAccessibleDescription("Outro motivo");
   });
 });

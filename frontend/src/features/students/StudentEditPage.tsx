@@ -367,7 +367,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
                 {t(`${k}openRecord`)}
               </Button>
               {existing.kind === "name" && (
-                <Button type="button" className="min-h-11" disabled={busy} onClick={() => void submit(true)}>
+                <Button writes type="button" className="min-h-11" disabled={busy} onClick={() => void submit(true)}>
                   {t(`${k}confirmDuplicate`)}
                 </Button>
               )}

@@ -2668,6 +2668,8 @@ const initialSubscriptionInvoices = () => [
 ];
 let subscriptionInvoices = initialSubscriptionInvoices();
 let subscriptionStatus = "ACTIVE";
+/** Só para teste: põe a assinatura do mock numa situação (a volta ao ACTIVE é o reset do mock). */
+export const setMockSubscriptionStatus = (status: string) => void (subscriptionStatus = status);
 // Dados de cobrança (RF-ASS-01, issue 128): titular, documento e e-mail das faturas moram na assinatura, não na organização.
 const initialSubscriptionBilling = { holderName: null as string | null, holderDocument: null as string | null, billingEmail: null as string | null };
 let subscriptionBilling = { ...initialSubscriptionBilling };
@@ -7324,6 +7326,13 @@ function studentDataExport(list: StudentDetail[], fileName: string) {
   return HttpResponse.json({ generatedAt: new Date().toISOString(), organization: "Academia Alfa", students }, { headers: { "Content-Disposition": `attachment; filename="${fileName}"` } });
 }
 
+// RF-ASS-05 (RN-ASS-08): com a assinatura em Somente leitura, escrita da gestão volta 403; portal, /subscription, /auth, /platform e o aviso do provedor seguem livres, como no servidor.
+const somenteLeituraLivre = /^\/(portal|subscription|auth|platform|webhooks)(\/|$)/;
+const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
+  r.method !== "get" && subscriptionStatus === "READ_ONLY" && !somenteLeituraLivre.test(r.path)
+    ? error(403, "SUBSCRIPTION_READ_ONLY", "Assinatura em somente leitura.")
+    : r.resolver(info);
+
 export const handlers = routes.map((r) =>
-  http[r.method](`/api/v1${r.path.replace(/\{(\w+)\}/g, ":$1")}`, comEstadoForcado(r.resolver)),
+  http[r.method](`/api/v1${r.path.replace(/\{(\w+)\}/g, ":$1")}`, comEstadoForcado(comSomenteLeitura(r))),
 );

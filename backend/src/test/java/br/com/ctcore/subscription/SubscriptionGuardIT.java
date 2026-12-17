@@ -40,6 +40,18 @@ class SubscriptionGuardIT extends SubscriptionBase {
     }
 
     @Test
+    @DisplayName("RF-ASS-05 (CA7, CA8): Somente leitura de uma organização não atinge outra; /auth segue; o Administrador não lê faturas")
+    void readOnlyIsolationAndAdminInvoices() throws Exception {
+        var t = opened();
+        var other = opened();
+        set(t, "READ_ONLY");
+        assertThat(body(t, Role.ADMINISTRATOR, "DELETE", "/api/v1/units/00000000-0000-0000-0000-000000000000")).contains("SUBSCRIPTION_READ_ONLY");
+        assertThat(body(other, Role.COORDINATOR, "PATCH", "/api/v1/organization")).doesNotContain("SUBSCRIPTION_");
+        assertThat(body(t, Role.COORDINATOR, "POST", "/api/v1/auth/logout")).doesNotContain("SUBSCRIPTION_");
+        assertThat(status(t, Role.ADMINISTRATOR, "GET", "/api/v1/subscription/invoices")).isEqualTo(403);
+    }
+
+    @Test
     @DisplayName("CA14: Suspensa, Cancelada e Encerrada barram a gestão e o portal com SUBSCRIPTION_SUSPENDED, menos a assinatura, a sessão e o aviso do provedor")
     void suspended() throws Exception {
         var t = opened();

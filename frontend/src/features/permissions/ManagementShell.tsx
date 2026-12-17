@@ -15,6 +15,7 @@ import { GlobalSearch } from "@/features/search/GlobalSearch";
 import { useLogout } from "@/features/auth/useLogout";
 import { useSession } from "@/features/auth/SessionProvider";
 import { BellButton } from "@/features/notifications/BellButton";
+import { ReadOnlyProvider } from "@/features/subscription/ReadOnlyContext";
 import { SubscriptionBanner } from "@/features/subscription/SubscriptionBanner";
 import { PaymentBanners } from "@/features/units/PaymentBanners";
 import { UnitScopeProvider, useUnitScope } from "@/features/units/UnitScopeProvider";
@@ -79,6 +80,7 @@ export function ManagementShell() {
       <ToastProvider>
       <RouteProgress />
       <UnitScopeProvider>
+        <ReadOnlyProvider>
         <BrandedLayout
           role={link?.role}
           groups={groups}
@@ -103,6 +105,7 @@ export function ManagementShell() {
             <Outlet />
           </ScreenTrailContext.Provider>
         </BrandedLayout>
+        </ReadOnlyProvider>
         {side.failed && <LogoutError onRetry={side.logout} />}
       </UnitScopeProvider>
       </ToastProvider>

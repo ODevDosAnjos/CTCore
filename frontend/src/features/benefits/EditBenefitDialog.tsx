@@ -33,7 +33,7 @@ export function EditBenefitDialog({ benefit, onClose, onDone }: { benefit: Benef
       canSubmit={preview.status === "ready" && draftReady(draft, planCents)}
       errorPrefix="benefits.edit.errors."
       footerNote={
-        <Button type="button" variant="ghost" className="min-h-11" onClick={() => setEnding(true)}>
+        <Button writes type="button" variant="ghost" className="min-h-11" onClick={() => setEnding(true)}>
           {t("benefits.edit.end")}
         </Button>
       }

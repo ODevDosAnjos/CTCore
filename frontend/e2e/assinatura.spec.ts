@@ -63,3 +63,25 @@ test("@critical assinatura em atraso: a faixa aparece no Início e leva às fatu
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
   await expect(faixa).toBeVisible();
 });
+
+// RF-ASS-05 (issue 132): em somente leitura, Cobranças abre dentro da moldura com "Nova cobrança" desabilitada e explicada; a consulta segue ativa.
+test("@critical somente leitura: Cobranças abre na moldura com o botão de escrita desabilitado e explicado", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.waitForFunction("window.__mswOverride");
+  await page.evaluate(() => {
+    const body = { status: "READ_ONLY", notice: "READ_ONLY", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null }, card: { saved: false, renewAutomatically: false } };
+    (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride({ method: "get", path: "/subscription", status: 200, body });
+  });
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/cobrancas");
+  await expect(page.getByRole("heading", { name: "Cobranças", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  const novo = page.getByRole("button", { name: "Nova cobrança" });
+  await expect(novo).toHaveAttribute("aria-disabled", "true");
+  await expect(novo).toHaveAccessibleDescription("Assinatura em somente leitura: pague a fatura para voltar a cadastrar e alterar.");
+  await novo.click({ force: true });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

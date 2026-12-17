@@ -141,7 +141,7 @@ export function TwoFactorSetupDialog({ open, onClose, onEnabled, required = fals
       footer = (
         <>
           {cancel}
-          <Button type="submit" form="two-factor-replace" loading={sending}>
+          <Button type="submit" writes={false} form="two-factor-replace" loading={sending}>
             {sending ? t("twoFactor.setup.sending") : t("twoFactor.replace.next")}
           </Button>
         </>
@@ -195,7 +195,7 @@ export function TwoFactorSetupDialog({ open, onClose, onEnabled, required = fals
                   {t("twoFactor.setup.later")}
                 </Button>
               )}
-          <Button type="submit" form="two-factor-setup" loading={sending}>
+          <Button type="submit" writes={false} form="two-factor-setup" loading={sending}>
             {sending ? t("twoFactor.setup.sending") : t("twoFactor.setup.submit")}
           </Button>
         </>

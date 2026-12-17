@@ -99,7 +99,7 @@ function Content() {
   ];
 
   const invite = (
-    <Button onClick={() => setInviting(true)}>
+    <Button writes onClick={() => setInviting(true)}>
       <Plus aria-hidden="true" />
       {t("administrators.invite.button")}
     </Button>
@@ -110,7 +110,7 @@ function Content() {
       <PageHeader title={t("administrators.title")} />
       <p className="text-sm text-muted-foreground">{t("administrators.total", { total: formatCurrency(total) })}</p>
       {users.length === 0 ? (
-        <EmptyState title={t("administrators.emptyTitle")} text={t("administrators.emptyText")} action={<Button onClick={() => setInviting(true)}>{t("administrators.invite.button")}</Button>} />
+        <EmptyState title={t("administrators.emptyTitle")} text={t("administrators.emptyText")} action={<Button writes onClick={() => setInviting(true)}>{t("administrators.invite.button")}</Button>} />
       ) : (
         <ListPage
           cacheKey="administrators"

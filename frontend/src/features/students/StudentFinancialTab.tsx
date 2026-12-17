@@ -50,7 +50,7 @@ export function StudentFinancialTab({ charges, onChanged, onCharge }: { charges:
     const key = isPaid(c) ? "receipt" : isPayable(c) ? "pay" : "open";
     const label = t(`${k}actions.${key}`);
     return (
-      <Button type="button" size="sm" variant="secondary" aria-label={t(`${k}actionOf`, { action: label, reference: reference(c) })} onClick={() => (key === "pay" ? setPaying(c) : setOpen(c.id))}>
+      <Button writes type="button" size="sm" variant="secondary" aria-label={t(`${k}actionOf`, { action: label, reference: reference(c) })} onClick={() => (key === "pay" ? setPaying(c) : setOpen(c.id))}>
         {label}
       </Button>
     );

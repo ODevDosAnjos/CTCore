@@ -175,7 +175,7 @@ function Form({
       footer={
         <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
           {plan && onDeactivate && (
-            <Button type="button" variant="danger" className="min-h-11" disabled={busy} onClick={() => onDeactivate(plan)} aria-label={t(`${k}deactivateLabel`)}>
+            <Button writes type="button" variant="danger" className="min-h-11" disabled={busy} onClick={() => onDeactivate(plan)} aria-label={t(`${k}deactivateLabel`)}>
               {t(`${k}deactivate`)}
             </Button>
           )}

@@ -58,7 +58,7 @@ export function RecordGraduations({ studentId, studentName, canRegister, onChang
                       {item.correction && <Badge tone="acc">{t(`${k}correction`)}</Badge>}
                       {item.corrected && <Badge tone="neutral">{t(`${k}corrected`)}</Badge>}
                       {data.canCorrect && !item.corrected && (
-                        <Button variant="secondary" size="sm" className="min-h-11" aria-label={t(`${k}correctFor`, { level: belt, date })} onClick={() => setCorrecting({ modalityId: modality.id, item })}>
+                        <Button writes variant="secondary" size="sm" className="min-h-11" aria-label={t(`${k}correctFor`, { level: belt, date })} onClick={() => setCorrecting({ modalityId: modality.id, item })}>
                           {t(`${k}correct`)}
                         </Button>
                       )}
@@ -77,7 +77,7 @@ export function RecordGraduations({ studentId, studentName, canRegister, onChang
     <div className="flex flex-col items-start gap-3">
       <p className="text-sm text-muted-foreground">{t(`${k}text`)}</p>
       {canRegister && (
-        <Button className="min-h-11" onClick={() => setRegistering(true)}>
+        <Button writes className="min-h-11" onClick={() => setRegistering(true)}>
           <Plus aria-hidden="true" />
           {t("graduationList.register.open")}
         </Button>

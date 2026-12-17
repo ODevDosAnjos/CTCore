@@ -42,7 +42,7 @@ function Content() {
   const reload = () => setVersion((v) => v + 1);
   const open = (id: string) => void navigate({ pathname: `/cobrancas/${id}`, search: listSearch(search) });
   const create = (
-    <Button className="min-h-11" onClick={() => setCreating(true)} aria-label={t("charges.creation.openLabel")}>
+    <Button writes className="min-h-11" onClick={() => setCreating(true)} aria-label={t("charges.creation.openLabel")}>
       <Plus aria-hidden="true" />
       {t("charges.creation.open")}
     </Button>

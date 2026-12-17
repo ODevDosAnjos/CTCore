@@ -61,7 +61,7 @@ export function SendReminderDialog({ targets, onClose, onDone }: { targets: Remi
             {results ? t("common.close") : t("common.cancel")}
           </Button>
           {!results && (
-            <Button type="button" className="min-h-11" onClick={submit} loading={busy}>
+            <Button writes type="button" className="min-h-11" onClick={submit} loading={busy}>
               {t("charges.reminder.submit")}
             </Button>
           )}

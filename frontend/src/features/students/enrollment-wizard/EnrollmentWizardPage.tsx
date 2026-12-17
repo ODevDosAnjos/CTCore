@@ -242,7 +242,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
                 <ArrowRight aria-hidden="true" />
               </Button>
             ) : (
-              <Button type="button" variant="accent" className="min-h-11" disabled={busy || !valid[2]} onClick={() => void conclude()}>
+              <Button writes type="button" variant="accent" className="min-h-11" disabled={busy || !valid[2]} onClick={() => void conclude()}>
                 <Check aria-hidden="true" />
                 {t("enrollmentWizard.summary.conclude")}
               </Button>

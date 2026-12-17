@@ -68,7 +68,7 @@ export function PaymentConnectionCard({ connection }: { connection: PaymentConne
         </div>
         <div className="flex flex-wrap gap-2">
           {connected && (
-            <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setAsking(true)}>
+            <Button writes type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setAsking(true)}>
               {t("unitSettings.disconnect")}
             </Button>
           )}
