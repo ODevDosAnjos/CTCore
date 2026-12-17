@@ -19,7 +19,7 @@ class StudentRecordsTest {
         var detail = new Students.Detail(row.id(), UUID.randomUUID(), "Aluno", LocalDate.of(2000, 1, 1), false, "01001000", "Rua Segredo", "1", null,
                 "Centro", "Cidade", "SP", "52998224725", "aluno@ficticia.example", "11987654321", null, null, "Emergencia Nome", "Mae", "11911112222", null, false, null,
                 List.of(new Students.GuardianRow(UUID.randomUUID(), "Resp", "resp@ficticia.example", "11933334444", true, "ACTIVE", false)));
-        return json.writeValueAsString(StudentRecords.assemble(row, detail, true, contacts, null));
+        return json.writeValueAsString(StudentRecords.assemble(row, detail, true, contacts, null, null));
     }
 
     @Test

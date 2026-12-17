@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import type { ChargeList } from "@/features/charges/types";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { CopyInviteLink } from "./CopyInviteLink";
 import { isOverdue } from "./StudentFinancialTab";
 import type { EnrollmentModality, StudentRecord } from "./types";
 
@@ -39,11 +40,16 @@ export function RecordSummary({
   modalities,
   charges,
   canCollect,
+  canManage,
+  onChanged,
 }: {
   record: StudentRecord;
   modalities?: EnrollmentModality[];
   charges?: ChargeList;
   canCollect?: boolean;
+  /** RN-ACE-26: gestão que pode copiar o link do convite do aluno adulto; `onChanged` recarrega a ficha. */
+  canManage?: boolean;
+  onChanged?: () => void;
 }) {
   const active = (modalities ?? []).filter((m) => m.status === "ACTIVE");
   const { t } = useTranslation();
@@ -95,6 +101,11 @@ export function RecordSummary({
             <Line label={t(`${k}email`)} value={record.contact.email} />
           </RecordFields>
           {record.contact.emailProblem && <p className="mt-1 text-sm text-danger-foreground">{t(`${k}emailProblem`)}</p>}
+          {canManage && record.portalAccess === "PENDING" && (
+            <div className="mt-2">
+              <CopyInviteLink path={`/students/${record.id}/portal-invite/link`} label={t(`${k}copyLink`)} onChanged={onChanged ?? (() => {})} />
+            </div>
+          )}
         </RecordSection>
       )}
       <RecordSection title={t(`${k}personalData`)}>

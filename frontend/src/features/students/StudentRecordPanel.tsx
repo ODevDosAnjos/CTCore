@@ -100,7 +100,7 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
   if (canEdit) actions.push({ key: "anonymize", label: t("students.record.anonymize.menu"), onSelect: () => setAnonymizing(true) });
   const anonymized = !!data.anonymizedAt;
   const content: Record<Tab, ReactNode> = {
-    summary: <RecordSummary record={data} modalities={enrollment.data?.modalities} charges={charges.status === "ready" ? charges.data : undefined} canCollect={canEdit && canCollect} />,
+    summary: <RecordSummary record={data} modalities={enrollment.data?.modalities} charges={charges.status === "ready" ? charges.data : undefined} canCollect={canEdit && canCollect} canManage={canEdit} onChanged={reload} />,
     enrollment: <RecordEnrollment studentId={id} studentName={data.name} canGrant={!!permissions && permissions.BENEFITS !== "NONE"} enrollment={enrollment} onChanged={reload} />,
     financial: <StudentFinancialTab charges={charges} onChanged={() => undefined} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />,
     graduations: <RecordGraduations studentId={id} studentName={data.name} canRegister={!!permissions && permissions.GRADUATION === "FULL"} onChanged={reload} />,

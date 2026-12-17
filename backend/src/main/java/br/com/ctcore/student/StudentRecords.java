@@ -42,7 +42,7 @@ public class StudentRecords {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record RecordView(UUID id, String name, String photoUrl, LocalDate birthDate, int age, boolean minor, Students.UnitRef registeredUnit,
             Students.RangeRef ageRange, List<StudentSeal> seals, Contact contact, String cpf, Address address, Emergency emergency,
-            List<Guardian> guardians, LastChange lastChange, OffsetDateTime anonymizedAt) {}
+            List<Guardian> guardians, LastChange lastChange, OffsetDateTime anonymizedAt, String portalAccess) {}
 
     public record HistoryEntry(String action, OffsetDateTime at, String actor, String actorProfile, String reason, String reasonText) {}
 
@@ -84,7 +84,7 @@ public class StudentRecords {
             var row = students.row(who.organizationId(), id).orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             // RF-ORG-08: só a gestão vê a última alteração (o Professor não vê o histórico).
             LastChange last = teacher ? null : LastChange.find(jdbc, who.organizationId(), "student", id, LAST_CHANGE_ACTIONS);
-            return assemble(row, detail, teacher, contacts, last);
+            return assemble(row, detail, teacher, contacts, last, teacher ? null : portalAccess(who.organizationId(), detail));
         });
     }
 
@@ -119,14 +119,22 @@ public class StudentRecords {
     }
 
     /** R4: o corte de campos do Professor; {@code contacts} liga telefone, e-mail e emergência (ver contatos). */
-    static RecordView assemble(Students.Row row, Students.Detail d, boolean teacher, boolean contacts, LastChange lastChange) {
+    static RecordView assemble(Students.Row row, Students.Detail d, boolean teacher, boolean contacts, LastChange lastChange, String portalAccess) {
         List<Guardian> guardians = d.guardians().stream().map(g -> new Guardian(g.guardianId(), g.name(), contacts ? g.email() : null,
                 contacts ? g.phone() : null, teacher ? null : g.financial(), teacher ? null : g.access(), contacts ? g.emailProblem() : null)).toList();
         return new RecordView(row.id(), row.name(), row.photoUrl(), teacher ? null : row.birthDate(), row.age(), row.minor(), row.registeredUnit(),
                 row.ageRange(), teacher ? null : row.seals(), contacts ? new Contact(d.phone(), d.email(), d.emailProblem()) : null,
                 teacher ? null : d.cpf(),
                 teacher ? null : new Address(d.postalCode(), d.street(), d.number(), d.complement(), d.district(), d.city(), d.state()),
-                contacts ? new Emergency(d.emergencyName(), d.emergencyRelationship(), d.emergencyPhone()) : null, guardians, lastChange, d.anonymizedAt());
+                contacts ? new Emergency(d.emergencyName(), d.emergencyRelationship(), d.emergencyPhone()) : null, guardians, lastChange, d.anonymizedAt(), portalAccess);
+    }
+
+    /** RN-ACE-26: situação do acesso próprio do aluno adulto (vínculo STUDENT achado pelo e-mail dele); nulo sem conta. */
+    private String portalAccess(UUID org, Students.Detail d) {
+        if (d.minor() || d.email() == null) return null;
+        return jdbc.sql("select l.status from account a join account_link l on l.account_id = a.id and l.organization_id = :org and l.role = 'STUDENT' "
+                + "where lower(a.email) = lower(:e) and l.status in ('PENDING', 'ACTIVE')").param("org", org).param("e", d.email())
+                .query(String.class).optional().orElse(null);
     }
 
     /** Eventos internos (rascunho da matrícula): ficam na auditoria e não aparecem no histórico da ficha. */

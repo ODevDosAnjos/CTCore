@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/toast";
 import { StatusBadge } from "@/components/ui/badge";
 import { PersonRow } from "@/components/ui/person-row";
 import { api, ApiError } from "@/lib/api";
+import { CopyInviteLink } from "./CopyInviteLink";
 import { GuardianLinkDialog } from "./GuardianLinkDialog";
 import type { StudentRecord, StudentRecordGuardian } from "./types";
 
@@ -62,6 +63,7 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
                         {t(`${k}resend`)}
                       </Button>
                     )}
+                    {g.access === "PENDING" && <CopyInviteLink path={`${base}/${g.guardianId}/invite/link`} label={t(`${k}copyLink`)} onChanged={onChanged} />}
                     {!g.financial && (
                       <Button writes variant="ghost" className="min-h-11" loading={busyKey === `fin-${g.guardianId}`} onClick={() => run(() => api(`${base}/${g.guardianId}`, { method: "PUT", body: { financial: true } }), t(`${k}madeFinancial`, { name: g.name }), `fin-${g.guardianId}`)}>
                         {t(`${k}makeFinancial`)}

@@ -6,7 +6,9 @@ import br.com.ctcore.identity.AccountPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -244,5 +246,22 @@ class StudentController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void invite(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID guardianId, HttpServletRequest request) {
         guardians.resendInvite(who, id, guardianId, request.getRemoteAddr());
+    }
+
+    /** RN-ACE-26: o link só vale na resposta, que não pode ficar em cache. */
+    @PostMapping("/{id}/guardians/{guardianId}/invite/link")
+    ResponseEntity<StudentGuardians.InviteLink> copyInviteLink(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id,
+            @PathVariable UUID guardianId, HttpServletRequest request) {
+        return noStore(guardians.copyInviteLink(who, id, guardianId, request.getRemoteAddr()));
+    }
+
+    @PostMapping("/{id}/portal-invite/link")
+    ResponseEntity<StudentGuardians.InviteLink> copyStudentInviteLink(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id,
+            HttpServletRequest request) {
+        return noStore(guardians.copyStudentInviteLink(who, id, request.getRemoteAddr()));
+    }
+
+    private static ResponseEntity<StudentGuardians.InviteLink> noStore(StudentGuardians.InviteLink body) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 }
