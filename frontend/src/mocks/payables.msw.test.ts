@@ -1,0 +1,118 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "yaml";
+
+const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
+const json = { "Content-Type": "application/json" };
+const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
+const login = async (email: string, linkId?: string) => {
+  await send("POST", "/auth/login", { email, password: "segredo123" });
+  if (linkId) await send("PUT", "/auth/session/link", { linkId });
+};
+const ADMIN_LINK = "00000000-0000-0000-0000-000000000011";
+const STUDENT_LINK = "00000000-0000-0000-0000-000000000012";
+const TEACHER_LINK = "00000000-0000-0000-0000-000000000013";
+const CENTRO = "00000000-0000-0000-0000-000000000021";
+const NORTE = "00000000-0000-0000-0000-000000000022";
+const MISSING = "00000000-0000-0000-0000-0000000000de";
+const required = (name: string): string[] => [...openapi.components.schemas[name].required].sort();
+const input = (extra: Record<string, unknown> = {}) => ({ unitId: CENTRO, description: "Internet do mês", category: "INTERNET_PHONE", amountCents: 12000, dueOn: "2030-01-10", kind: "ONE_TIME", ...extra });
+// FormData e File do jsdom não passam pelo fetch do Node; o corpo multipart vai montado à mão.
+const multipart = (paidOn: string, method: string, file?: { type: string; size: number }) => {
+  const part = (k: string, v: string) => `--x\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`;
+  const upload = file ? `--x\r\nContent-Disposition: form-data; name="file"; filename="c"\r\nContent-Type: ${file.type}\r\n\r\n${"a".repeat(file.size)}\r\n` : "";
+  return `${part("paidOn", paidOn)}${part("method", method)}${upload}--x--\r\n`;
+};
+const pay = (id: string, body: string) => fetch(`/api/v1/payables/${id}/pay`, { method: "POST", headers: { "Content-Type": "multipart/form-data; boundary=x" }, body });
+const list = async (query = "") => (await send("GET", `/payables${query}`)).json();
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+describe("contas a pagar x OpenAPI (RF-CPG-01, #792)", () => {
+  it("o contrato declara as oito operações e os códigos novos", () => {
+    for (const [path, method, codes] of [
+      ["/payables", "get", ["200", "400", "401", "403"]],
+      ["/payables", "post", ["201", "400", "403", "404", "422"]],
+      ["/payables/{id}", "get", ["200", "403", "404"]],
+      ["/payables/{id}", "put", ["200", "403", "404", "409", "422"]],
+      ["/payables/{id}/confirm-amount", "post", ["200", "403", "404", "409", "422"]],
+      ["/payables/{id}/pay", "post", ["200", "403", "404", "409", "422"]],
+      ["/payables/{id}/cancel", "post", ["200", "403", "404", "409", "422"]],
+      ["/payables/{id}/stop-recurrence", "post", ["200", "403", "404", "409"]],
+    ] as const) expect(Object.keys(openapi.paths[path][method].responses)).toEqual(expect.arrayContaining([...codes]));
+    expect(openapi.components.schemas.Error.properties.code.enum).toEqual(expect.arrayContaining(["PAYABLE_NOT_OPEN", "PAYABLE_AMOUNT_NOT_CONFIRMED", "RECURRENCE_NOT_ACTIVE"]));
+  });
+
+  it("sem sessão 401; Professor e portal 403; Administrador não lança em outra unidade", async () => {
+    expect((await send("GET", "/payables")).status).toBe(401);
+    await login("varios@exemplo.com", TEACHER_LINK);
+    expect((await send("GET", "/payables")).status).toBe(403);
+    expect((await send("POST", "/payables", input())).status).toBe(403);
+    await login("varios@exemplo.com", STUDENT_LINK);
+    expect((await send("GET", `/payables/${MISSING}`)).status).toBe(403);
+    await login("varios@exemplo.com", ADMIN_LINK);
+    expect((await send("POST", "/payables", input({ unitId: NORTE }))).status).toBe(403);
+  });
+
+  it("lista no formato do contrato, com uma conta em cada situação, contagens e total", async () => {
+    await login("ana@exemplo.com");
+    const page = await list();
+    expect(Object.keys(page).sort()).toEqual(expect.arrayContaining(["counts", "items", "totalCents"]));
+    expect(Object.keys(page.counts).sort()).toEqual(required("PayableCounts"));
+    expect(Object.keys(page.items[0]).sort()).toEqual(required("Payable"));
+    expect(new Set(page.items.map((p: { status: string }) => p.status))).toEqual(new Set(["PAYABLE", "OVERDUE", "PAID", "CANCELED"]));
+    expect(page.counts.all).toBe(5);
+    expect(page.totalCents).toBe(350000 + 18000 + 120000 + 25000);
+    expect((await list("?status=OVERDUE")).items).toHaveLength(1);
+    expect((await list("?category=WATER,ENERGY")).total).toBe(2);
+    expect((await send("GET", "/payables?status=LATE")).status).toBe(400);
+    expect((await send("GET", "/payables?dueFrom=ontem")).status).toBe(400);
+  });
+
+  it("lança, valida e edita", async () => {
+    await login("ana@exemplo.com");
+    expect(await (await send("POST", "/payables", input({ unitId: undefined }))).json()).toMatchObject({ code: "UNPROCESSABLE", fields: [{ field: "unitId" }] });
+    expect((await send("POST", "/payables", input({ description: "ab" }))).status).toBe(422);
+    expect((await send("POST", "/payables", input({ category: "OTHER" }))).status).toBe(422);
+    expect((await send("POST", "/payables", input({ amountCents: 0 }))).status).toBe(422);
+    expect((await send("POST", "/payables", input({ unitId: MISSING }))).status).toBe(404);
+    const created = await send("POST", "/payables", input({ kind: "FIXED" }));
+    expect(created.status).toBe(201);
+    const p = await created.json();
+    expect(Object.keys(p).sort()).toEqual(required("Payable"));
+    expect(p).toMatchObject({ status: "PAYABLE", recurrenceActive: true });
+    const edited = await send("PUT", `/payables/${p.id}`, input({ kind: "FIXED", description: "Internet fibra" }));
+    expect((await edited.json()).description).toBe("Internet fibra");
+    expect((await send("PUT", `/payables/${p.id}`, input({ kind: "ONE_TIME" }))).status).toBe(422);
+    expect((await send("GET", `/payables/${MISSING}`)).status).toBe(404);
+  });
+
+  it("variável: pagar sem valor é 409; confirma o valor, paga com comprovante e a conta fecha", async () => {
+    await login("ana@exemplo.com");
+    const v = await (await send("POST", "/payables", input({ kind: "VARIABLE", amountCents: null }))).json();
+    expect(v.amountCents).toBeNull();
+    expect((await pay(v.id, multipart(today(), "PIX"))).status).toBe(409);
+    expect((await send("POST", `/payables/${v.id}/confirm-amount`, { amountCents: 0 })).status).toBe(422);
+    expect((await (await send("POST", `/payables/${v.id}/confirm-amount`, { amountCents: 9900 })).json()).amountCents).toBe(9900);
+    expect((await send("POST", `/payables/${v.id}/confirm-amount`, { amountCents: 9900 })).status).toBe(409);
+    expect((await pay(v.id, multipart("2099-01-01", "PIX"))).status).toBe(422);
+    expect((await pay(v.id, multipart(today(), "NADA"))).status).toBe(422);
+    expect((await pay(v.id, multipart(today(), "PIX", { type: "text/plain", size: 10 }))).status).toBe(422);
+    const paid = await (await pay(v.id, multipart(today(), "PIX", { type: "application/pdf", size: 10 }))).json();
+    expect(paid).toMatchObject({ status: "PAID", method: "PIX" });
+    expect(paid.receiptUrl).toContain("comprovante");
+    expect((await pay(v.id, multipart(today(), "PIX"))).status).toBe(409);
+    expect((await send("PUT", `/payables/${v.id}`, input({ kind: "VARIABLE" }))).status).toBe(409);
+  });
+
+  it("cancela com motivo e para a recorrência", async () => {
+    await login("ana@exemplo.com");
+    const p = await (await send("POST", "/payables", input({ kind: "FIXED" }))).json();
+    expect((await send("POST", `/payables/${p.id}/cancel`, {})).status).toBe(422);
+    expect((await send("POST", `/payables/${p.id}/cancel`, { reason: "OTHER", reasonText: "a" })).status).toBe(422);
+    expect((await (await send("POST", `/payables/${p.id}/stop-recurrence`)).json()).recurrenceActive).toBe(false);
+    expect((await send("POST", `/payables/${p.id}/stop-recurrence`)).status).toBe(409);
+    const canceled = await (await send("POST", `/payables/${p.id}/cancel`, { reason: "OTHER", reasonText: "Combinado com o locador" })).json();
+    expect(canceled).toMatchObject({ status: "CANCELED", cancelReason: "OTHER", cancelReasonText: "Combinado com o locador" });
+    expect((await send("POST", `/payables/${p.id}/cancel`, { reason: "DUPLICATE" })).status).toBe(409);
+  });
+});
