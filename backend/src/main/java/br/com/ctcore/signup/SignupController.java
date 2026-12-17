@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,12 +29,14 @@ class SignupController {
     private final Signup signup;
     private final SignupRateLimit limit;
     private final CouponCheck coupons;
+    private final SignupEmailConfirmation confirmation;
     private final JdbcClient jdbc;
 
-    SignupController(Signup signup, SignupRateLimit limit, CouponCheck coupons, @org.springframework.context.annotation.Lazy JdbcClient jdbc) {
+    SignupController(Signup signup, SignupRateLimit limit, CouponCheck coupons, SignupEmailConfirmation confirmation, @org.springframework.context.annotation.Lazy JdbcClient jdbc) {
         this.signup = signup;
         this.limit = limit;
         this.coupons = coupons;
+        this.confirmation = confirmation;
         this.jdbc = jdbc;
     }
 
@@ -56,5 +59,24 @@ class SignupController {
     @PostMapping
     ResponseEntity<Map<String, UUID>> create(@RequestBody Signup.Request r, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("signupId", signup.create(r, request.getRemoteAddr())));
+    }
+
+    record ConfirmRequest(String code) {}
+
+    /** RF-CAD-02: the only thing returned is whether the e-mail is confirmed and the masked address (D4). */
+    @GetMapping("/{signupId}/email-status")
+    SignupEmailConfirmation.Status emailStatus(@PathVariable UUID signupId) {
+        return confirmation.status(signupId);
+    }
+
+    @PostMapping("/{signupId}/email/resend")
+    ResponseEntity<Void> resend(@PathVariable UUID signupId, HttpServletRequest request) {
+        confirmation.resend(signupId, request.getRemoteAddr());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/email/confirm")
+    Map<String, UUID> confirm(@RequestBody ConfirmRequest r, HttpServletRequest request) {
+        return Map.of("signupId", confirmation.confirm(r == null ? null : r.code(), request.getRemoteAddr()));
     }
 }

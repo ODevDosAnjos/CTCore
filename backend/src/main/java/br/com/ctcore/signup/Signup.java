@@ -43,9 +43,10 @@ class Signup {
     private final PasswordEncoder encoder;
     private final AccountService accounts;
     private final CouponCheck coupons;
+    private final SignupEmailConfirmation confirmation;
 
     Signup(@org.springframework.context.annotation.Lazy JdbcClient jdbc, Clock clock, SignupRateLimit limit, ChallengeVerifier challenge, PasswordPolicy policy, PasswordEncoder encoder,
-            AccountService accounts, CouponCheck coupons) {
+            AccountService accounts, CouponCheck coupons, SignupEmailConfirmation confirmation) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.limit = limit;
@@ -54,6 +55,7 @@ class Signup {
         this.encoder = encoder;
         this.accounts = accounts;
         this.coupons = coupons;
+        this.confirmation = confirmation;
     }
 
     UUID create(Request r, String ip) {
@@ -116,6 +118,7 @@ class Signup {
                 .param("hash", accountId == null ? encoder.encode(r.password()) : null).param("account", accountId).param("range", range)
                 .param("mods", pgArray(modalities)).param("city", city).param("uf", r.uf()).param("source", r.source()).param("coupon", couponId)
                 .param("dup", known[0]).param("refund", known[1]).param("ip", ip).param("now", now).param("exp", now.plus(Duration.ofDays(7))).update();
+        confirmation.send(id, email, ip);
         return id;
     }
 
