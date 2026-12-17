@@ -62,6 +62,8 @@ const sub = (id: string, path: string, menu: string, permission: Permission, ext
 export const routes: AppRoute[] = [
   { id: "home", path: "/", area: "both", permission: "HOME", item: { group: "home", icon: "House" }, teacher: true },
   { id: "account", path: "/conta", area: "both" },
+  // RF-AJU-04: Novidades pelo menu do avatar da gestão; sem item no menu lateral.
+  { id: "news", path: "/novidades", area: "management", roles: ["COORDINATOR", "ADMINISTRATOR"] },
   { id: "confirmEmail", path: "/confirmar-email/:code", area: "both" },
   { id: "noAccess", path: "/sem-acesso", area: "both" },
   // RF-PNL-01: painel da plataforma; só a equipe (sessão sem vínculo, com `platform`), na moldura própria (PlatformShell).

@@ -25,7 +25,8 @@ public class SessionService {
     static final Duration WRITE_EVERY = Duration.ofMinutes(1);
 
     public record Created(UUID accountId, String token, UUID activeLinkId) {}
-    public record AccountView(UUID id, String email, String name, OffsetDateTime passwordChangedAt, String phone, String photoUrl) {}
+    public record AccountView(UUID id, String email, String name, OffsetDateTime passwordChangedAt, String phone, String photoUrl,
+            java.time.LocalDate newsSeenUntil) {}
     public record LinkView(UUID id, UUID organizationId, String organizationName, String role, Set<UUID> unitIds,
             List<String> unitNames, OffsetDateTime lastAccessAt, LocalDate startsOn, List<String> studentNames) {}
     public record TwoFactorView(boolean enabled, boolean required, OffsetDateTime enabledAt, int backupCodesRemaining) {}
@@ -211,11 +212,12 @@ public class SessionService {
     /** Account, active links and the active one, for the front to decide where to go (RN-ACE-16). */
     public SessionView view(UUID accountId, UUID activeLinkId) {
         return accountTx.forAccount(accountId, () -> {
-            AccountView account = jdbc.sql("select id, email, name, password_changed_at, phone, photo from account where id = :a").param("a", accountId)
+            AccountView account = jdbc.sql("select id, email, name, password_changed_at, phone, photo, news_seen_until from account where id = :a").param("a", accountId)
                     .query((rs, n) -> {
                         String photo = rs.getString(6);
                         return new AccountView(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, OffsetDateTime.class),
-                                rs.getString(5), photo == null ? null : storage.accountFileUrl(accountId, photo));
+                                rs.getString(5), photo == null ? null : storage.accountFileUrl(accountId, photo),
+                                rs.getObject(7, java.time.LocalDate.class));
                     }).single();
             OffsetDateTime enabledAt = twoFactor.enabledAt(accountId);
             List<LinkView> links = activeLinks(accountId).stream()

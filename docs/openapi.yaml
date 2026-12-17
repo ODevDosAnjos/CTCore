@@ -54,6 +54,21 @@ paths:
           description: Sessão válida.
           content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/news-seen:
+    put:
+      summary: Marca as novidades como vistas até uma data (RF-AJU-04).
+      description: |
+        Age só sobre a conta da sessão (nenhum id no corpo). `until` é a data da nota mais recente que a pessoa viu (`AAAA-MM-DD`);
+        a marca só avança: data menor ou igual à gravada não muda nada. Data ausente ou inválida responde 400. Quando a marca avança,
+        grava `account.news_seen` sem outros dados. O valor volta em `GET /auth/session`, em `account.newsSeenUntil`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/NewsSeenRequest' } } }
+      responses:
+        '204': { description: Marca gravada (ou mantida). }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /auth/profile:
     put:
       summary: Altera o nome e o telefone da própria conta (RF-ACE-04).
@@ -5732,12 +5747,18 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
         phone: { type: string, nullable: true, description: "Telefone brasileiro com DDD, com ou sem máscara; vazio apaga." }
+    NewsSeenRequest:
+      type: object
+      required: [until]
+      properties:
+        until: { type: string, format: date, description: "Data (AAAA-MM-DD) da nota mais recente vista." }
     AccountView:
       type: object
       required: [id, email]
       properties:
         phone: { type: string, nullable: true, description: "Telefone da conta, só dígitos com DDD; vazio se não informado." }
         photoUrl: { type: string, nullable: true, description: "URL temporária assinada da foto da conta (RN-ORG-03); nula sem foto." }
+        newsSeenUntil: { type: string, format: date, nullable: true, description: "Data da nota de novidade mais recente que a conta já viu (RF-AJU-04); nula se nunca abriu Novidades." }
         id: { type: string, format: uuid }
         email: { type: string }
         name: { type: string, nullable: true }

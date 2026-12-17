@@ -1,0 +1,39 @@
+{
+  "novidades": [
+    {
+      "id": "somente-leitura",
+      "date": "2026-12-16",
+      "area": "settings",
+      "title": "Assinatura em Somente Leitura",
+      "text": "Quando a fatura passa do prazo, o sistema deixa você consultar e exportar, mas não cadastrar nem alterar, até o pagamento. A tela Assinatura mostra o que fazer."
+    },
+    {
+      "id": "minha-conta",
+      "date": "2026-12-10",
+      "area": "other",
+      "title": "Foto e telefone em Minha Conta",
+      "text": "Atualize nome, telefone e foto em Minha Conta. Os dados valem em todas as academias em que você tem acesso."
+    },
+    {
+      "id": "busca",
+      "date": "2026-11-25",
+      "area": "home",
+      "title": "Busca em toda a gestão",
+      "text": "Use o campo de busca da barra superior para achar pessoas e telas sem passar pelo menu."
+    }
+  ],
+  "emBreve": [
+    {
+      "id": "relatorios",
+      "area": "reports",
+      "title": "Relatórios",
+      "text": "Números da academia reunidos em uma tela, para acompanhar matrículas e recebimentos."
+    },
+    {
+      "id": "aulas-experimentais",
+      "area": "operation",
+      "title": "Aulas experimentais",
+      "text": "Controle de quem vai experimentar uma aula antes de se matricular."
+    }
+  ]
+}

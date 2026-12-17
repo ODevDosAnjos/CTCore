@@ -3923,6 +3923,14 @@
       }
     }
   },
+  "news": {
+    "title": "Novidades",
+    "subtitle": "O que mudou no sistema e o que vem por aí.",
+    "tabs": { "label": "Abas de Novidades", "novidades": "Novidades", "em-breve": "Em Breve" },
+    "upcoming": "Previsto",
+    "areas": { "other": "Geral" },
+    "empty": { "title": "Nada por Aqui Ainda", "text": "Quando houver novidades, elas aparecem nesta página." }
+  },
   "layout": {
     "platformNotice": {
       "label": "Avisos da plataforma"
@@ -3956,7 +3964,9 @@
     "backTrail": "Voltar",
     "darkTheme": "Tema Escuro",
     "userMenu": {
-      "label": "Menu da Conta"
+      "label": "Menu da Conta",
+      "news": "Novidades",
+      "unseen": "Há novidades"
     },
     "myAccount": "Minha Conta",
     "tabs": {

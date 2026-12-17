@@ -14,6 +14,7 @@ import { LogoutError } from "@/features/auth/LogoutButton";
 import { GlobalSearch } from "@/features/search/GlobalSearch";
 import { useLogout } from "@/features/auth/useLogout";
 import { useSession } from "@/features/auth/SessionProvider";
+import { hasUnseen, newsContent } from "@/features/news/content";
 import { BellButton } from "@/features/notifications/BellButton";
 import { ReadOnlyProvider } from "@/features/subscription/ReadOnlyContext";
 import { SubscriptionBanner } from "@/features/subscription/SubscriptionBanner";
@@ -100,7 +101,7 @@ export function ManagementShell() {
           banners={allowed && showsConnectionNotice(route) && permissions.UNIT_SETTINGS === "FULL" ? <PaymentBanners /> : undefined}
           search={<GlobalSearch />}
           bell={<BellButton />}
-          userMenu={<UserMenu name={accountName} roleLabel={roleLabel} onLogout={side.logout} switchLink={many} {...photo} />}
+          userMenu={<UserMenu name={accountName} roleLabel={roleLabel} onLogout={side.logout} switchLink={many} newsLink hasNews={hasUnseen(newsContent, account?.newsSeenUntil)} {...photo} />}
         >
           <ScreenTrailContext.Provider value={setScreenTrail}>
             <Outlet />
