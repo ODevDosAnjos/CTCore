@@ -9,7 +9,6 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -106,22 +105,14 @@ public class PlatformSubscriptionActions {
     public UUID replaceDiscount(UUID org, UUID discountId, Discounts.Spec spec, AuditActor actor) {
         return Scope.run(transactions, org, () -> {
             requireActive(org, discountId);
-            try {
-                return discounts.replace(org, discountId, spec, actor);
-            } catch (NoSuchElementException e) {
-                throw conflict();
-            }
+            return discounts.replace(org, discountId, spec, actor);
         });
     }
 
     public void endDiscount(UUID org, UUID discountId, AuditActor actor) {
         Scope.run(transactions, org, () -> {
             requireActive(org, discountId);
-            try {
-                discounts.end(org, discountId, actor);
-            } catch (NoSuchElementException e) {
-                throw conflict();
-            }
+            discounts.end(org, discountId, actor);
             return null;
         });
     }

@@ -1,7 +1,7 @@
 # 138 — RF-PNL-04 · Painel: ações sobre a organização
 
 Origem: issue #138 (marco 1.0, módulo: painel) e `docs/especificacao/17-painel-da-plataforma.md` (RF-PNL-04, RN-PNL-07), `16-assinatura.md` (RN-ASS-11, 13, 17, 24). Canvas: `docs/design/canvas/PainelOrganizacao.dc.html`, bloco "Ações" e "Recursos ligados" (só histórico). Branch: `item/138-painel-acoes-organizacao`.
-Tempos: especificar 4 · construir 32 + 6 (1 correção) · verificar 25 + 25 (regressão 22; 2 rodadas) · entregar 3
+Tempos: especificar 4 · construir 32 + 6 (1 correção) · verificar 25 + 25 + 28 (regressão 25; 3 rodadas) · entregar 5
 
 ## 1. Objetivo
 
@@ -131,6 +131,11 @@ Não é do item: nada.
 ### Correção da entrega
 - conflito com a base (`V100` repetido com `V100__signup_email_confirmation.sql` da #147; merge da `dev` já concluído em `0e6f1df7`) — causa: produto (número de migração) — arquivos: `V100__platform_organization_actions.sql` renomeada para `V101__platform_organization_actions.sql` (git mv) — prova: `bash infra/scripts/numeracao.sh` → ok; `mvnw verify -Dtest='OpenApiContractTest,ContractRoutesTest,NoVendorNamesTest' -Dit.test='PlatformOrganizationDetailIT,PlatformActionsIT,PlatformSubscriptionActionsIT,PlatformCoordinatorActionsIT,PlatformFeaturesIT,PlatformActionsIsolationIT'` → passou (o `V100__platform...` velho em `target/classes` foi removido; causava "mais de uma migração com versão 100" só local).
 
+
+### Correção da rodada 3 (CI: JaCoCo do pacote `subscription`)
+- causa: produto — `PlatformSubscriptionActions.replaceDiscount` e `endDiscount` tinham `catch (NoSuchElementException) { throw conflict(); }` inalcançável, porque `requireActive` já confere, com a assinatura travada, que o desconto é o ativo; as linhas do `catch` ficavam sem cobertura (pacote exige 100%) — arquivos: `PlatformSubscriptionActions.java` (catch e import removidos; o 409 de desconto não ativo continua em `requireActive`) — prova: `mvnw verify -Dtest=SubscriptionSituationTest -Dit.test='PlatformSubscriptionActionsIT,PlatformActionsIT,PlatformActionsIsolationIT'` → testes passaram (só o `check` do JaCoCo falha, esperado em execução parcial); relatório JaCoCo: nenhuma linha não coberta (`nc`) em `PlatformSubscriptionActions`, `Scope` e `SubscriptionSituation`. O `verify` completo com JaCoCo roda no CI. Falha do `DeleteAccountCard.test.tsx` é instável fora do item (#978), sem mudança.
+Tempos: construir +4 min (rodada 3).
+
 ## Verificação
 
 ### Rodada 1 — OK — 2026-12-17, estado 53084fb610a36b36684200adefaec7af4628c6fa
@@ -167,7 +172,24 @@ Achados: nenhum. Achado da rodada 1 (renumerar V100) resolvido: migração é V1
 ## Entrega
 
 - O que muda: o painel da plataforma ganha as ações sobre a organização (cortesia, desconto, suspender, reativar, cancelar, reembolso, transferir coordenação, reenviar convite do Coordenador) e o bloco de interruptores de recursos. Migração `V100__platform_organization_actions.sql` (`platform_feature`, marca de suspensão, desconto ativo), endpoints em `PlatformActionsController` e `docs/openapi.yaml`, MSW e telas em `frontend/src/features/platform`.
-- Verificação: rodada 2 OK no estado `9e4eaf57` (rodada 1 OK no `53084fb6`, antes da renumeração); regressão local da verificação registrada em "Verificação".
+- Verificação: rodada 3 OK no estado `7f84d7b5` (rodadas 1 e 2 OK antes da renumeração e da correção de JaCoCo); regressão local da verificação registrada em "Verificação".
 - Decisões: D1 a D10 acima (entre elas: botão de modo suporte fica para a #133; ações não pedem senha nova; suspender grava marca e não nova situação gravada à mão).
 - Limitações: anexo da comprovação de transferência fica para depois (D5); e2e cobre só o Dono, o Suporte está coberto no vitest.
 - Conflito com a base resolvido: `origin/dev` trouxe `V100__signup_email_confirmation.sql` (#147); esta migração é `V101` (`numeracao.sh` ok).
+- Número repetido (entrega): a `origin/dev` agora traz `V101__signup_first_invoice.sql` (#148), e esta migração também é `V101__platform_organization_actions.sql`. Pela regra de número repetido, a construção renumera para o próximo livre (V102) e não a `dev`. Pendente para `construir --corrigir`; a entrega não altera código.
+- CI do PR #999 (`ac1d80c8`): `ci-gate` vermelho por JaCoCo do pacote `subscription` (corrigido na rodada 3, ainda não enviado) e teste instável `DeleteAccountCard.test.tsx` (#978).
+
+### CI do PR #999 (run 49991059542, head `ac1d80c8`) — CORRIGIR_CODIGO
+
+- Falha nova do item: job `backend` (`./mvnw -B verify`) → JaCoCo `check`: "Rule violated for package br.com.ctcore.subscription: lines covered ratio is 0.99, but expected minimum is 1.00". O pacote `subscription` exige 100%; o código novo do item (`PlatformSubscriptionActions`, `Scope`, `SubscriptionSituation` e afins) tem ao menos uma linha sem cobertura. A regressão local da verificação rodou só `mvnw test` e os `*IT` do item, não o `verify` completo com JaCoCo. Correção: a `construir --corrigir` acha a linha descoberta (relatório JaCoCo do `verify`) e cobre com teste.
+- Falha de teste instável (não é do item): job `frontend` (`npm run test:cov`) → `src/features/account/DeleteAccountCard.test.tsx:76` "sem permissão: 403", `findByText("Você Não Tem Acesso")` não encontrado. Rerun isolado local passou 14/14. Registrado no comentário da #978 (instabilidade já aberta).
+- Job `ci-gate` vermelho por causa dos dois acima. `e2e`, `visual (1/2)`, `visual (2/2)`, `security`, `image-backend`, `image-frontend` passaram.
+
+### Rodada 3 — OK — 2026-12-17, estado 7f84d7b51f9abb9f4c56a66919a97401e77ec662
+
+Todos os critérios CA1 a CA16: mantidos da rodada 2. A mudança desde então é só a remoção dos `catch (NoSuchElementException)` inalcançáveis em `PlatformSubscriptionActions.replaceDiscount` e `endDiscount`; o 409 de desconto não ativo continua em `requireActive` e segue coberto por `PlatformSubscriptionActionsIT` e `PlatformActionsIT`. Achado do CI (JaCoCo do pacote `subscription`) resolvido.
+
+Comandos: `mvnw verify` completo com JaCoCo (investigação do CI): 220 unitários e 1396 ITs, 1 falha em `PlatformAccessIT.funnelEventHasOnlyKindAndTime` (colunas duplicadas no resultado), fora do item (não tocado); o `check` do JaCoCo não chegou a rodar por causa dela. `PlatformAccessIT` isolado: 3/3. `mvnw verify -Dtest=SubscriptionSituationTest -Dit.test='PlatformSubscriptionActionsIT,PlatformActionsIT,PlatformActionsIsolationIT,PlatformCoordinatorActionsIT,PlatformFeaturesIT'` → 5 + 14 testes passaram; relatório JaCoCo: `PlatformSubscriptionActions` 0 linhas perdidas (56 cobertas), `Scope` 0, `SubscriptionSituation` 0.
+Não rodou: front-end (nenhuma mudança desde a rodada 2); o `check` do JaCoCo de todo o pacote `subscription` fica para o CI.
+Instáveis: `PlatformAccessIT.funnelEventHasOnlyKindAndTime` — 1 falha na execução completa, passa isolado (1 de 1 reexecução; só 1 reexecução feita); não é do item.
+Achados: nenhum obrigatório.
