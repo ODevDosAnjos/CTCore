@@ -27,7 +27,12 @@ public class EmailAccountMailer implements AccountMailer {
 
     @Override
     public void invite(String to, String code) {
-        email.send(to, EmailTemplate.INVITE, baseUrl + "/convite/" + code);
+        email.send(to, EmailTemplate.INVITE, inviteLink(code));
+    }
+
+    @Override
+    public String inviteLink(String code) {
+        return baseUrl + "/convite/" + code;
     }
 
     @Override

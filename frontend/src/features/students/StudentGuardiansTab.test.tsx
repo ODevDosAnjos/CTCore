@@ -91,6 +91,49 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     expect(calls.at(-1)).toEqual({ url: "/api/v1/students/s1/guardians/g1/invite", method: "POST" });
   });
 
+  it("issue 730 CA8: Copiar link do convite pede o link, copia e avisa; só para acesso pendente", async () => {
+    setup();
+    record = baseRecord([guardian(), guardian({ guardianId: "g2", name: "Paulo Souza", financial: false, access: "ACTIVE" })]);
+    server.use(
+      http.post("/api/v1/students/:id/guardians/:gid/invite/link", ({ request }) => {
+        calls.push({ url: new URL(request.url).pathname, method: request.method });
+        return HttpResponse.json({ link: "https://app.exemplo.test/convite/abc", expiresAt: "2026-12-24T12:00:00Z" });
+      }),
+    );
+    const { user, dialog } = await open();
+    expect(within(dialog).getAllByRole("button", { name: /^Copiar link do convite$/i })).toHaveLength(1);
+    await user.click(within(dialog).getByRole("button", { name: /^Copiar link do convite$/i }));
+    expect(await screen.findByText("Link copiado. Ele vale 7 dias.")).toBeInTheDocument();
+    expect(calls.at(-1)).toEqual({ url: "/api/v1/students/s1/guardians/g1/invite/link", method: "POST" });
+    expect(await navigator.clipboard.readText()).toBe("https://app.exemplo.test/convite/abc");
+  });
+
+  it("issue 730 CA8: se o navegador não copia, o link aparece num campo somente leitura", async () => {
+    setup();
+    server.use(http.post("/api/v1/students/:id/guardians/:gid/invite/link", () => HttpResponse.json({ link: "https://app.exemplo.test/convite/xyz", expiresAt: "2026-12-24T12:00:00Z" })));
+    const { user, dialog } = await open();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("negado"));
+    await user.click(within(dialog).getByRole("button", { name: /^Copiar link do convite$/i }));
+    const field = await within(dialog).findByLabelText(/Não foi possível copiar sozinho/i);
+    expect(field).toHaveValue("https://app.exemplo.test/convite/xyz");
+    expect(field).toHaveAttribute("readonly");
+    expect(screen.queryByText("Link copiado. Ele vale 7 dias.")).toBeNull();
+  });
+
+  it("issue 730 CA4: o limite do dia mostra o aviso do reenvio; acesso que já não é pendente (409) recarrega a ficha", async () => {
+    setup();
+    let status = 429;
+    server.use(http.post("/api/v1/students/:id/guardians/:gid/invite/link", () => HttpResponse.json({ code: status === 429 ? "TOO_MANY_REQUESTS" : "CONFLICT" }, { status })));
+    const { user, dialog } = await open();
+    await user.click(within(dialog).getByRole("button", { name: /^Copiar link do convite$/i }));
+    expect(await screen.findByText("Muitos reenvios hoje. Tente de novo amanhã.")).toBeInTheDocument();
+    status = 409;
+    record = baseRecord([guardian({ access: "ACTIVE" })]);
+    await user.click(within(dialog).getByRole("button", { name: /^Copiar link do convite$/i }));
+    expect(await screen.findByText("Essa ação já foi feita ou não cabe agora.")).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).queryByRole("button", { name: /^Copiar link do convite$/i })).toBeNull());
+  });
+
   it("CA11: Tornar financeiro troca o papel e recarrega a ficha", async () => {
     setup();
     record = baseRecord([guardian(), guardian({ guardianId: "g2", name: "Paulo Souza", financial: false, access: "ACTIVE" })]);

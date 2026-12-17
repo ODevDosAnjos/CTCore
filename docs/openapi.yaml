@@ -4458,6 +4458,50 @@ paths:
         '429':
           description: Limite de reenvios do dia (TOO_MANY_REQUESTS).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /students/{id}/guardians/{guardianId}/invite/link:
+    post:
+      summary: Copia o link de um convite novo do responsável (RN-ACE-26). Coordenador e Administrador.
+      description: |
+        Sem corpo. Cancela o convite anterior, gera um novo (7 dias, uso único) e devolve o link uma única vez; nada é enviado por e-mail. Conta no limite de
+        3 reenvios por dia junto com o reenvio por e-mail (429). Acesso já ativo: 409. Grava `student.guardian_invite_resent` com `channel: copy`, sem o link.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: "Link do convite novo, mostrado só nesta resposta, com `Cache-Control: no-store`."
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/InviteLink' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429':
+          description: Limite de reenvios do dia (TOO_MANY_REQUESTS).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /students/{id}/portal-invite/link:
+    post:
+      summary: Copia o link de um convite novo do aluno adulto (RN-ACE-26). Coordenador e Administrador.
+      description: |
+        Como a rota do responsável, para o acesso próprio do aluno adulto. Aluno menor, sem conta ou com acesso ativo: 409. Grava `student.invite_resent` com `channel: copy`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: "Link do convite novo, mostrado só nesta resposta, com `Cache-Control: no-store`."
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/InviteLink' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429':
+          description: Limite de reenvios do dia (TOO_MANY_REQUESTS).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /notifications:
     get:
       summary: Notificações do vínculo ativo, dos últimos 30 dias, com o contador de não lidas (RF-NOT-01, RN-NOT-06). Coordenador, Administrador e Professor.
@@ -9278,6 +9322,12 @@ components:
         guardians:
           type: array
           items: { $ref: '#/components/schemas/StudentGuardianRow' }
+    InviteLink:
+      type: object
+      required: [link, expiresAt]
+      properties:
+        link: { type: string, description: Endereço `<base>/convite/<código>`; o código vale uma vez e o servidor guarda só o hash. }
+        expiresAt: { type: string, format: date-time }
     StudentRecord:
       type: object
       description: Os campos `birthDate`, `seals`, `contact`, `cpf`, `address` e `emergency` podem faltar na ficha do Professor. `anonymizedAt` só vem no aluno anonimizado (RF-LGP-04).
@@ -9285,6 +9335,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         anonymizedAt: { type: string, format: date-time }
+        portalAccess: { type: string, enum: [PENDING, ACTIVE], description: "Só na ficha da gestão, só para aluno adulto com conta de portal nesta organização (RN-ACE-26)." }
         name: { type: string }
         photoUrl: { type: string, nullable: true }
         birthDate: { type: string, format: date }

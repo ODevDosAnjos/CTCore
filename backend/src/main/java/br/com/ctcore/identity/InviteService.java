@@ -149,13 +149,32 @@ public class InviteService {
 
     /** RN-RSP-05, RN-ACE-13: new invite for a guardian whose access is still pending (previous one canceled); 3 a day; active access is ALREADY_LINKED. */
     public Issued resendGuardian(Inviter by, UUID organizationId, UUID accountId) {
+        return resendPending(by, organizationId, accountId, Role.GUARDIAN, true);
+    }
+
+    /** RN-ACE-26: como {@link #resendGuardian}, sem enviar e-mail; quem chama devolve o link ({@link #inviteLink}) uma única vez. */
+    public Issued copyGuardianLink(Inviter by, UUID organizationId, UUID accountId) {
+        return resendPending(by, organizationId, accountId, Role.GUARDIAN, false);
+    }
+
+    /** RN-ACE-26: o mesmo para o aluno adulto com acesso pendente. */
+    public Issued copyStudentLink(Inviter by, UUID organizationId, UUID accountId) {
+        return resendPending(by, organizationId, accountId, Role.STUDENT, false);
+    }
+
+    /** RN-ACE-26: o endereço do convite, o mesmo do e-mail. */
+    public String inviteLink(String code) {
+        return mailer.inviteLink(code);
+    }
+
+    private Issued resendPending(Inviter by, UUID organizationId, UUID accountId, Role role, boolean send) {
         if (!InviteRules.guardianAccess(by)) {
             throw new AccessDeniedException("Invite not allowed for this role");
         }
         String[] sent = new String[1];
         Issued issued = orgTx.provision(organizationId, () -> {
             var link = jdbc.sql("select l.id, l.status, a.email from account_link l join account a on a.id = l.account_id "
-                    + "where l.account_id = :a and l.organization_id = :o and l.role = 'GUARDIAN'").param("a", accountId).param("o", organizationId)
+                    + "where l.account_id = :a and l.organization_id = :o and l.role = :r").param("a", accountId).param("o", organizationId).param("r", role.name())
                     .query((rs, n) -> new String[]{rs.getString(1), rs.getString(2), rs.getString(3)}).optional()
                     .orElseThrow(() -> new AccessDeniedException("Link not found"));
             if (link[1].equals("ACTIVE")) throw new IdentityException(Code.ALREADY_LINKED, null);
@@ -164,7 +183,7 @@ public class InviteService {
             sent[0] = link[2];
             return issue(by, organizationId, accountId, UUID.fromString(link[0]), true, "invite.resent");
         });
-        mailer.invite(sent[0], issued.code());
+        if (send) mailer.invite(sent[0], issued.code());
         return issued;
     }
 

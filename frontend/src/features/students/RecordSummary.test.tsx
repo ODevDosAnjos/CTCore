@@ -1,4 +1,8 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { ToastProvider } from "@/components/ui/toast";
+import { server } from "@/mocks/server";
 import type { ChargeList } from "@/features/charges/types";
 import { overdueSince, RecordSummary } from "./RecordSummary";
 import type { StudentRecord } from "./types";
@@ -20,4 +24,40 @@ it("issue 954 CA6: atraso vira 'Em atraso desde <data mais antiga> · <soma>'; s
   render(<RecordSummary record={record} charges={list(charge("3", "2026-12-20", 9000, "PENDING"))} canCollect />);
   expect(screen.getByText("Próximo Vencimento")).toBeInTheDocument();
   expect(screen.queryByText(/Em atraso desde/)).toBeNull();
+});
+
+describe("issue 730: Copiar link do convite no cartão Contato", () => {
+  const adult = (portalAccess?: "PENDING" | "ACTIVE") =>
+    ({ ...record, id: "s9", contact: { phone: null, email: "ana@alfa.test", emailProblem: false }, portalAccess }) as unknown as StudentRecord;
+  const show = (r: StudentRecord, canManage: boolean) =>
+    render(
+      <ToastProvider>
+        <RecordSummary record={r} canManage={canManage} onChanged={() => {}} />
+      </ToastProvider>,
+    );
+
+  it("só aparece com acesso pendente e permissão de gerir", () => {
+    for (const [r, can] of [[adult("ACTIVE"), true], [adult(), true], [adult("PENDING"), false]] as const) {
+      const { unmount } = show(r, can);
+      expect(screen.queryByRole("button", { name: "Copiar link do convite" })).toBeNull();
+      unmount();
+    }
+    show(adult("PENDING"), true);
+    expect(screen.getByRole("button", { name: "Copiar link do convite" })).toBeInTheDocument();
+  });
+
+  it("copia pela rota do aluno e avisa", async () => {
+    let path = "";
+    server.use(
+      http.post("/api/v1/students/:id/portal-invite/link", ({ request }) => {
+        path = new URL(request.url).pathname;
+        return HttpResponse.json({ link: "https://app.exemplo.test/convite/q", expiresAt: "2026-12-24T12:00:00Z" });
+      }),
+    );
+    const user = userEvent.setup();
+    show(adult("PENDING"), true);
+    await user.click(screen.getByRole("button", { name: "Copiar link do convite" }));
+    expect(await screen.findByText("Link copiado. Ele vale 7 dias.")).toBeInTheDocument();
+    expect(path).toBe("/api/v1/students/s9/portal-invite/link");
+  });
 });
