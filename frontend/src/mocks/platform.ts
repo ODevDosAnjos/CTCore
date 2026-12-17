@@ -102,9 +102,19 @@ export function platformOrganizationList(params: URLSearchParams): { status: num
 // RF-PNL-03: a ficha de uma organização (GET /platform/organizations/{id}), na forma do contrato, montada das mesmas oito organizações da lista.
 // Só nomes, contagens, valores e datas; o CPF vem mascarado (RN-PNL-01).
 const people = ["Marcos Rocha", "Paula Torres", "Renato Silveira", "Helena Brandão", "Caio Mendes", "Iara Campos", "Lúcia Prado"];
+// RF-PNL-04: o que as ações da equipe mudaram, por organização (só em memória; o teste zera com platformActionsReset).
+export const FEATURE_CATALOG = ["reports", "student_portal", "online_classes"];
+type Patch = { suspended?: boolean; canceled?: boolean; discount?: { kind: "PERCENT" | "FIXED"; value: number; cyclesTotal: number | null } | null; courtesyDays?: number; features?: string[]; refunded?: boolean; coordinatorId?: string };
+const patches = new Map<string, Patch>();
+export const platformActionsReset = () => patches.clear();
+export const platformPatch = (id: string, p: Patch) => patches.set(id, { ...patches.get(id), ...p });
+export const platformPatchOf = (id: string) => patches.get(id) ?? {};
+export const platformAdminId = (id: string) => `a${id.slice(-4)}`;
+
 export function platformOrganizationDetail(id: string): { status: number; body: Record<string, unknown> } {
   const found = organizations.find((o) => o.id === id);
   if (!found) return { status: 404, body: { code: "NOT_FOUND", message: "Organização não encontrada." } };
+  const p = platformPatchOf(id);
   const organization = { ...found, incomplete: undefined };
   const n = organizations.indexOf(found) + 1;
   const names = Array.from({ length: found.units }, (_, i) => `Unidade ${["Centro", "Norte", "Sul"][i] ?? i + 1}`);
@@ -128,15 +138,93 @@ export function platformOrganizationDetail(id: string): { status: number; body: 
         administrators: i < admins.length ? admins : [],
       })),
       people: [
-        ...(found.coordinatorName ? [{ name: found.coordinatorName, role: "COORDINATOR", status: "ACTIVE", lastAccessAt: found.lastAccessAt, units: [], seats: 0 }] : []),
-        ...admins.map((name) => ({ name, role: "ADMINISTRATOR", status: "ACTIVE", lastAccessAt: found.lastAccessAt, units: names.slice(0, found.seatsNow), seats: found.seatsNow })),
-        ...(n === 1 ? [{ name: people[6], role: "ADMINISTRATOR", status: "PENDING", lastAccessAt: null, units: [names[1]], seats: 0 }] : []),
+        ...(found.coordinatorName ? [{ accountId: "c" + id.slice(-4), name: found.coordinatorName, role: "COORDINATOR", status: n === 8 ? "PENDING" : "ACTIVE", lastAccessAt: found.lastAccessAt, units: [], seats: 0 }] : []),
+        ...admins.map((name) => ({ accountId: platformAdminId(id), name, role: "ADMINISTRATOR", status: "ACTIVE", lastAccessAt: found.lastAccessAt, units: names.slice(0, found.seatsNow), seats: found.seatsNow })),
+        ...(n === 1 ? [{ accountId: "p" + id.slice(-4), name: people[6], role: "ADMINISTRATOR", status: "PENDING", lastAccessAt: null, units: [names[1]], seats: 0 }] : []),
       ],
-      subscription: sub === null ? null : { status: sub, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", courtesyUntil: found.courtesyUntil, cancelRequestedAt: n === 5 ? "2026-12-12T12:00:00Z" : null, seatsNow: found.seatsNow, seatsPeak: found.seatsPeak, invoiceCents: found.invoiceCents },
-      activeDiscount: found.discount ? { ...found.discount, cyclesUsed: 1, cyclesTotal: n === 1 ? 3 : null, source: n === 1 ? "COUPON" : "PANEL" } : null,
+      subscription: sub === null ? null : { status: p.canceled ? "CANCELED" : p.suspended ? "SUSPENDED" : sub, suspendedAt: p.suspended ? "2026-12-17T12:00:00Z" : null, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", courtesyUntil: found.courtesyUntil, cancelRequestedAt: n === 5 ? "2026-12-12T12:00:00Z" : null, seatsNow: found.seatsNow, seatsPeak: found.seatsPeak, invoiceCents: found.invoiceCents },
+      activeDiscount: (p.discount === undefined ? found.discount : p.discount) ? { id: "d" + id.slice(-4), ...(p.discount ?? found.discount!), cyclesUsed: 1, cyclesTotal: p.discount ? p.discount.cyclesTotal : n === 1 ? 3 : null, source: n === 1 && !p.discount ? "COUPON" : "PANEL" } : null,
       coupon: n === 1 ? { code: "PROMO20", kind: "PERCENT", value: 20, cyclesTotal: 3 } : null,
       invoices,
-      features: n === 1 ? ["reports", "student_portal"] : [],
+      features: p.features ?? (n === 1 ? ["reports", "student_portal"] : []),
+      featureCatalog: FEATURE_CATALOG,
     },
   };
+}
+
+// RF-PNL-04: ações da equipe sobre a organização, com as regras do servidor (Owner em tudo; Support só na transferência).
+type Out = { status: number; body?: Record<string, unknown> };
+const fail = (status: number, code: string, field?: string): Out => ({ status, body: { code, message: code, changed: false, fields: field ? [{ field, message: code }] : [], traceId: "t" } });
+const okBody = (body?: Record<string, unknown>): Out => ({ status: body ? 200 : 204, body });
+export function platformAction(role: "OWNER" | "SUPPORT", method: string, id: string, tail: string, body: Record<string, unknown>, discountId: string | null): Out {
+  if (role === "SUPPORT" && tail !== "coordination-transfer") return fail(403, "FORBIDDEN");
+  const d = platformOrganizationDetail(id);
+  if (d.status === 404) return fail(404, "NOT_FOUND");
+  const det = d.body as { subscription: { status: string; suspendedAt: string | null } | null; activeDiscount: { id: string } | null; people: { accountId: string; role: string; status: string }[]; document: unknown };
+  const sub = det.subscription;
+  const reasonOk = (k: string, min: number) => typeof body[k] === "string" && (body[k] as string).trim().length >= min && (body[k] as string).length <= 500;
+  const p = platformPatchOf(id);
+  switch (tail) {
+    case "courtesy": {
+      const days = Number(body.days);
+      if (!Number.isInteger(days) || days < 1 || days > 365) return fail(400, "VALIDATION", "days");
+      if (!sub) return fail(409, "CONFLICT");
+      platformPatch(id, { courtesyDays: (p.courtesyDays ?? 0) + days });
+      return okBody({ until: "2027-01-10" });
+    }
+    case "discount": {
+      const kind = body.kind, value = Number(body.value);
+      if (kind !== "PERCENT" && kind !== "FIXED") return fail(400, "VALIDATION", "kind");
+      if (!Number.isInteger(value) || value < 1 || (kind === "PERCENT" && value > 100)) return fail(400, "VALIDATION", "value");
+      if (!sub) return fail(409, "CONFLICT");
+      if (method === "POST" && det.activeDiscount) return fail(409, "CONFLICT");
+      if (method === "PUT" && det.activeDiscount?.id !== body.discountId) return fail(409, "CONFLICT");
+      platformPatch(id, { discount: { kind, value, cyclesTotal: body.cyclesTotal == null ? null : Number(body.cyclesTotal) } });
+      return okBody({ id: "d" + id.slice(-4) });
+    }
+    case "end-discount":
+      if (!det.activeDiscount || det.activeDiscount.id !== discountId) return fail(409, "CONFLICT");
+      platformPatch(id, { discount: null });
+      return okBody();
+    case "suspension":
+      if (method === "POST") {
+        if (!reasonOk("reason", 5)) return fail(400, "VALIDATION", "reason");
+        if (!sub || sub.suspendedAt || sub.status === "CANCELED") return fail(409, "CONFLICT");
+      } else if (!sub?.suspendedAt) return fail(409, "CONFLICT");
+      platformPatch(id, { suspended: method === "POST" });
+      return okBody();
+    case "cancellation":
+      if (!reasonOk("reason", 5)) return fail(400, "VALIDATION", "reason");
+      if (!sub || sub.status === "CANCELED") return fail(409, "CONFLICT");
+      platformPatch(id, { canceled: true });
+      return okBody();
+    case "refund":
+      if (!reasonOk("reason", 5)) return fail(400, "VALIDATION", "reason");
+      if (!sub || sub.status === "CANCELED") return fail(409, "CONFLICT");
+      if (!det.document) return fail(422, "UNPROCESSABLE");
+      platformPatch(id, { canceled: true, refunded: true });
+      return okBody();
+    case "coordinator-invite/resend":
+      if (!det.people.some((x) => x.role === "COORDINATOR" && x.status === "PENDING")) return fail(409, "CONFLICT");
+      return okBody();
+    case "coordination-transfer": {
+      if (!reasonOk("proof", 10)) return fail(400, "VALIDATION", "proof");
+      const target = det.people.find((x) => x.accountId === body.accountId && x.role === "ADMINISTRATOR" && x.status === "ACTIVE");
+      if (!target) return fail(400, "VALIDATION", "accountId");
+      if (!det.people.some((x) => x.role === "COORDINATOR")) return fail(409, "CONFLICT");
+      platformPatch(id, { coordinatorId: target.accountId });
+      return okBody();
+    }
+    default: {
+      // features/{key}
+      const key = tail.replace("features/", "");
+      if (!FEATURE_CATALOG.includes(key)) return fail(404, "NOT_FOUND");
+      if (typeof body.enabled !== "boolean") return fail(400, "VALIDATION", "enabled");
+      const now = new Set((d.body.features as string[]) ?? []);
+      if (body.enabled) now.add(key);
+      else now.delete(key);
+      platformPatch(id, { features: [...now] });
+      return okBody();
+    }
+  }
 }

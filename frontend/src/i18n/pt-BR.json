@@ -3564,7 +3564,108 @@
       },
       "features": {
         "title": "Recursos Ligados",
-        "empty": "Nenhum recurso ligado."
+        "empty": "Nenhum recurso ligado.",
+        "catalogEmpty": "Nenhum recurso liberado aos poucos.",
+        "switchLabel": "{{name}}",
+        "toast": { "on": "Recurso ligado.", "off": "Recurso desligado." }
+      },
+      "actions": {
+        "title": "Ações",
+        "cancel": "Não",
+        "buttons": {
+          "courtesy": "Conceder cortesia",
+          "discount": "Conceder desconto",
+          "swapDiscount": "Trocar desconto",
+          "endDiscount": "Encerrar desconto",
+          "suspend": "Suspender",
+          "reactivate": "Reativar",
+          "cancelSubscription": "Cancelar assinatura",
+          "refund": "Registrar reembolso",
+          "resend": "Reenviar Convite",
+          "transfer": "Transferir coordenação"
+        },
+        "courtesy": {
+          "title": "Conceder Cortesia",
+          "summary": "A cortesia soma dias ao fim do ciclo e ao vencimento da fatura em aberto.",
+          "days": "Dias de cortesia",
+          "hint": "De 1 a 365 dias.",
+          "confirm": "Sim, Conceder",
+          "done": "Cortesia concedida."
+        },
+        "discount": {
+          "title": "Conceder Desconto",
+          "swapTitle": "Trocar Desconto",
+          "summary": "Vale um desconto por vez; o abatimento sai nas próximas faturas.",
+          "swapSummary": "O desconto atual termina e o novo passa a valer na mesma hora.",
+          "kind": "Tipo de desconto",
+          "percent": "Percentual",
+          "fixed": "Valor fixo",
+          "valuePercent": "Percentual (de 1 a 100)",
+          "valueFixed": "Valor em reais",
+          "cycles": "Ciclos",
+          "cyclesHint": "Em branco: sem prazo.",
+          "confirm": "Sim, Conceder",
+          "swapConfirm": "Sim, Trocar",
+          "done": "Desconto concedido.",
+          "swapDone": "Desconto trocado."
+        },
+        "endDiscount": {
+          "title": "Encerrar Desconto",
+          "summary": "O desconto ativo termina e as próximas faturas saem sem ele.",
+          "confirm": "Sim, Encerrar",
+          "done": "Desconto encerrado."
+        },
+        "suspend": {
+          "title": "Suspender a Assinatura",
+          "summary": "A organização perde o acesso até a equipe reativar. Os Coordenadores são avisados.",
+          "reason": "Motivo",
+          "confirm": "Sim, Suspender",
+          "done": "Assinatura suspensa."
+        },
+        "reactivate": {
+          "title": "Reativar a Assinatura",
+          "summary": "A situação volta ao que as datas e as faturas dizem. Os Coordenadores são avisados.",
+          "confirm": "Sim, Reativar",
+          "done": "Assinatura reativada."
+        },
+        "cancelSubscription": {
+          "title": "Cancelar a Assinatura",
+          "summary": "O cancelamento é imediato, com exportação dos dados por 30 dias. Os Coordenadores são avisados.",
+          "reason": "Motivo",
+          "confirm": "Sim, Cancelar",
+          "done": "Assinatura cancelada."
+        },
+        "refund": {
+          "title": "Registrar Reembolso",
+          "summary": "Vale até 7 dias do primeiro pagamento e uma vez por documento. A fatura vira reembolsada e a assinatura é cancelada. O estorno no provedor é feito por fora.",
+          "confirm": "Sim, Registrar",
+          "done": "Reembolso registrado."
+        },
+        "resend": {
+          "title": "Reenviar Convite do Coordenador",
+          "summary": "O convite anterior é cancelado e um novo vai para o e-mail já cadastrado. No máximo 3 por dia.",
+          "confirm": "Sim, Reenviar",
+          "done": "Convite reenviado."
+        },
+        "transfer": {
+          "title": "Transferir a Coordenação",
+          "summary": "O Administrador escolhido vira Coordenador; o Coordenador atual perde o acesso de gestão e as sessões dele terminam.",
+          "person": "Novo Coordenador",
+          "choose": "Escolha um Administrador",
+          "proof": "Comprovação conferida",
+          "confirm": "Sim, Transferir",
+          "done": "Coordenação transferida."
+        },
+        "errors": {
+          "validation": "Confira os campos e tente de novo.",
+          "conflict": "A situação mudou e a ação não vale mais. Recarregue a ficha.",
+          "LAST_UNIT_ADMINISTRATOR": "Uma unidade ativa ficaria sem Administrador.",
+          "unprocessable": "A organização não tem documento cadastrado para o reembolso.",
+          "tooMany": "Limite de 3 reenvios por dia atingido.",
+          "notFound": "Não foi encontrado. Recarregue a ficha.",
+          "forbidden": "Sem permissão para esta ação.",
+          "generic": "Não foi possível concluir. Tente de novo."
+        }
       }
     },
     "home": {

@@ -40,9 +40,9 @@ public class Subscriptions {
 
     /** O que o servidor sabe da assinatura; {@code oldestOpenDue} é o vencimento da fatura em aberto mais antiga. */
     record Row(SubscriptionSituation status, LocalDate cycleStart, LocalDate cycleEnd, int anchorDay, boolean activated, LocalDate courtesyUntil, boolean cancelRequested,
-            LocalDate canceledOn, String cardReference, boolean renew, LocalDate oldestOpenDue) {
+            LocalDate canceledOn, String cardReference, boolean renew, LocalDate oldestOpenDue, boolean suspended) {
         SubscriptionSituation.Facts facts() {
-            return new SubscriptionSituation.Facts(activated, cycleEnd, courtesyUntil, cancelRequested, canceledOn, oldestOpenDue);
+            return new SubscriptionSituation.Facts(activated, cycleEnd, courtesyUntil, cancelRequested, canceledOn, oldestOpenDue, suspended);
         }
     }
 
@@ -133,11 +133,11 @@ public class Subscriptions {
     Optional<Row> load(UUID org, boolean lock) {
         return jdbc.sql("select s.status, s.cycle_start, s.cycle_end, s.cycle_anchor_day, s.activated_at is not null, s.courtesy_until, s.cancel_requested_at is not null, "
                 + "(s.canceled_at at time zone 'America/Sao_Paulo')::date, s.card_reference, s.renew_automatically, "
-                + "(select min(i.due_date) from subscription_invoice i where i.organization_id = s.organization_id and i.status = 'OPEN') "
+                + "(select min(i.due_date) from subscription_invoice i where i.organization_id = s.organization_id and i.status = 'OPEN'), s.suspended_at is not null "
                 + "from subscription s where s.organization_id = :o" + (lock ? " for update of s" : "")).param("o", org)
                 .query((rs, n) -> new Row(SubscriptionSituation.valueOf(rs.getString(1)), rs.getObject(2, LocalDate.class), rs.getObject(3, LocalDate.class), rs.getInt(4),
                         rs.getBoolean(5), rs.getObject(6, LocalDate.class), rs.getBoolean(7), rs.getObject(8, LocalDate.class), rs.getString(9), rs.getBoolean(10),
-                        rs.getObject(11, LocalDate.class))).optional();
+                        rs.getObject(11, LocalDate.class), rs.getBoolean(12))).optional();
     }
 
     /** Recalcula a situação (função pura, D5) e grava, com auditoria, se mudou. Dentro da organização. */

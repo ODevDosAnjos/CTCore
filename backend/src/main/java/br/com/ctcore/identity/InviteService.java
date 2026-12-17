@@ -1,5 +1,7 @@
 package br.com.ctcore.identity;
 
+import br.com.ctcore.api.error.ApiStatusException;
+import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.identity.IdentityException.Code;
@@ -194,15 +196,19 @@ public class InviteService {
 
     /** Cancels the open invites of the link, creates a new one and audits it. Runs inside the organization scope. */
     private Issued issue(Inviter by, UUID organizationId, UUID accountId, UUID linkId, boolean resend, String action) {
+        return issue(by.accountId(), by.actor(), organizationId, accountId, linkId, resend, action);
+    }
+
+    private Issued issue(UUID sentBy, AuditActor actor, UUID organizationId, UUID accountId, UUID linkId, boolean resend, String action) {
         jdbc.sql("update account_invite set canceled_at = :now where link_id = :l and used_at is null and canceled_at is null")
                 .param("now", now()).param("l", linkId).update();
         String code = Codes.random();
         UUID id = jdbc.sql("insert into account_invite (account_id, link_id, organization_id, code_hash, expires_at, created_at, sent_by, resend) "
                 + "values (:a, :l, :o, :h, :exp, :now, :by, :re) returning id")
                 .param("a", accountId).param("l", linkId).param("o", organizationId).param("h", Codes.hash(code))
-                .param("exp", now().plus(VALIDITY)).param("now", now()).param("by", by.accountId()).param("re", resend)
+                .param("exp", now().plus(VALIDITY)).param("now", now()).param("by", sentBy).param("re", resend)
                 .query(UUID.class).single();
-        audit.record(organizationId, new AuditEntry(by.actor(), action, "account_invite", id.toString(), null,
+        audit.record(organizationId, new AuditEntry(actor, action, "account_invite", id.toString(), null,
                 null, Map.of("linkId", linkId.toString(), "accountId", accountId.toString()), null, null));
         return new Issued(id, linkId, accountId, code);
     }
@@ -238,6 +244,25 @@ public class InviteService {
             checkResendLimit(t.accountId());
             sent[0] = t.email();
             return issue(by, organizationId, t.accountId(), linkId, true, "invite.resent");
+        });
+        mailer.invite((String) sent[0], issued.code());
+        return issued;
+    }
+
+    /**
+     * RF-PNL-04 (R10): a equipe da plataforma reenvia o convite pendente do Coordenador, só para o e-mail já cadastrado; cancela o anterior, no máximo 3 por dia por pessoa.
+     * 409 se o Coordenador não tem convite pendente.
+     */
+    public Issued resendCoordinator(AuditActor actor, UUID organizationId) {
+        Object[] sent = new Object[1];
+        Issued issued = orgTx.provision(organizationId, () -> {
+            var link = jdbc.sql("select l.id, l.account_id, a.email from account_link l join account a on a.id = l.account_id "
+                    + "where l.organization_id = :o and l.role = 'COORDINATOR' and l.status = 'PENDING' order by l.id limit 1").param("o", organizationId)
+                    .query((rs, n) -> new Object[]{rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)}).optional()
+                    .orElseThrow(() -> new ApiStatusException(ErrorCode.CONFLICT));
+            checkResendLimit((UUID) link[1]);
+            sent[0] = link[2];
+            return issue(actor.accountId(), actor, organizationId, (UUID) link[1], (UUID) link[0], true, "invite.resent");
         });
         mailer.invite((String) sent[0], issued.code());
         return issued;

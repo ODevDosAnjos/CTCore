@@ -663,6 +663,186 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /platform/organizations/{id}/courtesy:
+    post:
+      summary: Concede cortesia à organização (RF-PNL-04, RN-ASS-13).
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Grava `subscription.courtesy_granted`. `days` de 1 a 365 (400 no campo); organização sem assinatura, 404."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [days], properties: { days: { type: integer, minimum: 1, maximum: 365 } } } } }
+      responses:
+        '200':
+          description: O dia em que a cortesia termina.
+          content: { application/json: { schema: { type: object, required: [until], properties: { until: { type: string, format: date } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /platform/organizations/{id}/discount:
+    post:
+      summary: Concede desconto à organização (RF-PNL-04, RN-ASS-24).
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Origem `PANEL`; grava `subscription.discount_granted`. `kind` PERCENT (1 a 100) ou FIXED (centavos, mínimo 1); `cyclesTotal` de 1 em diante ou vazio (sem prazo). Valor, tipo ou ciclos inválidos, 400 no campo; com desconto ativo, 409 (troque ou encerre); sem assinatura, 404."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformDiscountRequest' } } }
+      responses:
+        '201':
+          description: O desconto concedido.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PlatformDiscountId' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    put:
+      summary: Troca o desconto ativo (RF-PNL-04, RN-ASS-24).
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Encerra o antigo e concede o novo na mesma transação; grava `subscription.discount_replaced`. `discountId` que não é o ativo, 409."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformDiscountRequest' } } }
+      responses:
+        '200':
+          description: O novo desconto.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PlatformDiscountId' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      summary: Encerra o desconto ativo (RF-PNL-04, RN-ASS-24).
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Grava `subscription.discount_ended`. Sem desconto ativo com esse id, 409."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: discountId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Feito. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /platform/organizations/{id}/suspension:
+    post:
+      summary: Suspende a assinatura pela plataforma (RF-PNL-04).
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. A situação vira `SUSPENDED` na hora (a marca vale até reativar, mesmo com tudo pago); avisa os Coordenadores (`SUBSCRIPTION_STATUS_CHANGE`) e grava `subscription.suspended` (com o motivo) e `subscription.status_changed`. `reason` de 5 a 500 caracteres (400 no campo). Já suspensa pela plataforma ou cancelada, 409; sem assinatura, 404."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformReasonRequest' } } }
+      responses:
+        '204': { description: Feito. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      summary: Reativa a assinatura suspensa pela plataforma (RF-PNL-04).
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Tira a marca; a situação volta ao que as datas dizem; avisa os Coordenadores e grava `subscription.reactivated` e `subscription.status_changed`. Sem marca de suspensão, 409."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Feito. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /platform/organizations/{id}/cancellation:
+    post:
+      summary: Cancela a assinatura pela plataforma (RF-PNL-04).
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Cancelamento imediato: situação `CANCELED` e exportação por 30 dias (RN-ASS-16); avisa os Coordenadores e grava `subscription.canceled_by_platform` (com o motivo) e `subscription.status_changed`. `reason` de 5 a 500 caracteres. Já cancelada ou encerrada, 409."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformReasonRequest' } } }
+      responses:
+        '204': { description: Feito. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /platform/organizations/{id}/refund:
+    post:
+      summary: Registra o reembolso integral (RF-PNL-04, RN-ASS-11).
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Até 7 dias do primeiro pagamento e uma vez por documento: a fatura vira `REFUNDED` e a assinatura `CANCELED`; grava `subscription.refund_registered`. O estorno no provedor é feito fora do sistema. Fora do prazo, sem pagamento ou documento repetido, 409; sem documento, 422."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Feito. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: Organização sem documento (UNPROCESSABLE)., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /platform/organizations/{id}/coordinator-invite/resend:
+    post:
+      summary: Reenvia o convite do Coordenador (RF-PNL-04, RN-ACE-13).
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Cancela o convite anterior e envia um novo, só para o e-mail já cadastrado; no máximo 3 por dia por pessoa (429). Grava `invite.resent`. Sem Coordenador com convite pendente, 409."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Feito. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { description: Mais de 3 reenvios no dia (TOO_MANY_REQUESTS)., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /platform/organizations/{id}/coordination-transfer:
+    post:
+      summary: Transfere a coordenação com comprovação (RF-PNL-04, RF-ORG-06).
+      description: "Dono e Suporte; Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`. O Administrador ativo vira Coordenador, o Coordenador atual perde o acesso de gestão e as sessões dele saem, e o novo recebe e-mail. Grava `organization.coordination_transferred` com o ator da plataforma e a `proof` (texto de 10 a 500 caracteres, o que o atendente conferiu). `accountId` que não é Administrador ativo da organização, 400 no campo; sem Coordenador, 409; Administrador único de uma unidade ativa, 409 `LAST_UNIT_ADMINISTRATOR`."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [accountId, proof], properties: { accountId: { type: string, format: uuid }, proof: { type: string, minLength: 10, maxLength: 500 } } } } }
+      responses:
+        '204': { description: Feito. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /platform/organizations/{id}/features/{key}:
+    put:
+      summary: Liga ou desliga um recurso da organização (RF-PNL-04, RN-PNL-07).
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. A chave tem de estar no catálogo (`featureCatalog` da ficha), senão 404; chave mal formada, 400. Idempotente: só mudança de valor grava `organization.feature_changed`. Vale na próxima consulta, sem deploy."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: key, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9-]{0,63}$' } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } } } }
+      responses:
+        '204': { description: Feito. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /organization/admin-two-factor:
     get:
       summary: Lê a exigência de duas etapas dos Administradores (RN-ACE-24). Só o Coordenador.
@@ -5890,9 +6070,27 @@ components:
                 noAccess: { type: integer, format: int64 }
                 incomplete: { type: integer, format: int64 }
                 atRisk: { type: integer, format: int64 }
+    PlatformDiscountRequest:
+      type: object
+      required: [kind, value]
+      properties:
+        discountId: { type: string, format: uuid, description: "Só na troca (PUT): o desconto ativo da ficha." }
+        kind: { type: string, enum: [PERCENT, FIXED] }
+        value: { type: integer, format: int64, minimum: 1, description: "PERCENT: 1 a 100. FIXED: centavos." }
+        cyclesTotal: { type: integer, minimum: 1, nullable: true, description: "Vazio: sem prazo." }
+    PlatformDiscountId:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    PlatformReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 5, maxLength: 500 }
     PlatformOrganizationDetail:
       type: object
-      required: [organization, document, units, people, subscription, activeDiscount, coupon, invoices, features]
+      required: [organization, document, units, people, subscription, activeDiscount, coupon, invoices, features, featureCatalog]
       properties:
         organization: { $ref: '#/components/schemas/PlatformOrganizationRow' }
         document:
@@ -5922,8 +6120,9 @@ components:
           type: array
           items:
             type: object
-            required: [name, role, status, lastAccessAt, units, seats]
+            required: [accountId, name, role, status, lastAccessAt, units, seats]
             properties:
+              accountId: { type: string, format: uuid, description: "Identificador interno da conta, para as ações apontarem para o alvo certo (não é dado de pessoa)." }
               name: { type: string, nullable: true }
               role: { type: string, enum: [COORDINATOR, ADMINISTRATOR] }
               status: { type: string, enum: [ACTIVE, PENDING] }
@@ -5933,21 +6132,23 @@ components:
         subscription:
           type: object
           nullable: true
-          required: [status, cycleStart, cycleEnd, courtesyUntil, cancelRequestedAt, seatsNow, seatsPeak, invoiceCents]
+          required: [status, cycleStart, cycleEnd, courtesyUntil, cancelRequestedAt, suspendedAt, seatsNow, seatsPeak, invoiceCents]
           properties:
             status: { type: string, enum: [AWAITING_PAYMENT, ACTIVE, COURTESY, OVERDUE, READ_ONLY, SUSPENDED, CANCEL_SCHEDULED, CANCELED, CLOSED] }
             cycleStart: { type: string, format: date }
             cycleEnd: { type: string, format: date, description: Exclusivo. }
             courtesyUntil: { type: string, format: date, nullable: true }
             cancelRequestedAt: { type: string, format: date-time, nullable: true }
+            suspendedAt: { type: string, format: date-time, nullable: true, description: Marca da suspensão feita pela plataforma (RF-PNL-04). }
             seatsNow: { type: integer, minimum: 0 }
             seatsPeak: { type: integer, minimum: 0, nullable: true }
             invoiceCents: { type: integer, format: int64, nullable: true }
         activeDiscount:
           type: object
           nullable: true
-          required: [kind, value, cyclesUsed, cyclesTotal, source]
+          required: [id, kind, value, cyclesUsed, cyclesTotal, source]
           properties:
+            id: { type: string, format: uuid }
             kind: { type: string, enum: [PERCENT, FIXED] }
             value: { type: integer, format: int64 }
             cyclesUsed: { type: integer, minimum: 0 }
@@ -5980,6 +6181,7 @@ components:
               paidAt: { type: string, format: date-time, nullable: true }
               paymentMethod: { type: string, nullable: true, enum: [PIX, CREDIT_CARD, BOLETO] }
         features: { type: array, items: { type: string }, description: "Chaves dos recursos ligados, em ordem alfabética." }
+        featureCatalog: { type: array, items: { type: string }, description: "Chaves que podem ser ligadas (catálogo da plataforma), em ordem alfabética (RF-PNL-04)." }
     PlatformOverview:
       type: object
       required: [revenue, funnel, usage, health, alerts]
