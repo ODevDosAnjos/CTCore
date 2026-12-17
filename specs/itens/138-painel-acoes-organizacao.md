@@ -1,7 +1,7 @@
 # 138 — RF-PNL-04 · Painel: ações sobre a organização
 
 Origem: issue #138 (marco 1.0, módulo: painel) e `docs/especificacao/17-painel-da-plataforma.md` (RF-PNL-04, RN-PNL-07), `16-assinatura.md` (RN-ASS-11, 13, 17, 24). Canvas: `docs/design/canvas/PainelOrganizacao.dc.html`, bloco "Ações" e "Recursos ligados" (só histórico). Branch: `item/138-painel-acoes-organizacao`.
-Tempos: especificar 4 · construir 32 + 6 (1 correção) · verificar 25 + 25 + 28 (regressão 25; 3 rodadas) · entregar 5
+Tempos: especificar 4 · construir 32 + 6 + 4 + 3 (3 correções) · verificar 25 + 25 + 28 + 22 (regressão 20; 4 rodadas) · entregar 5
 
 ## 1. Objetivo
 
@@ -171,13 +171,12 @@ Achados: nenhum. Achado da rodada 1 (renumerar V100) resolvido: migração é V1
 
 ## Entrega
 
-- O que muda: o painel da plataforma ganha as ações sobre a organização (cortesia, desconto, suspender, reativar, cancelar, reembolso, transferir coordenação, reenviar convite do Coordenador) e o bloco de interruptores de recursos. Migração `V100__platform_organization_actions.sql` (`platform_feature`, marca de suspensão, desconto ativo), endpoints em `PlatformActionsController` e `docs/openapi.yaml`, MSW e telas em `frontend/src/features/platform`.
-- Verificação: rodada 3 OK no estado `7f84d7b5` (rodadas 1 e 2 OK antes da renumeração e da correção de JaCoCo); regressão local da verificação registrada em "Verificação".
+- O que muda: o painel da plataforma ganha as ações sobre a organização (cortesia, desconto, suspender, reativar, cancelar, reembolso, transferir coordenação, reenviar convite do Coordenador) e o bloco de interruptores de recursos. Migração `V102__platform_organization_actions.sql` (`platform_feature`, marca de suspensão, desconto ativo), endpoints em `PlatformActionsController` e `docs/openapi.yaml`, MSW e telas em `frontend/src/features/platform`.
+- Verificação: rodada 4 OK no estado `c2a738af` (rodadas 1 a 3 anteriores, antes da renumeração e da correção de JaCoCo); regressão local da verificação registrada em "Verificação".
 - Decisões: D1 a D10 acima (entre elas: botão de modo suporte fica para a #133; ações não pedem senha nova; suspender grava marca e não nova situação gravada à mão).
 - Limitações: anexo da comprovação de transferência fica para depois (D5); e2e cobre só o Dono, o Suporte está coberto no vitest.
-- Conflito com a base resolvido: `origin/dev` trouxe `V100__signup_email_confirmation.sql` (#147); esta migração é `V101` (`numeracao.sh` ok).
-- Número repetido (entrega): a `origin/dev` agora traz `V101__signup_first_invoice.sql` (#148), e esta migração também é `V101__platform_organization_actions.sql`. Pela regra de número repetido, a construção renumera para o próximo livre (V102) e não a `dev`. Pendente para `construir --corrigir`; a entrega não altera código.
-- CI do PR #999 (`ac1d80c8`): `ci-gate` vermelho por JaCoCo do pacote `subscription` (corrigido na rodada 3, ainda não enviado) e teste instável `DeleteAccountCard.test.tsx` (#978).
+- Número repetido resolvido: a `origin/dev` traz `V100__signup_email_confirmation.sql` (#147) e `V101__signup_first_invoice.sql` (#148); esta migração é `V102` (`numeracao.sh` ok), feito na correção registrada em "Verificação".
+- CI do PR #999 (`ac1d80c8`, anterior às correções): `ci-gate` vermelho por JaCoCo do pacote `subscription` (corrigido na rodada 3) e teste instável `DeleteAccountCard.test.tsx` (#978). Estado novo do PR vai no comentário de merge.
 
 ### CI do PR #999 (run 49991059542, head `ac1d80c8`) — CORRIGIR_CODIGO
 
@@ -193,3 +192,16 @@ Comandos: `mvnw verify` completo com JaCoCo (investigação do CI): 220 unitári
 Não rodou: front-end (nenhuma mudança desde a rodada 2); o `check` do JaCoCo de todo o pacote `subscription` fica para o CI.
 Instáveis: `PlatformAccessIT.funnelEventHasOnlyKindAndTime` — 1 falha na execução completa, passa isolado (1 de 1 reexecução; só 1 reexecução feita); não é do item.
 Achados: nenhum obrigatório.
+
+### Correção da entrega (número repetido V101)
+- causa: produto (número de migração) — `V101__platform_organization_actions.sql` renomeada para `V102__platform_organization_actions.sql` (git mv), porque a `dev` trouxe `V101__signup_first_invoice.sql` (#148); a `dev` não foi mexida. Cabeçalho da migração não cita o número — prova: `bash infra/scripts/numeracao.sh` → ok; `mvnw verify -Dtest='OpenApiContractTest,ContractRoutesTest,NoVendorNamesTest' -Dit.test='PlatformOrganizationDetailIT,PlatformActionsIT,PlatformSubscriptionActionsIT,PlatformCoordinatorActionsIT,PlatformFeaturesIT,PlatformActionsIsolationIT' -Djacoco.skip=true` → exit 0 (o `V101__platform...` velho foi removido de `target/classes`).
+Tempos: construir +3 min (correção da entrega).
+
+### Rodada 4 — OK — 2026-12-17, estado c2a738afea9041ee25acf344a20d284342c4667c
+
+Todos os critérios CA1 a CA16: mantidos da rodada 3. A mudança desde então é a renumeração V101 para V102 e a mesclagem da `dev` com a #148 (que tocou `Subscriptions` e `Discounts`, sem conflito com o item).
+
+Comandos: `numeracao.sh` ok; sem marcas de conflito; `mvnw verify` (sem JaCoCo) com `OpenApiContractTest`, `ContractRoutesTest`, `NoVendorNamesTest`, `SubscriptionSituationTest` e ITs `Platform*IT`, `SignupFirstInvoiceIT`, `SignupActivationIT`, `SignupDailyJobIT`, `SubscriptionLifecycleIT`, `SubscriptionGuardIT`, `InviteIT`, `CoordinationTransferIT` → exit 0; front `lint`, `typecheck`, `build` limpos; vitest de `features/platform`, `mocks`, `i18n`, `baseComponentClasses`, `routes` → 81 arquivos / 610 testes; e2e `plataforma.spec.ts` 1/1; visual `-g plataforma-organizac` 12/12 sem atualizar.
+Não rodou: `npm test` completo e `mvnw test` completo (nada novo no item desde a rodada 3; ficam para o CI); `check` do JaCoCo (só CI).
+Instáveis: nenhum.
+Achados: nenhum.
