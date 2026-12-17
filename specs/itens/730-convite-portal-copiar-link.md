@@ -1,7 +1,7 @@
 # 730 — RN-ACE-26 · Convite do portal por link: copiar link
 
 Origem: issue #730 (Sprint 12, entrega 1 · produto; módulo: alunos). Branch: `item/730-convite-portal-copiar-link`.
-Tempos: especificar 9 · construir 27 · verificar 28 (regressão 24, 1 rodada) · entregar 3
+Tempos: especificar 9 · construir 33 (1 correção) · verificar 36 (regressão 30, 2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -128,8 +128,30 @@ Achados:
 
 O que muda: a ficha do aluno ganha a ação "Copiar link do convite" para cada responsável com acesso pendente e para o aluno adulto com acesso pendente. O link (`/convite/<código>`, 7 dias) é gerado na hora, copiado para a área de transferência e não é enviado por e-mail; a rota nova grava o convite com o canal `copy` na auditoria, e o reenvio por e-mail continua com `email`. O limite diário de reenvios é compartilhado entre cópia e e-mail (4ª ação dá 429). Se a cópia falhar, o link aparece num campo somente leitura até sair da ficha.
 
-Verificação: rodada 1 OK no estado 7ff32580c7a15f1ba89436bf5ff860d19c7869c2 (back-end `StudentInviteLinkIT`, `StudentGuardiansIT`, `InviteIT`, `mvnw test`; front `npm test`, lint, typecheck, build, e2e `ficha` e `alunos`; visual dos casos `ficha-aluno*` e `aluno-desligar-responsavel` sem `--update-snapshots`).
+Verificação: rodada 2 OK no estado a5d5cd71cb5c548041549a158587e3b325f83f58 (rodada 1 OK no estado 7ff32580c7a15f1ba89436bf5ff860d19c7869c2: back-end `StudentInviteLinkIT`, `StudentGuardiansIT`, `InviteIT`, `mvnw test`; front `npm test`, lint, typecheck, build, e2e `ficha` e `alunos`; visual dos casos `ficha-aluno*` e `aluno-desligar-responsavel` sem `--update-snapshots`). A rodada 2 reexecutou os ITs de `StudentRecordTeacherIT`, `StudentInviteLinkIT`, `StudentGuardiansIT`, `StudentRecordIT` e `StudentDataExportIT`, e `mvnw test`.
 
 Decisões: D1 (aluno adulto também ganha a ação, sem reenvio por e-mail dele), D5 (campo de reserva quando a cópia falha), e o desvio do visual listado em Construção.
 
 Limitações: axe não roda sobre o botão e o campo de reserva nos dois temas (componentes base, risco baixo).
+
+### Correção da entrega
+- CI do PR (job `backend`): `StudentRecordTeacherIT.allowedFields` reprovou porque `RecordView.portalAccess` não estava classificado; é campo só da gestão (o Professor recebe `null`) — arquivos: `backend/src/test/java/br/com/ctcore/student/StudentRecordTeacherIT.java` (`portalAccess` em `MANAGEMENT_ONLY`) — prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='StudentRecordTeacherIT,StudentInviteLinkIT' -Djacoco.skip=true` → 9 testes, 0 falhas
+- Causa da rodada: produto. CI pegou o que o local não pegou: `StudentRecordTeacherIT` (IT fora da lista dos alterados pelo item).
+
+### Rodada 2 — OK — 2026-12-17, estado a5d5cd71cb5c548041549a158587e3b325f83f58
+
+Mudança desde a rodada 1: só `StudentRecordTeacherIT` (`portalAccess` em `MANAGEMENT_ONLY`), mais o merge da `dev` (itens de outros). O front do item não mudou: CA1, CA8, CA9 e CA10 mantidos da rodada 1 (CA10 parcial, como lá).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| Achado do CI (`StudentRecordTeacherIT.allowedFields`) | PASSOU | `StudentRecordTeacherIT` 3 testes, 0 falhas; Professor não recebe `portalAccess` |
+| CA2 a CA7 | PASSOU (reexecutado) | `StudentInviteLinkIT` 6 e `StudentGuardiansIT` 7, 0 falhas |
+| CA1, CA8, CA9, CA10 | mantido da rodada 1 | sem mudança no front do item |
+
+Comandos:
+- `mvnw verify -Dit.test='StudentRecordTeacherIT,StudentInviteLinkIT,StudentGuardiansIT'` → 16 testes, 0 falhas
+- `mvnw verify -Dit.test='StudentRecordIT,StudentDataExportIT'` (outros ITs que leem `RecordView`) → 13 testes, 0 falhas
+- `mvnw test` → 220 testes, 0 falhas
+- Front, e2e e visual não rodaram de novo: nenhum arquivo de front do item mudou; o CI do PR cobre.
+Instáveis: nenhum.
+Achados: nenhum obrigatório. Sugestões da rodada 1 mantidas.
