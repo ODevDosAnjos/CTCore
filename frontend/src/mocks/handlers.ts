@@ -5,6 +5,8 @@ import { STATES } from "@/components/fields/states";
 import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { className } from "@/features/classes/classText";
 import { platformAction, platformOrganizationDetail, platformOrganizationList, platformOverview } from "./platform";
+import { isCalendarDate } from "@/lib/format";
+import { latestDate, newsContent } from "@/features/news/content";
 import { platformActiveNotices, platformNotices, platformPublishedNotes, platformReleaseNotes, resetPlatformNotices } from "./platformNotices";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
@@ -33,7 +35,7 @@ const error = (status: number, code: string, message: string, fields: { field: s
   HttpResponse.json({ code, message, changed: false, fields, traceId: "mock" }, { status });
 
 const session = {
-  account: { id: "00000000-0000-0000-0000-000000000001", email: "ana@exemplo.com", name: "Ana", passwordChangedAt: "2026-08-12T12:00:00Z" as string | null },
+  account: { id: "00000000-0000-0000-0000-000000000001", email: "ana@exemplo.com", name: "Ana", passwordChangedAt: "2026-08-12T12:00:00Z" as string | null, newsSeenUntil: latestDate(newsContent) as string | null },
   links: [
     { id: "00000000-0000-0000-0000-000000000002", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "COORDINATOR", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null },
   ],
@@ -118,6 +120,11 @@ const platformStaff = {
   platform: { role: "OWNER" as "OWNER" | "SUPPORT" },
 };
 accounts["plataforma@exemplo.com"] = platformStaff as unknown as (typeof accounts)[string];
+// RF-AJU-04: a conta já viu as novidades, para o ponto do avatar não entrar nas outras telas; esta não viu nada.
+accounts["novidades@exemplo.com"] = {
+  ...withTwoFactor("novidades@exemplo.com", false, false),
+  account: { ...session.account, email: "novidades@exemplo.com", newsSeenUntil: null },
+};
 const VALID_CODES = ["123456", "RESERVA001"];
 // RF-LGP-02: o pedido de exclusão aberto da conta (um por academia; o simulado tem uma só).
 let deletionRequest: { requestedAt: string; dueAt: string } | null = null;
@@ -3097,6 +3104,19 @@ export const routes: Route[] = [
       if (!loggedIn || !(current as { platform?: unknown }).platform) return error(403, "FORBIDDEN", "Sem permissão.");
       const { status, body } = platformOrganizationDetail(String(params.id));
       return HttpResponse.json(body, { status });
+    },
+  },
+  // RF-AJU-04: marca de novidades vistas da conta da sessão; só avança; data inválida 400.
+  {
+    method: "put",
+    path: "/auth/news-seen",
+    resolver: async ({ request }) => {
+      if (!loggedIn) return unauthenticated();
+      const { until } = (await request.json().catch(() => ({}))) as { until?: unknown };
+      if (!isCalendarDate(until) || Number.isNaN(Date.parse(until))) return error(400, "VALIDATION_ERROR", "Data inválida.", [{ field: "until", message: "data inválida" }]);
+      const seen = current.account.newsSeenUntil;
+      if (!seen || seen < until) current = { ...current, account: { ...current.account, newsSeenUntil: until } };
+      return new HttpResponse(null, { status: 204 });
     },
   },
   // RF-PNL-04: ações da equipe sobre a organização (as regras estão em platformAction).

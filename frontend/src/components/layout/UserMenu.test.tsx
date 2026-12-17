@@ -83,4 +83,26 @@ describe("UserMenu", () => {
     await user.click(screen.getByRole("button", { name: /Ana Souza/ }));
     expect(screen.getByRole("menuitem", { name: "Trocar Academia ou Área" })).toBeInTheDocument();
   });
+
+  it("RF-AJU-04: com newsLink há Novidades no menu; o ponto só aparece com nota não vista e tem nome acessível", async () => {
+    const user = userEvent.setup();
+    const menu = (props: { newsLink?: boolean; hasNews?: boolean }) => (
+      <ThemeProvider>
+        <MemoryRouter>
+          <UserMenu name="Ana Souza" {...props} />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+    const { rerender } = render(menu({}));
+    await user.click(screen.getByRole("button", { name: /Ana Souza/ }));
+    expect(screen.queryByRole("menuitem", { name: "Novidades" })).toBeNull();
+    rerender(menu({ hasNews: true }));
+    expect(screen.queryByTestId("news-dot")).toBeNull();
+    rerender(menu({ newsLink: true }));
+    expect(screen.getByRole("menuitem", { name: "Novidades" })).toHaveAttribute("href", "/novidades");
+    expect(screen.queryByTestId("news-dot")).toBeNull();
+    rerender(menu({ newsLink: true, hasNews: true }));
+    expect(screen.getByTestId("news-dot")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Há novidades/ })).toBeInTheDocument();
+  });
 });

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronDown, LogOut, Moon, Sun, UserRound } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, LogOut, Moon, Sparkles, Sun, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -12,7 +12,7 @@ const item = "flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm ho
 
 // Menu da conta, o mesmo na gestão e no portal (RF-ACE-10): avatar, nome, perfil e seta; abre com Minha conta,
 // Trocar academia ou área (só com mais de um vínculo), Tema e Sair da conta. `bar`: sobre a barra escura do portal.
-export function UserMenu({ name, roleLabel, onLogout, photoUrl, onPhotoError, switchLink, bar, noAccount }: { name: string; roleLabel?: string; onLogout?: () => void; photoUrl?: string | null; onPhotoError?: () => void; switchLink?: boolean; bar?: boolean; /** Equipe da plataforma: sem a página Minha conta (RNF-57). */ noAccount?: boolean }) {
+export function UserMenu({ name, roleLabel, onLogout, photoUrl, onPhotoError, switchLink, bar, noAccount, newsLink, hasNews }: { name: string; roleLabel?: string; onLogout?: () => void; photoUrl?: string | null; onPhotoError?: () => void; switchLink?: boolean; bar?: boolean; /** Equipe da plataforma: sem a página Minha conta (RNF-57). */ noAccount?: boolean; /** RF-AJU-04: só a gestão (Coordenador e Administrador) tem Novidades. */ newsLink?: boolean; /** Há nota que a conta ainda não viu: ponto no avatar. */ hasNews?: boolean }) {
   const { t } = useTranslation();
   const { theme, toggle } = useTheme();
   const { open, setOpen, root, button } = usePopover();
@@ -30,7 +30,11 @@ export function UserMenu({ name, roleLabel, onLogout, photoUrl, onPhotoError, sw
         className={cn("inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", bar && "hover:bg-sidebar-accent")}
       >
         <span className="sr-only">{t("layout.userMenu.label")}</span>
-        <Avatar name={name} decorative photoUrl={photoUrl} onPhotoError={onPhotoError} />
+        <span className="relative">
+          <Avatar name={name} decorative photoUrl={photoUrl} onPhotoError={onPhotoError} />
+          {newsLink && hasNews && <span aria-hidden="true" data-testid="news-dot" className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-background bg-danger" />}
+        </span>
+        {newsLink && hasNews && <span className="sr-only">{t("layout.userMenu.unseen")}</span>}
         <span className={cn("hidden min-w-0 text-left leading-tight", bar ? "md:block" : "lg:block")}>
           <span className="block max-w-40 truncate font-medium">{name}</span>
           {roleLabel && <span className={cn("block text-xs", bar ? "opacity-80" : "text-muted-foreground")}>{roleLabel}</span>}
@@ -43,6 +47,12 @@ export function UserMenu({ name, roleLabel, onLogout, photoUrl, onPhotoError, sw
             <Link role="menuitem" to="/conta" onClick={() => setOpen(false)} className={item}>
               <UserRound aria-hidden="true" className="size-4" />
               {t("layout.myAccount")}
+            </Link>
+          )}
+          {newsLink && (
+            <Link role="menuitem" to="/novidades" onClick={() => setOpen(false)} className={item}>
+              <Sparkles aria-hidden="true" className="size-4" />
+              {t("layout.userMenu.news")}
             </Link>
           )}
           {switchLink && (
