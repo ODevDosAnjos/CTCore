@@ -110,7 +110,7 @@ Achados:
 ## Entrega
 
 - O que muda: página "Novidades" na gestão (abas Novidades, Em breve e Sugestões, esta só quando a #797 existir), ponto no avatar para novidade não vista, conteúdo em `frontend/src/features/news/novidades.json`, rota `PUT /auth/news-seen` com auditoria e migração `V103__account_news_seen.sql` (renumerada, a `dev` já tem V102).
-- Verificado: rodada 3 OK (estado `dd432ac9dbf409650514d119542e468a7b75b0f4`), depois do merge de `origin/dev` (#138, conflito em `mocks/handlers.ts` resolvido) e da correção do CI do PR 1001: 4 referências do menu do avatar regeradas (item "Novidades" no menu, exceção 2 do "Escopo das telas") e `e2e/assinatura.spec.ts` com `.first()` no seletor (fora do item, para destravar o CI; instável de seletor). Conferência visual local com 16 casos passando; `AccountNewsIT` e `mvnw test` verdes.
+- Verificado: rodada 4 OK (estado `2b52c3bda4d45905812e74eb722326965188895e`), depois do merge de `origin/dev` (#142, conflito em `mocks/handlers.ts` resolvido; migração renumerada para `V104__account_news_seen.sql`, pois a #142 usa `V103`). Antes, rodada 3 (merge de #138 e correção do CI do PR 1001): 4 referências do menu do avatar regeradas (item "Novidades" no menu, exceção 2 do "Escopo das telas") e `e2e/assinatura.spec.ts` com `.first()` no seletor (fora do item, para destravar o CI; instável de seletor). Conferência visual local com 16 casos passando; `AccountNewsIT` e `mvnw test` verdes.
 - Instável fora do item: `DeleteAccountCard.test.tsx` > "sem permissão: 403" falhou 1 vez na suíte inteira e passou 3 de 3 isolado; registrado na #978.
 - Decisões do agente: aba Sugestões escondida até a #797 (RNF-57), registrada em "Decisões" (D2).
 - Limitação: `until` futuro distante é aceito pelo PUT e silenciaria as notas seguintes da conta; limitar a data exige relógio injetado (sugestão da verificação, fora deste item).
@@ -142,5 +142,18 @@ Mudança desde a rodada 2: seletor `.first()` em `e2e/assinatura.spec.ts:38` (st
 
 Comandos: `npm run lint` e `typecheck` ok; `npm run e2e -- e2e/assinatura.spec.ts e2e/novidades.spec.ts` 5 passed; `test:visual:docker -- -g "moldura-menu-avatar|moldura-celular-menu|novidades" --workers=2` 16 passed (sem `--update-snapshots`); vitest de `features/news`, `UserMenu`, `ManagementShell`, `shell`, `noInternalAnchors`, `routePattern` 46 ok. Back-end sem mudança desde a rodada 2 (IT e `mvnw test` mantidos).
 Instáveis: nenhum nesta rodada (`StepStudent.test.tsx` CA4 já registrado na #967, fora do item).
+Achados:
+- sugestão (mantida): limitar `until` futuro em `AccountNewsController.markSeen` (exige relógio injetado).
+
+### Correção da entrega (conflito com a base, #142)
+- conflito com a base: `git merge origin/dev` (traz #142) — conflito só em `frontend/src/mocks/handlers.ts` (imports), resolvido mantendo as duas versões; commit `Merge origin/dev into item/175`. Número repetido: a #142 usou `V103__platform_notices.sql`; migração do item renumerada para `backend/src/main/resources/db/migration/V104__account_news_seen.sql` (`git mv`; nenhuma referência a V103 no código) — prova: `bash infra/scripts/numeracao.sh` ok; `AccountNewsIT` 2 ok; `lint` e `typecheck` ok; `vitest run src/mocks src/features/news UserMenu ManagementShell routes.test.ts shell noInternalAnchors routePattern` → 996 ok.
+- Causa da rodada: produto/base (conflito de mesclagem e número repetido de migração), sem mudança de regra.
+
+### Rodada 4 — OK — 2026-12-17, estado 2b52c3bda4d45905812e74eb722326965188895e
+
+Mudança desde a rodada 3: merge de `origin/dev` (#142) com conflito em `mocks/handlers.ts` (resolvido, as duas versões) e migração renumerada para `V104__account_news_seen.sql` (`V103` passou a ser da #142). Nenhuma referência a V103 restante; `numeracao.sh` ok. CA1 a CA14 mantidos da rodada 3 e reconferidos pela regressão abaixo (CA10 e CA11 pelo IT com a migração nova; CA8, CA9, CA12 pelo vitest e e2e; CA13 pelo visual).
+
+Comandos: `npm run lint`, `typecheck` e `build` ok; `npm test` 372 arquivos, 4335 testes ok; `npm run e2e -- e2e/novidades.spec.ts` 2 passed; `test:visual:docker -- -g "novidades|moldura-menu-avatar|moldura-celular-menu" --workers=2` 16 passed (sem `--update-snapshots`); `AccountNewsIT` 2 ok; `mvnw test` 220 ok.
+Instáveis: nenhum.
 Achados:
 - sugestão (mantida): limitar `until` futuro em `AccountNewsController.markSeen` (exige relógio injetado).
