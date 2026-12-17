@@ -72,12 +72,12 @@ describe("PlatformHomePage (RF-PNL-01)", () => {
     expect(screen.getByText("Dojo Norte: falha de webhook em aberto")).toBeInTheDocument();
   });
 
-  it("o menu traz Início e Organizações e o avatar não oferece Minha conta", async () => {
+  it("o menu traz Início, Organizações e Avisos e Novidades (Dono) e o avatar não oferece Minha conta", async () => {
     const user = userEvent.setup();
     setup();
     await ready();
     const nav = screen.getAllByRole("navigation", { name: "Menu Principal" })[0];
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Início", "Organizações"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Início", "Organizações", "Avisos e Novidades"]);
     await user.click(screen.getAllByRole("button", { name: /Menu da Conta/ })[0]);
     expect(screen.queryByRole("menuitem", { name: "Minha Conta" })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Sair da Conta/ })).toBeInTheDocument();

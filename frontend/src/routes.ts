@@ -72,6 +72,8 @@ export const routes: AppRoute[] = [
   { id: "platformOrganizations", path: "/plataforma/organizacoes", area: "platform" },
   // RF-PNL-03 (RNF-59): a ficha é tela irmã da lista, com trilha; o nome da organização entra pela tela (useScreenTrail).
   { id: "platformOrganization", path: "/plataforma/organizacoes/:id", area: "platform", menu: "platformOrganizations", trail: "platform.organization.trail" },
+  // RF-PNL-08: avisos e notas de versão; só o Dono (o servidor é a barreira).
+  { id: "platformNotices", path: "/plataforma/avisos", area: "platform" },
 
   m("students", "/alunos", "STUDENT_MANAGE", "people", "Users"),
   // RNF-59 (issue 788): a ficha é tela irmã da lista, com trilha; o nome do aluno entra pela tela (useScreenTrail).

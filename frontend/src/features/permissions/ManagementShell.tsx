@@ -18,6 +18,7 @@ import { hasUnseen, newsContent } from "@/features/news/content";
 import { BellButton } from "@/features/notifications/BellButton";
 import { ReadOnlyProvider } from "@/features/subscription/ReadOnlyContext";
 import { SubscriptionBanner } from "@/features/subscription/SubscriptionBanner";
+import { PlatformNoticeBanner } from "@/features/platform/PlatformNoticeBanner";
 import { PaymentBanners } from "@/features/units/PaymentBanners";
 import { UnitScopeProvider, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { UnitSwitcher } from "@/features/units/UnitSwitcher";
@@ -95,7 +96,7 @@ export function ManagementShell() {
           tabs={buildTabs(permissions, t)}
           onLogout={side.logout}
           switchLink={many}
-          notice={<SubscriptionBanner />}
+          notice={<><SubscriptionBanner /><PlatformNoticeBanner /></>}
           // issue 954: o aviso só vale no Início e no Financeiro e só para quem reconecta (escrita em Configurações da unidade, a mesma que o servidor exige).
           banners={allowed && showsConnectionNotice(route) && permissions.UNIT_SETTINGS === "FULL" ? <PaymentBanners /> : undefined}
           search={<GlobalSearch />}

@@ -3499,7 +3499,137 @@
     },
     "menu": {
       "home": "Início",
-      "organizations": "Organizações"
+      "organizations": "Organizações",
+      "notices": "Avisos e Novidades"
+    },
+    "notices": {
+      "title": "Plataforma › Avisos e Novidades",
+      "tabsLabel": "Avisos e novidades",
+      "tabs": {
+        "avisos": "Avisos da Plataforma",
+        "notas": "Notas de Versão"
+      },
+      "newNotice": "Novo aviso",
+      "newNote": "Nova nota",
+      "empty": {
+        "avisos": {
+          "title": "Nenhum Aviso",
+          "text": "Os avisos que você criar aparecem aqui e na gestão das academias."
+        },
+        "notas": {
+          "title": "Nenhuma Nota de Versão",
+          "text": "As notas que você criar aparecem aqui e na tela Novidades da gestão."
+        }
+      },
+      "columns": {
+        "title": "Título",
+        "audience": "Para Quem",
+        "period": "Período",
+        "email": "E-mail ao Coordenador",
+        "status": "Situação",
+        "date": "Data",
+        "area": "Área",
+        "actions": "Ações"
+      },
+      "period": "{{start}} a {{end}}",
+      "audience": {
+        "COORDINATOR": "Coordenador",
+        "ADMINISTRATOR": "Administrador",
+        "TEACHER": "Professor"
+      },
+      "email": {
+        "sent": "Enviado",
+        "pending": "A enviar",
+        "none": "Não envia"
+      },
+      "status": {
+        "SCHEDULED": "Agendado",
+        "LIVE": "No ar",
+        "ENDED": "Encerrado"
+      },
+      "areas": {
+        "home": "Início",
+        "operation": "Operação",
+        "people": "Pessoas",
+        "finance": "Financeiro",
+        "reports": "Relatórios",
+        "settings": "Configurações"
+      },
+      "actions": {
+        "edit": "Editar",
+        "end": "Encerrar",
+        "delete": "Apagar",
+        "editLabel": "Editar {{title}}",
+        "endLabel": "Encerrar {{title}}",
+        "deleteLabel": "Apagar {{title}}"
+      },
+      "notice": {
+        "newTitle": "Novo Aviso",
+        "editTitle": "Editar Aviso",
+        "fields": {
+          "title": "Título",
+          "text": "Texto",
+          "audience": "Mostrar para",
+          "important": "Importante: também enviar por e-mail ao Coordenador de cada organização",
+          "startsOn": "Mostrar de",
+          "endsOn": "Até"
+        },
+        "audienceHint": "Alunos não recebem avisos da plataforma.",
+        "submit": "Publicar",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "created": "Aviso publicado.",
+        "updated": "Aviso salvo.",
+        "errors": {
+          "headline": "Informe o título (de 3 a 120 caracteres).",
+          "text": "Informe o texto (de 5 a 500 caracteres).",
+          "audience": "Escolha ao menos um perfil.",
+          "startsOn": "A data inicial não pode ser anterior a hoje.",
+          "endsOn": "A data final não pode ser antes da inicial.",
+          "important": "Marque se o aviso é importante.",
+          "conflict": "Este aviso já terminou e não pode mais ser alterado.",
+          "notFound": "Este aviso não existe mais.",
+          "forbidden": "Você não tem permissão para esta ação.",
+          "generic": "Não foi possível salvar. Tente de novo."
+        }
+      },
+      "end": {
+        "title": "Encerrar Aviso",
+        "summary": "A faixa some da gestão na hora e o aviso fica como encerrado.",
+        "confirm": "Encerrar",
+        "done": "Aviso encerrado."
+      },
+      "note": {
+        "newTitle": "Nova Nota de Versão",
+        "editTitle": "Editar Nota de Versão",
+        "fields": {
+          "publishedOn": "Data",
+          "area": "Área do sistema",
+          "title": "Título",
+          "text": "Texto"
+        },
+        "chooseArea": "Escolha a área",
+        "submit": "Publicar",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "created": "Nota publicada.",
+        "updated": "Nota salva.",
+        "errors": {
+          "publishedOn": "A data não pode ser no futuro.",
+          "area": "Escolha a área.",
+          "headline": "Informe o título (de 3 a 120 caracteres).",
+          "text": "Informe o texto (de 5 a 1000 caracteres).",
+          "notFound": "Esta nota não existe mais.",
+          "forbidden": "Você não tem permissão para esta ação.",
+          "generic": "Não foi possível salvar. Tente de novo."
+        }
+      },
+      "delete": {
+        "title": "Apagar Nota",
+        "summary": "A nota deixa de aparecer na gestão. Não dá para desfazer.",
+        "confirm": "Apagar",
+        "done": "Nota apagada."
+      }
     },
     "organizations": {
       "title": "Plataforma › Organizações",
@@ -3797,6 +3927,9 @@
     "empty": { "title": "Nada por Aqui Ainda", "text": "Quando houver novidades, elas aparecem nesta página." }
   },
   "layout": {
+    "platformNotice": {
+      "label": "Avisos da plataforma"
+    },
     "subscriptionBanner": {
       "label": "Aviso da assinatura",
       "action": "Pagar fatura",
@@ -5530,6 +5663,10 @@
       "SUBSCRIPTION_PRICE_CHANGE": {
         "title": "Reajuste da Assinatura",
         "text": "O preço da assinatura do CTCore vai mudar."
+      },
+      "PLATFORM_NOTICE": {
+        "title": "Aviso da Plataforma",
+        "text": "A plataforma publicou um aviso importante."
       }
     }
   },
