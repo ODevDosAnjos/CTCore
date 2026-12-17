@@ -37,6 +37,7 @@ export type Caso = {
   pedidosCanvas?: "lista" | "turma" | "plano" | "modalidade" | "encerrar" | "bloqueado" | "desligado"; // desligado (issue 639): troca de turma desligada na Tijuca; #500: antes de abrir a tela, Bruno Carvalho com Jiu-Jitsu e Muay Thai (Tijuca), os três pedidos do canvas e a unidade Tijuca da Academia Leão; o variante decide o que a janela mostra (bloqueado: encerramento aberto no Muay Thai; modalidade: só o Jiu-Jitsu e a oferta do Muay Thai)
   naoLidas?: number; // #891: antes de abrir a tela, o sino da barra responde com este número de não lidas
   assinatura?: "OVERDUE" | "READ_ONLY" | "SUSPENDED"; // issue 131: antes de abrir a tela, a assinatura nesta situação (a faixa do topo)
+  faixaAviso?: boolean; // issue 142: antes de abrir a tela, dois avisos da plataforma no ar (um importante) na faixa do topo
   falha?: { path: string; status: number }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
   passos?: Passo[];
   aguardar?: string; // seletor do conteúdo final da janela aberta pelos passos (ex.: o QR); o print só sai com ele presente
@@ -82,6 +83,10 @@ export const casos: Caso[] = [
   { nome: "plataforma-organizacoes", rota: "/plataforma/organizacoes", perfil: "plataforma@exemplo.com" }, // issue 136 (RF-PNL-02): lista de organizações da plataforma
   { nome: "plataforma-organizacao", rota: "/plataforma/organizacoes/00000000-0000-0000-0000-0000000e0001", perfil: "plataforma@exemplo.com", fullPage: true }, // issue 137 (RF-PNL-03): ficha da organização (Team Rocha: CNPJ, cupom, convite pendente, faturas)
   { nome: "plataforma-organizacao-acoes", rota: "/plataforma/organizacoes/00000000-0000-0000-0000-0000000e0001", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Suspender" }] }, // issue 138 (RF-PNL-04): janela de suspensão aberta na ficha
+  { nome: "plataforma-avisos", rota: "/plataforma/avisos", perfil: "plataforma@exemplo.com" }, // issue 142 (RF-PNL-08): avisos da plataforma
+  { nome: "plataforma-avisos-notas", rota: "/plataforma/avisos?aba=notas", perfil: "plataforma@exemplo.com" }, // issue 142: notas de versão
+  { nome: "plataforma-avisos-novo", rota: "/plataforma/avisos", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Novo aviso" }] }, // issue 142: janela Novo aviso
+  { nome: "gestao-faixa-aviso", rota: "/", perfil: ana, faixaAviso: true }, // issue 142: faixa dos avisos da plataforma na gestão
   // Moldura da gestão (#417): menu, barra de cima, abas e menu de celular por perfil
   { nome: "moldura-coordenacao", rota: "/alunos", perfil: ana },
   // #624: menu recolhido (só os ícones dos grupos) e o painel flutuante de um grupo

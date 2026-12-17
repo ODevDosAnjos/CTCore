@@ -19,7 +19,8 @@ export type NotificationType =
   | "SUBSCRIPTION_INVOICE_DUE"
   | "SUBSCRIPTION_STATUS_CHANGE"
   | "SUBSCRIPTION_COURTESY_ENDING"
-  | "SUBSCRIPTION_PRICE_CHANGE";
+  | "SUBSCRIPTION_PRICE_CHANGE"
+  | "PLATFORM_NOTICE";
 export interface AppNotification {
   id: string;
   type: NotificationType;

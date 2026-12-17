@@ -5,6 +5,7 @@ import { STATES } from "@/components/fields/states";
 import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { className } from "@/features/classes/classText";
 import { platformAction, platformOrganizationDetail, platformOrganizationList, platformOverview } from "./platform";
+import { platformActiveNotices, platformNotices, platformPublishedNotes, platformReleaseNotes, resetPlatformNotices } from "./platformNotices";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
 import { signupRoutes } from "./signup";
@@ -254,6 +255,7 @@ export const resetMockSession = () => {
   units = initialUnits();
   subscriptionInvoices = initialSubscriptionInvoices();
   subscriptionStatus = "ACTIVE";
+  resetPlatformNotices();
   subscriptionBilling = { ...initialSubscriptionBilling };
   subscriptionCard = { saved: false, renewAutomatically: false };
   unitDetails = {};
@@ -3124,6 +3126,39 @@ export const routes: Route[] = [
       return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
     },
   })),
+  // RF-PNL-08: avisos e notas de versão do painel (só o Dono; as regras estão em platformNotices.ts) e a leitura da gestão.
+  ...(
+    [
+      ["get", "/platform/notices", "notices"],
+      ["post", "/platform/notices", "notices"],
+      ["put", "/platform/notices/{id}", "notices"],
+      ["post", "/platform/notices/{id}/end", "end"],
+      ["get", "/platform/release-notes", "notes"],
+      ["post", "/platform/release-notes", "notes"],
+      ["put", "/platform/release-notes/{id}", "notes"],
+      ["delete", "/platform/release-notes/{id}", "notes"],
+    ] as const
+  ).map(([method, path, kind]) => ({
+    method,
+    path,
+    resolver: async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+      const role = loggedIn ? (current as { platform?: { role: string } | null }).platform?.role : undefined;
+      const body = method === "get" || method === "delete" ? {} : ((await request.json().catch(() => ({}))) as Record<string, unknown>);
+      const id = params.id ? String(params.id) : null;
+      const r = kind === "notes" ? platformReleaseNotes(role, method.toUpperCase(), id, body) : platformNotices(role, method.toUpperCase(), id, kind === "end", body);
+      return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
+    },
+  })),
+  {
+    method: "get",
+    path: "/notices/active",
+    resolver: () => (loggedIn && ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].includes(activeRole() ?? "") ? HttpResponse.json(platformActiveNotices()) : error(loggedIn ? 403 : 401, loggedIn ? "FORBIDDEN" : "UNAUTHENTICATED", "Sem permissão.")),
+  },
+  {
+    method: "get",
+    path: "/release-notes",
+    resolver: () => (loggedIn && ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].includes(activeRole() ?? "") ? HttpResponse.json(platformPublishedNotes()) : error(loggedIn ? 403 : 401, loggedIn ? "FORBIDDEN" : "UNAUTHENTICATED", "Sem permissão.")),
+  },
   // Perfil da própria conta (RF-ACE-04): só com vínculo de gestão ativo.
   {
     method: "put",

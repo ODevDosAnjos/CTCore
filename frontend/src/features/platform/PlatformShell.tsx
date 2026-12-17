@@ -23,9 +23,10 @@ export function PlatformShell() {
   // RNF-59: a ficha conta à moldura o nome da organização, que só existe depois do GET.
   const [screenTrail, setScreenTrail] = useState<ScreenTrail>();
   const trailKey = findRoute(pathname)?.trail;
-  const item = (id: string, icon: string) => ({ id, label: t(`platform.menu.${id === "platformHome" ? "home" : "organizations"}`), href: hrefOf(id), icon });
-  const groups: NavGroup[] = [{ id: "platform", label: t("platform.brand"), icon: "Building2", items: [item("platformHome", "House"), item("platformOrganizations", "Building2")] }];
-  const activeId = pathname.startsWith(routeById("platformOrganizations").path) ? "platformOrganizations" : "platformHome";
+  const MENU = { platformHome: "home", platformOrganizations: "organizations", platformNotices: "notices" } as const;
+  const item = (id: keyof typeof MENU, icon: string) => ({ id, label: t(`platform.menu.${MENU[id]}`), href: hrefOf(id), icon });
+  const groups: NavGroup[] = [{ id: "platform", label: t("platform.brand"), icon: "Building2", items: [item("platformHome", "House"), item("platformOrganizations", "Building2"), ...(role === "OWNER" ? [item("platformNotices", "Megaphone")] : [])] }];
+  const activeId = pathname.startsWith(routeById("platformNotices").path) ? "platformNotices" : pathname.startsWith(routeById("platformOrganizations").path) ? "platformOrganizations" : "platformHome";
   return (
     <ToastProvider>
       <RouteProgress />
