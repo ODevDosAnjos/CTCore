@@ -51,6 +51,11 @@ public class EmailAccountMailer implements AccountMailer {
     }
 
     @Override
+    public void signupReminder(String to, java.util.UUID signupId, int daysLeft) {
+        email.send(to, EmailTemplate.SIGNUP_REMINDER, baseUrl + "/cadastro/aceite/" + signupId, daysLeft);
+    }
+
+    @Override
     public void emailChanged(String to) {
         email.send(to, EmailTemplate.EMAIL_CHANGED);
     }

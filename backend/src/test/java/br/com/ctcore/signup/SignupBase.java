@@ -97,6 +97,41 @@ abstract class SignupBase extends PostgresIT {
         return json.readTree(r.getResponse().getContentAsString());
     }
 
+    /** Cadastro de e-mail confirmado (RF-CAD-02), com o cupom (ou sem). */
+    UUID confirmedSignup(String couponCode) throws Exception {
+        Map<String, Object> b = body();
+        if (couponCode != null) b.put("couponCode", couponCode);
+        UUID id = UUID.fromString(read(post("/api/v1/public/signup", b)).path("signupId").asText());
+        admin.update("update signup set email_confirmed_at = now() where id = ?", id);
+        return id;
+    }
+
+    Map<String, Object> accepted() {
+        return Map.of("TERMS", true, "DPA", true, "PRIVACY", true);
+    }
+
+    Map<String, Object> payBody(String method, String token) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("accepted", accepted());
+        if (method != null) m.put("method", method);
+        if (token != null) m.put("cardToken", token);
+        return m;
+    }
+
+    MvcResult pay(UUID id, String key, Object body) throws Exception {
+        var req = MockMvcRequestBuilders.post("/api/v1/public/signup/" + id + "/payment").secure(true).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body));
+        return mvc.perform(key == null ? req : req.header("Idempotency-Key", key)).andReturn();
+    }
+
+    MvcResult invoice(UUID id) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.get("/api/v1/public/signup/" + id + "/first-invoice").secure(true)).andReturn();
+    }
+
+    String cardOk() {
+        return "sim-card-4242-" + UUID.randomUUID();
+    }
+
     long count(String table) {
         return admin.queryForObject("select count(*) from " + table, Long.class);
     }

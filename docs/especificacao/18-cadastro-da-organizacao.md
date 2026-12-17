@@ -11,8 +11,8 @@ A organização se cadastra, paga, configura e começa a usar sem ajuda da equip
 1. Formulário em `ctcore.com.br/cadastro`: nome da academia, CNPJ ou CPF do titular, nome do responsável, e-mail, telefone celular, senha, quantidade aproximada de alunos (só informação, não muda o preço), modalidades oferecidas, cidade e UF, como conheceu a ctcore e cupom (opcional, RF-PNL-12).
 2. Confirmação do telefone por código SMS e do e-mail por link. **Sem SMS na 1.0** (pendência P9): só o e-mail é confirmado; o telefone vale sem confirmação até a conexão real de SMS (#177).
 3. Aceite dos Termos de uso, do contrato de tratamento de dados e da política de privacidade.
-4. Primeira fatura: a base, com o desconto do cupom, se houver (RN-ASS-25), e pagamento. A assinatura fica "Aguardando pagamento".
-5. Com o pagamento confirmado: a organização nasce com uma unidade e as configurações padrão, a conta vira Coordenador e configura as duas etapas.
+4. Primeira fatura: a base, com o desconto do cupom, se houver (RN-ASS-25), e pagamento por cartão, Pix ou boleto. Até o pagamento, o que existe é só o cadastro pendente (estado "aguardando pagamento"); nenhuma organização nem assinatura é criada (RN-CAD-04). Fatura zerada: RN-CAD-09.
+5. Com o pagamento confirmado: a organização nasce com uma unidade e as configurações padrão, a conta vira Coordenador e a assinatura fica Ativa com a primeira fatura quitada; o Coordenador entra e configura as duas etapas no primeiro acesso.
 6. Assistente de configuração.
 7. Lista "Primeiros passos" no Início, até tudo estar feito.
 
@@ -26,6 +26,7 @@ A organização se cadastra, paga, configura e começa a usar sem ajuda da equip
 - **RN-CAD-06.** Tudo o que o assistente pergunta continua editável em Configurações.
 - **RN-CAD-07.** E-mails de boas-vindas ao Coordenador: dia 0 (boas-vindas e primeiros passos), dia 2 (cadastrar turmas e planos) e dia 5 (conectar o Mercado Pago). Cada um só sai se o passo ainda não foi feito.
 - **RN-CAD-08.** O cupom é conferido ao ser digitado (existe, ativo, dentro da validade e do limite de usos, ainda não usado pela organização). Cupom inválido mostra o motivo e não impede o cadastro sem cupom. O uso só conta depois do primeiro pagamento.
+- **RN-CAD-09.** Fatura de R$ 0 (cupom de 100%, ou cupom fixo de valor igual ou maior que a base): não gera cobrança nem pede meio de pagamento; ao aceitar os documentos a organização é criada, a primeira fatura nasce quitada e o uso do cupom passa a contar (pendência P7, opção recomendada). O valor cobrado é o da tabela de preços do dia da cobrança e fica gravado com ela: se o pagamento só for confirmado depois (Pix ou boleto), a fatura nasce com esse mesmo valor.
 
 ## Requisitos
 
