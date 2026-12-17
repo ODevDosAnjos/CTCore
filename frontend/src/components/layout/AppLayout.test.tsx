@@ -116,4 +116,10 @@ describe("AppLayout", () => {
     setup("lista", { trail: [{ label: "Nova unidade" }] });
     expect(within(screen.getByRole("banner")).getByRole("link", { name: "Voltar" })).toHaveAttribute("href", "/alunos");
   });
+
+  it("notice fica acima da barra do topo", () => {
+    setup("cob", { notice: <p>Faixa</p> });
+    const faixa = screen.getByText("Faixa");
+    expect(faixa.compareDocumentPosition(screen.getByRole("banner")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

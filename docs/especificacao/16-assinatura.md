@@ -71,6 +71,14 @@ O Coordenador é avisado antes de cada mudança de situação.
 - O cartão guardado aparece como "cartão guardado, renovação automática", sem os últimos dígitos: o servidor guarda só a referência do provedor.
 - A troca de cartão e os dados de cobrança são do Coordenador e não são barrados por somente leitura nem suspensão.
 
+### Detalhes decididos na tela (issue 131)
+
+- A faixa fica acima da barra superior, em toda tela da gestão, sem botão de fechar, e só aparece em Em atraso (tom de alerta), Somente leitura e Suspensa (tom de perigo). Nas demais situações não há faixa: em Cancelada e Encerrada o servidor já recusa a gestão inteira.
+- Textos: "Assinatura em atraso. Regularize o pagamento para evitar a limitação do acesso."; "Assinatura em somente leitura. Você consulta e exporta, mas não cadastra nem altera, até a fatura ser paga."; "Assinatura suspensa. Só a tela Assinatura e a exportação funcionam até o pagamento."
+- O Coordenador vê "Pagar fatura", que leva a Configurações › Assinatura › Faturas. O Administrador vê só o aviso, com "Avise o Coordenador da organização.", sem valor nem data (RN-ASS-09).
+- Se a consulta da situação falha, a faixa não aparece e a tela segue. Ao pagar a fatura a faixa some sem recarregar a página.
+- As notificações de assinatura abrem Configurações › Assinatura (onde se paga), não Organização.
+
 ### Detalhes decididos na construção (issue 127)
 
 - **Ciclo (RN-ASS-20).** Mensal, ancorado no dia da abertura; mês curto ajusta ao último dia. A fatura do ciclo nasce no dia em que ele começa, com o pico do ciclo que fechou, e vence 10 dias depois de `max(início do ciclo, dia da geração)`.

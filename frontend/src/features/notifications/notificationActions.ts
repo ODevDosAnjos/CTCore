@@ -20,11 +20,11 @@ export function notificationTarget(n: Pick<AppNotification, "type" | "refType" |
     DATA_DELETION_REQUEST: hrefOf("home"),
     // RF-PAG-01: a conexão é da unidade; o aviso leva à aba Cobrança dela (sem unidade, à lista).
     MP_DISCONNECTED: n.unitId ? `${hrefOf("unitSettings", { id: n.unitId })}?aba=payments` : hrefOf("units"),
-    SUBSCRIPTION_OVERDUE: hrefOf("organizationSettings"),
-    SUBSCRIPTION_INVOICE_DUE: hrefOf("organizationSettings"),
-    SUBSCRIPTION_STATUS_CHANGE: hrefOf("organizationSettings"),
-    SUBSCRIPTION_COURTESY_ENDING: hrefOf("organizationSettings"),
-    SUBSCRIPTION_PRICE_CHANGE: hrefOf("organizationSettings"),
+    SUBSCRIPTION_OVERDUE: hrefOf("subscription"),
+    SUBSCRIPTION_INVOICE_DUE: hrefOf("subscription"),
+    SUBSCRIPTION_STATUS_CHANGE: hrefOf("subscription"),
+    SUBSCRIPTION_COURTESY_ENDING: hrefOf("subscription"),
+    SUBSCRIPTION_PRICE_CHANGE: hrefOf("subscription"),
   };
   return routes[n.type];
 }

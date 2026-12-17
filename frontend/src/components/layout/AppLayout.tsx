@@ -32,6 +32,7 @@ export function AppLayout({
   tabs = [],
   onLogout,
   switchLink,
+  notice,
   banners,
   children,
 }: {
@@ -59,6 +60,8 @@ export function AppLayout({
   onLogout?: () => void;
   /** Mais de um vínculo: o menu do celular traz "Trocar academia ou área". */
   switchLink?: boolean;
+  /** Faixa que não fecha, acima da barra do topo (ex.: situação da assinatura). */
+  notice?: ReactNode;
   /** Faixas de aviso entre a barra do topo e a tela (ex.: pagamentos desconectados). */
   banners?: ReactNode;
   children: ReactNode;
@@ -86,6 +89,7 @@ export function AppLayout({
         <Sidebar {...side} collapsed={collapsed} onToggle={toggle} unitSlot={unit?.(collapsed ? "rail" : "side")} />
       </aside>
       <div className="min-w-0 flex-1">
+        {notice}
         <Topbar groups={groups} activeId={activeId} mobileActiveId={mobileActiveId} org={org} orgImage={orgImage} search={search} bell={bell} userMenu={userMenu} trail={trail} list={list} />
         {banners}
         <main id="conteudo" ref={main} tabIndex={-1} className="px-4 py-6 pb-20 focus:outline-none md:pb-6">

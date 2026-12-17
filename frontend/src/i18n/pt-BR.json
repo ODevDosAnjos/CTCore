@@ -3558,6 +3558,14 @@
     }
   },
   "layout": {
+    "subscriptionBanner": {
+      "label": "Aviso da assinatura",
+      "action": "Pagar fatura",
+      "tellCoordinator": "Avise o Coordenador da organização.",
+      "overdue": { "title": "Assinatura em Atraso", "text": "Regularize o pagamento para evitar a limitação do acesso." },
+      "readOnly": { "title": "Assinatura em Somente Leitura", "text": "Você consulta e exporta, mas não cadastra nem altera, até a fatura ser paga." },
+      "suspended": { "title": "Assinatura Suspensa", "text": "Só a tela Assinatura e a exportação funcionam até o pagamento." }
+    },
     "paymentBanner": {
       "disconnected": "Mercado Pago desconectado",
       "tokenExpired": "Mercado Pago com acesso expirado",
