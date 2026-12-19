@@ -14,7 +14,7 @@ export function Inicio({ ctx }: { ctx: Contexto }) {
         </h1>
         <p className="mt-4 text-lg">{t("inicio.texto")}</p>
         <p className="mt-6 flex flex-wrap gap-3">
-          <a className={botaoMarca} href="/cadastro">{t("nav.criar")}</a>
+          <a className={botaoMarca} href={`${ctx.appUrl}/cadastro`}>{t("nav.criar")}</a>
           <a className={botaoContorno} href={href(ctx, "precos")}>{t("inicio.precoLink")}</a>
         </p>
       </section>

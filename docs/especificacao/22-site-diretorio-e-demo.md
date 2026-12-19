@@ -13,7 +13,7 @@ Vender a plataforma, deixar o dono de academia experimentar sem cadastro e ajuda
 - **RN-SIT-03.** Preços abertos: faixas, valores, o que está incluído e o botão "Ver a demonstração". O reembolso de 7 dias não aparece como argumento de venda.
 - **RN-SIT-04.** Conteúdo fixo, mantido pela equipe no repositório, com textos separados do layout.
 - **RN-SIT-05.** Páginas pré-renderizadas, com título, descrição e imagem para buscadores e prévia no WhatsApp. O site não carrega código da gestão nem do portal e mostra a primeira parte em até 2,5 segundos no celular.
-- **RN-SIT-06.** Login, gestão e portal (`app.`) não são indexados.
+- **RN-SIT-06.** Login, gestão e portal (`app.`) não são indexados. Fora de produção, nem o site é indexado.
 - **RN-SIT-07.** Métricas de uso anônimas, sem cookies (Plausible ou Umami), no site e na gestão; sem banner de cookies. O portal do aluno não tem rastreamento.
 - **RN-SIT-08.** O domínio é registrado em nome da empresa da plataforma.
 
