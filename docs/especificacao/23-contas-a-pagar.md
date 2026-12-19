@@ -14,6 +14,8 @@ Não é folha de pagamento: o pagamento de professor é só um lançamento de co
 - **Pagamento da conta:** data, meio, comprovante (arquivo da organização) e quem registrou.
 - **Cancelamento:** motivo e quem cancelou.
 
+Permissão (RF-CPG-01): as rotas de `/payables` usam a linha "Cobranças e pagamentos" da tabela de permissões (Coordenador e Administrador com alcance na unidade).
+
 ## Regras
 
 - **RN-CPG-01.** A conta é sempre de uma unidade. Lançar, editar, pagar e cancelar: Coordenador e Administrador da unidade. Professor, Aluno e Responsável não acessam (403) e nenhum valor chega a eles. Uma conta geral (por exemplo, a do contador) é lançada pelo Coordenador numa unidade. (Decisão do dono de 28/11/2026.)

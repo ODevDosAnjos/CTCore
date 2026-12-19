@@ -31,7 +31,8 @@ public final class Reasons {
         END_MODALITY("CITY_CHANGE", "FINANCIAL", "SCHEDULE", "INJURY", "DISSATISFACTION"),
         SKIP_GRADUATION_STEP("PREVIOUS_EXPERIENCE", "COMPETITION_RESULT", "ABOVE_LEVEL_SKILL", "UNRECORDED_GRADUATION"),
         CORRECT_GRADUATION("WRONG_LEVEL_OR_DEGREE", "WRONG_DATE", "DUPLICATE_RECORD"),
-        REFUND("STUDENT_REQUEST", "DUPLICATE_PAYMENT", "WRONG_VALUE", "AGREEMENT", "SERVICE_NOT_PROVIDED");
+        REFUND("STUDENT_REQUEST", "DUPLICATE_PAYMENT", "WRONG_VALUE", "AGREEMENT", "SERVICE_NOT_PROVIDED"),
+        CANCEL_PAYABLE("ENTERED_BY_MISTAKE", "DUPLICATE", "NOT_OWED", "SERVICE_CANCELED");
 
         private final List<String> codes;
 
@@ -79,7 +80,7 @@ public final class Reasons {
             Map.entry("PREVIOUS_EXPERIENCE", "Experiência anterior"), Map.entry("COMPETITION_RESULT", "Resultado em competição"),
             Map.entry("ABOVE_LEVEL_SKILL", "Nível técnico acima do atual"), Map.entry("UNRECORDED_GRADUATION", "Graduação anterior não registrada"),
             Map.entry("DUPLICATE_PAYMENT", "Pagamento em duplicidade"), Map.entry("SERVICE_NOT_PROVIDED", "Serviço não prestado"),
-            Map.entry("WRONG_LEVEL_OR_DEGREE", "Nível ou grau errado"), Map.entry("WRONG_DATE", "Data errada"), Map.entry("DUPLICATE_RECORD", "Registro em duplicidade"));
+            Map.entry("SERVICE_CANCELED", "Serviço cancelado"), Map.entry("WRONG_LEVEL_OR_DEGREE", "Nível ou grau errado"), Map.entry("WRONG_DATE", "Data errada"), Map.entry("DUPLICATE_RECORD", "Registro em duplicidade"));
 
     private Reasons() {}
 
