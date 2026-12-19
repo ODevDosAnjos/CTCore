@@ -145,7 +145,7 @@ public class StudentAnonymization {
         Set<UUID> accounts = accounts(org, id);
         jdbc.sql("update student set name = :name, name_key = 'anonimizado-' || id::text, birth_date = make_date(extract(year from birth_date)::int, 1, 1), cpf = null, email = null, "
                 + "phone = null, postal_code = '00000000', street = '-', number = '-', complement = null, district = '-', city = '-', state = '-', photo = null, gender = null, "
-                + "referral = null, emergency_name = null, emergency_relationship = null, emergency_phone = null, account_id = null, email_problem_at = null, "
+                + "referral = null, emergency_name = null, emergency_relationship = null, emergency_phone = null, pending_guardian_name = null, pending_guardian_phone = null, account_id = null, email_problem_at = null, "
                 + "anonymized_at = :now where organization_id = :org and id = :id")
                 .param("name", NAME).param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).param("org", org).param("id", id).update();
         for (UUID guardian : jdbc.sql("select guardian_id from student_guardian where organization_id = :org and student_id = :id").param("org", org).param("id", id)
