@@ -1,4 +1,5 @@
 import { botaoMarca } from "./Layout";
+import type { Contexto } from "./contexto";
 import { t, valor } from "./t";
 
 const incluido = valor<string[]>("precos.incluido");
@@ -16,7 +17,7 @@ function Cartao({ chave }: { chave: "base" | "vaga" }) {
   );
 }
 
-export function Precos() {
+export function Precos({ ctx }: { ctx: Contexto }) {
   return (
     <>
       <h1 className="text-4xl">{t("precos.h1")}</h1>
@@ -34,7 +35,7 @@ export function Precos() {
         </ul>
         <p className="mt-4 text-muted-foreground">{t("precos.nota")}</p>
         <p className="mt-6">
-          <a className={botaoMarca} href="/cadastro">{t("precos.cta")}</a>
+          <a className={botaoMarca} href={`${ctx.appUrl}/cadastro`}>{t("precos.cta")}</a>
         </p>
       </section>
     </>

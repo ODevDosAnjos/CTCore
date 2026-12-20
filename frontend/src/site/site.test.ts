@@ -60,7 +60,7 @@ describe("site: regras (RNF-03, RN-SIT)", () => {
     const nav = texto(cab + rod);
     for (const x of ["Funcionalidades", "Preços", "Entrar", "Criar minha academia", "Conferir recibo", "Contato", "Termos de uso", "Política de privacidade"]) expect(nav).toContain(x);
     expect(nav).not.toMatch(/Academias|Demonstração|WhatsApp/);
-    expect(cab).toContain('href="/cadastro"');
+    expect(cab).toContain('href="https://app.ctcore.com.br/cadastro"');
     expect(cab).toContain('href="https://app.ctcore.com.br/entrar"');
   });
 
@@ -106,11 +106,12 @@ describe("site: regras (RNF-03, RN-SIT)", () => {
     expect(ler("robots.txt")).toBe("User-agent: *\nAllow: /\n\nSitemap: https://ctcore.com.br/sitemap.xml\n");
   });
 
-  it("CA11: o app é noindex (index.html, nginx e Vercel) e o site não", () => {
+  it("CA11: o app é noindex (index.html, nginx e Vercel) e o site não", async () => {
     expect(readFileSync(join(raiz, "index.html"), "utf8")).toContain('<meta name="robots" content="noindex"');
     const nginx = readFileSync(join(raiz, "nginx.conf"), "utf8");
     expect(nginx.match(/add_header X-Robots-Tag "noindex" always;/g)!.length).toBeGreaterThanOrEqual(3); // server e os dois location com outros cabeçalhos
-    expect(JSON.parse(readFileSync(join(raiz, "vercel.json"), "utf8")).headers).toEqual([
+    const { config } = await import("../../vercel");
+    expect(config.headers).toEqual([
       { source: "/(.*)", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
     ]);
   });
