@@ -1,7 +1,7 @@
 # 796 — RF-MAT-06 · Cadastro rápido de alunos em grade
 
 Origem: issue #796 (Sprint 17, entrega 1 · produto; módulo: alunos), `docs/especificacao/09-matricula.md` (RF-MAT-06) e `docs/auditoria/decisoes-canvas.md` (decisão 46). Branch: `item/796-cadastro-rapido-alunos-grade`.
-Tempos: especificar 22 · construir 77 (só a etapa 2; a etapa 1 não registrou) · verificar 105 (regressão 95) (2 rodadas) · entregar 3
+Tempos: especificar 22 · construir 85 (só a etapa 2; a etapa 1 não registrou; 2 correções) · verificar 105 (regressão 95) (2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -193,3 +193,10 @@ Decisões: a conferência prévia cobre só formato e duplicidade; o ensaio linh
 
 Limitações: CA18 (200 linhas com matrícula) mediu 44 s na máquina ocupada e 12 a 13 s sem carga. Acima de 30 s o critério manda abrir issue técnica de otimização do lote, em vez de reprovar; conferir a medição no CI. Instabilidades já conhecidas, sem relação com o item: `StepStudent.test.tsx` (item 659) e `DeleteAccountCard.test.tsx` (conta); e os casos visuais `ficha-aluno-*` 1440 que só passaram no retry.
 
+
+### Correção da entrega
+CI do PR 1017 reprovou `backend`, `security` e `visual (1/2 e 2/2)`; `e2e`, `frontend` e as imagens passaram.
+- `backend`: `StudentRecordTeacherIT.allowedFields` (CA25) reprova campo novo de `RecordView` até ser classificado; o item acrescentou `pendingGuardian`. Para o Professor o valor já sai nulo (`teacher ? null : pendingGuardian(...)`), então entra em `MANAGEMENT_ONLY` — arquivos: `StudentRecordTeacherIT.java` — prova: `mvnw verify -Dit.test=StudentRecordTeacherIT -Djacoco.skip=true` → 3 ok. No CI o CA18 mediu `QUICK_REGISTRATION_200_SECONDS=8` (abaixo de 10 s, meta cumprida; a issue técnica #1016 de otimização, aberta na entrega, pode ser fechada pelo dono). Causa: `produto` (o CA25 não foi rodado na construção nem na verificação: `StudentRecordTeacherIT` não é do item, mas cobre o tipo alterado).
+- `visual`: `moldura-*` (10 casos) e `notificacoes` usam `/alunos` só como tela de apoio e agora mostram o botão "Cadastro rápido" da lista. Imagem conferida (`moldura-coordenacao-1440-claro`: a única diferença é o botão). Exceção 1 do "Escopo das telas" (o caso usa a lista como veículo). Regeradas com `npm run test:visual:docker -- --update-snapshots -g "moldura-(coordenacao|recolhido|painel-grupo|administrador|menu-avatar|celular-menu|celular-unidade|unidade-lista|sino-dois-digitos|sino-99-mais)|notificacoes" --workers=2` → 52 passou. Referências visuais: `moldura-{coordenacao,recolhido,painel-grupo,administrador,menu-avatar,celular-menu,celular-unidade,unidade-lista,sino-dois-digitos,sino-99-mais}` e `notificacoes`, em 1440 e 390, claro e escuro (celular-menu e celular-unidade só em 1440 no CI; o comando regerou as que existem). Causa: `produto` (referências de casos que exibem a lista de alunos).
+- `security`: tomcat-embed-core 9.1 e parse5 8.7 reprovam também a `dev` (sem o diff do item); a #1015 já corrigiu na `dev` (`bdcceeae`), trazida com `git merge origin/dev` sem conflito (`Merge origin/dev into item/796`); `numeracao.sh` ok. Causa: `ambiente` (dev).
+Tempos desta correção: construir ~8 min.
