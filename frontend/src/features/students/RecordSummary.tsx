@@ -110,7 +110,7 @@ export function RecordSummary({
       )}
       <RecordSection title={t(`${k}personalData`)}>
         <RecordFields>
-          {a && <Line label={t(`${k}address`)} value={[[a.street, a.number, a.complement].filter(Boolean).join(", "), a.district, `${a.city}/${a.state}`].join(" · ")} />}
+          {a && <Line label={t(`${k}address`)} value={a.street ? [[a.street, a.number, a.complement].filter(Boolean).join(", "), a.district, `${a.city}/${a.state}`].join(" · ") : t("format.empty")} />}
           {e && <Line label={t(`${k}emergencyContact`)} value={emergency} />}
           {record.birthDate && <Line label={t(`${k}birthDate`)} value={formatDate(record.birthDate)} />}
         </RecordFields>

@@ -60,11 +60,12 @@ Transformar uma pessoa em aluno: modalidades, turma, plano, vencimento, termo e 
 - **RF-MAT-05.** Configurações › Organização › Termos: editor do termo de matrícula e do uso de imagem, com "Salvar e publicar" e a escolha de reaceite, sem número de versão nem campos entre chaves na tela (RN-MAT-14). No termo de matrícula, o cabeçalho automático (RN-MAT-21) aparece acima do corpo, só para leitura, e o Coordenador edita apenas o corpo. (Alterado em 10/12/2026.)
 
 - **RF-MAT-06.** Cadastro rápido de alunos em grade, para popular uma academia à mão na implantação. Em Pessoas › Alunos, "Cadastro rápido" abre uma tabela editável, uma linha por aluno.
-  - Colunas: nome, nascimento, telefone, e-mail, responsável (nome e telefone, só quando menor), modalidade, turma e plano (listas filtradas pela escolha anterior, RNF-49; plano opcional).
+  - Colunas: nome, nascimento, telefone, e-mail, responsável (nome e telefone, só quando menor), modalidade, turma e plano (listas filtradas pela escolha anterior, RNF-49). Modalidade, turma e plano são tudo ou nada: preenchidos os três, o aluno é matriculado pelo mesmo caminho da "Nova matrícula" (faixa etária da turma, primeira cobrança e taxa da unidade, sem isenção em lote); vazios, é só cadastrado.
+  - O aluno nasce sem CPF e sem endereço. O nome e o telefone do responsável do menor são obrigatórios e provisórios: ficam na ficha, sem conta nem convite, e saem quando o primeiro responsável é cadastrado. Para adulto, campo de responsável preenchido é erro.
   - Enter na última célula cria a linha seguinte; colar um bloco copiado de planilha preenche várias linhas e colunas.
-  - Cada linha é conferida na hora (o erro só aparece depois de sair do campo, RNF-50); possível duplicidade (mesmo nome e nascimento) é avisada.
+  - Cada linha é conferida na hora (o erro só aparece depois de sair do campo, RNF-50); possível duplicidade (mesmo nome, sem acento nem caixa, e nascimento, contra a organização ou outra linha) é avisada e só segue com a marca "É outra pessoa" (RN-ALU-04).
   - "Salvar N alunos" só libera sem erro e grava tudo ou nada (RNF-13). Limite de 200 linhas por vez.
-  - Cada aluno nasce com a matrícula na unidade escolhida no menu lateral (uma unidade precisa estar escolhida, RNF-58), com o selo "Cadastro incompleto" (faltam CPF, endereço e aceite do termo) e com o convite do portal por link, sem e-mail automático.
+  - Cada aluno nasce cadastrado na unidade escolhida no menu lateral (uma unidade precisa estar escolhida, RNF-58), com o selo "Cadastro incompleto" (faltam CPF e endereço; o aceite do termo aparece no selo "Termo pendente"). O adulto com e-mail recebe convite do portal por link, sem e-mail automático; sem e-mail, sem convite.
   - As ações sobre vários alunos já cadastrados são da barra de seleção das listas, não desta grade. (Decisão do dono de 28/11/2026.)
 
 ## Pronto quando

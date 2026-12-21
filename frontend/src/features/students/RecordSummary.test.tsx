@@ -26,6 +26,13 @@ it("issue 954 CA6: atraso vira 'Em atraso desde <data mais antiga> · <soma>'; s
   expect(screen.queryByText(/Em atraso desde/)).toBeNull();
 });
 
+it("issue 796: aluno sem endereço (cadastro rápido) mostra travessão, nunca \"null\"", () => {
+  const address = { postalCode: null, street: null, number: null, complement: null, district: null, city: null, state: null };
+  const { container } = render(<RecordSummary record={{ ...record, address }} />);
+  expect(screen.getByText("Endereço")).toBeInTheDocument();
+  expect(container.textContent).not.toContain("null");
+});
+
 describe("issue 730: Copiar link do convite no cartão Contato", () => {
   const adult = (portalAccess?: "PENDING" | "ACTIVE") =>
     ({ ...record, id: "s9", contact: { phone: null, email: "ana@alfa.test", emailProblem: false }, portalAccess }) as unknown as StudentRecord;

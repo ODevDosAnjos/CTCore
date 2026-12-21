@@ -286,7 +286,7 @@ export function StepSummary({
   const shown = { ...errors, ...(state.status === "invalid" ? state.fields : {}) };
   const financial = detail?.guardians.find((g) => g.financial);
   const payer = financial ? first(financial.name) : first(name);
-  const address = detail
+  const address = detail?.street
     ? [
         `${detail.street}, ${detail.number}${detail.complement ? `, ${detail.complement}` : ""}`,
         detail.district,

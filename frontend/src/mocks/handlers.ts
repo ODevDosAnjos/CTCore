@@ -21,7 +21,7 @@ import { alunosCenario } from "./cenarios/alunos";
 import { cobrancasCenario } from "./cenarios/cobrancas";
 import { portalCenario } from "./cenarios/portal";
 import { listasCenario } from "./cenarios/listas";
-import type { StudentSeal, StudentDetail, StudentGuardianInput, StudentGuardianRow, StudentInput, StudentRow, StudentUpdate } from "@/features/students/types";
+import type { StudentSeal, StudentDetail, StudentGuardianInput, StudentGuardianRow, StudentInput, StudentRow, StudentUpdate, QuickRegistrationInput, QuickRegistrationRow, QuickRowCheck } from "@/features/students/types";
 
 export type Method = "get" | "post" | "put" | "patch" | "delete";
 
@@ -251,6 +251,7 @@ export const restoreMockLogin = () => {
   }
 };
 export const resetMockSession = () => {
+  Object.keys(mockPendingGuardians).forEach((id) => delete mockPendingGuardians[id]);
   rememberLogin();
   loggedIn = false;
   current = session;
@@ -2463,6 +2464,42 @@ const confirmable = (s: StudentDetail) => {
       };
     });
 };
+// RF-MAT-06: responsável informado no cadastro rápido (ainda sem conta), por aluno.
+const mockPendingGuardians: Record<string, { name: string; phone: string }> = {};
+// Conferência de cada linha do cadastro rápido, como o servidor: formato, turma e plano, duplicidade na base e no lote.
+const quickChecks = (rows: QuickRegistrationRow[]): QuickRowCheck[] => {
+  const seen = new Map<string, number>();
+  return rows.map((r, index) => {
+    const errors: { field: string; message: string }[] = [];
+    const bad = (field: string, message: string) => errors.push({ field, message });
+    const name = r.name?.trim() ?? "";
+    if (name.length < 2 || name.length > 80) bad("name", "de 2 a 80 caracteres");
+    const past = Boolean(r.birthDate) && new Date(r.birthDate!).getTime() < Date.now();
+    if (!r.birthDate) bad("birthDate", "obrigatório");
+    else if (!past) bad("birthDate", "informe uma data no passado");
+    if (r.phone && !/^\d{10,11}$/.test(onlyDigits(r.phone))) bad("phone", "celular com DDD");
+    if (r.email && !/^\S+@\S+\.\S+$/.test(r.email)) bad("email", "e-mail inválido");
+    if (past) {
+      const minor = isMinor(r.birthDate!);
+      for (const k of ["guardianName", "guardianPhone"] as const) {
+        if (minor && !r[k]?.trim()) bad(k, "obrigatório para menor de 18 anos");
+        if (!minor && r[k]?.trim()) bad(k, "só vale para aluno menor de 18 anos");
+      }
+    }
+    const given = [r.modalityId, r.classId, r.planId].filter(Boolean).length;
+    if (given > 0 && given < 3) for (const k of ["modalityId", "classId", "planId"] as const) if (!r[k]) bad(k, "informe modalidade, turma e plano, ou nenhum");
+    if (given === 3 && past && ageRefused({ birthDate: r.birthDate! } as StudentDetail, r.classId!, [])) bad("classId", "idade do aluno fora da faixa etária da turma");
+    const check: QuickRowCheck = { index, errors };
+    if (name.length >= 2 && past) {
+      const key = `${teacherKey(name)}|${r.birthDate}`;
+      const same = mockStudents.find((s) => `${teacherKey(s.name)}|${s.birthDate}` === key);
+      if (same) check.duplicate = { id: same.id, name: same.name, photoUrl: same.photoUrl };
+      if (seen.has(key)) check.duplicateOfRow = seen.get(key);
+      else seen.set(key, index);
+    }
+    return check;
+  });
+};
 // RF-ALU-02: selos pelos mesmos critérios do servidor; paga o próprio adulto ou o responsável financeiro do menor (RN-ALU-09, RN-ALU-10).
 const SEALS: StudentSeal[] = ["INCOMPLETE_REGISTRATION", "EMAIL_PROBLEM", "BIRTHDAY_TODAY", "NEW", "SCHOLARSHIP", "TERM_PENDING"];
 const sealsOf = (s: StudentDetail): StudentSeal[] => {
@@ -2480,7 +2517,7 @@ const sealsOf = (s: StudentDetail): StudentSeal[] => {
   const isNew = latest !== null && Math.floor((now.getTime() - latest) / 86_400_000) <= 30;
   // RF-BEN-02, D10: Bolsista = bolsa percentual ativa (não vencida) numa modalidade ativa.
   const scholarship = benefitRows.some((b) => b.student.id === s.id && b.type === "PERCENT" && b.status === "ACTIVE" && (mockEnrollments[s.id]?.modalities ?? []).some((m) => m.id === b.rowId && m.status === "ACTIVE"));
-  return SEALS.filter((seal) => (seal === "INCOMPLETE_REGISTRATION" ? !hasCpf || !email : seal === "EMAIL_PROBLEM" ? problem : seal === "BIRTHDAY_TODAY" ? birthday : seal === "SCHOLARSHIP" ? scholarship : seal === "TERM_PENDING" ? termPending(s.id) : isNew));
+  return SEALS.filter((seal) => (seal === "INCOMPLETE_REGISTRATION" ? !hasCpf || !email || !s.street : seal === "EMAIL_PROBLEM" ? problem : seal === "BIRTHDAY_TODAY" ? birthday : seal === "SCHOLARSHIP" ? scholarship : seal === "TERM_PENDING" ? termPending(s.id) : isNew));
 };
 // RF-BEN-02: validação e alvo da concessão (mesma ordem do servidor: 401/403, 400, 404, 403 fora do alcance, 400 de validade).
 type BenefitBody = { studentId?: string; modalityRowId?: string; type?: string; value?: unknown; reason?: string; reasonText?: string; validUntil?: string | null };
@@ -5485,6 +5522,50 @@ export const routes: Route[] = [
     },
   },
   {
+    // RF-MAT-06: cadastro rápido em grade; `dryRun` só confere, sem ele grava tudo ou nada (mesmas mensagens do servidor).
+    method: "post",
+    path: "/students/quick-registration",
+    resolver: async ({ request }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const b = ((await request.json().catch(() => ({}))) as Partial<QuickRegistrationInput>) ?? {};
+      const rows = b.rows ?? [];
+      if (rows.length < 1 || rows.length > 200) return studentBad("rows", "de 1 a 200 linhas");
+      const unit = units.find((u) => u.id === b.unitId);
+      if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (activeRole() === "ADMINISTRATOR" && unit.id !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
+      if (!unit.active) return studentBad("unitId", "unidade inválida");
+      const checks = quickChecks(rows);
+      if (b.dryRun) return HttpResponse.json({ rows: checks });
+      const refused = checks.flatMap((c) => c.errors.map((e) => ({ field: `rows[${c.index}].${e.field}`, message: e.message })));
+      if (refused.length) return error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.", refused);
+      const unconfirmed = checks.filter((c) => (c.duplicate || c.duplicateOfRow !== undefined) && !rows[c.index].confirmDuplicate);
+      if (unconfirmed.length) return error(409, "STUDENT_POSSIBLE_DUPLICATE", "Dados inválidos.", unconfirmed.map((c) => ({ field: `rows[${c.index}]`, message: "possível duplicidade" })));
+      const before = { students: mockStudents, enrollments: { ...mockEnrollments } };
+      const created: { id: string; name: string }[] = [];
+      for (const [index, r] of rows.entries()) {
+        const minor = isMinor(r.birthDate!);
+        const student: StudentDetail = {
+          id: crypto.randomUUID(), registeredUnitId: unit.id, name: r.name!.trim(), birthDate: r.birthDate!, minor, postalCode: null, street: null, number: null, complement: null, district: null, city: null,
+          state: null, cpf: null, email: r.email || null, phone: r.phone ? onlyDigits(r.phone) : null, gender: null, referral: null, emergencyName: null, emergencyRelationship: null, emergencyPhone: null,
+          photoUrl: null, emailProblem: false, guardians: [],
+        };
+        mockStudents = [...mockStudents, student];
+        if (minor) mockPendingGuardians[student.id] = { name: r.guardianName!.trim(), phone: onlyDigits(r.guardianPhone!) };
+        if (r.modalityId) {
+          const added = addMockModalities(student, [{ unitId: unit.id, modalityId: r.modalityId, primaryClassId: r.classId!, planId: r.planId! }]);
+          if (added instanceof Response) {
+            mockStudents = before.students;
+            Object.keys(mockEnrollments).filter((id) => !(id in before.enrollments)).forEach((id) => delete mockEnrollments[id]);
+            return error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.", [{ field: `rows[${index}].classId`, message: "modalidade, turma ou plano recusados" }]);
+          }
+        }
+        created.push({ id: student.id, name: student.name });
+      }
+      return HttpResponse.json({ created: created.length, students: created }, { status: 201 });
+    },
+  },
+  {
     // RF-BUS-01: busca global da gestão (Coordenador e Administrador); Professor e portal 403, sem sessão 401.
     method: "get",
     path: "/search",
@@ -6388,6 +6469,7 @@ export const routes: Route[] = [
         address: { postalCode: s.postalCode, street: s.street, number: s.number, complement: s.complement, district: s.district, city: s.city, state: s.state },
         emergency: { name: s.emergencyName, relationship: s.emergencyRelationship, phone: s.emergencyPhone },
         guardians: s.guardians,
+        ...(mockPendingGuardians[s.id] && !s.guardians.length ? { pendingGuardian: mockPendingGuardians[s.id] } : {}),
         // RF-ORG-08: a última ação de cadastro; só a gestão recebe (o ramo do Professor, acima, não traz).
         lastChange: { at: (studentLog[s.id] ?? []).at(-1)?.at ?? "2026-01-10T12:00:00Z", by: "Ana Coordenadora" },
         ...(studentAnonymizedAt[s.id] ? { anonymizedAt: studentAnonymizedAt[s.id] } : {}),

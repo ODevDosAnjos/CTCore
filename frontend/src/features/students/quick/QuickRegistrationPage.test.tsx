@@ -1,0 +1,169 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
+import { App } from "@/App";
+import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
+import { queryClient } from "@/lib/queryClient";
+import { mockPermissions } from "@/mocks/permissions";
+import { server } from "@/mocks/server";
+import { axeViolations } from "@/test/axe";
+import { setDevicePrefersDark } from "@/test/device";
+import { currentLocation, LocationProbe } from "@/test/location";
+import { ThemeProvider } from "@/theme/ThemeProvider";
+
+const session = (role: string): SessionView => ({
+  account: { id: "a", email: "x@x.com", name: "X" },
+  links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role, unitIds: [] }],
+  activeLinkId: "l1",
+  twoFactor: { enabled: false, required: false },
+});
+
+let sent: { dryRun: boolean; rows: unknown[] }[];
+
+function setup(role = "COORDINATOR", units: { id: string; name: string; shortName: string }[] = [{ id: "u1", name: "Centro", shortName: "c" }]) {
+  sent = [];
+  queryClient.clear();
+  localStorage.clear();
+  server.use(
+    http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units })),
+    http.get("/api/v1/units/u1/modalities", () => HttpResponse.json({ items: [{ id: "m1", name: "Jiu-Jitsu", offered: true }] })),
+    http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "k1", name: "Adulto", ageRange: null }], page: 1, size: 100, total: 1 })),
+    http.get("/api/v1/plans", () => HttpResponse.json({ items: [{ id: "p1", name: "Livre" }], page: 1, size: 100, total: 1 })),
+    http.get("/api/v1/students", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0, counts: { active: 0, former: 0, overdue: 0 } })),
+    http.post("/api/v1/students/quick-registration", async ({ request }) => {
+      const body = (await request.json()) as { dryRun: boolean; rows: unknown[] };
+      sent.push(body);
+      return body.dryRun
+        ? HttpResponse.json({ rows: body.rows.map((_, index) => ({ index, errors: [] })) })
+        : HttpResponse.json({ created: body.rows.length, students: body.rows.map((_, i) => ({ id: `n${i}`, name: `Aluno ${i}` })) }, { status: 201 });
+    }),
+  );
+  return render(
+    <ThemeProvider>
+      <MemoryRouter initialEntries={["/alunos/cadastro-rapido"]}>
+        <LocationProbe />
+        <SessionProvider>
+          <App />
+        </SessionProvider>
+      </MemoryRouter>
+    </ThemeProvider>,
+  );
+}
+
+const cell = (column: string, row: number) => screen.findByRole("textbox", { name: `${column} da linha ${row}` });
+
+describe("cadastro rápido em grade (RF-MAT-06)", () => {
+  it("CA12 e CA14: cola 50 linhas, corrige o erro, salva uma vez e vai para a lista filtrada pelo selo", async () => {
+    const user = userEvent.setup();
+    setup();
+    const lines = Array.from({ length: 50 }, (_, i) => `Aluno ${String.fromCharCode(65 + (i % 26))}${i}\t05/03/1990\t${i === 2 ? "123" : "92991234567"}`);
+    lines[49] += "\t\t\t\tJiu-Jitsu\tAdulto\tLivre";
+    await user.click(await cell("Nome", 1));
+    await user.paste(lines.join("\n"));
+    await waitFor(() => expect(screen.getAllByRole("row", { name: /^Linha / })).toHaveLength(50));
+    expect(await screen.findByText("Telefone com DDD inválido")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar 50 alunos" })).toBeDisabled();
+
+    const phone = await cell("Telefone", 3);
+    await user.clear(phone);
+    await user.type(phone, "92991234567");
+    await user.tab();
+    const save = screen.getByRole("button", { name: "Salvar 50 alunos" });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+
+    await waitFor(() => expect(currentLocation().pathname).toBe("/alunos"));
+    expect(currentLocation().search).toBe("?seal=INCOMPLETE_REGISTRATION");
+    expect(await screen.findByText("50 alunos cadastrados")).toBeInTheDocument();
+    const saves = sent.filter((s) => !s.dryRun);
+    expect(saves).toHaveLength(1);
+    expect(saves[0].rows).toHaveLength(50);
+    expect(saves[0].rows[49]).toMatchObject({ modalityId: "m1", classId: "k1", planId: "p1" });
+  });
+
+  it("CA12: Enter na última célula cria a linha seguinte com o foco no nome", async () => {
+    const user = userEvent.setup();
+    setup();
+    const modality = await screen.findByRole("combobox", { name: "Modalidade da linha 1" });
+    modality.focus();
+    await user.keyboard("{Enter}");
+    expect(await cell("Nome", 2)).toHaveFocus();
+  });
+
+  it("CA13: o erro só aparece ao sair do campo; responsável fica desabilitado para adulto", async () => {
+    const user = userEvent.setup();
+    setup();
+    const name = await cell("Nome", 1);
+    await user.type(name, "A");
+    expect(screen.queryByText("De 2 a 80 caracteres")).not.toBeInTheDocument();
+    await user.tab();
+    expect(await screen.findByText("De 2 a 80 caracteres")).toBeInTheDocument();
+    await user.type(name, "na");
+    await waitFor(() => expect(screen.queryByText("De 2 a 80 caracteres")).not.toBeInTheDocument());
+    await user.type(await cell("Nascimento", 1), "05031990");
+    expect(await cell("Responsável", 1)).toBeDisabled();
+    await user.clear(await cell("Nascimento", 1));
+    await user.type(await cell("Nascimento", 1), "05032015");
+    expect(await cell("Responsável", 1)).toBeEnabled();
+  });
+
+  it("CA8: duplicidade só segue com 'É outra pessoa'", async () => {
+    const user = userEvent.setup();
+    setup();
+    server.use(
+      http.post("/api/v1/students/quick-registration", async ({ request }) => {
+        const body = (await request.json()) as { dryRun: boolean; rows: { confirmDuplicate?: boolean }[] };
+        sent.push(body);
+        return HttpResponse.json({ rows: body.rows.map((_, index) => ({ index, errors: [], duplicate: { id: "x", name: "Ana Souza", photoUrl: null } })) });
+      }),
+    );
+    await user.type(await cell("Nome", 1), "Ana Souza");
+    await user.type(await cell("Nascimento", 1), "05031990");
+    await user.click(document.body);
+    expect(await screen.findByText(/Já existe um aluno com este nome e nascimento/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar 1 aluno" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "É outra pessoa" }));
+    expect(screen.getByRole("button", { name: "Salvar 1 aluno" })).toBeEnabled();
+  });
+
+  it("CA14: erro do servidor mantém as linhas e marca a que falhou", async () => {
+    const user = userEvent.setup();
+    setup();
+    server.use(
+      http.post("/api/v1/students/quick-registration", async ({ request }) => {
+        const body = (await request.json()) as { dryRun: boolean; rows: unknown[] };
+        if (body.dryRun) return HttpResponse.json({ rows: body.rows.map((_, index) => ({ index, errors: [] })) });
+        return HttpResponse.json({ code: "UNPROCESSABLE", message: "Regra de negócio recusa o pedido.", fields: [{ field: "rows[0].email", message: "e-mail já usado" }] }, { status: 422 });
+      }),
+    );
+    await user.type(await cell("Nome", 1), "Ana Souza");
+    await user.type(await cell("Nascimento", 1), "05031990");
+    await user.click(document.body);
+    await user.click(await screen.findByRole("button", { name: "Salvar 1 aluno" }));
+    expect(await screen.findByText("e-mail já usado")).toBeInTheDocument();
+    expect(await cell("Nome", 1)).toHaveValue("Ana Souza");
+    expect(currentLocation().pathname).toBe("/alunos/cadastro-rapido");
+  });
+
+  it("CA15: sem unidade escolhida mostra a orientação; a grade não aparece", async () => {
+    setup("COORDINATOR", []);
+    expect(await screen.findByText("Escolha uma unidade no topo para usar o cadastro rápido")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])("CA15: a grade passa no axe (tema escuro: %s)", async (dark) => {
+    setDevicePrefersDark(dark);
+    setup();
+    await cell("Nome", 1);
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it("CA15: Professor não vê a grade", async () => {
+    setup("TEACHER");
+    await waitFor(() => expect(screen.queryByRole("table")).not.toBeInTheDocument());
+    expect(screen.queryByRole("textbox", { name: "Nome da linha 1" })).not.toBeInTheDocument();
+  });
+});

@@ -33,7 +33,7 @@ import org.springframework.stereotype.Service;
 public class StudentDataExport {
     public record Registration(String name, LocalDate birthDate, String cpf, String email, String phone, String gender, String referral, String postalCode, String street,
             String number, String complement, String district, String city, String state, String emergencyName, String emergencyRelationship, String emergencyPhone,
-            String registeredUnit, OffsetDateTime createdAt, AccountDataExport.Photo photo) {}
+            String pendingGuardianName, String pendingGuardianPhone, String registeredUnit, OffsetDateTime createdAt, AccountDataExport.Photo photo) {}
 
     public record Modality(String unit, String modality, String mainClass, String plan, int dueDay, String status, OffsetDateTime startedAt, OffsetDateTime endedAt) {}
 
@@ -111,12 +111,12 @@ public class StudentDataExport {
         Map<String, ?> scope = reach == null ? Map.of() : Map.of("reach", reach);
         record Head(Registration registration, String photo, UUID unitId) {}
         Head head = jdbc.sql("select s.name, s.birth_date, s.cpf, s.email, s.phone, s.gender, s.referral, s.postal_code, s.street, s.number, s.complement, s.district, s.city, "
-                + "s.state, s.emergency_name, s.emergency_relationship, s.emergency_phone, u.name, s.created_at, s.photo, s.registered_unit_id from student s "
+                + "s.state, s.emergency_name, s.emergency_relationship, s.emergency_phone, s.pending_guardian_name, s.pending_guardian_phone, u.name, s.created_at, s.photo, s.registered_unit_id from student s "
                 + "join unit u on u.organization_id = s.organization_id and u.id = s.registered_unit_id where s.organization_id = :org and s.id = :id")
                 .param("org", org).param("id", id)
                 .query((rs, n) -> new Head(new Registration(rs.getString(1), rs.getObject(2, LocalDate.class), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
                         rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getString(11), rs.getString(12), rs.getString(13), rs.getString(14),
-                        rs.getString(15), rs.getString(16), rs.getString(17), rs.getString(18), time(rs, 19), null), rs.getString(20), rs.getObject(21, UUID.class)))
+                        rs.getString(15), rs.getString(16), rs.getString(17), rs.getString(18), rs.getString(19), rs.getString(20), time(rs, 21), null), rs.getString(22), rs.getObject(23, UUID.class)))
                 .single();
         List<Enrollment> enrollments = jdbc.sql("select e.id, e.enrolled_at from enrollment e where e.organization_id = :org and e.student_id = :id order by e.enrolled_at, e.id")
                 .param("org", org).param("id", id)
@@ -158,7 +158,7 @@ public class StudentDataExport {
     private Item withPhoto(Loaded l) {
         Registration r = l.item().registration();
         return new Item(new Registration(r.name(), r.birthDate(), r.cpf(), r.email(), r.phone(), r.gender(), r.referral(), r.postalCode(), r.street(), r.number(),
-                r.complement(), r.district(), r.city(), r.state(), r.emergencyName(), r.emergencyRelationship(), r.emergencyPhone(), r.registeredUnit(), r.createdAt(),
+                r.complement(), r.district(), r.city(), r.state(), r.emergencyName(), r.emergencyRelationship(), r.emergencyPhone(), r.pendingGuardianName(), r.pendingGuardianPhone(), r.registeredUnit(), r.createdAt(),
                 photo(l.photo())), l.item().enrollments(), l.item().graduations(), l.item().charges(), l.item().payments(), l.item().acceptances());
     }
 

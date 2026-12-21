@@ -42,7 +42,10 @@ public class StudentRecords {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record RecordView(UUID id, String name, String photoUrl, LocalDate birthDate, int age, boolean minor, Students.UnitRef registeredUnit,
             Students.RangeRef ageRange, List<StudentSeal> seals, Contact contact, String cpf, Address address, Emergency emergency,
-            List<Guardian> guardians, LastChange lastChange, OffsetDateTime anonymizedAt, String portalAccess) {}
+            List<Guardian> guardians, LastChange lastChange, OffsetDateTime anonymizedAt, String portalAccess, PendingGuardian pendingGuardian) {}
+
+    /** RF-MAT-06, D3: nome e telefone do responsável digitados no cadastro rápido; somem quando o primeiro responsável é ligado. */
+    public record PendingGuardian(String name, String phone) {}
 
     public record HistoryEntry(String action, OffsetDateTime at, String actor, String actorProfile, String reason, String reasonText) {}
 
@@ -84,7 +87,8 @@ public class StudentRecords {
             var row = students.row(who.organizationId(), id).orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             // RF-ORG-08: só a gestão vê a última alteração (o Professor não vê o histórico).
             LastChange last = teacher ? null : LastChange.find(jdbc, who.organizationId(), "student", id, LAST_CHANGE_ACTIONS);
-            return assemble(row, detail, teacher, contacts, last, teacher ? null : portalAccess(who.organizationId(), detail));
+            return assemble(row, detail, teacher, contacts, last, teacher ? null : portalAccess(who.organizationId(), detail),
+                    teacher ? null : pendingGuardian(who.organizationId(), id));
         });
     }
 
@@ -120,13 +124,24 @@ public class StudentRecords {
 
     /** R4: o corte de campos do Professor; {@code contacts} liga telefone, e-mail e emergência (ver contatos). */
     static RecordView assemble(Students.Row row, Students.Detail d, boolean teacher, boolean contacts, LastChange lastChange, String portalAccess) {
+        return assemble(row, d, teacher, contacts, lastChange, portalAccess, null);
+    }
+
+    static RecordView assemble(Students.Row row, Students.Detail d, boolean teacher, boolean contacts, LastChange lastChange, String portalAccess,
+            PendingGuardian pending) {
         List<Guardian> guardians = d.guardians().stream().map(g -> new Guardian(g.guardianId(), g.name(), contacts ? g.email() : null,
                 contacts ? g.phone() : null, teacher ? null : g.financial(), teacher ? null : g.access(), contacts ? g.emailProblem() : null)).toList();
         return new RecordView(row.id(), row.name(), row.photoUrl(), teacher ? null : row.birthDate(), row.age(), row.minor(), row.registeredUnit(),
                 row.ageRange(), teacher ? null : row.seals(), contacts ? new Contact(d.phone(), d.email(), d.emailProblem()) : null,
                 teacher ? null : d.cpf(),
                 teacher ? null : new Address(d.postalCode(), d.street(), d.number(), d.complement(), d.district(), d.city(), d.state()),
-                contacts ? new Emergency(d.emergencyName(), d.emergencyRelationship(), d.emergencyPhone()) : null, guardians, lastChange, d.anonymizedAt(), portalAccess);
+                contacts ? new Emergency(d.emergencyName(), d.emergencyRelationship(), d.emergencyPhone()) : null, guardians, lastChange, d.anonymizedAt(), portalAccess,
+                pending);
+    }
+
+    private PendingGuardian pendingGuardian(UUID org, UUID id) {
+        return jdbc.sql("select pending_guardian_name, pending_guardian_phone from student where organization_id = :org and id = :id and pending_guardian_name is not null")
+                .param("org", org).param("id", id).query((rs, n) -> new PendingGuardian(rs.getString(1), rs.getString(2))).optional().orElse(null);
     }
 
     /** RN-ACE-26: situação do acesso próprio do aluno adulto (vínculo STUDENT achado pelo e-mail dele); nulo sem conta. */

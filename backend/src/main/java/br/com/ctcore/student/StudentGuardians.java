@@ -146,6 +146,8 @@ public class StudentGuardians {
                     .param("org", org).param("s", studentId).param("g", guardianId).param("f", g.financial()).update();
             audit.record(AuditEntry.coded(actor(who), "student.guardian_linked", "student", studentId.toString(), null, null,
                     Map.of("guardianId", guardianId.toString(), "financial", g.financial()), reason, ip));
+            jdbc.sql("update student set pending_guardian_name = null, pending_guardian_phone = null where organization_id = :org and id = :s and pending_guardian_name is not null")
+                    .param("org", org).param("s", studentId).update(); // RF-MAT-06, D3: o responsável de verdade substitui o provisório
             return issued == null || issued.code() == null ? null : new Mail(g.email(), issued.code());
         } catch (DuplicateKeyException e) {
             throw new ApiStatusException(ErrorCode.GUARDIAN_CONFLICT);

@@ -145,7 +145,7 @@ public class StudentRegistration {
         }
     }
 
-    private Students.Detail insert(AccountPrincipal who, Clean c, String ip, List<StudentGuardians.Mail> mails) {
+    Students.Detail insert(AccountPrincipal who, Clean c, String ip, List<StudentGuardians.Mail> mails) {
         boolean unitOk = jdbc.sql("select count(*) from unit where organization_id = :org and id = :id and active").param("org", who.organizationId())
                 .param("id", c.unitId()).query(Long.class).single() > 0;
         if (!unitOk) throw new ApiValidationException("registeredUnitId", "unidade inválida");
@@ -187,7 +187,7 @@ public class StudentRegistration {
         m.put("registeredUnitId", c.unitId().toString());
         if (c.gender() != null) m.put("gender", c.gender());
         if (c.referral() != null) m.put("referral", c.referral());
-        m.put("address", "informado");
+        if (c.street() != null) m.put("address", "informado");
         if (c.cpf() != null) m.put("cpf", "informado");
         if (c.email() != null) m.put("email", "informado");
         if (c.phone() != null) m.put("phone", "informado");
