@@ -98,6 +98,7 @@
                     <include>br.com.ctcore.subscription*</include>
                     <include>br.com.ctcore.deactivation*</include>
                     <include>br.com.ctcore.isolation*</include>
+                    <include>br.com.ctcore.payable*</include>
                   </includes>
                   <limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>1.00</minimum></limit></limits>
                 </rule>

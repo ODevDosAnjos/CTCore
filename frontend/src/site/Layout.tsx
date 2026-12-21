@@ -74,7 +74,7 @@ export function Layout({ chave, slug, ctx, children }: Props) {
                 <li><a className={link} href={`${ctx.appUrl}/entrar`}>{t("nav.entrar")}</a></li>
               </ul>
             </nav>
-            <a className={botaoMarca} href="/cadastro">{t("nav.criar")}</a>
+            <a className={botaoMarca} href={`${ctx.appUrl}/cadastro`}>{t("nav.criar")}</a>
           </div>
         </header>
         <main id="conteudo" className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-8 sm:py-14">{children}</main>

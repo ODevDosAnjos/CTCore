@@ -1,0 +1,108 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { TWO_FACTOR_REQUIRED_PATH } from "../features/auth/RequireTwoFactor";
+import { routes } from "../routes";
+import { paginaNaoEncontrada, paginas, renderPagina } from "./prerender";
+
+const APP = "https://app.stg.ctcore.com.br";
+const SITE = "https://stg.ctcore.com.br";
+const NOINDEX = [{ source: "/(.*)", headers: [{ key: "X-Robots-Tag", value: "noindex" }] }];
+
+type Regra = { source: string; destination: string; permanent?: boolean };
+type Config = {
+  framework?: null;
+  buildCommand?: string;
+  outputDirectory?: string;
+  rewrites?: Regra[];
+  redirects?: Regra[];
+  headers: unknown[];
+};
+
+async function configuracao(env: Record<string, string> = {}): Promise<Config> {
+  for (const nome of ["CTCORE_PUBLICACAO", "CTCORE_SITE_INDEXAVEL", "VITE_SITE_URL", "VITE_APP_URL"]) vi.stubEnv(nome, env[nome] ?? "");
+  vi.resetModules();
+  return (await import("../../vercel")).config;
+}
+const doSite = { CTCORE_PUBLICACAO: "site", VITE_SITE_URL: SITE, VITE_APP_URL: APP };
+
+// Só a sintaxe que o vercel.ts usa: trecho fixo e ":nome+" no fim.
+function redireciona(config: Config, caminho: string) {
+  for (const r of config.redirects ?? []) {
+    const m = new RegExp(`^${r.source.replace(/:\w+\+$/, "(.+)")}$`).exec(caminho);
+    if (m) return r.destination.replace(/:\w+\+$/, m[1] ?? "");
+  }
+}
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("publicação (issue 1007)", () => {
+  it.each([
+    [SITE, APP],
+    ["https://ctcore.com.br", "https://app.ctcore.com.br"],
+  ])("CA3: os links do site em %s não apontam para outro ambiente", (siteUrl, appUrl) => {
+    for (const pagina of [...paginas, paginaNaoEncontrada]) {
+      const html = renderPagina(pagina, { dev: false, siteUrl, appUrl });
+      const hosts = [...html.matchAll(/(?:href|content)="(https?:\/\/[^"]+)"/g)].map((m) => new URL(m[1]).host);
+      expect(new Set(hosts), pagina.slug).toEqual(new Set([new URL(siteUrl).host, new URL(appUrl).host]));
+      expect(html).toContain(`href="${appUrl}/entrar"`);
+      expect(html).toContain(`href="${appUrl}/cadastro"`);
+      expect(html).not.toContain('href="/cadastro"');
+    }
+  });
+
+  it("CA1: a publicação do site usa o build do site, sem rewrite para o app", async () => {
+    const c = await configuracao(doSite);
+    expect(c).toMatchObject({ framework: null, buildCommand: "npm run build:site", outputDirectory: "dist-site" });
+    expect(c.rewrites).toBeUndefined();
+  });
+
+  it("CA2, CA8: sem CTCORE_PUBLICACAO, o aplicativo fica como antes e é noindex", async () => {
+    expect(await configuracao({ CTCORE_SITE_INDEXAVEL: "true" })).toEqual({
+      rewrites: [
+        { source: "/api/:path*", destination: "https://ctcore.onrender.com/api/:path*" },
+        { source: "/(.*)", destination: "/index.html" },
+      ],
+      headers: NOINDEX,
+    });
+  });
+
+  it.each(["VITE_SITE_URL", "VITE_APP_URL"])("CA4: site sem %s falha com o nome da variável", async (nome) => {
+    await expect(configuracao({ ...doSite, [nome]: "" })).rejects.toThrow(nome);
+  });
+
+  it("CA5: os caminhos do app redirecionam, temporário, para o mesmo caminho no app", async () => {
+    const c = await configuracao(doSite);
+    for (const p of ["/cadastro", "/recibo/ABC123", "/alunos/1/editar", "/portal/financeiro", "/convite/xyz", "/api/v1/public/receipts/ABC/pdf"])
+      expect(redireciona(c, p), p).toBe(APP + p);
+    expect(c.redirects!.every((r) => r.permanent === false && !r.source.includes("?"))).toBe(true);
+  });
+
+  it("CA6: todo caminho de tela do app tem redirect", async () => {
+    const c = await configuracao(doSite);
+    const app = readFileSync(join(process.cwd(), "src/App.tsx"), "utf8");
+    const doApp = [...app.matchAll(/path="(\/[^"]*)"/g)].map((m) => m[1]);
+    expect(doApp).toContain("/entrar");
+    // path={...}: P("id") e r.path vêm de routes.ts; constante nova precisa entrar aqui, senão reprova.
+    const constantes: Record<string, string> = { TWO_FACTOR_REQUIRED_PATH };
+    for (const [, expressao] of app.matchAll(/path=\{([^}]+)\}/g)) {
+      if (/^(P\("\w+"\)|r\.path)$/.test(expressao)) continue;
+      expect(constantes[expressao], `path={${expressao}}`).toBeDefined();
+      doApp.push(constantes[expressao]);
+    }
+    for (const rota of [...routes.map((r) => r.path), ...doApp]) {
+      if (rota === "/" || rota === "/dev/vitrine") continue;
+      const caminho = rota.replace(/:\w+/g, "x");
+      expect(redireciona(c, caminho), rota).toBe(APP + caminho);
+    }
+  });
+
+  it("CA7: as páginas do site e endereço inexistente não redirecionam", async () => {
+    const c = await configuracao(doSite);
+    for (const p of [...paginas.map((x) => `/${x.slug}`), "/recibo/", "/nao-existe"]) expect(redireciona(c, p), p).toBeUndefined();
+  });
+
+  it("CA8: o site só é indexável com CTCORE_SITE_INDEXAVEL=true", async () => {
+    expect((await configuracao(doSite)).headers).toEqual(NOINDEX);
+    expect((await configuracao({ ...doSite, CTCORE_SITE_INDEXAVEL: "true" })).headers).toEqual([]);
+  });
+});

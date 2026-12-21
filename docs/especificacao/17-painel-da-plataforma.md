@@ -15,6 +15,11 @@ Entrega 1 · Fase 17 · Depende de: 16 · Código: PNL, SUP
 
 Duas etapas obrigatória para os dois.
 
+### Acesso
+
+- **RN-PNL-10.** A equipe entra pela mesma tela de login do sistema. A conta da equipe não tem vínculo com organização e vai direto para o painel, no endereço `/plataforma` do aplicativo. As duas etapas são configuradas no primeiro acesso (RN-ACE-17). Só entra quem está ativo na equipe da plataforma, como Dono ou Suporte. As contas de teste do seed estão no README, em "Dados fictícios". (Decisão do dono de 21/12/2026.)
+- **RN-PNL-11.** Primeiro Dono: a produção nasce sem equipe. Na subida, se não existe nenhum Dono ativo, a conta do e-mail informado na configuração da hospedagem passa a ser o Dono, com senha e duas etapas definidas no primeiro acesso. Com um Dono ativo, essa configuração não faz nada. Os demais membros entram pelo convite da RF-PNL-11. Ninguém entra na equipe por alteração direta no banco. (Decisão do dono de 21/12/2026.)
+
 ## Regras
 
 - **RN-PNL-01.** Listas e indicadores mostram só números e dados da organização. Dados pessoais de alunos aparecem apenas dentro do acesso de suporte.
@@ -29,9 +34,11 @@ Duas etapas obrigatória para os dois.
 
 ### Suporte
 
-- **RN-SUP-01.** Canais: chamado dentro do sistema (registra organização, pessoa e tela de onde foi aberto) e WhatsApp comercial para urgências.
+- **RN-SUP-01.** Canal único: o chamado dentro do sistema, que registra sozinho a organização, a pessoa, o perfil, a tela de onde foi aberto e o código do erro, quando houver. Sem chat, WhatsApp nem chamada de vídeo. Com o sistema fora do ar, o contato é o e-mail do suporte da plataforma, mostrado na tela de erro do sistema (RNF-61) e nas telas antes do login. (Decisão do dono de 21/12/2026; antes, chamado e WhatsApp comercial para urgências.)
 - **RN-SUP-02.** Resposta em até 1 dia útil, de segunda a sexta, das 9h às 18h. Sistema fora do ar é atendido a qualquer hora.
 - **RN-SUP-03.** Antes do login, as telas mostram o contato do suporte da plataforma; depois do login, o contato da unidade (para alunos) ou o chamado (para a equipe da organização).
+- **RN-SUP-04.** Primeiro o próprio usuário resolve, sem sair da tela (RNF-62). O chamado é para o que é sensível ou não se resolveu: Coordenador sem acesso, pagamento diferente do que está no Mercado Pago, pedido sobre dados pessoais (LGPD), erro que se repete. O chamado nunca pede ao usuário dado técnico: o que a RN-SUP-01 registra vai sozinho, e ele escreve só o que quiser. (Decisão do dono de 21/12/2026.)
+- **RN-SUP-05.** O suporte age só pelo painel e pelo modo suporte (RN-PNL-02 e RN-PNL-03): nada de acesso remoto ao computador do cliente nem alteração direta no banco. Correção que se repete vira ação do painel. (Decisão do dono de 21/12/2026.)
 
 ## Requisitos
 

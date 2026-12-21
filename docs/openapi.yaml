@@ -5504,6 +5504,174 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /payables:
+    get:
+      summary: Contas a pagar da unidade (RF-CPG-01). Coordenador e Administrador.
+      description: |
+        Das mais recentes (cadastro) para as mais antigas. O Coordenador vê todas as unidades (com `unitName`); o Administrador só as do seu alcance, e `unitId` fora dele
+        devolve lista vazia. Exige cobranças completo na unidade (permissão `COLLECTIONS`): Professor, Aluno e Responsável: 403. A situação `OVERDUE` (vencida) é derivada na
+        leitura: conta a pagar com vencimento anterior à data da unidade; nunca é gravada. `counts` traz as quatro abas (a pagar, vencidas, pagas no mês da unidade, todas)
+        com os demais filtros e sem o de `status`; `totalCents` soma o valor do filtro completo (conta variável sem valor não entra). Só lê; não audita.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: category, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50).", schema: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/PayableCategory' } } }
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/PayableStatus' } }
+        - { name: dueFrom, in: query, required: false, schema: { type: string, format: date } }
+        - { name: dueTo, in: query, required: false, schema: { type: string, format: date } }
+        - { name: paidFrom, in: query, required: false, schema: { type: string, format: date } }
+        - { name: paidTo, in: query, required: false, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Página de contas a pagar.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PayableList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Lança uma conta a pagar (RN-CPG-02, RN-CPG-03). Coordenador e Administrador.
+      description: |
+        `unitId` é obrigatório (sem unidade: 422 em `unitId`) e tem de estar no alcance de quem lança (outra organização: 404; unidade fora do alcance: 403). Descrição de 3
+        a 120, categoria da lista, `categoryText` (3 a 60) só em `OTHER`, `teacherId` (professor ativo da unidade) só e sempre em `TEACHER_PAY`, valor de 1 a 100.000.000
+        centavos, vencimento, tipo e observação de até 500. A variável pode ficar sem valor (`amountCents` nulo: valor a confirmar); a fixa e a única exigem valor. Fixa e
+        variável abrem uma recorrência mensal. Quem lançou vem da sessão, nunca do corpo. Grava `payable.created`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PayableInput' } } }
+      responses:
+        '201':
+          description: Conta lançada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Payable' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'Campo inválido (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /payables/{id}:
+    get:
+      summary: Uma conta a pagar, com pagamento, cancelamento e comprovante (RF-CPG-01). Coordenador e Administrador.
+      description: "`receiptUrl` é URL assinada e temporária (nula sem comprovante ou se o arquivo sumiu). Conta de outra organização ou de unidade fora do alcance do Administrador: 404. Professor e perfis de portal: 403."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: A conta.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Payable' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      summary: Edita uma conta em aberto (RN-CPG-05). Coordenador e Administrador.
+      description: |
+        Só conta `PAYABLE` ou vencida; paga ou cancelada: 409 `PAYABLE_NOT_OPEN`. Mesmas regras de campo do lançamento. O tipo e a unidade não mudam (tipo diferente: 422 em
+        `kind`; `unitId` do corpo é ignorado). A variável sem valor não ganha valor aqui (422 em `amountCents`: use `confirm-amount`). Na fixa, vale também para as próximas
+        contas da cadeia; as passadas não mudam. Grava `payable.updated`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PayableInput' } } }
+      responses:
+        '200':
+          description: Conta editada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Payable' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Campo inválido (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /payables/{id}/confirm-amount:
+    post:
+      summary: Confirma o valor de uma conta variável (RN-CPG-03). Coordenador e Administrador.
+      description: "Só conta variável em aberto e ainda sem valor; valor de 1 a 100.000.000 centavos (senão 422 em `amountCents`). Outra conta ou valor já confirmado: 409. Grava `payable.amount_confirmed`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PayableAmountInput' } } }
+      responses:
+        '200':
+          description: Valor confirmado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Payable' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Valor inválido (UNPROCESSABLE, campo `amountCents`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /payables/{id}/pay:
+    post:
+      summary: Paga a conta (RN-CPG-05). Coordenador e Administrador.
+      description: |
+        `multipart/form-data`: `paidOn` (data não futura pela data da unidade), `method` e `file` opcional (comprovante em JPG, PNG, WebP ou PDF, de 1 byte a 5 MB, guardado
+        como arquivo da organização e devolvido por `receiptUrl`). Sem juros, multa nem pagamento parcial: o valor pago é o valor da conta. Dado inválido: 422 no campo e a
+        conta segue aberta. Conta variável sem valor: 409 `PAYABLE_AMOUNT_NOT_CONFIRMED`. Conta paga ou cancelada: 409 `PAYABLE_NOT_OPEN` (o comprovante original não muda).
+        Quem pagou vem da sessão. Grava `payable.paid`, sem a chave do arquivo.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [paidOn, method]
+              properties:
+                paidOn: { type: string, format: date }
+                method: { $ref: '#/components/schemas/PayableMethod' }
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Conta paga.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Payable' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Data, meio ou arquivo inválido (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /payables/{id}/cancel:
+    post:
+      summary: Cancela uma conta em aberto com motivo (RN-CPG-05, RNF-47). Coordenador e Administrador.
+      description: "`reason` obrigatório, um código de ENTERED_BY_MISTAKE, DUPLICATE, NOT_OWED, SERVICE_CANCELED ou OTHER (com `reasonText` de 3 a 200 só no OTHER; senão 422). Conta paga ou cancelada: 409 `PAYABLE_NOT_OPEN`. Grava `payable.canceled`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PayableCancelInput' } } }
+      responses:
+        '200':
+          description: Conta cancelada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Payable' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Motivo ausente, fora da lista ou Outro sem texto (UNPROCESSABLE, campos `reason` e `reasonText`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /payables/{id}/stop-recurrence:
+    post:
+      summary: Para a recorrência da conta (RN-CPG-03). Coordenador e Administrador.
+      description: "Impede novas contas da cadeia (fixa ou variável); as já criadas ficam. Vale para qualquer conta da cadeia, em aberto ou não. Conta única ou cadeia já parada: 409 `RECURRENCE_NOT_ACTIVE`. Grava `payable.recurrence_stopped`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Recorrência parada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Payable' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
     sessionCookie:
@@ -6248,6 +6416,9 @@ components:
             - PIX_KEY_UNAVAILABLE
             - SUBSCRIPTION_READ_ONLY
             - SUBSCRIPTION_SUSPENDED
+            - PAYABLE_NOT_OPEN
+            - PAYABLE_AMOUNT_NOT_CONFIRMED
+            - RECURRENCE_NOT_ACTIVE
             - INVALID_POSTAL_CODE
             - POSTAL_CODE_NOT_FOUND
             - INTERNAL_ERROR
@@ -10339,6 +10510,89 @@ components:
       properties:
         reason: { type: string, enum: [UNREADABLE, WRONG_VALUE, WRONG_CHARGE, NOT_RECEIVED, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+    PayableCategory:
+      type: string
+      enum: [RENT, ENERGY, WATER, INTERNET_PHONE, PROPERTY_TAX, TEACHER_PAY, MATERIAL_EQUIPMENT, CLEANING_MAINTENANCE, OTHER]
+    PayableStatus:
+      type: string
+      enum: [PAYABLE, OVERDUE, PAID, CANCELED]
+      description: "`OVERDUE` (vencida) só existe na leitura: conta a pagar com vencimento anterior à data da unidade."
+    PayableMethod:
+      type: string
+      enum: [PIX, TRANSFER, CASH, CARD, BOLETO, OTHER]
+    PayableInput:
+      type: object
+      required: [description, category, dueOn, kind]
+      properties:
+        unitId: { type: string, format: uuid, description: "Obrigatório ao lançar; ignorado ao editar." }
+        description: { type: string, minLength: 3, maxLength: 120 }
+        category: { $ref: '#/components/schemas/PayableCategory' }
+        categoryText: { type: string, minLength: 3, maxLength: 60, description: "Obrigatório em `OTHER`; ignorado nas demais." }
+        teacherId: { type: string, format: uuid, description: "Obrigatório em `TEACHER_PAY` (professor ativo da unidade); recusado nas demais." }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000, nullable: true, description: "Em centavos. Nulo só na variável (valor a confirmar)." }
+        dueOn: { type: string, format: date }
+        kind: { type: string, enum: [FIXED, VARIABLE, ONE_TIME], description: "Fixa mensal, variável mensal ou única." }
+        observation: { type: string, maxLength: 500 }
+    PayableAmountInput:
+      type: object
+      required: [amountCents]
+      properties:
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000 }
+    PayableCancelInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, enum: [ENTERED_BY_MISTAKE, DUPLICATE, NOT_OWED, SERVICE_CANCELED, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+    Payable:
+      type: object
+      required: [id, unitId, unitName, description, category, categoryText, teacherId, teacherName, amountCents, referenceAmountCents, dueOn, status, kind, observation, recurrenceId, recurrenceActive, sourcePayableId, paidOn, method, receiptUrl, paidBy, paidAt, cancelReason, cancelReasonText, canceledBy, canceledAt, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        unitId: { type: string, format: uuid }
+        unitName: { type: string }
+        description: { type: string }
+        category: { $ref: '#/components/schemas/PayableCategory' }
+        categoryText: { type: string, nullable: true }
+        teacherId: { type: string, format: uuid, nullable: true }
+        teacherName: { type: string, nullable: true }
+        amountCents: { type: integer, format: int64, nullable: true, description: "Nulo na variável ainda sem valor confirmado." }
+        referenceAmountCents: { type: integer, format: int64, nullable: true, description: "Valor da conta anterior da cadeia, só na variável gerada sem valor." }
+        dueOn: { type: string, format: date }
+        status: { $ref: '#/components/schemas/PayableStatus' }
+        kind: { type: string, enum: [FIXED, VARIABLE, ONE_TIME] }
+        observation: { type: string, nullable: true }
+        recurrenceId: { type: string, format: uuid, nullable: true, description: "Igual em toda a cadeia; nulo na conta única." }
+        recurrenceActive: { type: boolean, description: "Falso depois de parar a recorrência e na conta única." }
+        sourcePayableId: { type: string, format: uuid, nullable: true, description: "A conta anterior da cadeia, na gerada." }
+        paidOn: { type: string, format: date, nullable: true }
+        method: { allOf: [{ $ref: '#/components/schemas/PayableMethod' }], nullable: true }
+        receiptUrl: { type: string, nullable: true, description: "URL assinada e temporária do comprovante; a chave do arquivo nunca sai." }
+        paidBy: { type: string, nullable: true, description: Nome de quem pagou. }
+        paidAt: { type: string, format: date-time, nullable: true }
+        cancelReason: { type: string, nullable: true }
+        cancelReasonText: { type: string, nullable: true }
+        canceledBy: { type: string, nullable: true }
+        canceledAt: { type: string, format: date-time, nullable: true }
+        createdBy: { type: string, nullable: true, description: "Nome de quem lançou; nulo na conta gerada pelo sistema (a tela mostra \"Sistema\")." }
+        createdAt: { type: string, format: date-time }
+    PayableCounts:
+      type: object
+      required: [payable, overdue, paidThisMonth, all]
+      properties:
+        payable: { type: integer, format: int64, description: A pagar (ainda não venceram). }
+        overdue: { type: integer, format: int64 }
+        paidThisMonth: { type: integer, format: int64, description: "Pagas no mês corrente da unidade (pela data do pagamento)." }
+        all: { type: integer, format: int64 }
+    PayableList:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          required: [counts, totalCents]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Payable' } }
+            counts: { $ref: '#/components/schemas/PayableCounts' }
+            totalCents: { type: integer, format: int64, description: "Soma em centavos do filtro completo; variável sem valor não entra." }
     PaymentProofConfirmed:
       type: object
       required: [proof, payment]
