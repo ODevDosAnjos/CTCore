@@ -39,7 +39,7 @@ test("@critical troca de senha encerrando as outras sessões", async ({ page }) 
   await expect(page.getByText("Este Aparelho")).toBeVisible();
 });
 
-// #762, RNF-56, RNF-57: as abas (o portal sem Privacidade) dentro da moldura, com F5 e sem rolagem horizontal a 360 px.
+// #762, RNF-56, RNF-57: as abas dentro da moldura, com F5 e sem rolagem horizontal a 360 px.
 const ABAS = [
   ["perfil", "Perfil"],
   ["seguranca", "Segurança"],
@@ -49,10 +49,10 @@ const ABAS = [
 
 for (const [area, email, conteudo] of [
   ["gestão", "ana@exemplo.com", ["Meus Vínculos", "Sessões Ativas", "Sino da Gestão", "Baixar Meus Dados"]],
-  ["portal", "aluno@exemplo.com", ["Meus Vínculos", "Sessões Ativas", "Preferências de E-mail"]],
+  ["portal", "aluno@exemplo.com", ["Meus Vínculos", "Sessões Ativas", "Preferências de E-mail", "Baixar Meus Dados"]],
 ] as const) {
   test(`Minha conta (${area}): as abas dentro da moldura, F5 e 360 px`, async ({ page }) => {
-    const abas = area === "portal" ? ABAS.filter(([id]) => id !== "privacidade") : ABAS;
+    const abas = ABAS;
     await login(page, email);
     await page.getByRole("button", { name: /Menu da conta/i }).click();
     await page.getByRole("menuitem", { name: "Minha Conta" }).click();
