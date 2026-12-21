@@ -1,7 +1,7 @@
 # 796 — RF-MAT-06 · Cadastro rápido de alunos em grade
 
 Origem: issue #796 (Sprint 17, entrega 1 · produto; módulo: alunos), `docs/especificacao/09-matricula.md` (RF-MAT-06) e `docs/auditoria/decisoes-canvas.md` (decisão 46). Branch: `item/796-cadastro-rapido-alunos-grade`.
-Tempos: especificar 22 · construir 77 (só a etapa 2; a etapa 1 não registrou) · verificar 37 (regressão 32) (1 rodada)
+Tempos: especificar 22 · construir 77 (só a etapa 2; a etapa 1 não registrou) · verificar 105 (regressão 95) (2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -165,3 +165,31 @@ Sugestões: 0
 - CA18 — arquivos: `StudentQuickRegistrationIT.java` — prova: `mvnw verify -Dit.test=StudentQuickRegistrationIT -Djacoco.skip=true` → 11 ok; `QUICK_REGISTRATION_200_SECONDS=12` (só o CA18) e `13` (classe inteira), com a máquina livre. A medição varia com a carga (19 s na construção, 50 e 55 s na verificação com a máquina ocupada, 12 e 13 s agora): o código não mudou, então não há otimização a fazer sem medir de novo onde o tempo vai. Na faixa de 10 a 30 s o critério manda passar com registro, e acima de 30 s manda abrir issue técnica, não reprovar o lote; o teto do IT passou de 30 s para 120 s (só pega regressão grave). Registro: 13 s, entre 10 e 30 s. Não abri issue de otimização: a medição sem carga ficou abaixo de 30 s; se o CI do PR medir acima de 30 s, abrir a issue técnica na entrega. Causa da rodada: `ambiente` (carga da máquina) e `especificação` (teto do IT contradizia o plano B).
 Instável anotado pela verificação (não é do item): `StepStudent.test.tsx` "CA4 (item 659)…" falhou 1 vez na suíte inteira e passou sozinho; o `maestro` comenta na issue de instabilidade aberta.
 Tempos desta correção: construir ~20 min.
+
+### Rodada 2 — OK — 2026-12-21, estado 4564f42b87693d6435da00a0f5cb025388b4d971
+
+| Critério | Status | Evidência |
+|---|---|---|
+| Achado 2 da rodada 1 (V105 repetida) | PASSOU | `V106__student_quick_registration.sql`; `origin/dev` (37fed8b9) é ancestral de HEAD; `numeracao.sh` ok |
+| Achado 1 da rodada 1 / CA18 | PASSOU (plano B) | IT não reprova mais: 200 linhas com matrícula em 44 s (`QUICK_REGISTRATION_200_SECONDS=44`, máquina ocupada; 12-13 s sem carga, 50-55 s com carga). Acima de 30 s o critério manda abrir issue técnica de otimização e registrar, sem reprovar o lote |
+| CA1 | PASSOU | `mvnw test` 226 ok (inclui contrato) |
+| CA2 a CA11 | PASSOU | `StudentQuickRegistrationIT` 11 de 11 ok |
+| CA12 a CA17 | PASSOU | `npm test` (QuickRegistrationPage, quickRows, shell, noInternalAnchors, routePattern, msw) ok; e2e `cadastro-rapido` 1 ok; visual 61 passou (alunos, alunos-filtros, alunos-cadastro-rapido*, ficha-aluno*), sem `--update-snapshots`; 5 casos `ficha-aluno-*` 1440 passaram só no retry |
+
+Comandos: `mvnw test` 226 ok; IT 11 ok (134 s); `npm run lint && typecheck && build` ok; `npm test` 4388 de 4389 ok; e2e 1 ok; visual 61 passou.
+
+Instáveis: `DeleteAccountCard.test.tsx` "sem permissão: 403" falhou 1 vez na suíte inteira e 1 de 3 sozinho (`--maxWorkers=2`); o item não toca `features/account`. Para o `maestro` comentar na issue de instabilidade aberta; anotar também os 5 casos visuais `ficha-aluno-*` que só passaram no retry.
+Para o `maestro`: CA18 mediu 44 s (acima de 30 s); abrir issue técnica de otimização do lote (plano B do CA18) ou comentar na aberta, sem bloquear o item; conferir a medição do CI.
+
+Achados: nenhum obrigatório. Sugestões: 0.
+
+## Entrega
+
+RF-MAT-06 · Cadastro rápido de alunos em grade. Tela `/alunos/cadastro-rapido` (rota-filha da lista de alunos, dentro da moldura) com grade de linhas: colar do Excel, corrigir na grade, salvar uma vez (tudo ou nada). Servidor: `POST /students/quick-registration` com `dryRun`, valida formato e duplicidade, cria aluno, responsável, matrícula e cobrança inicial na mesma transação; selo "Cadastro incompleto" para quem entra sem endereço.
+
+Verificação: rodada 2 `OK` (estado `4564f42b…`). Suíte `StudentQuickRegistrationIT` 11 de 11; `mvnw test` 226 ok; `npm test`, lint, typecheck e build ok; e2e `cadastro-rapido` ok; visual sem `--update-snapshots` 61 casos passaram.
+
+Decisões: a conferência prévia cobre só formato e duplicidade; o ensaio linha a linha roda quando há recusa (devolve todos os erros). Caso visual extra `alunos-cadastro-rapido-sem-unidade` (a grade só aparece depois de escolher a unidade). Textos em Title Case onde a régua de textos exige.
+
+Limitações: CA18 (200 linhas com matrícula) mediu 44 s na máquina ocupada e 12 a 13 s sem carga. Acima de 30 s o critério manda abrir issue técnica de otimização do lote, em vez de reprovar; conferir a medição no CI. Instabilidades já conhecidas, sem relação com o item: `StepStudent.test.tsx` (item 659) e `DeleteAccountCard.test.tsx` (conta); e os casos visuais `ficha-aluno-*` 1440 que só passaram no retry.
+
