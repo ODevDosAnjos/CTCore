@@ -165,6 +165,7 @@ Decisão do dono de 11/12/2026 (decisão 71): valem para toda tela nova ou alter
 - **R12. Resumo e avisos visíveis desde o início e estáveis:** o número muda lá dentro, sem o bloco sumir nem piscar enquanto se digita.
 - **R13. Confirmação sempre antes da ação,** nunca depois.
 - **R14. Etapas:** voltar é fácil e guarda o que foi preenchido; avançar só com a etapa válida; o Resumo tem "Alterar" em cada bloco.
+- **R15. Erro com saída, sem sair da tela:** o erro aparece no tamanho do problema (campo, ação, bloco, tela ou sistema) e traz a ação que resolve; explicação em "Como resolver" ali mesmo, nunca "procure na Ajuda"; código de rastreio só em erro inesperado (RNF-61 e RNF-62, decisão do dono de 21/12/2026).
 
 Ações: uma principal visível; as outras no menu "⋯"; a destrutiva por último, em vermelho. Nenhuma ação depende de passar o mouse: o que é clicável parece clicável (cursor, fundo ao passar, nome como link).
 
