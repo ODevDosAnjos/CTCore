@@ -19,3 +19,7 @@ dbb53141a7a3b8bb6f0c9e7b7e9e83e3797a7533:frontend/src/mocks/handlers.ts:generic-
 f01730ec067a32c71ecd7d3674d8487839345799:frontend/src/mocks/signup.msw.test.ts:generic-api-key:9
 f01730ec067a32c71ecd7d3674d8487839345799:frontend/src/features/signup/SignupPage.test.tsx:generic-api-key:25
 f01730ec067a32c71ecd7d3674d8487839345799:backend/src/test/java/br/com/ctcore/signup/SignupBase.java:generic-api-key:37
+# Cadastro (#146), mesmo falso positivo acima no commit 97bcab2 do PR #929 (a mesma senha fictícia de teste em outro commit da história). Não é segredo.
+97bcab2784cf5fa72b9733bb9dbdd26d8b181a4b:frontend/src/mocks/signup.msw.test.ts:generic-api-key:9
+97bcab2784cf5fa72b9733bb9dbdd26d8b181a4b:frontend/src/features/signup/SignupPage.test.tsx:generic-api-key:25
+97bcab2784cf5fa72b9733bb9dbdd26d8b181a4b:backend/src/test/java/br/com/ctcore/signup/SignupBase.java:generic-api-key:37
