@@ -1,7 +1,7 @@
 # 796 — RF-MAT-06 · Cadastro rápido de alunos em grade
 
 Origem: issue #796 (Sprint 17, entrega 1 · produto; módulo: alunos), `docs/especificacao/09-matricula.md` (RF-MAT-06) e `docs/auditoria/decisoes-canvas.md` (decisão 46). Branch: `item/796-cadastro-rapido-alunos-grade`.
-Tempos: especificar 22 · construir 85 (só a etapa 2; a etapa 1 não registrou; 2 correções) · verificar 105 (regressão 95) (2 rodadas) · entregar 3
+Tempos: especificar 22 · construir 85 (só a etapa 2; a etapa 1 não registrou; 2 correções) · verificar 132 (regressão 120) (3 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -187,7 +187,7 @@ Achados: nenhum obrigatório. Sugestões: 0.
 
 RF-MAT-06 · Cadastro rápido de alunos em grade. Tela `/alunos/cadastro-rapido` (rota-filha da lista de alunos, dentro da moldura) com grade de linhas: colar do Excel, corrigir na grade, salvar uma vez (tudo ou nada). Servidor: `POST /students/quick-registration` com `dryRun`, valida formato e duplicidade, cria aluno, responsável, matrícula e cobrança inicial na mesma transação; selo "Cadastro incompleto" para quem entra sem endereço.
 
-Verificação: rodada 2 `OK` (estado `4564f42b…`). Suíte `StudentQuickRegistrationIT` 11 de 11; `mvnw test` 226 ok; `npm test`, lint, typecheck e build ok; e2e `cadastro-rapido` ok; visual sem `--update-snapshots` 61 casos passaram.
+Verificação: rodada 3 `OK` (estado `ad3320ff…`). Suíte `StudentQuickRegistrationIT` 11 de 11; `StudentRecordTeacherIT` 3 de 3; `mvnw test` 226 ok; `npm test` 4389 ok; lint, typecheck e build ok; e2e `cadastro-rapido` ok; visual sem `--update-snapshots` 91 passou e 1 instável (ver rodada 3).
 
 Decisões: a conferência prévia cobre só formato e duplicidade; o ensaio linha a linha roda quando há recusa (devolve todos os erros). Caso visual extra `alunos-cadastro-rapido-sem-unidade` (a grade só aparece depois de escolher a unidade). Textos em Title Case onde a régua de textos exige.
 
@@ -200,3 +200,20 @@ CI do PR 1017 reprovou `backend`, `security` e `visual (1/2 e 2/2)`; `e2e`, `fro
 - `visual`: `moldura-*` (10 casos) e `notificacoes` usam `/alunos` só como tela de apoio e agora mostram o botão "Cadastro rápido" da lista. Imagem conferida (`moldura-coordenacao-1440-claro`: a única diferença é o botão). Exceção 1 do "Escopo das telas" (o caso usa a lista como veículo). Regeradas com `npm run test:visual:docker -- --update-snapshots -g "moldura-(coordenacao|recolhido|painel-grupo|administrador|menu-avatar|celular-menu|celular-unidade|unidade-lista|sino-dois-digitos|sino-99-mais)|notificacoes" --workers=2` → 52 passou. Referências visuais: `moldura-{coordenacao,recolhido,painel-grupo,administrador,menu-avatar,celular-menu,celular-unidade,unidade-lista,sino-dois-digitos,sino-99-mais}` e `notificacoes`, em 1440 e 390, claro e escuro (celular-menu e celular-unidade só em 1440 no CI; o comando regerou as que existem). Causa: `produto` (referências de casos que exibem a lista de alunos).
 - `security`: tomcat-embed-core 9.1 e parse5 8.7 reprovam também a `dev` (sem o diff do item); a #1015 já corrigiu na `dev` (`bdcceeae`), trazida com `git merge origin/dev` sem conflito (`Merge origin/dev into item/796`); `numeracao.sh` ok. Causa: `ambiente` (dev).
 Tempos desta correção: construir ~8 min.
+
+### Rodada 3 — OK — 2026-12-21, estado ad3320ffad4f9538592e34401f83fe537ec9c40d
+
+| Critério | Status | Evidência |
+|---|---|---|
+| Correção da entrega: `StudentRecordTeacherIT` (`pendingGuardian` em `MANAGEMENT_ONLY`) | PASSOU | IT 3 de 3 ok |
+| Correção da entrega: referências `moldura-*` e `notificacoes` | PASSOU | visual sem `--update-snapshots` (moldura-coordenacao, moldura-administrador, notificacoes): passou; mudança é só o botão "Cadastro rápido" (exceção 1, `/alunos` como veículo) |
+| Correção da entrega: `security` (merge da `dev`, #1015) | PASSOU | `origin/dev` trazida; sem conflito; sem mudança de código do item |
+| CA1 | PASSOU (mantido da rodada 2) | `mvnw test` 226 ok (inclui contrato) |
+| CA2 a CA11, CA18 | PASSOU | `StudentQuickRegistrationIT` 11 de 11; `QUICK_REGISTRATION_200_SECONDS=16` (10 a 30 s: passa com registro; o CI mediu 8 s) |
+| CA12 a CA17 | PASSOU | `npm test` 376 arquivos, 4389 testes ok (QuickRegistrationPage, quickRows, shell, noInternalAnchors, routePattern, msw); e2e `cadastro-rapido` 1 ok; visual 91 passou |
+
+Comandos: `mvnw test` 226 ok; `StudentQuickRegistrationIT` 11 ok; `StudentRecordTeacherIT` 3 ok; `npm run lint && typecheck && build` ok; `npm test` 4389 ok; `npm run e2e -- cadastro-rapido` 1 ok; visual (alunos 1440|390, alunos-filtros, alunos-cadastro-rapido*, ficha-aluno*, moldura-coordenacao|administrador, notificacoes; sem `--update-snapshots`, `--workers=2`): 91 passou, 1 falha.
+
+Instáveis: visual `ficha-aluno-graduacoes-corrigir 390 claro` falhou 1 vez na execução em lote (`[data-vitrine]` não apareceu em 5 s) e passou 3 de 3 sozinho; o item não toca essa tela. Para o `maestro` comentar na issue de instabilidade aberta.
+
+Achados: nenhum obrigatório. Sugestões: 0.
