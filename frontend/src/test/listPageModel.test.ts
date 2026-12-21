@@ -16,6 +16,7 @@ const TELAS = [
   "features/plans/PlansPage.tsx",
   "features/plans/PlanFilters.tsx",
   "features/benefits/BenefitsPage.tsx",
+  "features/payables/PayablesPage.tsx",
   "features/benefits/BenefitFilters.tsx",
   "features/announcements/AnnouncementsPage.tsx",
   "features/announcements/AnnouncementFilters.tsx",

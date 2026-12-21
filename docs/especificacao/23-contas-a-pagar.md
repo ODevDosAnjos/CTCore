@@ -35,7 +35,7 @@ Permissão (RF-CPG-01): as rotas de `/payables` usam a linha "Cobranças e pagam
   - Ação principal "Nova conta"; no menu "⋯" de cada linha: Pagar, Confirmar valor (variável), Editar, Parar recorrência e Cancelar, a destrutiva por último.
   - Janelas Nova conta, Pagar e Confirmar valor.
   - Segue a unidade do topo (RNF-58); em "Todas as unidades", mostra a coluna Unidade e só consulta (RN-ORG-08).
-  - Total da lista no rodapé, alinhado à coluna de valor.
+  - Total do filtro (soma das contas de todas as páginas) e quantidade acima da tabela, no resumo da lista (R5).
 - **RF-CPG-03.** Financeiro › Resumo, do mês, por unidade ou somado em "Todas as unidades" (RNF-58), pelo dinheiro que entrou e saiu no mês; só Coordenador e Administrador: (Decisão do dono de 28/11/2026.)
   - **Recebido:** mensalidades e cobranças pagas no mês, pela data do pagamento (não pelo vencimento).
   - **Pago:** contas pagas no mês, por categoria.

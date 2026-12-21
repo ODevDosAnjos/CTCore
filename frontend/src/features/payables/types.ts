@@ -1,0 +1,52 @@
+// Espelha Payable, PayableList e os enums do OpenAPI (docs/openapi.yaml, RF-CPG-01).
+export const PAYABLE_CATEGORIES = ["RENT", "ENERGY", "WATER", "INTERNET_PHONE", "PROPERTY_TAX", "TEACHER_PAY", "MATERIAL_EQUIPMENT", "CLEANING_MAINTENANCE", "OTHER"] as const;
+export type PayableCategory = (typeof PAYABLE_CATEGORIES)[number];
+export const PAYABLE_METHODS = ["PIX", "TRANSFER", "CASH", "CARD", "BOLETO", "OTHER"] as const;
+export type PayableMethod = (typeof PAYABLE_METHODS)[number];
+export const PAYABLE_KINDS = ["FIXED", "VARIABLE", "ONE_TIME"] as const;
+export type PayableKind = (typeof PAYABLE_KINDS)[number];
+export type PayableStatus = "PAYABLE" | "OVERDUE" | "PAID" | "CANCELED";
+
+export interface Payable {
+  id: string;
+  unitId: string;
+  unitName: string;
+  description: string;
+  category: PayableCategory;
+  categoryText: string | null;
+  teacherId: string | null;
+  teacherName: string | null;
+  /** Nulo na variável ainda sem valor confirmado. */
+  amountCents: number | null;
+  /** Valor da conta anterior da cadeia, só na variável gerada sem valor. */
+  referenceAmountCents: number | null;
+  dueOn: string;
+  status: PayableStatus;
+  kind: PayableKind;
+  observation: string | null;
+  recurrenceId: string | null;
+  recurrenceActive: boolean;
+  paidOn: string | null;
+  method: PayableMethod | null;
+  createdBy: string | null;
+}
+
+/** Abas da tela: a situação do servidor (D2); "Pagas" só traz as pagas no mês corrente da unidade. */
+export type PayableView = "PAYABLE" | "OVERDUE" | "PAID" | "ALL";
+export const PAYABLE_VIEWS: PayableView[] = ["PAYABLE", "OVERDUE", "PAID", "ALL"];
+
+/** Corpo de POST e PUT /payables (PayableInput). */
+export interface PayableInput {
+  unitId?: string;
+  kind: PayableKind;
+  description: string;
+  category: PayableCategory;
+  categoryText?: string;
+  teacherId?: string;
+  amountCents: number | null;
+  dueOn: string;
+  observation?: string;
+}
+
+/** Valor máximo de uma conta, em centavos (R$ 1.000.000,00; o servidor confere). */
+export const MAX_PAYABLE_CENTS = 100_000_000;

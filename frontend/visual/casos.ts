@@ -37,6 +37,7 @@ export type Caso = {
   pedidosCanvas?: "lista" | "turma" | "plano" | "modalidade" | "encerrar" | "bloqueado" | "desligado"; // desligado (issue 639): troca de turma desligada na Tijuca; #500: antes de abrir a tela, Bruno Carvalho com Jiu-Jitsu e Muay Thai (Tijuca), os três pedidos do canvas e a unidade Tijuca da Academia Leão; o variante decide o que a janela mostra (bloqueado: encerramento aberto no Muay Thai; modalidade: só o Jiu-Jitsu e a oferta do Muay Thai)
   naoLidas?: number; // #891: antes de abrir a tela, o sino da barra responde com este número de não lidas
   assinatura?: "OVERDUE" | "READ_ONLY" | "SUSPENDED"; // issue 131: antes de abrir a tela, a assinatura nesta situação (a faixa do topo)
+  unidadeUnica?: boolean; // issue 793: antes de abrir a tela, a Coordenação enxerga só a Unidade Centro (em Todas as unidades a tela só consulta)
   faixaAviso?: boolean; // issue 142: antes de abrir a tela, dois avisos da plataforma no ar (um importante) na faixa do topo
   falha?: { path: string; status: number }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
   passos?: Passo[];
@@ -155,6 +156,12 @@ export const casos: Caso[] = [
   { nome: "turmas", rota: "/turmas", perfil: ana },
   { nome: "planos", rota: "/planos", perfil: ana, planosCanvas: true },
   { nome: "beneficios", rota: "/beneficios", perfil: ana, beneficios: "lista" },
+  // RF-CPG-02 (issue 793): contas a pagar do cenário do MSW (uma em cada situação); o vazio é a categoria sem conta; as janelas abrem pelo "⋯" da linha
+  { nome: "contas-a-pagar", rota: "/contas-a-pagar", perfil: ana, unidadeUnica: true },
+  { nome: "contas-a-pagar-vazio", rota: "/contas-a-pagar?category=PROPERTY_TAX", perfil: ana, unidadeUnica: true },
+  { nome: "contas-a-pagar-nova", rota: "/contas-a-pagar", perfil: ana, unidadeUnica: true, passos: [{ clicar: "Nova conta" }] },
+  { nome: "contas-a-pagar-pagar", rota: "/contas-a-pagar", perfil: ana, unidadeUnica: true, passos: [{ clicar: "Ações de Aluguel do tatame" }, { clicar: "Pagar", papel: "menuitem" }] },
+  { nome: "contas-a-pagar-confirmar", rota: "/contas-a-pagar", perfil: ana, unidadeUnica: true, passos: [{ clicar: "Ações de Conta de energia" }, { clicar: "Confirmar Valor", papel: "menuitem" }] },
   { nome: "graduacoes", rota: "/graduacao", perfil: ana }, // issue 105 (RF-GRA-01)
   { nome: "graduacoes-registrar", rota: "/graduacao", perfil: ana, passos: [{ clicar: "Registrar Graduação" }, { preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Aluno Adulto"] }, { clicar: "Aluno Adulto" }, { escolher: ["Modalidade *", "Jiu-Jitsu"] }, { escolher: ["Nível *", "Roxa"] }] }, // issue 106: janela com o aviso de pulo
   { nome: "graduacoes-lote", rota: "/graduacao/lote?turma=00000000-0000-0000-0000-000000000601", perfil: ana, passos: [{ escolher: ["Graduação de Aluno Adulto Fictício", "Mais um Grau"] }, { escolher: ["Graduação de Paulo Exemplo", "Próximo Nível"] }] }, // issue 107: lote com marcações

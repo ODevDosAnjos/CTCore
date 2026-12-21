@@ -119,6 +119,8 @@ export const routes: AppRoute[] = [
   sub("planPanel", "/planos/:id", "plans", "PLANS", { parent: "plans" }),
   sub("plansList", "/planos/lista", "plans", "PLANS", { redirect: "/planos" }),
   m("benefits", "/beneficios", "BENEFITS", "finance", "Gift"),
+  // RF-CPG-02 (issue 793): Financeiro › Contas a pagar; sem item de menu até a issue 795 (RNF-57).
+  sub("payables", "/contas-a-pagar", "collections", "COLLECTIONS"),
 
   // issue 789: Avisos do Professor (notificações e comunicados), só dele; sem item no menu (a moldura dele é a do portal).
   { id: "teacherNotices", path: "/avisos", area: "management", roles: ["TEACHER"], teacher: true },
