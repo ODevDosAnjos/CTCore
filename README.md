@@ -48,6 +48,10 @@ O seed cria 2 organizações (a principal com 3 unidades), 6 professores, cerca 
 | `aluno@ctcore.test` | `aluno123` | Aluno adulto ativo |
 | `responsavel@ctcore.test` | `responsavel123` | Responsável de dois filhos menores |
 | `multiplo@ctcore.test` | `multiplo123` | Professor na organização principal e aluno na segunda (escolha de organização no login) |
+| `dono@ctcore.test` | `admin123` | Dono da plataforma: entra no Painel da plataforma (abaixo) com tudo liberado |
+| `suporte@ctcore.test` | `admin123` | Suporte da plataforma: entra no Painel só com o que o Suporte pode (`docs/especificacao/17-painel-da-plataforma.md`, "Papéis") |
+
+**Painel da plataforma.** Área da equipe da ctcore, separada da gestão e do portal (`docs/especificacao/17-painel-da-plataforma.md`). Entra pela mesma tela de login: a conta da equipe não tem vínculo com organização e vai direto para `/plataforma` (no staging, `app.stg.ctcore.com.br/plataforma`). As duas etapas são obrigatórias e o seed não as configura para a equipe, então o primeiro acesso pede para cadastrar um app autenticador. Só entra quem está ativo na equipe da plataforma (`infra/seed/34-plataforma.sql`). Na produção, o primeiro Dono segue a RN-PNL-11.
 
 **Duas etapas do Coordenador (só local).** `infra/seed/25-duas-etapas-local.sql` ativa as duas etapas de `coordenador@ctcore.test` com o segredo de teste `MN2GG33SMUWXGZLFMQWTEZTBFV2GK43U` (base32; cadastre num app autenticador ou gere o código por TOTP padrão: SHA-1, 6 dígitos, 30 s). O segredo é cifrado com a chave local de desenvolvimento, por isso o arquivo `*-local.sql` nunca vai para a homologação.
 
