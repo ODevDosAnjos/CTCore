@@ -5,7 +5,7 @@
 // Caminho novo no App entra aqui (o teste src/site/publicacao.test.ts reprova o que faltar).
 const caminhosDoApp = [
   "administradores", "agenda", "alunos", "api", "aulas-experimentais", "avisos", "beneficios", "cadastro",
-  "cobrancas", "comunicados", "configuracoes", "configurar-duas-etapas","confirmar-email", "conta", "convite", "dias-sem-aula", "entrar",
+  "cobrancas", "comunicados", "configuracoes", "configurar-duas-etapas","confirmar-email", "conta", "contas-a-pagar", "convite", "dias-sem-aula", "entrar",
   "esqueci-senha", "feriados-e-recessos", "graduacao", "novidades", "operacao", "pedidos", "planos", "plataforma",
   "portal", "professores", "redefinir-senha", "relatorios", "sem-acesso", "todas-as-unidades", "turmas",
 ];
