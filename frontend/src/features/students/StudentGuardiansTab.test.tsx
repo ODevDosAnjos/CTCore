@@ -8,6 +8,8 @@ import { SessionProvider, type SessionView } from "@/features/auth/SessionProvid
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+import { ToastProvider } from "@/components/ui/toast";
+import { RecordGuardians } from "./RecordGuardians";
 import type { StudentRecord, StudentRecordGuardian } from "./types";
 
 const session = (): SessionView => ({
@@ -282,4 +284,13 @@ describe("ficha do aluno: aba Responsáveis (RN-RSP-02, RN-RSP-05)", () => {
     expect(within(main).queryByRole("heading", { name: /^Responsáveis$/i })).toBeNull();
     record = { ...baseRecord() };
   });
+});
+
+it("issue 796: responsável informado no cadastro rápido aparece enquanto não há vínculo", () => {
+  render(
+    <ToastProvider>
+      <RecordGuardians record={{ ...baseRecord([]), pendingGuardian: { name: "Rui Grade", phone: "92991234567" } }} onChanged={() => {}} />
+    </ToastProvider>,
+  );
+  expect(screen.getByText("Informado no cadastro rápido: Rui Grade, (92) 99123-4567; cadastre o responsável para o convite")).toBeInTheDocument();
 });

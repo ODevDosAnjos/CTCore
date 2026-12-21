@@ -1,7 +1,7 @@
 # 796 — RF-MAT-06 · Cadastro rápido de alunos em grade
 
 Origem: issue #796 (Sprint 17, entrega 1 · produto; módulo: alunos), `docs/especificacao/09-matricula.md` (RF-MAT-06) e `docs/auditoria/decisoes-canvas.md` (decisão 46). Branch: `item/796-cadastro-rapido-alunos-grade`.
-Tempos: especificar 22
+Tempos: especificar 22 · construir 77 (só a etapa 2; a etapa 1 não registrou) · verificar 37 (regressão 32) (1 rodada)
 
 ## 1. Objetivo
 
@@ -91,12 +91,12 @@ Telas que este item pode mudar: lista de alunos `/alunos` (botão "Cadastro ráp
 
 **Etapa 2: tela**
 
-- [ ] T4: MSW (`/students/quick-registration` com conferência e gravação sobre os alunos do mock, selo e erros por linha), tipos e `useQuickRegistration` — cobre CA17 (contrato) — prova: `npx vitest run src/mocks/students.msw.test.ts` e `npm run typecheck` em `frontend/`
-- [ ] T5: `quickRows.ts` (colagem, formatos, idade, limite de 200) com `quickRows.test.ts` — cobre CA4, CA12 (colagem e limite), CA13 (campos de responsável por idade) — prova: `npx vitest run src/features/students/quick/quickRows.test.ts`
-- [ ] T6: `QuickGrid` e `QuickRegistrationPage` (rota em `routes.ts`, botão na lista, Enter, colagem, listas em cascata, erro ao sair do campo, aviso de duplicidade, "Salvar N alunos", redirecionamento com filtro do selo, quatro estados, 360 px, textos em `pt-BR.json`) com teste de tela: colar 50 linhas, corrigir um erro e salvar — cobre CA12 a CA16 — prova: `npx vitest run src/features/students/quick/QuickRegistrationPage.test.tsx src/features/students/StudentsPage.test.tsx src/test/shell.test.ts` (e `noInternalAnchors`, `routePattern`)
-- [ ] T7: ficha com endereço nulo e responsável provisório (`RecordSummary`, `RecordGuardians`, `types.ts`) e testes dos dois — cobre CA5 (exibição) e CA7 (selo na ficha) — prova: `npx vitest run src/features/students/RecordSummary.test.tsx src/features/students/StudentGuardiansTab.test.tsx src/features/students/StudentRecordPanel.test.tsx`
-- [ ] T8: e2e `cadastro-rapido.spec.ts` (3 alunos pela grade, lista com o selo; `@critical`, relógio fixo) e casos visuais `alunos-cadastro-rapido` e `alunos-cadastro-rapido-erro`, com regeração só desses e de `alunos` e `alunos-filtros` — cobre CA15 (axe, 360 px) e CA17 — prova: `npm run e2e -- cadastro-rapido` e `npm run test:visual:docker -- --update-snapshots -g "alunos-cadastro-rapido|alunos-filtros|alunos$" --workers=2`, depois o mesmo sem `--update-snapshots`
-- [ ] T9: conferência das regras gerais do front — não cobre critério: guarda de qualidade (comentários citam "issue 796", nunca "#796"; testes `telasCanvas`, `baseComponentClasses` e `tokens`) — prova: `npm run lint && npm run typecheck` e `npx vitest related src/routes.ts src/features/students/quick --run`
+- [x] T4: MSW (`/students/quick-registration` com conferência e gravação sobre os alunos do mock, selo e erros por linha), tipos e `useQuickRegistration` — cobre CA17 (contrato) — prova: `npx vitest run src/mocks/students.msw.test.ts` e `npm run typecheck` em `frontend/`
+- [x] T5: `quickRows.ts` (colagem, formatos, idade, limite de 200) com `quickRows.test.ts` — cobre CA4, CA12 (colagem e limite), CA13 (campos de responsável por idade) — prova: `npx vitest run src/features/students/quick/quickRows.test.ts`
+- [x] T6: `QuickGrid` e `QuickRegistrationPage` (rota em `routes.ts`, botão na lista, Enter, colagem, listas em cascata, erro ao sair do campo, aviso de duplicidade, "Salvar N alunos", redirecionamento com filtro do selo, quatro estados, 360 px, textos em `pt-BR.json`) com teste de tela: colar 50 linhas, corrigir um erro e salvar — cobre CA12 a CA16 — prova: `npx vitest run src/features/students/quick/QuickRegistrationPage.test.tsx src/features/students/StudentsPage.test.tsx src/test/shell.test.ts` (e `noInternalAnchors`, `routePattern`)
+- [x] T7: ficha com endereço nulo e responsável provisório (`RecordSummary`, `RecordGuardians`, `types.ts`) e testes dos dois — cobre CA5 (exibição) e CA7 (selo na ficha) — prova: `npx vitest run src/features/students/RecordSummary.test.tsx src/features/students/StudentGuardiansTab.test.tsx src/features/students/StudentRecordPanel.test.tsx`
+- [x] T8: e2e `cadastro-rapido.spec.ts` (3 alunos pela grade, lista com o selo; `@critical`, relógio fixo) e casos visuais `alunos-cadastro-rapido` e `alunos-cadastro-rapido-erro`, com regeração só desses e de `alunos` e `alunos-filtros` — cobre CA15 (axe, 360 px) e CA17 — prova: `npm run e2e -- cadastro-rapido` e `npm run test:visual:docker -- --update-snapshots -g "alunos-cadastro-rapido|alunos-filtros|alunos$" --workers=2`, depois o mesmo sem `--update-snapshots`
+- [x] T9: conferência das regras gerais do front — não cobre critério: guarda de qualidade (comentários citam "issue 796", nunca "#796"; testes `telasCanvas`, `baseComponentClasses` e `tokens`) — prova: `npm run lint && npm run typecheck` e `npx vitest related src/routes.ts src/features/students/quick --run`
 
 ## 6. Decisões
 
@@ -119,3 +119,43 @@ Telas que este item pode mudar: lista de alunos `/alunos` (botão "Cadastro ráp
 - T2: `V105__student_quick_registration.sql`, `Students`, `StudentGuardians`, `StudentRecords`, `StudentAnonymization`, `StudentDataExport`; compilação ok e `numeracao.sh` ok.
 - T3: `StudentQuickRegistration` (novo), `StudentRegistration`, `EnrollmentConclusion`, `StudentController`, `StudentQuickRegistrationIT` (novo) → 11 testes ok. CA18: 200 linhas com matrícula levavam 37 s; a gravação deixou de ensaiar o lote antes de gravar (o ensaio só roda quando algo recusa) e passou a 19 s (entre 10 e 30 s: passa com registro).
 - Desvio de D6: na gravação, a conferência prévia cobre só formato e duplicidade; o ensaio linha a linha roda quando há recusa, para devolver todos os erros.
+- T4: `frontend/src/mocks/handlers.ts` (POST /students/quick-registration, selo sem endereço, `pendingGuardian` na ficha), `types.ts`, `useQuickRegistration.ts`, `students.msw.test.ts` → `npx vitest run src/mocks/students.msw.test.ts` ok; `npm run typecheck` ok.
+- T5: `quick/quickRows.ts` e `quickRows.test.ts` → 7 testes ok. Defeito achado e corrigido pelo teste de tela: a máscara do nascimento parava de formatar depois da primeira barra (`05/031990`); `maskBirth` só deixa como está a barra fora das posições da máscara (`5/3/2000`), com teste.
+- T6: `quick/QuickGrid.tsx`, `QuickRegistrationPage.tsx`, `QuickRegistrationLink.tsx`, `routes.ts`, `App.tsx`, `StudentsPage.tsx`, `pt-BR.json`; `QuickRegistrationPage.test.tsx` (colar 50 linhas, corrigir, salvar uma vez e ir para `/alunos?seal=INCOMPLETE_REGISTRATION` com o aviso; Enter; erro ao sair do campo; duplicidade com "É outra pessoa"; erro do servidor; sem unidade; Professor; axe claro e escuro) → `npx vitest run src/features/students/quick src/features/students/StudentsPage.test.tsx src/test/shell.test.ts src/test/noInternalAnchors.test.ts src/test/routePattern.test.ts` 59 ok. Enter cria a linha na última célula habilitada (o plano; a modalidade enquanto turma e plano estão desabilitados). Primeira coluna fixa com `bg-card`/`bg-surface-soft` (`bg-background` é reprovado pelo `telasCanvas421`).
+- T7: `RecordSummary.tsx`, `RecordGuardians.tsx`, `StudentEditPage.tsx`, `StepSummary.tsx`, `PortalContactDialog.tsx`, `usePortalInfo.ts`, `types.ts` e os testes `RecordSummary.test.tsx`, `StudentGuardiansTab.test.tsx` → ok (44 testes junto com T4 e T5).
+- T8: `frontend/e2e/cadastro-rapido.spec.ts` → `npm run e2e -- cadastro-rapido` 1 ok (relógio fixo). Casos `alunos-cadastro-rapido-sem-unidade`, `alunos-cadastro-rapido`, `alunos-cadastro-rapido-erro` em `visual/casos.ts` (a unidade Centro é escolhida pelo seletor da moldura; no celular, dentro do menu). Visual sem `--update-snapshots` de `alunos 1440|alunos 390|alunos-filtros|alunos-cadastro-rapido|ficha-aluno` → 72 passou; `ficha-aluno` não divergiu.
+- T9: `npm run lint`, `npm run typecheck` e `npm run build` ok; `npx vitest related src/routes.ts src/features/students/quick src/features/students/types.ts src/mocks/handlers.ts --run` (374 arquivos) teve 2 falhas do item (`telasCanvas421`: `bg-background`; `textos`: Title Case e aspas retas), corrigidas; `telasCanvas421`, `i18n` e `quick` de novo → 75 ok; `baseComponentClasses` e `tokens` ok. Nenhum "#796" em comentário.
+Testes do item (etapa 2): ok como acima. Regressão completa não roda na construção.
+Referências visuais: `alunos-1440-claro/escuro`, `alunos-390-claro/escuro` e `alunos-filtros-1440-claro/escuro` (botão "Cadastro rápido" na lista; `alunos-filtros-390` não mudou) e, novas, `alunos-cadastro-rapido`, `alunos-cadastro-rapido-erro` e `alunos-cadastro-rapido-sem-unidade`, cada uma em 1440 e 390, claro e escuro.
+Desvios: caso visual extra `alunos-cadastro-rapido-sem-unidade` (o seletor da moldura começa em "Todas as Unidades" no visual, então a grade só aparece depois de escolher a unidade); textos em Title Case onde a régua de textos exige ("Cadastro Rápido" no título, "Adicionar Linha"). Sem alteração de regra de negócio.
+
+## Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — 2026-12-21, estado 342a138629d64f90b1cae8661c3f5247bc57412d
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `09` e `08` no diff; `mvnw test` (220 testes, inclui `OpenApiContractTest` e `ContractRoutesTest`) verde |
+| CA2 a CA11 | PASSOU | `StudentQuickRegistrationIT`: 10 dos 11 testes verdes (tudo ou nada, 0/200/201 linhas, formato, menor e adulto, trio e faixa etária, selo, convite pendente sem e-mail, duplicidade, `dryRun`, permissão, isolamento, auditoria) |
+| CA12 a CA14 | PASSOU | `QuickRegistrationPage.test.tsx` e `quickRows.test.ts` no `npm test` (373 de 374 arquivos verdes, ver Instáveis); e2e `cadastro-rapido` 1 ok |
+| CA15 | PASSOU | axe claro e escuro no teste de tela; visual `alunos-cadastro-rapido*` 1440 e 390, claro e escuro: passou |
+| CA16 | PASSOU | `shell.test.ts`, `noInternalAnchors.test.ts`, `routePattern.test.ts` verdes no `npm test`; visual `alunos` e `alunos-filtros` passou |
+| CA17 | PASSOU | `students.msw.test.ts` verde; e2e cadastra 3 alunos e vê o selo |
+| CA18 | NÃO PASSOU | `twoHundredWithEnrollment` falha: 200 linhas com matrícula levaram 50 s e 55 s (2 execuções, esta máquina), acima do teto de 30 s do próprio teste e do critério |
+
+Comandos:
+- `npm run lint && npm run typecheck && npm run build` em `frontend/`: ok (182 s)
+- `npm test` em `frontend/`: 4372 de 4373 ok; 1 falha em `StepStudent.test.tsx` (instável, abaixo)
+- `npm run e2e -- cadastro-rapido`: 1 ok
+- `npm run test:visual:docker -- -g "alunos 1440|alunos 390|alunos-filtros|alunos-cadastro-rapido|ficha-aluno" --workers=2` (sem `--update-snapshots`): 72 passou, `ficha-aluno` não divergiu
+- `./backend/mvnw -f backend/pom.xml test`: 220 ok
+- `StudentQuickRegistrationIT` (comando do AGENTS): 10 ok, 1 falha (CA18); repetido só o teste de CA18: falhou de novo (55 s)
+- `bash infra/scripts/numeracao.sh` na árvore do item: ok; contra a `dev` atual repete número (abaixo)
+
+Instáveis: `StepStudent.test.tsx` "CA4 (item 659): o corte da foto…" falhou 1 vez na suíte inteira (tela ainda em "Carregando…", rótulo "Arquivo da Foto" não achado) e passou 3 de 3 rodando o arquivo sozinho com `--maxWorkers=2`; o item não toca esse arquivo. Para o `maestro` comentar na issue de instabilidade aberta.
+
+Achados:
+- obrigatório, código, `StudentQuickRegistration.run`/`apply` e `StudentQuickRegistrationIT.twoHundredWithEnrollment` (CA18) — esperado: 200 linhas com matrícula em até 10 s (meta) ou até 30 s (passa com registro); observado: 50 s e 55 s nesta máquina (19 s na construção), o IT reprova no teto de 30 s e reprovaria o job de back-end do CI se o ambiente for parecido; evidência: `QUICK_REGISTRATION_200_SECONDS=55`; corrigir: otimizar a gravação (por linha hoje há `insert`, `concludeInside` com `select ... for update`, `students.detail`, `facts`, `compute` e `firstCharges` repetidos; reaproveitar por lote o que não muda por aluno, como unidade, plano e turma) até ficar abaixo de 30 s aqui; se não der, seguir o plano B do CA18: abrir issue técnica de otimização e registrar, e ajustar o IT para não reprovar a faixa acima de 30 s só com registro (o critério pede essa saída, hoje o teste a contradiz).
+- obrigatório, código, `backend/src/main/resources/db/migration/V105__student_quick_registration.sql` — esperado: número livre da `dev`; observado: a `dev` (origin/dev 37fed8b9) já tem `V105__payable.sql`, então `numeracao.sh` reprova o PR e o Flyway recusa duas V105; corrigir: renumerar para o próximo livre (V106 ou mais, conferir a `dev` na hora), e trazer a `dev` para a branch.
+
+Sugestões: 0

@@ -82,7 +82,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
   const [email, setEmail] = useState(student.email ?? "");
   const [phone, setPhone] = useState(student.phone ?? "");
   const [address, setAddress] = useState<AddressValue>({
-    postalCode: formatCep(student.postalCode), street: student.street, number: student.number, complement: student.complement ?? "", district: student.district, city: student.city, state: student.state,
+    postalCode: formatCep(student.postalCode ?? ""), street: student.street ?? "", number: student.number ?? "", complement: student.complement ?? "", district: student.district ?? "", city: student.city ?? "", state: student.state ?? "",
   });
   const { postalCode, street, number, complement, district, city, state } = address;
   const [gender, setGender] = useState(student.gender ?? "");

@@ -79,6 +79,7 @@ export const routes: AppRoute[] = [
   // RNF-59 (issue 788): a ficha é tela irmã da lista, com trilha; o nome do aluno entra pela tela (useScreenTrail).
   sub("studentRecord", "/alunos/:id", "students", "STUDENT_MANAGE", { trail: "students.record.title" }),
   sub("studentEdit", "/alunos/:id/editar", "students", "STUDENT_MANAGE", { trail: "students.edit.title" }),
+  sub("studentQuick", "/alunos/cadastro-rapido", "students", "STUDENT_MANAGE", { trail: "students.quickRegistration.trail" }),
   sub("enrollment", "/alunos/nova-matricula", "students", "STUDENT_MANAGE", { trail: "enrollmentWizard.trail" }),
   m("teachers", "/professores", "TEACHERS", "people", "UserCheck"),
   m("administrators", "/administradores", "STAFF_USERS", "people", "ShieldCheck"),

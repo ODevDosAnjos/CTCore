@@ -898,6 +898,48 @@
     "messageGuardian": "Olá, {{contact}}! Hoje é aniversário de {{name}}. A equipe da unidade {{unit, unit}} deseja um feliz aniversário a {{name}}!"
   },
   "students": {
+    "quickRegistration": {
+      "trail": "Cadastro rápido",
+      "title": "Cadastro Rápido",
+      "open": "Cadastro rápido",
+      "hint": "Digite ou cole de uma planilha, nesta ordem: nome, nascimento, telefone, e-mail, responsável, telefone do responsável, modalidade, turma e plano. Aluno e matrícula (juntos) são opcionais.",
+      "noUnit": "Escolha uma unidade no topo para usar o cadastro rápido",
+      "grid": "Alunos a cadastrar",
+      "row": "Linha {{row}}",
+      "columns": {
+        "name": "Nome",
+        "birthDate": "Nascimento",
+        "phone": "Telefone",
+        "email": "E-mail",
+        "guardianName": "Responsável",
+        "guardianPhone": "Telefone do Responsável",
+        "modalityId": "Modalidade",
+        "classId": "Turma",
+        "planId": "Plano"
+      },
+      "cell": "{{column}} da linha {{row}}",
+      "choose": "Escolha",
+      "errors": {
+        "name": "De 2 a 80 caracteres",
+        "birthDate": "Informe a data (dd/mm/aaaa) no passado",
+        "phone": "Telefone com DDD inválido",
+        "email": "E-mail inválido",
+        "required": "Obrigatório para menor de 18 anos",
+        "allOrNothing": "Informe modalidade, turma e plano, ou nenhum",
+        "notFound": "“{{value}}” não encontrado"
+      },
+      "duplicate": "Já existe um aluno com este nome e nascimento: {{name}}",
+      "duplicateRow": "Mesmo nome e nascimento da linha {{row}}",
+      "confirmDuplicate": "É outra pessoa",
+      "overflow": "O limite é de 200 alunos por vez",
+      "add": "Adicionar Linha",
+      "save_one": "Salvar {{count}} aluno",
+      "save_other": "Salvar {{count}} alunos",
+      "saved_one": "{{count}} aluno cadastrado",
+      "saved_other": "{{count}} alunos cadastrados",
+      "saveError": "Não foi possível salvar. Confira as linhas marcadas e tente de novo.",
+      "checkError": "Não foi possível conferir a linha. Tente de novo."
+    },
     "rowSecondary": "{{age}} anos · {{unit}}",
     "showResults": "Ver {{count}} alunos",
     "title": "Alunos",
@@ -1284,6 +1326,7 @@
         "none": "Não Informado"
       },
       "guardians": {
+        "pending": "Informado no cadastro rápido: {{name}}, {{phone}}; cadastre o responsável para o convite",
         "financial": "Responsável Financeiro",
         "accessPending": "Acesso Pendente",
         "accessActive": "Com Acesso",

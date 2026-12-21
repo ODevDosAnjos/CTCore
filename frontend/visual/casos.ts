@@ -49,6 +49,9 @@ const viaMais = (acao: string): Passo[] => [{ clicar: "Ações de" }, { clicar: 
 const abrirPlano = (nome: string): Passo[] => [{ clicar: `Ações do plano ${nome}`, seExistir: true }, { clicar: "Editar", papel: "menuitem", seExistir: true }, { clicar: `Editar o plano ${nome}`, seExistir: true }];
 const abrirBeneficio = (nome: string): Passo[] => [{ clicar: `Ações do benefício de ${nome}` }, { clicar: "Editar", papel: "menuitem" }];
 
+// issue 796: escolhe a Unidade Centro no seletor da moldura (no celular, dentro do menu).
+const escolherCentro: Passo[] = [{ clicar: "Menu", seExistir: true }, { clicar: "Unidade ativa" }, { clicar: "Unidade Centro", seExistir: true }, { clicar: "Unidade Centro", papel: "radio", seExistir: true }, { clicar: "Fechar Menu", seExistir: true }];
+
 const ana = "ana@exemplo.com"; // Coordenador, todas as áreas
 const admin = "admin@exemplo.com"; // Administrador
 const prof = "prof@exemplo.com"; // Professor
@@ -148,6 +151,10 @@ export const casos: Caso[] = [
   { nome: "portal-pedido-desligado", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "desligado", passos: [{ clicar: "Pedir: Trocar de turma" }] },
   { nome: "alunos", rota: "/alunos", perfil: ana },
   { nome: "alunos-filtros", rota: "/alunos", perfil: ana, passos: [{ clicar: "Filtros", seExistir: true }] }, // #457: folha de filtros do celular (no 1440 os filtros ficam na linha)
+  // issue 796: cadastro rápido em grade; sem unidade escolhida (Todas), depois com a Unidade Centro; o erro aparece ao sair do campo (nome curto, nascimento no futuro, telefone sem DDD).
+  { nome: "alunos-cadastro-rapido-sem-unidade", rota: "/alunos/cadastro-rapido", perfil: ana },
+  { nome: "alunos-cadastro-rapido", rota: "/alunos/cadastro-rapido", perfil: ana, passos: [...escolherCentro] },
+  { nome: "alunos-cadastro-rapido-erro", rota: "/alunos/cadastro-rapido", perfil: ana, passos: [...escolherCentro, { preencher: ["Nome da linha 1", "A"] }, { preencher: ["Nascimento da linha 1", "10/10/2030"] }, { preencher: ["Telefone da linha 1", "123"] }, { clicar: "Adicionar linha" }] },
   { nome: "professores", rota: "/professores", perfil: ana },
   { nome: "agenda", rota: "/agenda", perfil: ana },
   { nome: "agenda-painel", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, matricula: true },
