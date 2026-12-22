@@ -2,7 +2,7 @@
 
 Origem: issue #904 (Sprint 11.6 · Telas, item P17; módulos: equipe, comunicados, portal), RF-ACE-05, RF-ACE-09, RF-AGE-03, RN-COM-01 e RN-AGE-05 de `docs/especificacao/` (já alteradas pela #888, decisão 51 de `docs/auditoria/decisoes-canvas.md`). Branch: `item/904-professor-sem-envio-comunicado`.
 
-Tempos: especificar 6 · construir 172 (3 rodadas) · verificar 50 (regressão 45; 1 rodada) · entregar 2
+Tempos: especificar 6 · construir 172 (3 rodadas) · verificar 79 (regressão 70; 2 rodadas) · entregar 2
 
 ## 1. Objetivo
 
@@ -100,6 +100,14 @@ Não é do item: nenhum.
 - visual — arquivos: 31 imagens em `frontend/visual/referencias` (exatamente os 31 casos que falharam no CI) — prova: `npm run test:visual:docker -- -g "<casos>" --workers=1 --retries=2 --timeout=120000 --update-snapshots=changed` → 13 + 14 passaram (as 4 de `professor-avisos` regeradas numa rodada anterior); 31 PNGs íntegros; `moldura-professor`, `configuracoes-unidade-professor` e `ficha-professor` conferidas a olho. Com outros containers visuais rodando na máquina os casos estouram o tempo; sem atualizar, a conferência fica para o job `visual` do CI.
 - `npm run lint` e `npm run typecheck`: limpos.
 
+### Correção da entrega (conflito com a base; causa: produto)
+
+- `git merge origin/dev` (#909, #1022, #1028), commit `fb68741f`: conflitos em `routes.ts`, `routes.test.ts`, `buildMenu.test.ts` e `permissionMatrix.test.ts` resolvidos mantendo a base (Recesso na Agenda, `agendaEvent`) e o item (Professor sem envio; `AGUARDA` vazio).
+- Desvio: a janela Nova aula, nova na base (#909), oferecia "Avisar os alunos" ao Professor; `NewLessonDialog.tsx` esconde a chave sem `ANNOUNCEMENTS` (R5), com teste em `NewLessonDialog.test.tsx`. Telas que o item pode mudar: inclui a janela Nova aula do Professor.
+- e2e: `professor-moldura.spec.ts` ainda esperava 4 abas (não é `@critical`; o e2e inteiro no PR veio com a base), agora 3. `npm run e2e:full -- professor-moldura professor-gestao inicio-professor area-indisponivel menu-permissoes agenda.spec busca-global` → 27 passaram.
+- Referências visuais: `moldura-professor` e `configuracoes-permissoes` (8 imagens) regeradas da tela mesclada (`--update-snapshots=changed`, 8 passaram). Sem atualizar, `professor-avisos`, `agenda-painel*`, `configuracoes-unidade-professor`, `configuracoes-visao-geral*`, `busca-global*`, `inicio-professor`, `ficha-professor` e `agenda-novo-evento*` → 52 passaram.
+- `npm run lint` e `npm run typecheck`: limpos. vitest dos testes do item, da Agenda e de `src/test`: 34 arquivos, 828 testes, 0 falhas. Back-end `verify` com os contratos e os ITs de comunicados, permissões, configurações, `AgendaEventIT` e `RecessIT`: 92 ITs, 0 falhas. `numeracao.sh` ok.
+
 ## Verificação
 
 ### Rodada 1 — OK — 2026-12-22, estado c695e87d3877249c01bfd7743d2246f630365881
@@ -129,6 +137,38 @@ Comandos:
 Instáveis: `DeleteAccountCard.test.tsx > sem permissão: 403` e `PortalStates.test.tsx > /conta?aba=meus-dados > sem permissão no 403` falharam 1 vez na suíte inteira rodando junto com o Maven; os 2 arquivos, rodados 3 vezes com `--maxWorkers=2`, passaram 3 de 3 (45 testes). Não tocados pelo item (conta). Sob carga, o `maestro` pode abrir issue `técnica` de instabilidade se repetir.
 Achados: nenhum obrigatório.
 - sugestão, código, `frontend/src/features/users/permissionMatrix.ts` — o `n - 1` entre posição do servidor e `TEACHER_KEYS` é frágil; uma constante nomeada para a posição reservada ajudaria numa limpeza futura.
+
+### Rodada 2 — OK — 2026-12-22, estado 226a22950283d82a4f4f80cbc9f28a725cbf8e4f
+
+Depois das correções da entrega (CI do PR 1029 e conflito com a base, commit `fb68741f`). A rodada 1 não tinha achado obrigatório. Lido o que o item muda sobre `origin/dev` (720edacd): código de produção, contrato, e2e, testes de rota e menu; a janela Nova aula (#909) e os pontos de "Avisar" da Agenda (o Professor só cria Aula; painéis de aula e evento escondem sem `ANNOUNCEMENTS`).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `AnnouncementTeacherIT` (2) e `Announcement*IT` verdes |
+| CA2 | PASSOU | `Announcement*IT` verdes |
+| CA3 | PASSOU | `PermissionsIT` (7), `PermissionControllerIT` (2); `permissionMatrix.test.ts` com `AGUARDA` vazio |
+| CA4 | PASSOU | `UnitSettingsIT` (20), `UnitSettingsRouteIT` (3), `SettingsOverviewIT` (7); e2e `configuracao-unidade` |
+| CA5 | PASSOU | e2e `professor-moldura`, `routes.test.ts` |
+| CA6 | PASSOU | vitest dos arquivos alterados (inclui `NewLessonDialog.test.tsx`, Nova aula do Professor sem a chave); visual `agenda-painel*` |
+| CA7 | PASSOU | `AgendaLessonCancelIT`, `AgendaLessonEditIT`, `NoClassDayWriteIT`, `RecessIT` verdes (`NoClassDayNoticeIT`, citado na rodada 1, não existe mais na base desde a #909) |
+| CA8 | PASSOU | `TeacherNoticesPage.test.tsx`; visual `professor-avisos` |
+| CA9 | PASSOU | `AnnouncementTeacherIT`, `AnnouncementsIT`, `AnnouncementsRouteIT` |
+| CA10 | PASSOU | `npm run test:estrutura` verde; e2e das telas |
+| CA11 | PASSOU | visual dos casos das telas do item sem `--update-snapshots`: 60 passaram; os 42 PNGs alterados estão íntegros |
+
+Comandos:
+- `npm run lint && npm run typecheck && npm run build && npm run test:estrutura`: ok
+- `npx vitest related <alterados, sem routes.ts, i18n e handlers/permissions do MSW> --run`: 115 arquivos, 1878 passaram, 1 falhou (instável, abaixo)
+- `mvnw test`: 226 testes, 0 falhas
+- `mvnw verify -Dtest=NaoExiste ... -Dit.test=Announcement*IT,PermissionsIT,PermissionControllerIT,UnitSettingsIT,UnitSettingsRouteIT,SettingsOverviewIT,NoClassDayWriteIT,RecessIT,AgendaEventIT,AgendaLessonCancelIT,AgendaLessonEditIT -Djacoco.skip=true`: 112 testes, 0 falhas
+- `npm run e2e:full -- professor-moldura professor-gestao comunicados configuracoes-visao-geral configuracao-unidade agenda.spec`: 28 passaram
+- `npm run test:visual:docker -- -g "agenda-painel|agenda-novo-evento|professor-avisos|moldura-professor|configuracoes-unidade-professor|configuracoes-permissoes|configuracoes-visao-geral|busca-global|inicio-professor|ficha-professor" --workers=2`: 60 passaram
+
+Instável: `PortalStates.test.tsx > /conta?aba=meus-dados > sem permissão no 403` falhou 1 vez no conjunto e passou sozinho (31 de 31). É o mesmo caso da rodada 1 e o item não toca a tela: pelo AGENTS.md, teste instável com evidência vai para issue `técnica`.
+
+Achados: nenhum obrigatório.
+- sugestão, código (texto do PR), seção "Entrega" deste arquivo: diz que a aba do Professor em Configurações mostra Comunicados como "Sem acesso" fixo (na verdade a chave saiu, R3), fala em quatro rotas (R1 lista sete) e cita a rodada 1 e a base parada; a `entregar` deve atualizar antes do merge.
+- sugestão, especificação: falta a lista "Telas que este item pode mudar" com esse nome (hoje está na CA11 e em "Construção").
 
 ## Entrega
 
