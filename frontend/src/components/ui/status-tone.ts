@@ -2,13 +2,13 @@ export type Tone = "ok" | "warn" | "danger" | "info" | "neutral" | "acc";
 
 // Único mapa situação -> tom (D3): a mesma palavra tem o mesmo tom em todo o sistema.
 const GROUPS: Record<Tone, string[]> = {
-  ok: ["ACTIVE", "LIVE", "PAID", "PAID_LATE", "CURRENT", "CONFIRMED", "APPROVED", "SENT", "COMPLETED", "ADDED"],
+  ok: ["ACTIVE", "LIVE", "PAID", "PAID_LATE", "CURRENT", "CONFIRMED", "APPROVED", "SENT", "COMPLETED", "ADDED", "DONE"],
   warn: ["DUE_TODAY", "DUE_SOON", "CLOSURE_REQUEST", "IN_PROGRESS", "NO_ADDRESS", "NO_PHONE", "SMS_LIMIT", "NO_EMAIL", "MINOR", "EXISTING_ACCOUNT", "INCOMPLETE_REGISTRATION", "TERM_PENDING", "AWAITING_PAYMENT", "CANCEL_SCHEDULED"],
   danger: ["OVERDUE", "BLOCKED", "FAILED", "EMAIL_PROBLEM", "REFUSED", "READ_ONLY", "SUSPENDED"],
-  info: ["IN_REVIEW", "OPEN", "PAYABLE", "SCHEDULED", "NEW", "SCHOLARSHIP", "COURTESY"],
+  info: ["IN_REVIEW", "OPEN", "PAYABLE", "SCHEDULED", "NEW", "SCHOLARSHIP", "COURTESY", "PLANNED"],
   neutral: [
     "PENDING", "INACTIVE", "ENDED", "CANCELED", "CANCELLED", "EXPIRED", "RENEGOTIATED", "REFUNDED",
-    "FORMER", "NONE", "CLOSED", "SKIPPED", "DISMISSED", "NOT_OPEN", "RECENT",
+    "FORMER", "NONE", "CLOSED", "SKIPPED", "DISMISSED", "NOT_OPEN", "RECENT", "RECEIVED", "WONT_DO",
   ],
   acc: ["BIRTHDAY_TODAY"],
 };

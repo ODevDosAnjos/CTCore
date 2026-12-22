@@ -58,6 +58,8 @@ import { LessonPanelPage } from "@/features/agenda/LessonPanelPage";
 import { NoClassDaysPage } from "@/features/noClassDays/NoClassDaysPage";
 import { PermissionsTablePage } from "@/features/users/PermissionsTablePage";
 import { AdministratorsPage } from "@/features/users/AdministratorsPage";
+import { AdministratorPanel } from "@/features/users/AdministratorPanel";
+import { AdministratorEditPage } from "@/features/users/AdministratorEditPage";
 import { NewsPage } from "@/features/news/NewsPage";
 import { AccountPage } from "@/features/account/AccountPage";
 import { ConfirmEmailPage } from "@/features/account/ConfirmEmailPage";
@@ -158,6 +160,8 @@ const screens: Record<string, ReactNode> = {
   unitSettings: <UnitSettingsPage />,
   unitLegacy: <LegacyUnitRedirect to="unitSettings" />,
   administrators: <AdministratorsPage />,
+  administratorPanel: <AdministratorPanel />,
+  administratorEdit: <AdministratorEditPage />,
   permissionsTable: <PermissionsTablePage />,
   permissionsTableLegacy: <LegacyUnitRedirect to="permissionsTable" />,
 };

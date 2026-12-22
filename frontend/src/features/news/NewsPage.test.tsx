@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
+import { ToastProvider } from "@/components/ui/toast";
 import { SessionProvider } from "@/features/auth/SessionProvider";
 import { axeViolations } from "@/test/axe";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -21,7 +22,9 @@ async function page(source: unknown, entry = "/novidades", email = "novidades@ex
     <ThemeProvider>
       <MemoryRouter initialEntries={[entry]}>
         <SessionProvider>
-          <NewsPage source={source} />
+          <ToastProvider>
+            <NewsPage source={source} />
+          </ToastProvider>
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
@@ -37,7 +40,20 @@ describe("NewsPage (RF-AJU-04)", () => {
     expect(screen.getByText("20/03/2026 · Financeiro")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/vers[ãa]o/i);
     expect(screen.getByRole("tab", { name: "Novidades" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.queryByRole("tab", { name: /sugest/i })).toBeNull();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Novidades", "Em Breve", "Sugestões"]);
+  });
+
+  it("CA10: Coordenador e Administrador abrem Sugestões por ?aba=sugestoes; o Professor não a vê e cai em Novidades", async () => {
+    const source = { novidades: [note("a", "2026-01-05", "Nota")], emBreve: [] };
+    for (const email of ["novidades@exemplo.com", "admin@exemplo.com"]) {
+      const { unmount } = await page(source, "/novidades?aba=sugestoes", email);
+      await screen.findByRole("tab", { name: "Sugestões", selected: true });
+      await screen.findByRole("heading", { name: "Enviar Sugestão", level: 2 });
+      unmount();
+    }
+    await page(source, "/novidades?aba=sugestoes", "prof@exemplo.com");
+    await screen.findByRole("heading", { name: "Nota" });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Novidades", "Em Breve"]);
   });
 
   it("CA2, CA5: ?aba=em-breve abre Em Breve, com Previsto e sem data; aba inválida cai em Novidades", async () => {
