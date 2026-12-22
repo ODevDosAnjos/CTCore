@@ -36,7 +36,7 @@ Permissão (RF-CPG-01): as rotas de `/payables` usam a linha "Cobranças e pagam
   - Janelas Nova conta, Pagar e Confirmar valor.
   - Segue a unidade do topo (RNF-58); em "Todas as unidades", mostra a coluna Unidade e só consulta (RN-ORG-08).
   - Total do filtro (soma das contas de todas as páginas) e quantidade acima da tabela, no resumo da lista (R5).
-- **RF-CPG-03.** Financeiro › Resumo, do mês, por unidade ou somado em "Todas as unidades" (RNF-58), pelo dinheiro que entrou e saiu no mês; só Coordenador e Administrador: (Decisão do dono de 28/11/2026.)
+- **RF-CPG-03.** Financeiro › Contas a pagar › Resumo do mês, tela própria em `/contas-a-pagar/resumo`, irmã da lista e aberta por um botão "Resumo do mês" no cabeçalho dela (sem item de menu; decisão do dono de 09/12/2026), por unidade ou somado em "Todas as unidades" (RNF-58), pelo dinheiro que entrou e saiu no mês; só Coordenador e Administrador: (Decisão do dono de 28/11/2026.)
   - **Recebido:** mensalidades e cobranças pagas no mês, pela data do pagamento (não pelo vencimento).
   - **Pago:** contas pagas no mês, por categoria.
   - **Resultado:** recebido menos pago.
@@ -45,7 +45,7 @@ Permissão (RF-CPG-01): as rotas de `/payables` usam a linha "Cobranças e pagam
 
 ### Menu
 
-- O grupo **Financeiro** do menu lateral tem **Mensalidades** (antes "Cobranças e pagamentos"), **Contas a pagar**, **Planos**, **Benefícios** e **Resumo**; o endereço antigo redireciona. **Pedidos** sai de Pessoas e vai para o grupo **Operação**, com o mesmo contador; o endereço antigo redireciona, e os pedidos também aparecem no "Precisa de atenção" quando ele existir. Os textos seguem o vocabulário de `docs/design/textos.md`: "mensalidade" é o que o aluno paga à academia e "assinatura" é o que a academia paga à plataforma (`16`). (Decisão do dono de 28/11/2026.)
+- O grupo **Financeiro** do menu lateral tem **Mensalidades** (antes "Cobranças e pagamentos"), **Contas a pagar**, **Planos** e **Benefícios**; o Resumo do mês não tem item de menu e abre pelo botão da lista de Contas a pagar; o endereço antigo redireciona. **Pedidos** sai de Pessoas e vai para o grupo **Operação**, com o mesmo contador; o endereço antigo redireciona, e os pedidos também aparecem no "Precisa de atenção" quando ele existir. Os textos seguem o vocabulário de `docs/design/textos.md`: "mensalidade" é o que o aluno paga à academia e "assinatura" é o que a academia paga à plataforma (`16`). (Decisão do dono de 28/11/2026.)
 
 ## Pronto quando
 

@@ -65,3 +65,32 @@ for (const scheme of ["light", "dark"] as const) {
     expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   });
 }
+
+// RF-CPG-03 (issue 794, CA15 e CA16): a Ana abre o resumo pelo botão da lista, dentro da moldura, e troca o mês.
+test("@critical Resumo do mês: abrir pelo botão da lista, ver os números e trocar o mês", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-21T12:00:00") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await open(page, "/contas-a-pagar");
+  await page.getByRole("link", { name: "Resumo do Mês" }).click();
+  await expect(page.getByRole("heading", { name: "Resumo do Mês", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible(); // dentro da moldura
+  await expect(page.getByText("R$ 4.800,00")).toBeVisible();
+  await page.getByLabel("Mês").selectOption({ index: 1 });
+  await expect(page).toHaveURL(/mes=2026-11/);
+  await expect(page.getByText("R$ 4.500,00").first()).toBeVisible();
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`@critical Resumo do mês a 360 px: sem rolagem lateral e sem violações no axe (${scheme})`, async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-12-21T12:00:00") });
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 360, height: 740 });
+    await login(page);
+    await open(page, "/contas-a-pagar/resumo");
+    await expect(page.getByRole("heading", { name: "Resumo do Mês", level: 1 })).toBeVisible();
+    await expect(page.getByText("R$ 4.800,00")).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  });
+}
