@@ -1,7 +1,7 @@
 # 797 — RF-AJU-06 · Sugestões da gestão
 
 Origem: issue #797 (Sprint 17), `docs/especificacao/15-inicio-atencao-e-busca.md` (RF-AJU-06, RF-AJU-04), decisão 45 de `docs/auditoria/decisoes-canvas.md` (28/11/2026), item #175 (`specs/itens/175-novidades-abas.md`, D2). Branch: `item/797-sugestoes-da-gestao`.
-Tempos: especificar 3 · construir 35 · verificar 22 (regressão 18) (1 rodada) · entregar 6
+Tempos: especificar 3 · construir 35 · verificar 48 (regressão 42) (2 rodadas) · entregar 6
 
 ## 1. Objetivo
 
@@ -150,12 +150,39 @@ Achados:
 - sugestão, código, `infra/scripts/suggestion-status.test.sh` — não está ligado ao CI (já registrado nos desvios).
 - sugestão, especificação — textos em Title Case ("Enviar Sugestão") diferem da grafia da especificação; desvio aceito e registrado.
 
+### Rodada 2 — OK — 2026-12-21, estado f340fd3fcd462daef768bc898e05d28ed1df579b
+
+Mudança desde a rodada 1: só a mesclagem de `origin/dev` (#794) e a resolução de `docs/openapi.yaml`. O diff do `openapi.yaml` contra `origin/dev` tem 64 linhas acrescentadas e nenhuma removida; `/payables/summary` e `PayableSummary*` da `dev` ficaram junto de `/suggestions` e `Suggestion*`; sem marcador de conflito.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA9 | PASSOU | `SuggestionIT`, `SuggestionIsolationIT`, `SeedDataIT`: 39 testes verdes após a mesclagem |
+| CA10 a CA13 | PASSOU | `npm test`: 386 arquivos, 4487 testes ok |
+| CA14 | PASSOU | e2e claro e escuro (360 px, axe); visual `-g novidades` 20 de 20 sem regerar |
+| CA15 | PASSOU | `shell`, `noInternalAnchors`, `routePattern` dentro do `npm test`; e2e abre na moldura |
+| CA16 | PASSOU | `mvnw test` completo (226 testes, inclui `OpenApiContractTest` e `ContractRoutesTest`) |
+
+Comandos:
+- frontend `npm run lint`, `typecheck`, `build`: ok
+- frontend `npm test`: 4487 testes, ok
+- `npm run e2e -- e2e/sugestoes.spec.ts e2e/novidades.spec.ts`: 4 passaram
+- `npm run test:visual:docker -- -g "novidades" --workers=2`: 20 passaram
+- `mvnw test`: 226 ok; `mvnw verify -Dit.test='SuggestionIT,SuggestionIsolationIT,SeedDataIT'`: 39 ok
+- `bash infra/scripts/numeracao.sh` ok
+
+Instáveis: nenhum
+Achados: nenhum obrigatório; as duas sugestões da rodada 1 seguem valendo.
+
 ## Entrega
 
 - O que muda: a aba Sugestões de Novidades, para Coordenador e Administrador (formulário com área e texto de 10 a 1000 caracteres; lista das próprias sugestões com a situação). Backend: `POST` e `GET /suggestions`, tabela `suggestion` (V107), limite de 10 por conta por dia no dia de Brasília (409 `SUGGESTION_LIMIT_REACHED`), e-mail à plataforma pela porta de e-mail depois da gravação, auditoria `suggestion.created` sem o texto. Script `infra/scripts/suggestion-status.sh` para o dono mudar a situação até a #800; seed `infra/seed/37-sugestoes.sql`.
-- Verificação: rodada 1 `OK` (estado `6d86e1a4`); CA1 a CA16 passaram com evidência na seção Verificação.
+- Verificação: rodada 2 `OK` (estado `f340fd3f`, depois da mesclagem com a `dev`); CA1 a CA16 passaram com evidência na seção Verificação.
 - Decisões que o revisor precisa saber: limite pelo dia civil de Brasília e não por janela de 24 horas (D2); lista só da organização ativa (D4); situação mudada só por script até a #800 (D5); endereço da plataforma vem de `PLATFORM_SUGGESTIONS_EMAIL`, com valor de desenvolvimento, e o real é definido na hospedagem (D3).
 - Limitações: o e-mail à plataforma usa a porta simulada até a conexão real; o Painel de mudança de situação é a #800; `suggestion-status.test.sh` não está ligado ao CI; textos de tela em Title Case (desvio aceito).
 - Base: `origin/dev` avançou com `d624f0b1` (#794, Resumo do mês de contas a pagar) depois da verificação. Traz-se com `git merge origin/dev`; os arquivos em comum com o item são `docs/openapi.yaml`, `frontend/src/i18n/pt-BR.json` e `frontend/visual/casos.ts`.
-- Conflito com a base (`CORRIGIR_CODIGO — conflito com a base`): `git merge origin/dev` parou em `docs/openapi.yaml` com dois trechos (bloco `/suggestions` no `paths` e bloco de componentes). São inserções vizinhas, sem regra de negócio disputada. Mesclagem desfeita com `git merge --abort`; `pt-BR.json` e `casos.ts` trouxeram sem conflito. A construção (`--corrigir`) resolve mantendo a rota e os componentes da `dev` e os do item.
+- Conflito com a base: resolvido na correção (ver "Correção da entrega" abaixo), sem regra de negócio disputada.
 - Regressão local: não rodada na entrega. O `AGENTS.md` deixa a regressão reduzida para a verificação e a prova do conjunto para o CI do PR.
+
+### Correção da entrega
+
+- Conflito com a base (causa: `especificação`/integração, a `dev` avançou com #794) — `git merge origin/dev` resolvido em `docs/openapi.yaml` (dois pares de inserções vizinhas: `/payables/summary` e esquemas `PayableSummary*` da `dev` mantidos junto de `/suggestions` e `Suggestion*` do item; nada removido da `dev`); `pt-BR.json` e `frontend/visual/casos.ts` mesclaram sem conflito; sem renumeração (V107 e seed 37 seguem livres) — commit `Merge origin/dev into item/797` — prova: `bash infra/scripts/numeracao.sh` ok; `mvnw test -Dtest='OpenApiContractTest,ContractRoutesTest'` 7 testes ok; frontend `npm run lint` e `typecheck` ok; `npx vitest run src/features/news src/features/payables src/mocks/suggestions.msw.test.ts src/mocks/payables.msw.test.ts` ok.
