@@ -5515,6 +5515,28 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { description: 'Campo inválido (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /payables/summary:
+    get:
+      summary: Resumo do mês das contas a pagar (RF-CPG-03). Coordenador e Administrador.
+      description: |
+        Recebido (pagamentos `CONFIRMED` pela data do pagamento no fuso de cada unidade; estornado por inteiro não entra), Pago (contas `PAID` pela data do pagamento, por
+        categoria), Resultado (recebido menos pago) e A pagar até o fim do mês (vencimento até o último dia, nem paga nem cancelada até o fim desse dia; a variável sem valor
+        fica fora da soma e é contada em `toConfirmCount`), do mês pedido e do anterior. Sem `unitId`, soma as unidades do alcance (o Administrador, as dele); com `unitId`,
+        só a unidade (de outra organização: 404; fora do alcance do Administrador: 403). Sem `month`, vale o mês corrente da unidade (em "todas", o mais adiantado). Mês futuro,
+        fora do formato `AAAA-MM` ou anterior à criação da unidade mais antiga do alcance: 422 em `month`. Professor, Aluno e Responsável: 403. Só lê; não audita e não traz dado pessoal.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: month, in: query, required: false, schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' } }
+      responses:
+        '200':
+          description: O resumo do mês e o do mês anterior.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PayableSummary' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'Mês inválido (UNPROCESSABLE, com `fields` em `month`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /payables/{id}:
     get:
       summary: Uma conta a pagar, com pagamento, cancelamento e comprovante (RF-CPG-01). Coordenador e Administrador.
@@ -10488,6 +10510,37 @@ components:
             items: { type: array, items: { $ref: '#/components/schemas/Payable' } }
             counts: { $ref: '#/components/schemas/PayableCounts' }
             totalCents: { type: integer, format: int64, description: "Soma em centavos do filtro completo; variável sem valor não entra." }
+    PayableSummaryCategory:
+      type: object
+      required: [category, totalCents, count]
+      properties:
+        category: { $ref: '#/components/schemas/PayableCategory' }
+        totalCents: { type: integer, format: int64 }
+        count: { type: integer }
+    PayableMonthTotals:
+      type: object
+      required: [month, receivedCents, receivedCount, paidCents, paidCount, paidByCategory, resultCents, toPayCents, toPayCount, toConfirmCount]
+      properties:
+        month: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+        receivedCents: { type: integer, format: int64, description: "Pagamentos confirmados no mês (data do pagamento no fuso da unidade)." }
+        receivedCount: { type: integer }
+        paidCents: { type: integer, format: int64, description: "Contas pagas no mês (data do pagamento)." }
+        paidCount: { type: integer }
+        paidByCategory: { type: array, description: "Só categorias com conta paga, da maior para a menor soma; OTHER é uma só.", items: { $ref: '#/components/schemas/PayableSummaryCategory' } }
+        resultCents: { type: integer, format: int64, description: "Recebido menos pago; pode ser negativo." }
+        toPayCents: { type: integer, format: int64, description: "Em aberto ao fim do mês (inclui vencidas de meses anteriores); a variável sem valor não soma." }
+        toPayCount: { type: integer }
+        toConfirmCount: { type: integer, description: "Contas variáveis em aberto ainda sem valor (fora da soma)." }
+    PayableSummary:
+      type: object
+      required: [month, currentMonth, since, unitId, current, previous]
+      properties:
+        month: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+        currentMonth: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$', description: "Mês corrente (o mais adiantado entre as unidades do alcance)." }
+        since: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$', description: "Mês da criação da unidade mais antiga do alcance." }
+        unitId: { type: string, format: uuid, nullable: true, description: "Nulo em todas as unidades." }
+        current: { $ref: '#/components/schemas/PayableMonthTotals' }
+        previous: { allOf: [{ $ref: '#/components/schemas/PayableMonthTotals' }], nullable: true, description: "Nulo quando o mês anterior é anterior à criação da unidade." }
     PaymentProofConfirmed:
       type: object
       required: [proof, payment]

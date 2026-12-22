@@ -121,6 +121,8 @@ export const routes: AppRoute[] = [
   m("benefits", "/beneficios", "BENEFITS", "finance", "Gift"),
   // RF-CPG-02 (issue 793): Financeiro › Contas a pagar; sem item de menu até a issue 795 (RNF-57).
   sub("payables", "/contas-a-pagar", "collections", "COLLECTIONS"),
+  // RF-CPG-03 (issue 794): tela irmã da lista, aberta por um botão no cabeçalho dela; sem item de menu (RNF-57, decisão do dono de 09/12/2026).
+  sub("payablesSummary", "/contas-a-pagar/resumo", "collections", "COLLECTIONS", { trail: "payables.summary.trail" }),
 
   // issue 789: Avisos do Professor (notificações e comunicados), só dele; sem item no menu (a moldura dele é a do portal).
   { id: "teacherNotices", path: "/avisos", area: "management", roles: ["TEACHER"], teacher: true },

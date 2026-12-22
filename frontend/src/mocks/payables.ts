@@ -113,6 +113,43 @@ export function payableRoutes(deps: Deps): Route[] {
         return HttpResponse.json(shown(p), { status: 201 });
       },
     },
+    {
+      // RF-CPG-03 (#794): resumo do mês. Recebido é fixo (as cobranças não estão neste módulo); Pago e A pagar saem das contas acima.
+      method: "get", path: "/payables/summary",
+      resolver: ({ request }) => {
+        const denied = access();
+        if (denied) return denied;
+        const q = new URL(request.url).searchParams;
+        const unit = q.get("unitId");
+        if (unit && !unitNames[unit]) return error(404, "NOT_FOUND");
+        if (unit && role() !== "COORDINATOR" && unit !== centro) return error(403, "FORBIDDEN");
+        const current = day(0).slice(0, 7);
+        const shift = (m: string, by: number) => { const [y, n] = m.split("-").map(Number); const d = new Date(y, n - 1 + by, 1); return iso(d).slice(0, 7); };
+        const since = shift(current, -6);
+        const wanted = q.get("month") ?? current;
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(wanted)) return bad("month", "use AAAA-MM");
+        if (wanted > current) return bad("month", "não pode ser futuro");
+        if (wanted < since) return bad("month", "anterior à criação da unidade");
+        const scoped = rows.filter((p) => reach(p) && (!unit || p.unitId === unit));
+        const totals = (month: string) => {
+          const last = iso(new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0));
+          const paid = scoped.filter((p) => p.status === "PAID" && p.paidOn?.startsWith(month));
+          const byCategory = CATEGORIES.map((category) => {
+            const of = paid.filter((p) => p.category === category);
+            return { category, totalCents: of.reduce((s, p) => s + (p.amountCents ?? 0), 0), count: of.length };
+          }).filter((c) => c.count > 0).sort((a, b) => b.totalCents - a.totalCents);
+          const open = scoped.filter((p) => p.dueOn <= last && (p.status !== "PAID" || (p.paidOn ?? "") > last) && (p.status !== "CANCELED" || (p.canceledAt ?? "").slice(0, 10) > last));
+          const [receivedCents, receivedCount] = unit && unit !== centro ? [0, 0] : month === current ? [480000, 12] : month === shift(current, -1) ? [450000, 11] : [0, 0];
+          const paidCents = byCategory.reduce((s, c) => s + c.totalCents, 0);
+          return {
+            month, receivedCents, receivedCount, paidCents, paidCount: paid.length, paidByCategory: byCategory, resultCents: receivedCents - paidCents,
+            toPayCents: open.reduce((s, p) => s + (p.amountCents ?? 0), 0), toPayCount: open.filter((p) => p.amountCents !== null).length, toConfirmCount: open.filter((p) => p.kind === "VARIABLE" && p.amountCents === null).length,
+          };
+        };
+        const before = shift(wanted, -1);
+        return HttpResponse.json({ month: wanted, currentMonth: current, since, unitId: unit, current: totals(wanted), previous: before < since ? null : totals(before) });
+      },
+    },
     { method: "get", path: "/payables/{id}", resolver: ({ params }) => access() ?? (find(String(params.id)) ? HttpResponse.json(shown(find(String(params.id))!)) : error(404, "NOT_FOUND")) },
     {
       method: "put", path: "/payables/{id}",

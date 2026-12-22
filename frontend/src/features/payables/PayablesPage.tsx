@@ -1,12 +1,14 @@
-import { Plus } from "lucide-react";
+import { ChartColumn, Plus } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link, useLocation } from "react-router";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { formatMoney } from "@/components/fields/masks";
 import type { Column } from "@/components/query/DataTable";
 import { ListPage } from "@/components/query/ListPage";
 import { ListSummary } from "@/components/query/ListSummary";
 import { type Page, type Query } from "@/components/query/QueryPage";
+import { listSearch } from "@/components/query/useListTo";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu, type RowAction } from "@/components/query/RowMenu";
 import { Button } from "@/components/ui/button";
@@ -17,6 +19,7 @@ import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { hrefOf } from "@/routes";
 import { CancelPayableDialog } from "./CancelPayableDialog";
 import { ConfirmAmountDialog } from "./ConfirmAmountDialog";
 import { PayDialog } from "./PayDialog";
@@ -38,6 +41,7 @@ function Content() {
   const toast = useToast();
   const { permissions } = usePermissions();
   const { unitId, all } = useSelectedUnit();
+  const { search } = useLocation();
   const canWrite = !all && !!permissions && permissions.COLLECTIONS === "FULL";
   const [dialog, setDialog] = useState<Dialog>();
   const [creating, setCreating] = useState(false);
@@ -134,7 +138,19 @@ function Content() {
       <ListPage
         cacheKey="payables"
         key={version}
-        header={() => <PageHeader title={t("payables.title")} />}
+        header={() => (
+          <PageHeader
+            title={t("payables.title")}
+            actions={
+              <Button asChild variant="outline" className="min-h-11">
+                <Link to={hrefOf("payablesSummary")} state={{ listSearch: listSearch(search) }}>
+                  <ChartColumn aria-hidden="true" />
+                  {t("payables.summary.open")}
+                </Link>
+              </Button>
+            }
+          />
+        )}
         primaryAction={create || undefined}
         defaultFilters={{ view: "PAYABLE" }}
         tabKeys={["view"]}

@@ -116,3 +116,44 @@ describe("contas a pagar x OpenAPI (RF-CPG-01, #792)", () => {
     expect((await send("POST", `/payables/${p.id}/cancel`, { reason: "DUPLICATE" })).status).toBe(409);
   });
 });
+
+describe("resumo do mês x OpenAPI (RF-CPG-03, #794)", () => {
+  const summary = (query = "") => send("GET", `/payables/summary${query}`);
+  const shift = (by: number) => { const d = new Date(); return `${new Date(d.getFullYear(), d.getMonth() + by, 1).getFullYear()}-${String(new Date(d.getFullYear(), d.getMonth() + by, 1).getMonth() + 1).padStart(2, "0")}`; };
+
+  it("o contrato declara a rota, os códigos e os esquemas que o mock devolve", async () => {
+    expect(Object.keys(openapi.paths["/payables/summary"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "422"]));
+    await login("ana@exemplo.com");
+    const body = await (await summary()).json();
+    expect(Object.keys(body).sort()).toEqual(required("PayableSummary"));
+    expect(Object.keys(body.current).sort()).toEqual(required("PayableMonthTotals"));
+    expect(Object.keys(body.current.paidByCategory[0]).sort()).toEqual(required("PayableSummaryCategory"));
+  });
+
+  it("mês corrente por padrão, com o anterior, o Pago por categoria e o A pagar das contas do cenário", async () => {
+    await login("ana@exemplo.com");
+    const body = await (await summary()).json();
+    expect(body).toMatchObject({ month: shift(0), currentMonth: shift(0), unitId: null, previous: { month: shift(-1) } });
+    expect(body.current.receivedCents).toBe(480000);
+    expect(body.current.resultCents).toBe(body.current.receivedCents - body.current.paidCents);
+    expect(body.current.toPayCount).toBeGreaterThan(0);
+    expect(body.current.toConfirmCount).toBe(1);
+    const old = await (await summary(`?month=${shift(-6)}`)).json();
+    expect(old.previous).toBeNull();
+    expect((await (await summary(`?unitId=${NORTE}`)).json()).current.receivedCents).toBe(0);
+  });
+
+  it("422 em month inválido, futuro ou anterior à criação; 403 e 404 por perfil e unidade", async () => {
+    await login("ana@exemplo.com");
+    for (const bad of ["dezembro", "2026-13", shift(1), shift(-7)]) {
+      const r = await summary(`?month=${bad}`);
+      expect(r.status).toBe(422);
+      expect((await r.json()).fields[0].field).toBe("month");
+    }
+    expect((await summary(`?unitId=${MISSING}`)).status).toBe(404);
+    await login("varios@exemplo.com", ADMIN_LINK);
+    expect((await summary(`?unitId=${NORTE}`)).status).toBe(403);
+    await login("varios@exemplo.com", TEACHER_LINK);
+    expect((await summary()).status).toBe(403);
+  });
+});

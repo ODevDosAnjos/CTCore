@@ -50,3 +50,35 @@ export interface PayableInput {
 
 /** Valor máximo de uma conta, em centavos (R$ 1.000.000,00; o servidor confere). */
 export const MAX_PAYABLE_CENTS = 100_000_000;
+
+// Espelha PayableSummary, PayableMonthTotals e PayableSummaryCategory do OpenAPI (RF-CPG-03). Valores em centavos; meses em AAAA-MM.
+export interface SummaryCategory {
+  category: PayableCategory;
+  totalCents: number;
+  count: number;
+}
+
+export interface MonthTotals {
+  month: string;
+  receivedCents: number;
+  receivedCount: number;
+  paidCents: number;
+  paidCount: number;
+  paidByCategory: SummaryCategory[];
+  /** Recebido menos pago; pode ser negativo. */
+  resultCents: number;
+  toPayCents: number;
+  toPayCount: number;
+  /** Variáveis em aberto sem valor: ficam fora de `toPayCents`. */
+  toConfirmCount: number;
+}
+
+export interface PayableSummary {
+  month: string;
+  currentMonth: string;
+  since: string;
+  unitId: string | null;
+  current: MonthTotals;
+  /** Nulo quando o mês anterior é anterior à criação da unidade. */
+  previous: MonthTotals | null;
+}
