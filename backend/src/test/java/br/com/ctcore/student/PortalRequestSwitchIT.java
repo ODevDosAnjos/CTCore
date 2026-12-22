@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RN-MAT-16a: chaves dos pedidos pelo portal por unidade; o encerramento não tem chave e os pedidos já abertos seguem o caminho normal. */
 class PortalRequestSwitchIT extends PortalRequestBase {
@@ -99,7 +100,9 @@ class PortalRequestSwitchIT extends PortalRequestBase {
         var coordinator = who(t, Role.COORDINATOR);
         assertThat(body(manage("GET", "", coordinator, null)).get("items")).hasSize(2);
         var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
-        assertThat(manage("POST", "/" + klass + "/approve", admin, null).getStatus()).isEqualTo(200);
+        var applied = call(MockMvcRequestBuilders.put("/api/v1/students/" + s + "/modalities/" + m.row() + "/class").contentType("application/json")
+                .content("{\"primaryClassId\":\"" + m.otherClass() + "\",\"otherClassIds\":[],\"portalRequestId\":\"" + klass + "\"}"), admin).getResponse();
+        assertThat(applied.getStatus()).as(applied.getContentAsString()).isEqualTo(200);
         assertThat(manage("POST", "/" + plan + "/refuse", admin, "{\"reason\":\"NO_VACANCY\"}").getStatus()).isEqualTo(200);
         assertThat(requests("status = 'APPROVED'")).isEqualTo(1);
         assertThat(requests("status = 'REFUSED'")).isEqualTo(1);

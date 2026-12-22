@@ -125,6 +125,9 @@ export function combine(...r: { status: string; reload: () => void }[]): { state
   return { state, retry: () => r.forEach((x) => x.reload()) };
 }
 
+/** Pedido do portal que a janela aprova ao aplicar (RN-MAT-16): o título leva o aluno e `onStale` roda quando outra pessoa já decidiu. */
+export type DecisionRequest = { id: string; student: string; createdAt: string; onStale: () => void };
+
 // Janela das três trocas: título, aviso de quando vale, opções carregadas (quatro estados) e o erro do servidor no campo ou no alto, sem fechar.
 export function ModalityDialog({
   title,
@@ -149,6 +152,7 @@ export function ModalityDialog({
   beforeSubmit,
   scrim,
   noSubmit,
+  onError,
 }: {
   title: string;
   effect?: string;
@@ -183,6 +187,8 @@ export function ModalityDialog({
   scrim?: "canvas";
   /** Aviso sem ação: no rodapé fica só o botão de fechar (com `cancelLabel`), em destaque ("Entendi"). */
   noSubmit?: boolean;
+  /** Chamado com a falha do servidor, além de mostrá-la na janela (ex.: pedido já decidido, para recarregar a lista). */
+  onError?: (failure: ApiError) => void;
 }) {
   const { t, i18n } = useTranslation();
   const formId = useId();
@@ -203,6 +209,7 @@ export function ModalityDialog({
       onClose();
     } catch (err) {
       const failure = err instanceof ApiError ? err : null;
+      if (failure) onError?.(failure);
       if (failure?.fields.length) setErrors(Object.fromEntries(failure.fields.map((f) => [f.field.split(".").pop()!, f.message])));
       // Texto pelo código do erro, quando o prefixo tem um (ex.: PORTAL_REQUEST_DISABLED); senão pelo status.
       else {

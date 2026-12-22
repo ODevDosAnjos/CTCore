@@ -64,7 +64,11 @@ public class EnrollmentConclusion {
 
     public record UnitRequest(UUID unitId, Boolean feeExempt, String feeExemptReason, String feeExemptReasonText) {}
 
-    public record Request(List<ModalityRequest> modalities, List<UnitRequest> units) {}
+    public record Request(List<ModalityRequest> modalities, List<UnitRequest> units, UUID portalRequestId) {
+        public Request(List<ModalityRequest> modalities, List<UnitRequest> units) {
+            this(modalities, units, null);
+        }
+    }
 
     public record ModalitySummary(UUID unitId, UUID modalityId, UUID planId, String planName, long planCents, long discountCents, long monthlyCents) {}
 
@@ -101,10 +105,12 @@ public class EnrollmentConclusion {
     private final FirstCharges firstCharges;
     private final WelcomeEmail welcome;
     private final EnrollmentDrafts drafts;
+    private final PortalRequests requests;
 
     public EnrollmentConclusion(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Enrollments enrollments,
             BenefitWrite benefits, Permissions permissions, AuditService audit, InviteService invites, OriginProof proofs, Clock clock,
-            TrainingClasses classes, FirstCharges firstCharges, WelcomeEmail welcome, EnrollmentDrafts drafts) {
+            TrainingClasses classes, FirstCharges firstCharges, WelcomeEmail welcome, EnrollmentDrafts drafts, PortalRequests requests) {
+        this.requests = requests;
         this.drafts = drafts;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -208,7 +214,16 @@ public class EnrollmentConclusion {
         Enrollments.checkInputs(inputs);
         String[] mail = new String[2]; // e-mail e código do convite, para enviar depois do commit
         Students.Detail[] seen = new Students.Detail[1];
-        Concluded done = transactions.execute(() -> concludeInside(who, studentId, req, inputs, ip, mail, seen));
+        PortalRequests.Saved[] approved = new PortalRequests.Saved[1];
+        Concluded done = transactions.execute(() -> {
+            Concluded concluded = concludeInside(who, studentId, req, inputs, ip, mail, seen);
+            if (req.portalRequestId() != null) { // RN-MAT-16: o pedido de nova modalidade só fica Aprovado com a matrícula gravada
+                approved[0] = requests.approveApplied(who, req.portalRequestId(), studentId, "NEW_MODALITY", null,
+                        inputs.stream().map(m -> new UUID[] {m.unitId(), m.modalityId()}).toList(), ip);
+            }
+            return concluded;
+        });
+        if (approved[0] != null) requests.mail(who.organizationId(), approved[0]);
         Students.Detail student = seen[0];
         String unitName = done.summary().units().get(0).unitName(); // D6: a primeira unidade da matrícula
         if (mail[1] == null) {

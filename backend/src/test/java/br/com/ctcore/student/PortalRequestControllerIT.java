@@ -104,32 +104,12 @@ class PortalRequestControllerIT extends PortalRequestBase {
     }
 
     @Test
-    @DisplayName("CA7, CA15: Aprovar marca o pedido, não altera a matrícula, manda e-mail à conta que pediu e repetir dá 409 REQUEST_NOT_OPEN")
-    void approve() throws Exception {
+    @DisplayName("#903: a rota de aprovar nÃ£o existe mais; o pedido sÃ³ Ã© aprovado ao aplicar a troca ou a matrÃ­cula (PortalRequestApplyIT)")
+    void approveRouteIsGone() throws Exception {
         World w = world();
         var admin = manager(w.t(), Role.ADMINISTRATOR, w.t().unitId());
-        String before = adminJdbc().queryForObject("select primary_class_id::text || plan_id::text from enrollment_modality where id = ?", String.class, w.m().row());
-
-        var ok = manage("POST", "/" + w.openId() + "/approve", admin, "{\"message\":\"Pode vir na terça\"}");
-        assertThat(ok.getStatus()).isEqualTo(200);
-        assertThat(body(ok).get("status").asText()).isEqualTo("APPROVED");
-        assertThat(body(ok).get("response").asText()).isEqualTo("Pode vir na terça");
-        assertThat(adminJdbc().queryForObject("select primary_class_id::text || plan_id::text from enrollment_modality where id = ?", String.class, w.m().row())).isEqualTo(before);
-        assertThat(adminJdbc().queryForObject("select decided_by_account_id from portal_request where id = ?", UUID.class, UUID.fromString(w.openId()))).isEqualTo(admin.accountId());
-        assertThat(auditsOf("portal_request.approved", w.openId())).isEqualTo(1);
-        assertThat(adminJdbc().queryForObject("select count(*) from email_message where template = 'PORTAL_REQUEST' and to_email = (select email from account where id = ?)",
-                Integer.class, w.acc())).isEqualTo(1);
-
-        var again = manage("POST", "/" + w.openId() + "/approve", admin, null);
-        assertThat(again.getStatus()).isEqualTo(409);
-        assertThat(body(again).get("code").asText()).isEqualTo("REQUEST_NOT_OPEN");
-        assertThat(manage("POST", "/" + w.openId() + "/refuse", admin, "{\"reason\":\"NO_VACANCY\"}").getStatus()).isEqualTo(409);
-        assertThat(auditsOf("portal_request.approved", w.openId())).isEqualTo(1);
-        assertThat(adminJdbc().queryForObject("select count(*) from email_message where template = 'PORTAL_REQUEST'", Integer.class)).isEqualTo(1);
-
-        String closure = body(request(w.who(), w.student(), closure(w.m(), "OTHER"))).get("id").asText();
-        assertThat(manage("POST", "/" + closure + "/approve", admin, null).getStatus()).isEqualTo(400);
-        assertThat(requests("id = ? and status = 'OPEN'", UUID.fromString(closure))).isEqualTo(1);
+        assertThat(manage("POST", "/" + w.openId() + "/approve", admin, null).getStatus()).isGreaterThanOrEqualTo(400);
+        assertThat(requests("id = ? and status = 'OPEN'", UUID.fromString(w.openId()))).isEqualTo(1);
     }
 
     @Test
@@ -162,10 +142,9 @@ class PortalRequestControllerIT extends PortalRequestBase {
     void profiles() throws Exception {
         World w = world();
         var outsider = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), w.t().orgId(), Role.ADMINISTRATOR, java.util.Set.of(w.unitB()));
-        assertThat(manage("POST", "/" + w.openId() + "/approve", outsider, null).getStatus()).isEqualTo(404);
         assertThat(manage("POST", "/" + w.openId() + "/refuse", outsider, "{\"reason\":\"NO_VACANCY\"}").getStatus()).isEqualTo(404);
-        assertThat(manage("POST", "/" + w.openId() + "/approve", who(w.t(), Role.TEACHER), null).getStatus()).isEqualTo(403);
-        assertThat(manage("POST", "/" + w.openId() + "/approve", w.who(), null).getStatus()).isEqualTo(403);
+        assertThat(manage("POST", "/" + w.openId() + "/refuse", who(w.t(), Role.TEACHER), "{\"reason\":\"NO_VACANCY\"}").getStatus()).isEqualTo(403);
+        assertThat(manage("POST", "/" + w.openId() + "/refuse", w.who(), "{\"reason\":\"NO_VACANCY\"}").getStatus()).isEqualTo(403);
         assertThat(manage("GET", "", w.who(), null).getStatus()).isEqualTo(403);
         assertThat(manage("GET", "", null, null).getStatus()).isEqualTo(401);
         assertThat(requests("id = ? and status = 'OPEN'", UUID.fromString(w.openId()))).isEqualTo(1);

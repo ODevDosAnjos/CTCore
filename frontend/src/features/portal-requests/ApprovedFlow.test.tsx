@@ -17,13 +17,14 @@ vi.mock("@/features/students/enrollment-wizard/EnrollmentWizardPage", () => ({
   EnrollmentWizardPage: ({ embedded }: { embedded: EmbeddedWizard }) => (
     <div>
       <p>{[embedded.studentId, embedded.unitId, embedded.modalityId].join("/")}</p>
+      <p>{embedded.requestId}</p>
       <button onClick={() => embedded.onExit()}>sair</button>
       <button onClick={() => embedded.onExit({} as never)}>concluir</button>
     </div>
   ),
 }));
 
-const base = { id: "r1", status: "APPROVED", studentId: "s1", studentName: "Aluno Teste", modalityRowId: "m1", createdAt: "2026-10-07T15:00:00Z", targetClassId: null, targetPlanId: null, targetModalityId: null, targetUnitId: null } as PortalRequest;
+const base = { id: "r1", status: "OPEN", studentId: "s1", studentName: "Aluno Teste", modalityRowId: "m1", createdAt: "2026-10-07T15:00:00Z", targetClassId: null, targetPlanId: null, targetModalityId: null, targetUnitId: null } as PortalRequest;
 const onClose = vi.fn();
 const onDone = vi.fn();
 
@@ -53,7 +54,7 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
 
   it("CA1: troca de turma abre a janela com a turma pedida escolhida; Não só fecha", async () => {
     show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
-    const dialog = await screen.findByRole("dialog", { name: "Trocar Turma" });
+    const dialog = await screen.findByRole("dialog", { name: "Trocar Aluno Teste de turma?" });
     expect(await within(dialog).findByLabelText("Nova Turma Principal")).toHaveValue("k3");
     expect(within(dialog).getByText(/· pedido do portal de 07\/10$/)).toBeInTheDocument();
     await userEvent.setup().click(within(dialog).getByRole("button", { name: "Não" }));
@@ -64,7 +65,7 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
   it("CA4: confirmar a troca de turma mostra o aviso, recarrega a lista e fecha", async () => {
     server.use(http.put("/api/v1/students/s1/modalities/m1/class", () => HttpResponse.json(enrollmentOf([modalityRow()]))));
     show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
-    const dialog = await screen.findByRole("dialog", { name: "Trocar Turma" });
+    const dialog = await screen.findByRole("dialog", { name: "Trocar Aluno Teste de turma?" });
     await within(dialog).findByLabelText("Nova Turma Principal");
     await userEvent.setup().click(within(dialog).getByRole("button", { name: "Sim, trocar de turma" }));
     expect(await screen.findByText("Turma trocada.")).toBeInTheDocument();
@@ -74,7 +75,7 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
 
   it("CA2: troca de plano abre a janela com o plano pedido escolhido", async () => {
     show({ kind: "PLAN_CHANGE", targetPlanId: "p2" });
-    const dialog = await screen.findByRole("dialog", { name: "Trocar Plano" });
+    const dialog = await screen.findByRole("dialog", { name: "Trocar Aluno Teste de plano?" });
     expect(await within(dialog).findByRole("radio", { name: /Plano Trimestral/ })).toBeChecked();
   });
 
@@ -98,6 +99,7 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
     const first = show({ kind: "NEW_MODALITY", modalityRowId: null, targetUnitId: "u1", targetModalityId: "mod1" });
     const dialog = await screen.findByRole("dialog", { name: "Nova Matrícula" });
     expect(within(dialog).getByText("s1/u1/mod1")).toBeInTheDocument();
+    expect(within(dialog).getByText("r1")).toBeInTheDocument(); // o pedido segue com o assistente e só é aprovado ao concluir
     await user.click(within(dialog).getByRole("button", { name: "sair" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onDone).not.toHaveBeenCalled();

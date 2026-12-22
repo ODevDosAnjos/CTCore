@@ -83,7 +83,6 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>) 
       calls.push(new URL(req.url).searchParams);
       return list ? list() : HttpResponse.json({ items: all, page: 1, size: 25, total: all.length, counts });
     }),
-    http.post("/api/v1/portal-requests/:id/approve", decide("APPROVED")),
     http.post("/api/v1/portal-requests/:id/refuse", decide("REFUSED")),
   );
   return render(
@@ -203,94 +202,108 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     expect(within(dialog).getByRole("button", { name: /^Recusar e Enviar Mensagem$/i })).toBeDisabled();
   });
 
-  // Pedido aprovado devolvido pelo servidor e a matrícula do aluno, para a janela do fluxo.
-  const approving = (over: Partial<PortalRequest>, enrollment = enrollmentOf([modalityRow()])) => {
-    server.use(
-      ...choiceRoutes(),
-      http.post("/api/v1/portal-requests/:id/approve", async ({ request: req }) => {
-        decisions.push({ url: req.url, body: await req.json().catch(() => ({})) });
-        return HttpResponse.json({ ...request({}), status: "APPROVED", ...over });
-      }),
-      http.get("/api/v1/students/s1/enrollment", () => HttpResponse.json(enrollment)),
-    );
+  // Matrícula do aluno para a janela do fluxo; Aprovar não chama a API (RN-MAT-16, #903).
+  const approving = (enrollment = enrollmentOf([modalityRow()])) => {
+    server.use(...choiceRoutes(), http.get("/api/v1/students/s1/enrollment", () => HttpResponse.json(enrollment)));
   };
-  const approve = async (user: ReturnType<typeof userEvent.setup>) => {
-    await rowAction(user, undefined, "Ações do pedido de Aluno Adulto Fictício", "Aprovar");
-    await screen.findByText("Pedido aprovado.");
-  };
-  // A janela de carregamento dá lugar à do fluxo: espera a do fluxo pelo nome.
-  const flow = (name: string) => screen.findByRole("dialog", { name });
+  const approve = (user: ReturnType<typeof userEvent.setup>) => rowAction(user, undefined, "Ações do pedido de Aluno Adulto Fictício", "Aprovar");
+  const flow = (name: string | RegExp) => screen.findByRole("dialog", { name });
+  const confirm = (kind: "class" | "plan") => (kind === "class" ? /^Trocar Aluno Adulto Fictício de turma\?$/ : /^Trocar Aluno Adulto Fictício de plano\?$/);
 
-  it("CA1 (#661): Aprovar chama approve sem corpo e abre a troca de turma preenchida sobre a lista, sem sair de /pedidos", async () => {
+  it("CA9 (#903): Aprovar abre a janela de confirmação sem chamar a API; a lista não muda; Não fecha sem mudar nada", async () => {
     const user = userEvent.setup();
     setup();
-    approving({});
+    approving();
+    await screen.findAllByText("Aluno Adulto Fictício");
+    const before = calls.length;
     await approve(user);
-    const dialog = await flow("Trocar Turma");
-    await waitFor(() => expect(decisions).toEqual([{ url: expect.stringContaining("/portal-requests/r1/approve"), body: {} }]));
-    expect(await screen.findByText("Pedido aprovado.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: /^Trocar Turma$/i })).toBeInTheDocument();
+    const dialog = await flow(confirm("class"));
     expect(await within(dialog).findByLabelText("Nova Turma Principal")).toHaveValue("k2");
-    expect(screen.getByRole("heading", { name: /^Pedidos$/i, level: 1, hidden: true })).toBeInTheDocument();
+    expect(within(dialog).getByText(/^O que muda: de .+ para .+\.$/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^A partir de quando: agora/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Quem é avisado: o aluno, por e-mail/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Pedido aprovado/)).toBeNull();
+    expect(decisions).toEqual([]);
+    expect(calls.length).toBe(before);
     expect(window.location.pathname).toBe("/operacao/pedidos");
+    await user.click(within(dialog).getByRole("button", { name: /^Não$/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getAllByText("Aluno Adulto Fictício").length).toBeGreaterThan(0);
+    expect(decisions).toEqual([]);
   });
 
-  it("CA2 (#661): troca de plano abre a janela do plano pedido", async () => {
+  it("CA10 (#903): troca de plano abre a janela do plano com a vigência e o aviso", async () => {
     const user = userEvent.setup();
-    setup();
-    approving({ kind: "PLAN_CHANGE", targetClassId: null, targetPlanId: "p2" });
+    setup(undefined, () => HttpResponse.json({ items: [request({ kind: "PLAN_CHANGE", targetClassId: null, targetPlanId: "p2" })], page: 1, size: 25, total: 1, counts }));
+    approving();
     await approve(user);
-    const dialog = await flow("Trocar Plano");
+    const dialog = await flow(confirm("plan"));
     expect(await within(dialog).findByRole("radio", { name: /Plano Trimestral/ })).toBeChecked();
+    expect(within(dialog).getByText(/^A partir de quando: /)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Quem é avisado: /)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Sim, trocar de plano$/i })).toBeInTheDocument();
   });
 
-  it("CA4 (#661): confirmar a troca fecha a janela, avisa e recarrega a lista no mesmo endereço", async () => {
+  it("CA10 (#903): Sim troca com o portalRequestId, fecha, avisa e recarrega a lista no mesmo endereço", async () => {
     const user = userEvent.setup();
     setup();
-    approving({});
-    server.use(http.put("/api/v1/students/s1/modalities/m1/class", () => HttpResponse.json(enrollmentOf([modalityRow()]))));
+    approving();
+    let sent: unknown;
+    server.use(
+      http.put("/api/v1/students/s1/modalities/m1/class", async ({ request: req }) => {
+        sent = await req.json();
+        return HttpResponse.json(enrollmentOf([modalityRow()]));
+      }),
+    );
     await approve(user);
-    const dialog = await flow("Trocar Turma");
+    const dialog = await flow(confirm("class"));
     await within(dialog).findByLabelText("Nova Turma Principal");
     const before = calls.length;
     await user.click(within(dialog).getByRole("button", { name: /^Sim, trocar de turma$/i }));
     expect(await screen.findByText("Turma trocada.")).toBeInTheDocument();
+    expect(sent).toMatchObject({ primaryClassId: "k2", portalRequestId: "r1" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
     expect(window.location.pathname).toBe("/operacao/pedidos");
   });
 
-  it("CA6 (#661): desistir fecha a janela e a lista continua", async () => {
+  it("CA12 (#903): erro de regra aparece na janela, que segue aberta; pedido já decidido (409) avisa e recarrega a lista", async () => {
     const user = userEvent.setup();
     setup();
-    approving({});
+    approving();
+    server.use(http.put("/api/v1/students/s1/modalities/m1/class", () => HttpResponse.json({ code: "REQUEST_NOT_OPEN" }, { status: 409 })));
     await approve(user);
-    const dialog = await flow("Trocar Turma");
+    const dialog = await flow(confirm("class"));
     await within(dialog).findByLabelText("Nova Turma Principal");
-    await user.click(within(dialog).getByRole("button", { name: /^Não$/i }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByRole("heading", { name: /^Pedidos$/i, level: 1 })).toBeInTheDocument();
+    const before = calls.length;
+    await user.click(within(dialog).getByRole("button", { name: /^Sim, trocar de turma$/i }));
+    expect(await within(dialog).findByText("Este pedido já foi decidido por outra pessoa. Nada foi trocado.")).toBeInTheDocument();
+    expect(await screen.findByText("Este pedido já foi decidido. Atualize a lista.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before));
   });
 
-  it("CA8 (#661): modalidade já encerrada mostra o erro na janela, sem travar a lista", async () => {
+  it("CA11 (#903): modalidade já encerrada mostra o erro na janela, sem travar a lista", async () => {
     const user = userEvent.setup();
     setup();
-    approving({}, enrollmentOf([modalityRow({ status: "ENDED", endedAt: "2026-10-21T12:00:00Z" })]));
+    approving(enrollmentOf([modalityRow({ status: "ENDED", endedAt: "2026-10-21T12:00:00Z" })]));
     await approve(user);
     expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /^Pedidos$/i, level: 1, hidden: true })).toBeInTheDocument();
   });
 
-  it("CA5/CA7 (#661): falha de aprovar mostra o aviso de erro, não abre janela de fluxo e a lista recarrega", async () => {
-    const user = userEvent.setup();
+  it.each([
+    ["claro", false],
+    ["escuro", true],
+  ])("CA13 (#903): a janela de confirmação da troca de turma não tem violações no axe a 360 px no tema %s", async (_n, dark) => {
+    setDevicePrefersDark(dark);
+    window.innerWidth = 360;
     setup();
-    server.use(http.post("/api/v1/portal-requests/:id/approve", () => HttpResponse.json({ code: "REQUEST_NOT_OPEN" }, { status: 409 })));
-    await rowAction(user, undefined, "Ações do pedido de Aluno Adulto Fictício", "Aprovar");
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Este pedido já foi decidido. Atualize a lista.");
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect(calls.length).toBeGreaterThan(1));
+    approving();
+    await approve(userEvent.setup());
+    const dialog = await flow(confirm("class"));
+    await within(dialog).findByLabelText("Nova Turma Principal");
+    expect(await axeViolations(dialog)).toEqual([]);
   });
 
   it("CA19: vazio, erro com nova tentativa e sem permissão", async () => {
