@@ -1,7 +1,7 @@
 # 800 — Painel da plataforma: sugestões com troca de situação
 
 Origem: issue #800 (Sprint 18), `docs/especificacao/15-inicio-atencao-e-busca.md` (RF-AJU-06), `docs/especificacao/17-painel-da-plataforma.md` (RN-PNL-10, RF-PNL-08 como vizinho), item #797 (`specs/itens/797-sugestoes-da-gestao.md`, D5) e #137 (Painel). Branch: `item/800-painel-sugestoes-situacao`.
-Tempos: especificar 5 · construir 96 (2 rodadas) · verificar 90 (regressão 70; 2 rodadas) · entregar 1
+Tempos: especificar 5 · construir 106 (3 rodadas) · verificar 98 (regressão 78; 3 rodadas) · entregar 1
 
 ## 1. Objetivo
 
@@ -99,6 +99,10 @@ Não é do item: nenhum.
 - 3 referências do painel regeradas pelo item novo do menu (exceção 2 de "Escopo das telas", moldura do painel) — arquivos: `frontend/visual/referencias/plataforma-inicio-1440-{claro,escuro}.png`, `plataforma-organizacoes-1440-escuro.png` (as de 390 não mudaram: sem menu visível) — prova: `npm run test:visual:docker -- --update-snapshots -g "plataforma-inicio|plataforma-organizacoes" --workers=2` → gerou; conferência sem `--update-snapshots` de `plataforma-` → 31 passaram e 5 falharam por timeout de carga a frio do Vite em `abrir` (`plataforma-inicio 1440` x2, `plataforma-sugestoes 1440 claro`, `plataforma-avisos 1440 escuro`, `plataforma-avisos 390 claro`); repetidas, 6 de 6 passam. Causa da rodada: produto (referência esquecida). Nenhum outro caso fora do prefixo `plataforma-` usa o menu da plataforma.
 - Referências visuais regeradas nesta correção: `plataforma-inicio-1440-{claro,escuro}`, `plataforma-organizacoes-1440-escuro`.
 
+### Correção da entrega
+- CI (job `frontend`, `test:cov`) reprovou `semWhatsapp.test.ts` (RNF-42): `mocks/suggestions.ts` citava WhatsApp numa sugestão de exemplo criada pelo item. Causa da rodada: produto. CI pegou o que o local não pegou: varredura RNF-42 em dado de MSW. Arquivos: `frontend/src/mocks/suggestions.ts` (texto "por link enviado por mensagem") — prova: `npx vitest run src/test/semWhatsapp.test.ts src/mocks` → 530 passam.
+- Referências visuais regeradas (o texto aparece na tela): `plataforma-sugestoes-{1440,390}-{claro,escuro}` — prova: `test:visual:docker -- --update-snapshots -g "plataforma-sugestoes "` → 4 gerados; sem `--update-snapshots`, `plataforma-sugestoes` → 8 passam; `novidades-sugestoes` não mudou (16 passaram antes da regeração).
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 2026-12-22, estado f2b529f3ca57c34133b49685bc38b4e4c1737ae5
@@ -142,6 +146,21 @@ Achados: nenhum.
 Instáveis: carga a frio do Vite no visual (timeout de 30 s), passou ao repetir; `TeacherNewPage.test.tsx` da rodada 1.
 Sugestões: 0
 `mvnw test` rápidos: 64 classes, 226 testes, 0 falhas. Não rodou: `npm test` inteiro (passou de 20 min na rodada 1, travou na máquina); só os testes do front ligados ao item rodaram. O CI do PR é a prova (regra 2 de Autonomia).
+
+### Rodada 3 — OK parcial — 2026-12-22, estado 4fb58a86468211693941d1db2bb872659420c32f
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA10, CA12, CA13 | PASSOU (mantido da rodada 2) | o diff desde a rodada 2 é só o texto de uma sugestão de exemplo em `frontend/src/mocks/suggestions.ts` (sem a palavra WhatsApp, RNF-42), 4 referências PNG e este arquivo; nenhum código de regra mudou |
+| CA11 | PASSOU | `test:visual:docker -- -g "plataforma-sugestoes\|novidades-sugestoes"` sem `--update-snapshots`: 20 passaram (inclui as 4 referências regeradas) |
+
+Comandos:
+- `npx vitest run src/test/semWhatsapp.test.ts src/mocks src/features/platform src/features/news --maxWorkers=2`: 607 passaram. `npm run lint` e `npm run typecheck` sem erro.
+- Visual como acima. Back-end e e2e: mantidos (código idêntico).
+Achados: nenhum.
+Instáveis: nenhum nesta rodada.
+Sugestões: 0
+Não rodou: `npm test` inteiro e `test:cov` (só do CI; o teste `semWhatsapp` que falhou lá agora passa local).
 
 ## Entrega
 

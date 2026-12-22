@@ -33,7 +33,7 @@ const initial = (owner: string): Row[] =>
     .map(([area, text, status, createdAt], i) => ({ id: uuid(i + 1), accountId: owner, area, text, status, createdAt, ...ALFA }))
     .concat(
       [
-        ["finance", "Cobrar a mensalidade por link enviado no WhatsApp.", "RECEIVED", "2026-10-29T15:00:00Z"],
+        ["finance", "Cobrar a mensalidade por link enviado por mensagem.", "RECEIVED", "2026-10-29T15:00:00Z"],
         ["operation", "Avisar o professor quando uma turma passar de 20 alunos.", "IN_REVIEW", "2026-10-20T15:00:00Z"],
         ["reports", "Comparar a frequência de duas unidades no mesmo gráfico.", "PLANNED", "2026-10-12T15:00:00Z"],
       ].map(([area, text, status, createdAt], i) => ({ id: uuid(i + 11), accountId: `outra${i}@exemplo.com`, area, text, status, createdAt, ...OTHERS[i % 2] })),
