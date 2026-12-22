@@ -10,12 +10,13 @@
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
+    "test:estrutura": "vitest run src/test src/routes.test.ts src/index.css.test.ts src/components/layout src/components/motion.test.ts src/components/scrollbar.test.ts src/components/tokens.test.ts src/components/buttonHover.test.ts src/components/design-readme.test.ts src/features/telasCanvas src/features/permissions/buildMenu.test.ts src/features/users/permissionMatrix.test.ts src/features/portal/portalPages.test.ts src/site",
     "preview": "vite preview",
     "test:cov": "vitest run --coverage",
-    "e2e": "playwright test --grep @critical",
-    "e2e:full": "playwright test",
+    "e2e": "node ../infra/scripts/fila.mjs e2e -- node node_modules/@playwright/test/cli.js test --grep @critical",
+    "e2e:full": "node ../infra/scripts/fila.mjs e2e -- node node_modules/@playwright/test/cli.js test",
     "test:visual": "playwright test -c playwright.visual.config.ts",
-    "test:visual:docker": "bash scripts/visual-docker.sh",
+    "test:visual:docker": "node ../infra/scripts/fila.mjs visual -- bash scripts/visual-docker.sh",
     "audit": "npm audit --audit-level=high"
   },
   "dependencies": {

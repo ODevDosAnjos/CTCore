@@ -9,8 +9,15 @@ had=$(docker images -q "$image")
 host=$(pwd -W 2>/dev/null || pwd)
 mkdir -p visual/referencias test-results
 
+# Pela fila (infra/scripts/fila.mjs) roda um por vez: o container tem nome fixo, e um que tenha sobrado sai antes.
+nome=()
+if [ -n "${FILA_CONTAINER:-}" ]; then
+  docker rm -f "$FILA_CONTAINER" >/dev/null 2>&1 || true
+  nome=(--name "$FILA_CONTAINER")
+fi
+
 set +e
-MSYS_NO_PATHCONV=1 docker run --rm --ipc=host \
+MSYS_NO_PATHCONV=1 docker run --rm --ipc=host ${nome[@]+"${nome[@]}"} \
   -v "$host":/repo:ro \
   -v "$host/visual/referencias":/out/referencias \
   -v "$host/test-results":/out/test-results \
