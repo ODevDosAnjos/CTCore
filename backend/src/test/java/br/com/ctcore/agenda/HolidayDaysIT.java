@@ -80,10 +80,6 @@ class HolidayDaysIT extends NoClassDayBase {
         return send(MockMvcRequestBuilders.post("/api/v1/agenda/lessons/" + lesson + "/teach-anyway"), null, who);
     }
 
-    private MockHttpServletResponse skip(UUID day, AccountPrincipal who) throws Exception {
-        return send(MockMvcRequestBuilders.post(PATH + "/" + day + "/skip-notice"), null, who);
-    }
-
     @Test
     @DisplayName("CA1: o gerador cria os feriados dos próximos 12 meses sem autor, a aula do Natal nasce Cancelada, o aviso fica agendado para 18/12 09:00 e audita; de novo não duplica")
     void creates() {
@@ -251,70 +247,6 @@ class HolidayDaysIT extends NoClassDayBase {
     }
 
     @Test
-    @DisplayName("CA6: Não avisar apaga o agendado, o feriado fica NONE e Não avisado, audita e o gerador não volta a avisar; Enviado ou recesso 409; Professor 403; 401; 404")
-    void skipNotice() throws Exception {
-        at(12, 10, 12);
-        var s = setup();
-        generate(s.t());
-        UUID day = holiday(s.t(), CHRISTMAS);
-        var admin = admin(s.t(), s.t().unitId());
-        assertThat(skip(day, who(s.t(), Role.TEACHER)).getStatus()).isEqualTo(403);
-        assertThat(skip(day, null).getStatus()).isEqualTo(401);
-        assertThat(skip(day, who(tenant(), Role.COORDINATOR)).getStatus()).isEqualTo(404);
-        assertThat(skip(day, admin(s.t(), secondUnit(s.t()).unitId())).getStatus()).isEqualTo(404);
-
-        assertThat(skip(day, admin).getStatus()).isEqualTo(204);
-        assertThat(notices(day)).isEmpty();
-        JsonNode h = body(get(PATH, who(s.t(), Role.COORDINATOR)), 200).get("holidays").get(0);
-        assertThat(h.get("id").asText()).isEqualTo(day.toString());
-        assertThat(h.get("notice").get("mode").asText()).isEqualTo("NONE");
-        assertThat(h.get("notice").get("status").asText()).isEqualTo("NOT_NOTIFIED");
-        assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'no_class_day.notice_skipped' and entity_id = ?", Integer.class, day.toString())).isEqualTo(1);
-        generate(s.t());
-        assertThat(notices(day)).isEmpty();
-
-        UUID recess = UUID.randomUUID();
-        adminJdbc().update("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason, origin) values (?, ?, ?, '2026-12-28', '2026-12-28', 'Recesso', 'UNIT')",
-                recess, s.t().orgId(), s.t().unitId());
-        assertThat(skip(recess, admin).getStatus()).isEqualTo(409);
-
-        at(12, 20, 12); // outra unidade gerada a 5 dias do Natal: o aviso sai na hora
-        var sent = setup();
-        generate(sent.t());
-        UUID sentDay = holiday(sent.t(), CHRISTMAS);
-        assertThat(adminJdbc().queryForObject("select notice_status from no_class_day where id = ?", String.class, sentDay)).isEqualTo("Enviado");
-        assertThat(skip(sentDay, who(sent.t(), Role.COORDINATOR)).getStatus()).isEqualTo(409);
-        assertThat(notices(sentDay)).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("CA7: a lista traz holidays por data com código, aulas e aviso; days só o recesso com unitsInBatch 2 e createdBy; sem suggestions")
-    void list() throws Exception {
-        at(12, 10, 12);
-        var s = setup();
-        Tenant second = secondUnit(s.t());
-        generate(s.t());
-        var coord = who(s.t(), Role.COORDINATOR);
-        Map<String, Object> recess = body("2027-01-11", "2027-01-15", "VACATION", s.t().unitId(), second.unitId());
-        body(post(recess, coord), 201);
-
-        JsonNode v = body(get(PATH + "?unitId=" + s.t().unitId(), coord), 200);
-        assertThat(v.has("suggestions")).isFalse();
-        JsonNode holidays = v.get("holidays");
-        assertThat(holidays).hasSize(10);
-        assertThat(holidays.findValuesAsText("date")).isSorted().startsWith("2026-12-25", "2027-01-01");
-        assertThat(holidays.get(0).get("code").asText()).isEqualTo("CHRISTMAS");
-        assertThat(holidays.get(0).get("affectedLessons").asInt()).isEqualTo(1);
-        assertThat(holidays.get(0).get("notice").get("status").asText()).isEqualTo("SCHEDULED");
-        assertThat(holidays.get(0).get("notice").get("sendAt").asText()).isEqualTo("2026-12-18T12:00:00Z");
-        assertThat(v.get("days")).hasSize(1);
-        JsonNode d = v.get("days").get(0);
-        assertThat(d.get("origin").asText()).isEqualTo("COORDINATOR");
-        assertThat(d.get("unitsInBatch").asInt()).isEqualTo(2);
-        assertThat(d.get("createdBy").get("id").asText()).isEqualTo(coord.accountId().toString());
-    }
-
-    @Test
     @DisplayName("CA8: PUT e DELETE no feriado dão 409; recesso sobre o feriado 201 e a aula continua do feriado; dois recessos sobrepostos 409")
     void holidayIsFixed() throws Exception {
         at(12, 10, 12);
@@ -334,32 +266,21 @@ class HolidayDaysIT extends NoClassDayBase {
     }
 
     @Test
-    @DisplayName("CA9: agendar o aviso do recesso a menos de 24 h do início, no passado ou sem sendAt dá 400 em notice; 24 h antes vale (criar e editar)")
-    void noticeWindow() throws Exception {
+    @DisplayName("Issue 909 CA6, CA7: o aviso da véspera do recesso fica para 24 h antes do início; com menos de 24 h só sai o da hora")
+    void eveNotice() throws Exception {
         at(12, 10, 12);
         var t = tenant();
         var coord = who(t, Role.COORDINATOR);
-        String late = LocalDateTime.of(2026, 12, 19, 10, 0).atZone(SP).toInstant().toString();
-        String past = LocalDateTime.of(2026, 12, 9, 10, 0).atZone(SP).toInstant().toString();
-        String ok = LocalDateTime.of(2026, 12, 19, 0, 0).atZone(SP).toInstant().toString();
-        for (Map<String, Object> notice : List.<Map<String, Object>>of(Map.of("mode", "SCHEDULED", "sendAt", late), Map.of("mode", "SCHEDULED", "sendAt", past),
-                Map.of("mode", "SCHEDULED"))) {
-            Map<String, Object> b = body("2026-12-20", "2026-12-20", "VACATION", t.unitId());
-            b.put("notice", notice);
-            var r = post(b, coord);
-            assertThat(r.getStatus()).as(notice.toString()).isEqualTo(400);
-            assertThat(field(r)).isEqualTo("notice");
-        }
-        assertThat(days(t)).isZero();
-        Map<String, Object> b = body("2026-12-20", "2026-12-20", "VACATION", t.unitId());
-        b.put("notice", Map.of("mode", "SCHEDULED", "sendAt", ok));
-        JsonNode created = body(post(b, coord), 201).get(0);
-        assertThat(created.get("notice").get("status").asText()).isEqualTo("SCHEDULED");
-        UUID id = UUID.fromString(created.get("id").asText());
-        b.put("notice", Map.of("mode", "SCHEDULED", "sendAt", late));
-        var edit = put(id, b, coord);
-        assertThat(edit.getStatus()).isEqualTo(400);
-        assertThat(field(edit)).isEqualTo("notice");
+        UUID early = UUID.fromString(body(post(body("2026-12-20", "2026-12-20", "VACATION", t.unitId()), coord), 201).get(0).get("id").asText());
+        assertThat(adminJdbc().queryForObject("select count(*) from announcement where no_class_day_id = ? and no_class_day_phase = 'MAIN' and sent_at is not null", Integer.class, early)).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select scheduled_for from announcement where no_class_day_id = ? and no_class_day_phase = 'EVE'", java.time.OffsetDateTime.class, early).toInstant())
+                .isEqualTo(LocalDateTime.of(2026, 12, 19, 0, 0).atZone(SP).toInstant());
+
+        at(12, 19, 10);
+        var other = tenant();
+        UUID late = UUID.fromString(body(post(body("2026-12-20", "2026-12-20", "VACATION", other.unitId()), who(other, Role.COORDINATOR)), 201).get(0).get("id").asText());
+        assertThat(adminJdbc().queryForObject("select count(*) from announcement where no_class_day_id = ?", Integer.class, late)).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select count(*) from announcement where no_class_day_id = ? and no_class_day_phase = 'EVE'", Integer.class, late)).isZero();
     }
 
     @Test

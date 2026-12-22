@@ -765,11 +765,11 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(async () => {
         const call = (method: string, url: string, body?: unknown) => fetch(`/api/v1${url}`, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
         await call("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const lista = (await (await call("GET", "/no-class-days")).json()) as { units: { id: string }[]; unit: { id: string } };
+        const lista = (await (await call("GET", "/units/reachable")).json()) as { units: { id: string }[] };
         const unitIds = lista.units.map((u) => u.id);
         const lancar = async (body: object) => { const r = await call("POST", "/no-class-days", body); if (!r.ok) throw new Error(`recesso do caso: ${r.status} ${await r.text()}`); };
-        await lancar({ unitIds, startsOn: "2026-12-24", endsOn: "2027-01-03", reason: "YEAR_END_BREAK", classIds: [], notice: { mode: "SCHEDULED", sendAt: "2026-12-01T12:00:00Z" } });
-        await lancar({ unitIds: [lista.unit.id], startsOn: "2026-10-31", endsOn: "2026-10-31", reason: "OTHER", reasonText: "Graduação na Barra (evento)", classIds: [], notice: { mode: "NONE" } });
+        await lancar({ unitIds, startsOn: "2026-12-24", endsOn: "2027-01-03", reason: "YEAR_END_BREAK", classIds: [] });
+        await lancar({ unitIds: [unitIds[0]], startsOn: "2026-10-31", endsOn: "2026-10-31", reason: "OTHER", reasonText: "Graduação na Barra (evento)", classIds: [] });
       });
     }
     if (pedidosAprovar) {
@@ -799,7 +799,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(async (email) => {
         const call = (url: string, body: unknown) => fetch(`/api/v1${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         await call("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const r = await call("/no-class-days", { unitIds: ["00000000-0000-0000-0000-000000000021"], startsOn: "2026-10-29", endsOn: "2026-10-29", reason: "OTHER", reasonText: "Feriado sintético", classIds: [], notice: { mode: "NONE" } });
+        const r = await call("/no-class-days", { unitIds: ["00000000-0000-0000-0000-000000000021"], startsOn: "2026-10-29", endsOn: "2026-10-29", reason: "OTHER", reasonText: "Feriado sintético", classIds: [] });
         if (!r.ok) throw new Error(`feriado do caso: ${r.status} ${await r.text()}`);
         await call("/auth/login", { email, password: "segredo123" });
       }, perfil);

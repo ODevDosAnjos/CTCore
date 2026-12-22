@@ -100,7 +100,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
     defaults:
@@ -120,8 +120,8 @@ jobs:
           lock=$(node -p "require('@playwright/test/package.json').version")
           img=$(sed -nE 's/^ *image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-.*/\1/p' "$GITHUB_WORKSPACE/.github/workflows/ci.yml" | head -n1)
           [ "$lock" = "$img" ] || { echo "::error::@playwright/test $lock no package-lock.json difere da imagem $img em ci.yml"; exit 1; }
-      # @critical em todo PR que muda frontend/; suíte completa no PR para main
-      - run: npm run ${{ github.base_ref == 'main' && 'e2e:full' || 'e2e' }}
+      # suíte completa em todo PR que muda frontend/: só com @critical, a falha aparecia na dev, depois do merge (#1022)
+      - run: npm run e2e:full
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -191,6 +191,8 @@ jobs:
         run: bash infra/scripts/numeracao.test.sh
       - name: Numeração de migrações e seeds sem repetição
         run: bash infra/scripts/numeracao.sh
+      - name: Prova da fila dos testes pesados
+        run: node --test infra/scripts/fila.test.mjs
       - name: Prova da seleção por pasta
         run: bash infra/scripts/changed-areas.test.sh
       - name: Dependências com falha conhecida (OSV-Scanner, severidade alta, crítica ou sem nota)

@@ -1,4 +1,5 @@
 import { useApiQuery } from "@/lib/useApiQuery";
+import type { AgendaEvent } from "./useAgendaEvents";
 
 interface Choice {
   id: string;
@@ -26,7 +27,10 @@ export interface AgendaLesson {
   trialClasses: number;
 }
 
+// `origin` HOLIDAY é o feriado automático (sem painel); COORDINATOR e UNIT são o Recesso, que abre o painel (issue 909).
 export interface NoClassDay {
+  id: string;
+  origin: "HOLIDAY" | "COORDINATOR" | "UNIT";
   startsOn: string;
   endsOn: string;
   reason: string;
@@ -40,6 +44,7 @@ export interface AgendaData {
   modalities: Choice[];
   lessons: AgendaLesson[];
   noClassDays: NoClassDay[];
+  events: AgendaEvent[];
 }
 
 export interface AgendaQuery {

@@ -65,7 +65,7 @@ describe("menu da gestão por perfil (R5, R7, R10)", () => {
     const got = menu("COORDINATOR");
     expect(got.map(([g]) => g).slice(0, 4)).toEqual(["home", "people", "operation", "finance"]);
     expect(got).toContainEqual(["people", ["students", "teachers", "administrators"]]);
-    expect(got).toContainEqual(["operation", ["agenda", "classes", "requests", "announcements", "noClassDays", "graduation"]]);
+    expect(got).toContainEqual(["operation", ["agenda", "classes", "requests", "announcements", "graduation"]]);
     expect(got).toContainEqual(["finance", ["collections", "overdue", "dailyReceipts", "plans", "benefits"]]);
     expect(got.map(([g]) => g)).not.toContain("communication");
   });

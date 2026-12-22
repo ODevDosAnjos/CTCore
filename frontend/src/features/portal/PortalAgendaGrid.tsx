@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { brShort, weekDays, weekday } from "@/features/agenda/agendaDates";
-import { PortalLessonItem } from "./PortalLessonItem";
+import { PortalEventItem, PortalLessonItem } from "./PortalLessonItem";
 import type { PortalScheduleData } from "./usePortalSchedule";
 
 // RF-POR-04: 7 colunas iguais (segunda a domingo), as aulas do dia por horário de início; o dia sem aula é uma faixa listrada com o motivo.
@@ -10,6 +10,7 @@ export function PortalAgendaGrid({ data }: { data: PortalScheduleData }) {
     <div className="grid grid-cols-7 gap-3 rounded-xl border bg-card p-4">
       {weekDays(data.weekStart).map((d) => {
         const lessons = data.lessons.filter((l) => l.date === d).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+        const events = (data.events ?? []).filter((e) => e.date === d).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
         const off = data.noClassDays.filter((n) => n.date === d);
         const name = `${t(`agenda.weekdays.${weekday(d)}`)} ${brShort(d)}`;
         return (
@@ -27,7 +28,10 @@ export function PortalAgendaGrid({ data }: { data: PortalScheduleData }) {
             {lessons.map((l) => (
               <PortalLessonItem key={l.id} lesson={l} variant="grid" />
             ))}
-            {lessons.length === 0 && off.length === 0 && <span className="text-muted-foreground">—</span>}
+            {events.map((e) => (
+              <PortalEventItem key={e.id} event={e} variant="grid" />
+            ))}
+            {lessons.length === 0 && events.length === 0 && off.length === 0 && <span className="text-muted-foreground">—</span>}
           </section>
         );
       })}
