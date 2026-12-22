@@ -116,6 +116,7 @@ function Content() {
         period
         quick={(p) => chargeQuick(t, p)}
         summary={summary}
+        keepSummary
         primaryAction={canCreate ? create : undefined}
       />
       <Outlet context={{ reload } satisfies ChargesOutlet} />

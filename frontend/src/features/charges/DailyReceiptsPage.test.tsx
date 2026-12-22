@@ -46,7 +46,7 @@ const data = (over: Partial<DailyReceipts> = {}): DailyReceipts => ({
 
 let calls: URLSearchParams[];
 
-function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?: boolean } = {}) {
+function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?: boolean; query?: string } = {}) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-20T15:00:00Z"));
   queryClient.clear(); // cada abertura nova começa sem dado guardado
@@ -66,7 +66,7 @@ function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?:
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/cobrancas/recebimentos"]}>
+      <MemoryRouter initialEntries={[`/cobrancas/recebimentos${opts.query ?? ""}`]}>
         <SessionProvider>
           <App />
         </SessionProvider>
@@ -123,6 +123,15 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     fireEvent.change(screen.getByLabelText("Fim"), { target: { value: to } });
     expect(await screen.findByText("Escolha um período entre 15/10/2026 e hoje, de até 366 dias.")).toBeInTheDocument();
     expect(calls.slice(before).some((c) => c.get("from") === from && c.get("to") === to)).toBe(false);
+  });
+
+  it.each(["?from=abc", "?from=2026-02-30&to=x"])("#912 RNF-27: data inválida no endereço (%s) vale o padrão Hoje", async (query) => {
+    setup({ query });
+    await ready();
+    await screen.findAllByText("Total");
+    expect(await screen.findByText("Terça, 20 de outubro de 2026")).toBeInTheDocument();
+    expect(calls[0].has("from")).toBe(false);
+    expect(calls[0].has("to")).toBe(false);
   });
 
   it("#912 CA8: um cartão por meio e o total com a barra; clicar em Pix deixa os blocos só com Pix e marca o cartão; de novo, volta tudo", async () => {

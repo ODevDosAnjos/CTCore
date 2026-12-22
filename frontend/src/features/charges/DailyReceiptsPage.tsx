@@ -117,6 +117,9 @@ const MAX_DAYS = 366;
 const TONES = ["info", "ok", "warn", "muted"] as const;
 const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
 
+// RNF-27: o que no endereço não é uma data de verdade (AAAA-MM-DD) vale como ausente.
+const dayOrNone = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s) ? s : "");
+
 // R8: período fora do que o servidor aceita não vira pedido; a tela mostra o aviso.
 const outside = (from: string, to: string, b?: Bounds) => !!b && (from > b.today || to > b.today || from < b.since || daysBetween(from, to) >= MAX_DAYS);
 
@@ -151,11 +154,12 @@ function Content() {
   const unitId = all ? picked || null : scope.selected;
   // R8: sem datas no endereço vale Hoje; o servidor responde com o hoje da unidade e os limites do calendário.
   const today = bounds?.today ?? todayInUnit();
-  const from = get("from") || get("to") || today;
-  const to = get("to") || from;
+  const asked = { from: dayOrNone(get("from")), to: dayOrNone(get("to")) };
+  const from = asked.from || asked.to || today;
+  const to = asked.to || from;
   const meio = get("meio");
   const refused = to < from || outside(from, to, bounds);
-  const { status, data, reload } = useDailyReceipts(unitId, get("from"), get("to"), !refused);
+  const { status, data, reload } = useDailyReceipts(unitId, asked.from, asked.to, !refused);
   // Os limites ficam os da última resposta, para o filtro não perder o calendário enquanto o próximo período carrega.
   if (data && (data.since !== bounds?.since || data.today !== bounds?.today)) setBounds({ since: data.since, today: data.today });
 

@@ -301,4 +301,15 @@ describe("OverduePage (RF-COB-06)", () => {
     await user.click(screen.getByRole("button", { name: /Mais de 30 dias/ }));
     await waitFor(() => expect(calls.at(-1)!.has("faixa")).toBe(false));
   });
+
+  it("#912 R6: atalho sem resultado mantém os cartões com o marcado, e clicar de novo tira só a faixa", async () => {
+    const user = userEvent.setup();
+    const none = { count: 0, amountCents: 0 };
+    setup((p) => HttpResponse.json(p.has("faixa") ? { items: [], page: 1, size: 25, total: 0, totalCents: 0, totals: { ...none, students: 0, upTo30: none, over30: none } } : { items: two, page: 1, size: 25, total: 2, totalCents: 21000, totals: TOTALS }), "/cobrancas/atrasados?faixa=OVER_30");
+    await screen.findByText("Limpar Filtros");
+    const over = within(screen.getByRole("group", { name: "Totais da lista" })).getByRole("button", { name: /Mais de 30 dias/ });
+    expect(over).toHaveAttribute("aria-pressed", "true");
+    await user.click(over);
+    await waitFor(() => expect(calls.at(-1)!.has("faixa")).toBe(false));
+  });
 });

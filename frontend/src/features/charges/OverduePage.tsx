@@ -143,6 +143,7 @@ function Content() {
         search={false}
         filterKeys={["faixa"]}
         summary={summary}
+        keepSummary
         selectable
         selected={[...selected.keys()]}
         onSelectionChange={select}
