@@ -24,8 +24,9 @@ export const appointMyself = (unitIds: string[]) => api<StaffUser>("/users/coord
 export const fetchSeatPrice = () => api<{ adminSeatCents: number }>("/organization/admin-seat-price").then((r) => r.adminSeatCents);
 
 // Lista de Pessoas › Administradores com o valor da vaga (D7: falha em qualquer um é erro de tela). O servidor decide quem acessa (403).
-export function useUsers() {
-  const users = useApiQuery<StaffUser[]>("/users");
+// `all`: a ficha também enxerga os desativados (ENDED), que a lista não mostra.
+export function useUsers(all = false) {
+  const users = useApiQuery<StaffUser[]>(all ? "/users?status=PENDING,ACTIVE,ENDED" : "/users");
   const price = useApiQuery<{ adminSeatCents: number }>("/organization/admin-seat-price");
   const parts = [users.status, price.status];
   const status = parts.includes("forbidden") ? "forbidden" : parts.some((s) => s === "error" || s === "notFound") ? "error" : parts.every((s) => s === "ready") ? "ready" : "loading";
