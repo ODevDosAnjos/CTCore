@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
@@ -359,44 +360,54 @@ public class PortalRequests {
         return transactions.execute(() -> visible(who, id));
     }
 
-    /** Aprovar (troca de turma, nova modalidade e troca de plano): só marca o pedido; a matrícula muda quando a gestão conclui o fluxo (D4). */
-    public Request approve(AccountPrincipal who, UUID id, String response, String ip) {
-        return decide(who, id, "APPROVED", optional(response), null, ip);
-    }
-
-    /** Recusar exige o motivo da lista (RNF-47, D4); no encerramento a modalidade volta a Ativa. */
+    /** Recusar exige o motivo da lista (RNF-47, D4); no encerramento a modalidade volta a Ativa. Aprovar não tem rota: o pedido é aprovado ao aplicar a mudança ({@link #approveApplied}). */
     public Request refuse(AccountPrincipal who, UUID id, String reason, String reasonText, String ip) {
-        return decide(who, id, "REFUSED", null, Reasons.validate(Context.REFUSE_REQUEST, reason, reasonText), ip);
+        return decide(who, id, "REFUSED", Reasons.validate(Context.REFUSE_REQUEST, reason, reasonText), ip);
     }
 
-    private static String optional(String response) {
-        String text = response == null ? "" : response.strip();
-        if (text.length() > 500) throw new ApiValidationException("response", "no máximo 500 caracteres");
-        return text.isEmpty() ? null : text;
-    }
-
-    private Request decide(AccountPrincipal who, UUID id, String status, String message, Clean why, String ip) {
+    private Request decide(AccountPrincipal who, UUID id, String status, Clean why, String ip) {
         students.requireAccess(who);
         Saved saved = transactions.execute(() -> {
-            Request found = visible(who, id);
+            visible(who, id);
             jdbc.sql("select 1 from portal_request where organization_id = :org and id = :id for update").param("org", who.organizationId()).param("id", id)
                     .query(Integer.class).single();
             if (!"OPEN".equals(jdbc.sql("select status from portal_request where organization_id = :org and id = :id").param("org", who.organizationId()).param("id", id)
                     .query(String.class).single())) {
                 throw new ApiStatusException(ErrorCode.REQUEST_NOT_OPEN);
             }
-            if ("APPROVED".equals(status) && "CLOSURE".equals(found.kind())) {
-                throw new ApiValidationException("kind", "o pedido de encerramento não tem aprovação; encerre a modalidade ou recuse");
-            }
             jdbc.sql("update portal_request set status = :status, response = :response, response_code = :code, decided_at = :now, decided_by_account_id = :acc where organization_id = :org and id = :id")
-                    .param("status", status).param("response", why == null ? message : why.text()).param("code", why == null ? null : why.code()).param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+                    .param("status", status).param("response", why.text()).param("code", why.code()).param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
                     .param("acc", who.accountId()).param("org", who.organizationId()).param("id", id).update();
             Request after = one(who.organizationId(), id);
-            record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "APPROVED".equals(status) ? "portal_request.approved" : "portal_request.refused", after, why, ip);
+            record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "portal_request.refused", after, why, ip);
             return new Saved(after, requesterEmail(who.organizationId(), id));
         });
         mail(who.organizationId(), saved);
         return saved.request();
+    }
+
+    /**
+     * RN-MAT-16: dentro da transação da troca ou da matrícula, confere o pedido aberto, grava {@code APPROVED}, audita e devolve o que o e-mail precisa (enviar depois do
+     * commit). Pedido de outra organização ou fora do alcance: 404; já decidido: 409; aluno, tipo, modalidade ou unidade que não batem: 422 em {@code portalRequestId}.
+     *
+     * @param rowId modalidade trocada (troca de turma e de plano), ou {@code null} na matrícula
+     * @param concluded pares unidade e modalidade matriculados (nova modalidade), ou {@code null}
+     */
+    Saved approveApplied(AccountPrincipal who, UUID id, UUID studentId, String kind, UUID rowId, List<UUID[]> concluded, String ip) {
+        visible(who, id);
+        UUID org = who.organizationId();
+        jdbc.sql("select 1 from portal_request where organization_id = :org and id = :id for update").param("org", org).param("id", id).query(Integer.class).single();
+        Request r = one(org, id);
+        if (!"OPEN".equals(r.status())) throw new ApiStatusException(ErrorCode.REQUEST_NOT_OPEN);
+        boolean same = studentId.equals(r.studentId()) && kind.equals(r.kind());
+        if (same && rowId != null) same = rowId.equals(r.modalityRowId());
+        if (same && concluded != null) same = concluded.stream().anyMatch(c -> c[0].equals(r.targetUnitId()) && c[1].equals(r.targetModalityId()));
+        if (!same) throw new ApiStatusException(ErrorCode.UNPROCESSABLE, List.of(new ApiError.Field("portalRequestId", "pedido de outro aluno, tipo ou modalidade")));
+        jdbc.sql("update portal_request set status = 'APPROVED', decided_at = :now, decided_by_account_id = :acc where organization_id = :org and id = :id")
+                .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).param("acc", who.accountId()).param("org", org).param("id", id).update();
+        Request after = one(org, id);
+        record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "portal_request.approved", after, ip);
+        return new Saved(after, requesterEmail(org, id));
     }
 
     // ---- compartilhado com a tarefa agendada ----

@@ -4124,6 +4124,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada muda.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -4149,6 +4150,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada muda.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -5336,28 +5338,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-  /portal-requests/{id}/approve:
-    post:
-      summary: Aprova o pedido (RN-MAT-16, D4). Coordenador e Administrador.
-      description: |
-        Marca o pedido como `APPROVED` com mensagem opcional ao aluno (e-mail à conta que pediu); a matrícula só muda quando a gestão conclui o fluxo correspondente.
-        Pedido de encerramento não tem aprovação: 400 (a gestão encerra pelo fluxo da matrícula ou recusa). Pedido já decidido ou expirado: 409 `REQUEST_NOT_OPEN`.
-        Grava `portal_request.approved` sem o texto livre.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: false
-        content: { application/json: { schema: { $ref: '#/components/schemas/PortalRequestDecision' } } }
-      responses:
-        '200':
-          description: Pedido aprovado.
-          content: { application/json: { schema: { $ref: '#/components/schemas/PortalRequest' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
   /portal-requests/{id}/refuse:
     post:
       summary: Recusa o pedido com o motivo da lista (RF-MAT-04). Coordenador e Administrador.
@@ -5584,6 +5564,43 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /platform/suggestions:
+    get:
+      summary: Lista as sugestões de todas as organizações (RF-PNL-13). Dono e Suporte.
+      description: |
+        Da mais nova para a mais antiga, com a organização e sem a pessoa que sugeriu (RN-PNL-01). Filtros opcionais `status` e `area`; valor fora da lista, 400 com o campo.
+        `total` é o do filtro. Gestão, conta sem vínculo e equipe desativada: 403.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/SuggestionStatus' } }
+        - { name: area, in: query, required: false, schema: { $ref: '#/components/schemas/SuggestionArea' } }
+      responses:
+        '200':
+          description: Página de sugestões.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PlatformSuggestionList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/suggestions/{id}/status:
+    put:
+      summary: Troca a situação de uma sugestão (RF-PNL-13). Dono e Suporte.
+      description: |
+        Qualquer situação pode ir para qualquer outra. `status` fora das cinco ou ausente, 400 no campo; id inexistente, 404. Grava `updated_at` e `suggestion.status_changed`
+        (situação anterior e nova, sem o texto) com o ator da equipe; a mesma situação responde 204 sem gravar nem auditar.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [status], properties: { status: { $ref: '#/components/schemas/SuggestionStatus' } } } } }
+      responses:
+        '204': { description: Situação trocada. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /payables/summary:
     get:
       summary: Resumo do mês das contas a pagar (RF-CPG-03). Coordenador e Administrador.
@@ -9334,6 +9351,7 @@ components:
         otherClassIds: { type: array, items: { type: string, format: uuid }, description: Substitui os outros horários; vazio ou ausente remove todos. }
         reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+        portalRequestId: { type: string, format: uuid, nullable: true, description: "Pedido aberto de troca de turma desta modalidade (RN-MAT-16): na mesma transação da troca ele vira `APPROVED`. Inexistente, de outra organização ou fora do alcance, 404; já decidido ou expirado, 409 `REQUEST_NOT_OPEN`; de outro aluno, tipo ou modalidade, 422 em `portalRequestId`." }
     EnrollmentPlanChange:
       type: object
       required: [planId]
@@ -9341,6 +9359,7 @@ components:
         planId: { type: string, format: uuid }
         reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+        portalRequestId: { type: string, format: uuid, nullable: true, description: "Pedido aberto de troca de plano desta modalidade (RN-MAT-16): na mesma transação da troca ele vira `APPROVED`. Mesmos erros de `EnrollmentClassChange.portalRequestId`." }
     EnrollmentTransfer:
       type: object
       required: [unitId, primaryClassId, planId]
@@ -9460,6 +9479,7 @@ components:
       properties:
         modalities: { type: array, minItems: 1, items: { $ref: '#/components/schemas/EnrollmentConclusionModality' } }
         units: { type: array, items: { $ref: '#/components/schemas/EnrollmentConclusionUnit' } }
+        portalRequestId: { type: string, format: uuid, nullable: true, description: "Pedido aberto de nova modalidade do aluno (RN-MAT-16): na mesma transação da matrícula ele vira `APPROVED`; a unidade e a modalidade pedidas devem estar entre as matriculadas (422 em `portalRequestId`). Inexistente, de outra organização ou fora do alcance, 404; já decidido ou expirado, 409 `REQUEST_NOT_OPEN`." }
     EnrollmentPreviewModality:
       type: object
       required: [unitId, modalityId, planId, planName, planCents, discountCents, monthlyCents]
@@ -10679,6 +10699,23 @@ components:
         - type: object
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/Suggestion' } }
+    PlatformSuggestion:
+      type: object
+      required: [id, organizationId, organizationName, area, text, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        organizationName: { type: string }
+        area: { $ref: '#/components/schemas/SuggestionArea' }
+        text: { type: string }
+        status: { $ref: '#/components/schemas/SuggestionStatus' }
+        createdAt: { type: string, format: date-time }
+    PlatformSuggestionList:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PlatformSuggestion' } }
     PayableSummaryCategory:
       type: object
       required: [category, totalCents, count]
@@ -10793,10 +10830,6 @@ components:
       properties:
         reason: { type: string, enum: [NOT_ELIGIBLE, HAS_OVERDUE, NO_VACANCY, SCHEDULE_CONFLICT, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
-    PortalRequestDecision:
-      type: object
-      properties:
-        message: { type: string, maxLength: 500, description: "Mensagem opcional ao aluno ao aprovar." }
   responses:
     BadRequest:
       description: Dados inválidos (VALIDATION_ERROR) ou requisição ilegível (MALFORMED_REQUEST).

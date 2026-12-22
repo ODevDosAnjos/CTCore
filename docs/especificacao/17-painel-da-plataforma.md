@@ -54,9 +54,11 @@ Duas etapas obrigatória para os dois.
 - **RF-PNL-10.** Chamados: lista com organização, assunto, situação, prazo; responder (por e-mail e dentro do sistema).
 - **RF-PNL-11.** Equipe da plataforma: convidar e desativar (Dono).
 - **RF-PNL-12.** Cupons (Dono): criar, editar e desativar cupom com código (letras e números, único, sem diferença entre maiúsculas e minúsculas), tipo (percentual ou valor fixo em reais), valor, número de ciclos ou sem prazo, validade (data de fim) e limite de usos (opcional). A lista mostra os usos e as organizações que usaram. Um cupom vale uma vez por organização e só no cadastro (`18`). Criar, editar e desativar vai para a auditoria.
+- **RF-PNL-13.** Sugestões (Dono e Suporte): lista de todas as sugestões enviadas pelas gestões (RF-AJU-06), da mais nova para a mais antiga, com a organização, a área, o texto e a data, filtro por situação e por área e paginação. A situação (Recebida, Em análise, Planejada, Feita, Não vai entrar) é trocada na própria linha, de qualquer uma para qualquer outra; a pessoa que sugeriu vê a nova situação na aba Sugestões de Novidades. O painel mostra a organização e nunca a pessoa que sugeriu (RN-PNL-01). Trocar a situação vai para a auditoria da plataforma (`suggestion.status_changed`, com a situação anterior e a nova, sem o texto); trocar para a mesma situação não grava nada. (Issue 800.)
 
 ## Pronto quando
 
 - O Suporte não altera nada numa organização sem liberação ativa, também pela API.
 - Todo acesso de suporte aparece na auditoria da organização.
 - Nenhuma lista do painel mostra nome de aluno.
+- A equipe muda a situação de uma sugestão pelo painel, sem script, e a gestão vê a mudança (RF-PNL-13).

@@ -87,6 +87,8 @@ export const casos: Caso[] = [
   { nome: "plataforma-organizacoes", rota: "/plataforma/organizacoes", perfil: "plataforma@exemplo.com" }, // issue 136 (RF-PNL-02): lista de organizações da plataforma
   { nome: "plataforma-organizacao", rota: "/plataforma/organizacoes/00000000-0000-0000-0000-0000000e0001", perfil: "plataforma@exemplo.com", fullPage: true }, // issue 137 (RF-PNL-03): ficha da organização (Team Rocha: CNPJ, cupom, convite pendente, faturas)
   { nome: "plataforma-organizacao-acoes", rota: "/plataforma/organizacoes/00000000-0000-0000-0000-0000000e0001", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Suspender" }] }, // issue 138 (RF-PNL-04): janela de suspensão aberta na ficha
+  { nome: "plataforma-sugestoes", rota: "/plataforma/sugestoes", perfil: "plataforma@exemplo.com" }, // issue 800 (RF-PNL-13): sugestões das gestões com a situação em seletor
+  { nome: "plataforma-sugestoes-vazio", rota: "/plataforma/sugestoes?situacao=WONT_DO&area=finance", perfil: "plataforma@exemplo.com" }, // issue 800: filtro sem resultado
   { nome: "plataforma-avisos", rota: "/plataforma/avisos", perfil: "plataforma@exemplo.com" }, // issue 142 (RF-PNL-08): avisos da plataforma
   { nome: "plataforma-avisos-notas", rota: "/plataforma/avisos?aba=notas", perfil: "plataforma@exemplo.com" }, // issue 142: notas de versão
   { nome: "plataforma-avisos-novo", rota: "/plataforma/avisos", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Novo aviso" }] }, // issue 142: janela Novo aviso

@@ -33,6 +33,7 @@ export interface ConclusionUnit {
 export interface ConclusionRequest {
   modalities: ConclusionModality[];
   units: ConclusionUnit[];
+  portalRequestId?: string;
 }
 export interface PreviewModality {
   unitId: string;

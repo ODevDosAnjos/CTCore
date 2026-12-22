@@ -30,7 +30,7 @@ const BILLING_FIELDS = new Set(["feeExemptReason", "feeExemptReasonText", "units
 const emptyUnit = (): UnitDraft => ({ feeExempt: false, feeExemptReason: EMPTY_REASON });
 
 // RNF-52: o assistente embutido numa janela (Pedidos > Aprovar nova modalidade): aluno, unidade e modalidade vêm das props, não do endereço, e sair devolve o controle a quem abriu.
-export type EmbeddedWizard = { studentId: string; unitId: string; modalityId: string; onExit: (result?: EnrollmentConcluded) => void };
+export type EmbeddedWizard = { studentId: string; unitId: string; modalityId: string; onExit: (result?: EnrollmentConcluded) => void; requestId?: string; onStale?: () => void };
 
 function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard }) {
   const { t } = useTranslation();
@@ -141,10 +141,11 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
     setErrors({});
     saving.stop();
     try {
-      setResult(await concludeEnrollment(student.id, request));
+      setResult(await concludeEnrollment(student.id, embedded?.requestId ? { ...request, portalRequestId: embedded.requestId } : request));
       setStep(3);
     } catch (e) {
-      if (e instanceof ApiError && [400, 409, 422].includes(e.status)) fail(e);
+      if (e instanceof ApiError && e.code === "REQUEST_NOT_OPEN" && embedded?.onStale) embedded.onStale(); // RN-MAT-16: o pedido foi decidido por outra pessoa
+      else if (e instanceof ApiError && [400, 409, 422].includes(e.status)) fail(e);
       else setNetwork(true);
     } finally {
       setBusy(false);
