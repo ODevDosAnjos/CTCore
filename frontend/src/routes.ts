@@ -74,6 +74,8 @@ export const routes: AppRoute[] = [
   { id: "platformOrganization", path: "/plataforma/organizacoes/:id", area: "platform", menu: "platformOrganizations", trail: "platform.organization.trail" },
   // RF-PNL-08: avisos e notas de versão; só o Dono (o servidor é a barreira).
   { id: "platformNotices", path: "/plataforma/avisos", area: "platform" },
+  // RF-PNL-13: sugestões das gestões; Dono e Suporte (o servidor é a barreira).
+  { id: "platformSuggestions", path: "/plataforma/sugestoes", area: "platform" },
 
   m("students", "/alunos", "STUDENT_MANAGE", "people", "Users"),
   // RNF-59 (issue 788): a ficha é tela irmã da lista, com trilha; o nome do aluno entra pela tela (useScreenTrail).
@@ -168,7 +170,8 @@ export const routes: AppRoute[] = [
   { id: "portalAgenda", path: "/portal/agenda", area: "portal" },
   { id: "portalAnnouncements", path: "/portal/avisos", area: "portal" },
   { id: "portalFinance", path: "/portal/financeiro", area: "portal" },
-  { id: "portalInfo", path: "/portal/minhas-informacoes", area: "portal" },
+  // Endereço antigo da aba Minhas informações, hoje Meus dados em Minha conta (RF-POR-07); mantém `?aluno=`.
+  { id: "portalInfo", path: "/portal/minhas-informacoes", area: "portal", redirect: "/conta?aba=meus-dados" },
 ];
 
 export const routeById = (id: string): AppRoute => {
@@ -212,7 +215,7 @@ export interface PortalTabDef {
   id: string;
   routeId: string;
   /** Ícone (lucide) usado no celular. */
-  icon: "House" | "CalendarDays" | "Wallet" | "Bell" | "User" | "Megaphone";
+  icon: "House" | "CalendarDays" | "Wallet" | "Bell" | "Megaphone";
   roles: string[];
   /** Some no portal reduzido (RN-POR-08). */
   full?: true;
@@ -227,7 +230,6 @@ export const portalTabs: PortalTabDef[] = [
   { id: "notices", routeId: "portalAnnouncements", icon: "Bell", roles: PORTAL, full: true },
   { id: "notices", routeId: "teacherNotices", icon: "Bell", roles: ["TEACHER"] },
   { id: "send", routeId: "newAnnouncement", icon: "Megaphone", roles: ["TEACHER"] },
-  { id: "info", routeId: "portalInfo", icon: "User", roles: PORTAL },
 ];
 
 /** O mesmo critério do menu (D1): perfil da área e permissão do servidor diferente de NONE. */

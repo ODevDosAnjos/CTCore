@@ -1,18 +1,17 @@
 import { useState } from "react";
-import { FileText, KeyRound, Mail } from "lucide-react";
+import { FileText, Mail } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
-import { PortalGraduation } from "./PortalGraduation";
-import { PortalHeading } from "./PortalHeading";
-import { DisclosureRow, LinkRow, MenuList } from "./PortalMenuRows";
-import { PortalPersonalData, PortalPhoto } from "./PortalPersonalData";
-import { PortalAccountCard, PortalPreferences, PortalRequestsSummary, PortalTermsAccepted } from "./PortalSettings";
-import { PortalTrainings, PortalUnitContacts } from "./PortalTrainings";
-import { usePortalInfo, type PortalInfoData } from "./usePortalInfo";
+import { PortalGraduation } from "@/features/portal/PortalGraduation";
+import { DisclosureRow, MenuList } from "@/features/portal/PortalMenuRows";
+import { PortalPersonalData, PortalPhoto } from "@/features/portal/PortalPersonalData";
+import { PortalPreferences, PortalRequestsSummary, PortalTermsAccepted } from "@/features/portal/PortalSettings";
+import { PortalTrainings, PortalUnitContacts } from "@/features/portal/PortalTrainings";
+import { usePortalInfo, type PortalInfoData } from "@/features/portal/usePortalInfo";
 
 function Sections({ info, reload, narrow }: { info: PortalInfoData; reload: () => void; narrow: boolean }) {
   const { t } = useTranslation();
@@ -32,7 +31,6 @@ function Sections({ info, reload, narrow }: { info: PortalInfoData; reload: () =
           <DisclosureRow icon={Mail} label={t("portalInfo.menu.preferences")}>
             <PortalPreferences initial={info.emailAnnouncements} />
           </DisclosureRow>
-          <LinkRow icon={KeyRound} to="/conta" label={t("portalInfo.account.mine")} />
         </MenuList>
         {info.trainings.length > 0 && <PortalGraduation items={info.graduation} />}
         <PortalRequestsSummary studentId={id} />
@@ -45,10 +43,9 @@ function Sections({ info, reload, narrow }: { info: PortalInfoData; reload: () =
           {personal}
           <PortalUnitContacts units={info.unitContacts} />
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2">
           <PortalPreferences initial={info.emailAnnouncements} />
           {terms}
-          <PortalAccountCard reduced />
         </div>
         <p className="text-sm text-muted-foreground">{t("portalInfo.reducedNote")}</p>
       </div>
@@ -65,32 +62,37 @@ function Sections({ info, reload, narrow }: { info: PortalInfoData; reload: () =
         </div>
       </div>
       <PortalTrainings items={info.trainings} plans={info.plans} />
-      <div className="grid items-start gap-4 md:grid-cols-2">
-        <PortalPreferences initial={info.emailAnnouncements} />
-        <PortalAccountCard />
-      </div>
+      <PortalPreferences initial={info.emailAnnouncements} />
       {info.trainings.length > 0 && <PortalGraduation items={info.graduation} />}
       <PortalRequestsSummary studentId={id} />
     </div>
   );
 }
 
-// RF-POR-07: aba Minhas informações do aluno escolhido em `?aluno=` (padrão o primeiro cartão). Fora de RequireFullPortal: o portal reduzido também a vê (RN-INA-08).
-export function PortalInfoPage() {
+// RF-POR-07: aba Meus dados de Minha conta, do aluno escolhido em `?aluno=` (padrão o primeiro cartão). O portal reduzido também a vê (RN-INA-08).
+export function MyDataTab() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const student = params.get("aluno");
   const { status, data, reload } = usePortalInfo(student);
   const narrow = useBelowSm();
+  // Mexe só em `aluno`: `aba` (e o resto) ficam como estão.
+  const choose = (id: string) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("aluno", id);
+        return next;
+      },
+      { replace: true },
+    );
   // Os chips ficam na tela enquanto os dados do aluno novo carregam.
   const [last, setLast] = useState<PortalInfoData>();
   if (data && data !== last) setLast(data);
   const list = data ?? last;
   const current = student ?? list?.selectedStudentId;
-  const name = list?.students.find((s) => s.id === current)?.name ?? list?.personal.name;
   return (
     <>
-      <PortalHeading className="mb-4" label={t("portalInfo.label")} title={narrow && !list?.reduced ? t("portalInfo.mobileTitle") : (name ?? t("portalInfo.title"))} />
       {list && list.students.length > 1 && (
         <div role="group" aria-label={t("portalInfo.selector")} className="mb-4 flex flex-wrap gap-2">
           {list.students.map((s) => {
@@ -100,7 +102,7 @@ export function PortalInfoPage() {
                 key={s.id}
                 type="button"
                 aria-pressed={on}
-                onClick={() => setParams({ aluno: s.id }, { replace: true })}
+                onClick={() => choose(s.id)}
                 className={cn(
                   "relative inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm after:absolute after:left-0 after:top-1/2 after:h-11 after:w-full after:-translate-y-1/2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   on ? "border-primary bg-primary/10 font-medium" : "border-input bg-card hover:bg-surface-soft",

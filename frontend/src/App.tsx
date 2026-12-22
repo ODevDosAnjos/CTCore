@@ -71,7 +71,6 @@ import { PortalCardPage } from "@/features/portal/PortalCardPage";
 import { PortalFinancePage } from "@/features/portal/PortalFinancePage";
 import { PortalHomePage } from "@/features/portal/PortalHomePage";
 import { TeacherNoticesPage } from "@/features/portal/TeacherNoticesPage";
-import { PortalInfoPage } from "@/features/portal/PortalInfoPage";
 import { RequireFullPortal } from "@/features/portal/RequireFullPortal";
 import { PortalTermPage } from "@/features/portal/PortalTermPage";
 import { TeacherRecordPage } from "@/features/students/TeacherRecordPage";
@@ -82,6 +81,7 @@ import { PlatformHomePage } from "@/features/platform/PlatformHomePage";
 import { PlatformOrganizationsPage } from "@/features/platform/PlatformOrganizationsPage";
 import { PlatformNoticesPage } from "@/features/platform/PlatformNoticesPage";
 import { PlatformOrganizationPage } from "@/features/platform/PlatformOrganizationPage";
+import { PlatformSuggestionsPage } from "@/features/platform/PlatformSuggestionsPage";
 import { useSession } from "@/features/auth/SessionProvider";
 import { routeById, routes, type AppRoute } from "@/routes";
 
@@ -236,6 +236,7 @@ export function App() {
             <Route path={P("platformOrganizations")} element={<PlatformRoute><PlatformOrganizationsPage /></PlatformRoute>} />
             <Route path={P("platformOrganization")} element={<PlatformRoute><PlatformOrganizationPage /></PlatformRoute>} />
             <Route path={P("platformNotices")} element={<PlatformRoute><PlatformNoticesPage /></PlatformRoute>} />
+            <Route path={P("platformSuggestions")} element={<PlatformRoute><PlatformSuggestionsPage /></PlatformRoute>} />
             <Route path={P("account")} element={<AccountPage />} />
             <Route path={P("portalRequests")} element={portal("portalRequests", <PortalOwnRequestsPage />)} />
             <Route path={P("portalCard")} element={portal("portalCard", <PortalCardPage />)} />
@@ -244,7 +245,7 @@ export function App() {
               <Route path={P("portalAnnouncements")} element={portal("portalAnnouncements", <PortalAnnouncementsPage />)} />
             </Route>
             <Route path={P("portalFinance")} element={portal("portalFinance", <PortalFinancePage />)} />
-            <Route path={P("portalInfo")} element={portal("portalInfo", <PortalInfoPage />)} />
+            <Route path={P("portalInfo")} element={<Moved to={routeById("portalInfo").redirect!} />} />
             <Route path="*" element={<Unknown />} />
           </Route>
           </Route>

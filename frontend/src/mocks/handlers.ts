@@ -11,7 +11,7 @@ import { platformActiveNotices, platformNotices, platformPublishedNotes, platfor
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
-import { resetSuggestions, suggestionRoutes } from "./suggestions";
+import { platformSuggestionRoutes, resetSuggestions, suggestionRoutes } from "./suggestions";
 import { signupRoutes } from "./signup";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
@@ -1621,6 +1621,7 @@ const enrollmentView = (studentId: string) => {
 type ModalityBody = { unitId?: string; modalityId?: string; primaryClassId?: string; otherClassIds?: string[] | null; planId?: string; reason?: string | null; reasonText?: string | null };
 // RF-MAT-01 (#67): nova matrícula em etapas. Prévia sem gravar, conclusão que só grava depois de validar tudo, e o comprovante da graduação de origem.
 type ConclusionBody = {
+  portalRequestId?: string | null;
   modalities?: (ModalityBody & { benefit?: { type?: string; value?: number; reason?: string; reasonText?: string; validUntil?: string | null } | null; origin?: { levelId?: string; degree?: number; achievedOn?: string | null; proofKey?: string | null } | null })[];
   units?: { unitId?: string; feeExempt?: boolean | null; feeExemptReason?: string | null; feeExemptReasonText?: string | null; secondDueOn?: string | null }[];
 };
@@ -2016,6 +2017,18 @@ const requestFor = (id: string) => {
   if (denied) return denied;
   return mockPortalRequests.find((r) => r.id === id && (activeRole() === "COORDINATOR" || r.unitId === ADMIN_UNIT)) ?? error(404, "NOT_FOUND", "Não encontrado.");
 };
+// RN-MAT-16 (#903): o pedido ligado a uma troca ou matrícula; confere antes de gravar e só vira Aprovado depois que a mudança foi aplicada.
+const applyingRequest = (id: string | null | undefined, studentId: string, kind: string, rowId: string | null, concluded?: { unitId?: string; modalityId?: string }[]) => {
+  if (!id) return null;
+  const found = requestFor(id);
+  if (found instanceof Response) return found;
+  if (found.status !== "OPEN") return error(409, "REQUEST_NOT_OPEN", "O pedido já foi decidido.");
+  const same = found.studentId === studentId && found.kind === kind && (rowId === null || found.modalityRowId === rowId) && (!concluded || concluded.some((m) => m.unitId === found.targetUnitId && m.modalityId === found.targetModalityId));
+  return same ? found : rule("portalRequestId", "pedido de outro aluno, tipo ou modalidade");
+};
+const approveApplied = (found: MockPortalRequest | Response | null) => {
+  if (found && !(found instanceof Response)) Object.assign(found, { status: "APPROVED", decidedAt: new Date().toISOString() });
+};
 // Comprovantes de Pix na chave (#87), em memória. Enviar põe a cobrança em conferência; recusar a devolve a aberta; confirmar paga no meio PIX_KEY.
 export type MockPaymentProof = { id: string; chargeId: string; studentId: string; unitId: string; sentAt: string; status: "PENDING" | "CONFIRMED" | "REFUSED"; contentType: string; refusalReason: string | null; refusalReasonText?: string | null; decidedAt: string | null };
 let mockProofsSent: MockPaymentProof[] = [];
@@ -2069,7 +2082,7 @@ const homeCards = () =>
   activeRole() === "STUDENT"
     ? mockStudents.filter((s) => s.id === STUDENT_ADULT).map((s) => ({ id: s.id, name: s.name, photoUrl: null, self: true }))
     : [...mockStudents.filter((s) => s.id === STUDENT_MINOR).map((s) => ({ id: s.id, name: s.name, photoUrl: null, self: false })), { id: CHILD_TWO, name: "Filho Fictício Dois", photoUrl: null, self: false }];
-// Minhas informações do portal (#94): dados pessoais editáveis em memória (`portalInfoEdits`), o resto é conteúdo fixo por aluno, como no Início.
+// Meus dados do portal (#94): dados pessoais editáveis em memória (`portalInfoEdits`), o resto é conteúdo fixo por aluno, como no Início.
 const PHOTO_URL = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='%23dbeafe'/></svg>";
 const CONTACT_FIELDS = ["phone", "postalCode", "street", "number", "complement", "district", "city", "state", "emergencyName", "emergencyRelationship", "emergencyPhone"];
 const portalInfoEdits = new Map<string, Record<string, string | null>>();
@@ -5799,12 +5812,15 @@ export const routes: Route[] = [
       const body = ((await request.json().catch(() => ({}))) as ConclusionBody) ?? {};
       const summary = mockPreview(found, body);
       if (summary instanceof Response) return summary;
+      const linked = applyingRequest(body.portalRequestId, found.id, "NEW_MODALITY", null, body.modalities);
+      if (linked instanceof Response) return linked;
       for (const m of body.modalities!) {
         const bad = checkOrigin(found.id, m);
         if (bad) return bad;
       }
       const added = addMockModalities(found, body.modalities!);
       if (added instanceof Response) return added;
+      approveApplied(linked);
       body.modalities!.forEach((m, i) => {
         if (m.benefit) {
           const plan = mockPlans.find((p) => p.id === m.planId)!;
@@ -6303,8 +6319,10 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = modalityRowFor(params.id as string, params.modalityRowId as string);
       if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as { primaryClassId?: string; otherClassIds?: string[] | null; reason?: string | null; reasonText?: string | null }) ?? {};
+      const body = ((await request.json().catch(() => ({}))) as { primaryClassId?: string; otherClassIds?: string[] | null; reason?: string | null; reasonText?: string | null; portalRequestId?: string | null }) ?? {};
       if (!body.primaryClassId) return studentBad("primaryClassId", "obrigatório");
+      const linked = applyingRequest(body.portalRequestId, found.student.id, "CLASS_CHANGE", found.row.id);
+      if (linked instanceof Response) return linked;
       const badReason = reasonCheck("CHANGE_ENROLLMENT", body.reason, body.reasonText, { optional: true });
       if (badReason) return studentBad(badReason.field, badReason.message);
       const m = found.row;
@@ -6312,6 +6330,7 @@ export const routes: Route[] = [
       if (check) return check;
       m.primaryClassId = body.primaryClassId;
       m.otherClassIds = [...new Set(body.otherClassIds ?? [])];
+      approveApplied(linked);
       logStudent(found.student.id, "student.class_changed", body.reason?.trim() || null, reasonStored(body.reason, body.reasonText).reasonText);
       return HttpResponse.json(enrollmentView(found.student.id));
     },
@@ -6323,8 +6342,10 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = modalityRowFor(params.id as string, params.modalityRowId as string);
       if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as { planId?: string; reason?: string | null; reasonText?: string | null }) ?? {};
+      const body = ((await request.json().catch(() => ({}))) as { planId?: string; reason?: string | null; reasonText?: string | null; portalRequestId?: string | null }) ?? {};
       if (!body.planId) return studentBad("planId", "obrigatório");
+      const linked = applyingRequest(body.portalRequestId, found.student.id, "PLAN_CHANGE", found.row.id);
+      if (linked instanceof Response) return linked;
       const badReason = reasonCheck("CHANGE_ENROLLMENT", body.reason, body.reasonText, { optional: true });
       if (badReason) return studentBad(badReason.field, badReason.message);
       const m = found.row;
@@ -6334,6 +6355,7 @@ export const routes: Route[] = [
       if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
       if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
       m.nextPlanId = current ? null : body.planId;
+      approveApplied(linked);
       logStudent(found.student.id, "student.plan_changed", body.reason?.trim() || null, reasonStored(body.reason, body.reasonText).reasonText);
       return HttpResponse.json(enrollmentView(found.student.id));
     },
@@ -6869,7 +6891,7 @@ export const routes: Route[] = [
     resolver: ({ params }) => portalChargeLink(String(params.id)),
   },
   {
-    // RF-POR-07 (#94): Minhas informações. Mesmas contas do Início; "reduzido@exemplo.com" vem com `reduced` e sem treinos, planos e graduação; gestão 403, `studentId` fora da conta 404.
+    // RF-POR-07 (#94): Meus dados. Mesmas contas do Início; "reduzido@exemplo.com" vem com `reduced` e sem treinos, planos e graduação; gestão 403, `studentId` fora da conta 404.
     method: "get",
     path: "/portal/info",
     resolver: ({ request }) => portalInfo(new URL(request.url).searchParams.get("studentId")),
@@ -7104,7 +7126,7 @@ export const routes: Route[] = [
       const offers = units.flatMap((u) =>
         modalityCatalog.filter((c) => activeModalities.has(c.id) && unitModalities.get(u.id)?.has(c.id) && !rows.some((m) => m.modalityId === c.id)).map((c) => ({ unitId: u.id, unit: u.name, modalityId: c.id, modality: c.name })),
       );
-      // RN-MAT-16a: contato (o mesmo de Minhas informações) e chaves de cada unidade das modalidades e das ofertas, por nome.
+      // RN-MAT-16a: contato (o mesmo de Meus dados) e chaves de cada unidade das modalidades e das ofertas, por nome.
       const unitIds = new Set([...modalities.map((m) => m.unitId), ...offers.map((o) => o.unitId)]);
       const requestUnits = units
         .filter((u) => unitIds.has(u.id))
@@ -7208,21 +7230,6 @@ export const routes: Route[] = [
     resolver: ({ params }) => {
       const found = requestFor(params.id as string);
       return found instanceof Response ? found : HttpResponse.json(requestView(found));
-    },
-  },
-  {
-    // D4: Aprovar só marca o pedido; o encerramento não tem aprovação (400). Já decidido, 409.
-    method: "post",
-    path: "/portal-requests/{id}/approve",
-    resolver: async ({ request, params }) => {
-      const found = requestFor(params.id as string);
-      if (found instanceof Response) return found;
-      const message = (((await request.json().catch(() => ({}))) as { message?: string }) ?? {}).message?.trim() ?? "";
-      if (found.kind === "CLOSURE") return studentBad("kind", "o encerramento não tem aprovação");
-      if (message.length > 500) return studentBad("message", "até 500 caracteres");
-      if (found.status !== "OPEN") return error(409, "REQUEST_NOT_OPEN", "O pedido já foi decidido.");
-      Object.assign(found, { status: "APPROVED", response: message || null, decidedAt: new Date().toISOString() });
-      return HttpResponse.json(requestView(found));
     },
   },
   {
@@ -7574,6 +7581,7 @@ export const routes: Route[] = [
   ...signupRoutes,
   ...payableRoutes({ access: studentAccess, role: activeRole, unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
   ...suggestionRoutes({ access: studentAccess, accountId: () => current.account.email, ownerId: session.account.email }),
+  ...platformSuggestionRoutes({ staff: () => loggedIn && !!(current as { platform?: unknown }).platform, ownerId: session.account.email }),
 ];
 
 // RF-LGP-01 (issue 117): espelha StudentDataExport do OpenAPI, com dados fictícios e sem coleções.

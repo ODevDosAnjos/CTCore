@@ -1,16 +1,15 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Banner } from "@/components/ui/banner";
 import { formatDate } from "@/lib/format";
 import { changeClass } from "./useStudentRecord";
 import { classLabel } from "./modalityDialogSummary";
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
-import { combine, ModalityDialog, OtherClasses, PickSelect, ReadOnlyField, useClassChoices } from "./ModalityPickers";
+import { combine, type DecisionRequest, ModalityDialog, OtherClasses, PickSelect, ReadOnlyField, useClassChoices } from "./ModalityPickers";
 import type { EnrollmentModality } from "./types";
 
 // R9 (RN-MAT-15): troca a turma principal e os outros horários; vale na hora. O servidor reconfere as regras e o erro aparece no campo.
 // `initial` é a turma pedida pelo aluno (RN-MAT-16): a janela abre com ela escolhida, e a gestão confere e confirma.
-export function ChangeClassDialog({ studentId, row, initial, request, onClose, onDone }: { studentId: string; row: EnrollmentModality; initial?: string; request?: { student: string; createdAt: string }; onClose: () => void; onDone: () => void }) {
+export function ChangeClassDialog({ studentId, row, initial, request, onClose, onDone }: { studentId: string; row: EnrollmentModality; initial?: string; request?: DecisionRequest; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const k = "students.record.enrollment.";
   const classes = useClassChoices(row.unit.id, row.modality.id);
@@ -22,7 +21,7 @@ export function ChangeClassDialog({ studentId, row, initial, request, onClose, o
   return (
     <ModalityDialog
       size="sm"
-      title={t(`${k}class.title`)}
+      title={request ? t(`${k}request.classTitle`, { student: request.student }) : t(`${k}class.title`)}
       effect={request ? t(`${k}class.fromRequest`, { student: request.student, date: formatDate(request.createdAt).slice(0, 5) }) : undefined}
       state={state}
       retry={retry}
@@ -30,15 +29,15 @@ export function ChangeClassDialog({ studentId, row, initial, request, onClose, o
       submitLabel={t(request ? `${k}class.confirmYes` : `${k}class.submit`)}
       submitAriaLabel={request ? undefined : t(`${k}class.submitLabel`)}
       canSubmit={!!primary && primary !== row.primaryClass.id && reasonValid(reason, true)}
-      summary={[t(`${k}class.summary.now`), t(`${k}class.summary.same`)]}
+      summary={request ? [t(`${k}request.classChange`, { from: row.primaryClass.name, to: options.find((c) => c.id === primary)?.name ?? "" }), t(`${k}request.whenClass`), t(`${k}request.notified`)] : [t(`${k}class.summary.now`), t(`${k}class.summary.same`)]}
       reason={{ label: t(`${k}reasonOptional`), value: reason, onChange: setReason, optional: true }}
-      work={() => changeClass(studentId, row.id, { primaryClassId: primary, otherClassIds: others.filter((id) => id !== primary), ...reasonBody(reason) })}
+      work={() => changeClass(studentId, row.id, { primaryClassId: primary, otherClassIds: others.filter((id) => id !== primary), ...reasonBody(reason), ...(request ? { portalRequestId: request.id } : {}) })}
+      onError={request && ((e) => e.code === "REQUEST_NOT_OPEN" && request.onStale())}
       onClose={onClose}
       onDone={onDone}
     >
       {(errors) => (
         <>
-          {request && <Banner tone="ok">{t(`${k}class.approved`)}</Banner>}
           <ReadOnlyField label={t(`${k}readOnlyModality`)} value={row.modality.name} />
           <ReadOnlyField label={t(`${k}class.current`)} value={row.primaryClass.name} />
           <PickSelect label={t(`${k}class.primary`)} value={primary} onChange={setPrimary} options={options.filter((c) => c.id !== row.primaryClass.id).map((c) => ({ id: c.id, name: classLabel(t, c) }))} error={errors.primaryClassId} />

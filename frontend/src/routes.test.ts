@@ -166,10 +166,10 @@ describe("abas do portal por perfil (#789 CA3)", () => {
   const tabs = (role: string, reduced = false, permissions = mockPermissions(role)) =>
     portalTabs.filter((x) => x.roles.includes(role) && !(reduced && x.full) && canAccess(routeById(x.routeId), role, permissions)).map((x) => x.routeId);
 
-  it("Aluno e Responsável: Início, Agenda, Financeiro, Avisos e Minhas informações; reduzido, só Financeiro e Minhas informações", () => {
+  it("Aluno e Responsável: Início, Agenda, Financeiro e Avisos; reduzido, só Financeiro (Minhas informações virou a aba Meus dados de Minha conta)", () => {
     for (const role of ["STUDENT", "GUARDIAN"]) {
-      expect(tabs(role)).toEqual(["home", "portalAgenda", "portalFinance", "portalAnnouncements", "portalInfo"]);
-      expect(tabs(role, true)).toEqual(["portalFinance", "portalInfo"]);
+      expect(tabs(role)).toEqual(["home", "portalAgenda", "portalFinance", "portalAnnouncements"]);
+      expect(tabs(role, true)).toEqual(["portalFinance"]);
     }
   });
 

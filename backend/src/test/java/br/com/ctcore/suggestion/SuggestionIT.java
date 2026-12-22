@@ -111,13 +111,13 @@ class SuggestionIT extends SuggestionBase {
     }
 
     @Test
-    @DisplayName("CA8: o banco recusa situação fora das cinco; o papel operacional não altera nem apaga; a mudança por script aparece na lista")
+    @DisplayName("CA8: o banco recusa situação fora das cinco; o papel operacional não altera o texto nem apaga; a mudança de situação aparece na lista")
     void status() throws Exception {
         var t = tenant();
         var who = staff(t, Role.COORDINATOR);
         var id = ok(post(body(TEXT), who), 201).get("id").asText();
         assertThatThrownBy(() -> adminJdbc().update("update suggestion set status = 'OPEN' where id = ?::uuid", id)).hasMessageContaining("suggestion_status_check");
-        assertThatThrownBy(() -> runtime.sql("update suggestion set status = 'DONE' where id = cast(:id as uuid)").param("id", id).update()).rootCause().hasMessageContaining("permission denied");
+        assertThatThrownBy(() -> runtime.sql("update suggestion set body = 'outro texto qualquer' where id = cast(:id as uuid)").param("id", id).update()).rootCause().hasMessageContaining("permission denied");
         assertThatThrownBy(() -> runtime.sql("delete from suggestion where id = cast(:id as uuid)").param("id", id).update()).rootCause().hasMessageContaining("permission denied");
         adminJdbc().update("update suggestion set status = 'IN_REVIEW' where id = ?::uuid", id);
         assertThat(ok(get("", who), 200).get("items").get(0).get("status").asText()).isEqualTo("IN_REVIEW");

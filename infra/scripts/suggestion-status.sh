@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Muda a situação de uma sugestão da gestão (issue 797, RF-AJU-06, D5) com o papel administrativo, até o Painel da plataforma (issue 800).
+# Contingência: o caminho normal é Plataforma › Sugestões (issue 800, RF-PNL-13); este script muda a situação de uma sugestão (issue 797, RF-AJU-06, D5) com o papel administrativo se o painel estiver fora.
 # Uso: suggestion-status.sh <id> <RECEIVED|IN_REVIEW|PLANNED|DONE|WONT_DO> [--url <conexão>]
 # Sem --url: PostgreSQL do docker-compose local. Com --url: banco remoto pelo psql da máquina; recusa produção como o seed.sh.
 set -euo pipefail

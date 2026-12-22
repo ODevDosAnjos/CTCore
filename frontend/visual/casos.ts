@@ -30,7 +30,7 @@ export type Caso = {
   agendaCanvas?: boolean; // #495: antes de abrir a tela, a semana de 12 a 18 de outubro do canvas (hoje, sexta 16)
   avisosCanvas?: boolean; // #496: antes de abrir a tela, os 6 avisos do canvas e o aviso aberto "Aula de quinta cancelada"
   financeiroCanvas?: boolean; // #497: antes de abrir a tela, o Financeiro do canvas (Bruno Carvalho: 3 abertas, histórico de 2026 e chave Pix CNPJ da Tijuca)
-  informacoesCanvas?: boolean; // #498: antes de abrir a tela, Minhas informações e Minha conta do canvas (Bruno Carvalho: dados, Jiu-Jitsu e Muay Thai com plano, termos e duas sessões)
+  informacoesCanvas?: boolean; // #498: antes de abrir a tela, Meus dados e Minha conta do canvas (Bruno Carvalho: dados, Jiu-Jitsu e Muay Thai com plano, termos e duas sessões)
   pedidosAprovar?: boolean; // #661: antes de abrir a tela, um pedido de troca de plano e um de nova modalidade (Capoeira) do aluno adulto, além dos pedidos de sempre
   feriadoHoje?: boolean; // #688: antes de abrir a tela, hoje (29/10, o relógio do teste) é um dia sem aula "Feriado sintético" na unidade Centro
   reduzidoCanvas?: boolean; // #501: antes de abrir a tela, o Financeiro reduzido do canvas (Gabriel Rocha, Academia Leão, Tijuca: Muay Thai ago/2026 vencida e o recibo de jul/2026)
@@ -87,6 +87,8 @@ export const casos: Caso[] = [
   { nome: "plataforma-organizacoes", rota: "/plataforma/organizacoes", perfil: "plataforma@exemplo.com" }, // issue 136 (RF-PNL-02): lista de organizações da plataforma
   { nome: "plataforma-organizacao", rota: "/plataforma/organizacoes/00000000-0000-0000-0000-0000000e0001", perfil: "plataforma@exemplo.com", fullPage: true }, // issue 137 (RF-PNL-03): ficha da organização (Team Rocha: CNPJ, cupom, convite pendente, faturas)
   { nome: "plataforma-organizacao-acoes", rota: "/plataforma/organizacoes/00000000-0000-0000-0000-0000000e0001", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Suspender" }] }, // issue 138 (RF-PNL-04): janela de suspensão aberta na ficha
+  { nome: "plataforma-sugestoes", rota: "/plataforma/sugestoes", perfil: "plataforma@exemplo.com" }, // issue 800 (RF-PNL-13): sugestões das gestões com a situação em seletor
+  { nome: "plataforma-sugestoes-vazio", rota: "/plataforma/sugestoes?situacao=WONT_DO&area=finance", perfil: "plataforma@exemplo.com" }, // issue 800: filtro sem resultado
   { nome: "plataforma-avisos", rota: "/plataforma/avisos", perfil: "plataforma@exemplo.com" }, // issue 142 (RF-PNL-08): avisos da plataforma
   { nome: "plataforma-avisos-notas", rota: "/plataforma/avisos?aba=notas", perfil: "plataforma@exemplo.com" }, // issue 142: notas de versão
   { nome: "plataforma-avisos-novo", rota: "/plataforma/avisos", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Novo aviso" }] }, // issue 142: janela Novo aviso
@@ -124,7 +126,7 @@ export const casos: Caso[] = [
   { nome: "portal-menu-avatar", rota: "/", perfil: aluno, passos: [{ clicar: "Menu da conta" }] }, // #786
   { nome: "portal-responsavel", rota: "/portal/financeiro", perfil: familia },
   { nome: "portal-reduzido", rota: "/portal/financeiro", perfil: reduzido, reduzidoCanvas: true },
-  { nome: "portal-celular-topo", rota: "/portal/minhas-informacoes", perfil: aluno },
+  { nome: "portal-celular-topo", rota: "/conta?aba=meus-dados", perfil: aluno },
   { nome: "portal-celular-abas", rota: "/portal/agenda", perfil: familia },
   // Páginas do portal do aluno e do responsável (#423). Janelas e estados que o MSW não alcança (comprovante com envio, pedidos por id gerado) ficam sem caso (D2).
   { nome: "portal-inicio-responsavel", rota: "/", perfil: familia },
@@ -142,8 +144,8 @@ export const casos: Caso[] = [
   { nome: "portal-cartao", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { clicar: "Cartão de crédito", papel: "radio" }, { clicar: "Pagar R\\$.* no cartão" }, { preencher: ["Número do cartão *", "4242 4242 4242 4242"] }, { preencher: ["Nome impresso no cartão *", "Bruno Carvalho"] }, { preencher: ["Validade (MM/AA) *", "12/30"] }, { preencher: ["Código de segurança *", "123"] }], aguardar: "[role=dialog] input[autocomplete='cc-number']" }, // issue 100: formulário do cartão preenchido (a 390 px é página cheia)
   { nome: "portal-cartao-recusado", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { clicar: "Cartão de crédito", papel: "radio" }, { clicar: "Pagar R\\$.* no cartão" }, { preencher: ["Número do cartão *", "4000 0000 0000 0002"] }, { preencher: ["Nome impresso no cartão *", "Bruno Carvalho"] }, { preencher: ["Validade (MM/AA) *", "12/30"] }, { preencher: ["Código de segurança *", "123"] }, { responder: { method: "post", path: "/portal/payments", status: 201, body: { id: "00000000-0000-0000-0000-0000000007ea", status: "REFUSED", method: "CREDIT_CARD", amountCents: 34000, pixCode: null, expiresAt: null } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] button:has-text('Tentar outro cartão')" }, // issue 100: cartão recusado com Tentar outro cartão, Pagar com Pix e Pagar depois
   { nome: "portal-pagamento-confirmado", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { clicar: "Cartão de crédito", papel: "radio" }, { clicar: "Pagar R\\$.* no cartão" }, { preencher: ["Número do cartão *", "4242 4242 4242 4242"] }, { preencher: ["Nome impresso no cartão *", "Bruno Carvalho"] }, { preencher: ["Validade (MM/AA) *", "12/30"] }, { preencher: ["Código de segurança *", "123"] }, { responder: { method: "post", path: "/portal/payments", status: 201, body: { id: "00000000-0000-0000-0000-0000000007eb", status: "APPROVED", method: "CREDIT_CARD", amountCents: 34000, pixCode: null, expiresAt: null, paidAt: "2026-10-12T13:42:00Z", timezone: "America/Sao_Paulo", receipts: [{ chargeId: "00000000-0000-0000-0000-0000000007e1", reference: "Muay Thai · set/2026", number: 128, code: "RC-MOCK-128" }, { chargeId: "00000000-0000-0000-0000-0000000007e2", reference: "Jiu-Jitsu · out/2026", number: 129, code: "RC-MOCK-129" }] } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] a:has-text('Baixar Recibo')" }, // issue 102: passo Pagamento confirmado com data e hora fixas, referências e recibos (a 390 px é página cheia)
-  { nome: "portal-informacoes", rota: "/portal/minhas-informacoes", perfil: aluno, informacoesCanvas: true },
-  { nome: "portal-informacoes-aviso", rota: "/portal/minhas-informacoes", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Preferências de e-mail", seExistir: true }, { clicar: "Comunicados da academia", papel: "switch" }] }, // #778: o aviso de sucesso aberto depois de desligar os comunicados por e-mail (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  { nome: "portal-informacoes", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true },
+  { nome: "portal-informacoes-aviso", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Preferências de e-mail", seExistir: true }, { clicar: "Comunicados da academia", papel: "switch" }] }, // #778: o aviso de sucesso aberto depois de desligar os comunicados por e-mail (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "portal-carteirinha", rota: "/portal/carteirinha", perfil: aluno },
   { nome: "portal-carteirinha-filhos", rota: "/portal/carteirinha", perfil: familia },
   { nome: "portal-pedidos", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "lista" },
@@ -309,7 +311,7 @@ export const casos: Caso[] = [
   { nome: "professor-remover-acesso", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Remover acesso" }] }, // #610: sem canvas (a janela nasceu depois do desenho; segue a especificação e os componentes base, D-610)
   { nome: "professor-modalidade-recusa", rota: "/professores/00000000-0000-0000-0000-000000000502/editar", perfil: ana, passos: [{ clicar: "Judô", papel: "checkbox" }] }, // issue 660: a edição é tela, não mais janela
   { nome: "professor-editar", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana }, // issue 660: modelo Formulário, sem canvas
-  { nome: "portal-revogar-imagem", rota: "/portal/minhas-informacoes", perfil: aluno, passos: [{ clicar: "Termos e uso de imagem", seExistir: true }, { clicar: "Revogar" }], informacoesCanvas: true },
+  { nome: "portal-revogar-imagem", rota: "/conta?aba=meus-dados", perfil: aluno, passos: [{ clicar: "Termos e uso de imagem", seExistir: true }, { clicar: "Revogar" }], informacoesCanvas: true },
   { nome: "turma-desativar", rota: "/turmas/00000000-0000-0000-0000-000000000602", perfil: ana, passos: [{ clicar: "Desativar" }] },
   // issue 801: Nova turma e Editar turma são telas (modelo Formulário); a ficha da turma é tela com abas.
   { nome: "turma-nova", rota: "/turmas/nova", perfil: ana },
@@ -360,9 +362,9 @@ export const casos: Caso[] = [
   { nome: "matricula-resumo", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }] },
   { nome: "matricula-concluida", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Concluir matrícula" }] },
   { nome: "conta-aluno-pagina", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true },
-  { nome: "portal-editar-contato", rota: "/portal/minhas-informacoes", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Editar(?: contato)?$" }] },
+  { nome: "portal-editar-contato", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Editar(?: contato)?$" }] },
   { nome: "portal-familia", rota: "/portal/financeiro", perfil: familia },
-  { nome: "portal-reduzido-info", rota: "/portal/minhas-informacoes", perfil: reduzido },
+  { nome: "portal-reduzido-info", rota: "/conta?aba=meus-dados", perfil: reduzido },
   // Professor (#443): painel da aula e ficha pela aula, com STUDENT_RECORD ligada no MSW. Aula de segunda, 02/11/2026, da turma Jiu-Jitsu Adulto.
   { nome: "agenda-painel-professor", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: prof, matricula: true },
   { nome: "ficha-professor", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-02-19:00/alunos/00000000-0000-0000-0000-000000000701", perfil: prof, matricula: true },

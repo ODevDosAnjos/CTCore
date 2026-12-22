@@ -564,7 +564,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       }, AGORA.getTime());
     }
     if (informacoesCanvas) {
-      // #498: Minhas informações e Minha conta do canvas (Bruno Carvalho, Tijuca): dados, Jiu-Jitsu e Muay Thai com plano e mensalidade, termos e as duas sessões
+      // #498: Meus dados e Minha conta do canvas (Bruno Carvalho, Tijuca): dados, Jiu-Jitsu e Muay Thai com plano e mensalidade, termos e as duas sessões
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate(async () => {
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
@@ -648,7 +648,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       });
       // o reduzido já caiu no Financeiro ao entrar, com os dados do MSW: sai e volta pela navegação seguinte para o layout reler a moldura e as cobranças
       await sairDaMoldura(page);
-      await page.evaluate(`history.pushState({}, "", "/portal/minhas-informacoes"); dispatchEvent(new PopStateEvent("popstate"))`);
+      await page.evaluate(`history.pushState({}, "", "/conta?aba=meus-dados"); dispatchEvent(new PopStateEvent("popstate"))`);
       await expect(page.getByRole("heading", { name: /^Dados pessoais$/i, level: 2 })).toBeVisible(); // ancorado: a vitrine, ainda na tela, tem "Dados pessoais (Tema ...)"
     }
     if (pedidosCanvas) {

@@ -39,6 +39,13 @@ public class Suggestions {
     private static final Map<String, String> AREAS = Map.of("home", "Início", "operation", "Operação", "people", "Pessoas", "finance", "Financeiro", "reports", "Relatórios",
             "settings", "Configurações");
 
+    /** As cinco situações (V107), na ordem do fluxo; o painel (RF-PNL-13) valida contra esta lista. */
+    public static final List<String> STATUSES = List.of("RECEIVED", "IN_REVIEW", "PLANNED", "DONE", "WONT_DO");
+
+    public static boolean isArea(String area) {
+        return AREAS.containsKey(area);
+    }
+
     public record Body(String area, String text) {}
 
     public record Item(UUID id, String area, String text, String status, OffsetDateTime createdAt) {}

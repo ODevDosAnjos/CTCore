@@ -1191,6 +1191,7 @@
         "readOnly": "Modalidade de outra unidade: só leitura.",
         "errors": {
           "403": "Você não tem permissão para alterar esta modalidade.",
+          "REQUEST_NOT_OPEN": "Este pedido já foi decidido por outra pessoa. Nada foi trocado.",
           "404": "Esta modalidade não existe mais ou já foi encerrada.",
           "409": "O benefício ativo da modalidade mudou. Confira o resumo e tente de novo.",
           "generic": "Não conseguimos concluir. Nada foi salvo."
@@ -1228,11 +1229,19 @@
           "submit": "Trocar",
           "submitLabel": "Trocar turma",
           "fromRequest": "{{student}} · pedido do portal de {{date}}",
-          "approved": "Pedido aprovado. Conclua a troca abaixo.",
           "confirmYes": "Sim, trocar de turma"
+        },
+        "request": {
+          "classTitle": "Trocar {{student}} de Turma?",
+          "planTitle": "Trocar {{student}} de Plano?",
+          "classChange": "O que muda: de {{from}} para {{to}}.",
+          "whenClass": "A partir de quando: agora; o aluno aparece na nova turma a partir da próxima aula.",
+          "whenPlan": "A partir de quando: {{month}}. {{previous}} não muda.",
+          "notified": "Quem é avisado: o aluno, por e-mail (no menor, o responsável financeiro)."
         },
         "plan": {
           "title": "Trocar Plano",
+          "confirmYes": "Sim, trocar de plano",
           "next": "Plano Novo",
           "free": "Livre",
           "perWeek": "{{count}}x por semana",
@@ -3526,7 +3535,18 @@
     "menu": {
       "home": "Início",
       "organizations": "Organizações",
-      "notices": "Avisos e Novidades"
+      "notices": "Avisos e Novidades",
+      "suggestions": "Sugestões"
+    },
+    "suggestions": {
+      "title": "Plataforma › Sugestões",
+      "columns": { "organization": "Organização", "area": "Área", "text": "Sugestão", "date": "Data", "status": "Situação" },
+      "filters": { "status": "Situação", "area": "Área" },
+      "statusFor": "Situação da sugestão de {{organization}}",
+      "changed": "Situação atualizada.",
+      "changeError": "Não foi possível atualizar a situação. A situação anterior foi mantida.",
+      "emptyTitle": "Nenhuma Sugestão",
+      "emptyText": "As sugestões enviadas pelas gestões aparecem aqui."
     },
     "notices": {
       "title": "Plataforma › Avisos e Novidades",
@@ -5185,7 +5205,6 @@
   },
   "portalRequests": {
     "title": "Pedidos",
-    "approved": "Pedido aprovado.",
     "emptyTitle": "Nenhum Pedido",
     "emptyText": "Quando um aluno fizer um pedido pelo portal, ele aparece aqui.",
     "kinds": {
@@ -5646,6 +5665,7 @@
     "tabs": {
       "label": "Seções de Minha Conta",
       "perfil": "Perfil",
+      "meus-dados": "Meus Dados",
       "seguranca": "Segurança",
       "notificacoes": "Notificações",
       "privacidade": "Privacidade"
@@ -5692,7 +5712,6 @@
       "fileName": "meus-dados-ctcore.json"
     },
     "portal": {
-      "label": "Minhas Informações",
       "back": "Voltar",
       "download": {
         "title": "Baixar Meus Dados"
@@ -5929,7 +5948,7 @@
     "accept": "Li e aceito o termo de matrícula",
     "acceptHint": "Fica registrado com data, hora e versão",
     "imageUse": "Autorizo o uso de imagem de {{name}} (opcional)",
-    "imageUseHint": "Você pode revogar depois em Minhas informações.",
+    "imageUseHint": "Você pode revogar depois em Minha conta › Meus dados.",
     "submit": "Aceitar e Continuar",
     "accepted": "Termo aceito.",
     "emptyTitle": "Nenhum Termo para Aceitar",
@@ -6184,7 +6203,6 @@
       "schedule": "Agenda",
       "finance": "Financeiro",
       "notices": "Avisos",
-      "info": "Minhas Informações",
       "agenda": "Agenda",
       "send": "Enviar Comunicado"
     },
@@ -6193,7 +6211,6 @@
       "schedule": "Agenda",
       "finance": "Financeiro",
       "notices": "Avisos",
-      "info": "Eu",
       "agenda": "Agenda",
       "send": "Enviar"
     },
@@ -6212,7 +6229,7 @@
     }
   },
   "portalOwn": {
-    "label": "Minhas Informações",
+    "label": "Meus Dados",
     "done": "Pedido enviado.",
     "title": "Pedidos",
     "back": "Voltar",
@@ -6512,7 +6529,7 @@
   "portalCard": {
     "link": "Ver Carteirinha",
     "title": "Carteirinha",
-    "label": "Minhas Informações",
+    "label": "Meus Dados",
     "you": "Você",
     "status": {
       "ACTIVE": "Ativo",
@@ -6607,7 +6624,6 @@
     }
   },
   "portalInfo": {
-    "title": "Minhas Informações",
     "selector": "Aluno",
     "you": "Você",
     "none": "Não Informado",
@@ -6747,18 +6763,11 @@
       "line": "{{kind}} · {{status}} · {{date}}",
       "make": "Fazer um Pedido"
     },
-    "account": {
-      "title": "Conta e Privacidade",
-      "mine": "Minha Conta"
-    },
-    "label": "Minhas Informações",
-    "mobileTitle": "Eu",
     "menu": {
       "label": "Mais opções",
       "terms": "Termos e Uso de Imagem",
       "preferences": "Preferências de E-mail"
     },
-    "reducedNote": "Treinos, plano, graduação e pedidos voltam a aparecer quando uma modalidade estiver ativa de novo.",
-    "accountReduced": "Conta e Dados"
+    "reducedNote": "Treinos, plano, graduação e pedidos voltam a aparecer quando uma modalidade estiver ativa de novo."
   }
 }

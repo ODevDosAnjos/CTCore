@@ -88,7 +88,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     localStorage.removeItem("ctcore.portalUnit.l1");
   });
 
-  it("CA2: as cinco abas na ordem, como links, com a atual marcada", async () => {
+  it("CA2: as quatro abas na ordem, como links, com a atual marcada", async () => {
     setup("/");
     await ready();
     expect(tabs().map((a) => [label(a), a.getAttribute("href")])).toEqual([
@@ -96,7 +96,6 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
       ["Agenda", "/portal/agenda"],
       ["Financeiro", "/portal/financeiro"],
       ["Avisos 22 não lidos", "/portal/avisos"],
-      ["Minhas Informações", "/portal/minhas-informacoes"],
     ]);
     expect(current()).toEqual(["Início"]);
   });
@@ -109,7 +108,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     expect(screen.getAllByRole("banner").filter((h) => !h.closest("main"))).toHaveLength(1); // o header do PageHeader fica dentro do main
   });
 
-  it("CA1, CA4: barra escura a partir de md; abas fixas embaixo (5, com ícone) abaixo de 768 px, e a coluna central deixa folga para elas", async () => {
+  it("CA1, CA4: barra escura a partir de md; abas fixas embaixo (4, com ícone) abaixo de 768 px, e a coluna central deixa folga para elas", async () => {
     const { container } = setup("/");
     await ready();
     expect(container.querySelector("header")).toHaveClass("bg-sidebar");
@@ -117,7 +116,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     const bottom = screen.getByRole("navigation", { name: /^Portal, abas$/i });
     expect(bottom).toHaveClass("fixed", "inset-x-0", "bottom-0", "md:hidden");
     const links = within(bottom).getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual(["Início", "Agenda", "Financeiro", "Avisos 22 não lidos", "Eu"]);
+    expect(links.map((a) => a.textContent)).toEqual(["Início", "Agenda", "Financeiro", "Avisos 22 não lidos"]);
     links.forEach((a) => expect(a.querySelector("svg")).not.toBeNull());
     expect(screen.getByRole("main")).toHaveClass("pb-20", "md:pb-6");
   });
@@ -132,10 +131,10 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     }
   });
 
-  it("CA1: no reduzido as abas de baixo são só Financeiro e Eu, o logo e `/` levam ao Financeiro", async () => {
+  it("CA1: no reduzido as abas de baixo é só Financeiro, o logo e `/` levam ao Financeiro", async () => {
     setup("/", { data: shell({ reduced: true, unreadAnnouncements: 0 }) });
     await screen.findByRole("heading", { name: /^Olá/, level: 1 });
-    expect(within(screen.getByRole("navigation", { name: /^Portal, abas$/i })).getAllByRole("link").map((a) => a.textContent)).toEqual(["Financeiro", "Eu"]);
+    expect(within(screen.getByRole("navigation", { name: /^Portal, abas$/i })).getAllByRole("link").map((a) => a.textContent)).toEqual(["Financeiro"]);
     expect(screen.getByRole("link", { name: /^Unidade Centro$/i })).toHaveAttribute("href", "/portal/financeiro");
   });
 
@@ -175,7 +174,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
   it("CA1, CA2: portal reduzido esconde Início, Agenda e Avisos, mostra o aviso e leva /portal/agenda ao Financeiro", async () => {
     setup("/portal/agenda", { data: shell({ reduced: true, unreadAnnouncements: 0 }) });
     await screen.findByRole("heading", { name: /^Olá/, level: 1 });
-    expect(tabs().map(label)).toEqual(["Financeiro", "Minhas Informações"]);
+    expect(tabs().map(label)).toEqual(["Financeiro"]);
     expect(current()).toEqual(["Financeiro"]);
     expect(account()).toHaveTextContent("Aluno · Inativo");
     expect(screen.getByText(/Seu acesso está reduzido/)).toBeInTheDocument();
@@ -196,14 +195,14 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     let calls = 0;
     let release = () => {};
     const gate = new Promise<void>((r) => (release = r));
-    server.use(http.get("/api/v1/portal/info", async () => {
+    const { container } = setup("/", { shell: () => (calls += 1, HttpResponse.json(shell())) });
+    server.use(http.get("/api/v1/portal/finance", async () => {
       await gate;
       return new HttpResponse(null, { status: 500 });
     }));
-    const { container } = setup("/", { shell: () => (calls += 1, HttpResponse.json(shell())) });
     await ready();
     const bar = container.querySelector("header")!;
-    await userEvent.setup().click(screen.getAllByRole("link", { name: /^Minhas Informações$/i })[0]);
+    await userEvent.setup().click(screen.getAllByRole("link", { name: /^Financeiro$/i })[0]);
     expect(await within(screen.getByRole("main")).findByRole("status")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Unidade Centro$/i })).toBeInTheDocument();
     expect(bar.isConnected).toBe(true);
@@ -229,7 +228,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
       },
     });
     expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(tabs()).toHaveLength(5);
+    expect(tabs()).toHaveLength(4);
     await userEvent.setup().click(screen.getByRole("button", { name: /^Tentar de Novo$/i }));
     await screen.findByRole("heading", { name: /^Olá/, level: 1 });
     expect(calls).toBe(2);
@@ -239,7 +238,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     setup("/", { shell: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByRole("status")).toHaveTextContent("Carregando");
     expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
-    expect(tabs()).toHaveLength(5);
+    expect(tabs()).toHaveLength(4);
   });
 
   it("CA12: Tab percorre logo, abas e o menu da conta", async () => {
@@ -247,12 +246,12 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     setup("/");
     await ready();
     const seen: string[] = [];
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 7; i += 1) {
       await user.tab();
       seen.push(document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent ?? "");
     }
-    expect(seen.slice(0, 7)).toEqual(["Ir para o Conteúdo", "Unidade Centro", "Início", "Agenda", "Financeiro", "Avisos 22 não lidos", "Minhas Informações"]);
-    expect(seen[7]).toMatch(/^Menu da conta/i);
+    expect(seen.slice(0, 6)).toEqual(["Ir para o Conteúdo", "Unidade Centro", "Início", "Agenda", "Financeiro", "Avisos 22 não lidos"]);
+    expect(seen[6]).toMatch(/^Menu da conta/i);
   });
 
   it("CA12: passa no axe nos dois temas", async () => {
@@ -284,7 +283,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     await ready();
     if (path === "/") await screen.findByText("Tudo em Dia"); // deixa a leitura do Início terminar antes de o teste acabar
     expect(screen.getAllByRole("banner").filter((h) => !h.closest("main"))).toHaveLength(1); // o header do PageHeader fica dentro do main
-    expect(tabs()).toHaveLength(5);
+    expect(tabs()).toHaveLength(4);
   });
 
 });
