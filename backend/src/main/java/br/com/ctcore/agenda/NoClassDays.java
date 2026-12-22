@@ -43,21 +43,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class NoClassDays {
     static final int MAX_DAYS = 90;
-    private static final Set<String> MODES = Set.of("NONE", "NOW", "SCHEDULED");
 
-    public record NoticeInput(String mode, String sendAt) {}
-
-    public record Input(List<UUID> unitIds, String startsOn, String endsOn, String reason, String reasonText, List<UUID> classIds, NoticeInput notice) {}
+    /** Issue 909 (RN-AGE-10): o recesso não tem mais "Quando avisar"; o aviso da hora e o da véspera saem sozinhos. */
+    public record Input(List<UUID> unitIds, String startsOn, String endsOn, String reason, String reasonText, List<UUID> classIds) {}
 
     public record Notice(String mode, String sendAt, String status, String sentAt) {}
 
     public record Item(UUID id, Ref unit, String startsOn, String endsOn, String reason, String reasonText, String origin, boolean allClasses, List<Ref> classes,
             Notice notice, int cancelledLessons, boolean canEdit, int unitsInBatch, Ref createdBy) {}
-
-    /** RN-AGE-09 (issue 657): feriado automático da unidade; {@code affectedLessons} são as aulas que ele cancelou. */
-    public record Holiday(UUID id, String code, String date, int affectedLessons, Notice notice) {}
-
-    public record View(List<Ref> units, Ref unit, List<Item> days, List<Holiday> holidays) {}
 
     public record PreviewLesson(UUID id, String date, String startsAt, String endsAt, @JsonProperty("class") Ref trainingClass, String title) {}
 
@@ -71,7 +64,7 @@ public class NoClassDays {
         }
     }
 
-    record Plan(List<UnitCtx> units, LocalDate start, LocalDate end, String reason, Clean why, List<UUID> classIds, String mode, Instant sendAt) {}
+    record Plan(List<UnitCtx> units, LocalDate start, LocalDate end, String reason, Clean why, List<UUID> classIds) {}
 
     /** RF-AGE-05, RNF-53: o aviso agendado do recesso sai até 24 horas antes do início do dia. */
     static final java.time.Duration NOTICE_LEAD = java.time.Duration.ofHours(24);
@@ -118,6 +111,12 @@ public class NoClassDays {
         return u;
     }
 
+    /** RN-AGE-10: o aviso da véspera sai 24 horas antes do início do primeiro dia; nulo se esse momento já passou. */
+    Instant eveAt(UnitCtx u, LocalDate start) {
+        Instant at = start.atStartOfDay(u.zone()).toInstant().minus(NOTICE_LEAD);
+        return at.isAfter(clock.instant()) ? at : null;
+    }
+
     LocalDate today(UnitCtx u) {
         return LocalDate.ofInstant(clock.instant(), u.zone());
     }
@@ -138,27 +137,10 @@ public class NoClassDays {
         if (ChronoUnit.DAYS.between(start, end) + 1 > MAX_DAYS) throw new ApiValidationException("endsOn", "período de no máximo " + MAX_DAYS + " dias");
         Clean why = full ? Reasons.validate(Context.NO_CLASS_DAY, in.reason(), in.reasonText()) : null;
         String reason = why == null ? "" : why.display();
-        String mode = "NONE";
-        Instant sendAt = null;
-        if (full && in.notice() != null) {
-            mode = in.notice().mode();
-            if (mode == null || !MODES.contains(mode)) throw new ApiValidationException("notice", "modo inválido");
-            if ("SCHEDULED".equals(mode)) {
-                if (in.notice().sendAt() == null) throw new ApiValidationException("notice", "sendAt obrigatório para aviso agendado");
-                try {
-                    sendAt = Instant.parse(in.notice().sendAt());
-                } catch (DateTimeParseException e) {
-                    throw new ApiValidationException("notice", "sendAt inválido, use um instante ISO 8601");
-                }
-            }
-        }
         List<UnitCtx> units = new ArrayList<>();
         for (UUID id : ids) units.add(unit(who, id));
         for (UnitCtx u : units) {
             if (start.isBefore(today(u))) throw new ApiValidationException("startsOn", "o início não pode ficar no passado");
-            if (sendAt != null && (!sendAt.isAfter(clock.instant()) || sendAt.isAfter(start.atStartOfDay(u.zone()).toInstant().minus(NOTICE_LEAD)))) {
-                throw new ApiValidationException("notice", "sendAt precisa ser futuro e até 24 horas antes do início do dia");
-            }
         }
         List<UUID> classIds = in.classIds() == null ? List.of() : new ArrayList<>(new LinkedHashSet<>(in.classIds()));
         if (!classIds.isEmpty()) {
@@ -171,7 +153,7 @@ public class NoClassDays {
                 if (!row.equals(units.get(0).id() + "|ACTIVE")) throw unprocessable("classIds", "escolha turmas ativas da unidade");
             }
         }
-        return new Plan(units, start, end, reason, why, classIds, mode, sendAt);
+        return new Plan(units, start, end, reason, why, classIds);
     }
 
     /** RN-AGE-10: aulas da unidade no período, de turma escolhida (ou todas), que não terminaram e não estão canceladas. */
@@ -199,38 +181,14 @@ public class NoClassDays {
         });
     }
 
-    /** R6 (issue 657): recessos da unidade que ainda não terminaram e os feriados automáticos de hoje em diante. */
-    public View view(AccountPrincipal who, UUID unitId) {
+    /** Issue 909 (R9): painel do recesso. 404 fora da organização, do alcance ou se for feriado automático (sem painel de edição). */
+    public Item get(AccountPrincipal who, UUID id) {
         requireManage(who);
-        boolean coordinator = who.role() == Role.COORDINATOR;
-        Set<UUID> reach = who.units() == null ? Set.of() : who.units();
         return transactions.execute(() -> {
-            UUID org = who.organizationId();
-            List<Ref> units = jdbc.sql("select id, name from unit where organization_id = :org and active order by name, id")
-                    .param("org", org).query((rs, n) -> new Ref(rs.getObject(1, UUID.class), rs.getString(2))).list().stream()
-                    .filter(u -> coordinator || reach.contains(u.id())).toList();
-            Ref unit;
-            if (unitId != null) {
-                unit = units.stream().filter(u -> u.id().equals(unitId)).findFirst().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            } else if (units.isEmpty()) {
-                return new View(units, null, List.of(), List.of());
-            } else {
-                unit = units.get(0);
-            }
-            UnitCtx u = unit(who, unit.id());
-            LocalDate today = today(u);
-            List<Item> days = items(who, u, "and d.ends_on >= :today and d.origin <> 'HOLIDAY'", Map.of("today", today), today);
-            List<Holiday> holidays = jdbc.sql("select d.id, d.holiday_code, d.starts_on, d.notice_mode, d.notice_at, d.notice_status, "
-                    + "(select count(*) from lesson l where l.organization_id = d.organization_id and l.no_class_day_id = d.id and l.cancelled), "
-                    + "(select max(a.sent_at) from announcement a where a.organization_id = d.organization_id and a.no_class_day_id = d.id) "
-                    + "from no_class_day d where d.organization_id = :org and d.unit_id = :unit and d.origin = 'HOLIDAY' and d.ends_on >= :today order by d.starts_on, d.id")
-                    .param("org", org).param("unit", u.id()).param("today", today).query((rs, n) -> {
-                        OffsetDateTime at = rs.getObject(5, OffsetDateTime.class);
-                        OffsetDateTime sent = rs.getObject(8, OffsetDateTime.class);
-                        return new Holiday(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, LocalDate.class).toString(), rs.getInt(7),
-                                new Notice(rs.getString(4), at == null ? null : at.toInstant().toString(), status(rs.getString(6)), sent == null ? null : sent.toInstant().toString()));
-                    }).list();
-            return new View(units, unit, days, holidays);
+            UUID unitId = jdbc.sql("select unit_id from no_class_day where id = :id and organization_id = :org and origin <> 'HOLIDAY'")
+                    .param("id", id).param("org", who.organizationId()).query(UUID.class).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            UnitCtx u = unit(who, unitId);
+            return items(who, u, "and d.id = :id", Map.of("id", id), today(u)).get(0);
         });
     }
 
@@ -274,8 +232,6 @@ public class NoClassDays {
         m.put("reasonCode", d.reason());
         m.put("origin", d.origin());
         m.put("classIds", d.classes().stream().map(c -> c.id().toString()).toList());
-        m.put("noticeMode", d.notice().mode());
-        m.put("noticeAt", d.notice().sendAt());
         m.put("cancelledLessons", d.cancelledLessons());
         return m;
     }

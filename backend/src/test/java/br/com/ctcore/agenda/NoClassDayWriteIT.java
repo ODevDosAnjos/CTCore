@@ -44,7 +44,7 @@ class NoClassDayWriteIT extends NoClassDayBase {
         JsonNode r = body(post(b, who(t, Role.COORDINATOR)), 201);
         assertThat(r).hasSize(1);
         assertThat(r.get(0).get("origin").asText()).isEqualTo("COORDINATOR");
-        assertThat(r.get(0).get("notice").get("status").asText()).isEqualTo("NOT_NOTIFIED");
+        assertThat(r.get(0).get("notice").get("status").asText()).isEqualTo("SENT"); // issue 909: o aviso da hora sai na criação
         assertThat(r.get(0).get("cancelledLessons").asInt()).isEqualTo(2);
         assertThat(status(l1)).isEqualTo("CANCELLED");
         assertThat(status(l2)).isEqualTo("CANCELLED");
@@ -55,7 +55,7 @@ class NoClassDayWriteIT extends NoClassDayBase {
         String after = adminJdbc().queryForObject("select after_data::text from audit_log where action = 'no_class_day.created' and organization_id = ?", String.class, t.orgId());
         assertThat(after).contains("\"cancelledLessons\": 2", "OTHER", "COORDINATOR");
         assertThat(adminJdbc().queryForObject("select reason from audit_log where action = 'no_class_day.created' and organization_id = ?", String.class, t.orgId())).isEqualTo("Feriado de teste");
-        assertThat(adminJdbc().queryForObject("select notice_status from no_class_day where organization_id = ?", String.class, t.orgId())).isEqualTo("Ainda não avisado");
+        assertThat(adminJdbc().queryForObject("select notice_status from no_class_day where organization_id = ?", String.class, t.orgId())).isEqualTo("Enviado");
     }
 
     @Test
@@ -150,7 +150,7 @@ class NoClassDayWriteIT extends NoClassDayBase {
     }
 
     @Test
-    @DisplayName("CA5, CA7: validações respondem 400 com o campo e nada é gravado; aviso agendado")
+    @DisplayName("CA5: validações respondem 400 com o campo e nada é gravado")
     void validation() throws Exception {
         var s = setup();
         var t = s.t();
@@ -167,10 +167,6 @@ class NoClassDayWriteIT extends NoClassDayBase {
                 new Case("fim antes do início", "endsOn", TODAY.plusDays(2).toString(), "endsOn"),
                 new Case("início no passado", "startsOn", TODAY.minusDays(1).toString(), "startsOn"),
                 new Case("sem unidade", "unitIds", java.util.List.of(), "unitIds"),
-                new Case("aviso agendado sem data", "notice", Map.of("mode", "SCHEDULED"), "notice"),
-                new Case("aviso agendado no passado", "notice", Map.of("mode", "SCHEDULED", "sendAt", Instant.now().minusSeconds(60).toString()), "notice"),
-                new Case("aviso agendado depois do início", "notice", Map.of("mode", "SCHEDULED", "sendAt", Instant.now().plusSeconds(86400L * 10).toString()), "notice"),
-                new Case("aviso com modo inválido", "notice", Map.of("mode", "ALWAYS"), "notice"),
         };
         for (Case c : cases) {
             Map<String, Object> b = body(d, d, "Motivo", t.unitId());
@@ -184,17 +180,6 @@ class NoClassDayWriteIT extends NoClassDayBase {
         assertThat(field(r)).isEqualTo("endsOn");
         assertThat(days(t)).isZero();
 
-        Map<String, Object> sched = body(d, d, "Agendado", t.unitId());
-        sched.put("notice", Map.of("mode", "SCHEDULED", "sendAt", Instant.now().plusSeconds(3600).toString()));
-        JsonNode created = body(post(sched, coord), 201);
-        assertThat(created.get(0).get("notice").get("status").asText()).isEqualTo("SCHEDULED");
-        assertThat(created.get(0).get("notice").get("sendAt").asText()).isNotBlank();
-        Map<String, Object> now = body(TODAY.plusDays(10).toString(), TODAY.plusDays(10).toString(), "Agora", t.unitId());
-        now.put("notice", Map.of("mode", "NOW"));
-        assertThat(body(post(now, coord), 201).get(0).get("notice").get("status").asText()).isEqualTo("SENT");
-        Map<String, Object> bare = body(TODAY.plusDays(20).toString(), TODAY.plusDays(20).toString(), "Sem aviso", t.unitId());
-        bare.remove("notice");
-        assertThat(body(post(bare, coord), 201).get(0).get("notice").get("mode").asText()).isEqualTo("NONE");
         assertThat(post(null, coord).getStatus()).isEqualTo(400);
     }
 

@@ -3,7 +3,21 @@ import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { hourLabel } from "@/features/agenda/agendaDates";
 import { formatDate } from "@/lib/format";
-import type { ScheduleLesson } from "./usePortalSchedule";
+import type { ScheduleEvent, ScheduleLesson } from "./usePortalSchedule";
+
+// Issue 909: Seminário ou Outro da unidade, no mesmo cartão neutro das aulas de fora da turma principal.
+export function PortalEventItem({ event: e, variant }: { event: ScheduleEvent; variant: "grid" | "list" }) {
+  const { t } = useTranslation();
+  const list = variant === "list";
+  return (
+    <div className={`flex flex-col gap-1 rounded-lg border-l-4 border-l-muted-foreground p-3 text-sm ${list ? "border bg-card" : "bg-neutral text-neutral-foreground"}`}>
+      <span className="font-semibold">{list ? `${hourLabel(e.startsAt)}–${hourLabel(e.endsAt)}` : hourLabel(e.startsAt)}</span>
+      <p className="break-words font-semibold">{e.title}</p>
+      <p className="break-words opacity-80">{list ? `${t(`portalAgenda.event.${e.kind}`)} · ${e.unit.name}` : t(`portalAgenda.event.${e.kind}`)}</p>
+      {e.notes && <p className="break-words">{e.notes}</p>}
+    </div>
+  );
+}
 
 // RN-AGE-04, RN-AGE-05: a aula com seus avisos visuais (sempre com texto). O motivo e o resumo são texto, nunca HTML.
 // "grid": cartão da coluna da grade; "list": cartão da lista do dia no celular.

@@ -55,7 +55,7 @@ import { GraduationBatchPage } from "@/features/graduations/GraduationBatchPage"
 import { GraduationsPage } from "@/features/graduations/GraduationsPage";
 import { AgendaPage } from "@/features/agenda/AgendaPage";
 import { LessonPanelPage } from "@/features/agenda/LessonPanelPage";
-import { NoClassDaysPage } from "@/features/noClassDays/NoClassDaysPage";
+import { EventPanelPage, RecessPanelPage } from "@/features/agenda/EventPanelPage";
 import { PermissionsTablePage } from "@/features/users/PermissionsTablePage";
 import { AdministratorsPage } from "@/features/users/AdministratorsPage";
 import { AdministratorPanel } from "@/features/users/AdministratorPanel";
@@ -133,7 +133,8 @@ const screens: Record<string, ReactNode> = {
   classPanel: <ClassPanel />,
   classNew: <ClassNewPage />,
   classEdit: <ClassEditPage />,
-  noClassDays: <NoClassDaysPage />,
+  agendaEvent: <EventPanelPage />,
+  recess: <RecessPanelPage />,
   collections: <ChargesPage />,
   chargePanel: <ChargePanelPage />,
   chargePreview: <ChargePreviewPage />,

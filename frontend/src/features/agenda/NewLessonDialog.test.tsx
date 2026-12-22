@@ -51,6 +51,7 @@ const agenda = (over: Partial<AgendaData> = {}): AgendaData => ({
   ],
   lessons: [],
   noClassDays: [],
+  events: [],
   ...over,
 });
 const panel = (over: Partial<LessonDetail> = {}): LessonDetail => ({
@@ -83,7 +84,7 @@ function setup(opts: { role?: string; width?: number; view?: AgendaData; classes
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
     http.get("/api/v1/agenda", () => HttpResponse.json(opts.view ?? agenda())),
     http.get("/api/v1/agenda/lessons/:id", () => HttpResponse.json(opts.lesson ?? panel())),
-    http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula Cancelada", body: "A aula de {turma} foi cancelada." }, TEACHER_CHANGE: { title: "Troca de Professor", body: "Novo professor." }, SCHEDULE_CHANGE: { title: "Mudança de Horário", body: "Novo horário." }, NO_CLASS_DAY: { title: "Recesso", body: "Sem aula." }, GENERAL: { title: "Aviso Geral", body: "" }, EXTRA_CLASS: { title: "Aula Avulsa", body: "Aula extra em {data}, às {horario}." } } })),
+    http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula Cancelada", body: "A aula de {turma} foi cancelada." }, TEACHER_CHANGE: { title: "Troca de Professor", body: "Novo professor." }, SCHEDULE_CHANGE: { title: "Mudança de Horário", body: "Novo horário." }, NO_CLASS_DAY: { title: "Recesso", body: "Sem aula." }, GENERAL: { title: "Aviso Geral", body: "" }, EXTRA_CLASS: { title: "Evento", body: "Teremos um evento de {turma} no dia {data}, às {horario}." } } })),
     http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, channels: ["PORTAL"] })),
     http.get("/api/v1/classes", () => (opts.classes ? opts.classes() : HttpResponse.json({ items: [{ id: "c1", name: "Judô Infantil", modality: { id: "m1", name: "Judô" } }, { id: "c2", name: "Jiu-Jitsu Adulto", modality: { id: "m2", name: "Jiu-Jitsu" } }], page: 1, size: 100, total: 2 }))),
     http.post("/api/v1/agenda/lessons", async ({ request }) => {
@@ -104,8 +105,8 @@ function setup(opts: { role?: string; width?: number; view?: AgendaData; classes
 
 type User = ReturnType<typeof userEvent.setup>;
 const open = async (user: User) => {
-  await user.click(await screen.findByRole("button", { name: /^Nova aula avulsa$/i }));
-  return screen.findByRole("dialog", { name: /^Nova Aula Avulsa$/i });
+  await user.click(await screen.findByRole("button", { name: /^Novo evento$/i }));
+  return screen.findByRole("dialog", { name: /^Novo Evento$/i });
 };
 const fill = async (user: User, dialog: HTMLElement) => {
   await within(dialog).findByLabelText("Modalidade");
@@ -136,7 +137,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     expect(within(dialog).getByText("Aparece para todos os alunos de Centro")).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Escolha a Turma")).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /^Observação para a equipe \(opcional\)$/i })).toBeNull(); // RNF-57
-    expect(within(dialog).getByText(/^Abre o comunicado “Aula avulsa” pronto$/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Abre o comunicado “Evento” pronto$/i)).toBeInTheDocument();
   });
 
   it("CA10, issue 655 CA13: Avisar os alunos ligado abre o comunicado Aula avulsa para a unidade, em lista já escolhida", async () => {
@@ -148,7 +149,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     await user.click(within(dialog).getByRole("button", { name: /^Criar aula$/i }));
     const notice = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
     expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("EXTRA_CLASS");
-    expect(within(notice).getByLabelText("Título")).toHaveValue("Aula Avulsa");
+    expect(within(notice).getByLabelText("Título")).toHaveValue("Evento");
     const dest = within(notice).getByRole("combobox", { name: /^Unidade$/i });
     expect(dest).toBeDisabled();
     expect(dest).toHaveValue("u1");
@@ -284,14 +285,14 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     unmount();
     setup({ view: agenda({ unit: null, units: [] }) });
     await screen.findByRole("heading", { name: /^Agenda$/i, level: 1 });
-    expect(screen.queryByRole("button", { name: /^Nova aula avulsa$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Novo evento$/i })).toBeNull();
   });
 
   it("CA11: sem AGENDA_EDIT não há botão", async () => {
     setup({ role: "TEACHER" });
     server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("TEACHER"), AGENDA_EDIT: "NONE" } })));
     await screen.findByRole("heading", { name: /^Agenda$/i, level: 1 });
-    expect(screen.queryByRole("button", { name: /^Nova aula avulsa$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Novo evento$/i })).toBeNull();
   });
 
   it.each([

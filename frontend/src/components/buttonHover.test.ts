@@ -10,7 +10,7 @@ const EXCECOES = [
   "features/charges/ChargeCards.tsx",
   "features/charges/ChargePanel.tsx",
   "features/modalities/LevelGroups.tsx",
-  "features/noClassDays/NoClassDayDialog.tsx",
+  "features/agenda/RecessDialog.tsx",
   "features/payment-proofs/ProofImage.tsx",
   "features/plans/PlansPage.tsx",
   "features/portal/PortalCardPage.tsx",

@@ -57,7 +57,8 @@ const data = (over: Partial<AgendaData> = {}): AgendaData => ({
     lesson({ id: "l2", date: addDays(sunday(), 1), class: { id: "c2", name: "Judô Infantil" }, modality: { id: "m2", name: "Judô" }, startsAt: "18:00", endsAt: "19:00", status: "CANCELLED", cancelReason: "Chuva forte" }),
     lesson({ id: "l3", date: addDays(sunday(), 2), substitute: true, teacher: { id: "t2", name: "João Pereira" } }),
   ],
-  noClassDays: [{ startsOn: addDays(sunday(), 3), endsOn: addDays(sunday(), 3), reason: "Feriado local" }],
+  noClassDays: [{ id: "h1", origin: "HOLIDAY", startsOn: addDays(sunday(), 3), endsOn: addDays(sunday(), 3), reason: "Feriado local" }],
+  events: [],
   ...over,
 });
 
@@ -153,12 +154,13 @@ describe("AgendaPage", () => {
     expect(screen.queryAllByText(/experimental/)).toHaveLength(1);
   });
 
-  it("CA1, CA2: cabeçalho com subtítulo da unidade, Feriados e Recessos, Nova aula avulsa e sem parágrafo de introdução", async () => {
+  it("CA1, CA2 (issue 909): cabeçalho com Novo evento no lugar de Nova aula avulsa e de Feriados e Recessos, sem parágrafo de introdução", async () => {
     setup();
     await ready();
-    expect(await screen.findByRole("button", { name: "Nova aula avulsa" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Novo evento" })).toBeInTheDocument();
     expect(screen.queryByText(/8 semanas sempre criadas/)).toBeNull();
-    expect(within(screen.getByRole("heading", { level: 1 }).closest("header")!).getByRole("link", { name: "Feriados e Recessos" })).toHaveAttribute("href", "/feriados-e-recessos");
+    expect(screen.queryByRole("link", { name: "Feriados e Recessos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Nova aula avulsa" })).toBeNull();
     expect(screen.queryByText(/As aulas da semana da sua unidade/)).toBeNull();
   });
 
@@ -199,11 +201,15 @@ describe("AgendaPage", () => {
     expect(calls.at(-1)!.get("to")).toBe("2026-11-28");
   });
 
-  it("CA2: o Professor sem Feriados e Recessos não vê o link", async () => {
+  it("CA2 (issue 909): o Professor também vê Novo evento, só com a opção Aula", async () => {
+    const user = userEvent.setup();
     setup({ role: "TEACHER" });
     await ready();
     await screen.findByText("Substituição");
-    expect(within(screen.getByRole("heading", { level: 1 }).closest("header")!).queryByRole("link", { name: "Feriados e Recessos" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Novo evento" }));
+    const dialog = await screen.findByRole("dialog", { name: "Novo Evento" });
+    expect(within(dialog).queryByRole("radio", { name: "Recesso" })).toBeNull();
+    expect(within(dialog).queryByRole("radio", { name: "Seminário" })).toBeNull();
   });
 
   it("CA3: Esta semana marcada, Próxima semana avança 7 dias e a marca muda; setas movem 7 dias; faixa por extenso", async () => {
@@ -295,7 +301,7 @@ describe("AgendaPage", () => {
       width: 360,
       view: data({
         lessons: [lesson({ id: "x1", date: day, status: "CANCELLED", cancelReason: "Chuva", substitute: true }), lesson({ id: "x2", date: day, startsAt: "20:00", endsAt: "21:00", class: { id: "c3", name: "Boxe Noite" } })],
-        noClassDays: [{ startsOn: day, endsOn: day, reason: "Feriado local" }],
+        noClassDays: [{ id: "h1", origin: "HOLIDAY", startsOn: day, endsOn: day, reason: "Feriado local" }],
       }),
     });
     await ready();
@@ -306,13 +312,13 @@ describe("AgendaPage", () => {
     expect(screen.getByText("Boxe Noite")).toBeInTheDocument();
   });
 
-  it("CA9, celular: cabeçalho do dia, hora grande com até, N alunos, aviso de dia sem aula, pílulas e Nova aula avulsa ao pé", async () => {
+  it("CA9, celular: cabeçalho do dia, hora grande com até, N alunos, aviso de dia sem aula, pílulas e Novo evento ao pé", async () => {
     const day = todayIso();
     setup({
       width: 390,
       view: data({
         lessons: [lesson({ id: "m1", date: day, startsAt: "07:00", endsAt: "08:30", activeStudents: 12, trialClasses: 1 })],
-        noClassDays: [{ startsOn: addDays(day, 1), endsOn: addDays(day, 1), reason: "Feriado local" }],
+        noClassDays: [{ id: "h1", origin: "HOLIDAY", startsOn: addDays(day, 1), endsOn: addDays(day, 1), reason: "Feriado local" }],
       }),
     });
     await ready();
@@ -326,7 +332,7 @@ describe("AgendaPage", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Próximo Dia" }));
     expect(await screen.findByText(/sem aula · Feriado local/)).toBeInTheDocument();
-    const buttons = screen.getAllByRole("button", { name: "Nova aula avulsa" });
+    const buttons = screen.getAllByRole("button", { name: "Novo evento" });
     expect(buttons).toHaveLength(1);
   });
 

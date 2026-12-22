@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 abstract class AgendaBase extends OrganizationBase {
     @AfterEach
     void clean() {
+        adminJdbc().update("delete from agenda_event");
         adminJdbc().update("delete from lesson");
         // RN-AGE-09 (issue 657): a geração cria feriados e o aviso automático deles (sem autor), que aponta para as turmas.
         adminJdbc().update("delete from announcement_class");

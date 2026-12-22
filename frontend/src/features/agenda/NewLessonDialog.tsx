@@ -1,5 +1,5 @@
 import { useFormErrors } from "@/components/fields/useFormErrors";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
@@ -19,8 +19,9 @@ interface Choice {
   name: string;
 }
 
-// RF-AGE-04: aula avulsa (sem turma). Modalidades e professores vêm da Agenda; o servidor reconfere tudo (RN-PRO-06, RN-AGE-07, RN-AGE-12).
-export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }: { unit: Choice; modalities: Choice[]; teachers: Choice[]; onClose: () => void; onSaved: (created: LessonDetail, notify: boolean) => void }) {
+// RF-AGE-04: Evento do tipo Aula, a aula avulsa (sem turma). Modalidades e professores vêm da Agenda; o servidor reconfere tudo (RN-PRO-06, RN-AGE-07, RN-AGE-12).
+// `header` traz a escolha do tipo do Novo evento (issue 909).
+export function NewLessonDialog({ unit, modalities, teachers, header, onClose, onSaved }: { unit: Choice; modalities: Choice[]; teachers: Choice[]; header?: ReactNode; onClose: () => void; onSaved: (created: LessonDetail, notify: boolean) => void }) {
   const { t } = useTranslation();
   const classes = useActiveClasses(unit.id);
   const [modalityId, setModality] = useState("");
@@ -95,6 +96,7 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
         ) : undefined
       }
     >
+      {header && <div className="mb-4">{header}</div>}
       <p className="mb-4 text-sm text-muted-foreground">{unit.name}</p>
       {empty && <EmptyState title={t("agenda.new.emptyTitle")} text={t("agenda.new.emptyText")} />}
       {!empty && classes.status === "loading" && <LoadingState />}
