@@ -8,7 +8,6 @@ import { fetchAnnouncements } from "@/features/announcements/useAnnouncements";
 import type { AnnouncementItem } from "@/features/announcements/types";
 import { NotificationGroups } from "@/features/notifications/NotificationList";
 import { useNotificationPanel } from "@/features/notifications/useNotifications";
-import { usePermissions } from "@/features/permissions/usePermissions";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { PortalHeading } from "./PortalHeading";
@@ -17,11 +16,10 @@ import { refreshPortalShell } from "./usePortalShell";
 type Loaded = { tick: number; rows?: AnnouncementItem[]; forbidden?: boolean };
 
 // Comunicados que o Professor vê (RN-COM-01): os que enviou e os das turmas dele; só leitura, a primeira página, mais recentes primeiro.
-function useTeacherAnnouncements(enabled: boolean) {
+function useTeacherAnnouncements() {
   const [tick, setTick] = useState(0);
   const [done, setDone] = useState<Loaded>();
   useEffect(() => {
-    if (!enabled) return;
     let alive = true;
     fetchAnnouncements({ q: "", pagina: 1, ordem: "", filtros: {}, tamanho: 25 }).then(
       (page) => alive && setDone({ tick, rows: page.rows }),
@@ -30,7 +28,7 @@ function useTeacherAnnouncements(enabled: boolean) {
     return () => {
       alive = false;
     };
-  }, [enabled, tick]);
+  }, [tick]);
   const current = done?.tick === tick ? done : undefined;
   const status = !current ? "loading" : current.rows ? "ready" : current.forbidden ? "forbidden" : "error";
   return { status, rows: current?.rows ?? [], retry: () => setTick((n) => n + 1) } as const;
@@ -55,13 +53,11 @@ function AnnouncementRow({ a }: { a: AnnouncementItem }) {
 const BOX = "overflow-hidden rounded-card border bg-card";
 
 // issue 789 (R4, RN-NOT-03, RN-COM-01): Avisos do Professor. Duas partes: as notificações do vínculo (como no sino, com "Marcar todas como lidas") e os comunicados, só leitura.
-// O contador fica só na aba; ler uma notificação pede a releitura da moldura para ele baixar na hora. A seção de comunicados some sem a permissão.
+// O contador fica só na aba; ler uma notificação pede a releitura da moldura para ele baixar na hora. A leitura dos comunicados não depende de chave (issue 904).
 export function TeacherNoticesPage() {
   const { t } = useTranslation();
-  const { permissions } = usePermissions();
-  const withAnnouncements = !!permissions && permissions.ANNOUNCEMENTS !== "NONE";
   const panel = useNotificationPanel(true);
-  const announcements = useTeacherAnnouncements(withAnnouncements);
+  const announcements = useTeacherAnnouncements();
   const [failed, setFailed] = useState(false);
   const items = panel.data?.items ?? [];
   const unread = items.filter((n) => n.readAt === null).length;
@@ -120,14 +116,12 @@ export function TeacherNoticesPage() {
         {failed && <p role="alert" className="text-sm">{t("notifications.failed")}</p>}
         {notifications}
       </section>
-      {withAnnouncements && (
-        <section aria-labelledby="teacher-announcements" className="flex flex-col gap-3">
-          <h2 id="teacher-announcements" className="text-lg font-semibold">
-            {t("teacherNotices.announcements.title")}
-          </h2>
-          {notices}
-        </section>
-      )}
+      <section aria-labelledby="teacher-announcements" className="flex flex-col gap-3">
+        <h2 id="teacher-announcements" className="text-lg font-semibold">
+          {t("teacherNotices.announcements.title")}
+        </h2>
+        {notices}
+      </section>
     </div>
   );
 }

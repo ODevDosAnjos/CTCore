@@ -86,13 +86,13 @@ describe("TeacherNoticesPage: Avisos do Professor (#789)", () => {
     await waitFor(() => expect(tab()).not.toHaveTextContent(/\d/));
   });
 
-  it("CA6: sem a permissão de comunicados só há as notificações, sem a seção nem erro, e o servidor não é chamado", async () => {
-    let calls = 0;
-    setup({ perms: { ANNOUNCEMENTS: "NONE" }, items: [notification("n1")], announcements: () => (calls++, HttpResponse.json({ items: [], total: 0 })) });
+  it("CA8 (issue 904): o Professor lê os comunicados sem a permissão de comunicados e não vê botão de envio", async () => {
+    setup({ perms: { ANNOUNCEMENTS: "NONE" }, items: [notification("n1")] });
     expect(await screen.findByText("Hoje")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Comunicados" })).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(calls).toBe(0);
+    expect(await screen.findByRole("heading", { name: "Comunicados" })).toBeInTheDocument();
+    expect(await screen.findByText("Aula especial")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /enviar/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /enviar/i })).toBeNull();
   });
 
   it("CA6: sem nada, estados vazios das duas partes", async () => {

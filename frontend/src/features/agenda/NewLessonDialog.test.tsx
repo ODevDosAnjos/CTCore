@@ -140,6 +140,15 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     expect(within(dialog).getByText(/^Abre o comunicado “Evento” pronto$/i)).toBeInTheDocument();
   });
 
+  it("issue 904: o Professor com edição da agenda não vê a chave Avisar os alunos", async () => {
+    const user = userEvent.setup();
+    setup({ role: "TEACHER" });
+    server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("TEACHER"), AGENDA_EDIT: "OWN" } })));
+    const dialog = await open(user);
+    await within(dialog).findByLabelText("Modalidade");
+    expect(within(dialog).queryByRole("switch", { name: /^Avisar os Alunos$/i })).toBeNull();
+  });
+
   it("CA10, issue 655 CA13: Avisar os alunos ligado abre o comunicado Aula avulsa para a unidade, em lista já escolhida", async () => {
     const user = userEvent.setup();
     setup();

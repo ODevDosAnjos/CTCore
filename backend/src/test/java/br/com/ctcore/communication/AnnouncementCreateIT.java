@@ -232,7 +232,7 @@ class AnnouncementCreateIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA11: Professor envia só para turma sua com a permissão ligada; Administrador não envia para ORGANIZATION nem fora do alcance; Coordenador envia para ORGANIZATION (sem unidade)")
+    @DisplayName("CA11/CA1 (issue 904): Professor não envia (403, com a posição 0 ligada ou não) e nada é gravado; Administrador não envia para ORGANIZATION nem fora do alcance; Coordenador envia para ORGANIZATION (sem unidade)")
     void permissions() throws Exception {
         Tenant t = tenant();
         UUID second = secondUnit(t);
@@ -241,17 +241,20 @@ class AnnouncementCreateIT extends AnnouncementBase {
         UUID own = klass(t, "Turma Minha", mine), foreign = klass(t, "Turma Alheia", other);
         UUID modality = modality(t);
 
-        assertThat(post("/announcements", draft(foreign), teacherAccount).getStatus()).isEqualTo(403);
-        for (Map<String, Object> bad : List.of(Map.<String, Object>of("targetKind", "UNIT", "unitId", t.unitId()),
-                Map.<String, Object>of("targetKind", "MODALITY", "unitId", t.unitId(), "modalityId", modality), Map.<String, Object>of("targetKind", "ORGANIZATION"))) {
-            Map<String, Object> d = draft(own);
-            d.remove("classId");
-            d.putAll(bad);
-            assertThat(post("/announcements", d, teacherAccount).getStatus()).as(bad.toString()).isEqualTo(403);
+        long before = adminJdbc().queryForObject("select count(*) from announcement", Long.class);
+        for (String flags : new String[] {"{true,true,true,true,true}", "{false,true,true,true,false}"}) {
+            adminJdbc().update("update unit_settings set teacher_permissions = '" + flags + "' where unit_id = ?", t.unitId());
+            assertThat(post("/announcements", draft(foreign), teacherAccount).getStatus()).isEqualTo(403);
+            assertThat(post("/announcements", draft(own), teacherAccount).getStatus()).isEqualTo(403);
+            for (Map<String, Object> bad : List.of(Map.<String, Object>of("targetKind", "UNIT", "unitId", t.unitId()),
+                    Map.<String, Object>of("targetKind", "MODALITY", "unitId", t.unitId(), "modalityId", modality), Map.<String, Object>of("targetKind", "ORGANIZATION"))) {
+                Map<String, Object> d = draft(own);
+                d.remove("classId");
+                d.putAll(bad);
+                assertThat(post("/announcements", d, teacherAccount).getStatus()).as(bad.toString()).isEqualTo(403);
+            }
         }
-        ok(post("/announcements", draft(own), teacherAccount), 201);
-        adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", t.unitId());
-        assertThat(post("/announcements", draft(own), teacherAccount).getStatus()).isEqualTo(403);
+        assertThat(adminJdbc().queryForObject("select count(*) from announcement", Long.class)).isEqualTo(before);
 
         AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
         assertThat(post("/announcements", Map.of("targetKind", "ORGANIZATION", "type", "GENERAL", "title", "T", "body", "B"), admin).getStatus()).isEqualTo(403);

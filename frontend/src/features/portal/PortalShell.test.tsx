@@ -316,7 +316,7 @@ describe("PortalShell: Professor na moldura do portal (#789)", () => {
     server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("TEACHER"), ...over } })));
   const names = (nav: HTMLElement) => within(nav).getAllByRole("link").map((a) => [label(a), a.getAttribute("href")]);
 
-  it("CA1, CA2: barra do portal com a marca, as quatro abas na ordem (no alto e embaixo), sem menu lateral, sino nem seletor de unidade", async () => {
+  it("CA1, CA2: barra do portal com a marca, as três abas na ordem (no alto e embaixo), sem aba de envio, sem menu lateral, sino nem seletor de unidade", async () => {
     teacherPerms();
     setup("/", { role: "TEACHER", data: shell({ unreadAnnouncements: 3 }) });
     await ready();
@@ -324,9 +324,9 @@ describe("PortalShell: Professor na moldura do portal (#789)", () => {
       ["Início", "/"],
       ["Agenda", "/agenda"],
       ["Avisos 3", "/avisos"],
-      ["Enviar Comunicado", "/operacao/comunicados/novo"],
     ].map(([n, h]) => [expect.stringContaining(n), h]));
-    expect(within(screen.getByRole("navigation", { name: /^Portal, abas$/i, hidden: true })).getAllByRole("link", { hidden: true })).toHaveLength(4);
+    expect(within(screen.getByRole("navigation", { name: /^Portal, abas$/i, hidden: true })).getAllByRole("link", { hidden: true })).toHaveLength(3);
+    expect(screen.queryByRole("link", { name: /Enviar comunicado|^Enviar$/, hidden: true })).toBeNull();
     expect(current()).toEqual(["Início"]);
     expect(account()).toHaveTextContent("Professor");
     expect(screen.queryByRole("navigation", { name: /^Menu Principal$/i })).toBeNull();
@@ -334,8 +334,8 @@ describe("PortalShell: Professor na moldura do portal (#789)", () => {
     expect(screen.queryByRole("button", { name: /Unidade ativa/i })).toBeNull();
   });
 
-  it("CA2: sem a permissão de comunicados a quarta aba não existe, no alto nem embaixo", async () => {
-    teacherPerms({ ANNOUNCEMENTS: "NONE" });
+  it("CA2: o Professor não tem a aba de envio, no alto nem embaixo, nem com a permissão antiga ligada", async () => {
+    teacherPerms({ ANNOUNCEMENTS: "FULL" });
     setup("/", { role: "TEACHER" });
     await ready();
     expect(tabs().map(label)).toEqual([expect.stringContaining("Início"), "Agenda", expect.stringContaining("Avisos")]);

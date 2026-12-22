@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { br, todayIso } from "@/features/agenda/agendaDates";
-import { useSession } from "@/features/auth/SessionProvider";
 import { hrefOf } from "@/routes";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
@@ -63,11 +62,9 @@ function ChannelRow({ checked, disabled, onChange, label, hint }: { checked: boo
 }
 
 
-// issue 789: o Professor não tem a lista de comunicados da gestão; volta e confirma em Avisos.
+// Issue 904: só a gestão envia comunicado; volta e confirma na lista.
 function useListHref() {
-  const { state } = useSession();
-  const role = state.status === "ready" ? state.session.links.find((l) => l.id === state.session.activeLinkId)?.role : undefined;
-  return hrefOf(role === "TEACHER" ? "teacherNotices" : "announcements");
+  return hrefOf("announcements");
 }
 
 function Form({ targets, templates }: { targets: AnnouncementTargets; templates: AnnouncementTemplates }) {

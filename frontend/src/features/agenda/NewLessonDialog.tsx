@@ -12,6 +12,7 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { DateField } from "@/components/ui/date-field";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
+import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import type { LessonDetail } from "./useLesson";
 
 interface Choice {
@@ -32,6 +33,8 @@ export function NewLessonDialog({ unit, modalities, teachers, header, onClose, o
   const [onlyClass, setOnlyClass] = useState(false);
   const [classId, setClassId] = useState("");
   const [notify, setNotify] = useState(false);
+  // RN-COM-01: quem não envia comunicado (o Professor) não vê "Avisar os alunos".
+  const canNotify = useOptionalPermissions()?.permissions?.ANNOUNCEMENTS !== "NONE";
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const formId = useId();
@@ -148,7 +151,7 @@ export function NewLessonDialog({ unit, modalities, teachers, header, onClose, o
               error={errors.visibilityClassId}
             />
           )}
-          <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.new.notify")} description={t("agenda.new.notifyHelp")} />
+          {canNotify && <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.new.notify")} description={t("agenda.new.notifyHelp")} />}
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         </form>
       )}

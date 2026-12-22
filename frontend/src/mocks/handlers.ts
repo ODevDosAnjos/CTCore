@@ -915,7 +915,7 @@ const defaultUnitSettings = () => ({
   remindersEnabled: true,
   remindersHour: 9,
   trialLimit: 2,
-  teacherPermissions: { announcements: true, agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: false },
+  teacherPermissions: { agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: false },
   directoryEnabled: false,
   trialLinkEnabled: true,
   selfRegistrationLinkEnabled: true,
@@ -2654,10 +2654,10 @@ const initialAnnouncements = (): MockAnnouncement[] => [
   { id: "00000000-0000-0000-0000-000000000a04", date: "2099-02-01T12:00:00Z", kind: "CLASS", classId: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, type: "TEACHER_CHANGE", title: "Professor substituto", author: "Vera", authorId: many.account.id, scheduled: true, recipients: 0, reads: 0 },
 ];
 let mockAnnouncements = initialAnnouncements();
-// 401 sem sessão; 403 no portal (a gestão toda tem ANNOUNCEMENTS). O Professor vê o que enviou e o das turmas dele (TEACHER_ANA); o Administrador, as da unidade dele.
-const announcementAccess = () => {
+// 401 sem sessão; 403 no portal. Issue 904 (RN-COM-01): o Professor só lê a lista (`readOnly`), o que enviou antes e o das turmas dele (TEACHER_ANA); as demais rotas dão 403 a ele. O Administrador vê as da unidade dele.
+const announcementAccess = (readOnly = false) => {
   if (!loggedIn) return unauthenticated();
-  return isPortal() ? error(403, "FORBIDDEN", "Sem permissão.") : null;
+  return isPortal() || (!readOnly && activeRole() === "TEACHER") ? error(403, "FORBIDDEN", "Sem permissão.") : null;
 };
 const announcementInReach = (a: MockAnnouncement) => {
   const role = activeRole();
@@ -3448,7 +3448,7 @@ export const routes: Route[] = [
             linksOn: count(s.trialLinkEnabled, s.selfRegistrationLinkEnabled),
             portalRequestsOn: count(...PORTAL_SWITCHES.map((k) => s.portalRequests[k])),
             trialLimit: s.trialLimit,
-            teacherPermissionsOn: count(p.announcements, p.agendaEdit, p.studentContacts, p.trialClasses, p.studentRecord),
+            teacherPermissionsOn: count(p.agendaEdit, p.studentContacts, p.trialClasses, p.studentRecord),
             modalities: modalityCatalog.filter((m) => activeModalities.has(m.id) && unitModalities.get(u.id)?.has(m.id)).map(({ id, name }) => ({ id, name })),
           };
         });
@@ -7359,7 +7359,7 @@ export const routes: Route[] = [
     method: "get",
     path: "/announcements",
     resolver: ({ request }) => {
-      const denied = announcementAccess();
+      const denied = announcementAccess(true);
       if (denied) return denied;
       const p = new URL(request.url).searchParams;
       const page = Number(p.get("page") ?? 1);

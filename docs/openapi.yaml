@@ -1728,12 +1728,12 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
   /announcements:
     get:
-      summary: Comunicados (RF-COM-01). Coordenador, Administrador e Professor com a permissão de comunicados.
+      summary: Comunicados (RF-COM-01). Coordenador e Administrador; o Professor só lê (RN-COM-01).
       description: |
         Página de comunicados com data (instante do envio ou do agendamento), destino (`target`: turma, modalidade, unidade ou todas as unidades, com o nome), título,
         tipo, autor (nome), situação (`SCHEDULED` ou `SENT`), `recipients` (só depois do envio; nulo no agendado) e `reads` (alunos distintos que abriram; a leitura do
         responsável conta como a do aluno menor, uma vez; 0 no agendado). Alcance: o Coordenador vê os da organização; o Administrador, os das unidades dele (nunca o de
-        "todas as unidades"); o Professor, os que enviou e os destinados às suas turmas. Sem a permissão de comunicados: 403. Filtros opcionais e combináveis: `from` e `to`
+        "todas as unidades"); o Professor, os que enviou e os destinados às suas turmas. O Professor lê sem chave na unidade (só leitura); Aluno e Responsável: 403. Filtros opcionais e combináveis: `from` e `to`
         (data na unidade, inclusivos; `to` antes de `from`: 400), `classId`, `type` (um dos sete tipos; outro valor: 400), `authorId` (autor do comunicado), `modalityId` (destino na modalidade ou turma da modalidade, inclusive nas turmas do dia sem aula) e `unitId` (de outra organização: 404; do
         Administrador fora do alcance: lista vazia). `sort` por `createdAt`, `date`, `title` ou `type`; padrão `createdAt,desc` (criação, mais recente primeiro; RNF-51). `from` e `to` valem no máximo 366 dias. `classId`, `type`, `authorId`, `modalityId` e `unitId` aceitam até 50 valores (OU entre eles; UUID inválido: 400). Só lê; não audita.
       security: [{ sessionCookie: [] }]
@@ -1757,7 +1757,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
-      summary: Cria e envia ou agenda um comunicado (RF-COM-02). Coordenador, Administrador e Professor com a permissão de comunicados.
+      summary: Cria e envia ou agenda um comunicado (RF-COM-02). Coordenador e Administrador; o Professor não envia (403).
       description: |
         Sem `sendAt`, envia agora (201 `SENT`, `recipients` com o número de pessoas); com `sendAt` no futuro, agenda (201 `SCHEDULED`, `recipients` nulo) e uma tarefa
         envia no horário. O agendamento é antes do fato de que o comunicado trata (RNF-53): com `aboutDate` (e `aboutTime`, opcional), até o início da aula; com
@@ -1765,8 +1765,8 @@ paths:
         no campo `sendAt`; `aboutDate` ou `aboutTime` mal formados, ou `aboutTime` sem `aboutDate`: 400 no próprio campo. `aboutDate` e `aboutTime` não são gravados.
         O portal é sempre um canal; `EMAIL` manda o e-mail a quem não desligou os avisos da academia e não está "Com problema"; `PUSH` e qualquer outro valor são recusados (400, campo `channels`). Destino: `targetKind` `CLASS` (com `classId`),
         `MODALITY` (com `modalityId` e `unitId`), `UNIT` (com `unitId`) ou `ORGANIZATION` (todas as unidades). Quem envia para quê (RN-COM-01): o Coordenador para qualquer
-        destino; o Administrador para turma, modalidade ou unidade das unidades dele (`ORGANIZATION` e outra unidade: 403); o Professor só para turma sua, na unidade
-        em que a permissão está ligada (qualquer outro destino: 403). Destino de outra organização ou inexistente: 404; turma desativada: 400 no campo `classId`.
+        destino; o Administrador para turma, modalidade ou unidade das unidades dele (`ORGANIZATION` e outra unidade: 403); o Professor não envia (403, com ou sem chave na unidade);
+        Destino de outra organização ou inexistente: 404; turma desativada: 400 no campo `classId`.
         Texto: negrito `**texto**`, lista `- item` e link `[texto](https://...)`, de 1 a 2.000 caracteres; link que não seja http ou https: 400 no campo `body`.
         `title` de 1 a 120. `pinnedUntil` é uma data de hoje em diante na data da unidade. `imageName` é o nome devolvido por `POST /announcements/image`
         nesta organização. Limite de 20 comunicados por dia por unidade, contado pelo dia do envio ou do agendamento na data da unidade, com os agendados (e
@@ -1790,8 +1790,8 @@ paths:
       summary: Destinos que o perfil pode escolher (RF-COM-02, RN-COM-01).
       description: |
         Unidades, turmas ativas e modalidades oferecidas por unidade que a sessão pode escolher, e `organization` (verdadeiro só para o Coordenador, "todas as
-        unidades"). Coordenador: tudo da organização. Administrador: só as unidades dele. Professor: só as suas turmas (titular ou auxiliar) das unidades em que a
-        permissão de comunicados está ligada, sem unidades nem modalidades. Sem a permissão: 403. Só lê; não audita.
+        unidades"). Coordenador: tudo da organização. Administrador: só as unidades dele. Professor: 403 (não envia comunicado, RN-COM-01).
+        Sem a permissão: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
@@ -1804,7 +1804,7 @@ paths:
       summary: Autores que a pessoa pode filtrar na lista de comunicados (RF-COM-01).
       description: |
         Autores distintos dos comunicados que a sessão vê, no mesmo alcance de `GET /announcements` (Coordenador: a organização; Administrador: as unidades dele;
-        Professor: os que enviou e os das suas turmas), ordenados por nome. Só id e nome (o e-mail só quando a conta não tem nome). Sem a permissão de comunicados:
+        Professor: os que enviou e os das suas turmas), ordenados por nome. Só id e nome (o e-mail só quando a conta não tem nome). O Professor não acessa:
         403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       responses:
@@ -1818,7 +1818,7 @@ paths:
       summary: Título e texto iniciais de cada tipo de comunicado (RF-COM-02, RN-COM-04, RN-COM-12).
       description: |
         Por tipo, o título e o texto em uso: o próprio da organização ou, sem ele, o da plataforma. Os campos automáticos vêm escritos `{campo}` (`{turma}`, `{data}`,
-        `{horario}`, `{periodo}`, `{motivo}`, `{unidade}`); quem preenche é a tela. Quem tem a permissão de comunicados lê; sem ela, 403. Só lê; não audita.
+        `{horario}`, `{periodo}`, `{motivo}`, `{unidade}`); quem preenche é a tela. Só Coordenador e Administrador leem; o Professor recebe 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
@@ -1852,7 +1852,7 @@ paths:
       description: |
         Quantos comunicados a unidade pedida já usou hoje (dia local da unidade; conta enviados e agendados para o dia, não conta os cancelados) e o limite. `organization`
         traz o mesmo para "todas as unidades" e só vem para o Coordenador (nulo para os demais). Sem `unitId`, vale a única unidade do alcance; sem unidade possível: 400.
-        `unitId` de outra organização ou inexistente: 404; Administrador fora do alcance: 403; sem a permissão de comunicados: 403. Só lê; não audita.
+        `unitId` de outra organização ou inexistente: 404; Administrador fora do alcance: 403; Professor: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
@@ -1869,7 +1869,7 @@ paths:
       summary: Guarda a imagem de um comunicado (RF-COM-02).
       description: |
         Campo `file` com PNG, JPEG ou WebP (qualquer dimensão) e até 5 MB; o tipo é conferido pelo conteúdo. Outro tipo, arquivo vazio, corrompido ou grande
-        demais: 400 no campo `file`. Devolve o `name` (para `imageName` do `POST /announcements`) e a `url` temporária assinada. Sem a permissão de comunicados:
+        demais: 400 no campo `file`. Devolve o `name` (para `imageName` do `POST /announcements`) e a `url` temporária assinada. Professor:
         403. Grava `announcement.image.upload`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
@@ -1893,9 +1893,9 @@ paths:
     delete:
       summary: Cancela um comunicado agendado (RF-COM-01, RN-COM-06).
       description: |
-        Apaga o comunicado agendado, que nunca saiu. Quem cancela: Coordenador e Administrador da unidade do comunicado; o Professor, só o que ele mesmo agendou.
+        Apaga o comunicado agendado, que nunca saiu. Quem cancela: Coordenador e Administrador da unidade do comunicado; o Professor não cancela (403).
         Comunicado enviado não é apagado nem editado: 409 `ANNOUNCEMENT_ALREADY_SENT`. Comunicado de outra organização ou inexistente: 404 (repetir o cancelamento
-        também dá 404). Administrador de outra unidade, Professor sem a permissão ou que não é o autor, Aluno e Responsável: 403. Grava `announcement.cancel` na
+        também dá 404). Administrador de outra unidade, Professor, Aluno e Responsável: 403. Grava `announcement.cancel` na
         auditoria com título e destino, sem o texto do corpo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -6944,7 +6944,7 @@ components:
         linksOn: { type: integer, minimum: 0, maximum: 2, description: Links de aula experimental e de autocadastro ligados. }
         portalRequestsOn: { type: integer, minimum: 0, maximum: 3, description: 'Pedidos pelo portal ligados (troca de turma, nova modalidade, troca de plano).' }
         trialLimit: { type: integer, minimum: 1, maximum: 3 }
-        teacherPermissionsOn: { type: integer, minimum: 0, maximum: 5 }
+        teacherPermissionsOn: { type: integer, minimum: 0, maximum: 4 }
         modalities: { type: array, description: 'Modalidades oferecidas na unidade, por nome.', items: { $ref: '#/components/schemas/SettingsOverviewRef' } }
     SettingsOverviewPerson:
       type: object
@@ -8655,9 +8655,8 @@ components:
         transfer: { type: integer, format: int64, minimum: 0, maximum: 100000 }
     TeacherPermissions:
       type: object
-      required: [announcements, agendaEdit, studentContacts, trialClasses, studentRecord]
+      required: [agendaEdit, studentContacts, trialClasses, studentRecord]
       properties:
-        announcements: { type: boolean }
         agendaEdit: { type: boolean }
         studentContacts: { type: boolean }
         trialClasses: { type: boolean }

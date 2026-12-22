@@ -63,7 +63,7 @@ const detail = (id: string, name: string): UnitDetail => ({
     },
     remindersEnabled: true,
     remindersHour: 9,
-    teacherPermissions: { announcements: true, agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: false },
+    teacherPermissions: { agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: false },
     directoryEnabled: false,
     trialLinkEnabled: true,
     selfRegistrationLinkEnabled: true,
@@ -226,7 +226,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
       afterSecond: { enabled: true, days: 10 },
     });
     expect((settings.feesCents as Record<string, number>).pix).toBe(199);
-    expect(settings.teacherPermissions).toEqual({ announcements: true, agendaEdit: false, studentContacts: true, trialClasses: true, studentRecord: true });
+    expect(settings.teacherPermissions).toEqual({ agendaEdit: false, studentContacts: true, trialClasses: true, studentRecord: true });
     await openTab(user, "Dados");
     expect(screen.getByLabelText("Telefone")).toHaveValue("(21) 99999-8888");
   });

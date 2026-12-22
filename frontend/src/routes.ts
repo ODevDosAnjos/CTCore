@@ -108,9 +108,9 @@ export const routes: AppRoute[] = [
   m("requests", "/operacao/pedidos", "STUDENT_MANAGE", "operation", "Inbox"),
   sub("requestsOld", "/pedidos", "requests", "STUDENT_MANAGE", { redirect: "/operacao/pedidos" }),
   m("announcements", "/operacao/comunicados", "ANNOUNCEMENTS", "operation", "Megaphone"),
-  sub("newAnnouncement", "/operacao/comunicados/novo", "announcements", "ANNOUNCEMENTS", { teacher: true }),
+  sub("newAnnouncement", "/operacao/comunicados/novo", "announcements", "ANNOUNCEMENTS"),
   sub("announcementsOld", "/comunicados", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados" }),
-  sub("newAnnouncementOld", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados/novo", teacher: true }),
+  sub("newAnnouncementOld", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados/novo" }),
   // Issue 909: Feriados e Recessos saiu do menu; o Recesso é um tipo de Evento da Agenda e os endereços antigos levam a ela.
   sub("noClassDaysOld", "/feriados-e-recessos", "agenda", "AGENDA_VIEW", { redirect: "/agenda" }),
   sub("noClassDaysOlder", "/dias-sem-aula", "agenda", "AGENDA_VIEW", { redirect: "/agenda" }),
@@ -229,7 +229,6 @@ export const portalTabs: PortalTabDef[] = [
   { id: "finance", routeId: "portalFinance", icon: "Wallet", roles: PORTAL },
   { id: "notices", routeId: "portalAnnouncements", icon: "Bell", roles: PORTAL, full: true },
   { id: "notices", routeId: "teacherNotices", icon: "Bell", roles: ["TEACHER"] },
-  { id: "send", routeId: "newAnnouncement", icon: "Megaphone", roles: ["TEACHER"] },
 ];
 
 /** O mesmo critério do menu (D1): perfil da área e permissão do servidor diferente de NONE. */

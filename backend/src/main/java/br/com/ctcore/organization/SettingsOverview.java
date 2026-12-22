@@ -77,7 +77,7 @@ public class SettingsOverview {
     }
 
     private static int teacher(TeacherPermissions t) {
-        return on(t.announcements(), t.agendaEdit(), t.studentContacts(), t.trialClasses(), t.studentRecord());
+        return on(t.agendaEdit(), t.studentContacts(), t.trialClasses(), t.studentRecord());
     }
 
     private static int on(Boolean... flags) {

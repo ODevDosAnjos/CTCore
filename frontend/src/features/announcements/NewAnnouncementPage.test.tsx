@@ -27,7 +27,6 @@ const full: AnnouncementTargets = {
     { id: "k2", name: "Judô Infantil", unitId: "u1", modalityId: "m2" },
   ],
 };
-const teacher: AnnouncementTargets = { organization: false, units: [], modalities: [], classes: [full.classes[0]] };
 const preview = (recipients: number) => HttpResponse.json({ recipients, students: recipients, adults: recipients - 2, guardians: 2, portal: recipients, email: recipients - 1, channels: ["PORTAL"] });
 const failure = (status: number, code: string, fields: { field: string; message: string }[] = []) => HttpResponse.json({ code, message: "m", fields, traceId: "t" }, { status });
 
@@ -100,9 +99,9 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
   });
 
 
-  it("CA1, CA5, CA9: Unidade › Modalidade › Turma só com o próprio nome; o Professor vê só Turma, com as turmas dele", async () => {
+  it("CA1, CA5, CA9: Unidade › Modalidade › Turma só com o próprio nome", async () => {
     const user = userEvent.setup();
-    const { unmount } = setup();
+    setup();
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     expect(fields()).toEqual(["ann-unit"]);
@@ -120,27 +119,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(await screen.findByText("Vai para 8 alunos de Jiu-Jitsu, turma Jiu-Jitsu Adulto, Unidade Centro")).toBeInTheDocument();
     await user.selectOptions(field("Unidade"), "Organização Inteira");
     expect(fields()).toEqual(["ann-unit"]);
-    unmount();
-    setup({ role: "TEACHER", targets: teacher });
-    await ready();
-    await screen.findByRole("combobox", { name: /^Turma$/i });
-    expect(fields()).toEqual(["ann-class"]);
-    expect(optionNames("Turma")).toEqual(["Escolha a Turma", "Jiu-Jitsu Adulto"]);
-  });
 
-  it("CA4: o Professor escolhe só a turma; sem ela, Enviar fica desabilitado, e o envio é CLASS", async () => {
-    const user = userEvent.setup();
-    setup({ role: "TEACHER", targets: teacher });
-    await ready();
-    await screen.findByRole("combobox", { name: /^Turma$/i });
-    expect(screen.getByRole("button", { name: /^Enviar comunicado$/i })).toBeDisabled();
-    await user.selectOptions(field("Turma"), "Jiu-Jitsu Adulto");
-    expect(await screen.findByText("Vai para 8 alunos da turma Jiu-Jitsu Adulto")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Título"), "Aviso");
-    await user.type(screen.getByLabelText("Texto"), "Corpo");
-    await user.click(screen.getByRole("button", { name: /^Enviar comunicado$/i }));
-    await waitFor(() => expect(creates).toHaveLength(1));
-    expect(creates[0]).toMatchObject({ targetKind: "CLASS", classId: "k1" });
   });
 
   it("CA6: a frase só unidade, com 1 aluno, contando e com erro", async () => {
@@ -477,8 +456,6 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const second = setup({ targetsResponse: () => failure(403, "FORBIDDEN") });
     expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     second.unmount();
-    setup({ role: "TEACHER", targets: { organization: false, units: [], modalities: [], classes: [] } });
-    expect(await screen.findByText("Você não tem turmas liberadas para enviar comunicado.")).toBeInTheDocument();
   });
 
   it("CA25: a 360 px o axe não acusa violação nos dois temas", async () => {

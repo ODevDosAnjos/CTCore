@@ -24,7 +24,7 @@ describe("Visão geral x OpenAPI (RF-ORG-10)", () => {
     expect(Object.keys(view).sort()).toEqual(required("SettingsOverview"));
     expect(view.units.map((u: { name: string }) => u.name)).toEqual(["Unidade Centro"]);
     for (const u of view.units) expect(Object.keys(u).sort()).toEqual(required("SettingsOverviewUnit"));
-    expect(view.units[0]).toMatchObject({ administratorCount: 1, dueDay: 10, remindersOn: 4, linksOn: 2, portalRequestsOn: 3, teacherPermissionsOn: 4 });
+    expect(view.units[0]).toMatchObject({ administratorCount: 1, dueDay: 10, remindersOn: 4, linksOn: 2, portalRequestsOn: 3, teacherPermissionsOn: 3 });
     expect(view.people.map((p: { role: string }) => p.role)).toEqual(["COORDINATOR", "ADMINISTRATOR"]);
     for (const p of view.people) expect(Object.keys(p).sort()).toEqual(required("SettingsOverviewPerson"));
   });
