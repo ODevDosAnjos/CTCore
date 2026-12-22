@@ -1,6 +1,6 @@
 export type NewsTab = "novidades" | "em-breve" | "sugestoes";
 
-/** D2: Sugestões só entra quando a issue 797 a ligar (`suggestions`) e só para Coordenador e Administrador. */
+/** RF-AJU-06 (issue 797): Sugestões entra quando `suggestions` está ligado e só para Coordenador e Administrador; o Professor não a vê nem por ?aba=sugestoes. */
 export function newsTabs(role: string | undefined, { suggestions }: { suggestions: boolean }): NewsTab[] {
   const tabs: NewsTab[] = ["novidades", "em-breve"];
   if (suggestions && (role === "COORDINATOR" || role === "ADMINISTRATOR")) tabs.push("sugestoes");

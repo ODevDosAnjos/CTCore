@@ -3973,10 +3973,27 @@
   "news": {
     "title": "Novidades",
     "subtitle": "O que mudou no sistema e o que vem por aí.",
-    "tabs": { "label": "Abas de Novidades", "novidades": "Novidades", "em-breve": "Em Breve" },
+    "tabs": { "label": "Abas de Novidades", "novidades": "Novidades", "em-breve": "Em Breve", "sugestoes": "Sugestões" },
     "upcoming": "Previsto",
     "areas": { "other": "Geral" },
-    "empty": { "title": "Nada por Aqui Ainda", "text": "Quando houver novidades, elas aparecem nesta página." }
+    "empty": { "title": "Nada por Aqui Ainda", "text": "Quando houver novidades, elas aparecem nesta página." },
+    "suggestions": {
+      "formTitle": "Enviar Sugestão",
+      "formText": "Conte o que falta ou o que poderia ser melhor. A equipe da plataforma lê tudo; você acompanha a situação abaixo.",
+      "area": "Área do sistema",
+      "areaPlaceholder": "Escolha uma área",
+      "areaRequired": "Escolha a área do sistema.",
+      "text": "Sua sugestão",
+      "textHint": "De 10 a 1.000 caracteres.",
+      "textInvalid": "Escreva de 10 a 1.000 caracteres.",
+      "submit": "Enviar Sugestão",
+      "sent": "Sugestão enviada.",
+      "limit": "Você já enviou 10 sugestões hoje, o máximo por dia. Tente de novo amanhã. O texto continua aqui.",
+      "failure": "Não foi possível enviar a sugestão. Tente de novo. O texto continua aqui.",
+      "listTitle": "Suas Sugestões",
+      "empty": { "title": "Nenhuma Sugestão Ainda", "text": "Use o formulário acima para enviar a primeira." },
+      "status": { "RECEIVED": "Recebida", "IN_REVIEW": "Em análise", "PLANNED": "Planejada", "DONE": "Feita", "WONT_DO": "Não vai entrar" }
+    }
   },
   "layout": {
     "platformNotice": {
