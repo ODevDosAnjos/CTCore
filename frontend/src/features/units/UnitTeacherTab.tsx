@@ -5,7 +5,7 @@ import { SwitchRow } from "./SwitchRow";
 import type { Draft, SetDraft } from "./unitDraft";
 import { TEACHER_KEYS } from "./useUnitSettings";
 
-// Aba Permissões do Professor (R6, RF-ORG-04): cinco interruptores; a faixa lembra o que o Professor nunca vê.
+// Aba Permissões do Professor (R6, RF-ORG-04): quatro interruptores; a faixa lembra o que o Professor nunca vê.
 export function UnitTeacherTab({ d, set, unitName }: { d: Draft; set: SetDraft; unitName: string }) {
   const { t } = useTranslation();
   return (

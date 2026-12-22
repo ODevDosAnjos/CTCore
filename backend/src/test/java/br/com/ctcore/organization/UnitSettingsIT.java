@@ -60,7 +60,7 @@ class UnitSettingsIT extends UnitBase {
         assertThat(s.path("reminders")).isEqualTo(json.readTree(STANDARD_REMINDERS));
         assertThat(fieldNames(s.path("feesCents"))).containsExactlyInAnyOrder("cash", "pix", "bankSlip", "creditCard", "debitCard",
                 "automaticDebit", "manualPix", "terminalCard", "transfer");
-        assertThat(fieldNames(s.path("teacherPermissions"))).containsExactlyInAnyOrder("announcements", "agendaEdit", "studentContacts", "trialClasses", "studentRecord");
+        assertThat(fieldNames(s.path("teacherPermissions"))).containsExactlyInAnyOrder("agendaEdit", "studentContacts", "trialClasses", "studentRecord");
         assertThat(s.path("paymentAccount").asText()).isEqualTo("NOT_CONNECTED");
         adminJdbc().update("update unit_settings set payment_account_reference = 'conta-secreta-123' where unit_id = ?", a.unitId());
         var response = call(read(a.unitId()), coordinator(a)).getResponse();
@@ -107,7 +107,8 @@ class UnitSettingsIT extends UnitBase {
         s.put("dueDay", 12);
         s.put("enrollmentFeeEnabled", true).put("enrollmentFeeCents", 15000).put("pixKey", "Ana@Exemplo.com");
         ((ObjectNode) s.path("feesCents")).put("pix", 199).put("creditCard", 450);
-        ((ObjectNode) s.path("teacherPermissions")).put("announcements", false).put("agendaEdit", true).put("studentContacts", false)
+        // issue 904: corpo antigo com announcements é aceito e a chave é ignorada (posição 0 grava false).
+        ((ObjectNode) s.path("teacherPermissions")).put("announcements", true).put("agendaEdit", true).put("studentContacts", false)
                 .put("trialClasses", true).put("studentRecord", true);
         s.put("directoryEnabled", true).put("trialLinkEnabled", false).put("selfRegistrationLinkEnabled", false);
         var response = call(put(a.unitId(), body), coordinator(a)).getResponse();

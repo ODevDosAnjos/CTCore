@@ -58,7 +58,7 @@ class SettingsOverviewIT extends UnitBase {
         s.put("enrollmentFeeEnabled", true).put("enrollmentFeeCents", 8000).put("dueDay", 10).put("directoryEnabled", true).put("trialLimit", 2);
         ((ObjectNode) s.path("reminders").path("afterSecond")).put("enabled", false);
         ((ObjectNode) s.path("portalRequests")).put("planChange", false);
-        s.putObject("teacherPermissions").put("announcements", true).put("agendaEdit", true).put("studentContacts", false)
+        s.putObject("teacherPermissions").put("agendaEdit", true).put("studentContacts", false)
                 .put("trialClasses", false).put("studentRecord", false);
         assertThat(call(put(a.unitId(), p), coordinator).getResponse().getStatus()).isEqualTo(200);
         offer(a, a.unitId(), "Jiu-Jitsu");
@@ -78,7 +78,7 @@ class SettingsOverviewIT extends UnitBase {
         assertThat(u.path("linksOn").asInt()).isEqualTo(2);
         assertThat(u.path("portalRequestsOn").asInt()).isEqualTo(2);
         assertThat(u.path("trialLimit").asInt()).isEqualTo(2);
-        assertThat(u.path("teacherPermissionsOn").asInt()).isEqualTo(2);
+        assertThat(u.path("teacherPermissionsOn").asInt()).isEqualTo(1);
         assertThat(u.path("modalities").findValuesAsText("name")).containsExactly("Jiu-Jitsu", "Judô");
         assertThat(unit(view, second).path("modalities")).isEmpty();
 

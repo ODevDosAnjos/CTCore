@@ -10,6 +10,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { Switch } from "@/components/ui/switch";
+import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { ApiError } from "@/lib/api";
 import { br, weekday } from "./agendaDates";
 import { LessonSummaryCard } from "./LessonSummaryCard";
@@ -45,6 +46,8 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const [to, setTo] = useState(lesson.endsAt);
   const [teacherId, setTeacherId] = useState(lesson.teacher.id);
   const [notify, setNotify] = useState(false);
+  // issue 904 (RF-AGE-03): quem não envia comunicado (o Professor) não vê a chave "Avisar a turma".
+  const canNotify = useOptionalPermissions()?.permissions?.ANNOUNCEMENTS !== "NONE";
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const teachers = options.teachers.some((x) => x.id === lesson.teacher.id) ? options.teachers : [lesson.teacher, ...options.teachers];
@@ -77,7 +80,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     try {
       await editLesson(lesson.id, { scope, date, startsAt: from, endsAt: to, teacherId });
       onClose();
-      onSaved({ teacherChanged: teacherId !== lesson.teacher.id, timeChanged: date !== lesson.date || from !== lesson.startsAt || to !== lesson.endsAt, notify, date, startsAt: from });
+      onSaved({ teacherChanged: teacherId !== lesson.teacher.id, timeChanged: date !== lesson.date || from !== lesson.startsAt || to !== lesson.endsAt, notify: canNotify && notify, date, startsAt: from });
     } catch (e) {
       const next: Record<string, string> = {};
       if (e instanceof ApiError && e.fields.length) for (const f of e.fields) next[f.field] = f.message;
@@ -158,7 +161,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
             </Banner>
           )}
           <SummaryBox label={t("agenda.edit.summaryLabel")} items={following ? summary : []} emptyText={t("agenda.edit.summaryEmpty")} />
-          <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.edit.notify")} description={t("agenda.edit.notifyHelp")} />
+          {canNotify && <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.edit.notify")} description={t("agenda.edit.notifyHelp")} />}
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         </form>
       )}

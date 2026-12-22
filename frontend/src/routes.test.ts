@@ -105,7 +105,7 @@ describe("mapa de rotas (CA4)", () => {
 const ALL = ["COORDINATOR", "ADMINISTRATOR", "TEACHER"];
 const GESTAO = ["COORDINATOR", "ADMINISTRATOR"];
 const legacy: Record<string, string[]> = {
-  agenda: ALL, lesson: ALL, teacherRecord: ["TEACHER"], teacherNotices: ["TEACHER"], newAnnouncement: ALL,
+  agenda: ALL, lesson: ALL, teacherRecord: ["TEACHER"], teacherNotices: ["TEACHER"], newAnnouncement: GESTAO,
   newUnit: ["COORDINATOR"], administrators: ["COORDINATOR"], administratorPanel: ["COORDINATOR"], administratorEdit: ["COORDINATOR"], dataSecurity: ["COORDINATOR"],
 };
 
@@ -137,7 +137,7 @@ describe("equivalência do acesso por permissão com a lista de perfis de hoje (
       expect(teacherGoesHome(r, "TEACHER"), r.id).toBe(!own);
       if (!own) expect(canAccess(r, "TEACHER", perms), r.id).toBe(false);
     }
-    expect(routes.filter((r) => r.teacher).map((r) => r.id)).toEqual(["home", "agenda", "lesson", "teacherRecord", "newAnnouncement", "newAnnouncementOld", "teacherNotices"]);
+    expect(routes.filter((r) => r.teacher).map((r) => r.id)).toEqual(["home", "agenda", "lesson", "teacherRecord", "teacherNotices"]);
     expect(usesManagementShell("TEACHER")).toBe(false);
     expect(usesManagementShell("COORDINATOR") && usesManagementShell("ADMINISTRATOR")).toBe(true);
     expect(teacherGoesHome(routeById("students"), "COORDINATOR")).toBe(false);
@@ -147,11 +147,11 @@ describe("equivalência do acesso por permissão com a lista de perfis de hoje (
     for (const role of GESTAO) expect(canAccess(routeById("teacherNotices"), role, mockPermissions(role)), role).toBe(false);
   });
 
-  it("#789 CA4, CA8: a ficha pela aula e Enviar comunicado do Professor dependem da permissão do servidor", () => {
+  it("#789 CA4, CA8: a ficha pela aula do Professor depende da permissão do servidor; Enviar comunicado não é dele (issue 904)", () => {
     const perms = mockPermissions("TEACHER");
     expect(canAccess(routeById("teacherRecord"), "TEACHER", { ...perms, STUDENT_RECORD: "NONE" })).toBe(false);
-    expect(canAccess(routeById("newAnnouncement"), "TEACHER", { ...perms, ANNOUNCEMENTS: "NONE" })).toBe(false);
-    expect(canAccess(routeById("newAnnouncement"), "TEACHER", perms)).toBe(true);
+    expect(canAccess(routeById("newAnnouncement"), "TEACHER", perms)).toBe(false);
+    expect(teacherGoesHome(routeById("newAnnouncement"), "TEACHER")).toBe(true);
   });
 
   it("CA5: sem a chave do servidor a rota nega (Professor sem comunicados, Administrador sem Organização)", () => {
@@ -171,9 +171,8 @@ describe("abas do portal por perfil (#789 CA3)", () => {
     }
   });
 
-  it("Professor: Início, Agenda, Avisos e Enviar comunicado; sem a permissão de comunicados a quarta aba some", () => {
-    expect(tabs("TEACHER")).toEqual(["home", "agenda", "teacherNotices", "newAnnouncement"]);
-    expect(tabs("TEACHER", false, { ...mockPermissions("TEACHER"), ANNOUNCEMENTS: "NONE" })).toEqual(["home", "agenda", "teacherNotices"]);
+  it("Professor: Início, Agenda e Avisos, sem a aba Enviar comunicado (issue 904)", () => {
+    expect(tabs("TEACHER")).toEqual(["home", "agenda", "teacherNotices"]);
   });
 
   it("toda aba aponta para uma rota do mapa", () => {

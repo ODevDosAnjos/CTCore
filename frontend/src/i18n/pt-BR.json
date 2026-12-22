@@ -3234,14 +3234,12 @@
     "remindersStop": "Param quando a cobrança é paga, cancelada, renegociada ou vai para conferência.",
     "teacherTitle": "O que os Professores da {{unit}} podem fazer",
     "teacher": {
-      "announcements": "Enviar Comunicado",
       "agendaEdit": "Editar e Cancelar Aulas",
       "studentContacts": "Ver Contatos",
       "trialClasses": "Ver Aulas Experimentais",
       "studentRecord": "Ver Ficha do Aluno"
     },
     "teacherHelp": {
-      "announcements": "Só para as turmas dele",
       "agendaEdit": "Das turmas dele ou em que é substituto",
       "studentContacts": "Telefone, e-mail e contato de emergência dos alunos das turmas dele",
       "trialClasses": "Das Aulas Dele, com “Não Compareceu”",
@@ -6229,16 +6227,14 @@
       "schedule": "Agenda",
       "finance": "Financeiro",
       "notices": "Avisos",
-      "agenda": "Agenda",
-      "send": "Enviar Comunicado"
+      "agenda": "Agenda"
     },
     "tabsShort": {
       "home": "Início",
       "schedule": "Agenda",
       "finance": "Financeiro",
       "notices": "Avisos",
-      "agenda": "Agenda",
-      "send": "Enviar"
+      "agenda": "Agenda"
     },
     "unread": "{{count}} não lidos",
     "skip": "Ir para o Conteúdo",

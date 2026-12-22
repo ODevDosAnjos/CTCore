@@ -14,11 +14,11 @@ async function login(page: Page) {
 // O link do menu recarregaria a página e a sessão simulada se perderia; as abas são links do roteador e funcionam.
 const open = (page: Page, path: string) => page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
 
-test("@critical Professor: abas Início, Agenda, Avisos e Enviar comunicado na moldura do portal, e o envio de um comunicado", async ({ page }) => {
+test("@critical Professor: abas Início, Agenda e Avisos na moldura do portal, sem aba de envio de comunicado (issue 904)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   const bar = page.getByRole("navigation", { name: "Portal" });
-  await expect(bar.getByRole("link")).toHaveText(["Início", "Agenda", "Avisos", "Enviar Comunicado"]);
+  await expect(bar.getByRole("link")).toHaveText(["Início", "Agenda", "Avisos"]);
   await expect(bar.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Notificações/ })).toHaveCount(0);
@@ -33,20 +33,11 @@ test("@critical Professor: abas Início, Agenda, Avisos e Enviar comunicado na m
   await expect(page.getByRole("heading", { name: "Avisos", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Notificações", level: 2 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Comunicados", level: 2 })).toBeVisible();
-
-  await bar.getByRole("link", { name: "Enviar comunicado" }).click();
-  await expect(page.getByRole("heading", { name: "Novo Comunicado", level: 1 })).toBeVisible();
-  await page.getByRole("combobox", { name: "Turma" }).selectOption({ index: 1 });
-  await page.getByLabel("Título").fill("Aula extra");
-  await page.getByRole("textbox", { name: "Texto" }).fill("Teremos uma aula extra na sexta.");
-  await page.getByRole("button", { name: "Enviar comunicado" }).click();
-  await expect(page).toHaveURL(/\/avisos$/);
-  await expect(page.getByText("Comunicado enviado.")).toBeVisible();
 });
 
 test("@critical Professor: endereço de gestão leva ao Início e o que não existe mostra a página não encontrada na moldura", async ({ page }) => {
   await login(page);
-  for (const path of ["/alunos", "/turmas", "/cobrancas", "/professores", "/configuracoes", "/operacao/comunicados"]) {
+  for (const path of ["/alunos", "/turmas", "/cobrancas", "/professores", "/configuracoes", "/operacao/comunicados", "/operacao/comunicados/novo", "/comunicados/novo"]) {
     await open(page, path);
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("navigation", { name: "Portal" })).toBeVisible();
@@ -59,7 +50,7 @@ test("@critical Professor: endereço de gestão leva ao Início e o que não exi
 
 // Issue 801 (RNF-59): a Visão do Professor é tela dentro da moldura do portal, sem trilha, com "Voltar para a Aula"; o servidor simulado nega a ficha (chave desligada), e a tela mostra o estado sem permissão.
 test("@critical Professor: a ficha do aluno pela aula é tela na moldura do portal, com Voltar para a aula", async ({ page, msw }) => {
-  await msw.override({ method: "get", path: "/permissions", status: 200, body: { permissions: { HOME: "FULL", AGENDA_VIEW: "FULL", AGENDA_EDIT: "FULL", STUDENT_VIEW: "FULL", STUDENT_RECORD: "FULL", ANNOUNCEMENTS: "FULL" } } });
+  await msw.override({ method: "get", path: "/permissions", status: 200, body: { permissions: { HOME: "FULL", AGENDA_VIEW: "FULL", AGENDA_EDIT: "FULL", STUDENT_VIEW: "FULL", STUDENT_RECORD: "FULL", ANNOUNCEMENTS: "NONE" } } });
   await login(page);
   await open(page, "/agenda/aulas/00000000-0000-0000-0000-000000000901/alunos/00000000-0000-0000-0000-000000000902?semana=2026-11-23");
   const bar = page.getByRole("navigation", { name: "Portal" });
@@ -70,17 +61,6 @@ test("@critical Professor: a ficha do aluno pela aula é tela na moldura do port
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toHaveCount(0); // sem a agenda por baixo
   await back.click();
   await expect(page).toHaveURL(/\/agenda\/aulas\/00000000-0000-0000-0000-000000000901\?semana=2026-11-23$/);
-});
-
-test("@critical Professor sem a permissão de comunicados: a aba some e o endereço mostra o estado sem permissão", async ({ page, msw }) => {
-  await msw.override({ method: "get", path: "/permissions", status: 200, body: { permissions: { HOME: "FULL", AGENDA_VIEW: "FULL", AGENDA_EDIT: "FULL", STUDENT_VIEW: "FULL", STUDENT_RECORD: "FULL", ANNOUNCEMENTS: "NONE" } } });
-  await login(page);
-  const bar = page.getByRole("navigation", { name: "Portal" });
-  await expect(bar.getByRole("link")).toHaveText(["Início", "Agenda", "Avisos"]);
-  await open(page, "/operacao/comunicados/novo");
-  await expect(page.getByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeVisible();
-  await expect(page).toHaveURL(/\/comunicados\/novo$/);
-  await expect(bar).toBeVisible();
 });
 
 for (const width of [360, 1440]) {

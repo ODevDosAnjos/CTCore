@@ -69,7 +69,7 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     expect(await titles()).toEqual(["Professor substituto", "Aula de sexta cancelada"]);
   });
 
-  it("cancela o agendado (204), o enviado dá 409, repetir dá 404; o Professor só cancela o que ele agendou", async () => {
+  it("cancela o agendado (204), o enviado dá 409, repetir dá 404; o Professor não cancela (403, issue 904)", async () => {
     await login("ana@exemplo.com");
     const sent = await send("DELETE", `/announcements/${SENT_CLASS}`);
     expect(sent.status).toBe(409);
@@ -80,7 +80,7 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     expect(await titles()).not.toContain("Novo horário a partir de novembro");
     await login("varios@exemplo.com", TEACHER_LINK);
     expect((await send("DELETE", `/announcements/${SENT_ALL}`)).status).toBe(403);
-    expect((await send("DELETE", `/announcements/${SCHEDULED_TEACHER}`)).status).toBe(204);
+    expect((await send("DELETE", `/announcements/${SCHEDULED_TEACHER}`)).status).toBe(403);
   });
 });
 

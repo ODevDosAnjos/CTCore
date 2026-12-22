@@ -105,9 +105,9 @@ export const routes: AppRoute[] = [
   m("requests", "/operacao/pedidos", "STUDENT_MANAGE", "operation", "Inbox"),
   sub("requestsOld", "/pedidos", "requests", "STUDENT_MANAGE", { redirect: "/operacao/pedidos" }),
   m("announcements", "/operacao/comunicados", "ANNOUNCEMENTS", "operation", "Megaphone"),
-  sub("newAnnouncement", "/operacao/comunicados/novo", "announcements", "ANNOUNCEMENTS", { teacher: true }),
+  sub("newAnnouncement", "/operacao/comunicados/novo", "announcements", "ANNOUNCEMENTS"),
   sub("announcementsOld", "/comunicados", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados" }),
-  sub("newAnnouncementOld", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados/novo", teacher: true }),
+  sub("newAnnouncementOld", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados/novo" }),
   m("noClassDays", "/feriados-e-recessos", "NO_CLASS_DAYS", "operation", "CalendarOff"),
   sub("noClassDaysOld", "/dias-sem-aula", "noClassDays", "NO_CLASS_DAYS", { redirect: "/feriados-e-recessos" }),
   m("graduation", "/graduacao", "GRADUATION", "operation", "Award"),
@@ -225,7 +225,6 @@ export const portalTabs: PortalTabDef[] = [
   { id: "finance", routeId: "portalFinance", icon: "Wallet", roles: PORTAL },
   { id: "notices", routeId: "portalAnnouncements", icon: "Bell", roles: PORTAL, full: true },
   { id: "notices", routeId: "teacherNotices", icon: "Bell", roles: ["TEACHER"] },
-  { id: "send", routeId: "newAnnouncement", icon: "Megaphone", roles: ["TEACHER"] },
 ];
 
 /** O mesmo critério do menu (D1): perfil da área e permissão do servidor diferente de NONE. */

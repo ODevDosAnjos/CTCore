@@ -271,7 +271,7 @@ public class UnitSettings {
         Settings settings = new Settings(rs.getInt(13), rs.getBoolean(14), rs.getLong(15), fees, rs.getString(25),
                 account, rs.getObject("payment_status_at", OffsetDateTime.class), account == PaymentAccount.CONNECTED ? rs.getString("payment_connected_by") : null,
                 reminders(rs),
-                new TeacherPermissions(teacher[PermissionTable.teacherFlag(Permission.ANNOUNCEMENTS)],
+                new TeacherPermissions(
                         teacher[PermissionTable.teacherFlag(Permission.AGENDA_EDIT)],
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_CONTACTS)],
                         teacher[PermissionTable.teacherFlag(Permission.TRIAL_CLASSES)],
@@ -311,7 +311,7 @@ public class UnitSettings {
 
     private static List<Boolean> teacher(TeacherPermissions t) {
         Boolean[] flags = new Boolean[5];
-        flags[PermissionTable.teacherFlag(Permission.ANNOUNCEMENTS)] = t.announcements();
+        flags[0] = false; // posição reservada (issue 904): sem efeito, sempre false
         flags[PermissionTable.teacherFlag(Permission.AGENDA_EDIT)] = t.agendaEdit();
         flags[PermissionTable.teacherFlag(Permission.STUDENT_CONTACTS)] = t.studentContacts();
         flags[PermissionTable.teacherFlag(Permission.TRIAL_CLASSES)] = t.trialClasses();
@@ -353,7 +353,6 @@ public class UnitSettings {
         m.put("reminders.afterSecond.enabled", r.afterSecond().enabled());
         m.put("reminders.afterSecond.days", r.afterSecond().days());
         TeacherPermissions t = s.teacherPermissions();
-        m.put("teacher.announcements", t.announcements());
         m.put("teacher.agendaEdit", t.agendaEdit());
         m.put("teacher.studentContacts", t.studentContacts());
         m.put("teacher.trialClasses", t.trialClasses());

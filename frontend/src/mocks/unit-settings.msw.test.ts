@@ -40,7 +40,7 @@ const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) =>
       remindersEnabled: true,
       remindersHour: 9,
       trialLimit: 2,
-      teacherPermissions: { announcements: true, agendaEdit: false, studentContacts: true, trialClasses: true, studentRecord: true },
+      teacherPermissions: { agendaEdit: false, studentContacts: true, trialClasses: true, studentRecord: true },
       directoryEnabled: true,
       trialLinkEnabled: true,
       selfRegistrationLinkEnabled: true,

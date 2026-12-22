@@ -41,7 +41,7 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect((await post("/announcements", valid)).status).toBe(403);
   });
 
-  it("destinos: o Coordenador vê tudo; o Administrador, a unidade dele; o Professor, só as turmas dele", async () => {
+  it("destinos: o Coordenador vê tudo; o Administrador, a unidade dele; o Professor não acessa (403, issue 904)", async () => {
     await login("ana@exemplo.com");
     const all = await (await get("/announcements/targets")).json();
     expect(all.organization).toBe(true);
@@ -55,9 +55,7 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect(admin.organization).toBe(false);
     expect(admin.units).toHaveLength(1);
     await login("varios@exemplo.com", TEACHER_LINK);
-    const teacher = await (await get("/announcements/targets")).json();
-    expect(teacher).toMatchObject({ units: [], modalities: [], organization: false });
-    expect(teacher.classes.map((c: { id: string }) => c.id)).toEqual([CLASS]);
+    expect((await get("/announcements/targets")).status).toBe(403);
   });
 
   it("prévia: conta pessoas e canais, PUSH e WhatsApp 400, outro destino 404 e turma desativada 400", async () => {
@@ -109,9 +107,9 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect((await post("/announcements", { ...valid, body: "[ok](https://exemplo.test)", imageName: "announcement-ab12.png" })).status).toBe(201);
   });
 
-  it("alcance: o Professor só envia à turma dele; o Administrador não envia a todas as unidades nem a outra unidade", async () => {
+  it("alcance: o Professor não envia (403); o Administrador não envia a todas as unidades nem a outra unidade", async () => {
     await login("varios@exemplo.com", TEACHER_LINK);
-    expect((await post("/announcements", valid)).status).toBe(201);
+    expect((await post("/announcements", valid)).status).toBe(403);
     expect((await post("/announcements", { ...valid, classId: OTHER_CLASS })).status).toBe(403);
     expect((await post("/announcements", { ...valid, targetKind: "UNIT", unitId: UNIT })).status).toBe(403);
     expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(403);

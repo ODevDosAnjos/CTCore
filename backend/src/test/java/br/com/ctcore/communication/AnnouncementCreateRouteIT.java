@@ -58,7 +58,7 @@ class AnnouncementCreateRouteIT extends AnnouncementBase {
         for (Map<String, Object> d : foreign) {
             assertThat(post("/announcements/preview", d, coordinatorB).getStatus()).as("preview " + d).isEqualTo(404);
             assertThat(post("/announcements", d, coordinatorB).getStatus()).as("create " + d).isEqualTo(404);
-            assertThat(post("/announcements", d, accountIn(b, Role.TEACHER, b.unitId())).getStatus()).as("teacher " + d).isEqualTo(404);
+            assertThat(post("/announcements", d, accountIn(b, Role.TEACHER, b.unitId())).getStatus()).as("teacher " + d).isEqualTo(403);
             assertThat(post("/announcements", d, accountIn(b, Role.ADMINISTRATOR, b.unitId())).getStatus()).as("admin " + d).isEqualTo(404);
         }
         String targets = send(HttpMethod.GET, "/announcements/targets", coordinatorB).getContentAsString();
