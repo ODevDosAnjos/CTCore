@@ -12,6 +12,7 @@ Precisa do Node 24 e do npm. Rode os comandos de dentro de `frontend/`.
 | Lint (inclui a regra de texto literal) | `npm run lint` |
 | Conferir tipos | `npm run typecheck` |
 | Testes | `npm test` |
+| Testes de estrutura (padrões de rota, tela e componente; menos de 1 min) | `npm run test:estrutura` |
 | Testes com cobertura (falha abaixo de 80% de linhas; 100% em `src/features/{billing,payments,subscription,deactivation}`) | `npm run test:cov` |
 | Ponta a ponta, só `@critical` (Playwright; 1ª vez: `npx playwright install chromium`) | `npm run e2e` |
 | Porta do e2e fora do CI: `E2E_PORT=<porta> npm run e2e`; sem ela, 5200 a 5299 derivada da pasta (no CI, 5173) | `npm run e2e` |
@@ -72,7 +73,7 @@ Duas etapas (#26): no MSW, `duas@exemplo.com` pede o segundo passo (código `123
 
 ## Ponta a ponta
 
-Os testes ficam em `e2e/` e rodam contra `npm run dev` (MSW ligado, só Chromium). Marque com `@critical` no título o fluxo que deve rodar em todo PR; os sem a marca rodam só no PR para `main`. O relatório sai em `playwright-report/`.
+Os testes ficam em `e2e/` e rodam contra `npm run dev` (MSW ligado, só Chromium). O CI roda a suíte completa em todo PR que mexe em `frontend/`. Marque com `@critical` no título o fluxo que entra na seleção curta (`npm run e2e`). Fora do CI, `e2e`, `e2e:full` e `test:visual:docker` entram na fila de `infra/scripts/fila.mjs`: um por vez na máquina, somando todas as worktrees. O relatório sai em `playwright-report/`.
 
 **Trocar a resposta do MSW num teste:** importe `test` e `expect` de `e2e/support/msw` e use `msw.override({ método, caminho do contrato, status, corpo })`. Só vale naquele teste (a fixture chama `resetHandlers` ao fim) e não mexe em `src/mocks/handlers.ts`. O gancho (`window.__mswOverride`) existe só em `npm run dev` com MSW ligado. Registre **antes do login**: o login e o estado do mock vivem na página e se perdem em recarga; antes do `page.goto` vale já para a primeira leitura (ex.: erro de `/units/reachable`).
 
