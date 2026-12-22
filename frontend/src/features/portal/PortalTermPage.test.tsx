@@ -89,7 +89,7 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     expect(screen.getByText("Versão 1")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Baixar PDF" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Li e aceito o termo de matrícula")).toHaveAccessibleDescription("Fica registrado com data, hora e versão");
-    expect(screen.getByLabelText("Autorizo o uso de imagem de Aluno Fictício (opcional)")).toHaveAccessibleDescription(/Texto do uso de imagem. Você pode revogar depois em Minhas informações./);
+    expect(screen.getByLabelText("Autorizo o uso de imagem de Aluno Fictício (opcional)")).toHaveAccessibleDescription(/Texto do uso de imagem. Você pode revogar depois em Minha conta › Meus dados./);
     expect(screen.queryByRole("heading", { name: /Uso de imagem/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByLabelText(/Autorizo o uso de imagem/));
     expect(screen.getByRole("button", { name: "Aceitar e Continuar" })).toBeDisabled();

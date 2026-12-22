@@ -39,7 +39,7 @@ export function PortalCardPage() {
   const list = data ?? last;
   const family = !!list && list.students.length > 1;
   const back = (
-    <Button variant="ghost" onClick={() => (hasHistory ? navigate(-1) : navigate("/portal/minhas-informacoes"))} className={cn(narrow && "-ml-3 mb-2 text-muted-foreground")}>
+    <Button variant="ghost" onClick={() => (hasHistory ? navigate(-1) : navigate("/conta?aba=meus-dados"))} className={cn(narrow && "-ml-3 mb-2 text-muted-foreground")}>
       {narrow && <ChevronLeft aria-hidden className="size-4" />}
       {t("portalCard.back")}
     </Button>

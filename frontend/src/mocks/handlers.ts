@@ -2058,7 +2058,7 @@ const homeCards = () =>
   activeRole() === "STUDENT"
     ? mockStudents.filter((s) => s.id === STUDENT_ADULT).map((s) => ({ id: s.id, name: s.name, photoUrl: null, self: true }))
     : [...mockStudents.filter((s) => s.id === STUDENT_MINOR).map((s) => ({ id: s.id, name: s.name, photoUrl: null, self: false })), { id: CHILD_TWO, name: "Filho Fictício Dois", photoUrl: null, self: false }];
-// Minhas informações do portal (#94): dados pessoais editáveis em memória (`portalInfoEdits`), o resto é conteúdo fixo por aluno, como no Início.
+// Meus dados do portal (#94): dados pessoais editáveis em memória (`portalInfoEdits`), o resto é conteúdo fixo por aluno, como no Início.
 const PHOTO_URL = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='%23dbeafe'/></svg>";
 const CONTACT_FIELDS = ["phone", "postalCode", "street", "number", "complement", "district", "city", "state", "emergencyName", "emergencyRelationship", "emergencyPhone"];
 const portalInfoEdits = new Map<string, Record<string, string | null>>();
@@ -6825,7 +6825,7 @@ export const routes: Route[] = [
     resolver: ({ params }) => portalChargeLink(String(params.id)),
   },
   {
-    // RF-POR-07 (#94): Minhas informações. Mesmas contas do Início; "reduzido@exemplo.com" vem com `reduced` e sem treinos, planos e graduação; gestão 403, `studentId` fora da conta 404.
+    // RF-POR-07 (#94): Meus dados. Mesmas contas do Início; "reduzido@exemplo.com" vem com `reduced` e sem treinos, planos e graduação; gestão 403, `studentId` fora da conta 404.
     method: "get",
     path: "/portal/info",
     resolver: ({ request }) => portalInfo(new URL(request.url).searchParams.get("studentId")),
@@ -7058,7 +7058,7 @@ export const routes: Route[] = [
       const offers = units.flatMap((u) =>
         modalityCatalog.filter((c) => activeModalities.has(c.id) && unitModalities.get(u.id)?.has(c.id) && !rows.some((m) => m.modalityId === c.id)).map((c) => ({ unitId: u.id, unit: u.name, modalityId: c.id, modality: c.name })),
       );
-      // RN-MAT-16a: contato (o mesmo de Minhas informações) e chaves de cada unidade das modalidades e das ofertas, por nome.
+      // RN-MAT-16a: contato (o mesmo de Meus dados) e chaves de cada unidade das modalidades e das ofertas, por nome.
       const unitIds = new Set([...modalities.map((m) => m.unitId), ...offers.map((o) => o.unitId)]);
       const requestUnits = units
         .filter((u) => unitIds.has(u.id))

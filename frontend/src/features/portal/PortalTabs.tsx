@@ -1,11 +1,11 @@
-import { CalendarDays, House, Bell, Megaphone, User, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarDays, House, Bell, Megaphone, Wallet, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
 import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { canAccess, portalTabs, routeById, type PortalTabDef } from "@/routes";
 
-const ICONS: Record<PortalTabDef["icon"], LucideIcon> = { House, CalendarDays, Wallet, Bell, User, Megaphone };
+const ICONS: Record<PortalTabDef["icon"], LucideIcon> = { House, CalendarDays, Wallet, Bell, Megaphone };
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -38,8 +38,8 @@ export function PortalTabs({ reduced, count, variant, role }: { reduced: boolean
       {tabs.map(({ id, routeId, icon }) => {
         const to = routeById(routeId).path;
         const Icon = ICONS[icon];
-        // Minha conta e Pedidos são parte de Minhas informações (canvas PortalConta e PortalPedidos): a aba continua ativa. Sub-endereços (aula, ficha) mantêm a aba da mãe.
-        const active = pathname === to || (to !== "/" && pathname.startsWith(`${to}/`)) || (id === "info" && (pathname === "/conta" || pathname === "/portal/pedidos"));
+        // Sub-endereços (aula, ficha) mantêm a aba da mãe.
+        const active = pathname === to || (to !== "/" && pathname.startsWith(`${to}/`));
         return (
           <Link
             key={routeId}
