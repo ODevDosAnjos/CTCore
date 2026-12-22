@@ -14,6 +14,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class RecessMigrationIT extends PostgresIT {
     JdbcTemplate jdbc = adminJdbc();
 
+    @org.junit.jupiter.api.AfterEach
+    void dropCheckSchema() {
+        jdbc.execute("drop schema if exists v108_check cascade");
+    }
+
     @Test
     @DisplayName("CA11: recessos futuros ganham o aviso da véspera; passado e feriado ficam como estavam; o índice aceita MAIN e EVE")
     void v109() {

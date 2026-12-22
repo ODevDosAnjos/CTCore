@@ -154,3 +154,9 @@ Decisões que o revisor precisa conhecer:
 - Rótulo da permissão: "Eventos da Agenda", como manda a especificação 02 (o D3 dizia "Recessos"; a especificação vence).
 - Base avançou 3 commits (`dev` em 7e947c77); trazida com merge, sem rebase.
 - Regressão local não rodada nesta fase: "Quem roda o quê" deixa a prova do conjunto para o CI do PR.
+
+### Correção pelo CI do PR 1026 (rodada 1 de correção, causa: produto)
+
+Sessão anterior encerrada; reserva assumida com autorização do dono.
+CI pegou o que o local não pegou: rótulo "Evento" nos testes de Comunicados; alvo da migração no `RecessMigrationIT` (V108 → V109); o mesmo IT deixava o schema `v108_check` e derrubava o `PlatformAccessIT`; referências visuais das telas com o menu Operação, o rótulo novo e a ação "Novo evento".
+`image-frontend` do primeiro run falhou por rede (manifesto da imagem base).
