@@ -1,7 +1,7 @@
 # 902 — Administrador: ficha e edição no modelo, custo fora da lista
 
 Origem: issue #902 (Sprint 11.6 · Telas, item P15; depois de #893 e #894), RF-ACE-06, RN-ASS-21, RN-ASS-23, RNF-59, `docs/design/README.md` (Ficha, Formulário, R1 a R15). Branch: `item/902-administrador-ficha-edicao`.
-Tempos: especificar 2 min · construir 36 min · verificar 80 min (regressão 70) (1 rodada) · entregar 4 min
+Tempos: especificar 2 min · construir 38 min (1 correção) · verificar 88 min (regressão 78) (2 rodadas) · entregar 8 min
 
 ## 1. Objetivo
 
@@ -83,6 +83,10 @@ Referências visuais: regeradas `administradores-{,aviso-,convidar-,desativar-}{
 Desvios: `vitest related` de `routes.ts`/`App.tsx` puxa a suíte inteira, por isso não rodou (AGENTS.md: construção não roda a suíte). A ficha repete a situação no selo e no cartão "Acesso" (pedido por CA4); a edição mostra o título "Unidades" no cartão e na legenda do grupo (reuso de `UnitChecks`).
 Não é do item: nada.
 
+### Correção da entrega
+- CI do PR #1021: `frontend` falhou em `src/routes.test.ts` (`administratorPanel` e `administratorEdit` liberam só o Coordenador, o teste esperava o padrão da gestão). Causa: `produto` (teste de equivalência sem as duas rotas novas). Corrigido em `frontend/src/routes.test.ts` (as duas entram no mapa `legacy` com `["COORDINATOR"]`, como `administrators`) — prova: `npx vitest run src/routes.test.ts` → 66 passaram. CI pegou o que o local não pegou: `routes.test.ts` fora das provas do item (`vitest related` de `routes.ts` puxa a suíte inteira).
+- `e2e` falhou só em `recuperar-senha.spec.ts` (timeout de `waitForResponse`, fora do item, instável já conhecida, #683); os 209 demais passaram, inclusive `usuarios.spec.ts`. Sem mudança de código.
+
 ## Verificação
 
 ### Rodada 1 — OK parcial — 2026-12-22, estado 95ad7b8781b1ee017da61c587e356b81217c032f
@@ -115,6 +119,17 @@ Achados:
 - sugestão, código, `AdministratorsPage.tsx` — nenhuma outra; sem achado obrigatório.
 Nota do maestro: título ajustado de NAO_CONFERIDO para OK parcial (AGENTS.md, Quem roda o quê + Autonomia 2): faltou só npm test completo local (passou de 20 min); o CI do PR é a prova.
 
+### Rodada 2 — OK — 2026-12-22, estado f67b24978399ef0a8d628baa50d57f43c167bd35
+
+Depois do PR aberto: correção de `routes.test.ts` (rotas `administratorPanel` e `administratorEdit` no mapa `legacy` com COORDINATOR) e `git merge origin/dev` (#797). Achado obrigatório da rodada 1: nenhum. Critérios CA1 a CA12: mantidos da rodada 1 (a mudança só toca o teste de equivalência de rotas; nada no código do item).
+
+Comandos:
+- `npx vitest run src/routes.test.ts src/features/users src/test src/i18n --maxWorkers=2` -> 22 arquivos, 195 testes passaram (inclui `routes.test.ts`, que reprovou no CI).
+- `npm run typecheck` -> ok; `npx eslint src/routes.test.ts src/features/users` -> ok.
+Não rodou: `npm test` completo, visual e e2e (CI do PR; e2e e visual passaram na rodada 1 e o código do item não mudou).
+Instáveis: `recuperar-senha.spec.ts` no CI (#683, fora do item).
+Achados: nenhum.
+
 ## Entrega
 
 Muda a lista de administradores para sem custo, sem total e sem coluna de custo; a ficha `/administradores/:linkId` (modelo de ficha, com selo, cartões, "⋯" com Reenviar convite e Desativar, e estados) e a edição `/administradores/:linkId/editar` (modelo Formulário, só troca de unidades, com o aumento mensal). O convite segue janela, com o custo por unidade. Some a janela "Alterar unidades" (`EditUnitsDialog.tsx` removido). Decisões D1 a D6 e suposições na seção "Decisões".
@@ -122,5 +137,7 @@ Muda a lista de administradores para sem custo, sem total e sem coluna de custo;
 Verificação: rodada 1, OK parcial (faltou só o `npm test` completo local, que passou de 20 min; o CI do PR é a prova). Testes do item (`features/users`, `src/test`, `src/i18n`) e e2e `usuarios.spec.ts` passaram. Visual: casos do item passaram (conferência sem `--update-snapshots`, 2 casos só em rerodada com `--workers=1`).
 
 Base: `origin/dev` avançou com #797 (633fbd6c) durante a entrega; trazida com `git merge origin/dev`, sem conflito. Regressão local não rodou aqui: "Quem roda o quê" (AGENTS.md) deixa a prova do conjunto para o CI do PR.
+
+CI do PR sobre `1db98206` (run 50962085342): `frontend` reprovou em `src/routes.test.ts` (`administratorPanel` e `administratorEdit` sem o perfil ADMINISTRATOR no mapa `legacy`); a correção da rodada 2 estava na pasta de trabalho e entra neste commit. `e2e` reprovou só em `recuperar-senha.spec.ts` (timeout de `waitForResponse`), fora do item (#683).
 
 Não é do item: nada.
