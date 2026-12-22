@@ -1,12 +1,12 @@
 import { useFormErrors } from "@/components/fields/useFormErrors";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
-import { addDays, br, brShort, todayIso } from "@/features/agenda/agendaDates";
-import { useActiveClasses } from "@/features/agenda/useLessonActions";
+import { brShort, todayIso } from "./agendaDates";
+import { useActiveClasses } from "./useLessonActions";
 import { ApiError } from "@/lib/api";
-import { createDay, updateDay, usePreview, type Choice, type NoClassDayItem, type NoticeMode } from "./useNoClassDays";
+import { createDay, updateDay, usePreview, type Choice, type NoClassDayItem } from "./useRecess";
 import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceCards } from "@/components/ui/choice-cards";
@@ -15,23 +15,16 @@ import { Field } from "@/components/ui/field";
 import { ReasonSelect } from "@/components/ReasonSelect";
 import { OTHER, reasonBody, reasonValid, type ReasonValue } from "@/features/reasons/reasons";
 
-const MODES: NoticeMode[] = ["NOW", "SCHEDULED", "NONE"];
-const FIELDS = ["unitIds", "startsOn", "endsOn", "reason", "reasonText", "classIds", "notice"];
+const FIELDS = ["unitIds", "startsOn", "endsOn", "reason", "reasonText", "classIds"];
 
-// ISO do servidor (UTC) para o valor de <Input type="datetime-local"> no fuso do navegador.
-const localInput = (iso: string | null) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
-
-// RF-AGE-05: novo recesso e edição. Só o Coordenador escolhe várias unidades; turmas só com uma unidade. O servidor reconfere tudo.
-export function NoClassDayDialog({
+// RF-AGE-05: o Evento do tipo Recesso (novo e edição). Só o Coordenador escolhe várias unidades; turmas só com uma unidade. O servidor reconfere tudo.
+// O aviso não é escolha: sai um na hora e outro na véspera (RN-AGE-10, issue 909). `header` traz a escolha do tipo do Novo evento.
+export function RecessDialog({
   units,
   unit,
   multi,
   item,
+  header,
   onClose,
   onSaved,
 }: {
@@ -39,6 +32,7 @@ export function NoClassDayDialog({
   unit: Choice;
   multi: boolean;
   item?: NoClassDayItem;
+  header?: ReactNode;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -49,8 +43,6 @@ export function NoClassDayDialog({
   const [reason, setReason] = useState<ReasonValue>(item ? { code: item.reason ?? OTHER, text: item.reasonText ?? "" } : { code: "", text: "" });
   const [onlySome, setOnlySome] = useState(!!item && !item.allClasses);
   const [classIds, setClassIds] = useState<string[]>(item?.classes.map((c) => c.id) ?? []);
-  const [mode, setMode] = useState<NoticeMode>(item?.notice.mode ?? "NONE");
-  const [sendAt, setSendAt] = useState(localInput(item?.notice.sendAt ?? null));
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const formId = useId();
@@ -59,8 +51,6 @@ export function NoClassDayDialog({
   const classes = useActiveClasses(unitIds[0] ?? unit.id);
   const chosenClasses = single && onlySome ? classIds : [];
   const preview = usePreview(unitIds, startsOn, endDate, chosenClasses);
-  // RF-AGE-05, RNF-53: o aviso agendado sai até 24 horas antes do início do dia (o servidor confere no fuso da unidade).
-  const latest = startsOn ? `${addDays(startsOn, -1)}T00:00` : undefined;
 
   function toggleUnit(id: string, on: boolean) {
     const next = on ? [...unitIds, id] : unitIds.filter((u) => u !== id);
@@ -79,8 +69,6 @@ export function NoClassDayDialog({
     if (!reason.code) found.reason = t("noClassDays.dialog.reasonRequired");
     else if (!reasonValid(reason)) found.reasonText = t("reasons.textError");
     if (single && onlySome && classIds.length === 0) found.classIds = t("noClassDays.dialog.classesRequired");
-    if (mode === "SCHEDULED" && (!sendAt || Number.isNaN(new Date(sendAt).getTime()))) found.notice = t("noClassDays.dialog.sendAtRequired");
-    else if (mode === "SCHEDULED" && latest && sendAt > latest) found.notice = t("noClassDays.dialog.sendAtWindow");
     return found;
   }
 
@@ -99,7 +87,6 @@ export function NoClassDayDialog({
       reason: reason.code,
       ...reasonBody(reason),
       classIds: chosenClasses,
-      notice: { mode, ...(mode === "SCHEDULED" ? { sendAt: new Date(sendAt).toISOString() } : {}) },
     };
     setBusy(true);
     try {
@@ -119,9 +106,6 @@ export function NoClassDayDialog({
 
   const submitLabel = busy ? t("noClassDays.dialog.saving") : t(item ? "noClassDays.dialog.saveEdit" : "noClassDays.dialog.save");
   const lessonCount = preview.data?.units.reduce((n, u) => n + u.lessons.length, 0) ?? 0;
-  const [h = "", m = ""] = sendAt.slice(11).split(":");
-  const scheduledText = sendAt ? t("noClassDays.dialog.scheduledAt", { date: br(sendAt.slice(0, 10)), time: m === "00" ? `${Number(h)}h` : `${Number(h)}h${m}` }) : undefined;
-
   const showUnits = multi && !item && units.length > 1;
 
   return (
@@ -153,6 +137,7 @@ export function NoClassDayDialog({
           if (!busy) void submit();
         }}
       >
+        {header}
         {!showUnits && <p className="text-sm text-muted-foreground">{t("noClassDays.dialog.unit", { name: item?.unit.name ?? unit.name })}</p>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t("noClassDays.dialog.startsOn")} required error={errors.startsOn}>
@@ -235,20 +220,7 @@ export function NoClassDayDialog({
             </>
           )}
         </section>
-        <div className="flex flex-col gap-2">
-          <ChoiceCards
-            legend={t("noClassDays.dialog.noticeLegend")}
-            value={mode}
-            onChange={(v) => setMode(v as NoticeMode)}
-            options={MODES.map((m) => ({ value: m, label: t(`noClassDays.dialog.notices.${m}`), ...(m === "SCHEDULED" && scheduledText ? { description: scheduledText } : {}) }))}
-          />
-          {mode === "SCHEDULED" && (
-            <Field label={t("noClassDays.dialog.sendAt")} error={errors.notice}>
-              {(c) => <DateField {...c} type="datetime-local" className="min-h-11" value={sendAt} max={latest} onChange={(e) => setSendAt(e.target.value)} />}
-            </Field>
-          )}
-          {mode !== "SCHEDULED" && <Err text={errors.notice} />}
-        </div>
+        <p className="text-sm text-muted-foreground">{t("noClassDays.dialog.noticeInfo")}</p>
         <Err text={errors.form} />
       </form>
     </Modal>

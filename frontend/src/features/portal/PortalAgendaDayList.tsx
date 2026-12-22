@@ -2,13 +2,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { brShort, weekdayLong } from "@/features/agenda/agendaDates";
-import { PortalLessonItem } from "./PortalLessonItem";
+import { PortalEventItem, PortalLessonItem } from "./PortalLessonItem";
 import type { PortalScheduleData } from "./usePortalSchedule";
 
 // RF-POR-04: no celular, "< SEXTA, 16/10 >" e a lista do dia; as setas passam de uma semana para outra.
 export function PortalAgendaDayList({ data, day, onStep }: { data: PortalScheduleData; day: string; onStep: (day: string, delta: number) => void }) {
   const { t } = useTranslation();
   const lessons = data.lessons.filter((l) => l.date === day).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const events = (data.events ?? []).filter((e) => e.date === day).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const off = data.noClassDays.filter((n) => n.date === day);
   return (
     <div className="flex flex-col gap-3">
@@ -28,9 +29,12 @@ export function PortalAgendaDayList({ data, day, onStep }: { data: PortalSchedul
           <strong>{t("portalAgenda.noClass")}</strong> · {n.reason}
         </p>
       ))}
-      {lessons.length === 0 && off.length === 0 && <p className="text-muted-foreground">{t("portalAgenda.noLessonsDay")}</p>}
+      {lessons.length === 0 && events.length === 0 && off.length === 0 && <p className="text-muted-foreground">{t("portalAgenda.noLessonsDay")}</p>}
       {lessons.map((l) => (
         <PortalLessonItem key={l.id} lesson={l} variant="list" />
+      ))}
+      {events.map((e) => (
+        <PortalEventItem key={e.id} event={e} variant="list" />
       ))}
     </div>
   );

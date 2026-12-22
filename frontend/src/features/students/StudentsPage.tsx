@@ -158,10 +158,10 @@ function Content({ accountId }: { accountId: string }) {
         quick={(p) => studentQuick(t, p)}
         columnsMenu={narrow ? undefined : columnsMenu}
         primaryAction={
-          <div className="flex gap-2">
+          <>
             <QuickRegistrationLink />
             <NewEnrollmentLink />
-          </div>
+          </>
         }
       />
 

@@ -68,7 +68,7 @@ for (const width of [360, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await login(page);
     const tabs = page.getByRole("navigation", { name: width < 768 ? "Portal, Abas" : "Portal" });
-    await expect(tabs.getByRole("link")).toHaveCount(4);
+    await expect(tabs.getByRole("link")).toHaveCount(3);
     for (const name of ["Agenda", "Avisos"]) {
       await tabs.getByRole("link", { name: new RegExp(`^${name}`) }).click();
       await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();

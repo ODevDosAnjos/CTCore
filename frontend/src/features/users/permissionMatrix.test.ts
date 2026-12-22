@@ -24,8 +24,7 @@ const t = ptBR.permissionsTable;
 const rows = t.rows as Record<string, { label: string }>;
 
 // Especificação 02 já à frente do código (#888). Apagar a entrada quando a issue entrar:
-// noClassDays: rótulo "Eventos da agenda" em pt-BR.json (#909).
-const AGUARDA: Record<string, string> = { noClassDays: "#909" };
+const AGUARDA: Record<string, string> = {};
 
 describe("permissionMatrix", () => {
   it("CA1: 30 linhas na ordem de 02, cada rótulo igual à primeira coluna sem o trecho entre parênteses, sem studentsFull", () => {

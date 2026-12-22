@@ -165,7 +165,6 @@ export const casos: Caso[] = [
   { nome: "professores", rota: "/professores", perfil: ana },
   { nome: "agenda", rota: "/agenda", perfil: ana },
   { nome: "agenda-painel", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, matricula: true },
-  { nome: "feriados-e-recessos", rota: "/feriados-e-recessos", perfil: ana, dias: true },
   { nome: "turmas", rota: "/turmas", perfil: ana },
   { nome: "planos", rota: "/planos", perfil: ana, planosCanvas: true },
   { nome: "beneficios", rota: "/beneficios", perfil: ana, beneficios: "lista" },
@@ -320,14 +319,15 @@ export const casos: Caso[] = [
   { nome: "turma-titular-inativo", rota: "/turmas/00000000-0000-0000-0000-000000000607/editar", perfil: ana, titularInativo: true },
   { nome: "turma-painel", rota: "/turmas/00000000-0000-0000-0000-000000000601", perfil: ana },
   { nome: "turma-painel-alunos", rota: "/turmas/00000000-0000-0000-0000-000000000601?aba=alunos", perfil: ana }, // sem canvas
-  { nome: "agenda-aula-avulsa", rota: "/agenda", perfil: ana, passos: [{ clicar: "Nova aula avulsa" }] },
+  { nome: "agenda-novo-evento", rota: "/agenda", perfil: ana, passos: [{ clicar: "Novo evento" }] },
+  { nome: "agenda-novo-evento-seminario", rota: "/agenda", perfil: ana, passos: [{ clicar: "Novo evento" }, { clicar: "Seminário", papel: "radio" }] },
   // Janelas da aula (#473). Hoje no teste é 29/10/2026: a futura é a de segunda, 02/11; a concluída, a de quarta, 28/10; a cancelada, a da Judô Infantil de hoje. GMAulaPainel, GMAulaCancelar e GMAulaEditar têm 360 px (D5 da #435).
   { nome: "aula-cancelar", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, passos: viaMais("Cancelar aula") },
   { nome: "aula-editar", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, passos: viaMais("Editar") },
   { nome: "aula-editar-seguintes", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, passos: [...viaMais("Editar"), { clicar: "Esta e as seguintes", papel: "radio" }] },
   { nome: "aula-corrigir", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-10-28-19:00", perfil: ana, passos: viaMais("Corrigir professor") },
   { nome: "aula-avisar-turma", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000602-2026-10-29-18:00", perfil: ana, feriadoHoje: true, passos: [{ clicar: "Avisar turma" }] },
-  { nome: "recesso-novo", rota: "/feriados-e-recessos", perfil: ana, dias: true, passos: [{ clicar: "Novo Recesso" }, { preencher: ["De *", "2026-12-24"] }, { preencher: ["Até (opcional)", "2027-01-03"] }, { escolher: ["Motivo *", "Recesso de fim de ano"] }] },
+  { nome: "recesso-novo", rota: "/agenda", perfil: ana, dias: true, passos: [{ clicar: "Novo evento" }, { clicar: "Recesso", papel: "radio" }, { preencher: ["De *", "2026-12-24"] }, { preencher: ["Até (opcional)", "2027-01-03"] }, { escolher: ["Motivo *", "Recesso de fim de ano"] }] },
   // Planos, alunos, matrícula, benefícios e termos (#421). Janelas abrem pelos passos.
   // Sem caso: trocar turma/plano, transferir, encerrar e passos da matrícula (id gerado ou fluxo longo no MSW); GM* são as mesmas telas a 390 px (D1).
   { nome: "plano-novo", rota: "/planos", perfil: ana, passos: [{ clicar: "Novo plano" }] },

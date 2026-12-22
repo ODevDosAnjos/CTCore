@@ -53,9 +53,10 @@ public class Agenda {
             boolean substitute, int activeStudents, int trialClasses, boolean canEdit, boolean canCancel, boolean canViewClass,
             int followingEdited, int followingCount, String followingUntil, Ref createdBy, boolean canTeachAnyway) {}
 
-    public record NoClassDay(String startsOn, String endsOn, String reason) {}
+    public record NoClassDay(UUID id, String startsOn, String endsOn, String reason, String origin) {}
 
-    public record View(List<Ref> units, Ref unit, List<Ref> teachers, List<Ref> modalities, List<Lesson> lessons, List<NoClassDay> noClassDays) {}
+    public record View(List<Ref> units, Ref unit, List<Ref> teachers, List<Ref> modalities, List<Lesson> lessons, List<NoClassDay> noClassDays,
+            List<AgendaEvents.Event> events) {}
 
     public record Filter(String from, String to, UUID unitId, List<UUID> teacherId, List<UUID> modalityId) {}
 
@@ -64,9 +65,11 @@ public class Agenda {
     private final Permissions permissions;
     private final Clock clock;
     private final TrainingClasses classes;
+    private final AgendaEvents events;
 
     public Agenda(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Clock clock,
-            TrainingClasses classes) {
+            TrainingClasses classes, AgendaEvents events) {
+        this.events = events;
         this.classes = classes;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -121,7 +124,7 @@ public class Agenda {
             if (f.unitId() != null) {
                 unit = units.stream().filter(u -> u.id().equals(f.unitId())).findFirst().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             } else if (units.isEmpty()) {
-                return new View(units, null, List.of(), List.of(), List.of(), List.of());
+                return new View(units, null, List.of(), List.of(), List.of(), List.of(), List.of());
             } else {
                 unit = units.get(0);
             }
@@ -163,12 +166,12 @@ public class Agenda {
                     l.cancelReasonCode(), l.trainingClass(), l.title(), l.unit(), l.modality(), l.teacher(), l.substitute(), l.canEdit(),
                     l.canCancel(), l.trainingClass() == null ? 0 : students.computeIfAbsent(l.trainingClass().id(), classes::activeStudentsOf),
                     trialClasses(l.id()))).toList();
-            List<NoClassDay> days = jdbc.sql("select starts_on, ends_on, reason from no_class_day where organization_id = :org and unit_id = :unit "
+            List<NoClassDay> days = jdbc.sql("select id, starts_on, ends_on, reason, origin from no_class_day where organization_id = :org and unit_id = :unit "
                     + "and starts_on <= :to and ends_on >= :from "
                     + "and not exists (select 1 from no_class_day_class k where k.no_class_day_id = no_class_day.id) order by starts_on, id")
                     .param("org", org).param("unit", unit.id()).param("from", from).param("to", to)
-                    .query((rs, n) -> new NoClassDay(rs.getObject(1, LocalDate.class).toString(), rs.getObject(2, LocalDate.class).toString(),
-                            rs.getString(3))).list();
+                    .query((rs, n) -> new NoClassDay(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class).toString(), rs.getObject(3, LocalDate.class).toString(),
+                            rs.getString(4), rs.getString(5))).list();
             List<Ref> teachers = jdbc.sql("select t.id, t.name from teacher t join teacher_unit tu on tu.teacher_id = t.id and tu.unit_id = :unit "
                     + "where t.organization_id = :org and t.status = 'ACTIVE' order by t.name_key, t.id")
                     .param("org", org).param("unit", unit.id()).query((rs, n) -> new Ref(rs.getObject(1, UUID.class), rs.getString(2))).list();
@@ -176,7 +179,7 @@ public class Agenda {
                     + "and o.organization_id = :org and o.active join unit_modality um on um.modality_id = m.id and um.unit_id = :unit and um.offered "
                     + "order by m.name, m.id").param("org", org).param("unit", unit.id())
                     .query((rs, n) -> new Ref(rs.getObject(1, UUID.class), rs.getString(2))).list();
-            return new View(units, unit, teachers, modalities, lessons, days);
+            return new View(units, unit, teachers, modalities, lessons, days, events.inPeriod(who, unit.id(), from, to));
         });
     }
 

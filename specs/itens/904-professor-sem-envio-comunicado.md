@@ -2,7 +2,7 @@
 
 Origem: issue #904 (Sprint 11.6 · Telas, item P17; módulos: equipe, comunicados, portal), RF-ACE-05, RF-ACE-09, RF-AGE-03, RN-COM-01 e RN-AGE-05 de `docs/especificacao/` (já alteradas pela #888, decisão 51 de `docs/auditoria/decisoes-canvas.md`). Branch: `item/904-professor-sem-envio-comunicado`.
 
-Tempos: especificar 6 · construir 144 (2 rodadas) · verificar 50 (regressão 45; 1 rodada) · entregar 2
+Tempos: especificar 6 · construir 172 (3 rodadas) · verificar 50 (regressão 45; 1 rodada) · entregar 2
 
 ## 1. Objetivo
 

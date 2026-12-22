@@ -193,8 +193,8 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     const chips = within(screen.getByRole("group", { name: /^Tipo$/i })).getAllByRole("radio").map((r) => r.closest("label")?.textContent);
-    expect(chips).toEqual(["Aula Cancelada", "Aula Avulsa", "Troca de Professor", "Alteração de Horário", "Recesso", "Aviso Geral", "Outro"]);
-    await user.click(screen.getByRole("radio", { name: /^Aula avulsa$/i }));
+    expect(chips).toEqual(["Aula Cancelada", "Evento", "Troca de Professor", "Alteração de Horário", "Recesso", "Aviso Geral", "Outro"]);
+    await user.click(screen.getByRole("radio", { name: /^Evento$/i }));
     expect(screen.getByLabelText("Título")).toHaveValue("Aula Avulsa");
     expect(screen.getByLabelText("Texto")).toHaveValue("Teremos uma aula avulsa de Jiu-Jitsu Adulto no dia 03/11/2026, às 19:00.");
     await user.type(screen.getByLabelText("Título"), " extra");
