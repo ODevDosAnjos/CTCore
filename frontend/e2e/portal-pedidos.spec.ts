@@ -172,7 +172,7 @@ test.describe("pedidos do portal a 360 px", () => {
       await actions.click();
       await page.getByRole("menuitem", { name: "Aprovar" }).click();
       await expect(page).toHaveURL(/\/pedidos$/); // #661: o fluxo abre numa janela sobre a lista, sem trocar de tela
-      const change = page.getByRole("dialog", { name: /Trocar turma/i });
+      const change = page.getByRole("dialog", { name: /^Trocar .+ de Turma\?$/ });
       await expect(change.getByLabel("Nova Turma Principal")).toHaveValue(/.+/);
       await expect(change.getByLabel("Nova Turma Principal").locator("option:checked")).toHaveText(/^Jiu-Jitsu · Ter 19h/);
     });

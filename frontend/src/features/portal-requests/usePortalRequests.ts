@@ -12,8 +12,7 @@ export async function fetchPortalRequests(q: Query, unitId?: string): Promise<Pa
   return { rows: data.items, total: data.total, counts: data.counts };
 }
 
-// Aprovar só marca o pedido; a matrícula muda quando a gestão conclui o fluxo. Recusar exige mensagem.
-export const approveRequest = (id: string, message: string) => api<PortalRequest>(`/portal-requests/${id}/approve`, { method: "POST", body: message ? { message } : {} });
+// Aprovar não tem rota: o pedido fica Aprovado quando a troca ou a matrícula é aplicada (portalRequestId). Recusar exige o motivo da lista.
 export const refuseRequest = (id: string, reason: { reason?: string; reasonText?: string }) => api<PortalRequest>(`/portal-requests/${id}/refuse`, { method: "POST", body: reason });
 
 // Unidades do alcance, para o filtro. Falha deixa a lista vazia.

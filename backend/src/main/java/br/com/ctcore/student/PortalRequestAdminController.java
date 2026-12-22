@@ -18,8 +18,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/portal-requests")
 class PortalRequestAdminController {
-    record DecisionBody(String message) {}
-
     record RefuseBody(String reason, String reasonText) {}
 
     private final PortalRequests requests;
@@ -38,12 +36,6 @@ class PortalRequestAdminController {
     @GetMapping("/{id}")
     PortalRequests.Request get(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
         return requests.get(who, id);
-    }
-
-    @PostMapping("/{id}/approve")
-    PortalRequests.Request approve(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody(required = false) DecisionBody body,
-            HttpServletRequest request) {
-        return requests.approve(who, id, body == null ? null : body.message(), request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/refuse")

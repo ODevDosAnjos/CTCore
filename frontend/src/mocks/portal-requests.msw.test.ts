@@ -46,11 +46,11 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
       ["/portal/students/{id}/requests", "post", ["201", "400", "403", "404", "409"]],
       ["/portal-requests", "get", ["200", "400", "401", "403"]],
       ["/portal-requests/{id}", "get", ["200", "401", "403", "404"]],
-      ["/portal-requests/{id}/approve", "post", ["200", "400", "404", "409"]],
       ["/portal-requests/{id}/refuse", "post", ["200", "400", "404", "409"]],
     ] as const) {
       expect(Object.keys(openapi.paths[path][method].responses)).toEqual(expect.arrayContaining([...codes]));
     }
+    expect(openapi.paths["/portal-requests/{id}/approve"]).toBeUndefined(); // #903: o pedido é aprovado ao aplicar a troca ou a matrícula
     expect(openapi.components.schemas.NotificationType.enum).toContain("PORTAL_REQUEST");
     expect(openapi.components.schemas.EnrollmentModality.required).toContain("closureRequestedAt");
   });
@@ -151,7 +151,6 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
     expect(enrollment.status).toBe("ACTIVE");
     expect(enrollment.modalities[0].closureRequestedAt).not.toBeNull();
     const [closure] = (await (await send("GET", "/portal-requests")).json()).items;
-    expect((await send("POST", `/portal-requests/${closure.id}/approve`, {})).status).toBe(400);
 
     expect((await send("POST", `/students/${ADULT}/modalities/${row}/end`, { reason: "FINANCIAL" })).status).toBe(200);
     expect((await (await send("GET", `/portal-requests/${closure.id}`)).json()).status).toBe("CLOSED");
@@ -180,10 +179,13 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
     expect((await send("GET", "/portal-requests?status=NOPE")).status).toBe(400);
 
     const [first, second] = open.items;
-    const approved = await send("POST", `/portal-requests/${first.id}/approve`, { message: "Pode vir amanhã" });
-    expect(approved.status).toBe(200);
-    expect(await approved.json()).toMatchObject({ status: "APPROVED", response: "Pode vir amanhã" });
-    const repeated = await send("POST", `/portal-requests/${first.id}/approve`, {});
+    // RN-MAT-16 (#903): aprovar é aplicar a troca com o portalRequestId; pedido de outro tipo, 422; repetir, 409 sem mudar nada.
+    const change = (id: string) => send("PUT", `/students/${ADULT}/modalities/${row}/class`, { primaryClassId: klass, otherClassIds: [], portalRequestId: id });
+    expect((await change(second.id)).status).toBe(422);
+    expect((await (await send("GET", `/portal-requests/${first.id}`)).json()).status).toBe("OPEN");
+    expect((await change(first.id)).status).toBe(200);
+    expect(await (await send("GET", `/portal-requests/${first.id}`)).json()).toMatchObject({ status: "APPROVED" });
+    const repeated = await change(first.id);
     expect(repeated.status).toBe(409);
     expect((await repeated.json()).code).toBe("REQUEST_NOT_OPEN");
 

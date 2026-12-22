@@ -5,14 +5,15 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { formatCurrency } from "@/lib/format";
 import { changePlan } from "./useStudentRecord";
 import { monthLabel, planDescription, type PlanChoice } from "./modalityDialogSummary";
-import { combine, ModalityDialog, ReadOnlyField, usePlanChoices } from "./ModalityPickers";
+import { formatDate } from "@/lib/format";
+import { combine, type DecisionRequest, ModalityDialog, ReadOnlyField, usePlanChoices } from "./ModalityPickers";
 import type { EnrollmentModality } from "./types";
 
 const withValue = (p: PlanChoice | undefined, fallback: string) => [p?.name ?? fallback, p?.valueCents === undefined ? "" : formatCurrency(p.valueCents)].filter(Boolean).join(" · ");
 
 // R10 (RN-MAT-15, D10): o plano novo vale a partir da próxima cobrança; pedir o plano atual limpa o agendamento.
 // `initial` é o plano pedido pelo aluno (RN-MAT-16): a janela abre com ele escolhido, e a gestão confere e confirma.
-export function ChangePlanDialog({ studentId, row, initial, onClose, onDone }: { studentId: string; row: EnrollmentModality; initial?: string; onClose: () => void; onDone: () => void }) {
+export function ChangePlanDialog({ studentId, row, initial, request, onClose, onDone }: { studentId: string; row: EnrollmentModality; initial?: string; request?: DecisionRequest; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const k = "students.record.enrollment.";
   const plans = usePlanChoices(row.unit.id, row.modality.id);
@@ -34,16 +35,18 @@ export function ChangePlanDialog({ studentId, row, initial, onClose, onDone }: {
   return (
     <ModalityDialog
       size="sm"
-      title={t(`${k}plan.title`)}
+      title={request ? t(`${k}request.planTitle`, { student: request.student }) : t(`${k}plan.title`)}
+      effect={request ? t(`${k}class.fromRequest`, { student: request.student, date: formatDate(request.createdAt).slice(0, 5) }) : undefined}
       state={state}
       retry={retry}
-      cancelLabel={t("common.cancel")}
-      submitLabel={t(`${k}plan.submit`)}
-      submitAriaLabel={t(`${k}plan.submitLabel`)}
+      cancelLabel={t(request ? "common.no" : "common.cancel")}
+      submitLabel={t(request ? `${k}plan.confirmYes` : `${k}plan.submit`)}
+      submitAriaLabel={request ? undefined : t(`${k}plan.submitLabel`)}
       canSubmit={changes && reasonValid(reason)}
-      summary={summary}
+      summary={request ? [...summary.slice(0, 2), t(`${k}request.whenPlan`, { month: monthLabel(t, 1), previous: monthLabel(t, 0) }), t(`${k}request.notified`)] : summary}
       reason={{ label: t(`${k}reasonLabel`), value: reason, onChange: setReason }}
-      work={() => changePlan(studentId, row.id, plan, reasonBody(reason))}
+      work={() => changePlan(studentId, row.id, plan, { ...reasonBody(reason), ...(request ? { portalRequestId: request.id } : {}) })}
+      onError={request && ((e) => e.code === "REQUEST_NOT_OPEN" && request.onStale())}
       onClose={onClose}
       onDone={onDone}
     >

@@ -1192,6 +1192,7 @@
         "readOnly": "Modalidade de outra unidade: só leitura.",
         "errors": {
           "403": "Você não tem permissão para alterar esta modalidade.",
+          "REQUEST_NOT_OPEN": "Este pedido já foi decidido por outra pessoa. Nada foi trocado.",
           "404": "Esta modalidade não existe mais ou já foi encerrada.",
           "409": "O benefício ativo da modalidade mudou. Confira o resumo e tente de novo.",
           "generic": "Não conseguimos concluir. Nada foi salvo."
@@ -1229,11 +1230,19 @@
           "submit": "Trocar",
           "submitLabel": "Trocar turma",
           "fromRequest": "{{student}} · pedido do portal de {{date}}",
-          "approved": "Pedido aprovado. Conclua a troca abaixo.",
           "confirmYes": "Sim, trocar de turma"
+        },
+        "request": {
+          "classTitle": "Trocar {{student}} de Turma?",
+          "planTitle": "Trocar {{student}} de Plano?",
+          "classChange": "O que muda: de {{from}} para {{to}}.",
+          "whenClass": "A partir de quando: agora; o aluno aparece na nova turma a partir da próxima aula.",
+          "whenPlan": "A partir de quando: {{month}}. {{previous}} não muda.",
+          "notified": "Quem é avisado: o aluno, por e-mail (no menor, o responsável financeiro)."
         },
         "plan": {
           "title": "Trocar Plano",
+          "confirmYes": "Sim, trocar de plano",
           "next": "Plano Novo",
           "free": "Livre",
           "perWeek": "{{count}}x por semana",
@@ -5222,7 +5231,6 @@
   },
   "portalRequests": {
     "title": "Pedidos",
-    "approved": "Pedido aprovado.",
     "emptyTitle": "Nenhum Pedido",
     "emptyText": "Quando um aluno fizer um pedido pelo portal, ele aparece aqui.",
     "kinds": {
