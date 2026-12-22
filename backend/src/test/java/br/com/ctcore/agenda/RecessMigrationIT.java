@@ -16,11 +16,11 @@ class RecessMigrationIT extends PostgresIT {
 
     @Test
     @DisplayName("CA11: recessos futuros ganham o aviso da véspera; passado e feriado ficam como estavam; o índice aceita MAIN e EVE")
-    void v108() {
+    void v109() {
         jdbc.execute("drop schema if exists v108_check cascade");
         var config = Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v108_check").createSchemas(true).locations("classpath:db/migration");
-        config.target("107").load().migrate();
+        config.target("108").load().migrate();
         UUID org = UUID.randomUUID(), unit = UUID.randomUUID(), account = UUID.randomUUID();
         UUID future = UUID.randomUUID(), past = UUID.randomUUID(), holiday = UUID.randomUUID(), soon = UUID.randomUUID();
         jdbc.update("insert into v108_check.organization (id, name) values (?, 'Academia Fictícia')", org);
@@ -33,7 +33,7 @@ class RecessMigrationIT extends PostgresIT {
         jdbc.update(insert, holiday, org, unit, 10, 10, "Feriado", "HOLIDAY", null);
         jdbc.update(insert, soon, org, unit, 0, 0, "Hoje", "UNIT", account);
 
-        config.target("108").load().migrate();
+        config.target("109").load().migrate();
 
         String eve = "select count(*) from v108_check.announcement where no_class_day_id = ? and no_class_day_phase = 'EVE'";
         assertThat(jdbc.queryForObject(eve, Integer.class, future)).isEqualTo(1);
