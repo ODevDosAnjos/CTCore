@@ -42,9 +42,12 @@ class PayableController {
     private final Payables payables;
     private final PayableWrite write;
 
-    PayableController(Payables payables, PayableWrite write) {
+    private final PayableSummaries summaries;
+
+    PayableController(Payables payables, PayableWrite write, PayableSummaries summaries) {
         this.payables = payables;
         this.write = write;
+        this.summaries = summaries;
     }
 
     @GetMapping
@@ -53,6 +56,11 @@ class PayableController {
             @RequestParam(required = false) String paidFrom, @RequestParam(required = false) String paidTo, @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
         return payables.list(who, unitId, category, status, dueFrom, dueTo, paidFrom, paidTo, PageRequest.of(page, size, null, Set.of()));
+    }
+
+    @GetMapping("/summary")
+    PayableSummaries.Summary summary(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId, @RequestParam(required = false) String month) {
+        return summaries.summary(who, unitId, month);
     }
 
     @GetMapping("/{id}")
