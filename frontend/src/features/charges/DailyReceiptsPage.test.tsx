@@ -23,7 +23,8 @@ const ana = { id: "p1", name: "Ana Admin" };
 const TODAY = "2026-10-20";
 const SINCE = "2026-10-15";
 const data = (over: Partial<DailyReceipts> = {}): DailyReceipts => ({
-  date: TODAY,
+  from: TODAY,
+  to: TODAY,
   today: TODAY,
   since: SINCE,
   totalCents: 41000,
@@ -45,7 +46,9 @@ const data = (over: Partial<DailyReceipts> = {}): DailyReceipts => ({
 
 let calls: URLSearchParams[];
 
-function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?: boolean } = {}) {
+function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?: boolean; query?: string } = {}) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-20T15:00:00Z"));
   queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls = [];
   window.history.replaceState(null, "", "/cobrancas/recebimentos");
@@ -57,13 +60,13 @@ function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?:
     ),
     http.get("/api/v1/billing/daily-receipts", ({ request }) => {
       calls.push(new URL(request.url).searchParams);
-      return opts.receipts ? opts.receipts() : HttpResponse.json(data({ date: new URL(request.url).searchParams.get("date") || TODAY }));
+      return opts.receipts ? opts.receipts() : HttpResponse.json(data());
     }),
     http.get("/api/v1/charges", () => HttpResponse.json({ items: [], page: 1, size: 20, total: 0 })),
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/cobrancas/recebimentos"]}>
+      <MemoryRouter initialEntries={[`/cobrancas/recebimentos${opts.query ?? ""}`]}>
         <SessionProvider>
           <App />
         </SessionProvider>
@@ -75,69 +78,87 @@ function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?:
 const ready = () => screen.findByRole("heading", { name: "Recebimentos", level: 1 });
 
 describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
-  afterEach(() => setDeviceNarrow(false));
+  afterEach(() => {
+    vi.useRealTimers();
+    setDeviceNarrow(false);
+  });
 
-  it("CA1, CA3: subtítulo só com a data por extenso; Dia anterior e sem Exportar CSV nem Voltar; o primeiro pedido vai sem data", async () => {
+  it("#912 CA9: o padrão é Hoje, com a data por extenso; o primeiro pedido vai sem datas; sem setas de dia, sem Exportar CSV nem Voltar", async () => {
     setup();
     await ready();
+    await screen.findAllByText("Total");
     expect(await screen.findByText("Terça, 20 de outubro de 2026")).toBeInTheDocument();
-    expect(calls[0].has("date")).toBe(false);
-    expect(screen.queryByText(/sem abertura ou fechamento/)).toBeNull();
-    expect(await screen.findByRole("button", { name: "Dia Anterior" })).toBeInTheDocument();
+    expect(calls[0].has("from")).toBe(false);
+    expect(screen.getByRole("button", { name: "Hoje" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Dia Anterior" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Exportar CSV/ })).toBeNull();
     expect(screen.queryByRole("link", { name: "Voltar às cobranças" })).toBeNull();
-    await screen.findByText("Total");
+    await screen.findAllByText("Total");
   });
 
-  it("CA2: Dia anterior volta um dia, a rota recebe a data e aparece Próximo dia, que volta a hoje", async () => {
+  it("#912 CA9: datas escolhidas mandam from e to ao servidor e o subtítulo mostra o período; Ontem vale um dia", async () => {
     const user = userEvent.setup();
     setup();
     await ready();
-    await screen.findByText("Total");
-    expect(screen.queryByRole("button", { name: "Próximo Dia" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Dia Anterior" }));
-    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe("2026-10-19"));
-    await user.click(await screen.findByRole("button", { name: "Próximo Dia" }));
-    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe(TODAY));
-    expect(screen.queryByRole("button", { name: "Próximo Dia" })).toBeNull();
+    await screen.findAllByText("Total");
+    await user.click(screen.getByRole("button", { name: "Escolher Datas" }));
+    fireEvent.change(screen.getByLabelText("Início"), { target: { value: "2026-10-16" } });
+    fireEvent.change(screen.getByLabelText("Fim"), { target: { value: TODAY } });
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-10-16"));
+    expect(calls.at(-1)!.get("to")).toBe(TODAY);
+    expect(await screen.findByText("De 16/10/2026 a 20/10/2026")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ontem" }));
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-10-19"));
+    expect(calls.at(-1)!.get("to")).toBe("2026-10-19");
   });
 
-  it("#652 CA9: o calendário vai da criação da unidade a hoje; escolher 18/10 carrega o dia; Dia anterior some no primeiro dia", async () => {
+  it.each([["2026-10-14", "2026-10-21"], ["2026-10-01", "2026-10-20"]])("#912 CA9: período %s a %s fora do que o servidor aceita mostra o aviso e não faz o pedido", async (from, to) => {
     const user = userEvent.setup();
     setup();
     await ready();
-    const field = await screen.findByLabelText("Data");
-    expect(field).toHaveAttribute("min", SINCE);
-    expect(field).toHaveAttribute("max", TODAY);
-    expect(field).toHaveValue(TODAY);
-    fireEvent.change(field, { target: { value: "2026-10-18" } });
-    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe("2026-10-18"));
-    expect(await screen.findByText("Domingo, 18 de outubro de 2026")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-10-16" } });
-    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe("2026-10-16"));
-    await user.click(await screen.findByRole("button", { name: "Dia Anterior" }));
-    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe(SINCE));
-    await screen.findByText("Quinta, 15 de outubro de 2026");
-    expect(screen.queryByRole("button", { name: "Dia Anterior" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Próximo Dia" })).toBeInTheDocument();
-  });
-
-  it.each(["2026-10-21", "2026-10-14"])("#652 CA10: digitar %s (fora da faixa) mostra o aviso e não faz o pedido", async (value) => {
-    setup();
-    await ready();
-    const field = await screen.findByLabelText("Data");
-    await screen.findByText("Total");
+    await screen.findAllByText("Total");
+    await user.click(screen.getByRole("button", { name: "Escolher Datas" }));
     const before = calls.length;
-    fireEvent.change(field, { target: { value } });
-    expect(await screen.findByRole("alert")).toHaveTextContent("Escolha uma data entre 15/10/2026 e hoje.");
-    expect(field).toHaveAttribute("aria-invalid", "true");
-    expect(calls).toHaveLength(before);
+    fireEvent.change(screen.getByLabelText("Início"), { target: { value: from } });
+    fireEvent.change(screen.getByLabelText("Fim"), { target: { value: to } });
+    expect(await screen.findByText("Escolha um período entre 15/10/2026 e hoje, de até 366 dias.")).toBeInTheDocument();
+    expect(calls.slice(before).some((c) => c.get("from") === from && c.get("to") === to)).toBe(false);
+  });
+
+  it.each(["?from=abc", "?from=2026-02-30&to=x"])("#912 RNF-27: data inválida no endereço (%s) vale o padrão Hoje", async (query) => {
+    setup({ query });
+    await ready();
+    await screen.findAllByText("Total");
+    expect(await screen.findByText("Terça, 20 de outubro de 2026")).toBeInTheDocument();
+    expect(calls[0].has("from")).toBe(false);
+    expect(calls[0].has("to")).toBe(false);
+  });
+
+  it("#912 CA8: um cartão por meio e o total com a barra; clicar em Pix deixa os blocos só com Pix e marca o cartão; de novo, volta tudo", async () => {
+    const user = userEvent.setup();
+    setup({ receipts: () => HttpResponse.json(data({ payments: [
+      { id: "p1", paidAt: "2026-10-20T12:00:00Z", student: { id: "s", name: "Aluno" }, reference: "x", method: "PIX_MP", registeredBy: null, amountCents: 10000, receiptNumber: 1, receiptSuffix: "" },
+      { id: "p2", paidAt: "2026-10-20T13:00:00Z", student: { id: "s", name: "Aluno" }, reference: "x", method: "CASH", registeredBy: ana, amountCents: 18200, receiptNumber: 2, receiptSuffix: "" },
+    ] })) });
+    await ready();
+    const pix = await screen.findByRole("button", { name: /Pix pelo Portal/ });
+    expect(screen.getByText("Recebido no período")).toBeInTheDocument();
+    expect(screen.getByText("6 pagamentos")).toBeInTheDocument();
+    await user.click(pix);
+    expect(pix).toHaveAttribute("aria-pressed", "true");
+    const [byMethod, byRegistrar] = screen.getAllByRole("table");
+    expect(within(byMethod).getAllByRole("row")).toHaveLength(3);
+    expect(within(byRegistrar).queryByText("Ana Admin")).toBeNull();
+    expect(within(byRegistrar).getByText("Sistema").closest("tr")).toHaveTextContent(/1.*100,00/);
+    await user.click(pix);
+    expect(pix).toHaveAttribute("aria-pressed", "false");
+    expect(within(screen.getAllByRole("table")[0]).getAllByRole("row")).toHaveLength(6);
   });
 
   it("CA4, CA5, CA6: por meio com cartão somado, taxa e Total; por quem criou com o sistema; sem lista nem cartões de total", async () => {
     setup();
     await ready();
-    await screen.findByText("Total");
+    await screen.findAllByText("Total");
     const [byMethod, byRegistrar] = screen.getAllByRole("table");
     expect(screen.getAllByRole("table")).toHaveLength(2);
     expect(within(byMethod).getAllByRole("row").slice(1, -1).map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Pix pelo Portal", "Cartão pelo Portal", "Boleto", "Dinheiro"]);
@@ -157,7 +178,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     await waitFor(() => expect(screen.getByText("Escolha uma Unidade", { selector: "p, h2, h3" })).toBeInTheDocument());
     expect(calls).toHaveLength(0);
     await user.selectOptions(screen.getByRole("combobox", { name: "Unidade" }), "u2");
-    await screen.findByText("Total");
+    await screen.findAllByText("Total");
     expect(calls.at(-1)!.get("unitId")).toBe("u2");
   });
 
@@ -184,7 +205,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     window.innerWidth = 360;
     const { container } = setup();
     await ready();
-    await screen.findByText("Total");
+    await screen.findAllByText("Total");
     expect(screen.queryAllByRole("table")).toHaveLength(0);
     expect(await screen.findByText("Sistema")).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);

@@ -82,9 +82,9 @@ test("Cobranças: totais acima da tabela, inteiros na página 2", async ({ page 
   await login(page);
   await enroll(page);
   await open(page, "/cobrancas");
-  const totals = page.getByRole("list", { name: "Totais da lista" }).or(page.locator("dl[aria-label='Totais da lista']"));
+  const totals = page.getByRole("group", { name: "Totais da lista" });
   await expect(totals).toBeVisible();
-  for (const name of ["Total do Filtro", "Em aberto", "Pago"]) await expect(totals.getByText(name, { exact: false }).first()).toBeVisible();
+  for (const name of ["Total", "Em aberto", "Pago"]) await expect(totals.getByText(name, { exact: false }).first()).toBeVisible();
   const table = (await page.getByRole("table").boundingBox())!;
   expect((await totals.boundingBox())!.y).toBeLessThan(table.y);
   await expect(page.getByRole("table").locator("tfoot")).toHaveCount(0);

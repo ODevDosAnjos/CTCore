@@ -32,7 +32,7 @@ export interface ChargeList {
   size: number;
   total: number;
   counts: { overdue: number; dueToday: number; inReview: number; paidMonth: number; all: number };
-  totals: { count: number; amountCents: number; paidCents: number; openCents: number };
+  totals: { count: number; amountCents: number; paidCents: number; openCents: number; overdueCents: number };
 }
 
 // Espelha ChargeDetail do OpenAPI (RF-COB-02). Valores em centavos; `reminders` é o histórico de lembretes (RF-COB-06).
@@ -169,7 +169,8 @@ export interface DailyReceiptsPerson {
   name: string;
 }
 export interface DailyReceipts {
-  date: string;
+  from: string;
+  to: string;
   /** Hoje e a criação da unidade, no fuso dela: limites do calendário (issue 652). */
   today: string;
   since: string;
@@ -208,8 +209,15 @@ export interface OverdueCharge {
   lastReminder: { at: string; channel: "EMAIL" | "SMS"; status: "SENT" | "SKIPPED"; reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | "NO_PHONE" | "SMS_LIMIT" | null } | null;
   payer: { name: string; phone: string | null };
 }
+export type OverdueFaixa = "UP_TO_30" | "OVER_30";
+export interface OverdueRange {
+  count: number;
+  amountCents: number;
+}
 export interface OverdueList {
   totalCents: number;
+  /** Totais do filtro inteiro (unidade, busca e faixa). */
+  totals: { count: number; amountCents: number; students: number; upTo30: OverdueRange; over30: OverdueRange };
   items: OverdueCharge[];
   page: number;
   size: number;

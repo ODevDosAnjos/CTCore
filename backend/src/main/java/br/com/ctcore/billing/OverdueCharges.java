@@ -47,9 +47,17 @@ public class OverdueCharges {
     public record Item(UUID id, Charges.StudentRef student, Charges.Named unit, Charges.Named modality, String type, LocalDate referenceMonth, String description,
             long amountCents, LocalDate dueOn, int daysLate, Integer daysToBlock, LastReminder lastReminder, Payer payer) {}
 
-    public record OverdueList(List<Item> items, int page, int size, long total, long totalCents) {}
+    public record Range(long count, long amountCents) {}
 
-    public record Filter(String q, List<UUID> unitId) {}
+    /** R6: totais do filtro (unidade, busca e faixa); {@code students} conta alunos distintos. */
+    public record Totals(long count, long amountCents, long students, Range upTo30, Range over30) {}
+
+    public record OverdueList(List<Item> items, int page, int size, long total, long totalCents, Totals totals) {}
+
+    /** {@code faixa}: UP_TO_30 (até 30 dias de atraso) ou OVER_30 (mais de 30); outro valor é 400. */
+    public record Filter(String q, List<UUID> unitId, String faixa) {}
+
+    private static final Totals NO_TOTALS = new Totals(0, 0, 0, new Range(0, 0), new Range(0, 0));
 
     public record ReminderRequest(List<UUID> chargeIds) {}
 
@@ -61,6 +69,9 @@ public class OverdueCharges {
     static final Duration MANUAL_INTERVAL = Duration.ofHours(24);
     /** Mais dias de atraso é vencimento mais antigo: a direção de {@code daysLate} é invertida na ordenação. */
     public static final Set<String> SORT_FIELDS = Set.of("daysLate", "amount", "student");
+
+    /** Dias de atraso pela data do fuso da unidade (aliases {@code c} e {@code u}). */
+    private static final String LATE = "(" + Charges.today("u") + " - c.due_on)";
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -87,6 +98,7 @@ public class OverdueCharges {
 
     public OverdueList list(AccountPrincipal who, Filter f, PageRequest page) {
         requireCollections(who);
+        if (f.faixa() != null && !f.faixa().equals("UP_TO_30") && !f.faixa().equals("OVER_30")) throw new ApiValidationException("faixa", "inválido");
         List<UUID> wanted = MultiFilter.of("unitId", f.unitId());
         return transactions.execute(() -> {
             UUID org = who.organizationId();
@@ -100,7 +112,7 @@ public class OverdueCharges {
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
             // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
             List<UUID> units = admin ? MultiFilter.within(wanted, reach) : wanted;
-            if (admin && (reach.isEmpty() || units != null && units.isEmpty())) return new OverdueList(List.of(), page.page(), page.size(), 0, 0);
+            if (admin && (reach.isEmpty() || units != null && units.isEmpty())) return new OverdueList(List.of(), page.page(), page.size(), 0, 0, NO_TOTALS);
             Map<String, Object> params = new HashMap<>();
             params.put("org", org);
             params.put("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
@@ -117,6 +129,7 @@ public class OverdueCharges {
                 where.append(" and s.name_key like :q escape '\\'");
                 params.put("q", "%" + Modalities.normalize(f.q()).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
             }
+            if (f.faixa() != null) where.append(" and ").append(LATE).append(f.faixa().equals("UP_TO_30") ? " <= 30" : " > 30");
             String from = " from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                     + "join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                     + "left join guardian g on g.organization_id = c.organization_id and g.id = c.payer_guardian_id "
@@ -126,8 +139,11 @@ public class OverdueCharges {
                     + "left join modality md on md.id = em.modality_id "
                     + "left join lateral (select r.created_at, r.channel, r.status, r.reason from charge_reminder r where r.organization_id = c.organization_id "
                     + "and r.charge_id = c.id order by r.created_at desc, r.id limit 1) lr on true where " + where;
-            long total = jdbc.sql("select count(*)" + from).params(params).query(Long.class).single();
-            long totalCents = jdbc.sql("select coalesce(sum(c.amount_cents), 0)" + from).params(params).query(Long.class).single();
+            Totals totals = jdbc.sql("select count(*), coalesce(sum(c.amount_cents), 0), count(distinct c.student_id), count(*) filter (where " + LATE + " <= 30), "
+                    + "coalesce(sum(c.amount_cents) filter (where " + LATE + " <= 30), 0), count(*) filter (where " + LATE + " > 30), "
+                    + "coalesce(sum(c.amount_cents) filter (where " + LATE + " > 30), 0)" + from).params(params)
+                    .query((rs, n) -> new Totals(rs.getLong(1), rs.getLong(2), rs.getLong(3), new Range(rs.getLong(4), rs.getLong(5)), new Range(rs.getLong(6), rs.getLong(7)))).single();
+            long total = totals.count(), totalCents = totals.amountCents();
             var sort = page.sort() == null ? new PageRequest.Sort("daysLate", true) : page.sort();
             String order = switch (sort.field()) {
                 case "amount" -> "c.amount_cents" + (sort.desc() ? " desc" : " asc");
@@ -146,7 +162,7 @@ public class OverdueCharges {
                             rs.getObject(10, LocalDate.class), rs.getString(11), rs.getLong(12), rs.getObject(13, LocalDate.class), rs.getInt(14),
                             rs.getObject(15) == null ? null : rs.getInt(15), rs.getObject(16) == null ? null : new LastReminder(rs.getObject(16, OffsetDateTime.class),
                             rs.getString(17), rs.getString(18), rs.getString(19)), new Payer(rs.getString(20), rs.getString(21)))).list();
-            return new OverdueList(items, page.page(), page.size(), total, totalCents);
+            return new OverdueList(items, page.page(), page.size(), total, totalCents, totals);
         });
     }
 
