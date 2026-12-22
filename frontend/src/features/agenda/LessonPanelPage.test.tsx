@@ -340,6 +340,7 @@ describe("LessonPanelPage", () => {
                 modalities: [],
                 lessons: [],
                 noClassDays: [],
+                events: [],
               })
             : HttpResponse.json({ code: "X" }, { status }),
         ),
@@ -668,6 +669,7 @@ describe("LessonPanelPage", () => {
         },
       ],
       noClassDays: [],
+      events: [],
     };
     server.use(http.get("/api/v1/agenda", () => HttpResponse.json(view)));
     setup({ width: 360, path: "/agenda" });

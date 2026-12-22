@@ -1,4 +1,4 @@
-import type { MockAdhoc, MockAnnouncement, MockTeacher } from "../handlers";
+import type { MockAdhoc, MockAnnouncement, MockEvent, MockTeacher } from "../handlers";
 
 // Cenário de agenda e listas cheias (#449, R15 e R16): dados fictícios puros, datas por `dayShift` (D3).
 export type ListasCtx = {
@@ -23,6 +23,12 @@ export function listasCenario(ctx: ListasCtx) {
   const tuesdayOrThursday = [1, 2, 3, 4, 5, 6, 7].map(d).find((day) => [2, 4].includes(new Date(`${day}T12:00:00Z`).getUTCDay()))!;
   const lessonEdits: [string, { cancelCode: string; cancelText: string | null }][] = [[`${ctx.classJudoInfantil}-${tuesdayOrThursday}-18:00`, { cancelCode: "TEACHER_UNAVAILABLE", cancelText: null }]];
   const adhoc: MockAdhoc[] = [{ id: p(1), unitId: ctx.centro, title: "Seminário de guarda", modalityId: mod("Jiu-Jitsu").id, date: d(2), startsAt: "10:00", endsAt: "11:30", teacherId: ctx.teachers.ana, visibilityClassId: null }];
+
+  // Issue 909: um Seminário e uma Reunião da unidade Centro na semana que vem.
+  const events: MockEvent[] = [
+    { id: p(2), unitId: ctx.centro, kind: "SEMINAR", title: "Seminário de raspagens", date: d(3), startsAt: "14:00", endsAt: "16:00", notes: "Aberto a todas as faixas.", createdBy: null },
+    { id: p(3), unitId: ctx.centro, kind: "MEETING", title: "Reunião da equipe", date: d(4), startsAt: "20:30", endsAt: "21:30", notes: null, createdBy: null },
+  ];
 
   const unit = (id: string) => ({ id, name: unitName(id) });
   const teacher = (n: number, name: string, modality: string, units: string[], status: string, access: string, consent: boolean): MockTeacher => ({
@@ -50,5 +56,5 @@ export function listasCenario(ctx: ListasCtx) {
   });
   const announcements = [notice(1, 3, "MODALITY", "SCHEDULE_CHANGE", "Treino especial de sábado", 28, 21, null)];
 
-  return { lessonEdits, adhoc, teachers, contacts, staff, announcements };
+  return { lessonEdits, adhoc, events, teachers, contacts, staff, announcements };
 }

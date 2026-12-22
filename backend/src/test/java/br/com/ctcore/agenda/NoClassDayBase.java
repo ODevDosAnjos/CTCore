@@ -29,7 +29,7 @@ abstract class NoClassDayBase extends AgendaBase {
     void cleanAudit() {
         adminJdbc().execute("alter table audit_log disable trigger user");
         for (String table : new String[] {"announcement_class", "announcement", "email_message"}) adminJdbc().update("delete from " + table);
-        adminJdbc().update("delete from audit_log where action like 'no_class_day.%' or action like 'announcement.%' or action = 'lesson.generated'");
+        adminJdbc().update("delete from audit_log where action like 'no_class_day.%' or action like 'announcement.%' or action like 'agenda_event.%' or action = 'lesson.generated'");
         adminJdbc().execute("alter table audit_log enable trigger user");
     }
 
@@ -50,7 +50,9 @@ abstract class NoClassDayBase extends AgendaBase {
     }
 
     protected AccountPrincipal admin(Tenant t, UUID... units) {
-        return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
+        AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
+        adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Autor Sintético', 'ACTIVE')", p.accountId(), "agenda-" + p.accountId() + "@example.com");
+        return p;
     }
 
     protected Map<String, Object> body(String start, String end, String reason, UUID... units) {

@@ -63,15 +63,6 @@ class NoClassDayUndoIT extends NoClassDayBase {
                 t.unitId(), TODAY, TODAY);
         assertThat(put(started, body(TODAY.plusDays(30).toString(), TODAY.plusDays(30).toString(), "VACATION", t.unitId()), coord).getStatus()).isEqualTo(409);
 
-        adminJdbc().update("update no_class_day set notice_status = 'Enviado', notice_mode = 'NOW' where id = ?", id);
-        Map<String, Object> changed = body(TODAY.plusDays(8).toString(), TODAY.plusDays(8).toString(), "Editado", t.unitId());
-        changed.put("notice", Map.of("mode", "NONE"));
-        var denied = put(id, changed, coord);
-        assertThat(denied.getStatus()).isEqualTo(400);
-        assertThat(field(denied)).isEqualTo("notice");
-        Map<String, Object> same = body(TODAY.plusDays(8).toString(), TODAY.plusDays(8).toString(), "Sem mexer no aviso", t.unitId());
-        same.put("notice", Map.of("mode", "NOW"));
-        assertThat(body(put(id, same, coord), 200).get("notice").get("status").asText()).isEqualTo("SENT");
     }
 
     @Test

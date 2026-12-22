@@ -221,10 +221,10 @@ public class AnnouncementWrite {
      * modo é NONE); NOW envia na hora e o remetente põe o dia em "Enviado".
      */
     public void noClassDayNotice(UUID org, UUID author, DayNotice n) {
-        Boolean sent = jdbc.sql("select sent_at is not null from announcement where organization_id = :org and no_class_day_id = :day").param("org", org).param("day", n.dayId())
+        Boolean sent = jdbc.sql("select sent_at is not null from announcement where organization_id = :org and no_class_day_id = :day and no_class_day_phase = 'MAIN'").param("org", org).param("day", n.dayId())
                 .query(Boolean.class).optional().orElse(null);
         if (Boolean.TRUE.equals(sent)) return;
-        if (sent != null) jdbc.sql("delete from announcement where organization_id = :org and no_class_day_id = :day").param("org", org).param("day", n.dayId()).update();
+        if (sent != null) jdbc.sql("delete from announcement where organization_id = :org and no_class_day_id = :day and no_class_day_phase = 'MAIN'").param("org", org).param("day", n.dayId()).update();
         if ("NONE".equals(n.mode())) return;
         boolean classes = !n.classIds().isEmpty();
         Destination dest = new Destination(classes ? "CLASSES" : "UNIT", null, null, n.unitId(), classes ? n.classIds() : null);
@@ -236,20 +236,35 @@ public class AnnouncementWrite {
         if (at == null) sender.dispatch(org, created.id(), now);
     }
 
-    /** R11: dia desfeito. O comunicado ainda agendado sai; se já foi enviado e o pedido marcou avisar, sai "Aviso geral" de aulas de volta para o mesmo destino. */
+    /**
+     * Issue 909 (RN-AGE-10): o aviso da véspera do recesso, agendado em {@code n.sendAt()}. Refaz o ainda não enviado; sem horário (menos de um dia para o
+     * início) só apaga o antigo. O aviso da hora (MAIN) não é tocado.
+     */
+    public void noClassDayEve(UUID org, UUID author, DayNotice n) {
+        jdbc.sql("delete from announcement where organization_id = :org and no_class_day_id = :day and no_class_day_phase = 'EVE' and sent_at is null")
+                .param("org", org).param("day", n.dayId()).update();
+        if (n.sendAt() == null) return;
+        boolean classes = !n.classIds().isEmpty();
+        Destination dest = new Destination(classes ? "CLASSES" : "UNIT", null, null, n.unitId(), classes ? n.classIds() : null);
+        insert(org, author, dest, "NO_CLASS_DAY", messages.getMessage("announcement.noClassDayEve.title", null, PT_BR),
+                messages.getMessage("announcement.noClassDayEve.body", new Object[] {period(n.start(), n.end()), n.reason()}, PT_BR), List.of("PORTAL", "EMAIL"), null, null,
+                n.sendAt().atOffset(ZoneOffset.UTC), now(), n.dayId(), "EVE");
+    }
+
+    /**
+     * R11, R8 (issue 909): dia desfeito. Os comunicados ainda agendados saem; se o da hora já foi enviado e o pedido marcou avisar, sai "Aviso geral" de aulas de
+     * volta para o mesmo destino.
+     */
     public void noClassDayRemoved(UUID org, UUID author, UUID dayId, boolean notify) {
-        var old = jdbc.sql("select id, sent_at is not null, target_kind, class_id, modality_id, unit_id, array(select class_id from announcement_class c "
-                + "where c.organization_id = a.organization_id and c.announcement_id = a.id) from announcement a where a.organization_id = :org and a.no_class_day_id = :day")
-                .param("org", org).param("day", dayId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getBoolean(2), rs.getString(3),
-                        rs.getObject(4, UUID.class), rs.getObject(5, UUID.class), rs.getObject(6, UUID.class), rs.getArray(7).getArray()}).optional().orElse(null);
-        if (old == null) return;
-        if (!(Boolean) old[1]) {
-            jdbc.sql("delete from announcement where organization_id = :org and id = :id").param("org", org).param("id", old[0]).update();
-            return;
-        }
-        if (!notify) return;
-        List<UUID> classes = List.of((UUID[]) old[6]);
-        Destination dest = new Destination((String) old[2], (UUID) old[3], (UUID) old[4], (UUID) old[5], "CLASSES".equals(old[2]) ? classes : null);
+        var sentMain = jdbc.sql("select target_kind, class_id, modality_id, unit_id, array(select class_id from announcement_class c "
+                + "where c.organization_id = a.organization_id and c.announcement_id = a.id) from announcement a where a.organization_id = :org and a.no_class_day_id = :day "
+                + "and a.no_class_day_phase = 'MAIN' and a.sent_at is not null")
+                .param("org", org).param("day", dayId).query((rs, n) -> new Object[] {rs.getString(1), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
+                        rs.getObject(4, UUID.class), rs.getArray(5).getArray()}).optional().orElse(null);
+        jdbc.sql("delete from announcement where organization_id = :org and no_class_day_id = :day and sent_at is null").param("org", org).param("day", dayId).update();
+        if (sentMain == null || !notify) return;
+        List<UUID> classes = List.of((UUID[]) sentMain[4]);
+        Destination dest = new Destination((String) sentMain[0], (UUID) sentMain[1], (UUID) sentMain[2], (UUID) sentMain[3], "CLASSES".equals(sentMain[0]) ? classes : null);
         OffsetDateTime now = now();
         Created created = insert(org, author, dest, "GENERAL", messages.getMessage("announcement.classesBack.title", null, PT_BR),
                 messages.getMessage("announcement.classesBack.body", null, PT_BR), List.of("PORTAL", "EMAIL"), null, null, null, now, null);
@@ -266,6 +281,11 @@ public class AnnouncementWrite {
      */
     Created insert(UUID org, UUID author, Destination dest, String type, String title, String body, List<String> channels, String image, LocalDate pinnedUntil,
             OffsetDateTime sendAt, OffsetDateTime now, UUID noClassDayId) {
+        return insert(org, author, dest, type, title, body, channels, image, pinnedUntil, sendAt, now, noClassDayId, "MAIN");
+    }
+
+    Created insert(UUID org, UUID author, Destination dest, String type, String title, String body, List<String> channels, String image, LocalDate pinnedUntil,
+            OffsetDateTime sendAt, OffsetDateTime now, UUID noClassDayId, String phase) {
         OffsetDateTime when = sendAt != null ? sendAt : now;
         String zone = zoneOf(org, dest.unitId());
         jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))").param("key", org + ":" + (dest.unitId() == null ? "ORGANIZATION" : dest.unitId())).query().singleRow();
@@ -273,12 +293,12 @@ public class AnnouncementWrite {
         if (author != null && usedOn(org, dest.unitId(), zone, when.atZoneSameInstant(ZoneId.of(zone)).toLocalDate()) >= DAILY_LIMIT) throw new ApiStatusException(ErrorCode.ANNOUNCEMENT_DAILY_LIMIT);
         UUID id = UUID.randomUUID();
         jdbc.sql("insert into announcement (id, organization_id, unit_id, target_kind, class_id, modality_id, type, title, body, channels, scheduled_for, author_account_id, "
-                + "image_name, pinned_until, no_class_day_id) values (:id, :org, :unit, :kind, :class, :mod, :type, :title, :body, cast(:channels as text[]), :when, :author, "
-                + ":image, :pinned, :day)")
+                + "image_name, pinned_until, no_class_day_id, no_class_day_phase) values (:id, :org, :unit, :kind, :class, :mod, :type, :title, :body, cast(:channels as text[]), :when, :author, "
+                + ":image, :pinned, :day, :phase)")
                 .param("id", id).param("org", org).param("unit", dest.unitId(), Types.OTHER).param("kind", dest.kind()).param("class", dest.classId(), Types.OTHER)
                 .param("mod", dest.modalityId(), Types.OTHER).param("type", type).param("title", title).param("body", body)
                 .param("channels", "{" + String.join(",", channels) + "}").param("when", when).param("author", author, Types.OTHER).param("image", image, Types.VARCHAR)
-                .param("pinned", pinnedUntil, Types.DATE).param("day", noClassDayId, Types.OTHER).update();
+                .param("pinned", pinnedUntil, Types.DATE).param("day", noClassDayId, Types.OTHER).param("phase", phase).update();
         if (dest.classIds() != null) {
             for (UUID classId : dest.classIds()) {
                 jdbc.sql("insert into announcement_class (organization_id, announcement_id, class_id) values (:org, :id, :class)").param("org", org).param("id", id)

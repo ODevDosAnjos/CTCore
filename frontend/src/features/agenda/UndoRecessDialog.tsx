@@ -3,14 +3,14 @@ import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
-import { deleteDay, type NoClassDayItem } from "./useNoClassDays";
+import { deleteDay, type NoClassDayItem } from "./useRecess";
 import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
 
-// RF-AGE-05: desfazer um dia futuro. "Avisar as turmas" só vai para a auditoria até a Sprint 09; a unidade desfaz só o seu dia.
-export function UndoNoClassDayDialog({ item, onClose, onDone }: { item: NoClassDayItem; onClose: () => void; onDone: () => void }) {
+// RF-AGE-05: desfazer o Recesso futuro. "Avisar as turmas" vem ligado e manda o aviso de aulas de volta (RN-AGE-10); a unidade desfaz só o seu dia.
+export function UndoRecessDialog({ item, onClose, onDone }: { item: NoClassDayItem; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
-  const [notify, setNotify] = useState(false);
+  const [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
