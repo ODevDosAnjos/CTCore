@@ -1233,8 +1233,8 @@
           "confirmYes": "Sim, trocar de turma"
         },
         "request": {
-          "classTitle": "Trocar {{student}} de turma?",
-          "planTitle": "Trocar {{student}} de plano?",
+          "classTitle": "Trocar {{student}} de Turma?",
+          "planTitle": "Trocar {{student}} de Plano?",
           "classChange": "O que muda: de {{from}} para {{to}}.",
           "whenClass": "A partir de quando: agora; o aluno aparece na nova turma a partir da próxima aula.",
           "whenPlan": "A partir de quando: {{month}}. {{previous}} não muda.",

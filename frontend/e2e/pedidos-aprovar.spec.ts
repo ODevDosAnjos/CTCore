@@ -105,7 +105,7 @@ test.describe("aprovar pedido sem sair da tela a 360 px", () => {
 
       // Troca de turma: abre com a turma pedida e, ao confirmar, avisa e volta à lista.
       await approve(page, "Troca de Turma");
-      const change = page.getByRole("dialog", { name: /^Trocar .+ de turma\?$/ });
+      const change = page.getByRole("dialog", { name: /^Trocar .+ de Turma\?$/ });
       await expect(change.getByLabel("Nova Turma Principal").locator("option:checked")).toHaveText(/^Jiu-Jitsu · Ter 19h/);
       await expect(page).toHaveURL(/\/pedidos/);
       await expect(page.getByRole("heading", { name: "Pedidos", level: 1, includeHidden: true })).toBeAttached();
@@ -120,7 +120,7 @@ test.describe("aprovar pedido sem sair da tela a 360 px", () => {
 
       // Troca de plano: abre com o plano pedido; "Não" só fecha e o pedido continua aberto.
       await approve(page, "Troca de Plano");
-      const plan = page.getByRole("dialog", { name: /^Trocar .+ de plano\?$/ });
+      const plan = page.getByRole("dialog", { name: /^Trocar .+ de Plano\?$/ });
       await expect(plan.getByRole("radio", { name: /2x por semana/ })).toBeChecked();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);

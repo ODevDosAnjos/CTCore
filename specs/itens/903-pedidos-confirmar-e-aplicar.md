@@ -2,7 +2,7 @@
 
 Origem: issue #903 (Sprint 11.6 · Telas, item P16; módulo: pedidos), RF-MAT-04, RN-MAT-15 e RN-MAT-16 de `docs/especificacao/09-matricula.md`, decisão 52 de `docs/auditoria/decisoes-canvas.md`, regra R13 de `docs/design/README.md`, modelo `ModeloJanela.dc.html` (histórico). Depende de #895 (feito: `ConfirmDialog` e `ModalityDialog` com "Não" e "Sim, ..."). Branch: `item/903-pedidos-confirmar-e-aplicar`.
 
-Tempos: especificar 2 · construir 95 · verificar 110 (regressão 95; 1 rodada) · entregar 2
+Tempos: especificar 2 · construir 95+14 (1 correção) · verificar 110+25 (regressão 95+20; 2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -161,3 +161,26 @@ Decisões: vínculo com o pedido por `portalRequestId` nas rotas existentes, e n
 Instáveis já conhecidos, fora do item: `QuickRegistrationPage.test.tsx` (CA12/CA14) estourou 20 s no lote e passou isolado; `TeacherForm.test.tsx` (CA1) estourou sob carga.
 
 Limitações: nenhuma pendente. O `Tempos` abaixo é o tempo até o push.
+
+### Correção da entrega
+
+CI do PR #1023 falhou em `frontend` (`textos.test.ts`, régua M1) e `e2e` (`portal-pedidos.spec.ts`). Causa: `produto` (item).
+- `students.record.enrollment.request.classTitle`/`planTitle` com inicial minúscula ("de turma?", "de plano?") — arquivos: `frontend/src/i18n/pt-BR.json` (agora "de Turma?" / "de Plano?"), `ApprovedFlow.test.tsx`, `PortalRequestsPage.test.tsx`, `e2e/pedidos-aprovar.spec.ts` ajustados ao título novo — prova: `npx vitest run src/features/portal-requests src/i18n` → 37 verdes; `npm run lint` verde.
+- `e2e/portal-pedidos.spec.ts:175` buscava a janela por `/Trocar turma/i`, título que a janela de confirmação do item trocou — agora `/^Trocar .+ de Turma\?$/` — prova: `npm run e2e -- pedidos-aprovar portal-pedidos` → 6 verdes.
+- `recuperar-senha` ficou instável no CI (passou na repetição, "flaky"); fora do item.
+- Referências visuais: `npm run test:visual:docker -- --update-snapshots -g "pedido-aprovar" --workers=1` → 12 passaram; nenhum PNG mudou (o título não altera os pixels além do limite).
+
+### Rodada 2 — OK — 2026-12-22, estado 76e6366d26964f1fcc4a1c3300cd89ea3aff8a4c
+
+Mudou desde a rodada 1: títulos "de Turma?"/"de Plano?" em `pt-BR.json` e nos testes (`ApprovedFlow.test.tsx`, `PortalRequestsPage.test.tsx`, `e2e/pedidos-aprovar.spec.ts`, `e2e/portal-pedidos.spec.ts`), mais a mesclagem da `dev`. Critérios CA1 a CA15: mantidos da rodada 1; CA9, CA10, CA11, CA15 reconferidos pelos testes abaixo.
+
+Comandos:
+- `npm run lint`, `npm run typecheck`: verdes.
+- `npx vitest run src/features/portal-requests src/i18n src/mocks/portal-requests.msw.test.ts src/features/students --maxWorkers=2`: 37 arquivos passaram (incluindo `textos.test.ts`), 1 falhou (`StepStudent.test.tsx`, ver Instáveis).
+- `npm run e2e -- pedidos-aprovar portal-pedidos`: 6 passaram.
+- Back-end e visual: sem mudança de código desde a rodada 1 (mantidos); visual já regerado na correção (12 passaram, nenhum PNG mudou).
+
+Instáveis:
+- `StepStudent.test.tsx` (upload de foto, linha 178): falhou 2 de 3 isolado e passou 1 de 3; arquivo que o item não tocou (`git diff origin/dev` não o inclui).
+
+Achados: nenhum obrigatório. Sugestões: 0.

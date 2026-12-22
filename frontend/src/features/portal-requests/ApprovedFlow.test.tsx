@@ -54,7 +54,7 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
 
   it("CA1: troca de turma abre a janela com a turma pedida escolhida; Não só fecha", async () => {
     show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
-    const dialog = await screen.findByRole("dialog", { name: "Trocar Aluno Teste de turma?" });
+    const dialog = await screen.findByRole("dialog", { name: "Trocar Aluno Teste de Turma?" });
     expect(await within(dialog).findByLabelText("Nova Turma Principal")).toHaveValue("k3");
     expect(within(dialog).getByText(/· pedido do portal de 07\/10$/)).toBeInTheDocument();
     await userEvent.setup().click(within(dialog).getByRole("button", { name: "Não" }));
@@ -65,7 +65,7 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
   it("CA4: confirmar a troca de turma mostra o aviso, recarrega a lista e fecha", async () => {
     server.use(http.put("/api/v1/students/s1/modalities/m1/class", () => HttpResponse.json(enrollmentOf([modalityRow()]))));
     show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
-    const dialog = await screen.findByRole("dialog", { name: "Trocar Aluno Teste de turma?" });
+    const dialog = await screen.findByRole("dialog", { name: "Trocar Aluno Teste de Turma?" });
     await within(dialog).findByLabelText("Nova Turma Principal");
     await userEvent.setup().click(within(dialog).getByRole("button", { name: "Sim, trocar de turma" }));
     expect(await screen.findByText("Turma trocada.")).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
 
   it("CA2: troca de plano abre a janela com o plano pedido escolhido", async () => {
     show({ kind: "PLAN_CHANGE", targetPlanId: "p2" });
-    const dialog = await screen.findByRole("dialog", { name: "Trocar Aluno Teste de plano?" });
+    const dialog = await screen.findByRole("dialog", { name: "Trocar Aluno Teste de Plano?" });
     expect(await within(dialog).findByRole("radio", { name: /Plano Trimestral/ })).toBeChecked();
   });
 

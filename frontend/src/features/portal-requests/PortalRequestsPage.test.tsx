@@ -208,7 +208,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
   };
   const approve = (user: ReturnType<typeof userEvent.setup>) => rowAction(user, undefined, "Ações do pedido de Aluno Adulto Fictício", "Aprovar");
   const flow = (name: string | RegExp) => screen.findByRole("dialog", { name });
-  const confirm = (kind: "class" | "plan") => (kind === "class" ? /^Trocar Aluno Adulto Fictício de turma\?$/ : /^Trocar Aluno Adulto Fictício de plano\?$/);
+  const confirm = (kind: "class" | "plan") => (kind === "class" ? /^Trocar Aluno Adulto Fictício de Turma\?$/ : /^Trocar Aluno Adulto Fictício de Plano\?$/);
 
   it("CA9 (#903): Aprovar abre a janela de confirmação sem chamar a API; a lista não muda; Não fecha sem mudar nada", async () => {
     const user = userEvent.setup();
