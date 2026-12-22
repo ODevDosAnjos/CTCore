@@ -133,7 +133,7 @@ export const casos: Caso[] = [
   { nome: "portal-inicio-em-dia", rota: "/", perfil: aluno, inicioCanvas: "em-dia" },
   { nome: "portal-confirmar-modalidade", rota: "/", perfil: aluno, inicioCanvas: "confirmar" },
   { nome: "portal-termo", rota: "/portal/termo", perfil: familia, termoCanvas: "um" },
-  { nome: "portal-termo-filhos", rota: "/portal/termo", perfil: familia, termoCanvas: "filhos", passos: [{ clicar: "Li e aceito", papel: "checkbox" }, { clicar: "Aceitar e continuar" }] },
+  { nome: "portal-termo-filhos", rota: "/portal/termo", perfil: familia, termoCanvas: "filhos", passos: [{ clicar: "Aceitar todos" }] },
   { nome: "portal-agenda", rota: "/portal/agenda", perfil: aluno, agendaCanvas: true },
   { nome: "portal-avisos", rota: "/portal/avisos", perfil: aluno, avisosCanvas: true },
   { nome: "portal-aviso-aberto", rota: "/portal/avisos?aviso=00000000-0000-0000-0000-0000000007d2", perfil: aluno, avisosCanvas: true },
