@@ -84,3 +84,12 @@ Instáveis: visual sob carga (espera de `[data-vitrine]`), sem diferença de ima
 Achados: nenhum obrigatório.
 
 RESULTADO: regressão parcial — falta só `npm test` inteiro (travou no limite de 20 min); a construção rodou `vitest related` (1726 passaram). Pela regra 2 de Autonomia o CI do PR é a prova.
+
+### Correção pelo CI do PR 1027 (rodada 1 de correção, causa: especificação)
+
+Sessão anterior encerrada; reserva assumida com autorização do dono.
+CI pegou o que o local não pegou: o visual das telas que mostram a ação principal das listas fora do filtro "alunos".
+- Telas que este item pode mudar (acréscimo, exceção 2 do "Escopo das telas"): moldura (mostra a lista de Alunos), Notificações (painel sobre a lista de Alunos) e Graduações e Registrar Graduação (ação principal com dois botões, que o `gap-2` do `ListPage` passa a separar por 8 px).
+- Diferenças conferidas nas imagens: altura 44 → 40 px nos botões de Alunos; 8 px entre "Graduar Vários Alunos" e "Registrar Graduação".
+- Referências regeradas com `npm run test:visual:docker -- --update-snapshots` (`graduacoes`, `moldura-*`, `notificacoes` 1440).
+- `image-backend`: falha de rede ao baixar o Maven; roda de novo com o push.
