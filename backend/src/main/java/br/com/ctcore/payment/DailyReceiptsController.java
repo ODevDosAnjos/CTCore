@@ -16,7 +16,8 @@ class DailyReceiptsController {
     }
 
     @GetMapping("/api/v1/billing/daily-receipts")
-    DailyReceipts.Day day(@AuthenticationPrincipal AccountPrincipal who, @RequestParam UUID unitId, @RequestParam(required = false) String date) {
-        return receipts.day(who, unitId, date);
+    DailyReceipts.Day day(@AuthenticationPrincipal AccountPrincipal who, @RequestParam UUID unitId, @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to) {
+        return receipts.period(who, unitId, from, to);
     }
 }

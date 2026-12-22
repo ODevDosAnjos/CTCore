@@ -5,6 +5,7 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { ListPage } from "@/components/query/ListPage";
+import { TotalsCards } from "@/components/query/TotalsCards";
 import { type Page, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { SupportLink } from "@/features/auth/SupportContact";
@@ -79,6 +80,35 @@ function Content() {
     },
   ];
 
+  // R6: totais do filtro inteiro (`counts`); "Até 30 dias" e "Mais de 30 dias" são atalhos da faixa (`faixa` no endereço).
+  const summary = (page: Page<OverdueCharge>, { get, set }: { get: (k: string) => string; set: (k: string, v: string) => void }) => {
+    const c = page.counts ?? {};
+    const count = (n: number) => t("charges.overdue.cards.count", { count: n });
+    const range = (id: "upTo30" | "over30", faixa: string) => ({
+      id, label: t(`charges.overdue.cards.${id}`), value: formatCurrency(c[`${id}Cents`] ?? 0), hint: count(c[`${id}Count`] ?? 0),
+      active: get("faixa") === faixa, onClick: () => set("faixa", get("faixa") === faixa ? "" : faixa),
+    });
+    return (
+      <TotalsCards
+        cards={[
+          {
+            id: "total",
+            label: t("charges.overdue.cards.total"),
+            value: formatCurrency(c.totalCents ?? 0),
+            hint: count(c.count ?? page.total),
+            composition: [
+              { label: t("charges.overdue.cards.upTo30"), valueText: formatCurrency(c.upTo30Cents ?? 0), cents: c.upTo30Cents ?? 0, tone: "warn" },
+              { label: t("charges.overdue.cards.over30"), valueText: formatCurrency(c.over30Cents ?? 0), cents: c.over30Cents ?? 0, tone: "danger" },
+            ],
+          },
+          { id: "students", label: t("charges.overdue.cards.students"), value: String(c.students ?? 0) },
+          range("upTo30", "UP_TO_30"),
+          range("over30", "OVER_30"),
+        ]}
+      />
+    );
+  };
+
   // Cabeçalho, aviso dos lembretes automáticos e a barra do envio em lote ficam acima da lista.
   const header = () => (
     <>
@@ -111,6 +141,8 @@ function Content() {
         key={version}
         header={header}
         search={false}
+        filterKeys={["faixa"]}
+        summary={summary}
         selectable
         selected={[...selected.keys()]}
         onSelectionChange={select}

@@ -63,7 +63,7 @@ export function QueryPage<T>({
   /** Barra de seleção da tela (ex.: o envio em lote); só é montada com linha marcada. Sem ela vale `SelectionBar`. */
   selectionBar?: (count: number) => ReactNode;
   /** Totais da lista acima da tabela (R5); calculados sobre o filtro inteiro (`counts`), recebe a página carregada. */
-  summary?: (page: Page<T>) => ReactNode;
+  summary?: (page: Page<T>, filters: { get: (k: string) => string; set: (k: string, v: string) => void }) => ReactNode;
   /** Etiquetas dos filtros ligados, abaixo da barra (R3); recebe o mesmo que `filters`. */
   belowBar?: (p: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number>; total?: number; clear: () => void }) => ReactNode;
   /** Identifica a consulta da tela no cache (uma por tela, sem repetir); o escopo e o endereço entram na chave. */
@@ -220,7 +220,7 @@ export function QueryPage<T>({
     body = (
       <>
         {selected.length > 0 && (selectionBar ? selectionBar(selected.length) : <SelectionBar count={selected.length} />)}
-        {summary?.(state.data!)}
+        {summary?.(state.data!, { get: getF, set: (k, v) => set({ [k]: v }) })}
         {!(cardsOnly && narrow) && (
           <div
             ref={tableRef}

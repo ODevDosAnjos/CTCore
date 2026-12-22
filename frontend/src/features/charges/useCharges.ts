@@ -6,7 +6,7 @@ import type { ChargeList, ChargeRow } from "./types";
 const sortOf = (ordem: string) => (ordem ? `${ordem.replace(/^-/, "")},${ordem.startsWith("-") ? "desc" : "asc"}` : "createdAt,desc");
 
 // Query da tela (RNF-27) -> GET /charges. O período (`from` e `to`, o vencimento; D9) e os filtros de vários valores vão como estão no endereço; a unidade vem da barra.
-// `counts` leva as abas (inclui `all`) e os totais do rodapé (totalCount, totalCents, paidCents, openCents); erro sobe com o status (403 vira "sem permissão").
+// `counts` leva as abas (inclui `all`) e os totais do rodapé (totalCount, totalCents, paidCents, openCents, overdueCents); erro sobe com o status (403 vira "sem permissão").
 export async function fetchCharges(q: Query, unitId?: string): Promise<Page<ChargeRow>> {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho), sort: sortOf(q.ordem) });
   if (q.q) p.set("q", q.q);
@@ -14,5 +14,5 @@ export async function fetchCharges(q: Query, unitId?: string): Promise<Page<Char
   if (unitId) p.set("unitId", unitId);
   const data = await api<ChargeList>(`/charges?${p}`);
   const { totals } = data;
-  return { rows: data.items, total: data.total, counts: { ...data.counts, totalCount: totals.count, totalCents: totals.amountCents, paidCents: totals.paidCents, openCents: totals.openCents } };
+  return { rows: data.items, total: data.total, counts: { ...data.counts, totalCount: totals.count, totalCents: totals.amountCents, paidCents: totals.paidCents, openCents: totals.openCents, overdueCents: totals.overdueCents } };
 }

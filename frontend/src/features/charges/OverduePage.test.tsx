@@ -38,6 +38,9 @@ const two = [
   line({ id: "c2", student: { id: "s2", name: "João Pereira", photoUrl: null }, type: "ONE_OFF", referenceMonth: null, description: "Kimono", amountCents: 9000, daysLate: 5, daysToBlock: null, modality: null, lastReminder: { at: "2026-03-10T15:00:00Z", channel: "EMAIL", status: "SENT", reason: null }, payer: { name: "João Pereira", phone: null } }),
 ];
 
+// 3 atrasadas de um aluno (10 dias, R$ 100,00) e 1 de outro (40 dias, R$ 50,00): CA7.
+const TOTALS = { count: 4, amountCents: 35000, students: 2, upTo30: { count: 3, amountCents: 30000 }, over30: { count: 1, amountCents: 5000 } };
+
 let calls: URLSearchParams[];
 let posts: unknown[];
 
@@ -55,7 +58,7 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path
     http.get("/api/v1/charges/overdue", ({ request }) => {
       const p = new URL(request.url).searchParams;
       calls.push(p);
-      return list ? list(p) : HttpResponse.json({ items: two, page: 1, size: 25, total: 2, totalCents: 21000 });
+      return list ? list(p) : HttpResponse.json({ items: two, page: 1, size: 25, total: 2, totalCents: 21000, totals: TOTALS });
     }),
     http.post("/api/v1/charges/reminders", async ({ request }) => {
       const body = (await request.json()) as { chargeIds: string[] };
@@ -108,7 +111,7 @@ describe("OverduePage (RF-COB-06)", () => {
         page: 1,
         size: 25,
         total: 2,
-        totalCents: 24000,
+        totalCents: 24000, totals: TOTALS,
       }),
     );
     await ready();
@@ -148,7 +151,7 @@ describe("OverduePage (RF-COB-06)", () => {
   it("CA4: Registrar abre o registro de pagamento; na cobrança bloqueada a linha traz Renegociar no lugar", async () => {
     const user = userEvent.setup();
     setup(() =>
-      HttpResponse.json({ items: [line(), line({ id: "c3", student: { id: "s3", name: "Gabriel Rocha", photoUrl: null }, daysToBlock: 0 })], page: 1, size: 25, total: 2, totalCents: 24000 }),
+      HttpResponse.json({ items: [line(), line({ id: "c3", student: { id: "s3", name: "Gabriel Rocha", photoUrl: null }, daysToBlock: 0 })], page: 1, size: 25, total: 2, totalCents: 24000, totals: TOTALS }),
     );
     await ready();
     await screen.findAllByText("Ana Souza");
@@ -188,7 +191,7 @@ describe("OverduePage (RF-COB-06)", () => {
 
   it("CA26: selecionar todas da página marca só as linhas da página e desmarca no segundo clique", async () => {
     const user = userEvent.setup();
-    setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : two, page: Number(p.get("page")), size: 25, total: 30 }));
+    setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : two, page: Number(p.get("page")), size: 25, total: 30, totalCents: 0, totals: TOTALS }));
     await ready();
     await screen.findAllByText("Ana Souza");
     await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas as Linhas" }));
@@ -206,7 +209,7 @@ describe("OverduePage (RF-COB-06)", () => {
   it("CA26: mais de 100 selecionadas desabilita o envio e avisa", async () => {
     const user = userEvent.setup();
     const many = Array.from({ length: 100 }, (_, i) => line({ id: `m${i}`, student: { id: `x${i}`, name: `Aluno ${i}`, photoUrl: null } }));
-    setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : many, page: Number(p.get("page")), size: 100, total: 101 }), "/cobrancas/atrasados?tamanho=100");
+    setup((p) => HttpResponse.json({ items: p.get("page") === "2" ? [line({ id: "c9", student: { id: "s9", name: "Zeca Lima", photoUrl: null } })] : many, page: Number(p.get("page")), size: 100, total: 101, totalCents: 0, totals: TOTALS }), "/cobrancas/atrasados?tamanho=100");
     await ready();
     await screen.findAllByText("Aluno 0");
     await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas as Linhas" }));
@@ -237,7 +240,7 @@ describe("OverduePage (RF-COB-06)", () => {
   it("CA29: erro com tentar de novo e depois lista vazia", async () => {
     const user = userEvent.setup();
     let mode: "error" | "ok" = "error";
-    setup(() => (mode === "error" ? HttpResponse.json({ code: "X", message: "m", fields: [], traceId: "t" }, { status: 500 }) : HttpResponse.json({ items: [], page: 1, size: 25, total: 0 })));
+    setup(() => (mode === "error" ? HttpResponse.json({ code: "X", message: "m", fields: [], traceId: "t" }, { status: 500 }) : HttpResponse.json({ items: [], page: 1, size: 25, total: 0, totalCents: 0, totals: TOTALS })));
     expect(screen.getByText("Carregando…")).toBeInTheDocument();
     const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     mode = "ok";
@@ -279,5 +282,23 @@ describe("OverduePage (RF-COB-06)", () => {
       expect(await axeViolations(container)).toEqual([]);
       unmount();
     }
+  });
+
+  it("#912 CA7: cartões Total em atraso, Alunos, Até 30 dias e Mais de 30 dias; Mais de 30 dias filtra por faixa no endereço e de novo limpa", async () => {
+    const user = userEvent.setup();
+    setup((p) => HttpResponse.json({ items: two, page: 1, size: 25, total: 2, totalCents: 35000, totals: p.get("faixa") === "OVER_30" ? { ...TOTALS, count: 1, amountCents: 5000, students: 1, upTo30: { count: 0, amountCents: 0 } } : TOTALS }));
+    await screen.findByRole("heading", { name: "Atrasos", level: 1 });
+    const cards = await screen.findByRole("group", { name: "Totais da lista" });
+    expect(within(cards).getByText("Total em atraso")).toBeInTheDocument();
+    expect(within(cards).getByText(/350,00/)).toBeInTheDocument();
+    expect(within(cards).getByText("Alunos").parentElement).toHaveTextContent("2");
+    expect(within(cards).getByRole("button", { name: /Até 30 dias/ })).toHaveTextContent("R$ 300,00");
+    const over = within(cards).getByRole("button", { name: /Mais de 30 dias/ });
+    expect(over).toHaveAttribute("aria-pressed", "false");
+    await user.click(over);
+    await waitFor(() => expect(calls.at(-1)!.get("faixa")).toBe("OVER_30"));
+    expect(within(await screen.findByRole("group", { name: "Totais da lista" })).getByRole("button", { name: /Mais de 30 dias/ })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: /Mais de 30 dias/ }));
+    await waitFor(() => expect(calls.at(-1)!.has("faixa")).toBe(false));
   });
 });

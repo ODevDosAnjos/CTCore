@@ -1923,6 +1923,7 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string } }
+        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso) ou `OVER_30` (mais de 30); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30] } }
       responses:
         '200':
           description: Página de cobranças em atraso.
@@ -2123,21 +2124,22 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /billing/daily-receipts:
     get:
-      summary: Recebimentos do dia da unidade (RF-COB-08, RN-COB-12). `COLLECTIONS` com algum acesso.
+      summary: Recebimentos da unidade em um período (RF-COB-08, RN-COB-12). `COLLECTIONS` com algum acesso.
       description: |
-        Pagamentos `CONFIRMED` cujo `paid_at`, no fuso da unidade, cai em `date` (AAAA-MM-DD, padrão hoje no fuso da unidade): total, quantidade, total por meio,
+        Pagamentos `CONFIRMED` cujo `paid_at`, no fuso da unidade, cai de `from` a `to` (AAAA-MM-DD, os dois dias inclusos; `from` padrão hoje no fuso da unidade e `to` padrão `from`): total, quantidade, total por meio,
         total por pessoa que lançou (pagamento sem lançador, como o do portal, forma uma linha com `registeredBy` nulo) e a lista, da hora mais recente para a
-        mais antiga. Estornados ficam fora. `unitId` ausente ou malformado, `date` malformada, futura ou anterior à criação da unidade (no fuso dela): 400 com o campo.
+        mais antiga. Estornados ficam fora. `unitId` ausente ou malformado; `from` ou `to` malformada; `from` ou `to` futura; `from` anterior à criação da unidade (no fuso dela); `to` anterior a `from`; intervalo de mais de 366 dias: 400 com o campo.
         `today` e `since` (hoje e a data de criação da unidade, no fuso dela) limitam o calendário da tela. Unidade fora do alcance: resposta vazia,
         com `since` igual a `today` (não revela a data de criação).
         Só leitura: sem CSRF e sem auditoria.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: true, schema: { type: string, format: uuid } }
-        - { name: date, in: query, required: false, schema: { type: string, format: date } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
       responses:
         '200':
-          description: Os recebimentos do dia.
+          description: Os recebimentos do período.
           content: { application/json: { schema: { $ref: '#/components/schemas/DailyReceipts' } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -7427,9 +7429,10 @@ components:
         name: { type: string }
     DailyReceipts:
       type: object
-      required: [date, today, since, totalCents, count, byMethod, byRegistrar, payments]
+      required: [from, to, today, since, totalCents, count, byMethod, byRegistrar, payments]
       properties:
-        date: { type: string, format: date }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
         today: { type: string, format: date, description: Hoje no fuso da unidade; última data que o calendário aceita. }
         since: { type: string, format: date, description: Data de criação da unidade no fuso dela; primeira data que o calendário aceita. }
         totalCents: { type: integer, format: int64 }
@@ -9054,10 +9057,26 @@ components:
       allOf:
         - $ref: '#/components/schemas/Page'
         - type: object
-          required: [totalCents]
+          required: [totalCents, totals]
           properties:
-            totalCents: { type: integer, format: int64, description: "Soma dos valores de todas as cobranças do filtro, não só da página." }
+            totalCents: { type: integer, format: int64, description: "Soma dos valores de todas as cobranças do filtro, não só da página (igual a totals.amountCents; mantido por compatibilidade)." }
+            totals:
+              type: object
+              required: [count, amountCents, students, upTo30, over30]
+              description: Totais do filtro inteiro (unidade, busca e faixa), não só da página. Dias de atraso pela data do fuso da unidade; "até 30" inclui 30.
+              properties:
+                count: { type: integer, minimum: 0 }
+                amountCents: { type: integer, format: int64, minimum: 0 }
+                students: { type: integer, minimum: 0, description: Alunos distintos com cobrança em atraso no filtro. }
+                upTo30: { $ref: '#/components/schemas/OverdueRange' }
+                over30: { $ref: '#/components/schemas/OverdueRange' }
             items: { type: array, items: { $ref: '#/components/schemas/OverdueCharge' } }
+    OverdueRange:
+      type: object
+      required: [count, amountCents]
+      properties:
+        count: { type: integer, minimum: 0 }
+        amountCents: { type: integer, format: int64, minimum: 0 }
     AnnouncementType:
       type: string
       enum: [CANCELED_CLASS, EXTRA_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL, OTHER]
@@ -9293,13 +9312,14 @@ components:
                 all: { type: integer, minimum: 0, description: Todas as cobranças do alcance e da unidade (aba Todas). }
             totals:
               type: object
-              required: [count, amountCents, paidCents, openCents]
+              required: [count, amountCents, paidCents, openCents, overdueCents]
               description: Quantidade e soma em centavos de tudo o que está filtrado, não só da página.
               properties:
                 count: { type: integer, minimum: 0 }
                 amountCents: { type: integer, format: int64, minimum: 0 }
                 paidCents: { type: integer, format: int64, minimum: 0, description: Soma das pagas (PAID e PAID_LATE) do filtro. }
                 openCents: { type: integer, format: int64, minimum: 0, description: "Soma das abertas (PENDING, DUE_TODAY, OVERDUE e IN_REVIEW) do filtro; cancelada, renegociada e estornada não somam." }
+                overdueCents: { type: integer, format: int64, minimum: 0, description: "Soma só das em atraso (OVERDUE) do filtro; já inclusa em openCents." }
     StudentRef:
       type: object
       required: [id, name, photoUrl]

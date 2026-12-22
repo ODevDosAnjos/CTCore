@@ -40,6 +40,7 @@ describe("cenário de cobranças (#449)", () => {
     const sum = (statuses: string[]) => items.filter((c) => statuses.includes(c.status)).reduce((s, c) => s + c.amountCents, 0);
     expect(body.totals.paidCents).toBe(sum(["PAID", "PAID_LATE"]));
     expect(body.totals.openCents).toBe(sum(["PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW"]));
+    expect(body.totals.overdueCents).toBe(sum(["OVERDUE"]));
     expect(body.totals.paidCents + body.totals.openCents).toBeLessThan(body.totals.amountCents);
   });
 
@@ -52,6 +53,21 @@ describe("cenário de cobranças (#449)", () => {
     expect(days).toContain(2);
     expect(body.items.filter((r: { lastReminder: unknown }) => r.lastReminder).length).toBeGreaterThanOrEqual(1);
     expect(body.items.map((r: { daysLate: number }) => r.daysLate)).toEqual(expect.arrayContaining([25, 59]));
+  });
+
+  it("#912: totals de Atrasos com alunos e faixas; faixa filtra lista e totais; faixa inválida é 400", async () => {
+    const all = await get("/charges/overdue");
+    const items = all.items as { amountCents: number; daysLate: number; student: { id: string } }[];
+    expect(all.totals.count).toBe(5);
+    expect(all.totals.amountCents).toBe(all.totalCents);
+    expect(all.totals.students).toBe(new Set(items.map((r) => r.student.id)).size);
+    expect(all.totals.upTo30.count + all.totals.over30.count).toBe(5);
+    expect(all.totals.over30.count).toBe(items.filter((r) => r.daysLate > 30).length);
+    const over = await get("/charges/overdue?faixa=OVER_30");
+    expect(over.items.every((r: { daysLate: number }) => r.daysLate > 30)).toBe(true);
+    expect(over.total).toBe(all.totals.over30.count);
+    expect(over.totals.upTo30.count).toBe(0);
+    expect((await fetch("/api/v1/charges/overdue?faixa=XX")).status).toBe(400);
   });
 
   it("CA10: comprovantes com imagem, de duas cobranças juntas e aguardando", async () => {

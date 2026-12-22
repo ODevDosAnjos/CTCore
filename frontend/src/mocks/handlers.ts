@@ -5843,7 +5843,7 @@ export const routes: Route[] = [
       if (studentId && !mockStudents.some((s) => s.id === studentId && studentInReach(s))) return error(404, "NOT_FOUND", "Não encontrado.");
       if (unitIds?.some((id) => !units.some((u) => u.id === id)) || modalityIds?.some((id) => !modalityCatalog.some((m) => m.id === id)) || classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       if (role === "ADMINISTRATOR" && unitIds && !unitIds.every((id) => id === ADMIN_UNIT))
-        return HttpResponse.json({ items: [], page, size, total: 0, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: 0, amountCents: 0, paidCents: 0, openCents: 0 } });
+        return HttpResponse.json({ items: [], page, size, total: 0, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: 0, amountCents: 0, paidCents: 0, openCents: 0, overdueCents: 0 } });
       const today = isoDay(new Date());
       const rowOf = (c: MockCharge) => ({
         c, row: mockEnrollments[c.studentId]?.modalities.find((m) => m.id === c.modalityRowId), name: mockStudents.find((s) => s.id === c.studentId)!.name,
@@ -5879,6 +5879,7 @@ export const routes: Route[] = [
         amountCents: found.reduce((sum, r) => sum + r.c.amountCents, 0),
         paidCents: sumOf(["PAID", "PAID_LATE"]),
         openCents: sumOf(["PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW"]),
+        overdueCents: sumOf(["OVERDUE"]),
       };
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size).map((r) => r.view), page, size, total: found.length, counts, totals });
     },
@@ -5924,6 +5925,8 @@ export const routes: Route[] = [
       const unitId = multi(p, "unitId");
       for (const v of unitId ?? []) if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) bad.push({ field: "unitId", message: "id inválido" });
       bad.push(...multiBad(p, ["unitId"]));
+      const faixa = p.get("faixa");
+      if (faixa !== null && !["UP_TO_30", "OVER_30"].includes(faixa)) bad.push({ field: "faixa", message: "inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       if (unitId?.some((id) => !units.some((u) => u.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const today = isoDay(new Date());
@@ -5941,11 +5944,14 @@ export const routes: Route[] = [
           };
         })
         .filter((r) => teacherKey(r.student.name).includes(q))
+        .filter((r) => !faixa || (faixa === "UP_TO_30" ? r.daysLate <= 30 : r.daysLate > 30))
         .sort((a, b) => {
           const by = sortField === "amount" ? a.amountCents - b.amountCents : sortField === "student" ? teacherKey(a.student.name).localeCompare(teacherKey(b.student.name)) : a.daysLate - b.daysLate;
           return (sortDir === "asc" ? by : -by) || a.id.localeCompare(b.id);
         });
-      return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, totalCents: found.reduce((sum, r) => sum + r.amountCents, 0) });
+      const range = (rows: typeof found) => ({ count: rows.length, amountCents: rows.reduce((sum, r) => sum + r.amountCents, 0) });
+      const totals = { ...range(found), students: new Set(found.map((r) => r.student.id)).size, upTo30: range(found.filter((r) => r.daysLate <= 30)), over30: range(found.filter((r) => r.daysLate > 30)) };
+      return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, totalCents: totals.amountCents, totals });
     },
   },
   {
@@ -6160,14 +6166,24 @@ export const routes: Route[] = [
       if (!unitId || !/^[0-9a-f-]{36}$/i.test(unitId)) return studentBad("unitId", "obrigatório");
       const localDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
       const today = localDay(new Date());
-      const date = q.get("date") || today;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return studentBad("date", "use AAAA-MM-DD");
-      if (date > today) return studentBad("date", "não pode ser futura");
+      const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+      const wantedFrom = q.get("from") || "";
+      const wantedTo = q.get("to") || "";
+      if (wantedFrom && !isDay(wantedFrom)) return studentBad("from", "use AAAA-MM-DD");
+      if (wantedTo && !isDay(wantedTo)) return studentBad("to", "use AAAA-MM-DD");
+      const from = wantedFrom || wantedTo || today;
+      const to = wantedTo || from;
+      if (to < from) return studentBad("to", "anterior ao início");
       const reach = activeRole() === "COORDINATOR" || unitId === ADMIN_UNIT;
       // Fora do alcance, since = today: não revela a criação da unidade.
       const since = reach ? (unitCreatedOn.get(unitId) ?? UNIT_CREATED_ON) : today;
-      if (reach && date < since) return studentBad("date", "anterior à criação da unidade");
-      const ofDay = mockReceipts.filter((r) => reach && r.unitId === unitId && localDay(new Date(r.paidAt)) === date);
+      if (reach) {
+        if (from > today) return studentBad("from", "não pode ser futura");
+        if (to > today) return studentBad("to", "não pode ser futura");
+        if (from < since) return studentBad("from", "anterior à criação da unidade");
+        if ((Date.parse(to) - Date.parse(from)) / 86_400_000 >= 366) return studentBad("to", "intervalo de no máximo 366 dias");
+      }
+      const ofDay = mockReceipts.filter((r) => reach && r.unitId === unitId && localDay(new Date(r.paidAt)) >= from && localDay(new Date(r.paidAt)) <= to);
       const payments = ofDay
         .sort((a, b) => b.paidAt.localeCompare(a.paidAt) || b.code.localeCompare(a.code))
         .map((r) => {
@@ -6187,7 +6203,8 @@ export const routes: Route[] = [
         return [...groups.values()];
       };
       return HttpResponse.json({
-        date,
+        from,
+        to,
         today,
         since,
         totalCents: payments.reduce((t, p) => t + p.amountCents, 0),

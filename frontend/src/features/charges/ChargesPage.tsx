@@ -1,20 +1,19 @@
 import { useCallback, useState } from "react";
-import { AlertTriangle, CalendarClock, Plus, Wallet } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router";
+import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { ListPage } from "@/components/query/ListPage";
 import { type Page, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
-import { useBelowSm } from "@/components/query/useBelowSm";
-import { ListSummary } from "@/components/query/ListSummary";
+import { TotalsCards } from "@/components/query/TotalsCards";
 import { listSearch } from "@/components/query/useListTo";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ChargeRow } from "./types";
-import { ChargeCard, ChargeStudent, MethodCell, ReferenceCell, StatusCell, useReference } from "./ChargeCards";
+import { ChargeCard, ChargeStudent, MethodCell, modalityText, monthText, StatusCell, TypeCell, useReference } from "./ChargeCards";
 import { chargeQuick, useChargeSections } from "./ChargeFilters";
 import { ChargeRowMenu } from "./ChargeRowMenu";
 import { OneOffChargeDialog } from "./OneOffChargeDialog";
@@ -23,13 +22,15 @@ import { fetchCharges } from "./useCharges";
 import { PageHeader } from "@/components/ui/page-header";
 
 const FILTER_KEYS = ["quick", "status", "type", "modalityId", "classId"];
+// R5: os atalhos dos cartões Em aberto e Pago são filtros de situação com vários valores.
+const OPEN_STATUSES = "PENDING,DUE_TODAY,OVERDUE,IN_REVIEW";
+const PAID_STATUSES = "PAID,PAID_LATE";
 
 function Content() {
   const { t } = useTranslation();
   // O painel é a rota-filha /cobrancas/:id; depois de cancelar ou renegociar a lista é recarregada.
   const { search } = useLocation();
   const navigate = useNavigate();
-  const narrow = useBelowSm();
   const reference = useReference();
   const sections = useChargeSections();
   const [version, setVersion] = useState(0);
@@ -47,39 +48,13 @@ function Content() {
       {t("charges.creation.open")}
     </Button>
   );
-  // Os atalhos para as outras telas de Cobranças ficam ao lado do título (não são a ação principal); só na tela larga.
-  const header = () => (
-    <PageHeader
-      title={t("charges.title")}
-      actions={
-        narrow ? undefined : (
-          <>
-            <Button asChild variant="outline" className="min-h-11">
-              <Link to="/cobrancas/recebimentos">
-                <Wallet aria-hidden="true" />
-                {t("charges.daily.open")}
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="min-h-11">
-              <Link to="/cobrancas/previa">
-                <CalendarClock aria-hidden="true" />
-                {t("charges.preview.open")}
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="min-h-11">
-              <Link to="/cobrancas/atrasados">
-                <AlertTriangle aria-hidden="true" />
-                {t("charges.seeOverdue")}
-              </Link>
-            </Button>
-          </>
-        )
-      }
-    />
-  );
+  // R1: só o título; "Nova" é a ação principal da lista. Atrasos e Recebimentos vêm do menu.
+  const header = () => <PageHeader title={t("charges.title")} />;
   const columns: Column<ChargeRow>[] = [
     { key: "student", label: t("charges.columns.student"), sortable: true, render: (r) => <ChargeStudent row={r} /> },
-    { key: "reference", label: t("charges.columns.reference"), render: (r) => <ReferenceCell row={r} onOpen={open} /> },
+    { key: "type", label: t("charges.columns.type"), render: (r) => <TypeCell row={r} onOpen={open} /> },
+    { key: "modality", label: t("charges.columns.modality"), render: (r) => modalityText(r) ?? t("format.empty") },
+    { key: "month", label: t("charges.columns.month"), render: (r) => monthText(r) ?? t("format.empty") },
     { key: "amount", label: t("charges.columns.amount"), sortable: true, numeric: true, render: (r) => formatCurrency(r.amountCents) },
     { key: "dueOn", label: t("charges.columns.dueOn"), sortable: true, render: (r) => formatDate(r.dueOn) },
     { key: "status", label: t("charges.columns.status"), render: (r) => <StatusCell row={r} /> },
@@ -92,16 +67,30 @@ function Content() {
       render: (r) => <ChargeRowMenu row={r} label={t("charges.menu.label", { student: r.student.name, reference: reference(r) })} onOpen={() => open(r.id)} onDone={reload} />,
     },
   ];
-  // Totais acima da tabela (R5, RF-COB-01): somam o filtro inteiro (`counts`), não só a página, e não saem da vista ao trocar de página.
-  const summary = (page: Page<ChargeRow>) => {
+  // Totais acima da tabela (R3 a R5): somam o filtro inteiro (`counts`), não só a página. Em aberto e Pago são atalhos do filtro de situação.
+  const summary = (page: Page<ChargeRow>, { get, set }: { get: (k: string) => string; set: (k: string, v: string) => void }) => {
     const c = page.counts;
+    const total = c?.totalCents ?? 0, paid = c?.paidCents ?? 0, open = c?.openCents ?? 0, other = Math.max(0, total - paid - open);
+    const shortcut = (id: string, label: string, value: number, statuses: string, hint?: string) => ({
+      id, label, value: formatCurrency(value), hint, active: get("status") === statuses, onClick: () => set("status", get("status") === statuses ? "" : statuses),
+    });
     return (
-      <ListSummary
-        items={[
-          { label: t("charges.totals.count"), value: String(c?.totalCount ?? page.total) },
-          { label: t("charges.totals.filter"), value: formatCurrency(c?.totalCents ?? 0) },
-          { label: t("charges.totals.open"), value: formatCurrency(c?.openCents ?? 0) },
-          { label: t("charges.totals.paid"), value: formatCurrency(c?.paidCents ?? 0) },
+      <TotalsCards
+        cards={[
+          {
+            id: "total",
+            label: t("charges.cards.total"),
+            value: formatCurrency(total),
+            hint: t("charges.cards.count", { count: c?.totalCount ?? page.total }),
+            composition: [
+              { label: t("charges.cards.paid"), valueText: formatCurrency(paid), cents: paid, tone: "ok" },
+              { label: t("charges.cards.open"), valueText: formatCurrency(open), cents: open, tone: "warn" },
+              ...(other > 0 ? [{ label: t("charges.cards.other"), valueText: formatCurrency(other), cents: other, tone: "muted" as const }] : []),
+            ],
+            help: other > 0 ? t("charges.cards.otherHelp") : undefined,
+          },
+          shortcut("open", t("charges.cards.open"), open, OPEN_STATUSES, t("charges.cards.overdue", { value: formatCurrency(c?.overdueCents ?? 0) })),
+          shortcut("paid", t("charges.cards.paid"), paid, PAID_STATUSES),
         ]}
       />
     );
