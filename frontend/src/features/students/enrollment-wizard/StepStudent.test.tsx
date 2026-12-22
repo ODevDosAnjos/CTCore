@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
-import { SessionProvider } from "@/features/auth/SessionProvider";
+import { SessionProvider, useSession } from "@/features/auth/SessionProvider";
 import { server } from "@/mocks/server";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { StepStudent } from "./StepStudent";
@@ -26,13 +26,20 @@ function Harness({ initial }: { initial?: Initial }) {
   return <StepStudent draft={draft} onDraft={setDraft} onConfirm={onConfirm} onCancel={onCancel} />;
 }
 
+// Como o RequireSession no app: a tela só monta com a sessão pronta; antes disso a consulta recomeça quando o vínculo chega (issue 967).
+function Ready({ children }: { children: ReactNode }) {
+  return useSession().state.status === "ready" ? children : null;
+}
+
 async function setup(initial?: Initial) {
   await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ana@exemplo.com", password: "segredo123" }) });
   render(
     <ThemeProvider>
       <MemoryRouter>
         <SessionProvider>
-          <Harness initial={initial} />
+          <Ready>
+            <Harness initial={initial} />
+          </Ready>
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
