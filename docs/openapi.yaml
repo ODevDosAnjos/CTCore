@@ -5584,6 +5584,43 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /platform/suggestions:
+    get:
+      summary: Lista as sugestões de todas as organizações (RF-PNL-13). Dono e Suporte.
+      description: |
+        Da mais nova para a mais antiga, com a organização e sem a pessoa que sugeriu (RN-PNL-01). Filtros opcionais `status` e `area`; valor fora da lista, 400 com o campo.
+        `total` é o do filtro. Gestão, conta sem vínculo e equipe desativada: 403.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/SuggestionStatus' } }
+        - { name: area, in: query, required: false, schema: { $ref: '#/components/schemas/SuggestionArea' } }
+      responses:
+        '200':
+          description: Página de sugestões.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PlatformSuggestionList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/suggestions/{id}/status:
+    put:
+      summary: Troca a situação de uma sugestão (RF-PNL-13). Dono e Suporte.
+      description: |
+        Qualquer situação pode ir para qualquer outra. `status` fora das cinco ou ausente, 400 no campo; id inexistente, 404. Grava `updated_at` e `suggestion.status_changed`
+        (situação anterior e nova, sem o texto) com o ator da equipe; a mesma situação responde 204 sem gravar nem auditar.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [status], properties: { status: { $ref: '#/components/schemas/SuggestionStatus' } } } } }
+      responses:
+        '204': { description: Situação trocada. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /payables/summary:
     get:
       summary: Resumo do mês das contas a pagar (RF-CPG-03). Coordenador e Administrador.
@@ -10679,6 +10716,23 @@ components:
         - type: object
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/Suggestion' } }
+    PlatformSuggestion:
+      type: object
+      required: [id, organizationId, organizationName, area, text, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        organizationName: { type: string }
+        area: { $ref: '#/components/schemas/SuggestionArea' }
+        text: { type: string }
+        status: { $ref: '#/components/schemas/SuggestionStatus' }
+        createdAt: { type: string, format: date-time }
+    PlatformSuggestionList:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PlatformSuggestion' } }
     PayableSummaryCategory:
       type: object
       required: [category, totalCents, count]
