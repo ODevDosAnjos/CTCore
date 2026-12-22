@@ -18,13 +18,14 @@ export interface StudentDetail {
   name: string;
   birthDate: string;
   minor: boolean;
-  postalCode: string;
-  street: string;
-  number: string;
+  // Sem endereço (nulo) no aluno do cadastro rápido (RF-MAT-06).
+  postalCode: string | null;
+  street: string | null;
+  number: string | null;
   complement: string | null;
-  district: string;
-  city: string;
-  state: string;
+  district: string | null;
+  city: string | null;
+  state: string | null;
   cpf: string | null;
   email: string | null;
   phone: string | null;
@@ -148,7 +149,9 @@ export interface StudentRecord {
   seals?: StudentSeal[];
   contact?: { phone: string | null; email: string | null; emailProblem: boolean };
   cpf?: string | null;
-  address?: { postalCode: string; street: string; number: string; complement: string | null; district: string; city: string; state: string };
+  address?: { postalCode: string | null; street: string | null; number: string | null; complement: string | null; district: string | null; city: string | null; state: string | null };
+  /** RF-MAT-06: responsável informado no cadastro rápido, ainda sem conta; só para a gestão. */
+  pendingGuardian?: { name: string; phone: string } | null;
   emergency?: { name: string | null; relationship: string | null; phone: string | null };
   guardians: StudentRecordGuardian[];
   /** RF-ORG-08: só na ficha da gestão; ausente sem registro de auditoria. */
@@ -255,3 +258,13 @@ export interface GraduationTimeline {
   canCorrect: boolean;
   modalities: { modality: { id: string; name: string }; items: GraduationTimelineItem[] }[];
 }
+
+// RF-MAT-06: cadastro rápido em grade (corpo e respostas de POST /students/quick-registration).
+export type QuickRegistrationRow = {
+  name?: string; birthDate?: string; phone?: string; email?: string; guardianName?: string; guardianPhone?: string;
+  modalityId?: string; classId?: string; planId?: string; confirmDuplicate?: boolean;
+};
+export type QuickRegistrationInput = { unitId: string; dryRun?: boolean; rows: QuickRegistrationRow[] };
+export type QuickRowCheck = { index: number; errors: { field: string; message: string }[]; duplicate?: { id: string; name: string; photoUrl: string | null }; duplicateOfRow?: number };
+export type QuickRegistrationCheck = { rows: QuickRowCheck[] };
+export type QuickRegistrationCreated = { created: number; students: { id: string; name: string }[] };

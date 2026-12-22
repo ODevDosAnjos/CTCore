@@ -208,42 +208,7 @@ public class EnrollmentConclusion {
         Enrollments.checkInputs(inputs);
         String[] mail = new String[2]; // e-mail e código do convite, para enviar depois do commit
         Students.Detail[] seen = new Students.Detail[1];
-        Concluded done = transactions.execute(() -> {
-            UUID org = who.organizationId();
-            jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", org).param("id", studentId)
-                    .query(UUID.class).optional().orElseThrow(EnrollmentConclusion::missing);
-            Students.Detail student = students.detail(who, studentId);
-            students.requireNotAnonymized(org, studentId);
-            for (Enrollments.ModalityInput m : inputs) { // unidade de outra organização não existe para quem chama (antes do alcance)
-                jdbc.sql("select id from unit where organization_id = :org and id = :id").param("org", org).param("id", m.unitId()).query(UUID.class)
-                        .optional().orElseThrow(EnrollmentConclusion::missing);
-            }
-            Facts facts = facts(org, studentId);
-            Enrollments.Added added = enrollments.addLocked(who, studentId, inputs, ip);
-            Preview summary = compute(who, req, facts);
-            Map<UUID, UnitRow> unitRows = new HashMap<>();
-            for (int i = 0; i < req.modalities().size(); i++) {
-                ModalityRequest m = req.modalities().get(i);
-                UnitRow unit = unitRows.computeIfAbsent(m.unitId(), id -> unit(org, id));
-                if (m.benefit() != null) {
-                    BenefitInput b = m.benefit();
-                    benefits.grant(who, new BenefitWrite.Input(studentId, added.rowIds().get(i), b.type(), b.value(), b.reason(), b.reasonText(), b.validUntil()), ip);
-                }
-                if (m.origin() != null) registerOrigin(who, studentId, m, unit, ip);
-            }
-            OffsetDateTime now = OffsetDateTime.now(clock);
-            Map<UUID, FirstCharges.UnitTerms> terms = new LinkedHashMap<>();
-            for (UnitSummary u : summary.units()) {
-                UUID startId = startUnit(who, studentId, added.enrollmentId(), u, now, ip);
-                terms.put(u.unitId(), new FirstCharges.UnitTerms(u.unitId(), startId, u.firstDueOn(), u.toleranceDays(), u.feeCents(), u.secondDueOn()));
-            }
-            List<FirstCharges.Charge> charges = firstCharges.create(who, studentId, added.rowIds(), terms, ip);
-            drafts.deleteFor(org, studentId); // RN-MAT-24: a matrícula concluída não tem mais rascunho
-            String invite = invite(who, student, mail);
-            seen[0] = student;
-            boolean termPending = students.row(org, studentId).map(r -> r.seals().contains(StudentSeal.TERM_PENDING)).orElse(true); // mesmo cálculo do selo (RN-MAT-11)
-            return new Concluded(enrollments.get(who, studentId), summary, termPending, invite, charges);
-        });
+        Concluded done = transactions.execute(() -> concludeInside(who, studentId, req, inputs, ip, mail, seen));
         Students.Detail student = seen[0];
         String unitName = done.summary().units().get(0).unitName(); // D6: a primeira unidade da matrícula
         if (mail[1] == null) {
@@ -258,6 +223,44 @@ public class EnrollmentConclusion {
             LOG.warn("Student invite e-mail was not sent after enrollment: {}", e.getClass().getSimpleName());
             return new Concluded(done.enrollment(), done.summary(), done.termPending(), "FAILED", done.charges());
         }
+    }
+
+    /** O corpo da conclusão, dentro de uma transação da organização aberta por quem chama (a matrícula e o cadastro rápido usam o mesmo caminho). */
+    Concluded concludeInside(AccountPrincipal who, UUID studentId, Request req, List<Enrollments.ModalityInput> inputs, String ip, String[] mail, Students.Detail[] seen) {
+        UUID org = who.organizationId();
+        jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", org).param("id", studentId)
+                .query(UUID.class).optional().orElseThrow(EnrollmentConclusion::missing);
+        Students.Detail student = students.detail(who, studentId);
+        students.requireNotAnonymized(org, studentId);
+        for (Enrollments.ModalityInput m : inputs) { // unidade de outra organização não existe para quem chama (antes do alcance)
+            jdbc.sql("select id from unit where organization_id = :org and id = :id").param("org", org).param("id", m.unitId()).query(UUID.class)
+                    .optional().orElseThrow(EnrollmentConclusion::missing);
+        }
+        Facts facts = facts(org, studentId);
+        Enrollments.Added added = enrollments.addLocked(who, studentId, inputs, ip);
+        Preview summary = compute(who, req, facts);
+        Map<UUID, UnitRow> unitRows = new HashMap<>();
+        for (int i = 0; i < req.modalities().size(); i++) {
+            ModalityRequest m = req.modalities().get(i);
+            UnitRow unit = unitRows.computeIfAbsent(m.unitId(), id -> unit(org, id));
+            if (m.benefit() != null) {
+                BenefitInput b = m.benefit();
+                benefits.grant(who, new BenefitWrite.Input(studentId, added.rowIds().get(i), b.type(), b.value(), b.reason(), b.reasonText(), b.validUntil()), ip);
+            }
+            if (m.origin() != null) registerOrigin(who, studentId, m, unit, ip);
+        }
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        Map<UUID, FirstCharges.UnitTerms> terms = new LinkedHashMap<>();
+        for (UnitSummary u : summary.units()) {
+            UUID startId = startUnit(who, studentId, added.enrollmentId(), u, now, ip);
+            terms.put(u.unitId(), new FirstCharges.UnitTerms(u.unitId(), startId, u.firstDueOn(), u.toleranceDays(), u.feeCents(), u.secondDueOn()));
+        }
+        List<FirstCharges.Charge> charges = firstCharges.create(who, studentId, added.rowIds(), terms, ip);
+        drafts.deleteFor(org, studentId); // RN-MAT-24: a matrícula concluída não tem mais rascunho
+        String invite = invite(who, student, mail);
+        seen[0] = student;
+        boolean termPending = students.row(org, studentId).map(r -> r.seals().contains(StudentSeal.TERM_PENDING)).orElse(true); // mesmo cálculo do selo (RN-MAT-11)
+        return new Concluded(enrollments.get(who, studentId), summary, termPending, invite, charges);
     }
 
     /** RN-MAT-08: só o aluno adulto com e-mail e sem conta ativa na organização recebe convite próprio (D6). */

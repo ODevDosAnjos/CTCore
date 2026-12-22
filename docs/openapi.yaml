@@ -3786,6 +3786,41 @@ paths:
         '409':
           description: Duplicidade ou conflito (STUDENT_CPF_EXISTS, STUDENT_POSSIBLE_DUPLICATE, GUARDIAN_CONFLICT).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /students/quick-registration:
+    post:
+      summary: Cadastro rápido de alunos em grade (RF-MAT-06). Coordenador e Administrador.
+      description: |
+        Cadastra de 1 a 200 linhas na unidade `unitId` (ativa, da organização e, para o Administrador, do alcance dele: fora dele, 403; de outra organização, 404) numa transação só:
+        qualquer erro em qualquer linha e nada é gravado (RNF-13). Zero ou mais de 200 linhas, 400. Cada linha traz nome (2 a 80), nascimento (data no passado) e, opcionais,
+        telefone (com DDD) e e-mail. Menor de 18 anos (no fuso da unidade) exige `guardianName` e `guardianPhone` (responsável provisório, guardado no aluno, sem conta nem
+        convite); adulto com campo de responsável, erro. `modalityId`, `classId` e `planId` são tudo ou nada: preenchidos, a linha vira matrícula pelo mesmo caminho de
+        `POST /students/{id}/enrollment/conclude` (inclusive a faixa etária da turma, a primeira cobrança e a taxa da unidade); vazios, o aluno é só cadastrado. O aluno nasce
+        sem CPF e sem endereço, com o selo `INCOMPLETE_REGISTRATION`; adulto com e-mail recebe convite do portal pendente, sem e-mail enviado (o link sai pela ficha); sem
+        e-mail, sem convite. Mesmo nome (sem acento nem caixa) e nascimento de aluno da organização ou de outra linha do lote: 409 `STUDENT_POSSIBLE_DUPLICATE` com `rows[i]`
+        em `fields`, repetível com `confirmDuplicate` igual a `true` na linha. Erro de regra de uma linha: 422 com `fields` no formato `rows[i].<campo>` (todos de uma vez).
+        Com `dryRun` igual a `true` nada é gravado (nem aluno, conta, convite, cobrança ou auditoria) e a resposta é 200 com os erros e a duplicidade de cada linha.
+        Grava `student.created` por aluno e `student.modality_added` por matrícula, sem CPF, e-mail, telefone nem dados do responsável.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QuickRegistrationInput' } } }
+      responses:
+        '200':
+          description: Conferência (`dryRun`), sem gravar nada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QuickRegistrationCheck' } } }
+        '201':
+          description: Alunos cadastrados.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QuickRegistrationCreated' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Possível duplicidade (STUDENT_POSSIBLE_DUPLICATE); `fields` traz `rows[i]`. Nada é gravado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422':
+          description: Regra de negócio recusa uma ou mais linhas (UNPROCESSABLE); `fields` traz `rows[i].<campo>`. Nada é gravado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /students/birthdays:
     get:
       summary: Aniversariantes de hoje (RF-ALU-06). Administrador e Professor.
@@ -9495,13 +9530,13 @@ components:
         name: { type: string }
         birthDate: { type: string, format: date }
         minor: { type: boolean }
-        postalCode: { type: string }
-        street: { type: string }
-        number: { type: string }
+        postalCode: { type: string, nullable: true }
+        street: { type: string, nullable: true }
+        number: { type: string, nullable: true }
         complement: { type: string, nullable: true }
-        district: { type: string }
-        city: { type: string }
-        state: { type: string }
+        district: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        state: { type: string, nullable: true }
         cpf: { type: string, nullable: true, description: Só dígitos. }
         email: { type: string, nullable: true }
         phone: { type: string, nullable: true, description: Só dígitos. }
@@ -9515,6 +9550,68 @@ components:
         guardians:
           type: array
           items: { $ref: '#/components/schemas/StudentGuardianRow' }
+    QuickRegistrationRow:
+      type: object
+      required: [name, birthDate]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 80 }
+        birthDate: { type: string, format: date }
+        phone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        guardianName: { type: string, nullable: true, description: Obrigatório para menor de 18 anos; erro para adulto. }
+        guardianPhone: { type: string, nullable: true, description: Obrigatório para menor de 18 anos; erro para adulto. }
+        modalityId: { type: string, format: uuid, nullable: true }
+        classId: { type: string, format: uuid, nullable: true }
+        planId: { type: string, format: uuid, nullable: true }
+        confirmDuplicate: { type: boolean, description: "Marca \"É outra pessoa\": aceita a duplicidade desta linha." }
+    QuickRegistrationInput:
+      type: object
+      required: [unitId, rows]
+      properties:
+        unitId: { type: string, format: uuid }
+        dryRun: { type: boolean, description: "Só confere, sem gravar nada." }
+        rows: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/QuickRegistrationRow' } }
+    QuickRegistrationCheck:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [index, errors]
+            properties:
+              index: { type: integer, minimum: 0 }
+              errors:
+                type: array
+                items:
+                  type: object
+                  required: [field, message]
+                  properties:
+                    field: { type: string }
+                    message: { type: string }
+              duplicate:
+                type: object
+                description: Aluno já cadastrado com o mesmo nome e nascimento.
+                required: [id, name, photoUrl]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  photoUrl: { type: string, nullable: true }
+              duplicateOfRow: { type: integer, minimum: 0, description: Primeira linha do lote com o mesmo nome e nascimento. }
+    QuickRegistrationCreated:
+      type: object
+      required: [created, students]
+      properties:
+        created: { type: integer, minimum: 1 }
+        students:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
     InviteLink:
       type: object
       required: [link, expiresAt]
@@ -9529,6 +9626,14 @@ components:
         id: { type: string, format: uuid }
         anonymizedAt: { type: string, format: date-time }
         portalAccess: { type: string, enum: [PENDING, ACTIVE], description: "Só na ficha da gestão, só para aluno adulto com conta de portal nesta organização (RN-ACE-26)." }
+        pendingGuardian:
+          type: object
+          nullable: true
+          description: "Só na ficha da gestão: nome e telefone do responsável digitados no cadastro rápido (RF-MAT-06); some quando o primeiro responsável é ligado."
+          required: [name, phone]
+          properties:
+            name: { type: string }
+            phone: { type: string }
         name: { type: string }
         photoUrl: { type: string, nullable: true }
         birthDate: { type: string, format: date }
@@ -9560,13 +9665,13 @@ components:
           type: object
           required: [postalCode, street, number, complement, district, city, state]
           properties:
-            postalCode: { type: string }
-            street: { type: string }
-            number: { type: string }
+            postalCode: { type: string, nullable: true }
+            street: { type: string, nullable: true }
+            number: { type: string, nullable: true }
             complement: { type: string, nullable: true }
-            district: { type: string }
-            city: { type: string }
-            state: { type: string }
+            district: { type: string, nullable: true }
+            city: { type: string, nullable: true }
+            state: { type: string, nullable: true }
         emergency:
           type: object
           required: [name, relationship, phone]
@@ -9912,13 +10017,13 @@ components:
           type: object
           required: [postalCode, street, number, complement, district, city, state]
           properties:
-            postalCode: { type: string }
-            street: { type: string }
-            number: { type: string }
+            postalCode: { type: string, nullable: true }
+            street: { type: string, nullable: true }
+            number: { type: string, nullable: true }
             complement: { type: string, nullable: true }
-            district: { type: string }
-            city: { type: string }
-            state: { type: string }
+            district: { type: string, nullable: true }
+            city: { type: string, nullable: true }
+            state: { type: string, nullable: true }
         emergency:
           type: object
           required: [name, relationship, phone]

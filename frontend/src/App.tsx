@@ -25,6 +25,7 @@ import { UnitsPage } from "@/features/units/UnitsPage";
 import { AdministratorHomePage } from "@/features/home/AdministratorHomePage";
 import { TeacherHomePage } from "@/features/home/TeacherHomePage";
 import { CoordinatorHomePage } from "@/features/home/CoordinatorHomePage";
+import { QuickRegistrationPage } from "@/features/students/quick/QuickRegistrationPage";
 import { EnrollmentWizardPage } from "@/features/students/enrollment-wizard/EnrollmentWizardPage";
 import { PortalRequestsPage } from "@/features/portal-requests/PortalRequestsPage";
 import { StudentsPage } from "@/features/students/StudentsPage";
@@ -117,6 +118,7 @@ const screens: Record<string, ReactNode> = {
   studentRecord: <StudentRecordPage />,
   studentEdit: <StudentEditPage />,
   enrollment: <EnrollmentWizardPage />,
+  studentQuick: <QuickRegistrationPage />,
   requests: <PortalRequestsPage />,
   teachers: <TeachersPage />,
   teacherPanel: <TeacherPanel />,

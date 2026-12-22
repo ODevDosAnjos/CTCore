@@ -42,7 +42,9 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
     <div className="flex flex-col gap-3">
       {record.minor && record.age != null && <Banner tone="info">{t(`${k}minorNotice`, { name: record.name.split(" ")[0], age: record.age })}</Banner>}
       {record.guardians.length === 0 ? (
-        <p className="text-muted-foreground">{t(`${k}empty`)}</p>
+        <p className="text-muted-foreground">
+          {record.pendingGuardian ? t(`${k}pending`, { name: record.pendingGuardian.name, phone: formatPhone(record.pendingGuardian.phone) }) : t(`${k}empty`)}
+        </p>
       ) : (
         <ul className="flex flex-col gap-3">
           {record.guardians.map((g) => {

@@ -41,6 +41,7 @@ class StudentController {
     private final OriginProof originProof;
     private final EnrollmentDrafts drafts;
     private final StudentGraduations graduations;
+    private final StudentQuickRegistration quick;
 
     record FinancialBody(Boolean financial) {}
 
@@ -48,7 +49,8 @@ class StudentController {
 
     StudentController(Students students, StudentRegistration registration, StudentGuardians guardians, StudentRecords records,
             StudentEdit edit, Enrollments enrollments, StudentSimple simple, EnrollmentConclusion conclusion, OriginProof originProof, EnrollmentDrafts drafts,
-            StudentGraduations graduations) {
+            StudentGraduations graduations, StudentQuickRegistration quick) {
+        this.quick = quick;
         this.graduations = graduations;
         this.drafts = drafts;
         this.conclusion = conclusion;
@@ -86,6 +88,13 @@ class StudentController {
     @ResponseStatus(HttpStatus.CREATED)
     Students.Detail create(@AuthenticationPrincipal AccountPrincipal who, @RequestBody StudentRegistration.Input body, HttpServletRequest request) {
         return registration.create(who, body, request.getRemoteAddr());
+    }
+
+    /** RF-MAT-06: cadastro rápido em grade; {@code dryRun} só confere (200), senão grava tudo ou nada (201). */
+    @PostMapping("/quick-registration")
+    ResponseEntity<Object> quickRegistration(@AuthenticationPrincipal AccountPrincipal who, @RequestBody StudentQuickRegistration.Input body, HttpServletRequest request) {
+        Object result = quick.run(who, body, request.getRemoteAddr());
+        return ResponseEntity.status(result instanceof StudentQuickRegistration.Check ? HttpStatus.OK : HttpStatus.CREATED).body(result);
     }
 
     @GetMapping("/birthdays")

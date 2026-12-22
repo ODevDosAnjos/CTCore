@@ -332,7 +332,7 @@ public class Students {
     private static String sealPredicate(StudentSeal seal, String age) {
         String adult = "(" + age + " >= 18)";
         return switch (seal) {
-            case INCOMPLETE_REGISTRATION -> "(case when " + adult + " then s.cpf is null or coalesce(trim(s.email), '') = '' "
+            case INCOMPLETE_REGISTRATION -> "(s.street is null or case when " + adult + " then s.cpf is null or coalesce(trim(s.email), '') = '' "
                     + "else p.cpf is null or coalesce(trim(p.email), '') = '' end)";
             case EMAIL_PROBLEM -> "(case when " + adult + " then s.email_problem_at is not null else coalesce(p.email_problem_at is not null, false) end)";
             case BIRTHDAY_TODAY -> "(to_char(s.birth_date, 'MMDD') = to_char(" + TODAY + ", 'MMDD') or (to_char(" + TODAY + ", 'MMDD') = '0228' "

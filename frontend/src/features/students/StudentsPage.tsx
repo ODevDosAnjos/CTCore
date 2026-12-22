@@ -14,6 +14,7 @@ import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import type { StudentRow } from "./types";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
+import { QuickRegistrationLink } from "./quick/QuickRegistrationLink";
 import { studentQuick, useStudentSections } from "./StudentFilters";
 import { OPTIONAL_COLUMNS, useStudentColumns, type OptionalColumn } from "./useStudentColumns";
 import { fetchStudents } from "./useStudents";
@@ -156,7 +157,12 @@ function Content({ accountId }: { accountId: string }) {
         period
         quick={(p) => studentQuick(t, p)}
         columnsMenu={narrow ? undefined : columnsMenu}
-        primaryAction={<NewEnrollmentLink />}
+        primaryAction={
+          <div className="flex gap-2">
+            <QuickRegistrationLink />
+            <NewEnrollmentLink />
+          </div>
+        }
       />
 
     </div>

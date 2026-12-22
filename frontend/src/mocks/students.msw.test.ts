@@ -271,3 +271,35 @@ describe("lista de alunos com matrícula x OpenAPI (RF-ALU-01, RF-ALU-02, R18 a 
     expect((await send("GET", `/students/simple?classId=00000000-0000-0000-0000-000000000603`)).status).toBe(404);
   });
 });
+
+describe("cadastro rápido no mock (RF-MAT-06, CA17)", () => {
+  const quick = (rows: unknown[], dryRun = false) => send("POST", "/students/quick-registration", { unitId: CENTRO, dryRun, rows });
+  const adult = { name: "Lia Grade", birthDate: "1990-05-10" };
+  const minor = { name: "Teo Grade", birthDate: "2018-03-02", guardianName: "Rui Grade", guardianPhone: "(92) 99123-4567" };
+
+  it("conferir não grava e aponta o erro por linha; salvar é tudo ou nada", async () => {
+    await login("ana@exemplo.com");
+    const rows = [adult, { name: "X", birthDate: "2018-03-02" }];
+    const check = await (await quick(rows, true)).json();
+    expect(check.rows[0].errors).toEqual([]);
+    expect(check.rows[1].errors.map((e: { field: string }) => e.field)).toEqual(["name", "guardianName", "guardianPhone"]);
+    const refused = await quick(rows);
+    expect(refused.status).toBe(422);
+    expect((await refused.json()).fields[0].field).toBe("rows[1].name");
+    expect((await (await quick([adult], true)).json()).rows[0].duplicate).toBeUndefined();
+  });
+
+  it("salva com selo de cadastro incompleto, sem endereço, com responsável provisório; duplicidade pede confirmação", async () => {
+    await login("ana@exemplo.com");
+    const res = await quick([adult, minor]);
+    expect(res.status).toBe(201);
+    const { created, students } = await res.json();
+    expect(created).toBe(2);
+    const record = await (await send("GET", `/students/${students[1].id}/record`)).json();
+    expect(record.address.street).toBeNull();
+    expect(record.seals).toContain("INCOMPLETE_REGISTRATION");
+    expect(record.pendingGuardian).toEqual({ name: "Rui Grade", phone: "92991234567" });
+    expect((await quick([adult])).status).toBe(409);
+    expect((await quick([{ ...adult, confirmDuplicate: true }])).status).toBe(201);
+  });
+});

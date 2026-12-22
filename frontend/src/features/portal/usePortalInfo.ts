@@ -10,7 +10,7 @@ export interface InfoPersonal {
   photoUrl: string | null;
   phone: string | null;
   email: string | null;
-  address: { postalCode: string; street: string; number: string; complement: string | null; district: string; city: string; state: string };
+  address: { postalCode: string | null; street: string | null; number: string | null; complement: string | null; district: string | null; city: string | null; state: string | null };
   emergency: { name: string | null; relationship: string | null; phone: string | null };
   canEdit: boolean;
   editableFields: string[];
