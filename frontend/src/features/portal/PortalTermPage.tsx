@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
 import { PageHeader } from "@/components/ui/page-header";
@@ -8,8 +8,6 @@ import {
   ForbiddenState,
   LoadingState,
 } from "@/components/states";
-import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { LogoutButton } from "@/features/auth/LogoutButton";
@@ -18,138 +16,107 @@ import { ApiError } from "@/lib/api";
 import { OrgMark } from "./OrgMark";
 import { usePortalTerm, type PortalTermPending } from "./usePortalTerm";
 
-function Check({
+const enrollmentKey = (p: PortalTermPending) => `matricula:${p.id}:${p.term.hash ?? p.term.version}`;
+const imageKey = (p: PortalTermPending) => `imagem:${p.id}:${p.imageUse.version}`;
+
+// Um termo: título, texto em rolagem própria e a caixa dele.
+function Term({
+  title,
+  body,
+  height,
   label,
   hint,
   checked,
   onChange,
 }: {
+  title: string;
+  body: string;
+  height: string;
   label: string;
   hint: string;
   checked: boolean;
   onChange: (v: boolean) => void;
 }) {
+  const titleId = useId();
   const hintId = useId();
   return (
-    <div className="rounded-md border p-3">
-      <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
-        <input
-          type="checkbox"
-          className="size-4 shrink-0 accent-brand"
-          aria-describedby={hintId}
-          checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-        />
-        <span className="min-w-0">{label}</span>
-      </label>
-      <p
-        id={hintId}
-        className="ml-7 whitespace-pre-wrap break-words text-xs text-muted-foreground"
-      >
-        {hint}
-      </p>
-    </div>
-  );
-}
-
-function TermBlock({
-  item,
-  many,
-  onAccept,
-}: {
-  item: PortalTermPending;
-  many: boolean;
-  onAccept: (imageUse: boolean) => Promise<void>;
-}) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const titleId = useId();
-  const [read, setRead] = useState(false);
-  const [image, setImage] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string>();
-  const submit = async () => {
-    setBusy(true);
-    setMessage(undefined);
-    try {
-      await onAccept(image);
-      toast.success(t("portalTerm.accepted"));
-    } catch {
-      setMessage(t("portalTerm.errors.generic"));
-      setBusy(false);
-    }
-  };
-  const version = item.term.version;
-  return (
-    <section className="flex flex-col gap-4">
-      <p id={titleId} className="text-sm font-semibold">
-        {many
-          ? t("portalTerm.termTitleNamed", { name: item.name, version })
-          : t("portalTerm.termTitle", { version })}
-      </p>
+    <section className="flex flex-col gap-2">
+      <h2 id={titleId} className="text-sm font-semibold">
+        {title}
+      </h2>
       <div
         role="region"
         aria-labelledby={titleId}
         tabIndex={0}
-        className="h-80 overflow-y-auto rounded-md border bg-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={`${height} overflow-y-auto rounded-md border bg-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
       >
-        <p className="whitespace-pre-wrap break-words text-sm">
-          {item.term.body}
-        </p>
+        <p className="whitespace-pre-wrap break-words text-sm">{body}</p>
       </div>
-      <span className="self-end text-xs text-muted-foreground">
-        {t("portalTerm.version", { version })}
-      </span>
-      <Check
-        label={t("portalTerm.accept")}
-        hint={t("portalTerm.acceptHint")}
-        checked={read}
-        onChange={setRead}
-      />
-      <Check
-        label={t("portalTerm.imageUse", { name: item.name })}
-        hint={`${item.imageUse.body} ${t("portalTerm.imageUseHint")}`}
-        checked={image}
-        onChange={setImage}
-      />
-      {message && (
-        <p role="alert" className="text-sm text-danger-foreground">
-          {message}
+      <div className="rounded-md border p-3">
+        <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+          <input
+            type="checkbox"
+            className="size-4 shrink-0 accent-brand"
+            aria-describedby={hintId}
+            checked={checked}
+            onChange={(e) => onChange(e.target.checked)}
+          />
+          <span className="min-w-0">{label}</span>
+        </label>
+        <p id={hintId} className="ml-7 break-words text-xs text-muted-foreground">
+          {hint}
         </p>
-      )}
-      <div className="flex items-center justify-between gap-2">
-        <LogoutButton label={t("portalTerm.leave")} />
-        <Button className="min-h-11" loading={busy} disabled={!read} onClick={submit}>
-          {t("portalTerm.submit")}
-        </Button>
       </div>
     </section>
   );
 }
 
-// RN-MAT-11, RN-POR-03: aceite do termo de matrícula no portal, com o uso de imagem em caixa separada e opcional.
+// RN-MAT-11, RN-MAT-12, RN-POR-03: todos os termos pendentes na mesma tela; o uso de imagem é opcional.
 export function PortalTermPage() {
   const { t } = useTranslation();
   const { state } = useSession();
+  const toast = useToast();
   const term = usePortalTerm();
+  // A chave leva o texto mostrado: no 409 o termo relido muda de chave e volta desmarcado.
+  const [marks, setMarks] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
-  const [initial, setInitial] = useState<PortalTermPending[]>([]);
-  // No 409 o texto é lido de novo e o bloco do termo remonta; por isso o aviso fica no nível da página.
-  const [conflict, setConflict] = useState(false);
-  if (term.data && term.data.length > 0 && initial.length === 0)
-    setInitial(term.data); // D3: a API devolve só os pendentes
+  const [failure, setFailure] = useState<"conflict" | "generic">();
+  const mark = (key: string, on: boolean) =>
+    setMarks((old) => {
+      const next = new Set(old);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  // Um POST por aluno, sobre a lista do clique (ela encolhe a cada aceite); o que já gravou fica gravado.
+  const submit = async (pending: PortalTermPending[]) => {
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      for (const p of pending) await term.accept(p, marks.has(imageKey(p)));
+      setAccepted(true);
+      toast.success(t("portalTerm.accepted"));
+    } catch (e) {
+      const conflict = e instanceof ApiError && e.status === 409;
+      setFailure(conflict ? "conflict" : "generic");
+      if (conflict) term.retry();
+      setBusy(false);
+    }
+  };
   const session = state.status === "ready" ? state.session : undefined;
   const link = session?.links.find((l) => l.id === session.activeLinkId);
   const org = link?.organizationName ?? t("app.name");
   const firstName = session?.account.name?.trim().split(/\s+/)[0];
   const current = term.data?.[0];
+  const many = (term.data?.length ?? 0) > 1;
   let body;
   if (term.status === "loading") body = <LoadingState />;
   else if (term.status === "forbidden") body = <ForbiddenState />;
   else if (!term.data) body = <ErrorState onRetry={term.retry} />;
   else if (term.data.length === 0 && accepted)
     return <Navigate to="/" replace />;
-  else if (term.data.length === 0 || !current) {
+  else if (term.data.length === 0) {
     body = (
       <EmptyState
         title={t("portalTerm.emptyTitle")}
@@ -162,63 +129,68 @@ export function PortalTermPage() {
       />
     );
   } else {
-    const pendingIds = new Set(term.data.map((p) => p.id));
+    const pending = term.data;
+    const keys = pending.flatMap((p) =>
+      p.imageUse.granted ? [enrollmentKey(p)] : [enrollmentKey(p), imageKey(p)],
+    );
     body = (
-      <div className="flex flex-col gap-4">
-        {initial.length > 1 && (
-          <section className="rounded-md border bg-card p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">
-                {t("portalTerm.students")}
-              </h2>
-              <span className="text-sm text-muted-foreground">
-                {t("portalTerm.progress", {
-                  done: initial.length - term.data.length,
-                  total: initial.length,
-                })}
-              </span>
-            </div>
-            <ul className="mt-3 flex flex-col gap-2">
-              {initial.map((s) => (
-                <li key={s.id} className="flex min-h-11 items-center gap-3">
-                  <Avatar name={s.name} decorative />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                    {s.name}
-                  </span>
-                  <Badge tone={pendingIds.has(s.id) ? "warn" : "ok"}>
-                    {t(
-                      pendingIds.has(s.id)
-                        ? "portalTerm.missing"
-                        : "portalTerm.doneNow",
-                    )}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          </section>
+      <div className="flex flex-col gap-6">
+        {pending.map((p) => (
+          <Fragment key={p.id}>
+            <Term
+              title={t(many ? "portalTerm.enrollmentTitleNamed" : "portalTerm.enrollmentTitle", { name: p.name })}
+              body={p.term.body}
+              height="h-64"
+              label={t(many ? "portalTerm.acceptNamed" : "portalTerm.accept", { name: p.name })}
+              hint={t("portalTerm.acceptHint")}
+              checked={marks.has(enrollmentKey(p))}
+              onChange={(on) => mark(enrollmentKey(p), on)}
+            />
+            {!p.imageUse.granted && (
+              <Term
+                title={t(many ? "portalTerm.imageTitleNamed" : "portalTerm.imageTitle", { name: p.name })}
+                body={p.imageUse.body}
+                height="max-h-32"
+                label={t("portalTerm.imageUse", { name: p.name })}
+                hint={t("portalTerm.imageUseHint")}
+                checked={marks.has(imageKey(p))}
+                onChange={(on) => mark(imageKey(p), on)}
+              />
+            )}
+          </Fragment>
+        ))}
+        {keys.length > 1 && (
+          <Button
+            variant="secondary"
+            className="min-h-11 self-start"
+            disabled={busy}
+            onClick={() => setMarks(new Set(keys))}
+          >
+            {t("portalTerm.acceptAll")}
+          </Button>
         )}
-        <TermBlock
-          key={`${current.id}:${current.term.hash ?? current.term.version}`}
-          item={current}
-          many={initial.length > 1}
-          onAccept={async (imageUse) => {
-            setConflict(false);
-            try {
-              await term.accept(current, imageUse);
-              setAccepted(true);
-            } catch (e) {
-              if (!(e instanceof ApiError && e.status === 409)) throw e;
-              setConflict(true);
-              term.retry();
-            }
-          }}
-        />
+        {failure === "generic" && (
+          <p role="alert" className="text-sm text-danger-foreground">
+            {t("portalTerm.errors.generic")}
+          </p>
+        )}
+        <div className="flex items-center justify-between gap-2">
+          <LogoutButton label={t("portalTerm.leave")} />
+          <Button
+            className="min-h-11"
+            loading={busy}
+            disabled={!pending.every((p) => marks.has(enrollmentKey(p)))}
+            onClick={() => submit(pending)}
+          >
+            {t("portalTerm.submit")}
+          </Button>
+        </div>
       </div>
     );
   }
   let intro = t("portalTerm.introAdult", { org });
-  if (initial.length > 1)
-    intro = t("portalTerm.introMany", { count: initial.length });
+  if (many)
+    intro = t("portalTerm.introMany", { count: term.data?.length });
   else if (link?.role === "GUARDIAN" && current)
     intro = `${firstName ? t("portalTerm.greeting", { name: firstName }) + " " : ""}${t("portalTerm.introGuardian", { student: current.name, org })}`;
   return (
@@ -245,7 +217,7 @@ export function PortalTermPage() {
           </p>
           <PageHeader title={t("portalTerm.title")} subtitle={intro} />
         </div>
-        {conflict && (
+        {failure === "conflict" && (
           <p role="alert" className="text-sm text-danger-foreground">
             {t("portalTerm.errors.conflict")}
           </p>

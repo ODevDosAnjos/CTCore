@@ -78,21 +78,29 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     expect(posts).toEqual([{ id: "s1", body: { version: 1, hash: "h1", imageUse: true } }]);
   });
 
-  it("mostra marca, abertura, termo rolável com versão, sem Baixar PDF (RNF-57) e as dicas (R1 a R4)", async () => {
+  it("um aluno: marca, abertura, as duas caixas em rolagem, Aceitar Todos, sem versão nem Baixar PDF (RNF-57)", async () => {
     setup();
     await heading();
     expect(screen.getByText("Antes de Começar")).toBeInTheDocument();
     expect(screen.getByTestId("term-bar")).toHaveClass("md:hidden"); // barra só no celular (R1)
     expect(screen.getByText("Leia e aceite o termo de matrícula da Alfa para liberar o portal.")).toBeInTheDocument();
-    const region = await screen.findByRole("region", { name: "Termo de Matrícula · Versão 1" });
-    expect(region).toHaveAttribute("tabindex", "0");
-    expect(screen.getByText("Versão 1")).toBeInTheDocument();
+    for (const name of ["Matrícula", "Uso de Imagem"]) expect(await screen.findByRole("region", { name })).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("region", { name: "Uso de Imagem" })).toHaveTextContent("Texto do uso de imagem.");
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Aceitar Todos" })).toBeInTheDocument();
+    expect(screen.queryByText(/Versão \d|versão \d/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Baixar PDF" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Li e aceito o termo de matrícula")).toHaveAccessibleDescription("Fica registrado com data, hora e versão");
-    expect(screen.getByLabelText("Autorizo o uso de imagem de Aluno Fictício (opcional)")).toHaveAccessibleDescription(/Texto do uso de imagem. Você pode revogar depois em Minha conta › Meus dados./);
-    expect(screen.queryByRole("heading", { name: /Uso de imagem/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Autorizo o uso de imagem de Aluno Fictício (opcional)")).toHaveAccessibleDescription("Você pode revogar depois em Minha conta › Meus dados.");
     await userEvent.click(screen.getByLabelText(/Autorizo o uso de imagem/));
     expect(screen.getByRole("button", { name: "Aceitar e Continuar" })).toBeDisabled();
+  });
+
+  it("uso de imagem já concedido não aparece, nem o Aceitar Todos", async () => {
+    setup({ initial: [{ ...pending, imageUse: { ...pending.imageUse, granted: true } }] });
+    expect(await screen.findByRole("region", { name: "Matrícula" })).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Aceitar Todos" })).not.toBeInTheDocument();
   });
 
   it("responsável com um aluno recebe a abertura personalizada", async () => {
@@ -108,27 +116,65 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     await screen.findByRole("button", { name: "Entrar" });
   });
 
-  it("dois filhos pendentes: progresso, um termo por vez e Início no fim (R6)", async () => {
-    const lia = { ...pending, id: "s2", name: "Lia Nogueira" };
-    const davi = { ...pending, id: "s1", name: "Davi Nogueira" };
-    setup({ role: "GUARDIAN", name: "Juliana Souza", initial: [davi, lia] });
-    expect(await screen.findByText("0 de 2 aceitos")).toBeInTheDocument();
-    expect(screen.getByText("Aceite o termo por cada um dos 2 alunos para liberar o portal.")).toBeInTheDocument();
-    expect(screen.getAllByText("Falta Aceitar")).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: "Aceitar e Continuar" })).toHaveLength(1);
-    expect(screen.getByRole("region", { name: "Termo de matrícula · Davi Nogueira · versão 1" })).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText("Li e aceito o termo de matrícula"));
-    await userEvent.click(screen.getByLabelText(/Autorizo o uso de imagem de Davi/));
-    await userEvent.click(screen.getByRole("button", { name: "Aceitar e Continuar" }));
-    expect(await screen.findByText("1 de 2 aceitos")).toBeInTheDocument();
-    expect(screen.getByText("Aceito Agora")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Termo de matrícula · Lia Nogueira · versão 1" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Li e aceito o termo de matrícula")).not.toBeChecked();
-    expect(screen.getByLabelText(/Autorizo o uso de imagem de Lia/)).not.toBeChecked();
-    await userEvent.click(screen.getByLabelText("Li e aceito o termo de matrícula"));
-    await userEvent.click(screen.getByRole("button", { name: "Aceitar e Continuar" }));
+  const lia = { ...pending, id: "s2", name: "Lia Nogueira" };
+  const davi = { ...pending, id: "s1", name: "Davi Nogueira" };
+  const family = { role: "GUARDIAN", name: "Juliana Souza", initial: [davi, lia] };
+  const acceptAll = async () => userEvent.click(await screen.findByRole("button", { name: "Aceitar Todos" }));
+  const submitButton = () => screen.getByRole("button", { name: "Aceitar e Continuar" });
+
+  it("dois filhos: quatro termos, Aceitar Todos só marca e um envio grava um aceite por aluno (CA1 a CA3, CA7)", async () => {
+    setup(family);
+    expect(await screen.findByText("Aceite o termo por cada um dos 2 alunos para liberar o portal.")).toBeInTheDocument();
+    for (const name of ["Matrícula · Davi Nogueira", "Uso de imagem · Davi Nogueira", "Matrícula · Lia Nogueira", "Uso de imagem · Lia Nogueira"])
+      expect(screen.getByRole("region", { name })).toHaveAttribute("tabindex", "0");
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) expect(box).not.toBeChecked();
+    expect(screen.queryByText(/Falta Aceitar|Aceito Agora|[Vv]ersão \d/)).not.toBeInTheDocument();
+    await acceptAll();
+    for (const box of boxes) expect(box).toBeChecked();
+    expect(posts).toEqual([]);
+    await userEvent.click(submitButton());
     await screen.findByRole("heading", { name: /^Olá/, level: 1 });
-    expect(posts.map((p) => p.id)).toEqual(["s1", "s2"]);
+    expect(posts).toEqual(["s1", "s2"].map((id) => ({ id, body: { version: 1, hash: "h1", imageUse: true } })));
+  });
+
+  it("o envio exige todas as caixas de matrícula e nenhuma de imagem (CA4)", async () => {
+    setup(family);
+    await userEvent.click(await screen.findByLabelText("Li e aceito o termo de matrícula de Davi Nogueira"));
+    expect(submitButton()).toBeDisabled();
+    await userEvent.click(screen.getByLabelText("Li e aceito o termo de matrícula de Lia Nogueira"));
+    await userEvent.click(submitButton());
+    await screen.findByRole("heading", { name: /^Olá/, level: 1 });
+    expect(posts.map((p) => p.body.imageUse)).toEqual([false, false]);
+  });
+
+  it("409 no segundo aluno: o primeiro fica gravado, só o segundo volta, desmarcado na matrícula (CA6)", async () => {
+    let attempts = 0;
+    setup({
+      ...family,
+      post: () => {
+        if (++attempts !== 2) return undefined;
+        list = [{ ...lia, term: { version: 1, body: "Texto do termo atualizado.", hash: "h2" } }];
+        return HttpResponse.json({ code: "TERMS_VERSION_CONFLICT" }, { status: 409 });
+      },
+    });
+    await acceptAll();
+    await userEvent.click(submitButton());
+    expect(await screen.findByText("Texto do termo atualizado.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("O termo mudou");
+    expect(screen.queryByRole("region", { name: /Davi/ })).not.toBeInTheDocument();
+    const read = screen.getByLabelText("Li e aceito o termo de matrícula");
+    expect(read).not.toBeChecked();
+    expect(screen.getByLabelText(/Autorizo o uso de imagem de Lia/)).toBeChecked();
+    expect(submitButton()).toBeDisabled();
+    await userEvent.click(read);
+    await userEvent.click(submitButton());
+    await screen.findByRole("heading", { name: /^Olá/, level: 1 });
+    expect(posts).toEqual([
+      { id: "s1", body: { version: 1, hash: "h1", imageUse: true } },
+      { id: "s2", body: { version: 1, hash: "h2", imageUse: true } },
+    ]);
   });
 
   it("sem aceite do uso de imagem, imageUse segue falso", async () => {
@@ -163,29 +209,6 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
 
     setup({ role: "GUARDIAN", get: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
-  });
-
-  it("769 CA9: texto que mudou (409) avisa, é lido de novo com a caixa desmarcada, e o novo aceite funciona", async () => {
-    let attempts = 0;
-    setup({
-      post: () => {
-        if (++attempts > 1) return undefined;
-        list = [{ ...pending, term: { version: 1, body: "Texto do termo atualizado.", hash: "h2" } }];
-        return HttpResponse.json({ code: "TERMS_VERSION_CONFLICT" }, { status: 409 });
-      },
-    });
-    await heading();
-    await userEvent.click(await screen.findByLabelText("Li e aceito o termo de matrícula"));
-    await userEvent.click(screen.getByRole("button", { name: "Aceitar e Continuar" }));
-    expect(await screen.findByText("Texto do termo atualizado.")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("O termo mudou");
-    const read = screen.getByLabelText("Li e aceito o termo de matrícula");
-    expect(read).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Aceitar e Continuar" })).toBeDisabled();
-    await userEvent.click(read);
-    await userEvent.click(screen.getByRole("button", { name: "Aceitar e Continuar" }));
-    await screen.findByRole("heading", { name: /^Olá/, level: 1 });
-    expect(posts).toEqual([{ id: "s1", body: { version: 1, hash: "h2", imageUse: false } }]);
   });
 
   it("falha no aceite mostra o erro e mantém a tela", async () => {

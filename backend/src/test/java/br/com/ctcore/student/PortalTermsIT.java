@@ -223,6 +223,30 @@ class PortalTermsIT extends PortalTermBase {
     }
 
     @Test
+    @DisplayName("906 CA3: responsável com dois filhos grava um registro por aluno e por tipo")
+    void twoChildren() throws Exception {
+        Tenant t = tenant();
+        publish(t, "ENROLLMENT", 1, true);
+        publish(t, "IMAGE_USE", 1, true);
+        UUID acc = account("dois@portal.example");
+        UUID a = student(t, "Filho Um", "2015-01-01", null), b = student(t, "Filho Dois", "2016-01-01", null);
+        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), a, t.unitId(), "ACTIVE", 0, null);
+        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), b, t.unitId(), "ACTIVE", 0, null);
+        guardian(t, acc, "52998224725", true, a, b);
+        var who = portal(t, acc, Role.GUARDIAN);
+        assertThat(body(get(who, "/term"))).hasSize(2);
+
+        for (UUID s : List.of(a, b)) {
+            assertThat(post(who, s, "{\"version\":1,\"imageUse\":true}").getStatus()).isEqualTo(201);
+        }
+        for (UUID s : List.of(a, b)) {
+            assertThat(count("student_id = ? and kind = 'ENROLLMENT' and account_id = ?", s, acc)).isEqualTo(1);
+            assertThat(count("student_id = ? and kind = 'IMAGE_USE' and account_id = ?", s, acc)).isEqualTo(1);
+        }
+        assertThat(body(get(who, "/term"))).isEmpty();
+    }
+
+    @Test
     @DisplayName("CA4, CA6: versão antiga 409, sem versão 400, aluno sem matrícula 200; nada é gravado")
     void rejected() throws Exception {
         Tenant t = tenant();

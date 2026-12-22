@@ -388,7 +388,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       }, comunicadosCanvas);
     }
     if (termoCanvas) {
-      // #494: o termo do canvas (versão 3); filhos: o passo aceita o primeiro (Davi), para a tela mostrar "1 de 2"
+      // #494: o termo do canvas (versão 3); filhos: o passo marca todas as caixas
       await page.waitForFunction("window.__mswTermo");
       await page.evaluate((cenario) => {
         const corpo = ["1. A mensalidade vence no dia escolhido na matrícula e é cobrada por modalidade.", "2. Não há juros, multa ou pagamento parcial. A taxa do meio de pagamento online é somada ao valor e aparece antes de você escolher.", "3. Com 30 dias de atraso, a modalidade é bloqueada até o pagamento.", "4. O encerramento pode ser pedido aqui pelo portal, a qualquer momento.", "5. A academia não guarda dados de saúde, só o que o aluno informa na matrícula."].join(String.fromCharCode(10));
