@@ -5530,6 +5530,40 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { description: 'Campo inválido (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /suggestions:
+    get:
+      summary: Sugestões da própria conta (RF-AJU-06). Coordenador e Administrador.
+      description: |
+        Só as da conta da sessão na organização ativa, da mais nova para a mais antiga; nunca as de outra conta nem de outra organização. Professor, Aluno e Responsável: 403.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Página de sugestões.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SuggestionList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Envia uma sugestão à plataforma (RF-AJU-06). Coordenador e Administrador.
+      description: |
+        Área da lista fechada e texto de 10 a 1000 caracteres depois de aparar (400 com o campo `area` ou `text`). Conta e organização vêm da sessão, nunca do corpo. A situação nasce
+        `RECEIVED`. Limite de 10 por conta por dia de Brasília: a 11ª responde 409 `SUGGESTION_LIMIT_REACHED` e nada é gravado nem enviado. Depois de gravar, a plataforma recebe
+        um e-mail pela porta de e-mail (organização, nome da conta, área e texto); falha do envio não desfaz a sugestão. Grava `suggestion.created` na auditoria, sem o texto.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SuggestionInput' } } }
+      responses:
+        '201':
+          description: Sugestão enviada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Suggestion' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /payables/summary:
     get:
       summary: Resumo do mês das contas a pagar (RF-CPG-03). Coordenador e Administrador.
@@ -6364,6 +6398,7 @@ components:
             - EDIT_CONFLICT
             - PRECONDITION_REQUIRED
             - UNIT_LIMIT_REACHED
+            - SUGGESTION_LIMIT_REACHED
             - UNIT_HAS_BLOCKERS
             - ANONYMIZATION_BLOCKED
             - STUDENT_ANONYMIZED
@@ -10598,6 +10633,35 @@ components:
             items: { type: array, items: { $ref: '#/components/schemas/Payable' } }
             counts: { $ref: '#/components/schemas/PayableCounts' }
             totalCents: { type: integer, format: int64, description: "Soma em centavos do filtro completo; variável sem valor não entra." }
+    SuggestionArea:
+      type: string
+      enum: [home, operation, people, finance, reports, settings]
+      description: Um dos seis grupos do menu da gestão.
+    SuggestionStatus:
+      type: string
+      enum: [RECEIVED, IN_REVIEW, PLANNED, DONE, WONT_DO]
+      description: Recebida, Em análise, Planejada, Feita, Não vai entrar. Muda só por script do dono até o Painel da plataforma (issue 800).
+    SuggestionInput:
+      type: object
+      required: [area, text]
+      properties:
+        area: { $ref: '#/components/schemas/SuggestionArea' }
+        text: { type: string, minLength: 10, maxLength: 1000, description: "De 10 a 1000 caracteres depois de aparar." }
+    Suggestion:
+      type: object
+      required: [id, area, text, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        area: { $ref: '#/components/schemas/SuggestionArea' }
+        text: { type: string }
+        status: { $ref: '#/components/schemas/SuggestionStatus' }
+        createdAt: { type: string, format: date-time }
+    SuggestionList:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Suggestion' } }
     PayableSummaryCategory:
       type: object
       required: [category, totalCents, count]

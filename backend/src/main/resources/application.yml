@@ -33,6 +33,9 @@ server:
         same-site: lax
 
 ctcore:
+  platform:
+    # Issue 797 (D3): endereço da plataforma que recebe as sugestões da gestão; o real vem da hospedagem.
+    suggestions-email: ${PLATFORM_SUGGESTIONS_EMAIL:sugestoes@ctcore.example}
   seed:
     # #671: CTCORE_SEED=homologacao recria o banco quando infra/seed muda (nunca em produção). Vazio: não faz nada.
     mode: ${CTCORE_SEED:}

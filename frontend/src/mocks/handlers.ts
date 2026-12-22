@@ -11,6 +11,7 @@ import { platformActiveNotices, platformNotices, platformPublishedNotes, platfor
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
+import { resetSuggestions, suggestionRoutes } from "./suggestions";
 import { signupRoutes } from "./signup";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
@@ -265,6 +266,7 @@ export const resetMockSession = () => {
   subscriptionInvoices = initialSubscriptionInvoices();
   subscriptionStatus = "ACTIVE";
   resetPlatformNotices();
+  resetSuggestions();
   subscriptionBilling = { ...initialSubscriptionBilling };
   subscriptionCard = { saved: false, renewAutomatically: false };
   unitDetails = {};
@@ -7532,6 +7534,7 @@ export const routes: Route[] = [
 
   ...signupRoutes,
   ...payableRoutes({ access: studentAccess, role: activeRole, unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
+  ...suggestionRoutes({ access: studentAccess, accountId: () => current.account.email, ownerId: session.account.email }),
 ];
 
 // RF-LGP-01 (issue 117): espelha StudentDataExport do OpenAPI, com dados fictícios e sem coleções.

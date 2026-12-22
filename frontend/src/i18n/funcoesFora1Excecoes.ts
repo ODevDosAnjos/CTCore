@@ -4,7 +4,6 @@ const U921 = "#921: Divulgação e Nome curto saem das telas de Unidade";
 const C920 = "#920: Configurações › Visão geral e Termos sem versão saem da tela";
 
 export const funcoesFora1Excecoes: Record<string, string> = {
-  "administrators.total": "#902: custo e Vagas ativas saem da lista de Administradores",
   "terms.history.emptyText": C920,
   "settingsOverview.rows.directory": C920,
   "settingsOverview.rows.trialLimit": C920,

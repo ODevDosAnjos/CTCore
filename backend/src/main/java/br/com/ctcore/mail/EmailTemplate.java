@@ -46,7 +46,9 @@ public enum EmailTemplate {
     /** RN-COM-11 (issue 885): pagamento online recusado (link "Pagar de novo", valor, meio, referências); sem dado do cartão. */
     PAYMENT_REFUSED("mail.payment-refused", false, true, Kind.ALWAYS),
     /** RN-COM-11, RN-GRA-10 (issue 106): nova graduação (aluno, modalidade, nível e grau, data). */
-    GRADUATION("mail.graduation", false, false, Kind.ALWAYS);
+    GRADUATION("mail.graduation", false, false, Kind.ALWAYS),
+    /** RF-AJU-06 (issue 797): sugestão da gestão para a plataforma (organização, conta, área, texto). */
+    SUGGESTION("mail.suggestion", false, false, Kind.ALWAYS);
 
     public enum Kind { ALWAYS, ANNOUNCEMENT }
 

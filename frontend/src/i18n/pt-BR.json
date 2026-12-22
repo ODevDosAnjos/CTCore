@@ -657,7 +657,6 @@
   },
   "administrators": {
     "title": "Administradores",
-    "total": "Vagas ativas: {{total}}/mês",
     "search": "Nome ou E-mail",
     "menuLabel": "Ações de {{name}}",
     "filter": {
@@ -682,10 +681,6 @@
     "never": "Nunca Entrou",
     "status": "Situação",
     "cost": {
-      "column": "Custo",
-      "perMonth": "{{value}}/mês",
-      "pending": "Sem custo até aceitar o convite",
-      "free": "Não ocupa vaga",
       "perUnit": "+{{price}}/mês por unidade",
       "rise": "Sua próxima fatura sobe {{total}}/mês",
       "riseUnits": "+{{total}}/mês pelas unidades incluídas",
@@ -719,9 +714,18 @@
         "generic": "Não foi possível enviar o convite. Tente de novo."
       }
     },
-    "editUnits": {
-      "button": "Alterar Unidades",
-      "title": "Unidades de {{name}}",
+    "panel": {
+      "eyebrow": "Administrador",
+      "role": "Administrador",
+      "notFoundTitle": "Administrador Não Encontrado",
+      "notFoundText": "Este vínculo não existe nesta organização.",
+      "tabsLabel": "Seções do administrador",
+      "tab": "Resumo",
+      "access": "Acesso"
+    },
+    "edit": {
+      "title": "Editar Administrador",
+      "unitsCard": "Unidades",
       "save": "Salvar",
       "done": "Unidades atualizadas.",
       "error": "Não foi possível alterar as unidades. Tente de novo."
@@ -3978,10 +3982,27 @@
   "news": {
     "title": "Novidades",
     "subtitle": "O que mudou no sistema e o que vem por aí.",
-    "tabs": { "label": "Abas de Novidades", "novidades": "Novidades", "em-breve": "Em Breve" },
+    "tabs": { "label": "Abas de Novidades", "novidades": "Novidades", "em-breve": "Em Breve", "sugestoes": "Sugestões" },
     "upcoming": "Previsto",
     "areas": { "other": "Geral" },
-    "empty": { "title": "Nada por Aqui Ainda", "text": "Quando houver novidades, elas aparecem nesta página." }
+    "empty": { "title": "Nada por Aqui Ainda", "text": "Quando houver novidades, elas aparecem nesta página." },
+    "suggestions": {
+      "formTitle": "Enviar Sugestão",
+      "formText": "Conte o que falta ou o que poderia ser melhor. A equipe da plataforma lê tudo; você acompanha a situação abaixo.",
+      "area": "Área do sistema",
+      "areaPlaceholder": "Escolha uma área",
+      "areaRequired": "Escolha a área do sistema.",
+      "text": "Sua sugestão",
+      "textHint": "De 10 a 1.000 caracteres.",
+      "textInvalid": "Escreva de 10 a 1.000 caracteres.",
+      "submit": "Enviar Sugestão",
+      "sent": "Sugestão enviada.",
+      "limit": "Você já enviou 10 sugestões hoje, o máximo por dia. Tente de novo amanhã. O texto continua aqui.",
+      "failure": "Não foi possível enviar a sugestão. Tente de novo. O texto continua aqui.",
+      "listTitle": "Suas Sugestões",
+      "empty": { "title": "Nenhuma Sugestão Ainda", "text": "Use o formulário acima para enviar a primeira." },
+      "status": { "RECEIVED": "Recebida", "IN_REVIEW": "Em análise", "PLANNED": "Planejada", "DONE": "Feita", "WONT_DO": "Não vai entrar" }
+    }
   },
   "layout": {
     "platformNotice": {

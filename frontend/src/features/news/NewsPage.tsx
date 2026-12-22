@@ -9,6 +9,7 @@ import { useTabParam } from "@/components/ui/useTabParam";
 import { useSession } from "@/features/auth/SessionProvider";
 import { formatDate } from "@/lib/format";
 import { parseContent, newsContent, type NewsContent } from "./content";
+import { SuggestionsTab } from "./SuggestionsTab";
 import { newsTabs } from "./tabs";
 import { useNewsSeen } from "./useNewsSeen";
 
@@ -29,7 +30,7 @@ export function NewsPage({ source }: { source?: unknown }) {
   }, [source, attempt]);
   useNewsSeen(parsed);
   const role = state.status === "ready" ? state.session.links.find((l) => l.id === state.session.activeLinkId)?.role : undefined;
-  const ids = newsTabs(role, { suggestions: false });
+  const ids = newsTabs(role, { suggestions: true });
   const [tab, setTab] = useTabParam(ids);
 
   const area = (id: string) => t(id === "other" ? "news.areas.other" : `menu.groups.${id}`);
@@ -62,7 +63,7 @@ export function NewsPage({ source }: { source?: unknown }) {
         tabs={ids.map((id) => ({
           id,
           label: t(`news.tabs.${id}`),
-          content: id === "novidades" ? list(parsed.novidades) : list(parsed.emBreve),
+          content: id === "novidades" ? list(parsed.novidades) : id === "em-breve" ? list(parsed.emBreve) : <SuggestionsTab />,
         }))}
       />
     );
