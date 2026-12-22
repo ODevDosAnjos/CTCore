@@ -85,6 +85,9 @@ export const routes: AppRoute[] = [
   sub("enrollment", "/alunos/nova-matricula", "students", "STUDENT_MANAGE", { trail: "enrollmentWizard.trail" }),
   m("teachers", "/professores", "TEACHERS", "people", "UserCheck"),
   m("administrators", "/administradores", "STAFF_USERS", "people", "ShieldCheck"),
+  // RNF-59 (issue 902): ficha e edição do Administrador são telas irmãs da lista, com trilha; o nome entra pela tela (useScreenTrail).
+  sub("administratorPanel", "/administradores/:id", "administrators", "STAFF_USERS", { trail: "administrators.panel.eyebrow" }),
+  sub("administratorEdit", "/administradores/:id/editar", "administrators", "STAFF_USERS", { trail: "administrators.edit.title" }),
   // RNF-59 (issue 801): ficha, cadastro e edição do professor são telas irmãs da lista, com trilha; o nome entra pela tela (useScreenTrail).
   sub("teacherPanel", "/professores/:id", "teachers", "TEACHERS", { trail: "teachers.panel.eyebrow" }),
   sub("teacherNew", "/professores/novo", "teachers", "TEACHERS", { trail: "teachers.new.title" }),

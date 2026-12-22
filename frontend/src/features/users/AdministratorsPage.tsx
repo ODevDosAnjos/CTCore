@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router";
 import { Plus } from "lucide-react";
 import { csv, type FilterSection } from "@/components/query/FilterMenu";
 import { ListPage } from "@/components/query/ListPage";
@@ -14,10 +15,9 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
-import { formatCurrency } from "@/lib/format";
+import { hrefOf } from "@/routes";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { DeactivateUserDialog } from "./DeactivateUserDialog";
-import { EditUnitsDialog } from "./EditUnitsDialog";
 import { InviteUserDialog } from "./InviteUserDialog";
 import { resendInvite, useUsers, type StaffUser } from "./useUsers";
 
@@ -28,7 +28,8 @@ function Content() {
   const api = useUsers();
   const { units } = useUnitScope();
   const [inviting, setInviting] = useState(false);
-  const [editing, setEditing] = useState<StaffUser | null>(null);
+  const navigate = useNavigate();
+  const { search } = useLocation();
   const [deactivating, setDeactivating] = useState<StaffUser | null>(null);
   const toast = useToast();
   const users = api.users;
@@ -72,19 +73,15 @@ function Content() {
   ];
   const statusBadge = (u: StaffUser) =>
     u.status === "PENDING" ? <Badge tone="info">{t("administrators.statuses.PENDING")}</Badge> : <StatusBadge status={u.status} label={t(`administrators.statuses.${u.status}`)} />;
-  // RN-ASS-21: o servidor diz quantas vagas a linha ocupa; aqui só se multiplica.
-  const cost = (u: StaffUser) =>
-    u.status === "PENDING" ? t("administrators.cost.pending") : u.seats === 0 ? t("administrators.cost.free") : t("administrators.cost.perMonth", { value: formatCurrency(u.seats * api.price) });
-  const total = users.filter((u) => u.status === "ACTIVE").reduce((n, u) => n + u.seats, 0) * api.price;
   const unitNames = (u: StaffUser) => list.format(u.units.map((x) => x.name));
-  // RNF-51: Reenviar convite (só no convite), Editar unidades e Desativar (vermelho, por último) ficam no menu "⋯".
+  // RNF-51: Reenviar convite (só no convite), Editar (abre a edição em tela) e Desativar (vermelho, por último) ficam no menu "⋯".
   const actions = (u: StaffUser) =>
     u.canManage && (
       <RowMenu
         label={t("administrators.menuLabel", { name: u.name })}
         actions={[
           ...(u.status === "PENDING" ? [{ key: "resend", label: t("administrators.resend"), onSelect: () => void resend(u) }] : []),
-          { key: "units", label: t("administrators.editUnits.button"), onSelect: () => setEditing(u) },
+          { key: "edit", label: t("record.edit"), onSelect: () => void navigate(hrefOf("administratorEdit", { id: u.linkId }) + search) },
           { key: "deactivate", label: t("administrators.deactivate.button"), danger: true, onSelect: () => setDeactivating(u) },
         ]}
       />
@@ -94,7 +91,6 @@ function Content() {
     { key: "units", label: t("administrators.units"), render: (u) => unitNames(u) },
     { key: "last", label: t("administrators.lastAccess"), render: (u) => <RelativeDate value={u.lastAccessAt} /> },
     { key: "status", label: t("administrators.status"), render: statusBadge },
-    { key: "cost", label: t("administrators.cost.column"), render: cost },
     { key: "actions", label: t("administrators.actions"), hideLabel: true, render: actions },
   ];
 
@@ -108,7 +104,6 @@ function Content() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t("administrators.title")} />
-      <p className="text-sm text-muted-foreground">{t("administrators.total", { total: formatCurrency(total) })}</p>
       {users.length === 0 ? (
         <EmptyState title={t("administrators.emptyTitle")} text={t("administrators.emptyText")} action={<Button writes onClick={() => setInviting(true)}>{t("administrators.invite.button")}</Button>} />
       ) : (
@@ -127,7 +122,6 @@ function Content() {
                   <span>
                     {unitNames(u)} · <RelativeDate value={u.lastAccessAt} />
                   </span>
-                  <span>{cost(u)}</span>
                 </>
               }
               badge={statusBadge(u)}
@@ -135,6 +129,7 @@ function Content() {
             />
           )}
           fetchPage={fetchPage}
+          onRowClick={(u) => void navigate({ pathname: hrefOf("administratorPanel", { id: u.linkId }), search })}
           rowKey={(u) => u.linkId}
           filterKeys={["unidade", "situacao"]}
           sections={sections}
@@ -142,7 +137,6 @@ function Content() {
         />
       )}
       <InviteUserDialog open={inviting} price={api.price} onClose={() => setInviting(false)} onDone={done("administrators.invite.done")} />
-      <EditUnitsDialog user={editing} price={api.price} onClose={() => setEditing(null)} onDone={done("administrators.editUnits.done")} />
       <DeactivateUserDialog user={deactivating} onClose={() => setDeactivating(null)} onDone={done("administrators.deactivate.done")} />
     </div>
   );
