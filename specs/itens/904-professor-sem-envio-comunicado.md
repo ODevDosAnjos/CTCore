@@ -2,7 +2,7 @@
 
 Origem: issue #904 (Sprint 11.6 · Telas, item P17; módulos: equipe, comunicados, portal), RF-ACE-05, RF-ACE-09, RF-AGE-03, RN-COM-01 e RN-AGE-05 de `docs/especificacao/` (já alteradas pela #888, decisão 51 de `docs/auditoria/decisoes-canvas.md`). Branch: `item/904-professor-sem-envio-comunicado`.
 
-Tempos: especificar 6 · construir 102 · verificar 50 (regressão 45; 1 rodada) · entregar 2
+Tempos: especificar 6 · construir 144 (2 rodadas) · verificar 50 (regressão 45; 1 rodada) · entregar 2
 
 ## 1. Objetivo
 
@@ -92,6 +92,13 @@ Referências visuais: regeradas só as que divergiram por mudança pedida (`mold
 Desvios: no front, `teacherKeyOf` usa `n-1` (a posição 0 do servidor é reservada); `EditLessonDialog` usa `useOptionalPermissions` para esconder "Avisar a turma" sem `ANNOUNCEMENTS`. Corpo antigo com `announcements: true` segue aceito e ignorado.
 
 Não é do item: nenhum.
+
+### Correção da entrega (CI do PR 1029, run 51098076583; causa: produto)
+
+- CI pegou o que o local não pegou: 1 e2e (`configuracao-unidade.spec.ts`, fora dos specs rodados pelo item) ainda esperava o selo "Ligada Nesta Unidade" na linha Comunicados; e 31 casos visuais divergiam da referência commitada (as 4 de `moldura-professor` estavam com o PNG corrompido; as outras, desatualizadas, inclusive telas fora da CA11: `busca-global*` (fundo é a visão geral), `inicio-professor`, `agenda-painel-professor` e `ficha-professor`, todas pela saída da aba Enviar do portal). O registro anterior de visual regerado e conferido (T6 e CA11) não se confirmou no CI.
+- e2e — arquivos: `frontend/e2e/configuracao-unidade.spec.ts` (a linha Comunicados existe e não tem link de estado) — prova: `npm run e2e -- configuracao-unidade` → 7 passaram.
+- visual — arquivos: 31 imagens em `frontend/visual/referencias` (exatamente os 31 casos que falharam no CI) — prova: `npm run test:visual:docker -- -g "<casos>" --workers=1 --retries=2 --timeout=120000 --update-snapshots=changed` → 13 + 14 passaram (as 4 de `professor-avisos` regeradas numa rodada anterior); 31 PNGs íntegros; `moldura-professor`, `configuracoes-unidade-professor` e `ficha-professor` conferidas a olho. Com outros containers visuais rodando na máquina os casos estouram o tempo; sem atualizar, a conferência fica para o job `visual` do CI.
+- `npm run lint` e `npm run typecheck`: limpos.
 
 ## Verificação
 
