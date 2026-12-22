@@ -657,7 +657,6 @@
   },
   "administrators": {
     "title": "Administradores",
-    "total": "Vagas ativas: {{total}}/mês",
     "search": "Nome ou E-mail",
     "menuLabel": "Ações de {{name}}",
     "filter": {
@@ -682,10 +681,6 @@
     "never": "Nunca Entrou",
     "status": "Situação",
     "cost": {
-      "column": "Custo",
-      "perMonth": "{{value}}/mês",
-      "pending": "Sem custo até aceitar o convite",
-      "free": "Não ocupa vaga",
       "perUnit": "+{{price}}/mês por unidade",
       "rise": "Sua próxima fatura sobe {{total}}/mês",
       "riseUnits": "+{{total}}/mês pelas unidades incluídas",
@@ -719,9 +714,18 @@
         "generic": "Não foi possível enviar o convite. Tente de novo."
       }
     },
-    "editUnits": {
-      "button": "Alterar Unidades",
-      "title": "Unidades de {{name}}",
+    "panel": {
+      "eyebrow": "Administrador",
+      "role": "Administrador",
+      "notFoundTitle": "Administrador Não Encontrado",
+      "notFoundText": "Este vínculo não existe nesta organização.",
+      "tabsLabel": "Seções do administrador",
+      "tab": "Resumo",
+      "access": "Acesso"
+    },
+    "edit": {
+      "title": "Editar Administrador",
+      "unitsCard": "Unidades",
       "save": "Salvar",
       "done": "Unidades atualizadas.",
       "error": "Não foi possível alterar as unidades. Tente de novo."
