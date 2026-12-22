@@ -80,6 +80,7 @@ import { PlatformHomePage } from "@/features/platform/PlatformHomePage";
 import { PlatformOrganizationsPage } from "@/features/platform/PlatformOrganizationsPage";
 import { PlatformNoticesPage } from "@/features/platform/PlatformNoticesPage";
 import { PlatformOrganizationPage } from "@/features/platform/PlatformOrganizationPage";
+import { PlatformSuggestionsPage } from "@/features/platform/PlatformSuggestionsPage";
 import { useSession } from "@/features/auth/SessionProvider";
 import { routeById, routes, type AppRoute } from "@/routes";
 
@@ -231,6 +232,7 @@ export function App() {
             <Route path={P("platformOrganizations")} element={<PlatformRoute><PlatformOrganizationsPage /></PlatformRoute>} />
             <Route path={P("platformOrganization")} element={<PlatformRoute><PlatformOrganizationPage /></PlatformRoute>} />
             <Route path={P("platformNotices")} element={<PlatformRoute><PlatformNoticesPage /></PlatformRoute>} />
+            <Route path={P("platformSuggestions")} element={<PlatformRoute><PlatformSuggestionsPage /></PlatformRoute>} />
             <Route path={P("account")} element={<AccountPage />} />
             <Route path={P("portalRequests")} element={portal("portalRequests", <PortalOwnRequestsPage />)} />
             <Route path={P("portalCard")} element={portal("portalCard", <PortalCardPage />)} />

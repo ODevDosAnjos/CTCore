@@ -3548,7 +3548,18 @@
     "menu": {
       "home": "Início",
       "organizations": "Organizações",
-      "notices": "Avisos e Novidades"
+      "notices": "Avisos e Novidades",
+      "suggestions": "Sugestões"
+    },
+    "suggestions": {
+      "title": "Plataforma › Sugestões",
+      "columns": { "organization": "Organização", "area": "Área", "text": "Sugestão", "date": "Data", "status": "Situação" },
+      "filters": { "status": "Situação", "area": "Área" },
+      "statusFor": "Situação da sugestão de {{organization}}",
+      "changed": "Situação atualizada.",
+      "changeError": "Não foi possível atualizar a situação. A situação anterior foi mantida.",
+      "emptyTitle": "Nenhuma Sugestão",
+      "emptyText": "As sugestões enviadas pelas gestões aparecem aqui."
     },
     "notices": {
       "title": "Plataforma › Avisos e Novidades",

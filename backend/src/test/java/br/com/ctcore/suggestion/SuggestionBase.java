@@ -30,8 +30,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** Apoio dos testes das sugestões (RF-AJU-06): relógio que o teste move (começa às 12:00 de 08/12/2026 em Brasília), contas e chamadas. */
 @Import(SuggestionBase.MovableClock.class)
 public abstract class SuggestionBase extends OrganizationBase {
-    static final AtomicReference<Instant> NOW = new AtomicReference<>();
-    static final Instant NOON = Instant.parse("2026-12-08T15:00:00Z");
+    protected static final AtomicReference<Instant> NOW = new AtomicReference<>();
+    protected static final Instant NOON = Instant.parse("2026-12-08T15:00:00Z");
 
     @TestConfiguration
     static class MovableClock {
