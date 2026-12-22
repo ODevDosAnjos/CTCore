@@ -1,7 +1,7 @@
 # 800 — Painel da plataforma: sugestões com troca de situação
 
 Origem: issue #800 (Sprint 18), `docs/especificacao/15-inicio-atencao-e-busca.md` (RF-AJU-06), `docs/especificacao/17-painel-da-plataforma.md` (RN-PNL-10, RF-PNL-08 como vizinho), item #797 (`specs/itens/797-sugestoes-da-gestao.md`, D5) e #137 (Painel). Branch: `item/800-painel-sugestoes-situacao`.
-Tempos: especificar 5 · construir 106 (3 rodadas) · verificar 98 (regressão 78; 3 rodadas) · entregar 1
+Tempos: especificar 5 · construir 106 (3 rodadas) · verificar 98 (regressão 78; 3 rodadas) · entregar 4
 
 ## 1. Objetivo
 
@@ -166,7 +166,7 @@ Não rodou: `npm test` inteiro e `test:cov` (só do CI; o teste `semWhatsapp` qu
 
 O que muda: a tela Plataforma › Sugestões (`/plataforma/sugestoes`, só para a equipe da plataforma) lista as sugestões das gestões (organização, área, texto, data), filtra por situação e área no endereço, troca a situação de cada uma e tem os quatro estados. Back-end: `PlatformSuggestionsController` com a troca de situação (`staff.require`, auditada sem texto), migração `V108__suggestion_status_update.sql` que dá ao papel operacional `update` só nas colunas `status` e `updated_at` (`delete` segue negado). Contrato em `docs/openapi.yaml`, MSW e especificação RF-PNL-13 atualizados junto.
 
-Como foi verificado: rodada 2 da verificação (`OK parcial`, estado `7448721995d27efdbc3e6487d330c4c27c474797`). Testes de integração (`PlatformSuggestionsIT`, `SuggestionIT`, `SuggestionIsolationIT`) verdes; `vitest` da plataforma, e2e de Plataforma e visual `plataforma-` verdes. Três referências do painel regeradas na correção (`plataforma-inicio-1440-{claro,escuro}`, `plataforma-organizacoes-1440-escuro`), por causa do item novo no menu da moldura (exceção 2 de "Escopo das telas").
+Como foi verificado: rodada 3 da verificação (`OK parcial`, estado `4fb58a86468211693941d1db2bb872659420c32f`), depois da correção do CI (texto de sugestão de exemplo sem WhatsApp, RNF-42; referências `plataforma-sugestoes-*` regeradas). Testes de integração (`PlatformSuggestionsIT`, `SuggestionIT`, `SuggestionIsolationIT`) verdes; `vitest` da plataforma, e2e de Plataforma e visual `plataforma-` verdes. Três referências do painel regeradas na correção (`plataforma-inicio-1440-{claro,escuro}`, `plataforma-organizacoes-1440-escuro`), por causa do item novo no menu da moldura (exceção 2 de "Escopo das telas").
 
 Decisões que o revisor precisa conhecer: as decisões D1 a D7 da seção 6 (Dono e Suporte veem e trocam; qualquer situação vai para qualquer outra; o painel mostra organização, não pessoa; o script `suggestion-status.sh` fica como contingência).
 
