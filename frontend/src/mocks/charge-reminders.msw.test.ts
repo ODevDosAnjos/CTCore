@@ -58,7 +58,7 @@ describe("em atraso e lembretes x OpenAPI (RF-COB-06, #79, CA30)", () => {
     await login("ana@exemplo.com");
     const id = await overdue();
     const list = await (await send("GET", "/charges/overdue")).json();
-    expect(Object.keys(list).sort()).toEqual(["items", "page", "size", "total", "totalCents"]);
+    expect(Object.keys(list).sort()).toEqual(["items", "page", "size", "total", "totalCents", "totals"]);
     expect(list.total).toBe(1);
     expect(list.totalCents).toBe(list.items[0].amountCents);
     expect(Object.keys(list.items[0]).sort()).toEqual([...openapi.components.schemas.OverdueCharge.required].sort());

@@ -4535,19 +4535,21 @@
       }
     },
     "reference": "{{modality}} · {{month}}",
-    "totals": {
-      "filter": "Total do filtro",
-      "open": "Em aberto",
+    "cards": {
+      "total": "Total",
+      "count_one": "{{count}} cobrança",
+      "count_other": "{{count}} cobranças",
       "paid": "Pago",
-      "count": "Cobranças"
+      "open": "Em aberto",
+      "other": "Outras",
+      "otherHelp": "Outras: canceladas, renegociadas e estornadas. Não entram em Pago nem em Em aberto.",
+      "overdue": "{{value}} em atraso"
     },
-    "methodValue": "{{method}} · {{amount}}",
     "late_one": "{{count}} dia",
     "late_other": "{{count}} dias",
     "dueLate": "venceu {{date}} · {{days}}",
     "dueOn": "vencimento {{date}}",
     "createdBy": "Criado por {{name}}",
-    "seeOverdue": "Ver Atrasados",
     "errorTitle": "Não foi possível carregar as cobranças",
     "errorText": "A conexão caiu. Nada foi salvo. Tente de novo.",
     "menu": {
@@ -4563,7 +4565,9 @@
     "columns": {
       "student": "Aluno",
       "unit": "Unidade",
-      "reference": "Referência",
+      "type": "Tipo",
+      "modality": "Modalidade",
+      "month": "Mês",
       "amount": "Valor",
       "dueOn": "Vencimento",
       "status": "Situação",
@@ -4707,6 +4711,14 @@
       }
     },
     "overdue": {
+      "cards": {
+        "total": "Total em atraso",
+        "count_one": "{{count}} cobrança",
+        "count_other": "{{count}} cobranças",
+        "students": "Alunos",
+        "upTo30": "Até 30 dias",
+        "over30": "Mais de 30 dias"
+      },
       "open": "Atrasos",
       "title": "Atrasos",
       "notice": "Os lembretes por e-mail são automáticos.",
@@ -4757,13 +4769,15 @@
       }
     },
     "daily": {
-      "open": "Recebimentos",
+      "cards": {
+        "total": "Recebido no período",
+        "count_one": "{{count}} pagamento",
+        "count_other": "{{count}} pagamentos"
+      },
       "title": "Recebimentos",
       "subtitle": "{{date}}",
-      "previous": "Dia Anterior",
-      "next": "Próximo Dia",
-      "date": "Data",
-      "outOfRange": "Escolha uma data entre {{since}} e hoje.",
+      "subtitleRange": "De {{from}} a {{to}}",
+      "outOfRange": "Escolha um período entre {{since}} e hoje, de até 366 dias.",
       "unit": "Unidade",
       "chooseUnit": "Escolha uma Unidade",
       "pickUnit": "Escolha uma Unidade",
@@ -4791,7 +4805,6 @@
       }
     },
     "preview": {
-      "open": "Prévia da Geração",
       "title": "Prévia da Geração",
       "unit": "Unidade",
       "chooseUnit": "Escolha uma Unidade",

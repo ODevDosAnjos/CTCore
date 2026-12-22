@@ -46,7 +46,7 @@ public class Charges {
     public record Counts(long overdue, long dueToday, long inReview, long paidMonth, long all) {}
 
     /** {@code paidCents}: só PAID e PAID_LATE; {@code openCents}: PENDING, DUE_TODAY, OVERDUE e IN_REVIEW (cancelada, renegociada e estornada não somam). */
-    public record Totals(long count, long amountCents, long paidCents, long openCents) {}
+    public record Totals(long count, long amountCents, long paidCents, long openCents, long overdueCents) {}
 
     public record ChargeList(List<Row> items, int page, int size, long total, Counts counts, Totals totals) {}
 
@@ -131,7 +131,7 @@ public class Charges {
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
             if (admin && (reach.isEmpty() || unitIds != null && !reach.containsAll(unitIds))) {
-                return new ChargeList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0), new Totals(0, 0, 0, 0));
+                return new ChargeList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0), new Totals(0, 0, 0, 0, 0));
             }
             Map<String, Object> params = new HashMap<>();
             params.put("org", org);
@@ -188,8 +188,9 @@ public class Charges {
 
             Totals totals = jdbc.sql("select count(*), coalesce(sum(c.amount_cents), 0), "
                     + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " in ('PAID', 'PAID_LATE')), 0), "
-                    + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " in ('PENDING', 'DUE_TODAY', 'OVERDUE', 'IN_REVIEW')), 0)" + FROM + "where " + where)
-                    .params(params).query((rs, n) -> new Totals(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4))).single();
+                    + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " in ('PENDING', 'DUE_TODAY', 'OVERDUE', 'IN_REVIEW')), 0), "
+                    + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " = 'OVERDUE'), 0)" + FROM + "where " + where)
+                    .params(params).query((rs, n) -> new Totals(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5))).single();
             var sort = page.sort() == null ? new PageRequest.Sort("createdAt", true) : page.sort();
             params.put("limit", page.size());
             params.put("offset", page.offset());

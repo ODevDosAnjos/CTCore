@@ -20,6 +20,7 @@ import { RowCard } from "@/components/query/RowCard";
 import { FilterChips } from "@/components/query/FilterChips";
 import { FilterMenu, csv } from "@/components/query/FilterMenu";
 import { ListSummary } from "@/components/query/ListSummary";
+import { TotalsCards } from "@/components/query/TotalsCards";
 import { ListFooter } from "@/components/query/ListFooter";
 import { PeriodFilter } from "@/components/query/PeriodFilter";
 import { RowMenu } from "@/components/query/RowMenu";
@@ -291,6 +292,24 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         />
         <ListTabs label="Abas da lista" tabs={[{ id: "open", label: "Abertas", count: 4 }, { id: "done", label: "Concluídas", count: 9 }]} active="open" onSelect={noop} />
         <ListSummary items={[{ label: "Total do filtro", value: "R$ 1.200,00" }, { label: "Em aberto", value: "R$ 800,00" }, { label: "Pago", value: "R$ 400,00" }]} />
+        <TotalsCards label="Cartões de totais"
+          cards={[
+            {
+              id: "total",
+              label: "Total",
+              value: "R$ 1.500,00",
+              hint: "5 cobranças",
+              composition: [
+                { label: "Pago", valueText: "R$ 400,00", cents: 40000, tone: "ok" },
+                { label: "Em aberto", valueText: "R$ 800,00", cents: 80000, tone: "warn" },
+                { label: "Outras", valueText: "R$ 300,00", cents: 30000, tone: "muted" },
+              ],
+              help: "Outras: canceladas, renegociadas e estornadas. Não entram em Pago nem em Em aberto.",
+            },
+            { id: "open", label: "Em aberto", value: "R$ 800,00", hint: "R$ 200,00 em atraso", onClick: noop, active: true },
+            { id: "paid", label: "Pago", value: "R$ 400,00", onClick: noop },
+          ]}
+        />
         <div className="overflow-hidden rounded-card border bg-card">
           <DataTable
             list
