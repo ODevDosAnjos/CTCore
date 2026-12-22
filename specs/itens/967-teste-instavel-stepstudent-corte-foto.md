@@ -1,7 +1,7 @@
 # 967 — Técnica · Teste instável: StepStudent.test.tsx CA4 (corte da foto) falha na suíte completa
 
 Origem: issue #967. Branch: `item/967-teste-instavel-stepstudent-corte-foto`.
-Tempos: especificar 3 · construir 3 · verificar 5 (regressão 3)
+Tempos: especificar 3 · construir 3 · verificar 5 (regressão 3) · entregar 3
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
