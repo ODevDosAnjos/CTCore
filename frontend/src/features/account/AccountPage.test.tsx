@@ -20,6 +20,31 @@ const session = (role: string, twoFactor: TwoFactor = { enabled: false, required
   twoFactor,
 });
 
+// Conteúdo mínimo da aba Meus dados (Aluno e Responsável).
+const portalInfo = {
+  reduced: false,
+  students: [{ id: "s1", name: "Ana Souza", photoUrl: null, self: true }],
+  selectedStudentId: "s1",
+  personal: {
+    name: "Ana Souza",
+    birthDate: "2010-01-01",
+    maskedCpf: null,
+    photoUrl: null,
+    phone: null,
+    email: null,
+    address: { postalCode: "01001000", street: "Rua A", number: "1", complement: null, district: "Centro", city: "São Paulo", state: "SP" },
+    emergency: { name: null, relationship: null, phone: null },
+    canEdit: false,
+    editableFields: [],
+  },
+  unitContacts: [],
+  trainings: [],
+  plans: [],
+  graduation: [],
+  emailAnnouncements: true,
+  terms: { enrollment: null, imageUse: { granted: false, version: null, at: null } },
+};
+
 // A sessão do mock fica ativa para as rotas que exigem login; o GET /auth/session é trocado por `current`.
 type Handler = Parameters<typeof server.use>[number];
 async function setup(role = "COORDINATOR", twoFactor: TwoFactor = { enabled: false, required: false }, path = SEGURANCA, extra: Handler[] = [], passwordChangedAt: string | null = "2026-08-12T15:00:00Z") {
@@ -29,6 +54,8 @@ async function setup(role = "COORDINATOR", twoFactor: TwoFactor = { enabled: fal
   server.use(
     ...extra,
     portalShellOk,
+    http.get("/api/v1/portal/info", () => HttpResponse.json(portalInfo)),
+    http.get("/api/v1/portal/students/:id/requests", () => HttpResponse.json([])),
     http.get("/api/v1/auth/email-preferences", () => HttpResponse.json({ announcements: true })),
     http.get("/api/v1/auth/session", () => HttpResponse.json(current)),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
@@ -56,23 +83,23 @@ const ready = () => screen.findByRole("heading", { name: /^Minha Conta$/i, level
 const strong = "NovaSenha123";
 const SEGURANCA = "/conta?aba=seguranca";
 
-const NAMES = ["Perfil", "Segurança", "Notificações", "Privacidade"];
-const IDS = ["perfil", "seguranca", "notificacoes", "privacidade"];
+// Aluno e Responsável têm Meus dados depois de Perfil (RF-POR-07); a gestão não.
+const NAMES = { ADMINISTRATOR: ["Perfil", "Segurança", "Notificações", "Privacidade"], STUDENT: ["Perfil", "Meus Dados", "Segurança", "Notificações", "Privacidade"] };
+const IDS = { ADMINISTRATOR: ["perfil", "seguranca", "notificacoes", "privacidade"], STUDENT: ["perfil", "meus-dados", "seguranca", "notificacoes", "privacidade"] };
 // O portal também tem a aba Privacidade: Baixar meus dados (issue 117) e o pedido de exclusão (issue 118).
-const TAB_COUNT = { ADMINISTRATOR: 4, STUDENT: 4 };
 const OFF: TwoFactor = { enabled: false, required: false };
 // Um título que só existe dentro de cada aba, por área.
 const CONTENT = {
   ADMINISTRATOR: ["Meus Vínculos", "Sessões Ativas", "Sino da Gestão", "Baixar Meus Dados"],
-  STUDENT: ["Meus Vínculos", "Sessões Ativas", "Preferências de E-mail", "Excluir Minha Conta"],
+  STUDENT: ["Meus Vínculos", "Dados Pessoais", "Sessões Ativas", "Preferências de E-mail", "Excluir Minha Conta"],
 };
 
 describe("AccountPage: abas (#762 CA1, CA2)", () => {
-  it.each((["ADMINISTRATOR", "STUDENT"] as const).flatMap((role) => IDS.slice(0, TAB_COUNT[role]).map((id, i) => [role, id, i] as const)))("%s abre ?aba=%s com as abas em ordem e a pedida ativa", async (role, id, i) => {
+  it.each((["ADMINISTRATOR", "STUDENT"] as const).flatMap((role) => IDS[role].map((id, i) => [role, id, i] as const)))("%s abre ?aba=%s com as abas em ordem e a pedida ativa", async (role, id, i) => {
     await setup(role, OFF, `/conta?aba=${id}`);
     await ready();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(NAMES.slice(0, TAB_COUNT[role]));
-    expect(screen.getByRole("tab", { name: NAMES[i], selected: true })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(NAMES[role]);
+    expect(screen.getByRole("tab", { name: NAMES[role][i], selected: true })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: CONTENT[role][i] })).toBeInTheDocument();
     expect(screen.getByRole("main")).toContainElement(screen.getByRole("tabpanel"));
   });
@@ -100,13 +127,22 @@ describe("AccountPage: abas (#762 CA1, CA2)", () => {
     expect(screen.getByRole("tab", { name: /^Perfil$/i, selected: true })).toBeInTheDocument();
   });
 
-  it("no portal há o Voltar e o rótulo; o Perfil mostra só Meus vínculos", async () => {
+  it("no portal há o Voltar; o Perfil mostra só Meus vínculos", async () => {
     await setup("STUDENT", OFF, "/conta");
     await ready();
-    expect(screen.getByText("Minhas Informações", { selector: "p" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Minhas Informações$/i, current: "page" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Voltar$/i })).toHaveAttribute("href", "/portal/minhas-informacoes");
+    expect(screen.queryByText("Minhas Informações")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Portal" })).queryAllByRole("link", { current: "page" })).toEqual([]); // nenhuma aba da barra marcada (CA5)
+    expect(screen.getByRole("link", { name: /^Voltar$/i })).toHaveAttribute("href", "/");
     expect(within(screen.getByRole("tabpanel")).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Meus Vínculos"]);
+  });
+});
+
+describe("AccountPage: Meus dados (issue 905 CA2)", () => {
+  it("Professor com ?aba=meus-dados não tem a aba e abre o Perfil", async () => {
+    await setup("TEACHER", OFF, "/conta?aba=meus-dados");
+    await ready();
+    expect(screen.queryByRole("tab", { name: /^Meus Dados$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Perfil$/i, selected: true })).toBeInTheDocument();
   });
 });
 
@@ -601,7 +637,7 @@ describe("foto da conta no avatar (#763 CA6)", () => {
 });
 
 describe("AccountPage: acessibilidade em 360 px (CA13, #762 CA10)", () => {
-  it.each((["ADMINISTRATOR", "STUDENT"] as const).flatMap((role) => IDS.slice(0, TAB_COUNT[role]).flatMap((id, i) => [false, true].map((dark) => [role, id, dark, i] as const))))(
+  it.each((["ADMINISTRATOR", "STUDENT"] as const).flatMap((role) => IDS[role].flatMap((id, i) => [false, true].map((dark) => [role, id, dark, i] as const))))(
     "%s na aba %s sem violações no axe (escuro: %s)",
     async (role, id, dark, i) => {
       setDevicePrefersDark(dark);

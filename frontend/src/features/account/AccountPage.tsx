@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { isManagement } from "@/routes";
 import { AccessCard, type AccessDialog } from "./AccessCard";
 import { AccountMenuList } from "./AccountMenuList";
+import { MyDataTab } from "./MyDataTab";
 import { MyLinks } from "./MyLinks";
 import { NotificationsTab, PortalNotifications } from "./NotificationsTab";
 import { PrivacyTab } from "./PrivacyTab";
@@ -22,6 +23,7 @@ import { TwoFactorSection } from "./TwoFactorSection";
 import { useAccountActivity, useAccountSessions } from "./useAccount";
 
 const TABS = ["perfil", "seguranca", "notificacoes", "privacidade"] as const;
+const MY_DATA = ["perfil", "meus-dados", "seguranca", "notificacoes", "privacidade"] as const; // Aluno e Responsável (RF-POR-07)
 const NARROW = "(max-width: 767px)"; // mesmo ponto de quebra da moldura da gestão (D7)
 
 function useBelowMd() {
@@ -48,7 +50,8 @@ export function AccountPage() {
   const [dialog, setDialog] = useState<AccessDialog>(null);
   const narrow = useBelowMd();
   const [params] = useSearchParams();
-  const ids = TABS;
+  const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
+  const ids: readonly (typeof MY_DATA)[number][] = useMemo(() => (role === "STUDENT" || role === "GUARDIAN" ? MY_DATA : TABS), [role]);
   const [tab, setTab] = useTabParam(ids);
   const chosen = (ids as readonly string[]).includes(params.get("aba") ?? "");
 
@@ -86,6 +89,7 @@ export function AccountPage() {
         <div className="min-w-0 xl:col-span-2">{recent}</div>
       </div>
     ),
+    "meus-dados": <MyDataTab />,
     notificacoes: portal ? <PortalNotifications /> : <NotificationsTab />,
     privacidade: <PrivacyTab portal={portal} />,
   };
@@ -102,11 +106,11 @@ export function AccountPage() {
   if (portal)
     return (
       <div className="flex flex-col gap-4">
-        <Link to="/portal/minhas-informacoes" className="inline-flex min-h-11 items-center gap-1 self-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden">
+        <Link to="/" className="inline-flex min-h-11 items-center gap-1 self-start text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden">
           <ArrowLeft aria-hidden className="size-4" />
           {t("account.portal.back")}
         </Link>
-        <PortalHeading label={t("account.portal.label")} title={t("account.title")} />
+        <PortalHeading title={t("account.title")} />
         {tabs}
         {/* No celular a barra do portal não tem o botão de sair: ele fica no fim de Minha conta. */}
         <div className="mt-2 md:hidden">

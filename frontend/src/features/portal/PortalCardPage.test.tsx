@@ -138,17 +138,17 @@ describe("PortalCardPage (RF-POR-03)", () => {
     expect(within(article).getByText("Nenhuma Modalidade Ativa")).toBeInTheDocument();
   });
 
-  it("CA4: recepção, sem Baixar imagem (RNF-57) e Voltar sem histórico vai para Minhas informações", async () => {
+  it("CA4: recepção, sem Baixar imagem (RNF-57) e Voltar sem histórico vai para Meus dados", async () => {
     serve(card());
     const user = userEvent.setup();
     setup();
     await screen.findByRole("article");
-    expect(screen.getByText("Minhas Informações", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText("Meus Dados", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText(/Mostre na recepção quando pedirem. Não tem QR code/)).toBeInTheDocument();
     expect(screen.queryByText(/No app instalado, a carteirinha abre mesmo sem internet/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Baixar imagem" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Voltar" }));
-    expect(await screen.findByRole("heading", { name: "Minhas Informações" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Minha Conta", level: 1 })).toBeInTheDocument();
   });
 
   it("CA4: no celular o texto é o curto e Voltar fica no topo", async () => {

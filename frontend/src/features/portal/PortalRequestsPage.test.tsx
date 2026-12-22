@@ -77,7 +77,7 @@ describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
       setDevicePrefersDark(dark);
       const { container, unmount } = setup();
       expect(await screen.findByRole("heading", { name: /^Pedidos$/i, level: 1 })).toBeInTheDocument();
-      expect(screen.getAllByText(/^Minhas informações$/i)).toHaveLength(2);
+      expect(screen.getByText("Meus Dados", { selector: "p" })).toBeInTheDocument();
       expect(screen.queryByText("A academia sempre confirma. Pedidos sem resposta expiram em 30 dias e você é avisado.")).toBeNull();
       for (const title of ["Trocar de Turma", "Nova Modalidade", "Trocar de Plano", "Solicitar Encerramento"]) expect(await screen.findByRole("button", { name: new RegExp(`^Pedir: ${title}$`, "i") })).toBeEnabled();
       expect(screen.getByText("A academia tem 7 dias para conversar com você")).toBeInTheDocument();

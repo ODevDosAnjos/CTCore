@@ -26,7 +26,7 @@ function AlwaysSent() {
   return <p className="text-sm text-muted-foreground">{t("account.notifications.always")}</p>;
 }
 
-// RN-COM-13: no portal, a mesma chave de comunicados de Minhas informações (vínculo ativo). Não é lista: não tem estado vazio.
+// RN-COM-13: no portal, a mesma chave de comunicados de Meus dados (vínculo ativo). Não é lista: não tem estado vazio.
 export function PortalNotifications() {
   const prefs = useResource<{ announcements: boolean }>("/auth/email-preferences");
   if (prefs.status === "forbidden") return <ForbiddenState />;

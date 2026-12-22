@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -116,21 +115,6 @@ export function PortalRequestsSummary({ studentId }: { studentId: string }) {
           ))}
         </ul>
       )}
-    </Card>
-  );
-}
-
-// R3: vai para Minha conta; baixar, excluir e instalar o app entram com os itens que os criam (RNF-57).
-export function PortalAccountCard({ reduced = false }: { reduced?: boolean }) {
-  const { t } = useTranslation();
-  const k = "portalInfo.account.";
-  return (
-    <Card heading="h2" title={t(reduced ? "portalInfo.accountReduced" : `${k}title`)}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <Button asChild variant="secondary" size="sm">
-          <Link to="/conta">{t(`${k}mine`)}</Link>
-        </Button>
-      </div>
     </Card>
   );
 }
