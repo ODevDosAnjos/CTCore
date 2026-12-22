@@ -1,7 +1,7 @@
 # 912 — Cobranças: Em atraso e Recebimentos no menu, colunas Tipo, Modalidade e Mês
 
 Origem: issue #912 (Sprint 11.6, depois de #891 e #892; faixa de totais definida pelo dono em 13/12/2026), RF-COB-01, RF-COB-06, RF-COB-08. Branch: `item/912-cobrancas-menu-colunas`.
-Tempos: especificar 5 · construir 144 (1 rodada) · verificar 83 (regressão 74) (2 rodadas) · entregar 3
+Tempos: especificar 5 · construir 156 (2 rodadas) · verificar 104 (regressão 91) (3 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -125,6 +125,15 @@ Causa: produto.
 - conferências: `npm run lint` e `npm run typecheck` limpos; `npm run e2e:full -- e2e/cobrancas.spec.ts` → 6 passaram
 - não feitas: as três sugestões opcionais da rodada (cores por meio, "0 cobrança", atalhos de período em unidade nova)
 
+### Correção da entrega
+
+Causa: produto.
+
+CI pegou o que o local não pegou: 16 casos visuais `cobranca-*` (janelas e painel abertos sobre a lista de Cobranças), fora do filtro `cobrancas|vitrine` usado na construção e na verificação. Nas telas deste item o filtro é `cobranc|vitrine`.
+
+- job `visual (2/2)` do PR #1030: o fundo (lista de Cobranças) mudou de propósito (R1, R2, R3) — arquivos: `frontend/visual/referencias/cobranca-{avulsa,cancelar}-{1440,390}-{claro,escuro}.png` e `cobranca-{painel,registrar,estornar,renegociar}-1440-{claro,escuro}.png` (16) — prova: `npm run test:visual:docker -- --update-snapshots -g "cobranca-" --workers=2` → 24 passaram, só os 16 do CI mudaram (amostra conferida na imagem); `npm run test:visual:docker -- -g "cobranc|vitrine" --workers=2` sem atualizar → 81 passaram
+- `visual (1/2)` e `backend` do mesmo run passaram
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 22/12/2026, estado 088a7c8d8694e854dce56f0347e81308d98f91e8
@@ -211,6 +220,34 @@ Regressão local nesta fase: não rodada (a verificação já rodou a reduzida; 
 
 Instável anotado no PR: `src/features/portal/PortalStates.test.tsx` › "/conta?aba=meus-dados › sem permissão no 403, sem dado da resposta". Falhou uma vez no `vitest related` e passou 3 de 3 rodando o arquivo sozinho (`--maxWorkers=2`). Tela que o item não altera.
 
+CI do PR #1030 (run 51179825136, SHA 8a8db996): falhou o job `visual (2/2)` (https://github.com/ODevDosAnjos/CTCore/actions/runs/51179825136/job/158071430438). Os demais jobs do run passaram (security, changes, frontend, e2e, image-backend, image-frontend); `visual (1/2)` e `backend` ainda estavam em andamento no momento da leitura. Causa e correção na rodada 3 (16 referências `cobranca-*` regeradas, ver "Verificação (depois do PR #1030)").
+
 Limitações: no e2e de Recebimentos, digitar Início e Fim em sequência rápida perde uma alteração; o teste espera o endereço entre os passos. Sugestões não feitas (cores repetidas na barra por meio, "0 cobrança", atalhos de período em unidade nova, `?to=` de dia passado) ficam como melhoria futura.
 
 Backlog: o projeto não tem arquivo de backlog (`AGENTS.md`, "Backlog"); a situação do item é a issue no GitHub, então não há linha a marcar como feito.
+
+## Verificação (depois do PR #1030)
+
+### Rodada 3 — OK — 22/12/2026, estado d6a8bb70bab988fe00c1dc8f2db7ff982ed2e59b
+
+Desde a rodada 2 (`git diff 94c32718 d6a8bb70`): só as 16 referências `cobranca-*` e o arquivo do item; nenhum código, teste ou contrato mudou. `origin/dev` sem commit novo (720edacd).
+
+Achado do CI (`visual (2/2)`, run 51179825136): o log do job lista 16 falhas, exatamente os 16 casos `cobranca-*` regerados (530 passaram). Corrigido. Imagens antigas e novas conferidas por amostra (painel 1440 claro, cancelar 390 escuro, renegociar 1440 escuro): o que muda é o fundo, a lista de Cobranças nova (sem os três atalhos, cartões, colunas Tipo, Modalidade e Mês, Meio sem valor). O `ci-gate` do PR continua vermelho até o push desta correção.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1–CA4, CA6, CA8, CA10, CA11 | PASSOU | testes da tela e ITs desta rodada |
+| CA5, CA7, CA9 | PASSOU | testes das telas, ITs e e2e desta rodada |
+| CA12, CA14 | PASSOU | e2e `cobrancas.spec.ts` |
+| CA13 | PASSOU | casos visuais da vitrine |
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`: exit 0. `npm run test:estrutura`: 971 passaram.
+- `npx vitest related <features/charges alterados e dev/Vitrine.tsx> --run --shard=1/3..3/3`: 108 arquivos, 1758 passaram. À parte, `src/components/query`, `src/dev` e os testes MSW de cobranças: 14 arquivos, 86 passaram.
+- `mvnw test`: 226, 0 falhas. ITs `ChargesIT, ChargeRefundIT, OverdueChargesIT, DailyReceiptsIT, DailyReceiptsIsolationIT, ChargesIsolationIT`: 39, 0 falhas.
+- `npm run e2e:full -- e2e/cobrancas.spec.ts e2e/filtros-lista.spec.ts`: 10 passaram.
+- `npm run test:visual:docker -- -g "cobranc|vitrine" --workers=2` (sem atualizar): 81 passaram.
+
+Achados obrigatórios: nenhum. Sugestões: as da rodada 2 continuam; nenhuma nova.
+
+Instáveis: nenhum nesta rodada.
