@@ -2,7 +2,7 @@
 
 Origem: issue #917 (Sprint 11.6 · Telas, item P30). Regras: RN-PLA-02, RF-PLA-02, RF-PLA-03 (`docs/especificacao/07-planos-e-beneficios.md`, já alteradas), decisão 62 em `docs/auditoria/decisoes-canvas.md`, R8 e R12 de `docs/design/README.md`.
 Módulo: planos e benefícios. Telas que este item pode mudar: Planos (`/planos`, lista e cartões), janela "Novo plano" e janela de edição do plano. Nenhuma outra.
-Tempos: especificar 3 min · construir 90 min
+Tempos: especificar 3 min · construir 96 min (2 rodadas) · verificar 66 min (regressão 59 min) (2 rodadas) · entregar 3 min
 
 ## 1. Objetivo
 
@@ -79,3 +79,84 @@ Regressão: não roda na construção (fica para a verificação e o CI). `vites
 Referências visuais: `frontend/visual/referencias/` planos-1440-{claro,escuro}, plano-novo-{1440,390}-{claro,escuro}, plano-editar-1440-{claro,escuro} (planos 390 e plano-editar 390 sem diferença).
 Desvios: (1) a seção de impacto na edição usa o valor atual quando o digitado é inválido ou vazio, então o `value-impact` é chamado também com o valor atual (aviso fixo, D4). (2) Padrão da frequência na criação passou de 2x para Livre, porque a lista depende da modalidade escolhida. (3) Testes de ITs que criam plano com frequência ganharam turma em 6 dias pelos helpers, conforme "Riscos" do plano.
 Não é do item: nada.
+
+### Correção da rodada 1
+
+- Achado 1 (referências visuais): regeradas `frontend/visual/referencias/plano-desativar-1440-{claro,escuro}.png` e `plano-desativado-1440-{claro,escuro}.png` (a lista atrás da janela e da gaveta ganhou a coluna "Unidade", R5); só esses 4 arquivos mudaram e entram na lista de referências do PR. Prova: `npm run test:visual:docker -- --update-snapshots -g "plano-desativ" --workers=2` → 8 passam; em seguida, sem `--update-snapshots`, mesmo filtro → 8 passam.
+- Sem mudança de código: `lint`, `typecheck` e testes do item não foram rodados de novo. As sugestões opcionais da rodada 1 não foram aplicadas.
+
+## Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — 1d4572957b3b51d567604b4ea5baf3ac0edb3d17
+
+Causa: `produto` (referências visuais faltando).
+
+| CA | Status | Evidência |
+| --- | --- | --- |
+| CA1 | PASSOU | `PlanWriteIT` (6x com turma em 6 dias dá 201; 0 e 7 dão 400 em `weeklyFrequency`) |
+| CA2 | PASSOU | `PlanWriteIT.classDaysOption` |
+| CA3 | PASSOU | `PlanWriteIT.createFrequencyLimit` |
+| CA4 | PASSOU | `PlanWriteIT.updateFrequencyLimit` |
+| CA5 | PASSOU | `PlanFormDialog.test.tsx` (CA5, dois casos) e e2e `planos-aviso-estavel` |
+| CA6 | PASSOU | `PlansPage.test.tsx` (CA6) e imagem real do visual `plano-desativado` 1440 (coluna Unidade) |
+| CA7 | PASSOU | `PlanFormDialog.test.tsx` (CA7) e e2e `planos-aviso-estavel` |
+| CA8 | PASSOU | `PlanWriteIT` (outra organização e outra unidade em `options`; Administrador e perfis sem acesso: 403) |
+| CA9 | NÃO PASSOU | visual das telas: 4 casos divergem da referência commitada (achado 1). Axe a 360 px nos dois temas passa (`PlanFormDialog.test.tsx` CA15) |
+
+Comandos:
+
+- `npm run lint && npm run typecheck && npm run build` → passam.
+- `npm test` → NÃO concluiu: encerrado no limite de 20 min (código 124, 1201 s), com o e2e e o visual rodando ao mesmo tempo e outra worktree testando; última saída só de avisos e do `build:site`, sem resumo. Não repetido; no lugar, `npx vitest run src/features/plans src/mocks src/test src/features/students/modalityDialogSummary.test.ts` → 90 arquivos, 640 testes passam (198 s).
+- `./backend/mvnw -f backend/pom.xml test` → passa (inclui `OpenApiContractTest` e `ContractRoutesTest`).
+- `mvnw verify -Dit.test='PlanWriteIT,PlanListIT,PlanDetailIT,PlanRateNoticeIT,RepricingIT'` → a primeira vez falhou por ambiente (`backend/target/classes` guardava a V109 antiga, de antes da renumeração); com `clean verify`: 29 testes, 0 falhas.
+- `bash infra/scripts/numeracao.sh` → passa (V114).
+- `npm run e2e -- planos-aviso-estavel listas-modelo menu-lateral moldura-fixa` → 14 passam.
+- `npm run test:visual:docker -- -g "plano" --workers=2` (sem `--update-snapshots`) → 28 passam, 4 falham: `plano-desativar 1440 claro`, `plano-desativar 1440 escuro`, `plano-desativado 1440 claro`, `plano-desativado 1440 escuro`. Passam: `planos`, `plano-novo`, `plano-editar` (1440 e 390), `plano-desativar` e `plano-desativado` 390, `portal-pedido-plano`, `pedido-aprovar-plano`, `aluno-trocar-plano`.
+
+Achados obrigatórios:
+
+1. (código) `frontend/visual/referencias/plano-desativar-1440-{claro,escuro}.png` e `plano-desativado-1440-{claro,escuro}.png`. Esperado: referências das telas de Planos iguais à tela nova. Observado: a lista atrás da janela e da gaveta agora tem a coluna "Unidade" (mudança pedida, R5) e as referências são as antigas; o job `visual` do CI reprovaria. Evidência: imagem de diferença de `plano-desativar 1440 claro` (só a tabela muda) e imagem real de `plano-desativado 1440 claro`. Corrigir: `npm run test:visual:docker -- --update-snapshots -g "plano-desativ" --workers=2`, conferir que só esses 4 arquivos mudam e incluí-los na lista de referências do item e do PR. Não é defeito de código de tela.
+
+Sugestões (não impedem):
+
+1. `PlanFormDialog.tsx`: com o campo "Novo valor" vazio, as escolhas de cobranças (`ChoiceCards`) somem e voltam ao digitar; o aviso de alunos fica. Mantê-las visíveis deixaria o bloco sem mudar de altura (R12).
+2. `frontend/src/features/students/modalityDialogSummary.ts:29`: o tipo `weeklyFrequency?: 2 | 3 | null` ficou desatualizado (hoje 1 a 6); sem efeito em tempo de execução.
+
+Resultado: `CORRIGIR_CODIGO`. Falta também o `npm test` inteiro (não concluiu); rodar de novo na próxima rodada ou valer o CI do PR.
+
+### Rodada 2 — OK — 3fda80fa6dfdedb89fd20baa7b8dbff9461ccad6
+
+Mudou desde a rodada 1: só as 4 referências visuais do achado 1 e o arquivo do item (`git diff 1d457295 3fda80fa`); nenhum código.
+
+| CA | Status | Evidência |
+| --- | --- | --- |
+| CA1 a CA4, CA8 | PASSOU | mantido da rodada 1; ITs do item rodados de novo (29, 0 falhas) |
+| CA5, CA7 | PASSOU | mantido da rodada 1; `vitest run src/features/plans ...` e e2e `planos-aviso-estavel` rodados de novo |
+| CA6 | PASSOU | mantido da rodada 1; `PlansPage.test.tsx` rodado de novo |
+| CA9 | PASSOU | visual das telas 32 de 32; referências `plano-desativado` 1440 claro e `plano-desativar` 1440 escuro conferidas na imagem (coluna "Unidade") |
+
+Achado 1 da rodada 1: resolvido.
+
+Comandos:
+
+- `npm run lint && npm run typecheck && npm run build` → passam.
+- `npm run test:estrutura` → 45 arquivos, 957 testes passam.
+- `npx vitest related` de `PlanFormDialog.tsx`, `PlansPage.tsx` e `usePlans.ts` → puxa quase a suíte inteira (via `App`/`routes`); encerrado sem resultado, pela regra de arquivo que puxa a suíte. No lugar: `npx vitest run src/features/plans src/mocks/plans.msw.test.ts src/features/students/modalityDialogSummary.test.ts` → 6 arquivos, 63 testes passam; `npx vitest run src/features/benefits` (importa de Planos) → 41 passam. Suíte inteira: CI.
+- `./backend/mvnw -f backend/pom.xml clean test` → 225 testes, 0 falhas.
+- `mvnw verify -Dit.test='PlanWriteIT,PlanRateNoticeIT,RepricingIT,PlanListIT,PlanDetailIT' -Djacoco.skip=true` → 29 testes, 0 falhas.
+- `bash infra/scripts/numeracao.sh` → passa.
+- `npm run e2e:full -- planos-aviso-estavel listas-modelo moldura-fixa` → 11 passam.
+- `npm run test:visual:docker -- -g "plano" --workers=2` (sem `--update-snapshots`) → 32 passam, 0 falham (`planos`, `plano-novo`, `plano-editar`, `plano-desativar`, `plano-desativado`, `portal-pedido-plano`, `pedido-aprovar-plano`, `aluno-trocar-plano`; 1440 e 390, claro e escuro).
+
+Achados obrigatórios: nenhum. As duas sugestões da rodada 1 seguem abertas e não impedem.
+
+Resultado: `OK`.
+
+## Entrega
+
+- Muda: frequência do plano de 1x a 6x por semana ou Livre, limitada no formulário e no servidor aos dias (segunda a sábado) com turma ativa da modalidade na unidade (`classDays` em `GET /plans/options`; migração V114); coluna "Unidade" na lista de Planos e alunos centralizados; aviso de reajuste fixo na janela de edição.
+- Verificação (rodada 2, OK): `lint`, `typecheck`, `build`, `test:estrutura`, testes de Planos e Benefícios, `mvnw clean test`, 29 testes de IT do item, e2e das telas e 32 de 32 casos visuais. A suíte inteira do front não rodou local (arquivos puxam a suíte): fica para o CI.
+- Decisões: o servidor só recusa frequência acima do limite quando a frequência muda (plano antigo continua editável no valor); sem turma, só Livre; a criação passa a começar em Livre; o impacto do reajuste usa o valor atual enquanto não há valor novo válido; a coluna "Unidade" só aparece quando a visão cobre mais de uma unidade.
+- Referências visuais regeradas (`frontend/visual/referencias/`): planos-1440, plano-novo-1440 e 390, plano-editar-1440, plano-desativar-1440 e plano-desativado-1440, todas em claro e escuro.
+- Limitações: a frequência continua informativa (sem controle de presença). Sugestões opcionais da verificação não aplicadas.
+- Segue o padrão de rotas e telas (e2e `planos-aviso-estavel` abre a tela na moldura).
