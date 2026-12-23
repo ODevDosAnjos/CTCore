@@ -80,7 +80,7 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74, #
     expect((await send("POST", `${next}/${rowId}/next-charge/cancel`, { reason: "DUPLICATE" })).status).toBe(422);
   });
 
-  it("#915: sem unitId soma as unidades, com o nome de cada uma; encerramento pedido no mês sai do total e vem em skipped", async () => {
+  it("issue 915: sem unitId soma as unidades, com o nome de cada uma; encerramento pedido no mês sai do total e vem em skipped", async () => {
     const rowId = await enroll();
     const all = await (await send("GET", "/billing/generation-preview")).json();
     expect(all).toEqual(await preview());

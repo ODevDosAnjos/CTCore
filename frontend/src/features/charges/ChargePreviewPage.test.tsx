@@ -47,11 +47,10 @@ const data = (over: Partial<GenerationPreview> = {}): GenerationPreview => ({
 let calls: URLSearchParams[];
 let writes: { method: string; url: string; body: unknown }[];
 
-function setup(opts: { role?: string; preview?: () => Response | Promise<Response>; level?: "FULL" | "READ"; units?: { id: string; name: string; shortName: string }[]; allUnits?: boolean } = {}) {
+function setup(opts: { role?: string; preview?: () => Response | Promise<Response>; level?: "FULL" | "READ"; units?: { id: string; name: string; shortName: string }[]; allUnits?: boolean; path?: string } = {}) {
   calls = [];
   writes = [];
   const role = opts.role ?? "COORDINATOR";
-  window.history.replaceState(null, "", "/cobrancas/previa");
   const perms = { ...mockPermissions(role), COLLECTIONS: opts.level ?? "FULL" };
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
@@ -70,7 +69,7 @@ function setup(opts: { role?: string; preview?: () => Response | Promise<Respons
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/cobrancas/previa"]}>
+      <MemoryRouter initialEntries={[opts.path ?? "/cobrancas/proximas-mensalidades"]}>
         <SessionProvider>
           <App />
         </SessionProvider>
@@ -79,167 +78,130 @@ function setup(opts: { role?: string; preview?: () => Response | Promise<Respons
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: /^Prévia da Geração$/i, level: 1 });
-// "Ver Alunos" abre as linhas do dia (D9); as ações vivem nelas.
-const openAll = async (user: ReturnType<typeof userEvent.setup>) => {
-  for (const b of await screen.findAllByRole("button", { name: /^Ver alunos do dia/i })) await user.click(b);
+const ready = () => screen.findByRole("heading", { name: /^Próximas Mensalidades$/i, level: 1 });
+const loaded = () => screen.findByText("Total Previsto");
+const table = () => screen.getByRole("table");
+const headers = () => within(table()).getAllByRole("columnheader").map((h) => h.textContent);
+const openDay = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole("link", { name: /^Dia 10 · gera em/ }));
+  await screen.findByRole("link", { name: "Aluno 1" });
+};
+const act = async (user: ReturnType<typeof userEvent.setup>, student: string, item: RegExp) => {
+  await user.click(screen.getByRole("button", { name: `Ações de ${student}` }));
+  await user.click(await screen.findByRole("menuitem", { name: item }));
 };
 
-describe("ChargePreviewPage (RF-COB-03)", () => {
+describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () => {
   afterEach(() => setDeviceNarrow(false));
 
-  it("#651 CA8, CA10: sem período e sem Gerar próximas mensalidades; mostra o que nasce em 1º do mês seguinte e só pede a unidade; sem Voltar", async () => {
-    setup();
+  it("CA2: o endereço antigo leva ao novo, dentro da moldura, e a rota é pedida sem unidade com 'todas'", async () => {
+    setup({ path: "/cobrancas/previa", allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] });
     await ready();
-    await screen.findByText("Total Previsto");
-    expect(screen.getByText("Nascem em 1º de dezembro, com vencimento no dia da unidade.")).toBeInTheDocument();
-    expect(screen.queryByText(/a geração é automática/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Gerar próximas mensalidades$/i })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: /^Período$/i })).toBeNull();
-    expect(screen.queryByRole("link", { name: /^Voltar às cobranças$/i })).toBeNull();
-    expect([...calls.at(-1)!.keys()]).toEqual(["unitId"]);
-    expect(calls.at(-1)!.get("unitId")).toBe("u1");
+    await loaded();
+    expect(screen.getByRole("link", { name: "Próximas Mensalidades", current: "page" })).toHaveAttribute("href", "/cobrancas/proximas-mensalidades");
+    expect([...calls.at(-1)!.keys()]).toEqual([]);
+    expect(screen.queryByRole("combobox", { name: /^Unidade$/i })).toBeNull();
   });
 
-  it("CA9: dois cartões com total e diferença para o mês corrente e quantidade com pulados; sem já gerado", async () => {
-    setup();
-    await ready();
-    await screen.findByText("Total Previsto");
+  it("CA6: três cartões e a tabela por dia; diferença menor e igual", async () => {
+    const { unmount } = setup();
+    await loaded();
+    expect(calls.at(-1)!.get("unitId")).toBe("u1");
     expect(screen.getByText("Total Previsto").nextElementSibling).toHaveTextContent(/480,00/);
     expect(screen.getByText(/em relação a novembro/)).toHaveTextContent(/^\+\s.*150,00 em relação a novembro$/);
-    expect(screen.getByText("Mensalidades", { selector: "p" }).nextElementSibling).toHaveTextContent("5");
-    expect(screen.getByText("1 aluno não será cobrado")).toBeInTheDocument();
-    expect(screen.queryByText("Já gerado")).toBeNull();
-  });
-
-  it("CA9: total menor sai com o sinal de menos, igual sai igual e sem pulados todos serão cobrados", async () => {
-    const { unmount } = setup({ preview: () => HttpResponse.json(data({ previousMonthTotalCents: 56000, skipped: [] })) });
-    await ready();
-    expect(await screen.findByText(/em relação a novembro/)).toHaveTextContent(/^−\s.*80,00 em relação a novembro$/);
-    expect(screen.getByText("todos serão cobrados")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Não Serão Cobrados/ })).toHaveTextContent("1");
+    expect(headers()).toEqual(["Vencimento", "Mensalidades", "Total", "Diferença"]);
+    expect(within(table()).getAllByRole("row")[1]).toHaveTextContent(/Dia 10 · gera em 01\/12.*5.*480,00.*\+ .*150,00/);
+    expect(screen.queryByRole("searchbox")).toBeNull();
     unmount();
     setup({ preview: () => HttpResponse.json(data({ previousMonthTotalCents: 48000 })) });
     expect(await screen.findByText("igual a novembro")).toBeInTheDocument();
   });
 
-  it("#651 CA10: um dia de vencimento só, que gera no dia 1º, com total, diferença e Ver alunos", async () => {
-    setup();
-    await ready();
-    const table = (await screen.findByRole("heading", { name: /^Por Dia de Vencimento$/i })).closest("section")!;
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent(/Dia 10 · gera em 01\/12.*5.*480,00.*\+ .*150,00/);
-    expect(within(table).getAllByRole("button", { name: /^Ver alunos do dia/i })).toHaveLength(1);
-    expect(within(table).getByRole("columnheader", { name: /^Diferença para novembro$/i })).toBeInTheDocument();
-  });
-
-  it("CA11: Ver alunos abre as linhas do dia com o desconto e clicar de novo recolhe", async () => {
+  it("CA7: a linha do dia lista os alunos, o nome leva à ficha, a etiqueta volta e a busca filtra por nome", async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText("Total Previsto");
+    await loaded();
     expect(screen.queryByText("Aluno 1")).toBeNull();
-    const button = screen.getByRole("button", { name: /^Ver alunos do dia 10$/i });
-    await user.click(button);
-    expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Aluno 1")).toBeInTheDocument();
-    expect(screen.getByText(/− R\$.*20,00/)).toBeInTheDocument();
-    await user.click(button);
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Aluno 1")).toBeNull();
+    await openDay(user);
+    expect(headers()).toEqual(["Aluno", "Modalidade", "Plano", "Desconto", "Valor", "Ações"]);
+    expect(screen.getByRole("link", { name: "Aluno 1" })).toHaveAttribute("href", "/alunos/s1");
+    expect(within(table()).getByText(/− R\$.*20,00/)).toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox"), "aluno 2");
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Aluno 1" })).toBeNull());
+    await user.click(screen.getByRole("button", { name: /Dia 10/ }));
+    expect(await screen.findByRole("link", { name: /^Dia 10 · gera em/ })).toBeInTheDocument();
   });
 
-  it("#652 CA13: a 1440 px, Ver alunos mostra colunas com o valor à direita, em reais e alinhado; a 360 px, cada aluno é um cartão", async () => {
+  it("CA5, CA8: o cartão filtra os não cobrados com o motivo e clicar de novo volta", async () => {
     const user = userEvent.setup();
-    setup();
-    await screen.findByText("Total Previsto");
-    await user.click(screen.getByRole("button", { name: /^Ver alunos do dia 10$/i }));
-    const lines = document.getElementById("lines-2099-12-10")!;
-    expect(lines.tagName).toBe("TABLE");
-    expect(within(lines).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aluno", "Modalidade · Plano", "Desconto", "Valor", "Ações"]);
-    const amounts = within(lines)
-      .getAllByRole("row")
-      .slice(1)
-      .map((r) => within(r).getAllByRole("cell")[3]);
-    expect(amounts.map((c) => c.textContent!.replace(/\s/g, " "))).toEqual(["R$ 100,00", "R$ 80,00", "R$ 100,00", "R$ 100,00", "R$ 100,00"]);
-    for (const c of amounts) expect(c).toHaveClass("text-right", "tabular-nums");
-    expect(within(lines).getByText("Aluno 2").closest("tr")).toHaveTextContent(/− R\$.*20,00/);
-  });
-
-  it("CA12: os motivos do canvas, motivo sem texto vira Não será cobrado sem quebrar a tela (B14) e a nota de rodapé", async () => {
-    const reasons = ["INVENTADO", "FULL_BENEFIT", "OVERDUE_BLOCK", "END_REQUESTED", "MODALITY_ENDED"];
-    const texts = ["Não Será Cobrado", "Bolsa de 100%", "Modalidade Bloqueada por Atraso", "Encerramento Solicitado", "Modalidade Encerrada"];
+    const reasons = ["INVENTADO", "FULL_BENEFIT", "END_REQUESTED", "MODALITY_ENDED"];
+    const texts = ["Não Será Cobrado", "Benefício Integral", "Encerramento Solicitado", "Modalidade Encerrada"];
     setup({
-      preview: () =>
-        HttpResponse.json(
-          data({ skipped: reasons.map((reason, i) => ({ studentId: `k${i}`, student: `Fulano ${i}`, modality: "Judô", unit: "Centro", referenceMonth: "2099-12-01", reason })) }),
-        ),
+      preview: () => HttpResponse.json(data({ skipped: reasons.map((reason, i) => ({ studentId: `k${i}`, student: `Fulano ${i}`, modality: "Judô", unit: "Centro", referenceMonth: "2099-12-01", reason })) })),
     });
-    await ready();
-    const table = (await screen.findByRole("heading", { name: /^Quem Não Será Cobrado e por Quê$/i })).closest("section")!;
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Aluno", "Modalidade", "Motivo"]);
-    for (const [i, text] of texts.entries()) {
-      const row = within(table).getByText(`Fulano ${i}`).closest("tr")!;
-      expect(row).toHaveTextContent(text);
-      expect(row).toHaveTextContent("Judô");
-    }
-    expect(screen.getByText(/abra “Ver alunos”/i)).toBeInTheDocument();
+    await loaded();
+    const card = () => screen.getByRole("button", { name: /Não Serão Cobrados/ });
+    expect(card()).toHaveAttribute("aria-pressed", "false");
+    await user.click(card());
+    await screen.findByRole("link", { name: "Fulano 0" });
+    expect(card()).toHaveAttribute("aria-pressed", "true");
+    expect(headers()).toEqual(["Aluno", "Modalidade", "Motivo"]);
+    for (const [i, text] of texts.entries()) expect(screen.getByRole("link", { name: `Fulano ${i}` }).closest("tr")).toHaveTextContent(text);
+    expect(screen.getByRole("link", { name: "Fulano 1" })).toHaveAttribute("href", "/alunos/k1");
+    await user.click(card());
+    expect(await screen.findByRole("link", { name: /^Dia 10 · gera em/ })).toBeInTheDocument();
   });
 
-  it("CA13: com todas as unidades pede a escolha e só chama a rota depois dela", async () => {
-    const user = userEvent.setup();
-    setup({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] });
-    await ready();
-    expect(await screen.findByText("Escolha uma Unidade", { selector: "p, h2, h3" })).toBeInTheDocument();
-    expect(calls).toHaveLength(0);
-    await user.selectOptions(screen.getByRole("combobox", { name: /^Unidade$/i }), "u2");
-    await screen.findByText("Total Previsto");
-    expect(calls.at(-1)!.get("unitId")).toBe("u2");
+  it("CA8: com 'todas as unidades' a lista mostra a coluna Unidade", async () => {
+    setup({ path: "/cobrancas/proximas-mensalidades?lista=nao-cobrados", allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] });
+    await screen.findByRole("link", { name: "Bia Bolsista" });
+    expect(headers()).toEqual(["Aluno", "Unidade", "Modalidade", "Motivo"]);
   });
 
-  it("CA16: vazio com o mês do próximo dia 1º, erro com tentar de novo e carregando", async () => {
+  it("CA10: carregando, erro com tentar de novo, vazio e zero mensalidades com alguém não cobrado", async () => {
     const user = userEvent.setup();
     let mode: "empty" | "error" = "error";
-    setup({ preview: () => (mode === "error" ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json(data({ days: [], count: 0, totalCents: 0, skipped: [] }))) });
+    const { unmount } = setup({ preview: () => (mode === "error" ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json(data({ days: [], count: 0, totalCents: 0, skipped: [] }))) });
     await ready();
     expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     mode = "empty";
     await user.click(retry);
-    expect(await screen.findByText("Nada a gerar em 1º de dezembro")).toBeInTheDocument();
+    expect(await screen.findByText("Nada a gerar no próximo dia 1º")).toBeInTheDocument();
+    unmount();
+    setup({ preview: () => HttpResponse.json(data({ days: [], count: 0, totalCents: 0 })) });
+    expect(await screen.findByRole("link", { name: "Bia Bolsista" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Não Serão Cobrados/ })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("CA15: 403 da rota vira sem permissão; quem só lê vê os dados sem os botões de ajuste", async () => {
-    const { unmount } = setup({ preview: () => HttpResponse.json({}, { status: 403 }) });
+  it("CA9, CA10: 403 vira sem permissão; quem só lê e linha não ajustável não têm o ⋯", async () => {
+    const user = userEvent.setup();
+    const forbidden = setup({ preview: () => HttpResponse.json({}, { status: 403 }) });
     await ready();
     expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
-    unmount();
-    setup({ level: "READ" });
-    await screen.findByText("Total Previsto");
-    await openAll(userEvent.setup());
-    expect(screen.getByText("Aluno 1")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Trocar vencimento/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Cancelar mensalidade/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Aplicar benefício/ })).toBeNull();
+    forbidden.unmount();
+    const read = setup({ level: "READ" });
+    await loaded();
+    await openDay(user);
+    expect(screen.queryByRole("button", { name: /^Ações de Aluno/ })).toBeNull();
+    read.unmount();
+    setup();
+    await loaded();
+    await openDay(user);
+    expect(screen.getAllByRole("button", { name: /^Ações de Aluno/ })).toHaveLength(4);
+    expect(screen.queryByRole("button", { name: "Ações de Aluno 5" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ações de Aluno 1" }));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Aplicar Benefício", "Cancelar Mensalidade"]);
   });
 
-  it("#651 CA9, CA11: só a linha ajustável tem as ações, e são duas: cancelar e aplicar benefício; não há Trocar vencimento", async () => {
+  it("CA9: cancelar sem motivo não envia; com motivo envia o mês da linha e recarrega", async () => {
     const user = userEvent.setup();
     setup();
-    await screen.findByText("Total Previsto");
-    await openAll(user);
-    expect(screen.getAllByRole("button", { name: /^Cancelar mensalidade de /i })).toHaveLength(4);
-    expect(screen.getAllByRole("button", { name: /^Aplicar benefício a /i })).toHaveLength(4);
-    expect(screen.queryByRole("button", { name: /Trocar vencimento/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Cancelar Mensalidade de Aluno 5$/i })).toBeNull();
-  });
-
-  it("CA14: cancelar sem motivo não envia e mostra o erro; com motivo envia o mês da linha e recarrega", async () => {
-    const user = userEvent.setup();
-    setup();
-    await screen.findByText("Total Previsto");
-    await openAll(user);
+    await loaded();
+    await openDay(user);
     const before = calls.length;
-    await user.click(screen.getByRole("button", { name: /^Cancelar mensalidade de Aluno 3$/i }));
+    await act(user, "Aluno 3", /^Cancelar Mensalidade$/);
     const dialog = await screen.findByRole("dialog", { name: /^Cancelar Mensalidade$/i });
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar mensalidade$/i }));
     expect(await within(dialog).findByText("Escolha o motivo.")).toBeInTheDocument();
@@ -252,60 +214,17 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Mensalidade cancelada.");
   });
 
-  it("falha do servidor na janela mostra a mensagem e mantém a janela aberta", async () => {
+  it("falha do servidor mantém a janela; o segundo envio é ignorado enquanto grava", async () => {
     const user = userEvent.setup();
     setup();
     server.use(http.post("/api/v1/students/:id/modalities/:row/next-charge/cancel", () => HttpResponse.json({ code: "CONFLICT", message: "x", fields: [] }, { status: 409 })));
-    await screen.findByText("Total Previsto");
-    await openAll(user);
-    await user.click(screen.getByRole("button", { name: /^Cancelar mensalidade de Aluno 1$/i }));
+    await loaded();
+    await openDay(user);
+    await act(user, "Aluno 1", /^Cancelar Mensalidade$/);
     const dialog = await screen.findByRole("dialog", { name: /^Cancelar Mensalidade$/i });
     await pickReason(user, within(dialog), "OTHER", "xyz");
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar mensalidade$/i }));
     expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: /^Voltar$/i }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
-  it("CA14: Aplicar benefício abre a janela da concessão com aluno e modalidade", async () => {
-    const user = userEvent.setup();
-    server.use(
-      http.post("/api/v1/benefits/preview", () =>
-        HttpResponse.json({ plan: { id: "p1", name: "Mensal", valueCents: 10000 }, current: null, newMonthlyValueCents: 7000, effectiveFrom: "2099-12" }),
-      ),
-      http.get("/api/v1/teachers", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })),
-    );
-    setup();
-    await screen.findByText("Total Previsto");
-    await openAll(user);
-    await user.click(screen.getByRole("button", { name: /^Aplicar benefício a Aluno 2$/i }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getAllByText(/Jiu-Jitsu/).length).toBeGreaterThan(0);
-    expect(within(dialog).getAllByText(/Aluno 2/).length).toBeGreaterThan(0);
-  });
-
-  it("CA17: a 360 px com dados o axe não acusa violação nos dois temas", async () => {
-    for (const dark of [false, true]) {
-      setDeviceNarrow(true, dark);
-      window.innerWidth = 360;
-      const { container, unmount } = setup();
-      await ready();
-      await screen.findByText("Total Previsto");
-      expect(screen.queryAllByRole("table")).toHaveLength(0);
-      await openAll(userEvent.setup());
-      expect(screen.getByText("Aluno 1")).toBeInTheDocument();
-      // CA13 da issue 652: aberto, cada aluno segue como cartão a 360 px.
-      expect(screen.queryAllByRole("table")).toHaveLength(0);
-      expect(await axeViolations(container)).toEqual([]);
-      unmount();
-    }
-  });
-
-  it("cancelar ignora o segundo envio enquanto grava e Esc fecha a janela", async () => {
-    const user = userEvent.setup();
-    setup();
-    await screen.findByText("Total Previsto");
-    await openAll(user);
     const hold = gate();
     server.use(
       http.post("/api/v1/students/:id/modalities/:row/next-charge/cancel", async ({ request }) => {
@@ -314,18 +233,40 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
         return HttpResponse.json({ chargeId: "c1", referenceMonth: "2099-12-01" });
       }),
     );
-    await user.click(screen.getByRole("button", { name: /^Cancelar mensalidade de Aluno 3$/i }));
-    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Mensalidade$/i });
-    await pickReason(user, within(dialog), "OTHER", "Viagem");
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar mensalidade$/i }));
     await waitFor(() => expect(writes).toHaveLength(1));
     fireEvent.submit(dialog.querySelector("form")!);
     hold.release();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(writes).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: /^Cancelar mensalidade de Aluno 2$/i }));
-    await screen.findByRole("dialog", { name: /^Cancelar Mensalidade$/i });
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("CA9: Aplicar benefício abre a janela da concessão com aluno e modalidade", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("/api/v1/benefits/preview", () => HttpResponse.json({ plan: { id: "p1", name: "Mensal", valueCents: 10000 }, current: null, newMonthlyValueCents: 7000, effectiveFrom: "2099-12" })),
+      http.get("/api/v1/teachers", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })),
+    );
+    setup();
+    await loaded();
+    await openDay(user);
+    await act(user, "Aluno 2", /^Aplicar Benefício$/);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getAllByText(/Jiu-Jitsu/).length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText(/Aluno 2/).length).toBeGreaterThan(0);
+  });
+
+  it("CA10: a 360 px a lista vira cartões e o axe não acusa violação nos dois temas", async () => {
+    for (const dark of [false, true]) {
+      setDeviceNarrow(true, dark);
+      window.innerWidth = 360;
+      const { container, unmount } = setup();
+      await loaded();
+      expect(screen.queryAllByRole("table")).toHaveLength(0);
+      await openDay(userEvent.setup());
+      expect(screen.queryAllByRole("table")).toHaveLength(0);
+      expect(await axeViolations(container)).toEqual([]);
+      unmount();
+    }
   });
 });

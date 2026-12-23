@@ -6251,7 +6251,7 @@ export const routes: Route[] = [
       const days = [...new Set(lines.map((l) => l.dueOn))].sort().map((dueOn) => {
         const ofDay = lines.filter((l) => l.dueOn === dueOn);
         const previousTotalCents = sum([...new Set(ofDay.map((l) => l.unitId))].map(previousOf));
-        return { dueOn, generatesOn: ref, count: ofDay.length, totalCents: sum(ofDay.map((l) => l.amountCents)), previousTotalCents, lines: ofDay.map(({ dueOn: _due, unitId: _unit, ...l }) => l) };
+        return { dueOn, generatesOn: ref, count: ofDay.length, totalCents: sum(ofDay.map((l) => l.amountCents)), previousTotalCents, lines: ofDay.map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => k !== "dueOn" && k !== "unitId"))) };
       });
       return HttpResponse.json({ referenceMonth: ref, days, count: lines.length, totalCents: sum(lines.map((l) => l.amountCents)), previousMonthTotalCents: sum(scope.map((u) => previousOf(u.id))), skipped });
     },
