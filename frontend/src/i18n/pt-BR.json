@@ -2508,7 +2508,7 @@
       "newTitle": "Nova Turma",
       "sections": {
         "data": "Dados da turma",
-        "schedule": "Dias e horário",
+        "schedule": "Dias e Horário",
         "team": "Professores e vagas"
       },
       "editTitle": "Editar Turma",

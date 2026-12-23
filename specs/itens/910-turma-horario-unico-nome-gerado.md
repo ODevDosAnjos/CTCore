@@ -1,7 +1,7 @@
 # 910 — Turma com um horário só para os dias escolhidos e nome gerado
 
 Origem: issue #910 (Sprint 11.6 · Telas, item P23), RN-TUR-01, RF-TUR-01 a RF-TUR-03, RN-AGE-02 em `docs/especificacao/06-turmas-e-agenda.md` (já com o texto novo) e decisão 63 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/910-turma-horario-unico-nome-gerado`.
-Tempos: especificar 8 min · construir 11 min · verificar 16 min (regressão 14 min) · entregar 6 min
+Tempos: especificar 8 min · construir 22 min (2 rodadas) · verificar 39 min (regressão 35 min) (2 rodadas) · entregar 27 min (2 rodadas)
 
 ## 1. Objetivo
 
@@ -130,14 +130,54 @@ Sugestões: nenhuma.
 
 Resultado: OK.
 
+### Rodada 2 — OK — d4ed31557cf74603703da383a0cc96379520c89b
+
+Depois da correção da entrega (título "Dias e Horário") e da mesclagem da `dev` (#906, #1033). Do item, desde a rodada 1, mudaram só a chave `classes.form.sections.schedule` e as 8 referências de `turma-nova` e `turma-editar`; o resto do diff entre as árvores veio da `dev`.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1, CA2, CA3 | PASSOU | `TrainingClassWriteIT` 15/15; `ClassFormPage.test.tsx` e `classes.msw.test.ts` |
+| CA4 | PASSOU | `ClassFormPage.test.tsx`; visual 8/8; `textos.test.ts` aprova o título (R9) |
+| CA5, CA6, CA7 | PASSOU | `MigrationIT` 12/12 |
+| CA8 | PASSOU | e2e `turmas.spec.ts` 8/8, `SeedDataIT` 29/29 |
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`: saída 0; `npm run test:estrutura`: saída 0.
+- `npx vitest related ClassFormPage.tsx ClassFormPage.test.tsx classes.msw.test.ts --run`: 1731/1731.
+- `npx vitest run src/i18n src/features/classes src/mocks/classes.msw.test.ts`: 95/95.
+- `mvnw verify -Dit.test=TrainingClassWriteIT,MigrationIT,SeedDataIT -Djacoco.skip=true`: unitários 226/226, IT 56/56.
+- `bash infra/scripts/numeracao.sh`: sem repetição (V110 livre).
+- `npm run e2e:full -- turmas.spec.ts`: 8/8.
+- `npm run test:visual:docker -- -g "turma-nova|turma-editar" --workers=2` (sem atualizar): 8/8. `turma-nova` 1440 claro, 1440 escuro, 390 claro, 390 escuro: passou; `turma-editar` 1440 claro, 1440 escuro, 390 claro, 390 escuro: passou.
+
+Achados obrigatórios: nenhum.
+
+Sugestões: nenhuma.
+
+Resultado: OK.
+
 ## Entrega
 
 A turma passa a ter um horário só (início e término) para todos os dias escolhidos, com o nome gerado "Modalidade · Faixa · Variação · dias hora". Nova turma e Editar turma pedem os dias e um horário; o servidor e o MSW recusam horários diferentes (400 em `schedule`). A migração `V110` separa as turmas ativas com horários diferentes em uma por horário, sem perder aluno nem aula. O formato do contrato não muda.
 
-Verificação: rodada 1 `OK` (IT `TrainingClassWriteIT`, `MigrationIT`, `SeedDataIT`; `mvnw test`; vitest ligado aos arquivos; e2e `turmas.spec.ts`; visual de `turma-nova` e `turma-editar`).
+Verificação: rodada 1 `OK` (IT `TrainingClassWriteIT`, `MigrationIT`, `SeedDataIT`; `mvnw test`; vitest ligado aos arquivos; e2e `turmas.spec.ts`; visual de `turma-nova` e `turma-editar`). Rodada 2 `OK`, depois da correção do título "Dias e Horário" e da mesclagem da `dev`.
 
 Referências visuais regeradas: `turma-nova` e `turma-editar` (1440 e 390, claro e escuro), pela troca da tabela de horários por dias e um horário.
 
 Decisões: na separação, a turma original fica com o horário de mais dias e os alunos ganham as novas como outro horário (D1); nome repetido ganha " (2)" (D2); turma desativada não é separada (D3).
 
 Limitações: os nomes fictícios antigos do MSW continuam; lista, ficha e portal não mudam.
+
+CI do PR #1036 (1ª entrega): falhou. `backend`, `e2e`, `visual` (1/2 e 2/2), `security` e `image-frontend` passaram.
+
+- CI pegou o que o local não pegou: `frontend` / `src/i18n/textos.test.ts` (régua de textos, R9): `classes.form.sections.schedule: M1, inicial minúscula em horário`. É do item (causa `produto`); o teste próprio do `pt-BR.json` não rodou local.
+- `frontend` / `DeleteAccountCard.test.tsx` "sem permissão: 403": arquivo fora do diff do item; provável teste instável (rodar de novo).
+- `image-backend` falhou em `dependency:go-offline`: infraestrutura (rodar de novo).
+
+### Correção da entrega
+
+Causa: `produto` (régua de textos, R9). `classes.form.sections.schedule` passou de "Dias e horário" para "Dias e Horário" em `src/i18n/pt-BR.json`; muda só o título da seção em `turma-nova` e `turma-editar`.
+
+- `npx vitest run src/i18n src/features/classes src/features/account/DeleteAccountCard.test.tsx` -> 95/95 (inclui `textos.test.ts`); `npm run lint` e `npm run typecheck` sem erros.
+- `npm run test:visual:docker -- --update-snapshots -g "turma-nova|turma-editar" --workers=2` -> 8/8 (1440 e 390, claro e escuro).
+- `DeleteAccountCard.test.tsx` passou local sem mudança: instável no CI. `image-backend` (`dependency:go-offline`): infraestrutura. Os dois só pedem rodar o CI de novo.
