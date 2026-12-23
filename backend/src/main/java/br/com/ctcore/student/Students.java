@@ -65,8 +65,11 @@ public class Students {
         }
     }
 
-    /** R18: modalidade ativa na linha da lista; {@code level} é nulo até a graduação (#105 e #106, D13). */
-    public record RowModality(UUID id, UnitRef unit, Enrollments.Named modality, Enrollments.Named primaryClass, Enrollments.Named level) {}
+    /** Faixa atual do aluno na modalidade (#899): nível, cores e grau. */
+    public record Belt(UUID id, String name, String color, String secondaryColor, int degree) {}
+
+    /** R18: modalidade ativa na linha da lista; {@code level} é a faixa atual, nula sem graduação ou com a graduação desligada na modalidade (#899). */
+    public record RowModality(UUID id, UnitRef unit, Enrollments.Named modality, Enrollments.Named primaryClass, Belt level) {}
 
     /** R20: contagens dos filtros rápidos, sobre o alcance e a unidade, sem o filtro rápido. */
     public record Counts(long active, long former, long overdue) {}
@@ -274,15 +277,20 @@ public class Students {
                 }).list();
         if (found.isEmpty()) return found;
         Map<UUID, List<RowModality>> byStudent = new HashMap<>();
-        jdbc.sql("select m.student_id, m.id, u.id, u.name, md.id, md.name, c.id, c.name from enrollment_modality m "
+        jdbc.sql("select m.student_id, m.id, u.id, u.name, md.id, md.name, c.id, c.name, g.level_id, g.name, g.color, g.secondary_color, g.degree from enrollment_modality m "
                 + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id join modality md on md.id = m.modality_id "
                 + "join training_class c on c.organization_id = m.organization_id and c.id = m.primary_class_id "
+                + "left join lateral (select sg.level_id, gl.name, gl.color, gl.secondary_color, sg.degree from student_graduation sg join graduation_level gl on gl.id = sg.level_id "
+                + "join organization_modality om on om.organization_id = sg.organization_id and om.modality_id = sg.modality_id and om.graduation_enabled "
+                + "where sg.organization_id = m.organization_id and sg.student_id = m.student_id and sg.modality_id = m.modality_id and not sg.corrected "
+                + "order by sg.achieved_on desc nulls last, sg.created_at desc limit 1) g on true "
                 + "where m.organization_id = :org and m.status = 'ACTIVE' and m.student_id in (:ids) order by md.name, m.started_at, m.id")
                 .param("org", params.get("org")).param("ids", found.stream().map(Row::id).toList())
                 .query((rs, n) -> {
                     byStudent.computeIfAbsent(rs.getObject(1, UUID.class), k -> new java.util.ArrayList<>()).add(new RowModality(rs.getObject(2, UUID.class),
                             new UnitRef(rs.getObject(3, UUID.class), rs.getString(4)), new Enrollments.Named(rs.getObject(5, UUID.class), rs.getString(6)),
-                            new Enrollments.Named(rs.getObject(7, UUID.class), rs.getString(8)), null));
+                            new Enrollments.Named(rs.getObject(7, UUID.class), rs.getString(8)),
+                            rs.getObject(9, UUID.class) == null ? null : new Belt(rs.getObject(9, UUID.class), rs.getString(10), rs.getString(11), rs.getString(12), rs.getInt(13))));
                     return 0;
                 }).list();
         return found.stream().map(r -> r.withModalities(byStudent.getOrDefault(r.id(), List.of()))).toList();

@@ -23,6 +23,7 @@ import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ModalityDot } from "@/components/ui/modality-dot";
+import { ModalitiesBelt } from "./ModalitiesBelt";
 import { Popover } from "@/components/ui/popover";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -44,7 +45,6 @@ const allColumns = (t: TFunction, search: string): Record<"name" | OptionalColum
         badges={r.seals.map((seal) => (
           <StatusBadge key={seal} status={seal} label={t(`students.seals.${seal}`)} />
         ))}
-        secondary={t("students.rowSecondary", { age: r.age, unit: r.registeredUnit.name })}
       />
     ),
   },
@@ -52,9 +52,10 @@ const allColumns = (t: TFunction, search: string): Record<"name" | OptionalColum
   age: { key: "age", label: t("students.columns.age"), align: "center", render: (r) => t("students.age", { count: r.age }) },
   ageRange: { key: "ageRange", label: t("students.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("format.empty") },
   createdAt: { key: "createdAt", label: t("students.columns.createdAt"), sortable: true, render: (r) => formatDate(r.createdAt) },
-  modalities: {
-    key: "modalities",
-    label: t("students.columns.modalities"),
+  modalities: { key: "modalities", label: t("students.columns.modalities"), render: (r) => <ModalitiesBelt modalities={r.modalities} /> },
+  class: {
+    key: "class",
+    label: t("students.columns.class"),
     render: (r) =>
       r.modalities.length === 0 ? (
         t("format.empty")
@@ -62,26 +63,24 @@ const allColumns = (t: TFunction, search: string): Record<"name" | OptionalColum
         <ul className="flex flex-col gap-1">
           {r.modalities.map((m) => (
             <li key={m.id} className="break-words">
-              <ModalityDot name={m.modality.name} className="font-medium" />
-              <span className="block text-xs text-muted-foreground">{m.level ? t("students.classLevel", { class: m.primaryClass.name, level: m.level.name }) : m.primaryClass.name}</span>
+              {m.primaryClass.name}
             </li>
           ))}
         </ul>
       ),
   },
-  graduation: { key: "graduation", label: t("students.columns.graduation"), render: () => t("format.empty") },
   status: { key: "status", label: t("students.columns.status"), render: (r) => <StatusBadge status={r.status} label={t(`students.statuses.${r.status}`)} /> },
   financial: { key: "financial", label: t("students.columns.financial"), render: (r) => <StatusBadge status={r.financialStatus} label={t(`students.financial.${r.financialStatus}`)} /> },
 });
 
 // Cartão do celular (abaixo de 640 px): a seta abre a ficha.
-const studentCard = (t: TFunction, search: string) => (r: StudentRow) => (
+const studentCard = (t: TFunction, search: string, allUnits: boolean) => (r: StudentRow) => (
   <RowCard
     lead={<PersonAvatar name={r.name} photoUrl={r.photoUrl} />}
     title={r.name}
     meta={
       <>
-        <span>{t("students.rowSecondary", { age: r.age, unit: r.registeredUnit.name })}</span>
+        <span>{allUnits ? `${t("students.age", { count: r.age })} · ${r.registeredUnit.name}` : t("students.age", { count: r.age })}</span>
         {r.modalities.map((m) => (
           <ModalityDot key={m.id} name={m.modality.name} />
         ))}
@@ -130,7 +129,7 @@ function Content({ accountId }: { accountId: string }) {
     >
       {() => (
         <div className="flex flex-col">
-          {OPTIONAL_COLUMNS.map((c) => (
+          {OPTIONAL_COLUMNS.filter((c) => c !== "unit" || allUnits).map((c) => (
             <label key={c} className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" className="size-5" checked={visible.includes(c)} onChange={() => toggle(c)} />
               {t(`students.columns.${c}`)}
@@ -146,7 +145,7 @@ function Content({ accountId }: { accountId: string }) {
         cacheKey="students"
         header={header}
         searchPlaceholder={t("students.search")}
-        cards={studentCard(t, search)}
+        cards={studentCard(t, search, allUnits)}
 
         onRowClick={(r) => navigate(`/alunos/${r.id}${search}`)}
         columns={columns}

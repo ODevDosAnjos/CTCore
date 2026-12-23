@@ -164,6 +164,7 @@ const seedScenarios = () => {
   mockStudents = [...mockStudents, ...a.students];
   Object.assign(guardianCpfs, a.guardianCpfs);
   Object.assign(mockEnrollments, a.enrollments);
+  for (const [student, modality, level, degree] of a.belts) scenarioBelts.set(`${student}:${modality}`, { level, degree });
   for (const id of a.aceitos) portalAccepted.set(id, `${dayShift(-30)}T12:00:00.000Z`);
   units = [...units, a.sul];
   mockPlans = [...mockPlans, a.planSul];
@@ -306,6 +307,7 @@ export const resetMockSession = () => {
   activeModalities.clear();
   unitModalities.clear();
   graduations.clear();
+  scenarioBelts.clear();
   mockGraduationRecords = [];
   correctedSeeds.clear();
   modalityRequests = [];
@@ -2605,6 +2607,16 @@ const ageOf = (birth: string) => {
   return now.getFullYear() - b.getFullYear() - (now < new Date(now.getFullYear(), b.getMonth(), b.getDate()) ? 1 : 0);
 };
 const covers = (r: MockAgeRange, age: number) => age >= r.minAge && (r.maxAge === null || age <= r.maxAge);
+// Faixa atual na linha da lista (RF-ALU-01, issue 899): nula sem graduação ou com a graduação desligada na modalidade, como o servidor.
+const scenarioBelts = new Map<string, { level: string; degree: number }>();
+const rowBelt = (studentId: string, modalityId: string) => {
+  if (graduations.get(modalityId)?.enabled === false) return null;
+  const levels = registrationLevels(modalityId);
+  const extra = scenarioBelts.get(`${studentId}:${modalityId}`);
+  const now = currentGraduation(studentId, modalityId) ?? (extra && { levelId: levels.find((l) => l.name === extra.level)?.id ?? "", degree: extra.degree });
+  const level = now && levels.find((l) => l.id === now.levelId);
+  return now && level ? { id: level.id, name: level.name, color: level.color, secondaryColor: level.secondaryColor, degree: now.degree } : null;
+};
 const studentRowOf = (s: StudentDetail): StudentRow => {
   const age = ageOf(s.birthDate);
   const own = [...ageRanges].filter((r) => covers(r, age)).sort((a, b) => b.minAge - a.minAge)[0];
@@ -2615,7 +2627,7 @@ const studentRowOf = (s: StudentDetail): StudentRow => {
     createdAt: "2026-01-10T12:00:00Z", seals: sealsOf(s), status: enrollmentStatus(s.id), financialStatus: studentOverdue(s.id) ? "OVERDUE" : "CURRENT",
     modalities: (mockEnrollments[s.id]?.modalities ?? []).filter((m) => m.status === "ACTIVE").map((m) => ({
       id: m.id, unit: { id: m.unitId, name: units.find((u) => u.id === m.unitId)?.name ?? "" }, modality: { id: m.modalityId, name: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "" },
-      primaryClass: { id: m.primaryClassId, name: mockClasses.find((c) => c.id === m.primaryClassId)?.name ?? "" }, level: null,
+      primaryClass: { id: m.primaryClassId, name: mockClasses.find((c) => c.id === m.primaryClassId)?.name ?? "" }, level: rowBelt(s.id, m.modalityId),
     })),
   };
 };

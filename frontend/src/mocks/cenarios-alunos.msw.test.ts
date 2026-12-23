@@ -27,6 +27,15 @@ describe("cenário de alunos (#449, CA4)", () => {
     expect(body.counts.overdue).toBe(body.items.filter((s: { financialStatus: string }) => s.financialStatus === "OVERDUE").length);
   });
 
+  it("a lista traz a faixa atual (nível, cores e grau) em parte das modalidades e nulo nas demais (issue 899)", async () => {
+    const body = await get("/students?size=100");
+    const mods = body.items.flatMap((s: { modalities: { level: unknown }[] }) => s.modalities);
+    const belts = mods.filter((m: { level: unknown }) => m.level);
+    expect(belts.length).toBeGreaterThan(0);
+    expect(belts.length).toBeLessThan(mods.length);
+    expect(belts[0].level).toEqual({ id: expect.any(String), name: expect.any(String), color: expect.stringMatching(/^#/), secondaryColor: null, degree: expect.any(Number) });
+  });
+
   it("todo CPF do cenário é válido", async () => {
     const body = await get("/students?size=100");
     for (const s of body.items) {
