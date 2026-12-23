@@ -58,6 +58,11 @@ public class AnnouncementRecipients {
                 params.put("unit", d.unitId());
                 yield " and em.unit_id = :unit";
             }
+            case "STUDENTS" -> {
+                params.put("unit", d.unitId());
+                params.put("students", d.studentIds());
+                yield " and em.unit_id = :unit and em.student_id in (:students)";
+            }
             default -> "";
         };
         String adult = "s.birth_date <= ((cast(:now as timestamptz) at time zone coalesce(u.timezone, 'America/Sao_Paulo'))::date - interval '18 years')";

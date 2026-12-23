@@ -95,6 +95,12 @@ class StudentController {
         return ResponseEntity.status(result instanceof StudentQuickRegistration.Check ? HttpStatus.OK : HttpStatus.CREATED).body(result);
     }
 
+    /** Issue 799: troca a turma principal de vários alunos de uma vez. */
+    @PostMapping("/class-change")
+    Enrollments.ClassBatchResult changeClassBatch(@AuthenticationPrincipal AccountPrincipal who, @RequestBody Enrollments.ClassBatchInput body, HttpServletRequest request) {
+        return enrollments.changeClassBatch(who, body, request.getRemoteAddr());
+    }
+
     @GetMapping("/birthdays")
     java.util.List<Students.Birthday> birthdays(@AuthenticationPrincipal AccountPrincipal who) {
         return records.birthdays(who);

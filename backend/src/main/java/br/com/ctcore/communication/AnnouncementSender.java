@@ -32,11 +32,13 @@ public class AnnouncementSender {
     /** Número de destinatários, ou -1 se outra execução já enviou. */
     public int dispatch(UUID org, UUID id, OffsetDateTime now) {
         Row row = jdbc.sql("select target_kind, class_id, modality_id, unit_id, title, body, 'EMAIL' = any(channels), "
-                + "array(select class_id from announcement_class c where c.organization_id = a.organization_id and c.announcement_id = a.id) "
+                + "array(select class_id from announcement_class c where c.organization_id = a.organization_id and c.announcement_id = a.id), "
+                + "array(select student_id from announcement_student s where s.organization_id = a.organization_id and s.announcement_id = a.id) "
                 + "from announcement a where a.organization_id = :org and a.id = :id and a.sent_at is null").param("org", org).param("id", id)
                 .query((rs, n) -> {
                     List<UUID> classes = List.of((UUID[]) rs.getArray(8).getArray());
-                    return new Row(new Destination(rs.getString(1), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), classes),
+                    return new Row(new Destination(rs.getString(1), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), classes,
+                            List.of((UUID[]) rs.getArray(9).getArray())),
                             rs.getString(5), rs.getString(6), rs.getBoolean(7));
                 }).optional().orElse(null);
         if (row == null) return -1;

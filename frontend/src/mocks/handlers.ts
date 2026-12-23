@@ -1892,6 +1892,7 @@ const guardianCpfs: Record<string, string> = { "00000000-0000-0000-0000-00000000
 const studentError = (status: number, code: string, existing?: StudentDetail) =>
   error(status, code, "Dados inválidos.", existing ? [{ field: "id", message: existing.id }, { field: "name", message: existing.name }, { field: "photoUrl", message: existing.photoUrl ?? "" }] : []);
 const studentBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
+const batchIds = (ids: string[]) => ids.length >= 1 && ids.length <= 100 && new Set(ids).size === ids.length;
 // 401 sem sessão, 403 sem STUDENT_MANAGE (só Coordenador e Administrador).
 const studentAccess = () => {
   if (!loggedIn) return unauthenticated();
@@ -2758,7 +2759,7 @@ const sortedGuardians = (list: StudentGuardianRow[]) => [...list].sort((a, b) =>
 export type MockAnnouncement = {
   id: string;
   date: string;
-  kind: "CLASS" | "MODALITY" | "UNIT" | "ORGANIZATION";
+  kind: "CLASS" | "MODALITY" | "UNIT" | "ORGANIZATION" | "STUDENTS";
   classId: string | null;
   modalityId?: string | null;
   unitId: string | null;
@@ -2772,7 +2773,7 @@ export type MockAnnouncement = {
   pinnedUntil?: string | null;
 };
 // Pessoas que um agendado receberia hoje (o simulado não tem alunos por turma): o mesmo número fixo da prévia de cada tipo de destino.
-const ANNOUNCEMENT_ESTIMATE = { CLASS: 8, MODALITY: 15, UNIT: 25, ORGANIZATION: 40 } as const;
+const ANNOUNCEMENT_ESTIMATE = { CLASS: 8, MODALITY: 15, UNIT: 25, ORGANIZATION: 40, STUDENTS: 2 } as const;
 const ANNOUNCEMENT_LIMIT = 20;
 const ANNOUNCEMENT_TYPES = ["CANCELED_CLASS", "EXTRA_CLASS", "TEACHER_CHANGE", "SCHEDULE_CHANGE", "NO_CLASS_DAY", "GENERAL", "OTHER"];
 const initialAnnouncements = (): MockAnnouncement[] => [
@@ -2800,7 +2801,7 @@ const announcementDay = (a: MockAnnouncement) => isoDay(new Date(Date.parse(a.da
 const ANNOUNCEMENT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ANNOUNCEMENT_DAY = /^\d{4}-\d{2}-\d{2}$/;
 // RF-COM-02 (#82): entrada de `preview` e `POST /announcements`, o destino conferido pelo perfil (RN-COM-01) e os canais.
-type AnnouncementBody = { targetKind?: string; classId?: string; modalityId?: string; unitId?: string; type?: string; title?: string; body?: string; channels?: unknown; imageName?: string; pinnedUntil?: string; sendAt?: string; noClassDayId?: string; aboutDate?: string; aboutTime?: string };
+type AnnouncementBody = { targetKind?: string; classId?: string; modalityId?: string; unitId?: string; studentIds?: string[]; type?: string; title?: string; body?: string; channels?: unknown; imageName?: string; pinnedUntil?: string; sendAt?: string; noClassDayId?: string; aboutDate?: string; aboutTime?: string };
 const announcementChannels = (b: AnnouncementBody) => ["PORTAL", ...((b.channels as string[] | undefined) ?? [])].filter((c, i, all) => all.indexOf(c) === i);
 const announcementChannelsBad = (b: AnnouncementBody) => {
   const list = b.channels === undefined ? [] : b.channels;
@@ -2834,6 +2835,18 @@ const announcementTarget = (b: AnnouncementBody) => {
       if (!manager || !unitOk(b.unitId)) return forbidden();
       if (!units.some((u) => u.id === b.unitId)) return missing();
       return { kind: "UNIT" as const, classId: null, modalityId: null, unitId: b.unitId, recipients: 25 };
+    }
+    case "STUDENTS": {
+      const ids = b.studentIds ?? [];
+      if (!b.unitId) return bad("unitId", "obrigatório");
+      if (!batchIds(ids)) return bad("studentIds", "de 1 a 100, sem repetir");
+      if (!units.some((u) => u.id === b.unitId)) return missing();
+      if (!manager || !unitOk(b.unitId)) return forbidden();
+      const found = ids.map((id) => mockStudents.find((s) => s.id === id));
+      if (found.some((s) => !s)) return missing();
+      const n = found.findIndex((s) => !(mockEnrollments[s!.id]?.modalities ?? []).some((m) => m.status === "ACTIVE" && m.unitId === b.unitId));
+      if (n >= 0) return bad(`studentIds[${n}]`, `${found[n]!.name}: sem modalidade ativa na unidade`);
+      return { kind: "STUDENTS" as const, classId: null, modalityId: null, unitId: b.unitId, recipients: ids.length };
     }
     case "ORGANIZATION":
       return role === "COORDINATOR" ? { kind: "ORGANIZATION" as const, classId: null, modalityId: null, unitId: null, recipients: 40 } : forbidden();
@@ -5532,6 +5545,32 @@ export const routes: Route[] = [
     },
   },
   {
+    // Issue 799 (RN-MAT-15, RN-MAT-23): troca de turma em lote, tudo ou nada.
+    method: "post",
+    path: "/students/class-change",
+    resolver: async ({ request }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const body = (await request.json().catch(() => ({}))) as { studentIds?: string[]; classId?: string };
+      const ids = body.studentIds ?? [];
+      if (!batchIds(ids)) return studentBad("studentIds", "de 1 a 100, sem repetir");
+      const klass = mockClasses.find((c) => c.id === body.classId);
+      if (!klass) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (activeRole() === "ADMINISTRATOR" && klass.unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
+      const found = ids.map((id) => mockStudents.find((s) => s.id === id));
+      if (found.some((s) => !s)) return error(404, "NOT_FOUND", "Não encontrado.");
+      const rows = found.map((s) => (mockEnrollments[s!.id]?.modalities ?? []).find((m) => m.status === "ACTIVE" && m.unitId === klass.unitId && m.modalityId === klass.modalityId));
+      const n = rows.findIndex((r) => !r);
+      if (n >= 0) return studentBad(`studentIds[${n}]`, `${found[n]!.name}: sem a modalidade ativa na unidade da turma`);
+      const moving = rows.filter((r) => r!.primaryClassId !== klass.id);
+      moving.forEach((r) => {
+        r!.primaryClassId = klass.id;
+        r!.otherClassIds = r!.otherClassIds.filter((c) => c !== klass.id);
+      });
+      return HttpResponse.json({ changed: moving.length, unchanged: ids.length - moving.length });
+    },
+  },
+  {
     // RF-ALU-01: lista. Coordenador e Administrador (só a unidade de cadastro dele); Professor e portal 403. Ordem por nome; filtros combinam; size 25/50/100.
     method: "get",
     path: "/students",
@@ -6074,6 +6113,27 @@ export const routes: Route[] = [
     resolver: ({ params }) => {
       const c = chargeFor(params.id as string);
       return c instanceof Response ? c : HttpResponse.json(chargeDetail(c));
+    },
+  },
+  {
+    // Issue 799: cancela em lote, tudo ou nada; a já cancelada é contada à parte.
+    method: "post",
+    path: "/charges/cancel",
+    resolver: async ({ request }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const body = (await request.json().catch(() => ({}))) as { chargeIds?: string[]; reason?: string; reasonText?: string };
+      const bad = reasonCheck("CANCEL_CHARGE", body.reason, body.reasonText);
+      if (bad) return studentBad(bad.field, bad.message);
+      const ids = body.chargeIds ?? [];
+      if (!batchIds(ids)) return studentBad("chargeIds", "de 1 a 100, sem repetir");
+      const found = ids.map((id) => mockCharges.find((c) => c.id === id && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT)));
+      if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
+      const n = found.findIndex((c) => c!.status !== "OPEN" && c!.status !== "CANCELED");
+      if (n >= 0) return error(409, "CONFLICT", "Conflito.", [{ field: `chargeIds[${n}]`, message: "a cobrança não está em aberto" }]);
+      const open = found.filter((c) => c!.status === "OPEN") as MockCharge[];
+      open.forEach((c) => cancelMock(c, body));
+      return HttpResponse.json({ canceled: open.length, alreadyCanceled: found.length - open.length });
     },
   },
   {
@@ -7286,6 +7346,28 @@ export const routes: Route[] = [
     },
   },
   {
+    // Issue 799: recusa em lote, tudo ou nada.
+    method: "post",
+    path: "/portal-requests/refuse",
+    resolver: async ({ request }) => {
+      const denied = requestAdminAccess();
+      if (denied) return denied;
+      const body = (await request.json().catch(() => ({}))) as { requestIds?: string[]; reason?: string; reasonText?: string };
+      const bad = reasonCheck("REFUSE_REQUEST", body.reason, body.reasonText);
+      if (bad) return studentBad(bad.field, bad.message);
+      const ids = body.requestIds ?? [];
+      if (!batchIds(ids)) return studentBad("requestIds", "de 1 a 100, sem repetir");
+      const found = ids.map((id) => requestFor(id));
+      const missing = found.find((r) => r instanceof Response);
+      if (missing) return missing as Response;
+      const all = found as Exclude<ReturnType<typeof requestFor>, Response>[];
+      const n = all.findIndex((r) => r.status !== "OPEN");
+      if (n >= 0) return error(409, "REQUEST_NOT_OPEN", "O pedido já foi decidido.", [{ field: `requestIds[${n}]`, message: "o pedido já foi decidido" }]);
+      all.forEach((r) => Object.assign(r, { status: "REFUSED", responseCode: body.reason, response: reasonStored(body.reason, body.reasonText).reasonText, decidedAt: new Date().toISOString() }));
+      return HttpResponse.json({ refused: all.length });
+    },
+  },
+  {
     // Recusar exige mensagem de 3 a 500 caracteres; no encerramento a modalidade volta a Ativa (o selo sai com o pedido aberto).
     method: "post",
     path: "/portal-requests/{id}/refuse",
@@ -7448,6 +7530,7 @@ export const routes: Route[] = [
           const m = modalityCatalog.find((x) => x.id === a.modalityId);
           return { kind: a.kind, id: m?.id ?? null, name: m?.name ?? null };
         }
+        if (a.kind === "STUDENTS") return { kind: a.kind, id: null, name: null };
         const u = units.find((x) => x.id === a.unitId);
         return { kind: a.kind, id: u?.id ?? null, name: u?.name ?? null };
       };

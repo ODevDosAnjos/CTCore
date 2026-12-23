@@ -6,7 +6,7 @@ export type AnnouncementType = (typeof ANNOUNCEMENT_TYPES)[number];
 export interface AnnouncementItem {
   id: string;
   date: string;
-  target: { kind: "CLASS" | "CLASSES" | "MODALITY" | "UNIT" | "ORGANIZATION"; id: string | null; name: string | null };
+  target: { kind: "CLASS" | "CLASSES" | "MODALITY" | "UNIT" | "ORGANIZATION" | "STUDENTS"; id: string | null; name: string | null };
   title: string;
   type: AnnouncementType;
   /** Nulo no aviso automático do sistema (RNF-46): a tela escreve "Sistema". */
@@ -44,7 +44,8 @@ export interface AnnouncementTargets {
 }
 
 export interface AnnouncementDraft {
-  targetKind: "CLASS" | "MODALITY" | "UNIT" | "ORGANIZATION";
+  targetKind: "CLASS" | "MODALITY" | "UNIT" | "ORGANIZATION" | "STUDENTS";
+  studentIds?: string[];
   classId?: string;
   modalityId?: string;
   unitId?: string;

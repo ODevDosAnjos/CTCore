@@ -156,6 +156,7 @@ export const casos: Caso[] = [
   { nome: "portal-pedido-bloqueado", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "bloqueado", passos: [{ clicar: "Pedir: Trocar de turma" }] },
   { nome: "portal-pedido-desligado", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "desligado", passos: [{ clicar: "Pedir: Trocar de turma" }] },
   { nome: "alunos", rota: "/alunos", perfil: ana },
+  { nome: "alunos-selecao", rota: "/alunos", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }] }, // issue 799: a barra de seleção
   { nome: "alunos-filtros", rota: "/alunos", perfil: ana, passos: [{ clicar: "Filtros", seExistir: true }] }, // #457: folha de filtros do celular (no 1440 os filtros ficam na linha)
   // issue 796: cadastro rápido em grade; sem unidade escolhida (Todas), depois com a Unidade Centro; o erro aparece ao sair do campo (nome curto, nascimento no futuro, telefone sem DDD).
   { nome: "alunos-cadastro-rapido-sem-unidade", rota: "/alunos/cadastro-rapido", perfil: ana },
@@ -181,6 +182,7 @@ export const casos: Caso[] = [
   { nome: "graduacoes-lote", rota: "/graduacao/lote?turma=00000000-0000-0000-0000-000000000601", perfil: ana, passos: [{ escolher: ["Graduação de Aluno Adulto Fictício", "Mais um Grau"] }, { escolher: ["Graduação de Paulo Exemplo", "Próximo Nível"] }] }, // issue 107: lote com marcações
   { nome: "cobrancas", rota: "/cobrancas", perfil: ana },
   { nome: "cobrancas-totais", rota: "/cobrancas", perfil: ana, matricula: true }, // #892: com cobranças, os totais do filtro ficam acima da tabela
+  { nome: "cobrancas-selecao", rota: "/cobrancas", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }] }, // issue 799
   { nome: "cobrancas-totais-filtro", rota: "/cobrancas?status=PENDING,DUE_TODAY,OVERDUE,IN_REVIEW", perfil: ana, matricula: true }, // issue 912: o cartão Em aberto marcado e a lista filtrada
   { nome: "cobrancas-atrasados-faixa", rota: "/cobrancas/atrasados?faixa=OVER_30", perfil: ana }, // issue 912: o cartão Mais de 30 dias marcado
   { nome: "cobrancas-somente-leitura", rota: "/cobrancas", perfil: ana, assinatura: "READ_ONLY" }, // issue 132 (RF-ASS-05): Nova cobrança desabilitada com o motivo
@@ -195,6 +197,7 @@ export const casos: Caso[] = [
   { nome: "cobrancas-previa", rota: "/cobrancas/previa", perfil: admin },
   { nome: "cobrancas-previa-alunos", rota: "/cobrancas/previa", perfil: admin, passos: [{ clicar: "Ver alunos" }] }, // issue 652: "Ver alunos" em colunas, com os valores alinhados
   { nome: "pedidos", rota: "/operacao/pedidos", perfil: ana },
+  { nome: "pedidos-selecao", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }] }, // issue 799
   { nome: "pedido-recusar", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }] }, // #471: primeira linha (troca de turma)
   // #661: Aprovar abre o fluxo já preenchido numa janela sobre a lista (turma, plano e o assistente da nova modalidade).
   // o filtro vai no endereço: clicando no chip, o menu abria a linha da lista ainda sem filtro

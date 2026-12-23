@@ -21,7 +21,7 @@ class PortalAnnouncementsIT extends PortalTermBase {
 
     @AfterEach
     void cleanAnnouncements() {
-        for (String table : new String[] {"announcement_dismissal", "announcement_read", "announcement_class", "announcement"}) adminJdbc().update("delete from " + table);
+        for (String table : new String[] {"announcement_dismissal", "announcement_read", "announcement_class", "announcement_student", "announcement"}) adminJdbc().update("delete from " + table);
     }
 
     private UUID author() {
@@ -128,6 +128,22 @@ class PortalAnnouncementsIT extends PortalTermBase {
         assertThat(view.get("unreadCount").asInt()).isEqualTo(5);
         assertThat(view.get("students")).hasSize(1);
         assertThat(view.toString().toLowerCase()).doesNotContain("attendance", "frequency", "progress", "phone", "email");
+    }
+
+    @Test
+    @DisplayName("Issue 799 CA4: o aviso aos alunos selecionados aparece só para quem foi marcado")
+    void selectedStudents() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("marcado@portal.example"), otherAcc = account("fora@portal.example");
+        UUID marked = student(t, "Aluno Marcado", "1990-01-01", acc), outside = student(t, "Aluno Fora", "1990-01-01", otherAcc);
+        enroll(t, marked, "ACTIVE", 0);
+        enroll(t, outside, "ACTIVE", 1);
+        UUID id = notice(t, "STUDENTS", t.unitId(), null, null, "2026-01-05T12:00:00Z");
+        adminJdbc().update("insert into announcement_student (organization_id, announcement_id, student_id) values (?, ?, ?)", t.orgId(), id, marked);
+        assertThat(ids(list(t, acc, Role.STUDENT, ""))).containsExactly(id.toString());
+        assertThat(ids(list(t, otherAcc, Role.STUDENT, ""))).isEmpty();
+        assertThat(bell(t, acc, Role.STUDENT)).isEqualTo(1);
+        assertThat(bell(t, otherAcc, Role.STUDENT)).isZero();
     }
 
     @Test
