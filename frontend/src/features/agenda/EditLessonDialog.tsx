@@ -15,7 +15,7 @@ import { ApiError } from "@/lib/api";
 import { br, weekday } from "./agendaDates";
 import { LessonSummaryCard } from "./LessonSummaryCard";
 import type { LessonDetail } from "./useLesson";
-import { lessonName } from "./LessonCard";
+import { lessonName } from "./lessonText";
 import { editLesson, useUnitTeachers } from "./useLessonActions";
 
 /** O que a edição mudou, para o comunicado pronto (R10): "Troca de professor" ou "Alteração de horário". */

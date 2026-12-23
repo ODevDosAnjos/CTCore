@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import type { AgendaData } from "./useAgenda";
 import { Select } from "@/components/ui/field";
 import { FilterMenu } from "@/components/query/FilterMenu";
-import { modalityColor } from "./LessonCard";
 
 export interface FilterValues {
   unitId: string;
@@ -10,8 +9,8 @@ export interface FilterValues {
   modalityId: string;
 }
 
-// RF-AGE-01 e RNF-51: professor e modalidade no botão "Filtros", cada um com vários valores; a unidade só aparece quando o alcance tem mais de uma. A legenda usa a mesma cor dos cartões (some no celular, R6).
-export function AgendaFilters({ options, values, onChange, noLegend, hideUnit }: { hideUnit?: boolean; options?: AgendaData; values: FilterValues; onChange: (v: Partial<FilterValues>) => void; noLegend?: boolean }) {
+// RF-AGE-01 e RNF-51: professor e modalidade no botão "Filtros", cada um com vários valores; a unidade só aparece quando o alcance tem mais de uma.
+export function AgendaFilters({ options, values, onChange, hideUnit }: { hideUnit?: boolean; options?: AgendaData; values: FilterValues; onChange: (v: Partial<FilterValues>) => void }) {
   const { t } = useTranslation();
   return (
     <>
@@ -37,16 +36,6 @@ export function AgendaFilters({ options, values, onChange, noLegend, hideUnit }:
         set={(k, v) => onChange({ [k]: v })}
         clear={() => onChange({ teacherId: "", modalityId: "" })}
       />
-      {!noLegend && (
-        <ul aria-label={t("agenda.legend")} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {(options?.modalities ?? []).map((m) => (
-            <li key={m.id} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: modalityColor(m.id) }} />
-              {m.name}
-            </li>
-          ))}
-        </ul>
-      )}
     </>
   );
 }

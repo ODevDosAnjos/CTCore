@@ -39,7 +39,6 @@ const routes = [
     path: "/portal/agenda",
     url: "/api/v1/portal/schedule",
     empty: { reduced: false, students, studentId: "s1", scope: "ALL", weekStart: "2026-10-26", weekEnd: "2026-11-01", today: "2026-10-27", timezone: "America/Sao_Paulo", lessons: [], noClassDays: [] },
-    emptyText: tr("portalAgenda.emptyTitle"),
   },
   {
     path: "/portal/financeiro",
