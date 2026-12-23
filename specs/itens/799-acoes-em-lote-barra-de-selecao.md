@@ -1,7 +1,7 @@
 # 799 — Ações em lote nas listas: barra de seleção
 
 Origem: issue #799 (decisão do dono de 28/11/2026). Branch: `item/799-acoes-em-lote-barra-de-selecao`.
-Tempos: especificar 10 · construir 60 (2 rodadas; sem a sessão da etapa 1, que não foi medida) · verificar 93 (2 rodadas; regressão 86) · entregar 5
+Tempos: especificar 10 · construir 60 (2 rodadas; sem a sessão da etapa 1, que não foi medida) · verificar 93 (2 rodadas; regressão 86) · entregar 22 (2 rodadas)
 
 ## 1. Objetivo
 
