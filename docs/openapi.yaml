@@ -1705,7 +1705,8 @@ paths:
         `noClassDayId`, até 00:00 do primeiro dia sem aula; os dois no fuso da unidade do destino (sem hora, 00:00 do dia). `sendAt` no passado ou depois do fato: 400
         no campo `sendAt`; `aboutDate` ou `aboutTime` mal formados, ou `aboutTime` sem `aboutDate`: 400 no próprio campo. `aboutDate` e `aboutTime` não são gravados.
         O portal é sempre um canal; `EMAIL` manda o e-mail a quem não desligou os avisos da academia e não está "Com problema"; `PUSH` e qualquer outro valor são recusados (400, campo `channels`). Destino: `targetKind` `CLASS` (com `classId`),
-        `MODALITY` (com `modalityId` e `unitId`), `UNIT` (com `unitId`) ou `ORGANIZATION` (todas as unidades). Quem envia para quê (RN-COM-01): o Coordenador para qualquer
+        `MODALITY` (com `modalityId` e `unitId`), `UNIT` (com `unitId`), `STUDENTS` (alunos selecionados, com `unitId` e de 1 a 100 `studentIds` sem repetir) ou `ORGANIZATION` (todas as unidades).
+        Em `STUDENTS`, todos precisam ter modalidade ativa na unidade (400 em `studentIds[n]` com o nome, nada gravado nem enviado); aluno de outra organização: 404; o Professor não envia (403). Quem envia para quê (RN-COM-01): o Coordenador para qualquer
         destino; o Administrador para turma, modalidade ou unidade das unidades dele (`ORGANIZATION` e outra unidade: 403); o Professor não envia (403, com ou sem chave na unidade);
         Destino de outra organização ou inexistente: 404; turma desativada: 400 no campo `classId`.
         Texto: negrito `**texto**`, lista `- item` e link `[texto](https://...)`, de 1 a 2.000 caracteres; link que não seja http ou https: 400 no campo `body`.
@@ -1884,6 +1885,25 @@ paths:
         '200':
           description: O painel.
           content: { application/json: { schema: { $ref: '#/components/schemas/ChargeDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /students/class-change:
+    post:
+      summary: Muda a turma principal de vários alunos (RN-MAT-15, RN-MAT-23). Coordenador e Administrador da unidade da turma.
+      description: |
+        De 1 a 100 ids sem repetir; tudo ou nada. Os outros horários ficam (sem repetir a nova principal) e quem já está na turma entra em `unchanged`.
+        Aluno sem a modalidade ativa na unidade, fora da faixa etária ou anonimizado: 400 em `studentIds[n]` com o nome. Turma inativa: 400 em `classId`.
+        Turma de unidade fora do alcance: 403. Turma ou aluno de outra organização ou fora do alcance: 404. Cada troca grava `student.class_changed`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StudentClassChangeInput' } } }
+      responses:
+        '200':
+          description: O resultado.
+          content: { application/json: { schema: { type: object, required: [changed, unchanged], properties: { changed: { type: integer }, unchanged: { type: integer } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -9029,6 +9049,14 @@ components:
       properties:
         reason: { type: string, enum: [ENTERED_BY_MISTAKE, NOT_OWED, AGREEMENT, DUPLICATE, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`, sem espaços nas pontas; ignorado nos demais." }
+    StudentClassChangeInput:
+      type: object
+      required: [studentIds, classId]
+      properties:
+        studentIds: { type: array, items: { type: string, format: uuid }, minItems: 1, maxItems: 100, uniqueItems: true }
+        classId: { type: string, format: uuid }
+        reason: { type: string }
+        reasonText: { type: string, maxLength: 200 }
     ChargeBatchCancelInput:
       type: object
       required: [chargeIds, reason]
@@ -9154,9 +9182,9 @@ components:
           required: [kind, id, name]
           description: Destino. Em `ORGANIZATION` (todas as unidades) `id` e `name` são nulos.
           properties:
-            kind: { type: string, enum: [CLASS, CLASSES, MODALITY, UNIT, ORGANIZATION] }
+            kind: { type: string, enum: [CLASS, CLASSES, MODALITY, UNIT, ORGANIZATION, STUDENTS] }
             id: { type: string, format: uuid, nullable: true }
-            name: { type: string, nullable: true, description: 'Em `CLASSES` (dia sem aula), as turmas separadas por vírgula e `id` nulo.' }
+            name: { type: string, nullable: true, description: 'Em `CLASSES` (dia sem aula), as turmas separadas por vírgula e `id` nulo; em `STUDENTS`, `id` e `name` nulos.' }
         title: { type: string }
         type: { $ref: '#/components/schemas/AnnouncementType' }
         author: { type: string, nullable: true, description: "Nome de quem criou; nulo no aviso automático do feriado (a tela escreve 'Sistema', RNF-46)." }
@@ -9190,10 +9218,11 @@ components:
       required: [targetKind]
       description: Entrada de `POST /announcements/preview` e de `POST /announcements`. A prévia lê só o destino e os canais.
       properties:
-        targetKind: { type: string, enum: [CLASS, MODALITY, UNIT, ORGANIZATION] }
+        targetKind: { type: string, enum: [CLASS, MODALITY, UNIT, ORGANIZATION, STUDENTS] }
+        studentIds: { type: array, items: { type: string, format: uuid }, minItems: 1, maxItems: 100, uniqueItems: true, description: Obrigatório em `STUDENTS`. }
         classId: { type: string, format: uuid, nullable: true, description: Obrigatório em `CLASS`. }
         modalityId: { type: string, format: uuid, nullable: true, description: Obrigatório em `MODALITY`. }
-        unitId: { type: string, format: uuid, nullable: true, description: Obrigatório em `MODALITY` e `UNIT`. }
+        unitId: { type: string, format: uuid, nullable: true, description: 'Obrigatório em `MODALITY`, `UNIT` e `STUDENTS`.' }
         type: { $ref: '#/components/schemas/AnnouncementType' }
         title: { type: string, minLength: 1, maxLength: 120 }
         body: { type: string, minLength: 1, maxLength: 2000, description: 'Texto com `**negrito**`, `- lista` e `[texto](https://...)`.' }
@@ -10426,7 +10455,7 @@ components:
           type: object
           required: [kind, names]
           properties:
-            kind: { type: string, enum: [ORGANIZATION, UNIT, MODALITY, CLASS, CLASSES] }
+            kind: { type: string, enum: [ORGANIZATION, UNIT, MODALITY, CLASS, CLASSES, STUDENTS] }
             names: { type: array, items: { type: string }, description: 'Unidade, modalidade, turma ou turmas; vazio para a organização.' }
         author: { type: string, nullable: true, description: "Nome da conta que criou o comunicado; nulo no aviso automático do feriado (a tela escreve 'Sistema')." }
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Fim da fixação (data da unidade), se o comunicado foi fixado.' }

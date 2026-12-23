@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { FormCard, FormPage } from "@/components/forms/FormPage";
 import { useQueryParams } from "@/components/query/useQueryParams";
 import {
@@ -42,6 +42,10 @@ export function GraduationBatchPage() {
   const list = hrefOf("graduation");
   const query = useQueryParams();
   const classId = query.get("turma");
+  // Issue 799: os marcados na lista de Alunos chegam pelo estado da navegação; sem ele (recarregar ou trocar a turma), a turma toda.
+  const state = useLocation().state as { classId: string; marked: { id: string; name: string }[] } | null;
+  const only = state && state.classId === classId ? state.marked : null;
+  const [wholeClass, setWholeClass] = useState(false);
   const options = useResource<GraduationOptions>("/graduations/options");
   const context = useResource<BatchContext>(
     classId ? `/graduations/batch-context?classId=${classId}` : null,
@@ -150,9 +154,11 @@ export function GraduationBatchPage() {
     );
   else {
     const levelOf = (id: string) => ready.levels.find((l) => l.id === id);
+    const inScope = only && !wholeClass ? ready.students.filter((s) => only.some((m) => m.id === s.id)) : ready.students;
+    const missing = only?.filter((m) => !ready.students.some((s) => s.id === m.id)).map((m) => m.name) ?? [];
     const shown = levelFilter
-      ? ready.students.filter((s) => s.current.levelId === levelFilter)
-      : ready.students;
+      ? inScope.filter((s) => s.current.levelId === levelFilter)
+      : inScope;
     body = (
       <>
         <FormCard title={t(`${k}studentsTitle`)}>
@@ -167,11 +173,17 @@ export function GraduationBatchPage() {
             <p role="status" className="self-end text-sm text-muted-foreground">
               {t(`${k}counter`, {
                 marked: marked.length,
-                total: ready.students.length,
+                total: inScope.length,
               })}
             </p>
           </div>
-          {shown.length === 0 && (
+          {missing.length > 0 && <Banner tone="warn">{t(`${k}notEligible`, { count: missing.length, names: missing.join(", ") })}</Banner>}
+          {only && !wholeClass && (
+            <Button type="button" variant="ghost" className="min-h-11 self-start" onClick={() => setWholeClass(true)}>
+              {t(`${k}wholeClass`)}
+            </Button>
+          )}
+          {levelFilter && shown.length === 0 && (
             <p className="text-sm text-muted-foreground">
               {t(`${k}noneInLevel`)}
             </p>

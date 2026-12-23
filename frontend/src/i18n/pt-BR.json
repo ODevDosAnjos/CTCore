@@ -919,6 +919,24 @@
     "messageGuardian": "Olá, {{contact}}! Hoje é aniversário de {{name}}. A equipe da unidade {{unit, unit}} deseja um feliz aniversário a {{name}}!"
   },
   "students": {
+    "bulk": {
+      "selectOne": "Selecionar {{name}}",
+      "announce": "Enviar Comunicado",
+      "noCommonUnit": "Para enviar comunicado, marque alunos de uma mesma unidade",
+      "graduate": "Graduar",
+      "changeClass": "Trocar de Turma",
+      "pickClass": "Escolha a turma",
+      "noCommonClass": "Marque alunos da mesma turma principal",
+      "noCommonModality": "Para trocar de turma, marque alunos da mesma unidade e modalidade",
+      "classTitle": "Trocar de Turma",
+      "modality": "Modalidade",
+      "classSummary_one": "Muda a turma principal de {{count}} aluno. Os outros horários continuam.",
+      "classSummary_other": "Muda a turma principal de {{count}} alunos. Os outros horários continuam.",
+      "done_one": "{{count}} aluno trocou de turma.",
+      "done_other": "{{count}} alunos trocaram de turma.",
+      "already_one": "{{count}} já estava na turma.",
+      "already_other": "{{count}} já estavam na turma."
+    },
     "quickRegistration": {
       "trail": "Cadastro rápido",
       "title": "Cadastro Rápido",
@@ -3249,6 +3267,9 @@
     "allLevels": "Todos os Níveis",
     "counter": "{{marked}} de {{total}} marcados",
     "noneInLevel": "Nenhum aluno da turma está neste nível.",
+    "wholeClass": "Mostrar a turma toda",
+    "notEligible_one": "Sem graduação anterior, não entra neste registro: {{names}}.",
+    "notEligible_other": "Sem graduação anterior, não entram neste registro: {{names}}.",
     "choiceFor": "Graduação de {{name}}",
     "actions": {
       "none": "Não Graduar",
@@ -4999,6 +5020,10 @@
       "whoGoesOfClass": "da {{parts}}",
       "whoGoesClass": "turma {{name}}",
       "whoGoesOrganization": "da organização inteira",
+      "selectedStudents_one": "{{count}} aluno selecionado",
+      "selectedStudents_other": "{{count}} alunos selecionados",
+      "whoReceives_one": "{{count}} pessoa recebe: o aluno ou, se menor, os responsáveis.",
+      "whoReceives_other": "{{count}} pessoas recebem: os alunos ou, se menores, os responsáveis.",
       "whoGoesLoading": "Contando…",
       "type": "Tipo",
       "typeChange": "Trocar para “{{type}}” substitui o título e o texto que você escreveu.",
@@ -5116,14 +5141,16 @@
       "CLASSES": "Turmas · {{name}}",
       "MODALITY": "Modalidade · {{name}}",
       "UNIT": "Unidade · {{name, unit}}",
-      "ORGANIZATION": "Todas as Unidades"
+      "ORGANIZATION": "Todas as Unidades",
+      "STUDENTS": "Alunos selecionados"
     },
     "target": {
       "CLASS": "Turma {{name}}",
       "CLASSES": "Turmas {{name}}",
       "MODALITY": "Modalidade {{name}}",
       "UNIT": "Unidade {{name, unit}}",
-      "ORGANIZATION": "Todas as Unidades"
+      "ORGANIZATION": "Todas as Unidades",
+      "STUDENTS": "Alunos selecionados"
     },
     "types": {
       "CANCELED_CLASS": "Aula Cancelada",

@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Columns3 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -6,6 +6,9 @@ import type { TFunction } from "i18next";
 import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { ListPage } from "@/components/query/ListPage";
+import { RowSelect } from "@/components/query/RowSelect";
+import { useRowSelection } from "@/components/query/useRowSelection";
+import { usePermissions } from "@/features/permissions/usePermissions";
 import { type Query } from "@/components/query/QueryPage";
 import { useQueryParams } from "@/components/query/useQueryParams";
 import type { Column } from "@/components/query/DataTable";
@@ -15,6 +18,7 @@ import { formatDate } from "@/lib/format";
 import type { StudentRow } from "./types";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
 import { QuickRegistrationLink } from "./quick/QuickRegistrationLink";
+import { StudentBatchActions } from "./StudentBatchActions";
 import { studentQuick, useStudentSections } from "./StudentFilters";
 import { OPTIONAL_COLUMNS, useStudentColumns, type OptionalColumn } from "./useStudentColumns";
 import { fetchStudents } from "./useStudents";
@@ -74,9 +78,14 @@ const allColumns = (t: TFunction, search: string): Record<"name" | OptionalColum
 });
 
 // Cartão do celular (abaixo de 640 px): a seta abre a ficha.
-const studentCard = (t: TFunction, search: string, allUnits: boolean) => (r: StudentRow) => (
+const studentCard = (t: TFunction, search: string, allUnits: boolean, select?: (r: StudentRow) => ReactNode) => (r: StudentRow) => (
   <RowCard
-    lead={<PersonAvatar name={r.name} photoUrl={r.photoUrl} />}
+    lead={
+      <>
+        {select?.(r)}
+        <PersonAvatar name={r.name} photoUrl={r.photoUrl} />
+      </>
+    }
     title={r.name}
     meta={
       <>
@@ -112,6 +121,23 @@ function Content({ accountId }: { accountId: string }) {
   const navigate = useNavigate();
   const { get } = useQueryParams();
   const sections = useStudentSections(get, allUnits);
+  // Issue 799: as caixas só existem para quem tem alguma ação em lote.
+  const { permissions } = usePermissions();
+  const selectable = [permissions?.STUDENT_MANAGE, permissions?.GRADUATION, permissions?.ANNOUNCEMENTS].includes("FULL");
+  const selection = useRowSelection<StudentRow>(unitId);
+  const [version, setVersion] = useState(0);
+  const select = (r: StudentRow) => <RowSelect label={t("students.bulk.selectOne", { name: r.name })} checked={selection.has(r.id)} onToggle={() => selection.toggle(r)} />;
+  const selectionBar = () => (
+    <StudentBatchActions
+      rows={selection.rows}
+      tooMany={selection.tooMany}
+      onClear={selection.clear}
+      onDone={() => {
+        selection.clear();
+        setVersion((v) => v + 1);
+      }}
+    />
+  );
 
   const narrow = useBelowSm();
   const all = allColumns(t, search);
@@ -143,10 +169,14 @@ function Content({ accountId }: { accountId: string }) {
     <div className="flex flex-col gap-4">
       <ListPage
         cacheKey="students"
+        key={version}
         header={header}
         searchPlaceholder={t("students.search")}
-        cards={studentCard(t, search, allUnits)}
-
+        cards={studentCard(t, search, allUnits, selectable ? select : undefined)}
+        selectable={selectable}
+        selected={selection.keys}
+        onSelectionChange={selection.select}
+        selectionBar={selectionBar}
         onRowClick={(r) => navigate(`/alunos/${r.id}${search}`)}
         columns={columns}
         fetchPage={fetchPage}

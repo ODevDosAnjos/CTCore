@@ -68,7 +68,7 @@ public class Announcements {
     /** Nome do destino; no CLASSES (dia sem aula), as turmas separadas por vírgula. */
     private static final String NAME = "case when a.target_kind = 'CLASSES' then (select string_agg(k.name, ', ' order by lower(k.name)) from announcement_class ac "
             + "join training_class k on k.organization_id = ac.organization_id and k.id = ac.class_id where ac.organization_id = a.organization_id and ac.announcement_id = a.id) "
-            + "else coalesce(c.name, m.name, u.name) end";
+            + "when a.target_kind = 'STUDENTS' then null else coalesce(c.name, m.name, u.name) end";
     private static final String JOINS = " from announcement a left join unit u on u.organization_id = a.organization_id and u.id = a.unit_id "
             + "left join training_class c on c.organization_id = a.organization_id and c.id = a.class_id left join modality m on m.id = a.modality_id "
             + "left join account au on au.id = a.author_account_id where ";
@@ -176,7 +176,7 @@ public class Announcements {
             params.put("limit", page.size());
             params.put("offset", page.offset());
             // reads em subconsulta: um join duplicaria linhas na paginação.
-            List<Item> items = jdbc.sql("select a.id, coalesce(a.sent_at, a.scheduled_for), a.target_kind, case when a.target_kind = 'CLASSES' then null else coalesce(c.id, m.id, u.id) end, " + NAME + ", a.title, a.type, "
+            List<Item> items = jdbc.sql("select a.id, coalesce(a.sent_at, a.scheduled_for), a.target_kind, case when a.target_kind in ('CLASSES', 'STUDENTS') then null else coalesce(c.id, m.id, u.id) end, " + NAME + ", a.title, a.type, "
                     + "coalesce(nullif(btrim(au.name), ''), au.email), a.sent_at is null, a.recipient_count, "
                     + "(select count(*) from announcement_read r where r.announcement_id = a.id and r.organization_id = a.organization_id), a.pinned_until" + from_
                     + " order by " + order + ", a.id limit :limit offset :offset").params(params)
@@ -219,9 +219,11 @@ public class Announcements {
 
     private int estimate(UUID org, UUID id) {
         var d = jdbc.sql("select a.target_kind, a.class_id, a.modality_id, a.unit_id, array(select ac.class_id from announcement_class ac where ac.organization_id = a.organization_id "
-                + "and ac.announcement_id = a.id) from announcement a where a.organization_id = :org and a.id = :id").param("org", org).param("id", id)
+                + "and ac.announcement_id = a.id), array(select s.student_id from announcement_student s where s.organization_id = a.organization_id "
+                + "and s.announcement_id = a.id) from announcement a where a.organization_id = :org and a.id = :id").param("org", org).param("id", id)
                 .query((rs, n) -> new AnnouncementTargets.Destination(rs.getString(1), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getObject(4, UUID.class),
-                        "CLASSES".equals(rs.getString(1)) ? List.of((UUID[]) rs.getArray(5).getArray()) : null)).single();
+                        "CLASSES".equals(rs.getString(1)) ? List.of((UUID[]) rs.getArray(5).getArray()) : null,
+                        List.of((UUID[]) rs.getArray(6).getArray()))).single();
         return recipients.find(org, d, OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).recipients();
     }
 

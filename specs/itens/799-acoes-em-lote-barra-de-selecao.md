@@ -67,10 +67,10 @@ Etapa 1: barra e seleção, Cobranças e Pedidos
 - [x] T4 `POST /portal-requests/refuse`, contrato, MSW, tela. CA9; testes: IT novo (tudo ou nada, permissão, isolamento), contrato, `PortalRequestsPage.test`.
 
 Etapa 2: Alunos
-- [ ] T5 `POST /students/class-change`, contrato, MSW, janela e barra de Alunos. CA3, CA7, CA8; testes: IT novo, contrato, `StudentsPage.test`.
-- [ ] T6 "Graduar": navegação com os marcados e recorte em `GraduationBatchPage`. CA6; teste: `vitest` das duas telas (o IT do lote da #107 já prova o servidor).
-- [ ] T7 Destino `STUDENTS` do comunicado: migração, servidor, portal, contrato, MSW. CA4, CA5; testes: IT novo (destinatários, visibilidade no portal, tudo ou nada, permissão, isolamento), contrato.
-- [ ] T8 "Enviar comunicado" e Novo comunicado com os marcados. CA4, CA5; teste: `NewAnnouncementPage.test`.
+- [x] T5 `POST /students/class-change`, contrato, MSW, janela e barra de Alunos. CA3, CA7, CA8; testes: IT novo, contrato, `StudentsPage.test`.
+- [x] T6 "Graduar": navegação com os marcados e recorte em `GraduationBatchPage`. CA6; teste: `vitest` das duas telas (o IT do lote da #107 já prova o servidor).
+- [x] T7 Destino `STUDENTS` do comunicado: migração, servidor, portal, contrato, MSW. CA4, CA5; testes: IT novo (destinatários, visibilidade no portal, tudo ou nada, permissão, isolamento), contrato.
+- [x] T8 "Enviar comunicado" e Novo comunicado com os marcados. CA4, CA5; teste: `NewAnnouncementPage.test`.
 
 Etapa 3: conferência das telas
 - [ ] T9 E2e da barra dentro da moldura (`alunos`, `cobrancas`, `pedidos-aprovar`), axe nos dois temas e 360 px; casos visuais com seleção nas três listas e referências regeradas só das telas listadas. CA1; prova: `npm run e2e:full -- <spec>` e `test:visual:docker`.
@@ -94,3 +94,9 @@ Etapa 3: conferência das telas
 - T3: `ChargeActions.cancelBatch`, `ChargeController`, `BatchIds`, OpenAPI, MSW, `ChargesPage`, `ChargeCards`, `BatchCancelDialog`. Prova: `ChargeBatchCancelIT`, `OpenApiContractTest`, `ContractRoutesTest`, `ChargesPage.test` → passou.
 - T4: `PortalRequests.refuseBatch`, `PortalRequestAdminController`, OpenAPI, MSW, `PortalRequestsPage`, `BatchRefuseDialog`. Prova: `PortalRequestBatchRefuseIT`, `PortalRequestsIT`, `PortalRequestsPage.test` → passou.
 - Etapa 1: `lint`, `typecheck`, `test:estrutura` verdes.
+- T5: `Enrollments.changeClassBatch`, `StudentController`, OpenAPI, MSW, `StudentsPage`, `StudentBatchActions` (janela de troca), `studentBatch.ts`. Prova: `StudentClassChangeBatchIT` (3/3), `StudentsPage.test` (38/38) → passou.
+- T6: `StudentBatchActions` (Graduar), `GraduationBatchPage` (recorte pelo estado da navegação). Prova: `GraduationBatchPage.test` → passou.
+- T7: `V117__announcement_students.sql`, `AnnouncementTargets/Recipients/Write/Sender`, `Announcements`, `PortalShell` (a visibilidade do portal inteira sai de `REACH`), OpenAPI, MSW. Prova: `AnnouncementStudentsIT` (2/2), `PortalAnnouncementsIT` (11/11), `OpenApiContractTest`, `ContractRoutesTest` → passou.
+- T8: `NewAnnouncementPage` (marcados e unidade comum no lugar da cascata), `AnnouncementTargetPicker.draftTarget`, textos. Prova: `vitest` de `features/announcements` → passou.
+- Etapa 2: `lint`, `typecheck`, `test:estrutura` (963) verdes.
+- Desvio: o portal não precisou mudar em `PortalAnnouncements` nem `PortalSchedule` (o plano citava): `PortalShell.REACH` já cobre, e o destino mostrado é o nome da unidade.

@@ -2,6 +2,7 @@ package br.com.ctcore.communication;
 
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
+import br.com.ctcore.api.error.BatchIds;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -29,8 +30,15 @@ public class AnnouncementTargets {
 
     public record Targets(List<UnitOption> units, List<ClassOption> classes, List<ModalityOption> modalities, boolean organization) {}
 
-    /** Destino já conferido: {@code unitId} é o da turma, da unidade ou nulo (organização); {@code classIds} só no destino CLASSES (dia sem aula). */
-    public record Destination(String kind, UUID classId, UUID modalityId, UUID unitId, List<UUID> classIds) {}
+    /**
+     * Destino já conferido: {@code unitId} é o da turma, da unidade ou nulo (organização); {@code classIds} só no destino CLASSES (dia sem aula) e
+     * {@code studentIds} só no STUDENTS (alunos selecionados).
+     */
+    public record Destination(String kind, UUID classId, UUID modalityId, UUID unitId, List<UUID> classIds, List<UUID> studentIds) {
+        public Destination(String kind, UUID classId, UUID modalityId, UUID unitId, List<UUID> classIds) {
+            this(kind, classId, modalityId, unitId, classIds, null);
+        }
+    }
 
     /** Turmas em que a conta é titular ou auxiliar (parâmetros :org e :acc). */
     static final String TEACHER_CLASSES = "select k.id from training_class k join teacher t on t.organization_id = k.organization_id and t.account_id = :acc "
@@ -89,7 +97,7 @@ public class AnnouncementTargets {
      * R4, dentro de uma transação da organização: 400 no campo do destino que falta, 404 se não existe na organização, 403 se o perfil não pode,
      * 400 {@code classId} se a turma está desativada. O alcance vem do principal, nunca do corpo.
      */
-    Destination resolve(AccountPrincipal who, String kind, UUID classId, UUID modalityId, UUID unitId) {
+    Destination resolve(AccountPrincipal who, String kind, UUID classId, UUID modalityId, UUID unitId, List<UUID> studentIds) {
         UUID org = who.organizationId();
         if (kind == null) throw new ApiValidationException("targetKind", "obrigatório");
         switch (kind) {
@@ -114,6 +122,22 @@ public class AnnouncementTargets {
                 }
                 if (who.role() == Role.TEACHER || permissions.grant(who, Permission.ANNOUNCEMENTS, unitId) == Access.NONE) throw new AccessDeniedException("Permission denied");
                 return new Destination(kind, null, "MODALITY".equals(kind) ? modalityId : null, unitId, null);
+            }
+            case "STUDENTS" -> {
+                if (unitId == null) throw new ApiValidationException("unitId", "obrigatório");
+                List<UUID> ids = BatchIds.require("studentIds", studentIds);
+                jdbc.sql("select 1 from unit where organization_id = :org and id = :id").param("org", org).param("id", unitId).query(Integer.class).optional()
+                        .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+                if (who.role() == Role.TEACHER || permissions.grant(who, Permission.ANNOUNCEMENTS, unitId) == Access.NONE) throw new AccessDeniedException("Permission denied");
+                record Found(String name, boolean active) {}
+                for (int n = 0; n < ids.size(); n++) {
+                    Found f = jdbc.sql("select s.name, exists (select 1 from enrollment_modality em where em.organization_id = s.organization_id and em.student_id = s.id "
+                            + "and em.status = 'ACTIVE' and em.unit_id = :u) from student s where s.organization_id = :org and s.id = :id")
+                            .param("org", org).param("u", unitId).param("id", ids.get(n)).query((rs, k) -> new Found(rs.getString(1), rs.getBoolean(2))).optional()
+                            .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+                    if (!f.active()) throw new ApiValidationException("studentIds[" + n + "]", f.name() + ": sem modalidade ativa na unidade");
+                }
+                return new Destination(kind, null, null, unitId, null, ids);
             }
             case "ORGANIZATION" -> {
                 if (who.role() != Role.COORDINATOR) throw new AccessDeniedException("Permission denied");
