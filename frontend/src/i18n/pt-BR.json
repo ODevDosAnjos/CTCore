@@ -4637,8 +4637,8 @@
         "TOTAL": "total",
         "PARTIAL": "parcial"
       },
-      "reminders": "Lembretes Enviados",
-      "noReminders": "Nenhum Lembrete Enviado",
+      "reminders": "Avisos Enviados",
+      "noReminders": "Nenhum Aviso Enviado",
       "reminderLine": "{{kind}} · {{channel}}",
       "reminderKind": {
         "before_one": "{{count}} dia antes do vencimento",
@@ -4647,15 +4647,14 @@
         "after_other": "{{count}} dias depois do vencimento",
         "today": "No Dia do Vencimento",
         "BLOCK_WARNING": "Aviso de Bloqueio",
+        "CHARGE_CREATED": "Cobrança Nova",
         "MANUAL": "Enviado por {{name}}"
       },
       "cancel": "Cancelar",
       "cancelLabel": "Cancelar cobrança",
       "renegotiate": "Renegociar",
       "refund": "Estornar",
-      "seeStudent": "Ver Aluno",
       "registerPayment": "Registrar Pagamento",
-      "sendReminder": "Enviar Lembrete",
       "disabled": {
         "inReview": "Há um comprovante de Pix aguardando conferência."
       }

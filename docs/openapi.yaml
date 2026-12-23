@@ -1934,7 +1934,7 @@ paths:
       description: |
         Os campos da linha de `GET /charges` (`charge`, com a situação calculada) mais tolerância, composição (plano, benefício e valor final, em centavos),
         pagador (aluno ou responsável financeiro), cobrança de origem, as parcelas que a substituíram, motivo, quem cancelou e quando, pagamentos (com recibo),
-        `reminders` (histórico de lembretes, o mais recente primeiro) e `actions` (`cancel`, `renegotiate`, `registerPayment` e `sendReminder` são verdadeiros só na cobrança em aberto; `refund` só na cobrança paga, RF-PAG-08). Cada pagamento traz o recibo vigente (o de maior sufixo; `canceled` quando um estorno total ou a contestação o cancelou) e `refundedCents`; `refunds` lista os estornos, do mais antigo ao mais novo.
+        `reminders` (avisos enviados: cobrança nova, lembretes e aviso de bloqueio, o mais recente primeiro) e `actions` (`cancel`, `renegotiate` e `registerPayment` são verdadeiros só na cobrança em aberto; `refund` só na cobrança paga, RF-PAG-08). Cada pagamento traz o recibo vigente (o de maior sufixo; `canceled` quando um estorno total ou a contestação o cancelou) e `refundedCents`; `refunds` lista os estornos, do mais antigo ao mais novo.
         Professor, Aluno e Responsável: 403. Cobrança inexistente, de outra organização ou de unidade fora do alcance: 404. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -9031,7 +9031,7 @@ components:
       type: object
       required: [kind, channel, status, reason, createdAt, sentBy]
       properties:
-        kind: { type: string, enum: [SCHEDULED, BLOCK_WARNING, MANUAL] }
+        kind: { type: string, enum: [SCHEDULED, BLOCK_WARNING, MANUAL, CHARGE_CREATED], description: "CHARGE_CREATED é o aviso de cobrança nova (RN-COM-11); não conta como lembrete." }
         channel: { type: string, enum: [EMAIL, SMS] }
         status: { type: string, enum: [SENT, SKIPPED] }
         reason: { type: string, nullable: true, enum: [NO_ADDRESS, EMAIL_PROBLEM, NO_PHONE, SMS_LIMIT], description: "Por que não foi enviado; nulo quando enviado." }
@@ -9301,12 +9301,11 @@ components:
         reminders: { type: array, items: { $ref: '#/components/schemas/ChargeReminder' }, description: "Histórico de lembretes, o mais recente primeiro." }
         actions:
           type: object
-          required: [cancel, renegotiate, registerPayment, sendReminder, refund]
+          required: [cancel, renegotiate, registerPayment, refund]
           properties:
             cancel: { type: boolean }
             renegotiate: { type: boolean }
             registerPayment: { type: boolean }
-            sendReminder: { type: boolean }
             refund: { type: boolean }
     ChargeList:
       allOf:

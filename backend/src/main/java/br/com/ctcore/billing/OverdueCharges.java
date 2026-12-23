@@ -138,7 +138,7 @@ public class OverdueCharges {
                     + "left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id "
                     + "left join modality md on md.id = em.modality_id "
                     + "left join lateral (select r.created_at, r.channel, r.status, r.reason from charge_reminder r where r.organization_id = c.organization_id "
-                    + "and r.charge_id = c.id order by r.created_at desc, r.id limit 1) lr on true where " + where;
+                    + "and r.charge_id = c.id and r.kind <> 'CHARGE_CREATED' order by r.created_at desc, r.id limit 1) lr on true where " + where;
             Totals totals = jdbc.sql("select count(*), coalesce(sum(c.amount_cents), 0), count(distinct c.student_id), count(*) filter (where " + LATE + " <= 30), "
                     + "coalesce(sum(c.amount_cents) filter (where " + LATE + " <= 30), 0), count(*) filter (where " + LATE + " > 30), "
                     + "coalesce(sum(c.amount_cents) filter (where " + LATE + " > 30), 0)" + from).params(params)

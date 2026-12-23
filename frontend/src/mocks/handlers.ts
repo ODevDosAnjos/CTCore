@@ -1646,8 +1646,8 @@ const receiptByCode = (code: string) => {
   if (old) return { r, suffix: old.suffix, amountCents: old.amountCents, note: old.note ?? null, canceledAt: old.canceledAt as string | null };
   return { r, suffix: r.suffix ?? "", amountCents: r.amountCents - refundedOf(r) + (totalRefund(r)?.amountCents ?? 0), note: r.note ?? null, canceledAt: totalRefund(r)?.refundedAt ?? null };
 };
-// RF-COB-06 (#79): histórico de lembretes por cobrança, em memória; só o envio manual por e-mail existe no simulado.
-export type MockReminder = { chargeId: string; kind: "MANUAL"; channel: "EMAIL"; status: "SENT" | "SKIPPED"; reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | null; createdAt: string; sentBy: { id: string; name: string | null } };
+// RF-COB-06 (#79): histórico de lembretes por cobrança, em memória; o simulado envia só o manual; o aviso de cobrança nova vem do cenário.
+export type MockReminder = { chargeId: string; kind: "MANUAL" | "CHARGE_CREATED"; channel: "EMAIL"; status: "SENT" | "SKIPPED"; reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | null; createdAt: string; sentBy: { id: string; name: string | null } | null };
 let mockReminders: MockReminder[] = [];
 const remindersOf = (id: string) => mockReminders.filter((r) => r.chargeId === id).map((r) => ({ kind: r.kind, channel: r.channel, status: r.status, reason: r.reason, createdAt: r.createdAt, sentBy: r.sentBy })).reverse();
 // Pagador: responsável financeiro do menor, senão o próprio aluno.
@@ -1699,7 +1699,7 @@ const chargeDetail = (c: MockCharge) => {
         }]
       : [],
     refunds: (receipt?.refunds ?? []).map((f) => ({ amountCents: f.amountCents, kind: f.kind, origin: "MANAGEMENT", reason: f.reason, reasonText: f.reasonText, refundedAt: f.refundedAt, refundedBy: f.by })),
-    reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, sendReminder: open, refund: c.status === "PAID" },
+    reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, refund: c.status === "PAID" },
   };
 };
 const cancelMock = (c: MockCharge, body: { reason?: unknown; reasonText?: unknown }) => {
@@ -5981,7 +5981,7 @@ export const routes: Route[] = [
         .map((c) => {
           const v = chargeRowView(c, today);
           const payer = payerOf(c.studentId);
-          const last = mockReminders.filter((r) => r.chargeId === c.id).pop();
+          const last = mockReminders.filter((r) => r.chargeId === c.id && r.kind !== "CHARGE_CREATED").pop();
           return {
             id: c.id, student: v.student, unit: v.unit, modality: v.modality, type: c.type, referenceMonth: c.referenceMonth, description: c.description, amountCents: c.amountCents, dueOn: c.dueOn,
             daysLate: days(today, c.dueOn), daysToBlock: c.daysToBlock ?? null, lastReminder: last ? { at: last.createdAt, channel: last.channel, status: last.status, reason: last.reason } : null, payer: { name: payer.name, phone: payer.phone },
@@ -6014,7 +6014,7 @@ export const routes: Route[] = [
       const now = Date.now();
       const results = found.map((c) => {
         if (c!.status !== "OPEN") return { chargeId: c!.id, result: "NOT_OPEN" };
-        if (mockReminders.some((r) => r.chargeId === c!.id && r.status === "SENT" && now - Date.parse(r.createdAt) < 86_400_000)) return { chargeId: c!.id, result: "RECENT" };
+        if (mockReminders.some((r) => r.chargeId === c!.id && r.kind === "MANUAL" && r.status === "SENT" && now - Date.parse(r.createdAt) < 86_400_000)) return { chargeId: c!.id, result: "RECENT" };
         const payer = payerOf(c!.studentId);
         const reason = !payer.email ? "NO_ADDRESS" : payer.problem ? "EMAIL_PROBLEM" : null;
         mockReminders.push({ chargeId: c!.id, kind: "MANUAL", channel: "EMAIL", status: reason ? "SKIPPED" : "SENT", reason, createdAt: new Date(now).toISOString(), sentBy: { id: session.account.id, name: session.account.name } });
