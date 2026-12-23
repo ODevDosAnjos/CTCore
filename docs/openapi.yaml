@@ -1768,8 +1768,8 @@ paths:
         destino; o Administrador para turma, modalidade ou unidade das unidades dele (`ORGANIZATION` e outra unidade: 403); o Professor não envia (403, com ou sem chave na unidade);
         Destino de outra organização ou inexistente: 404; turma desativada: 400 no campo `classId`.
         Texto: negrito `**texto**`, lista `- item` e link `[texto](https://...)`, de 1 a 2.000 caracteres; link que não seja http ou https: 400 no campo `body`.
-        `title` de 1 a 120. `pinnedUntil` é uma data de hoje em diante na data da unidade. `imageName` é o nome devolvido por `POST /announcements/image`
-        nesta organização. Limite de 20 comunicados por dia por unidade, contado pelo dia do envio ou do agendamento na data da unidade, com os agendados (e
+        `title` de 1 a 120. `pinnedUntil` é uma data de hoje em diante na data da unidade. O comunicado não tem imagem (RN-COM-05): `imageName`
+        preenchido é recusado (400 no campo `imageName`). Limite de 20 comunicados por dia por unidade, contado pelo dia do envio ou do agendamento na data da unidade, com os agendados (e
         `ORGANIZATION` com o seu próprio limite de 20): o 21º é 409 `ANNOUNCEMENT_DAILY_LIMIT`, sem gravar nada. Entrada inválida: 400 com o campo. Grava
         `announcement.create` na auditoria com título, tipo, destino e canais, sem o texto do corpo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -1864,31 +1864,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-  /announcements/image:
-    post:
-      summary: Guarda a imagem de um comunicado (RF-COM-02).
-      description: |
-        Campo `file` com PNG, JPEG ou WebP (qualquer dimensão) e até 5 MB; o tipo é conferido pelo conteúdo. Outro tipo, arquivo vazio, corrompido ou grande
-        demais: 400 no campo `file`. Devolve o `name` (para `imageName` do `POST /announcements`) e a `url` temporária assinada. Professor:
-        403. Grava `announcement.image.upload`.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required: [file]
-              properties:
-                file: { type: string, format: binary }
-      responses:
-        '200':
-          description: Imagem guardada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementImage' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
   /announcements/{id}:
     delete:
       summary: Cancela um comunicado agendado (RF-COM-01, RN-COM-06).
@@ -5078,7 +5053,7 @@ paths:
     post:
       summary: Abrir um aviso e gravar a leitura (RF-POR-06, RN-COM-08). Responsável e Aluno.
       description: |
-        Devolve o aviso completo (`body` como texto puro, `imageUrl` assinada e temporária ou nulo, `authorRole`) e grava a leitura do aluno escolhido (no menor, a leitura do
+        Devolve o aviso completo (`body` como texto puro, `authorRole`) e grava a leitura do aluno escolhido (no menor, a leitura do
         responsável conta uma vez); repetir não duplica nem muda a abertura. Aviso que não alcança o aluno, agendado, de outra organização ou com o portal
         reduzido: 404, sem distinguir. Audita `portal_announcement.opened` na primeira abertura, sem título nem texto. Gestão e Professor: 403. Com termo pendente:
         403 `TERM_PENDING`.
@@ -9185,7 +9160,6 @@ components:
         title: { type: string, minLength: 1, maxLength: 120 }
         body: { type: string, minLength: 1, maxLength: 2000, description: 'Texto com `**negrito**`, `- lista` e `[texto](https://...)`.' }
         channels: { type: array, uniqueItems: true, items: { type: string, enum: [PORTAL, EMAIL] }, description: 'O portal é sempre incluído; `PUSH` é recusado.' }
-        imageName: { type: string, nullable: true, description: Nome devolvido por `POST /announcements/image`. }
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Hoje ou depois, na data da unidade.' }
         sendAt: { type: string, format: date-time, nullable: true, description: 'Instante futuro; ausente envia agora.' }
         noClassDayId: { type: string, format: uuid, nullable: true, description: 'Liga um comunicado `NO_CLASS_DAY` feito à mão a um dia sem aula ainda não avisado.' }
@@ -9230,12 +9204,6 @@ components:
           type: array
           items: { type: object, required: [id, name, unitId], properties: { id: { type: string, format: uuid }, name: { type: string }, unitId: { type: string, format: uuid } } }
         organization: { type: boolean, description: 'Verdadeiro só para o Coordenador ("todas as unidades").' }
-    AnnouncementImage:
-      type: object
-      required: [name, url]
-      properties:
-        name: { type: string }
-        url: { type: string, description: URL temporária assinada. }
     AnnouncementList:
       allOf:
         - $ref: '#/components/schemas/Page'
@@ -10371,10 +10339,9 @@ components:
       allOf:
         - $ref: '#/components/schemas/PortalAnnouncementItem'
         - type: object
-          required: [body, imageUrl, authorRole, timeZone]
+          required: [body, authorRole, timeZone]
           properties:
             body: { type: string, description: Texto puro com quebras de linha; nunca HTML. }
-            imageUrl: { type: string, nullable: true, description: URL assinada e temporária da imagem. }
             authorRole: { type: string, enum: [COORDINATOR, ADMINISTRATOR, TEACHER], nullable: true, description: 'Papel de gestão mais alto do autor na organização (Coordenador, Administrador, Professor); nulo se não houver.' }
             timeZone: { type: string, description: 'Fuso IANA da unidade do aviso (sem unidade, o da unidade de matrícula do aluno); data e hora do aviso aberto são mostradas nele (America/Sao_Paulo, por exemplo).' }
     PortalAnnouncements:

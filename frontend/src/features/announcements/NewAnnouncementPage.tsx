@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Clock, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -7,7 +7,6 @@ import { useBelowMd } from "@/components/query/useBelowSm";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { DateField } from "@/components/ui/date-field";
-import { FileDrop } from "@/components/ui/file-drop";
 import { RadioCard } from "@/components/ui/radio-card";
 import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
@@ -16,7 +15,6 @@ import { br, todayIso } from "@/features/agenda/agendaDates";
 import { hrefOf } from "@/routes";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
-import { ImageRejected, shrinkImage } from "@/lib/shrinkImage";
 import { AnnouncementPreviewPanel, type PreviewState } from "./AnnouncementPreviewPanel";
 import { AnnouncementTargetPicker, choiceTarget, draftTarget, initialChoice, ORGANIZATION, targetName, type TargetChoice } from "./AnnouncementTargetPicker";
 import { BodyEditor } from "./BodyEditor";
@@ -25,9 +23,9 @@ import { TypeChips } from "./TypeChips";
 import { templateFor } from "./announcementTemplates";
 import { ANNOUNCEMENT_TYPES, type AnnouncementChannel, type AnnouncementDraft, type AnnouncementTargets, type AnnouncementTemplates, type AnnouncementType } from "./types";
 import { invalidateAll } from "@/lib/queryClient";
-import { createAnnouncement, fetchTargets, fetchTemplates, previewAnnouncement, uploadAnnouncementImage, useDailyLimit } from "./useAnnouncements";
+import { createAnnouncement, fetchTargets, fetchTemplates, previewAnnouncement, useDailyLimit } from "./useAnnouncements";
 
-const FIELD_ORDER = ["type", "title", "body", "file", "channels", "pinnedUntil", "sendAt"];
+const FIELD_ORDER = ["type", "title", "body", "channels", "pinnedUntil", "sendAt"];
 const DEFAULT_LIMIT = 20;
 
 function Field({ id, label, error, help, children }: { id: string; label: string; error?: string; help?: string; children: ReactNode }) {
@@ -105,8 +103,6 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const [mode, setMode] = useState<"NOW" | "SCHEDULED">("NOW");
   const [sendAt, setSendAt] = useState("");
   const [scheduling, setScheduling] = useState(false);
-  const [image, setImage] = useState<{ name: string; url: string; fileName: string }>();
-  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [topError, setTopError] = useState("");
@@ -168,29 +164,6 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
     else applyType(next);
   }
 
-  // Issue 658 (R9, R10, D7): arrastar, colar ou escolher; a imagem é reduzida (até 1600 px e 5 MB) antes de subir; formato fora de JPG, PNG e WebP não sobe.
-  async function chooseImage(file: File) {
-    if (uploading) return;
-    setErrors((e) => ({ ...e, file: "" }));
-    setUploading(true);
-    try {
-      const uploaded = await uploadAnnouncementImage(await shrinkImage(file));
-      setImage({ ...uploaded, fileName: file.name });
-    } catch (e) {
-      const key =
-        e instanceof ImageRejected
-          ? e.reason === "format"
-            ? "announcements.new.imageFormat"
-            : "announcements.new.imageTooBig"
-          : e instanceof ApiError && e.status === 400
-            ? "announcements.new.fields.file"
-            : "announcements.new.errorGeneric";
-      setErrors((x) => ({ ...x, file: t(key) }));
-    } finally {
-      setUploading(false);
-    }
-  }
-
   // `at`: instante já escolhido na janela de agendar (celular); no desktop vale a opção "Agendar" de "Quando".
   async function submit(at?: string) {
     if (busy || !targetPart) return;
@@ -213,7 +186,6 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
       title,
       body,
       channels,
-      ...(image ? { imageName: image.name } : {}),
       ...(pinnedUntil ? { pinnedUntil } : {}),
       ...(when ? { sendAt: when } : {}),
       ...(params.get("noClassDayId") ? { noClassDayId: params.get("noClassDayId")! } : {}),
@@ -282,25 +254,6 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
       <BodyEditor id="ann-body" short={narrow} value={body} onChange={setBody} aria-invalid={errors.body ? true : undefined} aria-describedby={describe("ann-body", "body")} />
     </Field>
   );
-  const imageBlock = (
-    <FileDrop
-      label={t("announcements.new.image")}
-      accept="image/jpeg,image/png,image/webp"
-      fileName={image?.fileName}
-      previewUrl={image?.url}
-      busy={uploading}
-      error={errors.file}
-      onFile={(file) => void chooseImage(file)}
-      onRemove={() => setImage(undefined)}
-    />
-  );
-  // Ctrl+V com arquivo na área de transferência vira a imagem; colar texto num campo segue normal.
-  const onPaste = (e: ClipboardEvent) => {
-    const file = e.clipboardData.files[0];
-    if (!file) return;
-    e.preventDefault();
-    void chooseImage(file);
-  };
   const channelsBlock = (
     <fieldset id="ann-channels" tabIndex={-1} className={narrow ? "flex flex-col gap-1" : "flex flex-wrap items-start gap-x-6 gap-y-1"} aria-describedby={describe("ann-channels", "channels")}>
       <legend className="mb-1 text-sm font-medium">{t("announcements.new.channels")}</legend>
@@ -346,11 +299,11 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
           {topErrorBlock}
         </div>
         <div className="flex gap-2 border-t border-divider bg-card p-3">
-          <Button type="button" variant="secondary" className="min-h-11 flex-1" disabled={!targetPart || busy || uploading} onClick={() => setScheduling(true)}>
+          <Button type="button" variant="secondary" className="min-h-11 flex-1" disabled={!targetPart || busy} onClick={() => setScheduling(true)}>
             <Clock aria-hidden />
             {t("announcements.new.scheduleShort")}
           </Button>
-          <Button type="submit" className="min-h-11 flex-1" disabled={!targetPart || uploading} loading={busy} aria-label={t("announcements.new.sendLabel")}>
+          <Button type="submit" className="min-h-11 flex-1" disabled={!targetPart} loading={busy} aria-label={t("announcements.new.sendLabel")}>
             <Send aria-hidden />
             {busy ? t("announcements.new.sending") : t("announcements.new.sendShort")}
           </Button>
@@ -362,7 +315,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
 
   const scheduled = mode === "SCHEDULED";
   return (
-    <form className="flex flex-col gap-4" onSubmit={onSubmit} onPaste={onPaste} noValidate>
+    <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
       <PageHeader title={t("announcements.new.title")} subtitle={subtitle} />
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-4 rounded-card border bg-card p-6">
@@ -371,7 +324,6 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
           {titleBlock}
           {bodyBlock}
           <div className="grid gap-4 md:grid-cols-2">
-          {imageBlock}
           <Field id="ann-pinnedUntil" label={t("announcements.new.pinnedUntil")} error={errors.pinnedUntil}>
             <DateField id="ann-pinnedUntil" min={todayIso()} value={pinnedUntil} aria-invalid={errors.pinnedUntil ? true : undefined} aria-describedby={describe("ann-pinnedUntil", "pinnedUntil")} onChange={(e) => setPinnedUntil(e.target.value)} />
           </Field>
@@ -397,7 +349,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
           body={body}
           actions={
             <>
-              <Button type="submit" className="min-h-11" disabled={!targetPart || uploading || (scheduled && !sendAt)} loading={busy} aria-label={scheduled ? t("announcements.new.scheduleSendLabel") : t("announcements.new.sendLabel")}>
+              <Button type="submit" className="min-h-11" disabled={!targetPart || (scheduled && !sendAt)} loading={busy} aria-label={scheduled ? t("announcements.new.scheduleSendLabel") : t("announcements.new.sendLabel")}>
                 <Send aria-hidden />
                 {busy ? t("announcements.new.sending") : t(scheduled ? "announcements.new.scheduleSend" : "announcements.new.send")}
               </Button>

@@ -6,21 +6,16 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.integration.Outbox;
 import com.fasterxml.jackson.databind.JsonNode;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RF-COM-02 (#82, R3, R4, R7 a R10): criar e enviar o comunicado, validações, permissão por destino, limite do dia e imagem. */
+/** RF-COM-02 (#82, R3, R4, R7 a R10): criar e enviar o comunicado, validações, permissão por destino, limite do dia. */
 class AnnouncementCreateIT extends AnnouncementBase {
     @Autowired Outbox outbox;
 
@@ -45,12 +40,6 @@ class AnnouncementCreateIT extends AnnouncementBase {
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", account, email);
         adminJdbc().update("insert into account_link (account_id, organization_id, role, status, announcement_email) values (?, ?, 'STUDENT', 'ACTIVE', false)", account, t.orgId());
         return account;
-    }
-
-    private byte[] png(int width, int height) throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", out);
-        return out.toByteArray();
     }
 
     @Test
@@ -296,40 +285,5 @@ class AnnouncementCreateIT extends AnnouncementBase {
         unit.put("unitId", t.unitId());
         unit.put("sendAt", "2099-04-10T15:00:00Z");
         ok(post("/announcements", unit, coordinator), 201);
-    }
-
-    @Test
-    @DisplayName("CA14: PNG válido guarda a imagem (name e url) e o nome vale no comunicado; texto que não é imagem, vazio e acima de 5 MB: 400 no campo file; Professor sem permissão: 403; imagem da outra organização não vale")
-    void image() throws Exception {
-        Tenant a = tenant(), b = tenant();
-        AccountPrincipal coordinator = account(a, Role.COORDINATOR);
-        UUID teacher = teacher(a, null), klass = klass(a, "Turma Imagem", teacher);
-        var upload = MockMvcRequestBuilders.multipart("/api/v1/announcements/image").file(new MockMultipartFile("file", "banner.png", "image/png", png(40, 20)));
-        JsonNode image = ok(call(upload, coordinator).getResponse(), 200);
-        assertThat(image.get("name").asText()).startsWith("announcement-").endsWith(".png");
-        assertThat(image.get("url").asText()).startsWith("http");
-        Map<String, Object> d = draft(klass);
-        d.put("imageName", image.get("name").asText());
-        ok(post("/announcements", d, coordinator), 201);
-        assertThat(adminJdbc().queryForObject("select image_name from announcement", String.class)).isEqualTo(image.get("name").asText());
-        assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'announcement.image.upload'", a.orgId())).isEqualTo(1);
-
-        for (byte[] bad : new byte[][] {"não é imagem".getBytes(), new byte[0], new byte[5 * 1024 * 1024 + 1]}) {
-            var r = call(MockMvcRequestBuilders.multipart("/api/v1/announcements/image").file(new MockMultipartFile("file", "x.png", "image/png", bad)), coordinator).getResponse();
-            assertThat(r.getStatus()).isEqualTo(400);
-            assertThat(r.getContentAsString()).contains("file");
-        }
-        assertThat(call(MockMvcRequestBuilders.multipart("/api/v1/announcements/image"), coordinator).getResponse().getStatus()).isEqualTo(400);
-
-        AccountPrincipal teacherAccount = accountIn(a, Role.TEACHER, a.unitId());
-        adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", a.unitId());
-        assertThat(call(MockMvcRequestBuilders.multipart("/api/v1/announcements/image").file(new MockMultipartFile("file", "banner.png", "image/png", png(40, 20))),
-                teacherAccount).getResponse().getStatus()).isEqualTo(403);
-
-        AccountPrincipal other = account(b, Role.COORDINATOR);
-        Map<String, Object> foreign = new HashMap<>(Map.of("targetKind", "UNIT", "unitId", b.unitId(), "type", "GENERAL", "title", "T", "body", "B", "imageName", image.get("name").asText()));
-        var r = post("/announcements", foreign, other);
-        assertThat(r.getStatus()).isEqualTo(400);
-        assertThat(r.getContentAsString()).contains("imageName");
     }
 }

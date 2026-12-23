@@ -88,7 +88,6 @@ export function PortalAnnouncementView({ id, studentId, onBack, onRead }: { id: 
             <Avatar name={authorName} decorative />
             <span className="break-words text-sm font-medium">{author}</span>
           </div>
-          {detail.imageUrl && <img src={detail.imageUrl} alt={t("portalAnnouncements.imageAlt")} className="max-h-64 w-full rounded-md object-contain" />}
           <p className="whitespace-pre-wrap break-words">{detail.body}</p>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="secondary">

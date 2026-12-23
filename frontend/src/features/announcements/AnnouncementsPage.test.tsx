@@ -95,7 +95,9 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     await ready();
     await screen.findAllByText("Aula de sexta cancelada");
     const sent = tableRow("Aula de sexta cancelada");
-    expect(within(sent).getByText("20/10 · 10h00")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Horário$/i })).toBeInTheDocument();
+    expect(within(sent).getByText("20/10")).toBeInTheDocument();
+    expect(within(sent).getByText("10h00")).toBeInTheDocument();
     expect(within(sent).getByText("Turma · Jiu-Jitsu Adulto")).toBeInTheDocument();
     expect(within(sent).getByText("Aula Cancelada")).toBeInTheDocument();
     expect(within(sent).getByText("Ana")).toBeInTheDocument();
@@ -105,7 +107,9 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     const scheduled = tableRow("Recesso de Fim de Ano");
     expect(within(scheduled).getByText(/^todas as unidades$/i)).toBeInTheDocument();
     expect(within(scheduled).getByText(/^Agendado$/i)).toBeInTheDocument();
-    expect(within(scheduled).getByText(/^agendado 02\/11$/i)).toBeInTheDocument();
+    expect(within(scheduled).getByText("02/11")).toBeInTheDocument();
+    expect(within(scheduled).getByText("09h00")).toBeInTheDocument();
+    expect(within(scheduled).queryByText(/agendado \d/i)).not.toBeInTheDocument();
     expect(within(scheduled).getAllByText("—")).toHaveLength(2);
     expect(calls.at(-1)!.get("sort")).toBe("date,desc");
     expect(screen.getAllByRole("link", { name: /^Novo comunicado$/i })[0]).toHaveAttribute("href", "/operacao/comunicados/novo");

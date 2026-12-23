@@ -37,3 +37,29 @@ test("@critical Cancelamento de aula com aviso à turma", async ({ page }) => {
   const row = page.getByRole("row").filter({ hasText: "Aula Cancelada" }).filter({ hasText: "Turma · Jiu-Jitsu Adulto" }).first();
   await expect(row).toContainText("Enviado");
 });
+
+// Issue 911 (CA1, CA2): as duas telas dentro da moldura, Data e Horário em colunas, sem campo de imagem, e a 360 px sem rolagem lateral.
+test("Comunicados: colunas Data e Horário e Novo comunicado sem imagem, dentro da moldura e a 360 px", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-11-24T12:00:00") });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+
+  await open(page, "/operacao/comunicados");
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Data" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Horário" })).toBeVisible();
+
+  await open(page, "/operacao/comunicados/novo");
+  await expect(page.getByRole("heading", { name: "Novo Comunicado", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(page.getByLabel("Título")).toBeVisible();
+  await expect(page.getByText(/Imagem/)).toHaveCount(0);
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.getByLabel("Título")).toBeVisible();
+  await expect(page.getByText(/Imagem/)).toHaveCount(0);
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+});
