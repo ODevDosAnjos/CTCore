@@ -146,6 +146,7 @@ export function ModalityDialog({
   summary,
   reason,
   cancelLabel,
+  cancelVariant = "ghost",
   fullOnMobile,
   submitVariant,
   footerNote,
@@ -176,6 +177,8 @@ export function ModalityDialog({
   reason?: { label: string; value: ReasonValue; onChange: (v: ReasonValue) => void; optional?: boolean; context?: ReasonContext };
   /** Texto do botão que fecha no rodapé (com `size`); o padrão é "Voltar". */
   cancelLabel?: string;
+  /** Variante desse botão (com contorno nas janelas de benefício, R6). */
+  cancelVariant?: "ghost" | "secondary";
   fullOnMobile?: boolean;
   /** Variante do botão de ação (vermelho cheio em Encerrar). */
   submitVariant?: "primary" | "dangerSolid";
@@ -233,7 +236,7 @@ export function ModalityDialog({
         size && state === "ready" ? (
           <>
             {footerNote && <span className="mr-auto self-center text-xs text-muted-foreground">{footerNote}</span>}
-            <Button type="button" variant={noSubmit ? "primary" : "ghost"} className="min-h-11" onClick={onClose}>
+            <Button type="button" variant={noSubmit ? "primary" : cancelVariant} className="min-h-11" onClick={onClose}>
               {cancelLabel ?? t("common.back")}
             </Button>
             {!noSubmit && (
