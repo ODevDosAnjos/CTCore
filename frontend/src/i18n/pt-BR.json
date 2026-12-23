@@ -940,7 +940,11 @@
       "saveError": "Não foi possível salvar. Confira as linhas marcadas e tente de novo.",
       "checkError": "Não foi possível conferir a linha. Tente de novo."
     },
-    "rowSecondary": "{{age}} anos · {{unit}}",
+    "beltText_one": "{{name}} · {{count}} grau",
+    "beltText_other": "{{name}} · {{count}} graus",
+    "noGraduation": "Sem graduação",
+    "modalitiesMore_one": "+{{count}} modalidade",
+    "modalitiesMore_other": "+{{count}} modalidades",
     "showResults": "Ver {{count}} alunos",
     "title": "Alunos",
     "search": "Nome, CPF, E-mail ou Telefone",
@@ -951,8 +955,8 @@
       "age": "Idade",
       "ageRange": "Faixa Etária",
       "createdAt": "Cadastrado em",
-      "modalities": "Modalidades e Turmas",
-      "graduation": "Graduação",
+      "modalities": "Modalidades e Faixa",
+      "class": "Turma",
       "status": "Situação",
       "financial": "Financeiro"
     },
@@ -1434,7 +1438,6 @@
       "showAll": "Ver os {{count}}"
     },
     "modalityLine": "{{modality}} · {{unit}} · {{class}}",
-    "classLevel": "{{class}} · {{level}}",
     "statuses": {
       "NONE": "Sem Matrícula",
       "ACTIVE": "Ativo",

@@ -8831,7 +8831,17 @@ components:
         unit: { $ref: '#/components/schemas/EnrollmentNamed' }
         modality: { $ref: '#/components/schemas/EnrollmentNamed' }
         primaryClass: { $ref: '#/components/schemas/EnrollmentNamed' }
-        level: { type: object, nullable: true, description: Nível de graduação; nulo até a graduação do aluno., required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        level:
+          type: object
+          nullable: true
+          description: Faixa atual do aluno na modalidade; nulo sem graduação ou com a graduação desligada.
+          required: [id, name, color, secondaryColor, degree]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            color: { type: string, description: 'Cor principal da faixa (#RRGGBB).' }
+            secondaryColor: { type: string, nullable: true, description: 'Cor da ponta da faixa (#RRGGBB), quando há.' }
+            degree: { type: integer, minimum: 0 }
     StudentSimple:
       type: object
       required: [id, name, photoUrl, belt, beltColor, beltSecondaryColor, degree, blocked]
