@@ -198,7 +198,7 @@ class TeacherHomeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-INI-03: CA6, CA7: substituição traz o titular em replaces; o substituto só abre a aula no dia dela")
+    @DisplayName("RF-INI-03: CA6, CA7: substituição traz o titular em replaces; o substituto só abre a aula e vê os alunos no dia dela (RN-PRO-06)")
     void substitution() {
         var t = tenant();
         UUID acc = account();
@@ -207,6 +207,7 @@ class TeacherHomeIT extends OrganizationBase {
         UUID x = klass(t, "Turma X", mod, head), mine = klass(t, "Turma M", mod, me);
         UUID subToday = lesson(t, x, me, TODAY, "09:00", false, true), subTomorrow = lesson(t, x, me, TOMORROW, "09:00", false, true);
         UUID own = lesson(t, mine, me, TOMORROW, "10:00", false, false);
+        enroll(t, "Ana", "ACTIVE", mod, x, null);
 
         var v = read(principal(t, acc));
         // a de hoje às 09:00 já terminou: a próxima é a substituição de amanhã, que ainda não abre
@@ -215,6 +216,8 @@ class TeacherHomeIT extends OrganizationBase {
         assertThat(next.substitute()).isTrue();
         assertThat(next.replaces().name()).isEqualTo("Prof Titular");
         assertThat(next.canOpen()).isFalse();
+        assertThat(next.students()).isEmpty();
+        assertThat(next.activeStudents()).isEqualTo(1);
         var today = at(v, subToday);
         assertThat(today.substitute()).isTrue();
         assertThat(today.canOpen()).isTrue();
@@ -222,6 +225,11 @@ class TeacherHomeIT extends OrganizationBase {
         assertThat(titular.substitute()).isFalse();
         assertThat(titular.replaces()).isNull();
         assertThat(titular.canOpen()).isTrue();
+
+        UUID running = lesson(t, x, me, TODAY, "22:00", false, true);
+        var live = read(principal(t, acc)).next();
+        assertThat(live.id()).isEqualTo(running);
+        assertThat(live.students()).extracting(TeacherHome.Student::name).containsExactly("Ana");
     }
 
     @Test

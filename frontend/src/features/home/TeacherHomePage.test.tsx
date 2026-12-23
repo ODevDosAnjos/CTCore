@@ -166,11 +166,13 @@ describe("TeacherHomePage (RF-INI-03)", () => {
     expect(within(region("Sua Semana")).getAllByText("Barra")).toHaveLength(3);
   });
 
-  it("CA5: substituto em aula que não é de hoje não abre a aula nem a ficha", async () => {
-    setup("TEACHER", home({ next: lesson({ date: "2026-11-12", substitute: true, replaces: { id: "t9", name: "João Titular" }, canOpen: false }) }), { STUDENT_RECORD: "ALL" });
+  it("CA5: substituto em aula que não é de hoje não abre a aula e não vê alunos", async () => {
+    setup("TEACHER", home({ next: lesson({ date: "2026-11-12", substitute: true, replaces: { id: "t9", name: "João Titular" }, canOpen: false, students: [] }) }), { STUDENT_RECORD: "ALL" });
     await ready();
     const next = within(region("Sua Próxima Aula"));
-    expect(next.getByText("Ana Souza")).toBeInTheDocument();
+    expect(next.getByText("2 alunos")).toBeInTheDocument();
+    expect(next.queryByText("Ana Souza")).not.toBeInTheDocument();
+    expect(next.queryByRole("button", { name: /^Ver os/i })).not.toBeInTheDocument();
     expect(next.queryByRole("link")).not.toBeInTheDocument();
     expect(next.getByText("Substituição")).toBeInTheDocument();
     expect(next.getByText("Você substitui João Titular")).toBeInTheDocument();

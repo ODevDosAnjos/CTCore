@@ -602,7 +602,7 @@ paths:
         Só leitura, sem auditoria. `next` é a primeira aula não cancelada e ainda não terminada do Professor, de hoje ou futura, no fuso da unidade
         (nula se não houver). `week` são as demais aulas de hoje até daqui a 6 dias, sem repetir `next`, em ordem de data, horário, nome da
         unidade e nome da turma. "Minhas aulas" é o critério da Agenda do Professor: titular, auxiliar ou professor da aula (substituto ou avulsa
-        dele). Só `next` traz os alunos ativos da turma, só nome, foto, faixa e graus (RN-PRO-04); a avulsa vem sem lista. `canOpen` é falso
+        dele). Só `next` traz os alunos ativos da turma, só nome, foto, faixa e graus (RN-PRO-04); a lista vem vazia na aula avulsa e quando `canOpen` é falso (`activeStudents` continua com a contagem). `canOpen` é falso
         quando o Professor é só o substituto e a aula não é de hoje (RN-PRO-06). Professor sem cadastro de professor ligado à conta recebe
         `next` nulo e `week` vazia. Coordenador, Administrador e portal recebem 403.
       security: [{ sessionCookie: [] }]
@@ -6885,7 +6885,7 @@ components:
         replaces: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Titular da turma que o Professor substitui; nulo se não substitui. }
         canOpen: { type: boolean, description: O servidor permite abrir o painel da aula (RN-PRO-06). }
         activeStudents: { type: integer, minimum: 0, description: Alunos ativos da turma; 0 na aula avulsa. }
-        students: { type: array, items: { $ref: '#/components/schemas/TeacherHomeStudent' }, description: Vazia na aula avulsa. }
+        students: { type: array, items: { $ref: '#/components/schemas/TeacherHomeStudent' }, description: Vazia na aula avulsa e quando `canOpen` é falso (RN-PRO-06). }
     TeacherHomeWeekLesson:
       type: object
       required: [id, date, startsAt, endsAt, cancelled, class, title, unit, modality, substitute, replaces, canOpen]

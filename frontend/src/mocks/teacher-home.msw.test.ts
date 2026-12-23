@@ -46,6 +46,16 @@ describe("Início do Professor x OpenAPI (RF-INI-03)", () => {
     expect(sub.replaces.name).toBeTruthy();
   });
 
+  it("substituição de amanhã como próxima aula: só a contagem, sem alunos (RN-PRO-06)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-23T23:30:00")); // depois da última aula de segunda
+    await login("prof@exemplo.com");
+    const { next } = await (await send("GET", "/home/teacher")).json();
+    vi.useRealTimers();
+    expect(next).toMatchObject({ date: "2026-11-24", substitute: true, canOpen: false, students: [] });
+    expect(next.activeStudents).toBeGreaterThan(0);
+  });
+
   it("Coordenador, Administrador e portal 403", async () => {
     for (const email of ["ana@exemplo.com", "admin@exemplo.com"]) {
       await login(email);

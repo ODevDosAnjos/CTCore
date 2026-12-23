@@ -4080,7 +4080,7 @@ export const routes: Route[] = [
         return {
           id: l.id, date: l.date, startsAt: l.startsAt, endsAt: l.endsAt, cancelled: l.status === "CANCELLED", class: l.class, title: l.title,
           unit: l.unit, modality: l.modality, substitute, replaces: substitute && c ? classRow(c).head : null, canOpen,
-          activeStudents: c ? (c.scenario?.roster ?? TEACHER_HOME_ROSTER).length : 0, students,
+          activeStudents: c ? (c.scenario?.roster ?? TEACHER_HOME_ROSTER).length : 0, students: canOpen ? students : [], // RN-PRO-06
         };
       };
       const lessons = days.flatMap((date, i) => {

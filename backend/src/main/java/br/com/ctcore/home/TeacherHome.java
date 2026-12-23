@@ -101,7 +101,8 @@ public class TeacherHome {
                 List<Student> list = first.trainingClass() == null ? List.of()
                         : students(org, first.trainingClass().id(), modalityOfClass.get(first.trainingClass().id()));
                 next = new Lesson(first.id(), first.date(), first.startsAt(), first.endsAt(), false, first.trainingClass(), first.title(), first.unit(),
-                        first.modality(), first.substitute(), first.replaces(), first.canOpen(), list.size(), list);
+                        first.modality(), first.substitute(), first.replaces(), first.canOpen(), list.size(),
+                        first.canOpen() ? list : List.of()); // RN-PRO-06: sem poder abrir a aula, só a contagem, nenhum aluno.
             }
             Stream<Ref> units = Stream.concat(Stream.ofNullable(next).map(Lesson::unit), week.stream().map(WeekLesson::unit));
             return new View(next, week, (int) units.map(Ref::id).distinct().count());
