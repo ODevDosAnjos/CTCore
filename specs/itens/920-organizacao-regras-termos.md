@@ -2,7 +2,7 @@
 
 Origem: issue #920 (Sprint 11.6 · Telas, item P33; módulo: configurações); RF-ORG-01, RF-ORG-10, RN-ORG-16 (`docs/especificacao/01`), RN-MAT-12, RN-MAT-14, RN-MAT-21, RF-MAT-05 (`09`), RN-INA-01 (`12`), RN-COM-12 e RF-COM-03 (`13`); decisões 57 a 60 de `docs/auditoria/decisoes-canvas.md`; R4, R5, R8 e R9 de `docs/design/README.md`. Depende de #892, #894 e #954 (fechadas). Branch: `item/920-organizacao-regras-termos`.
 
-Tempos: especificar 8 (estimado) · construir 55 (só a retomada; o tempo da sessão anterior não foi registrado)
+Tempos: especificar 8 (estimado) · construir 55 (só a retomada; o tempo da sessão anterior não foi registrado; mais 18 na correção, 1 rodada) · verificar 97 (regressão 88; 2 rodadas)
 
 ## 1. Objetivo
 
@@ -104,3 +104,79 @@ Desvios:
 - `AnnouncementTemplatesIT` não compilava (o commit tirou a linha `Tenant other = tenant();`); a linha voltou.
 
 Não é do item: a `origin/dev` está com duas migrações `V112` (`V112__charge_created_notice.sql`, da #913, e `V112__teacher_pay.sql`, da #926). O Flyway não sobe e o `bash infra/scripts/numeracao.sh` reprova. Para rodar os ITs, `V112__teacher_pay.sql` foi renomeada para `V113` só na pasta de trabalho e restaurada depois. Precisa de correção na `dev` antes da entrega deste item.
+
+### Correção da rodada 1
+
+Causa da rodada: `teste instável`.
+
+- A1: no caso `configuracoes-unidade-pagamentos-expirado`, a página ainda media a altura da aba Dados (3469 px) quando a captura `fullPage` começava, e a imagem já saía com a aba Cobrança (altura certa: 1987 px). O caso ganhou `aguardar` pelo cartão "Enquanto estiver desconectado", da aba Cobrança (`frontend/visual/casos.ts`, exceção 1 do "Escopo das telas"), e só `configuracoes-unidade-pagamentos-expirado-1440-escuro.png` foi regerada: 1440x1987, como a clara.
+- `npm run test:visual:docker -- -g "configuracoes-unidade-pagamentos-expirado" --repeat-each=5 --workers=2`, sem atualizar: 20 passam (claro e escuro, 1440 e 390).
+- `npm run lint` e `npm run typecheck`: passam. Sem mudança de produto; os demais testes do item não foram repetidos.
+- Uma execução anterior do mesmo caso, com 4 workers e containers de outra sessão no Docker, estourou os 30 s do teste nos quatro casos; com 2 workers passou.
+
+## 8. Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — b0130d6854fcf299a78e25ad5d494bee47ffb844
+
+Base: `origin/dev` 1b218feb (já trazida). `bash infra/scripts/numeracao.sh` passa (a `V112` repetida foi corrigida na `dev`).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `TextModelsIT` (404 em `/organization/overview`), `SettingsIndexPage.test`, `buildMenu.test`, `routes.test`; rota fora do mapa e do `App` no diff |
+| CA2 | PASSOU | `TextModelsIT`; `organizacao.spec.ts` (cinco abas; `?aba=textos` abre Geral); `/configuracoes/textos` fora de `routes.ts` no diff |
+| CA3 | PASSOU | `ReminderCustomTextIT`, `EnrollmentConclusionIT`, `AnnouncementTemplatesIT`; nenhum envio lê `text_model` |
+| CA4 | PASSOU | `OrganizationProfileIT`, `OrganizationRulesTest`, `RulesCard.test`, `RulesTab.test`, `organizacao.spec.ts` |
+| CA5 | PASSOU | `OrganizationProfileIT.retentionKeepsSavedValue`, `RulesTab.test`, `RulesCard.test` |
+| CA6 | PASSOU | testes de `organization`, `modalities` e `age-ranges`; diff de `OrganizationPane`, `ModalitiesTab`, `AgeRangeDialog` |
+| CA7 | PASSOU | `TermsIT`, `PortalTermsIT`, `PortalTermControllerIT`, `TermsTab.test`, `organizacao.spec.ts` |
+| CA8 | PASSOU | `TermsIT.braces` e `legacyFields`, `terms.msw.test`, `TermsTab.test` |
+| CA9 | PASSOU | `TermsIT`, `PortalTermsIT` |
+| CA10 | PASSOU | `TermsIT` (403, alcance e isolamento) |
+| CA11 | PASSOU | axe nos testes das telas; e2e a 360 px. A referência errada está no achado A1 |
+
+Comandos:
+
+- `npm run lint && npm run typecheck && npm run build`: passam.
+- `mvnw test`: 225 testes, passam.
+- `mvnw verify -Djacoco.skip=true` só com os ITs: `ProofBlockDateIT`, `ReminderCustomTextIT`, `ReminderJobIT`, `AnnouncementTemplatesIT`, `TextModelsIT`, `CoordinationTransferKeepUnitsIT`, `OrganizationProfileIT`, `EnrollmentConclusionIT`, `PortalTermsIT`, `TermsIT`: 82, passam. `PortalTermControllerIT` e `SeedDataIT`: 33, passam.
+- `npm test` (suíte rápida inteira): NÃO CONFERIDO. Passou de 20 minutos (rodando junto com o Maven), sem resultado; o processo (PID 9764) foi encerrado; a última saída foi só o cabeçalho do `RUN`. Em troca, `npx vitest run` em `features/{organization,terms,modalities,age-ranges,units,permissions,search,announcements}`, `features/telas*`, `mocks`, `routes`, `test` e `i18n`: 132 arquivos, 1396 testes, passam.
+- `npm run e2e:full -- organizacao configuracao-unidade modalidades faixas-etarias busca-global unidades`: 26 passam.
+- Visual no Docker, sem atualizar: `-g "configuracoes(?!-unidade)|busca-global|modalidades-aviso"`: 96 passam. `-g "configuracoes-unidade"`: 59 passam, 1 falha (`configuracoes-unidade-pagamentos-expirado 1440 claro`). De novo só esse nome: os 2 de 390 passam e os 2 de 1440 (claro e escuro) falham.
+
+Achados obrigatórios (código):
+
+- **A1** `frontend/visual/referencias/configuracoes-unidade-pagamentos-expirado-1440-escuro.png`: a referência regerada pelo item tem 1440x3469, com cerca de 1480 px vazios abaixo do último cartão. Esperado: 1440x1987, como na `dev` e como a referência clara, só sem "Visão Geral" no menu. Evidência: dimensões no `git cat-file` das duas versões e a imagem aberta. Na execução, a captura alterna entre 1440x1987 e 1440x3469 ("Failed to take two consecutive stable screenshots"), e a geração gravou o quadro errado. Corrigir: regerar só esse caso, conferir que saiu com 1440x1987 e rodar de novo, sem atualizar, o claro e o escuro. Se a altura continuar alternando, o problema é do teste (captura `fullPage` desse caso) e se corrige nele, pela exceção 1 do "Escopo das telas".
+
+Sugestões:
+
+- `frontend/src/i18n/pt-BR.json` foi reformatado (objetos de uma linha abertos, chaves numéricas reordenadas): aumenta o diff e o risco de conflito.
+- A busca global ainda acha "Organização" por "textos" (`search.screens.organizationSettings`).
+- O título do teste em `buildMenu.test.ts` ainda diz "Visão geral primeiro".
+
+Resultado: CORRIGIR_CODIGO.
+
+### Rodada 2 — OK — 347a579d0f72595873bb3bd4d2b13626aed290da
+
+Base: `origin/dev` 1b218feb (ponto de partida da branch). Durante a rodada a `dev` recebeu 7b892e73 (#914): `git merge-tree` mescla sem conflito e não há migração nem seed nova, mas esse estado mesclado não foi rodado. Desde a rodada 1 mudaram só `frontend/visual/casos.ts`, a referência do A1 e este arquivo. `bash infra/scripts/numeracao.sh` passa.
+
+A1: corrigido. `configuracoes-unidade-pagamentos-expirado-1440-escuro.png` tem 1440x1987, como a clara, imagem aberta e sem o vazio; o claro e o escuro passam sem atualizar.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA10 | PASSOU | mantidos da rodada 1 (código de produto igual); ITs, `npm test` e e2e desta rodada |
+| CA11 | PASSOU | axe nos testes das telas, e2e, 156 casos visuais sem atualizar |
+
+Comandos:
+
+- `npm run lint && npm run typecheck && npm run build`: passam.
+- `mvnw test`: 225 testes, passam.
+- `mvnw verify -Djacoco.skip=true` com os 12 ITs da rodada 1: 115, passam.
+- `npm test` inteira, em 4 partes (`--shard`): 390 arquivos, 4491 testes; 4489 passam, 2 falham, nenhum em arquivo do item:
+  - `PortalStates.test.tsx` (403 em `/conta?aba=meus-dados`): falhou uma vez e passou ao rodar de novo (instável; anotar no PR).
+  - `TeacherNewPage.test.tsx` CA5 (trilha): falha nas 3 execuções aqui e em 2 de 2 numa cópia limpa da `origin/dev` 1b218feb, sem o diff do item. Falha anterior ao item; issue aberta #879, comentada.
+- `npm run e2e:full -- organizacao configuracao-unidade modalidades faixas-etarias busca-global unidades`: 26 passam.
+- Visual no Docker, sem atualizar, `--workers=2`: `-g "configuracoes(?!-unidade)|busca-global|modalidades-aviso"`: 96 passam; `-g "configuracoes-unidade"`: 60 passam.
+
+Achados obrigatórios: nenhum. As três sugestões da rodada 1 continuam valendo.
+
+Resultado: OK.
