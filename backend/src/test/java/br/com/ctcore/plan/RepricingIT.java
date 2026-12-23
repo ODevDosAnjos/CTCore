@@ -39,6 +39,7 @@ class RepricingIT extends OrganizationBase {
             rows[i] = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno", "1990-01-01"), 10, 20000);
         }
         UUID plan = adminJdbc().queryForObject("select plan_id from enrollment_modality where id = ?", UUID.class, rows[0]);
+        br.com.ctcore.student.EnrollmentFixtures.classesEverySixDays(adminJdbc(), t.orgId(), adminJdbc().queryForObject("select modality_id from plan where id = ?", UUID.class, plan));
         adminJdbc().update("update enrollment_modality set plan_id = ? where id in (?, ?)", plan, rows[1], rows[2]);
         adminJdbc().update("update plan set value_cents = 20000 where id = ?", plan);
         return new Setup(t, plan, rows);

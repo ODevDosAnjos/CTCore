@@ -31,7 +31,7 @@ class PlanWriteIT extends OrganizationBase {
     @AfterEach
     void clean() {
         // Truncate em cascata: o delete tabela a tabela quebrava quando outro IT deixava matrícula apontando para um plano.
-        br.com.ctcore.db.PostgresIT.truncateCascade(adminJdbc(), "plan", "unit_modality", "organization_modality");
+        br.com.ctcore.db.PostgresIT.truncateCascade(adminJdbc(), "plan", "training_class", "teacher", "unit_modality", "organization_modality");
     }
 
     private MockHttpServletResponse post(String path, Object body, AccountPrincipal who) throws Exception {
@@ -52,7 +52,31 @@ class PlanWriteIT extends OrganizationBase {
         return json.readTree(r.getContentAsString());
     }
 
+    /** Por padrão a modalidade ativa e oferecida tem turma de segunda a sábado (RN-PLA-02); sem turma, use bareModality. */
     private UUID modality(Tenant t, UUID unit, String name, boolean active, boolean offered) {
+        UUID id = bareModality(t, unit, name, active, offered);
+        if (active && offered) classes(t, unit, id, "ACTIVE", 1, 2, 3, 4, 5, 6);
+        return id;
+    }
+
+    /** RN-PLA-02: uma turma da modalidade na unidade, com um horário em cada dia dado (1 = segunda ... 7 = domingo). */
+    private void classes(Tenant t, UUID unit, UUID modality, String status, int... weekdays) {
+        UUID teacher = UUID.randomUUID();
+        UUID klass = UUID.randomUUID();
+        String label = "T" + klass.toString().substring(0, 8);
+        adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, ?, ?)", teacher, t.orgId(), label, Modalities.normalize(label));
+        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", t.orgId(), teacher, unit);
+        adminJdbc().update("insert into teacher_modality (organization_id, teacher_id, modality_id, level_id, degree) values (?, ?, ?, null, 0) on conflict do nothing",
+                t.orgId(), teacher, modality);
+        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, ?)",
+                klass, t.orgId(), unit, label, Modalities.normalize(label), modality, teacher, status);
+        for (int d : weekdays) {
+            adminJdbc().update("insert into training_class_schedule (organization_id, class_id, weekday, starts_at, ends_at) values (?, ?, ?, ?, ?)",
+                    t.orgId(), klass, d, java.time.LocalTime.of(18, 0), java.time.LocalTime.of(19, 0));
+        }
+    }
+
+    private UUID bareModality(Tenant t, UUID unit, String name, boolean active, boolean offered) {
         UUID id = adminJdbc().queryForObject("select id from modality where name = ?", UUID.class, name);
         adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, ?) on conflict do nothing", t.orgId(), id, active);
         adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, ?) on conflict do nothing", t.orgId(), unit, id, offered);
@@ -143,6 +167,67 @@ class PlanWriteIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("RN-PLA-02: CA2: options devolve classDays (dias distintos de segunda a sábado com turma ativa, só da unidade e da organização)")
+    void classDaysOption() throws Exception {
+        var t = tenant();
+        UUID second = unit(t, "Zona Sul", true);
+        UUID jj = bareModality(t, t.unitId(), "Jiu-Jitsu", true, true);
+        bareModality(t, second, "Jiu-Jitsu", true, true);
+        UUID judo = bareModality(t, t.unitId(), "Judô", true, true);
+        classes(t, t.unitId(), jj, "ACTIVE", 1, 3);
+        classes(t, t.unitId(), jj, "ACTIVE", 3, 5, 7); // quarta repetida e domingo não contam
+        classes(t, t.unitId(), jj, "INACTIVE", 2, 4, 6); // inativa não conta
+        classes(t, second, jj, "ACTIVE", 1, 2, 3, 4); // outra unidade não conta
+        var other = tenant();
+        UUID jjOther = bareModality(other, other.unitId(), "Jiu-Jitsu", true, true);
+        classes(other, other.unitId(), jjOther, "ACTIVE", 1, 2, 3, 4, 5, 6); // outra organização não conta
+        var options = body(get("/options", who(t, Role.COORDINATOR)));
+        Map<String, Integer> days = new LinkedHashMap<>();
+        for (JsonNode u : options.get("units")) {
+            for (JsonNode m : u.get("modalities")) days.put(u.get("id").asText() + "|" + m.get("id").asText(), m.get("classDays").asInt());
+        }
+        assertThat(days).containsEntry(t.unitId() + "|" + jj, 3).containsEntry(t.unitId() + "|" + judo, 0).containsEntry(second + "|" + jj, 4);
+    }
+
+    @Test
+    @DisplayName("RN-PLA-02: CA1, CA3: frequência até classDays dá 201; acima dá 400 em weeklyFrequency sem gravar; Livre sempre dá 201; 6x com turma em 6 dias")
+    void createFrequencyLimit() throws Exception {
+        var t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID jj = bareModality(t, t.unitId(), "Jiu-Jitsu", true, true);
+        classes(t, t.unitId(), jj, "ACTIVE", 1, 3, 5);
+        assertField(post("", valid(t.unitId(), jj, 4), c), 400, "weeklyFrequency");
+        assertThat(planCount(t)).isZero();
+        assertThat(post("", valid(t.unitId(), jj, 3), c).getStatus()).isEqualTo(201);
+        assertThat(post("", valid(t.unitId(), jj, null), c).getStatus()).isEqualTo(201);
+        UUID judo = bareModality(t, t.unitId(), "Judô", true, true); // sem turma: só Livre
+        assertField(post("", valid(t.unitId(), judo, 1), c), 400, "weeklyFrequency");
+        assertThat(post("", valid(t.unitId(), judo, null), c).getStatus()).isEqualTo(201);
+        UUID boxe = modality(t, t.unitId(), "Boxe", true, true); // turmas em seis dias
+        var six = post("", valid(t.unitId(), boxe, 6), c);
+        assertThat(six.getStatus()).as(six.getContentAsString()).isEqualTo(201);
+        assertThat(body(six).get("name").asText()).isEqualTo("Boxe · 6x por semana");
+    }
+
+    @Test
+    @DisplayName("RN-PLA-02: CA4: PUT que muda a frequência para acima do limite dá 400; plano antigo acima do limite muda só o valor com 200")
+    void updateFrequencyLimit() throws Exception {
+        var t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID jj = bareModality(t, t.unitId(), "Jiu-Jitsu", true, true);
+        classes(t, t.unitId(), jj, "ACTIVE", 1, 3);
+        UUID id = created(t, t.unitId(), jj, 2);
+        assertField(put(id, valid(t.unitId(), jj, 3), c), 400, "weeklyFrequency");
+        assertThat(adminJdbc().queryForObject("select weekly_frequency from plan where id = ?", Integer.class, id)).isEqualTo(2);
+        adminJdbc().update("update plan set weekly_frequency = 5 where id = ?", id); // plano antigo acima do limite
+        var priced = valid(t.unitId(), jj, 5);
+        priced.put("valueCents", 20000);
+        assertThat(put(id, priced, c).getStatus()).isEqualTo(200);
+        assertThat(put(id, valid(t.unitId(), jj, null), c).getStatus()).isEqualTo(200);
+        assertField(put(id, valid(t.unitId(), jj, 4), c), 400, "weeklyFrequency");
+    }
+
+    @Test
     @DisplayName("RN-PLA-07: CA2: faixa etária entra no nome e no retrato; editar a frequência gera o nome novo e a auditoria guarda antes e depois")
     void ageRangeName() throws Exception {
         var t = tenant();
@@ -173,7 +258,7 @@ class PlanWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-PLA-03, RN-PLA-07: CA4, CA5: entrada inválida (faixa de outra organização ou inexistente, frequência 0 ou 4) dá 400 no campo e nada é gravado")
+    @DisplayName("RN-PLA-03, RN-PLA-07: CA4, CA5: entrada inválida (faixa de outra organização ou inexistente, frequência 0 ou 7) dá 400 no campo e nada é gravado")
     void invalid() throws Exception {
         var t = tenant();
         var other = tenant();
@@ -192,7 +277,7 @@ class PlanWriteIT extends OrganizationBase {
             b.put("valueCents", value);
             assertThat(post("", b, c).getStatus()).as(String.valueOf(value)).isEqualTo(400);
         }
-        for (int freq : new int[] {0, 4}) {
+        for (int freq : new int[] {0, 7}) {
             assertField(post("", valid(t.unitId(), jj, freq), c), 400, "weeklyFrequency");
         }
         assertField(post("", valid(t.unitId(), null, 2), c), 400, "modalityId");
@@ -206,7 +291,7 @@ class PlanWriteIT extends OrganizationBase {
 
         UUID id = created(t, t.unitId(), jj, 2);
         assertField(put(id, withAge(valid(t.unitId(), jj, 2), theirAge), c), 400, "ageRangeId");
-        assertField(put(id, valid(t.unitId(), jj, 4), c), 400, "weeklyFrequency");
+        assertField(put(id, valid(t.unitId(), jj, 7), c), 400, "weeklyFrequency");
         assertThat(adminJdbc().queryForObject("select concat_ws('|', name, weekly_frequency, age_range_id) from plan where id = ?", String.class, id))
                 .isEqualTo("Jiu-Jitsu · 2x por semana|2");
     }

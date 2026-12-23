@@ -3543,7 +3543,7 @@ paths:
       description: |
         Cria plano mensal ativo numa unidade ativa, com modalidade ativa na unidade. O nome é gerado pelo servidor (RN-PLA-07): "<Modalidade> · <n>x por
         semana" ou "<Modalidade> · Livre", mais " · <Faixa etária>" quando há `ageRangeId`; `name` enviado é ignorado. `ageRangeId` opcional, faixa etária
-        da organização (senão 400 em `ageRangeId`); `valueCents` inteiro de 1 a 99999999; `weeklyFrequency` 1, 2, 3 ou nulo (livre), só informativo
+        da organização (senão 400 em `ageRangeId`); `valueCents` inteiro de 1 a 99999999; `weeklyFrequency` de 1 a 6 ou nulo (livre), até `classDays` da modalidade na unidade (senão 400 em `weeklyFrequency`), só informativo
         (RN-PLA-02). Outro plano ativo na unidade com a mesma modalidade, frequência e faixa etária: 409 `CONFLICT` sem campo. O Administrador só cria em unidade dele (senão 403). `validOtherUnits` só vale com `crossUnitTraining`
         `plan` na organização; nos outros casos o servidor grava `false`. Grava a primeira linha do histórico de valor e `plan.created`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -3606,7 +3606,7 @@ paths:
       summary: Altera o plano (RF-PLA-03). Coordenador e Administrador.
       description: |
         Altera `ageRangeId`, `valueCents`, `weeklyFrequency` e `validOtherUnits` e gera o nome de novo (RN-PLA-07; `name` enviado é ignorado); `unitId`
-        e `modalityId`, se enviados, têm de ser os atuais (senão 400). Plano desativado: 409. Outro plano ativo na unidade com a mesma modalidade,
+        e `modalityId`, se enviados, têm de ser os atuais (senão 400). `weeklyFrequency` acima de `classDays` dá 400 só quando a frequência muda (plano antigo vale até mudar). Plano desativado: 409. Outro plano ativo na unidade com a mesma modalidade,
         frequência e faixa etária: 409 `CONFLICT` sem campo, nada muda. Id de outra organização ou fora do alcance: 404. Com valor diferente, grava nova linha de histórico e aceita
         `unpaidCharges` (`KEEP` padrão, `ADJUST`) e `paidFutureDifference` (`false` padrão); as escolhas vão para a auditoria `plan.updated`
         e, até haver cobrança, nenhuma cobrança é alterada. Sem mudança de valor as escolhas são ignoradas. Não há rota de exclusão.
@@ -7787,7 +7787,7 @@ components:
         ageRange: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Faixa etária do plano; nula quando não há (RN-PLA-07). }
         name: { type: string, description: 'Gerado pelo servidor (RN-PLA-07): "<Modalidade> · <n>x por semana" ou "<Modalidade> · Livre", mais " · <Faixa etária>".' }
         valueCents: { type: integer, format: int64 }
-        weeklyFrequency: { type: integer, nullable: true, enum: [1, 2, 3], description: Nulo é livre; só informativo. }
+        weeklyFrequency: { type: integer, nullable: true, enum: [1, 2, 3, 4, 5, 6], description: "Nulo é livre; só informativo. Até os dias da semana (segunda a sábado) com turma ativa da modalidade na unidade (RN-PLA-02)." }
         validOtherUnits: { type: boolean }
         studentsUsing: { type: integer }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
@@ -8147,7 +8147,7 @@ components:
         modalityId: { type: string, format: uuid, description: 'Obrigatório ao criar; ao editar, se enviado, tem de ser o atual.' }
         ageRangeId: { type: string, format: uuid, nullable: true, description: 'Faixa etária da organização (`PlanOptions.ageRanges`); nula é sem faixa. Entra no nome gerado.' }
         valueCents: { type: integer, format: int64, minimum: 1, maximum: 99999999 }
-        weeklyFrequency: { type: integer, nullable: true, enum: [1, 2, 3], description: Nulo é livre; só informativo. }
+        weeklyFrequency: { type: integer, nullable: true, enum: [1, 2, 3, 4, 5, 6], description: "Nulo é livre; só informativo. Até os dias da semana (segunda a sábado) com turma ativa da modalidade na unidade (RN-PLA-02)." }
         validOtherUnits: { type: boolean, description: 'Ignorado (grava falso) quando `crossUnitTraining` não é `plan`.' }
         unpaidCharges: { type: string, enum: [KEEP, ADJUST], default: KEEP, description: 'Só no PUT com valor diferente (RN-PLA-05).' }
         paidFutureDifference: { type: boolean, default: false, description: 'Só no PUT com valor diferente (RN-PLA-05).' }
@@ -8170,7 +8170,13 @@ components:
               name: { type: string }
               modalities:
                 type: array
-                items: { $ref: '#/components/schemas/ClassRef' }
+                items:
+                  allOf:
+                    - { $ref: '#/components/schemas/ClassRef' }
+                    - type: object
+                      required: [classDays]
+                      properties:
+                        classDays: { type: integer, minimum: 0, maximum: 6, description: "Dias distintos de segunda a sábado com turma ativa da modalidade na unidade; limite da frequência (RN-PLA-02)." }
     PlanValueImpact:
       type: object
       required: [studentsAffected, effectiveFrom, unpaidCharges, paidFutureCharges]

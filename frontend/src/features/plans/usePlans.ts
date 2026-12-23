@@ -8,6 +8,9 @@ interface Choice {
   name: string;
 }
 
+// RN-PLA-02: de 1x a 6x por semana (segunda a sábado); nulo é livre.
+export type PlanFrequency = 1 | 2 | 3 | 4 | 5 | 6 | null;
+
 // Espelha PlanRow do OpenAPI (docs/openapi.yaml). Frequência semanal nula é livre; só informa.
 export interface PlanRow {
   id: string;
@@ -17,7 +20,7 @@ export interface PlanRow {
   // Gerado pelo servidor (RN-PLA-07).
   name: string;
   valueCents: number;
-  weeklyFrequency: 1 | 2 | 3 | null;
+  weeklyFrequency: PlanFrequency;
   validOtherUnits: boolean;
   studentsUsing: number;
   status: "ACTIVE" | "INACTIVE";
@@ -72,14 +75,15 @@ export interface PlanInput {
   modalityId?: string;
   ageRangeId: string | null;
   valueCents: number;
-  weeklyFrequency: 1 | 2 | 3 | null;
+  weeklyFrequency: PlanFrequency;
   validOtherUnits: boolean;
   unpaidCharges?: "KEEP" | "ADJUST";
   paidFutureDifference?: boolean;
 }
 export interface PlanOptions {
   crossUnitTraining: "plan" | "allowed" | "denied";
-  units: { id: string; name: string; modalities: Choice[] }[];
+  // classDays: dias distintos de segunda a sábado com turma ativa da modalidade na unidade; limite da frequência (RN-PLA-02).
+  units: { id: string; name: string; modalities: (Choice & { classDays: number })[] }[];
   ageRanges: Choice[];
 }
 export interface PlanValueImpact {
@@ -105,8 +109,8 @@ export function usePlanOptions(enabled: boolean) {
   } as const;
 }
 
-// Impacto de mudar o valor; refeito a cada valor válido diferente do atual (RN-PLA-04).
+// Impacto de mudar o valor; refeito a cada valor válido (RN-PLA-04). Enquanto o número novo carrega, o último dado fica na tela (R12).
 export function usePlanImpact(planId: string | undefined, cents: number | null) {
-  const q = useApiQuery<PlanValueImpact>(planId && cents !== null ? `/plans/${planId}/value-impact?valueCents=${cents}` : null);
-  return { status: q.status === "idle" ? "idle" : q.status === "ready" ? "ready" : q.status === "loading" ? "loading" : "error", impact: q.data } as const;
+  const q = useApiQuery<PlanValueImpact>(planId && cents !== null ? `/plans/${planId}/value-impact?valueCents=${cents}` : null, true);
+  return { status: q.status === "idle" ? "idle" : q.status === "ready" ? "ready" : q.status === "loading" ? "loading" : "error", impact: q.last } as const;
 }

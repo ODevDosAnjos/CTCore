@@ -47,7 +47,7 @@ const rows = (): PlanRow[] => [
 ];
 const options = (cross: PlanOptions["crossUnitTraining"] = "plan"): PlanOptions => ({
   crossUnitTraining: cross,
-  units: [{ id: "u1", name: "Tijuca", modalities: [jiu, muay] }],
+  units: [{ id: "u1", name: "Tijuca", modalities: [{ ...jiu, classDays: 3 }, { ...muay, classDays: 3 }] }],
   ageRanges: [infantil, adulto],
 });
 const detail = (p: PlanRow): PlanDetail => ({
@@ -123,6 +123,20 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     expect(create).toHaveLength(1);
     await user.click(create[0]);
     expect(await screen.findByRole("dialog", { name: "Novo Plano" })).toBeInTheDocument();
+  });
+
+  it("CA6: com várias unidades, Unidade é coluna própria (o nome não leva mais a unidade) e Alunos fica centralizado", async () => {
+    setup();
+    const table = within(await screen.findByRole("table"));
+    const headers = table.getAllByRole("columnheader");
+    expect(headers.map((h) => h.textContent)).toContain("Unidade");
+    const column = headers.findIndex((h) => h.textContent === "Unidade");
+    const row = table.getByText("Jiu-Jitsu · Livre").closest("tr")!;
+    const cells = within(row).getAllByRole("cell");
+    expect(cells[column]).toHaveTextContent("Tijuca");
+    expect(within(table.getByText("Jiu-Jitsu · Livre").parentElement!).queryByText("Tijuca")).toBeNull();
+    const students = headers.findIndex((h) => h.textContent === "Alunos");
+    expect(cells[students].className).toMatch(/text-center/);
   });
 
   it("CA11: cada linha mostra a faixa (ou —), Sim ou Não em Outras unidades e Editar; o filtro Modalidade leva modalityId", async () => {

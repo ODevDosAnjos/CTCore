@@ -58,15 +58,13 @@ function Content() {
       key: "name",
       label: t("plans.table.columns.name"),
       render: (r) => (
-        <span className="flex min-w-0 flex-col break-words">
-          <span className="font-medium">{r.name}</span>
-          {all && <span className="text-xs text-muted-foreground">{r.unit.name}</span>}
-        </span>
+        <span className="min-w-0 break-words font-medium">{r.name}</span>
       ),
     },
+    ...(all ? [{ key: "unit", label: t("plans.table.columns.unit"), render: (r: PlanRow) => r.unit.name }] : []),
     { key: "ageRange", label: t("plans.table.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("plans.table.noAgeRange") },
     { key: "value", label: t("plans.table.columns.value"), numeric: true, render: (r) => formatMoney(r.valueCents) },
-    { key: "frequency", label: t("plans.table.columns.frequency"), render: frequency },
+    { key: "frequency", label: t("plans.table.columns.frequency"), align: "center", render: frequency },
     { key: "students", label: t("plans.table.columns.students"), align: "center", render: (r) => r.studentsUsing },
     ...(crossUnit
       ? [
