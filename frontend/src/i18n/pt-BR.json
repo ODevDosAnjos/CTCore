@@ -463,7 +463,6 @@
       "classes": "turma, turmas, horário, modalidade",
       "requests": "pedidos, solicitações, portal, exclusão, trancamento",
       "announcements": "comunicado, comunicados, aviso, mensagem, e-mail",
-      "noClassDays": "feriado, recesso, sem aula, férias",
       "graduation": "faixa, faixas, cinto, nível, grau, graduar, exame",
       "collections": "cobrança, cobranças, mensalidade, mensalidades, pagamento, financeiro, fatura",
       "overdue": "atraso, atrasos, inadimplência, devedores, vencidas",
@@ -657,7 +656,6 @@
   },
   "administrators": {
     "title": "Administradores",
-    "total": "Vagas ativas: {{total}}/mês",
     "search": "Nome ou E-mail",
     "menuLabel": "Ações de {{name}}",
     "filter": {
@@ -682,10 +680,6 @@
     "never": "Nunca Entrou",
     "status": "Situação",
     "cost": {
-      "column": "Custo",
-      "perMonth": "{{value}}/mês",
-      "pending": "Sem custo até aceitar o convite",
-      "free": "Não ocupa vaga",
       "perUnit": "+{{price}}/mês por unidade",
       "rise": "Sua próxima fatura sobe {{total}}/mês",
       "riseUnits": "+{{total}}/mês pelas unidades incluídas",
@@ -719,9 +713,18 @@
         "generic": "Não foi possível enviar o convite. Tente de novo."
       }
     },
-    "editUnits": {
-      "button": "Alterar Unidades",
-      "title": "Unidades de {{name}}",
+    "panel": {
+      "eyebrow": "Administrador",
+      "role": "Administrador",
+      "notFoundTitle": "Administrador Não Encontrado",
+      "notFoundText": "Este vínculo não existe nesta organização.",
+      "tabsLabel": "Seções do administrador",
+      "tab": "Resumo",
+      "access": "Acesso"
+    },
+    "edit": {
+      "title": "Editar Administrador",
+      "unitsCard": "Unidades",
       "save": "Salvar",
       "done": "Unidades atualizadas.",
       "error": "Não foi possível alterar as unidades. Tente de novo."
@@ -805,7 +808,7 @@
         "label": "Agenda: Editar e Cancelar Aula"
       },
       "noClassDays": {
-        "label": "Feriados e Recessos"
+        "label": "Eventos da Agenda"
       },
       "graduation": {
         "label": "Graduação: Registrar"
@@ -1192,6 +1195,7 @@
         "readOnly": "Modalidade de outra unidade: só leitura.",
         "errors": {
           "403": "Você não tem permissão para alterar esta modalidade.",
+          "REQUEST_NOT_OPEN": "Este pedido já foi decidido por outra pessoa. Nada foi trocado.",
           "404": "Esta modalidade não existe mais ou já foi encerrada.",
           "409": "O benefício ativo da modalidade mudou. Confira o resumo e tente de novo.",
           "generic": "Não conseguimos concluir. Nada foi salvo."
@@ -1229,11 +1233,19 @@
           "submit": "Trocar",
           "submitLabel": "Trocar turma",
           "fromRequest": "{{student}} · pedido do portal de {{date}}",
-          "approved": "Pedido aprovado. Conclua a troca abaixo.",
           "confirmYes": "Sim, trocar de turma"
+        },
+        "request": {
+          "classTitle": "Trocar {{student}} de Turma?",
+          "planTitle": "Trocar {{student}} de Plano?",
+          "classChange": "O que muda: de {{from}} para {{to}}.",
+          "whenClass": "A partir de quando: agora; o aluno aparece na nova turma a partir da próxima aula.",
+          "whenPlan": "A partir de quando: {{month}}. {{previous}} não muda.",
+          "notified": "Quem é avisado: o aluno, por e-mail (no menor, o responsável financeiro)."
         },
         "plan": {
           "title": "Trocar Plano",
+          "confirmYes": "Sim, trocar de plano",
           "next": "Plano Novo",
           "free": "Livre",
           "perWeek": "{{count}}x por semana",
@@ -1726,7 +1738,6 @@
   },
   "agenda": {
     "title": "Agenda",
-    "noClassDays": "Feriados e Recessos",
     "weekSwitch": "Semana Exibida",
     "legend": "Modalidades",
     "experimental_one": "{{count}} experimental",
@@ -1752,9 +1763,9 @@
     "substitute": "Substituição",
     "adhoc": "Avulsa",
     "new": {
-      "open": "Aula Avulsa",
-      "openLabel": "Nova aula avulsa",
-      "title": "Nova Aula Avulsa",
+      "open": "Novo Evento",
+      "openLabel": "Novo evento",
+      "title": "Novo Evento",
       "unit": "Unidade: {{name}}",
       "modality": "Modalidade",
       "teacher": "Professor",
@@ -1782,7 +1793,46 @@
       "classPickNoModality": "Escolha a modalidade primeiro: a lista mostra as turmas dela.",
       "visibilityAllHelp": "Aparece para todos os alunos de {{unit}}",
       "notify": "Avisar os Alunos",
-      "notifyHelp": "Abre o comunicado “Aula avulsa” pronto"
+      "notifyHelp": "Abre o comunicado “Evento” pronto"
+    },
+    "event": {
+      "kindLegend": "Tipo do Evento",
+      "kinds": {
+        "LESSON": "Aula",
+        "SEMINAR": "Seminário",
+        "MEETING": "Reunião",
+        "RECESS": "Recesso",
+        "OTHER": "Outro"
+      },
+      "name": "Título",
+      "notes": "Observação",
+      "titleRequired": "Informe o título, com até 80 caracteres.",
+      "notifyHelp": "Abre o comunicado “Evento” pronto",
+      "meetingHelp": "A reunião é só da equipe: os alunos e os responsáveis não a veem nem recebem aviso.",
+      "titleEdit": "Editar Evento",
+      "saved": "Evento salvo.",
+      "deleted": "Evento apagado.",
+      "edit": "Editar",
+      "delete": "Apagar",
+      "deleteTitle": "Apagar Evento",
+      "deleteSummary": "O evento “{{title}}” deixa de aparecer na Agenda.",
+      "deleteConfirm": "Apagar",
+      "panelEyebrow": "Evento",
+      "notFoundTitle": "Evento Não Encontrado",
+      "notFoundText": "Este evento não existe nesta organização ou foi apagado.",
+      "errors": {
+        "403": "Você não tem permissão para isto. Nada foi salvo.",
+        "404": "Unidade ou evento indisponível. Nada foi salvo.",
+        "generic": "Não foi possível concluir. Tente de novo. Nada foi salvo."
+      }
+    },
+    "recess": {
+      "open": "Abrir o recesso: {{reason}}",
+      "line": "{{period}} · {{unit}}",
+      "cancelled": "Aulas Canceladas",
+      "started": "O recesso já começou: não dá mais para editar nem desfazer.",
+      "notFoundTitle": "Recesso Não Encontrado",
+      "notFoundText": "Este recesso não existe nesta organização ou foi desfeito."
     },
     "cancelReasons": {
       "TEACHER_UNAVAILABLE": "Professor Indisponível",
@@ -1963,36 +2013,8 @@
     }
   },
   "noClassDays": {
-    "title": "Feriados e Recessos",
-    "unit": "Unidade",
-    "new": "Novo Recesso",
     "undone": "Recesso desfeito.",
     "saved": "Recesso salvo.",
-    "weekdays": {
-      "1": "segunda",
-      "2": "terça",
-      "3": "quarta",
-      "4": "quinta",
-      "5": "sexta",
-      "6": "sábado",
-      "7": "domingo"
-    },
-    "holidaysSection": {
-      "title": "Feriados",
-      "date": "Data",
-      "holiday": "Feriado",
-      "affectedColumn": "Aulas Afetadas",
-      "affected_zero": "Nenhuma aula",
-      "affected_one": "{{count}} aula",
-      "affected_other": "{{count}} aulas",
-      "unnamed": "Feriado",
-      "skip": "Não Avisar",
-      "skipLabel": "Não avisar {{name}}, {{date}}",
-      "skipped": "O feriado não será avisado.",
-      "skipFailed": "Não foi possível mudar o aviso. Tente de novo. Nada foi salvo.",
-      "lessons": "Ver Aulas",
-      "lessonsLabel": "Ver as aulas de {{name}}, {{date}}"
-    },
     "holidays": {
       "NEW_YEAR": "Confraternização Universal",
       "GOOD_FRIDAY": "Sexta-feira Santa",
@@ -2006,41 +2028,16 @@
       "CHRISTMAS": "Natal"
     },
     "list": {
-      "title": "Recessos e Outros Dias",
-      "date": "Data ou Período",
-      "reason": "Motivo",
-      "classes": "Turmas",
-      "origin": "Origem",
       "createdBy": "Criado por",
-      "createdByLine": "Criado por {{name}}",
-      "notice": "Aviso",
-      "actions": "Ações",
+      "classes": "Turmas",
       "period": "{{from}} a {{to}}",
-      "single": "{{date}}",
       "allClasses": "Todas",
       "edit": "Editar",
       "editLabel": "Editar {{reason}}",
       "undo": "Desfazer",
-      "undoLabel": "Desfazer {{reason}}",
-      "notify": "Avisar",
-      "notifyLabel": "Avisar {{reason}}",
       "cancelled_one": "{{count}} aula cancelada",
-      "cancelled_other": "{{count}} aulas canceladas",
-      "noticeSent": "avisado em {{date}}",
-      "scheduledOn": "Agendado para {{date}}"
+      "cancelled_other": "{{count}} aulas canceladas"
     },
-    "origins": {
-      "COORDINATOR": "Coordenador",
-      "UNIT": "Unidade",
-      "COORDINATOR_BATCH": "Coordenador ({{count}} unidades)"
-    },
-    "noticeStatus": {
-      "NOT_NOTIFIED": "Não Avisado",
-      "SCHEDULED": "Agendado para {{date}}",
-      "SENT": "Enviado"
-    },
-    "emptyTitle": "Nenhum Feriado ou Recesso",
-    "emptyText": "Quando a unidade tiver um recesso, lance-o aqui.",
     "dialog": {
       "titleNew": "Novo Recesso",
       "titleEdit": "Editar Recesso",
@@ -2067,16 +2064,7 @@
       "previewTrials": "Nenhuma aula experimental marcada no período.",
       "previewError": "Não foi possível conferir as aulas. Tente de novo.",
       "previewRetry": "Tentar de Novo",
-      "noticeLegend": "Quando Avisar",
-      "notices": {
-        "NOW": "Avisar Agora",
-        "SCHEDULED": "Agendar",
-        "NONE": "Não Avisar"
-      },
-      "scheduledAt": "Em {{date}}, às {{time}}",
-      "sendAt": "Enviar em",
-      "sendAtRequired": "Informe a data e a hora do aviso.",
-      "sendAtWindow": "O aviso precisa sair até 24 horas antes do início.",
+      "noticeInfo": "Os alunos são avisados na hora e de novo na véspera do primeiro dia (se faltar mais de um dia).",
       "save": "Lançar",
       "saveEdit": "Salvar",
       "saving": "Salvando…",
@@ -2523,7 +2511,7 @@
       "newTitle": "Nova Turma",
       "sections": {
         "data": "Dados da turma",
-        "schedule": "Horários",
+        "schedule": "Dias e Horário",
         "team": "Professores e vagas"
       },
       "editTitle": "Editar Turma",
@@ -2536,20 +2524,13 @@
       "noAgeRange": "Sem Faixa Etária",
       "variation": "Variação",
       "noVariation": "Nenhuma",
-      "namePending": "Escolha a modalidade e os horários para ver o nome",
+      "namePending": "Escolha a modalidade, os dias e o horário para ver o nome",
       "holidays": "Feriados nos dias da turma nas próximas 8 semanas: {{list}}",
       "holidayItem": "{{name}} · {{day}}, {{date}}",
       "choose": "Escolha",
-      "schedule": "Dias e Horários",
-      "day": "Dia",
+      "days": "Dias da Semana",
       "start": "Início",
       "end": "Término",
-      "removeColumn": "Remover",
-      "dayOf": "Dia do horário de {{day}}",
-      "from": "Início de {{day}}",
-      "to": "Término de {{day}}",
-      "removeRow": "Remover horário de {{day}}",
-      "addRow": "Adicionar Horário",
       "scheduleChanged": "Você mudou os horários. As aulas futuras serão refeitas, menos as alteradas à mão.",
       "notify": "Avisar a Turma",
       "headSwap": "Para salvar, troque o titular",
@@ -3224,14 +3205,12 @@
     "remindersStop": "Param quando a cobrança é paga, cancelada, renegociada ou vai para conferência.",
     "teacherTitle": "O que os Professores da {{unit}} podem fazer",
     "teacher": {
-      "announcements": "Enviar Comunicado",
       "agendaEdit": "Editar e Cancelar Aulas",
       "studentContacts": "Ver Contatos",
       "trialClasses": "Ver Aulas Experimentais",
       "studentRecord": "Ver Ficha do Aluno"
     },
     "teacherHelp": {
-      "announcements": "Só para as turmas dele",
       "agendaEdit": "Das turmas dele ou em que é substituto",
       "studentContacts": "Telefone, e-mail e contato de emergência dos alunos das turmas dele",
       "trialClasses": "Das Aulas Dele, com “Não Compareceu”",
@@ -3490,7 +3469,6 @@
       "home": "Início",
       "agenda": "Agenda",
       "classes": "Turmas",
-      "noClassDays": "Feriados e Recessos",
       "graduation": "Graduações",
       "trialClasses": "Aulas Experimentais",
       "announcements": "Comunicados",
@@ -3551,7 +3529,18 @@
     "menu": {
       "home": "Início",
       "organizations": "Organizações",
-      "notices": "Avisos e Novidades"
+      "notices": "Avisos e Novidades",
+      "suggestions": "Sugestões"
+    },
+    "suggestions": {
+      "title": "Plataforma › Sugestões",
+      "columns": { "organization": "Organização", "area": "Área", "text": "Sugestão", "date": "Data", "status": "Situação" },
+      "filters": { "status": "Situação", "area": "Área" },
+      "statusFor": "Situação da sugestão de {{organization}}",
+      "changed": "Situação atualizada.",
+      "changeError": "Não foi possível atualizar a situação. A situação anterior foi mantida.",
+      "emptyTitle": "Nenhuma Sugestão",
+      "emptyText": "As sugestões enviadas pelas gestões aparecem aqui."
     },
     "notices": {
       "title": "Plataforma › Avisos e Novidades",
@@ -3972,10 +3961,27 @@
   "news": {
     "title": "Novidades",
     "subtitle": "O que mudou no sistema e o que vem por aí.",
-    "tabs": { "label": "Abas de Novidades", "novidades": "Novidades", "em-breve": "Em Breve" },
+    "tabs": { "label": "Abas de Novidades", "novidades": "Novidades", "em-breve": "Em Breve", "sugestoes": "Sugestões" },
     "upcoming": "Previsto",
     "areas": { "other": "Geral" },
-    "empty": { "title": "Nada por Aqui Ainda", "text": "Quando houver novidades, elas aparecem nesta página." }
+    "empty": { "title": "Nada por Aqui Ainda", "text": "Quando houver novidades, elas aparecem nesta página." },
+    "suggestions": {
+      "formTitle": "Enviar Sugestão",
+      "formText": "Conte o que falta ou o que poderia ser melhor. A equipe da plataforma lê tudo; você acompanha a situação abaixo.",
+      "area": "Área do sistema",
+      "areaPlaceholder": "Escolha uma área",
+      "areaRequired": "Escolha a área do sistema.",
+      "text": "Sua sugestão",
+      "textHint": "De 10 a 1.000 caracteres.",
+      "textInvalid": "Escreva de 10 a 1.000 caracteres.",
+      "submit": "Enviar Sugestão",
+      "sent": "Sugestão enviada.",
+      "limit": "Você já enviou 10 sugestões hoje, o máximo por dia. Tente de novo amanhã. O texto continua aqui.",
+      "failure": "Não foi possível enviar a sugestão. Tente de novo. O texto continua aqui.",
+      "listTitle": "Suas Sugestões",
+      "empty": { "title": "Nenhuma Sugestão Ainda", "text": "Use o formulário acima para enviar a primeira." },
+      "status": { "RECEIVED": "Recebida", "IN_REVIEW": "Em análise", "PLANNED": "Planejada", "DONE": "Feita", "WONT_DO": "Não vai entrar" }
+    }
   },
   "layout": {
     "platformNotice": {
@@ -4525,19 +4531,21 @@
       }
     },
     "reference": "{{modality}} · {{month}}",
-    "totals": {
-      "filter": "Total do filtro",
-      "open": "Em aberto",
+    "cards": {
+      "total": "Total",
+      "count_one": "{{count}} cobrança",
+      "count_other": "{{count}} cobranças",
       "paid": "Pago",
-      "count": "Cobranças"
+      "open": "Em aberto",
+      "other": "Outras",
+      "otherHelp": "Outras: canceladas, renegociadas e estornadas. Não entram em Pago nem em Em aberto.",
+      "overdue": "{{value}} em atraso"
     },
-    "methodValue": "{{method}} · {{amount}}",
     "late_one": "{{count}} dia",
     "late_other": "{{count}} dias",
     "dueLate": "venceu {{date}} · {{days}}",
     "dueOn": "vencimento {{date}}",
     "createdBy": "Criado por {{name}}",
-    "seeOverdue": "Ver Atrasados",
     "errorTitle": "Não foi possível carregar as cobranças",
     "errorText": "A conexão caiu. Nada foi salvo. Tente de novo.",
     "menu": {
@@ -4553,7 +4561,9 @@
     "columns": {
       "student": "Aluno",
       "unit": "Unidade",
-      "reference": "Referência",
+      "type": "Tipo",
+      "modality": "Modalidade",
+      "month": "Mês",
       "amount": "Valor",
       "dueOn": "Vencimento",
       "status": "Situação",
@@ -4697,6 +4707,14 @@
       }
     },
     "overdue": {
+      "cards": {
+        "total": "Total em atraso",
+        "count_one": "{{count}} cobrança",
+        "count_other": "{{count}} cobranças",
+        "students": "Alunos",
+        "upTo30": "Até 30 dias",
+        "over30": "Mais de 30 dias"
+      },
       "open": "Atrasos",
       "title": "Atrasos",
       "notice": "Os lembretes por e-mail são automáticos.",
@@ -4747,13 +4765,15 @@
       }
     },
     "daily": {
-      "open": "Recebimentos",
+      "cards": {
+        "total": "Recebido no período",
+        "count_one": "{{count}} pagamento",
+        "count_other": "{{count}} pagamentos"
+      },
       "title": "Recebimentos",
       "subtitle": "{{date}}",
-      "previous": "Dia Anterior",
-      "next": "Próximo Dia",
-      "date": "Data",
-      "outOfRange": "Escolha uma data entre {{since}} e hoje.",
+      "subtitleRange": "De {{from}} a {{to}}",
+      "outOfRange": "Escolha um período entre {{since}} e hoje, de até 366 dias.",
       "unit": "Unidade",
       "chooseUnit": "Escolha uma Unidade",
       "pickUnit": "Escolha uma Unidade",
@@ -4781,7 +4801,6 @@
       }
     },
     "preview": {
-      "open": "Prévia da Geração",
       "title": "Prévia da Geração",
       "unit": "Unidade",
       "chooseUnit": "Escolha uma Unidade",
@@ -4948,7 +4967,6 @@
       "typeChangeNo": "Manter Meu Texto",
       "titleField": "Título",
       "bodyField": "Texto",
-      "image": "Imagem (Opcional)",
       "channels": "Canais",
       "channelPortal": "Portal do Aluno (Sempre)",
       "channelPortalShort": "Portal",
@@ -4980,8 +4998,6 @@
         "counter": "{{used}} de {{max}} caracteres · negrito, listas e links",
         "counterShort": "{{used}} / {{max}}"
       },
-      "imageFormat": "Envie uma imagem JPG, PNG ou WebP.",
-      "imageTooBig": "Não foi possível reduzir a imagem para até 5 MB. Escolha outra imagem.",
       "channelPortalHint": "sempre",
       "previewWho": "Para Quem Vai",
       "previewAsShown": "Como Aparece no Portal",
@@ -5011,7 +5027,6 @@
         "sendAtWindow": "Escolha uma data e hora entre agora e o início da aula.",
         "channels": "Escolha canais válidos.",
         "type": "Escolha o tipo do comunicado.",
-        "file": "Use uma imagem válida, de até 5 MB.",
         "other": "Confira os dados do comunicado."
       },
       "placeholders": {
@@ -5040,8 +5055,6 @@
       "type": "Tipo",
       "allTypes": "Todos"
     },
-    "dateSent": "{{date}} · {{time}}",
-    "dateScheduled": "agendado {{date}}",
     "dateScheduledMobile": "{{date}} às {{time}}",
     "pinnedUntil": "Fixado até {{date}}",
     "readsPercent": "{{count}} ({{percent}}%)",
@@ -5049,6 +5062,7 @@
     "menuLabel": "Ações do comunicado {{title}}",
     "columns": {
       "date": "Data",
+      "time": "Horário",
       "target": "Destino",
       "title": "Título",
       "type": "Tipo",
@@ -5074,7 +5088,7 @@
     },
     "types": {
       "CANCELED_CLASS": "Aula Cancelada",
-      "EXTRA_CLASS": "Aula Avulsa",
+      "EXTRA_CLASS": "Evento",
       "TEACHER_CHANGE": "Troca de Professor",
       "SCHEDULE_CHANGE": "Alteração de Horário",
       "NO_CLASS_DAY": "Recesso",
@@ -5193,7 +5207,6 @@
   },
   "portalRequests": {
     "title": "Pedidos",
-    "approved": "Pedido aprovado.",
     "emptyTitle": "Nenhum Pedido",
     "emptyText": "Quando um aluno fizer um pedido pelo portal, ele aparece aqui.",
     "kinds": {
@@ -5654,6 +5667,7 @@
     "tabs": {
       "label": "Seções de Minha Conta",
       "perfil": "Perfil",
+      "meus-dados": "Meus Dados",
       "seguranca": "Segurança",
       "notificacoes": "Notificações",
       "privacidade": "Privacidade"
@@ -5700,7 +5714,6 @@
       "fileName": "meus-dados-ctcore.json"
     },
     "portal": {
-      "label": "Minhas Informações",
       "back": "Voltar",
       "download": {
         "title": "Baixar Meus Dados"
@@ -5926,18 +5939,17 @@
     "greeting": "Olá, {{name}}!",
     "introGuardian": "Para liberar o portal de {{student}}, leia e aceite o termo de matrícula da {{org}}.",
     "introMany": "Aceite o termo por cada um dos {{count}} alunos para liberar o portal.",
-    "students": "Alunos",
-    "progress": "{{done}} de {{total}} aceitos",
-    "doneNow": "Aceito Agora",
-    "missing": "Falta Aceitar",
-    "termTitle": "Termo de Matrícula · Versão {{version}}",
-    "termTitleNamed": "Termo de matrícula · {{name}} · versão {{version}}",
+    "enrollmentTitle": "Matrícula",
+    "enrollmentTitleNamed": "Matrícula · {{name}}",
+    "imageTitle": "Uso de Imagem",
+    "imageTitleNamed": "Uso de imagem · {{name}}",
     "leave": "Sair",
-    "version": "Versão {{version}}",
     "accept": "Li e aceito o termo de matrícula",
+    "acceptNamed": "Li e aceito o termo de matrícula de {{name}}",
+    "acceptAll": "Aceitar Todos",
     "acceptHint": "Fica registrado com data, hora e versão",
     "imageUse": "Autorizo o uso de imagem de {{name}} (opcional)",
-    "imageUseHint": "Você pode revogar depois em Minhas informações.",
+    "imageUseHint": "Você pode revogar depois em Minha conta › Meus dados.",
     "submit": "Aceitar e Continuar",
     "accepted": "Termo aceito.",
     "emptyTitle": "Nenhum Termo para Aceitar",
@@ -6192,18 +6204,14 @@
       "schedule": "Agenda",
       "finance": "Financeiro",
       "notices": "Avisos",
-      "info": "Minhas Informações",
-      "agenda": "Agenda",
-      "send": "Enviar Comunicado"
+      "agenda": "Agenda"
     },
     "tabsShort": {
       "home": "Início",
       "schedule": "Agenda",
       "finance": "Financeiro",
       "notices": "Avisos",
-      "info": "Eu",
-      "agenda": "Agenda",
-      "send": "Enviar"
+      "agenda": "Agenda"
     },
     "unread": "{{count}} não lidos",
     "skip": "Ir para o Conteúdo",
@@ -6220,7 +6228,7 @@
     }
   },
   "portalOwn": {
-    "label": "Minhas Informações",
+    "label": "Meus Dados",
     "done": "Pedido enviado.",
     "title": "Pedidos",
     "back": "Voltar",
@@ -6466,6 +6474,7 @@
     "typeMain": "turma principal",
     "typeOther": "Outro Horário",
     "typeAdhoc": "Aula Avulsa",
+    "event": { "SEMINAR": "Seminário", "OTHER": "Evento" },
     "mainPill": "Turma Principal"
   },
   "portalAnnouncements": {
@@ -6512,14 +6521,13 @@
     "emptyText": "Quando a academia enviar um aviso para você, ele aparece aqui.",
     "emptyUnreadTitle": "Nenhum Aviso Não Lido",
     "emptyUnreadText": "Você está em dia com os avisos.",
-    "imageAlt": "Imagem do Aviso",
     "notFoundTitle": "Aviso Indisponível",
     "notFoundText": "Este aviso não está mais disponível para você."
   },
   "portalCard": {
     "link": "Ver Carteirinha",
     "title": "Carteirinha",
-    "label": "Minhas Informações",
+    "label": "Meus Dados",
     "you": "Você",
     "status": {
       "ACTIVE": "Ativo",
@@ -6549,13 +6557,8 @@
       "errorTitle": "Não conseguimos carregar o Início"
     },
     "family": {
-      "label": "Alunos da Família",
       "you": "Você",
-      "upToDate": "Em Dia",
-      "due": "{{value}} vencendo",
-      "all": "Toda a Família",
-      "total": "Em aberto na família {{value}}",
-      "totalText": "Total em aberto de todos os alunos ligados à conta.",
+      "totalTitle": "Em Aberto na Família",
       "seeFinance": "Ver Financeiro da Família"
     },
     "filter": {
@@ -6566,7 +6569,7 @@
     "charges": {
       "title": "Financeiro",
       "upToDate": "Tudo em Dia",
-      "nextDue": "Próximo vencimento: {{date}}",
+      "upToDateLine": "Mensalidade em dia",
       "viewFinance": "Ver Financeiro",
       "overdueOn": "Venceu em {{date}}",
       "alsoOpen": "Também em aberto: {{value}}",
@@ -6584,8 +6587,9 @@
     },
     "lessons": {
       "title": "Próximas Aulas",
-      "emptyTitle": "Nenhuma Aula por Enquanto",
-      "emptyText": "Quando houver aulas nos próximos dias, elas aparecem aqui.",
+      "next": "Sua Próxima Aula",
+      "tomorrow": "Amanhã",
+      "empty": "Nenhuma aula por enquanto",
       "today": "Hoje",
       "noLesson": "Sem Aula",
       "viewAgenda": "Ver Agenda",
@@ -6595,16 +6599,12 @@
     },
     "notices": {
       "title": "Avisos",
-      "emptyTitle": "Nenhum Aviso Novo",
-      "emptyText": "Avisos não lidos e fixados da academia aparecem aqui.",
       "pinned": "Fixado",
       "unread": "Não Lido",
       "viewAll": "Ver Todos"
     },
     "belts": {
       "title": "Graduação",
-      "emptyTitle": "Nenhuma Faixa Registrada",
-      "emptyText": "A faixa aparece aqui quando a academia registrar a sua graduação.",
       "line": "{{level}}, grau {{degree}}",
       "grade_one": "Faixa {{level}} · {{count}} grau",
       "grade_other": "Faixa {{level}} · {{count}} graus",
@@ -6614,7 +6614,6 @@
     }
   },
   "portalInfo": {
-    "title": "Minhas Informações",
     "selector": "Aluno",
     "you": "Você",
     "none": "Não Informado",
@@ -6754,18 +6753,11 @@
       "line": "{{kind}} · {{status}} · {{date}}",
       "make": "Fazer um Pedido"
     },
-    "account": {
-      "title": "Conta e Privacidade",
-      "mine": "Minha Conta"
-    },
-    "label": "Minhas Informações",
-    "mobileTitle": "Eu",
     "menu": {
       "label": "Mais opções",
       "terms": "Termos e Uso de Imagem",
       "preferences": "Preferências de E-mail"
     },
-    "reducedNote": "Treinos, plano, graduação e pedidos voltam a aparecer quando uma modalidade estiver ativa de novo.",
-    "accountReduced": "Conta e Dados"
+    "reducedNote": "Treinos, plano, graduação e pedidos voltam a aparecer quando uma modalidade estiver ativa de novo."
   }
 }

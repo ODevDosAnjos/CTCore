@@ -74,6 +74,8 @@ export const routes: AppRoute[] = [
   { id: "platformOrganization", path: "/plataforma/organizacoes/:id", area: "platform", menu: "platformOrganizations", trail: "platform.organization.trail" },
   // RF-PNL-08: avisos e notas de versão; só o Dono (o servidor é a barreira).
   { id: "platformNotices", path: "/plataforma/avisos", area: "platform" },
+  // RF-PNL-13: sugestões das gestões; Dono e Suporte (o servidor é a barreira).
+  { id: "platformSuggestions", path: "/plataforma/sugestoes", area: "platform" },
 
   m("students", "/alunos", "STUDENT_MANAGE", "people", "Users"),
   // RNF-59 (issue 788): a ficha é tela irmã da lista, com trilha; o nome do aluno entra pela tela (useScreenTrail).
@@ -83,6 +85,9 @@ export const routes: AppRoute[] = [
   sub("enrollment", "/alunos/nova-matricula", "students", "STUDENT_MANAGE", { trail: "enrollmentWizard.trail" }),
   m("teachers", "/professores", "TEACHERS", "people", "UserCheck"),
   m("administrators", "/administradores", "STAFF_USERS", "people", "ShieldCheck"),
+  // RNF-59 (issue 902): ficha e edição do Administrador são telas irmãs da lista, com trilha; o nome entra pela tela (useScreenTrail).
+  sub("administratorPanel", "/administradores/:id", "administrators", "STAFF_USERS", { trail: "administrators.panel.eyebrow" }),
+  sub("administratorEdit", "/administradores/:id/editar", "administrators", "STAFF_USERS", { trail: "administrators.edit.title" }),
   // RNF-59 (issue 801): ficha, cadastro e edição do professor são telas irmãs da lista, com trilha; o nome entra pela tela (useScreenTrail).
   sub("teacherPanel", "/professores/:id", "teachers", "TEACHERS", { trail: "teachers.panel.eyebrow" }),
   sub("teacherNew", "/professores/novo", "teachers", "TEACHERS", { trail: "teachers.new.title" }),
@@ -90,6 +95,9 @@ export const routes: AppRoute[] = [
 
   { ...m("agenda", "/agenda", "AGENDA_VIEW", "operation", "CalendarDays"), teacher: true },
   sub("lesson", "/agenda/aulas/:id", "agenda", "AGENDA_VIEW", { parent: "agenda", teacher: true }),
+  // Issue 909: painéis do Evento (Seminário, Reunião, Outro) e do Recesso, em gaveta sobre a Agenda como o da aula.
+  sub("agendaEvent", "/agenda/eventos/:id", "agenda", "AGENDA_VIEW", { parent: "agenda", teacher: true }),
+  sub("recess", "/agenda/recessos/:id", "agenda", "NO_CLASS_DAYS", { parent: "agenda" }),
   // A ficha pela aula abre só com "ver ficha do aluno" (issue 789, D3); é tela irmã da agenda (RNF-59, issue 801), com "Voltar para a aula" no lugar da trilha.
   sub("teacherRecord", "/agenda/aulas/:id/alunos/:studentId", "agenda", "STUDENT_RECORD", { roles: ["TEACHER"], teacher: true }),
   m("classes", "/turmas", "CLASSES_MANAGE", "operation", "LayoutGrid"),
@@ -100,11 +108,12 @@ export const routes: AppRoute[] = [
   m("requests", "/operacao/pedidos", "STUDENT_MANAGE", "operation", "Inbox"),
   sub("requestsOld", "/pedidos", "requests", "STUDENT_MANAGE", { redirect: "/operacao/pedidos" }),
   m("announcements", "/operacao/comunicados", "ANNOUNCEMENTS", "operation", "Megaphone"),
-  sub("newAnnouncement", "/operacao/comunicados/novo", "announcements", "ANNOUNCEMENTS", { teacher: true }),
+  sub("newAnnouncement", "/operacao/comunicados/novo", "announcements", "ANNOUNCEMENTS"),
   sub("announcementsOld", "/comunicados", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados" }),
-  sub("newAnnouncementOld", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados/novo", teacher: true }),
-  m("noClassDays", "/feriados-e-recessos", "NO_CLASS_DAYS", "operation", "CalendarOff"),
-  sub("noClassDaysOld", "/dias-sem-aula", "noClassDays", "NO_CLASS_DAYS", { redirect: "/feriados-e-recessos" }),
+  sub("newAnnouncementOld", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados/novo" }),
+  // Issue 909: Feriados e Recessos saiu do menu; o Recesso é um tipo de Evento da Agenda e os endereços antigos levam a ela.
+  sub("noClassDaysOld", "/feriados-e-recessos", "agenda", "AGENDA_VIEW", { redirect: "/agenda" }),
+  sub("noClassDaysOlder", "/dias-sem-aula", "agenda", "AGENDA_VIEW", { redirect: "/agenda" }),
   m("graduation", "/graduacao", "GRADUATION", "operation", "Award"),
   // RF-GRA-03 (issue 107): tela irmã da lista, com trilha.
   sub("graduationBatch", "/graduacao/lote", "graduation", "GRADUATION", { trail: "graduationBatch.trail" }),
@@ -161,7 +170,8 @@ export const routes: AppRoute[] = [
   { id: "portalAgenda", path: "/portal/agenda", area: "portal" },
   { id: "portalAnnouncements", path: "/portal/avisos", area: "portal" },
   { id: "portalFinance", path: "/portal/financeiro", area: "portal" },
-  { id: "portalInfo", path: "/portal/minhas-informacoes", area: "portal" },
+  // Endereço antigo da aba Minhas informações, hoje Meus dados em Minha conta (RF-POR-07); mantém `?aluno=`.
+  { id: "portalInfo", path: "/portal/minhas-informacoes", area: "portal", redirect: "/conta?aba=meus-dados" },
 ];
 
 export const routeById = (id: string): AppRoute => {
@@ -205,7 +215,7 @@ export interface PortalTabDef {
   id: string;
   routeId: string;
   /** Ícone (lucide) usado no celular. */
-  icon: "House" | "CalendarDays" | "Wallet" | "Bell" | "User" | "Megaphone";
+  icon: "House" | "CalendarDays" | "Wallet" | "Bell" | "Megaphone";
   roles: string[];
   /** Some no portal reduzido (RN-POR-08). */
   full?: true;
@@ -219,8 +229,6 @@ export const portalTabs: PortalTabDef[] = [
   { id: "finance", routeId: "portalFinance", icon: "Wallet", roles: PORTAL },
   { id: "notices", routeId: "portalAnnouncements", icon: "Bell", roles: PORTAL, full: true },
   { id: "notices", routeId: "teacherNotices", icon: "Bell", roles: ["TEACHER"] },
-  { id: "send", routeId: "newAnnouncement", icon: "Megaphone", roles: ["TEACHER"] },
-  { id: "info", routeId: "portalInfo", icon: "User", roles: PORTAL },
 ];
 
 /** O mesmo critério do menu (D1): perfil da área e permissão do servidor diferente de NONE. */

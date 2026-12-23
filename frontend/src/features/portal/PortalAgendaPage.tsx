@@ -116,7 +116,7 @@ export function PortalAgendaPage() {
       ) : status === "forbidden" ? (
         <ForbiddenState />
       ) : status === "ready" && data ? (
-        data.lessons.length === 0 && data.noClassDays.length === 0 ? (
+        data.lessons.length === 0 && data.noClassDays.length === 0 && (data.events ?? []).length === 0 ? (
           <EmptyState title={t("portalAgenda.emptyTitle")} text={t("portalAgenda.emptyText")} />
         ) : wide ? (
           <PortalAgendaGrid data={visible(data)} />

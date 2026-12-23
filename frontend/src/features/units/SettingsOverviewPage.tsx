@@ -49,7 +49,7 @@ function UnitsTable({ units, coordinator }: { units: OverviewUnit[]; coordinator
     { key: "links", tab: "links", value: (u) => count(u.linksOn, 2) },
     { key: "portalRequests", tab: "links", value: (u) => count(u.portalRequestsOn, 3) },
     { key: "trialLimit", tab: "links", value: (u) => String(u.trialLimit) },
-    { key: "teacher", tab: "teacher", value: (u) => count(u.teacherPermissionsOn, 5) },
+    { key: "teacher", tab: "teacher", value: (u) => count(u.teacherPermissionsOn, 4) },
     { key: "modalities", tab: "data", value: (u) => (u.modalities.length ? u.modalities.map((m) => m.name).join(", ") : t("settingsOverview.values.none")) },
   ];
   const warning = <Badge tone="warn">{t("settingsOverview.units.noAdministrator")}</Badge>;

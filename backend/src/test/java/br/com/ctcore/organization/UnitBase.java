@@ -59,7 +59,7 @@ abstract class UnitBase extends OrganizationBase {
         r.putObject("due").put("enabled", true);
         r.putObject("afterFirst").put("enabled", true).put("days", 3);
         r.putObject("afterSecond").put("enabled", true).put("days", 10);
-        s.putObject("teacherPermissions").put("announcements", true).put("agendaEdit", true).put("studentContacts", true).put("trialClasses", true).put("studentRecord", false);
+        s.putObject("teacherPermissions").put("agendaEdit", true).put("studentContacts", true).put("trialClasses", true).put("studentRecord", false);
         s.put("directoryEnabled", false).put("trialLinkEnabled", true).put("selfRegistrationLinkEnabled", true);
         s.put("remindersEnabled", true).put("remindersHour", 9);
         s.put("trialLimit", 2);

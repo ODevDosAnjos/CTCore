@@ -11,14 +11,13 @@ import { RowCard } from "@/components/query/RowCard";
 import { RowMenu } from "@/components/query/RowMenu";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
-import { useToast } from "@/components/ui/toast";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { ApprovedFlow } from "./ApprovedFlow";
 import { RefuseRequestDialog } from "./RefuseRequestDialog";
 import { requestDeadline, requestDetail } from "./RequestSummary";
 import { REQUEST_KINDS, type PortalRequest } from "./types";
-import { approveRequest, fetchPortalRequests, useReachableUnits } from "./usePortalRequests";
+import { fetchPortalRequests, useReachableUnits } from "./usePortalRequests";
 
 type Actions = { onApprove: (r: PortalRequest) => void; onRefuse: (r: PortalRequest) => void; onOpenRecord: (r: PortalRequest) => void };
 
@@ -104,7 +103,6 @@ function Content() {
   const navigate = useNavigate();
   const [refusing, setRefusing] = useState<PortalRequest>();
   const [approved, setApproved] = useState<PortalRequest>();
-  const toast = useToast();
   const [version, setVersion] = useState(0);
   const { unitId, all: allUnits } = useSelectedUnit();
   const sections = useSections(allUnits);
@@ -116,19 +114,8 @@ function Content() {
     },
     [version, unitId],
   );
-  // RF-MAT-04, RNF-52: aprovar não pede confirmação; marca o pedido e abre na hora o fluxo já preenchido numa janela sobre a lista.
-  const approve = async (r: PortalRequest) => {
-    try {
-      const done = await approveRequest(r.id, "");
-      toast.success(t("portalRequests.approved"));
-      setApproved(done);
-    } catch (e) {
-      const status = (e as { status?: number }).status;
-      toast.error(t(`portalRequests.errors.${status === 403 || status === 404 || status === 409 ? status : "generic"}`));
-    }
-    setVersion((n) => n + 1);
-  };
-  const actions: Actions = { onApprove: (r) => void approve(r), onRefuse: setRefusing, onOpenRecord: (r) => void navigate(`/alunos/${r.studentId}`) };
+  // RF-MAT-04, RN-MAT-16, RNF-52: Aprovar abre direto a janela do tipo (confirmação ou matrícula preenchida); o pedido só fica Aprovado quando a mudança é aplicada.
+  const actions: Actions = { onApprove: setApproved, onRefuse: setRefusing, onOpenRecord: (r) => void navigate(`/alunos/${r.studentId}`) };
   return (
     <div className="flex flex-col gap-4">
       <ListPage

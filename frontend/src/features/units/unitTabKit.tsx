@@ -46,7 +46,7 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
     },
     remindersEnabled: true,
     remindersHour: 9,
-    teacherPermissions: { announcements: true, agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: false },
+    teacherPermissions: { agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: false },
     directoryEnabled: false,
     trialLinkEnabled: true,
     selfRegistrationLinkEnabled: true,

@@ -56,10 +56,10 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await expect(page.getByText("Aviso Pronto")).toBeVisible();
   await expect(page.getByText("Cancelada").first()).toBeVisible();
 
-  // RF-AGE-04: o Coordenador cria uma aula avulsa e a vê na agenda.
+  // RF-AGE-04: o Coordenador cria uma aula avulsa (tipo Aula de Novo evento) e a vê na agenda.
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
-  await page.getByRole("button", { name: "Nova aula avulsa" }).click();
-  const adhoc = page.getByRole("dialog", { name: "Nova Aula Avulsa" });
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const adhoc = page.getByRole("dialog", { name: "Novo Evento" });
   await adhoc.getByLabel("Modalidade").selectOption({ label: "Jiu-Jitsu" });
   await adhoc.getByLabel("Início").fill("06:30");
   await adhoc.getByLabel("Término").fill("07:30");
@@ -81,8 +81,8 @@ test("Janelas avulsas a 360 px sem rolagem lateral", async ({ page }) => {
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/agenda");
-  await page.getByRole("button", { name: "Nova aula avulsa" }).click();
-  const dlg = page.getByRole("dialog", { name: "Nova Aula Avulsa" });
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const dlg = page.getByRole("dialog", { name: "Novo Evento" });
   await expect(dlg.getByRole("button", { name: "Criar aula" })).toBeVisible();
   expect((await dlg.boundingBox())!.width).toBeLessThanOrEqual(360);
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);

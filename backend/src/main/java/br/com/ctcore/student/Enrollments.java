@@ -273,9 +273,9 @@ public class Enrollments {
         requireAge(org, classId, field, birth);
     }
 
-    public record ClassInput(UUID primaryClassId, List<UUID> otherClassIds, String reason, String reasonText) {}
+    public record ClassInput(UUID primaryClassId, List<UUID> otherClassIds, String reason, String reasonText, UUID portalRequestId) {}
 
-    public record PlanInput(UUID planId, String reason, String reasonText) {}
+    public record PlanInput(UUID planId, String reason, String reasonText, UUID portalRequestId) {}
 
     public record TransferInput(UUID unitId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId, String reason, String reasonText) {}
 
@@ -322,8 +322,10 @@ public class Enrollments {
     public Enrollment changeClass(AccountPrincipal who, UUID studentId, UUID rowId, ClassInput in, String ip) {
         if (in == null || in.primaryClassId() == null) throw new ApiValidationException("primaryClassId", "obrigatório");
         Clean reason = Reasons.optional(Context.CHANGE_ENROLLMENT, in.reason(), in.reasonText());
-        return transactions.execute(() -> {
+        PortalRequests.Saved[] approved = new PortalRequests.Saved[1];
+        Enrollment done = transactions.execute(() -> {
             Row row = lockRow(who, studentId, rowId);
+            if (in.portalRequestId() != null) approved[0] = requests.approveApplied(who, in.portalRequestId(), studentId, "CLASS_CHANGE", rowId, null, ip);
             UUID org = who.organizationId();
             Set<UUID> others = validateClasses(org, new ModalityInput(row.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), null),
                     birthDate(org, studentId));
@@ -340,14 +342,18 @@ public class Enrollments {
             audit.record(AuditEntry.coded(actor(who), "student.class_changed", "student", studentId.toString(), row.unitId(), before, after, reason, ip));
             return read(who, studentId);
         });
+        if (approved[0] != null) requests.mail(who.organizationId(), approved[0]);
+        return done;
     }
 
     /** RN-MAT-15, D10 (R10): guarda o plano novo em next_plan_id (vale na próxima cobrança); pedir o plano atual limpa o agendamento. */
     public Enrollment changePlan(AccountPrincipal who, UUID studentId, UUID rowId, PlanInput in, String ip) {
         if (in == null || in.planId() == null) throw new ApiValidationException("planId", "obrigatório");
         Clean reason = Reasons.optional(Context.CHANGE_ENROLLMENT, in.reason(), in.reasonText());
-        return transactions.execute(() -> {
+        PortalRequests.Saved[] approved = new PortalRequests.Saved[1];
+        Enrollment done = transactions.execute(() -> {
             Row row = lockRow(who, studentId, rowId);
+            if (in.portalRequestId() != null) approved[0] = requests.approveApplied(who, in.portalRequestId(), studentId, "PLAN_CHANGE", rowId, null, ip);
             UUID org = who.organizationId();
             boolean current = in.planId().equals(row.planId());
             if (current && row.nextPlanId() == null) throw rule("planId", "já é o plano atual");
@@ -365,6 +371,8 @@ public class Enrollments {
             audit.record(AuditEntry.coded(actor(who), "student.plan_changed", "student", studentId.toString(), row.unitId(), before, after, reason, ip));
             return read(who, studentId);
         });
+        if (approved[0] != null) requests.mail(who.organizationId(), approved[0]);
+        return done;
     }
 
     /** RN-MAT-20, RN-ORG-12 (R11): leva a mesma linha para outra unidade da organização; origem e destino na auditoria. Não escreve em outra tabela (D17). */

@@ -34,14 +34,13 @@ class AnnouncementTemplatesIT extends AnnouncementBase {
         assertThat(r.get("CANCELED_CLASS").get("title").asText()).isEqualTo("Aula cancelada");
         assertThat(r.get("CANCELED_CLASS").get("body").asText()).contains("{turma}", "{data}", "{horario}");
         assertThat(r.get("NO_CLASS_DAY").get("body").asText()).contains("{periodo}", "{motivo}");
-        // Issue 658 (D3): "Aula avulsa" com o texto da plataforma; "Outro" vazio.
-        assertThat(r.get("EXTRA_CLASS").get("title").asText()).isEqualTo("Aula avulsa");
+        // Issue 658 (D3): "Evento" (antes "Aula avulsa", issue 909) com o texto da plataforma; "Outro" vazio.
+        assertThat(r.get("EXTRA_CLASS").get("title").asText()).isEqualTo("Evento");
         assertThat(r.get("EXTRA_CLASS").get("body").asText()).contains("{turma}", "{data}", "{horario}");
         assertThat(r.get("OTHER").get("title").asText()).isEmpty();
         assertThat(r.get("OTHER").get("body").asText()).isEmpty();
 
-        JsonNode teacher = ok(send(HttpMethod.GET, "/announcements/templates", accountIn(t, Role.TEACHER, t.unitId())), 200);
-        assertThat(teacher.get("templates").get("GENERAL").get("title").asText()).isEqualTo("Meu aviso");
+        assertThat(send(HttpMethod.GET, "/announcements/templates", accountIn(t, Role.TEACHER, t.unitId())).getStatus()).isEqualTo(403);
         JsonNode foreign = ok(send(HttpMethod.GET, "/announcements/templates", account(other, Role.COORDINATOR)), 200);
         assertThat(foreign.get("templates").get("GENERAL").get("title").asText()).isEqualTo("Aviso geral");
         for (Role role : new Role[] {Role.STUDENT, Role.GUARDIAN}) {

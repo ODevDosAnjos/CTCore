@@ -1728,12 +1728,12 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
   /announcements:
     get:
-      summary: Comunicados (RF-COM-01). Coordenador, Administrador e Professor com a permissão de comunicados.
+      summary: Comunicados (RF-COM-01). Coordenador e Administrador; o Professor só lê (RN-COM-01).
       description: |
         Página de comunicados com data (instante do envio ou do agendamento), destino (`target`: turma, modalidade, unidade ou todas as unidades, com o nome), título,
         tipo, autor (nome), situação (`SCHEDULED` ou `SENT`), `recipients` (só depois do envio; nulo no agendado) e `reads` (alunos distintos que abriram; a leitura do
         responsável conta como a do aluno menor, uma vez; 0 no agendado). Alcance: o Coordenador vê os da organização; o Administrador, os das unidades dele (nunca o de
-        "todas as unidades"); o Professor, os que enviou e os destinados às suas turmas. Sem a permissão de comunicados: 403. Filtros opcionais e combináveis: `from` e `to`
+        "todas as unidades"); o Professor, os que enviou e os destinados às suas turmas. O Professor lê sem chave na unidade (só leitura); Aluno e Responsável: 403. Filtros opcionais e combináveis: `from` e `to`
         (data na unidade, inclusivos; `to` antes de `from`: 400), `classId`, `type` (um dos sete tipos; outro valor: 400), `authorId` (autor do comunicado), `modalityId` (destino na modalidade ou turma da modalidade, inclusive nas turmas do dia sem aula) e `unitId` (de outra organização: 404; do
         Administrador fora do alcance: lista vazia). `sort` por `createdAt`, `date`, `title` ou `type`; padrão `createdAt,desc` (criação, mais recente primeiro; RNF-51). `from` e `to` valem no máximo 366 dias. `classId`, `type`, `authorId`, `modalityId` e `unitId` aceitam até 50 valores (OU entre eles; UUID inválido: 400). Só lê; não audita.
       security: [{ sessionCookie: [] }]
@@ -1757,7 +1757,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
-      summary: Cria e envia ou agenda um comunicado (RF-COM-02). Coordenador, Administrador e Professor com a permissão de comunicados.
+      summary: Cria e envia ou agenda um comunicado (RF-COM-02). Coordenador e Administrador; o Professor não envia (403).
       description: |
         Sem `sendAt`, envia agora (201 `SENT`, `recipients` com o número de pessoas); com `sendAt` no futuro, agenda (201 `SCHEDULED`, `recipients` nulo) e uma tarefa
         envia no horário. O agendamento é antes do fato de que o comunicado trata (RNF-53): com `aboutDate` (e `aboutTime`, opcional), até o início da aula; com
@@ -1765,11 +1765,11 @@ paths:
         no campo `sendAt`; `aboutDate` ou `aboutTime` mal formados, ou `aboutTime` sem `aboutDate`: 400 no próprio campo. `aboutDate` e `aboutTime` não são gravados.
         O portal é sempre um canal; `EMAIL` manda o e-mail a quem não desligou os avisos da academia e não está "Com problema"; `PUSH` e qualquer outro valor são recusados (400, campo `channels`). Destino: `targetKind` `CLASS` (com `classId`),
         `MODALITY` (com `modalityId` e `unitId`), `UNIT` (com `unitId`) ou `ORGANIZATION` (todas as unidades). Quem envia para quê (RN-COM-01): o Coordenador para qualquer
-        destino; o Administrador para turma, modalidade ou unidade das unidades dele (`ORGANIZATION` e outra unidade: 403); o Professor só para turma sua, na unidade
-        em que a permissão está ligada (qualquer outro destino: 403). Destino de outra organização ou inexistente: 404; turma desativada: 400 no campo `classId`.
+        destino; o Administrador para turma, modalidade ou unidade das unidades dele (`ORGANIZATION` e outra unidade: 403); o Professor não envia (403, com ou sem chave na unidade);
+        Destino de outra organização ou inexistente: 404; turma desativada: 400 no campo `classId`.
         Texto: negrito `**texto**`, lista `- item` e link `[texto](https://...)`, de 1 a 2.000 caracteres; link que não seja http ou https: 400 no campo `body`.
-        `title` de 1 a 120. `pinnedUntil` é uma data de hoje em diante na data da unidade. `imageName` é o nome devolvido por `POST /announcements/image`
-        nesta organização. Limite de 20 comunicados por dia por unidade, contado pelo dia do envio ou do agendamento na data da unidade, com os agendados (e
+        `title` de 1 a 120. `pinnedUntil` é uma data de hoje em diante na data da unidade. O comunicado não tem imagem (RN-COM-05): `imageName`
+        preenchido é recusado (400 no campo `imageName`). Limite de 20 comunicados por dia por unidade, contado pelo dia do envio ou do agendamento na data da unidade, com os agendados (e
         `ORGANIZATION` com o seu próprio limite de 20): o 21º é 409 `ANNOUNCEMENT_DAILY_LIMIT`, sem gravar nada. Entrada inválida: 400 com o campo. Grava
         `announcement.create` na auditoria com título, tipo, destino e canais, sem o texto do corpo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -1790,8 +1790,8 @@ paths:
       summary: Destinos que o perfil pode escolher (RF-COM-02, RN-COM-01).
       description: |
         Unidades, turmas ativas e modalidades oferecidas por unidade que a sessão pode escolher, e `organization` (verdadeiro só para o Coordenador, "todas as
-        unidades"). Coordenador: tudo da organização. Administrador: só as unidades dele. Professor: só as suas turmas (titular ou auxiliar) das unidades em que a
-        permissão de comunicados está ligada, sem unidades nem modalidades. Sem a permissão: 403. Só lê; não audita.
+        unidades"). Coordenador: tudo da organização. Administrador: só as unidades dele. Professor: 403 (não envia comunicado, RN-COM-01).
+        Sem a permissão: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
@@ -1804,7 +1804,7 @@ paths:
       summary: Autores que a pessoa pode filtrar na lista de comunicados (RF-COM-01).
       description: |
         Autores distintos dos comunicados que a sessão vê, no mesmo alcance de `GET /announcements` (Coordenador: a organização; Administrador: as unidades dele;
-        Professor: os que enviou e os das suas turmas), ordenados por nome. Só id e nome (o e-mail só quando a conta não tem nome). Sem a permissão de comunicados:
+        Professor: os que enviou e os das suas turmas), ordenados por nome. Só id e nome (o e-mail só quando a conta não tem nome). O Professor não acessa:
         403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       responses:
@@ -1818,7 +1818,7 @@ paths:
       summary: Título e texto iniciais de cada tipo de comunicado (RF-COM-02, RN-COM-04, RN-COM-12).
       description: |
         Por tipo, o título e o texto em uso: o próprio da organização ou, sem ele, o da plataforma. Os campos automáticos vêm escritos `{campo}` (`{turma}`, `{data}`,
-        `{horario}`, `{periodo}`, `{motivo}`, `{unidade}`); quem preenche é a tela. Quem tem a permissão de comunicados lê; sem ela, 403. Só lê; não audita.
+        `{horario}`, `{periodo}`, `{motivo}`, `{unidade}`); quem preenche é a tela. Só Coordenador e Administrador leem; o Professor recebe 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
@@ -1852,7 +1852,7 @@ paths:
       description: |
         Quantos comunicados a unidade pedida já usou hoje (dia local da unidade; conta enviados e agendados para o dia, não conta os cancelados) e o limite. `organization`
         traz o mesmo para "todas as unidades" e só vem para o Coordenador (nulo para os demais). Sem `unitId`, vale a única unidade do alcance; sem unidade possível: 400.
-        `unitId` de outra organização ou inexistente: 404; Administrador fora do alcance: 403; sem a permissão de comunicados: 403. Só lê; não audita.
+        `unitId` de outra organização ou inexistente: 404; Administrador fora do alcance: 403; Professor: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
@@ -1864,38 +1864,13 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-  /announcements/image:
-    post:
-      summary: Guarda a imagem de um comunicado (RF-COM-02).
-      description: |
-        Campo `file` com PNG, JPEG ou WebP (qualquer dimensão) e até 5 MB; o tipo é conferido pelo conteúdo. Outro tipo, arquivo vazio, corrompido ou grande
-        demais: 400 no campo `file`. Devolve o `name` (para `imageName` do `POST /announcements`) e a `url` temporária assinada. Sem a permissão de comunicados:
-        403. Grava `announcement.image.upload`.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required: [file]
-              properties:
-                file: { type: string, format: binary }
-      responses:
-        '200':
-          description: Imagem guardada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementImage' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
   /announcements/{id}:
     delete:
       summary: Cancela um comunicado agendado (RF-COM-01, RN-COM-06).
       description: |
-        Apaga o comunicado agendado, que nunca saiu. Quem cancela: Coordenador e Administrador da unidade do comunicado; o Professor, só o que ele mesmo agendou.
+        Apaga o comunicado agendado, que nunca saiu. Quem cancela: Coordenador e Administrador da unidade do comunicado; o Professor não cancela (403).
         Comunicado enviado não é apagado nem editado: 409 `ANNOUNCEMENT_ALREADY_SENT`. Comunicado de outra organização ou inexistente: 404 (repetir o cancelamento
-        também dá 404). Administrador de outra unidade, Professor sem a permissão ou que não é o autor, Aluno e Responsável: 403. Grava `announcement.cancel` na
+        também dá 404). Administrador de outra unidade, Professor, Aluno e Responsável: 403. Grava `announcement.cancel` na
         auditoria com título e destino, sem o texto do corpo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -1923,6 +1898,7 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string } }
+        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso) ou `OVER_30` (mais de 30); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30] } }
       responses:
         '200':
           description: Página de cobranças em atraso.
@@ -2123,21 +2099,22 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /billing/daily-receipts:
     get:
-      summary: Recebimentos do dia da unidade (RF-COB-08, RN-COB-12). `COLLECTIONS` com algum acesso.
+      summary: Recebimentos da unidade em um período (RF-COB-08, RN-COB-12). `COLLECTIONS` com algum acesso.
       description: |
-        Pagamentos `CONFIRMED` cujo `paid_at`, no fuso da unidade, cai em `date` (AAAA-MM-DD, padrão hoje no fuso da unidade): total, quantidade, total por meio,
+        Pagamentos `CONFIRMED` cujo `paid_at`, no fuso da unidade, cai de `from` a `to` (AAAA-MM-DD, os dois dias inclusos; `from` padrão hoje no fuso da unidade e `to` padrão `from`): total, quantidade, total por meio,
         total por pessoa que lançou (pagamento sem lançador, como o do portal, forma uma linha com `registeredBy` nulo) e a lista, da hora mais recente para a
-        mais antiga. Estornados ficam fora. `unitId` ausente ou malformado, `date` malformada, futura ou anterior à criação da unidade (no fuso dela): 400 com o campo.
+        mais antiga. Estornados ficam fora. `unitId` ausente ou malformado; `from` ou `to` malformada; `from` ou `to` futura; `from` anterior à criação da unidade (no fuso dela); `to` anterior a `from`; intervalo de mais de 366 dias: 400 com o campo.
         `today` e `since` (hoje e a data de criação da unidade, no fuso dela) limitam o calendário da tela. Unidade fora do alcance: resposta vazia,
         com `since` igual a `today` (não revela a data de criação).
         Só leitura: sem CSRF e sem auditoria.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: true, schema: { type: string, format: uuid } }
-        - { name: date, in: query, required: false, schema: { type: string, format: date } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
       responses:
         '200':
-          description: Os recebimentos do dia.
+          description: Os recebimentos do período.
           content: { application/json: { schema: { $ref: '#/components/schemas/DailyReceipts' } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2456,6 +2433,8 @@ paths:
         `teacherId` filtra o professor da aula e `modalityId` a modalidade; combinam (E); id de outra organização devolve lista vazia.
         A situação é calculada na leitura pelo relógio no fuso da unidade (início inclusive, término exclusive); `CANCELLED` vale sobre qualquer
         horário e traz `cancelReason`. `canEdit` e `canCancel` são dicas (RN-AGE-08): quem grava confere de novo. Sem lista de espera nem presença.
+        `noClassDays` traz o recesso (`origin` `COORDINATOR` ou `UNIT`, que abre o painel) e o feriado automático (`HOLIDAY`, sem painel de edição).
+        `events` traz os eventos Seminário, Reunião e Outro da unidade no período (issue 909); a Reunião é visível para quem vê a Agenda da unidade, nunca para Aluno e Responsável.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
@@ -2473,7 +2452,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
   /agenda/lessons:
     post:
-      summary: Cria aula avulsa, sem turma (RF-AGE-04). Coordenador, Administrador e Professor com `AGENDA_EDIT`.
+      summary: Cria o Evento do tipo Aula, a aula avulsa sem turma (RF-AGE-04). Coordenador, Administrador e Professor com `AGENDA_EDIT`.
       description: |
         A aula avulsa não tem turma (`class` nulo) e traz `title`, gerado pelo servidor como `<Modalidade> · dd/MM` (RNF-54) e regravado quando a
         edição muda a data; o corpo não leva título. `visibilityClassId` (turma ativa da mesma unidade e da mesma modalidade) diz que turma a vê no
@@ -2496,6 +2475,68 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { description: 'Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /agenda/events:
+    post:
+      summary: Cria Evento do tipo Seminário, Reunião ou Outro (RF-AGE-04, RN-AGE-14). Coordenador e Administrador com `AGENDA_EDIT` na unidade.
+      description: |
+        Evento de um dia: `unitId`, `kind` (SEMINAR, MEETING ou OTHER), `title` (1 a 80), `date`, `startsAt`, `endsAt` (depois do início; o início não fica no passado no fuso
+        da unidade) e `notes` opcional (até 500). Campo inválido: 400 com o campo. Professor, Aluno e Responsável: 403; unidade de outra organização ou fora do alcance do
+        Administrador: 404. Seminário não tem inscrição nem cobrança. A Reunião é só da equipe: não chega ao portal nem aos comunicados. Grava `agenda_event.created`.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AgendaEventInput' } } }
+      responses:
+        '201':
+          description: O evento criado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AgendaEvent' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /agenda/events/{id}:
+    get:
+      summary: Painel do evento Seminário, Reunião ou Outro (RF-AGE-04). Quem vê a Agenda da unidade.
+      description: |
+        Evento de outra organização ou de unidade fora do alcance: 404. `canEdit` é dica (Coordenador e Administrador com `AGENDA_EDIT`).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: O evento.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AgendaEvent' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      summary: Edita Evento Seminário, Reunião ou Outro (RF-AGE-04). Coordenador e Administrador com `AGENDA_EDIT`.
+      description: Mesmas validações da criação (a unidade não muda). Grava `agenda_event.updated`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AgendaEventInput' } } }
+      responses:
+        '200':
+          description: O evento atualizado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AgendaEvent' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      summary: Apaga Evento Seminário, Reunião ou Outro (RF-AGE-04). Coordenador e Administrador com `AGENDA_EDIT`.
+      description: Grava `agenda_event.deleted`.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Evento apagado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /agenda/lessons/{id}:
     get:
       summary: Painel da aula (RF-AGE-02). Coordenador, Administrador e Professor.
@@ -2584,32 +2625,13 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
   /no-class-days:
-    get:
-      summary: Feriados e recessos da unidade (RF-AGE-05). Coordenador e Administrador (`NO_CLASS_DAYS`).
-      description: |
-        `holidays`: os feriados nacionais automáticos da unidade de hoje em diante (fuso da unidade), por data, com o código, as aulas que cancelaram
-        e o aviso (RN-AGE-09; o sistema os cria até 12 meses à frente, sem confirmação). `days`: só os recessos e outros dias lançados pela unidade
-        (origem `COORDINATOR` ou `UNIT`) cujo fim é hoje ou depois, por início. `unitId` ausente escolhe a primeira unidade do alcance.
-        `notice.status` é `NOT_NOTIFIED`, `SCHEDULED` ou `SENT`. Professor, Aluno e Responsável: 403; unidade fora do alcance do Administrador ou de
-        outra organização: 404.
-      security: [{ sessionCookie: [] }]
-      parameters:
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
-      responses:
-        '200':
-          description: Dias sem aula da unidade.
-          content: { application/json: { schema: { $ref: '#/components/schemas/NoClassDayList' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
     post:
-      summary: Lança recesso ou outro dia sem aula, um por unidade (RF-AGE-05). Coordenador (várias unidades) e Administrador (uma).
+      summary: Cria o Recesso, um por unidade (RF-AGE-05, RN-AGE-10). Coordenador (várias unidades) e Administrador (uma).
       description: |
         Tudo ou nada. `reason` é um código de recesso e dia sem aula (YEAR_END_BREAK, VACATION, EVENT, MAINTENANCE, LOCAL_HOLIDAY ou OTHER) e `reasonText` (3 a 200) só com `OTHER`; `startsOn` hoje ou depois no fuso de cada unidade; `endsOn` não antes de `startsOn`; período de
         até 90 dias. A origem é `COORDINATOR` ou `UNIT` (feriado só o sistema cria). `classIds` vazio vale para todas as turmas; com
-        turmas, só uma unidade e turmas ativas dela (422 em `classIds`; turma de outra organização: 404). `notice.mode` `SCHEDULED` exige `sendAt`
-        futuro e até 24 horas antes do início do dia no fuso de cada unidade (RNF-53; 400 em `notice`). Cancela as aulas da unidade no período que
+        turmas, só uma unidade e turmas ativas dela (422 em `classIds`; turma de outra organização: 404). Não há escolha de aviso: um comunicado do tipo
+        "dia sem aula" sai na hora e outro fica agendado para 24 horas antes do início do primeiro dia (RN-AGE-10); se faltar menos de um dia, só sai o da hora. Cancela as aulas da unidade no período que
         ainda não terminaram e não estão canceladas (`OTHER`, com o motivo como texto). Período sobreposto a outro recesso da unidade: 409 (o feriado
         não conta; as aulas que ele já cancelou continuam dele). Administrador com várias unidades: 400. Grava `no_class_day.created`. A mensalidade
         não muda (RN-AGE-11).
@@ -2627,22 +2649,6 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { description: 'Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /no-class-days/{id}/skip-notice:
-    post:
-      summary: Não avisar o feriado (RF-AGE-05). Coordenador e Administrador (`NO_CLASS_DAYS` na unidade do feriado).
-      description: |
-        Só feriado automático com o aviso ainda não enviado (recesso ou aviso `SENT`: 409). Apaga o comunicado agendado; o feriado fica com
-        `notice.mode` `NONE` e `NOT_NOTIFIED` e não volta a ser avisado sozinho. Repetir devolve 204. Professor, Aluno e Responsável: 403; feriado de
-        outra organização ou de unidade fora do alcance do Administrador: 404. Grava `no_class_day.notice_skipped`.
-      security: [{ sessionCookie: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '204': { description: O feriado não será avisado. }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
   /no-class-days/preview:
     get:
       summary: Prévia das aulas que o dia sem aula cancelaria (RF-AGE-05). Coordenador e Administrador.
@@ -2665,12 +2671,27 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { description: 'Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /no-class-days/{id}:
-    put:
-      summary: Edita um recesso futuro (RF-AGE-05). Coordenador e Administrador.
+    get:
+      summary: Painel do Recesso (RF-AGE-05). Coordenador e Administrador (`NO_CLASS_DAYS` na unidade).
       description: |
-        Só recesso cujo início é depois de hoje (senão 409; feriado: 409). Altera período, motivo, turmas e aviso (a unidade e a origem não mudam;
-        `unitIds` é ignorado). As aulas que deixaram de ser afetadas voltam para Agendada e as recém afetadas são canceladas. Dia com aviso `SENT`
-        não muda o aviso (400 em `notice`). Mesmas validações do lançamento; 409 também para sobreposição. Grava `no_class_day.updated`.
+        Só recesso (`origin` `COORDINATOR` ou `UNIT`); o feriado automático não tem painel de edição (404). Recesso de outra organização ou de unidade fora do
+        alcance do Administrador: 404. Professor, Aluno e Responsável: 403.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: O recesso.
+          content: { application/json: { schema: { $ref: '#/components/schemas/NoClassDayItem' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      summary: Edita um Recesso futuro (RF-AGE-05). Coordenador e Administrador.
+      description: |
+        Só recesso cujo início é depois de hoje (senão 409; feriado: 409). Altera período, motivo e turmas (a unidade e a origem não mudam;
+        `unitIds` é ignorado). As aulas que deixaram de ser afetadas voltam para Agendada e as recém afetadas são canceladas. O aviso da hora, já enviado, não muda; o aviso
+        da véspera é refeito para o período novo (RN-AGE-10). Mesmas validações do lançamento; 409 também para sobreposição. Grava `no_class_day.updated`.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2688,14 +2709,14 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { description: 'Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     delete:
-      summary: Desfaz um recesso futuro (RF-AGE-05). Coordenador e Administrador.
+      summary: Desfaz um Recesso futuro (RF-AGE-05). Coordenador e Administrador.
       description: |
         Só recesso cujo início é depois de hoje (senão 409; feriado: 409). Apaga o dia e devolve para Agendada só as aulas que ele cancelou; cancelamento manual segue.
-        Cada unidade desfaz o seu. `notify` (padrão falso) só fica na auditoria até a Sprint 09. Grava `no_class_day.deleted`.
+        Cada unidade desfaz o seu. O aviso da véspera ainda não enviado sai e, com `notify` (padrão verdadeiro), sai o comunicado de aulas de volta. Grava `no_class_day.deleted`.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: notify, in: query, required: false, schema: { type: boolean, default: false } }
+        - { name: notify, in: query, required: false, schema: { type: boolean, default: true } }
       responses:
         '204': { description: Dia desfeito. }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2734,8 +2755,8 @@ paths:
       description: |
         Nasce `ACTIVE` na `unitId` informada. O `name` é gerado pelo servidor (RN-TUR-01), "Modalidade · Faixa etária · Variação · dias e hora de início"
         (ex.: "Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h"), sem a faixa e a variação quando não houver; `name` enviado é ignorado. O nome gerado é único
-        entre turmas ativas da unidade, sem caixa nem acento (repetido dá 409 sem campo). `variation` opcional, da lista fixa (outro valor: 400 em `variation`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um horário (um por dia de 1 a 7, `HH:mm`,
-        término depois do início); `capacity` obrigatória, de 1 a 30, e nunca bloqueia matrícula (RN-TUR-02); `headTeacherId` obrigatório; titular e auxiliares são
+        entre turmas ativas da unidade, sem caixa nem acento (repetido dá 409 sem campo). `variation` opcional, da lista fixa (outro valor: 400 em `variation`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um dia (um item por dia de 1 a 7, `HH:mm`,
+        término depois do início; `startsAt` e `endsAt` iguais em todos os itens, senão 400 em `schedule`); `capacity` obrigatória, de 1 a 30, e nunca bloqueia matrícula (RN-TUR-02); `headTeacherId` obrigatório; titular e auxiliares são
         professores ativos da unidade que ensinam a modalidade da turma (RN-TUR-05; outro: 400 em `headTeacherId` ou `assistantIds`). O Administrador só cria em unidade dele (outra: 403).
         Grava `class.created`. Sem presença nem frequência (RN-TUR-06).
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -2771,6 +2792,7 @@ paths:
       summary: Edita a turma (RF-TUR-03). Coordenador e Administrador.
       description: |
         Substitui os campos de `ClassInput`, menos `unitId` (ignorado: a unidade não muda); horários e auxiliares são o conjunto completo.
+        `startsAt` e `endsAt` são iguais em todos os itens de `schedule` (senão 400 em `schedule`).
         Turma desativada dá 409; fora do alcance do Administrador ou de outra organização, 404. Capacidade abaixo dos alunos ativos salva
         (só avisa). Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro e `notifyClass` (padrão verdadeiro) vai para a
         auditoria; as aulas futuras e o comunicado são de outros itens. Grava `class.updated`, sem o link do grupo.
@@ -4124,6 +4146,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada muda.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -4149,6 +4172,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada muda.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -5029,7 +5053,7 @@ paths:
     post:
       summary: Abrir um aviso e gravar a leitura (RF-POR-06, RN-COM-08). Responsável e Aluno.
       description: |
-        Devolve o aviso completo (`body` como texto puro, `imageUrl` assinada e temporária ou nulo, `authorRole`) e grava a leitura do aluno escolhido (no menor, a leitura do
+        Devolve o aviso completo (`body` como texto puro, `authorRole`) e grava a leitura do aluno escolhido (no menor, a leitura do
         responsável conta uma vez); repetir não duplica nem muda a abertura. Aviso que não alcança o aluno, agendado, de outra organização ou com o portal
         reduzido: 404, sem distinguir. Audita `portal_announcement.opened` na primeira abertura, sem título nem texto. Gestão e Professor: 403. Com termo pendente:
         403 `TERM_PENDING`.
@@ -5336,28 +5360,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-  /portal-requests/{id}/approve:
-    post:
-      summary: Aprova o pedido (RN-MAT-16, D4). Coordenador e Administrador.
-      description: |
-        Marca o pedido como `APPROVED` com mensagem opcional ao aluno (e-mail à conta que pediu); a matrícula só muda quando a gestão conclui o fluxo correspondente.
-        Pedido de encerramento não tem aprovação: 400 (a gestão encerra pelo fluxo da matrícula ou recusa). Pedido já decidido ou expirado: 409 `REQUEST_NOT_OPEN`.
-        Grava `portal_request.approved` sem o texto livre.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: false
-        content: { application/json: { schema: { $ref: '#/components/schemas/PortalRequestDecision' } } }
-      responses:
-        '200':
-          description: Pedido aprovado.
-          content: { application/json: { schema: { $ref: '#/components/schemas/PortalRequest' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
   /portal-requests/{id}/refuse:
     post:
       summary: Recusa o pedido com o motivo da lista (RF-MAT-04). Coordenador e Administrador.
@@ -5550,6 +5552,77 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { description: 'Campo inválido (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /suggestions:
+    get:
+      summary: Sugestões da própria conta (RF-AJU-06). Coordenador e Administrador.
+      description: |
+        Só as da conta da sessão na organização ativa, da mais nova para a mais antiga; nunca as de outra conta nem de outra organização. Professor, Aluno e Responsável: 403.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Página de sugestões.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SuggestionList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Envia uma sugestão à plataforma (RF-AJU-06). Coordenador e Administrador.
+      description: |
+        Área da lista fechada e texto de 10 a 1000 caracteres depois de aparar (400 com o campo `area` ou `text`). Conta e organização vêm da sessão, nunca do corpo. A situação nasce
+        `RECEIVED`. Limite de 10 por conta por dia de Brasília: a 11ª responde 409 `SUGGESTION_LIMIT_REACHED` e nada é gravado nem enviado. Depois de gravar, a plataforma recebe
+        um e-mail pela porta de e-mail (organização, nome da conta, área e texto); falha do envio não desfaz a sugestão. Grava `suggestion.created` na auditoria, sem o texto.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SuggestionInput' } } }
+      responses:
+        '201':
+          description: Sugestão enviada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Suggestion' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /platform/suggestions:
+    get:
+      summary: Lista as sugestões de todas as organizações (RF-PNL-13). Dono e Suporte.
+      description: |
+        Da mais nova para a mais antiga, com a organização e sem a pessoa que sugeriu (RN-PNL-01). Filtros opcionais `status` e `area`; valor fora da lista, 400 com o campo.
+        `total` é o do filtro. Gestão, conta sem vínculo e equipe desativada: 403.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/SuggestionStatus' } }
+        - { name: area, in: query, required: false, schema: { $ref: '#/components/schemas/SuggestionArea' } }
+      responses:
+        '200':
+          description: Página de sugestões.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PlatformSuggestionList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/suggestions/{id}/status:
+    put:
+      summary: Troca a situação de uma sugestão (RF-PNL-13). Dono e Suporte.
+      description: |
+        Qualquer situação pode ir para qualquer outra. `status` fora das cinco ou ausente, 400 no campo; id inexistente, 404. Grava `updated_at` e `suggestion.status_changed`
+        (situação anterior e nova, sem o texto) com o ator da equipe; a mesma situação responde 204 sem gravar nem auditar.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [status], properties: { status: { $ref: '#/components/schemas/SuggestionStatus' } } } } }
+      responses:
+        '204': { description: Situação trocada. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /payables/summary:
     get:
       summary: Resumo do mês das contas a pagar (RF-CPG-03). Coordenador e Administrador.
@@ -6384,6 +6457,7 @@ components:
             - EDIT_CONFLICT
             - PRECONDITION_REQUIRED
             - UNIT_LIMIT_REACHED
+            - SUGGESTION_LIMIT_REACHED
             - UNIT_HAS_BLOCKERS
             - ANONYMIZATION_BLOCKED
             - STUDENT_ANONYMIZED
@@ -6848,7 +6922,7 @@ components:
         linksOn: { type: integer, minimum: 0, maximum: 2, description: Links de aula experimental e de autocadastro ligados. }
         portalRequestsOn: { type: integer, minimum: 0, maximum: 3, description: 'Pedidos pelo portal ligados (troca de turma, nova modalidade, troca de plano).' }
         trialLimit: { type: integer, minimum: 1, maximum: 3 }
-        teacherPermissionsOn: { type: integer, minimum: 0, maximum: 5 }
+        teacherPermissionsOn: { type: integer, minimum: 0, maximum: 4 }
         modalities: { type: array, description: 'Modalidades oferecidas na unidade, por nome.', items: { $ref: '#/components/schemas/SettingsOverviewRef' } }
     SettingsOverviewPerson:
       type: object
@@ -7375,9 +7449,10 @@ components:
         name: { type: string }
     DailyReceipts:
       type: object
-      required: [date, today, since, totalCents, count, byMethod, byRegistrar, payments]
+      required: [from, to, today, since, totalCents, count, byMethod, byRegistrar, payments]
       properties:
-        date: { type: string, format: date }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
         today: { type: string, format: date, description: Hoje no fuso da unidade; última data que o calendário aceita. }
         since: { type: string, format: date, description: Data de criação da unidade no fuso dela; primeira data que o calendário aceita. }
         totalCents: { type: integer, format: int64 }
@@ -7485,7 +7560,7 @@ components:
         status: { type: string, enum: [ACTIVE, INACTIVE] }
     Agenda:
       type: object
-      required: [units, unit, teachers, modalities, lessons, noClassDays]
+      required: [units, unit, teachers, modalities, lessons, noClassDays, events]
       properties:
         units: { type: array, items: { $ref: '#/components/schemas/ClassRef' }, description: Unidades ativas do alcance. }
         unit: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: A unidade escolhida; nula se o alcance não tem unidade. }
@@ -7493,6 +7568,32 @@ components:
         modalities: { type: array, items: { $ref: '#/components/schemas/ClassRef' }, description: Modalidades oferecidas pela unidade (opções de filtro). }
         lessons: { type: array, items: { $ref: '#/components/schemas/AgendaLesson' } }
         noClassDays: { type: array, items: { $ref: '#/components/schemas/NoClassDay' } }
+        events: { type: array, items: { $ref: '#/components/schemas/AgendaEvent' }, description: "Seminário, Reunião e Outro da unidade no período (issue 909)." }
+    AgendaEventInput:
+      type: object
+      required: [unitId, kind, title, date, startsAt, endsAt]
+      properties:
+        unitId: { type: string, format: uuid, description: Ignorado na edição. }
+        kind: { type: string, enum: [SEMINAR, MEETING, OTHER] }
+        title: { type: string, minLength: 1, maxLength: 80 }
+        date: { type: string, format: date }
+        startsAt: { type: string, example: '10:00' }
+        endsAt: { type: string, example: '12:00' }
+        notes: { type: string, nullable: true, maxLength: 500 }
+    AgendaEvent:
+      type: object
+      required: [id, kind, unit, title, date, startsAt, endsAt, notes, canEdit, createdBy]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [SEMINAR, MEETING, OTHER] }
+        unit: { $ref: '#/components/schemas/ClassRef' }
+        title: { type: string }
+        date: { type: string, format: date }
+        startsAt: { type: string, example: '10:00' }
+        endsAt: { type: string, example: '12:00' }
+        notes: { type: string, nullable: true }
+        canEdit: { type: boolean, description: Dica; quem grava confere de novo. }
+        createdBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
     AgendaLesson:
       type: object
       required: [id, date, startsAt, endsAt, status, cancelReason, cancelReasonCode, class, title, unit, modality, teacher, substitute, canEdit, canCancel, activeStudents, trialClasses]
@@ -7575,17 +7676,13 @@ components:
         trialDecision: { type: string, enum: [REBOOK, CANCEL_TRIALS], description: Obrigatório se a aula tem experimental marcada. }
     NoClassDay:
       type: object
-      required: [startsOn, endsOn, reason]
+      required: [id, startsOn, endsOn, reason, origin]
       properties:
+        id: { type: string, format: uuid, description: "Abre o painel do Recesso (`GET /no-class-days/{id}`); o feriado não tem painel." }
+        origin: { type: string, enum: [HOLIDAY, COORDINATOR, UNIT] }
         startsOn: { type: string, format: date }
         endsOn: { type: string, format: date }
         reason: { type: string }
-    NoClassDayNoticeInput:
-      type: object
-      required: [mode]
-      properties:
-        mode: { type: string, enum: [NONE, NOW, SCHEDULED] }
-        sendAt: { type: string, format: date-time, description: Obrigatório em `SCHEDULED`; futuro e até 24 horas antes do início do dia (RNF-53). }
     NoClassDayInput:
       type: object
       required: [unitIds, startsOn, endsOn, reason]
@@ -7596,7 +7693,6 @@ components:
         reason: { type: string, enum: [YEAR_END_BREAK, VACATION, EVENT, MAINTENANCE, LOCAL_HOLIDAY, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
         classIds: { type: array, items: { type: string, format: uuid }, description: Vazio ou ausente = todas as turmas. }
-        notice: { $ref: '#/components/schemas/NoClassDayNoticeInput' }
     NoClassDayNotice:
       type: object
       required: [mode, sendAt, status, sentAt]
@@ -7623,24 +7719,6 @@ components:
         canEdit: { type: boolean, description: Dica; verdadeiro só se o início é depois de hoje. }
         unitsInBatch: { type: integer, minimum: 1, description: Quantas unidades receberam o mesmo lançamento (1 para dia antigo ou de uma unidade). }
         createdBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, description: "Conta que lançou o dia (RNF-46); nulo no dia gerado pelo sistema (a tela escreve 'Sistema')." }
-    NoClassDayHoliday:
-      type: object
-      required: [id, code, date, affectedLessons, notice]
-      description: Feriado nacional automático da unidade (RN-AGE-09), criado pelo sistema.
-      properties:
-        id: { type: string, format: uuid }
-        code: { type: string, nullable: true, enum: [NEW_YEAR, GOOD_FRIDAY, TIRADENTES, LABOUR_DAY, INDEPENDENCE, APARECIDA, ALL_SOULS, REPUBLIC, BLACK_AWARENESS, CHRISTMAS, null], description: "Nulo só em feriado confirmado antes da issue 657 que a tarefa diária ainda não atualizou." }
-        date: { type: string, format: date }
-        affectedLessons: { type: integer, minimum: 0, description: 'Aulas que o feriado cancelou (as que tiveram "Dar aula mesmo assim" saem).' }
-        notice: { $ref: '#/components/schemas/NoClassDayNotice' }
-    NoClassDayList:
-      type: object
-      required: [units, unit, days, holidays]
-      properties:
-        units: { type: array, items: { $ref: '#/components/schemas/ClassRef' } }
-        unit: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true }
-        days: { type: array, items: { $ref: '#/components/schemas/NoClassDayItem' }, description: Só recessos e outros dias lançados pela unidade. }
-        holidays: { type: array, items: { $ref: '#/components/schemas/NoClassDayHoliday' } }
     NoClassDayPreviewLesson:
       type: object
       required: [id, date, startsAt, endsAt, class, title]
@@ -8556,9 +8634,8 @@ components:
         transfer: { type: integer, format: int64, minimum: 0, maximum: 100000 }
     TeacherPermissions:
       type: object
-      required: [announcements, agendaEdit, studentContacts, trialClasses, studentRecord]
+      required: [agendaEdit, studentContacts, trialClasses, studentRecord]
       properties:
-        announcements: { type: boolean }
         agendaEdit: { type: boolean }
         studentContacts: { type: boolean }
         trialClasses: { type: boolean }
@@ -9012,10 +9089,26 @@ components:
       allOf:
         - $ref: '#/components/schemas/Page'
         - type: object
-          required: [totalCents]
+          required: [totalCents, totals]
           properties:
-            totalCents: { type: integer, format: int64, description: "Soma dos valores de todas as cobranças do filtro, não só da página." }
+            totalCents: { type: integer, format: int64, description: "Soma dos valores de todas as cobranças do filtro, não só da página (igual a totals.amountCents; mantido por compatibilidade)." }
+            totals:
+              type: object
+              required: [count, amountCents, students, upTo30, over30]
+              description: Totais do filtro inteiro (unidade, busca e faixa), não só da página. Dias de atraso pela data do fuso da unidade; "até 30" inclui 30.
+              properties:
+                count: { type: integer, minimum: 0 }
+                amountCents: { type: integer, format: int64, minimum: 0 }
+                students: { type: integer, minimum: 0, description: Alunos distintos com cobrança em atraso no filtro. }
+                upTo30: { $ref: '#/components/schemas/OverdueRange' }
+                over30: { $ref: '#/components/schemas/OverdueRange' }
             items: { type: array, items: { $ref: '#/components/schemas/OverdueCharge' } }
+    OverdueRange:
+      type: object
+      required: [count, amountCents]
+      properties:
+        count: { type: integer, minimum: 0 }
+        amountCents: { type: integer, format: int64, minimum: 0 }
     AnnouncementType:
       type: string
       enum: [CANCELED_CLASS, EXTRA_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL, OTHER]
@@ -9077,7 +9170,6 @@ components:
         title: { type: string, minLength: 1, maxLength: 120 }
         body: { type: string, minLength: 1, maxLength: 2000, description: 'Texto com `**negrito**`, `- lista` e `[texto](https://...)`.' }
         channels: { type: array, uniqueItems: true, items: { type: string, enum: [PORTAL, EMAIL] }, description: 'O portal é sempre incluído; `PUSH` é recusado.' }
-        imageName: { type: string, nullable: true, description: Nome devolvido por `POST /announcements/image`. }
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Hoje ou depois, na data da unidade.' }
         sendAt: { type: string, format: date-time, nullable: true, description: 'Instante futuro; ausente envia agora.' }
         noClassDayId: { type: string, format: uuid, nullable: true, description: 'Liga um comunicado `NO_CLASS_DAY` feito à mão a um dia sem aula ainda não avisado.' }
@@ -9122,12 +9214,6 @@ components:
           type: array
           items: { type: object, required: [id, name, unitId], properties: { id: { type: string, format: uuid }, name: { type: string }, unitId: { type: string, format: uuid } } }
         organization: { type: boolean, description: 'Verdadeiro só para o Coordenador ("todas as unidades").' }
-    AnnouncementImage:
-      type: object
-      required: [name, url]
-      properties:
-        name: { type: string }
-        url: { type: string, description: URL temporária assinada. }
     AnnouncementList:
       allOf:
         - $ref: '#/components/schemas/Page'
@@ -9251,13 +9337,14 @@ components:
                 all: { type: integer, minimum: 0, description: Todas as cobranças do alcance e da unidade (aba Todas). }
             totals:
               type: object
-              required: [count, amountCents, paidCents, openCents]
+              required: [count, amountCents, paidCents, openCents, overdueCents]
               description: Quantidade e soma em centavos de tudo o que está filtrado, não só da página.
               properties:
                 count: { type: integer, minimum: 0 }
                 amountCents: { type: integer, format: int64, minimum: 0 }
                 paidCents: { type: integer, format: int64, minimum: 0, description: Soma das pagas (PAID e PAID_LATE) do filtro. }
                 openCents: { type: integer, format: int64, minimum: 0, description: "Soma das abertas (PENDING, DUE_TODAY, OVERDUE e IN_REVIEW) do filtro; cancelada, renegociada e estornada não somam." }
+                overdueCents: { type: integer, format: int64, minimum: 0, description: "Soma só das em atraso (OVERDUE) do filtro; já inclusa em openCents." }
     StudentRef:
       type: object
       required: [id, name, photoUrl]
@@ -9309,6 +9396,7 @@ components:
         otherClassIds: { type: array, items: { type: string, format: uuid }, description: Substitui os outros horários; vazio ou ausente remove todos. }
         reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+        portalRequestId: { type: string, format: uuid, nullable: true, description: "Pedido aberto de troca de turma desta modalidade (RN-MAT-16): na mesma transação da troca ele vira `APPROVED`. Inexistente, de outra organização ou fora do alcance, 404; já decidido ou expirado, 409 `REQUEST_NOT_OPEN`; de outro aluno, tipo ou modalidade, 422 em `portalRequestId`." }
     EnrollmentPlanChange:
       type: object
       required: [planId]
@@ -9316,6 +9404,7 @@ components:
         planId: { type: string, format: uuid }
         reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+        portalRequestId: { type: string, format: uuid, nullable: true, description: "Pedido aberto de troca de plano desta modalidade (RN-MAT-16): na mesma transação da troca ele vira `APPROVED`. Mesmos erros de `EnrollmentClassChange.portalRequestId`." }
     EnrollmentTransfer:
       type: object
       required: [unitId, primaryClassId, planId]
@@ -9435,6 +9524,7 @@ components:
       properties:
         modalities: { type: array, minItems: 1, items: { $ref: '#/components/schemas/EnrollmentConclusionModality' } }
         units: { type: array, items: { $ref: '#/components/schemas/EnrollmentConclusionUnit' } }
+        portalRequestId: { type: string, format: uuid, nullable: true, description: "Pedido aberto de nova modalidade do aluno (RN-MAT-16): na mesma transação da matrícula ele vira `APPROVED`; a unidade e a modalidade pedidas devem estar entre as matriculadas (422 em `portalRequestId`). Inexistente, de outra organização ou fora do alcance, 404; já decidido ou expirado, 409 `REQUEST_NOT_OPEN`." }
     EnrollmentPreviewModality:
       type: object
       required: [unitId, modalityId, planId, planName, planCents, discountCents, monthlyCents]
@@ -9758,13 +9848,14 @@ components:
         unit: { $ref: '#/components/schemas/PortalHomeRef' }
     PortalHomeLesson:
       type: object
-      required: [id, date, startsAt, endsAt, title, status, cancelReason, changed, adhoc, modality, unit]
+      required: [id, date, startsAt, endsAt, title, status, cancelReason, changed, adhoc, modality, unit, teacherName]
       properties:
         id: { type: string, format: uuid }
         date: { type: string, format: date }
         startsAt: { type: string, example: '19:00' }
         endsAt: { type: string, example: '20:00' }
-        title: { type: string }
+        title: { type: string, description: 'Na aula de turma, modalidade, faixa e variação, sem dias nem hora; na avulsa, o título dela.' }
+        teacherName: { type: string, description: Só o nome (RN-POR-06a). }
         status: { type: string, enum: [SCHEDULED, CANCELLED] }
         cancelReason: { type: string, nullable: true }
         changed: { type: boolean, description: Com professor substituto ou alterada à mão. }
@@ -9802,10 +9893,11 @@ components:
         selectedStudentId: { type: string, format: uuid, nullable: true }
         charges:
           type: object
-          required: [items, nextDueOn]
+          required: [items, nextDueOn, payer]
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/PortalHomeCharge' } }
             nextDueOn: { type: string, format: date, nullable: true }
+            payer: { type: boolean, description: 'A conta paga as cobranças do aluno escolhido.' }
         lessons: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/PortalHomeLesson' } }
         announcements:
           type: object
@@ -10166,7 +10258,7 @@ components:
                 at: { type: string, format: date-time, nullable: true }
     PortalSchedule:
       type: object
-      required: [reduced, students, studentId, scope, weekStart, weekEnd, today, timezone, lessons, noClassDays]
+      required: [reduced, students, studentId, scope, weekStart, weekEnd, today, timezone, lessons, noClassDays, events]
       properties:
         reduced: { type: boolean }
         students:
@@ -10217,6 +10309,21 @@ components:
               date: { type: string, format: date }
               reason: { type: string }
               unit: { $ref: '#/components/schemas/PortalHomeRef' }
+        events:
+          type: array
+          description: Seminário e Outro da unidade do aluno na semana (issue 909); a Reunião nunca vem aqui (RN-AGE-14).
+          items:
+            type: object
+            required: [id, kind, date, startsAt, endsAt, title, notes, unit]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, enum: [SEMINAR, OTHER] }
+              date: { type: string, format: date }
+              startsAt: { type: string, example: '10:00' }
+              endsAt: { type: string, example: '12:00' }
+              title: { type: string }
+              notes: { type: string, nullable: true }
+              unit: { $ref: '#/components/schemas/PortalHomeRef' }
     PortalAnnouncementItem:
       type: object
       required: [id, title, type, sentAt, pinned, unread, destination, author, pinnedUntil, summary, modality, unit]
@@ -10242,10 +10349,9 @@ components:
       allOf:
         - $ref: '#/components/schemas/PortalAnnouncementItem'
         - type: object
-          required: [body, imageUrl, authorRole, timeZone]
+          required: [body, authorRole, timeZone]
           properties:
             body: { type: string, description: Texto puro com quebras de linha; nunca HTML. }
-            imageUrl: { type: string, nullable: true, description: URL assinada e temporária da imagem. }
             authorRole: { type: string, enum: [COORDINATOR, ADMINISTRATOR, TEACHER], nullable: true, description: 'Papel de gestão mais alto do autor na organização (Coordenador, Administrador, Professor); nulo se não houver.' }
             timeZone: { type: string, description: 'Fuso IANA da unidade do aviso (sem unidade, o da unidade de matrícula do aluno); data e hora do aviso aberto são mostradas nele (America/Sao_Paulo, por exemplo).' }
     PortalAnnouncements:
@@ -10625,6 +10731,52 @@ components:
             items: { type: array, items: { $ref: '#/components/schemas/Payable' } }
             counts: { $ref: '#/components/schemas/PayableCounts' }
             totalCents: { type: integer, format: int64, description: "Soma em centavos do filtro completo; variável sem valor não entra." }
+    SuggestionArea:
+      type: string
+      enum: [home, operation, people, finance, reports, settings]
+      description: Um dos seis grupos do menu da gestão.
+    SuggestionStatus:
+      type: string
+      enum: [RECEIVED, IN_REVIEW, PLANNED, DONE, WONT_DO]
+      description: Recebida, Em análise, Planejada, Feita, Não vai entrar. Muda só por script do dono até o Painel da plataforma (issue 800).
+    SuggestionInput:
+      type: object
+      required: [area, text]
+      properties:
+        area: { $ref: '#/components/schemas/SuggestionArea' }
+        text: { type: string, minLength: 10, maxLength: 1000, description: "De 10 a 1000 caracteres depois de aparar." }
+    Suggestion:
+      type: object
+      required: [id, area, text, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        area: { $ref: '#/components/schemas/SuggestionArea' }
+        text: { type: string }
+        status: { $ref: '#/components/schemas/SuggestionStatus' }
+        createdAt: { type: string, format: date-time }
+    SuggestionList:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Suggestion' } }
+    PlatformSuggestion:
+      type: object
+      required: [id, organizationId, organizationName, area, text, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        organizationName: { type: string }
+        area: { $ref: '#/components/schemas/SuggestionArea' }
+        text: { type: string }
+        status: { $ref: '#/components/schemas/SuggestionStatus' }
+        createdAt: { type: string, format: date-time }
+    PlatformSuggestionList:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PlatformSuggestion' } }
     PayableSummaryCategory:
       type: object
       required: [category, totalCents, count]
@@ -10739,10 +10891,6 @@ components:
       properties:
         reason: { type: string, enum: [NOT_ELIGIBLE, HAS_OVERDUE, NO_VACANCY, SCHEDULE_CONFLICT, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
-    PortalRequestDecision:
-      type: object
-      properties:
-        message: { type: string, maxLength: 500, description: "Mensagem opcional ao aluno ao aprovar." }
   responses:
     BadRequest:
       description: Dados inválidos (VALIDATION_ERROR) ou requisição ilegível (MALFORMED_REQUEST).

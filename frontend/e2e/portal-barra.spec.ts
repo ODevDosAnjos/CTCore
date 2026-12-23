@@ -31,7 +31,7 @@ test.describe("barra do portal a 360 px", () => {
       await expect(page.getByRole("link", { name: "Unidade Centro" })).toBeVisible();
 
       const nav = page.getByRole("navigation", { name: "Portal" });
-      await expect(nav.getByRole("link")).toHaveText(["Início", "Agenda", "Financeiro", /^Avisos/, "Eu"]); // a 360 px valem as abas de baixo, com nome curto (#418)
+      await expect(nav.getByRole("link")).toHaveText(["Início", "Agenda", "Financeiro", /^Avisos/]); // a 360 px valem as abas de baixo, com nome curto (#418)
       const box = (await nav.boundingBox())!;
       expect(Math.round(box.y + box.height)).toBe(740);
       expect(await noOverflow(page)).toBe(true);
@@ -53,7 +53,7 @@ test.describe("barra do portal a 360 px", () => {
     await login(page, "reduzido@exemplo.com");
     await expect(page.getByRole("heading", { name: /^Olá/, level: 1 })).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Portal" });
-    await expect(nav.getByRole("link")).toHaveText(["Financeiro", "Eu"]);
+    await expect(nav.getByRole("link")).toHaveText(["Financeiro"]);
     await expect(page.getByText(/Seu acesso está reduzido/)).toBeVisible();
     await expect(page.getByRole("link", { name: /^Avisos/ })).toHaveCount(0);
 

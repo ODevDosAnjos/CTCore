@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const FIXAS = /#[0-9a-fA-F]{3,8}\b|\b(bg|text|border|ring|fill|stroke)-(white|black)\b|\b(bg|text|border|ring)-(red|gray|grey|green|blue|yellow|orange|slate|zinc)-\d|text-destructive\b/;
-const pastas = ["modalities", "age-ranges", "teachers", "classes", "agenda", "noClassDays"];
+const pastas = ["modalities", "age-ranges", "teachers", "classes", "agenda"];
 const arquivos = pastas.flatMap((p) =>
   readdirSync(join(__dirname, p))
     .filter((f) => /\.tsx$/.test(f) && !f.includes(".test."))

@@ -2,17 +2,17 @@ import { ChevronRight, Pin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Card } from "@/components/Card";
-import { EmptyState } from "@/components/states";
 import { formatDate } from "@/lib/format";
 import { PortalTag } from "./PortalTag";
 import type { PortalHomeData } from "./usePortalHome";
 
 // RF-POR-02, RN-COM-08: avisos não lidos e fixados; ler e marcar como lido é da aba Avisos (#93), para onde o link leva.
-export function PortalNoticesCard({ data }: { data: PortalHomeData["announcements"] }) {
+export function PortalNoticesCard({ data, heading = "h2", labelledBy }: { data: PortalHomeData["announcements"]; heading?: "h2" | "h3"; labelledBy?: string }) {
   const { t } = useTranslation();
+  if (data.items.length === 0) return null;
   return (
     <Card
-      heading="h2" titleClassName="text-2xl uppercase"
+      heading={heading} labelledBy={labelledBy} titleClassName="text-2xl uppercase"
       title={t("portalHome.notices.title")}
       actions={
         <Link to="/portal/avisos" className="inline-flex min-h-11 items-center text-sm underline">
@@ -21,10 +21,7 @@ export function PortalNoticesCard({ data }: { data: PortalHomeData["announcement
         </Link>
       }
     >
-      {data.items.length === 0 ? (
-        <EmptyState title={t("portalHome.notices.emptyTitle")} text={t("portalHome.notices.emptyText")} />
-      ) : (
-        <ul className="flex flex-col divide-y">
+      <ul className="flex flex-col divide-y">
           {data.items.map((n) => (
             <li key={n.id} className="flex items-center gap-3 py-3">
               <span className="flex size-2 shrink-0">
@@ -46,7 +43,6 @@ export function PortalNoticesCard({ data }: { data: PortalHomeData["announcement
             </li>
           ))}
         </ul>
-      )}
     </Card>
   );
 }

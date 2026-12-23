@@ -388,7 +388,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       }, comunicadosCanvas);
     }
     if (termoCanvas) {
-      // #494: o termo do canvas (versão 3); filhos: o passo aceita o primeiro (Davi), para a tela mostrar "1 de 2"
+      // #494: o termo do canvas (versão 3); filhos: o passo marca todas as caixas
       await page.waitForFunction("window.__mswTermo");
       await page.evaluate((cenario) => {
         const corpo = ["1. A mensalidade vence no dia escolhido na matrícula e é cobrada por modalidade.", "2. Não há juros, multa ou pagamento parcial. A taxa do meio de pagamento online é somada ao valor e aparece antes de você escolher.", "3. Com 30 dias de atraso, a modalidade é bloqueada até o pagamento.", "4. O encerramento pode ser pedido aqui pelo portal, a qualquer momento.", "5. A academia não guarda dados de saúde, só o que o aluno informa na matrícula."].join(String.fromCharCode(10));
@@ -403,7 +403,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
         if (cenario === "em-dia") {
           const home = (await (await fetch("/api/v1/portal/home")).json()) as { charges: object; [k: string]: unknown };
-          override({ method: "get", path: "/portal/home", status: 200, body: { ...home, charges: { items: [], nextDueOn: "2026-11-10" } } });
+          override({ method: "get", path: "/portal/home", status: 200, body: { ...home, charges: { items: [], nextDueOn: "2026-11-10", payer: true } } });
         } else {
           override({ method: "get", path: "/portal/modality-confirmations", status: 200, body: [{ modalityRowId: "00000000-0000-0000-0000-0000000007f1", studentId: "00000000-0000-0000-0000-000000000722", studentName: "Bruno Lima", modality: "Muay Thai", unit: "Tijuca", planId: "00000000-0000-0000-0000-0000000007f2", plan: "Muay Thai Mensal", planValueCents: 18000 }] });
         }
@@ -478,7 +478,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             author: "Bianca Torres",
             authorRole: "TEACHER",
             body: "Oi, pessoal! A aula de quinta, 15/10, às 19h está cancelada porque estarei em um evento. Voltamos na terça, 20/10, no horário de sempre.\n\nBons treinos!",
-            imageUrl: null,
           },
         });
       });
@@ -564,7 +563,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       }, AGORA.getTime());
     }
     if (informacoesCanvas) {
-      // #498: Minhas informações e Minha conta do canvas (Bruno Carvalho, Tijuca): dados, Jiu-Jitsu e Muay Thai com plano e mensalidade, termos e as duas sessões
+      // #498: Meus dados e Minha conta do canvas (Bruno Carvalho, Tijuca): dados, Jiu-Jitsu e Muay Thai com plano e mensalidade, termos e as duas sessões
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate(async () => {
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
@@ -648,7 +647,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       });
       // o reduzido já caiu no Financeiro ao entrar, com os dados do MSW: sai e volta pela navegação seguinte para o layout reler a moldura e as cobranças
       await sairDaMoldura(page);
-      await page.evaluate(`history.pushState({}, "", "/portal/minhas-informacoes"); dispatchEvent(new PopStateEvent("popstate"))`);
+      await page.evaluate(`history.pushState({}, "", "/conta?aba=meus-dados"); dispatchEvent(new PopStateEvent("popstate"))`);
       await expect(page.getByRole("heading", { name: /^Dados pessoais$/i, level: 2 })).toBeVisible(); // ancorado: a vitrine, ainda na tela, tem "Dados pessoais (Tema ...)"
     }
     if (pedidosCanvas) {
@@ -765,11 +764,11 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(async () => {
         const call = (method: string, url: string, body?: unknown) => fetch(`/api/v1${url}`, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
         await call("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const lista = (await (await call("GET", "/no-class-days")).json()) as { units: { id: string }[]; unit: { id: string } };
+        const lista = (await (await call("GET", "/units/reachable")).json()) as { units: { id: string }[] };
         const unitIds = lista.units.map((u) => u.id);
         const lancar = async (body: object) => { const r = await call("POST", "/no-class-days", body); if (!r.ok) throw new Error(`recesso do caso: ${r.status} ${await r.text()}`); };
-        await lancar({ unitIds, startsOn: "2026-12-24", endsOn: "2027-01-03", reason: "YEAR_END_BREAK", classIds: [], notice: { mode: "SCHEDULED", sendAt: "2026-12-01T12:00:00Z" } });
-        await lancar({ unitIds: [lista.unit.id], startsOn: "2026-10-31", endsOn: "2026-10-31", reason: "OTHER", reasonText: "Graduação na Barra (evento)", classIds: [], notice: { mode: "NONE" } });
+        await lancar({ unitIds, startsOn: "2026-12-24", endsOn: "2027-01-03", reason: "YEAR_END_BREAK", classIds: [] });
+        await lancar({ unitIds: [unitIds[0]], startsOn: "2026-10-31", endsOn: "2026-10-31", reason: "OTHER", reasonText: "Graduação na Barra (evento)", classIds: [] });
       });
     }
     if (pedidosAprovar) {
@@ -799,7 +798,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(async (email) => {
         const call = (url: string, body: unknown) => fetch(`/api/v1${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         await call("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const r = await call("/no-class-days", { unitIds: ["00000000-0000-0000-0000-000000000021"], startsOn: "2026-10-29", endsOn: "2026-10-29", reason: "OTHER", reasonText: "Feriado sintético", classIds: [], notice: { mode: "NONE" } });
+        const r = await call("/no-class-days", { unitIds: ["00000000-0000-0000-0000-000000000021"], startsOn: "2026-10-29", endsOn: "2026-10-29", reason: "OTHER", reasonText: "Feriado sintético", classIds: [] });
         if (!r.ok) throw new Error(`feriado do caso: ${r.status} ${await r.text()}`);
         await call("/auth/login", { email, password: "segredo123" });
       }, perfil);

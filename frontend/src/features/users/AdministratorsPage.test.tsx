@@ -107,22 +107,26 @@ beforeEach(() => {
 });
 
 describe("AdministratorsPage", () => {
-  it("CA5: custo por linha e total no corpo: 2 unidades, convite pendente e Coordenador nomeado", async () => {
-    rows = [
-      user({ linkId: "a", name: "Ana", units: [CENTRO, NORTE], seats: 2 }),
-      user({ linkId: "b", name: "Bia", status: "PENDING", seats: 0, units: [CENTRO, NORTE] }),
-      user({ linkId: "c", name: "Cris", seats: 0 }),
-    ];
+  it("CA1: a lista não mostra custo: sem coluna, sem total e sem R$ nas linhas", async () => {
+    rows = [user({ linkId: "a", name: "Ana", units: [CENTRO, NORTE], seats: 2 }), user({ linkId: "b", name: "Bia", status: "PENDING", seats: 0 }), user({ linkId: "c", name: "Cris", seats: 0 })];
     setup();
     await ready();
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Unidades", "Último Acesso", "Situação", "Custo", "Ações"]);
-    expect(within(card("Ana")).getByText("R$ 100,00/mês")).toBeInTheDocument();
-    expect(within(card("Bia")).getByText("Sem custo até aceitar o convite")).toBeInTheDocument();
-    expect(within(card("Cris")).getByText("Não ocupa vaga")).toBeInTheDocument();
-    const total = screen.getByText("Vagas ativas: R$ 100,00/mês");
-    expect(screen.getByRole("heading", { name: "Administradores", level: 1 }).closest("header")).not.toContainElement(total);
-    expect(screen.queryByText(/Quem gere as unidades com você/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Unidades", "Último Acesso", "Situação", "Ações"]);
+    expect(screen.queryByText(/Vagas ativas/)).toBeNull();
+    expect(screen.queryByText(/R\$/)).toBeNull();
     expect(screen.queryByText("Tabela de Permissões")).toBeNull();
+  });
+
+  it("CA3: clicar na linha abre a ficha e a trilha volta à lista com a consulta", async () => {
+    const u = userEvent.setup();
+    path = "/administradores?q=bruno";
+    setup();
+    await ready();
+    await u.click(within(card("Bruno")).getByText("bruno@alfa.test"));
+    expect(await screen.findByRole("heading", { name: "Bruno", level: 1 })).toBeInTheDocument();
+    await u.click(within(screen.getByRole("navigation", { name: "Você Está em" })).getByRole("link", { name: "Administradores" }));
+    await ready();
+    expect(screen.getByRole("searchbox", { name: "Buscar" })).toHaveValue("bruno");
   });
 
   it("CA9: os filtros vêm do endereço e mudar um filtro muda o endereço; Limpar filtros limpa", async () => {
@@ -157,12 +161,12 @@ describe("AdministratorsPage", () => {
     expect(within(bruno).getByText("Unidade Centro")).toBeInTheDocument();
     expect(within(bruno).getByText("Ativo")).toBeInTheDocument();
     await u.click(within(bruno).getByRole("button", { name: /^Ações de/ }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Alterar Unidades", "Desativar"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Editar", "Desativar"]);
     await u.keyboard("{Escape}");
     const carla = card("Carla");
     expect(within(carla).getByText("Convite Enviado")).toBeInTheDocument();
     await u.click(within(carla).getByRole("button", { name: /^Ações de/ }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Reenviar Convite", "Alterar Unidades", "Desativar"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Reenviar Convite", "Editar", "Desativar"]);
     expect(within(card("Diego")).queryByRole("button", { name: /^Ações de/ })).toBeNull();
   });
 
@@ -234,32 +238,6 @@ describe("AdministratorsPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/reenviar/i);
   });
 
-  it("R7: alterar unidades envia a lista desejada", async () => {
-    const u = userEvent.setup();
-    setup();
-    await ready();
-    await rowAction(u, card("Bruno"), /^Ações de/, /Alterar unidades/i);
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("checkbox", { name: "Unidade Centro" })).toBeChecked();
-    await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
-    await u.click(within(dialog).getByRole("button", { name: "Salvar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(calls).toEqual([{ method: "PUT", path: "units", body: { unitIds: ["u1", "u2"] } }]);
-    expect(screen.getByTestId("toast-live")).toHaveTextContent("Unidades atualizadas.");
-  });
-
-  it("R7: sem nenhuma unidade o erro aparece e nada é enviado", async () => {
-    const u = userEvent.setup();
-    setup();
-    await ready();
-    await rowAction(u, card("Bruno"), /^Ações de/, /Alterar unidades/i);
-    const dialog = await screen.findByRole("dialog");
-    await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Centro" }));
-    await u.click(within(dialog).getByRole("button", { name: "Salvar" }));
-    expect(within(dialog).getByText("Escolha ao menos uma unidade.")).toBeInTheDocument();
-    expect(calls).toEqual([]);
-  });
-
   it("CA21: última administração lista as unidades; o Coordenador nomeia a si mesmo e a desativação é repetida", async () => {
     const u = userEvent.setup();
     lastAdmin = true;
@@ -288,7 +266,7 @@ describe("AdministratorsPage", () => {
     const carla = item("Carla");
     expect(within(carla).getByText("Convite Enviado")).toBeInTheDocument();
     await u.click(within(carla).getByRole("button", { name: /^Ações de/ }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Reenviar Convite", "Alterar Unidades", "Desativar"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Reenviar Convite", "Editar", "Desativar"]);
     expect(within(item("Diego")).queryByRole("button", { name: /^Ações de/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Convidar" })).toBeInTheDocument();
   });
@@ -307,24 +285,6 @@ describe("AdministratorsPage", () => {
     expect(within(dialog).getByText("Sua próxima fatura sobe R$ 140,00/mês")).toBeInTheDocument();
     expect(within(dialog).queryByRole("radio")).toBeNull();
     expect(within(dialog).getByText(/O convite vale 7 dias/)).toBeInTheDocument();
-  });
-
-  it("CA7: Alterar unidades de vínculo ativo mostra o aumento da unidade incluída e o aviso de sem devolução; pendente não mostra aumento", async () => {
-    const u = userEvent.setup();
-    setup();
-    await ready();
-    await rowAction(u, card("Bruno"), /^Ações de/, /Alterar unidades/i);
-    let dialog = await screen.findByRole("dialog");
-    expect(within(dialog).queryByText(/pelas unidades incluídas/)).toBeNull();
-    await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
-    await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Centro" }));
-    expect(within(dialog).getByText("+R$ 50,00/mês pelas unidades incluídas")).toBeInTheDocument();
-    expect(within(dialog).getByText(/não gera devolução no ciclo/)).toBeInTheDocument();
-    await u.click(within(dialog).getByRole("button", { name: "Cancelar" }));
-    await rowAction(u, card("Carla"), /^Ações de/, /Alterar unidades/i);
-    dialog = await screen.findByRole("dialog");
-    await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
-    expect(within(dialog).queryByText(/pelas unidades incluídas/)).toBeNull();
   });
 
   it("CA8: Desativar de vínculo ativo diz que encerra o vínculo, não a conta, e que não há devolução; pendente cancela o convite", async () => {

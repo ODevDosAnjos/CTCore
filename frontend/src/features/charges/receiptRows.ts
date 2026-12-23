@@ -5,7 +5,7 @@ export type RegistrarRow = { id: string | null; name: string | null; count: numb
 
 // Ordem do canvas: portal primeiro, depois os lançados na gestão. Crédito e débito do portal viram um "Cartão pelo portal" (D2).
 const ORDER = ["PIX_MP", "CARD", "BOLETO", "CASH", "CARD_MACHINE", "PIX_KEY", "TRANSFER"];
-const keyOf = (method: string) => (method === "CREDIT_CARD" || method === "DEBIT_CARD" ? "CARD" : method);
+export const keyOf = (method: string) => (method === "CREDIT_CARD" || method === "DEBIT_CARD" ? "CARD" : method);
 
 /** Junta crédito e débito, ordena os meios e monta a linha Total (pagamentos, valor e taxa repassada). */
 export function methodRows(byMethod: DailyReceipts["byMethod"]): { rows: MethodRow[]; total: MethodRow } {
@@ -24,6 +24,20 @@ export function methodRows(byMethod: DailyReceipts["byMethod"]): { rows: MethodR
   return { rows, total };
 }
 
+/** Meio escolhido num cartão (R7): os pagamentos dele e os blocos "Por meio" e "Por pessoa" refeitos só com eles; a taxa repassada vem do próprio meio. */
+export function onlyMethod(data: DailyReceipts, key: string): DailyReceipts {
+  const payments = data.payments.filter((p) => keyOf(p.method) === key);
+  const byRegistrar = new Map<string, DailyReceipts["byRegistrar"][number]>();
+  for (const p of payments) {
+    const id = p.registeredBy?.id ?? "";
+    const row = byRegistrar.get(id) ?? { registeredBy: p.registeredBy, count: 0, totalCents: 0 };
+    row.count += 1;
+    row.totalCents += p.amountCents;
+    byRegistrar.set(id, row);
+  }
+  return { ...data, payments, count: payments.length, totalCents: payments.reduce((s, p) => s + p.amountCents, 0), byMethod: data.byMethod.filter((m) => keyOf(m.method) === key), byRegistrar: [...byRegistrar.values()] };
+}
+
 /** Quem lançou, do maior valor ao menor; o pagamento sem lançador (portal) vem com `id` nulo. */
 export function registrarRows(byRegistrar: DailyReceipts["byRegistrar"]): RegistrarRow[] {
   return byRegistrar
@@ -37,4 +51,3 @@ export function longDate(iso: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export const shiftDay = (iso: string, days: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);

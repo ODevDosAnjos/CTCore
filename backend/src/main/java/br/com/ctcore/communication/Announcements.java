@@ -106,7 +106,8 @@ public class Announcements {
     }
 
     public AnnouncementList list(AccountPrincipal who, Filter f, PageRequest page) {
-        requireAnnouncements(who);
+        // RN-COM-01 (issue 904): o Professor só lê, no alcance dele (reach); as demais rotas exigem a permissão.
+        if (who == null || who.role() != Role.TEACHER) requireAnnouncements(who);
         LocalDate[] period = MultiFilter.period(f.from(), f.to());
         LocalDate from = period[0], to = period[1];
         List<UUID> classIds = MultiFilter.of("classId", f.classId()), unitIds = MultiFilter.of("unitId", f.unitId());

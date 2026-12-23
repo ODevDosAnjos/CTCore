@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link, useLocation } from "react-router";
+import { DayEventCard, recessPath } from "./EventCards";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { brShort, weekday } from "./agendaDates";
@@ -12,6 +14,8 @@ export function AgendaDayList({ data, day, onStep, teacherView, onNew }: { data:
   const { t } = useTranslation();
   const off = noClassOn(data, day);
   const lessons = data.lessons.filter((l) => l.date === day);
+  const events = data.events.filter((e) => e.date === day);
+  const { search } = useLocation();
   const name = (iso: string) => t(`agenda.weekdaysLong.${weekday(iso)}`).split("-")[0];
   const title = `${name(day)}, ${brShort(day)}`;
   const arrow = "size-8 min-h-0 p-0";
@@ -29,13 +33,27 @@ export function AgendaDayList({ data, day, onStep, teacherView, onNew }: { data:
           <ChevronRight aria-hidden="true" className="size-4" />
         </Button>
       </div>
-      {off && <p className="rounded-md bg-muted p-2 text-sm">{t("agenda.dayOff", { day: name(day), date: brShort(day), reason: off.reason })}</p>}
-      {lessons.length === 0 ? (
+      {off &&
+        (() => {
+          const text = t("agenda.dayOff", { day: name(day), date: brShort(day), reason: off.reason });
+          const to = recessPath(off, search);
+          return to ? (
+            <Link to={to} className="min-h-11 rounded-md bg-muted p-2 text-sm underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {text}
+            </Link>
+          ) : (
+            <p className="rounded-md bg-muted p-2 text-sm">{text}</p>
+          );
+        })()}
+      {lessons.length === 0 && events.length === 0 ? (
         !off && <EmptyState title={t("agenda.emptyTitle")} text={t("agenda.emptyText")} />
       ) : (
         <ul className="flex flex-col gap-2">
           {lessons.map((l) => (
             <DayLessonCard key={l.id} lesson={l} teacherView={teacherView} />
+          ))}
+          {events.map((e) => (
+            <DayEventCard key={e.id} event={e} />
           ))}
         </ul>
       )}

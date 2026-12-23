@@ -64,7 +64,7 @@ describe("Avisos do portal x OpenAPI (RF-POR-06, #93)", () => {
     const view = await list();
     const id = view.items[0].id;
     const opened = await (await send("POST", `/portal/announcements/${id}/open`)).json();
-    expect(keys(opened)).toEqual(required("PortalAnnouncementItem").concat(["body", "imageUrl", "authorRole", "timeZone"]).sort());
+    expect(keys(opened)).toEqual(required("PortalAnnouncementItem").concat(["body", "authorRole", "timeZone"]).sort());
     expect(opened).toMatchObject({ unread: false, body: expect.stringContaining("sábado"), authorRole: "COORDINATOR", timeZone: "America/Sao_Paulo" });
     expect((await list()).unreadCount).toBe(2);
     expect((await list(`?studentId=${CHILD_TWO}`)).unreadCount).toBe(3);

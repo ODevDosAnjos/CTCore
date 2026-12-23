@@ -61,7 +61,7 @@ describe("mapa de rotas (CA4)", () => {
   });
 
   it("issue 801 CA12: só aula, cobrança e plano (consulta de um bloco, em gaveta) têm rota-mãe; os endereços novos não se confundem com :id", () => {
-    expect(routes.filter((r) => r.parent).map((r) => r.id).sort()).toEqual(["chargePanel", "lesson", "planPanel"]);
+    expect(routes.filter((r) => r.parent).map((r) => r.id).sort()).toEqual(["agendaEvent", "chargePanel", "lesson", "planPanel", "recess"]);
     for (const [path, id] of [
       ["/professores/novo", "teacherNew"],
       ["/professores/t1", "teacherPanel"],
@@ -83,10 +83,12 @@ describe("mapa de rotas (CA4)", () => {
     expect(routeById("plansList").redirect).toBe("/planos");
     expect(routeById("staffUsers").redirect).toBe("/administradores");
     expect(routeById("permissionsTableOld").redirect).toBe("/configuracoes/unidade/permissoes");
-    // issue 657 (CA13): Dias sem aula virou Feriados e Recessos.
-    expect(routeById("noClassDaysOld").redirect).toBe("/feriados-e-recessos");
-    expect(findRoute("/dias-sem-aula")?.id).toBe("noClassDaysOld");
-    expect(hrefOf("noClassDays")).toBe("/feriados-e-recessos");
+    // issue 909 (CA10): Feriados e Recessos saiu do menu; os dois endereços antigos levam à Agenda.
+    expect(routeById("noClassDaysOld").redirect).toBe("/agenda");
+    expect(routeById("noClassDaysOlder").redirect).toBe("/agenda");
+    expect(findRoute("/feriados-e-recessos")?.id).toBe("noClassDaysOld");
+    expect(findRoute("/dias-sem-aula")?.id).toBe("noClassDaysOlder");
+    expect(menuCatalog.flatMap((g) => g.items).map((i) => i.id)).not.toContain("noClassDays");
     // #747: as telas que viraram abas de Organização, sem item no menu.
     for (const [id, tab] of [["modalities", "modalidades"], ["ageRanges", "faixas-etarias"], ["terms", "termos"], ["texts", "textos"]]) {
       expect(routeById(id).redirect).toBe(`/configuracoes/organizacao?aba=${tab}`);
@@ -105,8 +107,8 @@ describe("mapa de rotas (CA4)", () => {
 const ALL = ["COORDINATOR", "ADMINISTRATOR", "TEACHER"];
 const GESTAO = ["COORDINATOR", "ADMINISTRATOR"];
 const legacy: Record<string, string[]> = {
-  agenda: ALL, lesson: ALL, teacherRecord: ["TEACHER"], teacherNotices: ["TEACHER"], newAnnouncement: ALL,
-  newUnit: ["COORDINATOR"], administrators: ["COORDINATOR"], dataSecurity: ["COORDINATOR"],
+  agenda: ALL, lesson: ALL, agendaEvent: ALL, teacherRecord: ["TEACHER"], teacherNotices: ["TEACHER"], newAnnouncement: GESTAO,
+  newUnit: ["COORDINATOR"], administrators: ["COORDINATOR"], administratorPanel: ["COORDINATOR"], administratorEdit: ["COORDINATOR"], dataSecurity: ["COORDINATOR"],
 };
 
 describe("equivalência do acesso por permissão com a lista de perfis de hoje (CA5, D1)", () => {
@@ -137,7 +139,7 @@ describe("equivalência do acesso por permissão com a lista de perfis de hoje (
       expect(teacherGoesHome(r, "TEACHER"), r.id).toBe(!own);
       if (!own) expect(canAccess(r, "TEACHER", perms), r.id).toBe(false);
     }
-    expect(routes.filter((r) => r.teacher).map((r) => r.id)).toEqual(["home", "agenda", "lesson", "teacherRecord", "newAnnouncement", "newAnnouncementOld", "teacherNotices"]);
+    expect(routes.filter((r) => r.teacher).map((r) => r.id)).toEqual(["home", "agenda", "lesson", "agendaEvent", "teacherRecord", "teacherNotices"]);
     expect(usesManagementShell("TEACHER")).toBe(false);
     expect(usesManagementShell("COORDINATOR") && usesManagementShell("ADMINISTRATOR")).toBe(true);
     expect(teacherGoesHome(routeById("students"), "COORDINATOR")).toBe(false);
@@ -147,11 +149,11 @@ describe("equivalência do acesso por permissão com a lista de perfis de hoje (
     for (const role of GESTAO) expect(canAccess(routeById("teacherNotices"), role, mockPermissions(role)), role).toBe(false);
   });
 
-  it("#789 CA4, CA8: a ficha pela aula e Enviar comunicado do Professor dependem da permissão do servidor", () => {
+  it("#789 CA4, CA8: a ficha pela aula do Professor depende da permissão do servidor; Enviar comunicado não é dele (issue 904)", () => {
     const perms = mockPermissions("TEACHER");
     expect(canAccess(routeById("teacherRecord"), "TEACHER", { ...perms, STUDENT_RECORD: "NONE" })).toBe(false);
-    expect(canAccess(routeById("newAnnouncement"), "TEACHER", { ...perms, ANNOUNCEMENTS: "NONE" })).toBe(false);
-    expect(canAccess(routeById("newAnnouncement"), "TEACHER", perms)).toBe(true);
+    expect(canAccess(routeById("newAnnouncement"), "TEACHER", perms)).toBe(false);
+    expect(teacherGoesHome(routeById("newAnnouncement"), "TEACHER")).toBe(true);
   });
 
   it("CA5: sem a chave do servidor a rota nega (Professor sem comunicados, Administrador sem Organização)", () => {
@@ -164,16 +166,15 @@ describe("abas do portal por perfil (#789 CA3)", () => {
   const tabs = (role: string, reduced = false, permissions = mockPermissions(role)) =>
     portalTabs.filter((x) => x.roles.includes(role) && !(reduced && x.full) && canAccess(routeById(x.routeId), role, permissions)).map((x) => x.routeId);
 
-  it("Aluno e Responsável: Início, Agenda, Financeiro, Avisos e Minhas informações; reduzido, só Financeiro e Minhas informações", () => {
+  it("Aluno e Responsável: Início, Agenda, Financeiro e Avisos; reduzido, só Financeiro (Minhas informações virou a aba Meus dados de Minha conta)", () => {
     for (const role of ["STUDENT", "GUARDIAN"]) {
-      expect(tabs(role)).toEqual(["home", "portalAgenda", "portalFinance", "portalAnnouncements", "portalInfo"]);
-      expect(tabs(role, true)).toEqual(["portalFinance", "portalInfo"]);
+      expect(tabs(role)).toEqual(["home", "portalAgenda", "portalFinance", "portalAnnouncements"]);
+      expect(tabs(role, true)).toEqual(["portalFinance"]);
     }
   });
 
-  it("Professor: Início, Agenda, Avisos e Enviar comunicado; sem a permissão de comunicados a quarta aba some", () => {
-    expect(tabs("TEACHER")).toEqual(["home", "agenda", "teacherNotices", "newAnnouncement"]);
-    expect(tabs("TEACHER", false, { ...mockPermissions("TEACHER"), ANNOUNCEMENTS: "NONE" })).toEqual(["home", "agenda", "teacherNotices"]);
+  it("Professor: Início, Agenda e Avisos, sem a aba Enviar comunicado (issue 904)", () => {
+    expect(tabs("TEACHER")).toEqual(["home", "agenda", "teacherNotices"]);
   });
 
   it("toda aba aponta para uma rota do mapa", () => {

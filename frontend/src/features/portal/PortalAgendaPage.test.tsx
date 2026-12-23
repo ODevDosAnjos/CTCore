@@ -58,6 +58,7 @@ const schedule = (over: Partial<PortalScheduleData> = {}): PortalScheduleData =>
     lesson({ id: "e", date: "2026-10-31", kind: "ADHOC", title: "Seminário", substitute: true, changed: true, teacherName: "Prof. Marta Teste" }),
   ],
   noClassDays: [{ date: "2026-10-28", reason: "Feriado municipal", unit: centro }],
+  events: [],
   ...over,
 });
 const serve = (data: PortalScheduleData | ((info: { request: Request }) => Response | Promise<Response>)) =>

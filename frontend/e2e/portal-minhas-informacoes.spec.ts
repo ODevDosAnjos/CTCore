@@ -17,14 +17,19 @@ async function login(page: Page, email: string) {
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
 }
-const openTab = (page: Page) => page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: /^(Minhas informações|Eu)$/i }).click(); // "Eu" nas abas de baixo (#418)
+// Meus dados é a aba de Minha conta (RF-POR-07), aberta pelo endereço; a moldura do portal continua em volta.
+async function openTab(page: Page) {
+  await page.goto("/conta?aba=meus-dados");
+  await expect(page.getByRole("tab", { name: "Meus Dados", selected: true })).toBeVisible();
+  await expect(page.locator("header nav a, nav[aria-label=\"Portal, abas\"] a").first()).toBeAttached();
+}
 
-// RF-POR-07 (#94): Minhas informações a 360 px e a 1024 px, nos dois temas.
+// RF-POR-07 (#94, issue 905): Meus dados a 360 px e a 1024 px, nos dois temas.
 for (const [width, height] of [
   [360, 740],
   [1024, 768],
 ] as const) {
-  test.describe(`minhas informações do portal a ${width} px`, () => {
+  test.describe(`meus dados do portal a ${width} px`, () => {
     test.use({ viewport: { width, height } });
 
     for (const scheme of ["light", "dark"] as const) {
@@ -48,6 +53,7 @@ for (const [width, height] of [
 
         await page.getByRole("group", { name: "Aluno" }).getByRole("button", { name: "Filho Fictício Dois" }).click();
         await expect(page).toHaveURL(new RegExp(`aluno=${CHILD_TWO}`));
+        await expect(page).toHaveURL(/aba=meus-dados/);
         await expect(page.locator(width < 640 ? "span.font-medium" : "dd", { hasText: "Filho Fictício Dois" })).toBeVisible();
 
         // Celular: Termos fica atrás da linha do menu.
@@ -62,15 +68,22 @@ for (const [width, height] of [
         await expect(page.getByText("Não Autorizado")).toBeVisible();
 
         await expect(page.getByRole("link", { name: "Fazer um Pedido" })).toHaveAttribute("href", "/portal/pedidos");
-        if (width >= 640) await expect(page.getByRole("heading", { name: "Conta e Privacidade", level: 2 })).toBeVisible();
-        await expect(page.getByRole("link", { name: "Minha Conta" }).first()).toHaveAttribute("href", "/conta");
+        await expect(page.getByRole("heading", { name: "Conta e Privacidade" })).toHaveCount(0); // Minha conta é a própria página
         await expect(page.getByText(/Baixar meus dados|Excluir minha conta/)).toHaveCount(0);
         expect(await noOverflow(page)).toBe(true);
         expect(await violations(page)).toEqual([]);
       });
     }
 
-    test("@critical portal reduzido abre a aba só com dados, contato da unidade, termos e conta", async ({ page }) => {
+    test("@critical o endereço antigo leva a Meus dados e mantém o aluno", async ({ page }) => {
+      await login(page, "familia@exemplo.com");
+      await page.goto(`/portal/minhas-informacoes?aluno=${CHILD_TWO}`);
+      await expect(page).toHaveURL(new RegExp(`/conta\\?aba=meus-dados&aluno=${CHILD_TWO}$`));
+      await expect(page.getByRole("heading", { name: "Dados Pessoais" })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: /^Minhas informações$/i })).toHaveCount(0);
+    });
+
+    test("@critical portal reduzido abre a aba só com dados, contato da unidade, preferências e termos", async ({ page }) => {
       await login(page, "reduzido@exemplo.com");
       await openTab(page);
       await expect(page.getByRole("heading", { name: "Dados Pessoais" })).toBeVisible();

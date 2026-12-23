@@ -93,7 +93,7 @@ describe("SettingsOverviewPage (RF-ORG-10)", () => {
     expect(row("Links Ligados").getAllByRole("link")[0]).toHaveTextContent("2 de 2");
     expect(row("Pedidos pelo Portal Ligados").getAllByRole("link")[0]).toHaveTextContent("2 de 3");
     expect(row("Limite de Aulas Experimentais").getAllByRole("link")[0]).toHaveTextContent("2");
-    expect(row("Permissões do Professor Ligadas").getAllByRole("link")[0]).toHaveTextContent("2 de 5");
+    expect(row("Permissões do Professor Ligadas").getAllByRole("link")[0]).toHaveTextContent("2 de 4");
     expect(row("Modalidades Oferecidas").getAllByRole("link").map((a) => a.textContent)).toEqual(["Jiu-Jitsu, Judô", "Nenhuma"]);
     const base = `/configuracoes/unidades/${A}?aba=`;
     expect(hrefs("Taxa de Matrícula")[0]).toBe(`${base}payments`);

@@ -75,6 +75,38 @@ class OverdueChargesIT extends ChargeActionsBase {
     }
 
     @Test
+    @DisplayName("CA7, CA11: totals com alunos distintos e faixas; faixa filtra lista e totais; faixa inválida é 400; Administrador só vê o alcance dele")
+    void totalsAndFaixa() throws Exception {
+        Tenant t = tenant();
+        var coordinator = account(t, Role.COORDINATOR);
+        UUID a = named(t, "tres"), b = named(t, "um");
+        overdue(t, a, 10, 10000);
+        overdue(t, a, 10, 10000);
+        overdue(t, a, 10, 10000);
+        overdue(t, b, 40, 5000);
+        overdue(t, b, 30, 700);
+        JsonNode all = ok(send(HttpMethod.GET, "/charges/overdue", null, coordinator), 200).get("totals");
+        assertThat(all.get("count").asInt()).isEqualTo(5);
+        assertThat(all.get("amountCents").asLong()).isEqualTo(35700);
+        assertThat(all.get("students").asInt()).isEqualTo(2);
+        assertThat(all.get("upTo30").get("count").asInt()).isEqualTo(4);
+        assertThat(all.get("upTo30").get("amountCents").asLong()).isEqualTo(30700);
+        assertThat(all.get("over30").get("count").asInt()).isEqualTo(1);
+        assertThat(all.get("over30").get("amountCents").asLong()).isEqualTo(5000);
+        JsonNode over = ok(send(HttpMethod.GET, "/charges/overdue?faixa=OVER_30", null, coordinator), 200);
+        assertThat(over.get("items")).hasSize(1);
+        assertThat(over.get("total").asInt()).isEqualTo(1);
+        assertThat(over.get("totals").get("count").asInt()).isEqualTo(1);
+        assertThat(over.get("totals").get("upTo30").get("count").asInt()).isZero();
+        assertThat(ok(send(HttpMethod.GET, "/charges/overdue?faixa=UP_TO_30", null, coordinator), 200).get("totals").get("count").asInt()).isEqualTo(4);
+        assertThat(send(HttpMethod.GET, "/charges/overdue?faixa=XX", null, coordinator).getStatus()).isEqualTo(400);
+        // Administrador sem alcance a nenhuma unidade: totals zerados.
+        var admin = account(t, Role.ADMINISTRATOR);
+        var nobody = new br.com.ctcore.identity.AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
+        assertThat(ok(send(HttpMethod.GET, "/charges/overdue?faixa=OVER_30", null, nobody), 200).get("totals").get("count").asInt()).isZero();
+    }
+
+    @Test
     @DisplayName("CA14: dias até o bloqueio: 5 aos 25 dias, 0 aos 40, nulo para avulsa e para unidade sem conta conectada")
     void daysToBlock() throws Exception {
         Tenant t = tenant();

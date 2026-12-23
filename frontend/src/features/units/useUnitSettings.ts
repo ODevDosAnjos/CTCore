@@ -20,7 +20,7 @@ export const ONLINE_KEYS = ["pix", "creditCard", "debitCard", "bankSlip", "autom
 export type OnlineKey = (typeof ONLINE_KEYS)[number];
 export const FEE_KEYS = ["cash", "pix", "bankSlip", "creditCard", "debitCard", "automaticDebit", "manualPix", "terminalCard", "transfer"] as const;
 export type FeeKey = (typeof FEE_KEYS)[number];
-export const TEACHER_KEYS = ["announcements", "agendaEdit", "studentContacts", "trialClasses", "studentRecord"] as const;
+export const TEACHER_KEYS = ["agendaEdit", "studentContacts", "trialClasses", "studentRecord"] as const;
 export type TeacherKey = (typeof TEACHER_KEYS)[number];
 /** Pedidos pelo portal que a unidade liga e desliga (RN-MAT-16a); o encerramento não tem chave. */
 export const PORTAL_REQUEST_KEYS = ["classChange", "newModality", "planChange"] as const;

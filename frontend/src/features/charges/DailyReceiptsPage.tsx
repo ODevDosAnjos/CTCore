@@ -1,15 +1,16 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { Button } from "@/components/ui/button";
-import { DateField } from "@/components/ui/date-field";
-import { Field, Select } from "@/components/ui/field";
+import { Select } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { PeriodFilter, todayInUnit } from "@/components/query/PeriodFilter";
+import { TotalsCards } from "@/components/query/TotalsCards";
 import { useBelowSm } from "@/components/query/useBelowSm";
+import { useQueryParams } from "@/components/query/useQueryParams";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { longDate, methodRows, registrarRows, shiftDay, type MethodRow, type RegistrarRow } from "./receiptRows";
+import { keyOf, longDate, methodRows, onlyMethod, registrarRows, type MethodRow, type RegistrarRow } from "./receiptRows";
 import type { DailyReceipts } from "./types";
 import { useDailyReceipts } from "./useDailyReceipts";
 
@@ -111,69 +112,76 @@ function Summary({ data }: { data: DailyReceipts }) {
 }
 
 type Bounds = { since: string; today: string };
+const MAX_DAYS = 366;
+// Cores da barra de composição por meio; a legenda diz o nome, a cor só separa.
+const TONES = ["info", "ok", "warn", "muted"] as const;
+const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
+
+// RNF-27: o que no endereço não é uma data de verdade (AAAA-MM-DD) vale como ausente.
+const dayOrNone = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s) ? s : "");
+
+// R8: período fora do que o servidor aceita não vira pedido; a tela mostra o aviso.
+const outside = (from: string, to: string, b?: Bounds) => !!b && (from > b.today || to > b.today || from < b.since || daysBetween(from, to) >= MAX_DAYS);
+
+function Cards({ data, meio, onPick }: { data: DailyReceipts; meio: string; onPick: (key: string) => void }) {
+  const { t } = useTranslation();
+  const { rows } = methodRows(data.byMethod);
+  const count = (n: number) => t("charges.daily.cards.count", { count: n });
+  return (
+    <TotalsCards
+      cards={[
+        {
+          id: "total",
+          label: t("charges.daily.cards.total"),
+          value: formatCurrency(data.totalCents),
+          hint: count(data.count),
+          composition: rows.map((r, i) => ({ label: t(`charges.daily.method.${r.key}`), valueText: formatCurrency(r.totalCents), cents: r.totalCents, tone: TONES[i % TONES.length] })),
+        },
+        ...rows.map((r) => ({ id: r.key, label: t(`charges.daily.method.${r.key}`), value: formatCurrency(r.totalCents), hint: count(r.count), active: meio === r.key, onClick: () => onPick(r.key) })),
+      ]}
+    />
+  );
+}
 
 function Content() {
   const { t } = useTranslation();
   const scope = useUnitScope();
-  // Vazio: o hoje da unidade, que vem do servidor junto com os limites do calendário (D5 da issue 652).
-  const [date, setDate] = useState("");
-  const [typed, setTyped] = useState<string | null>(null);
+  const { get, set } = useQueryParams();
   const [picked, setPicked] = useState("");
   const [bounds, setBounds] = useState<Bounds>();
   // Com "todas as unidades" a rota não tem o que consultar; a pessoa escolhe uma da lista ao alcance.
   const all = scope.selected === ALL;
   const unitId = all ? picked || null : scope.selected;
-  const { status, data, reload } = useDailyReceipts(unitId, date);
-  // Os limites ficam os da última resposta, para o calendário não sumir enquanto o próximo dia carrega.
+  // R8: sem datas no endereço vale Hoje; o servidor responde com o hoje da unidade e os limites do calendário.
+  const today = bounds?.today ?? todayInUnit();
+  const asked = { from: dayOrNone(get("from")), to: dayOrNone(get("to")) };
+  const from = asked.from || asked.to || today;
+  const to = asked.to || from;
+  const meio = get("meio");
+  const refused = to < from || outside(from, to, bounds);
+  const { status, data, reload } = useDailyReceipts(unitId, asked.from, asked.to, !refused);
+  // Os limites ficam os da última resposta, para o filtro não perder o calendário enquanto o próximo período carrega.
   if (data && (data.since !== bounds?.since || data.today !== bounds?.today)) setBounds({ since: data.since, today: data.today });
 
-  const go = (day: string) => {
-    setTyped(null);
-    setDate(day);
-  };
-  const shown = date || bounds?.today || "";
-  const outOfRange = typed !== null && !!bounds && (typed < bounds.since || typed > bounds.today);
-  // Data fora da faixa (digitada) fica no campo com o aviso e não vira pedido.
-  const pick = (value: string) => {
-    if (!value) return;
-    if (bounds && (value < bounds.since || value > bounds.today)) setTyped(value);
-    else go(value);
-  };
-
+  const shown = data && meio && data.byMethod.some((m) => keyOf(m.method) === meio) ? onlyMethod(data, meio) : data;
   let body;
   if (!unitId) body = <EmptyState variant="card" title={t("charges.daily.pickUnit")} text={t("charges.daily.pickUnitText")} />;
+  else if (refused) body = null;
   else if (status === "loading" || status === "idle") body = <LoadingState variant="card" />;
   else if (status === "forbidden") body = <ForbiddenState variant="card" />;
-  else if (status === "error" || status === "notFound" || !data) body = <ErrorState variant="card" onRetry={reload} secondary={<SupportLink />} />;
+  else if (status === "error" || status === "notFound" || !data || !shown) body = <ErrorState variant="card" onRetry={reload} secondary={<SupportLink />} />;
   else if (data.count === 0) body = <EmptyState variant="card" title={t("charges.daily.empty")} text={t("charges.daily.emptyText")} />;
-  else body = <Summary data={data} />;
+  else
+    body = (
+      <>
+        <Cards data={data} meio={meio} onPick={(key) => set({ meio: meio === key ? "" : key })} />
+        <Summary data={shown} />
+      </>
+    );
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={t("charges.daily.title")}
-        subtitle={shown ? t("charges.daily.subtitle", { date: longDate(shown) }) : undefined}
-        actions={
-          unitId &&
-          bounds && (
-            <>
-              {shown > bounds.since && (
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => go(shiftDay(shown, -1))}>
-                  {t("charges.daily.previous")}
-                </Button>
-              )}
-              <Field id="daily-date" label={t("charges.daily.date")} hideLabel alertError error={outOfRange ? t("charges.daily.outOfRange", { since: formatDate(bounds.since) }) : undefined}>
-                {(c) => <DateField {...c} className="min-h-11" value={typed ?? shown} min={bounds.since} max={bounds.today} onChange={(e) => pick(e.target.value)} />}
-              </Field>
-              {shown < bounds.today && (
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => go(shiftDay(shown, 1))}>
-                  {t("charges.daily.next")}
-                </Button>
-              )}
-            </>
-          )
-        }
-      />
+      <PageHeader title={t("charges.daily.title")} subtitle={from === to ? t("charges.daily.subtitle", { date: longDate(from) }) : t("charges.daily.subtitleRange", { from: formatDate(from), to: formatDate(to) })} />
       {all && (
         <label className="flex flex-col gap-1 text-sm font-medium">
           {t("charges.daily.unit")}
@@ -183,7 +191,7 @@ function Content() {
             onChange={(e) => {
               setPicked(e.target.value);
               setBounds(undefined);
-              go("");
+              set({ from: "", to: "", meio: "" });
             }}
           >
             <option value="">{t("charges.daily.chooseUnit")}</option>
@@ -195,12 +203,22 @@ function Content() {
           </Select>
         </label>
       )}
+      {unitId && (
+        <>
+          <PeriodFilter from={from} to={to} onChange={(f, e) => set({ from: f, to: e, meio: "" })} />
+          {outside(from, to, bounds) && to >= from && (
+            <p role="alert" className="text-sm text-danger-foreground">
+              {t("charges.daily.outOfRange", { since: formatDate(bounds!.since) })}
+            </p>
+          )}
+        </>
+      )}
       {body}
     </div>
   );
 }
 
-// RF-COB-08: recebimentos do dia da unidade, sem caixa (RN-COB-12); a barreira de dados é o servidor.
+// RF-COB-08: recebimentos da unidade no período, sem caixa (RN-COB-12); a barreira de dados é o servidor.
 export function DailyReceiptsPage() {
   // Trocar de unidade na barra recomeça do hoje dela, com os limites dela.
   return <Content key={useUnitScope().selected} />;

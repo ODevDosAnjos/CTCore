@@ -12,7 +12,7 @@ const login = async (email: string, linkId?: string) => {
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
 };
 const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1/no-class-days${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
-const day = (over: Record<string, unknown> = {}) => ({ unitIds: [UNIT], startsOn: addDays(todayIso(), 3), endsOn: addDays(todayIso(), 3), reason: "VACATION", notice: { mode: "NONE" }, ...over });
+const day = (over: Record<string, unknown> = {}) => ({ unitIds: [UNIT], startsOn: addDays(todayIso(), 3), endsOn: addDays(todayIso(), 3), reason: "VACATION", ...over });
 const keys = (o: object) => Object.keys(o).sort();
 
 // Data fixa: quinta, 01/04/2027, meio-dia em São Paulo; Tiradentes (quarta, 21/04) cai dentro dos 56 dias da Agenda. Só Date, para não parar o MSW.
@@ -22,73 +22,46 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("no-class-days x OpenAPI (RF-AGE-05, CA18)", () => {
-  it("contrato declara as rotas com os status do servidor", () => {
+describe("no-class-days x OpenAPI (RF-AGE-05, CA18; issue 909)", () => {
+  it("contrato declara as rotas com os status do servidor; a lista e o skip-notice saíram", () => {
     const p = openapi.paths;
-    expect(Object.keys(p["/no-class-days"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
+    expect(p["/no-class-days"].get).toBeUndefined();
+    expect(p["/no-class-days/{id}/skip-notice"]).toBeUndefined();
     expect(Object.keys(p["/no-class-days"].post.responses)).toEqual(expect.arrayContaining(["201", "400", "401", "403", "404", "409", "422"]));
+    expect(Object.keys(p["/no-class-days/{id}"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404"]));
     expect(Object.keys(p["/no-class-days/preview"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "403", "404"]));
     expect(Object.keys(p["/no-class-days/{id}"].put.responses)).toEqual(expect.arrayContaining(["200", "400", "404", "409"]));
     expect(Object.keys(p["/no-class-days/{id}"].delete.responses)).toEqual(expect.arrayContaining(["204", "404", "409"]));
   });
 
-  it("sem sessão 401; Professor e portal 403; Administrador e Coordenador listam", async () => {
-    expect((await send("GET", "")).status).toBe(401);
+  it("GET por id: sem sessão 401; Professor e portal 403; feriado e dia fora do alcance 404", async () => {
+    expect((await send("GET", "/00000000-0000-0000-0000-0000000009ff")).status).toBe(401);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");
-    expect((await send("GET", "")).status).toBe(403);
+    expect((await send("GET", "/00000000-0000-0000-0000-0000000009ff")).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
-    expect((await send("GET", "")).status).toBe(403);
-    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await send("GET", "")).status).toBe(200);
+    expect((await send("GET", "/00000000-0000-0000-0000-0000000009ff")).status).toBe(403);
     await login("ana@exemplo.com");
-    expect((await send("GET", "")).status).toBe(200);
-    expect((await send("GET", "?unitId=00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
+    expect((await send("GET", "/00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
+    const [made] = await (await send("POST", "", day())).json();
+    const got = await send("GET", `/${made.id}`);
+    expect(got.status).toBe(200);
+    expect(await got.json()).toMatchObject({ id: made.id, origin: "COORDINATOR" });
   });
 
-  it("lista no formato do contrato, com os feriados automáticos da unidade (RN-AGE-09)", async () => {
+  it("Agenda traz o feriado automático com id e origem HOLIDAY (RN-AGE-09); ele não tem painel, não se edita nem se desfaz", async () => {
     await login("ana@exemplo.com");
-    const view = await (await send("GET", "")).json();
-    expect(keys(view)).toEqual([...schemas.NoClassDayList.required].sort());
-    expect(view.days).toEqual([]);
-    expect(view.suggestions).toBeUndefined();
-    expect(view.holidays.length).toBeGreaterThan(5);
-    expect(keys(view.holidays[0])).toEqual([...schemas.NoClassDayHoliday.required].sort());
-    // Tiradentes (quarta, 21/04/2027) cancela o Jiu-Jitsu Adulto; o aviso sai 7 dias antes, às 9h.
-    const tiradentes = view.holidays.find((h: { code: string }) => h.code === "TIRADENTES");
-    expect(tiradentes.date).toBe("2027-04-21");
-    expect(tiradentes.affectedLessons).toBe(1);
-    expect(tiradentes.notice).toMatchObject({ mode: "SCHEDULED", status: "SCHEDULED", sentAt: null });
-    expect(new Date(tiradentes.notice.sendAt).getHours()).toBe(9);
-    // Dia do Trabalho (sábado) não tem aula: fica sem aviso.
-    const labour = view.holidays.find((h: { code: string }) => h.code === "LABOUR_DAY");
-    expect(labour.affectedLessons).toBe(0);
-    expect(labour.notice.status).toBe("NOT_NOTIFIED");
-    // Na Agenda a aula de turma do feriado aparece cancelada com o código HOLIDAY e o dia sombreado.
+    // Tiradentes (quarta, 21/04/2027) cancela a aula de turma com o código HOLIDAY e sombreia o dia.
     const agenda = await (await fetch(`/api/v1/agenda?from=2027-04-18&to=2027-04-24&unitId=${UNIT}`)).json();
     const lesson = agenda.lessons.find((l: { date: string }) => l.date === "2027-04-21");
     expect(lesson).toMatchObject({ status: "CANCELLED", cancelReasonCode: "HOLIDAY", cancelReason: "Tiradentes" });
-    expect(agenda.noClassDays).toContainEqual({ startsOn: "2027-04-21", endsOn: "2027-04-21", reason: "Tiradentes" });
-    // O feriado não se edita nem se desfaz.
-    expect((await send("PUT", `/${tiradentes.id}`, day())).status).toBe(409);
-    expect((await send("DELETE", `/${tiradentes.id}`)).status).toBe(409);
+    const holiday = agenda.noClassDays.find((d: { startsOn: string }) => d.startsOn === "2027-04-21");
+    expect(holiday).toMatchObject({ endsOn: "2027-04-21", reason: "Tiradentes", origin: "HOLIDAY" });
+    expect((await send("GET", `/${holiday.id}`)).status).toBe(404);
+    expect((await send("PUT", `/${holiday.id}`, day())).status).toBe(409);
+    expect((await send("DELETE", `/${holiday.id}`)).status).toBe(409);
   });
 
-  it("Não Avisar: 204, o aviso some; 404 fora do alcance; 403 e 401; a rota antiga de ignorar saiu", async () => {
-    expect(openapi.paths["/no-class-days/{id}/skip-notice"].post.responses["204"]).toBeDefined();
-    expect(openapi.paths["/no-class-days/ignored-holidays"]).toBeUndefined();
-    expect((await send("POST", "/00000000-0000-0000-0021-202704210000/skip-notice")).status).toBe(401);
-    await login("ana@exemplo.com");
-    const tiradentes = (await (await send("GET", "")).json()).holidays.find((h: { code: string }) => h.code === "TIRADENTES");
-    expect((await send("POST", `/${tiradentes.id}/skip-notice`)).status).toBe(204);
-    const after = (await (await send("GET", "")).json()).holidays.find((h: { code: string }) => h.code === "TIRADENTES");
-    expect(after.notice).toEqual({ mode: "NONE", sendAt: null, status: "NOT_NOTIFIED", sentAt: null });
-    expect(after.affectedLessons).toBe(1);
-    expect((await send("POST", "/00000000-0000-0000-0000-0000000009ff/skip-notice")).status).toBe(404);
-    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");
-    expect((await send("POST", `/${tiradentes.id}/skip-notice`)).status).toBe(403);
-  });
-
-  it("Dar Aula Mesmo Assim: a aula volta a Agendada, o feriado conta uma aula a menos; 409 na segunda vez; Professor 403", async () => {
+  it("Dar Aula Mesmo Assim: a aula volta a Agendada; 409 na segunda vez; Professor 403", async () => {
     await login("ana@exemplo.com");
     const agenda = await (await fetch(`/api/v1/agenda?from=2027-04-18&to=2027-04-24&unitId=${UNIT}`)).json();
     const { id } = agenda.lessons.find((l: { date: string }) => l.date === "2027-04-21");
@@ -101,14 +74,11 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18)", () => {
     expect(keys(taught)).toEqual(expect.arrayContaining([...schemas.LessonDetail.required]));
     expect(taught).toMatchObject({ status: "SCHEDULED", cancelReasonCode: null, canTeachAnyway: false });
     expect((await teach()).status).toBe(409);
-    const tiradentes = (await (await send("GET", "")).json()).holidays.find((h: { code: string }) => h.code === "TIRADENTES");
-    expect(tiradentes.affectedLessons).toBe(0);
-    expect(tiradentes.notice.status).toBe("NOT_NOTIFIED");
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");
     expect((await teach()).status).toBe(403);
   });
 
-  it("prévia traz as aulas por unidade e o POST seguinte cancela o mesmo número, sem gravar antes", async () => {
+  it("prévia traz as aulas por unidade e o POST seguinte cancela o mesmo número, sem gravar antes; o aviso já sai na criação", async () => {
     await login("ana@exemplo.com");
     const start = addDays(todayIso(), 1);
     const end = addDays(todayIso(), 7);
@@ -118,12 +88,14 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18)", () => {
     const lessons = preview.units[0].lessons;
     expect(lessons.length).toBeGreaterThan(0);
     expect(keys(lessons[0])).toEqual([...schemas.NoClassDayPreviewLesson.required].sort());
-    expect((await (await send("GET", "")).json()).days).toEqual([]);
+    const before = await (await fetch(`/api/v1/agenda?from=${start}&to=${end}&unitId=${UNIT}`)).json();
+    expect(before.noClassDays.some((d: { origin: string }) => d.origin === "COORDINATOR")).toBe(false);
     const [created] = await (await send("POST", "", day({ startsOn: start, endsOn: end }))).json();
     expect(created.cancelledLessons).toBe(lessons.length);
     expect(created.origin).toBe("COORDINATOR");
+    expect(created.notice.status).toBe("SENT");
     const agenda = await (await fetch(`/api/v1/agenda?from=${start}&to=${end}&unitId=${UNIT}`)).json();
-    expect(agenda.noClassDays.some((d: { reason: string }) => d.reason === "Férias")).toBe(true);
+    expect(agenda.noClassDays.some((d: { reason: string; id: string }) => d.reason === "Férias" && d.id === created.id)).toBe(true);
     expect(agenda.lessons.filter((l: { status: string }) => l.status === "CANCELLED")).toHaveLength(lessons.length);
     expect(JSON.stringify(created)).not.toMatch(/espera|presen|frequ/i);
   });
@@ -139,10 +111,6 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18)", () => {
       [{ startsOn: addDays(todayIso(), -1) }, "startsOn"],
       [{ endsOn: addDays(todayIso(), 95) }, "endsOn"],
       [{ unitIds: [] }, "unitIds"],
-      [{ notice: { mode: "SCHEDULED" } }, "notice"],
-      [{ notice: { mode: "SCHEDULED", sendAt: new Date(Date.now() - 60000).toISOString() } }, "notice"],
-      // RF-AGE-05 (issue 657): o aviso agendado sai até 24 horas antes do início do dia.
-      [{ notice: { mode: "SCHEDULED", sendAt: new Date(new Date(`${addDays(todayIso(), 3)}T00:00:00`).getTime() - 3_600_000).toISOString() } }, "notice"],
     ];
     for (const [over, field] of cases) {
       const res = await send("POST", "", day(over));
@@ -154,9 +122,6 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18)", () => {
     expect((await send("POST", "", day({ classIds: ["00000000-0000-0000-0000-0000000009ff"] }))).status).toBe(404);
     expect((await send("POST", "", day())).status).toBe(201);
     expect((await send("POST", "", day())).status).toBe(409);
-    const scheduled = day({ startsOn: addDays(todayIso(), 20), endsOn: addDays(todayIso(), 20), notice: { mode: "SCHEDULED", sendAt: new Date(Date.now() + 3600000).toISOString() } });
-    const [made] = await (await send("POST", "", scheduled)).json();
-    expect(made.notice.status).toBe("SCHEDULED");
   });
 
   it("Administrador lança só a unidade dele, com origem UNIT; várias unidades 400", async () => {
@@ -179,8 +144,8 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18)", () => {
     expect(item.classes).toEqual([{ id: classId, name: "Jiu-Jitsu Adulto" }]);
     expect((await send("PUT", `/${made.id}`, day({ reason: "" }))).status).toBe(400);
     expect((await send("PUT", "/00000000-0000-0000-0000-0000000009ff", day())).status).toBe(404);
-    expect((await send("DELETE", `/${made.id}?notify=true`)).status).toBe(204);
+    expect((await send("DELETE", `/${made.id}`)).status).toBe(204);
     expect((await send("DELETE", `/${made.id}`)).status).toBe(404);
-    expect((await (await send("GET", "")).json()).days).toEqual([]);
+    expect((await send("GET", `/${made.id}`)).status).toBe(404);
   });
 });

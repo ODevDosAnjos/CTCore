@@ -72,7 +72,7 @@ export function PortalRequestsPage() {
   return (
     <>
       {narrow && (
-        <Button variant="ghost" onClick={() => navigate("/portal/minhas-informacoes")} className="-ml-3 mb-2 text-muted-foreground">
+        <Button variant="ghost" onClick={() => navigate("/conta?aba=meus-dados")} className="-ml-3 mb-2 text-muted-foreground">
           <ChevronLeft aria-hidden className="size-4" />
           {t("portalOwn.back")}
         </Button>

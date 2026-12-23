@@ -75,13 +75,12 @@ export interface DayBody {
   reason?: string;
   reasonText?: string;
   classIds?: string[];
-  notice?: { mode?: string; sendAt?: string };
 }
 
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`));
 const days = (a: string, b: string) => (Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000;
 
-// Mesmas validações de formato do servidor (400 com o campo); `full` liga motivo e aviso (a prévia não os exige).
+// Mesmas validações de formato do servidor (400 com o campo); `full` liga o motivo (a prévia não o exige).
 export function validateDay(b: DayBody, today: string, full: boolean): { field: string; message: string } | null {
   if (!isDate(b.startsOn)) return { field: "startsOn", message: "data inválida, use yyyy-MM-dd" };
   if (!isDate(b.endsOn)) return { field: "endsOn", message: "data inválida, use yyyy-MM-dd" };
@@ -90,14 +89,5 @@ export function validateDay(b: DayBody, today: string, full: boolean): { field: 
   const bad = full ? reasonCheck("NO_CLASS_DAY", b.reason, b.reasonText) : null;
   if (bad) return bad;
   if (b.startsOn < today) return { field: "startsOn", message: "o início não pode ficar no passado" };
-  if (full && b.notice) {
-    if (!["NONE", "NOW", "SCHEDULED"].includes(b.notice.mode ?? "")) return { field: "notice", message: "modo inválido" };
-    if (b.notice.mode === "SCHEDULED") {
-      const at = Date.parse(b.notice.sendAt ?? "");
-      if (Number.isNaN(at)) return { field: "notice", message: "sendAt obrigatório para aviso agendado" };
-      // RF-AGE-05 (issue 657): até 24 horas antes do início do dia.
-      if (at <= Date.now() || at > new Date(`${b.startsOn}T00:00:00`).getTime() - 86_400_000) return { field: "notice", message: "sendAt precisa ser futuro e até 24 horas antes do início do dia" };
-    }
-  }
   return null;
 }

@@ -1,8 +1,9 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
-import { SessionProvider } from "@/features/auth/SessionProvider";
+import { SessionProvider, useSession } from "@/features/auth/SessionProvider";
 import { ToastProvider } from "@/components/ui/toast";
 import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
@@ -21,21 +22,29 @@ const sessionBody = (twoFactorEnabled: boolean) => ({
   twoFactor: { enabled: twoFactorEnabled, required: false },
 });
 
+// Como o RequireSession no app: o cartão só monta com a sessão pronta; antes disso a consulta recomeça quando o vínculo chega (issue 978).
+function Ready({ children }: { children: ReactNode }) {
+  return useSession().state.status === "ready" ? children : null;
+}
+
 async function setup(preview: () => Response | Promise<Response>, twoFactor = false) {
   queryClient.clear();
   await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "a@b.c", password: "x" }) });
   server.use(http.get("/api/v1/auth/session", () => HttpResponse.json(sessionBody(twoFactor))), http.get(URL, preview));
-  return render(
+  render(
     <ThemeProvider>
       <MemoryRouter>
         <SessionProvider>
-          <ToastProvider>
-            <DeleteAccountCard />
-          </ToastProvider>
+          <Ready>
+            <ToastProvider>
+              <DeleteAccountCard />
+            </ToastProvider>
+          </Ready>
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
   );
+  await screen.findByRole("heading", { name: "Excluir Minha Conta" });
 }
 const ok = (...orgs: unknown[]) => () => HttpResponse.json({ organizations: orgs });
 const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {

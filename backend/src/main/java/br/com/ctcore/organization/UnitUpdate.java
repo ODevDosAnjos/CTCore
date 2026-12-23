@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 public record UnitUpdate(String name, String postalCode, String address, String city, Double latitude, Double longitude, String phone,
         String email, String cnpj, String legalName, Settings settings, String about, String instagram,
         List<OpeningHours.Period> openingHours) {
-    public record TeacherPermissions(Boolean announcements, Boolean agendaEdit, Boolean studentContacts, Boolean trialClasses,
+    public record TeacherPermissions(Boolean agendaEdit, Boolean studentContacts, Boolean trialClasses,
             Boolean studentRecord) {}
 
     /** RN-COB-17: lembrete com dia ajustável; o dia fica guardado mesmo desligado. */
@@ -105,7 +105,7 @@ public record UnitUpdate(String name, String postalCode, String address, String 
             String pix = field("settings.pixKey", () -> PixKey.normalize(pixKey));
             Reminders checked = Reminders.validated(reminders);
             TeacherPermissions t = required("settings.teacherPermissions", teacherPermissions);
-            TeacherPermissions teacher = new TeacherPermissions(required("settings.teacherPermissions.announcements", t.announcements()),
+            TeacherPermissions teacher = new TeacherPermissions(
                     required("settings.teacherPermissions.agendaEdit", t.agendaEdit()),
                     required("settings.teacherPermissions.studentContacts", t.studentContacts()),
                     required("settings.teacherPermissions.trialClasses", t.trialClasses()),
