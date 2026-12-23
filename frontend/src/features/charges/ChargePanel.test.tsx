@@ -213,7 +213,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(items.map((i) => i.textContent)).toEqual(["Cancelar cobrança"]);
     expect(items[0]).toHaveClass("text-danger-foreground");
     expect(within(panel).queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
-    expect(within(panel).queryByRole("button", { name: /^Enviar Lembrete$/i })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /^Enviar Lembrete/i })).toBeNull();
     for (const b of within(panel).getAllByRole("button")) expect(b).toBeEnabled();
     expect(within(panel).queryByRole("button", { name: /^Estornar$/i })).toBeNull();
     expect(within(panel).getByRole("heading", { name: /^Composição$/i })).toBeInTheDocument();
@@ -529,7 +529,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(await within(panel).findByText(/3 dias antes do vencimento · E-mail · Sem e-mail/i)).toBeInTheDocument();
     const items = within(panel).getByText(/Cobrança Nova · E-mail/).closest("ul")!.querySelectorAll("li");
     expect(items[1]).toHaveTextContent(/Cobrança Nova · E-mail\s*20\/02\/2026.*\d{2}h\d{2}/);
-    expect(within(panel).queryByRole("button", { name: /^Enviar Lembrete$/i })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /^Enviar Lembrete/i })).toBeNull();
   });
 
   it("913 CA1: a avulsa mostra o item cobrado com o valor, sem benefício nem travessão; sem descrição usa o tipo", async () => {

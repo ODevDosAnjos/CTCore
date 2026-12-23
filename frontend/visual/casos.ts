@@ -186,6 +186,9 @@ export const casos: Caso[] = [
   { nome: "cobrancas-somente-leitura", rota: "/cobrancas", perfil: ana, assinatura: "READ_ONLY" }, // issue 132 (RF-ASS-05): Nova cobrança desabilitada com o motivo
   { nome: "cobrancas-erro", rota: "/cobrancas", perfil: ana, falha: { path: "/charges", status: 500 } },
   { nome: "cobrancas-atrasados", rota: "/cobrancas/atrasados", perfil: ana },
+  // issue 916: linha marcada (caixa da tabela ou do cartão, nunca "Selecionar Todas as Linhas") e o resumo do envio do lembrete por e-mail
+  { nome: "cobrancas-atrasados-selecao", rota: "/cobrancas/atrasados", perfil: ana, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }] },
+  { nome: "cobrancas-atrasados-envio", rota: "/cobrancas/atrasados", perfil: ana, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }, { clicar: "Enviar Lembrete por E-mail" }, { clicar: "Enviar$" }], aguardar: "[role=dialog] [role=status]" },
   { nome: "cobrancas-conferencia", rota: "/cobrancas/conferencia", perfil: ana },
   { nome: "cobrancas-conferencia-janela", rota: "/cobrancas/conferencia", perfil: ana, passos: [{ clicar: "Conferir comprovante de Lucas" }] },
   { nome: "cobrancas-recebimentos", rota: "/cobrancas/recebimentos", perfil: admin },
