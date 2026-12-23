@@ -146,7 +146,6 @@ export const routes: AppRoute[] = [
   // `/configuracoes` não é item do menu: nenhum item fica marcado nela.
   { id: "settings", path: "/configuracoes", area: "management", permission: "UNIT_SETTINGS" },
   // RF-ORG-10: primeiro item de Configurações.
-  m("settingsOverview", "/configuracoes/visao-geral", "UNIT_SETTINGS", "settings", "LayoutDashboard"),
   m("organizationSettings", "/configuracoes/organizacao", "ORGANIZATION_SETTINGS", "settings", "Building"),
   m("units", "/configuracoes/unidades", "UNIT_SETTINGS", "settings", "MapPin"),
   sub("newUnit", "/configuracoes/unidades/nova", "units", "UNITS", { trail: "units.new.title" }),
@@ -158,7 +157,6 @@ export const routes: AppRoute[] = [
   sub("modalities", "/configuracoes/modalidades", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=modalidades" }),
   sub("ageRanges", "/configuracoes/faixas-etarias", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=faixas-etarias" }),
   sub("terms", "/configuracoes/termos", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=termos" }),
-  sub("texts", "/configuracoes/textos", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=textos" }),
   // #611: Usuários saiu de Configurações; os endereços antigos levam aos novos (R8).
   sub("staffUsers", "/configuracoes/usuarios", "administrators", "STAFF_USERS", { redirect: "/administradores" }),
   sub("permissionsTableOld", "/configuracoes/usuarios/permissoes", "units", "UNIT_SETTINGS", { redirect: "/configuracoes/unidade/permissoes" }),

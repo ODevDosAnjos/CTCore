@@ -93,12 +93,12 @@ public class OrganizationProfile {
         if (newName.isEmpty()) throw new ApiValidationException("name", "obrigatório");
         if (newName.length() > MAX_NAME) throw new ApiValidationException("name", "no máximo 120 caracteres");
         Links newLinks = (linksRequest == null ? Links.NONE : linksRequest).validated();
-        OrganizationRules newRules = rulesRequest == null ? null : OrganizationRules.validate(rulesRequest);
         Loaded after = transactions.execute(() -> {
             Row before = lockedRow(who.organizationId());
             if (before.version() != expectedVersion) throw new ApiStatusException(ErrorCode.EDIT_CONFLICT);
             OrganizationRules oldRules = rules(who.organizationId());
-            OrganizationRules nextRules = newRules == null ? oldRules : newRules;
+            OrganizationRules nextRules = rulesRequest == null ? oldRules
+                    : OrganizationRules.validate(rulesRequest, oldRules.formerStudentRetentionMonths());
             boolean rulesChanged = !nextRules.equals(oldRules);
             Row next = new Row(newName, before.holder(), before.holderName(), before.logo(), newLinks, before.version());
             if (!next.equals(before) || rulesChanged) {

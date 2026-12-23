@@ -33,7 +33,7 @@ public class Terms {
     static final int MAX_BODY = 20000;
 
     // ponytail: modelo fixo no servidor (versão 0, sem linha no banco); o modelo editável é do painel da plataforma (RF-PNL-07).
-    static final String ENROLLMENT_TEMPLATE = "TERMO DE MATRÍCULA\n\nUnidade: {unidade}\nRazão social: {razao_social}\nCNPJ ou CPF: {cnpj}\nEndereço: {endereco}\n\n"
+    static final String ENROLLMENT_TEMPLATE = "TERMO DE MATRÍCULA\n\n"
             + "Ao matricular-se, o aluno (ou o seu responsável legal) declara conhecer e aceitar o regulamento da academia, "
             + "as condições de pagamento das mensalidades, as regras de frequência e as normas de uso das instalações e dos equipamentos.\n\n"
             + "O aluno declara estar apto à prática das modalidades contratadas e se compromete a informar à academia qualquer mudança em sua saúde.";
@@ -61,8 +61,8 @@ public class Terms {
 
     public record Version(int version, String body, boolean reaccept, Instant publishedAt, String publishedBy, int acceptances) {}
 
-    /** {@code units}: valores dos campos automáticos por unidade ao alcance (RN-MAT-21); vazia no uso de imagem. */
-    public record View(boolean canManage, Version current, List<Version> versions, List<TermFields.UnitValues> units) {}
+    /** {@code units}: o cabeçalho de cada unidade ao alcance (RN-MAT-21); vazia no uso de imagem. {@code current.body} vem sem chaves. */
+    public record View(boolean canManage, Version current, List<Version> versions, List<TermFields.UnitPreview> units) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -85,7 +85,9 @@ public class Terms {
         List<UUID> reachable = kind == Kind.ENROLLMENT ? unitScope.reachable(who).units().stream().map(UnitScope.Reachable::id).toList() : List.of();
         return transactions.execute(() -> {
             var versions = versions(who.organizationId(), kind);
-            return new View(manage, versions.isEmpty() ? model(kind) : versions.get(0), versions, TermFields.values(jdbc, who.organizationId(), reachable));
+            Version current = versions.isEmpty() ? model(kind) : versions.get(0);
+            var shown = new Version(current.version(), TermFields.plain(current.body()), current.reaccept(), current.publishedAt(), current.publishedBy(), current.acceptances());
+            return new View(manage, shown, versions, TermFields.values(jdbc, who.organizationId(), reachable).stream().map(TermFields::preview).toList());
         });
     }
 
@@ -100,11 +102,11 @@ public class Terms {
         Kind kind = Kind.parse(kindName);
         String text = body == null ? "" : body.strip();
         if (text.length() < MIN_BODY || text.length() > MAX_BODY) throw new ApiValidationException("body", "de 20 a 20000 caracteres");
-        if (kind == Kind.ENROLLMENT) TermFields.validate(text);
+        if (text.indexOf('{') >= 0 || text.indexOf('}') >= 0) throw new ApiValidationException("body", "não use chaves { }");
         if (reaccept == null) throw new ApiValidationException("reaccept", "obrigatório");
         return transactions.execute(() -> {
             Version current = current(who.organizationId(), kind);
-            if (text.equals(current.body().strip())) throw new ApiValidationException("body", "igual ao texto atual");
+            if (text.equals(TermFields.plain(current.body()).strip())) throw new ApiValidationException("body", "igual ao texto atual");
             int next = current.version() + 1;
             try {
                 jdbc.sql("insert into terms_version (id, organization_id, kind, version, body, reaccept, published_by_account_id) "

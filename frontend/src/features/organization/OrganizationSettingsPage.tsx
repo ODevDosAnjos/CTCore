@@ -10,7 +10,6 @@ import { AgeRangesTab } from "@/features/age-ranges/AgeRangesTab";
 import { useSession } from "@/features/auth/SessionProvider";
 import { ModalitiesTab } from "@/features/modalities/ModalitiesTab";
 import { TermsTab } from "@/features/terms/TermsTab";
-import { TextsTab } from "@/features/texts/TextsTab";
 import { ApiError } from "@/lib/api";
 import { useEditConflict } from "@/lib/useEditConflict";
 import { BrandCard } from "./BrandCard";
@@ -154,7 +153,7 @@ function GeneralTab({ canEdit }: { canEdit: boolean }) {
   );
 }
 
-const TABS = ["geral", "regras", "modalidades", "faixas-etarias", "termos", "textos"] as const;
+const TABS = ["geral", "regras", "modalidades", "faixas-etarias", "termos"] as const;
 
 // RF-ORG-01: o Coordenador edita; o Administrador só vê (D8). A barreira é o servidor; aqui só se esconde o que não funciona.
 export function OrganizationSettingsPage() {
@@ -169,7 +168,6 @@ export function OrganizationSettingsPage() {
     modalidades: <ModalitiesTab />,
     "faixas-etarias": <AgeRangesTab />,
     termos: <TermsTab />,
-    textos: <TextsTab />,
   };
   return (
     <div className="flex flex-col gap-4">

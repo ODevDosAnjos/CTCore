@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const FIXAS = /#[0-9a-fA-F]{3,8}\b|\b(bg|text|border|ring|fill|stroke)-(white|black)\b|\b(bg|text|border|ring)-(red|gray|grey|green|blue|yellow|orange|slate|zinc)-\d|text-destructive\b/;
-const pastas = ["charges", "payments", "announcements", "notifications", "payment-proofs", "portal-requests", "texts"];
+const pastas = ["charges", "payments", "announcements", "notifications", "payment-proofs", "portal-requests"];
 const varre = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? varre(join(dir, e.name)) : /\.tsx$/.test(e.name) && !e.name.includes(".test.") ? [join(dir, e.name)] : [],

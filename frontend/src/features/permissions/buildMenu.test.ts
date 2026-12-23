@@ -45,11 +45,10 @@ describe("buildMenu", () => {
     const subscription = it_("subscription", "/configuracoes/assinatura");
     const org = it_("organizationSettings", "/configuracoes/organizacao");
     const units = it_("units", "/configuracoes/unidades");
-    const overview = it_("settingsOverview", "/configuracoes/visao-geral");
     const rest = [home, people, operation, finance];
     const coordinatorRest = [home, grp("people", [...people.items, administrators]), operation, finance];
-    expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [overview, org, units, subscription, dataSecurity])]);
-    expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [overview, org, units])]);
+    expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [org, units, subscription, dataSecurity])]);
+    expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [org, units])]);
   });
 
   it("issue 909 (CA10): o menu não tem Feriados e Recessos", () => {

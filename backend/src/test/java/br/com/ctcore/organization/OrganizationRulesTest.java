@@ -15,9 +15,9 @@ class OrganizationRulesTest {
     @Test
     @DisplayName("RF-ORG-01 / RN-ORG-13: limites das faixas são aceitos")
     void bounds() {
-        assertThat(OrganizationRules.validate(req(15, 1, 1, "plan"))).isEqualTo(new OrganizationRules(15, 1, 1, "plan", true));
-        assertThat(OrganizationRules.validate(req(90, 60, 60, "allowed"))).isEqualTo(new OrganizationRules(90, 60, 60, "allowed", true));
-        assertThat(OrganizationRules.validate(req(30, 12, 6, "denied")).crossUnitTraining()).isEqualTo("denied");
+        assertThat(OrganizationRules.validate(req(15, 3, 1, "plan"), null)).isEqualTo(new OrganizationRules(15, 3, 1, "plan", true));
+        assertThat(OrganizationRules.validate(req(90, 12, 60, "allowed"), null)).isEqualTo(new OrganizationRules(90, 12, 60, "allowed", true));
+        assertThat(OrganizationRules.validate(req(30, 12, 6, "denied"), null).crossUnitTraining()).isEqualTo("denied");
     }
 
     @Test
@@ -32,7 +32,16 @@ class OrganizationRulesTest {
         assertField(new OrganizationRules.Request(30, 12, 6, "plan", null), "rules.notifyGraduation");
     }
 
+    @Test
+    @DisplayName("RN-ORG-16: ex-aluno aceita 3, 6, 12 ou o valor já salvo")
+    void retention() {
+        for (int months : new int[] {3, 6, 12}) assertThat(OrganizationRules.validate(req(30, months, 6, "plan"), 24).formerStudentRetentionMonths()).isEqualTo(months);
+        assertThat(OrganizationRules.validate(req(30, 24, 6, "plan"), 24).formerStudentRetentionMonths()).isEqualTo(24);
+        assertThatThrownBy(() -> OrganizationRules.validate(req(30, 24, 6, "plan"), 12)).isInstanceOf(ApiValidationException.class)
+                .hasMessageContaining("rules.formerStudentRetentionMonths");
+    }
+
     private static void assertField(OrganizationRules.Request r, String field) {
-        assertThatThrownBy(() -> OrganizationRules.validate(r)).isInstanceOf(ApiValidationException.class).hasMessageContaining(field);
+        assertThatThrownBy(() -> OrganizationRules.validate(r, null)).isInstanceOf(ApiValidationException.class).hasMessageContaining(field);
     }
 }

@@ -15,7 +15,7 @@ export interface TermsVersion {
 export interface TermsUnitPreview {
   id: string;
   name: string;
-  values: Record<string, string>;
+  header: string;
   missing: string[];
 }
 export interface TermsView {

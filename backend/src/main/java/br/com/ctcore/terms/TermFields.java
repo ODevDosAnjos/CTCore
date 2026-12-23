@@ -8,27 +8,50 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** RN-MAT-21: único lugar que monta os valores dos campos automáticos do termo de matrícula e os troca no texto. */
+/** RN-MAT-21: único lugar que monta o cabeçalho do termo de matrícula e troca os campos automáticos dos textos publicados antes dele. */
 public final class TermFields {
     static final List<String> FIELDS = List.of("unidade", "razao_social", "cnpj", "endereco");
     static final String MISSING = "não informado";
+    /** Textos publicados com campos (D2): a linha que é só rótulo + campo sai, porque o cabeçalho já a traz. */
+    private static final Pattern FIELD_LINE = Pattern.compile("(?m)^[ \\t]*(?:[^{}:\\r\\n]{1,40}:[ \\t]*)?\\{(?:" + String.join("|", FIELDS) + ")}[ \\t]*[.;]?[ \\t]*(?:\\r?\\n|$)");
+    private static final Map<String, String> NOUNS = Map.of("unidade", "unidade", "razao_social", "contratante", "cnpj", "CNPJ do contratante",
+            "endereco", "endereço do contratante");
 
     /** Valores prontos de uma unidade; {@code missing}: os campos sem dado, que saem "não informado". */
     public record UnitValues(UUID id, String name, Map<String, String> values, List<String> missing) {}
 
+    /** O que a tela mostra de uma unidade: o cabeçalho pronto e os dados em branco. */
+    public record UnitPreview(UUID id, String name, String header, List<String> missing) {}
+
     private TermFields() {}
 
-    /** 400 no campo {@code body}: campo desconhecido ou chave sem fecho. */
-    static void validate(String text) {
-        TextModels.checkFields(FIELDS, "body", text);
+    static String header(UnitValues unit) {
+        var v = unit.values();
+        return "Unidade: " + v.get("unidade") + "\nRazão social: " + v.get("razao_social") + "\nCNPJ ou CPF: " + v.get("cnpj") + "\nEndereço: " + v.get("endereco");
     }
 
-    public static String fill(String text, UnitValues unit) {
-        return TextModels.fill(text, unit.values());
+    static UnitPreview preview(UnitValues unit) {
+        return new UnitPreview(unit.id(), unit.name(), header(unit), unit.missing());
+    }
+
+    /** O texto que o Coordenador vê e edita: sem chaves; o campo no meio de uma frase vira o nome comum. */
+    static String plain(String body) {
+        return body.indexOf('{') < 0 ? body : TextModels.fill(withoutFieldLines(body), NOUNS);
+    }
+
+    /** O texto lido e aceito no portal: cabeçalho da unidade, linha em branco e o corpo. */
+    public static String compose(String body, UnitValues unit) {
+        String text = body.indexOf('{') < 0 ? body : TextModels.fill(withoutFieldLines(body), unit.values());
+        return header(unit) + "\n\n" + text;
+    }
+
+    private static String withoutFieldLines(String body) {
+        return FIELD_LINE.matcher(body).replaceAll("").replaceAll("(\r?\n){3,}", "\n\n").strip();
     }
 
     /** Valores das unidades da organização, na ordem pedida. Exige a transação com o escopo da organização. */
