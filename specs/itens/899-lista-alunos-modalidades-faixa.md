@@ -1,7 +1,7 @@
 # 899 — Lista de Alunos: coluna Modalidades e Faixa e menos colunas no padrão
 
 Origem: issue #899 (Sprint 11.6 · Telas, item P12; módulo: alunos), RF-ALU-01 (já reescrito em `docs/especificacao/08-alunos-e-responsaveis.md`), RNF-58, regras R1, R2, R3 e R8 de `docs/design/README.md`, decisão 10 do retorno de uso (D2 da #892), modelo `ModeloListaAlunos.dc.html` (histórico). Branch: `item/899-lista-alunos-modalidades-faixa`.
-Tempos: especificar 9 · construir 110 (última sessão: conferência e visual)
+Tempos: especificar 9 · construir 110 (última sessão: conferência e visual) · verificar 104 (regressão 99, com outras worktrees rodando testes na mesma máquina) · entregar 6
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -92,3 +92,53 @@ Referências visuais: `alunos-1440-{claro,escuro}`, `alunos-filtros-1440-{claro,
 Testes do item: `npx vitest run src/features/students src/mocks/students.msw.test.ts src/mocks/cenarios-alunos.msw.test.ts src/test` → 421 de 422; o que falhou (`StepStudent.test.tsx`, CA4 do item 659, fora do diff) passou rodando sozinho (15 de 15), tratado como instável por carga. `npm run lint` e `npm run typecheck` → limpos. `StudentListEnrollmentIT` → passou.
 Arquivos contáveis: 16.
 Desvios: os do T7 (execução em lotes).
+
+## Verificação
+
+### Rodada 1 — OK — af952c60fb02105fdd7bfcc2b2a0780a28e46154
+
+Base: `9fbba185` (origin/dev, já trazida para a branch). A árvore inclui as 28 referências visuais ainda sem commit.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `ModalitiesBelt.test.tsx` (1, 2, 3 e 4 modalidades, "+1 modalidade"), na suíte verde |
+| CA2 | PASSOU | mesmo teste (cores, "Azul · 2 graus", grau 0, "Sem graduação", "—"); imagem `alunos-1440-claro` conferida |
+| CA3 | PASSOU | `StudentsPage.test.tsx` (CA9 e CA3 do celular), e2e "Alunos mostram Modalidades e Faixa..."; imagem `moldura-administrador-390-claro` sem unidade no cartão |
+| CA4 | PASSOU | `StudentsPage.test.tsx` (RNF-58: sem coluna e sem opção "Unidade" com unidade escolhida; ligada em Todas as unidades) |
+| CA5 | PASSOU | `useStudentColumns.test.ts` e `StudentsPage.test.tsx` (padrão, "Colunas" e escolha antiga com "graduation") |
+| CA6 | PASSOU | `StudentsPage.test.tsx` CA27 (turma de cada modalidade na coluna Turma) |
+| CA7 | PASSOU | `StudentListEnrollmentIT` 4/4, com `currentBelt` (ver sugestão S1 sobre datas iguais) |
+| CA8 | PASSOU | `StudentListEnrollmentIT` 4/4 (alcance do Administrador e outra organização); a consulta da faixa filtra `organization_id` e só roda sobre os alunos devolvidos; nenhuma rota nova |
+| CA9 | PASSOU | axe a 360 px nos dois temas e quatro estados em `StudentsPage.test.tsx`; `e2e:full -- e2e/alunos.spec.ts` 12/12 (moldura, 360 px); textos no pt-BR (`lint` limpo) |
+| CA10 | PASSOU | `test:visual:docker -- -g "alunos\|moldura\|notificacoes" --workers=2`, sem `--update-snapshots`: 87 passaram, numa execução só |
+
+Regras gerais de tela: R1 (turma em coluna própria; modalidade e faixa juntas por pedido da issue e do RF-ALU-01), R2, R3 (barra inalterada), R8 (Idade no centro), R9, R10 (sai a coluna "Graduação" vazia) e R15 (erro inalterado) conferidas; R4 a R7 e R11 a R14 não se aplicam. Rotas e telas: nenhuma rota mudou; `src/test` verde na suíte e o e2e abre a tela dentro da moldura.
+
+Comandos:
+
+- `npm run lint && npm run typecheck && npm run build` → ok.
+- `npm test`: não terminou em 20 min nas duas tentativas (máquina carregada por testes de outras worktrees); os processos próprios foram encerrados. A mesma suíte foi então rodada inteira em 5 partes (`npx vitest run --shard=i/5`): 393 arquivos, 4540 testes, 4539 passaram. A parte 5 passou na segunda vez (na primeira estourou o limite de 295 s que a própria verificação pôs).
+  - Falha: `PortalStates.test.tsx` "/conta?aba=meus-dados > sem permissão no 403" (fora do diff); o arquivo sozinho passou (31/31). Instável por carga.
+- `./backend/mvnw -f backend/pom.xml test` → exit 0 (inclui os testes de contrato).
+- `verify ... -Dit.test=StudentListEnrollmentIT` → 4 testes, 0 falhas.
+- `npm run e2e -- e2e/alunos.spec.ts` (`@critical`) → 4 passaram, 1 falhou ("combina faixas etárias no endereço": o segundo clique não entrou no endereço em 5 s); `npm run e2e:full -- e2e/alunos.spec.ts` em seguida → 12/12, o mesmo caso incluído. Instável.
+- Visual: `alunos-*`, `moldura-*` com `/alunos` e `notificacoes-*` → passaram (87/87). Imagens conferidas: só a lista de Alunos mudou.
+
+Achados obrigatórios: nenhum.
+
+Sugestões:
+
+- S1 (código): `Students.java`, consulta da faixa: a ordem é `achieved_on desc nulls last, created_at desc`, mas a ficha e o registro (`GraduationRegistration.current`) usam `achieved_on desc nulls last, origin, created_at desc, id desc`. Só diferem com duas graduações na mesma data, uma delas a de origem gravada depois (ex.: origem corrigida no mesmo dia de uma promoção). Acrescentar `sg.origin,` e `, sg.id desc` iguala as duas; `TrainingClasses.students` já tem a mesma diferença, anterior ao item.
+- S2 (código): nomes de teste desatualizados ("nível nulo" no CA27 de `StudentListEnrollmentIT`; "abre com todas as colunas" no CA8 sem armazenamento de `StudentsPage.test.tsx`).
+
+## Entrega
+
+Closes #899
+
+A lista de Alunos ganha a coluna "Modalidades e Faixa" (uma linha por modalidade, até duas e depois "+N modalidade(s)"), sem idade e unidade repetidas abaixo do nome, com menos colunas ligadas no padrão; a turma vira coluna opcional e a unidade só aparece em "Todas as unidades". O servidor passa a devolver a faixa atual em `StudentRowModality.level` (contrato atualizado).
+
+Verificação (rodada 1, OK): `lint`, `typecheck`, `build`, testes do front em 5 partes (4539 de 4540; a falha, em `PortalStates`, passou sozinha), testes do back-end, `StudentListEnrollmentIT` 4/4, `e2e:full` de Alunos 12/12 e visual das telas do item 87/87.
+
+Decisões do agente: D1 a D7 (seção 6). Referências visuais regeradas: 28 (`alunos*`, `notificacoes` e `moldura-*` com a lista de Alunos ao fundo), só pela mudança da lista.
+
+Limitações: o filtro por nível continua devolvendo vazio (fora do item); a faixa na lista e a da ficha podem diferir com duas graduações na mesma data (sugestão S1).
