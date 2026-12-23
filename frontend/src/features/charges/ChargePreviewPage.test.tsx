@@ -131,6 +131,11 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     await waitFor(() => expect(screen.queryByRole("link", { name: "Aluno 1" })).toBeNull());
     await user.click(screen.getByRole("button", { name: /Dia 10/ }));
     expect(await screen.findByRole("link", { name: "Dia 10" })).toBeInTheDocument();
+    // O clique na linha, fora do link, também filtra pelo dia; "Limpar" desfaz.
+    await user.click(within(table()).getAllByRole("row")[1]);
+    expect(await screen.findByRole("link", { name: "Aluno 1" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Limpar$/i }));
+    expect(await screen.findByRole("link", { name: "Dia 10" })).toBeInTheDocument();
   });
 
   it("CA5, CA8: o cartão filtra os não cobrados com o motivo e clicar de novo volta", async () => {

@@ -1,7 +1,7 @@
 # 915 — Próximas mensalidades: a Prévia da geração fica, com nome novo, no menu Financeiro e no padrão de Lista
 
 Origem: issue #915 (Sprint 11.6, depois de #891; decisão do dono de 13/12/2026), RF-COB-03, RN-COB-02, RN-COB-04. Branch: `item/915-proximas-mensalidades-menu-lista`.
-Tempos: especificar 3 · construir 68 (2 rodadas de correção) · verificar 141 (regressão 130, 3 rodadas) · entregar 1
+Tempos: especificar 3 · construir 80 (3 rodadas de correção) · verificar 177 (regressão 165, 4 rodadas) · entregar 3 (2 rodadas)
 
 ## 1. Objetivo
 
@@ -89,6 +89,14 @@ Fora do escopo: a linha "Previsto para o dia 1º" no Início (#923, que liga a `
 Testes do item: `npx vitest run ChargePreviewPage.test.tsx src/test src/i18n routes.test.ts routes.redirects.test.tsx chargePreview.msw.test.ts billing.msw.test.ts` → 178 passaram; `npm run lint` e `npm run typecheck` sem erro. `GenerationPreviewIT` e contrato: ver T1 (back-end sem mudança desde então).
 Referências visuais (80 arquivos): 12 da própria tela (`cobrancas-previa`, `-alunos`, `-nao-cobrados`, 1440 e 390, claro e escuro) e 68 de 1440 px do grupo Financeiro, pelo item novo no menu lateral: `cobrancas` (todas as variações `cobrancas-*`), `cobranca-*`, `planos`, `plano-*`, `beneficios`, `beneficio-*`, `contas-a-pagar*`. Comparação por pixel das 68 alteradas fora da prévia: fora da barra lateral só 8 têm diferença; conferidas por amostra (`planos-1440-escuro`, `contas-a-pagar-nova-1440-escuro`, `beneficio-conceder-1440-claro`), sem diferença visível (suavização de borda).
 Arquivos contáveis: 18.
+
+### Correção da entrega
+Causa: produto (cobertura de linhas do item) e teste instável (e2e de Segurança). CI pegou o que o local não pegou: `test:cov`, 2 linhas de `ChargePreviewPage.tsx` sem teste.
+- `ChargePreviewPage.test.tsx` (CA7): clique na linha do dia (fora do link) e "Limpar" na etiqueta. Prova: `vitest run src/features/charges --coverage` → 159 passaram, `ChargePreviewPage.tsx` com 100% das linhas (a única linha sem cobrir nesse recorte é de `CancelNextDialog.tsx`, coberta na suíte inteira do CI).
+- `e2e/duas-etapas.spec.ts:64` (rolagem a 360 px): instável, fora do item, sem mudança. Medição logo após `setViewportSize`, antes de a moldura virar a de celular. No branch: falhou 1 vez localmente (264 px) e depois passou 8 de 8; na `origin/dev` limpa (worktree temporária): 1 falha em 8 (240 px). Vale a regra 3 de "Autonomia" (rodar de novo; repetindo, issue `técnica`).
+- Conflito com a base: a `dev` trouxe a #917 (referências de Planos). Mesclada no commit `Merge origin/dev into item/915`, com as referências `plano*` regeradas sobre a tela nova (`test:visual:docker -- --update-snapshots -g "planos|plano-"` → 20 passaram); só as de 1440 px diferem da `dev`, pelo item novo no menu.
+Testes do item: `vitest run` de tela, `src/test`, `src/i18n`, rotas, menu e MSW → 196 passaram; `lint` e `typecheck` sem erro; `e2e:full -- e2e/cobrancas.spec.ts` → 8 passaram. O ajuste do teste e este arquivo estão sem commit.
+- Conflito com a base, segunda vez (PR #1052): a `dev` trouxe a #900 (matrícula). Mesclada no commit `Merge origin/dev into item/915`, sem conflito e sem número repetido (`numeracao.sh` passou). Depois da mesclagem: `lint` e `typecheck` sem erro; `vitest run` de `features/charges`, `buildMenu`, `src/test`, `src/i18n`, rotas e MSW do item → 34 arquivos, 333 testes passaram; `e2e:full -- e2e/cobrancas.spec.ts` → 8 passaram.
 
 ## Verificação
 
@@ -197,6 +205,35 @@ Achados: nenhum obrigatório.
 
 Para a entrega: a `dev` recebeu a #920 (mexe em `pt-BR.json`, `routes.ts`, `buildMenu.test.ts`, `handlers.ts` e `openapi.yaml`); a mesclagem simulada deste estado com `origin/dev` não acusa conflito.
 
+### Rodada 4 — OK — 23/12/2026, estado 99e684901b48bd3f46864602de05b68a0066e133
+
+Depois da correção da entrega (CI do PR #1052). Desde a rodada 3 mudaram, do item, o teste do clique na linha e do "Limpar" (`ChargePreviewPage.test.tsx`) e este arquivo; o resto veio da `dev` (#917, #920, #900). A base do diff é a `origin/dev` atual (8cc5529b). `numeracao.sh` passou e a decisão 81 do canvas não se repete.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `buildMenu.test.ts`, `routes.redirects.test.tsx`, `components/layout` |
+| CA2 | PASSOU | e2e `cobrancas.spec.ts` 8 de 8 e `routes.test.ts` |
+| CA3, CA4, CA5 | PASSOU | `GenerationPreviewIT` 5 de 5; MSW do item |
+| CA6, CA8 | PASSOU | testes de tela e visual das telas |
+| CA7 | PASSOU | testes de tela (inclui clique na linha e "Limpar") e e2e |
+| CA9 | PASSOU | testes de tela |
+| CA10 | PASSOU | testes de tela e e2e a 360 px |
+| CA11 | PASSOU | mantido da rodada 2 |
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`, `test:estrutura` → saída 0.
+- `./backend/mvnw -f backend/pom.xml test` → 225 testes, BUILD SUCCESS.
+- `verify -Dit.test=GenerationPreviewIT -Djacoco.skip=true` → 5 de 5.
+- `vitest run src/features/charges --coverage` → 159 passaram; `ChargePreviewPage.tsx` e `ChargePreviewRows.tsx` com 100% das linhas (o que o CI reprovou está coberto). O limite de 100% nesse recorte acusa só a linha 44 de `CancelNextDialog.tsx`, sem mudança no item e coberta fora dessa pasta.
+- `vitest run` de `buildMenu`, `routes`, `routes.redirects`, MSW do item, `components/layout` e `src/i18n` → 24 arquivos, 519 testes passaram.
+- `vitest related` dos arquivos da tela passou de 10 min (saída 124), porque `App.tsx` puxa quase a suíte inteira; valem os testes próprios acima ("Como rodar teste local"), a suíte é do CI.
+- `npm run e2e:full -- e2e/cobrancas.spec.ts` → 8 passaram.
+- `npm run test:visual:docker -- -g "cobranc|planos?[- ]|beneficios?[- ]|contas-a-pagar" --workers=2` → 160 passaram, incluídas `cobrancas-previa`, `-alunos` e `-nao-cobrados`.
+
+Achados: nenhum obrigatório.
+- sugestão: seguem as das rodadas 1 e 3 (duplicidade em `MonthlyGeneration.closed`; caso de isolamento sem `unitId`; espaço em `buildMenu.test.ts`).
+- Instáveis: nenhum nesta rodada (o `e2e/duas-etapas.spec.ts:64` da correção da entrega é de outra tela e não entra aqui).
+
 ## Entrega
 
 - O que muda: a Prévia da geração vira a tela "Próximas mensalidades" (`/cobrancas/proximas-mensalidades`), no padrão de Lista: cartões de totais, três visões, dinheiro à direita, ficha com as ações, "⋯" e os quatro estados. O endereço antigo redireciona. O item aparece no menu Financeiro.
@@ -205,3 +242,8 @@ Para a entrega: a `dev` recebeu a #920 (mexe em `pt-BR.json`, `routes.ts`, `buil
 - Base: `origin/dev` trouxe a #920 depois da rodada 3; a mesclagem não tem conflito e a regressão local não roda aqui ("Quem roda o quê"), a prova do conjunto é o CI do PR.
 - Limitação: a #923 (Início que leva a esta tela) ainda não foi feita.
 - Achados sugeridos e não corrigidos (rodada 3): duplicidade em `MonthlyGeneration.closed`; caso de isolamento sem `unitId`; espaço faltando em `buildMenu.test.ts` linha 43.
+
+**Verificações do PR (#1052, SHA 8b888820, run 51341170637): falharam (`ci-gate` vermelho).**
+- `frontend` (`npm run test:cov`): cobertura de linhas de `src/features/charges/**` em 99,69%, abaixo de 100%. Linhas novas do item sem teste em `ChargePreviewPage.tsx`: 157 (chip do filtro de dia na visão de linhas) e 196 (`onRowClick` da visão de dias).
+- `e2e` (`npm run e2e:full`): `e2e/duas-etapas.spec.ts:64` ("contagem de códigos de reserva... a 360 px"), rolagem horizontal de 276 px em 360 px, falhou também no retry. A tela de segurança não é citada pelo item; não confirmado como linha de base (a run de `dev` 51301639638 falhou só no job `frontend`).
+- Correção (entrega, depois do CI vermelho acima): o teste do clique na linha e do "Limpar" entrou em `ChargePreviewPage.test.tsx` (CA7), e a cobertura de `ChargePreviewPage.tsx` fica em 100% das linhas (rodada 4, estado 99e68490). O `e2e/duas-etapas.spec.ts:64` é a instabilidade já registrada na #1054, fora do item; o comentário com a nova ocorrência vai nessa issue.
