@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Receipt } from "lucide-react";
+import { RecordSection } from "@/components/record/RecordSection";
 import { DataTable, type Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
@@ -13,6 +14,8 @@ import { ChargePanel } from "@/features/charges/ChargePanel";
 import type { ChargeList, ChargeRow } from "@/features/charges/types";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
 import { DEFAULT_TZ, formatCurrency, formatDate } from "@/lib/format";
+import { ActiveBenefits } from "./ActiveBenefits";
+import type { useStudentBenefits } from "./useStudentRecord";
 import { daysLate, group, isPaid, isPayable, summarize } from "./studentFinancialSummary";
 
 const GROUPS = ["open", "paid", "other"] as const;
@@ -22,7 +25,7 @@ type Charges = { status: string; data?: ChargeList; reload: () => void };
 export const isOverdue = (data?: ChargeList) => !!data?.items.some((c) => c.status === "OVERDUE");
 
 // RF-COB-02, R14: cartões de resumo, nota, "Nova cobrança avulsa" e as cobranças do aluno (tabela; cartões em dois grupos no celular).
-export function StudentFinancialTab({ charges, onChanged, onCharge }: { charges: Charges; onChanged: () => void; onCharge?: () => void }) {
+export function StudentFinancialTab({ charges, benefits, onChanged, onCharge }: { charges: Charges; benefits?: ReturnType<typeof useStudentBenefits>; onChanged: () => void; onCharge?: () => void }) {
   const { t } = useTranslation();
   const k = "students.record.financial.";
   const reference = useReference();
@@ -86,6 +89,11 @@ export function StudentFinancialTab({ charges, onChanged, onCharge }: { charges:
         />
         <Stat label={t(`${k}paidYear`, { year: s.paid.year })} value={formatCurrency(s.paid.cents)} tone="ok" note={t(`${k}payments`, { count: s.paid.count })} />
       </div>
+      {benefits && (
+        <RecordSection title={t("students.record.benefits.title")}>
+          <ActiveBenefits benefits={benefits} />
+        </RecordSection>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t(`${k}note`)}</p>
         {onCharge && (

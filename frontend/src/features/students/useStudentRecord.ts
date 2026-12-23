@@ -1,3 +1,4 @@
+import type { BenefitRow } from "@/features/benefits/useBenefits";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
 import type { ChargeDecision, GraduationTimeline, EndPreview, Enrollment, StudentDetail, StudentHistoryEntry, StudentRecord, StudentUpdate } from "./types";
@@ -25,6 +26,9 @@ export const useStudentGraduations = (id: string) => useResource<GraduationTimel
 export function useEnrollment(id: string, enabled: boolean) {
   return useResource<Enrollment>(enabled ? `/students/${id}/enrollment` : null);
 }
+
+// Benefícios ativos do aluno (RF-ALU-03, issue 901); no máximo um por modalidade ativa (RN-BEN-01), cabem numa página.
+export const useStudentBenefits = (id: string, enabled: boolean) => useResource<{ items: BenefitRow[] }>(enabled ? `/benefits?studentId=${id}&status=ACTIVE&size=25` : null);
 
 // Trocas da matrícula (R9 a R11); cada uma devolve a matrícula inteira.
 const row = (id: string, rowId: string) => `/students/${id}/modalities/${rowId}`;

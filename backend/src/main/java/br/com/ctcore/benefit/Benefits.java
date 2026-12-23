@@ -34,7 +34,7 @@ public class Benefits {
 
     public record BenefitList(List<Row> items, int page, int size, long total, Counts counts) {}
 
-    public record Filter(String q, String type, List<UUID> modalityId, List<UUID> unitId, String status, String from, String to) {}
+    public record Filter(String q, String type, List<UUID> modalityId, List<UUID> unitId, String status, String from, String to, UUID studentId) {}
 
     /** Situação calculada: encerrado, vencido (validade anterior a hoje no fuso da unidade) ou ativo. */
     public static final String STATUS_SQL = "case when b.status = 'ENDED' then 'ENDED' when b.valid_until is not null "
@@ -77,6 +77,10 @@ public class Benefits {
         if (f.q() != null && !f.q().isBlank()) {
             where.append(" and s.name_key like :q escape '\\'");
             params.put("q", "%" + Modalities.normalize(f.q()).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+        }
+        if (f.studentId() != null) {
+            where.append(" and b.student_id = :student");
+            params.put("student", f.studentId());
         }
         if (type != null) {
             where.append(" and b.type = :type");

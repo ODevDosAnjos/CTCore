@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/msw";
 
@@ -64,4 +65,49 @@ test("Ficha do aluno: aba Histórico com textos em português, sem código nem r
   await expect(main.getByText("Modalidade Adicionada")).toBeVisible();
   await expect(main.getByText("student.", { exact: false })).toHaveCount(0);
   await expect(main.getByText("rascunho", { exact: false })).toHaveCount(0);
+});
+
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+async function violations(page: Page) {
+  await page.addScriptTag({ path: axePath });
+  return page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations);
+}
+
+// Issue 901: benefícios ativos no Resumo e no Financeiro; na aba Matrícula, tabela (cartões no celular) com as ações no "⋯".
+test("Ficha do aluno: benefícios ativos e aba Matrícula com ações no ⋯, a 1440 e a 360 px", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await entrar(page);
+  await page.evaluate(async (id) => {
+    const r = await fetch(`/api/v1/students/${id}/enrollment/conclude`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", benefit: { type: "PERCENT", value: 30, reason: "ATHLETE_SCHOLARSHIP" } }],
+        units: [],
+      }),
+    });
+    if (!r.ok) throw new Error(String(r.status));
+  }, ADULTO);
+  await abrir(page, `/alunos/${ADULTO}`);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Benefícios Ativos" })).toBeVisible();
+  await expect(main.getByText("Bolsa 30%")).toBeVisible();
+  await main.getByRole("tab", { name: "Financeiro" }).click();
+  await expect(main.getByText("Bolsa 30%")).toBeVisible();
+
+  await main.getByRole("tab", { name: "Matrícula" }).click();
+  await expect(main.getByRole("table")).toBeVisible();
+  await expect(main.getByText(/até 10 modalidades/)).toHaveCount(0);
+  await main.getByRole("button", { name: /^Ações de Jiu-Jitsu, / }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Trocar Turma", "Trocar Plano", "Conceder Benefício", "Transferir", "Encerrar"]);
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(main.getByRole("table")).toHaveCount(0);
+  await expect(main.getByRole("button", { name: /^Ações de Jiu-Jitsu, / })).toBeVisible();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+    expect(await violations(page)).toEqual([]);
+  }
 });

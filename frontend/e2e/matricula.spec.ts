@@ -89,7 +89,8 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   await expect(panel.getByText("Jiu-Jitsu Adulto · Unidade Centro")).toBeVisible();
 
   await panel.getByRole("tab", { name: "Matrícula" }).click();
-  await panel.getByRole("button", { name: "Trocar Turma" }).click();
+  await panel.getByRole("button", { name: /^Ações de Jiu-Jitsu, / }).click();
+  await page.getByRole("menuitem", { name: "Trocar Turma" }).click();
   const classDialog = page.getByRole("dialog", { name: "Trocar Turma" });
   await expect(classDialog.getByText(/A troca vale agora/)).toBeVisible();
   await pick(classDialog.getByLabel("Nova Turma Principal"), "Jiu-Jitsu · Ter 19h");
@@ -97,7 +98,8 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   await expect(classDialog).toHaveCount(0);
   await expect(panel.getByText("Jiu-Jitsu · Ter 19h")).toBeVisible();
 
-  await panel.getByRole("button", { name: "Transferir" }).click();
+  await panel.getByRole("button", { name: /^Ações de Jiu-Jitsu, / }).click();
+  await page.getByRole("menuitem", { name: "Transferir" }).click();
   const transfer = page.getByRole("dialog", { name: "Transferir Modalidade" });
   await transfer.getByLabel("Para").selectOption({ label: "Unidade Leste" });
   await pick(transfer.getByLabel(/^Turma principal na/), "Jiu-Jitsu · Qui 19h");

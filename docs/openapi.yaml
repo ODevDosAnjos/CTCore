@@ -3405,7 +3405,8 @@ paths:
         alcance devolve lista vazia). Professor, Aluno e Responsável recebem 403. `status` é calculado: `EXPIRED` quando ativo com validade anterior
         a hoje no fuso da unidade. `value` é percentual inteiro (1 a 100)
         em `PERCENT` e centavos em `AMOUNT`; `monthlyValueCents` nunca é negativo (RN-BEN-07). `q` ignora acento e maiúsculas; os filtros combinam (E).
-        `counts` (abas da tela) usa os mesmos filtros de `q`, `type`, `modalityId` e `unitId`, ignorando `status`: `active` e `closed` (encerrados e vencidos).
+        `counts` (abas da tela) usa os mesmos filtros de `q`, `type`, `modalityId`, `unitId` e `studentId`, ignorando `status`: `active` e `closed` (encerrados e vencidos).
+        `studentId` devolve só os benefícios do aluno (ficha, RF-ALU-03), no mesmo alcance; aluno de outra organização dá lista vazia.
         `plan` é o plano da modalidade e `modalityRowId` a modalidade da matrícula.
         `planValueCents` e `nextChargeMonth` (`AAAA-MM`, mesma regra de `effectiveFrom` da prévia) dão o valor a que a próxima cobrança volta ao encerrar.
         Só leitura: não grava auditoria.
@@ -3416,6 +3417,7 @@ paths:
         - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, EXPIRED, ENDED, CLOSED], description: '`CLOSED` junta encerrados e vencidos.' } }
+        - { name: studentId, in: query, required: false, description: "Só os benefícios deste aluno.", schema: { type: string, format: uuid } }
         - { name: from, in: query, required: false, description: "Início a partir de (data no fuso da unidade); fim antes do início ou intervalo maior que 366 dias, 400.", schema: { type: string, format: date } }
         - { name: to, in: query, required: false, description: "Início até.", schema: { type: string, format: date } }
         - { $ref: '#/components/parameters/Page' }
