@@ -60,9 +60,9 @@ describe("cartão Aniversariantes de hoje (RF-ALU-06)", () => {
     expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
   });
 
-  it("CA8: Professor vê o cartão; Coordenador não", async () => {
-    const { unmount } = setup("TEACHER", () => HttpResponse.json([]));
-    expect(await screen.findByRole("heading", { name: /^Aniversariantes de Hoje$/i })).toBeInTheDocument();
+  it("CA8: Professor vê a linha (issue 955); Coordenador não vê o cartão", async () => {
+    const { unmount } = setup("TEACHER", () => HttpResponse.json([minor]));
+    expect(await screen.findByText("Aniversariantes de hoje: Pedro Lima (10 anos)")).toBeInTheDocument();
     unmount();
     setup("COORDINATOR", () => HttpResponse.json([]));
     await screen.findByRole("heading", { level: 1 });

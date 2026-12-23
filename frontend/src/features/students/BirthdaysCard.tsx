@@ -48,3 +48,13 @@ export function BirthdaysCard() {
     </section>
   );
 }
+
+// RF-INI-03: no Início do Professor, uma linha só, e nada quando não há aniversariante.
+export function BirthdaysLine() {
+  const { t } = useTranslation();
+  const { status, data, reload } = useBirthdays();
+  if (status === "error" || status === "notFound") return <ErrorState onRetry={reload} />;
+  if (status !== "ready" || !data?.length) return null;
+  const names = data.map((b) => `${b.name} (${t("students.age", { count: b.age })})`).join(", ");
+  return <p className="break-words text-sm">{t("home.teacher.birthdays", { names })}</p>;
+}
