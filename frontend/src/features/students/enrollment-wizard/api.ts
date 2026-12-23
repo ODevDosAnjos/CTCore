@@ -1,19 +1,21 @@
 import { api } from "@/lib/api";
-import type { StudentDetail, StudentInput } from "../types";
-import type { ConclusionRequest, DraftStep, EnrollmentConcluded, EnrollmentDraft, EnrollmentPreview, SavedDraft } from "./types";
+import type { ConclusionRequest, DraftStep, EnrollmentConcluded, EnrollmentDraft, EnrollmentPreview, GuardianFound, NewStudentInput, SavedDraft } from "./types";
 
-export const previewEnrollment = (studentId: string, body: ConclusionRequest) => api<EnrollmentPreview>(`/students/${studentId}/enrollment/preview`, { method: "POST", body });
+// Aluno que já existe usa as rotas dele; o novo (sem `studentId`) só nasce na conclusão (RN-MAT-24).
+export const previewEnrollment = (studentId: string | undefined, body: ConclusionRequest & { birthDate?: string }) =>
+  api<EnrollmentPreview>(studentId ? `/students/${studentId}/enrollment/preview` : "/enrollments/preview", { method: "POST", body });
 export const concludeEnrollment = (studentId: string, body: ConclusionRequest) => api<EnrollmentConcluded>(`/students/${studentId}/enrollment/conclude`, { method: "POST", body });
-export const uploadOriginProof = (studentId: string, file: File) => {
+export const concludeNew = (student: NewStudentInput, body: ConclusionRequest) => api<EnrollmentConcluded>("/enrollments/conclude", { method: "POST", body: { student, ...body } });
+export const uploadOriginProof = (studentId: string | undefined, file: File) => {
   const form = new FormData();
   form.append("file", file, file.name);
-  return api<{ proofKey: string }>(`/students/${studentId}/enrollment/origin-proof`, { method: "POST", body: form });
+  return api<{ proofKey: string }>(studentId ? `/students/${studentId}/enrollment/origin-proof` : "/enrollments/origin-proof", { method: "POST", body: form });
 };
 export const lookupByCpf = (cpf: string) =>
   api<{ id: string; name: string; photoUrl: string | null; enrollmentStatus: "NONE" | "ACTIVE" | "FORMER"; draftStep: DraftStep | null }>(`/students/lookup?cpf=${cpf}`);
-// Rascunho da matrícula no servidor (RN-MAT-24).
-export const getDraft = (studentId: string) => api<EnrollmentDraft>(`/students/${studentId}/enrollment/draft`);
-export const saveDraft = (studentId: string, step: DraftStep, data: Partial<SavedDraft>) =>
-  api<EnrollmentDraft>(`/students/${studentId}/enrollment/draft`, { method: "PUT", body: { step, data } });
-export const discardDraft = (studentId: string) => api<void>(`/students/${studentId}/enrollment/draft`, { method: "DELETE" });
-export const createStudent = (body: StudentInput) => api<StudentDetail>("/students", { method: "POST", body });
+export const guardianLookupPath = (cpf: string) => `/guardians/lookup?cpf=${cpf}`;
+export type { GuardianFound };
+// Rascunho da matrícula no servidor, pelo CPF (RN-MAT-24).
+export const getDraft = (cpf: string) => api<EnrollmentDraft>(`/enrollment-drafts?cpf=${cpf}`);
+export const saveDraft = (cpf: string, step: DraftStep, data: Partial<SavedDraft>) => api<EnrollmentDraft>("/enrollment-drafts", { method: "PUT", body: { cpf, step, data } });
+export const discardDraft = (cpf: string) => api<void>(`/enrollment-drafts?cpf=${cpf}`, { method: "DELETE" });

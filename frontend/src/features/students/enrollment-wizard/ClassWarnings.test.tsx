@@ -12,7 +12,7 @@ const range = { id: "r1", name: "Juvenil", minAge: 13, maxAge: 17 };
 const view = () =>
   render(
     <ThemeProvider>
-      <ClassWarnings studentId="s1" classId="c1" className="Judô Juvenil" />
+      <ClassWarnings studentId="s1" classId="c1" />
     </ThemeProvider>,
   );
 
@@ -23,6 +23,11 @@ describe("avisos da turma (RF-MAT-02, #68)", () => {
     expect(await screen.findByText("Com esta matrícula, a turma fica com 3 de 2.")).toBeInTheDocument();
     expect(screen.queryByText(/fora da faixa etária/)).toBeNull();
     expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("aluno que ainda não existe: a lotação é a da própria turma escolhida", () => {
+    render(<ClassWarnings classId="c1" klass={{ id: "c1", name: "Judô", activeStudents: 2, capacity: 2 }} />);
+    expect(screen.getByText("Com esta matrícula, a turma fica com 3 de 2.")).toBeInTheDocument();
   });
 
   it("CA8: o simulado devolve o formato do contrato", async () => {

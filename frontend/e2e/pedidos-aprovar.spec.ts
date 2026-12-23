@@ -133,7 +133,7 @@ test.describe("aprovar pedido sem sair da tela a 360 px", () => {
       await approve(page, "Nova Modalidade");
       const wizard = page.getByRole("dialog", { name: "Nova Matrícula" });
       await expect(wizard.getByText(/Etapa 2 de 4/)).toBeVisible();
-      await expect(wizard.getByLabel("Unidade")).toHaveValue(CENTRO);
+      await expect(wizard.getByLabel("Unidade")).toHaveCount(0); // RF-MAT-01: com uma unidade só o campo não aparece
       await expect(wizard.getByLabel("Modalidade", { exact: true })).toHaveValue(NOVA);
       await expect(wizard.getByRole("button", { name: "Voltar" }).filter({ hasText: "Voltar" })).toBeDisabled(); // a seta da janela também se chama Voltar
       expect(await noOverflow(page)).toBe(true);

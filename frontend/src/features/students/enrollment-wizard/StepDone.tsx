@@ -7,8 +7,7 @@ import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
 import { formatDate } from "@/lib/format";
-import type { StudentDetail } from "../types";
-import type { EnrollmentCharge, EnrollmentConcluded } from "./types";
+import type { EnrollmentCharge, EnrollmentConcluded, PersonInfo } from "./types";
 
 // Etapa 5 (RF-MAT-01, RN-MAT-06, RN-MAT-08, D9): aluno Ativo, convite e dois caminhos de pagamento da primeira cobrança em aberto.
 export function StepDone({
@@ -20,7 +19,7 @@ export function StepDone({
   onRecord,
 }: {
   name: string;
-  detail?: StudentDetail;
+  detail?: PersonInfo;
   result: EnrollmentConcluded;
   payNow: boolean;
   onBack: () => void;
@@ -90,15 +89,17 @@ export function StepDone({
           <p className="text-sm text-muted-foreground">
             {result.charges.length === 0 ? t(`${k}noCharges`) : t(`${k}portalText`, { value: formatMoney(open.reduce((s, c) => s + c.amountCents, 0)) })}
           </p>
-          <Button type="button" variant="secondary" className="min-h-11" onClick={onBack}>
-            {t(`${k}back`)}
-          </Button>
         </section>
       </div>
-      <Button type="button" variant="ghost" className="self-end" onClick={onRecord}>
-        <ArrowRight aria-hidden="true" />
-        {t(`${k}record`, { name })}
-      </Button>
+      <div className="flex w-full flex-wrap justify-end gap-2">
+        <Button type="button" variant="secondary" className="min-h-11" onClick={onBack}>
+          {t(`${k}back`)}
+        </Button>
+        <Button type="button" className="min-h-11" onClick={onRecord}>
+          <ArrowRight aria-hidden="true" />
+          {t(`${k}record`)}
+        </Button>
+      </div>
       {paying && (
         <RegisterPaymentDialog
           chargeId={paying.id}

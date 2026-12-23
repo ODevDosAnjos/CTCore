@@ -83,7 +83,7 @@ public class StudentRegistration {
         return v;
     }
 
-    private Clean clean(AccountPrincipal who, Input in) {
+    Clean clean(AccountPrincipal who, Input in) {
         if (in == null) throw new ApiValidationException("name", "obrigatório");
         if (in.registeredUnitId() == null) throw new ApiValidationException("registeredUnitId", "obrigatório");
         Clean c = personal(in, transactions.execute(() -> students.unitZone(who.organizationId(), in.registeredUnitId())));
