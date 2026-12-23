@@ -4834,6 +4834,7 @@
       "diffFor": "Diferença: {{diff}}",
       "discount": "desconto de {{amount}}",
       "actionsFor": "Ações de {{student}}",
+      "searchStudent": "Buscar aluno",
       "reasons": {
         "FULL_BENEFIT": "Benefício Integral",
         "END_REQUESTED": "Encerramento Solicitado",

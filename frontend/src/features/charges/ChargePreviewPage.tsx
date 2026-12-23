@@ -182,6 +182,7 @@ function Content() {
       cacheKey="upcoming-charges"
       header={() => <PageHeader title={t("charges.preview.title")} />}
       search={view !== "days"}
+      searchPlaceholder={t("charges.preview.searchStudent")}
       filterKeys={["dia", "lista"]}
       summary={summary}
       keepSummary

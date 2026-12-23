@@ -19,7 +19,7 @@ async function login(page: Page) {
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 }
 
-// Com "todas as unidades" na barra, Recebimentos e Prévia pedem a unidade na própria tela.
+// Com "todas as unidades" na barra, Recebimentos pede a unidade na própria tela.
 async function pickUnit(page: Page) {
   const unit = page.getByRole("main").getByRole("combobox", { name: "Unidade" });
   if (await unit.isVisible()) await unit.selectOption({ label: "Unidade Centro" });
@@ -95,24 +95,28 @@ test("Recebimentos: período no endereço e período fora do limite é recusado"
   await expect(page.getByRole("alert").filter({ hasText: "Escolha um período entre" })).toContainText("até 366 dias");
 });
 
-// RF-COB-03 (issue 652, CA13): "Ver Alunos" mostra os valores em reais numa coluna à direita.
-test("Prévia da geração: Ver alunos com os valores em reais", async ({ page }) => {
+// RF-COB-03 (issue 915): no menu; o endereço antigo leva ao novo; a linha do dia lista os alunos, com os valores à direita, e o nome abre a ficha.
+test("Próximas mensalidades: menu, endereço antigo, linha do dia até a ficha", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await enroll(page);
   await open(page, "/cobrancas/previa");
-  await pickUnit(page);
-  const view = page.getByRole("button", { name: /^Ver alunos do dia/i }).first();
-  await view.click();
-  const lines = page.locator(`#${await view.getAttribute("aria-controls")}`);
-  await expect(lines.getByRole("columnheader", { name: "Valor" })).toBeVisible();
-  const amount = lines.getByRole("row").nth(1).getByRole("cell").nth(3);
+  await expect(page).toHaveURL(/\/cobrancas\/proximas-mensalidades$/);
+  await expect(page.getByRole("heading", { name: "Próximas Mensalidades", level: 1 })).toBeVisible();
+  const menu = page.getByRole("navigation", { name: "Menu Principal" });
+  await expect(menu.getByRole("link", { name: "Próximas Mensalidades" })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("row").nth(1).getByRole("cell").nth(1).click();
+  await expect(page).toHaveURL(/\?dia=\d+$/);
+  const amount = page.getByRole("row").nth(1).getByRole("cell").filter({ hasText: /^R\$/ }).last();
   await expect(amount).toHaveText(/^R\$\s[\d.]+,\d{2}$/);
   await expect(amount).toHaveCSS("text-align", "right");
+  await page.getByRole("row").nth(1).getByRole("link").click();
+  await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+$/);
+  await expect(menu).toBeVisible();
 });
 
 // RNF-56 (issue 652, CA14): as telas mexidas abrem dentro da moldura e não rolam para o lado a 360 px.
-test("Cobranças, Atrasos, Recebimentos, Prévia e painel dentro da moldura, sem rolagem lateral e sem violação no axe a 360 px", async ({ page }) => {
+test("Cobranças, Atrasos, Recebimentos, Próximas mensalidades e painel dentro da moldura, sem rolagem lateral e sem violação no axe a 360 px", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await login(page);
   const charge = await enroll(page);
@@ -120,7 +124,7 @@ test("Cobranças, Atrasos, Recebimentos, Prévia e painel dentro da moldura, sem
     ["/cobrancas", "Cobranças"],
     ["/cobrancas/atrasados", "Atrasos"],
     ["/cobrancas/recebimentos", "Recebimentos"],
-    ["/cobrancas/previa", "Prévia da Geração"],
+    ["/cobrancas/proximas-mensalidades", "Próximas Mensalidades"],
   ]) {
     await open(page, path);
     await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();

@@ -4,7 +4,7 @@
 // seExistir: o botão só aparece em parte das larguras (ex.: "Filtros" abaixo de 640 px)
 // escolher: [rótulo exato do select, trecho do texto da opção] (select não aceita `fill`); papel "radio" marca o seletor segmentado (#469)
 // responder (issue 100): troca a resposta de uma rota do MSW no meio dos passos (ex.: o cartão recusado, depois do Pix do Financeiro do canvas)
-export type Passo = { preencher: [string, string] } | { escolher: [string, string] } | { responder: { method: "post"; path: string; status: number; body: object } } | { clicar: string, seExistir?: boolean, papel?: "tab" | "radio" | "checkbox" | "switch" | "menuitem" };
+export type Passo = { preencher: [string, string] } | { escolher: [string, string] } | { responder: { method: "post"; path: string; status: number; body: object } } | { clicar: string, seExistir?: boolean, papel?: "tab" | "radio" | "checkbox" | "switch" | "menuitem" | "link" };
 export type Caso = {
   nome: string;
   rota: string;
@@ -190,8 +190,9 @@ export const casos: Caso[] = [
   { nome: "cobrancas-conferencia", rota: "/cobrancas/conferencia", perfil: ana },
   { nome: "cobrancas-conferencia-janela", rota: "/cobrancas/conferencia", perfil: ana, passos: [{ clicar: "Conferir comprovante de Lucas" }] },
   { nome: "cobrancas-recebimentos", rota: "/cobrancas/recebimentos", perfil: admin },
-  { nome: "cobrancas-previa", rota: "/cobrancas/previa", perfil: admin },
-  { nome: "cobrancas-previa-alunos", rota: "/cobrancas/previa", perfil: admin, passos: [{ clicar: "Ver alunos" }] }, // issue 652: "Ver alunos" em colunas, com os valores alinhados
+  { nome: "cobrancas-previa", rota: "/cobrancas/proximas-mensalidades", perfil: admin },
+  { nome: "cobrancas-previa-alunos", rota: "/cobrancas/proximas-mensalidades", perfil: admin, passos: [{ clicar: "Dia ", papel: "link" }], aguardar: 'button[aria-label*="Dia 10"]' }, // issue 915: os alunos do dia, com os valores alinhados
+  { nome: "cobrancas-previa-nao-cobrados", rota: "/cobrancas/proximas-mensalidades?lista=nao-cobrados", perfil: admin }, // issue 915: quem não vai ser cobrado, com o motivo
   { nome: "pedidos", rota: "/operacao/pedidos", perfil: ana },
   { nome: "pedido-recusar", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }] }, // #471: primeira linha (troca de turma)
   // #661: Aprovar abre o fluxo já preenchido numa janela sobre a lista (turma, plano e o assistente da nova modalidade).

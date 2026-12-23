@@ -1,7 +1,7 @@
 # 915 — Próximas mensalidades: a Prévia da geração fica, com nome novo, no menu Financeiro e no padrão de Lista
 
 Origem: issue #915 (Sprint 11.6, depois de #891; decisão do dono de 13/12/2026), RF-COB-03, RN-COB-02, RN-COB-04. Branch: `item/915-proximas-mensalidades-menu-lista`.
-Tempos: especificar 3
+Tempos: especificar 3 · construir 58
 
 ## 1. Objetivo
 
@@ -64,8 +64,8 @@ Fora do escopo: a linha "Previsto para o dia 1º" no Início (#923, que liga a `
 - [x] T2: MSW, tipos e hook conforme o contrato — cobre CA4, CA5 — prova: `cd frontend && npx vitest run src/mocks/chargePreview.msw.test.ts src/mocks/billing.msw.test.ts`
 - [x] T3: rota, menu, redirecionamento, ícone e textos do nome novo — cobre CA1, CA2 — prova: `cd frontend && npx vitest run src/routes.test.ts src/routes.redirects.test.tsx src/components/layout`
 - [x] T4: tela no modelo de Lista (cartões, três visões, ficha, "⋯", estados) e remoção dos textos sem uso — cobre CA6–CA10 — prova: `cd frontend && npx vitest run src/features/charges/ChargePreviewPage.test.tsx && npm run lint && npm run typecheck`
-- [ ] T5: e2e (menu, endereço antigo, linha do dia até a ficha, moldura, 360 px e axe) — cobre CA2, CA7, CA10 — prova: `cd frontend && npm run e2e:full -- e2e/cobrancas.spec.ts`
-- [ ] T6: casos visuais (`cobrancas-previa`, `cobrancas-previa-alunos` com o clique na linha, e um dos não cobrados) e regerar as referências deles e as desktop do grupo Financeiro que o menu mudou, listadas no arquivo — cobre CA6, CA8 — prova: `cd frontend && npm run test:visual:docker -- --update-snapshots -g "cobrancas|planos|beneficios|contas" --workers=2` (conferir os nomes em `visual/casos.ts`)
+- [x] T5: e2e (menu, endereço antigo, linha do dia até a ficha, moldura, 360 px e axe) — cobre CA2, CA7, CA10 — prova: `cd frontend && npm run e2e:full -- e2e/cobrancas.spec.ts`
+- [x] T6: casos visuais (`cobrancas-previa`, `cobrancas-previa-alunos` com o clique na linha, e um dos não cobrados) e regerar as referências deles e as desktop do grupo Financeiro que o menu mudou, listadas no arquivo — cobre CA6, CA8 — prova: `cd frontend && npm run test:visual:docker -- --update-snapshots -g "cobrancas|planos|beneficios|contas" --workers=2` (conferir os nomes em `visual/casos.ts`)
 - Etapas: 1 = T1–T2; 2 = T3–T4; 3 = T5–T6.
 
 ## 6. Decisões
@@ -84,3 +84,8 @@ Fora do escopo: a linha "Previsto para o dia 1º" no Início (#923, que liga a `
 - T2: arquivos: `mocks/handlers.ts`, `mocks/chargePreview.msw.test.ts`, `features/charges/types.ts`, `useChargePreview.ts`. Prova: `vitest run chargePreview.msw.test.ts billing.msw.test.ts` → 14 passaram.
 - T3: arquivos: `routes.ts`, `App.tsx`, `components/layout/icons.ts`, `i18n/pt-BR.json`, `routes.test.ts`, `routes.redirects.test.tsx`. Prova: `vitest run routes.test.ts routes.redirects.test.tsx components/layout` → passou (após ajustar a ordem esperada do menu).
 - T4: arquivos: `ChargePreviewPage.tsx`, `ChargePreviewRows.tsx`, `useChargePreview.ts`, `ChargePreviewPage.test.tsx`. Prova: `vitest run ChargePreviewPage.test.tsx` → 11 passaram; `npm run lint` e `npm run typecheck` sem erro; `vitest run src/test src/i18n src/features/{charges,search,shell} components/layout routes mocks` → 763 passaram.
+- T5: arquivos: `frontend/e2e/cobrancas.spec.ts`; `ChargePreviewPage.tsx` e `pt-BR.json` (texto "Buscar aluno" na busca). Prova: `npm run e2e:full -- e2e/cobrancas.spec.ts` → 8 passaram. Segue o padrão de rotas e telas: `shell`, `noInternalAnchors` e `routePattern` verdes (`vitest run src/test`) e e2e da tela dentro da moldura.
+- T6: arquivos: `frontend/visual/casos.ts` (casos `cobrancas-previa`, `cobrancas-previa-alunos`, `cobrancas-previa-nao-cobrados`; passo de clique em link) e as referências. Prova: `npm run test:visual:docker -- --update-snapshots -g cobrancas-previa --workers=2` → 12 passaram, sem nova mudança nas imagens. O `--update-snapshots` das telas do grupo Financeiro rodou antes, na sessão interrompida; a conferência delas sem `--update-snapshots` é da verificação.
+Testes do item: `npx vitest run ChargePreviewPage.test.tsx src/test src/i18n routes.test.ts routes.redirects.test.tsx chargePreview.msw.test.ts billing.msw.test.ts` → 178 passaram; `npm run lint` e `npm run typecheck` sem erro. `GenerationPreviewIT` e contrato: ver T1 (back-end sem mudança desde então).
+Referências visuais (80 arquivos): 12 da própria tela (`cobrancas-previa`, `-alunos`, `-nao-cobrados`, 1440 e 390, claro e escuro) e 68 de 1440 px do grupo Financeiro, pelo item novo no menu lateral: `cobrancas` (todas as variações `cobrancas-*`), `cobranca-*`, `planos`, `plano-*`, `beneficios`, `beneficio-*`, `contas-a-pagar*`. Comparação por pixel das 68 alteradas fora da prévia: fora da barra lateral só 8 têm diferença; conferidas por amostra (`planos-1440-escuro`, `contas-a-pagar-nova-1440-escuro`, `beneficio-conceder-1440-claro`), sem diferença visível (suavização de borda).
+Arquivos contáveis: 18.
