@@ -198,12 +198,12 @@ public class PortalTerms {
                         rs.getBoolean(6), rs.getBoolean(7))).list();
     }
 
-    /** RN-MAT-21: preenche com a unidade da matrícula, a da modalidade ativa mais antiga; sem modalidade ativa, a de cadastro. */
+    /** RN-MAT-21: cabeçalho e corpo do termo com a unidade da matrícula, a da modalidade ativa mais antiga; sem modalidade ativa, a de cadastro. */
     private String filled(UUID org, UUID studentId, String template) {
         UUID unit = jdbc.sql("select coalesce((select m.unit_id from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id "
                 + "and m.status = 'ACTIVE' order by m.started_at, m.created_at, m.id limit 1), s.registered_unit_id) from student s where s.organization_id = :org and s.id = :id")
                 .param("org", org).param("id", studentId).query(UUID.class).single();
-        return TermFields.fill(template, TermFields.values(jdbc, org, List.of(unit)).get(0));
+        return TermFields.compose(template, TermFields.values(jdbc, org, List.of(unit)).get(0));
     }
 
     private void insert(AccountPrincipal who, UUID studentId, String kind, String event, int version, String body, String ip, String action) {

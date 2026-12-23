@@ -11,7 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 
-/** RN-COM-04, RN-COM-12 (#83, R8, CA10): o texto inicial de cada tipo vem do servidor, o da organização ou o da plataforma. */
+/** RN-COM-04, RN-COM-12 (#83, R8, CA10): o texto inicial de cada tipo vem do servidor e é o da plataforma, igual para todas as organizações. */
 class AnnouncementTemplatesIT extends AnnouncementBase {
     @AfterEach
     void cleanTexts() {
@@ -19,7 +19,7 @@ class AnnouncementTemplatesIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA10: o tipo com texto próprio vem com ele e os demais com o da plataforma; outra organização não vê; Professor lê; Aluno 403; anônimo 401")
+    @DisplayName("CA3: mesmo com linha em text_model vem o texto da plataforma; Professor lê; Aluno 403; anônimo 401")
     void templates() throws Exception {
         Tenant t = tenant();
         Tenant other = tenant();
@@ -29,8 +29,8 @@ class AnnouncementTemplatesIT extends AnnouncementBase {
 
         JsonNode r = ok(send(HttpMethod.GET, "/announcements/templates", coordinator), 200).get("templates");
         assertThat(r).hasSize(7);
-        assertThat(r.get("GENERAL").get("title").asText()).isEqualTo("Meu aviso");
-        assertThat(r.get("GENERAL").get("body").asText()).isEqualTo("Meu texto de {unidade}");
+        assertThat(r.get("GENERAL").get("title").asText()).isEqualTo("Aviso geral");
+        assertThat(r.get("GENERAL").get("body").asText()).isEmpty();
         assertThat(r.get("CANCELED_CLASS").get("title").asText()).isEqualTo("Aula cancelada");
         assertThat(r.get("CANCELED_CLASS").get("body").asText()).contains("{turma}", "{data}", "{horario}");
         assertThat(r.get("NO_CLASS_DAY").get("body").asText()).contains("{periodo}", "{motivo}");

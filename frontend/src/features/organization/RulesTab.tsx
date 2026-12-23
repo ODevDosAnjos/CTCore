@@ -27,6 +27,7 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
   const [rules, setRules] = useState<RulesDraft>(toDraft(view.rules));
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [resets, setResets] = useState(0);
 
   const bad = invalidRules(rules);
   const blocked = bad.length > 0 || busy;
@@ -44,6 +45,7 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
   function discard() {
     setRules(toDraft(view.rules));
     setErrors({});
+    setResets((n) => n + 1);
   }
 
   // Devolve false quando outra pessoa salvou antes (409): a janela de conflito abre e a edição fica como está (RNF-15).
@@ -106,7 +108,7 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
         if (canEdit && dirty && !blocked) void submit();
       }}
     >
-      <RulesCard draft={rules} onChange={setRules} canEdit={canEdit} errors={ruleErrors} />
+      <RulesCard key={resets} savedRetention={view.rules.formerStudentRetentionMonths} draft={rules} onChange={setRules} canEdit={canEdit} errors={ruleErrors} />
       {canEdit && (
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" disabled={!dirty || busy} onClick={discard}>
@@ -128,6 +130,7 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
           if (conflict.state?.status !== "ready") return;
           setRules(toDraft(conflict.state.current.rules));
           setErrors({});
+          setResets((n) => n + 1);
           adopt(conflict.state.current);
           conflict.close();
         }}

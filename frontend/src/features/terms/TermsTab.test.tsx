@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
+import { queryClient } from "@/lib/queryClient";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
@@ -28,7 +29,7 @@ let posts: { kind: string; body: { body: string; reaccept: boolean } }[];
 const unitPreview = (id: string, name: string, legalName: string | null) => ({
   id,
   name,
-  values: { unidade: name, razao_social: legalName ?? "não informado", cnpj: "11.222.333/0001-81", endereco: "Rua Fictícia, 1" },
+  header: `Unidade: ${name}\nRazão social: ${legalName ?? "não informado"}\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 1`,
   missing: legalName ? [] : ["razao_social"],
 });
 const UNITS = [unitPreview("u1", "Centro", "Centro Ltda"), unitPreview("u2", "Norte", null)];
@@ -41,6 +42,7 @@ const view = (role: string, kind = "ENROLLMENT"): TermsView => ({
 });
 
 function setup(role: string, over: { get?: () => Response | Promise<Response>; post?: (n: number) => Response | undefined; initial?: TermsVersion[]; at?: string } = {}) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   versions = over.initial ?? [];
   posts = [];
   server.use(
@@ -77,51 +79,54 @@ const ready = async () => {
   await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
 const editor = () => screen.findByLabelText("Texto do Termo");
-const publishButton = () => screen.getByRole("button", { name: /^Publicar versão [0-9]+$/i });
+const publishButton = () => screen.getByRole("button", { name: /^Salvar e Publicar$/i });
+const header = () => screen.getByTestId("terms-header");
 
 describe("TermsTab", () => {
-  it("CA9: sem versão publicada mostra o histórico vazio e o texto padrão no editor; publicar começa desabilitado", async () => {
+  it("920 CA8: sem publicação mostra o texto padrão no editor, sem versão, chaves nem histórico, com o aviso de sem alterações no fim", async () => {
     setup("COORDINATOR");
     await ready();
     expect(await editor()).toHaveValue(MODEL.body);
-    expect(screen.getByRole("heading", { name: /^Nenhuma versão publicada ainda$/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Só para novos alunos/i)).not.toBeChecked();
     expect(screen.getByLabelText(/Todos aceitam de novo/i)).not.toBeChecked();
     expect(publishButton()).toBeDisabled();
+    expect(screen.getByText("Ainda sem alterações")).toBeInTheDocument();
+    expect(screen.queryByText(/vers(ão|ões)|\{/i)).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Inserir o campo/ })).toBeNull();
   });
 
-  it("CA9: publica com a escolha de reaceite; a atual e o histórico se atualizam sem recarregar; o botão volta a desabilitar", async () => {
+  it("920 CA8: salvar e publicar pede mudança e a escolha de reaceite; a última alteração se atualiza e o botão volta a desabilitar", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", { initial: [v1] });
     const box = await editor();
     expect(box).toHaveValue(v1.body);
+    expect(screen.getByText(/Última alteração em .+ por Ana/)).toBeInTheDocument();
+    await user.click(screen.getByLabelText(/Todos aceitam de novo/i));
     expect(publishButton()).toBeDisabled();
     await user.clear(box);
     await user.type(box, "Segunda versão do termo, com mais texto.");
-    expect(publishButton()).toBeDisabled();
-    await user.click(screen.getByLabelText(/Todos aceitam de novo/i));
     expect(publishButton()).toBeEnabled();
     await user.click(publishButton());
-    expect(await screen.findByText("Nova versão publicada.")).toBeInTheDocument();
+    expect(await screen.findByText("Termo publicado.")).toBeInTheDocument();
     expect(posts).toEqual([{ kind: "ENROLLMENT", body: { body: "Segunda versão do termo, com mais texto.", reaccept: true } }]);
-    expect(screen.getByText(/Versão 2 publicada em/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Publicar Versão 3$/i })).toBeDisabled();
-    expect(screen.getByRole("cell", { name: /^2$/i })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: /^96$/i })).toBeInTheDocument();
+    expect(screen.getByText(/Última alteração em .+ por X/)).toBeInTheDocument();
     expect(publishButton()).toBeDisabled();
   });
 
-  it("CA9: a aba do termo de uso de imagem lê e publica o outro tipo", async () => {
+  it("CA9: a aba do termo de uso de imagem lê e publica o outro tipo, sem cabeçalho", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
     await user.click(screen.getByRole("tab", { name: /^Uso de Imagem$/i }));
+    await screen.findByRole("tab", { name: /^Uso de Imagem$/i, selected: true });
     const box = await editor();
+    expect(screen.queryByTestId("terms-header")).toBeNull();
     await user.clear(box);
     await user.type(box, "Texto novo do termo de imagem.");
     await user.click(screen.getByLabelText(/Só para novos alunos/i));
-    await user.click(screen.getByRole("button", { name: /^Publicar Versão 1$/i }));
-    await screen.findByText("Nova versão publicada.");
+    await user.click(publishButton());
+    await screen.findByText("Termo publicado.");
     expect(posts[0].kind).toBe("IMAGE_USE");
   });
 
@@ -141,93 +146,43 @@ describe("TermsTab", () => {
     expect(versions).toEqual([]);
   });
 
-  it("769 CA6: o campo entra no cursor ou no lugar da seleção, e a prévia segue o texto em edição e a unidade escolhida", async () => {
+  it("920 CA7: o cabeçalho da unidade vem acima do editor, com seletor quando há mais de uma e o aviso dos dados em branco", async () => {
     const user = userEvent.setup();
-    setup("COORDINATOR", { initial: [{ ...v1, body: "Contratante: XXX. Fim do termo." }] });
-    const box = (await editor()) as HTMLTextAreaElement;
-    box.setSelectionRange(13, 16);
-    await user.click(screen.getByRole("button", { name: /^Inserir o campo Razão social$/i }));
-    expect(box).toHaveValue("Contratante: {razao_social}. Fim do termo.");
-    await waitFor(() => expect(box.selectionStart).toBe(27));
-    box.setSelectionRange(0, 0);
-    await user.click(screen.getByRole("button", { name: /^Inserir o campo Nome da unidade$/i }));
-    expect(box).toHaveValue("{unidade}Contratante: {razao_social}. Fim do termo.");
-    expect(screen.getByTestId("terms-preview")).toHaveTextContent("CentroContratante: Centro Ltda. Fim do termo.");
+    setup("COORDINATOR", { initial: [v1] });
+    const box = await editor();
+    expect(header()).toHaveTextContent("Razão social: Centro Ltda");
+    expect(header().compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText(/sai como “não informado”/)).toBeNull();
-    await user.selectOptions(screen.getByLabelText("Unidade da Prévia"), "Norte");
-    expect(screen.getByTestId("terms-preview")).toHaveTextContent("NorteContratante: não informado. Fim do termo.");
+    await user.selectOptions(screen.getByLabelText("Unidade"), "Norte");
+    expect(header()).toHaveTextContent("Razão social: não informado");
     expect(screen.getByText("Nesta unidade sai como “não informado”: Razão Social.")).toBeInTheDocument();
   });
 
-  it("769 CA4: campo recusado pelo servidor avisa sobre o campo; uso de imagem não tem campos nem prévia", async () => {
+  it("920 CA8: chaves recusadas pelo servidor aparecem como aviso", async () => {
     const user = userEvent.setup();
-    setup("COORDINATOR", { post: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "body", message: "campo automático desconhecido: {telefone}" }] }, { status: 400 }) });
+    setup("COORDINATOR", { post: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "body", message: "não use chaves { }" }] }, { status: 400 }) });
     const box = await editor();
     await user.clear(box);
-    await user.type(box, "Texto com campo que o servidor recusa.");
+    await user.type(box, "Texto com chaves que o servidor recusa.");
     await user.click(screen.getByLabelText(/Só para novos alunos/i));
     await user.click(publishButton());
-    expect(await screen.findByRole("alert")).toHaveTextContent("campo automático que não existe");
-    await user.click(screen.getByRole("tab", { name: /^Uso de Imagem$/i }));
-    await screen.findByRole("tab", { name: /^Uso de Imagem$/i, selected: true });
-    await editor();
-    expect(screen.queryByRole("heading", { name: /^Prévia por Unidade$/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Inserir o campo/ })).toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não use chaves");
   });
 
-  it("769 CA6: o Administrador tem a prévia da versão atual, sem botões de campo; sem unidade ao alcance, o cartão diz", async () => {
-    const first = setup("ADMINISTRATOR", { initial: [{ ...v1, body: "Unidade contratante: {unidade}." }] });
-    expect(await screen.findByTestId("terms-preview")).toHaveTextContent("Unidade contratante: Centro.");
-    expect(screen.queryByRole("button", { name: /^Inserir o campo/ })).toBeNull();
-    first.unmount();
-    setup("ADMINISTRATOR", { get: () => HttpResponse.json({ ...view("ADMINISTRATOR"), units: [] }) });
-    expect(await screen.findByText("Nenhuma unidade ativa ao seu alcance para a prévia.")).toBeInTheDocument();
-  });
-
-  it("CA9: o Administrador vê o texto e o histórico, sem editor, rascunho, botão nem escolha", async () => {
-    setup("ADMINISTRATOR", { initial: [v1] });
-    await ready();
-    expect(await screen.findByRole("cell", { name: /^96$/i })).toBeInTheDocument();
+  it("920 CA10: o Administrador vê cabeçalho e texto em leitura, sem editor, botão nem escolha; uma unidade não tem seletor", async () => {
+    const first = setup("ADMINISTRATOR", { initial: [v1] });
+    expect(await screen.findByText(v1.body)).toBeInTheDocument();
+    expect(header()).toHaveTextContent("Unidade: Centro");
     expect(screen.queryByLabelText("Texto do Termo")).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Publicar versão/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Salvar rascunho/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Publicar/ })).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
-    expect(screen.getAllByText(v1.body)).toHaveLength(2); // texto atual e prévia
-    expect(screen.queryByText(/O uso de imagem é uma caixa separada/)).not.toBeInTheDocument();
-  });
-
-  it("CA1, CA2, CA3, CA6: sem subtítulo, abas com sublinhado, sem barra de formatação nem rascunho (RNF-57), linha da versão e rodapé lado a lado; sem nota nas duas abas", async () => {
-    const user = userEvent.setup();
-    setup("COORDINATOR", { initial: [v1] });
-    await ready();
-    expect(screen.queryByText(/cada alteração vira uma nova versão/)).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /^Termo de Matrícula$/i })).toHaveAttribute("aria-selected", "true");
-    expect(screen.queryByRole("toolbar", { name: /^Formatação do Texto$/i })).toBeNull();
-    expect(screen.getByText(/Versão 1 publicada em .+ por Ana/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Salvar rascunho$/i })).toBeNull();
-    expect(screen.getByRole("button", { name: /^Publicar Versão 2$/i })).toBeInTheDocument();
-    expect(screen.queryByText(/O uso de imagem é uma caixa separada/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /^Uso de Imagem$/i }));
-    expect(await screen.findByRole("tab", { name: /^Uso de Imagem$/i, selected: true })).toBeInTheDocument();
-    expect(screen.queryByText(/O uso de imagem é uma caixa separada/)).not.toBeInTheDocument();
-  });
-
-  it("CA3: sem versão publicada, a linha traz a mensagem do texto padrão e o botão é Publicar versão 1", async () => {
-    setup("COORDINATOR");
-    await ready();
-    expect(await screen.findByText(/Ainda não há versão publicada/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Publicar Versão 1$/i })).toBeDisabled();
-    expect(screen.getByText("Ao Publicar a Versão 1")).toBeInTheDocument();
-  });
-
-  it("CA5, CA13: a tabela mostra versão, data e aceites; as opções são botões de opção do componente base", async () => {
-    const mk = (version: number, acceptances: number): TermsVersion => ({ ...v1, version, acceptances });
-    setup("COORDINATOR", { initial: [mk(3, 187), mk(2, 142), mk(1, 96)] });
-    await editor();
-    const rows = screen.getAllByRole("row").slice(1).map((r) => r.textContent);
-    expect(rows).toEqual(["301/03/2026187", "201/03/2026142", "101/03/202696"]);
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
-    expect(screen.getByText("Quem já aceitou continua na versão 3")).toBeInTheDocument();
+    first.unmount();
+    const one = setup("ADMINISTRATOR", { get: () => HttpResponse.json({ ...view("ADMINISTRATOR"), units: [UNITS[0]] }) });
+    expect(await screen.findByTestId("terms-header")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Unidade")).toBeNull();
+    one.unmount();
+    setup("ADMINISTRATOR", { get: () => HttpResponse.json({ ...view("ADMINISTRATOR"), units: [] }) });
+    expect(await screen.findByText("Nenhuma unidade ativa ao seu alcance para o cabeçalho.")).toBeInTheDocument();
   });
 
   it("CA9: carregando, erro com nova tentativa e sem permissão", async () => {
@@ -297,7 +252,7 @@ describe("TermsTab", () => {
     expect(await axeViolations(first.container)).toEqual([]);
     first.unmount();
     const second = setup("ADMINISTRATOR", { initial: [v1] });
-    await screen.findByRole("cell", { name: /^96$/i });
+    await screen.findByText(v1.body);
     expect(await axeViolations(second.container)).toEqual([]);
   });
 });
