@@ -45,21 +45,23 @@ public class PayableWrite {
     private final Payables payables;
     private final FileStorage storage;
     private final AuditService audit;
+    private final TeacherPay teacherPay;
 
-    public PayableWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Payables payables, FileStorage storage, AuditService audit) {
+    public PayableWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Payables payables, FileStorage storage, AuditService audit, TeacherPay teacherPay) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
         this.payables = payables;
         this.storage = storage;
         this.audit = audit;
+        this.teacherPay = teacherPay;
     }
 
     private static AuditActor actor(AccountPrincipal who) {
         return new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name());
     }
 
-    private Map<String, Object> snapshot(UUID id) {
+    static Map<String, Object> snapshot(JdbcClient jdbc, UUID id) {
         Map<String, Object> out = new LinkedHashMap<>();
         jdbc.sql(SNAPSHOT).param("id", id).query().singleRow().forEach((k, v) -> out.put(k, v == null || v instanceof Number || v instanceof Boolean ? v : v.toString()));
         return out;
@@ -110,7 +112,7 @@ public class PayableWrite {
                     .param("categoryText", in.categoryText()).param("teacher", in.teacherId()).param("amount", in.amountCents()).param("due", in.dueOn())
                     .param("day", in.dueOn().getDayOfMonth()).param("kind", in.kind()).param("observation", in.observation())
                     .param("recurrence", recurring ? UUID.randomUUID() : null).param("active", recurring).param("by", who.accountId()).update();
-            audit.record(new AuditEntry(actor(who), "payable.created", "payable", id.toString(), in.unitId(), null, snapshot(id), null, ip));
+            audit.record(new AuditEntry(actor(who), "payable.created", "payable", id.toString(), in.unitId(), null, snapshot(jdbc, id), null, ip));
             return payables.one(who, id);
         });
     }
@@ -124,12 +126,12 @@ public class PayableWrite {
             // A variável ainda sem valor só ganha valor pela rota de confirmar; com valor, não volta a ficar sem.
             if ((row.amountCents() == null) != (in.amountCents() == null)) throw PayableRules.rule("amountCents", "use a confirmação do valor");
             requireTeacher(who, row.unitId(), in.teacherId());
-            Map<String, Object> before = snapshot(id);
+            Map<String, Object> before = snapshot(jdbc, id);
             jdbc.sql("update payable set description = :description, category = :category, category_text = :categoryText, teacher_id = :teacher, amount_cents = :amount, "
                     + "due_on = :due, due_day = :day, observation = :observation, updated_at = now() where id = :id")
                     .param("description", in.description()).param("category", in.category()).param("categoryText", in.categoryText()).param("teacher", in.teacherId())
                     .param("amount", in.amountCents()).param("due", in.dueOn()).param("day", in.dueOn().getDayOfMonth()).param("observation", in.observation()).param("id", id).update();
-            audit.record(new AuditEntry(actor(who), "payable.updated", "payable", id.toString(), row.unitId(), before, snapshot(id), null, ip));
+            audit.record(new AuditEntry(actor(who), "payable.updated", "payable", id.toString(), row.unitId(), before, snapshot(jdbc, id), null, ip));
             return payables.one(who, id);
         });
     }
@@ -141,9 +143,9 @@ public class PayableWrite {
         return transactions.execute(() -> {
             Row row = open(who, id);
             if (!"VARIABLE".equals(row.kind()) || row.amountCents() != null) throw new ApiStatusException(ErrorCode.CONFLICT);
-            Map<String, Object> before = snapshot(id);
+            Map<String, Object> before = snapshot(jdbc, id);
             jdbc.sql("update payable set amount_cents = :amount, updated_at = now() where id = :id").param("amount", amount).param("id", id).update();
-            audit.record(new AuditEntry(actor(who), "payable.amount_confirmed", "payable", id.toString(), row.unitId(), before, snapshot(id), null, ip));
+            audit.record(new AuditEntry(actor(who), "payable.amount_confirmed", "payable", id.toString(), row.unitId(), before, snapshot(jdbc, id), null, ip));
             return payables.one(who, id);
         });
     }
@@ -158,13 +160,13 @@ public class PayableWrite {
             Row row = open(who, id);
             if (row.amountCents() == null) throw new ApiStatusException(ErrorCode.PAYABLE_AMOUNT_NOT_CONFIRMED);
             if (paidOn.isAfter(payables.today(who.organizationId(), row.unitId()))) throw PayableRules.rule("paidOn", "não pode ser no futuro");
-            Map<String, Object> before = snapshot(id);
+            Map<String, Object> before = snapshot(jdbc, id);
             String key = kind == null ? null : PREFIX + id + "-" + UUID.randomUUID() + "." + kind.extension();
             if (key != null) storage.put(key, receipt, kind.contentType());
             jdbc.sql("update payable set status = 'PAID', paid_on = :paidOn, payment_method = :method, receipt_file_key = :key, paid_by_account_id = :by, paid_at = :at, "
                     + "updated_at = now() where id = :id")
                     .param("paidOn", paidOn).param("method", how).param("key", key).param("by", who.accountId()).param("at", payables.now()).param("id", id).update();
-            audit.record(new AuditEntry(actor(who), "payable.paid", "payable", id.toString(), row.unitId(), before, snapshot(id), null, ip));
+            audit.record(new AuditEntry(actor(who), "payable.paid", "payable", id.toString(), row.unitId(), before, snapshot(jdbc, id), null, ip));
             return payables.one(who, id);
         });
     }
@@ -180,10 +182,10 @@ public class PayableWrite {
         }
         return transactions.execute(() -> {
             Row row = open(who, id);
-            Map<String, Object> before = snapshot(id);
+            Map<String, Object> before = snapshot(jdbc, id);
             jdbc.sql("update payable set status = 'CANCELED', cancel_reason = :code, cancel_reason_text = :text, canceled_by_account_id = :by, canceled_at = :at, updated_at = now() "
                     + "where id = :id").param("code", why.code()).param("text", why.text()).param("by", who.accountId()).param("at", payables.now()).param("id", id).update();
-            audit.record(AuditEntry.coded(actor(who), "payable.canceled", "payable", id.toString(), row.unitId(), before, snapshot(id), why, ip));
+            audit.record(AuditEntry.coded(actor(who), "payable.canceled", "payable", id.toString(), row.unitId(), before, snapshot(jdbc, id), why, ip));
             return payables.one(who, id);
         });
     }
@@ -194,10 +196,13 @@ public class PayableWrite {
         return transactions.execute(() -> {
             Row row = lock(who, id);
             if (!row.recurrenceActive()) throw new ApiStatusException(ErrorCode.RECURRENCE_NOT_ACTIVE);
-            Map<String, Object> before = snapshot(id);
+            Map<String, Object> before = snapshot(jdbc, id);
             jdbc.sql("update payable set recurrence_active = false, updated_at = now() where organization_id = :org and recurrence_id = (select recurrence_id from payable where id = :id)")
                     .param("org", who.organizationId()).param("id", id).update();
-            audit.record(new AuditEntry(actor(who), "payable.recurrence_stopped", "payable", id.toString(), row.unitId(), before, snapshot(id), null, ip));
+            audit.record(new AuditEntry(actor(who), "payable.recurrence_stopped", "payable", id.toString(), row.unitId(), before, snapshot(jdbc, id), null, ip));
+            // RN-PRO-10: parar a cadeia da remuneração deixa o professor em "Não recebe".
+            jdbc.sql("select t.id from teacher t join payable p on p.organization_id = t.organization_id and p.recurrence_id = t.pay_recurrence_id where t.organization_id = :org and p.id = :id")
+                    .param("org", who.organizationId()).param("id", id).query(UUID.class).optional().ifPresent(teacher -> teacherPay.stop(who, teacher, ip));
             return payables.one(who, id);
         });
     }

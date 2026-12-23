@@ -232,7 +232,7 @@ describe("lista de alunos com matrícula x OpenAPI (RF-ALU-01, RF-ALU-02, R18 a 
     expect((await enrollAdult()).status).toBe(201);
     const list = await (await send("GET", "/students")).json();
     const adult = list.items.find((i: { id: string }) => i.id === ADULT);
-    expect(adult).toMatchObject({ status: "ACTIVE", seals: expect.arrayContaining(["NEW"]), modalities: [{ unit: { id: CENTRO }, modality: { id: BJJ }, primaryClass: { id: BJJ_CLASS }, level: null }] });
+    expect(adult).toMatchObject({ status: "ACTIVE", seals: expect.arrayContaining(["NEW"]), modalities: [{ unit: { id: CENTRO }, modality: { id: BJJ }, primaryClass: { id: BJJ_CLASS }, level: { name: "Azul", degree: 2 } }] });
     expect(Object.keys(adult.modalities[0]).sort()).toEqual([...openapi.components.schemas.StudentRowModality.required].sort());
     expect(list.counts).toEqual({ active: 1, former: 0, overdue: 0 });
     const ids = async (qs: string) => ((await (await send("GET", `/students?${qs}`)).json()).items as { id: string }[]).map((i) => i.id);

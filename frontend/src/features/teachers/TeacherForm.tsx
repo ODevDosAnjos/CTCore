@@ -1,19 +1,22 @@
 import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { CpfField, PhoneField } from "@/components/fields/fields";
+import { CpfField, MoneyField, PhoneField } from "@/components/fields/fields";
 import { formatCep, isValidCpf, onlyDigits } from "@/components/fields/masks";
 import { STATES } from "@/components/fields/states";
 import { AddressFields, type AddressValue } from "@/components/forms/AddressFields";
 import { FormBlock, FormCard, OptionalBlock } from "@/components/forms/FormPage";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { RadioCard } from "@/components/ui/radio-card";
+import { useSession } from "@/features/auth/SessionProvider";
 import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/features/units/Text";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
+import { MAX_PAYABLE_CENTS } from "@/features/payables/types";
 import {
   createTeacher,
   grantAccess,
@@ -23,8 +26,9 @@ import {
   type TeacherDetail,
   type TeacherInput,
   type TeacherOptions,
+  type TeacherRemuneration,
 } from "./useTeachers";
-import { Select, Input, Textarea } from "@/components/ui/field";
+import { Field, Select, Input, Textarea } from "@/components/ui/field";
 import { Banner } from "@/components/ui/banner";
 import { DegreeCounter } from "@/components/ui/degree-counter";
 
@@ -38,7 +42,9 @@ const list = (items: string[]) => new Intl.ListFormat("pt-BR", { style: "long", 
 const FIELD: Record<string, string> = {
   name: "name", email: "email", phone: "phone", bio: "bio", unitIds: "units", modalities: "modalities", consentDeclaredByManagement: "declared",
   cpf: "cpf", postalCode: "postalCode", street: "street", number: "number", complement: "complement", district: "district", city: "city", state: "state",
+  "remuneration.kind": "payKind", "remuneration.amountCents": "payAmount", "remuneration.dueDay": "payDay", "remuneration.unitId": "payUnit",
 };
+const PAY_KINDS = ["NONE", "FIXED", "VARIABLE"] as const;
 
 export const TEACHER_FORM_ID = "teacher-form";
 
@@ -60,6 +66,15 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   const { postalCode, street, number, complement, district, city, state } = address;
   const hasAddress = [teacher?.postalCode, teacher?.street, teacher?.number, teacher?.complement, teacher?.district, teacher?.city, teacher?.state].some(Boolean);
   const [unitIds, setUnitIds] = useState(() => (teacher?.units ?? []).map((u) => u.id).filter((id) => units.some((r) => r.id === id)));
+  // RN-PRO-10: a remuneração é só do Coordenador, e professor inativo não recebe.
+  const { state: auth } = useSession();
+  const showsPay = auth.status === "ready" && auth.session.links.find((l) => l.id === auth.session.activeLinkId)?.role === "COORDINATOR" && teacher?.status !== "INACTIVE";
+  const [payKind, setPayKind] = useState<TeacherRemuneration["kind"]>(teacher?.remuneration?.kind ?? "NONE");
+  const [payAmount, setPayAmount] = useState(teacher?.remuneration?.amountCents ?? null);
+  const [payDay, setPayDay] = useState(String(teacher?.remuneration?.dueDay ?? ""));
+  const [payUnit, setPayUnit] = useState(teacher?.remuneration?.unitId ?? "");
+  // A unidade que paga é uma das marcadas; com uma só, já vem preenchida.
+  const paying = unitIds.includes(payUnit) ? payUnit : unitIds.length === 1 ? unitIds[0] : "";
   const [picked, setPicked] = useState<Picked>(() => gravadas(teacher, options));
   // RN-PRO-03: desmarcar e marcar de novo antes de salvar devolve o nível e o grau (os da última escolha ou, na edição, os gravados).
   const remembered = useRef<Picked>(gravadas(teacher, options));
@@ -132,6 +147,11 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
       if (!city.trim()) found.city = required;
       if (!STATES.includes(state)) found.state = required;
     }
+    if (showsPay && payKind !== "NONE") {
+      if (payKind === "FIXED" && !payAmount) found.payAmount = t("teachers.form.payAmountRequired");
+      if (!(Number(payDay) >= 1 && Number(payDay) <= 31)) found.payDay = t("teachers.form.payDayInvalid");
+      if (!paying) found.payUnit = t("teachers.form.payUnitRequired");
+    }
     return found;
   }
 
@@ -156,6 +176,12 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
       directoryConsent: consent,
       consentDeclaredByManagement: declared,
       unitIds,
+      ...(showsPay && {
+        remuneration:
+          payKind === "NONE"
+            ? { kind: payKind, amountCents: null, dueDay: null, unitId: null }
+            : { kind: payKind, amountCents: payKind === "FIXED" ? payAmount : null, dueDay: Number(payDay), unitId: paying },
+      }),
       modalities: options.modalities
         .filter((o) => picked[o.id])
         .map((o) => (o.graduationEnabled ? { modalityId: o.id, levelId: picked[o.id].levelId, degree: Number(picked[o.id].degree) } : { modalityId: o.id, levelId: null, degree: null })),
@@ -428,6 +454,50 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
             </fieldset>
           </FormCard>
           </FormBlock>
+          {showsPay && (
+            <FormBlock open={dataOpen && unitIds.length > 0}>
+              <FormCard title={t(`${k}sections.pay`)} heading={heading}>
+                <div className="flex flex-col gap-4">
+                  <fieldset aria-describedby={errors.payKind ? "teacher-pay-erro" : undefined}>
+                    <legend className="mb-1 text-sm font-medium">{t(`${k}payKind`)}</legend>
+                    <div className="grid grid-cols-1 gap-2 lg:grid-cols-3">
+                      {PAY_KINDS.map((v) => (
+                        <RadioCard key={v} name="teacher-pay" label={t(`${k}payKinds.${v}`)} checked={payKind === v} onChange={() => setPayKind(v)} />
+                      ))}
+                    </div>
+                    {errors.payKind && (
+                      <p id="teacher-pay-erro" className="text-xs text-danger-foreground">
+                        {errors.payKind}
+                      </p>
+                    )}
+                  </fieldset>
+                  {payKind !== "NONE" && (
+                    <>
+                      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                        <Field label={t(`${k}payUnit`)} required error={errors.payUnit}>
+                          {(control) => (
+                            <Select {...control} className="min-h-11" value={paying} onChange={(e) => setPayUnit(e.target.value)}>
+                              <option value="">{t(`${k}payUnitChoose`)}</option>
+                              {units
+                                .filter((u) => unitIds.includes(u.id))
+                                .map((u) => (
+                                  <option key={u.id} value={u.id}>
+                                    {u.name}
+                                  </option>
+                                ))}
+                            </Select>
+                          )}
+                        </Field>
+                        <Text label={t(`${k}payDay`)} required inputMode="numeric" value={payDay} onChange={(v) => setPayDay(v.replace(/\D/g, "").slice(0, 2))} error={errors.payDay} help={t(`${k}payDayHelp`)} onBlur={() => form.touch("payDay")} />
+                        {payKind === "FIXED" && <MoneyField label={t(`${k}payAmount`)} required max={MAX_PAYABLE_CENTS} initial={payAmount} onChange={setPayAmount} error={errors.payAmount} />}
+                      </div>
+                      <p className="text-sm text-muted-foreground">{t(`${k}payHint.${payKind}`)}</p>
+                    </>
+                  )}
+                </div>
+              </FormCard>
+            </FormBlock>
+          )}
           <FormBlock open={dataOpen && unitIds.length > 0}>
           <FormCard title={t(`${k}sections.access`)} heading={heading}>
             <div className="flex flex-col gap-3">

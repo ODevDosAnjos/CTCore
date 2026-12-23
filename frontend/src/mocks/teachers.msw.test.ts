@@ -375,3 +375,31 @@ describe("chave de gestão do professor x OpenAPI (RN-ACE-27, CA1, CA3, CA8, CA9
     expect((await put(JOAO, CENTRO, true)).status).toBe(403);
   });
 });
+
+describe("remuneração do professor no simulado (RN-PRO-10, issue 926)", () => {
+  const CENTRO = "00000000-0000-0000-0000-000000000021";
+  const ADMIN_LINK = "00000000-0000-0000-0000-000000000011";
+  const send = (method: string, path: string, remuneration?: unknown) =>
+    fetch(`/api/v1/teachers${path}`, { method, headers: json, body: JSON.stringify({ name: "Professora Fictícia", unitIds: [CENTRO], modalities: [], remuneration }) });
+  const pay = { kind: "FIXED", amountCents: 180000, dueDay: 15, unitId: CENTRO };
+
+  it("o Coordenador grava e lê; campo inválido dá 400; o contrato declara o formato", async () => {
+    await login("ana@exemplo.com");
+    const { id } = await (await send("POST", "")).json();
+    const put = (remuneration?: unknown) => send("PUT", `/${id}`, remuneration);
+    const bad = await put({ ...pay, dueDay: 32 });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).fields[0].field).toBe("remuneration.dueDay");
+    const saved = await (await put(pay)).json();
+    expect(saved.remuneration).toEqual(pay);
+    expect(Object.keys(saved.remuneration).sort()).toEqual(Object.keys(openapi.components.schemas.TeacherRemuneration.properties).sort());
+    expect((await (await put()).json()).remuneration).toEqual(pay);
+  });
+
+  it("o Administrador não lê nem envia", async () => {
+    await login("varios@exemplo.com", ADMIN_LINK);
+    const read = await (await fetch(`/api/v1/teachers/${ANA}`)).json();
+    expect(read.remuneration).toBeNull();
+    expect((await send("POST", "", pay)).status).toBe(403);
+  });
+});

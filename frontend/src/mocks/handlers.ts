@@ -164,6 +164,7 @@ const seedScenarios = () => {
   mockStudents = [...mockStudents, ...a.students];
   Object.assign(guardianCpfs, a.guardianCpfs);
   Object.assign(mockEnrollments, a.enrollments);
+  for (const [student, modality, level, degree] of a.belts) scenarioBelts.set(`${student}:${modality}`, { level, degree });
   for (const id of a.aceitos) portalAccepted.set(id, `${dayShift(-30)}T12:00:00.000Z`);
   units = [...units, a.sul];
   mockPlans = [...mockPlans, a.planSul];
@@ -283,6 +284,7 @@ export const resetMockSession = () => {
   mockEvents = [];
   mockTaughtAnyway.clear();
   teacherContacts = initialTeacherContacts();
+  teacherPays = {};
   teacherResends = 0;
   teacherRemoved = {};
   mockStudents = initialStudents();
@@ -305,6 +307,7 @@ export const resetMockSession = () => {
   activeModalities.clear();
   unitModalities.clear();
   graduations.clear();
+  scenarioBelts.clear();
   mockGraduationRecords = [];
   correctedSeeds.clear();
   modalityRequests = [];
@@ -1075,7 +1078,7 @@ const teacherDetail = (t: MockTeacher) => {
     .filter((c) => c.status === "ACTIVE" && (c.head === id || c.assistants.includes(id)))
     .map((c) => ({ id: c.id, name: c.name, role: c.head === id ? "HEAD" : "ASSISTANT", modalityId: c.modalityId, unitName: units.find((u) => u.id === c.unitId)?.name ?? "", schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })) }));
   // Último acesso fixo para quem tem conta ativa; o simulado não gera aulas, então substituições e próximas aulas vêm vazias.
-  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, management: teacherManagement(t) };
+  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" ? (teacherPays[id] ?? NO_PAY) : null };
 };
 // RN-ACE-27: o vínculo de Administrador da mesma conta é a linha de /users com o e-mail do cadastro (aberta: PENDING ou ACTIVE).
 const adminRowOf = (t: MockTeacher) => {
@@ -1519,7 +1522,27 @@ const teacherOptions = () =>
       return { id: m.id, name: m.name, graduationEnabled: g.enabled, levels: g.enabled ? g.levels.map(({ id, name, maxDegree }) => ({ id, name, maxDegree })) : [] };
     });
 type TeacherPersonal = { cpf: string | null; postalCode: string | null; street: string | null; number: string | null; complement: string | null; district: string | null; city: string | null; state: string | null };
-type TeacherInput = Partial<TeacherPersonal> & { name?: string; email?: string | null; phone?: string | null; bio?: string | null; directoryConsent?: boolean; consentDeclaredByManagement?: boolean; unitIds?: string[]; modalities?: { modalityId?: string; levelId?: string | null; degree?: number | null }[] };
+type TeacherInput = Partial<TeacherPersonal> & { name?: string; email?: string | null; phone?: string | null; bio?: string | null; directoryConsent?: boolean; consentDeclaredByManagement?: boolean; unitIds?: string[]; modalities?: { modalityId?: string; levelId?: string | null; degree?: number | null }[]; remuneration?: MockPay };
+type MockPay = { kind: string; amountCents: number | null; dueDay: number | null; unitId: string | null };
+const NO_PAY: MockPay = { kind: "NONE", amountCents: null, dueDay: null, unitId: null };
+// RN-PRO-10: remuneração por professor. A conta a pagar é lançada só pelo servidor.
+let teacherPays: Record<string, MockPay> = {};
+// Só o Coordenador envia; a unidade que paga é uma das do professor. Devolve a resposta de erro ou nada.
+const payBad = (pay: MockPay | undefined, unitIds: string[], active: boolean) => {
+  if (!pay) return;
+  if (activeRole() !== "COORDINATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+  if (pay.kind === "NONE") return;
+  if (pay.kind !== "FIXED" && pay.kind !== "VARIABLE") return teacherBad("remuneration.kind", "tipo inválido");
+  if (!active) return teacherBad("remuneration.kind", "professor inativo não recebe");
+  if (pay.kind === "FIXED" ? !(Number(pay.amountCents) >= 1 && Number(pay.amountCents) <= 100_000_000) : pay.amountCents != null) return teacherBad("remuneration.amountCents", "valor inválido");
+  if (!(Number(pay.dueDay) >= 1 && Number(pay.dueDay) <= 31)) return teacherBad("remuneration.dueDay", "de 1 a 31");
+  if (!unitIds.includes(pay.unitId ?? "")) return teacherBad("remuneration.unitId", "escolha uma unidade ativa do professor");
+};
+// Grava o que veio (ausente mantém) e encerra quando a unidade que paga deixa de ser do professor.
+const savePay = (id: string, pay: MockPay | undefined, unitIds: string[]) => {
+  const next = pay ? (pay.kind === "NONE" ? NO_PAY : pay) : (teacherPays[id] ?? NO_PAY);
+  teacherPays[id] = next.unitId && !unitIds.includes(next.unitId) ? NO_PAY : next;
+};
 const teacherBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 // Devolve o cadastro validado ou a resposta de erro. `current` é o professor editado (null na criação): o Administrador mantém as unidades de fora do alcance dele.
 const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
@@ -2583,6 +2606,16 @@ const ageOf = (birth: string) => {
   return now.getFullYear() - b.getFullYear() - (now < new Date(now.getFullYear(), b.getMonth(), b.getDate()) ? 1 : 0);
 };
 const covers = (r: MockAgeRange, age: number) => age >= r.minAge && (r.maxAge === null || age <= r.maxAge);
+// Faixa atual na linha da lista (RF-ALU-01, issue 899): nula sem graduação ou com a graduação desligada na modalidade, como o servidor.
+const scenarioBelts = new Map<string, { level: string; degree: number }>();
+const rowBelt = (studentId: string, modalityId: string) => {
+  if (graduations.get(modalityId)?.enabled === false) return null;
+  const levels = registrationLevels(modalityId);
+  const extra = scenarioBelts.get(`${studentId}:${modalityId}`);
+  const now = currentGraduation(studentId, modalityId) ?? (extra && { levelId: levels.find((l) => l.name === extra.level)?.id ?? "", degree: extra.degree });
+  const level = now && levels.find((l) => l.id === now.levelId);
+  return now && level ? { id: level.id, name: level.name, color: level.color, secondaryColor: level.secondaryColor, degree: now.degree } : null;
+};
 const studentRowOf = (s: StudentDetail): StudentRow => {
   const age = ageOf(s.birthDate);
   const own = [...ageRanges].filter((r) => covers(r, age)).sort((a, b) => b.minAge - a.minAge)[0];
@@ -2593,7 +2626,7 @@ const studentRowOf = (s: StudentDetail): StudentRow => {
     createdAt: "2026-01-10T12:00:00Z", seals: sealsOf(s), status: enrollmentStatus(s.id), financialStatus: studentOverdue(s.id) ? "OVERDUE" : "CURRENT",
     modalities: (mockEnrollments[s.id]?.modalities ?? []).filter((m) => m.status === "ACTIVE").map((m) => ({
       id: m.id, unit: { id: m.unitId, name: units.find((u) => u.id === m.unitId)?.name ?? "" }, modality: { id: m.modalityId, name: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "" },
-      primaryClass: { id: m.primaryClassId, name: mockClasses.find((c) => c.id === m.primaryClassId)?.name ?? "" }, level: null,
+      primaryClass: { id: m.primaryClassId, name: mockClasses.find((c) => c.id === m.primaryClassId)?.name ?? "" }, level: rowBelt(s.id, m.modalityId),
     })),
   };
 };
@@ -5153,12 +5186,16 @@ export const routes: Route[] = [
       if (!loggedIn) return unauthenticated();
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
-      const made = teacherFromInput((await request.json().catch(() => ({}))) as TeacherInput, null);
+      const body = (await request.json().catch(() => ({}))) as TeacherInput;
+      const made = teacherFromInput(body, null);
       if (made instanceof Response) return made;
+      const refused = payBad(body.remuneration, made.units.map((u) => u.id), true);
+      if (refused) return refused;
       const { contact, ...fields } = made;
       const created: MockTeacher = { id: crypto.randomUUID(), photoUrl: null, classCount: 0, status: "ACTIVE", access: "NONE", ...fields };
       mockTeachers = [...mockTeachers, created];
       teacherContacts[created.id] = contact;
+      savePay(created.id, body.remuneration, created.units.map((u) => u.id));
       return HttpResponse.json(teacherDetail(created), { status: 201 });
     },
   },
@@ -5169,8 +5206,11 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = teacherFor(params.id as string);
       if (found instanceof HttpResponse) return found;
-      const made = teacherFromInput((await request.json().catch(() => ({}))) as TeacherInput, found);
+      const body = (await request.json().catch(() => ({}))) as TeacherInput;
+      const made = teacherFromInput(body, found);
       if (made instanceof Response) return made;
+      const refused = payBad(body.remuneration, made.units.map((u) => u.id), found.status === "ACTIVE");
+      if (refused) return refused;
       // RN-PRO-09: tirar uma modalidade em que é titular ou auxiliar de turma ativa é recusado, listando as turmas.
       const kept = new Set(made.modalities.map((m) => m.id));
       const blocking = mockClasses
@@ -5180,6 +5220,7 @@ export const routes: Route[] = [
       if (blocking.length > 0) return error(409, "TEACHER_MODALITY_IN_USE", "Há turmas ativas.", blocking.map((name) => ({ field: "class", message: name })));
       const { contact, ...fields } = made;
       Object.assign(found, fields);
+      savePay(found.id, body.remuneration, found.units.map((u) => u.id));
       teacherContacts[found.id] = contact;
       return HttpResponse.json(teacherDetail(found));
     },
@@ -5355,6 +5396,7 @@ export const routes: Route[] = [
       swaps.forEach(([klass, next]) => (klass.head = next));
       mockClasses.filter((c) => c.status === "ACTIVE").forEach((c) => (c.assistants = c.assistants.filter((a) => a !== found.id)));
       found.status = "INACTIVE";
+      delete teacherPays[found.id];
       if (found.access === "PENDING" || found.access === "ACTIVE") found.access = "ENDED";
       return HttpResponse.json(teacherDetail(found));
     },

@@ -74,6 +74,9 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
   );
 }
 
+// Colunas opcionais ligadas (a escolha guardada da conta "a", issue 899).
+const withColumns = (...cols: string[]) => localStorage.setItem("ctcore.studentColumns.a", JSON.stringify(cols));
+
 const ready = () => screen.findByRole("heading", { name: /^Alunos$/i, level: 1 });
 
 const check = (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, group: string, option: string) =>
@@ -91,6 +94,9 @@ describe("StudentsPage", () => {
     expect(calls.at(-1)!.get("modalityId")).toBe("m1");
     expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: /^Unidade$/i })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: /^Unidade$/i })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Colunas$/i }));
+    expect(screen.queryByRole("checkbox", { name: /^Unidade$/i })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: /^Turma$/i })).toBeInTheDocument();
   });
 
   it("RNF-58 CA8: em Todas as unidades a consulta não leva unitId e a coluna Unidade aparece", async () => {
@@ -119,18 +125,19 @@ describe("StudentsPage", () => {
     expect(calls.at(-1)!.get("status")).toBe("ACTIVE");
   });
 
-  it("CA9: lista nome, unidade, idade, faixa e data; iniciais sem foto; traço sem faixa; pede a página 25 por nome", async () => {
+  it("CA9: lista nome, unidade, idade, faixa e data; iniciais sem foto; traço sem faixa; pede a página 25 por nome; sem a linha de idade e unidade abaixo do nome (issue 899)", async () => {
+    withColumns("modalities", "class", "status", "financial", "age", "unit", "ageRange", "createdAt");
     setup();
     await ready();
     const row = (await screen.findByText("Ana Souza")).closest("tr")!;
     expect(within(row).getByText("AS")).toBeInTheDocument();
-    expect(within(row).getByText("12 anos · Centro")).toBeInTheDocument();
+    expect(within(row).queryByText("12 anos · Centro")).toBeNull();
     expect(within(row).getByText("Centro")).toBeInTheDocument();
     expect(within(row).getByText("12 anos")).toBeInTheDocument();
     expect(within(row).getByText("Infantil")).toBeInTheDocument();
     expect(within(row).getByText("10/01/2026")).toBeInTheDocument();
     const other = screen.getByText("João Pereira").closest("tr")!;
-    // Faixa, modalidades e graduação vazias.
+    // Faixa etária, modalidades e turma vazias.
     expect(within(other).getAllByText("—")).toHaveLength(3);
     expect(calls.at(-1)!.get("page")).toBe("1");
     expect(calls.at(-1)!.get("size")).toBe("25");
@@ -190,13 +197,15 @@ describe("StudentsPage", () => {
     await waitFor(() => expect(within(within(dialog).getByRole("group", { name: /^Turma$/i })).getByRole("checkbox", { name: /^Turma Noite$/i })).toBeChecked());
   });
 
-  it("CA27: a linha mostra todas as modalidades ativas com unidade e turma principal e a situação; sem matrícula, traço e Sem matrícula", async () => {
+  it("CA27: a linha mostra todas as modalidades ativas com a situação e, na coluna Turma, a turma principal de cada uma; sem matrícula, traço e Sem matrícula", async () => {
+    withColumns("modalities", "class", "status");
     setup();
     const row = (await screen.findByText("Ana Souza")).closest("tr")!;
     expect(within(row).getByText("Jiu-Jitsu")).toBeInTheDocument();
     expect(within(row).getByText("Turma Noite")).toBeInTheDocument();
     expect(within(row).getByText("Judô")).toBeInTheDocument();
     expect(within(row).getByText("Turma Manhã")).toBeInTheDocument();
+    expect(within(row).getAllByText("Sem graduação")).toHaveLength(2);
     expect(within(row).getByText("Ativo")).toBeInTheDocument();
     expect(within(screen.getByText("João Pereira").closest("tr")!).getByText("Sem Matrícula")).toBeInTheDocument();
   });
@@ -315,7 +324,7 @@ describe("StudentsPage", () => {
     const loading = setup("COORDINATOR", () => new Promise<Response>(() => {}));
     await waitFor(() => expect(document.querySelectorAll("tbody tr")).toHaveLength(8));
     expect(screen.getAllByRole("status")).not.toHaveLength(0);
-    expect(document.querySelector("thead")).toHaveTextContent("Graduação");
+    expect(document.querySelector("thead")).toHaveTextContent("Modalidades e Faixa");
     expect(screen.getByRole("searchbox", { name: /^Buscar$/i })).toBeInTheDocument();
     loading.unmount();
 
@@ -363,11 +372,27 @@ describe("StudentsPage", () => {
   });
 
 
-  it("CA8: outra conta abre com todas as colunas", async () => {
+  it("CA5 (issue 899): outra conta abre com as colunas do padrão e Turma, Faixa Etária e Cadastrado em ficam só em Colunas", async () => {
+    const user = userEvent.setup();
     localStorage.setItem("ctcore.studentColumns.a", JSON.stringify(["unit"]));
     setup("COORDINATOR", undefined, "b");
     await screen.findByText("Ana Souza");
-    for (const name of ["Modalidades e Turmas", "Graduação", "Situação", "Financeiro", "Unidade", "Idade", "Faixa Etária", "Cadastrado em"]) expect(screen.getByRole("columnheader", { name })).toBeInTheDocument();
+    for (const name of ["Aluno", "Modalidades e Faixa", "Situação", "Financeiro", "Idade", "Unidade"]) expect(screen.getByRole("columnheader", { name })).toBeInTheDocument();
+    for (const name of ["Turma", "Faixa Etária", "Cadastrado em", "Graduação", "Modalidades e Turmas"]) expect(screen.queryByRole("columnheader", { name })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Colunas$/i }));
+    await user.click(screen.getByRole("checkbox", { name: /^Turma$/i }));
+    expect(screen.getByRole("columnheader", { name: /^Turma$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /^Graduação$/i })).toBeNull();
+  });
+
+  it("CA5, R7 (issue 899): escolha guardada com a coluna antiga 'graduation' abre sem erro e sem essa coluna", async () => {
+    withColumns("graduation", "modalities", "age");
+    setup();
+    await screen.findByText("Ana Souza");
+    expect(screen.getByRole("columnheader", { name: /^Modalidades e Faixa$/i })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Idade$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /^Graduação$/i })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: /^Situação$/i })).toBeNull();
   });
 
   it("CA8: sem armazenamento disponível a tela abre com todas as colunas e a escolha vale na página", async () => {
@@ -456,14 +481,28 @@ describe("StudentsPage", () => {
     expect(button).toHaveFocus();
   });
 
-  it("#465 CA3: Graduação mostra traço, Situação e Financeiro têm selo com tom, modalidade tem ponto", async () => {
+  it("#465 CA3: Modalidades e Faixa mostra a modalidade com ponto, Situação e Financeiro têm selo com tom, modalidade tem ponto", async () => {
     setup("COORDINATOR", () => HttpResponse.json({ items: [student({ status: "ACTIVE", financialStatus: "OVERDUE", modalities: [bjj] })], page: 1, size: 25, total: 1, counts: { active: 1, former: 0, overdue: 1 } }));
     const row = (await screen.findByText("Ana Souza")).closest("tr")!;
-    expect(screen.getByRole("columnheader", { name: /^Graduação$/i })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Modalidades e Faixa$/i })).toBeInTheDocument();
+    expect(within(row).getByText("Sem graduação")).toBeInTheDocument();
     expect(within(row).getByText("Em Atraso")).toHaveAttribute("data-tone", "danger");
     expect(within(row).getByText("Ativo")).toHaveAttribute("data-tone", "ok");
     expect(row.querySelector("[data-tone][class*=rounded-full][class*=size-2]")).not.toBeNull();
     expect(screen.queryByRole("button", { name: /^Bloqueados/ })).toBeNull();
+  });
+
+  it("CA3 (issue 899): no celular, com uma unidade escolhida, o cartão mostra a idade e não repete a unidade", async () => {
+    localStorage.setItem("ctcore.unitScope.l1", "u1");
+    setDeviceNarrow(true);
+    try {
+      setup();
+      await screen.findByText("Ana Souza");
+      expect(screen.getByText("12 anos")).toBeInTheDocument();
+      expect(screen.queryByText(/12 anos ·/)).toBeNull();
+    } finally {
+      setDeviceNarrow(false);
+    }
   });
 
   it("#465 CA5: abaixo de 640 px há um cartão por aluno com a seta para a ficha, Nova matrícula ao lado de Filtros e sem Colunas", async () => {
@@ -474,6 +513,8 @@ describe("StudentsPage", () => {
       expect(screen.queryByRole("table")).toBeNull();
       expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(2);
       expect(screen.getByRole("link", { name: /^Abrir a ficha de Ana Souza$/i })).toHaveAttribute("href", "/alunos/s1");
+      // D5: o cartão mostra a idade e, em Todas as unidades, a unidade.
+      expect(screen.getByText("12 anos · Centro")).toBeInTheDocument();
       expect(screen.getAllByRole("link", { name: /^Nova Matrícula$/i })).toHaveLength(1);
       expect(screen.getByRole("button", { name: /^Filtros$/i })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Colunas$/i })).toBeNull();

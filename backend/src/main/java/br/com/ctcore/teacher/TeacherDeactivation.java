@@ -12,6 +12,7 @@ import br.com.ctcore.identity.InviteService;
 import br.com.ctcore.identity.LinkService;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.payable.TeacherPay;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.trainingclass.TrainingClassWrite;
 import java.util.HashSet;
@@ -46,9 +47,11 @@ public class TeacherDeactivation {
     private final LinkService links;
     private final InviteService invites;
     private final AuditService audit;
+    private final TeacherPay pay;
 
     public TeacherDeactivation(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Teachers teachers, LinkService links,
-            InviteService invites, AuditService audit, TrainingClassWrite classWrite) {
+            InviteService invites, AuditService audit, TrainingClassWrite classWrite, TeacherPay pay) {
+        this.pay = pay;
         this.classWrite = classWrite;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -110,6 +113,7 @@ public class TeacherDeactivation {
                 if (t.access().equals("PENDING")) invites.cancelTeacher(inviter, who.organizationId(), link);
                 else ended = links.endInScope(actor(who), who.organizationId(), link);
             }
+            pay.stop(who, id, ip);
             jdbc.sql("update teacher set status = 'INACTIVE' where id = :id").param("id", id).update();
             audit.record(AuditEntry.coded(actor(who), "teacher.deactivated", "teacher", id.toString(), null,
                     Map.of("status", "ACTIVE"), Map.of("status", "INACTIVE", "reasonCode", reason.code(), "classesWithoutHead", heads.size() - replaced.size(),

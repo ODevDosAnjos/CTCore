@@ -943,7 +943,11 @@
       "saveError": "Não foi possível salvar. Confira as linhas marcadas e tente de novo.",
       "checkError": "Não foi possível conferir a linha. Tente de novo."
     },
-    "rowSecondary": "{{age}} anos · {{unit}}",
+    "beltText_one": "{{name}} · {{count}} grau",
+    "beltText_other": "{{name}} · {{count}} graus",
+    "noGraduation": "Sem graduação",
+    "modalitiesMore_one": "+{{count}} modalidade",
+    "modalitiesMore_other": "+{{count}} modalidades",
     "showResults": "Ver {{count}} alunos",
     "title": "Alunos",
     "search": "Nome, CPF, E-mail ou Telefone",
@@ -954,8 +958,8 @@
       "age": "Idade",
       "ageRange": "Faixa Etária",
       "createdAt": "Cadastrado em",
-      "modalities": "Modalidades e Turmas",
-      "graduation": "Graduação",
+      "modalities": "Modalidades e Faixa",
+      "class": "Turma",
       "status": "Situação",
       "financial": "Financeiro"
     },
@@ -1446,7 +1450,6 @@
       "showAll": "Ver os {{count}}"
     },
     "modalityLine": "{{modality}} · {{unit}} · {{class}}",
-    "classLevel": "{{class}} · {{level}}",
     "statuses": {
       "NONE": "Sem Matrícula",
       "ACTIVE": "Ativo",
@@ -1530,10 +1533,25 @@
         "data": "Dados",
         "modalities": "Modalidades e Graduação",
         "units": "Unidades",
+        "pay": "Remuneração",
         "access": "Acesso"
       },
       "accessLater": "Enviar Convite ao Salvar",
       "saveInvite": "Salvar e Enviar Convite",
+      "payKind": "Como Recebe",
+      "payKinds": { "NONE": "Não Recebe pelo Sistema", "FIXED": "Valor Fixo Mensal", "VARIABLE": "Valor Variável" },
+      "payUnit": "Unidade que Paga",
+      "payUnitChoose": "Escolha a Unidade",
+      "payUnitRequired": "Escolha a unidade que paga.",
+      "payDay": "Dia do Vencimento",
+      "payDayHelp": "De 1 a 31; em mês curto, o último dia.",
+      "payDayInvalid": "Informe um dia de 1 a 31.",
+      "payAmount": "Valor Mensal",
+      "payAmountRequired": "Informe o valor.",
+      "payHint": {
+        "FIXED": "Todo mês é lançada uma conta a pagar com esse valor. Conta já paga ou vencida não muda.",
+        "VARIABLE": "Todo mês é lançada uma conta a pagar com o valor a confirmar. Conta já paga ou vencida não muda."
+      },
       "inviteFailed": "O cadastro foi salvo, mas o convite não foi enviado.",
       "inviteRetry": "Tentar de Novo",
       "leaves": "O {{modality}} não pode sair do {{name}}",

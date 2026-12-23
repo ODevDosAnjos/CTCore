@@ -49,6 +49,7 @@ export const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
   district: null,
   city: null,
   state: null,
+  remuneration: { kind: "NONE", amountCents: null, dueDay: null, unitId: null },
   management: { canChange: true, units: [{ unitId: "u1", name: "Centro", enabled: false, invitePending: false }] },
   ...over,
 });
