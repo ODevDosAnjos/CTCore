@@ -33,20 +33,27 @@ export function SendReminderDialog({ targets, onClose, onDone }: { targets: Remi
     if (results) onDone();
     onClose();
   };
+  const sent = results?.filter((r) => r.result === "SENT").length ?? 0;
   const label = (id: string) => targets.find((x) => x.id === id)?.label ?? id;
 
   return (
     <Modal open onOpenChange={(o) => !o && close()} title={t("charges.reminder.title")}>
       <div className="flex flex-col gap-3">
         {results ? (
-          <ul className="flex flex-col gap-2 text-sm">
-            {results.map((r) => (
-              <li key={r.chargeId} className="flex flex-wrap justify-between gap-2 rounded-md border p-2">
-                <span className="min-w-0 break-words">{label(r.chargeId)}</span>
-                <span className="font-medium">{t(`charges.reminder.result.${r.result}`)}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <p role="status" className="flex flex-wrap gap-x-4 font-medium">
+              <span>{t("charges.reminder.sentCount", { count: sent })}</span>
+              <span>{t("charges.reminder.notSentCount", { count: results.length - sent })}</span>
+            </p>
+            <ul className="flex flex-col gap-2 text-sm">
+              {results.map((r) => (
+                <li key={r.chargeId} className="flex flex-wrap justify-between gap-2 rounded-md border p-2">
+                  <span className="min-w-0 break-words">{label(r.chargeId)}</span>
+                  <span className="font-medium">{t(`charges.reminder.result.${r.result}`)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : (
           <>
             <p>{t("charges.reminder.summary", { count: targets.length })}</p>

@@ -4689,7 +4689,13 @@
       }
     },
     "reminder": {
-      "title": "Enviar Lembrete",
+      "title": "Enviar Lembrete por E-mail",
+      "sentCount_zero": "0 e-mails enviados",
+      "sentCount_one": "{{count}} e-mail enviado",
+      "sentCount_other": "{{count}} e-mails enviados",
+      "notSentCount_zero": "0 não enviados",
+      "notSentCount_one": "{{count}} não enviado",
+      "notSentCount_other": "{{count}} não enviados",
       "summary_one": "Enviar o lembrete por e-mail desta cobrança?",
       "summary_other": "Enviar o lembrete por e-mail das {{count}} cobranças selecionadas?",
       "effect": "Vai ao e-mail do pagador, no máximo um a cada 24 horas.",
@@ -4737,7 +4743,7 @@
       "selectOne": "Selecionar {{student}}",
       "selected_one": "{{count}} selecionada",
       "selected_other": "{{count}} selecionadas",
-      "send": "Enviar Lembrete",
+      "send": "Enviar Lembrete por E-mail",
       "tooMany": "Selecione no máximo 100 cobranças por envio.",
       "studentLine": "{{modality}} · {{unit}}",
       "lastReminder": "{{when}} · {{what}}",
