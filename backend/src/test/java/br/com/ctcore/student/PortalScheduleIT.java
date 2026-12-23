@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.Role;
@@ -203,7 +204,8 @@ class PortalScheduleIT extends PortalTermBase {
         JsonNode b = byId(list, subLesson);
         assertThat(b.get("teacherName").asText()).isEqualTo("Mestre Substituto Teste");
         assertThat(b.get("substitute").asBoolean()).isTrue();
-        assertThat(list.toString()).doesNotContain(e.teacher().toString(), sub.toString(), "foto", "prof.example", "1199999", "bio-secreta", "photo", "email", "phone", "graduation");
+        assertThat(list.toString()).doesNotContain(e.teacher().toString(), sub.toString());
+        assertThat(withoutRandom(list.toString())).doesNotContain("foto", "prof.example", "1199999", "bio-secreta", "photo", "email", "phone", "graduation");
         assertThat(list.toString()).doesNotContain(notMine.toString());
     }
 
