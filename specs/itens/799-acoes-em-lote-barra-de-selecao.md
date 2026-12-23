@@ -181,3 +181,9 @@ Achados obrigatórios: nenhum. Sugestões: as três da rodada 1 continuam; nenhu
 - `frontend` (`test:cov`): 390 arquivos de teste passaram, mas as linhas de `src/features/charges/**` ficaram em 99,85% (exige 100%); a linha sem cobertura é a 131 de `ChargesPage.tsx`. Causa do item. CI pegou o que o local não pegou: cobertura por pasta, porque o `test:cov` não roda local. Categoria: `produto`.
 - `image-frontend`: `public.ecr.aws` recusou a imagem do Node com 429 (`Data limit exceeded`). Infraestrutura, não conta; roda de novo no próximo push.
 - Demais jobs (backend, e2e, visual 1/2 e 2/2, image-backend, security): passaram.
+
+### CI do PR #1066 (commit b94c577b): só `security` falhou
+
+- OSV-Scanner: `org.springframework:spring-webmvc@6.2.19`, GHSA-cqhh-73qg-8434, severidade 9.8. Aviso novo, fora do item (o diff não toca `pom.xml`); não volta para correção (AGENTS.md, "Autonomia", regra 6). Falta a issue `técnica` `liberada` e `urgente`; depois que a `dev` ficar verde, trazer a `dev` para a branch e rodar o CI de novo.
+- Demais jobs passaram: backend, frontend, e2e, visual 1/2 e 2/2, imagens (`ci-gate` falhou só por `security`).
+- Regressão local depois de trazer a `dev` (só testes mudaram nela): lint, typecheck, build, estrutura (963), vitest das features (951), `mvnw test` e os 5 ITs do item (21) passaram.
