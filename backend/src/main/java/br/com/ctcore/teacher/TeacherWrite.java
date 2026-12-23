@@ -13,6 +13,7 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
 import br.com.ctcore.organization.LogoImage;
 import br.com.ctcore.organization.NewUnit;
+import br.com.ctcore.payable.TeacherPay;
 import br.com.ctcore.storage.FileStorage;
 import br.com.ctcore.student.PersonalData;
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ public class TeacherWrite {
 
     public record Input(String name, String email, String phone, String bio, Boolean directoryConsent, Boolean consentDeclaredByManagement,
             List<UUID> unitIds, List<ModalityInput> modalities, String cpf, String postalCode, String street, String number, String complement,
-            String district, String city, String state) {}
+            String district, String city, String state, TeacherPay.Remuneration remuneration) {}
 
     public record Level(UUID id, String name, int maxDegree) {}
 
@@ -61,14 +62,16 @@ public class TeacherWrite {
     private final Teachers teachers;
     private final AuditService audit;
     private final FileStorage storage;
+    private final TeacherPay pay;
 
     public TeacherWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Teachers teachers, AuditService audit,
-            FileStorage storage) {
+            FileStorage storage, TeacherPay pay) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.teachers = teachers;
         this.audit = audit;
         this.storage = storage;
+        this.pay = pay;
     }
 
     private static AuditActor actor(AccountPrincipal who) {
@@ -111,6 +114,11 @@ public class TeacherWrite {
                 units, modalities, cpf, address);
     }
 
+    /** RN-PRO-10: só o Coordenador envia a remuneração. */
+    private static void requirePayAccess(AccountPrincipal who, Input in) {
+        if (in.remuneration() != null && who.role() != Role.COORDINATOR) throw new AccessDeniedException("Remuneration is for the coordinator");
+    }
+
     /** Parâmetros de CPF e endereço (nulos quando não informados). */
     private static Map<String, Object> personal(Clean c) {
         PersonalData.Address a = c.address();
@@ -129,6 +137,7 @@ public class TeacherWrite {
     public Teachers.Detail create(AccountPrincipal who, Input input, String ip) {
         teachers.requireAccess(who);
         Clean c = clean(input);
+        requirePayAccess(who, input);
         return transactions.execute(() -> {
             checkUnits(who, c.unitIds());
             List<ModalityInput> modalities = checkModalities(who, c.modalities());
@@ -147,6 +156,7 @@ public class TeacherWrite {
             if (c.cpf() != null) after.put("cpf", "informado");
             if (c.address() != null) after.put("address", "informado");
             audit.record(new AuditEntry(actor(who), "teacher.created", "teacher", id.toString(), null, null, after, null, ip));
+            if (input.remuneration() != null) pay.save(who, id, input.remuneration(), ip);
             return teachers.detail(who, id);
         });
     }
@@ -154,6 +164,7 @@ public class TeacherWrite {
     public Teachers.Detail update(AccountPrincipal who, UUID id, Input input, String ip) {
         teachers.requireAccess(who);
         Clean c = clean(input);
+        requirePayAccess(who, input);
         return transactions.execute(() -> {
             Teachers.Basic old = teachers.find(who, id);
             Set<UUID> current = unitIds(who, id);
@@ -177,6 +188,11 @@ public class TeacherWrite {
             if (!Objects.equals(old.cpf(), c.cpf())) after.put("cpf", "alterado");
             if (!Objects.equals(old.address(), c.address())) after.put("address", "alterado");
             audit.record(new AuditEntry(actor(who), "teacher.updated", "teacher", id.toString(), null, before, after, null, ip));
+            if (input.remuneration() != null) pay.save(who, id, input.remuneration(), ip);
+            else {
+                UUID paying = pay.payingUnit(who.organizationId(), id);
+                if (paying != null && !unitIds(who, id).contains(paying)) pay.stop(who, id, ip);
+            }
             return teachers.detail(who, id);
         });
     }

@@ -43,6 +43,7 @@ const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
   email: "ana@alfa.test",
   phone: "(11) 91234-5678",
   directoryConsent: true,
+  remuneration: null,
   consentDeclaredByManagement: true,
   status: "ACTIVE",
   modalities: [{ id: "m1", name: "Jiu-Jitsu", levelId: "l1", level: "Roxa", degree: 2, levelColor: "#7E22CE", levelSecondaryColor: null }],

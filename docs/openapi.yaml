@@ -2900,6 +2900,9 @@ paths:
         organização. O Administrador só escolhe unidades dele (outra: 403). `directoryConsent` exige `consentDeclaredByManagement` (RN-PRO-04).
         Modalidade ativa na organização, uma entrada por modalidade; com graduação ligada, `levelId` e `degree` (0 ao máximo do nível) são
         obrigatórios, sem graduação ficam nulos (RN-PRO-03). Grava `teacher.created`, sem e-mail nem telefone. Foto pela rota própria.
+        `remuneration` (RN-PRO-10) é opcional e só do Coordenador (outro perfil que a envie: 403). Tipo desconhecido, fixo sem valor, variável
+        com valor, dia fora de 1 a 31 ou unidade que não seja uma unidade ativa do professor: 400 em `remuneration.kind|amountCents|dueDay|unitId`,
+        e nada muda. Com remuneração, nasce a conta a pagar do mês.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -2931,6 +2934,9 @@ paths:
         404. Mesmas validações de `POST /teachers`. Grava `teacher.updated`, sem e-mail nem telefone. Tirar uma modalidade em que o
         professor é titular ou auxiliar de turma ativa responde 409 `TEACHER_MODALITY_IN_USE` (RN-PRO-09), `fields` com um item `class`
         por turma que impede (o nome em `message`), e nada muda; turma desativada não impede.
+        `remuneration` (RN-PRO-10): como em `POST /teachers` (403 fora do Coordenador, 400 nos campos; professor inativo não passa a receber);
+        ausente, não muda, salvo se a unidade que paga deixar de ser do professor, o que encerra a geração. Alterar vale para a conta em aberto
+        ainda não vencida e para as seguintes; paga, cancelada ou vencida não muda.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3165,7 +3171,8 @@ paths:
         mesma transação. `reason` ausente ou fora da lista: 400 em `reason`; `reasonText` fora de 3 a 200 com OTHER: 400 em `reasonText`; `teacherId` inválido: 400 em `replacements`; `classId` que não é
         turma ativa dele como titular (ou é de outra organização): 400 em `replacements`, sem revelar a existência. O Coordenador inativa qualquer
         professor; o Administrador só quem tem todas as unidades entre as dele (senão 403). Professor já inativo: 409. Grava `teacher.deactivated`
-        (com o motivo e as turmas afetadas) e `class.updated` por turma trocada, sem e-mail nem telefone.
+        (com o motivo e as turmas afetadas) e `class.updated` por turma trocada, sem e-mail nem telefone. Encerra a geração da remuneração
+        (RN-PRO-10); as contas já criadas ficam.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5755,7 +5762,7 @@ paths:
   /payables/{id}/stop-recurrence:
     post:
       summary: Para a recorrência da conta (RN-CPG-03). Coordenador e Administrador.
-      description: "Impede novas contas da cadeia (fixa ou variável); as já criadas ficam. Vale para qualquer conta da cadeia, em aberto ou não. Conta única ou cadeia já parada: 409 `RECURRENCE_NOT_ACTIVE`. Grava `payable.recurrence_stopped`."
+      description: "Impede novas contas da cadeia (fixa ou variável); as já criadas ficam. Vale para qualquer conta da cadeia, em aberto ou não. Conta única ou cadeia já parada: 409 `RECURRENCE_NOT_ACTIVE`. Grava `payable.recurrence_stopped`. Na cadeia da remuneração de um professor (RN-PRO-10), o cadastro dele volta a não receber pelo sistema."
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -8327,7 +8334,7 @@ components:
               teacherId: { type: string, format: uuid }
     TeacherDetail:
       type: object
-      required: [id, name, photoUrl, bio, email, phone, directoryConsent, consentDeclaredByManagement, status, modalities, units, classes, upcomingClasses, substitutions, lastAccessAt, access, cpf, postalCode, street, number, complement, district, city, state, management]
+      required: [id, name, photoUrl, bio, email, phone, directoryConsent, consentDeclaredByManagement, status, modalities, units, classes, upcomingClasses, substitutions, lastAccessAt, access, cpf, postalCode, street, number, complement, district, city, state, management, remuneration]
       description: Painel do professor, só para a gestão com `TEACHERS`. CPF e endereço (RN-PRO-04) saem só aqui e nas respostas de `POST` e `PUT /teachers`; nunca em `TeacherRow` nem em resposta pública, do portal ou de Professor.
       properties:
         id: { type: string, format: uuid }
@@ -8409,7 +8416,19 @@ components:
                   name: { type: string }
                   enabled: { type: boolean, description: 'Vínculo de Administrador da mesma conta, ativo ou pendente, com a unidade.' }
                   invitePending: { type: boolean, description: 'O vínculo de Administrador ainda é convite não aceito (a vaga ainda não conta).' }
+        remuneration:
+          allOf: [{ $ref: '#/components/schemas/TeacherRemuneration' }]
+          nullable: true
+          description: RN-PRO-10. Nulo para quem não é Coordenador.
         lastChange: { $ref: '#/components/schemas/LastChange' }
+    TeacherRemuneration:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [NONE, FIXED, VARIABLE] }
+        amountCents: { type: integer, format: int64, nullable: true, minimum: 1, maximum: 100000000, description: Só no valor fixo. }
+        dueDay: { type: integer, nullable: true, minimum: 1, maximum: 31, description: "Dia do vencimento; em mês curto, o último dia." }
+        unitId: { type: string, format: uuid, nullable: true, description: Unidade do professor que paga. }
     TeacherDeactivationPreview:
       type: object
       required: [headClasses, assistantClasses, canDeactivate]
@@ -8465,6 +8484,9 @@ components:
         district: { type: string, nullable: true, maxLength: 80 }
         city: { type: string, nullable: true, maxLength: 80 }
         state: { type: string, nullable: true, description: UF. }
+        remuneration:
+          allOf: [{ $ref: '#/components/schemas/TeacherRemuneration' }]
+          description: RN-PRO-10. Só o Coordenador; ausente, não muda.
         modalities:
           type: array
           items:

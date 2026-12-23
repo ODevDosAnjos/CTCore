@@ -72,6 +72,8 @@ export interface TeacherDetail extends TeacherPersonal {
   lastAccessAt: string | null;
   access: Teacher["access"];
   management: TeacherManagement;
+  // RN-PRO-10: nulo para quem não é Coordenador.
+  remuneration: TeacherRemuneration | null;
   lastChange?: { at: string; by: string | null };
 }
 
@@ -94,6 +96,13 @@ export function useTeacher(id: string) {
   } as const;
 }
 
+export interface TeacherRemuneration {
+  kind: "NONE" | "FIXED" | "VARIABLE";
+  amountCents: number | null;
+  dueDay: number | null;
+  unitId: string | null;
+}
+
 export interface TeacherInput extends Partial<TeacherPersonal> {
   name: string;
   email: string | null;
@@ -102,6 +111,8 @@ export interface TeacherInput extends Partial<TeacherPersonal> {
   directoryConsent: boolean;
   consentDeclaredByManagement: boolean;
   unitIds: string[];
+  // Só o Coordenador envia; ausente, não muda.
+  remuneration?: TeacherRemuneration;
   modalities: { modalityId: string; levelId: string | null; degree: number | null }[];
 }
 export interface TeacherOptions {
