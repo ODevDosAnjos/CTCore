@@ -45,7 +45,7 @@ Permissão (RF-CPG-01): as rotas de `/payables` usam a linha "Cobranças e pagam
 
 ### Menu
 
-- O grupo **Financeiro** do menu lateral tem **Mensalidades** (antes "Cobranças e pagamentos"), **Contas a pagar**, **Planos** e **Benefícios**; o Resumo do mês não tem item de menu e abre pelo botão da lista de Contas a pagar; o endereço antigo redireciona. **Pedidos** sai de Pessoas e vai para o grupo **Operação**, com o mesmo contador; o endereço antigo redireciona, e os pedidos também aparecem no "Precisa de atenção" quando ele existir. Os textos seguem o vocabulário de `docs/design/textos.md`: "mensalidade" é o que o aluno paga à academia e "assinatura" é o que a academia paga à plataforma (`16`). (Decisão do dono de 28/11/2026.)
+- O grupo **Financeiro** do menu lateral tem, nesta ordem, **Cobranças**, **Atrasos**, **Recebimentos**, **Contas a Pagar**, **Planos** e **Benefícios**; o Resumo do mês não tem item de menu e abre pelo botão da lista de Contas a pagar; o endereço antigo redireciona. **Pedidos** sai de Pessoas e vai para o grupo **Operação**, com o mesmo contador; o endereço antigo redireciona, e os pedidos também aparecem no "Precisa de atenção" quando ele existir. Os textos seguem o vocabulário de `docs/design/textos.md`: "mensalidade" é o que o aluno paga à academia e "assinatura" é o que a academia paga à plataforma (`16`). (Decisão do dono de 28/11/2026.)
 
 ## Pronto quando
 

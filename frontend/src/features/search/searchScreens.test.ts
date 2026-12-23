@@ -27,6 +27,12 @@ describe("searchScreens", () => {
     expect(names("usuarios", "COORDINATOR")).toContain("Administradores");
   });
 
+  it("'despesas' acha Contas a Pagar só para quem tem acesso (issue 795)", () => {
+    expect(names("despesas", "COORDINATOR")).toContain("Contas a Pagar");
+    const sem = { ...mockPermissions("COORDINATOR"), COLLECTIONS: "NONE" as const };
+    expect(searchScreens("despesas", "COORDINATOR", sem, t).map((h) => h.label)).not.toContain("Contas a Pagar");
+  });
+
   it("não mostra tela que ainda não existe (RNF-57) e termo vazio não acha nada", () => {
     expect(names("relatorios", "COORDINATOR")).toEqual([]);
     expect(names("   ")).toEqual([]);

@@ -61,7 +61,7 @@ function Body({ data }: { data: PayableSummary }) {
   );
 }
 
-// RF-CPG-03: Financeiro › Contas a pagar › Resumo do mês, irmã da lista e sem item de menu (D1). O mês fica em `?mes=`; a barreira de dados é o servidor.
+// RF-CPG-03: Financeiro › Contas a pagar › Resumo do mês, irmã da lista e sem item de menu próprio (D1). O mês fica em `?mes=`; a barreira de dados é o servidor.
 export function PayablesSummaryPage() {
   const { t } = useTranslation();
   const { unitId } = useSelectedUnit();
@@ -71,7 +71,7 @@ export function PayablesSummaryPage() {
   const { status, data, stale, reload } = useSummary(unitId, mes);
   // "Voltar" pela trilha leva à lista com os filtros que ela tinha (o botão da lista os traz no estado da navegação).
   const search = (location.state as { listSearch?: string } | null)?.listSearch ?? "";
-  useScreenTrail({ parts: [{ label: t("payables.title"), to: { pathname: hrefOf("payables"), search } }, { label: t("payables.summary.trail") }] });
+  useScreenTrail({ list: { pathname: hrefOf("payables"), search }, parts: [{ label: t("payables.summary.trail") }] });
 
   let body;
   if (status === "loading") body = <LoadingState variant="card" />;
