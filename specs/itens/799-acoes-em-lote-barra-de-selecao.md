@@ -1,7 +1,7 @@
 # 799 — Ações em lote nas listas: barra de seleção
 
 Origem: issue #799 (decisão do dono de 28/11/2026). Branch: `item/799-acoes-em-lote-barra-de-selecao`.
-Tempos: especificar 10 · construir 56 (só a sessão das etapas 2 e 3; a da etapa 1 não foi medida) · verificar 60 (regressão 55) · entregar 5
+Tempos: especificar 10 · construir 60 (2 rodadas; sem a sessão da etapa 1, que não foi medida) · verificar 93 (2 rodadas; regressão 86) · entregar 5
 
 ## 1. Objetivo
 
@@ -106,6 +106,11 @@ Etapa 3: conferência das telas
 - Arquivos contáveis do item (etapas 2 e 3 somadas à 1): 55.
 - Desvio: o portal não precisou mudar em `PortalAnnouncements` nem `PortalSchedule` (o plano citava): `PortalShell.REACH` já cobre, e o destino mostrado é o nome da unidade.
 
+### Correção da entrega
+
+- CI do PR #1066: faltava cobertura da linha 131 de `ChargesPage.tsx` (caixa de seleção do cartão no celular). `ChargesPage.test.tsx` ganhou o caso "issue 799 CA1: a caixa do cartão marca sem abrir o painel e mostra a barra"; o código do produto não mudou. Categoria: `produto`.
+- Prova: `npx vitest run src/features/charges src/features/payments --coverage --coverage.include='src/features/charges/**'` → 180 testes passaram, linhas de `charges` em 100% (667/667). `npm run lint` e `npm run typecheck` → passaram.
+
 ## Verificação
 
 ### Rodada 1 — OK — a8699f1c43e426f809f2dbf5a075ef133a4be5f0
@@ -142,11 +147,37 @@ Sugestões:
 2. O axe no tema escuro e a largura de 360 px com a barra estão no e2e de Alunos; o de Pedidos roda só a 1440 claro e o de Cobranças só a 360 claro.
 3. Sem teste para comunicado agendado a alunos selecionados nem para aluno anonimizado na troca em lote.
 
+### Rodada 2 — OK — 8ddbed652c12c5af894b19416a1886e51b88acc3
+
+Depois do CI vermelho do PR #1066. Desde a rodada 1 (`git diff a8699f1c 8ddbed65`), do item só mudaram o caso novo de `ChargesPage.test.tsx` e este arquivo; o resto (`AGENTS.md`, `recuperar-senha.spec.ts`, itens 805 e 945) veio da `dev`. Código do produto igual ao da rodada 1.
+
+| Critério | Status | Evidência |
+| --- | --- | --- |
+| CA1 | PASSOU | reconferido: caso novo "issue 799 CA1" (a caixa do cartão marca sem abrir o painel e mostra a barra); e2e e visual repetidos |
+| CA2 a CA12 | PASSOU | mantidos da rodada 1; testes, ITs, e2e e visual repetidos sem falha |
+
+Comandos e resultados:
+- `npm run lint`, `typecheck`, `build`, `test:estrutura`: passaram.
+- `npx vitest run src/features/{announcements,charges,graduations,portal-requests,portal,students} src/components/query`: 89 arquivos, 951 testes, passaram.
+- Cobertura que reprovou o CI: `npx vitest run src/features/charges src/features/payments --coverage --coverage.include='src/features/charges/**'`: 180 testes, linhas 667/667 (100%).
+- `mvnw test`: 225 testes, passaram. `verify` só com os 5 ITs do item: 21 testes, passaram.
+- `npm run e2e:full -- alunos.spec.ts cobrancas.spec.ts pedidos-aprovar.spec.ts`: 27 passaram.
+- Visual sem `--update-snapshots`, `--workers=2`: `cobranc` 88/88; `alunos|pedido|graduac|vitrine` 135/135; `comunicad|moldura|notificac` 80/80.
+- `infra/scripts/numeracao.sh`: passou.
+
+Achados obrigatórios: nenhum. Sugestões: as três da rodada 1 continuam; nenhuma nova.
+
 ## Entrega
 
 - Alunos, Pedidos e Cobranças ganham caixas por linha e barra de seleção (até 100 linhas; some sem linha marcada). Ações: enviar comunicado, graduar e trocar de turma (Alunos), recusar (Pedidos) e cancelar (Cobranças). Cada uma grava tudo ou nada, com permissão, isolamento e auditoria no servidor.
 - API nova: `POST /students/class-change`, `/portal-requests/refuse`, `/charges/cancel` e destino `STUDENTS` em comunicados (migração `V117__announcement_students.sql`).
-- Verificação: rodada 1 OK (lint, typecheck, build, estrutura, vitest das features tocadas, `mvnw test` e ITs do item, e2e dos três specs e visual das telas do item). A suíte inteira é do CI.
+- Verificação: rodadas 1 e 2 OK (lint, typecheck, build, estrutura, vitest das features tocadas, `mvnw test` e ITs do item, e2e dos três specs e visual das telas do item). A rodada 2 veio depois do CI vermelho por cobertura em `charges` (ganhou um teste; produto igual). A suíte inteira é do CI.
 - Decisões (ver "Decisões"): "inativar" fica para a #110 (D1); o lembrete continua só em Em atraso (D2); comunicado aos marcados vale para uma unidade só (D4).
 - Referências visuais regeradas, pela coluna de caixas nas três listas (inclusive ao fundo de janelas e da moldura): `alunos*`, `cobrancas*`, `cobranca-*`, `pedidos*`, `pedido-*`, `moldura-*`, `notificacoes`; casos novos `alunos-selecao`, `cobrancas-selecao`, `pedidos-selecao`.
 - Limitações: aprovar um pedido ou agir pela gaveta de Cobranças não limpa a seleção (o lote volta 409 até "Limpar seleção"); sem teste para comunicado agendado a alunos selecionados nem para anonimizado na troca em lote.
+
+### CI do PR #1066 (commit ff694a65): falhou
+
+- `frontend` (`test:cov`): 390 arquivos de teste passaram, mas as linhas de `src/features/charges/**` ficaram em 99,85% (exige 100%); a linha sem cobertura é a 131 de `ChargesPage.tsx`. Causa do item. CI pegou o que o local não pegou: cobertura por pasta, porque o `test:cov` não roda local. Categoria: `produto`.
+- `image-frontend`: `public.ecr.aws` recusou a imagem do Node com 429 (`Data limit exceeded`). Infraestrutura, não conta; roda de novo no próximo push.
+- Demais jobs (backend, e2e, visual 1/2 e 2/2, image-backend, security): passaram.

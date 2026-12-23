@@ -405,6 +405,16 @@ describe("ChargesPage · celular (R7)", () => {
     }
   });
 
+  it("issue 799 CA1: a caixa do cartão marca sem abrir o painel e mostra a barra", async () => {
+    const user = userEvent.setup();
+    setDeviceNarrow(true);
+    setup();
+    const card = (await screen.findByText("Ana Souza")).closest("li")!;
+    await user.click(within(card).getByRole("checkbox"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("1 selecionado")).toBeInTheDocument();
+  });
+
   it("CA8: na folha de filtros a busca e a situação entram na consulta", async () => {
     const user = userEvent.setup();
     setDeviceNarrow(true);
