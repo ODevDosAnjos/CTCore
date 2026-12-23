@@ -66,6 +66,22 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
+// issue 795 (CA6): a entrada do menu abre a tela na moldura, com o item marcado e sem violações no axe, nos dois temas.
+for (const scheme of ["light", "dark"] as const) {
+  test(`@critical Menu: Financeiro › Contas a Pagar abre a tela com o item marcado (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page);
+    const nav = page.getByRole("navigation", { name: "Menu Principal" });
+    await nav.getByRole("button", { name: "Financeiro" }).click();
+    await nav.getByRole("link", { name: "Contas a Pagar" }).click();
+    await expect(page.getByRole("heading", { name: "Contas a Pagar", level: 1 })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Contas a Pagar" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("Aluguel do tatame")).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+  });
+}
+
 // RF-CPG-03 (issue 794, CA15 e CA16): a Ana abre o resumo pelo botão da lista, dentro da moldura, e troca o mês.
 test("@critical Resumo do mês: abrir pelo botão da lista, ver os números e trocar o mês", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-21T12:00:00") });

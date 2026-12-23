@@ -79,7 +79,7 @@ test("@critical menu novo: grupos, unidade no alto do menu e endereço antigo de
   await nav.getByRole("button", { name: "Operação" }).click();
   for (const nome of ["Agenda", "Turmas", "Pedidos", "Comunicados"]) await expect(nav.getByRole("link", { name: new RegExp(`^${nome}`) })).toBeVisible();
   await nav.getByRole("button", { name: "Financeiro" }).click();
-  for (const nome of ["Cobranças", "Atrasos", "Recebimentos", "Planos", "Benefícios"]) await expect(nav.getByRole("link", { name: nome })).toBeVisible();
+  for (const nome of ["Cobranças", "Atrasos", "Recebimentos", "Contas a Pagar", "Planos", "Benefícios"]) await expect(nav.getByRole("link", { name: nome })).toBeVisible();
   await expect(page.getByRole("complementary").getByRole("group", { name: /^Unidade ativa: /i }).or(page.getByRole("complementary").getByRole("button", { name: /^Unidade ativa: /i }))).toBeVisible();
   await expect(page.getByRole("banner").getByRole("button", { name: /^Unidade ativa/i })).toHaveCount(0);
   // O link recarregaria a página e a sessão simulada se perderia: navega pelo histórico.
