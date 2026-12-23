@@ -30,7 +30,7 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
         }
         adminJdbc().update("update student set photo = 'student-anon.png', cpf = '52998224725', email = 'aluno@pad.example', phone = '11999990000', gender = 'MALE', "
                 + "emergency_name = 'Mae', emergency_relationship = 'Mãe', emergency_phone = '11911112222', complement = 'Ap 1' where id = ?", student);
-        adminJdbc().update("insert into enrollment_draft (organization_id, student_id, step, data, updated_at, updated_by) values (?, ?, 'STUDENT', '{}'::jsonb, now(), ?)", t.orgId(), student, account);
+        adminJdbc().update("insert into enrollment_draft (organization_id, cpf, step, data, updated_at, updated_by) values (?, '52998224725', 'STUDENT', '{}'::jsonb, now(), ?)", t.orgId(), account);
         UUID row = adminJdbc().queryForObject("select id from enrollment_modality where student_id = ?", UUID.class, student);
         adminJdbc().update("insert into portal_request (id, organization_id, student_id, unit_id, kind, enrollment_modality_id, reason, note, requested_by_account_id, ip, response) "
                 + "values (?, ?, ?, ?, 'CLOSURE', ?, 'OTHER', 'Detalhe pessoal', ?, '127.0.0.1', 'Resposta com nome')", UUID.randomUUID(), t.orgId(), student, t.unitId(), row, account);
@@ -53,7 +53,7 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
                 storage.readUrl("student-anon.png");
             }
         }).isInstanceOf(FileStorage.NotFound.class);
-        assertThat(adminJdbc().queryForObject("select count(*) from enrollment_draft where student_id = ?", Integer.class, student)).isZero();
+        assertThat(adminJdbc().queryForObject("select count(*) from enrollment_draft where organization_id = ?", Integer.class, t.orgId())).isZero();
         assertThat(adminJdbc().queryForObject("select note is null and response is null from portal_request where student_id = ?", Boolean.class, student)).isTrue();
         // CA2: o financeiro e a matrícula continuam ligados ao mesmo aluno.
         assertThat(adminJdbc().queryForObject("select sum(amount_cents) from charge where student_id = ?", Long.class, student)).isEqualTo(paidBefore);
@@ -166,8 +166,7 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
                 MockMvcRequestBuilders.post(id + "/guardians").contentType("application/json").content("{\"name\":\"Resp Teste\",\"cpf\":\"11144477735\",\"email\":\"r@x.example\",\"phone\":\"11987654321\",\"reason\":\"OTHER\",\"reasonText\":\"Motivo teste\"}"),
                 MockMvcRequestBuilders.post(id + "/modalities").contentType("application/json").content("{\"modalities\":[{\"unitId\":\"" + t.unitId() + "\",\"modalityId\":\"" + UUID.randomUUID()
                         + "\",\"primaryClassId\":\"" + UUID.randomUUID() + "\",\"planId\":\"" + UUID.randomUUID() + "\"}]}"),
-                MockMvcRequestBuilders.post(id + "/charges").contentType("application/json").content("{\"unitId\":\"" + t.unitId() + "\",\"description\":\"Camiseta\",\"amountCents\":1000,\"dueOn\":\"2099-01-01\"}"),
-                MockMvcRequestBuilders.put(id + "/enrollment/draft").contentType("application/json").content("{\"step\":\"STUDENT\",\"data\":{}}")};
+                MockMvcRequestBuilders.post(id + "/charges").contentType("application/json").content("{\"unitId\":\"" + t.unitId() + "\",\"description\":\"Camiseta\",\"amountCents\":1000,\"dueOn\":\"2099-01-01\"}")};
         for (var request : calls) {
             var r = call(request, admin.who).getResponse();
             assertThat(r.getStatus()).as(request.toString() + r.getContentAsString()).isEqualTo(409);

@@ -143,6 +143,9 @@ public class StudentAnonymization {
         students.requireNotAnonymized(org, id);
         refuseIfBlocked(state(org, id));
         Set<UUID> accounts = accounts(org, id);
+        // Antes de limpar o CPF, que é a chave do rascunho (RN-MAT-24).
+        jdbc.sql("delete from enrollment_draft d using student s where s.organization_id = :org and s.id = :id and d.organization_id = s.organization_id and d.cpf = s.cpf")
+                .param("org", org).param("id", id).update();
         jdbc.sql("update student set name = :name, name_key = 'anonimizado-' || id::text, birth_date = make_date(extract(year from birth_date)::int, 1, 1), cpf = null, email = null, "
                 + "phone = null, postal_code = '00000000', street = '-', number = '-', complement = null, district = '-', city = '-', state = '-', photo = null, gender = null, "
                 + "referral = null, emergency_name = null, emergency_relationship = null, emergency_phone = null, pending_guardian_name = null, pending_guardian_phone = null, account_id = null, email_problem_at = null, "
@@ -152,7 +155,6 @@ public class StudentAnonymization {
                 .query(UUID.class).list()) {
             jdbc.sql("select unlink_student_guardian(:s, :g)").param("s", id).param("g", guardian).query(Integer.class).single();
         }
-        jdbc.sql("delete from enrollment_draft where organization_id = :org and student_id = :id").param("org", org).param("id", id).update();
         jdbc.sql("update portal_request set note = null, response = null where organization_id = :org and student_id = :id").param("org", org).param("id", id).update();
         AuditActor actor = new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name());
         audit.record(new AuditEntry(actor, "student.anonymized", "student", id.toString(), row.unitId(), Map.of("anonymized", false), Map.of("anonymized", true), null, ip));

@@ -4359,31 +4359,29 @@ paths:
         '422':
           description: Tipo ou tamanho recusado (UNPROCESSABLE), campo `file`.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
-  /students/{id}/enrollment/draft:
+  /enrollment-drafts:
     get:
-      summary: Matrícula em andamento do aluno (RN-MAT-24). Coordenador e Administrador.
+      summary: Matrícula em andamento pelo CPF (RN-MAT-24). Coordenador e Administrador.
       description: |
-        A etapa do assistente e os dados de Modalidades e do Resumo, guardados pelo `PUT`. Sem rascunho, 404. Aluno de outra organização ou fora do
-        alcance, 404; perfil sem `STUDENT_MANAGE`, 403. Só lê.
+        A etapa do assistente e os dados guardados pelo `PUT`. Sem rascunho, 404. CPF de aluno fora do alcance, 404; perfil sem `STUDENT_MANAGE`, 403. Só lê.
       security: [{ sessionCookie: [] }]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: cpf, in: query, required: true, schema: { type: string }, description: CPF com ou sem máscara. }
       responses:
         '200':
           description: O rascunho.
           content: { application/json: { schema: { $ref: '#/components/schemas/EnrollmentDraft' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     put:
-      summary: Guarda a matrícula em andamento do aluno (RN-MAT-24). Coordenador e Administrador.
+      summary: Guarda a matrícula em andamento (RN-MAT-24). Coordenador e Administrador.
       description: |
-        Substitui o rascunho do aluno (um por aluno). `data` é opaco para o servidor, até 64 KB, e é revalidado inteiro na conclusão; nunca entra na
-        auditoria. `step` fora de STUDENT, MODALITIES ou SUMMARY, `data` ausente ou acima de 64 KB, 400. Aluno com modalidade ativa, 409 (não há o
-        que retomar). Grava `student.enrollment_draft_saved` com a etapa só quando ela muda.
+        Substitui o rascunho do CPF (um por CPF e organização) e não cria aluno, matrícula nem cobrança. `data` é opaco para o servidor, até 64 KB,
+        e nunca entra na auditoria. CPF inválido, `step` fora de STUDENT, MODALITIES ou SUMMARY, `data` ausente ou acima de 64 KB, 400. CPF de
+        aluno com modalidade ativa, 409. Grava `student.enrollment_draft_saved` com a etapa só quando ela muda, sem o CPF.
       security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/EnrollmentDraftInput' } } }
@@ -4396,16 +4394,101 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: O aluno já tem matrícula ativa (CONFLICT).
+          description: O aluno já tem matrícula ativa (CONFLICT) ou foi anonimizado.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     delete:
-      summary: Descarta a matrícula em andamento do aluno (RN-MAT-24). Coordenador e Administrador.
-      description: Idempotente. Grava `student.enrollment_draft_discarded` quando havia rascunho, sem o conteúdo. Mesmas regras de acesso do `GET`.
+      summary: Descarta a matrícula em andamento (Começar de novo, RN-MAT-24). Coordenador e Administrador.
+      description: Idempotente. Grava `student.enrollment_draft_discarded` quando havia rascunho.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: cpf, in: query, required: true, schema: { type: string } }
       responses:
-        '204': { description: Rascunho descartado (ou já não havia). }
+        '204': { description: Sem rascunho para o CPF. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /enrollments/preview:
+    post:
+      summary: Prévia da matrícula de quem ainda não é aluno (RF-MAT-01). Coordenador e Administrador.
+      description: Como `POST /students/{id}/enrollment/preview`, sem aluno (sem taxa já tratada nem débito). Não grava nada.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/NewEnrollmentPreviewRequest' } } }
+      responses:
+        '200':
+          description: O resumo.
+          content: { application/json: { schema: { $ref: '#/components/schemas/EnrollmentPreview' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /enrollments/conclude:
+    post:
+      summary: Cria o aluno e conclui a matrícula numa transação só (RF-MAT-01, RN-MAT-24). Coordenador e Administrador.
+      description: |
+        Tudo ou nada: aluno (unidade de cadastro = unidade da primeira modalidade), responsáveis, modalidades, benefício, graduação de origem e a
+        primeira cobrança; apaga o rascunho do CPF. Validações e convites como em `POST /students` e `POST /students/{id}/enrollment/conclude`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/NewEnrollmentRequest' } } }
+      responses:
+        '201':
+          description: A matrícula criada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/EnrollmentConcluded' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: CPF já cadastrado (STUDENT_CPF_EXISTS), possível duplicidade sem CPF (STUDENT_POSSIBLE_DUPLICATE) ou conflito de responsável.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422':
+          description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /enrollments/origin-proof:
+    post:
+      summary: Envia o comprovante da graduação de origem antes de o aluno existir (RN-GRA-09). Coordenador e Administrador.
+      description: Mesmas regras de `POST /students/{id}/enrollment/origin-proof`; a chave só é aceita pela conclusão que cria o aluno.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Comprovante guardado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/OriginProofStored' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: Tipo ou tamanho recusado (UNPROCESSABLE), campo `file`.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /guardians/lookup:
+    get:
+      summary: Responsável já cadastrado, pelo CPF (RF-MAT-01). Coordenador e Administrador.
+      description: E-mail, celular e endereço só quando há aluno dele no alcance de quem chama; senão, nulos (RN-ALU-04).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: cpf, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: O responsável.
+          content: { application/json: { schema: { $ref: '#/components/schemas/GuardianLookup' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -9401,8 +9484,9 @@ components:
         draftStep: { type: string, nullable: true, enum: [STUDENT, MODALITIES, SUMMARY], description: Etapa da matrícula em andamento (RN-MAT-24); nulo sem rascunho. }
     EnrollmentDraftInput:
       type: object
-      required: [step, data]
+      required: [cpf, step, data]
       properties:
+        cpf: { type: string }
         step: { type: string, enum: [STUDENT, MODALITIES, SUMMARY] }
         data: { type: object, additionalProperties: true, description: "Dados do assistente, opacos para o servidor (até 64 KB)." }
     EnrollmentDraft:
@@ -9636,13 +9720,73 @@ components:
         amountCents: { type: integer, format: int64 }
     EnrollmentConcluded:
       type: object
-      required: [enrollment, summary, termPending, inviteStatus, charges]
+      required: [studentId, enrollment, summary, termPending, inviteStatus, charges]
       properties:
+        studentId: { type: string, format: uuid }
         charges: { type: array, items: { $ref: '#/components/schemas/EnrollmentCharge' } }
         enrollment: { $ref: '#/components/schemas/Enrollment' }
         summary: { $ref: '#/components/schemas/EnrollmentPreview' }
         termPending: { type: boolean }
         inviteStatus: { type: string, enum: [SENT, FAILED, MINOR, EXISTING_ACCOUNT, NO_EMAIL] }
+    NewStudentInput:
+      type: object
+      description: Os dados de `StudentInput` sem unidade de cadastro nem "Como conheceu" (#900).
+      required: [name, birthDate, postalCode, street, number, district, city, state]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 80 }
+        birthDate: { type: string, format: date }
+        postalCode: { type: string }
+        street: { type: string }
+        number: { type: string }
+        complement: { type: string, nullable: true }
+        district: { type: string }
+        city: { type: string }
+        state: { type: string, description: UF. }
+        cpf: { type: string, nullable: true, description: Obrigatório para adulto. }
+        email: { type: string, nullable: true, description: Obrigatório para adulto. }
+        phone: { type: string, nullable: true, description: Celular com DDD; obrigatório para adulto. }
+        gender: { type: string, nullable: true, enum: [MALE, FEMALE, OTHER, PREFER_NOT_TO_SAY] }
+        emergencyName: { type: string, nullable: true }
+        emergencyRelationship: { type: string, nullable: true }
+        emergencyPhone: { type: string, nullable: true }
+        confirmDuplicate: { type: boolean }
+        guardians:
+          type: array
+          maxItems: 2
+          items: { $ref: '#/components/schemas/StudentGuardianInput' }
+    NewEnrollmentPreviewRequest:
+      type: object
+      required: [birthDate, modalities]
+      properties:
+        birthDate: { type: string, format: date }
+        modalities: { type: array, minItems: 1, items: { $ref: '#/components/schemas/EnrollmentConclusionModality' } }
+        units: { type: array, items: { $ref: '#/components/schemas/EnrollmentConclusionUnit' } }
+    NewEnrollmentRequest:
+      type: object
+      required: [student, modalities]
+      properties:
+        student: { $ref: '#/components/schemas/NewStudentInput' }
+        modalities: { type: array, minItems: 1, items: { $ref: '#/components/schemas/EnrollmentConclusionModality' } }
+        units: { type: array, items: { $ref: '#/components/schemas/EnrollmentConclusionUnit' } }
+    GuardianLookup:
+      type: object
+      required: [name, email, phone, address]
+      properties:
+        name: { type: string }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        address:
+          type: object
+          nullable: true
+          required: [postalCode, street, number, complement, district, city, state]
+          properties:
+            postalCode: { type: string }
+            street: { type: string }
+            number: { type: string }
+            complement: { type: string, nullable: true }
+            district: { type: string }
+            city: { type: string }
+            state: { type: string }
     OriginProofStored:
       type: object
       required: [proofKey]

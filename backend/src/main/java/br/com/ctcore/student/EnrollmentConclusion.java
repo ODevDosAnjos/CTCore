@@ -38,6 +38,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -81,7 +82,13 @@ public class EnrollmentConclusion {
     public record Preview(List<ModalitySummary> modalities, List<UnitSummary> units, OpenDebt openDebt) {}
 
     /** {@code inviteStatus}: SENT, FAILED, MINOR (sem convite próprio), EXISTING_ACCOUNT (conta ativa) ou NO_EMAIL. */
-    public record Concluded(Enrollments.Enrollment enrollment, Preview summary, boolean termPending, String inviteStatus, List<FirstCharges.Charge> charges) {}
+    public record Concluded(UUID studentId, Enrollments.Enrollment enrollment, Preview summary, boolean termPending, String inviteStatus,
+            List<FirstCharges.Charge> charges) {}
+
+    /** #900: prévia e conclusão de quem ainda não é aluno (nada existe antes de concluir, RN-MAT-24). */
+    public record NewPreview(LocalDate birthDate, List<ModalityRequest> modalities, List<UnitRequest> units) {}
+
+    public record NewRequest(StudentRegistration.Input student, List<ModalityRequest> modalities, List<UnitRequest> units) {}
 
     private record Facts(UUID studentId, boolean exists, int activeCount, Set<UUID> feeHandled) {
         boolean returning() {
@@ -106,10 +113,15 @@ public class EnrollmentConclusion {
     private final WelcomeEmail welcome;
     private final EnrollmentDrafts drafts;
     private final PortalRequests requests;
+    private final StudentRegistration registration;
+    private final StudentGuardians guardians;
 
     public EnrollmentConclusion(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Enrollments enrollments,
             BenefitWrite benefits, Permissions permissions, AuditService audit, InviteService invites, OriginProof proofs, Clock clock,
-            TrainingClasses classes, FirstCharges firstCharges, WelcomeEmail welcome, EnrollmentDrafts drafts, PortalRequests requests) {
+            TrainingClasses classes, FirstCharges firstCharges, WelcomeEmail welcome, EnrollmentDrafts drafts, PortalRequests requests,
+            StudentRegistration registration, StudentGuardians guardians) {
+        this.registration = registration;
+        this.guardians = guardians;
         this.requests = requests;
         this.drafts = drafts;
         this.jdbc = jdbc;
@@ -180,6 +192,20 @@ public class EnrollmentConclusion {
         });
     }
 
+    /** #900: o mesmo resumo para quem ainda não é aluno: sem taxa já tratada nem débito. */
+    public Preview previewNew(AccountPrincipal who, NewPreview in) {
+        students.requireAccess(who);
+        if (in == null || in.birthDate() == null) throw new ApiValidationException("birthDate", "obrigatório");
+        Request req = new Request(in.modalities(), in.units());
+        List<Enrollments.ModalityInput> inputs = inputs(req);
+        Enrollments.checkInputs(inputs);
+        return transactions.execute(() -> {
+            Preview preview = compute(who, req, new Facts(null, false, 0, Set.of())); // antes da faixa: unidade de outra organização é 404
+            enrollments.checkAges(who.organizationId(), in.birthDate(), inputs);
+            return preview;
+        });
+    }
+
     /** RF-MAT-02, R1 e R2: faixa etária e capacidade da turma, sem gravar nada. A faixa fora impede a matrícula (RN-MAT-23, #659); a capacidade só avisa. */
     public ClassWarnings warnings(AccountPrincipal who, UUID studentId, UUID classId) {
         students.requireAccess(who);
@@ -207,6 +233,39 @@ public class EnrollmentConclusion {
         });
     }
 
+    /**
+     * #900, RN-MAT-24: cria aluno, responsáveis, matrícula, benefício, graduação de origem e primeira cobrança numa transação só. A unidade de
+     * cadastro é a da primeira modalidade (D3); "Como conheceu" não é perguntado aqui.
+     */
+    public Concluded concludeNew(AccountPrincipal who, NewRequest in, String ip) {
+        students.requireAccess(who);
+        if (in == null || in.student() == null) throw new ApiValidationException("name", "obrigatório");
+        Request req = new Request(in.modalities(), in.units());
+        List<Enrollments.ModalityInput> inputs = inputs(req);
+        Enrollments.checkInputs(inputs);
+        StudentRegistration.Input s = in.student();
+        StudentRegistration.Clean clean = registration.clean(who, new StudentRegistration.Input(inputs.get(0).unitId(), s.name(), s.birthDate(),
+                s.postalCode(), s.street(), s.number(), s.complement(), s.district(), s.city(), s.state(), s.cpf(), s.email(), s.phone(), s.gender(), null,
+                s.emergencyName(), s.emergencyRelationship(), s.emergencyPhone(), s.confirmDuplicate(), s.guardians()));
+        String[] mail = new String[2];
+        Students.Detail[] seen = new Students.Detail[1];
+        List<StudentGuardians.Mail> guardianMails = new ArrayList<>();
+        Concluded done;
+        try {
+            done = transactions.execute(() -> {
+                for (Enrollments.ModalityInput m : inputs) requireUnit(who.organizationId(), m.unitId()); // antes de gravar o aluno: 404, não 400
+                Students.Detail student = registration.insert(who, clean, ip, guardianMails);
+                return concludeInside(who, student.id(), req, inputs, ip, mail, seen, true);
+            });
+        } catch (DuplicateKeyException e) { // dois pedidos com o mesmo CPF passaram pela conferência: o índice único decidiu (RN-ALU-04)
+            if (clean.cpf() == null) throw e;
+            throw StudentRegistration.exists(ErrorCode.STUDENT_CPF_EXISTS,
+                    transactions.execute(() -> students.byCpf(who.organizationId(), clean.cpf())).orElseThrow(() -> e));
+        }
+        guardians.send(guardianMails);
+        return afterCommit(who, done.studentId(), done, mail, seen[0]);
+    }
+
     /** R4: grava tudo ou nada; a segunda chamada com a mesma modalidade é 409 e não muda nada. */
     public Concluded conclude(AccountPrincipal who, UUID studentId, Request req, String ip) {
         students.requireAccess(who);
@@ -216,7 +275,7 @@ public class EnrollmentConclusion {
         Students.Detail[] seen = new Students.Detail[1];
         PortalRequests.Saved[] approved = new PortalRequests.Saved[1];
         Concluded done = transactions.execute(() -> {
-            Concluded concluded = concludeInside(who, studentId, req, inputs, ip, mail, seen);
+            Concluded concluded = concludeInside(who, studentId, req, inputs, ip, mail, seen, false);
             if (req.portalRequestId() != null) { // RN-MAT-16: o pedido de nova modalidade só fica Aprovado com a matrícula gravada
                 approved[0] = requests.approveApplied(who, req.portalRequestId(), studentId, "NEW_MODALITY", null,
                         inputs.stream().map(m -> new UUID[] {m.unitId(), m.modalityId()}).toList(), ip);
@@ -224,7 +283,11 @@ public class EnrollmentConclusion {
             return concluded;
         });
         if (approved[0] != null) requests.mail(who.organizationId(), approved[0]);
-        Students.Detail student = seen[0];
+        return afterCommit(who, studentId, done, mail, seen[0]);
+    }
+
+    /** Os e-mails saem depois do commit: boas-vindas e, para o adulto, o convite. */
+    private Concluded afterCommit(AccountPrincipal who, UUID studentId, Concluded done, String[] mail, Students.Detail student) {
         String unitName = done.summary().units().get(0).unitName(); // D6: a primeira unidade da matrícula
         if (mail[1] == null) {
             if (student.minor()) welcome.send(who.organizationId(), studentId, student.name(), unitName, true, null); // o convite dos responsáveis saiu no cadastro
@@ -233,24 +296,22 @@ public class EnrollmentConclusion {
         try {
             invites.sendInvite(mail[0], mail[1]);
             welcome.send(who.organizationId(), studentId, student.name(), unitName, false, mail[0]);
-            return new Concluded(done.enrollment(), done.summary(), done.termPending(), "SENT", done.charges());
+            return new Concluded(studentId, done.enrollment(), done.summary(), done.termPending(), "SENT", done.charges());
         } catch (RuntimeException e) { // R8: a matrícula já está gravada; a falha fica no log (sem e-mail nem código)
             LOG.warn("Student invite e-mail was not sent after enrollment: {}", e.getClass().getSimpleName());
-            return new Concluded(done.enrollment(), done.summary(), done.termPending(), "FAILED", done.charges());
+            return new Concluded(studentId, done.enrollment(), done.summary(), done.termPending(), "FAILED", done.charges());
         }
     }
 
     /** O corpo da conclusão, dentro de uma transação da organização aberta por quem chama (a matrícula e o cadastro rápido usam o mesmo caminho). */
-    Concluded concludeInside(AccountPrincipal who, UUID studentId, Request req, List<Enrollments.ModalityInput> inputs, String ip, String[] mail, Students.Detail[] seen) {
+    Concluded concludeInside(AccountPrincipal who, UUID studentId, Request req, List<Enrollments.ModalityInput> inputs, String ip, String[] mail, Students.Detail[] seen,
+            boolean newStudent) {
         UUID org = who.organizationId();
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", org).param("id", studentId)
                 .query(UUID.class).optional().orElseThrow(EnrollmentConclusion::missing);
         Students.Detail student = students.detail(who, studentId);
         students.requireNotAnonymized(org, studentId);
-        for (Enrollments.ModalityInput m : inputs) { // unidade de outra organização não existe para quem chama (antes do alcance)
-            jdbc.sql("select id from unit where organization_id = :org and id = :id").param("org", org).param("id", m.unitId()).query(UUID.class)
-                    .optional().orElseThrow(EnrollmentConclusion::missing);
-        }
+        for (Enrollments.ModalityInput m : inputs) requireUnit(org, m.unitId()); // unidade de outra organização não existe para quem chama (antes do alcance)
         Facts facts = facts(org, studentId);
         Enrollments.Added added = enrollments.addLocked(who, studentId, inputs, ip);
         Preview summary = compute(who, req, facts);
@@ -262,7 +323,7 @@ public class EnrollmentConclusion {
                 BenefitInput b = m.benefit();
                 benefits.grant(who, new BenefitWrite.Input(studentId, added.rowIds().get(i), b.type(), b.value(), b.reason(), b.reasonText(), b.validUntil()), ip);
             }
-            if (m.origin() != null) registerOrigin(who, studentId, m, unit, ip);
+            if (m.origin() != null) registerOrigin(who, studentId, m, unit, ip, newStudent);
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
         Map<UUID, FirstCharges.UnitTerms> terms = new LinkedHashMap<>();
@@ -271,11 +332,16 @@ public class EnrollmentConclusion {
             terms.put(u.unitId(), new FirstCharges.UnitTerms(u.unitId(), startId, u.firstDueOn(), u.toleranceDays(), u.feeCents(), u.secondDueOn()));
         }
         List<FirstCharges.Charge> charges = firstCharges.create(who, studentId, added.rowIds(), terms, ip);
-        drafts.deleteFor(org, studentId); // RN-MAT-24: a matrícula concluída não tem mais rascunho
+        drafts.deleteFor(org, student.cpf()); // RN-MAT-24: a matrícula concluída não tem mais rascunho
         String invite = invite(who, student, mail);
         seen[0] = student;
         boolean termPending = students.row(org, studentId).map(r -> r.seals().contains(StudentSeal.TERM_PENDING)).orElse(true); // mesmo cálculo do selo (RN-MAT-11)
-        return new Concluded(enrollments.get(who, studentId), summary, termPending, invite, charges);
+        return new Concluded(studentId, enrollments.get(who, studentId), summary, termPending, invite, charges);
+    }
+
+    private void requireUnit(UUID org, UUID unitId) {
+        jdbc.sql("select id from unit where organization_id = :org and id = :id").param("org", org).param("id", unitId).query(UUID.class)
+                .optional().orElseThrow(EnrollmentConclusion::missing);
     }
 
     /** RN-MAT-08: só o aluno adulto com e-mail e sem conta ativa na organização recebe convite próprio (D6). */
@@ -368,14 +434,14 @@ public class EnrollmentConclusion {
             summaries.add(new UnitSummary(unit.id(), unit.name(), due, today, TOLERANCE_DAYS, charged, reason != null, reason == null ? null : reason.code(), reason == null ? null : reason.text(),
                     monthlyByUnit.get(unit.id()) + charged, second));
         }
-        var debt = jdbc.sql("select count(*), coalesce(sum(amount_cents), 0) from charge where organization_id = :org and student_id = :s and status = 'OPEN' "
+        var debt = facts.studentId() == null ? new OpenDebt(0, 0) : jdbc.sql("select count(*), coalesce(sum(amount_cents), 0) from charge where organization_id = :org and student_id = :s and status = 'OPEN' "
                 + "and unit_id in (:units)").param("org", org).param("s", facts.studentId()).param("units", units.keySet())
                 .query((rs, n) -> new OpenDebt(rs.getInt(1), rs.getLong(2))).single();
         return new Preview(modalities, summaries, debt);
     }
 
     /** R6: valida e grava a graduação de origem da modalidade recém-criada. */
-    private void registerOrigin(AccountPrincipal who, UUID studentId, ModalityRequest m, UnitRow unit, String ip) {
+    private void registerOrigin(AccountPrincipal who, UUID studentId, ModalityRequest m, UnitRow unit, String ip, boolean newStudent) {
         UUID org = who.organizationId();
         OriginInput o = m.origin();
         var options = jdbc.sql("select graduation_enabled, require_origin_proof from organization_modality where organization_id = :org and modality_id = :m")
@@ -394,7 +460,7 @@ public class EnrollmentConclusion {
         }
         String key = o.proofKey() == null || o.proofKey().isBlank() ? null : o.proofKey();
         if (key == null && options[1]) throw rule("origin.proofKey", "a modalidade exige o comprovante da graduação de origem");
-        if (key != null && !proofs.valid(studentId, key)) throw rule("origin.proofKey", "comprovante inválido");
+        if (key != null && !proofs.valid(studentId, key, newStudent)) throw rule("origin.proofKey", "comprovante inválido");
         UUID id = UUID.randomUUID();
         jdbc.sql("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, achieved_on, origin, proof_file, has_proof, "
                 + "registered_by_account_id) values (:id, :org, :s, :m, :level, :degree, :on, true, :proof, :has, :by)").param("id", id).param("org", org)
