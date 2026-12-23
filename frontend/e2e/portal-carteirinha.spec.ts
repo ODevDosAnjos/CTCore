@@ -42,7 +42,7 @@ test.describe("carteirinha do portal a 360 px", () => {
     test(`@critical responsável troca de aluno e, sem conexão, vê a última carteirinha (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await login(page, "familia@exemplo.com");
-      await page.getByRole("link", { name: "Ver Carteirinha" }).click();
+      await page.getByRole("region", { name: "Aluno Menor Fictício" }).getByRole("link", { name: "Ver Carteirinha" }).click();
       await expect(page.getByRole("heading", { name: "Carteirinhas" })).toBeVisible();
 
       await page.getByRole("button", { name: "Filho Fictício Dois" }).click();

@@ -403,7 +403,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
         if (cenario === "em-dia") {
           const home = (await (await fetch("/api/v1/portal/home")).json()) as { charges: object; [k: string]: unknown };
-          override({ method: "get", path: "/portal/home", status: 200, body: { ...home, charges: { items: [], nextDueOn: "2026-11-10" } } });
+          override({ method: "get", path: "/portal/home", status: 200, body: { ...home, charges: { items: [], nextDueOn: "2026-11-10", payer: true } } });
         } else {
           override({ method: "get", path: "/portal/modality-confirmations", status: 200, body: [{ modalityRowId: "00000000-0000-0000-0000-0000000007f1", studentId: "00000000-0000-0000-0000-000000000722", studentName: "Bruno Lima", modality: "Muay Thai", unit: "Tijuca", planId: "00000000-0000-0000-0000-0000000007f2", plan: "Muay Thai Mensal", planValueCents: 18000 }] });
         }

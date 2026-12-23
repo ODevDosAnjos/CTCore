@@ -2190,7 +2190,7 @@ const portalHome = (studentId: string | null) => {
     .map((c) => ({ id: c.id, studentId: c.studentId, description: c.description, referenceMonth: c.referenceMonth, dueOn: c.dueOn, amountCents: c.amountCents, situation: sit(c), canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId) }));
   const nextDueOn = all.filter((c) => sit(c) === "PENDING").map((c) => c.dueOn).sort()[0] ?? null;
   const open = (id: string) => homeCharges(id).reduce((sum, c) => sum + c.amountCents, 0);
-  const base = { reduced, students: cards.map((c) => ({ ...c, openCents: open(c.id) })), familyOpenCents: cards.reduce((sum, c) => sum + open(c.id), 0), selectedStudentId: selected, charges: { items, nextDueOn } };
+  const base = { reduced, students: cards.map((c) => ({ ...c, openCents: open(c.id) })), familyOpenCents: cards.reduce((sum, c) => sum + open(c.id), 0), selectedStudentId: selected, charges: { items, nextDueOn, payer: true } };
   if (reduced) return HttpResponse.json({ ...base, lessons: [], announcements: { unreadCount: 0, items: [] }, belts: [] });
   const jiu = homeRef("Jiu-Jitsu");
   const judo = homeRef("Judô");
@@ -2215,7 +2215,7 @@ const portalHome = (studentId: string | null) => {
     const own = mockGraduationRecords.find((r) => r.studentId === selected && r.modalityId === b.modality.id && !r.corrected);
     return own ? { ...b, levelName: own.row.current.name, color: own.row.current.color, degree: own.degree, achievedOn: own.achievedOn, isNew: own.notify } : b;
   });
-  return HttpResponse.json({ ...base, lessons, announcements, belts: updated });
+  return HttpResponse.json({ ...base, lessons: lessons.map((l) => ({ ...l, teacherName: "Professor Fictício" })), announcements, belts: updated });
 };
 // Avisos do portal (#93), em memória. `reach` são os alunos que o aviso alcança; "lido" é por aluno e "limpo" (Marcar todos como lidos) por conta, sem virar leitura.
 // Sem `modality`, o aviso alcança o aluno por qualquer modalidade dele. O sino (`/portal/shell`), o Início e a lista saem do mesmo estado.

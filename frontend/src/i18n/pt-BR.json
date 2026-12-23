@@ -6567,13 +6567,8 @@
       "errorTitle": "Não conseguimos carregar o Início"
     },
     "family": {
-      "label": "Alunos da Família",
       "you": "Você",
-      "upToDate": "Em Dia",
-      "due": "{{value}} vencendo",
-      "all": "Toda a Família",
-      "total": "Em aberto na família {{value}}",
-      "totalText": "Total em aberto de todos os alunos ligados à conta.",
+      "totalTitle": "Em Aberto na Família",
       "seeFinance": "Ver Financeiro da Família"
     },
     "filter": {
@@ -6584,7 +6579,7 @@
     "charges": {
       "title": "Financeiro",
       "upToDate": "Tudo em Dia",
-      "nextDue": "Próximo vencimento: {{date}}",
+      "upToDateLine": "Mensalidade em dia",
       "viewFinance": "Ver Financeiro",
       "overdueOn": "Venceu em {{date}}",
       "alsoOpen": "Também em aberto: {{value}}",
@@ -6602,8 +6597,9 @@
     },
     "lessons": {
       "title": "Próximas Aulas",
-      "emptyTitle": "Nenhuma Aula por Enquanto",
-      "emptyText": "Quando houver aulas nos próximos dias, elas aparecem aqui.",
+      "next": "Sua Próxima Aula",
+      "tomorrow": "Amanhã",
+      "empty": "Nenhuma aula por enquanto",
       "today": "Hoje",
       "noLesson": "Sem Aula",
       "viewAgenda": "Ver Agenda",
@@ -6613,16 +6609,12 @@
     },
     "notices": {
       "title": "Avisos",
-      "emptyTitle": "Nenhum Aviso Novo",
-      "emptyText": "Avisos não lidos e fixados da academia aparecem aqui.",
       "pinned": "Fixado",
       "unread": "Não Lido",
       "viewAll": "Ver Todos"
     },
     "belts": {
       "title": "Graduação",
-      "emptyTitle": "Nenhuma Faixa Registrada",
-      "emptyText": "A faixa aparece aqui quando a academia registrar a sua graduação.",
       "line": "{{level}}, grau {{degree}}",
       "grade_one": "Faixa {{level}} · {{count}} grau",
       "grade_other": "Faixa {{level}} · {{count}} graus",

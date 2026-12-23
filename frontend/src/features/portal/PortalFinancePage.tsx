@@ -100,7 +100,7 @@ export function PortalFinancePage() {
         <div className="flex flex-col gap-4">
           {reduced ? (
             <div className="grid items-start gap-4 md:grid-cols-2">
-              <PortalChargeCard items={data.open} nextDueOn={null} onChanged={reload} />
+              <PortalChargeCard items={data.open} onChanged={reload} />
               <PortalContactCard unit={shell.data?.unit} />
             </div>
           ) : (

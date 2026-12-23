@@ -22,7 +22,7 @@ async function acceptTerm(page: Page) {
   await login(page, "termo@exemplo.com");
   await page.getByLabel("Li e aceito o termo de matrícula").check();
   await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
-  await expect(page.getByText("Tudo em Dia")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Mensalidade em dia" })).toBeVisible();
 }
 const goTo = (page: Page, path: string) => page.evaluate(`window.history.pushState({}, '', '${path}'); window.dispatchEvent(new PopStateEvent('popstate'))`);
 

@@ -16,6 +16,7 @@ export function Section({
   className,
   heading: H = "h3",
   titleClassName,
+  labelledBy,
 }: {
   title: string;
   action?: ReactNode;
@@ -25,10 +26,12 @@ export function Section({
   heading?: Heading;
   /** Troca o tamanho do título (o canvas usa título grande nos cartões do Início do portal). */
   titleClassName?: string;
+  /** Id de outro título que completa o nome da região, quando o mesmo cartão se repete (um bloco por filho). */
+  labelledBy?: string;
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={cn(BOX, "p-4", className)}>
+    <section aria-labelledby={labelledBy ? `${id} ${labelledBy}` : id} className={cn(BOX, "p-4", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <H id={id} className={cn("text-base font-semibold", titleClassName)}>
           {title}
@@ -48,6 +51,7 @@ export function Card({
   className,
   heading,
   titleClassName,
+  labelledBy,
 }: {
   title?: string;
   actions?: ReactNode;
@@ -55,10 +59,11 @@ export function Card({
   className?: string;
   heading?: Heading;
   titleClassName?: string;
+  labelledBy?: string;
 }) {
   if (title === undefined) return <div className={cn(BOX, "p-4", className)}>{children}</div>;
   return (
-    <Section title={title} action={actions} className={className} heading={heading} titleClassName={titleClassName}>
+    <Section title={title} action={actions} className={className} heading={heading} titleClassName={titleClassName} labelledBy={labelledBy}>
       {children}
     </Section>
   );
