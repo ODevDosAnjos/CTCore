@@ -483,6 +483,38 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(await firstChargeShown()).toBeInTheDocument();
   });
 
+  it.each([
+    ["planId", "plano recusado pelo servidor"],
+    ["origin.proofKey", "comprovante recusado pelo servidor"],
+  ])("CA22: recusa em %s volta a Modalidades com a mensagem, mesmo com os cartões fechados", async (field, message) => {
+    const user = userEvent.setup();
+    await toSummary(user);
+    await screen.findByRole("heading", { name: /^Termo de Matrícula$/i });
+    server.use(
+      http.post("/api/v1/students/:id/enrollment/conclude", () =>
+        HttpResponse.json({ code: "UNPROCESSABLE", message: "x", changed: false, fields: [{ field, message }], traceId: "t" }, { status: 422 }),
+      ),
+    );
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByText(/Etapa 2 de 4/)).toBeInTheDocument();
+  });
+
+  it("R2 (issue 900): Continuar matrícula de pessoa nova salva na etapa Aluno abre o formulário com os dados", async () => {
+    const user = userEvent.setup();
+    await setup();
+    await fetch("/api/v1/enrollment-drafts", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cpf: NEW_CPF, step: "STUDENT", data: { student: { name: "Pessoa Nova", email: "nova@exemplo.example" }, modalities: [], units: {} } }),
+    });
+    await user.type(await screen.findByLabelText("CPF do Aluno"), NEW_CPF);
+    await user.click(await screen.findByRole("button", { name: /^Continuar matrícula$/i }));
+    expect(await screen.findByLabelText(/Nome completo/i)).toHaveValue("Pessoa Nova");
+    expect(screen.queryByRole("button", { name: /^Continuar matrícula$/i })).toBeNull();
+    expect(screen.getByText(/Etapa 1 de 4/)).toBeInTheDocument();
+  });
+
   it("CA22: erro de rede mostra o estado de erro com Tentar de novo", async () => {
     const user = userEvent.setup();
     await toSummary(user);

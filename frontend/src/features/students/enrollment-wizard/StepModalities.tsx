@@ -220,7 +220,7 @@ function ModalityCard({
           <PickSelect
             label={t(`${k}class`)}
             value={draft.primaryClassId}
-            onChange={(v) => set({ primaryClassId: v, otherClassIds: draft.otherClassIds.filter((x) => x !== v), planId: "", benefit: emptyBenefit() })}
+            onChange={(v) => set({ primaryClassId: v, otherClassIds: draft.otherClassIds.filter((x) => x !== v), planId: "", benefit: emptyBenefit(), origin: emptyOrigin() })}
             options={classOptions}
             error={errors.primaryClassId ?? (blocked ? t(`${k}outOfRangeChosen`) : undefined)}
           />
@@ -239,12 +239,12 @@ function ModalityCard({
       {chosen && plans.status === "ready" && !hasPlans && <p className="text-sm text-muted-foreground">{t(`${k}noPlan`)}</p>}
       {chosen && hasPlans && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <PickSelect label={t(`${k}plan`)} value={draft.planId} onChange={(v) => set({ planId: v })} options={plans.data!.items} error={errors.planId} />
+          <PickSelect label={t(`${k}plan`)} value={draft.planId} onChange={(v) => set({ planId: v, benefit: emptyBenefit(), origin: emptyOrigin() })} options={plans.data!.items} error={errors.planId} />
           <BenefitBlock draft={draft} planCents={plan?.valueCents} onChange={onChange} />
         </div>
       )}
       {chosen && graduation.status === "ready" && graduation.data?.enabled && (
-        <OriginBlock studentId={studentId} draft={draft} graduation={graduation.data} showProof={showProof} onChange={onChange} />
+        <OriginBlock key={`${draft.primaryClassId}-${draft.planId}`} studentId={studentId} draft={draft} graduation={graduation.data} showProof={showProof} onChange={onChange} />
       )}
       {chosen && plan?.valueCents !== undefined && <p className="text-sm font-medium">{monthlyText(t, plan.valueCents, draft.benefit)}</p>}
       <Button type="button" className="min-h-11 self-start" disabled={!modalityFilled(draft) || blocked} onClick={onDone}>
@@ -281,13 +281,20 @@ function AddedCard({
   const chosen = (classes.data?.items ?? []).filter((c) => c.id === draft.primaryClassId || draft.otherClassIds.includes(c.id));
   const plan = plans.data?.items.find((p) => p.id === draft.planId);
   const blocked = chosen.some((c) => !fitsAge(age, c.ageRange));
-  useEffect(() => onAgeBlock(blocked), [blocked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const resources = [offered, classes, plans];
+  const failed = resources.some((r) => r.status === "error" || r.status === "notFound");
+  const denied = resources.some((r) => r.status === "forbidden");
+  // Sem as turmas não há como conferir a faixa etária: o erro e o sem permissão também seguram o "Continuar".
+  useEffect(() => onAgeBlock(blocked || failed || denied), [blocked, failed, denied]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <li className="flex flex-col gap-2 rounded-lg border bg-card p-4">
       <h2 className="font-medium">{name ? <ModalityDot name={name} /> : t(`${k}modality`)}</h2>
       <p className="break-words text-sm text-muted-foreground">{[unitName, ...chosen.map((c) => c.name), plan?.name].filter(Boolean).join(" · ")}</p>
       {plan?.valueCents !== undefined && <p className="text-sm font-medium">{monthlyText(t, plan.valueCents, draft.benefit)}</p>}
       {blocked && <Banner tone="danger">{t(`${k}outOfRangeChosen`)}</Banner>}
+      {denied && <ForbiddenState />}
+      {failed && <ErrorState onRetry={() => resources.forEach((r) => r.reload())} />}
+      {resources.some((r) => r.status === "loading") && <LoadingState />}
       {chosen.map((c) => (
         <ClassWarnings key={c.id} studentId={studentId} classId={c.id} klass={c} />
       ))}
@@ -363,14 +370,12 @@ export function StepModalities({
   if ((units.data?.units.length ?? 0) === 0) return <EmptyState title={t(`${k}emptyTitle`)} text={t(`${k}emptyText`)} />;
   const full = activeCount + modalities.length >= MAX_ACTIVE;
   const taken = new Set([...takenModalityIds, ...modalities.map((m) => m.modalityId).filter(Boolean)]);
+  // A recusa do servidor não diz de qual modalidade é: com os cartões fechados, todas as mensagens vão para o aviso da etapa.
+  const refusal = open ? errors.modalities : Object.values(errors).join(" ");
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">{t(`${k}intro`)}</p>
-      {errors.modalities && (
-        <Banner tone="danger">
-          {errors.modalities}
-        </Banner>
-      )}
+      {refusal && <Banner tone="danger">{refusal}</Banner>}
       <ul className="flex flex-col gap-3">
         {modalities.map((m, i) =>
           m.key === open?.key ? (

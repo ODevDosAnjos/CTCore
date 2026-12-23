@@ -154,6 +154,46 @@ describe("etapa 2: cartões (RF-MAT-01)", () => {
   });
 });
 
+describe("etapa 2: cascata e estados do cartão (issue 900)", () => {
+  const graduation = () => server.use(http.get("/api/v1/modalities/:id/graduation", () => HttpResponse.json({ enabled: true, requireOriginProof: false, levels: [{ id: "l1", name: "Azul", maxDegree: 4 }] })));
+
+  it("CA12: trocar o plano ou a turma limpa o benefício e a graduação de origem", async () => {
+    classes([adults, free]);
+    graduation();
+    server.use(http.get("/api/v1/plans", () => HttpResponse.json({ items: [1, 2].map((n) => ({ id: `p${n}`, name: `Plano ${n}`, valueCents: 10000 * n, status: "ACTIVE" })), total: 2, page: 0, size: 100 })));
+    const { pick } = await mount({ age: 30 });
+    await pick("Modalidade", "Jiu-Jitsu");
+    await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
+    const fill = async () => {
+      await pick("Benefício (Opcional)", "Bolsa em Porcentagem");
+      await pick("Graduação de Origem", "Azul");
+    };
+    const cleared = () => {
+      expect(screen.getByLabelText("Benefício (Opcional)")).toHaveValue("");
+      expect(screen.getByLabelText("Graduação de Origem")).toHaveValue("");
+    };
+    await pick("Plano", /Plano 1/);
+    await fill();
+    await pick("Plano", /Plano 2/);
+    cleared();
+    await fill();
+    await pick("Turma Principal", /^Jiu-Jitsu Livre ·/);
+    await pick("Plano", /Plano 1/);
+    cleared();
+  });
+
+  it.each([
+    [500, "Tentar de Novo"],
+    [403, "Você Não Tem Acesso"],
+  ])("CA17: cartão adicionado com erro %i mostra o estado e segura o Continuar", async (status, text) => {
+    onAgeBlock.mockReset();
+    server.use(http.get("/api/v1/classes", () => HttpResponse.json({}, { status })));
+    await mount({ initial: { unitId: CENTRO, modalityId: BJJ, primaryClassId: "a1", planId: "p1" } });
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), true);
+  });
+});
+
 describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
   beforeEach(() => onAgeBlock.mockReset());
 

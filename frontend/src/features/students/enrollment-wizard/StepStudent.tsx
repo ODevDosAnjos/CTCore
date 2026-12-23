@@ -207,6 +207,12 @@ export function StepStudent({
     }
   }
 
+  // Matrícula em andamento de quem ainda não é aluno: depois da escolha, o cartão sai e o formulário aparece (rascunho salvo na própria etapa 1).
+  function showForm() {
+    setCard(undefined);
+    setCpfState("new");
+  }
+
   function proceed(confirmDuplicate = false) {
     if (isValidCpf(draft.cpf) && searched !== draft.cpf) return void lookup(draft.cpf);
     if (form.touchAll()) return;
@@ -251,7 +257,12 @@ export function StepStudent({
           </div>
           {resumable ? (
             <div className="flex flex-wrap gap-2">
-              <Button type="button" className="min-h-11" disabled={busy} onClick={() => void once(() => onResume(card.kind === "student" ? card.student : undefined, card.kind === "pending" ? card.draft : undefined))}>
+              <Button type="button" className="min-h-11" disabled={busy} onClick={() =>
+                void once(async () => {
+                  await onResume(card.kind === "student" ? card.student : undefined, card.kind === "pending" ? card.draft : undefined);
+                  if (card.kind === "pending") showForm();
+                })
+              }>
                 {t(`${k}resume`)}
               </Button>
               <Button
@@ -262,10 +273,7 @@ export function StepStudent({
                 onClick={() =>
                   void once(async () => {
                     await onRestart(card.kind === "student" ? card.student : undefined, draft.cpf);
-                    if (card.kind === "pending") {
-                      setCard(undefined);
-                      setCpfState("new");
-                    }
+                    if (card.kind === "pending") showForm();
                   })
                 }
               >
