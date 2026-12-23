@@ -61,11 +61,10 @@ async function chooseLink(page: Page, name: RegExp) {
   await expect(modal).toBeHidden();
 }
 
-// Janela da modalidade nova (#493) cobre a página.
+// Janela da modalidade nova (#493) cobre a página. O cenário sempre a produz: espera abrir, sem prazo próprio e sem engolir a falha (issue 927).
+// O aviso (#778) cobre o "Depois" a 360 px, e clicar no X dele é clique fora: fecha a janela junto. Pelo teclado, o aviso não atrapalha.
 async function dismissNewModality(page: Page) {
-  // O aviso (#778) fica embaixo e cobre o "Depois" a 360 px: fecha antes de clicar.
-  await page.getByTestId("toast-live").getByRole("button", { name: "Fechar Aviso" }).click({ timeout: 1000 }).catch(() => {});
-  await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {});
+  await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).press("Enter");
 }
 
 // RF-COB-05 (#87): o aluno envia o comprovante (feito pela API, a janela do portal entra com a #92); a gestão recusa um e confirma outro.
