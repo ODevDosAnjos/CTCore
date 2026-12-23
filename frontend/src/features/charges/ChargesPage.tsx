@@ -8,11 +8,15 @@ import { type Page, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { TotalsCards } from "@/components/query/TotalsCards";
 import { listSearch } from "@/components/query/useListTo";
+import { RowSelect } from "@/components/query/RowSelect";
+import { SelectionBar } from "@/components/query/SelectionBar";
+import { useRowSelection } from "@/components/query/useRowSelection";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ChargeRow } from "./types";
+import { BatchCancelDialog } from "./BatchCancelDialog";
 import { ChargeCard, ChargeStudent, MethodCell, modalityText, monthText, StatusCell, TypeCell, useReference } from "./ChargeCards";
 import { chargeQuick, useChargeSections } from "./ChargeFilters";
 import { ChargeRowMenu } from "./ChargeRowMenu";
@@ -25,6 +29,8 @@ const FILTER_KEYS = ["quick", "status", "type", "modalityId", "classId"];
 // R5: os atalhos dos cartões Em aberto e Pago são filtros de situação com vários valores.
 const OPEN_STATUSES = "PENDING,DUE_TODAY,OVERDUE,IN_REVIEW";
 const PAID_STATUSES = "PAID,PAID_LATE";
+// O que o cancelamento em lote aceita: em aberto ou já cancelada (sem efeito).
+const CANCELABLE = ["PENDING", "DUE_TODAY", "OVERDUE", "CANCELED"];
 
 function Content() {
   const { t } = useTranslation();
@@ -40,6 +46,17 @@ function Content() {
   // A unidade vem da barra: "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
   const { unitId } = useSelectedUnit();
   const fetchPage = useCallback((q: Query) => fetchCharges(q, unitId), [unitId]);
+  const selection = useRowSelection<ChargeRow>(unitId);
+  const [canceling, setCanceling] = useState(false);
+  const blocked = selection.rows.filter((r) => !CANCELABLE.includes(r.status)).length;
+  const selectionBar = () => (
+    <SelectionBar count={selection.count} tooMany={selection.tooMany ? t("query.tooMany") : undefined} onClear={selection.clear}>
+      <Button writes type="button" variant="dangerSolid" className="min-h-11" disabled={selection.tooMany || blocked > 0} onClick={() => setCanceling(true)}>
+        {t("charges.bulk.cancel")}
+      </Button>
+      {blocked > 0 && <span className="text-sm text-muted-foreground">{t("charges.bulk.blocked", { count: blocked })}</span>}
+    </SelectionBar>
+  );
   const reload = () => setVersion((v) => v + 1);
   const open = (id: string) => void navigate({ pathname: `/cobrancas/${id}`, search: listSearch(search) });
   const create = (
@@ -107,7 +124,17 @@ function Content() {
         errorText={t("charges.errorText")}
         errorSecondary={<SupportLink />}
         columns={columns}
-        cards={(r) => <ChargeCard row={r} onOpen={open} />}
+        cards={(r) => (
+          <ChargeCard
+            row={r}
+            onOpen={open}
+            select={canCreate ? <RowSelect label={t("charges.bulk.selectOne", { student: r.student.name, reference: reference(r) })} checked={selection.has(r.id)} onToggle={() => selection.toggle(r)} /> : undefined}
+          />
+        )}
+        selectable={canCreate}
+        selected={selection.keys}
+        onSelectionChange={selection.select}
+        selectionBar={selectionBar}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         onRowClick={(r) => open(r.id)}
@@ -120,6 +147,16 @@ function Content() {
         primaryAction={canCreate ? create : undefined}
       />
       <Outlet context={{ reload } satisfies ChargesOutlet} />
+      {canceling && (
+        <BatchCancelDialog
+          charges={selection.rows}
+          onClose={() => setCanceling(false)}
+          onDone={() => {
+            selection.clear();
+            reload();
+          }}
+        />
+      )}
       {creating && <OneOffChargeDialog onClose={() => setCreating(false)} onDone={reload} />}
     </div>
   );

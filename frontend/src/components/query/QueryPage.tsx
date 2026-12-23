@@ -60,7 +60,8 @@ export function QueryPage<T>({
   selectable?: boolean;
   /** Seleção controlada pela tela (chaves de `rowKey`); sem ela a seleção é interna. */
   selected?: string[];
-  onSelectionChange?: (keys: string[]) => void;
+  /** `pageRows`: as linhas da página, para a tela guardar quem foi marcado. */
+  onSelectionChange?: (keys: string[], pageRows: T[]) => void;
   /** Barra de seleção da tela (ex.: o envio em lote); só é montada com linha marcada. Sem ela vale `SelectionBar`. */
   selectionBar?: (count: number) => ReactNode;
   /** Totais da lista acima da tabela (R5); calculados sobre o filtro inteiro (`counts`), recebe a página carregada. */
@@ -119,7 +120,7 @@ export function QueryPage<T>({
   const tableRef = useRef<HTMLDivElement>(null);
   const [ownSelected, setOwnSelected] = useState<string[]>([]);
   const selected = selectedProp ?? ownSelected;
-  const setSelected = onSelectionChange ?? setOwnSelected;
+  const setSelected = (keys: string[], rows: T[]) => (onSelectionChange ? onSelectionChange(keys, rows) : setOwnSelected(keys));
 
   const q = get("q");
   const rawPage = Number(get("pagina"));
@@ -248,7 +249,7 @@ export function QueryPage<T>({
               onOrder={(o) => set({ ordem: o })}
               selectable={selectable}
               selected={selected}
-              onSelectionChange={setSelected}
+              onSelectionChange={(keys) => setSelected(keys, state.data!.rows)}
             />
           </div>
         )}

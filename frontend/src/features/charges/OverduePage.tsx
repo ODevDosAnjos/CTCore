@@ -2,6 +2,8 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Banner } from "@/components/ui/banner";
+import { SelectionBar } from "@/components/query/SelectionBar";
+import { useRowSelection } from "@/components/query/useRowSelection";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { ListPage } from "@/components/query/ListPage";
@@ -17,8 +19,6 @@ import { SendReminderDialog } from "./SendReminderDialog";
 import type { OverdueCharge } from "./types";
 import { fetchOverdue } from "./useOverdue";
 
-const MAX_SEND = 100;
-
 function Content() {
   const { t } = useTranslation();
   const reference = useOverdueReference();
@@ -28,39 +28,16 @@ function Content() {
   // "Configurar" abre a aba Lembretes da unidade escolhida (ou da única ao alcance); sem uma, a lista de Unidades.
   const configId = unitId ?? (scope.units.length === 1 ? scope.units[0]?.id : undefined);
   const configHref = configId ? `${hrefOf("unitSettings", { id: configId })}?aba=reminders` : hrefOf("units");
-  // A seleção fica na tela (id -> linha, para o resultado citar o aluno) e vale entre páginas; recarregar a lista a zera.
-  const [selected, setSelected] = useState<Map<string, OverdueCharge>>(new Map());
-  const [pageRows, setPageRows] = useState<OverdueCharge[]>([]);
+  // A seleção fica na tela e vale entre páginas; trocar de unidade e enviar a zeram.
+  const selection = useRowSelection<OverdueCharge>(unitId);
   const [version, setVersion] = useState(0);
   const [sending, setSending] = useState(false);
   const fetchPage = useCallback(
-    async (q: Query): Promise<Page<OverdueCharge>> => {
-      const page = await fetchOverdue({ ...q, filtros: unitId ? { ...q.filtros, unitId } : q.filtros });
-      setPageRows(page.rows);
-      return page;
-    },
+    (q: Query): Promise<Page<OverdueCharge>> => fetchOverdue({ ...q, filtros: unitId ? { ...q.filtros, unitId } : q.filtros }),
     [unitId],
   );
   const reload = () => setVersion((v) => v + 1);
-
-  const toggle = (row: OverdueCharge) =>
-    setSelected((s) => {
-      const next = new Map(s);
-      if (!next.delete(row.id)) next.set(row.id, row);
-      return next;
-    });
-  // A caixa do cabeçalho da tabela marca a página (R9); a seleção guarda as linhas para o resultado citar o aluno.
-  const select = (keys: string[]) =>
-    setSelected((s) => {
-      const next = new Map<string, OverdueCharge>();
-      for (const k of keys) {
-        const row = s.get(k) ?? pageRows.find((r) => r.id === k);
-        if (row) next.set(k, row);
-      }
-      return next;
-    });
-  const tooMany = selected.size > MAX_SEND;
-  const targets = [...selected.values()].map((r) => ({ id: r.id, label: `${r.student.name} · ${reference(r)}` }));
+  const targets = selection.rows.map((r) => ({ id: r.id, label: `${r.student.name} · ${reference(r)}` }));
 
   const columns: Column<OverdueCharge>[] = [
     { key: "student", label: t("charges.overdue.columns.student"), sortable: true, render: (r) => <Student row={r} /> },
@@ -123,15 +100,11 @@ function Content() {
   );
   // R9: a barra de envio em lote só existe com linha marcada.
   const selectionBar = () => (
-    <div className="flex flex-wrap items-center gap-3 rounded-md border bg-card px-3 py-2">
-      <span className="text-sm font-medium" role="status">
-        {t("charges.overdue.selected", { count: selected.size })}
-      </span>
-      <Button writes type="button" className="min-h-11" disabled={tooMany} onClick={() => setSending(true)}>
+    <SelectionBar count={selection.count} label={t("charges.overdue.selected", { count: selection.count })} tooMany={selection.tooMany ? t("charges.overdue.tooMany") : undefined}>
+      <Button writes type="button" className="min-h-11" disabled={selection.tooMany} onClick={() => setSending(true)}>
         {t("charges.overdue.send")}
       </Button>
-      {tooMany && <Banner tone="danger">{t("charges.overdue.tooMany")}</Banner>}
-    </div>
+    </SelectionBar>
   );
 
   return (
@@ -145,15 +118,15 @@ function Content() {
         summary={summary}
         keepSummary
         selectable
-        selected={[...selected.keys()]}
-        onSelectionChange={select}
+        selected={selection.keys}
+        onSelectionChange={selection.select}
         selectionBar={selectionBar}
         errorTitle={t("charges.errorTitle")}
         errorText={t("charges.errorText")}
         errorSecondary={<SupportLink />}
         texts={{ emptyTitle: t("charges.overdue.emptyTitle"), emptyText: t("charges.overdue.emptyText") }}
         columns={columns}
-        cards={(r) => <OverdueCard row={r} checked={selected.has(r.id)} onToggle={toggle} onDone={reload} />}
+        cards={(r) => <OverdueCard row={r} checked={selection.has(r.id)} onToggle={selection.toggle} onDone={reload} />}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
       />
@@ -162,7 +135,7 @@ function Content() {
           targets={targets}
           onClose={() => setSending(false)}
           onDone={() => {
-            setSelected(new Map());
+            selection.clear();
             reload();
           }}
         />

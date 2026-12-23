@@ -115,7 +115,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.queryByRole("navigation", { name: /^Pedidos$/i })).toBeNull();
     expect(screen.queryByText(/Aguardando aprovação/)).toBeNull();
-    expect((await screen.findAllByRole("columnheader")).map((h) => h.textContent)).toEqual(["Aluno", "Pedido", "Detalhe", "Recebido em", "Prazo", "Ações"]);
+    expect((await screen.findAllByRole("columnheader")).map((h) => h.textContent)).toEqual(["", "Aluno", "Pedido", "Detalhe", "Recebido em", "Prazo", "Ações"]);
     const row = (await screen.findAllByText("Aluno Adulto Fictício"))[0].closest("tr")!;
     expect(within(row).getByText("AF")).toBeInTheDocument();
     expect(within(row).getByText("Centro")).toBeInTheDocument();
@@ -163,6 +163,27 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     await waitFor(() => expect(options(dialog, "Unidade")).toContain("Centro"));
     await check(user, dialog, "Unidade", "Centro");
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
+  });
+
+  it("issue 799 CA9: marca dois, recusa com um motivo para os dois e a seleção zera", async () => {
+    const user = userEvent.setup();
+    let body: unknown;
+    setup();
+    server.use(
+      http.post("/api/v1/portal-requests/refuse", async ({ request: req }) => {
+        body = await req.json();
+        return HttpResponse.json({ refused: 2 });
+      }),
+    );
+    await screen.findAllByText("Aluno Adulto Fictício");
+    for (const name of ["Aluno Adulto Fictício", "Aluno Menor Fictício"]) await user.click(within(screen.getAllByText(name)[0].closest("tr")!).getByRole("checkbox"));
+    expect(screen.getByText("2 selecionados")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Recusar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Recusar Pedidos" });
+    await pickReason(user, within(dialog), "NO_VACANCY");
+    await user.click(within(dialog).getByRole("button", { name: "Recusar" }));
+    await waitFor(() => expect(screen.queryByText("2 selecionados")).toBeNull());
+    expect(body).toEqual({ requestIds: ["r1", "r2"], reason: "NO_VACANCY" });
   });
 
   it("CA19: Recusar abre a janela, exige o motivo da lista (Outro, 3 caracteres) e some o pedido da lista aberta", async () => {

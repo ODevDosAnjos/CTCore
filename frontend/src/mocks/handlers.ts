@@ -1892,6 +1892,7 @@ const guardianCpfs: Record<string, string> = { "00000000-0000-0000-0000-00000000
 const studentError = (status: number, code: string, existing?: StudentDetail) =>
   error(status, code, "Dados inválidos.", existing ? [{ field: "id", message: existing.id }, { field: "name", message: existing.name }, { field: "photoUrl", message: existing.photoUrl ?? "" }] : []);
 const studentBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
+const batchIds = (ids: string[]) => ids.length >= 1 && ids.length <= 100 && new Set(ids).size === ids.length;
 // 401 sem sessão, 403 sem STUDENT_MANAGE (só Coordenador e Administrador).
 const studentAccess = () => {
   if (!loggedIn) return unauthenticated();
@@ -6077,6 +6078,27 @@ export const routes: Route[] = [
     },
   },
   {
+    // Issue 799: cancela em lote, tudo ou nada; a já cancelada é contada à parte.
+    method: "post",
+    path: "/charges/cancel",
+    resolver: async ({ request }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const body = (await request.json().catch(() => ({}))) as { chargeIds?: string[]; reason?: string; reasonText?: string };
+      const bad = reasonCheck("CANCEL_CHARGE", body.reason, body.reasonText);
+      if (bad) return studentBad(bad.field, bad.message);
+      const ids = body.chargeIds ?? [];
+      if (!batchIds(ids)) return studentBad("chargeIds", "de 1 a 100, sem repetir");
+      const found = ids.map((id) => mockCharges.find((c) => c.id === id && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT)));
+      if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
+      const n = found.findIndex((c) => c!.status !== "OPEN" && c!.status !== "CANCELED");
+      if (n >= 0) return error(409, "CONFLICT", "Conflito.", [{ field: `chargeIds[${n}]`, message: "a cobrança não está em aberto" }]);
+      const open = found.filter((c) => c!.status === "OPEN") as MockCharge[];
+      open.forEach((c) => cancelMock(c, body));
+      return HttpResponse.json({ canceled: open.length, alreadyCanceled: found.length - open.length });
+    },
+  },
+  {
     // RN-COB-10 (#73): cancela cobrança em aberto com motivo; repetir em cancelada é 200 sem efeito; as demais situações são 409.
     method: "post",
     path: "/charges/{id}/cancel",
@@ -7283,6 +7305,28 @@ export const routes: Route[] = [
     resolver: ({ params }) => {
       const found = requestFor(params.id as string);
       return found instanceof Response ? found : HttpResponse.json(requestView(found));
+    },
+  },
+  {
+    // Issue 799: recusa em lote, tudo ou nada.
+    method: "post",
+    path: "/portal-requests/refuse",
+    resolver: async ({ request }) => {
+      const denied = requestAdminAccess();
+      if (denied) return denied;
+      const body = (await request.json().catch(() => ({}))) as { requestIds?: string[]; reason?: string; reasonText?: string };
+      const bad = reasonCheck("REFUSE_REQUEST", body.reason, body.reasonText);
+      if (bad) return studentBad(bad.field, bad.message);
+      const ids = body.requestIds ?? [];
+      if (!batchIds(ids)) return studentBad("requestIds", "de 1 a 100, sem repetir");
+      const found = ids.map((id) => requestFor(id));
+      const missing = found.find((r) => r instanceof Response);
+      if (missing) return missing as Response;
+      const all = found as Exclude<ReturnType<typeof requestFor>, Response>[];
+      const n = all.findIndex((r) => r.status !== "OPEN");
+      if (n >= 0) return error(409, "REQUEST_NOT_OPEN", "O pedido já foi decidido.", [{ field: `requestIds[${n}]`, message: "o pedido já foi decidido" }]);
+      all.forEach((r) => Object.assign(r, { status: "REFUSED", responseCode: body.reason, response: reasonStored(body.reason, body.reasonText).reasonText, decidedAt: new Date().toISOString() }));
+      return HttpResponse.json({ refused: all.length });
     },
   },
   {

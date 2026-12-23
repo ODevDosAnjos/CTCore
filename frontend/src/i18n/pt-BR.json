@@ -4902,6 +4902,25 @@
       "submit": "Cancelar",
       "submitLabel": "Cancelar cobrança"
     },
+    "bulk": {
+      "cancel": "Cancelar",
+      "cancelTitle": "Cancelar Cobranças",
+      "selectOne": "Selecionar cobrança de {{student}}: {{reference}}",
+      "summary_one": "{{count}} cobrança · {{total}}",
+      "summary_other": "{{count}} cobranças · {{total}}",
+      "blocked_one": "{{count}} das marcadas não pode ser cancelada",
+      "blocked_other": "{{count}} das marcadas não podem ser canceladas",
+      "done_one": "{{count}} cobrança cancelada.",
+      "done_other": "{{count}} cobranças canceladas.",
+      "already_one": "{{count}} já estava cancelada.",
+      "already_other": "{{count}} já estavam canceladas.",
+      "errors": {
+        "403": "Você não tem permissão para cancelar cobranças.",
+        "404": "Alguma cobrança não existe mais ou não está ao seu alcance.",
+        "409": "Alguma cobrança mudou. Atualize a lista.",
+        "generic": "Não conseguimos concluir. Nada foi salvo."
+      }
+    },
     "refund": {
       "title": "Estornar",
       "block": "Pagamento",
@@ -5286,6 +5305,14 @@
       "closureSubmit": "Recusar e Enviar Mensagem",
       "back": "Voltar"
     },
+    "batch": {
+      "title": "Recusar Pedidos",
+      "selectOne": "Selecionar pedido de {{student}}: {{kind}}",
+      "summary_one": "{{count}} pedido fica Recusado.",
+      "summary_other": "{{count}} pedidos ficam Recusados.",
+      "done_one": "{{count}} pedido recusado.",
+      "done_other": "{{count}} pedidos recusados."
+    },
     "errors": {
       "403": "Você não tem permissão para decidir este pedido.",
       "404": "Este pedido não existe mais.",
@@ -5543,7 +5570,9 @@
     "clearShort": "Limpar",
     "summaryLabel": "Totais da lista",
     "total_one": "{{count, number}} resultado",
-    "total_other": "{{count, number}} resultados"
+    "total_other": "{{count, number}} resultados",
+    "clearSelection": "Limpar Seleção",
+    "tooMany": "Marque até 100 linhas por vez."
   },
   "confirm": {
     "reasonLabel": "Motivo",
