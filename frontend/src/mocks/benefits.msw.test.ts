@@ -16,7 +16,7 @@ describe("tabela de benefícios x OpenAPI (RF-BEN-01, CA12)", () => {
     expect((await benefits()).status).toBe(401);
     const get = openapi.paths["/benefits"].get;
     expect(Object.keys(get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
-    expect(get.parameters.map((p: { name?: string }) => p.name).filter(Boolean)).toEqual(expect.arrayContaining(["q", "type", "modalityId", "unitId", "status"]));
+    expect(get.parameters.map((p: { name?: string }) => p.name).filter(Boolean)).toEqual(expect.arrayContaining(["q", "type", "modalityId", "unitId", "status", "studentId"]));
     expect(get.parameters.map((p: { name?: string }) => p.name)).not.toContain("high");
   });
 
@@ -48,6 +48,16 @@ describe("tabela de benefícios x OpenAPI (RF-BEN-01, CA12)", () => {
     expect(bruno.nextChargeMonth).toMatch(/^[0-9]{4}-[0-9]{2}$/);
     expect(bruno.plan.name).toBeTruthy();
     expect(bruno.modalityRowId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("901 CA4: studentId traz só os do aluno; os da ficha não entram na tabela; valor que não é UUID dá 400", async () => {
+    await login("ana@exemplo.com");
+    const student = "00000000-0000-0000-0000-000000000721";
+    expect((await (await benefits(`?studentId=${student}&status=ACTIVE`)).json()).total).toBe(1);
+    expect((await (await benefits(`?studentId=${student}`)).json()).total).toBe(2);
+    expect((await (await benefits("?studentId=00000000-0000-0000-0000-000000000999")).json()).items).toEqual([]);
+    expect((await (await benefits()).json()).total).toBe(5);
+    expect((await benefits("?studentId=x")).status).toBe(400);
   });
 
   it("Administrador só vê a unidade dele; Professor e portal recebem 403", async () => {

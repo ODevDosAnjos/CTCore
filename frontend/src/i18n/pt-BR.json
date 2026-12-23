@@ -1187,6 +1187,11 @@
         "correct": "Corrigir",
         "correctFor": "Corrigir a graduação {{level}} de {{date}}"
       },
+      "benefits": {
+        "title": "Benefícios Ativos",
+        "empty": "Nenhum benefício ativo",
+        "grantedBy": "concedido por {{name}}"
+      },
       "enrollment": {
         "toast": {
           "class": "Turma trocada.",
