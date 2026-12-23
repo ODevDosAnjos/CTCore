@@ -33,6 +33,7 @@ import { StudentEditPage } from "@/features/students/StudentEditPage";
 import { ChargesPage } from "@/features/charges/ChargesPage";
 import { ChargePanelPage } from "@/features/charges/ChargePanelPage";
 import { ChargePreviewPage } from "@/features/charges/ChargePreviewPage";
+import { RenegotiatePage } from "@/features/charges/RenegotiatePage";
 import { DailyReceiptsPage } from "@/features/charges/DailyReceiptsPage";
 import { OverduePage } from "@/features/charges/OverduePage";
 import { PaymentProofsPage } from "@/features/payment-proofs/PaymentProofsPage";
@@ -137,6 +138,7 @@ const screens: Record<string, ReactNode> = {
   collections: <ChargesPage />,
   chargePanel: <ChargePanelPage />,
   chargePreview: <ChargePreviewPage />,
+  chargeRenegotiate: <RenegotiatePage />,
   dailyReceipts: <DailyReceiptsPage />,
   overdue: <OverduePage />,
   paymentProofs: <PaymentProofsPage />,

@@ -11,7 +11,7 @@ import { CancelChargeDialog } from "./CancelChargeDialog";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
 import { receiptNumber, useReceiptDownload } from "@/features/payments/usePayment";
 import { RefundDialog } from "./RefundDialog";
-import { RenegotiateDialog } from "./RenegotiateDialog";
+import { useOpenRenegotiate } from "./RenegotiatePage";
 import { reasonLabel } from "@/features/reasons/reasonLabel";
 import type { ChargeDetail, ChargeRef, ChargeReminder } from "./types";
 import { useChargeDetail } from "./useChargeActions";
@@ -200,17 +200,17 @@ function Body({ d }: { d: ChargeDetail }) {
   );
 }
 
-type Dialog = "cancel" | "renegotiate" | "pay" | "refund";
+type Dialog = "cancel" | "pay" | "refund";
 type Open = (dialog: Dialog) => void;
 
 // RNF-57 e R7: só entram as ações que o servidor libera (`actions`). A visível é a primeira não destrutiva (D2 da issue 895);
 // as demais vão para o "⋯" e as destrutivas (estornar, cancelar) ficam por último.
-function chargeActions(d: ChargeDetail, open: Open, t: (k: string) => string) {
+function chargeActions(d: ChargeDetail, open: Open, renegotiate: (id: string) => void, t: (k: string) => string) {
   const { actions } = d;
   const list: (DrawerAction & { key: string; danger?: boolean })[] = [];
   const add = (on: boolean, key: string, label: string, onClick: () => void, danger?: boolean) => on && list.push({ key, label, onClick, danger });
   add(actions.registerPayment, "pay", t("charges.panel.registerPayment"), () => open("pay"));
-  add(actions.renegotiate, "renegotiate", t("charges.panel.renegotiate"), () => open("renegotiate"));
+  add(actions.renegotiate, "renegotiate", t("charges.panel.renegotiate"), () => renegotiate(d.charge.id));
   add(actions.refund, "refund", t("charges.panel.refund"), () => open("refund"), true);
   add(actions.cancel, "cancel", t("charges.panel.cancelLabel"), () => open("cancel"), true);
   const first = list.find((a) => !a.danger);
@@ -224,6 +224,7 @@ export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id
   const reference = useReference();
   const { status, data, reload } = useChargeDetail(id);
   const [dialog, setDialog] = useState<Dialog>();
+  const openRenegotiate = useOpenRenegotiate();
   const [paid, setPaid] = useState(false);
   const done = () => {
     reload();
@@ -274,7 +275,7 @@ export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id
             </div>
           )
         }
-        {...(data ? chargeActions(data, setDialog, t) : {})}
+        {...(data ? chargeActions(data, setDialog, openRenegotiate, t) : {})}
       >
         {body}
       </Drawer>
@@ -293,7 +294,6 @@ export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id
         />
       )}
       {data && dialog === "refund" && <RefundDialog detail={data} onClose={() => setDialog(undefined)} onDone={done} />}
-      {data && dialog === "renegotiate" && <RenegotiateDialog charge={data.charge} onClose={() => setDialog(undefined)} onDone={done} />}
     </>
   );
 }

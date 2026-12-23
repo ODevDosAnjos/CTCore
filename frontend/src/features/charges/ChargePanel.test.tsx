@@ -245,6 +245,15 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(panel).queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
   });
 
+  it("914 CA1: Renegociar leva à tela dentro da moldura, sem gaveta nem janela", async () => {
+    setup();
+    const panel = await openPanel();
+    await userEvent.click(await within(panel).findByRole("button", { name: /^Renegociar$/i }));
+    expect(await screen.findByRole("heading", { name: "Renegociar", level: 1 })).toBeInTheDocument();
+    expect(currentLocation().pathname).toBe("/cobrancas/c1/renegociar");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("913 CA9: o nome do aluno na gaveta leva à ficha", async () => {
     setup();
     const panel = await openPanel();
@@ -416,11 +425,7 @@ describe("ChargePanel (RF-COB-02)", () => {
       const panel = await openPanel(user);
       await within(panel).findByText("Plano Mensal");
       expect(await axeViolations(panel)).toEqual([]);
-      await user.click(within(panel).getByRole("button", { name: /^Renegociar$/i }));
-      expect(await axeViolations(await screen.findByRole("dialog", { name: /^Renegociar$/i }))).toEqual([]);
-      expect(screen.getAllByRole("dialog")).toHaveLength(1);
-      await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
-      await doAction(user, await drawerBack(), /^Cancelar Cobrança$/i);
+      await doAction(user, panel, /^Cancelar Cobrança$/i);
       expect(await axeViolations(await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i }))).toEqual([]);
       unmount();
     }
@@ -494,7 +499,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     const user = userEvent.setup();
     setup();
     await openPanel(user);
-    for (const [button, title] of [["Cancelar Cobrança", "Cancelar Cobrança"], ["Renegociar", "Renegociar"]] as const) {
+    for (const [button, title] of [["Cancelar Cobrança", "Cancelar Cobrança"]] as const) {
       await doAction(user, drawerBack(), new RegExp(`^${button}$`, "i"));
       const dialog = await screen.findByRole("dialog", { name: title });
       expect(screen.getAllByRole("dialog")).toHaveLength(1);

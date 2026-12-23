@@ -123,6 +123,7 @@ export const routes: AppRoute[] = [
   m("overdue", "/cobrancas/atrasados", "COLLECTIONS", "finance", "ClockAlert"),
   m("dailyReceipts", "/cobrancas/recebimentos", "COLLECTIONS", "finance", "Receipt"),
   sub("chargePanel", "/cobrancas/:id", "collections", "COLLECTIONS", { parent: "collections" }),
+  sub("chargeRenegotiate", "/cobrancas/:id/renegociar", "collections", "COLLECTIONS", { trail: "charges.renegotiate.title" }),
   sub("chargePreview", "/cobrancas/previa", "collections", "COLLECTIONS"),
   sub("paymentProofs", "/cobrancas/conferencia", "collections", "COLLECTIONS"),
   m("plans", "/planos", "PLANS", "finance", "Layers"),
