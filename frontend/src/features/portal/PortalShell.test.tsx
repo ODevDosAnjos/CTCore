@@ -13,7 +13,7 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { PortalShellData } from "./usePortalShell";
 
 // O Início do portal (#89) lê /portal/home; estes testes só olham a moldura e o termo.
-const emptyHome = { reduced: false, students: [], familyOpenCents: 0, selectedStudentId: null, charges: { items: [], nextDueOn: null }, lessons: [], announcements: { unreadCount: 0, items: [] }, belts: [] };
+const emptyHome = { reduced: false, students: [], familyOpenCents: 0, selectedStudentId: null, charges: { items: [], nextDueOn: null, payer: true }, lessons: [], announcements: { unreadCount: 0, items: [] }, belts: [] };
 
 const emptyFinance = { reduced: false, students: [], selectedStudentId: null, scope: "STUDENT", year: 2026, years: [], familyOpenCents: 0, open: [], history: [] };
 
@@ -281,7 +281,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
   it.each(["/", "/conta", "/portal/pedidos"])("CA13: %s usa a moldura nova, com um só cabeçalho", async (path) => {
     setup(path);
     await ready();
-    if (path === "/") await screen.findByText("Tudo em Dia"); // deixa a leitura do Início terminar antes de o teste acabar
+    if (path === "/") await screen.findByRole("heading", { level: 1 }); // deixa a leitura do Início terminar antes de o teste acabar
     expect(screen.getAllByRole("banner").filter((h) => !h.closest("main"))).toHaveLength(1); // o header do PageHeader fica dentro do main
     expect(tabs()).toHaveLength(4);
   });

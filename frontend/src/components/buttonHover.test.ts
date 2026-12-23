@@ -14,7 +14,6 @@ const EXCECOES = [
   "features/payment-proofs/ProofImage.tsx",
   "features/plans/PlansPage.tsx",
   "features/portal/PortalCardPage.tsx",
-  "features/portal/PortalFamilyStrip.tsx",
   "features/portal/PortalMenuRows.tsx",
   "features/portal/PortalRequestCards.tsx",
   "features/portal/PortalRequestsPage.tsx",

@@ -22,15 +22,15 @@ test.describe("início do portal a 360 px", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
   for (const scheme of ["light", "dark"] as const) {
-    test(`@critical aluno vê as quatro seções na ordem, filtra por modalidade e unidade e passa no axe (${scheme})`, async ({ page }) => {
+    test(`@critical aluno vê a próxima aula e as seções na ordem, filtra por modalidade e unidade e passa no axe (${scheme})`, async ({ page }) => {
       await page.clock.install({ time: new Date("2026-11-24T12:00:00") });
       await page.emulateMedia({ colorScheme: scheme });
       await login(page, "termo@exemplo.com");
       await page.getByLabel("Li e aceito o termo de matrícula").check();
       await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
 
-      await expect(page.getByText("Tudo em Dia")).toBeVisible();
-      await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Financeiro", "Próximas Aulas", "Avisos", "Graduação"]);
+      await expect(page.getByRole("link", { name: "Mensalidade em dia" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Sua Próxima Aula", "Próximas Aulas", "Avisos", "Graduação"]);
       await expect(page.getByText("Sem Aula", { exact: true })).toBeVisible();
       await expect(page.getByText("Alterada", { exact: true })).toBeVisible();
       await expect(page.getByText("Nova", { exact: true })).toBeVisible();
@@ -40,23 +40,21 @@ test.describe("início do portal a 360 px", () => {
       await page.getByRole("button", { name: /Modalidade e unidade/i }).click();
       await page.getByRole("option", { name: "Judô · Unidade Norte" }).click();
       await expect(page.getByText("Judô Adulto")).toBeVisible();
-      await expect(page.getByText("Jiu-Jitsu Adulto")).toHaveCount(0);
+      await expect(page.getByRole("main").getByText("Jiu-Jitsu Adulto")).toHaveCount(0);
       await expect(page.getByText("Azul, grau 2")).toHaveCount(0);
       expect(await noOverflow(page)).toBe(true);
     });
 
-    test(`@critical responsável troca de cartão e vê o total da família (${scheme})`, async ({ page }) => {
+    test(`@critical responsável vê um bloco por filho (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await login(page, "familia@exemplo.com");
-      const strip = page.getByRole("region", { name: "Alunos da Família" });
-      await expect(strip.getByRole("button")).toHaveCount(3);
-      await expect(strip.getByText(/Em aberto na família R\$\s50,00/)).toBeVisible();
-      await expect(page.getByText("Tudo em Dia")).toBeVisible();
-
-      await strip.getByRole("button", { name: /^Filho Fictício Dois/ }).click();
-      await expect(page.getByRole("button", { name: /Pagar Mensalidade de Judô/ })).toBeVisible();
-      await expect(page.getByText("Vencendo", { exact: true })).toBeVisible();
-      await expect(strip.getByRole("button", { name: /^Filho Fictício Dois/ })).toHaveAttribute("aria-pressed", "true");
+      const first = page.getByRole("region", { name: "Aluno Menor Fictício" });
+      const second = page.getByRole("region", { name: "Filho Fictício Dois" });
+      await expect(first.getByRole("link", { name: "Mensalidade em dia" })).toBeVisible();
+      await expect(second.getByRole("button", { name: /Pagar Mensalidade de Judô/ })).toBeVisible();
+      await expect(second.getByText("Vencendo", { exact: true })).toBeVisible();
+      await expect(second.getByText("Judô Infantil").first()).toBeVisible();
+      await expect(page.getByRole("region", { name: "Em Aberto na Família" })).toHaveCount(0);
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
     });

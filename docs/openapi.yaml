@@ -9870,13 +9870,14 @@ components:
         unit: { $ref: '#/components/schemas/PortalHomeRef' }
     PortalHomeLesson:
       type: object
-      required: [id, date, startsAt, endsAt, title, status, cancelReason, changed, adhoc, modality, unit]
+      required: [id, date, startsAt, endsAt, title, status, cancelReason, changed, adhoc, modality, unit, teacherName]
       properties:
         id: { type: string, format: uuid }
         date: { type: string, format: date }
         startsAt: { type: string, example: '19:00' }
         endsAt: { type: string, example: '20:00' }
-        title: { type: string }
+        title: { type: string, description: 'Na aula de turma, modalidade, faixa e variação, sem dias nem hora; na avulsa, o título dela.' }
+        teacherName: { type: string, description: Só o nome (RN-POR-06a). }
         status: { type: string, enum: [SCHEDULED, CANCELLED] }
         cancelReason: { type: string, nullable: true }
         changed: { type: boolean, description: Com professor substituto ou alterada à mão. }
@@ -9914,10 +9915,11 @@ components:
         selectedStudentId: { type: string, format: uuid, nullable: true }
         charges:
           type: object
-          required: [items, nextDueOn]
+          required: [items, nextDueOn, payer]
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/PortalHomeCharge' } }
             nextDueOn: { type: string, format: date, nullable: true }
+            payer: { type: boolean, description: 'A conta paga as cobranças do aluno escolhido.' }
         lessons: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/PortalHomeLesson' } }
         announcements:
           type: object
