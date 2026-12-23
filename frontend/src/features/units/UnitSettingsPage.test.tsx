@@ -976,7 +976,7 @@ describe("UnitSettingsPage: fotos, horário, apresentação e Instagram (issue 6
       expect(await within(card).findByText("30 dias")).toBeInTheDocument();
       expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=regras");
       await openTab(user, "Lembretes");
-      expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=textos");
+      expect(screen.queryByRole("region", { name: "Vale para todas as unidades" })).not.toBeInTheDocument();
       await openTab(user, "Divulgação");
       expect(within(await rulesCard()).getByText("Depende do Plano")).toBeInTheDocument();
       expect(change()).toHaveAttribute("href", "/configuracoes/organizacao?aba=regras");

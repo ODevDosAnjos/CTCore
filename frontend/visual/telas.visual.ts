@@ -20,7 +20,7 @@ async function sairDaMoldura(page: Page) {
   await page.evaluate(`window.__queryDropInactive?.(); window.scrollTo(0, 0)`);
 }
 
-async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: { path: string; status: number }, planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], unidadesCanvas?: "lista" | "unica", modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, textosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, unidadeUnica = false) {
+async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: { path: string; status: number }, planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], unidadesCanvas?: "lista" | "unica", modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, unidadeUnica = false) {
   if (perfil) {
     await page.goto("/entrar");
     await page.getByLabel("E-mail").fill(perfil);
@@ -318,33 +318,11 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const versao = (version: number, publishedAt: string, acceptances: number, body: string) => ({ version, body, reaccept: false, publishedAt, publishedBy: "Marcos Leão", acceptances });
         const corpo = "Termo de matrícula · Academia Leão\n\n1. A mensalidade vence no dia escolhido na matrícula e é cobrada por modalidade.\n2. Não há juros, multa ou pagamento parcial. A taxa do meio de pagamento online é somada ao valor.\n3. Com 30 dias de atraso, a modalidade é bloqueada até o pagamento.\n4. O aluno declara estar apto à prática esportiva. A academia não guarda dados de saúde.\n5. O encerramento pode ser pedido pelo portal a qualquer momento.";
         const versions = [versao(3, "2026-09-01T15:00:00Z", 187, corpo), versao(2, "2025-01-10T15:00:00Z", 142, corpo + " "), versao(1, "2022-03-05T15:00:00Z", 96, corpo + "  ")];
-        const units = [{ id: "00000000-0000-0000-0000-000000000741", name: "Tijuca", values: { unidade: "Tijuca", razao_social: "Academia Leão Tijuca Ltda.", cnpj: "11.222.333/0001-81", endereco: "Rua Fictícia, 100, Rio de Janeiro, CEP 20000-000" }, missing: [] }];
+        const units = [{ id: "00000000-0000-0000-0000-000000000741", name: "Tijuca", header: "Unidade: Tijuca\nRazão social: Academia Leão Tijuca Ltda.\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 100, Rio de Janeiro, CEP 20000-000", missing: [] }];
         (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({ method: "get", path: "/organization/terms/ENROLLMENT", status: 200, body: { canManage: true, current: versions[0], versions, units } });
       });
     }
-    if (textosCanvas) {
-      // #488: os nove modelos do canvas; Boas-vindas, "antes do vencimento" e "depois do vencimento" têm texto próprio (a última alteração, de Carla Mendes, é a do canvas); o perfil é o Administrador, que só consulta
-      await page.waitForFunction("window.__mswOverride");
-      await page.evaluate(() => {
-        const lembrete = ["nome", "valor", "vencimento", "unidade", "descricao", "link_pagamento"];
-        const modelo = (key: string, group: string, fields: string[], subject: string, body: string, custom: { subject: string; body: string } | null = null) => ({
-          key, group, fields, platform: { subject, body }, custom, updatedAt: custom ? "2026-09-15T12:30:00Z" : null, updatedBy: custom ? "Carla Mendes" : null,
-        });
-        const antes = "Oi, {nome}! Passando para lembrar que a mensalidade de {descricao} da {unidade}, de {valor}, vence em {vencimento}.\nVocê pode pagar por Pix, cartão ou boleto aqui: {link_pagamento}\nBons treinos!";
-        const models = [
-          modelo("WELCOME", "WELCOME", ["nome", "unidade"], "Bem-vindo(a) à {unidade}", "Olá, {nome}! Seja bem-vindo(a).", { subject: "Bem-vindo(a) à {unidade}", body: "Oi, {nome}! Que bom ter você na {unidade}." }),
-          modelo("REMINDER_BEFORE", "REMINDERS", lembrete, "Lembrete: sua cobrança vence em breve", "Lembrete de cobrança: {descricao}, {valor}, {vencimento}.", { subject: "Sua mensalidade vence em breve: {descricao}", body: antes }),
-          modelo("REMINDER_DUE", "REMINDERS", lembrete, "Lembrete: sua cobrança vence hoje", "Sua cobrança vence hoje: {descricao}, {valor}."),
-          modelo("REMINDER_OVERDUE", "REMINDERS", lembrete, "Lembrete: cobrança em atraso", "Há uma cobrança em atraso: {descricao}, {valor}.", { subject: "Sua mensalidade está em atraso: {descricao}", body: "Oi, {nome}! A mensalidade de {descricao}, de {valor}, venceu em {vencimento}." }),
-          modelo("ANNOUNCEMENT_CANCELED_CLASS", "ANNOUNCEMENTS", ["unidade", "turma", "data", "horario"], "Aula cancelada", "A aula de {turma} do dia {data} foi cancelada."),
-          modelo("ANNOUNCEMENT_TEACHER_CHANGE", "ANNOUNCEMENTS", ["unidade", "turma", "data"], "Troca de professor", "A aula de {turma} terá outro professor."),
-          modelo("ANNOUNCEMENT_SCHEDULE_CHANGE", "ANNOUNCEMENTS", ["unidade", "turma", "data", "horario"], "Alteração de horário", "A aula de {turma} muda de horário."),
-          modelo("ANNOUNCEMENT_NO_CLASS_DAY", "ANNOUNCEMENTS", ["unidade", "periodo", "motivo"], "Dia sem aula", "Não haverá aula em {periodo}: {motivo}."),
-          modelo("ANNOUNCEMENT_GENERAL", "ANNOUNCEMENTS", ["unidade"], "Aviso geral", "Aviso de {unidade}."),
-        ];
-        (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({ method: "get", path: "/organization/texts", status: 200, body: { canManage: false, models } });
-      });
-    }
+
     if (comunicadosCanvas) {
       // #491: a unidade única "Tijuca" (a Barra só nos destinos) e os comunicados do canvas. lista: os cinco de Comunicados, 0 enviados hoje; curta: o agendado e o enviado de Cancelar/Celular, 3 de 20; limite: os mesmos com 20 de 20;
       // novo e novo-celular: o formulário com a turma do canvas e a prévia (26 e 33 pessoas)
@@ -869,7 +847,7 @@ for (const caso of casos) {
         await page.setViewportSize({ width: l.width, height: l.height });
         await page.emulateMedia({ colorScheme: t.colorScheme, reducedMotion: "reduce" });
         await page.clock.setFixedTime(AGORA);
-        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.unidadesCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.textosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.unidadeUnica);
+        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.unidadesCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.unidadeUnica);
         // #778: o aviso de resultado some em 5 s e o print não pode depender disso; só os casos de aviso o mostram
         if (!caso.nome.includes("aviso")) await page.addStyleTag({ content: '[data-testid="toast-live"], [role="alert"]:has(> [data-tone]) { visibility: hidden !important; }' });
         await expect(page).toHaveScreenshot(`${caso.nome}-${l.nome}-${t.nome}.png`, { fullPage: caso.fullPage });

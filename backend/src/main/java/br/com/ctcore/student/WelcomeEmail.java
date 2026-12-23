@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
-/** RN-MAT-11, #85 (D6): boas-vindas na conclusão da matrícula, com o texto próprio da organização ou o da plataforma. Falha só vai para o log. */
+/** RN-MAT-11, #85 (D6): boas-vindas na conclusão da matrícula, com o texto da plataforma. Falha só vai para o log. */
 @Service
 class WelcomeEmail {
     private static final Logger LOG = LoggerFactory.getLogger(WelcomeEmail.class);
@@ -45,7 +45,7 @@ class WelcomeEmail {
                 to.add(new String[] {adultEmail, studentName});
             }
             if (to.isEmpty()) return;
-            var text = transactions.execute(() -> texts.custom(org, TextModel.WELCOME)).orElseGet(() -> texts.platform(TextModel.WELCOME));
+            var text = texts.platform(TextModel.WELCOME);
             for (String[] r : to) {
                 Map<String, String> values = Map.of("nome", r[1], "unidade", unitName);
                 email.sendText(org, r[0].strip(), EmailTemplate.WELCOME, TextModels.fill(text.subject(), values), TextModels.fill(text.body(), values));

@@ -23,7 +23,6 @@ export type Caso = {
   modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa"; // #485: antes de abrir a tela, Jiu-Jitsu (19 níveis; 6 turmas, 84 alunos) e Muay Thai (8; graduação desligada na janela) ativas em Tijuca e Barra, Judô ativo sem turma (issue 633) e o resto do catálogo disponível; administrador mostra só as duas, em consulta; desativar recusa o Muay Thai (3 turmas, 63 alunos); recusa não deixa a Tijuca largar o Muay Thai (turma da noite, 26 alunos)
   usuariosCanvas?: boolean; // #487: antes de abrir a tela, as unidades Tijuca e Barra e a equipe do canvas que a regra permite à Coordenação (Carla Mendes e Diego Alves, Administradores, e o convite pendente de Paula Ribeiro)
   termosCanvas?: boolean; // #488: antes de abrir a tela, o termo de matrícula na versão 3 e as versões 3, 2 e 1 do canvas com 187, 142 e 96 aceites
-  textosCanvas?: boolean; // #488: antes de abrir a tela, os nove modelos do canvas (Boas-vindas, Lembrete antes e depois com texto próprio), como o Administrador os vê
   comunicadosCanvas?: "lista" | "curta" | "limite" | "novo" | "novo-celular"; // #491: antes de abrir a tela, a unidade "Tijuca" e os comunicados do canvas (lista: cinco, 0 hoje; curta: agendado e enviado, 3 de 20; limite: 20 de 20; novo e novo-celular: a turma e a prévia do canvas)
   termoCanvas?: "um" | "filhos"; // #494: antes de abrir a tela, o termo de matrícula na versão 3 do canvas pendente para o Theo (um) ou para Davi e Lia Nogueira (filhos)
   inicioCanvas?: "em-dia" | "confirmar"; // #493: antes de abrir a tela, o Início sem cobrança e com o próximo vencimento (em-dia) ou com uma modalidade nova pendente (confirmar)
@@ -214,8 +213,6 @@ export const casos: Caso[] = [
   { nome: "configuracoes-faixas-aviso", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }, { preencher: ["Nome da faixa", "Master"] }, { preencher: ["Idade mínima", "50"] }, { clicar: "Salvar" }] }, // #778: o aviso de sucesso aberto depois de salvar uma faixa etária (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "configuracoes-unidades", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "lista" },
   { nome: "configuracoes", rota: "/configuracoes", perfil: admin }, // GMConfig e GMConfigUnidade são de 360 px: a comparação é feita à mão (D5 da #435)
-  { nome: "configuracoes-visao-geral", rota: "/configuracoes/visao-geral", perfil: ana, fullPage: true }, // issue 640 (RF-ORG-10): sem canvas, o caso só guarda a referência
-  { nome: "configuracoes-visao-geral-admin", rota: "/configuracoes/visao-geral", perfil: admin }, // issue 640: só a coluna da unidade dele, sem o quadro por pessoa
   { nome: "configuracoes-unidade", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada" },
   { nome: "configuracoes-unidade-dados", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", fullPage: true }, // issue 627: fotos, horário e apresentação na aba Dados inteira
   { nome: "configuracoes-unidade-pagamentos", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Cobrança", papel: "tab" }] },
@@ -234,7 +231,6 @@ export const casos: Caso[] = [
   { nome: "configuracoes-permissoes", rota: `${UNIDADE}/permissoes`, perfil: ana, fullPage: true },
   { nome: "configuracoes-dados-seguranca", rota: "/configuracoes/dados-e-seguranca", perfil: ana }, // #628: sem canvas (decisão 22); o caso só guarda a referência do teste visual
   { nome: "configuracoes-termos", rota: "/configuracoes/organizacao?aba=termos", perfil: ana, termosCanvas: true },
-  { nome: "configuracoes-textos", rota: "/configuracoes/organizacao?aba=textos", perfil: admin, textosCanvas: true, passos: [{ clicar: "Lembrete: antes do vencimento" }] },
   { nome: "conta", rota: "/conta?aba=seguranca", perfil: ana },
   // Acesso, conta, organização, unidades e usuários (#419). Estados e janelas abrem pelos passos.
   // Escolha de organização (#489): o login de "varios@" entra sem vínculo ativo e cai na página de escolha.
@@ -289,9 +285,9 @@ export const casos: Caso[] = [
   { nome: "administradores-desativar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Ações de Carla Mendes" }, { clicar: "Desativar", papel: "menuitem" }] },
   { nome: "administradores-convidar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Convidar" }, { preencher: ["Nome *", "Fernanda Rocha"] }, { preencher: ["E-mail *", "fernanda@academialeao.example"] }, { clicar: "Tijuca", papel: "checkbox" }] },
   { nome: "administradores-aviso", rota: "/administradores", perfil: ana, passos: [{ clicar: "Ações de Carla" }, { clicar: "Reenviar convite", papel: "menuitem" }] }, // #775: o aviso de sucesso aberto depois de reenviar o convite de Carla (lista do MSW); sem canvas do aviso, o Toast está em docs/design/README.md
-  { nome: "busca-global", rota: "/configuracoes/visao-geral", perfil: ana, passos: [{ clicar: "Abrir busca|Buscar pessoa" }, { preencher: ["Buscar", "silva"] }], aguardar: "[role=option]" }, // RF-BUS-01 (issue 125): a janela com os cinco primeiros resultados e "Ver todos"; a barra com o campo aparece em todos os casos da moldura
-  { nome: "busca-global-vazia", rota: "/configuracoes/visao-geral", perfil: ana, passos: [{ clicar: "Abrir busca|Buscar pessoa" }, { preencher: ["Buscar", "zzzz"] }], aguardar: "text=Nada encontrado" }, // RF-BUS-01: nada encontrado
-  { nome: "busca-global-inicial", rota: "/configuracoes/visao-geral", perfil: ana, passos: [{ clicar: "Abrir busca|Buscar pessoa" }], aguardar: "[role=option]" }, // RF-BUS-02 (issue 126): a janela com o campo vazio, telas mais usadas e ações rápidas
+  { nome: "busca-global", rota: "/configuracoes/unidades", perfil: ana, passos: [{ clicar: "Abrir busca|Buscar pessoa" }, { preencher: ["Buscar", "silva"] }], aguardar: "[role=option]" }, // RF-BUS-01 (issue 125): a janela com os cinco primeiros resultados e "Ver todos"; a barra com o campo aparece em todos os casos da moldura
+  { nome: "busca-global-vazia", rota: "/configuracoes/unidades", perfil: ana, passos: [{ clicar: "Abrir busca|Buscar pessoa" }, { preencher: ["Buscar", "zzzz"] }], aguardar: "text=Nada encontrado" }, // RF-BUS-01: nada encontrado
+  { nome: "busca-global-inicial", rota: "/configuracoes/unidades", perfil: ana, passos: [{ clicar: "Abrir busca|Buscar pessoa" }], aguardar: "[role=option]" }, // RF-BUS-02 (issue 126): a janela com o campo vazio, telas mais usadas e ações rápidas
   { nome: "modalidades-aviso", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Ativar Capoeira" }] }, // #776: o aviso de sucesso aberto depois de ativar Capoeira; sem canvas do aviso, o Toast está em docs/design/README.md
   // Modalidades, faixas, professores, turmas, agenda e dias sem aula (#420). Janelas abrem pelos passos.
   // Sem caso: painel da aula, editar, cancelar e corrigir aula (o id da aula é gerado pelo MSW, sem rota fixa); GM* são as mesmas telas a 390 px (D1).

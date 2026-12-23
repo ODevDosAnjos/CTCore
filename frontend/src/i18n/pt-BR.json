@@ -470,18 +470,32 @@
       "dailyReceipts": "recebimento, recebimentos, caixa, recibo, pagamentos do dia",
       "plans": "plano, planos, preço, valor",
       "benefits": "benefício, benefícios, desconto, bolsa, cortesia",
-      "settingsOverview": "configurações, ajustes, visão geral",
       "organizationSettings": "organização, academia, modalidades, faixas etárias, termos, textos",
       "units": "unidade, unidades, filial, endereço, horário de funcionamento",
       "subscription": "assinatura, plano do sistema, fatura do ctcore, pagamento do sistema",
       "dataSecurity": "dados, segurança, duas etapas, senha, lgpd, privacidade"
     },
     "actions": {
-      "enrollment": { "label": "Nova Matrícula", "words": "matricular, nova matrícula, novo aluno, cadastrar aluno" },
-      "teacherNew": { "label": "Novo Professor", "words": "cadastrar professor, novo professor, adicionar professor" },
-      "classNew": { "label": "Nova Turma", "words": "criar turma, nova turma, cadastrar turma" },
-      "newAnnouncement": { "label": "Novo Comunicado", "words": "enviar comunicado, novo comunicado, escrever aviso" },
-      "graduationBatch": { "label": "Graduar em Lote", "words": "graduar vários, graduação em lote, trocar faixa, promover alunos" }
+      "enrollment": {
+        "label": "Nova Matrícula",
+        "words": "matricular, nova matrícula, novo aluno, cadastrar aluno"
+      },
+      "teacherNew": {
+        "label": "Novo Professor",
+        "words": "cadastrar professor, novo professor, adicionar professor"
+      },
+      "classNew": {
+        "label": "Nova Turma",
+        "words": "criar turma, nova turma, cadastrar turma"
+      },
+      "newAnnouncement": {
+        "label": "Novo Comunicado",
+        "words": "enviar comunicado, novo comunicado, escrever aviso"
+      },
+      "graduationBatch": {
+        "label": "Graduar em Lote",
+        "words": "graduar vários, graduação em lote, trocar faixa, promover alunos"
+      }
     }
   },
   "states": {
@@ -533,8 +547,7 @@
       "regras": "Regras",
       "modalidades": "Modalidades",
       "faixas-etarias": "Faixas Etárias",
-      "termos": "Termos",
-      "textos": "Textos"
+      "termos": "Termos"
     },
     "readOnly": "Você pode ver estes dados, mas só o Coordenador altera.",
     "name": "Nome da Organização",
@@ -582,7 +595,11 @@
       "off": "Desligado",
       "days": "dias",
       "months": "meses",
-      "range": "Use um número inteiro de {{min}} a {{max}}."
+      "range": "Use um número inteiro de {{min}} a {{max}}.",
+      "daysOption": "{{count}} dias",
+      "monthsOption": "{{count}} meses",
+      "other": "Outro",
+      "otherDays": "Quantidade de Dias"
     },
     "coordination": {
       "title": "Coordenação",
@@ -1074,7 +1091,11 @@
         "summary": "Substitui nome, CPF, e-mail, telefone, endereço, nascimento (fica só o ano), foto e contatos por valores sem identificação. Os valores pagos continuam nos relatórios, sem identificação.",
         "who": "{{name}}",
         "former": "Ex-aluno desde {{date}}",
-        "status": { "NONE": "Sem matrícula", "ACTIVE": "Aluno ativo", "FORMER": "Ex-aluno" },
+        "status": {
+          "NONE": "Sem matrícula",
+          "ACTIVE": "Aluno ativo",
+          "FORMER": "Ex-aluno"
+        },
         "debt": "Débito em aberto: {{amount}}",
         "noDebt": "Sem débito",
         "request": "Pedido de exclusão feito pelo portal em {{date}}. Prazo para anonimizar: {{due}}.",
@@ -1147,7 +1168,10 @@
       },
       "graduations": {
         "text": "Da mais recente para a mais antiga. Um erro vira um registro de “Correção”.",
-        "empty": { "title": "Nenhuma Graduação Registrada", "text": "As graduações deste aluno aparecem aqui." },
+        "empty": {
+          "title": "Nenhuma Graduação Registrada",
+          "text": "As graduações deste aluno aparecem aqui."
+        },
         "noDate": "Sem data",
         "teacher": "Professor: {{name}}",
         "registeredBy": "Registrado por {{name}}",
@@ -1192,9 +1216,9 @@
         "readOnly": "Modalidade de outra unidade: só leitura.",
         "errors": {
           "403": "Você não tem permissão para alterar esta modalidade.",
-          "REQUEST_NOT_OPEN": "Este pedido já foi decidido por outra pessoa. Nada foi trocado.",
           "404": "Esta modalidade não existe mais ou já foi encerrada.",
           "409": "O benefício ativo da modalidade mudou. Confira o resumo e tente de novo.",
+          "REQUEST_NOT_OPEN": "Este pedido já foi decidido por outra pessoa. Nada foi trocado.",
           "generic": "Não conseguimos concluir. Nada foi salvo."
         },
         "readOnlyModality": "Modalidade",
@@ -1392,7 +1416,6 @@
           "student_data_downloaded": "Dados do Aluno Baixados",
           "student_anonymized": "Aluno Anonimizado",
           "deletion_request_completed": "Pedido de Exclusão Concluído",
-
           "student_created": "Cadastro do Aluno",
           "student_updated": "Dados Pessoais Alterados",
           "student_photo_updated": "Foto do Aluno Trocada",
@@ -2592,17 +2615,13 @@
       "IMAGE_USE": "Uso de Imagem"
     },
     "current": {
-      "title": "Texto Atual",
-      "model": "Ainda não há versão publicada: vale o texto padrão da plataforma.",
-      "published": "Versão {{version}} publicada em {{date}} por {{by}}"
+      "title": "Texto Atual"
     },
     "editor": {
       "label": "Texto do Termo"
     },
-    "publish": "Publicar Versão {{version}}",
+    "publish": "Salvar e Publicar",
     "fields": {
-      "legend": "Campos Automáticos",
-      "insert": "Inserir o campo {{field}}",
       "names": {
         "unidade": "Nome da Unidade",
         "razao_social": "Razão Social",
@@ -2610,113 +2629,26 @@
         "endereco": "Endereço"
       }
     },
-    "preview": {
-      "title": "Prévia por Unidade",
-      "unit": "Unidade da Prévia",
-      "empty": "Nenhuma unidade ativa ao seu alcance para a prévia.",
-      "missing": "Nesta unidade sai como “não informado”: {{fields}}."
-    },
     "reaccept": {
-      "legend": "Ao Publicar a Versão {{version}}",
+      "legend": "Ao Publicar",
       "newOnly": "Só para Novos Alunos",
-      "newOnlyText": "Quem já aceitou continua na versão {{version}}",
+      "newOnlyText": "Quem já aceitou continua com o texto que aceitou",
       "everyone": "Todos Aceitam de Novo",
       "everyoneText": "No próximo acesso ao portal, antes de qualquer outra tela"
     },
-    "published": "Nova versão publicada.",
+    "published": "Termo publicado.",
     "errors": {
       "invalid": "O texto precisa ter de 20 a 20.000 caracteres e ser diferente do atual. Nada foi salvo.",
-      "fields": "Há um campo automático que não existe ou uma chave { } sem fecho. Nada foi salvo.",
-      "conflict": "Outra pessoa publicou uma versão agora. Confira e publique de novo. Nada foi salvo.",
+      "fields": "Não use chaves { } no texto. Nada foi salvo.",
+      "conflict": "Outra pessoa publicou o termo agora. Confira e publique de novo. Nada foi salvo.",
       "generic": "Não foi possível publicar. Nada foi salvo. Tente de novo."
     },
-    "history": {
-      "title": "Versões",
-      "empty": "Nenhuma versão publicada ainda",
-      "emptyText": "O texto padrão da plataforma está no editor. Publique para criar a versão 1.",
-      "version": "Versão",
-      "publishedAt": "Publicada",
-      "acceptances": "Aceites"
+    "header": {
+      "title": "Cabeçalho do Termo",
+      "unit": "Unidade",
+      "empty": "Nenhuma unidade ativa ao seu alcance para o cabeçalho.",
+      "missing": "Nesta unidade sai como “não informado”: {{fields}}."
     }
-  },
-  "texts": {
-    "models": {
-      "WELCOME": "Boas-vindas",
-      "REMINDER_BEFORE": "Lembrete: Antes do Vencimento",
-      "REMINDER_DUE": "Lembrete: no Dia",
-      "REMINDER_OVERDUE": "Lembrete: Depois do Vencimento",
-      "ANNOUNCEMENT_CANCELED_CLASS": "Comunicado: Aula Cancelada",
-      "ANNOUNCEMENT_TEACHER_CHANGE": "Comunicado: Troca de Professor",
-      "ANNOUNCEMENT_SCHEDULE_CHANGE": "Comunicado: Alteração de Horário",
-      "ANNOUNCEMENT_NO_CLASS_DAY": "Comunicado: Recesso",
-      "ANNOUNCEMENT_GENERAL": "Comunicado: Aviso Geral"
-    },
-    "origin": {
-      "custom": "Editado",
-      "platform": "Texto da Plataforma"
-    },
-    "emptyTitle": "Nenhum Modelo de Texto",
-    "emptyText": "Quando houver textos para personalizar, eles aparecem aqui.",
-    "welcomeNote": "As boas-vindas saem com o convite do portal.",
-    "editor": {
-      "title": "{{name}}",
-      "subject": "Assunto",
-      "body": "Texto do E-mail",
-      "fields": "Campos:",
-      "insert": "Inserir o campo {{field}}",
-      "linkNote": "Enquanto não houver pagamento online, o campo link_pagamento sai vazio.",
-      "readOnly": "Você pode consultar os textos, mas só o Coordenador altera.",
-      "updated": "Última alteração em {{date}} às {{time}} por {{by}}"
-    },
-    "fieldLabels": {
-      "nome": "nome",
-      "valor": "valor",
-      "vencimento": "vencimento",
-      "unidade": "unidade",
-      "descricao": "descrição",
-      "link_pagamento": "link de pagamento",
-      "turma": "turma",
-      "data": "data",
-      "horario": "horário",
-      "periodo": "período",
-      "motivo": "motivo"
-    },
-    "sample": {
-      "nome": "Marina",
-      "valor": "R$ 180,00",
-      "vencimento": "10/10/2026",
-      "unidade": "Academia Leão Tijuca",
-      "descricao": "Jiu-Jitsu",
-      "link_pagamento": "",
-      "turma": "Jiu-Jitsu Adulto",
-      "data": "15/11/2026",
-      "horario": "19:00",
-      "periodo": "15/11/2026",
-      "motivo": "feriado"
-    },
-    "preview": {
-      "title": "Prévia",
-      "subject": "Assunto: {{subject}}",
-      "footer": "feito com ctcore"
-    },
-    "save": "Salvar",
-    "saveLabel": "Salvar texto",
-    "saved": "Texto salvo.",
-    "reset": "Voltar ao Texto da Plataforma",
-    "resetConfirm": {
-      "title": "Voltar ao Texto da Plataforma",
-      "summary": "Os próximos e-mails voltam ao texto da plataforma.",
-      "confirmYes": "Sim, voltar ao padrão"
-    },
-    "resetDone": "O texto da plataforma voltou a valer.",
-    "errors": {
-      "subject": "Confira o assunto: vazio, longo demais ou com campo que este modelo não aceita.",
-      "body": "Confira o texto: vazio, acima de 2.000 caracteres, com campo não aceito ou link sem http(s)://.",
-      "same": "O texto é igual ao da plataforma. Para usá-lo, volte ao texto da plataforma.",
-      "generic": "Não foi possível salvar. Nada foi salvo. Tente de novo.",
-      "resetGeneric": "Não foi possível voltar ao texto da plataforma. Nada foi salvo. Tente de novo."
-    },
-    "list": "Modelos de Texto"
   },
   "ageRanges": {
     "columns": {
@@ -3253,7 +3185,6 @@
       "change": "Alterar em Organização",
       "error": "Não foi possível carregar as regras da organização.",
       "modalities": "As modalidades e a graduação são da organização.",
-      "reminderTexts": "Os textos dos lembretes são da organização (Organização › Textos).",
       "permissionsFixed": "A tabela de permissões dos perfis é fixa e vale para todas as unidades.",
       "days_one": "{{count}} dia",
       "days_other": "{{count}} dias",
@@ -3307,55 +3238,10 @@
   "settingsIndex": {
     "title": "Configurações",
     "items": {
-      "settingsOverview": "Visão Geral",
       "organizationSettings": "Organização",
       "units": "Unidades",
       "subscription": "Assinatura",
       "dataSecurity": "Dados e Segurança"
-    }
-  },
-  "settingsOverview": {
-    "title": "Visão Geral",
-    "units": {
-      "title": "Por Unidade",
-      "setting": "Configuração",
-      "noAdministrator": "Sem Administrador",
-      "empty": "Nenhuma unidade ativa"
-    },
-    "rows": {
-      "fee": "Taxa de Matrícula",
-      "dueDay": "Dia de Vencimento",
-      "reminders": "Lembretes Ligados",
-      "directory": "Diretório",
-      "links": "Links Ligados",
-      "portalRequests": "Pedidos pelo Portal Ligados",
-      "trialLimit": "Limite de Aulas Experimentais",
-      "teacher": "Permissões do Professor Ligadas",
-      "modalities": "Modalidades Oferecidas"
-    },
-    "values": {
-      "noFee": "Não Cobra",
-      "dueDay": "Dia {{day}}",
-      "count": "{{on}} de {{total}}",
-      "yes": "Sim",
-      "no": "Não",
-      "none": "Nenhuma"
-    },
-    "people": {
-      "title": "Por Pessoa",
-      "name": "Nome",
-      "role": "Papel",
-      "units": "Unidades",
-      "twoFactor": "Duas Etapas",
-      "lastAccess": "Último Acesso",
-      "allUnits": "Todas",
-      "on": "Ligada",
-      "off": "Desligada",
-      "never": "Nunca Entrou",
-      "roles": {
-        "COORDINATOR": "Coordenador",
-        "ADMINISTRATOR": "Administrador"
-      }
     }
   },
   "unitScope": {
@@ -3515,7 +3401,6 @@
       "benefits": "Benefícios",
       "reports": "Relatórios",
       "allUnits": "Todas as Unidades",
-      "settingsOverview": "Visão Geral",
       "organizationSettings": "Organização",
       "units": "Unidades",
       "subscription": "Assinatura",
@@ -3566,8 +3451,17 @@
     },
     "suggestions": {
       "title": "Plataforma › Sugestões",
-      "columns": { "organization": "Organização", "area": "Área", "text": "Sugestão", "date": "Data", "status": "Situação" },
-      "filters": { "status": "Situação", "area": "Área" },
+      "columns": {
+        "organization": "Organização",
+        "area": "Área",
+        "text": "Sugestão",
+        "date": "Data",
+        "status": "Situação"
+      },
+      "filters": {
+        "status": "Situação",
+        "area": "Área"
+      },
       "statusFor": "Situação da sugestão de {{organization}}",
       "changed": "Situação atualizada.",
       "changeError": "Não foi possível atualizar a situação. A situação anterior foi mantida.",
@@ -3768,7 +3662,10 @@
         "coordinator": "Coordenador",
         "city": "Cidade",
         "document": "Documento do titular",
-        "documentKind": { "CNPJ": "CNPJ {{value}}", "CPF": "CPF {{value}}" },
+        "documentKind": {
+          "CNPJ": "CNPJ {{value}}",
+          "CPF": "CPF {{value}}"
+        },
         "joined": "Entrada",
         "lastAccess": "Último acesso",
         "paymentAccount": "Mercado Pago",
@@ -3778,7 +3675,13 @@
       "units": {
         "title": "Unidades",
         "empty": "Nenhuma unidade cadastrada.",
-        "columns": { "name": "Unidade", "city": "Cidade", "state": "Situação", "paymentAccount": "Mercado Pago", "administrators": "Administradores" },
+        "columns": {
+          "name": "Unidade",
+          "city": "Cidade",
+          "state": "Situação",
+          "paymentAccount": "Mercado Pago",
+          "administrators": "Administradores"
+        },
         "active": "Ativa",
         "inactive": "Inativa"
       },
@@ -3787,9 +3690,22 @@
         "empty": "Nenhum Coordenador nem Administrador.",
         "seats": "Vagas de Administrador: {{now}} hoje · pico {{peak}}",
         "seatsNoPeak": "Vagas de Administrador: {{now}} hoje",
-        "columns": { "name": "Nome", "role": "Perfil", "status": "Situação", "lastAccess": "Último Acesso", "units": "Unidades", "seats": "Vagas" },
-        "roles": { "COORDINATOR": "Coordenador", "ADMINISTRATOR": "Administrador" },
-        "statuses": { "ACTIVE": "Ativo", "PENDING": "Convite pendente" },
+        "columns": {
+          "name": "Nome",
+          "role": "Perfil",
+          "status": "Situação",
+          "lastAccess": "Último Acesso",
+          "units": "Unidades",
+          "seats": "Vagas"
+        },
+        "roles": {
+          "COORDINATOR": "Coordenador",
+          "ADMINISTRATOR": "Administrador"
+        },
+        "statuses": {
+          "ACTIVE": "Ativo",
+          "PENDING": "Convite pendente"
+        },
         "unnamed": "Sem nome"
       },
       "subscription": {
@@ -3810,7 +3726,10 @@
         "percent": "{{value}}%",
         "cycles": "{{used}} de {{total}} ciclos",
         "noEnd": "{{used}} ciclos · sem prazo",
-        "source": { "PANEL": "Concedido no painel", "COUPON": "Cupom" },
+        "source": {
+          "PANEL": "Concedido no painel",
+          "COUPON": "Cupom"
+        },
         "coupon": "Cupom usado no cadastro",
         "couponNone": "Nenhum cupom usado.",
         "couponValue": "{{code}} · {{value}}",
@@ -3820,16 +3739,37 @@
       "invoices": {
         "title": "Faturas",
         "empty": "Nenhuma fatura.",
-        "columns": { "cycle": "Ciclo", "due": "Vencimento", "base": "Base", "seats": "Vagas", "discount": "Desconto", "total": "Total", "status": "Situação", "paidAt": "Pago em", "method": "Forma de Pagamento" },
-        "statuses": { "OPEN": "Em aberto", "PAID": "Paga", "REFUNDED": "Reembolsada" },
-        "methods": { "PIX": "Pix", "CREDIT_CARD": "Cartão de crédito", "BOLETO": "Boleto" }
+        "columns": {
+          "cycle": "Ciclo",
+          "due": "Vencimento",
+          "base": "Base",
+          "seats": "Vagas",
+          "discount": "Desconto",
+          "total": "Total",
+          "status": "Situação",
+          "paidAt": "Pago em",
+          "method": "Forma de Pagamento"
+        },
+        "statuses": {
+          "OPEN": "Em aberto",
+          "PAID": "Paga",
+          "REFUNDED": "Reembolsada"
+        },
+        "methods": {
+          "PIX": "Pix",
+          "CREDIT_CARD": "Cartão de crédito",
+          "BOLETO": "Boleto"
+        }
       },
       "features": {
         "title": "Recursos Ligados",
         "empty": "Nenhum recurso ligado.",
         "catalogEmpty": "Nenhum recurso liberado aos poucos.",
         "switchLabel": "{{name}}",
-        "toast": { "on": "Recurso ligado.", "off": "Recurso desligado." }
+        "toast": {
+          "on": "Recurso ligado.",
+          "off": "Recurso desligado."
+        }
       },
       "actions": {
         "title": "Ações",
@@ -3993,10 +3933,20 @@
   "news": {
     "title": "Novidades",
     "subtitle": "O que mudou no sistema e o que vem por aí.",
-    "tabs": { "label": "Abas de Novidades", "novidades": "Novidades", "em-breve": "Em Breve", "sugestoes": "Sugestões" },
+    "tabs": {
+      "label": "Abas de Novidades",
+      "novidades": "Novidades",
+      "em-breve": "Em Breve",
+      "sugestoes": "Sugestões"
+    },
     "upcoming": "Previsto",
-    "areas": { "other": "Geral" },
-    "empty": { "title": "Nada por Aqui Ainda", "text": "Quando houver novidades, elas aparecem nesta página." },
+    "areas": {
+      "other": "Geral"
+    },
+    "empty": {
+      "title": "Nada por Aqui Ainda",
+      "text": "Quando houver novidades, elas aparecem nesta página."
+    },
     "suggestions": {
       "formTitle": "Enviar Sugestão",
       "formText": "Conte o que falta ou o que poderia ser melhor. A equipe da plataforma lê tudo; você acompanha a situação abaixo.",
@@ -4011,8 +3961,17 @@
       "limit": "Você já enviou 10 sugestões hoje, o máximo por dia. Tente de novo amanhã. O texto continua aqui.",
       "failure": "Não foi possível enviar a sugestão. Tente de novo. O texto continua aqui.",
       "listTitle": "Suas Sugestões",
-      "empty": { "title": "Nenhuma Sugestão Ainda", "text": "Use o formulário acima para enviar a primeira." },
-      "status": { "RECEIVED": "Recebida", "IN_REVIEW": "Em análise", "PLANNED": "Planejada", "DONE": "Feita", "WONT_DO": "Não vai entrar" }
+      "empty": {
+        "title": "Nenhuma Sugestão Ainda",
+        "text": "Use o formulário acima para enviar a primeira."
+      },
+      "status": {
+        "RECEIVED": "Recebida",
+        "IN_REVIEW": "Em análise",
+        "PLANNED": "Planejada",
+        "DONE": "Feita",
+        "WONT_DO": "Não vai entrar"
+      }
     }
   },
   "layout": {
@@ -4023,9 +3982,18 @@
       "label": "Aviso da assinatura",
       "action": "Pagar fatura",
       "tellCoordinator": "Avise o Coordenador da organização.",
-      "overdue": { "title": "Assinatura em Atraso", "text": "Regularize o pagamento para evitar a limitação do acesso." },
-      "readOnly": { "title": "Assinatura em Somente Leitura", "text": "Você consulta e exporta, mas não cadastra nem altera, até a fatura ser paga." },
-      "suspended": { "title": "Assinatura Suspensa", "text": "Só a tela Assinatura e a exportação funcionam até o pagamento." }
+      "overdue": {
+        "title": "Assinatura em Atraso",
+        "text": "Regularize o pagamento para evitar a limitação do acesso."
+      },
+      "readOnly": {
+        "title": "Assinatura em Somente Leitura",
+        "text": "Você consulta e exporta, mas não cadastra nem altera, até a fatura ser paga."
+      },
+      "suspended": {
+        "title": "Assinatura Suspensa",
+        "text": "Só a tela Assinatura e a exportação funcionam até o pagamento."
+      }
     },
     "paymentBanner": {
       "disconnected": "Mercado Pago desconectado",
@@ -4385,7 +4353,9 @@
       "PAID": "Pagas no mês",
       "ALL": "Todas"
     },
-    "filters": { "category": "Categoria" },
+    "filters": {
+      "category": "Categoria"
+    },
     "categories": {
       "RENT": "Aluguel",
       "ENERGY": "Energia",
@@ -4397,9 +4367,25 @@
       "CLEANING_MAINTENANCE": "Limpeza e Manutenção",
       "OTHER": "Outro"
     },
-    "kinds": { "FIXED": "Fixa", "VARIABLE": "Variável", "ONE_TIME": "Única" },
-    "methods": { "PIX": "Pix", "TRANSFER": "Transferência", "CASH": "Dinheiro", "CARD": "Cartão", "BOLETO": "Boleto", "OTHER": "Outro" },
-    "statuses": { "PAYABLE": "A pagar", "OVERDUE": "Vencida", "PAID": "Paga", "CANCELED": "Cancelada" },
+    "kinds": {
+      "FIXED": "Fixa",
+      "VARIABLE": "Variável",
+      "ONE_TIME": "Única"
+    },
+    "methods": {
+      "PIX": "Pix",
+      "TRANSFER": "Transferência",
+      "CASH": "Dinheiro",
+      "CARD": "Cartão",
+      "BOLETO": "Boleto",
+      "OTHER": "Outro"
+    },
+    "statuses": {
+      "PAYABLE": "A pagar",
+      "OVERDUE": "Vencida",
+      "PAID": "Paga",
+      "CANCELED": "Cancelada"
+    },
     "columns": {
       "description": "Descrição",
       "category": "Categoria",
@@ -4411,12 +4397,27 @@
       "createdBy": "Criado por",
       "actions": "Ações"
     },
-    "totals": { "count": "Contas", "filter": "Total do filtro" },
+    "totals": {
+      "count": "Contas",
+      "filter": "Total do filtro"
+    },
     "empty": {
-      "PAYABLE": { "title": "Nenhuma Conta a Pagar", "text": "As contas que ainda não venceram aparecem aqui. Use Nova conta para lançar a primeira." },
-      "OVERDUE": { "title": "Nenhuma Conta Vencida", "text": "As contas em aberto com vencimento passado aparecem aqui." },
-      "PAID": { "title": "Nenhuma Conta Paga no Mês", "text": "As contas pagas neste mês aparecem aqui, com o meio e a data do pagamento." },
-      "ALL": { "title": "Nenhuma Conta", "text": "As contas lançadas aparecem aqui. Use Nova conta para começar." }
+      "PAYABLE": {
+        "title": "Nenhuma Conta a Pagar",
+        "text": "As contas que ainda não venceram aparecem aqui. Use Nova conta para lançar a primeira."
+      },
+      "OVERDUE": {
+        "title": "Nenhuma Conta Vencida",
+        "text": "As contas em aberto com vencimento passado aparecem aqui."
+      },
+      "PAID": {
+        "title": "Nenhuma Conta Paga no Mês",
+        "text": "As contas pagas neste mês aparecem aqui, com o meio e a data do pagamento."
+      },
+      "ALL": {
+        "title": "Nenhuma Conta",
+        "text": "As contas lançadas aparecem aqui. Use Nova conta para começar."
+      }
     },
     "actions": {
       "pay": "Pagar",
@@ -4461,8 +4462,8 @@
       "failure": {
         "403": "Você não tem permissão para lançar contas nesta unidade.",
         "404": "Esta conta não existe mais.",
-        "422": "Confira os dados informados. Nada foi salvo.",
         "409": "Esta conta mudou e não está mais em aberto. Atualize a lista.",
+        "422": "Confira os dados informados. Nada foi salvo.",
         "generic": "Não foi possível salvar a conta. Nada foi salvo. Tente de novo."
       }
     },
@@ -4481,8 +4482,8 @@
       "failure": {
         "403": "Você não tem permissão para pagar contas nesta unidade.",
         "404": "Esta conta não existe mais.",
-        "422": "Confira os dados informados. Nada foi salvo.",
         "409": "Esta conta mudou e não pode mais ser paga. Atualize a lista.",
+        "422": "Confira os dados informados. Nada foi salvo.",
         "generic": "Não foi possível registrar o pagamento. Nada foi salvo. Tente de novo."
       }
     },
@@ -4498,8 +4499,8 @@
       "failure": {
         "403": "Você não tem permissão para confirmar o valor desta conta.",
         "404": "Esta conta não existe mais.",
-        "422": "Confira os dados informados. Nada foi salvo.",
         "409": "O valor desta conta já foi confirmado ou a conta não está mais em aberto. Atualize a lista.",
+        "422": "Confira os dados informados. Nada foi salvo.",
         "generic": "Não foi possível confirmar o valor. Nada foi salvo. Tente de novo."
       }
     },
@@ -4514,8 +4515,8 @@
       "failure": {
         "403": "Você não tem permissão para cancelar contas nesta unidade.",
         "404": "Esta conta não existe mais.",
-        "422": "Confira os dados informados. Nada foi salvo.",
         "409": "Esta conta mudou e não está mais em aberto. Atualize a lista.",
+        "422": "Confira os dados informados. Nada foi salvo.",
         "generic": "Não foi possível cancelar a conta. Nada foi salvo. Tente de novo."
       }
     },

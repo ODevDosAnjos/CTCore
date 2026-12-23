@@ -61,11 +61,11 @@ class AnnouncementController {
         return targets.targets(who);
     }
 
-    /** RN-COM-04, RN-COM-12: o título e o texto em uso de cada tipo (o da organização ou o da plataforma); lê quem pode enviar comunicado. */
+    /** RN-COM-04, RN-COM-12: o título e o texto inicial de cada tipo; lê quem pode enviar comunicado. */
     @GetMapping("/api/v1/announcements/templates")
     TextModels.Templates templates(@AuthenticationPrincipal AccountPrincipal who) {
         targets.requireAnnouncements(who);
-        return texts.announcementTemplates(who.organizationId());
+        return texts.announcementTemplates();
     }
 
     @PostMapping("/api/v1/announcements/preview")

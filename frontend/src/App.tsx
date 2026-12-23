@@ -20,7 +20,6 @@ import { NewUnitPage } from "@/features/units/NewUnitPage";
 import { LegacyUnitRedirect } from "@/features/units/LegacyUnitRedirect";
 import { UnitSettingsPage } from "@/features/units/UnitSettingsPage";
 import { SettingsIndexPage } from "@/features/units/SettingsIndexPage";
-import { SettingsOverviewPage } from "@/features/units/SettingsOverviewPage";
 import { UnitsPage } from "@/features/units/UnitsPage";
 import { AdministratorHomePage } from "@/features/home/AdministratorHomePage";
 import { TeacherHomePage } from "@/features/home/TeacherHomePage";
@@ -152,7 +151,6 @@ const screens: Record<string, ReactNode> = {
   teacherNotices: <TeacherNoticesPage />,
   news: <NewsPage />,
   settings: <SettingsIndexPage />,
-  settingsOverview: <SettingsOverviewPage />,
   organizationSettings: <OrganizationSettingsPage />,
   subscription: <SubscriptionPage />,
   dataSecurity: <DataSecurityPage />,

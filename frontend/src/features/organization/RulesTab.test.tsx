@@ -92,7 +92,9 @@ const ready = async () => {
   await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
   await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
-const days = () => screen.getByLabelText("Prazo para Bloquear por Atraso");
+const days = () => screen.getByLabelText("Quantidade de Dias");
+const option = (name: string) => screen.getByRole("radio", { name });
+const other = (user: ReturnType<typeof userEvent.setup>) => user.click(option("Outro"));
 const save = () => screen.getByRole("button", { name: /^Salvar$/i });
 const conflictOnce = () =>
   server.use(
@@ -120,8 +122,8 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     expect(screen.getAllByRole("tab")[1]).toHaveAccessibleName("Regras");
     expect(screen.getByRole("tab", { name: /^Regras$/i })).toHaveAttribute("aria-selected", "true");
     const group = (name: string) => within(screen.getByRole("heading", { name, level: 2 }).closest("section")!);
-    expect(group("Cobrança").getByLabelText("Prazo para Bloquear por Atraso")).toHaveValue("45");
-    expect(group("Alunos").getByLabelText("Acesso de Ex-aluno ao Histórico")).toHaveValue("12");
+    expect(group("Cobrança").getByRole("radio", { name: "45 dias" })).toBeChecked();
+    expect(group("Alunos").getByRole("radio", { name: "12 meses" })).toBeChecked();
     expect(group("Alunos").getByRole("radio", { name: /^Depende do Plano$/i })).toBeChecked();
     expect(group("Aulas Experimentais").getByLabelText("Guardar Aulas Experimentais sem Matrícula")).toHaveValue("6");
     expect(screen.queryByLabelText(/^Nome da organização/i)).not.toBeInTheDocument();
@@ -132,6 +134,7 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
+    await other(user);
     for (const bad of ["14", "91", ""]) {
       await user.clear(days());
       if (bad) await user.type(days(), bad);
@@ -147,16 +150,16 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     setup("COORDINATOR");
     await ready();
     expect(save()).toBeDisabled();
+    await other(user);
     await user.clear(days());
-    await user.type(days(), "45");
+    await user.type(days(), "20");
     await user.click(screen.getByRole("radio", { name: /^Não$/i }));
     await user.click(screen.getByRole("button", { name: /^Descartar$/i }));
-    expect(days()).toHaveValue("30");
+    expect(screen.queryByLabelText("Quantidade de Dias")).not.toBeInTheDocument();
+    expect(option("30 dias")).toBeChecked();
     expect(screen.getByRole("radio", { name: /^Depende do Plano$/i })).toBeChecked();
-    await user.clear(days());
-    await user.type(days(), "45");
-    await user.clear(screen.getByLabelText("Acesso de Ex-aluno ao Histórico"));
-    await user.type(screen.getByLabelText("Acesso de Ex-aluno ao Histórico"), "24");
+    await user.click(option("45 dias"));
+    await user.click(option("6 meses"));
     await user.clear(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"));
     await user.type(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"), "3");
     await user.click(screen.getByRole("radio", { name: /^Não$/i }));
@@ -173,7 +176,7 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
           youtube: null,
           rules: {
             deactivationDays: 45,
-            formerStudentRetentionMonths: 24,
+            formerStudentRetentionMonths: 6,
             trialRetentionMonths: 3,
             crossUnitTraining: "denied",
             notifyGraduation: true,
@@ -181,7 +184,7 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
         },
       },
     ]);
-    expect(days()).toHaveValue("45");
+    expect(option("45 dias")).toBeChecked();
     expect(screen.getByRole("radio", { name: /^Não$/i })).toBeChecked();
     expect(save()).toBeDisabled();
   });
@@ -221,8 +224,7 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     });
     conflictOnce();
     await ready();
-    await user.clear(days());
-    await user.type(days(), "45");
+    await user.click(option("45 dias"));
     await user.click(screen.getByRole("radio", { name: /^Sim$/i }));
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
@@ -248,14 +250,13 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     setup("COORDINATOR", { ...org, rules: { ...rules, deactivationDays: 60 } });
     conflictOnce();
     await ready();
-    await user.clear(days());
-    await user.type(days(), "45");
+    await user.click(option("45 dias"));
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     await user.click(await within(dialog).findByRole("button", { name: /^Recarregar$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(days()).toHaveValue("60");
-    await waitFor(() => expect(days()).toHaveFocus());
+    expect(option("60 dias")).toBeChecked();
+    await waitFor(() => expect(option("15 dias")).toHaveFocus());
   });
 
   it("CA8: o Administrador vê tudo desabilitado, com o aviso de leitura e sem Salvar nem Descartar", async () => {
@@ -279,7 +280,7 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     fail = false;
     await user.click(retry);
     await ready();
-    expect(days()).toHaveValue("30");
+    expect(option("30 dias")).toBeChecked();
     second.unmount();
     setup("ADMINISTRATOR", org, () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
     expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
@@ -295,6 +296,7 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     const first = setup("COORDINATOR");
     await ready();
     expect(await axeViolations(first.container)).toEqual([]);
+    await other(user);
     await user.clear(days());
     expect(screen.getByText("Use um número inteiro de 15 a 90.")).toBeInTheDocument();
     expect(await axeViolations(first.container)).toEqual([]);

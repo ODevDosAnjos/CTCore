@@ -88,7 +88,7 @@ describe("mapa de rotas (CA4)", () => {
     expect(findRoute("/dias-sem-aula")?.id).toBe("noClassDaysOld");
     expect(hrefOf("noClassDays")).toBe("/feriados-e-recessos");
     // #747: as telas que viraram abas de Organização, sem item no menu.
-    for (const [id, tab] of [["modalities", "modalidades"], ["ageRanges", "faixas-etarias"], ["terms", "termos"], ["texts", "textos"]]) {
+    for (const [id, tab] of [["modalities", "modalidades"], ["ageRanges", "faixas-etarias"], ["terms", "termos"]]) {
       expect(routeById(id).redirect).toBe(`/configuracoes/organizacao?aba=${tab}`);
       expect(activeItemOf(findRoute(routeById(id).path))).toBe("organizationSettings");
       expect(menuCatalog.flatMap((g) => g.items).map((i) => i.id)).not.toContain(id);
@@ -125,7 +125,7 @@ describe("equivalência do acesso por permissão com a lista de perfis de hoje (
   });
 
   it("#747 CA6: perfil do portal não entra em Organização nem nos endereços antigos", () => {
-    for (const id of ["organizationSettings", "modalities", "ageRanges", "terms", "texts"]) {
+    for (const id of ["organizationSettings", "modalities", "ageRanges", "terms"]) {
       expect(canAccess(routeById(id), "STUDENT", mockPermissions("STUDENT")), id).toBe(false);
     }
   });

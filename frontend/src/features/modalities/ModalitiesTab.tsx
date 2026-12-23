@@ -193,14 +193,6 @@ export function ModalitiesTab() {
   const canManage = items.some((m) => m.canManage);
   return (
     <div className="flex flex-col gap-5">
-      {canManage && (
-        <div className="flex justify-end">
-          <Button writes variant="ghost" onClick={() => setAsking(true)}>
-            <CircleHelp aria-hidden />
-            {t("modalities.notFound")}
-          </Button>
-        </div>
-      )}
       {items.length === 0 ? (
         <EmptyState
           title={t("modalities.emptyTitle")}
@@ -227,6 +219,14 @@ export function ModalitiesTab() {
             onGraduation={setGrading}
           />
         </>
+      )}
+      {canManage && (
+        <div className="flex justify-end">
+          <Button writes variant="ghost" onClick={() => setAsking(true)}>
+            <CircleHelp aria-hidden />
+            {t("modalities.notFound")}
+          </Button>
+        </div>
       )}
       <GraduationDialog
         modality={grading}

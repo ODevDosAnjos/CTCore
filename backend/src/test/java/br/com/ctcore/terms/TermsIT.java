@@ -97,27 +97,40 @@ class TermsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("769 CA4: os quatro campos publicam e ficam sem preencher; campo desconhecido ou chave sem fecho dá 400 em body, sem versão nem auditoria; uso de imagem livre")
-    void automaticFields() throws Exception {
+    @DisplayName("920 CA8: chaves dão 400 em body, sem versão nem auditoria, nos dois termos")
+    void braces() throws Exception {
         var t = tenant();
         var c = account(t, Role.COORDINATOR);
-        for (String bad : new String[] {"Contratante {telefone} deste termo.", "Contratante {CNPJ} deste termo.", "Contratante {cnpj deste termo longo."}) {
-            var r = send(publishRequest("ENROLLMENT", payload(bad, true)), c);
-            assertThat(r.getStatus()).as(bad).isEqualTo(400);
-            assertThat(body(r).get("fields").get(0).get("field").asText()).isEqualTo("body");
+        for (String bad : new String[] {"Contratante {unidade} deste termo.", "Contratante {cnpj deste termo longo.", "Contratante cnpj} deste termo longo."}) {
+            for (String kind : new String[] {"ENROLLMENT", "IMAGE_USE"}) {
+                var r = send(publishRequest(kind, payload(bad, true)), c);
+                assertThat(r.getStatus()).as(kind + " " + bad).isEqualTo(400);
+                assertThat(body(r).get("fields").get(0).get("field").asText()).isEqualTo("body");
+            }
         }
         assertThat(count(t)).isZero();
         assertThat(audits(t)).isZero();
-        String all = "Contratante: {unidade}, {razao_social}, {cnpj}, {endereco}.";
-        var ok = send(publishRequest("ENROLLMENT", payload(all, true)), c);
-        assertThat(ok.getStatus()).isEqualTo(201);
-        assertThat(body(ok).get("body").asText()).isEqualTo(all);
-        assertThat(body(send(read("ENROLLMENT"), c)).get("current").get("body").asText()).isEqualTo(all);
-        assertThat(send(publishRequest("IMAGE_USE", payload("Uso de imagem com {telefone solto.", true)), c).getStatus()).isEqualTo(201);
     }
 
     @Test
-    @DisplayName("769 CA2, CA6, CA10: units traz os valores por unidade (própria, titular, não informado), só as ativas ao alcance e da organização; o modelo tem os quatro campos")
+    @DisplayName("920 CA8, CA9: termo antigo com campos é lido sem chaves, não muda no banco, o mesmo texto do editor é recusado e o novo vira a versão seguinte")
+    void legacyFields() throws Exception {
+        var t = tenant();
+        var c = account(t, Role.COORDINATOR);
+        String old = "TERMO\n\nUnidade: {unidade}\nCNPJ ou CPF: {cnpj}\n\nDeclaro matrícula na {unidade}, de {razao_social}.";
+        adminJdbc().update("insert into terms_version (id, organization_id, kind, version, body, reaccept, published_by_account_id) values (gen_random_uuid(), ?, 'ENROLLMENT', 1, ?, false, ?)",
+                t.orgId(), old, c.accountId());
+        String shown = "TERMO\n\nDeclaro matrícula na unidade, de contratante.";
+        var view = body(send(read("ENROLLMENT"), c));
+        assertThat(view.get("current").get("body").asText()).isEqualTo(shown);
+        assertThat(view.get("versions").get(0).get("body").asText()).isEqualTo(old);
+        assertThat(send(publishRequest("ENROLLMENT", json.writeValueAsString(java.util.Map.of("body", shown, "reaccept", false))), c).getStatus()).isEqualTo(400);
+        assertThat(body(send(publishRequest("ENROLLMENT", payload(TEXT_A, false)), c)).get("version").asInt()).isEqualTo(2);
+        assertThat(adminJdbc().queryForObject("select body from terms_version where organization_id = ? and version = 1", String.class, t.orgId())).isEqualTo(old);
+    }
+
+    @Test
+    @DisplayName("769 CA2, CA6, CA10: units traz o cabeçalho por unidade (própria, titular, não informado), só as ativas ao alcance e da organização; o modelo não tem chaves")
     void previewUnits() throws Exception {
         var t = tenant();
         var other = tenant();
@@ -132,25 +145,18 @@ class TermsIT extends OrganizationBase {
 
         var view = body(send(read("ENROLLMENT"), c));
         assertThat(view.get("units").findValuesAsText("name")).containsExactly("Com CNPJ", "Sem CNPJ", "Sem Razão", "Unit");
-        for (String field : new String[] {"{unidade}", "{razao_social}", "{cnpj}", "{endereco}"}) {
-            assertThat(view.get("current").get("body").asText()).contains(field);
-        }
-        var own = byName(view, "Com CNPJ").get("values");
-        assertThat(own.get("unidade").asText()).isEqualTo("Com CNPJ");
-        assertThat(own.get("razao_social").asText()).isEqualTo("Alfa Sede Ltda");
-        assertThat(own.get("cnpj").asText()).isEqualTo("11.222.333/0001-81");
-        assertThat(own.get("endereco").asText()).isEqualTo("Rua Fictícia, 10, Rio de Janeiro, CEP 20000-000");
+        assertThat(view.get("current").get("body").asText()).doesNotContain("{");
+        assertThat(byName(view, "Com CNPJ").get("header").asText()).isEqualTo(
+                "Unidade: Com CNPJ\nRazão social: Alfa Sede Ltda\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 10, Rio de Janeiro, CEP 20000-000");
         assertThat(byName(view, "Com CNPJ").get("missing")).isEmpty();
-        var holder = byName(view, "Sem CNPJ").get("values");
-        assertThat(holder.get("razao_social").asText()).isEqualTo("Titular Fictício");
-        assertThat(holder.get("cnpj").asText()).isEqualTo("529.982.247-25");
-        assertThat(holder.get("endereco").asText()).isEqualTo("Niterói");
+        assertThat(byName(view, "Sem CNPJ").get("header").asText())
+                .isEqualTo("Unidade: Sem CNPJ\nRazão social: Titular Fictício\nCNPJ ou CPF: 529.982.247-25\nEndereço: Niterói");
         var noName = byName(view, "Sem Razão");
-        assertThat(noName.get("values").get("razao_social").asText()).isEqualTo("não informado");
+        assertThat(noName.get("header").asText()).contains("Razão social: não informado", "Endereço: não informado");
         assertThat(noName.get("missing").toString()).isEqualTo("[\"razao_social\",\"endereco\"]");
         adminJdbc().update("update organization set holder_name = null, holder_document = '11222333000181' where id = ?", t.orgId());
         var cnpjHolder = byName(body(send(read("ENROLLMENT"), c)), "Sem CNPJ");
-        assertThat(cnpjHolder.get("values").get("cnpj").asText()).isEqualTo("11.222.333/0001-81");
+        assertThat(cnpjHolder.get("header").asText()).contains("CNPJ ou CPF: 11.222.333/0001-81");
         assertThat(cnpjHolder.get("missing").toString()).isEqualTo("[\"razao_social\"]");
 
         var admin = body(send(read("ENROLLMENT"), account(t, Role.ADMINISTRATOR)));
