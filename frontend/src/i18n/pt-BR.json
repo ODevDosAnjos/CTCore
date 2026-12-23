@@ -2141,6 +2141,7 @@
         "name": "Plano",
         "ageRange": "Faixa Etária",
         "value": "Valor",
+        "unit": "Unidade",
         "frequency": "Frequência",
         "students": "Alunos",
         "otherUnits": "Outras Unidades",
@@ -2180,10 +2181,8 @@
       "valueNewCreate": "Valor Mensal",
       "valueInvalid": "Informe um valor de R$ 0,01 a R$ 999.999,99.",
       "frequency": "Frequência",
+      "frequencyOption": "{{count}}x por Semana",
       "frequencyOptions": {
-        "1": "1x por Semana",
-        "2": "2x por Semana",
-        "3": "3x por Semana",
         "free": "Livre"
       },
       "validOtherUnits": "Vale em Outras Unidades",

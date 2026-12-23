@@ -87,7 +87,8 @@ describe("janela de plano x OpenAPI (RF-PLA-03, CA17)", () => {
     expect(openapi.components.schemas.PlanInput.properties.valueCents.maximum).toBe(99999999);
     expect(Object.keys(openapi.components.schemas.PlanOptions.properties)).toEqual(["crossUnitTraining", "ageRanges", "units"]);
     expect(openapi.components.schemas.PlanInput.properties.name).toBeUndefined();
-    expect(openapi.components.schemas.PlanInput.properties.weeklyFrequency.enum).toEqual([1, 2, 3]);
+    expect(openapi.components.schemas.PlanInput.properties.weeklyFrequency.enum).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(openapi.components.schemas.PlanOptions.properties.units.items.properties.modalities.items.allOf[1].required).toEqual(["classDays"]);
     expect(openapi.components.schemas.PlanRow.required).toContain("ageRange");
     expect(openapi.paths["/plans"].get.parameters.map((p: { name?: string }) => p.name)).toContain("validOtherUnits");
     expect(Object.keys(openapi.components.schemas.PlanValueImpact.properties)).toEqual(["studentsAffected", "effectiveFrom", "unpaidCharges", "paidFutureCharges"]);
@@ -111,6 +112,10 @@ describe("janela de plano x OpenAPI (RF-PLA-03, CA17)", () => {
     expect(options.units.map((u: { id: string }) => u.id)).toEqual([UNIT]);
     expect(options.ageRanges.map((a: { name: string }) => a.name)).toEqual(["Infantil", "Juvenil", "Adulto"]);
     const infantil = options.ageRanges[0].id;
+    // RN-PLA-02: o Jiu-Jitsu do Centro tem turma ativa em segunda e quarta (2 dias); Judô, em terça e quinta; sem turma, 0.
+    const days = Object.fromEntries(options.units[0].modalities.map((m: { id: string; classDays: number }) => [m.id, m.classDays]));
+    expect(days[JIU]).toBe(2);
+    expect(Object.values(days).filter((n) => n === 0).length).toBeGreaterThan(0);
 
     const created = await send("", "POST", input({ name: "Qualquer coisa" }));
     expect(created.status).toBe(201);
@@ -124,7 +129,7 @@ describe("janela de plano x OpenAPI (RF-PLA-03, CA17)", () => {
     expect(kids.status).toBe(201);
     expect(await kids.json()).toMatchObject({ name: "Jiu-Jitsu · 1x por semana · Infantil", ageRange: { id: infantil, name: "Infantil" } });
 
-    for (const bad of [{ valueCents: 0 }, { valueCents: 100000000 }, { valueCents: 1.5 }, { weeklyFrequency: 4 }, { weeklyFrequency: 0 }, { ageRangeId: crypto.randomUUID() }, { modalityId: "x" }]) {
+    for (const bad of [{ valueCents: 0 }, { valueCents: 100000000 }, { valueCents: 1.5 }, { weeklyFrequency: 7 }, { weeklyFrequency: 0 }, { weeklyFrequency: 3 }, { ageRangeId: crypto.randomUUID() }, { modalityId: "x" }]) {
       expect((await send("", "POST", input({ weeklyFrequency: 3, ...bad }))).status, JSON.stringify(bad)).toBe(400);
     }
 
@@ -133,9 +138,10 @@ describe("janela de plano x OpenAPI (RF-PLA-03, CA17)", () => {
     expect(yes.items.every((r: { validOtherUnits: boolean }) => r.validOtherUnits)).toBe(true);
     expect((await fetch("/api/v1/plans?validOtherUnits=talvez")).status).toBe(400);
 
-    const edited = await send(`/${row.id}`, "PUT", input({ valueCents: 18000, weeklyFrequency: 3, unpaidCharges: "ADJUST", paidFutureDifference: true }));
+    const edited = await send(`/${row.id}`, "PUT", input({ valueCents: 18000, weeklyFrequency: 2, unpaidCharges: "ADJUST", paidFutureDifference: true }));
     expect(edited.status).toBe(200);
-    expect(await edited.json()).toMatchObject({ name: "Jiu-Jitsu · 3x por semana", valueCents: 18000, weeklyFrequency: 3 });
+    expect(await edited.json()).toMatchObject({ name: "Jiu-Jitsu · 2x por semana", valueCents: 18000, weeklyFrequency: 2 });
+    expect((await send(`/${row.id}`, "PUT", input({ weeklyFrequency: 3 }))).status).toBe(400);
     expect((await send(`/${row.id}`, "PUT", input({ weeklyFrequency: 1, ageRangeId: infantil }))).status).toBe(409);
     expect((await send(`/${row.id}`, "PUT", input({ unitId: "00000000-0000-0000-0000-000000000022" }))).status).toBe(400);
     expect((await send(`/${row.id}`, "PUT", input({ unpaidCharges: "X" }))).status).toBe(400);

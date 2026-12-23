@@ -13,7 +13,7 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { ApiError } from "@/lib/api";
-import { createPlan, updatePlan, usePlanDetail, usePlanImpact, usePlanOptions, type PlanDetail, type PlanInput, type PlanOptions, type PlanRow } from "./usePlans";
+import { createPlan, updatePlan, usePlanDetail, usePlanImpact, usePlanOptions, type PlanDetail, type PlanFrequency, type PlanInput, type PlanOptions, type PlanRow } from "./usePlans";
 
 type FieldName = "unit" | "modality" | "ageRange" | "value" | "frequency" | "form";
 type Errors = Partial<Record<FieldName, string>>;
@@ -72,16 +72,23 @@ function Form({
   const [modalityId, setModalityId] = useState(plan?.modality.id ?? "");
   const [ageRangeId, setAgeRangeId] = useState(plan?.ageRange?.id ?? "");
   const [cents, setCents] = useState<number | null>(plan?.valueCents ?? null);
-  const [frequency, setFrequency] = useState(plan ? (plan.weeklyFrequency?.toString() ?? "") : "2");
+  const [chosenFrequency, setFrequency] = useState(plan ? (plan.weeklyFrequency?.toString() ?? "") : "");
   const [other, setOther] = useState(plan?.validOtherUnits ?? false);
   const [unpaid, setUnpaid] = useState<"KEEP" | "ADJUST">("KEEP");
   const [paidDifference, setPaidDifference] = useState(false);
   const [serverErrors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
+  // RN-PLA-02: de 1x até os dias com turma da modalidade na unidade, mais a frequência atual do plano (que vale até ser editada) e Livre.
+  const classDays = (plan ? options.units.find((u) => u.id === plan.unit.id)?.modalities.find((m) => m.id === plan.modality.id)?.classDays : unit?.modalities.find((m) => m.id === modalityId)?.classDays) ?? 0;
+  const frequencies = [1, 2, 3, 4, 5, 6].filter((n) => n <= classDays || n === plan?.weeklyFrequency);
+  // Ao trocar unidade ou modalidade, a escolha que sumiu da lista volta para Livre.
+  const frequency = chosenFrequency && frequencies.includes(Number(chosenFrequency)) ? chosenFrequency : "";
+
   const validCents = cents !== null && cents >= 1 && cents <= 99_999_999;
   const valueChanged = !!plan && validCents && cents !== plan.valueCents;
-  const impact = usePlanImpact(plan?.id, valueChanged ? cents : null);
+  // R12: o aviso existe desde a abertura (valor atual) e só o número muda enquanto se digita.
+  const impact = usePlanImpact(plan?.id, plan ? (validCents ? cents : plan.valueCents) : null);
 
   // Erro de campo só depois de tentar salvar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
   const form = useFormErrors(validate);
@@ -102,7 +109,7 @@ function Form({
     const input: PlanInput = {
       ageRangeId: ageRangeId || null,
       valueCents: cents,
-      weeklyFrequency: frequency ? (Number(frequency) as 1 | 2 | 3) : null,
+      weeklyFrequency: frequency ? (Number(frequency) as PlanFrequency) : null,
       validOtherUnits: options.crossUnitTraining === "plan" && other,
       ...(plan ? (valueChanged ? { unpaidCharges: unpaid, paidFutureDifference: paidDifference } : {}) : { unitId, modalityId }),
     };
@@ -126,9 +133,11 @@ function Form({
     <Field label={t(`${k}frequency`)} error={errors.frequency}>
       {(c) => (
         <Select {...c} value={frequency} onChange={(e) => setFrequency(e.target.value)}>
-          <option value="1">{t(`${k}frequencyOptions.1`)}</option>
-          <option value="2">{t(`${k}frequencyOptions.2`)}</option>
-          <option value="3">{t(`${k}frequencyOptions.3`)}</option>
+          {frequencies.map((n) => (
+            <option key={n} value={n}>
+              {t(`${k}frequencyOption`, { count: n })}
+            </option>
+          ))}
           <option value="">{t(`${k}frequencyOptions.free`)}</option>
         </Select>
       )}
@@ -282,12 +291,12 @@ function Form({
         ) : (
           <p className="text-sm text-muted-foreground">{t(`${k}crossUnit.${options.crossUnitTraining}`)}</p>
         )}
-        {valueChanged && (
+        {plan && (
           <section className="flex flex-col gap-3">
-            {impact.status === "loading" && <p role="status">{t(`${k}impact.loading`)}</p>}
-            {impact.status === "error" && <Banner tone="danger">{t(`${k}impact.error`)}</Banner>}
+            {impact.status === "loading" && !impactData && <p role="status">{t(`${k}impact.loading`)}</p>}
+            {impact.status === "error" && !impactData && <Banner tone="danger">{t(`${k}impact.error`)}</Banner>}
             {impactData && <Banner tone="warn">{t(`${k}impact.students`, { count: impactData.studentsAffected })}</Banner>}
-            {(impactData?.unpaidCharges ?? 0) > 0 && (
+            {valueChanged && (impactData?.unpaidCharges ?? 0) > 0 && (
               <ChoiceCards
                 legend={t(`${k}impact.unpaid`, { count: impactData?.unpaidCharges })}
                 value={unpaid}
@@ -298,7 +307,7 @@ function Form({
                 ]}
               />
             )}
-            {(impactData?.paidFutureCharges ?? 0) > 0 && (
+            {valueChanged && (impactData?.paidFutureCharges ?? 0) > 0 && (
               <ChoiceCards
                 legend={t(`${k}impact.paid`, { count: impactData?.paidFutureCharges })}
                 value={String(paidDifference)}
