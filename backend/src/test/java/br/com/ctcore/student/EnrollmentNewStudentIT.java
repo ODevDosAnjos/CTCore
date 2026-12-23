@@ -27,7 +27,7 @@ class EnrollmentNewStudentIT extends OrganizationBase {
 
     @AfterEach
     void clean() {
-        truncateCascade(adminJdbc(), "account_invite", "enrollment_draft", "charge", "enrollment_start", "benefit", "student_graduation", "enrollment_modality_class",
+        truncateCascade(adminJdbc(), "account_invite", "graduation_level", "enrollment_draft", "charge", "enrollment_start", "benefit", "student_graduation", "enrollment_modality_class",
                 "enrollment_modality", "enrollment", "student_guardian", "guardian", "student", "plan", "training_class", "teacher", "unit_modality",
                 "organization_modality");
         adminJdbc().update("delete from account_link where account_id in (select id from account where email like '%@new.example')");
@@ -135,12 +135,11 @@ class EnrollmentNewStudentIT extends OrganizationBase {
         adminJdbc().update("update training_class set age_range_id = null where id = ?", o.klass());
 
         adminJdbc().update("update organization_modality set graduation_enabled = true, require_origin_proof = true where organization_id = ?", t.orgId());
-        UUID level = adminJdbc().queryForList("select id from graduation_level where organization_id = ? and modality_id = ? limit 1", UUID.class, t.orgId(), o.modality())
-                .stream().findFirst().orElse(null);
-        if (level != null) {
-            String withOrigin = body(adult(CPF), o).replace("\"otherClassIds\":[]", "\"otherClassIds\":[],\"origin\":{\"levelId\":\"" + level + "\",\"degree\":0}");
-            assertThat(tree(post("/enrollments/conclude", withOrigin, c), 422).toString()).contains("proofKey");
-        }
+        UUID level = UUID.randomUUID();
+        adminJdbc().update("insert into graduation_level (id, organization_id, modality_id, position, name, color, max_degree, kids) values (?, ?, ?, 0, 'Branca', '#FFFFFF', 4, false)",
+                level, t.orgId(), o.modality());
+        String withOrigin = body(adult(CPF), o).replace("\"otherClassIds\":[]", "\"otherClassIds\":[],\"origin\":{\"levelId\":\"" + level + "\",\"degree\":0}");
+        assertThat(tree(post("/enrollments/conclude", withOrigin, c), 422).toString()).contains("proofKey");
         assertThat(saved()).isZero();
         assertThat(rows("enrollment_draft")).isEqualTo(1);
     }

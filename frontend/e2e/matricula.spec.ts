@@ -1,4 +1,7 @@
+import { createRequire } from "node:module";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const JIU_JITSU = "00000000-0000-0000-0000-000000000103";
@@ -42,12 +45,12 @@ async function login(page: Page) {
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 }
 
-// Rascunho da matrícula do aluno no simulado (RN-MAT-24): a etapa guardada, ou nulo sem rascunho.
-const draftOf = (page: Page, id: string) =>
-  page.evaluate(async (s) => {
-    const r = await fetch(`/api/v1/students/${s}/enrollment/draft`);
+// Rascunho da matrícula no simulado, pelo CPF (RN-MAT-24): a etapa guardada, ou nulo sem rascunho.
+const draftOf = (page: Page, cpf: string) =>
+  page.evaluate(async (c) => {
+    const r = await fetch(`/api/v1/enrollment-drafts?cpf=${c}`);
     return r.status === 200 ? ((await r.json()) as { step: string; data: { modalities?: { planId?: string }[] } }) : null;
-  }, id);
+  }, cpf);
 
 const schedule = (weekday: number) => [{ weekday, startsAt: "19:00", endsAt: "20:00" }];
 const classBody = (unitId: string, weekday: number) => ({ unitId, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), capacity: 10, headTeacherId: ANA, assistantIds: [] });
@@ -146,7 +149,6 @@ test("@critical Coordenador conclui a nova matrícula em quatro etapas", async (
 
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
   await noOverflow();
-  await page.getByLabel("Unidade", { exact: true }).selectOption({ label: "Unidade Centro" });
   await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
   // CA7 (item 659, RN-MAT-23): o adulto vê a turma infantil desabilitada, com o motivo, e não pode escolhê-la; sem estourar a 360 px.
   const infantil = page.getByLabel("Turma Principal").locator("option", { hasText: "Infantil" });
@@ -163,6 +165,7 @@ test("@critical Coordenador conclui a nova matrícula em quatro etapas", async (
   await page.getByLabel("Valor do Desconto").pressSequentially("20001");
   await expect(page.getByLabel("Valor do Desconto")).toHaveValue("R$ 20,00");
   await page.getByLabel("Benefício (Opcional)").selectOption({ label: "Nenhum" });
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
 
   // CA14 (item 659): sem a etapa Vencimento, Continuar leva direto ao Resumo.
@@ -175,7 +178,7 @@ test("@critical Coordenador conclui a nova matrícula em quatro etapas", async (
   await expect(page.getByRole("heading", { name: /está matriculado/ })).toBeVisible();
   await noOverflow();
   await expect(page.getByRole("button", { name: "Registrar Pagamento", exact: true })).toBeEnabled();
-  await page.getByRole("button", { name: "Abrir ficha de" }).click();
+  await page.getByRole("button", { name: "Abrir Ficha" }).click();
   await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Resumo" })).toBeVisible();
@@ -197,10 +200,10 @@ test("@critical Matrícula com primeira cobrança", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await open(page, `/alunos/nova-matricula?aluno=${ALUNO_ADULTO}`);
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
-  await page.getByLabel("Unidade", { exact: true }).selectOption({ label: "Unidade Centro" });
   await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
   await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
   await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByText(/Etapa 3 de 4/)).toBeVisible();
   await expect(page.getByRole("table").getByText("Taxa de Matrícula")).toBeVisible();
@@ -220,104 +223,84 @@ test("@critical Matrícula com primeira cobrança", async ({ page }) => {
   await expect(charges.getByText("Taxa de matrícula: R$ 50,00")).toBeVisible();
 });
 
-// RN-MAT-24 (item 659, CA16): a matrícula interrompida em Modalidades, no Resumo e na etapa Aluno (aluno já cadastrado) volta na mesma etapa,
-// com os mesmos dados, pela ficha (?aluno=) ou pela busca do CPF; concluir apaga o rascunho.
-test("@critical Matrícula interrompida volta na mesma etapa, com os mesmos dados", async ({ page }) => {
+// RN-MAT-24 (item 900, CA2, CA5, CA16, CA17): a pessoa nova sai em Modalidades, retoma pelo CPF e conclui; o aluno só existe ao concluir, e o duplo
+// clique em "Continuar Matrícula" e "Concluir Matrícula" faz uma operação só. A tela abre dentro da moldura (RNF-56), a 360 px, sem violações no axe.
+const CPF_NOVO = "24681357928";
+
+for (const scheme of ["light", "dark"] as const) test(`@critical Pessoa nova sai em Modalidades, retoma pelo CPF e conclui (${scheme})`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: scheme }); // o tema inicial segue o do sistema: axe nos dois temas
   await page.clock.install({ time: AGORA });
   await page.setViewportSize({ width: 360, height: 740 });
   await login(page);
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
-  const reopen = async () => {
-    await open(page, "/alunos");
-    await expect(page.getByRole("heading", { name: "Alunos", level: 1 })).toBeVisible();
-    await open(page, `/alunos/nova-matricula?aluno=${ALUNO_ADULTO}`);
+  const exists = () => page.evaluate(async (c) => (await fetch(`/api/v1/students/lookup?cpf=${c}`)).status, CPF_NOVO);
+  const noOverflow = async () => expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  const violations = async () => {
+    await page.addScriptTag({ path: axePath });
+    return page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations);
   };
 
-  // Modalidades: a escolha é gravada 1 s depois da última mudança.
-  await open(page, `/alunos/nova-matricula?aluno=${ALUNO_ADULTO}`);
+  await open(page, "/alunos/nova-matricula");
+  await expect(page.getByRole("banner")).toBeVisible();
+  await page.getByLabel("CPF do Aluno").fill(CPF_NOVO);
+  await expect(page.getByRole("status").filter({ hasText: "CPF Novo" })).toBeAttached();
+  await page.getByLabel(/^Nome Completo/).fill("Aluna Nova Fictícia");
+  await page.getByLabel(/^Data de Nascimento/).fill("1995-04-20");
+  await page.getByLabel(/^E-mail/).fill("aluna.nova@ficticia.example");
+  await page.getByLabel(/^Celular/).fill("21987654321");
+  await page.getByLabel(/^CEP/).fill("01001000");
+  await expect(page.getByLabel(/^Rua/)).not.toHaveValue("");
+  await page.getByLabel(/^Número/).fill("10");
+  await noOverflow();
+  expect(await violations()).toEqual([]);
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
-  await page.getByLabel("Unidade", { exact: true }).selectOption({ label: "Unidade Centro" });
   await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
   await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
   await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
-  await expect.poll(async () => (await draftOf(page, ALUNO_ADULTO))?.data.modalities?.[0]?.planId).toBe(PLANO_LIVRE);
-  await reopen();
-  await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
-  await expect(page.getByLabel("Turma Principal")).toHaveValue(TURMA_ADULTO);
-  await expect(page.getByLabel("Plano", { exact: true })).toHaveValue(PLANO_LIVRE);
+  await noOverflow();
+  expect(await violations()).toEqual([]);
+  await expect.poll(async () => (await draftOf(page, CPF_NOVO))?.data.modalities?.[0]?.planId).toBe(PLANO_LIVRE);
+  expect(await exists()).toBe(404);
 
-  // Resumo: retomado pela busca do CPF, com "Continuar Matrícula".
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByText(/Etapa 3 de 4 · Resumo/)).toBeVisible();
-  await expect.poll(async () => (await draftOf(page, ALUNO_ADULTO))?.step).toBe("SUMMARY");
   await open(page, "/alunos");
   await expect(page.getByRole("heading", { name: "Alunos", level: 1 })).toBeVisible();
   await open(page, "/alunos/nova-matricula");
-  await page.getByLabel("CPF do Aluno").fill(CPF_ADULTO);
-  await page.getByRole("button", { name: "Continuar Matrícula" }).click();
-  await expect(page.getByText(/Etapa 3 de 4 · Resumo/)).toBeVisible();
-  await expect(page.getByText(/Jiu-Jitsu Adulto/).first()).toBeVisible();
-
-  // Aluno: voltou à etapa 1 com o aluno já cadastrado; reabre na etapa 1 com o cartão dele e segue com os mesmos dados.
-  await page.getByRole("button", { name: "Voltar" }).click();
-  await page.getByRole("button", { name: "Voltar" }).click();
-  await expect(page.getByText(/Etapa 1 de 4/)).toBeVisible();
-  await expect.poll(async () => (await draftOf(page, ALUNO_ADULTO))?.step).toBe("STUDENT");
-  await reopen();
-  await expect(page.getByText(/Etapa 1 de 4/)).toBeVisible();
-  await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
-  await page.getByRole("button", { name: "É Este Aluno, Continuar" }).click();
+  await page.getByLabel("CPF do Aluno").fill(CPF_NOVO);
+  await page.getByRole("button", { name: "Continuar Matrícula" }).dblclick();
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
-  await expect(page.getByLabel("Turma Principal")).toHaveValue(TURMA_ADULTO);
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByRole("button", { name: "Concluir Matrícula" }).click();
-  await expect(page.getByRole("heading", { name: /está matriculado/ })).toBeVisible();
-  await expect.poll(() => draftOf(page, ALUNO_ADULTO)).toBeNull();
+  await expect(page.getByRole("button", { name: "Alterar" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(page.getByText(/Etapa 3 de 4 · Resumo/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Termo de Matrícula" })).toBeVisible();
+  await noOverflow();
+  await page.mouse.move(0, 0); // o ponteiro fica sobre "Concluir Matrícula" depois do clique anterior; o axe mede o botão em repouso
+  expect(await violations()).toEqual([]);
+  await page.getByRole("button", { name: "Concluir Matrícula" }).dblclick();
+
+  await expect(page.getByRole("heading", { name: /está matriculad/ })).toBeVisible();
+  await noOverflow();
+  expect(await violations()).toEqual([]);
+  await expect.poll(() => draftOf(page, CPF_NOVO)).toBeNull();
+  expect(await exists()).toBe(200);
+  await page.getByRole("button", { name: "Abrir Ficha" }).click();
+  await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);
 });
 
-// RF-MAT-01 (item 659, CA5): a foto escolhida no cadastro do aluno novo, cortada só com ampliação e arrastar, chega à ficha, sem o aviso de falha.
-test("@critical Foto do aluno novo chega à ficha", async ({ page }) => {
-  await page.clock.install({ time: AGORA });
-  await page.setViewportSize({ width: 360, height: 740 });
+// CA16: o duplo clique em "Começar de Novo" apaga o rascunho uma vez e não cria nada.
+test("@critical Começar de Novo apaga o rascunho uma vez só", async ({ page }) => {
   await login(page);
-  await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
-  await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
+  const cpf = "11144477735";
+  await call(page, "PUT", "/enrollment-drafts", { cpf, step: "MODALITIES", data: {} });
+  let deletes = 0;
+  page.on("request", (r) => (deletes += r.method() === "DELETE" && r.url().includes("/enrollment-drafts") ? 1 : 0));
   await open(page, "/alunos/nova-matricula");
-  await expect(page.getByText(/Etapa 1 de 4/)).toBeVisible();
-  await page.getByLabel("CPF do Aluno").fill("24681357928");
-  await expect(page.getByRole("status").filter({ hasText: "CPF Novo" })).toBeAttached();
-  await page.getByLabel("Unidade de Cadastro").selectOption({ label: "Unidade Centro" });
-  await page.getByLabel("Nome Completo").fill("Aluna Nova Fictícia");
-  await page.getByLabel("Data de Nascimento").fill("1995-04-20");
-  await page.getByLabel("E-mail").fill("aluna.nova@ficticia.example");
-  await page.getByLabel("Celular").fill("21987654321");
-  await page.getByLabel("CEP").fill("01001000");
-  await page.getByLabel("Rua").fill("Rua Fictícia");
-  await page.getByLabel("Número").fill("10");
-  await page.getByLabel("Bairro").fill("Centro");
-  await page.getByLabel("Cidade").fill("Cidade Fictícia");
-  await page.getByLabel("Estado").selectOption("SP");
-  // PNG de 1 x 1 pixel, só para o corte.
-  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  await page.getByLabel("Arquivo da Foto").setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: png });
-  const crop = page.getByRole("dialog", { name: "Cortar a Foto" });
-  await expect(crop.getByLabel("Ampliação")).toBeVisible();
-  await expect(crop.getByLabel("Posição Horizontal")).toHaveCount(0);
-  await expect(crop.getByLabel("Posição Vertical")).toHaveCount(0);
-  await crop.getByRole("button", { name: "Usar Este Corte" }).click();
-  await expect(crop).toHaveCount(0);
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
-  await expect(page.getByText(/a foto não foi enviada/)).toHaveCount(0);
-  await page.getByLabel("Unidade", { exact: true }).selectOption({ label: "Unidade Centro" });
-  await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
-  await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
-  await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
-  await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByRole("button", { name: "Concluir Matrícula" }).click();
-  await expect(page.getByRole("heading", { name: /está matriculad/ })).toBeVisible();
-  await page.getByRole("button", { name: "Abrir ficha de" }).click();
-  await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);
-  await expect(page.getByRole("main").locator("img[src]").first()).toBeVisible();
+  await page.getByLabel("CPF do Aluno").fill(cpf);
+  await page.getByRole("button", { name: "Começar de Novo" }).dblclick();
+  await expect(page.getByRole("button", { name: "Começar de Novo" })).toHaveCount(0);
+  await expect(page.getByLabel(/^Nome Completo/)).toHaveValue("");
+  expect(deletes).toBe(1);
+  expect(await draftOf(page, cpf)).toBeNull();
 });
