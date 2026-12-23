@@ -23,21 +23,37 @@ describe("Início do Professor x OpenAPI (RF-INI-03)", () => {
     expect((await send("GET", "/home/teacher")).status).toBe(401);
   });
 
-  it("Professor: aulas e alunos nos campos do contrato, com a substituição de amanhã sem atalho", async () => {
+  it("Professor: próxima aula e semana nos campos do contrato, com a substituição sem atalho", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-23T12:00:00")); // segunda-feira com aula de Jiu-Jitsu Adulto à noite
     await login("prof@exemplo.com");
     const response = await send("GET", "/home/teacher");
+    vi.useRealTimers();
     expect(response.status).toBe(200);
     const view = await response.json();
     expect(Object.keys(view).sort()).toEqual(required("TeacherHome"));
-    expect(view.lessons.length).toBeGreaterThan(0);
-    for (const l of view.lessons) {
-      expect(Object.keys(l).sort()).toEqual(required("TeacherHomeLesson"));
-      expect(["TODAY", "TOMORROW"]).toContain(l.day);
-      for (const s of l.students) expect(Object.keys(s).sort()).toEqual(required("TeacherHomeStudent"));
+    expect(Object.keys(view.next).sort()).toEqual(required("TeacherHomeLesson"));
+    for (const s of view.next.students) expect(Object.keys(s).sort()).toEqual(required("TeacherHomeStudent"));
+    expect(view.next.students.slice(0, 5).some((s: { belt: string | null }) => s.belt === null)).toBe(true);
+    expect(view.week.length).toBeGreaterThan(0);
+    for (const l of view.week) {
+      expect(Object.keys(l).sort()).toEqual(required("TeacherHomeWeekLesson"));
+      expect(l.id).not.toBe(view.next.id);
+      expect(l.date >= "2026-11-23" && l.date <= "2026-11-29").toBe(true);
     }
-    const sub = view.lessons.find((l: { substitute: boolean }) => l.substitute);
-    expect(sub).toMatchObject({ day: "TOMORROW", canOpen: false });
+    const sub = [view.next, ...view.week].find((l: { substitute: boolean }) => l.substitute);
+    expect(sub).toMatchObject({ date: "2026-11-24", canOpen: false });
     expect(sub.replaces.name).toBeTruthy();
+  });
+
+  it("substituição de amanhã como próxima aula: só a contagem, sem alunos (RN-PRO-06)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-23T23:30:00")); // depois da última aula de segunda
+    await login("prof@exemplo.com");
+    const { next } = await (await send("GET", "/home/teacher")).json();
+    vi.useRealTimers();
+    expect(next).toMatchObject({ date: "2026-11-24", substitute: true, canOpen: false, students: [] });
+    expect(next.activeStudents).toBeGreaterThan(0);
   });
 
   it("Coordenador, Administrador e portal 403", async () => {
