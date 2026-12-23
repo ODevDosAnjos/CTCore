@@ -1,7 +1,7 @@
 # 799 — Ações em lote nas listas: barra de seleção
 
 Origem: issue #799 (decisão do dono de 28/11/2026). Branch: `item/799-acoes-em-lote-barra-de-selecao`.
-Tempos: especificar 10 · construir 60 (2 rodadas; sem a sessão da etapa 1, que não foi medida) · verificar 93 (2 rodadas; regressão 86) · entregar 22 (2 rodadas)
+Tempos: especificar 10 · construir 60 (2 rodadas; sem a sessão da etapa 1, que não foi medida) · verificar 93 (2 rodadas; regressão 86) · entregar 45 (3 rodadas)
 
 ## 1. Objetivo
 
@@ -187,3 +187,4 @@ Achados obrigatórios: nenhum. Sugestões: as três da rodada 1 continuam; nenhu
 - OSV-Scanner: `org.springframework:spring-webmvc@6.2.19`, GHSA-cqhh-73qg-8434, severidade 9.8. Aviso novo, fora do item (o diff não toca `pom.xml`); não volta para correção (AGENTS.md, "Autonomia", regra 6). Falta a issue `técnica` `liberada` e `urgente`; depois que a `dev` ficar verde, trazer a `dev` para a branch e rodar o CI de novo.
 - Demais jobs passaram: backend, frontend, e2e, visual 1/2 e 2/2, imagens (`ci-gate` falhou só por `security`).
 - Regressão local depois de trazer a `dev` (só testes mudaram nela): lint, typecheck, build, estrutura (963), vitest das features (951), `mvnw test` e os 5 ITs do item (21) passaram.
+- A vulnerabilidade saiu na `dev` pela #1072; a `dev` foi trazida para a branch sem conflito e a regressão local passou de novo: lint, typecheck, build, estrutura (963), vitest das features (951), `mvnw test`, os 5 ITs do item (21) e o e2e dos três specs (27).
