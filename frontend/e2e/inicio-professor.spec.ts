@@ -11,20 +11,21 @@ async function login(page: Page) {
   await expect(page.getByRole("heading", { name: /^Olá/, level: 1 })).toBeVisible();
 }
 
-test("@critical Início do Professor: Hoje e Amanhã na moldura, com alunos, substituição e atalho para a aula", async ({ page }) => {
+test("@critical Início do Professor: próxima aula e semana na moldura, com alunos, substituição e atalho para a aula", async ({ page }) => {
   await login(page);
   // RNF-56, issue 789: dentro da moldura do portal, sem o menu lateral da gestão.
   await expect(page.getByRole("navigation", { name: "Portal" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toHaveCount(0);
   await expect(page.getByText("Bem-vindo ao ctcore")).toHaveCount(0);
-  const today = page.getByRole("region", { name: "Hoje" });
-  await expect(today.getByText("Jiu-Jitsu Adulto")).toBeVisible();
-  await expect(today.getByText("Ana Souza")).toBeVisible();
-  const tomorrow = page.getByRole("region", { name: "Amanhã" });
-  await expect(tomorrow.getByText("Substituição")).toBeVisible();
-  await expect(tomorrow.getByRole("link", { name: "Abrir a Aula" })).toHaveCount(0);
+  const next = page.getByRole("region", { name: "Sua Próxima Aula" });
+  await expect(next.getByText("Jiu-Jitsu Adulto")).toBeVisible();
+  await expect(next.getByText("Ana Souza")).toBeVisible();
+  const week = page.getByRole("region", { name: "Sua Semana" });
+  const substitution = week.getByRole("listitem").filter({ hasText: "Substituição" });
+  await expect(substitution).toContainText("Amanhã");
+  await expect(substitution.getByRole("link")).toHaveCount(0);
 
-  await today.getByRole("link", { name: "Abrir a Aula" }).first().click();
+  await next.getByRole("link", { name: "Abrir a Aula" }).click();
   // O painel da aula abre num diálogo modal; com ele aberto o fundo sai da árvore de acessibilidade, então só URL e diálogo.
   await expect(page).toHaveURL(/\/agenda\/aulas\/.+/);
   await expect(page.getByRole("dialog", { name: /Jiu-Jitsu Adulto/ })).toBeVisible();
@@ -34,7 +35,7 @@ for (const width of [360, 1440]) {
   test(`Início do Professor a ${width} px não rola para o lado`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await login(page);
-    await expect(page.getByRole("region", { name: "Hoje", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Sua Próxima Aula", exact: true })).toBeVisible();
     expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   });
 }

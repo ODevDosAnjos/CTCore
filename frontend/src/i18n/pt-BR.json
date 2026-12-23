@@ -11,14 +11,14 @@
       "greetingNoName": "Olá",
       "today": "Hoje",
       "tomorrow": "Amanhã",
-      "noLessonsToday": "Nenhuma aula hoje.",
-      "noLessonsTomorrow": "Nenhuma aula amanhã.",
+      "nextLesson": "Sua Próxima Aula",
+      "week": "Sua Semana",
+      "noWeek": "Nenhuma aula nos próximos 7 dias",
+      "birthdays": "Aniversariantes de hoje: {{names}}",
       "students_one": "{{count}} aluno",
       "students_other": "{{count}} alunos",
       "replaces": "Você substitui {{name}}",
-      "open": "Abrir a Aula",
-      "empty": "Nenhuma aula hoje nem amanhã",
-      "emptyText": "Quando houver aula sua nesses dias, ela aparece aqui."
+      "open": "Abrir a Aula"
     },
     "administrator": {
       "greeting": "Olá, {{name}}",
@@ -1447,6 +1447,7 @@
       "emptyText": "Esta turma ainda não tem alunos com modalidade ativa.",
       "blocked": "Bloqueado",
       "noRecord": "A ficha do aluno não abre sem a permissão.",
+      "noBelt": "Sem graduação",
       "active": "Ativo",
       "showAll": "Ver os {{count}}"
     },

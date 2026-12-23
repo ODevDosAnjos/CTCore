@@ -11,40 +11,42 @@ import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
-import type { TeacherHomeData, TeacherHomeLesson } from "./TeacherHomePage";
+import type { TeacherHomeData, TeacherHomeLesson, TeacherHomeWeekLesson } from "./TeacherHomePage";
 
 // RF-INI-03: Início do Professor com o MSW.
 const A = "00000000-0000-0000-0000-0000000013a1";
 const student = (id: string, name: string) => ({ id, name, photoUrl: null, belt: "Azul", beltColor: "#1D4ED8", beltSecondaryColor: null, degree: 2 });
-const lesson = (over: Partial<TeacherHomeLesson>): TeacherHomeLesson => ({
-  id: "l1",
-  day: "TODAY",
+const week = (over: Partial<TeacherHomeWeekLesson>): TeacherHomeWeekLesson => ({
+  id: "w1",
   date: "2026-11-11",
-  startsAt: "19:00",
-  endsAt: "20:00",
+  startsAt: "07:00",
+  endsAt: "08:00",
   cancelled: false,
-  class: { id: "c1", name: "Judô Adulto" },
+  class: { id: "c2", name: "Judô Kids · Seg e Qua 7h" },
   title: null,
   unit: { id: A, name: "Barra" },
   modality: { id: "m1", name: "Judô" },
   substitute: false,
   replaces: null,
   canOpen: true,
+  ...over,
+});
+const lesson = (over: Partial<TeacherHomeLesson> = {}): TeacherHomeLesson => ({
+  ...week({ id: "x3", startsAt: "19:00", endsAt: "20:00", class: { id: "c1", name: "Judô Adulto · Seg e Qua 19h" } }),
   activeStudents: 2,
-  students: [student("s1", "Ana Souza"), student("s2", "Bruno Lima")],
+  students: [student("s1", "Ana Souza"), { ...student("s2", "Bruno Lima"), belt: null as unknown as string }],
   ...over,
 });
 const view = (over: Partial<TeacherHomeData> = {}): TeacherHomeData => ({
-  lessons: [
-    lesson({ id: "x1", startsAt: "07:00", class: null, title: "Seminário", activeStudents: 0, students: [] }),
-    lesson({ id: "x2", startsAt: "08:00", cancelled: true, class: { id: "c2", name: "Judô Kids" }, activeStudents: 3, students: [] }),
-    lesson({ id: "x3", startsAt: "19:00" }),
-    lesson({ id: "x4", day: "TOMORROW", date: "2026-11-12", startsAt: "18:00", class: { id: "c3", name: "Boxe Noturno" }, substitute: true, replaces: { id: "t9", name: "João Titular" }, canOpen: false, students: [student("s3", "Carla Dias")], activeStudents: 1 }),
+  next: lesson(),
+  week: [
+    week({ id: "x2", cancelled: true }),
+    week({ id: "x4", date: "2026-11-12", startsAt: "18:00", class: { id: "c3", name: "Boxe Noturno" }, modality: { id: "m2", name: "Boxe" }, substitute: true, replaces: { id: "t9", name: "João Titular" }, canOpen: false }),
+    week({ id: "x1", date: "2026-11-13", class: null, title: "Seminário" }),
   ],
   unitCount: 1,
   ...over,
 });
-
 const session = (role: string): SessionView => ({
   account: { id: "a", email: "x@x.example", name: "Marcos Leão" },
   links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role, unitIds: [A] }],
@@ -62,6 +64,7 @@ function setup(
   role = "TEACHER",
   home: () => Response | Promise<Response> = () => HttpResponse.json(view()),
   permissions: Record<string, string> = {},
+  birthdays: () => Response = () => HttpResponse.json([{ id: "b1", name: "Lia Prado", photoUrl: null, age: 12, ageRange: null }]),
 ) {
   queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls.length = 0;
@@ -71,6 +74,7 @@ function setup(
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...permissions } })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [{ id: A, name: "Barra", shortName: "barra" }] })),
+    http.get("/api/v1/students/birthdays", birthdays),
     http.get("/api/v1/home/teacher", () => {
       calls.push("teacher");
       return home();
@@ -89,8 +93,9 @@ function setup(
     </ThemeProvider>,
   );
 }
-const ready = () => screen.findByRole("heading", { name: /^Hoje$/i, level: 2 }, { timeout: 5000 });
-const row = (text: string) => screen.getByText(text).closest("li") as HTMLElement;
+const ready = () => screen.findByRole("heading", { name: /^Sua Próxima Aula$/i, level: 2 }, { timeout: 5000 });
+const region = (name: string) => screen.getByRole("region", { name });
+const home = (data: Partial<TeacherHomeData>) => () => HttpResponse.json(view(data));
 
 // Quarta-feira, 11/11/2026, meio-dia em São Paulo.
 beforeEach(() => {
@@ -101,89 +106,128 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("TeacherHomePage (RF-INI-03)", () => {
-  it("CA1, CA9: saudação, data, Hoje, Amanhã, aniversariantes e nada de sprint futura", async () => {
+  it("CA1: saudação, data e a próxima aula com dia, hora, turma sem horário, unidade, alunos e faixa", async () => {
     setup();
     await ready();
     expect(screen.getByRole("heading", { name: /^Olá, Marcos$/i, level: 1 })).toBeInTheDocument();
     expect(screen.getByText("quarta-feira, 11 de novembro")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^Amanhã$/i, level: 2 })).toBeInTheDocument();
-    expect(screen.queryByText("Bem-vindo ao ctcore")).not.toBeInTheDocument();
-    expect(await screen.findByText("Aniversariantes", { exact: false })).toBeInTheDocument();
-    const text = screen.getByRole("main").textContent ?? "";
-    for (const absent of ["Precisa de atenção", "Experimental", "Bloqueado", "Assinatura", "Primeiros passos", "Em breve"]) expect(text).not.toContain(absent);
-  });
-
-  it("CA2: aulas na ordem do servidor, dividas em Hoje e Amanhã, com contagem de alunos", async () => {
-    setup();
-    await ready();
-    const today = screen.getByRole("heading", { name: /^Hoje$/i }).closest("section") as HTMLElement;
-    const names = within(today).getAllByText(/Seminário|Judô Kids|Judô Adulto/).map((n) => n.textContent);
-    expect(names).toEqual(["Seminário", "Judô Kids", "Judô Adulto"]);
-    expect(within(row("Judô Adulto")).getByText("2 alunos")).toBeInTheDocument();
-    const tomorrow = screen.getByRole("heading", { name: /^Amanhã$/i }).closest("section") as HTMLElement;
-    expect(within(tomorrow).getByText("Boxe Noturno")).toBeInTheDocument();
-  });
-
-  it("CA4: aula cancelada tem o selo e não tem lista", async () => {
-    setup();
-    await ready();
-    const kids = row("Judô Kids");
-    expect(within(kids).getByText("Cancelada")).toBeInTheDocument();
-    expect(within(kids).queryByRole("list")).not.toBeInTheDocument();
-  });
-
-  it("CA6, CA7: substituição traz o selo e o titular, e sem canOpen não há atalho", async () => {
-    setup();
-    await ready();
-    const sub = row("Boxe Noturno");
-    expect(within(sub).getByText("Substituição")).toBeInTheDocument();
-    expect(within(sub).getByText("Você substitui João Titular")).toBeInTheDocument();
-    expect(within(sub).queryByRole("link", { name: /^Abrir a aula$/i })).not.toBeInTheDocument();
-    expect(within(row("Judô Adulto")).getByRole("link", { name: /^Abrir a aula$/i })).toHaveAttribute("href", "/agenda/aulas/x3");
-  });
-
-  it("CA7: Abrir a aula leva ao painel da aula", async () => {
-    const user = userEvent.setup();
-    setup();
-    await ready();
-    await user.click(within(row("Judô Adulto")).getByRole("link", { name: /^Abrir a aula$/i }));
+    const next = within(region("Sua Próxima Aula"));
+    expect(next.getByText("Hoje · 19:00")).toBeInTheDocument();
+    expect(next.getByText("Judô Adulto")).toBeInTheDocument();
+    expect(next.getByText("Barra")).toBeInTheDocument();
+    expect(next.getByText("2 alunos")).toBeInTheDocument();
+    expect(next.getByText("Ana Souza")).toBeInTheDocument();
+    expect(next.getByText("Azul")).toBeInTheDocument();
+    expect(next.getByText("Sem graduação")).toBeInTheDocument(); // CA11
+    await userEvent.setup().click(next.getByRole("link", { name: /^Abrir a Aula$/i }));
     expect(screen.getByTestId("where")).toHaveTextContent("/agenda/aulas/x3");
   });
 
-  it("CA8: o nome do aluno é link para a ficha só com STUDENT_RECORD", async () => {
-    setup("TEACHER", undefined, { STUDENT_RECORD: "ALL" });
+  it.each([
+    ["2026-11-12", "Amanhã · 19:00"],
+    ["2026-11-18", "Qua, 18/11 · 19:00"],
+  ])("CA2, CA3: próxima em %s aparece como %s", async (date, label) => {
+    setup("TEACHER", home({ next: lesson({ date }), week: [] }));
     await ready();
-    expect(within(row("Judô Adulto")).getByRole("link", { name: /^Ana Souza$/i })).toHaveAttribute("href", "/agenda/aulas/x3/alunos/s1");
+    expect(within(region("Sua Próxima Aula")).getByText(label)).toBeInTheDocument();
+    // CA3 e CA8: só fora dos 7 dias há a linha; dentro, a semana não aparece.
+    expect(!!screen.queryByText("Nenhuma aula nos próximos 7 dias")).toBe(date === "2026-11-18");
+    expect(screen.queryByRole("heading", { name: /^Sua Semana$/i })).not.toBeInTheDocument();
   });
 
-  it("CA8: sem STUDENT_RECORD o nome não é link e há o aviso", async () => {
-    setup("TEACHER", undefined, { STUDENT_RECORD: "NONE" });
-    await ready();
-    const r = row("Judô Adulto");
-    expect(within(r).getByText("Ana Souza")).toBeInTheDocument();
-    expect(within(r).queryByRole("link", { name: /^Ana Souza$/i })).not.toBeInTheDocument();
-    expect(within(r).getByText("A ficha do aluno não abre sem a permissão.")).toBeInTheDocument();
+  it("CA4: sem aula futura não há cartão, só a linha", async () => {
+    setup("TEACHER", home({ next: null, week: [], unitCount: 0 }));
+    expect(await screen.findByText("Nenhuma aula nos próximos 7 dias")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Sua Próxima Aula$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nenhuma aula hoje/)).not.toBeInTheDocument();
   });
 
-  it("a unidade só aparece com mais de uma; a lista mostra 5 e Ver todos", async () => {
-    const user = userEvent.setup();
-    const many = Array.from({ length: 7 }, (_, i) => student(`m${i}`, `Aluno ${i}`));
-    setup("TEACHER", () => HttpResponse.json(view({ unitCount: 2, lessons: [lesson({ id: "z", students: many, activeStudents: 7 })] })));
-    await ready();
-    const r = row("Judô Adulto");
-    expect(within(r).getByText("Barra")).toBeInTheDocument();
-    expect(within(r).queryByText("Aluno 6")).not.toBeInTheDocument();
-    await user.click(within(r).getByRole("button", { name: /^Ver os 7$/i }));
-    expect(within(r).getByText("Aluno 6")).toBeInTheDocument();
-  });
-
-  it("com uma unidade só, o nome dela não aparece", async () => {
+  it("CA5, CA7: a semana em ordem, sem repetir a destacada, com cancelada, ligação só quando pode abrir", async () => {
     setup();
     await ready();
-    expect(within(row("Judô Adulto")).queryByText("Barra")).not.toBeInTheDocument();
+    const rows = within(region("Sua Semana")).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining("Hoje · 07:00Judô Kids"),
+      expect.stringContaining("Amanhã · 18:00Boxe Noturno"),
+      expect.stringContaining("Sex, 13/11 · 07:00Seminário"),
+    ]);
+    expect(within(region("Sua Semana")).queryByText("Judô Adulto")).not.toBeInTheDocument();
+    expect(within(rows[0]).getByText("Cancelada")).toBeInTheDocument();
+    expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/agenda/aulas/x2");
+    expect(within(rows[1]).getByText("Substituição")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("Você substitui João Titular")).toBeInTheDocument();
+    expect(within(rows[1]).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(rows[0]).queryByText("Barra")).not.toBeInTheDocument();
   });
 
-  it("CA1: Coordenador e Administrador não chamam a rota nova", async () => {
+  it("CA7: com mais de uma unidade a linha diz a unidade", async () => {
+    setup("TEACHER", home({ unitCount: 2 }));
+    await ready();
+    expect(within(region("Sua Semana")).getAllByText("Barra")).toHaveLength(3);
+  });
+
+  it("CA5: substituto em aula que não é de hoje não abre a aula e não vê alunos", async () => {
+    setup("TEACHER", home({ next: lesson({ date: "2026-11-12", substitute: true, replaces: { id: "t9", name: "João Titular" }, canOpen: false, students: [] }) }), { STUDENT_RECORD: "ALL" });
+    await ready();
+    const next = within(region("Sua Próxima Aula"));
+    expect(next.getByText("2 alunos")).toBeInTheDocument();
+    expect(next.queryByText("Ana Souza")).not.toBeInTheDocument();
+    expect(next.queryByRole("button", { name: /^Ver os/i })).not.toBeInTheDocument();
+    expect(next.queryByRole("link")).not.toBeInTheDocument();
+    expect(next.getByText("Substituição")).toBeInTheDocument();
+    expect(next.getByText("Você substitui João Titular")).toBeInTheDocument();
+  });
+
+  it("CA6: mostra 5 alunos e Ver os 7", async () => {
+    const many = Array.from({ length: 7 }, (_, i) => student(`m${i}`, `Aluno ${i}`));
+    setup("TEACHER", home({ next: lesson({ students: many, activeStudents: 7 }) }));
+    await ready();
+    expect(screen.queryByText("Aluno 5")).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Ver os 7$/i }));
+    expect(screen.getByText("Aluno 6")).toBeInTheDocument();
+  });
+
+  it("CA9: aniversariantes numa linha", async () => {
+    setup();
+    await ready();
+    expect(await screen.findByText("Aniversariantes de hoje: Lia Prado (12 anos)")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["vazio", () => HttpResponse.json([])],
+    ["403", () => HttpResponse.json({ code: "FORBIDDEN", message: "x" }, { status: 403 })],
+  ])("CA9: aniversariantes %s não mostram nada", async (_n, birthdays) => {
+    let asked = false;
+    setup("TEACHER", undefined, {}, () => {
+      asked = true;
+      return birthdays();
+    });
+    await ready();
+    await waitFor(() => expect(asked).toBe(true));
+    expect(screen.queryByText(/Aniversariantes/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Você Não Tem Acesso")).not.toBeInTheDocument();
+  });
+
+  it("CA9: falha nos aniversariantes mostra Tentar de Novo", async () => {
+    setup("TEACHER", undefined, {}, () => HttpResponse.json({ code: "INTERNAL", message: "x" }, { status: 500 }));
+    await ready();
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
+  });
+
+  it("CA10: com STUDENT_RECORD o nome leva à ficha", async () => {
+    setup("TEACHER", undefined, { STUDENT_RECORD: "ALL" });
+    await ready();
+    expect(await screen.findByRole("link", { name: /^Ana Souza$/i })).toHaveAttribute("href", "/agenda/aulas/x3/alunos/s1");
+  });
+
+  it("CA10: sem STUDENT_RECORD o nome é texto e não há aviso", async () => {
+    setup("TEACHER", undefined, { STUDENT_RECORD: "NONE" });
+    await ready();
+    expect(screen.queryByRole("link", { name: /^Ana Souza$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("A ficha do aluno não abre sem a permissão.")).not.toBeInTheDocument();
+  });
+
+  it("Coordenador e Administrador não chamam a rota do Professor", async () => {
     const { unmount } = setup("COORDINATOR");
     await screen.findByRole("heading", { name: /^Olá, Marcos$/i, level: 1 });
     expect(calls).toEqual([]);
@@ -193,42 +237,26 @@ describe("TeacherHomePage (RF-INI-03)", () => {
     expect(calls).toEqual([]);
   });
 
-  it("CA11: carregando enquanto a rota demora", async () => {
+  it("CA13: carregando enquanto a rota demora", async () => {
     setup("TEACHER", async () => {
       await delay("infinite");
       return HttpResponse.json(view());
     });
     await waitFor(() => expect(screen.getByText(/^Carregando/)).toBeInTheDocument());
-    expect(screen.queryByRole("heading", { name: /^Hoje$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Sua Próxima Aula$/i })).not.toBeInTheDocument();
   });
 
-  it("CA11: erro com Tentar de novo, que refaz a chamada", async () => {
-    const user = userEvent.setup();
+  it("CA13: erro com Tentar de Novo, que refaz a chamada", async () => {
     let fail = true;
     setup("TEACHER", () => (fail ? HttpResponse.json({ code: "INTERNAL", message: "x" }, { status: 500 }) : HttpResponse.json(view())));
-    // O cartão de aniversariantes também falha; só com os dois erros na tela o [0] é o da lista de aulas.
-    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Tentar de Novo$/i })).toHaveLength(2));
-    const retry = screen.getAllByRole("button", { name: /^Tentar de Novo$/i })[0];
-    const before = calls.length;
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i }, { timeout: 5000 });
     fail = false;
-    await user.click(retry);
+    await userEvent.setup().click(retry);
     await ready();
-    expect(calls.length).toBeGreaterThan(before);
+    expect(calls.length).toBeGreaterThan(1);
   });
 
-  it("CA11: sem aula hoje nem amanhã mostra o vazio e mantém os aniversariantes", async () => {
-    setup("TEACHER", () => HttpResponse.json(view({ lessons: [], unitCount: 0 })));
-    expect(await screen.findByText("Nenhuma aula hoje nem amanhã")).toBeInTheDocument();
-    expect(await screen.findByText("Aniversariantes", { exact: false })).toBeInTheDocument();
-  });
-
-  it("um dia sem aula avisa só nele", async () => {
-    setup("TEACHER", () => HttpResponse.json(view({ lessons: [lesson({})] })));
-    await ready();
-    expect(screen.getByText("Nenhuma aula amanhã.")).toBeInTheDocument();
-  });
-
-  it("CA11: 403 mostra o sem permissão", async () => {
+  it("CA13: 403 mostra o sem permissão", async () => {
     setup("TEACHER", () => HttpResponse.json({ code: "FORBIDDEN", message: "x" }, { status: 403 }));
     expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
@@ -236,7 +264,7 @@ describe("TeacherHomePage (RF-INI-03)", () => {
   it.each([
     ["claro", false],
     ["escuro", true],
-  ])("CA11: sem violações no axe no tema %s", async (_n, dark) => {
+  ])("CA13: sem violações no axe no tema %s", async (_n, dark) => {
     setDevicePrefersDark(dark);
     const { container } = setup();
     await ready();
