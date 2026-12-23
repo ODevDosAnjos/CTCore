@@ -51,7 +51,7 @@ const data = (over: Partial<PortalAnnouncementsData> = {}): PortalAnnouncementsD
   total: 3,
   ...over,
 });
-const detail = (over: Partial<AnnouncementDetail> = {}): AnnouncementDetail => ({ ...item({ id: "n1", title: "Mudança de <b>horário</b>" }), body: "Linha um\nLinha <i>dois</i>", imageUrl: null, authorRole: null, timeZone: "America/Sao_Paulo", ...over });
+const detail = (over: Partial<AnnouncementDetail> = {}): AnnouncementDetail => ({ ...item({ id: "n1", title: "Mudança de <b>horário</b>" }), body: "Linha um\nLinha <i>dois</i>", authorRole: null, timeZone: "America/Sao_Paulo", ...over });
 const serve = (view: PortalAnnouncementsData | ((info: { request: Request }) => Response | Promise<Response>)) =>
   server.use(http.get("/api/v1/portal/announcements", typeof view === "function" ? view : () => HttpResponse.json(view)));
 
@@ -125,7 +125,7 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
       http.post("/api/v1/portal/announcements/n1/open", () => {
         opens += 1;
         return HttpResponse.json(
-          detail({ type: "CANCELED_CLASS", modality: "Muay Thai", unit: "Tijuca", destination: { kind: "CLASS", names: ["Muay Thai Adulto"] }, author: "Bianca Torres", authorRole: "TEACHER", sentAt: "2026-10-08T13:02:00Z", imageUrl: "https://files.example/aviso.png" }),
+          detail({ type: "CANCELED_CLASS", modality: "Muay Thai", unit: "Tijuca", destination: { kind: "CLASS", names: ["Muay Thai Adulto"] }, author: "Bianca Torres", authorRole: "TEACHER", sentAt: "2026-10-08T13:02:00Z" }),
         );
       }),
     );
@@ -147,7 +147,7 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
     expect(screen.getByText("Bianca Torres, Professor")).toBeInTheDocument();
     expect(screen.getByText("BT")).toBeInTheDocument();
     expect(screen.getByText(/Linha um/)).toHaveTextContent("Linha <i>dois</i>");
-    expect(screen.getByRole("img", { name: /^Imagem do Aviso$/i })).toHaveAttribute("src", "https://files.example/aviso.png");
+    expect(screen.queryByRole("img", { name: /imagem/i })).not.toBeInTheDocument(); // RN-COM-05 (issue 911)
     expect(screen.queryByText("Ao abrir, o aviso conta como lido para a academia.")).not.toBeInTheDocument();
     await waitFor(() => expect(reads).toBeGreaterThanOrEqual(2)); // a escrita (abrir) também invalida a lista (D2)
     await waitFor(() => expect(shells).toBeGreaterThan(0));

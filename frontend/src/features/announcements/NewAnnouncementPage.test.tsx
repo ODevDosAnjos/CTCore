@@ -470,74 +470,18 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     }
   });
 
-  describe("imagem (issue 658, CA18, CA19, CA20)", () => {
-    let uploads: File[];
-    beforeEach(() => {
-      uploads = [];
-      // O arquivo enviado é lido do FormData (o corpo multipart com o File do jsdom não é lido pelo Node).
-      const append = FormData.prototype.append as (name: string, value: string | Blob, filename?: string) => void;
-      vi.spyOn(FormData.prototype, "append").mockImplementation(function (this: FormData, name: string, value: string | Blob, ...rest: [string?]) {
-        if (name === "file") uploads.push(value as File);
-        return append.call(this, name, value, ...rest);
-      });
-      server.use(http.post("/api/v1/announcements/image", () => HttpResponse.json({ name: "announcement-1.png", url: "/a.png" })));
-      // jsdom não decodifica imagem: o decodificador devolve 4000 x 3000 e o canvas guarda o tamanho desenhado.
-      vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 4000, height: 3000, close: vi.fn() })));
-      HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn() })) as never;
-      HTMLCanvasElement.prototype.toBlob = vi.fn(function (this: HTMLCanvasElement, cb: BlobCallback, type: string) {
-        cb(new Blob([`${this.width}x${this.height}`], { type }));
-      }) as never;
-    });
-    afterEach(() => {
-      vi.unstubAllGlobals();
-      vi.restoreAllMocks();
-    });
-    const png = () => new File(["x".repeat(100)], "faixa.png", { type: "image/png" });
-    const page = async () => {
-      setup({ path: "/operacao/comunicados/novo?classId=k1" });
-      await ready();
-      await screen.findByRole("combobox", { name: /^Unidade$/i });
-    };
-
-    it("CA18, CA19: escolher envia a imagem reduzida a 1600 x 1200 e mostra a prévia com Trocar e Remover", async () => {
-      const user = userEvent.setup();
-      await page();
-      await user.upload(screen.getByLabelText("Imagem (Opcional)"), png());
-      expect(await screen.findByRole("button", { name: /^Trocar$/i })).toBeInTheDocument();
-      expect(screen.getByText("faixa.png")).toBeInTheDocument();
-      expect(uploads).toHaveLength(1);
-      expect(await uploads[0].text()).toBe("1600x1200");
-      await user.click(screen.getByRole("button", { name: /^Remover$/i }));
-      expect(screen.queryByText("faixa.png")).toBeNull();
-    });
-
-    it("CA18: soltar e colar uma imagem enviam; colar texto num campo não é interceptado", async () => {
-      await page();
-      fireEvent.drop(screen.getByTestId("file-drop-zone"), { dataTransfer: { files: [png()] } });
-      expect(await screen.findByText("faixa.png")).toBeInTheDocument();
-      await userEvent.setup().click(screen.getByRole("button", { name: /^Remover$/i }));
-      const title = screen.getByLabelText("Título");
-      const text = createEvent.paste(title, { clipboardData: { files: [], getData: () => "Aviso" } });
-      fireEvent(title, text);
-      expect(text.defaultPrevented).toBe(false);
-      expect(uploads).toHaveLength(1);
-      const image = createEvent.paste(title, { clipboardData: { files: [png()], getData: () => "" } });
-      fireEvent(title, image);
-      expect(image.defaultPrevented).toBe(true);
-      expect(await screen.findByText("faixa.png")).toBeInTheDocument();
-      expect(uploads).toHaveLength(2);
-    });
-
-    it("CA20: GIF ou PDF escolhido, solto ou colado mostra o erro de formato e nada vai à API", async () => {
-      const user = userEvent.setup({ applyAccept: false });
-      await page();
-      await user.upload(screen.getByLabelText("Imagem (Opcional)"), new File(["g"], "a.gif", { type: "image/gif" }));
-      expect(await screen.findByText("Envie uma imagem JPG, PNG ou WebP.")).toBeInTheDocument();
-      fireEvent.drop(screen.getByTestId("file-drop-zone"), { dataTransfer: { files: [new File(["p"], "a.pdf", { type: "application/pdf" })] } });
-      fireEvent.paste(screen.getByLabelText("Texto"), { clipboardData: { files: [new File(["p"], "b.pdf", { type: "application/pdf" })], getData: () => "" } });
-      await waitFor(() => expect(screen.getByText("Envie uma imagem JPG, PNG ou WebP.")).toBeInTheDocument());
-      expect(uploads).toHaveLength(0);
-    });
+  it("RN-COM-05 (issue 911): não há campo de imagem, e colar um arquivo não chama o servidor", async () => {
+    let uploads = 0;
+    server.use(http.post("/api/v1/announcements/image", () => ((uploads += 1), new HttpResponse(null, { status: 405 }))));
+    setup({ path: "/operacao/comunicados/novo?classId=k1" });
+    await ready();
+    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    expect(screen.queryByLabelText(/Imagem/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("file-drop-zone")).not.toBeInTheDocument();
+    const paste = createEvent.paste(screen.getByLabelText("Título"), { clipboardData: { files: [new File(["x"], "faixa.png", { type: "image/png" })], getData: () => "" } });
+    fireEvent(screen.getByLabelText("Título"), paste);
+    expect(paste.defaultPrevented).toBe(false);
+    expect(uploads).toBe(0);
   });
 
   it("R14/R15: a coluna Prévia mostra como aparece no portal; Portal é travado", async () => {

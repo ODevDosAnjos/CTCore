@@ -478,7 +478,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             author: "Bianca Torres",
             authorRole: "TEACHER",
             body: "Oi, pessoal! A aula de quinta, 15/10, às 19h está cancelada porque estarei em um evento. Voltamos na terça, 20/10, no horário de sempre.\n\nBons treinos!",
-            imageUrl: null,
           },
         });
       });

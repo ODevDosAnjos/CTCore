@@ -9,7 +9,6 @@ import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
-import br.com.ctcore.storage.FileStorage;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -40,7 +39,7 @@ public class PortalAnnouncements {
 
     /** {@code authorRole}: papel de gestão mais alto do autor na organização (nulo se não houver); {@code timeZone}: fuso da unidade do aviso (sem unidade, a da matrícula do aluno). */
     public record Detail(UUID id, String title, String type, OffsetDateTime sentAt, boolean pinned, boolean unread, Destination destination, String author,
-            LocalDate pinnedUntil, String summary, String modality, String unit, String body, String imageUrl, Role authorRole, String timeZone) {}
+            LocalDate pinnedUntil, String summary, String modality, String unit, String body, Role authorRole, String timeZone) {}
 
     public record ModalityCount(UUID id, String name, int count) {}
 
@@ -74,17 +73,15 @@ public class PortalAnnouncements {
     private final PortalStudents portal;
     private final PortalShell shell;
     private final AuditService audit;
-    private final FileStorage storage;
     private final Clock clock;
 
     public PortalAnnouncements(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PortalStudents portal, PortalShell shell, AuditService audit,
-            FileStorage storage, Clock clock) {
+            Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.portal = portal;
         this.shell = shell;
         this.audit = audit;
-        this.storage = storage;
         this.clock = clock;
     }
 
@@ -142,13 +139,13 @@ public class PortalAnnouncements {
         Detail detail = transactions.execute(() -> {
             UUID org = who.organizationId();
             if (shell.reduced(who)) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-            Detail found = jdbc.sql("select a.id, a.title, a.type, a.sent_at, " + PINNED + ", false, a.target_kind, " + DESTINATION + ", au.name, " + EXTRA + ", a.body, a.image_name, "
+            Detail found = jdbc.sql("select a.id, a.title, a.type, a.sent_at, " + PINNED + ", false, a.target_kind, " + DESTINATION + ", au.name, " + EXTRA + ", a.body, "
                     + AUTHOR_ROLE + ", coalesce(ua.timezone, su.timezone)" + FROM
                     + " where a.organization_id = :org and a.id = :id and a.sent_at is not null and exists (select 1 from enrollment_modality em where " + PortalHome.ACTIVE_ROW
                     + " and " + PortalShell.REACH + ")").param("org", org).param("sid", selected).param("id", id).param("now", now)
                     .query((rs, n) -> new Detail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, OffsetDateTime.class), rs.getBoolean(5),
                             rs.getBoolean(6), destination(rs.getString(7), rs.getArray(8)), rs.getString(9), rs.getObject(10, LocalDate.class), rs.getString(11), rs.getString(12),
-                            rs.getString(13), rs.getString(14), rs.getString(15), rs.getString(16) == null ? null : Role.valueOf(rs.getString(16)), rs.getString(17))).optional()
+                            rs.getString(13), rs.getString(14), rs.getString(15) == null ? null : Role.valueOf(rs.getString(15)), rs.getString(16))).optional()
                     .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             int inserted = jdbc.sql("insert into announcement_read (organization_id, announcement_id, student_id, account_id) values (:org, :id, :sid, :acc) on conflict do nothing")
                     .param("org", org).param("id", id).param("sid", selected).param("acc", who.accountId()).update();
@@ -158,7 +155,7 @@ public class PortalAnnouncements {
             return found;
         });
         return new Detail(detail.id(), detail.title(), detail.type(), detail.sentAt(), detail.pinned(), false, detail.destination(), detail.author(), detail.pinnedUntil(),
-                detail.summary(), detail.modality(), detail.unit(), detail.body(), imageUrl(detail.imageUrl()), detail.authorRole(), detail.timeZone());
+                detail.summary(), detail.modality(), detail.unit(), detail.body(), detail.authorRole(), detail.timeZone());
     }
 
     /** D3: limpa, para a conta, os avisos não lidos de qualquer aluno ligado a ela; não grava leitura. Devolve quantos foram limpos. */
@@ -199,15 +196,5 @@ public class PortalAnnouncements {
         String[] all = names == null ? new String[0] : (String[]) names.getArray();
         List<String> list = java.util.Arrays.stream(all).filter(java.util.Objects::nonNull).toList();
         return new Destination(kind, "ORGANIZATION".equals(kind) ? List.of() : list);
-    }
-
-    // O arquivo ausente vira nulo: o aviso abre sem imagem.
-    private String imageUrl(String name) {
-        if (name == null) return null;
-        try {
-            return storage.readUrl(name);
-        } catch (FileStorage.NotFound e) {
-            return null;
-        }
     }
 }

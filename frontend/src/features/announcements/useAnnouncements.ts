@@ -1,7 +1,7 @@
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
 import type { Page, Query } from "@/components/query/QueryPage";
-import type { AnnouncementCreated, AnnouncementDailyLimit, AnnouncementDraft, AnnouncementImage, AnnouncementItem, AnnouncementList, AnnouncementPreview, AnnouncementTargets, AnnouncementTemplates } from "./types";
+import type { AnnouncementCreated, AnnouncementDailyLimit, AnnouncementDraft, AnnouncementItem, AnnouncementList, AnnouncementPreview, AnnouncementTargets, AnnouncementTemplates } from "./types";
 
 // Ordem da tela ("campo" ou "-campo") -> sort da rota; sem escolha vale o padrão do servidor (mais recente primeiro).
 const sortOf = (ordem: string) => (ordem ? `${ordem.replace(/^-/, "")},${ordem.startsWith("-") ? "desc" : "asc"}` : "date,desc");
@@ -28,11 +28,6 @@ export const fetchTemplates = () => api<{ templates: AnnouncementTemplates }>("/
 export const fetchAuthors = () => api<{ items: { id: string; name: string }[] }>("/announcements/authors").then((r) => r.items);
 export const previewAnnouncement = (draft: AnnouncementDraft) => api<AnnouncementPreview>("/announcements/preview", { method: "POST", body: draft });
 export const createAnnouncement = (draft: AnnouncementDraft) => api<AnnouncementCreated>("/announcements", { method: "POST", body: draft });
-export const uploadAnnouncementImage = (file: File) => {
-  const form = new FormData();
-  form.append("file", file);
-  return api<AnnouncementImage>("/announcements/image", { method: "POST", body: form });
-};
 
 // RN-COM-07: quantos comunicados a unidade (e, só para o Coordenador, a organização) já usou hoje do limite diário.
 export const fetchDailyLimit = (unitId?: string) => api<AnnouncementDailyLimit>(`/announcements/daily-limit${unitId ? `?unitId=${unitId}` : ""}`);

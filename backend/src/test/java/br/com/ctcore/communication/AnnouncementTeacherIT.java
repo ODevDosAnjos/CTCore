@@ -9,8 +9,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** Issue 904 (RN-COM-01): o Professor não envia comunicado, só lê o das turmas dele. */
 class AnnouncementTeacherIT extends AnnouncementBase {
@@ -27,8 +25,6 @@ class AnnouncementTeacherIT extends AnnouncementBase {
             adminJdbc().update("update unit_settings set teacher_permissions = '" + flags + "' where unit_id = ?", t.unitId());
             assertThat(post("/announcements", draft, teacher).getStatus()).as("POST " + flags).isEqualTo(403);
             assertThat(post("/announcements/preview", draft, teacher).getStatus()).as("preview " + flags).isEqualTo(403);
-            assertThat(call(MockMvcRequestBuilders.multipart("/api/v1/announcements/image").file(new MockMultipartFile("file", "a.png", "image/png", new byte[] {1})), teacher)
-                    .getResponse().getStatus()).as("image " + flags).isEqualTo(403);
             for (String path : new String[] {"/announcements/targets", "/announcements/templates", "/announcements/daily-limit", "/announcements/authors"}) {
                 assertThat(send(HttpMethod.GET, path, teacher).getStatus()).as(path + " " + flags).isEqualTo(403);
             }

@@ -4964,7 +4964,6 @@
       "typeChangeNo": "Manter Meu Texto",
       "titleField": "Título",
       "bodyField": "Texto",
-      "image": "Imagem (Opcional)",
       "channels": "Canais",
       "channelPortal": "Portal do Aluno (Sempre)",
       "channelPortalShort": "Portal",
@@ -4996,8 +4995,6 @@
         "counter": "{{used}} de {{max}} caracteres · negrito, listas e links",
         "counterShort": "{{used}} / {{max}}"
       },
-      "imageFormat": "Envie uma imagem JPG, PNG ou WebP.",
-      "imageTooBig": "Não foi possível reduzir a imagem para até 5 MB. Escolha outra imagem.",
       "channelPortalHint": "sempre",
       "previewWho": "Para Quem Vai",
       "previewAsShown": "Como Aparece no Portal",
@@ -5027,7 +5024,6 @@
         "sendAtWindow": "Escolha uma data e hora entre agora e o início da aula.",
         "channels": "Escolha canais válidos.",
         "type": "Escolha o tipo do comunicado.",
-        "file": "Use uma imagem válida, de até 5 MB.",
         "other": "Confira os dados do comunicado."
       },
       "placeholders": {
@@ -5056,8 +5052,6 @@
       "type": "Tipo",
       "allTypes": "Todos"
     },
-    "dateSent": "{{date}} · {{time}}",
-    "dateScheduled": "agendado {{date}}",
     "dateScheduledMobile": "{{date}} às {{time}}",
     "pinnedUntil": "Fixado até {{date}}",
     "readsPercent": "{{count}} ({{percent}}%)",
@@ -5065,6 +5059,7 @@
     "menuLabel": "Ações do comunicado {{title}}",
     "columns": {
       "date": "Data",
+      "time": "Horário",
       "target": "Destino",
       "title": "Título",
       "type": "Tipo",
@@ -6523,7 +6518,6 @@
     "emptyText": "Quando a academia enviar um aviso para você, ele aparece aqui.",
     "emptyUnreadTitle": "Nenhum Aviso Não Lido",
     "emptyUnreadText": "Você está em dia com os avisos.",
-    "imageAlt": "Imagem do Aviso",
     "notFoundTitle": "Aviso Indisponível",
     "notFoundText": "Este aviso não está mais disponível para você."
   },
