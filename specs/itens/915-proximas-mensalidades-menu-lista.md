@@ -1,7 +1,7 @@
 # 915 — Próximas mensalidades: a Prévia da geração fica, com nome novo, no menu Financeiro e no padrão de Lista
 
 Origem: issue #915 (Sprint 11.6, depois de #891; decisão do dono de 13/12/2026), RF-COB-03, RN-COB-02, RN-COB-04. Branch: `item/915-proximas-mensalidades-menu-lista`.
-Tempos: especificar 3 · construir 58
+Tempos: especificar 3 · construir 68 (2 rodadas de correção) · verificar 141 (regressão 130, 3 rodadas) · entregar 1
 
 ## 1. Objetivo
 
@@ -89,3 +89,119 @@ Fora do escopo: a linha "Previsto para o dia 1º" no Início (#923, que liga a `
 Testes do item: `npx vitest run ChargePreviewPage.test.tsx src/test src/i18n routes.test.ts routes.redirects.test.tsx chargePreview.msw.test.ts billing.msw.test.ts` → 178 passaram; `npm run lint` e `npm run typecheck` sem erro. `GenerationPreviewIT` e contrato: ver T1 (back-end sem mudança desde então).
 Referências visuais (80 arquivos): 12 da própria tela (`cobrancas-previa`, `-alunos`, `-nao-cobrados`, 1440 e 390, claro e escuro) e 68 de 1440 px do grupo Financeiro, pelo item novo no menu lateral: `cobrancas` (todas as variações `cobrancas-*`), `cobranca-*`, `planos`, `plano-*`, `beneficios`, `beneficio-*`, `contas-a-pagar*`. Comparação por pixel das 68 alteradas fora da prévia: fora da barra lateral só 8 têm diferença; conferidas por amostra (`planos-1440-escuro`, `contas-a-pagar-nova-1440-escuro`, `beneficio-conceder-1440-claro`), sem diferença visível (suavização de borda).
 Arquivos contáveis: 18.
+
+## Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — 23/12/2026, estado b12c3ad3e6f052b0ce9e7190d64ca9636cd85bfd
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `routes.redirects.test.tsx` (ordem do grupo Financeiro, com e sem item por permissão); referências com o menu na ordem de R1 |
+| CA2 | PASSOU | e2e `cobrancas.spec.ts` (endereço antigo, moldura, item marcado) e `ChargePreviewPage.test.tsx` |
+| CA3 | PASSOU | `GenerationPreviewIT` 5 de 5 |
+| CA4 | PASSOU | `GenerationPreviewIT` (`allUnits`; 403, 401, fora do alcance e outra organização em `rules`) |
+| CA5 | PASSOU | `GenerationPreviewIT.skippedReasons`; `chargePreview.msw.test.ts` |
+| CA6 | PASSOU | `ChargePreviewPage.test.tsx` e referência `cobrancas-previa-1440-claro` (ver achado de R1 na coluna Vencimento) |
+| CA7 | PASSOU | testes de tela e e2e (`?dia=N`, etiqueta, ficha) |
+| CA8 | PASSOU | testes de tela e referência `cobrancas-previa-nao-cobrados` |
+| CA9 | PASSOU | testes de tela ("⋯", ordem das ações, recarga, só leitura) |
+| CA10 | PASSOU | testes de tela (estados, 360 px, axe nos dois temas) e e2e a 360 px |
+| CA11 | PASSOU | `10-cobrancas.md` (RF-COB-01, RF-COB-03, RN-COB-02) e decisão 80 lidos no diff |
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test` (inclui o contrato) → BUILD SUCCESS.
+- `verify -Dit.test=GenerationPreviewIT -Djacoco.skip=true` → 5 de 5.
+- `npm run lint`, `typecheck`, `build` → sem erro.
+- `npm test` (suíte rápida inteira) → **não rodou até o fim**: passou de 18 min sem resumo, com outros agentes rodando testes na máquina; encerrei só os processos desta fase (PID 5736 e filhos).
+- `vitest run src/features/{charges,search,shell} src/components src/test src/i18n src/routes src/mocks/{chargePreview,billing}.msw.test.ts --maxWorkers=2` → 113 arquivos, 1141 testes passaram.
+- `npm run e2e:full -- e2e/cobrancas.spec.ts` → 8 passaram.
+- `npm run test:visual:docker -- -g "cobranc|planos?-|beneficios?-|contas-a-pagar" --workers=2` → 140 passaram (`cobrancas*`, `cobranca-*`, `beneficio-*`, `plano-*`, `contas-a-pagar*`, incluídas `cobrancas-previa`, `-alunos`, `-nao-cobrados`).
+- `npm run test:visual:docker -- -g "(planos|beneficios) " --workers=2` → 8 passaram.
+
+Achados:
+- obrigatório, código, `frontend/src/features/charges/ChargePreviewRows.tsx` (`DayLink`) e `pt-BR.json` `charges.preview.dayLabel` — esperado: R1 ("uma coluna, uma informação") e R2 ("nada repetido"), que o AGENTS.md manda conferir; observado: a coluna Vencimento mostra "Dia 10 · gera em 01/11", duas informações, e a data de geração é sempre o dia 1º, igual em todas as linhas; evidência: referência `cobrancas-previa-1440-claro.png`; corrigir: a célula (e o título do cartão no celular) mostra só o vencimento ("Dia 10"); se a data de geração precisar aparecer, uma vez só (ex.: linha de apoio do "Total Previsto"); ajustar os testes e regerar só as referências `cobrancas-previa*` que mudarem.
+- obrigatório, código, `docs/especificacao/99-de-para-codigos.md` (linha `G:RF-MEN-07`) e `99-de-para.md` (linha "14 Mensalidades") — esperado (R10): a especificação registra que a tela fica; observado: as duas ainda dizem "sem prévia; RF-COB-03 saiu em 09/12/2026"; evidência: `grep -ri prévia docs/especificacao`; corrigir: dizer que RF-COB-03 é a tela Próximas mensalidades (13/12/2026).
+- sugestão, código, `MonthlyGeneration.closed` — duas linhas encerradas do mesmo aluno e modalidade no mês corrente contariam duas vezes em "Não serão cobrados" (e repetiriam a chave da linha).
+- sugestão, código, `GenerationPreviewIT.allUnits` — um caso sem `unitId` com dados em outra organização.
+
+Para a entrega: a `dev` recebeu a #955, que também numerou uma decisão 80 em `decisoes-canvas.md`; ao trazer a `dev` (dá para fazer já nesta correção), a deste item passa para o próximo número livre.
+
+### Correção da rodada 1
+Causa: produto (coluna Vencimento) e especificação (de-para desatualizado).
+- Coluna Vencimento e título do cartão mostram só "Dia N" (reusa `charges.preview.dayChip`; saiu `dayLabel`). A data de geração não é repetida na tela. Arquivos: `ChargePreviewRows.tsx`, `pt-BR.json`, `ChargePreviewPage.test.tsx`. Prova: `vitest run ChargePreviewPage.test.tsx src/i18n src/test routes.test.ts routes.redirects.test.tsx chargePreview.msw.test.ts billing.msw.test.ts` → 178 passaram; `npm run lint` e `typecheck` sem erro; `npm run e2e:full -- e2e/cobrancas.spec.ts` → 8 passaram.
+- `99-de-para-codigos.md` (`G:RF-MEN-07`) e `99-de-para.md` (linha 14) dizem que RF-COB-03 é a tela Próximas mensalidades.
+- `origin/dev` (#955) mesclada com o commit `Merge origin/dev into item/915`; a decisão deste item em `decisoes-canvas.md` passou de 80 para **81**.
+Referências visuais: `npm run test:visual:docker -- --update-snapshots -g cobrancas-previa --workers=2` → 12 passaram; mudaram só as 4 `cobrancas-previa-{1440,390}-{claro,escuro}.png`.
+Sugestões opcionais da rodada 1 (duplicidade em `closed`, caso extra de isolamento): não feitas.
+
+### Rodada 2 — CORRIGIR_CODIGO — 23/12/2026, estado 713c4a13faa1405cae62df46fb0582e0d2eb4fbe
+
+Achados da rodada 1: os dois obrigatórios corrigidos (a coluna Vencimento mostra só "Dia N"; o de-para cita a tela). A decisão do canvas passou para 81 (a 80 é da #955).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `routes.redirects.test.tsx` na suíte; o teste antigo de `buildMenu` não acompanhou a ordem nova (achado abaixo) |
+| CA2 | PASSOU | e2e `cobrancas.spec.ts` 8 de 8 |
+| CA3 | PASSOU | `GenerationPreviewIT` 5 de 5 |
+| CA4 | PASSOU | `GenerationPreviewIT` 5 de 5 |
+| CA5 | PASSOU | `GenerationPreviewIT` 5 de 5 |
+| CA6 | PASSOU | testes de tela e casos `cobrancas-previa*` no visual |
+| CA7 | PASSOU | testes de tela e e2e |
+| CA8 | PASSOU | testes de tela e visual |
+| CA9 | PASSOU | testes de tela |
+| CA10 | PASSOU | testes de tela e e2e a 360 px |
+| CA11 | PASSOU | especificação, `decisoes-canvas.md` (81) e `99-de-para*.md` conferidos |
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test` → saída 0.
+- `verify -Dit.test=GenerationPreviewIT -Djacoco.skip=true` → 5 de 5, BUILD SUCCESS.
+- `npm run lint`, `typecheck`, `build` → sem erro.
+- `npm test` em partes (`vitest run --shard=1/4`, `2/4`, `3/4`, `7/8`, `8/8`, que juntas são a suíte inteira; `4/4` passou do tempo máximo e foi refeito como `7/8` e `8/8`) → 394 arquivos, 1 teste falhou (`buildMenu.test.ts`), os demais passaram.
+- `npx vitest run src/features/permissions/buildMenu.test.ts --maxWorkers=2`, 3 vezes → falhou nas 3 (1 de 8).
+- `npm run e2e:full -- e2e/cobrancas.spec.ts` → 8 passaram.
+- `npm run test:visual:docker -- -g "cobrancas-previa" --workers=2` → 12 passaram. As outras telas do grupo Financeiro não mudaram desde a rodada 1, onde passaram.
+
+Achados:
+- obrigatório, código, `frontend/src/features/permissions/buildMenu.test.ts` (caso "CA12 / CA19 / CA16 (#29)...", asserção na linha 51) — esperado: `npm test` verde; observado: o menu esperado não tem `upcomingCharges` entre `collections` e `overdue`; evidência: 3 falhas em 3 execuções, causada pelo item novo no menu (R1); corrigir: acrescentar a entrada (`upcomingCharges`, `/cobrancas/proximas-mensalidades`, `menu.items.upcomingCharges`) nessa posição no esperado do teste e rodar o arquivo.
+
+### Correção da rodada 2
+Causa: produto (teste antigo do menu não acompanhou o item novo).
+- `buildMenu.test.ts`: `upcomingCharges` entre `collections` e `overdue` no menu esperado. Prova: `vitest run buildMenu.test.ts ChargePreviewPage.test.tsx src/test src/i18n routes.test.ts routes.redirects.test.tsx chargePreview.msw.test.ts billing.msw.test.ts --maxWorkers=2` → 22 arquivos, 186 testes passaram; `npm run lint` e `typecheck` sem erro. Sem mudança de tela, de referência visual ou de back-end.
+
+### Rodada 3 — OK — 23/12/2026, estado 7e6afcb0de0a5f4804ec44bfd4cc23040190ecc5
+
+Achado da rodada 2: corrigido (`buildMenu.test.ts` espera `upcomingCharges` entre `collections` e `overdue`; passa na suíte). Desde a rodada 2 mudaram só essa linha do teste e este arquivo.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `buildMenu.test.ts` e `routes.redirects.test.tsx` na suíte |
+| CA2 | PASSOU | e2e `cobrancas.spec.ts` 8 de 8 |
+| CA3, CA4, CA5 | PASSOU | `GenerationPreviewIT` 5 de 5 |
+| CA6, CA8 | PASSOU | testes de tela na suíte e visual `cobrancas-previa*` |
+| CA7 | PASSOU | testes de tela e e2e |
+| CA9 | PASSOU | testes de tela na suíte |
+| CA10 | PASSOU | testes de tela e e2e a 360 px |
+| CA11 | PASSOU | mantido da rodada 2 |
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test` → 226 testes, BUILD SUCCESS.
+- `verify -Dit.test=GenerationPreviewIT -Djacoco.skip=true` → 5 de 5, BUILD SUCCESS.
+- `npm run lint`, `typecheck`, `build` → sem erro.
+- `npm test` em partes (`vitest run --shard=1/8` a `8/8 --maxWorkers=2`, que juntas são a suíte inteira) → 394 arquivos, 4545 testes passaram.
+- `npm run e2e:full -- e2e/cobrancas.spec.ts` → 8 passaram.
+- `npm run test:visual:docker -- -g "cobrancas-previa" --workers=2` → 12 passaram (`cobrancas-previa`, `-alunos`, `-nao-cobrados`, 1440 e 390, claro e escuro). As outras telas do grupo Financeiro não mudaram desde a rodada 1.
+
+Achados: nenhum obrigatório.
+- sugestão: seguem as duas da rodada 1 (duplicidade em `MonthlyGeneration.closed`; caso de isolamento sem `unitId`).
+- sugestão, código, `buildMenu.test.ts` linha 43 — falta um espaço em `it_("overdue","/cobrancas/atrasados")`.
+
+Para a entrega: a `dev` recebeu a #920 (mexe em `pt-BR.json`, `routes.ts`, `buildMenu.test.ts`, `handlers.ts` e `openapi.yaml`); a mesclagem simulada deste estado com `origin/dev` não acusa conflito.
+
+## Entrega
+
+- O que muda: a Prévia da geração vira a tela "Próximas mensalidades" (`/cobrancas/proximas-mensalidades`), no padrão de Lista: cartões de totais, três visões, dinheiro à direita, ficha com as ações, "⋯" e os quatro estados. O endereço antigo redireciona. O item aparece no menu Financeiro.
+- Quem não vai ser cobrado passa a listar também o encerramento solicitado e a matrícula encerrada no mês (D2). O cartão "Não serão cobrados" filtra a lista (`?lista=nao-cobrados`).
+- Verificado: `GenerationPreviewIT` 5 de 5; testes de tela e MSW; e2e `cobrancas.spec.ts` 8 de 8; visual `cobrancas-previa*` 12 de 12 (rodada 3, estado 7e6afcb0). Lint, typecheck e build sem erro.
+- Base: `origin/dev` trouxe a #920 depois da rodada 3; a mesclagem não tem conflito e a regressão local não roda aqui ("Quem roda o quê"), a prova do conjunto é o CI do PR.
+- Limitação: a #923 (Início que leva a esta tela) ainda não foi feita.
+- Achados sugeridos e não corrigidos (rodada 3): duplicidade em `MonthlyGeneration.closed`; caso de isolamento sem `unitId`; espaço faltando em `buildMenu.test.ts` linha 43.

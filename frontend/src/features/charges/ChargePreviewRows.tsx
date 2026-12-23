@@ -11,7 +11,6 @@ import type { PreviewDay, PreviewLine } from "./types";
 const LINK = "font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export const dayOf = (iso: string) => String(Number(iso.slice(8, 10)));
-const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /** "+ R$ 360,00", "− R$ 160,00" ou "igual" (R9, R10). */
 export function useSigned() {
@@ -31,7 +30,7 @@ export function DayLink({ day }: { day: PreviewDay }) {
   const { t } = useTranslation();
   return (
     <Link to={`?dia=${dayOf(day.dueOn)}`} className={LINK}>
-      {t("charges.preview.dayLabel", { day: dayOf(day.dueOn), date: shortDate(day.generatesOn) })}
+      {t("charges.preview.dayChip", { day: dayOf(day.dueOn) })}
     </Link>
   );
 }

@@ -83,7 +83,7 @@ const loaded = () => screen.findByText("Total Previsto");
 const table = () => screen.getByRole("table");
 const headers = () => within(table()).getAllByRole("columnheader").map((h) => h.textContent);
 const openDay = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole("link", { name: /^Dia 10 · gera em/ }));
+  await user.click(await screen.findByRole("link", { name: "Dia 10" }));
   await screen.findByRole("link", { name: "Aluno 1" });
 };
 const act = async (user: ReturnType<typeof userEvent.setup>, student: string, item: RegExp) => {
@@ -111,7 +111,7 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     expect(screen.getByText(/em relação a novembro/)).toHaveTextContent(/^\+\s.*150,00 em relação a novembro$/);
     expect(screen.getByRole("button", { name: /Não Serão Cobrados/ })).toHaveTextContent("1");
     expect(headers()).toEqual(["Vencimento", "Mensalidades", "Total", "Diferença"]);
-    expect(within(table()).getAllByRole("row")[1]).toHaveTextContent(/Dia 10 · gera em 01\/12.*5.*480,00.*\+ .*150,00/);
+    expect(within(table()).getAllByRole("row")[1]).toHaveTextContent(/Dia 10.*5.*480,00.*\+ .*150,00/);
     expect(screen.queryByRole("searchbox")).toBeNull();
     unmount();
     setup({ preview: () => HttpResponse.json(data({ previousMonthTotalCents: 48000 })) });
@@ -130,7 +130,7 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     await user.type(screen.getByRole("searchbox"), "aluno 2");
     await waitFor(() => expect(screen.queryByRole("link", { name: "Aluno 1" })).toBeNull());
     await user.click(screen.getByRole("button", { name: /Dia 10/ }));
-    expect(await screen.findByRole("link", { name: /^Dia 10 · gera em/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Dia 10" })).toBeInTheDocument();
   });
 
   it("CA5, CA8: o cartão filtra os não cobrados com o motivo e clicar de novo volta", async () => {
@@ -150,7 +150,7 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     for (const [i, text] of texts.entries()) expect(screen.getByRole("link", { name: `Fulano ${i}` }).closest("tr")).toHaveTextContent(text);
     expect(screen.getByRole("link", { name: "Fulano 1" })).toHaveAttribute("href", "/alunos/k1");
     await user.click(card());
-    expect(await screen.findByRole("link", { name: /^Dia 10 · gera em/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Dia 10" })).toBeInTheDocument();
   });
 
   it("CA8: com 'todas as unidades' a lista mostra a coluna Unidade", async () => {

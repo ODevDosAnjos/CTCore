@@ -4829,7 +4829,6 @@
         "amount": "Valor",
         "reason": "Motivo"
       },
-      "dayLabel": "Dia {{day}} · gera em {{date}}",
       "dayChip": "Dia {{day}}",
       "cardLine": "{{count}} mensalidades · {{total}}",
       "diffFor": "Diferença: {{diff}}",
