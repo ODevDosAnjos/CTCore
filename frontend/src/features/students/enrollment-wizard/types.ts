@@ -1,5 +1,5 @@
 import type { ReasonValue } from "@/features/reasons/reasons";
-import type { Enrollment, EnrollmentStatus } from "../types";
+import type { Enrollment, EnrollmentStatus, StudentInput } from "../types";
 
 // Espelha EnrollmentConclusionRequest, EnrollmentPreview, EnrollmentConcluded e OriginProofStored do OpenAPI (RF-MAT-01, #67). Valores em centavos.
 export interface BenefitInput {
@@ -77,6 +77,7 @@ export interface EnrollmentCharge {
 }
 export type InviteStatus = "SENT" | "FAILED" | "MINOR" | "EXISTING_ACCOUNT" | "NO_EMAIL";
 export interface EnrollmentConcluded {
+  studentId: string;
   enrollment: Enrollment;
   summary: EnrollmentPreview;
   termPending: boolean;
@@ -84,8 +85,8 @@ export interface EnrollmentConcluded {
   charges: EnrollmentCharge[];
 }
 
-// Rascunho do assistente: fica no componente e é guardado no servidor a partir do cadastro do aluno (RN-MAT-24, `useEnrollmentDraft`); nada em
-// armazenamento do navegador.
+// Rascunho do assistente: fica no componente e é guardado no servidor pelo CPF (RN-MAT-24, `useEnrollmentDraft`); nada em armazenamento do
+// navegador e nenhum aluno existe antes de concluir.
 export interface BenefitDraft {
   on: boolean;
   type: "PERCENT" | "AMOUNT";
@@ -126,8 +127,9 @@ export interface WizardStudent {
   /** Etapa do rascunho guardado (RN-MAT-24); nulo sem rascunho. */
   draftStep?: DraftStep | null;
 }
-// Espelha EnrollmentDraft do OpenAPI: `data` é opaco para o servidor.
+// Espelha EnrollmentDraft do OpenAPI: `data` é opaco para o servidor. `student` só existe para quem ainda não é aluno.
 export interface SavedDraft {
+  student?: StudentDraft;
   modalities: ModalityDraft[];
   units: Drafts;
 }
@@ -159,7 +161,6 @@ export interface GuardianDraft {
 }
 export interface StudentDraft {
   cpf: string;
-  unitId: string;
   name: string;
   birthDate: string;
   email: string;
@@ -167,19 +168,43 @@ export interface StudentDraft {
   postalCode: string;
   street: string;
   number: string;
+  complement: string;
   district: string;
   city: string;
   state: string;
-  referral: string;
   emergencyName: string;
   emergencyRelationship: string;
   emergencyPhone: string;
   guardians: GuardianDraft[];
-  photo: Blob | null;
 }
-let guardianSeq = 0;
-export const newGuardian = (financial: boolean): GuardianDraft => ({ key: `g${++guardianSeq}`, name: "", cpf: "", email: "", phone: "", financial });
+export const newGuardian = (financial: boolean): GuardianDraft => ({ key: crypto.randomUUID(), name: "", cpf: "", email: "", phone: "", financial });
 export const emptyStudentDraft = (): StudentDraft => ({
-  cpf: "", unitId: "", name: "", birthDate: "", email: "", phone: "", postalCode: "", street: "", number: "", district: "", city: "", state: "",
-  referral: "", emergencyName: "", emergencyRelationship: "", emergencyPhone: "", guardians: [newGuardian(true)], photo: null,
+  cpf: "", name: "", birthDate: "", email: "", phone: "", postalCode: "", street: "", number: "", complement: "", district: "", city: "", state: "",
+  emergencyName: "", emergencyRelationship: "", emergencyPhone: "", guardians: [newGuardian(true)],
 });
+
+// Espelha GuardianLookup do OpenAPI: contato e endereço só com aluno dele no alcance.
+export interface GuardianFound {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: { postalCode: string; street: string; number: string; complement: string | null; district: string; city: string; state: string } | null;
+}
+
+/** O que o Resumo e a Conclusão mostram do aluno: a ficha (quem já é aluno) ou o que foi digitado (aluno novo). */
+export interface PersonInfo {
+  birthDate: string;
+  cpf: string | null;
+  email: string | null;
+  phone: string | null;
+  street: string | null;
+  number: string | null;
+  complement?: string | null;
+  district: string | null;
+  city: string | null;
+  state: string | null;
+  guardians: { name: string; phone: string; financial: boolean }[];
+}
+
+/** Espelha NewStudentInput do OpenAPI. */
+export type NewStudentInput = Omit<StudentInput, "registeredUnitId" | "referral">;

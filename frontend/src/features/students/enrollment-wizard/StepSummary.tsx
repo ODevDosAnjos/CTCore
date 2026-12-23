@@ -11,12 +11,12 @@ import { ApiError } from "@/lib/api";
 import { formatDate, formatPhoneDisplay } from "@/lib/format";
 import { scheduleText } from "../modalityDialogSummary";
 import { useClassChoices } from "../ModalityPickers";
-import type { StudentDetail } from "../types";
+
 import { useResource } from "../useStudentRecord";
 import { previewEnrollment } from "./api";
 import { ageOf, monthYear } from "./enrollmentFormat";
 import { FirstChargeTable, type ChargeRow } from "./FirstChargeTable";
-import type { ConclusionRequest, EnrollmentPreview, ModalityDraft, UnitDraft } from "./types";
+import type { ConclusionRequest, EnrollmentPreview, ModalityDraft, PersonInfo, UnitDraft } from "./types";
 
 export interface UnitInfo {
   name: string;
@@ -43,7 +43,7 @@ type PreviewState =
 // Prévia do servidor (RN-COB-01, RN-MAT-05, 22) pedida ao entrar no Resumo e a cada mudança da isenção da taxa, com espera curta para não pedir a
 // cada tecla; com a isenção incompleta (motivo vazio ou "Outro" sem texto) fica a última prévia. Sem prévia ainda (Resumo retomado ou reaberto
 // com a isenção incompleta), a primeira é pedida sem a isenção, para a tela não ficar carregando sem a chave que a desfaz.
-function usePreview(studentId: string, request: ConclusionRequest, ready: boolean) {
+function usePreview(studentId: string | undefined, request: ConclusionRequest, ready: boolean) {
   const [state, setState] = useState<PreviewState>({ status: "idle" });
   const [tick, setTick] = useState(0);
   // A última prévia boa continua na tela enquanto a próxima é pedida.
@@ -255,10 +255,10 @@ export function StepSummary({
   onUnitChange,
   onInvalid,
 }: {
-  studentId: string;
+  studentId?: string;
   name: string;
-  detail: StudentDetail | undefined;
-  request: ConclusionRequest;
+  detail: PersonInfo | undefined;
+  request: ConclusionRequest & { birthDate?: string };
   modalities: ModalityDraft[];
   units: { id: string; name: string }[];
   drafts: Record<string, UnitDraft>;

@@ -14,6 +14,7 @@ vi.mock("@/features/permissions/usePermissions", () => ({
 
 const charge = (id: string, type: "MONTHLY" | "ENROLLMENT_FEE", amountCents: number) => ({ id, type, unitId: "u", referenceMonth: null, dueOn: "2026-10-21", toleranceDays: 5, amountCents });
 const result = (inviteStatus: EnrollmentConcluded["inviteStatus"], charges = [charge("c1", "MONTHLY", 15000), charge("c2", "ENROLLMENT_FEE", 8000)]): EnrollmentConcluded => ({
+  studentId: "s1",
   enrollment: { id: "e", status: "ACTIVE", enrolledAt: null, reopenedAt: null, modalities: [{ primaryClass: { id: "t", name: "Jiu-Jitsu Adulto" } } as never] },
   summary: { modalities: [], units: [], openDebt: { count: 0, totalCents: 0 } },
   termPending: false,

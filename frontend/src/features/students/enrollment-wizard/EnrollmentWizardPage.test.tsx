@@ -48,13 +48,13 @@ const choose = async (user: ReturnType<typeof userEvent.setup>, label: RegExp | 
   user.selectOptions(await screen.findByLabelText(label), await screen.findByRole("option", { name: option }));
 
 // Etapa 2 do aluno adulto do simulado: Jiu-Jitsu no Centro.
-async function fillModality(user: ReturnType<typeof userEvent.setup>) {
+async function fillModality(user: ReturnType<typeof userEvent.setup>, { add = true } = {}) {
   // O simulado começa sem modalidade ligada nas unidades: aqui o Centro oferece Jiu-Jitsu.
   server.use(http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu", offered: true }, { id: "00000000-0000-0000-0000-000000000104", name: "Judô", offered: false }] })));
-  await choose(user, "Unidade", /Centro/);
   await choose(user, "Modalidade", "Jiu-Jitsu");
   await choose(user, "Turma Principal", /^Jiu-Jitsu Adulto/);
   await choose(user, "Plano", /Jiu-Jitsu Livre/);
+  if (add) await user.click(screen.getByRole("button", { name: /^Adicionar$/ }));
 }
 
 // Texto longo de uma vez (paste): digitar tecla a tecla estoura o tempo do teste sob carga.
@@ -89,10 +89,10 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
   it("CA18: aberto pela ficha, o assistente já está no aluno, a partir da etapa 2", async () => {
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
-    expect(await screen.findByText(/Aluno Adulto Fictício · \d+ anos/)).toBeInTheDocument();
+    expect(await screen.findByText(/não tem modalidade para este aluno/i)).toBeInTheDocument();
   });
 
-  it("CA1 a CA3: migalha, sem subtítulo, passos, Até aqui só nas etapas 2 e 3 e botões da moldura", async () => {
+  it("CA1 a CA3: migalha, sem subtítulo, passos e botões da moldura", async () => {
     const user = userEvent.setup();
     await setup();
     expect(await screen.findByRole("heading", { name: /^Nova Matrícula$/i })).toBeInTheDocument();
@@ -111,12 +111,11 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(await screen.findByRole("heading", { name: /^Alunos$/i, level: 1 })).toBeInTheDocument();
   });
 
-  it("CA2 e CA14 (item 659): Até aqui na etapa Modalidades; Continuar leva direto ao Resumo (etapa 3 de 4), sem Até aqui", async () => {
+  it("CA2 e CA13: não há Até aqui; Continuar leva direto ao Resumo (etapa 3 de 4)", async () => {
     const user = userEvent.setup();
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     await fillModality(user);
-    expect(screen.getByText("Até Aqui")).toBeInTheDocument();
-    expect(await screen.findByText(/Aluno Adulto Fictício · [0-9]+ anos/)).toBeInTheDocument();
+    expect(screen.queryByText("Até Aqui")).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     expect(await screen.findByText(/Etapa 3 de 4 · Resumo/)).toBeInTheDocument();
     await firstChargeShown();
@@ -129,7 +128,6 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     server.use(http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu", offered: true }] })));
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}&unidade=00000000-0000-0000-0000-000000000021&modalidade=00000000-0000-0000-0000-000000000103`);
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
-    expect(await screen.findByLabelText("Unidade")).toHaveValue("00000000-0000-0000-0000-000000000021");
     await waitFor(() => expect(screen.getByLabelText("Modalidade")).toHaveValue("00000000-0000-0000-0000-000000000103"));
   });
 
@@ -156,11 +154,11 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     );
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /^Nova Matrícula$/i, level: 1 })).toBeNull();
-    expect(await screen.findByLabelText("Unidade")).toHaveValue("00000000-0000-0000-0000-000000000021");
     await waitFor(() => expect(screen.getByLabelText("Modalidade")).toHaveValue("00000000-0000-0000-0000-000000000103"));
     expect(screen.getByRole("button", { name: /^Voltar$/i })).toBeDisabled();
     await choose(user, "Turma Principal", /^Jiu-Jitsu Adulto/);
     await choose(user, "Plano", /Jiu-Jitsu Livre/);
+    await user.click(screen.getByRole("button", { name: /^Adicionar$/ }));
     await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     await firstChargeShown();
     await screen.findByRole("heading", { name: /^Termo de Matrícula$/i });
@@ -183,30 +181,50 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
   });
 
-  it("CA9 e CA4: menor sem responsável não avança e mostra o aviso; com responsável cadastra e vai à etapa 2", async () => {
+  it("CA5 a CA7: aluno novo passa pelas quatro etapas e só é criado na conclusão; o CPF acha o rascunho", async () => {
     const user = userEvent.setup();
-    await setup();
-    await choose(user, "Unidade de Cadastro", /Centro/);
-    await paste(user, await screen.findByLabelText(/Nome completo/i), "Criança Nova");
-    await user.type(screen.getByLabelText(/Data de nascimento/i), "2018-04-05");
-    await user.type(screen.getByLabelText("CEP"), "01001000");
-    await paste(user, screen.getByLabelText("Rua"), "Rua A");
-    await user.type(screen.getByLabelText("Número"), "10");
-    await paste(user, screen.getByLabelText("Bairro"), "Centro");
-    await paste(user, screen.getByLabelText("Cidade"), "Rio");
-    await choose(user, "Estado", "RJ");
-    expect(await screen.findByText("Responsáveis")).toBeInTheDocument();
-    expect(screen.getByText("Menor de idade: vincule ao menos um responsável.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Continuar$/i })).toBeDisabled();
-    await paste(user, screen.getByLabelText("Nome do Responsável"), "Mãe Fictícia");
-    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
-    expect(await screen.findAllByText("Informe os dados do responsável.")).not.toHaveLength(0);
-    expect(screen.queryByText(/Etapa 2 de 4/)).toBeNull();
-    await user.type(screen.getByLabelText("CPF do Responsável"), NEW_CPF);
-    await paste(user, screen.getByLabelText("E-mail do Responsável"), "mae@exemplo.example");
-    await user.type(screen.getByLabelText("Celular do Responsável"), "21999990000");
+    const posted: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "POST") posted.push(new URL(request.url).pathname);
+    });
+    const first = await setup();
+    await user.type(await screen.findByLabelText("CPF do Aluno"), NEW_CPF);
+    await screen.findByText("CPF Novo");
+    await paste(user, screen.getByLabelText(/Nome completo/i), "Pessoa Nova");
+    await user.type(screen.getByLabelText(/Data de nascimento/i), "1990-04-05");
+    await paste(user, screen.getByLabelText(/^E-mail/), "nova@exemplo.example");
+    await user.type(screen.getByLabelText(/Celular/), "21999990000");
+    await user.type(await screen.findByLabelText(/^CEP/), "01001000");
+    const fill = async (label: RegExp, value: string) => {
+      await user.clear(screen.getByLabelText(label));
+      await paste(user, screen.getByLabelText(label), value);
+    };
+    await fill(/^Rua/, "Rua A");
+    await fill(/^Número/, "10");
+    await fill(/^Bairro/, "Centro");
+    await fill(/^Cidade/, "Rio");
+    await choose(user, /^Estado/, "RJ");
     await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
+    await fillModality(user);
+    const draft = () => fetch(`/api/v1/enrollment-drafts?cpf=${NEW_CPF}`).then((r) => (r.status === 200 ? r.json() : null));
+    await waitFor(async () => expect((await draft())?.data.student.name).toBe("Pessoa Nova"), { timeout: 4000 });
+    await waitFor(async () => expect((await draft())?.data.modalities[0].planId).toBeTruthy(), { timeout: 4000 });
+    first.unmount();
+    await setup();
+    await user.type(await screen.findByLabelText("CPF do Aluno"), NEW_CPF);
+    await user.click(await screen.findByRole("button", { name: /^Continuar matrícula$/i }));
+    expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /^Continuar$/i }));
+    await firstChargeShown();
+    expect((await fetch(`/api/v1/students/lookup?cpf=${NEW_CPF}`)).status).toBe(404);
+    await user.dblClick(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
+    await screen.findByRole("heading", { name: /Pessoa Nova está matriculado/i });
+    expect(posted.filter((p) => p.endsWith("/enrollments/conclude"))).toHaveLength(1);
+    expect(posted).not.toContain("/api/v1/students");
+    expect((await fetch(`/api/v1/students/lookup?cpf=${NEW_CPF}`)).status).toBe(200);
+    expect(await draft()).toBeNull();
+    server.events.removeAllListeners();
   });
 
   it("RF-MAT-02 (item 659): turma cheia mostra só o aviso de capacidade e não bloqueia avançar", async () => {
@@ -228,19 +246,17 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
   });
 
   it("CA20: a 11ª modalidade não pode ser adicionada", async () => {
-    const user = userEvent.setup();
+    await login("ana@exemplo.com");
+    const draft = (i: number) => ({ key: `k${i}`, unitId: "00000000-0000-0000-0000-000000000021", modalityId: `m${i}`, primaryClassId: "c", otherClassIds: [], planId: "p", benefit: { on: false }, origin: { on: false } });
+    await fetch("/api/v1/enrollment-drafts", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf: ADULT_CPF, step: "MODALITIES", data: { modalities: Array.from({ length: 10 }, (_, i) => draft(i)), units: {} } }) });
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
-    const add = await screen.findByRole("button", { name: /^Adicionar Outra Modalidade$/i });
-    for (let i = 0; i < 9; i++) await user.click(add);
-    expect(add).toBeDisabled();
+    expect(await screen.findByRole("button", { name: /^Adicionar Modalidade$/i })).toBeDisabled();
     expect(screen.getByText("O aluno pode ter no máximo 10 modalidades ativas.")).toBeInTheDocument();
   });
 
   it("CA20: sem unidade e modalidade escolhidas não avança; sem modalidade oferecida diz o que fazer", async () => {
-    const user = userEvent.setup();
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     expect(await screen.findByRole("button", { name: /^Continuar$/i })).toBeDisabled();
-    await choose(user, "Unidade", /Centro/);
     expect(await screen.findByText(/não tem modalidade para este aluno/i)).toBeInTheDocument();
   });
 
@@ -253,8 +269,8 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       ),
     );
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
-    await fillModality(user);
-    const next = screen.getByRole("button", { name: /^Continuar$/i });
+    await fillModality(user, { add: false });
+    const next = screen.getByRole("button", { name: /^Adicionar$/ });
     expect(next).toBeEnabled();
     await choose(user, "Graduação de Origem", "Azul");
     // CA13 (RNF-50): o comprovante pendente só é acusado ao tentar avançar
@@ -262,7 +278,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(next).toBeEnabled();
     await user.click(next);
     expect(screen.getByText("Envie o comprovante para continuar.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Continuar$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Continuar$/i })).toBeDisabled();
     expect(screen.queryByText(/Etapa 3 de 4/)).toBeNull();
     const grupo = screen.getByRole("group", { name: /^Grau$/i });
     expect(within(grupo).getByText("Nenhum")).toBeInTheDocument();
@@ -280,7 +296,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const user = userEvent.setup();
     server.use(http.get("/api/v1/modalities/:id/graduation", () => HttpResponse.json({ enabled: false, requireOriginProof: false, canManage: false, levels: [] })));
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
-    await fillModality(user);
+    await fillModality(user, { add: false });
     expect(screen.queryByText("Graduação de Origem")).toBeNull();
   });
 
@@ -498,7 +514,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
   });
 
   // RN-MAT-24 (item 659, CA16): o rascunho fica no servidor (simulado); reabrir a matrícula do aluno volta na mesma etapa, com os mesmos dados.
-  const savedDraft = () => fetch(`/api/v1/students/${ADULT_ID}/enrollment/draft`).then((r) => (r.status === 200 ? r.json() : null));
+  const savedDraft = () => fetch(`/api/v1/enrollment-drafts?cpf=${ADULT_CPF}`).then((r) => (r.status === 200 ? r.json() : null));
 
   it("CA16 (item 659): interrompida no Resumo, a matrícula reabre pela ficha no Resumo, com a modalidade guardada", async () => {
     const user = userEvent.setup();
@@ -522,16 +538,16 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     first.unmount();
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText("Turma Principal")).toHaveDisplayValue(/^Jiu-Jitsu Adulto/));
+    expect(await screen.findByText(/Jiu-Jitsu Adulto/)).toBeInTheDocument();
   });
 
   it("CA2 e CA16 (item 659): pela busca do CPF, Continuar matrícula volta no Resumo; Começar de novo apaga o rascunho e abre Modalidades vazia", async () => {
     const user = userEvent.setup();
     await setup();
-    await fetch(`/api/v1/students/${ADULT_ID}/enrollment/draft`, {
+    await fetch("/api/v1/enrollment-drafts", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ step: "SUMMARY", data: { modalities: [], units: {} } }),
+      body: JSON.stringify({ cpf: ADULT_CPF, step: "SUMMARY", data: { modalities: [], units: {} } }),
     });
     await user.type(await screen.findByLabelText("CPF do Aluno"), ADULT_CPF);
     await user.click(await screen.findByRole("button", { name: /^Continuar matrícula$/i }));
@@ -541,12 +557,10 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(await screen.findByText(/Etapa 1 de 4/)).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: /^Começar de novo$/i }));
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Unidade")).toHaveValue("");
     await waitFor(async () => expect((await savedDraft())?.step).toBe("MODALITIES"));
   });
 
   it("CA16 (item 659): aluno já ativo que ganha modalidade nova não guarda rascunho nem mostra Rascunho não salvo", async () => {
-    const user = userEvent.setup();
     await login("ana@exemplo.com");
     const done = await fetch(`/api/v1/students/${ADULT_ID}/modalities`, {
       method: "POST",
@@ -556,7 +570,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(done.status).toBe(201);
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();
-    await user.selectOptions(await screen.findByLabelText("Unidade"), await screen.findByRole("option", { name: /Centro/ }));
+    await screen.findByText(/não tem modalidade para este aluno/i);
     await new Promise((r) => setTimeout(r, 1200));
     expect(await savedDraft()).toBeNull();
     expect(screen.queryByText(/Rascunho não salvo/)).toBeNull();

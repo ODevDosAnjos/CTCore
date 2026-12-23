@@ -7,8 +7,7 @@ import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
 import { formatDate } from "@/lib/format";
-import type { StudentDetail } from "../types";
-import type { EnrollmentCharge, EnrollmentConcluded } from "./types";
+import type { EnrollmentCharge, EnrollmentConcluded, PersonInfo } from "./types";
 
 // Etapa 5 (RF-MAT-01, RN-MAT-06, RN-MAT-08, D9): aluno Ativo, convite e dois caminhos de pagamento da primeira cobrança em aberto.
 export function StepDone({
@@ -20,7 +19,7 @@ export function StepDone({
   onRecord,
 }: {
   name: string;
-  detail?: StudentDetail;
+  detail?: PersonInfo;
   result: EnrollmentConcluded;
   payNow: boolean;
   onBack: () => void;
