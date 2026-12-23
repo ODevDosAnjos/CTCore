@@ -2340,7 +2340,8 @@
         "amount": "Benefício: desconto de {{value}}",
         "monthly": "Nova mensalidade: {{value}}",
         "from": "Vale a partir de {{month}}; a cobrança de {{previous}} já gerada não muda.",
-        "zero": "Esta modalidade não vai gerar mensalidade. O aluno segue Ativo."
+        "zero": "Esta modalidade não vai gerar mensalidade. O aluno segue Ativo.",
+        "empty": "Escolha a modalidade e informe o valor para ver a nova mensalidade."
       }
     },
     "edit": {
@@ -2350,7 +2351,8 @@
       "title": "Editar Benefício",
       "submit": "Salvar",
       "cancel": "Cancelar",
-      "end": "Encerrar Benefício",
+      "end": "Encerrar",
+      "endLabel": "Encerrar benefício",
       "errors": {
         "403": "Você não tem permissão para alterar este benefício.",
         "404": "O benefício não foi encontrado. Feche a janela e confira a lista.",
@@ -4031,7 +4033,7 @@
     "COURTESY": "Cortesia",
     "ATHLETE_SCHOLARSHIP": "Bolsa Atleta",
     "ACADEMY_TEACHER": "Professor da Academia",
-    "FAMILY": "Família",
+    "FAMILY": "Desconto Familiar",
     "FINANCIAL_SITUATION": "Situação Financeira",
     "AGREED_TERM_ENDED": "Fim do Prazo Combinado",
     "CONDITION_CHANGED": "Mudança de Condição",
