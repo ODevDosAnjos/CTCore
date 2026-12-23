@@ -1,7 +1,7 @@
 # 910 — Turma com um horário só para os dias escolhidos e nome gerado
 
 Origem: issue #910 (Sprint 11.6 · Telas, item P23), RN-TUR-01, RF-TUR-01 a RF-TUR-03, RN-AGE-02 em `docs/especificacao/06-turmas-e-agenda.md` (já com o texto novo) e decisão 63 de `docs/auditoria/decisoes-canvas.md`. Branch: `item/910-turma-horario-unico-nome-gerado`.
-Tempos: especificar 8 min · construir 11 min
+Tempos: especificar 8 min · construir 11 min · verificar 16 min (regressão 14 min) · entregar 6 min
 
 ## 1. Objetivo
 
@@ -97,3 +97,47 @@ Desvios:
 - V110: em vez de recriar o índice único, as turmas afetadas recebem o id como `name_key` provisório antes de gerar os nomes; o índice nunca sai.
 - V110: a turma nova copia todas as colunas com `jsonb_populate_record`, e as linhas de horário mudam de `class_id` (em vez de inserir e apagar).
 - A regressão completa não rodou (é da verificação e do CI). O `vitest related` de `handlers.ts` e das chaves de i18n ficou de fora (arquivos compartilhados).
+
+## Verificação
+
+### Rodada 1 — OK — 70a12ba3f2190feaef047fd625d8809b8460c40c
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `TrainingClassWriteIT.singleTime`: 201, três linhas iguais, "Jiu-Jitsu · Infantil · Seg, Qua e Sex 18h" |
+| CA2 | PASSOU | `TrainingClassWriteIT.scheduleText` (nome muda na edição) e `ClassFormPage.test.tsx` (#910 CA4, um item por dia); refazer aulas futuras não mudou (`ClassScheduleChange`, suíte de IT do CI) |
+| CA3 | PASSOU | `singleTime` (POST e PUT, 400 em `schedule`, nada gravado) e `classes.msw.test.ts` (#910 CA3) |
+| CA4 | PASSOU | `ClassFormPage.test.tsx` (dias, Início e Término, erros, edição preenchida); referências `turma-nova` e `turma-editar` |
+| CA5 | PASSOU | `MigrationIT.v110ClassSingleTime` |
+| CA6 | PASSOU | mesmo teste (uniforme e desativada sem mudança) |
+| CA7 | PASSOU | mesmo teste (sufixo " (2)") |
+| CA8 | PASSOU | e2e `turmas.spec.ts` (360 px, moldura), axe nos dois temas em `ClassFormPage.test.tsx`, `SeedDataIT` 29/29 |
+
+Especificação x issue: os três "Pronto quando" viraram requisitos; a lista de Turmas não tem referência regerada por não ter mudança visual (D6).
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`: saída 0.
+- `npm run test:estrutura`: 971/971.
+- `npx vitest related ClassFormPage.tsx ClassFormPage.test.tsx classes.msw.test.ts --run`: 1729/1729 (`handlers.ts` e i18n fora, compartilhados).
+- `mvnw test`: 226/226.
+- `mvnw verify` só com `TrainingClassWriteIT`, `MigrationIT`, `SeedDataIT`: 56/56.
+- `npm run e2e:full -- turmas.spec.ts`: 8/8.
+- `npm run test:visual:docker -- -g "turma-nova|turma-editar" --workers=2` (sem atualizar): 8/8. `turma-nova` 1440 claro, 1440 escuro, 390 claro, 390 escuro: passou; `turma-editar` 1440 claro, 1440 escuro, 390 claro, 390 escuro: passou.
+
+Achados obrigatórios: nenhum.
+
+Sugestões: nenhuma.
+
+Resultado: OK.
+
+## Entrega
+
+A turma passa a ter um horário só (início e término) para todos os dias escolhidos, com o nome gerado "Modalidade · Faixa · Variação · dias hora". Nova turma e Editar turma pedem os dias e um horário; o servidor e o MSW recusam horários diferentes (400 em `schedule`). A migração `V110` separa as turmas ativas com horários diferentes em uma por horário, sem perder aluno nem aula. O formato do contrato não muda.
+
+Verificação: rodada 1 `OK` (IT `TrainingClassWriteIT`, `MigrationIT`, `SeedDataIT`; `mvnw test`; vitest ligado aos arquivos; e2e `turmas.spec.ts`; visual de `turma-nova` e `turma-editar`).
+
+Referências visuais regeradas: `turma-nova` e `turma-editar` (1440 e 390, claro e escuro), pela troca da tabela de horários por dias e um horário.
+
+Decisões: na separação, a turma original fica com o horário de mais dias e os alunos ganham as novas como outro horário (D1); nome repetido ganha " (2)" (D2); turma desativada não é separada (D3).
+
+Limitações: os nomes fictícios antigos do MSW continuam; lista, ficha e portal não mudam.
