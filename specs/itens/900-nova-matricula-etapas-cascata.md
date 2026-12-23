@@ -1,7 +1,7 @@
 # 900 — Nova matrícula: aluno só nasce ao concluir, etapas por blocos e modalidades em cascata
 
 Origem: issue #900. Branch: `item/900-nova-matricula-etapas-cascata`.
-Tempos: especificar 3 min · construir 102 min (1 correção) · verificar 43 min (regressão 41 min) (1 rodada)
+Tempos: especificar 3 min · construir 102 min (1 correção) · verificar 61 min (regressão 55 min) (2 rodadas) · entregar 2 min
 
 ## 1. Objetivo
 
@@ -177,3 +177,43 @@ Achados:
 - sugestão, código, `EnrollmentWizardPage.forget` — ao trocar o CPF depois de retomar rascunho de pessoa nova, as modalidades do anterior ficam.
 - sugestão, código, `EnrollmentNewStudentIT` — a criança nascida em 2015 depende do relógio real (vira adulta em 2033); usar data relativa ou `Clock` fixo.
 - nota para a entrega: `origin/dev` avançou (#920) depois do ponto de partida da branch.
+
+### Rodada 2 — OK — 23/12/2026, estado b0a2b237e4569da317798dcc48dbe71725eba965
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1, CA2, CA3 | PASSOU | `EnrollmentDraftIT` 4/4 |
+| CA4 | PASSOU | e2e de retomada pelo CPF; retomada na etapa Aluno: teste "R2 (issue 900)" (achado 1 corrigido) |
+| CA5, CA6, CA7, CA8 | PASSOU | `EnrollmentNewStudentIT` 5/5, `EnrollmentDraftIT` 4/4 |
+| CA9, CA10, CA11 | PASSOU | `StepStudent.test.tsx`; `EnrollmentNewStudentIT` |
+| CA12 | PASSOU | "CA12: trocar o plano ou a turma limpa..." (achado 3 corrigido) |
+| CA13, CA14, CA15 | PASSOU | testes de `StepModalities`, `StepSummary` e `StepDone`; e2e; visual |
+| CA16 | PASSOU | e2e de duplo clique |
+| CA17 | PASSOU | "CA17: cartão adicionado com erro 500 / 403" (achado 4 corrigido); 360 px e axe no e2e |
+
+Achados da rodada 1: os quatro corrigidos (o 2 pelos testes "CA22: recusa em planId / origin.proofKey"). A mesclagem da `dev` (#920) não teve resolução manual.
+
+Comandos:
+- `npm run lint`, `typecheck`, `build` → sem erro; `test:estrutura` 955/955.
+- `mvnw -f backend/pom.xml test` → exit 0.
+- `mvnw verify -Dit.test=EnrollmentDraftIT,EnrollmentNewStudentIT,StudentAnonymizationIT,SeedDataIT` → 44/44.
+- `npx vitest related <18 arquivos de src/features/students e src/mocks/enrollment-wizard.msw.test.ts> --run` em 3 partes (`--shard`) → 108 arquivos, 1778/1778. `handlers.ts` e i18n ficaram fora da lista por serem compartilhados.
+- `npm run e2e:full -- matricula pedidos-aprovar` → 9/9.
+- `npm run test:visual:docker -- -g "matricula|pedido-aprovar-modalidade" --workers=2` → 24/24. Visual por caso: `matricula-aluno`, `matricula-modalidades`, `matricula-resumo`, `matricula-concluida`, `pedido-aprovar-modalidade` e `ficha-aluno-matricula` (1440 e 390, claro e escuro) → passaram.
+- `bash infra/scripts/numeracao.sh` → sem repetição.
+
+Instáveis: nenhum.
+
+Achados:
+- sugestão, código, `StepModalities.tsx` (`ModalityCard`) — ao abrir "Alterar", o aviso da etapa some e a recusa em `proofKey` ou `unitId` não aparece no cartão.
+- sugestões da rodada 1 seguem abertas (falha de `discardDraft` engolida; modalidades mantidas ao trocar o CPF após retomar pessoa nova; data de nascimento dependente do relógio no `EnrollmentNewStudentIT`).
+
+## Entrega
+
+O que muda: a "Nova matrícula" grava tudo na conclusão. O aluno novo não nasce mais na etapa 1; o rascunho é guardado e achado pelo CPF ("Continuar Matrícula" reabre na etapa certa, com os dados), e as etapas Aluno, Modalidades, Resumo e Conclusão aparecem em blocos e em cascata (RF-MAT-01, RN-MAT-24). Modalidades: trocar o plano ou a turma limpa as escolhas seguintes; cartão adicionado com erro 500 ou 403 mostra o estado; recusa do servidor em `planId`, `primaryClassId`, `unitId` ou `origin.proofKey` volta ao cartão com a mensagem.
+
+Como foi verificado (rodada 2, OK, estado b0a2b237): `lint`, `typecheck`, `build`, `test:estrutura` 955/955, `mvnw test` exit 0, ITs de rascunho, aluno novo, cadastro e seed 44/44, `vitest related` de src/features/students 1778/1778, e2e `matricula` e `pedidos-aprovar` 9/9, visual dos casos da matrícula e de `pedido-aprovar-modalidade` 24/24. Referências visuais: nenhuma regerada nesta entrega.
+
+Decisões: as D1 a D9 e a suposição de ocupação estão na seção "Decisões" acima.
+
+Limitações: sugestões da rodada 1 que não bloqueiam seguem abertas (falha de `discardDraft` engolida em `restart`; modalidades mantidas ao trocar o CPF depois de retomar pessoa nova; `EnrollmentNewStudentIT` depende do relógio real; cartão de modalidade aberto por "Alterar" perde o aviso da etapa). Nota: `origin/dev` trouxe #917 (migração V114) depois do ponto de partida; a mesclagem é feita nesta entrega.
