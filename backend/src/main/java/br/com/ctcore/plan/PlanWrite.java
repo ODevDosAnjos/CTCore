@@ -40,7 +40,7 @@ public class PlanWrite {
     public record Input(UUID unitId, UUID modalityId, UUID ageRangeId, BigDecimal valueCents, Integer weeklyFrequency, Boolean validOtherUnits,
             String unpaidCharges, Boolean paidFutureDifference) {}
 
-    public record ModalityOption(UUID id, String name) {}
+    public record ModalityOption(UUID id, String name, int classDays) {}
 
     public record UnitOption(UUID id, String name, List<ModalityOption> modalities) {}
 
@@ -87,8 +87,8 @@ public class PlanWrite {
     private static Clean clean(Input in) {
         if (in == null) throw new ApiValidationException("valueCents", "obrigatório");
         long value = cents(in.valueCents());
-        if (in.weeklyFrequency() != null && (in.weeklyFrequency() < 1 || in.weeklyFrequency() > 3)) {
-            throw new ApiValidationException("weeklyFrequency", "1, 2, 3 ou vazio (livre)");
+        if (in.weeklyFrequency() != null && (in.weeklyFrequency() < 1 || in.weeklyFrequency() > 6)) {
+            throw new ApiValidationException("weeklyFrequency", "de 1 a 6 ou vazio (livre)");
         }
         String unpaid = in.unpaidCharges() == null ? "KEEP" : in.unpaidCharges();
         if (!unpaid.equals("KEEP") && !unpaid.equals("ADJUST")) throw new ApiValidationException("unpaidCharges", "KEEP ou ADJUST");
@@ -122,6 +122,7 @@ public class PlanWrite {
                     + "and um.unit_id = :unit and um.offered where o.organization_id = :org and o.modality_id = :m and o.active")
                     .param("org", who.organizationId()).param("unit", c.unitId()).param("m", c.modalityId()).query(Integer.class).single();
             if (offered == 0) throw new ApiValidationException("modalityId", "escolha uma modalidade ativa oferecida pela unidade");
+            requireFrequencyFits(who, c.unitId(), c.modalityId(), c.weeklyFrequency());
             UUID id = UUID.randomUUID();
             boolean other = validOtherUnits(who, c.validOtherUnits());
             String name = generatedName(who, c.modalityId(), c.weeklyFrequency(), c.ageRangeId());
@@ -153,6 +154,10 @@ public class PlanWrite {
                 throw new ApiValidationException("modalityId", "a modalidade não muda");
             }
             if (before.status().equals("INACTIVE")) throw new ApiStatusException(ErrorCode.CONFLICT);
+            // RN-PLA-02: plano antigo acima do limite vale até a frequência mudar.
+            if (c.weeklyFrequency() != null && !c.weeklyFrequency().equals(before.weeklyFrequency())) {
+                requireFrequencyFits(who, before.unit().id(), before.modality().id(), c.weeklyFrequency());
+            }
             boolean other = validOtherUnits(who, c.validOtherUnits());
             String name = generatedName(who, before.modality().id(), c.weeklyFrequency(), c.ageRangeId());
             try {
@@ -184,6 +189,20 @@ public class PlanWrite {
         });
         notifyRate(who.organizationId(), row.name(), c.valueCents(), affected);
         return row;
+    }
+
+    /** RN-PLA-02: dias distintos (segunda a sábado) com turma ativa da modalidade na unidade. */
+    private int classDays(AccountPrincipal who, UUID unitId, UUID modalityId) {
+        return jdbc.sql("select count(distinct s.weekday) from training_class c join training_class_schedule s on s.class_id = c.id "
+                + "and s.organization_id = c.organization_id where c.organization_id = :org and c.unit_id = :unit and c.modality_id = :m "
+                + "and c.status = 'ACTIVE' and s.weekday between 1 and 6")
+                .param("org", who.organizationId()).param("unit", unitId).param("m", modalityId).query(Integer.class).single();
+    }
+
+    private void requireFrequencyFits(AccountPrincipal who, UUID unitId, UUID modalityId, Integer freq) {
+        if (freq != null && freq > classDays(who, unitId, modalityId)) {
+            throw new ApiValidationException("weeklyFrequency", "maior que os dias da semana com turma da modalidade na unidade");
+        }
     }
 
     /** RN-PLA-04: depois do commit, avisa o pagador de cada aluno ativo no plano; falha de envio nunca desfaz a alteração. */
@@ -236,7 +255,8 @@ public class PlanWrite {
                             jdbc.sql("select m.id, m.name from modality m join organization_modality o on o.modality_id = m.id and o.organization_id = :org and o.active "
                                     + "join unit_modality um on um.modality_id = m.id and um.unit_id = :unit and um.offered order by m.name, m.id")
                                     .param("org", who.organizationId()).param("unit", u.id())
-                                    .query((rs, n) -> new ModalityOption(rs.getObject(1, UUID.class), rs.getString(2))).list()))
+                                    .query((rs, n) -> new ModalityOption(rs.getObject(1, UUID.class), rs.getString(2), 0)).list().stream()
+                                    .map(m -> new ModalityOption(m.id(), m.name(), classDays(who, u.id(), m.id()))).toList()))
                     .toList(), ages);
         });
     }
