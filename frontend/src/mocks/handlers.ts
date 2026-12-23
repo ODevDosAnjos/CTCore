@@ -1968,6 +1968,115 @@ const ageRefused = (student: StudentDetail, primaryId: string | undefined, other
 // RN-MAT-24 (#659): matrícula em andamento por aluno, em memória; a conclusão apaga.
 type MockDraft = { step: "STUDENT" | "MODALITIES" | "SUMMARY"; data: Record<string, unknown>; updatedAt: string };
 const mockDrafts: Record<string, MockDraft> = {};
+// Acesso ao rascunho pelo CPF: o de quem já é aluno exige o aluno no alcance (404).
+const draftCpf = (raw: unknown): Response | { cpf: string; student: StudentDetail | undefined } => {
+  const denied = studentAccess();
+  if (denied) return denied;
+  const cpf = onlyDigits(typeof raw === "string" ? raw : "");
+  if (!isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
+  const student = mockStudents.find((s) => s.cpf === cpf);
+  return student && !studentInReach(student) ? error(404, "NOT_FOUND", "Não encontrado.") : { cpf, student };
+};
+
+// Valida o cadastro e devolve a ficha sem gravar (POST /students e a conclusão do aluno novo).
+const buildStudent = (b: Partial<StudentInput>): Response | StudentDetail => {
+  const name = b.name?.trim() ?? "";
+  if (name.length < 2 || name.length > 80) return studentBad("name", "de 2 a 80 caracteres");
+  if (!b.birthDate || new Date(b.birthDate).getTime() >= Date.now()) return studentBad("birthDate", "informe uma data no passado");
+  const unit = units.find((u) => u.id === b.registeredUnitId);
+  if (!unit?.active) return studentBad("registeredUnitId", "unidade inválida");
+  if (activeRole() === "ADMINISTRATOR" && b.registeredUnitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
+  const cpf = b.cpf ? onlyDigits(b.cpf) : null;
+  if (cpf && !isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
+  const phone = b.phone ? onlyDigits(b.phone) : null;
+  if (phone && !/^\d{10,11}$/.test(phone)) return studentBad("phone", "celular com DDD");
+  const minor = isMinor(b.birthDate);
+  if (!minor) {
+    if (!cpf) return studentBad("cpf", "obrigatório");
+    if (!b.email) return studentBad("email", "obrigatório");
+    if (!phone) return studentBad("phone", "obrigatório");
+  }
+  const asked = b.guardians ?? [];
+  if (asked.length > 2 || (minor && asked.length === 0)) return studentBad("guardians", "aluno menor precisa de um ou dois responsáveis");
+  if (asked.length === 2 && asked.filter((g) => g.financial).length !== 1) return studentBad("guardians", "informe exatamente um responsável financeiro");
+  if (cpf) {
+    const same = mockStudents.find((s) => s.cpf === cpf);
+    if (same) return studentError(409, "STUDENT_CPF_EXISTS", same);
+  } else if (!b.confirmDuplicate) {
+    const key = teacherKey(name);
+    const same = mockStudents.find((s) => teacherKey(s.name) === key && s.birthDate === b.birthDate);
+    if (same) return studentError(409, "STUDENT_POSSIBLE_DUPLICATE", same);
+  }
+  const rows: StudentGuardianRow[] = [];
+  for (const g of asked) {
+    const row = guardianRow(g, asked.length === 1 || g.financial === true);
+    if (row instanceof Response) return row;
+    rows.push(row);
+  }
+  const created: StudentDetail = {
+    id: crypto.randomUUID(), registeredUnitId: b.registeredUnitId!, name, birthDate: b.birthDate, minor, postalCode: onlyDigits(b.postalCode ?? ""), street: b.street ?? "", number: b.number ?? "",
+    complement: b.complement ?? null, district: b.district ?? "", city: b.city ?? "", state: (b.state ?? "").toUpperCase(), cpf, email: b.email ?? null, phone, gender: b.gender ?? null,
+    referral: b.referral ?? null, emergencyName: b.emergencyName ?? null, emergencyRelationship: b.emergencyRelationship ?? null, emergencyPhone: b.emergencyPhone ? onlyDigits(b.emergencyPhone) : null,
+    photoUrl: null, emailProblem: false, guardians: sortedGuardians(rows),
+  };
+  return created;
+};
+
+// Conclui para um aluno (o novo já entrou na lista); `proofOwner` é quem enviou o comprovante.
+function concludeMock(found: StudentDetail, body: ConclusionBody, proofOwner: string) {
+  const summary = mockPreview(found, body);
+  if (summary instanceof Response) return summary;
+  const linked = applyingRequest(body.portalRequestId, found.id, "NEW_MODALITY", null, body.modalities);
+  if (linked instanceof Response) return linked;
+  for (const m of body.modalities!) {
+    const bad = checkOrigin(proofOwner, m);
+    if (bad) return bad;
+  }
+  const added = addMockModalities(found, body.modalities!);
+  if (added instanceof Response) return added;
+  approveApplied(linked);
+  body.modalities!.forEach((m, i) => {
+    if (m.benefit) {
+      const plan = mockPlans.find((p) => p.id === m.planId)!;
+      const type = m.benefit.type as "PERCENT" | "AMOUNT";
+      const value = m.benefit.value!;
+      benefitRows.push({
+        id: crypto.randomUUID(), rowId: added[i].id, student: { id: found.id, name: found.name }, unit: { id: m.unitId!, name: units.find((u) => u.id === m.unitId)?.name ?? "" },
+        modality: modalityCatalog.find((c) => c.id === m.modalityId) ?? modalityCatalog[0], plan: { id: plan.id, name: plan.name }, type, value, reason: m.benefit.reason ?? null,
+        reasonText: reasonStored(m.benefit.reason, m.benefit.reasonText).reasonText, grantedBy: session.account.name, validUntil: m.benefit.validUntil ?? null, status: "ACTIVE",
+        monthlyValueCents: Math.max(0, plan.valueCents - benefitDiscount(type, value, plan.valueCents)), planValueCents: plan.valueCents,
+      });
+    }
+  });
+  for (const u of summary.units) {
+    mockStartedUnits.push({ studentId: found.id, unitId: u.unitId, feeCents: u.feeCents, feeExemptReason: u.feeExemptReason, secondDueOn: u.secondDueOn });
+    if (u.feeExempt) logStudent(found.id, "enrollment.fee_exempted", u.feeExemptReason, u.feeExemptReasonText);
+  }
+  const inviteStatus = found.minor ? "MINOR" : found.email ? "SENT" : "NO_EMAIL";
+  // R18, R19: mensalidade por modalidade (valor zero não gera) e taxa quando a unidade cobra; vencimento hoje, 5 dias de tolerância.
+  const today = isoDay(new Date());
+  const created: MockCharge[] = [];
+  body.modalities!.forEach((m, i) => {
+    const monthly = summary.modalities[i].monthlyCents;
+    if (monthly > 0) created.push({ id: crypto.randomUUID(), type: "MONTHLY", studentId: found.id, unitId: m.unitId!, modalityRowId: added[i].id, referenceMonth: firstOfMonth(today), dueOn: today, toleranceDays: 5, amountCents: monthly, status: "OPEN", description: "" });
+  });
+  for (const u of summary.units) if (u.feeCents > 0) created.push({ id: crypto.randomUUID(), type: "ENROLLMENT_FEE", studentId: found.id, unitId: u.unitId, modalityRowId: null, referenceMonth: null, dueOn: today, toleranceDays: 5, amountCents: u.feeCents, status: "OPEN", description: "Taxa de matrícula" });
+  mockCharges.push(...created);
+  if (found.cpf) delete mockDrafts[found.cpf]; // RN-MAT-24: a matrícula concluída não tem mais rascunho
+  return HttpResponse.json({ studentId: found.id, enrollment: enrollmentView(found.id), summary, termPending: true, inviteStatus, charges: created.map(chargeView) }, { status: 201 });
+}
+
+async function storeProof(request: Request, owner: string) {
+  // FormData e File do jsdom não passam pelo fetch do Node: o corpo é lido como texto, como na foto do aluno.
+  const raw = await request.text();
+  if (!raw.includes('name="file"')) return studentBad("file", "obrigatório");
+  const type = /Content-Type:\s*([^\r\n]+)/i.exec(raw.slice(raw.indexOf('name="file"')))?.[1]?.trim() ?? "";
+  const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" } as Record<string, string>)[type];
+  if (!ext || raw.length > 5 * 1024 * 1024) return error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.", [{ field: "file", message: "use JPG, PNG, WebP ou PDF de até 5 MB" }]);
+  const proofKey = `origin-proof-${owner}-${crypto.randomUUID()}.${ext}`;
+  mockProofs.set(proofKey, owner);
+  return HttpResponse.json({ proofKey }, { status: 201 });
+}
 // Pedidos do portal (#86), em memória. Pedido nunca muda a matrícula; só o de encerramento marca a modalidade ("Encerramento solicitado") até encerrar ou recusar.
 export type MockPortalRequest = {
   id: string; kind: string; status: string; studentId: string; unitId: string; modalityRowId: string | null; targetClassId: string | null; targetPlanId: string | null;
@@ -5480,46 +5589,8 @@ export const routes: Route[] = [
     resolver: async ({ request }) => {
       const denied = studentAccess();
       if (denied) return denied;
-      const b = ((await request.json().catch(() => ({}))) as Partial<StudentInput>) ?? {};
-      const name = b.name?.trim() ?? "";
-      if (name.length < 2 || name.length > 80) return studentBad("name", "de 2 a 80 caracteres");
-      if (!b.birthDate || new Date(b.birthDate).getTime() >= Date.now()) return studentBad("birthDate", "informe uma data no passado");
-      const unit = units.find((u) => u.id === b.registeredUnitId);
-      if (!unit?.active) return studentBad("registeredUnitId", "unidade inválida");
-      if (activeRole() === "ADMINISTRATOR" && b.registeredUnitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
-      const cpf = b.cpf ? onlyDigits(b.cpf) : null;
-      if (cpf && !isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
-      const phone = b.phone ? onlyDigits(b.phone) : null;
-      if (phone && !/^\d{10,11}$/.test(phone)) return studentBad("phone", "celular com DDD");
-      const minor = isMinor(b.birthDate);
-      if (!minor) {
-        if (!cpf) return studentBad("cpf", "obrigatório");
-        if (!b.email) return studentBad("email", "obrigatório");
-        if (!phone) return studentBad("phone", "obrigatório");
-      }
-      const asked = b.guardians ?? [];
-      if (asked.length > 2 || (minor && asked.length === 0)) return studentBad("guardians", "aluno menor precisa de um ou dois responsáveis");
-      if (asked.length === 2 && asked.filter((g) => g.financial).length !== 1) return studentBad("guardians", "informe exatamente um responsável financeiro");
-      if (cpf) {
-        const same = mockStudents.find((s) => s.cpf === cpf);
-        if (same) return studentError(409, "STUDENT_CPF_EXISTS", same);
-      } else if (!b.confirmDuplicate) {
-        const key = teacherKey(name);
-        const same = mockStudents.find((s) => teacherKey(s.name) === key && s.birthDate === b.birthDate);
-        if (same) return studentError(409, "STUDENT_POSSIBLE_DUPLICATE", same);
-      }
-      const rows: StudentGuardianRow[] = [];
-      for (const g of asked) {
-        const row = guardianRow(g, asked.length === 1 || g.financial === true);
-        if (row instanceof Response) return row;
-        rows.push(row);
-      }
-      const created: StudentDetail = {
-        id: crypto.randomUUID(), registeredUnitId: b.registeredUnitId!, name, birthDate: b.birthDate, minor, postalCode: onlyDigits(b.postalCode ?? ""), street: b.street ?? "", number: b.number ?? "",
-        complement: b.complement ?? null, district: b.district ?? "", city: b.city ?? "", state: (b.state ?? "").toUpperCase(), cpf, email: b.email ?? null, phone, gender: b.gender ?? null,
-        referral: b.referral ?? null, emergencyName: b.emergencyName ?? null, emergencyRelationship: b.emergencyRelationship ?? null, emergencyPhone: b.emergencyPhone ? onlyDigits(b.emergencyPhone) : null,
-        photoUrl: null, emailProblem: false, guardians: sortedGuardians(rows),
-      };
+      const created = buildStudent(((await request.json().catch(() => ({}))) as Partial<StudentInput>) ?? {});
+      if (created instanceof Response) return created;
       mockStudents = [...mockStudents, created];
       return HttpResponse.json(created, { status: 201 });
     },
@@ -5645,7 +5716,7 @@ export const routes: Route[] = [
         if (!isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
         found = mockStudents.find((s) => s.cpf === cpf);
       } else found = mockStudents.find((s) => s.email?.toLowerCase() === rawEmail!.toLowerCase());
-      return found ? HttpResponse.json({ id: found.id, name: found.name, photoUrl: found.photoUrl, enrollmentStatus: enrollmentStatus(found.id), draftStep: mockDrafts[found.id]?.step ?? null }) : error(404, "NOT_FOUND", "Não encontrado.");
+      return found ? HttpResponse.json({ id: found.id, name: found.name, photoUrl: found.photoUrl, enrollmentStatus: enrollmentStatus(found.id), draftStep: (found.cpf ? mockDrafts[found.cpf]?.step : undefined) ?? null }) : error(404, "NOT_FOUND", "Não encontrado.");
     },
   },
   {
@@ -5664,40 +5735,98 @@ export const routes: Route[] = [
     },
   },
   {
-    // RN-MAT-24 (#659): matrícula em andamento do aluno; sem rascunho, 404.
+    // RN-MAT-24: matrícula em andamento pelo CPF; sem rascunho, 404.
     method: "get",
-    path: "/students/{id}/enrollment/draft",
-    resolver: ({ params }) => {
-      const found = studentFor(params.id as string);
+    path: "/enrollment-drafts",
+    resolver: ({ request }) => {
+      const found = draftCpf(new URL(request.url).searchParams.get("cpf"));
       if (found instanceof Response) return found;
-      const draft = mockDrafts[found.id];
+      const draft = mockDrafts[found.cpf];
       return draft ? HttpResponse.json(draft) : error(404, "NOT_FOUND", "Não encontrado.");
     },
   },
   {
-    // RN-MAT-24 (#659, D9): etapa da lista e conteúdo até 64 KB (400); aluno com modalidade ativa, 409.
+    // RN-MAT-24: etapa da lista e conteúdo até 64 KB (400); aluno com modalidade ativa, 409.
     method: "put",
-    path: "/students/{id}/enrollment/draft",
-    resolver: async ({ request, params }) => {
-      const found = studentFor(params.id as string);
+    path: "/enrollment-drafts",
+    resolver: async ({ request }) => {
+      const body = ((await request.json().catch(() => ({}))) as Partial<MockDraft> & { cpf?: string }) ?? {};
+      const found = draftCpf(body.cpf);
       if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as Partial<MockDraft>) ?? {};
       if (!body.step || !["STUDENT", "MODALITIES", "SUMMARY"].includes(body.step)) return studentBad("step", "STUDENT, MODALITIES ou SUMMARY");
       if (!body.data || typeof body.data !== "object") return studentBad("data", "obrigatório");
       if (new TextEncoder().encode(JSON.stringify(body.data)).length > 64 * 1024) return studentBad("data", "até 64 KB");
-      if (enrollmentStatus(found.id) === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
-      mockDrafts[found.id] = { step: body.step, data: body.data, updatedAt: new Date().toISOString() };
-      return HttpResponse.json(mockDrafts[found.id]);
+      if (found.student && enrollmentStatus(found.student.id) === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      mockDrafts[found.cpf] = { step: body.step, data: body.data, updatedAt: new Date().toISOString() };
+      return HttpResponse.json(mockDrafts[found.cpf]);
     },
   },
   {
     method: "delete",
-    path: "/students/{id}/enrollment/draft",
-    resolver: ({ params }) => {
-      const found = studentFor(params.id as string);
+    path: "/enrollment-drafts",
+    resolver: ({ request }) => {
+      const found = draftCpf(new URL(request.url).searchParams.get("cpf"));
       if (found instanceof Response) return found;
-      delete mockDrafts[found.id];
+      delete mockDrafts[found.cpf];
       return new HttpResponse(null, { status: 204 });
+    },
+  },
+  {
+    // RF-MAT-01: prévia de quem ainda não é aluno; não grava nada.
+    method: "post",
+    path: "/enrollments/preview",
+    resolver: async ({ request }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const body = ((await request.json().catch(() => ({}))) as ConclusionBody & { birthDate?: string }) ?? {};
+      if (!body.birthDate) return studentBad("birthDate", "obrigatório");
+      const preview = mockPreview({ id: "new", birthDate: body.birthDate } as StudentDetail, body);
+      return preview instanceof Response ? preview : HttpResponse.json(preview);
+    },
+  },
+  {
+    // RN-MAT-24: o aluno só nasce aqui, junto da matrícula (tudo ou nada).
+    method: "post",
+    path: "/enrollments/conclude",
+    resolver: async ({ request }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const body = ((await request.json().catch(() => ({}))) as ConclusionBody & { student?: Partial<StudentInput> }) ?? {};
+      if (!body.student) return studentBad("student", "obrigatório");
+      const unitId = body.modalities?.[0]?.unitId;
+      if (!unitId) return studentBad("modalities", "obrigatório");
+      const created = buildStudent({ ...body.student, registeredUnitId: unitId });
+      if (created instanceof Response) return created;
+      const before = mockStudents;
+      mockStudents = [...before, created];
+      const res = concludeMock(created, body, "new");
+      if (res.status !== 201) mockStudents = before;
+      else if (created.cpf) delete mockDrafts[created.cpf];
+      return res;
+    },
+  },
+  {
+    method: "post",
+    path: "/enrollments/origin-proof",
+    resolver: ({ request }) => studentAccess() ?? storeProof(request, "new"),
+  },
+  {
+    // RN-ALU-06: responsável já cadastrado; contato e endereço só com aluno dele no alcance.
+    method: "get",
+    path: "/guardians/lookup",
+    resolver: ({ request }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const cpf = onlyDigits(new URL(request.url).searchParams.get("cpf") ?? "");
+      if (!isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
+      const linked = mockStudents.flatMap((s) => s.guardians.filter((g) => guardianCpfs[g.guardianId] === cpf).map((g) => ({ s, g })));
+      if (!linked.length) return error(404, "NOT_FOUND", "Não encontrado.");
+      const near = linked.find((x) => studentInReach(x.s));
+      return HttpResponse.json(
+        near
+          ? { name: near.g.name, email: near.g.email, phone: near.g.phone, address: near.s.street ? { postalCode: near.s.postalCode, street: near.s.street, number: near.s.number, complement: near.s.complement, district: near.s.district, city: near.s.city, state: near.s.state } : null }
+          : { name: linked[0].g.name, email: null, phone: null, address: null },
+      );
     },
   },
   {
@@ -5753,47 +5882,7 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = studentFor(params.id as string);
       if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as ConclusionBody) ?? {};
-      const summary = mockPreview(found, body);
-      if (summary instanceof Response) return summary;
-      const linked = applyingRequest(body.portalRequestId, found.id, "NEW_MODALITY", null, body.modalities);
-      if (linked instanceof Response) return linked;
-      for (const m of body.modalities!) {
-        const bad = checkOrigin(found.id, m);
-        if (bad) return bad;
-      }
-      const added = addMockModalities(found, body.modalities!);
-      if (added instanceof Response) return added;
-      approveApplied(linked);
-      body.modalities!.forEach((m, i) => {
-        if (m.benefit) {
-          const plan = mockPlans.find((p) => p.id === m.planId)!;
-          const type = m.benefit.type as "PERCENT" | "AMOUNT";
-          const value = m.benefit.value!;
-          benefitRows.push({
-            id: crypto.randomUUID(), rowId: added[i].id, student: { id: found.id, name: found.name }, unit: { id: m.unitId!, name: units.find((u) => u.id === m.unitId)?.name ?? "" },
-            modality: modalityCatalog.find((c) => c.id === m.modalityId) ?? modalityCatalog[0], plan: { id: plan.id, name: plan.name }, type, value, reason: m.benefit.reason ?? null,
-            reasonText: reasonStored(m.benefit.reason, m.benefit.reasonText).reasonText, grantedBy: session.account.name, validUntil: m.benefit.validUntil ?? null, status: "ACTIVE",
-            monthlyValueCents: Math.max(0, plan.valueCents - benefitDiscount(type, value, plan.valueCents)), planValueCents: plan.valueCents,
-          });
-        }
-      });
-      for (const u of summary.units) {
-        mockStartedUnits.push({ studentId: found.id, unitId: u.unitId, feeCents: u.feeCents, feeExemptReason: u.feeExemptReason, secondDueOn: u.secondDueOn });
-        if (u.feeExempt) logStudent(found.id, "enrollment.fee_exempted", u.feeExemptReason, u.feeExemptReasonText);
-      }
-      const inviteStatus = found.minor ? "MINOR" : found.email ? "SENT" : "NO_EMAIL";
-      // R18, R19: mensalidade por modalidade (valor zero não gera) e taxa quando a unidade cobra; vencimento hoje, 5 dias de tolerância.
-      const today = isoDay(new Date());
-      const created: MockCharge[] = [];
-      body.modalities!.forEach((m, i) => {
-        const monthly = summary.modalities[i].monthlyCents;
-        if (monthly > 0) created.push({ id: crypto.randomUUID(), type: "MONTHLY", studentId: found.id, unitId: m.unitId!, modalityRowId: added[i].id, referenceMonth: firstOfMonth(today), dueOn: today, toleranceDays: 5, amountCents: monthly, status: "OPEN", description: "" });
-      });
-      for (const u of summary.units) if (u.feeCents > 0) created.push({ id: crypto.randomUUID(), type: "ENROLLMENT_FEE", studentId: found.id, unitId: u.unitId, modalityRowId: null, referenceMonth: null, dueOn: today, toleranceDays: 5, amountCents: u.feeCents, status: "OPEN", description: "Taxa de matrícula" });
-      mockCharges.push(...created);
-      delete mockDrafts[found.id]; // RN-MAT-24: a matrícula concluída não tem mais rascunho
-      return HttpResponse.json({ enrollment: enrollmentView(found.id), summary, termPending: true, inviteStatus, charges: created.map(chargeView) }, { status: 201 });
+      return concludeMock(found, ((await request.json().catch(() => ({}))) as ConclusionBody) ?? {}, found.id);
     },
   },
   {
@@ -6278,15 +6367,7 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = studentFor(params.id as string);
       if (found instanceof Response) return found;
-      // FormData e File do jsdom não passam pelo fetch do Node: o corpo é lido como texto, como na foto do aluno.
-      const raw = await request.text();
-      if (!raw.includes('name="file"')) return studentBad("file", "obrigatório");
-      const type = /Content-Type:\s*([^\r\n]+)/i.exec(raw.slice(raw.indexOf('name="file"')))?.[1]?.trim() ?? "";
-      const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" } as Record<string, string>)[type];
-      if (!ext || raw.length > 5 * 1024 * 1024) return error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.", [{ field: "file", message: "use JPG, PNG, WebP ou PDF de até 5 MB" }]);
-      const proofKey = `origin-proof-${found.id}-${crypto.randomUUID()}.${ext}`;
-      mockProofs.set(proofKey, found.id);
-      return HttpResponse.json({ proofKey }, { status: 201 });
+      return storeProof(request, found.id);
     },
   },
   {

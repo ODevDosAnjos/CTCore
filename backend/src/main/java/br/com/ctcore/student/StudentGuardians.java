@@ -8,6 +8,7 @@ import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.IdentityException;
+import br.com.ctcore.identity.Role;
 import br.com.ctcore.identity.InviteRules.Inviter;
 import br.com.ctcore.identity.InviteService;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -38,6 +39,11 @@ public class StudentGuardians {
 
     /** E-mail de convite a enviar depois do commit. */
     public record Mail(String email, String code) {}
+
+    public record Address(String postalCode, String street, String number, String complement, String district, String city, String state) {}
+
+    /** RF-MAT-01: o responsável já cadastrado; contato e endereço só quando há aluno dele no alcance de quem chama (D6, RN-ALU-04). */
+    public record Found(String name, String email, String phone, Address address) {}
 
     /** RN-ACE-26: o link do convite novo, mostrado uma única vez. */
     public record InviteLink(String link, java.time.OffsetDateTime expiresAt) {}
@@ -99,6 +105,31 @@ public class StudentGuardians {
         return out;
     }
 
+
+    public Found lookup(AccountPrincipal who, String rawCpf) {
+        students.requireAccess(who);
+        String cpf = StudentRegistration.cpf("cpf", rawCpf);
+        if (cpf == null) throw new ApiValidationException("cpf", "obrigatório");
+        boolean admin = who.role() == Role.ADMINISTRATOR;
+        return transactions.execute(() -> {
+            UUID org = who.organizationId();
+            record Head(UUID id, Found found) {}
+            Head head = jdbc.sql("select g.id, g.name, a.email, g.phone from guardian g join account a on a.id = g.account_id "
+                    + "where g.organization_id = :org and g.cpf = :cpf").param("org", org).param("cpf", cpf)
+                    .query((rs, n) -> new Head(rs.getObject(1, UUID.class), new Found(rs.getString(2), rs.getString(3), rs.getString(4), null)))
+                    .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            if (admin && (who.units() == null || who.units().isEmpty())) return new Found(head.found().name(), null, null, null);
+            var query = jdbc.sql("select s.postal_code, s.street, s.number, s.complement, s.district, s.city, s.state from student_guardian sg "
+                    + "join student s on s.organization_id = sg.organization_id and s.id = sg.student_id where sg.organization_id = :org and sg.guardian_id = :g "
+                    + "and s.anonymized_at is null" + (admin ? " and " + Students.inUnits(":reach") : "") + " order by s.created_at desc, s.id limit 1")
+                    .param("org", org).param("g", head.id());
+            if (admin) query = query.param("reach", who.units());
+            return query.query((rs, n) -> new Address(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
+                    rs.getString(7))).optional()
+                    .map(address -> new Found(head.found().name(), head.found().email(), head.found().phone(), address))
+                    .orElseGet(() -> new Found(head.found().name(), null, null, null));
+        });
+    }
 
     public void send(List<Mail> mails) {
         for (Mail m : mails) {

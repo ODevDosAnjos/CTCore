@@ -1,5 +1,33 @@
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
-import type { ConclusionRequest, Drafts, ModalityDraft } from "./types";
+import { onlyDigits } from "@/components/fields/masks";
+import type { ConclusionRequest, Drafts, ModalityDraft, NewStudentInput, StudentDraft } from "./types";
+
+export const isMinorOn = (birthDate: string, now: Date = new Date()) => {
+  const limit = new Date(`${birthDate}T00:00:00`);
+  limit.setFullYear(limit.getFullYear() + 18);
+  return limit.getTime() > now.getTime();
+};
+
+// Os dados digitados no formato do servidor; responsáveis só para menor.
+export const toStudentInput = (d: StudentDraft, confirmDuplicate: boolean, now: Date = new Date()): NewStudentInput => ({
+  name: d.name.trim(),
+  birthDate: d.birthDate,
+  postalCode: onlyDigits(d.postalCode),
+  street: d.street.trim(),
+  number: d.number.trim(),
+  complement: d.complement.trim() || null,
+  district: d.district.trim(),
+  city: d.city.trim(),
+  state: d.state,
+  cpf: d.cpf || null,
+  email: d.email.trim() || null,
+  phone: d.phone || null,
+  emergencyName: d.emergencyName.trim() || null,
+  emergencyRelationship: d.emergencyRelationship.trim() || null,
+  emergencyPhone: d.emergencyPhone || null,
+  confirmDuplicate,
+  ...(isMinorOn(d.birthDate, now) ? { guardians: d.guardians.map((g) => ({ name: g.name.trim(), cpf: g.cpf, email: g.email.trim(), phone: g.phone, financial: g.financial })) } : {}),
+});
 
 export const MAX_ACTIVE = 10;
 export const emptyBenefit = (): ModalityDraft["benefit"] => ({ on: false, type: "PERCENT", percent: "", amount: null, reason: EMPTY_REASON, validUntil: "" });

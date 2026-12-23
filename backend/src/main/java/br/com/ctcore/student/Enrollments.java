@@ -232,7 +232,11 @@ public class Enrollments {
 
     /** RN-MAT-23 para a prévia, que não grava: só a faixa etária das turmas pedidas (as demais regras ficam com a conclusão). */
     void checkAges(UUID org, UUID studentId, List<ModalityInput> inputs) {
-        LocalDate birth = birthDate(org, studentId);
+        checkAges(org, birthDate(org, studentId), inputs);
+    }
+
+    /** O mesmo para quem ainda não é aluno: só a data de nascimento. */
+    void checkAges(UUID org, LocalDate birth, List<ModalityInput> inputs) {
         for (ModalityInput m : inputs) {
             requireAge(org, m.primaryClassId(), "primaryClassId", birth);
             for (UUID other : m.otherClassIds() == null ? List.<UUID>of() : m.otherClassIds()) {

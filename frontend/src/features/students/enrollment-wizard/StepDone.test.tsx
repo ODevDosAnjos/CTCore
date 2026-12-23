@@ -14,6 +14,7 @@ vi.mock("@/features/permissions/usePermissions", () => ({
 
 const charge = (id: string, type: "MONTHLY" | "ENROLLMENT_FEE", amountCents: number) => ({ id, type, unitId: "u", referenceMonth: null, dueOn: "2026-10-21", toleranceDays: 5, amountCents });
 const result = (inviteStatus: EnrollmentConcluded["inviteStatus"], charges = [charge("c1", "MONTHLY", 15000), charge("c2", "ENROLLMENT_FEE", 8000)]): EnrollmentConcluded => ({
+  studentId: "s1",
   enrollment: { id: "e", status: "ACTIVE", enrolledAt: null, reopenedAt: null, modalities: [{ primaryClass: { id: "t", name: "Jiu-Jitsu Adulto" } } as never] },
   summary: { modalities: [], units: [], openDebt: { count: 0, totalCents: 0 } },
   termPending: false,
@@ -43,10 +44,15 @@ describe("StepDone (CA19, CA20)", () => {
     expect(screen.getByRole("heading", { name: /^Ana Souza está matriculado$/i })).toBeInTheDocument();
     expect(screen.getByText(/Ativo desde hoje na turma Jiu-Jitsu Adulto\. O convite do portal foi enviado para ana@aluno\.example \(vale 7 dias\)\./)).toBeInTheDocument();
     expect(screen.getByText("A cobrança de R$ 230,00 já está no portal.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /^Pronto, Voltar aos Alunos$/i }));
-    await userEvent.click(screen.getByRole("button", { name: /^Abrir Ficha de Ana Souza$/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^Voltar aos Alunos$/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^Abrir Ficha$/i }));
     expect(onBack).toHaveBeenCalled();
     expect(onRecord).toHaveBeenCalled();
+  });
+
+  it("CA15: sem a palavra boleto na conclusão", () => {
+    setup(result("SENT"));
+    expect(document.body.textContent).not.toMatch(/boleto/i);
   });
 
   it("só SENT traz a validade", () => {

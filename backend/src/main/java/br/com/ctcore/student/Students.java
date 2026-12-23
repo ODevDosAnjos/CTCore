@@ -390,7 +390,7 @@ public class Students {
         String cpf = hasCpf ? StudentRegistration.cpf("cpf", rawCpf) : null;
         String email = hasEmail ? br.com.ctcore.organization.NewUnit.email("email", rawEmail.strip()) : null;
         return transactions.execute(() -> jdbc.sql("select s.id, s.name, s.photo, " + STATUS + ", (select d.step from enrollment_draft d "
-                + "where d.organization_id = s.organization_id and d.student_id = s.id) from student s where s.organization_id = :org and "
+                + "where d.organization_id = s.organization_id and d.cpf = s.cpf) from student s where s.organization_id = :org and "
                 + (cpf != null ? "s.cpf = :v" : "lower(s.email) = lower(:v)") + " order by s.created_at, s.id limit 1")
                 .param("org", who.organizationId()).param("v", cpf != null ? cpf : email)
                 .query((rs, n) -> new Lookup(rs.getObject(1, UUID.class), rs.getString(2), photoUrl(rs.getString(3)), rs.getString(4), rs.getString(5))).optional())

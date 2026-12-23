@@ -61,7 +61,6 @@ async function open() {
   );
   const user = userEvent.setup();
   const pick = async (label: string, option: RegExp | string) => user.selectOptions(await screen.findByLabelText(label), await screen.findByRole("option", { name: option }));
-  await pick("Unidade", /Centro/);
   await pick("Modalidade", "Jiu-Jitsu");
   await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
   await pick("Plano", /Jiu-Jitsu Livre/);
@@ -114,7 +113,84 @@ describe("etapa 2: cartão da modalidade (CA10 a CA12)", () => {
     const { user } = await open();
     await user.click(screen.getByRole("button", { name: "Remover" }));
     expect(screen.queryByRole("heading", { name: "Jiu-Jitsu" })).toBeNull();
-    expect(within(document.body).getByRole("button", { name: "Adicionar Outra Modalidade" })).toBeEnabled();
+    // sem modalidade, a edição abre de novo, vazia
+    expect(await screen.findByLabelText("Modalidade")).toHaveValue("");
+    expect(within(document.body).queryByRole("button", { name: "Adicionar Modalidade" })).toBeNull();
+  });
+});
+
+describe("etapa 2: cartões (RF-MAT-01)", () => {
+  it("CA13: Adicionar cria o cartão com a mensalidade; Alterar reabre com os valores; Remover tira", async () => {
+    const { user } = await open();
+    await user.click(screen.getByRole("button", { name: "Adicionar" }));
+    expect(screen.queryByLabelText("Plano")).toBeNull();
+    expect(clean((await screen.findByText(/^Mensalidade:/)).textContent)).toBe("Mensalidade: R$ 200,00");
+    expect(screen.getByRole("button", { name: "Adicionar Modalidade" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Alterar" }));
+    await screen.findByRole("option", { name: /Jiu-Jitsu Livre/ });
+    expect(screen.getByLabelText("Plano")).toHaveDisplayValue(/Jiu-Jitsu Livre/);
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(await screen.findByRole("button", { name: "Remover" }));
+    expect(screen.queryByText(/^Mensalidade:/)).toBeNull();
+  });
+
+  it("CA12: trocar a turma limpa o plano", async () => {
+    classes([adults, free]);
+    const { user, pick } = await mount({ age: 30 });
+    await pick("Modalidade", "Jiu-Jitsu");
+    await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
+    const plan = await screen.findByLabelText("Plano");
+    await user.selectOptions(plan, await within(plan).findByRole("option", { name: /Jiu-Jitsu Livre/ }));
+    await pick("Turma Principal", /^Jiu-Jitsu Livre ·/);
+    expect(screen.getByLabelText("Plano")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Adicionar" })).toBeDisabled();
+  });
+
+  it("CA12: com uma unidade só o campo não aparece e ela já vale", async () => {
+    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: CENTRO, name: "Centro" }] })));
+    await mount();
+    expect(await screen.findByLabelText("Modalidade")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Unidade")).toBeNull();
+  });
+});
+
+describe("etapa 2: cascata e estados do cartão (issue 900)", () => {
+  const graduation = () => server.use(http.get("/api/v1/modalities/:id/graduation", () => HttpResponse.json({ enabled: true, requireOriginProof: false, levels: [{ id: "l1", name: "Azul", maxDegree: 4 }] })));
+
+  it("CA12: trocar o plano ou a turma limpa o benefício e a graduação de origem", async () => {
+    classes([adults, free]);
+    graduation();
+    server.use(http.get("/api/v1/plans", () => HttpResponse.json({ items: [1, 2].map((n) => ({ id: `p${n}`, name: `Plano ${n}`, valueCents: 10000 * n, status: "ACTIVE" })), total: 2, page: 0, size: 100 })));
+    const { pick } = await mount({ age: 30 });
+    await pick("Modalidade", "Jiu-Jitsu");
+    await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
+    const fill = async () => {
+      await pick("Benefício (Opcional)", "Bolsa em Porcentagem");
+      await pick("Graduação de Origem", "Azul");
+    };
+    const cleared = () => {
+      expect(screen.getByLabelText("Benefício (Opcional)")).toHaveValue("");
+      expect(screen.getByLabelText("Graduação de Origem")).toHaveValue("");
+    };
+    await pick("Plano", /Plano 1/);
+    await fill();
+    await pick("Plano", /Plano 2/);
+    cleared();
+    await fill();
+    await pick("Turma Principal", /^Jiu-Jitsu Livre ·/);
+    await pick("Plano", /Plano 1/);
+    cleared();
+  });
+
+  it.each([
+    [500, "Tentar de Novo"],
+    [403, "Você Não Tem Acesso"],
+  ])("CA17: cartão adicionado com erro %i mostra o estado e segura o Continuar", async (status, text) => {
+    onAgeBlock.mockReset();
+    server.use(http.get("/api/v1/classes", () => HttpResponse.json({}, { status })));
+    await mount({ initial: { unitId: CENTRO, modalityId: BJJ, primaryClassId: "a1", planId: "p1" } });
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), true);
   });
 });
 
@@ -124,7 +200,6 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
   it("CA6: antes da turma principal não há plano, benefício nem graduação; a turma mostra horários e ocupação", async () => {
     classes([adults, free]);
     const { pick } = await mount({ age: 30 });
-    await pick("Unidade", /Centro/);
     await pick("Modalidade", "Jiu-Jitsu");
     expect(await screen.findByRole("option", { name: /^Jiu-Jitsu Adulto · 18 de 25/ })).toBeInTheDocument();
     expect(screen.queryByLabelText("Plano")).toBeNull();
@@ -147,7 +222,6 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
   it("CA9: Outros horários só depois da turma, só com as que cabem na idade, e sem bloquear", async () => {
     classes([kids, adults, free]);
     const { user, pick } = await mount({ age: 30 });
-    await pick("Unidade", /Centro/);
     await pick("Modalidade", "Jiu-Jitsu");
     await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
     await user.click(await screen.findByRole("button", { name: "Escolha" }));
@@ -161,7 +235,6 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
   it("CA9: sem outra turma que caiba na idade, Outros horários não aparece", async () => {
     classes([kids, adults]);
     const { pick } = await mount({ age: 30 });
-    await pick("Unidade", /Centro/);
     await pick("Modalidade", "Jiu-Jitsu");
     await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
     await screen.findByLabelText("Plano");
@@ -175,7 +248,6 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     classes([adults]);
     server.use(http.get("/api/v1/modalities/:id/graduation", () => HttpResponse.json({ enabled: true, requireOriginProof: required, levels: [{ id: "l1", name: "Azul", maxDegree: 4 }] })));
     const { pick } = await mount({ age: 30 });
-    await pick("Unidade", /Centro/);
     await pick("Modalidade", "Jiu-Jitsu");
     await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
     await pick("Graduação de Origem", "Azul");
@@ -187,7 +259,6 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     classes([adults]);
     server.use(http.get("/api/v1/modalities/:id/graduation", () => HttpResponse.json({ enabled: true, requireOriginProof: true, levels: [{ id: "l1", name: "Azul", maxDegree: 4 }] })));
     const { pick } = await mount({ age: 30 });
-    await pick("Unidade", /Centro/);
     await pick("Modalidade", "Jiu-Jitsu");
     await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
     await pick("Graduação de Origem", "Azul");

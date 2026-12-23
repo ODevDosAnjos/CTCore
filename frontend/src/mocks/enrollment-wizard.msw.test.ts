@@ -34,7 +34,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     ] as const) {
       expect(Object.keys(openapi.paths[path].post.responses)).toEqual(expect.arrayContaining([...codes]));
     }
-    expect([...openapi.components.schemas.EnrollmentConcluded.required].sort()).toEqual(["charges", "enrollment", "inviteStatus", "summary", "termPending"]);
+    expect([...openapi.components.schemas.EnrollmentConcluded.required].sort()).toEqual(["charges", "enrollment", "inviteStatus", "studentId", "summary", "termPending"]);
     expect(openapi.components.schemas.OriginProofStored.required).toEqual(["proofKey"]);
   });
 
@@ -117,7 +117,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
   });
 
   it("#659 CA17: o contrato declara as rotas do rascunho, draftStep no lookup e o 422 de faixa etária", () => {
-    const draft = openapi.paths["/students/{id}/enrollment/draft"];
+    const draft = openapi.paths["/enrollment-drafts"];
     expect(Object.keys(draft.get.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404"]));
     expect(Object.keys(draft.put.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409"]));
     expect(Object.keys(draft.delete.responses)).toEqual(expect.arrayContaining(["204", "401", "403", "404"]));
@@ -130,27 +130,27 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
   });
 
   it("#659 CA16/CA17: rascunho grava, lê, aparece no lookup, recusa etapa inválida, some no descarte e na conclusão; Professor 403", async () => {
-    expect((await send("GET", `/students/${ADULT}/enrollment/draft`)).status).toBe(401);
+    expect((await send("GET", "/enrollment-drafts?cpf=52998224725")).status).toBe(401);
     await login("ana@exemplo.com");
-    expect((await send("GET", `/students/${ADULT}/enrollment/draft`)).status).toBe(404);
-    expect((await send("PUT", `/students/${ADULT}/enrollment/draft`, { step: "BILLING", data: {} })).status).toBe(400);
-    expect((await send("PUT", `/students/${ADULT}/enrollment/draft`, { step: "STUDENT", data: { x: "a".repeat(64 * 1024) } })).status).toBe(400);
-    const saved = await send("PUT", `/students/${ADULT}/enrollment/draft`, { step: "SUMMARY", data: { modalities: [bjj()] } });
+    expect((await send("GET", "/enrollment-drafts?cpf=52998224725")).status).toBe(404);
+    expect((await send("PUT", "/enrollment-drafts", { cpf: "52998224725", step: "BILLING", data: {} })).status).toBe(400);
+    expect((await send("PUT", "/enrollment-drafts", { cpf: "52998224725", step: "STUDENT", data: { x: "a".repeat(64 * 1024) } })).status).toBe(400);
+    const saved = await send("PUT", "/enrollment-drafts", { cpf: "52998224725", step: "SUMMARY", data: { modalities: [bjj()] } });
     expect(saved.status).toBe(200);
-    const read = await (await send("GET", `/students/${ADULT}/enrollment/draft`)).json();
+    const read = await (await send("GET", "/enrollment-drafts?cpf=52998224725")).json();
     expect(Object.keys(read).sort()).toEqual([...openapi.components.schemas.EnrollmentDraft.required].sort());
     expect(read).toMatchObject({ step: "SUMMARY", data: { modalities: [{ primaryClassId: BJJ_CLASS }] } });
     const found = await (await send("GET", "/students/lookup?cpf=52998224725")).json();
     expect(Object.keys(found).sort()).toEqual([...openapi.components.schemas.StudentLookup.required].sort());
     expect(found.draftStep).toBe("SUMMARY");
-    expect((await send("DELETE", `/students/${ADULT}/enrollment/draft`)).status).toBe(204);
+    expect((await send("DELETE", "/enrollment-drafts?cpf=52998224725")).status).toBe(204);
     expect((await (await send("GET", "/students/lookup?cpf=52998224725")).json()).draftStep).toBeNull();
-    await send("PUT", `/students/${ADULT}/enrollment/draft`, { step: "MODALITIES", data: {} });
+    await send("PUT", "/enrollment-drafts", { cpf: "52998224725", step: "MODALITIES", data: {} });
     expect((await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj()], units: [{ unitId: CENTRO }] })).status).toBe(201);
-    expect((await send("GET", `/students/${ADULT}/enrollment/draft`)).status).toBe(404);
-    expect((await send("PUT", `/students/${ADULT}/enrollment/draft`, { step: "MODALITIES", data: {} })).status).toBe(409);
+    expect((await send("GET", "/enrollment-drafts?cpf=52998224725")).status).toBe(404);
+    expect((await send("PUT", "/enrollment-drafts", { cpf: "52998224725", step: "MODALITIES", data: {} })).status).toBe(409);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
-    expect((await send("GET", `/students/${ADULT}/enrollment/draft`)).status).toBe(403);
+    expect((await send("GET", "/enrollment-drafts?cpf=52998224725")).status).toBe(403);
   });
 
   it("#659 CA5: o aluno recém-cadastrado, ainda sem modalidade, recebe a foto do Coordenador e do Administrador e a ficha a mostra", async () => {

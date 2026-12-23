@@ -5,18 +5,19 @@ import { useTranslation } from "react-i18next";
 import { formatMoney } from "@/components/fields/masks";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatPhoneDisplay } from "@/lib/format";
 import { scheduleText } from "../modalityDialogSummary";
 import { useClassChoices } from "../ModalityPickers";
-import type { StudentDetail } from "../types";
+
 import { useResource } from "../useStudentRecord";
 import { previewEnrollment } from "./api";
-import { ageOf, monthYear } from "./enrollmentFormat";
+import { ageOf, maskCpf, monthYear } from "./enrollmentFormat";
 import { FirstChargeTable, type ChargeRow } from "./FirstChargeTable";
-import type { ConclusionRequest, EnrollmentPreview, ModalityDraft, UnitDraft } from "./types";
+import type { ConclusionRequest, EnrollmentPreview, ModalityDraft, PersonInfo, UnitDraft } from "./types";
 
 export interface UnitInfo {
   name: string;
@@ -43,7 +44,7 @@ type PreviewState =
 // Prévia do servidor (RN-COB-01, RN-MAT-05, 22) pedida ao entrar no Resumo e a cada mudança da isenção da taxa, com espera curta para não pedir a
 // cada tecla; com a isenção incompleta (motivo vazio ou "Outro" sem texto) fica a última prévia. Sem prévia ainda (Resumo retomado ou reaberto
 // com a isenção incompleta), a primeira é pedida sem a isenção, para a tela não ficar carregando sem a chave que a desfaz.
-function usePreview(studentId: string, request: ConclusionRequest, ready: boolean) {
+function usePreview(studentId: string | undefined, request: ConclusionRequest, ready: boolean) {
   const [state, setState] = useState<PreviewState>({ status: "idle" });
   const [tick, setTick] = useState(0);
   // A última prévia boa continua na tela enquanto a próxima é pedida.
@@ -159,13 +160,22 @@ function UnitBlock({
 
 const first = (name: string) => name.split(" ")[0] ?? name;
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+// Bloco do Resumo; "Alterar" (R10) só onde há o que alterar no assistente.
+function Card({ title, children, onEdit }: { title: string; children: ReactNode; onEdit?: () => void }) {
+  const { t } = useTranslation();
   return (
     <section
       aria-label={title}
       className="flex flex-col gap-3 rounded-lg border p-4"
     >
-      <h2 className="font-medium">{title}</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-medium">{title}</h2>
+        {onEdit && (
+          <Button type="button" variant="ghost" className="min-h-11" onClick={onEdit}>
+            {t("enrollmentWizard.summary.change")}
+          </Button>
+        )}
+      </div>
       {children}
     </section>
   );
@@ -191,11 +201,13 @@ function ModalityCard({
   planName,
   planCents,
   unitName,
+  onEdit,
 }: {
   draft: ModalityDraft;
   planName: string;
   planCents: number;
   unitName: string;
+  onEdit: () => void;
 }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.summary.";
@@ -217,7 +229,7 @@ function ModalityCard({
   )?.name;
   const slots = scheduleText(t, klass?.schedule);
   return (
-    <Card title={t(`${k}modality`)}>
+    <Card title={t(`${k}modality`)} onEdit={onEdit}>
       <Rows
         rows={[
           [
@@ -254,11 +266,13 @@ export function StepSummary({
   onPayNow,
   onUnitChange,
   onInvalid,
+  onEditStudent,
+  onEditModalities,
 }: {
-  studentId: string;
+  studentId?: string;
   name: string;
-  detail: StudentDetail | undefined;
-  request: ConclusionRequest;
+  detail: PersonInfo | undefined;
+  request: ConclusionRequest & { birthDate?: string };
   modalities: ModalityDraft[];
   units: { id: string; name: string }[];
   drafts: Record<string, UnitDraft>;
@@ -269,6 +283,9 @@ export function StepSummary({
   onPayNow: (v: boolean) => void;
   onUnitChange: (unitId: string, d: UnitDraft) => void;
   onInvalid: (e: ApiError) => void;
+  /** Volta à etapa Aluno; sem ela (aluno que veio da ficha) os blocos do aluno não oferecem "Alterar". */
+  onEditStudent?: () => void;
+  onEditModalities: () => void;
 }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.summary.";
@@ -290,8 +307,10 @@ export function StepSummary({
     ? [
         `${detail.street}, ${detail.number}${detail.complement ? `, ${detail.complement}` : ""}`,
         detail.district,
-      ].join(" · ")
+        [detail.city, detail.state].filter(Boolean).join("/"),
+      ].filter(Boolean).join(" · ")
     : undefined;
+  const emergency = [detail?.emergencyName, detail?.emergencyRelationship, detail?.emergencyPhone && formatPhoneDisplay(detail.emergencyPhone)].filter(Boolean).join(" · ");
   const unitName = (id: string) =>
     preview.units.find((u) => u.unitId === id)?.unitName ?? "";
   return (
@@ -305,34 +324,36 @@ export function StepSummary({
         </Banner>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={t(`${k}student`)}>
+        <Card title={t(`${k}student`)} onEdit={onEditStudent}>
           <Rows
             rows={[
               [t(`${k}name`), name],
-              [
-                t(`${k}birth`),
-                detail
-                  ? t(`${k}birthValue`, {
-                      date: formatDate(detail.birthDate),
-                      age: ageOf(detail.birthDate),
-                    })
-                  : undefined,
-              ],
-              [t(`${k}address`), address],
-              [
-                t(`${k}financial`),
-                financial
-                  ? [
-                      financial.name,
-                      financial.phone && formatPhoneDisplay(financial.phone),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : undefined,
-              ],
+              [t(`${k}birth`), detail?.birthDate ? t(`${k}birthValue`, { date: formatDate(detail.birthDate), age: ageOf(detail.birthDate) }) : undefined],
+              [t(`${k}cpf`), detail?.cpf ? maskCpf(detail.cpf) : undefined],
+              [t(`${k}email`), detail?.email || undefined],
+              [t(`${k}phone`), detail?.phone ? formatPhoneDisplay(detail.phone) : undefined],
+              [t(`${k}emergency`), emergency || undefined],
             ]}
           />
         </Card>
+        {Boolean(detail?.guardians?.length) && (
+          <Card title={t(`${k}guardians`)} onEdit={onEditStudent}>
+            {detail!.guardians.map((g, i) => (
+              <Rows
+                key={i}
+                rows={[
+                  [t(g.financial ? `${k}financial` : `${k}guardian`), [g.name, g.phone && formatPhoneDisplay(g.phone)].filter(Boolean).join(" · ")],
+                  [t(`${k}email`), g.email || undefined],
+                ]}
+              />
+            ))}
+          </Card>
+        )}
+        {address && (
+          <Card title={t(`${k}address`)} onEdit={onEditStudent}>
+            <p className="break-words text-sm font-medium">{address}</p>
+          </Card>
+        )}
         {modalities.map((m, i) => (
           <ModalityCard
             key={m.key}
@@ -340,6 +361,7 @@ export function StepSummary({
             planName={preview.modalities[i]?.planName ?? ""}
             planCents={preview.modalities[i]?.planCents ?? 0}
             unitName={unitName(m.unitId)}
+            onEdit={onEditModalities}
           />
         ))}
       </div>

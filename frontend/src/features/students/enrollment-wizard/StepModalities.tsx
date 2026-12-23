@@ -17,7 +17,7 @@ import { useResource } from "../useStudentRecord";
 import { ClassWarnings } from "./ClassWarnings";
 import { uploadOriginProof } from "./api";
 import { monthlyText } from "./modalityMonthly";
-import { emptyOrigin, MAX_ACTIVE, newModality } from "./request";
+import { emptyBenefit, emptyOrigin, MAX_ACTIVE, modalityFilled, newModality, proofMissing } from "./request";
 import type { ModalityDraft } from "./types";
 
 interface Level extends Choice {
@@ -33,7 +33,7 @@ const PROOF_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"]
 const MAX_PROOF = 5 * 1024 * 1024;
 
 // Bloco da graduação de origem (RN-GRA-09, RN-MAT-09): só aparece em modalidade com graduação ligada; o comprovante é enviado antes (D8).
-function OriginBlock({ studentId, draft, graduation, showProof, onChange }: { studentId: string; draft: ModalityDraft; graduation: Graduation; showProof: boolean; onChange: (m: ModalityDraft) => void }) {
+function OriginBlock({ studentId, draft, graduation, showProof, onChange }: { studentId?: string; draft: ModalityDraft; graduation: Graduation; showProof: boolean; onChange: (m: ModalityDraft) => void }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.origin.";
   const [busy, setBusy] = useState(false);
@@ -142,8 +142,10 @@ function ModalityCard({
   onChange,
   onRemove,
   onAgeBlock,
+  changing,
+  onDone,
 }: {
-  studentId: string;
+  studentId?: string;
   index: number;
   draft: ModalityDraft;
   units: Choice[];
@@ -154,6 +156,9 @@ function ModalityCard({
   onChange: (m: ModalityDraft) => void;
   onRemove: () => void;
   onAgeBlock: (blocked: boolean) => void;
+  /** Aberta por "Alterar" (o botão diz "Salvar"). */
+  changing: boolean;
+  onDone: () => void;
 }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.";
@@ -186,6 +191,12 @@ function ModalityCard({
   const blocked = ready && outside.length > 0;
   useEffect(() => onAgeBlock(blocked), [blocked]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = ready && Boolean(draft.primaryClassId);
+  // RF-MAT-01: com uma unidade só o campo não aparece e ela já vale.
+  const only = units.length === 1 ? units[0].id : "";
+  useEffect(() => {
+    if (only && !draft.unitId) set({ unitId: only });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [only, draft.unitId]);
   return (
     <li className="flex flex-col gap-4 rounded-lg border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
@@ -195,12 +206,12 @@ function ModalityCard({
         </Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <PickSelect label={t(`${k}unit`)} value={draft.unitId} onChange={(v) => set({ unitId: v, modalityId: "", primaryClassId: "", otherClassIds: [], planId: "" })} options={units} />
+        {!only && <PickSelect label={t(`${k}unit`)} value={draft.unitId} onChange={(v) => set({ unitId: v, modalityId: "", primaryClassId: "", otherClassIds: [], planId: "", benefit: emptyBenefit(), origin: emptyOrigin() })} options={units} />}
         {draft.unitId && options.length > 0 && (
           <PickSelect
             label={t(`${k}modality`)}
             value={draft.modalityId}
-            onChange={(v) => set({ modalityId: v, primaryClassId: "", otherClassIds: [], planId: "", origin: emptyOrigin() })}
+            onChange={(v) => set({ modalityId: v, primaryClassId: "", otherClassIds: [], planId: "", benefit: emptyBenefit(), origin: emptyOrigin() })}
             options={options}
             error={errors.modalityId}
           />
@@ -209,7 +220,7 @@ function ModalityCard({
           <PickSelect
             label={t(`${k}class`)}
             value={draft.primaryClassId}
-            onChange={(v) => set({ primaryClassId: v, otherClassIds: draft.otherClassIds.filter((x) => x !== v) })}
+            onChange={(v) => set({ primaryClassId: v, otherClassIds: draft.otherClassIds.filter((x) => x !== v), planId: "", benefit: emptyBenefit(), origin: emptyOrigin() })}
             options={classOptions}
             error={errors.primaryClassId ?? (blocked ? t(`${k}outOfRangeChosen`) : undefined)}
           />
@@ -223,19 +234,79 @@ function ModalityCard({
       {draft.modalityId && classes.status === "ready" && classList.length === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noClass`)}</p>}
       {chosen &&
         [draft.primaryClassId, ...draft.otherClassIds].filter(Boolean).map((id) => (
-          <ClassWarnings key={id} studentId={studentId} classId={id} className={classList.find((c) => c.id === id)?.name ?? ""} />
+          <ClassWarnings key={id} studentId={studentId} classId={id} klass={classList.find((c) => c.id === id)} />
         ))}
       {chosen && plans.status === "ready" && !hasPlans && <p className="text-sm text-muted-foreground">{t(`${k}noPlan`)}</p>}
       {chosen && hasPlans && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <PickSelect label={t(`${k}plan`)} value={draft.planId} onChange={(v) => set({ planId: v })} options={plans.data!.items} error={errors.planId} />
+          <PickSelect label={t(`${k}plan`)} value={draft.planId} onChange={(v) => set({ planId: v, benefit: emptyBenefit(), origin: emptyOrigin() })} options={plans.data!.items} error={errors.planId} />
           <BenefitBlock draft={draft} planCents={plan?.valueCents} onChange={onChange} />
         </div>
       )}
       {chosen && graduation.status === "ready" && graduation.data?.enabled && (
-        <OriginBlock studentId={studentId} draft={draft} graduation={graduation.data} showProof={showProof} onChange={onChange} />
+        <OriginBlock key={`${draft.primaryClassId}-${draft.planId}`} studentId={studentId} draft={draft} graduation={graduation.data} showProof={showProof} onChange={onChange} />
       )}
       {chosen && plan?.valueCents !== undefined && <p className="text-sm font-medium">{monthlyText(t, plan.valueCents, draft.benefit)}</p>}
+      <Button type="button" className="min-h-11 self-start" disabled={!modalityFilled(draft) || blocked} onClick={onDone}>
+        {t(changing ? `${k}save` : `${k}confirm`)}
+      </Button>
+    </li>
+  );
+}
+
+// Modalidade já adicionada: o que foi escolhido e a mensalidade. Turma fora da faixa etária (rascunho antigo) avisa e bloqueia até alterar.
+function AddedCard({
+  studentId,
+  draft,
+  unitName,
+  age,
+  onEdit,
+  onRemove,
+  onAgeBlock,
+}: {
+  studentId?: string;
+  draft: ModalityDraft;
+  unitName?: string;
+  age?: number;
+  onEdit: () => void;
+  onRemove: () => void;
+  onAgeBlock: (blocked: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const k = "enrollmentWizard.modalities.";
+  const offered = useResource<{ items: Choice[] }>(`/units/${draft.unitId}/modalities`);
+  const classes = useClassChoices(draft.unitId, draft.modalityId);
+  const plans = usePlanChoices(draft.unitId, draft.modalityId);
+  const name = offered.data?.items.find((m) => m.id === draft.modalityId)?.name;
+  const chosen = (classes.data?.items ?? []).filter((c) => c.id === draft.primaryClassId || draft.otherClassIds.includes(c.id));
+  const plan = plans.data?.items.find((p) => p.id === draft.planId);
+  const blocked = chosen.some((c) => !fitsAge(age, c.ageRange));
+  const resources = [offered, classes, plans];
+  const failed = resources.some((r) => r.status === "error" || r.status === "notFound");
+  const denied = resources.some((r) => r.status === "forbidden");
+  // Sem as turmas não há como conferir a faixa etária: o erro e o sem permissão também seguram o "Continuar".
+  useEffect(() => onAgeBlock(blocked || failed || denied), [blocked, failed, denied]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border bg-card p-4">
+      <h2 className="font-medium">{name ? <ModalityDot name={name} /> : t(`${k}modality`)}</h2>
+      <p className="break-words text-sm text-muted-foreground">{[unitName, ...chosen.map((c) => c.name), plan?.name].filter(Boolean).join(" · ")}</p>
+      {plan?.valueCents !== undefined && <p className="text-sm font-medium">{monthlyText(t, plan.valueCents, draft.benefit)}</p>}
+      {blocked && <Banner tone="danger">{t(`${k}outOfRangeChosen`)}</Banner>}
+      {denied && <ForbiddenState />}
+      {failed && <ErrorState onRetry={() => resources.forEach((r) => r.reload())} />}
+      {resources.some((r) => r.status === "loading") && <LoadingState />}
+      {chosen.map((c) => (
+        <ClassWarnings key={c.id} studentId={studentId} classId={c.id} klass={c} />
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" className="min-h-11" onClick={onEdit}>
+          {t(`${k}change`)}
+        </Button>
+        <Button type="button" variant="ghost" className="min-h-11" onClick={onRemove}>
+          <Trash2 aria-hidden="true" />
+          {t(`${k}remove`)}
+        </Button>
+      </div>
     </li>
   );
 }
@@ -247,64 +318,105 @@ export function StepModalities({
   takenModalityIds,
   modalities,
   errors,
-  showProof = false,
   age,
   onChange,
   onAgeBlock = () => {},
+  onEditing = () => {},
 }: {
-  studentId: string;
+  studentId?: string;
   activeCount: number;
   takenModalityIds: Set<string>;
   modalities: ModalityDraft[];
   errors: Record<string, string>;
-  showProof?: boolean;
   /** Idade do aluno hoje, para a faixa etária das turmas (RN-MAT-23); sem ela nada é desabilitado e o servidor continua sendo a barreira. */
   age?: number;
   onChange: (m: ModalityDraft[]) => void;
   /** Avisa quando uma turma escolhida está fora da faixa etária (por modalidade): o assistente desabilita "Continuar". */
   onAgeBlock?: (key: string, blocked: boolean) => void;
+  /** Há uma modalidade em edição: o assistente desabilita "Continuar". */
+  onEditing?: (editing: boolean) => void;
 }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.";
   const units = useResource<{ units: Choice[] }>("/units/reachable");
+  // Uma edição aberta por vez; o que está incompleto (novo ou rascunho) abre sozinho.
+  const [editKey, setEditKey] = useState(() => modalities.find((m) => !modalityFilled(m))?.key);
+  const [changing, setChanging] = useState(false);
+  const [tried, setTried] = useState(false); // tentou adicionar com o comprovante pendente (RNF-50)
+  const open = modalities.find((m) => m.key === editKey) ?? modalities.find((m) => !modalityFilled(m));
+  useEffect(() => onEditing(Boolean(open)), [Boolean(open)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const edit = (key: string | undefined, change = false) => {
+    setEditKey(key);
+    setChanging(change);
+    setTried(false);
+  };
+  const add = () => {
+    const next = newModality();
+    edit(next.key);
+    onChange([...modalities, next]);
+  };
+  const remove = (key: string) => {
+    onAgeBlock(key, false);
+    const rest = modalities.filter((m) => m.key !== key);
+    if (open?.key === key) edit(undefined);
+    if (rest.length) return onChange(rest);
+    const next = newModality();
+    edit(next.key);
+    onChange([next]);
+  };
   if (units.status === "loading" || units.status === "idle") return <LoadingState />;
   if (units.status === "forbidden") return <ForbiddenState />;
   if (units.status === "error" || units.status === "notFound") return <ErrorState onRetry={units.reload} />;
   if ((units.data?.units.length ?? 0) === 0) return <EmptyState title={t(`${k}emptyTitle`)} text={t(`${k}emptyText`)} />;
   const full = activeCount + modalities.length >= MAX_ACTIVE;
   const taken = new Set([...takenModalityIds, ...modalities.map((m) => m.modalityId).filter(Boolean)]);
+  // A recusa do servidor não diz de qual modalidade é: com os cartões fechados, todas as mensagens vão para o aviso da etapa.
+  const refusal = open ? errors.modalities : Object.values(errors).join(" ");
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">{t(`${k}intro`)}</p>
-      {errors.modalities && (
-        <Banner tone="danger">
-          {errors.modalities}
-        </Banner>
-      )}
+      {refusal && <Banner tone="danger">{refusal}</Banner>}
       <ul className="flex flex-col gap-3">
-        {modalities.map((m, i) => (
-          <ModalityCard
-            key={m.key}
-            studentId={studentId}
-            index={i}
-            draft={m}
-            units={units.data!.units}
-            taken={new Set([...taken].filter((id) => id !== m.modalityId))}
-            errors={errors}
-            showProof={showProof}
-            age={age}
-            onChange={(next) => onChange(modalities.map((x) => (x.key === m.key ? next : x)))}
-            onRemove={() => {
-              onAgeBlock(m.key, false);
-              onChange(modalities.filter((x) => x.key !== m.key));
-            }}
-            onAgeBlock={(b) => onAgeBlock(m.key, b)}
-          />
-        ))}
+        {modalities.map((m, i) =>
+          m.key === open?.key ? (
+            <ModalityCard
+              key={m.key}
+              studentId={studentId}
+              index={i}
+              draft={m}
+              units={units.data!.units}
+              taken={new Set([...taken].filter((id) => id !== m.modalityId))}
+              errors={errors}
+              showProof={tried}
+              age={age}
+              changing={changing}
+              onChange={(next) => {
+                if (editKey !== m.key) setEditKey(m.key);
+                onChange(modalities.map((x) => (x.key === m.key ? next : x)));
+              }}
+              onRemove={() => remove(m.key)}
+              onAgeBlock={(blocked) => onAgeBlock(m.key, blocked)}
+              onDone={() => (proofMissing(m) ? setTried(true) : edit(undefined))}
+            />
+          ) : (
+            <AddedCard
+              key={m.key}
+              studentId={studentId}
+              draft={m}
+              unitName={units.data!.units.length > 1 ? units.data!.units.find((u) => u.id === m.unitId)?.name : undefined}
+              age={age}
+              onEdit={() => edit(m.key, true)}
+              onRemove={() => remove(m.key)}
+              onAgeBlock={(blocked) => onAgeBlock(m.key, blocked)}
+            />
+          ),
+        )}
       </ul>
-      <Button type="button" variant="outline" className="min-h-11 self-start" disabled={full} onClick={() => onChange([...modalities, newModality()])}>
-        {t(`${k}add`)}
-      </Button>
+      {!open && (
+        <Button type="button" variant="outline" className="min-h-11 self-start" disabled={full} onClick={add}>
+          {t(`${k}add`)}
+        </Button>
+      )}
       {full && <p className="text-sm text-muted-foreground">{t(`${k}limit`, { max: MAX_ACTIVE })}</p>}
     </div>
   );

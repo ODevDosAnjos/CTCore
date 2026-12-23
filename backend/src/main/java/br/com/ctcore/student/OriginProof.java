@@ -42,12 +42,32 @@ public class OriginProof {
         return new ApiStatusException(ErrorCode.UNPROCESSABLE, List.of(new ApiError.Field("file", message)));
     }
 
-    public Stored store(AccountPrincipal who, UUID studentId, byte[] content, String ip) {
-        students.requireAccess(who);
+    private static FileKind kind(byte[] content) {
         if (content == null || content.length == 0) throw rule("obrigatório");
         if (content.length > FileStorage.MAX_BYTES) throw rule("arquivo acima de 5 MB");
         FileKind kind = FileKind.of(content);
         if (kind == null) throw rule("use JPG, PNG, WebP ou PDF");
+        return kind;
+    }
+
+    /** #900, D8: aluno que ainda não existe; a chave fica na pasta da organização com um nome do servidor. */
+    public Stored storeNew(AccountPrincipal who, byte[] content, String ip) {
+        students.requireAccess(who);
+        FileKind kind = kind(content);
+        UUID id = UUID.randomUUID();
+        String key = PREFIX + "new-" + id + "." + kind.extension();
+        storage.put(key, content, kind.contentType());
+        transactions.execute(() -> {
+            audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "student.origin_proof_uploaded",
+                    "origin_proof", id.toString(), null, null, Map.of("type", kind.contentType()), null, ip));
+            return null;
+        });
+        return new Stored(key);
+    }
+
+    public Stored store(AccountPrincipal who, UUID studentId, byte[] content, String ip) {
+        students.requireAccess(who);
+        FileKind kind = kind(content);
         // Sem alcance ou fora da organização: 404 antes de gravar o arquivo.
         UUID unit = transactions.execute(() -> students.detail(who, studentId).registeredUnitId());
         String key = PREFIX + studentId + "-" + UUID.randomUUID() + "." + kind.extension();
@@ -61,9 +81,9 @@ public class OriginProof {
         return new Stored(key);
     }
 
-    /** A chave é deste aluno e o arquivo existe na pasta da organização de quem chama. */
-    boolean valid(UUID studentId, String key) {
-        if (key == null || !key.startsWith(PREFIX + studentId + "-")) return false;
+    /** A chave é deste aluno (ou, na matrícula que cria o aluno, de envio sem aluno) e o arquivo existe na pasta da organização de quem chama. */
+    boolean valid(UUID studentId, String key, boolean newStudent) {
+        if (key == null || !(key.startsWith(PREFIX + studentId + "-") || (newStudent && key.startsWith(PREFIX + "new-")))) return false;
         try {
             storage.readUrl(key);
             return true;

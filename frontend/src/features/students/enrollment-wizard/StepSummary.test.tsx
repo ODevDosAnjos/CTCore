@@ -53,6 +53,8 @@ function stub({ fee = 8000, preview }: { fee?: number; preview?: (body: Conclusi
 }
 
 const onPayNow = vi.fn();
+const onEditStudent = vi.fn();
+const onEditModalities = vi.fn();
 const onInvalid = vi.fn<(e: ApiError) => void>();
 function Host({ studentDetail = detail, initial = { feeExempt: false, feeExemptReason: { code: "", text: "" } } }: { studentDetail?: StudentDetail; initial?: UnitDraft }) {
   const [drafts, setDrafts] = useState<Record<string, UnitDraft>>({ [UNIT]: initial });
@@ -73,6 +75,8 @@ function Host({ studentDetail = detail, initial = { feeExempt: false, feeExemptR
         onPayNow={onPayNow}
         onUnitChange={(_, next) => setDrafts({ [UNIT]: next })}
         onInvalid={onInvalid}
+        onEditStudent={onEditStudent}
+        onEditModalities={onEditModalities}
       />
     </ThemeProvider>
   );
@@ -90,8 +94,8 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     expect(await screen.findByRole("heading", { name: "Termo de Matrícula" })).toBeInTheDocument();
     const student = within(screen.getByRole("region", { name: "Aluno" }));
     expect(student.getByText("Theo Andrade")).toBeInTheDocument();
-    expect(student.getByText("Rua Uruguai, 410, casa 2 · Tijuca")).toBeInTheDocument();
-    expect(student.getByText("Juliana Andrade · (21) 99640-7788")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Endereço" })).getByText("Rua Uruguai, 410, casa 2 · Tijuca")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Responsáveis" })).getByText("Juliana Andrade · (21) 99640-7788")).toBeInTheDocument();
     const modality = within(screen.getByRole("region", { name: "Modalidade" }));
     expect(await modality.findByText("Jiu-Jitsu Kids · Ter e Qui 17h · Tijuca")).toBeInTheDocument();
     expect(modality.getByText("10% · motivo: irmão")).toBeInTheDocument();
@@ -146,6 +150,17 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)");
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByText("Taxa de Matrícula")).toBeNull();
+  });
+
+  it("CA14: cada bloco tem Alterar, que leva à etapa dele", async () => {
+    stub();
+    const user = userEvent.setup();
+    render(<Host />);
+    await screen.findByRole("heading", { name: "Termo de Matrícula" });
+    for (const name of ["Aluno", "Responsáveis", "Endereço"]) await user.click(within(screen.getByRole("region", { name })).getByRole("button", { name: "Alterar" }));
+    expect(onEditStudent).toHaveBeenCalledTimes(3);
+    await user.click(within(screen.getByRole("region", { name: "Modalidade" })).getByRole("button", { name: "Alterar" }));
+    expect(onEditModalities).toHaveBeenCalledTimes(1);
   });
 
   it("o bloco Pagamento grava só a intenção", async () => {
