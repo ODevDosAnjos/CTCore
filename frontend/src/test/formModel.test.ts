@@ -8,6 +8,7 @@ const TELAS = [
   "features/classes/ClassFormPage.tsx",
   "features/units/NewUnitPage.tsx",
   "features/students/StudentEditPage.tsx",
+  "features/charges/RenegotiatePage.tsx",
 ];
 const JANELAS = ["features/plans/PlanFormDialog.tsx", "features/benefits/GrantBenefitDialog.tsx", "features/benefits/EditBenefitDialog.tsx"];
 const VALORES = (obj: unknown): string[] => (typeof obj === "string" ? [obj] : obj && typeof obj === "object" ? Object.values(obj).flatMap(VALORES) : []);

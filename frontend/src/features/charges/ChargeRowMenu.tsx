@@ -5,7 +5,7 @@ import { usePopover } from "@/components/layout/usePopover";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
 import { CancelChargeDialog } from "./CancelChargeDialog";
 import { useReference } from "./ChargeCards";
-import { RenegotiateDialog } from "./RenegotiateDialog";
+import { useOpenRenegotiate } from "./RenegotiatePage";
 import type { ChargeRow } from "./types";
 
 const item =
@@ -16,7 +16,7 @@ const ACTIONS = ["pay", "renegotiate", "cancel"] as const;
 const muted =
   "flex min-h-11 w-full cursor-not-allowed items-center rounded-md px-3 text-sm opacity-50";
 
-// Menu "..." da linha (D6, D10): abre o painel e as janelas Registrar pagamento, Renegociar e Cancelar cobrança; a linha não traz `actions`,
+// Menu "..." da linha (D6, D10): abre o painel as janelas Registrar pagamento e Cancelar cobrança e a tela Renegociar; a linha não traz `actions`,
 // então a regra é a situação (em aberto) e o servidor segue como barreira. As janelas ficam fora do menu.
 // Posição fixa (calculada ao abrir) para a tabela, que rola na horizontal, não cortar o menu nas últimas linhas.
 export function ChargeRowMenu({
@@ -33,9 +33,11 @@ export function ChargeRowMenu({
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<ChargeDialog>();
   const canAct = OPEN.includes(row.status);
-  const choose = (d: ChargeDialog) => {
+  const openRenegotiate = useOpenRenegotiate();
+  const choose = (d: (typeof ACTIONS)[number]) => {
     setOpen(false);
-    setDialog(d);
+    if (d === "renegotiate") openRenegotiate(row.id);
+    else setDialog(d);
   };
   const { open, setOpen, root, button } = usePopover();
   const [at, setAt] = useState({ top: 0, right: 0 });
@@ -125,9 +127,9 @@ export function ChargeRowMenu({
 }
 
 
-export type ChargeDialog = (typeof ACTIONS)[number];
+export type ChargeDialog = Exclude<(typeof ACTIONS)[number], "renegotiate">;
 
-// As janelas das ações da linha (Registrar pagamento, Renegociar e Cancelar cobrança), usadas pelo menu da lista e pelos botões de Em atraso.
+// As janelas das ações da linha (Registrar pagamento e Cancelar cobrança), usadas pelo menu da lista e pelos botões de Em atraso.
 export function ChargeActionDialogs({ row, dialog, onClose, onDone }: { row: ChargeRow; dialog?: ChargeDialog; onClose: () => void; onDone: () => void }) {
   const reference = useReference();
   const [paid, setPaid] = useState(false);
@@ -148,7 +150,6 @@ export function ChargeActionDialogs({ row, dialog, onClose, onDone }: { row: Cha
           }}
         />
       )}
-      {dialog === "renegotiate" && <RenegotiateDialog charge={row} onClose={onClose} onDone={onDone} />}
       {dialog === "cancel" && <CancelChargeDialog charge={row} onClose={onClose} onDone={onDone} />}
     </>
   );

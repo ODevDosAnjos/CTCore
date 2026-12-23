@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { RowMenu, type RowAction } from "@/components/query/RowMenu";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { ChargeActionDialogs, type ChargeDialog } from "./ChargeRowMenu";
+import { useOpenRenegotiate } from "./RenegotiatePage";
 import type { ChargeRow, OverdueCharge } from "./types";
 
 // Referência: mensalidade e parcela mostram o tipo e o mês (MM/AAAA); as demais, a descrição ou o tipo.
@@ -58,7 +59,7 @@ export function BlockCell({ row }: { row: OverdueCharge }) {
   return <span className="whitespace-nowrap">{t("charges.overdue.in", { count: days })}</span>;
 }
 
-// A cobrança em atraso como linha da lista, para as janelas de Registrar e Renegociar (RN-COB-09: uma cobrança por vez).
+// A cobrança em atraso como linha da lista, para a janela de Registrar.
 const asRow = (r: OverdueCharge): ChargeRow => ({
   id: r.id, student: r.student, unit: r.unit, type: r.type, modality: r.modality, referenceMonth: r.referenceMonth, description: r.description, amountCents: r.amountCents,
   dueOn: r.dueOn, status: "OVERDUE", payment: null, daysLate: r.daysLate,
@@ -68,10 +69,11 @@ const asRow = (r: OverdueCharge): ChargeRow => ({
 export function RowActions({ row, onDone }: { row: OverdueCharge; onDone: () => void }) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<ChargeDialog>();
+  const openRenegotiate = useOpenRenegotiate();
   const blocked = row.daysToBlock === 0;
   const key = blocked ? "renegotiate" : "register";
   const actions: RowAction[] = [
-    { key, label: t(`charges.overdue.actions.${key}`), onSelect: () => setDialog(blocked ? "renegotiate" : "pay") },
+    { key, label: t(`charges.overdue.actions.${key}`), onSelect: () => (blocked ? openRenegotiate(row.id) : setDialog("pay")) },
   ];
   return (
     <>
