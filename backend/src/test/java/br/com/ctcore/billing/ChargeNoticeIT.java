@@ -77,6 +77,29 @@ class ChargeNoticeIT extends OrganizationBase {
         assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("notice-adulto"));
     }
 
+    private java.util.List<java.util.Map<String, Object>> notices(UUID charge) {
+        return adminJdbc().queryForList("select kind, channel, status, reason, sent_by_account_id from charge_reminder where charge_id = ?", charge);
+    }
+
+    @Test
+    @DisplayName("913 CA4, CA5: o aviso fica registrado uma vez na cobrança; sem e-mail ou com e-mail com problema fica SKIPPED com o motivo; a limpeza da mensagem não é barrada")
+    void recorded() {
+        var t = tenant();
+        UUID ok = charge(t, adult(t, "notice-reg@example.com"), "2100-01-10", "OPEN");
+        UUID none = charge(t, BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Sem Email"), "2100-01-10", "OPEN");
+        UUID s = adult(t, "notice-ruim@example.com");
+        adminJdbc().update("update student set email_problem_at = now() where id = ?", s);
+        UUID problem = charge(t, s, "2100-01-10", "OPEN");
+        job().runOnce();
+        job().runOnce();
+        assertThat(notices(ok)).singleElement().satisfies(n -> assertThat(n).containsEntry("kind", "CHARGE_CREATED").containsEntry("channel", "EMAIL")
+                .containsEntry("status", "SENT").containsEntry("reason", null).containsEntry("sent_by_account_id", null));
+        assertThat(notices(none)).singleElement().satisfies(n -> assertThat(n).containsEntry("status", "SKIPPED").containsEntry("reason", "NO_ADDRESS"));
+        assertThat(notices(problem)).singleElement().satisfies(n -> assertThat(n).containsEntry("status", "SKIPPED").containsEntry("reason", "EMAIL_PROBLEM"));
+        adminJdbc().update("delete from email_message where to_email = 'notice-reg@example.com'");
+        assertThat(notices(ok)).hasSize(1);
+    }
+
     @Test
     @DisplayName("CA2: o texto traz valor e vencimento")
     void text() {
@@ -169,9 +192,9 @@ class ChargeNoticeIT extends OrganizationBase {
         var t = tenant();
         UUID bad = charge(t, adult(t, "notice-erro@example.com"), "2100-01-09", "OPEN");
         UUID good = charge(t, adult(t, "notice-boa@example.com"), "2100-01-10", "OPEN");
-        EmailService failing = org.mockito.Mockito.mock(EmailService.class);
-        org.mockito.Mockito.when(failing.send(org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.eq("notice-erro@example.com"),
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenThrow(new IllegalStateException("fora do ar notice-erro@example.com"));
+        EmailService failing = org.mockito.Mockito.mock(EmailService.class, org.mockito.AdditionalAnswers.delegatesTo(email));
+        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar notice-erro@example.com")).when(failing).send(org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.eq("notice-erro@example.com"),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
         ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();

@@ -77,7 +77,7 @@ export interface RefundInput {
   reasonText?: string;
 }
 export interface ChargeReminder {
-  kind: "SCHEDULED" | "BLOCK_WARNING" | "MANUAL";
+  kind: "SCHEDULED" | "BLOCK_WARNING" | "MANUAL" | "CHARGE_CREATED";
   channel: "EMAIL" | "SMS";
   status: "SENT" | "SKIPPED";
   reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | "NO_PHONE" | "SMS_LIMIT" | null;
@@ -108,7 +108,7 @@ export interface ChargeDetail {
   payments: ChargePayment[];
   refunds: ChargeRefund[];
   reminders: ChargeReminder[];
-  actions: { cancel: boolean; renegotiate: boolean; registerPayment: boolean; sendReminder: boolean; refund: boolean };
+  actions: { cancel: boolean; renegotiate: boolean; registerPayment: boolean; refund: boolean };
 }
 export interface RenegotiateInput {
   chargeIds: string[];

@@ -150,10 +150,15 @@ for (const scheme of ["light", "dark"] as const) {
     expect(await violations(page)).toEqual([]);
     await gaveta.getByRole("button", { name: /^Ações de / }).click();
     const itens = await page.getByRole("menuitem").allInnerTexts();
-    expect(itens.at(-1)).toBe("Cancelar cobrança");
+    expect(itens).toEqual(["Renegociar", "Cancelar cobrança"]); // issue 913: sem Enviar Lembrete nem Ver Aluno
     expect(await noSideScroll(page)).toBe(true);
     await page.getByRole("menuitem", { name: "Cancelar cobrança" }).click();
     await expect(page.getByRole("dialog", { name: /Cancelar/ })).toBeVisible(); // a janela do cancelamento (tem campos: D4, sem o par Não/Sim)
     expect(await violations(page)).toEqual([]);
+    // issue 913: o nome do aluno leva à ficha, dentro da moldura.
+    await page.keyboard.press("Escape");
+    await gaveta.getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+$/);
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
   });
 }

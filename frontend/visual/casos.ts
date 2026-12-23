@@ -347,6 +347,7 @@ export const casos: Caso[] = [
   // Janelas de ação com os blocos Resumo, Motivo e cartões de escolha (#461). Bruno (cenário do MSW) tem cobrança em aberto ligada à modalidade.
   { nome: "cobranca-cancelar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, ...viaMais("Cancelar cobrança")] },
   { nome: "cobranca-painel", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }] },
+  { nome: "cobranca-painel-avulsa", rota: "/cobrancas/00000000-0000-0000-0000-000000000c05", perfil: ana }, // issue 913: item da avulsa, avisos enviados e nome do aluno como link
   { nome: "cobranca-registrar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }] },
   // RF-PAG-08 (issue 104): paga no balcão (dinheiro, o meio padrão), fecha o recibo e abre Estornar no Parcial.
   { nome: "cobranca-estornar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }, { clicar: "Registrar pagamento" }, { clicar: "Fechar" }, ...viaMais("Estornar"), { clicar: "Parcial", papel: "radio" }] },

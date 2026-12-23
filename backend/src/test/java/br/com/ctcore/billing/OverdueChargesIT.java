@@ -35,6 +35,8 @@ class OverdueChargesIT extends ChargeActionsBase {
         charge(t, t.unitId(), adult, today().plusDays(2), 100, "OPEN");
         for (String status : new String[] {"PAID", "CANCELED", "IN_REVIEW"}) charge(t, t.unitId(), adult, today().minusDays(5), 100, status);
 
+        // 913 CA7: o aviso de cobrança nova não é "último lembrete".
+        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, created_at) values (?, ?, ?, 'CHARGE_CREATED', 'EMAIL', 'SENT', now())", UUID.randomUUID(), t.orgId(), b);
         JsonNode list = ok(send(HttpMethod.GET, "/charges/overdue", null, coordinator), 200);
         assertThat(list.get("total").asInt()).isEqualTo(3);
         JsonNode items = list.get("items");

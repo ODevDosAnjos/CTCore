@@ -88,6 +88,21 @@ class ChargePanelIT extends ChargeActionsBase {
     }
 
     @Test
+    @DisplayName("913 CA3, CA4: a avulsa em aberto traz o aviso de cobrança nova sem remetente, e actions não tem sendReminder")
+    void notice() throws Exception {
+        Tenant t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID id = open(t, student(t), 10000);
+        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, created_at) values (?, ?, ?, 'CHARGE_CREATED', 'EMAIL', 'SENT', now())", UUID.randomUUID(), t.orgId(), id);
+        JsonNode d = ok(send(HttpMethod.GET, "/charges/" + id, null, admin), 200);
+        assertThat(d.get("reminders")).hasSize(1);
+        assertThat(d.get("reminders").get(0).get("kind").asText()).isEqualTo("CHARGE_CREATED");
+        assertThat(d.get("reminders").get(0).get("sentBy").isNull()).isTrue();
+        assertThat(d.get("actions").has("sendReminder")).isFalse();
+        assertThat(d.get("actions").get("registerPayment").asBoolean()).isTrue();
+    }
+
+    @Test
     @DisplayName("Cancelada traz quem cancelou, quando e o motivo; GET /charges filtra por aluno e o aluno inexistente dá 404")
     void canceledAndFilter() throws Exception {
         Tenant t = tenant();
